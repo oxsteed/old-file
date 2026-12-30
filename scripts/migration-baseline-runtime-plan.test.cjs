@@ -1,0 +1,69 @@
+'use strict';
+const test=require('node:test'),{before,after}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),crypto=require('node:crypto');
+const logical=require('../server/services/logicalMigrationCatalog'),layoutApi=require('../server/services/migrationRuntimeLayout'),p=require('../server/services/migrationBaselineRuntimePlan');
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const mf=path.resolve(__dirname,'../docs/migration-consolidation/historical-migration-inventory-1640.json');
+let dir,archive,tail,combined,split,manifest;
+before(()=>{
+ dir=fs.mkdtempSync(path.join(os.tmpdir(),'ox-layout-test-'));archive=path.join(dir,'history');tail=path.join(dir,'tail');fs.mkdirSync(archive);fs.mkdirSync(tail);
+ const history=logical.parseHistoricalManifest(fs.readFileSync(mf));
+ const raw=cp.execFileSync('git',['cat-file','--batch'],{input:history.map(x=>x.gitBlob).join('\n')+'\n',maxBuffer:16*1024*1024});
+ let i=0;for(const e of history){const end=raw.indexOf(10,i);assert.equal(raw.subarray(i,end).toString(),e.gitBlob+' blob '+e.bytes);const bytes=raw.subarray(end+1,end+1+e.bytes);assert.equal(sha(bytes),e.sha256);fs.writeFileSync(path.join(archive,e.filename),bytes);i=end+2+e.bytes;}assert.equal(i,raw.length);
+ combined=layoutApi.loadLayout({legacyDir:archive,manifestFile:mf});
+ fs.writeFileSync(path.join(tail,'20261229125400_synthetic_tail.sql'),'SELECT 1;\n');split=layoutApi.loadLayout({legacyDir:archive,tailDir:tail,manifestFile:mf});
+ const rawManifest=Buffer.from(JSON.stringify({version:1,kind:'fresh-baseline-unit-manifest',cutoffFilename:logical.CUTOFF,historicalManifestSha256:logical.MANIFEST_SHA256,baselineActivationAuthorized:false,units:[{ordinal:1,id:'schema-first',sha256:'a'.repeat(64)},{ordinal:2,id:'seed-first',sha256:'b'.repeat(64)}]}));
+ manifest=p.parsePinnedUnitManifest(rawManifest,sha(rawManifest));
+});
+after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+function census(extra={}){return {legacyLedgerPresent:false,legacyRows:[],baselineJournalPresent:false,journalHeader:null,journalRows:[],userSchemaObjectCount:0,...extra};}
+const row=e=>({filename:e.filename,checksum:e.sha256,status:'applied'});
+test('frozen combined directory and exact split archive have same legacy history; tail is genuine',()=>{
+ assert.equal(combined.history.length,1640);assert.equal(combined.tail.length,0);assert.equal(split.tail.length,1);
+ assert.deepEqual(combined.history,split.history);
+ assert.equal(split.readSql(split.tail[0].filename),'SELECT 1;\n');
+ assert.throws(()=>split.readSql('../invalid'),{code:'LAYOUT_UNKNOWN_FILE'});
+ fs.appendFileSync(path.join(tail,split.tail[0].filename),'-- changed\n');
+ assert.throws(()=>split.readSql(split.tail[0].filename),{code:'LAYOUT_SQL_CHANGED_AFTER_VERIFY'});
+ fs.writeFileSync(path.join(tail,split.tail[0].filename),'SELECT 1;\n');
+ const first=combined.history[0].filename;fs.copyFileSync(path.join(archive,first),path.join(tail,first));
+ assert.throws(()=>layoutApi.loadLayout({legacyDir:archive,tailDir:tail,manifestFile:mf}),{code:'LAYOUT_MIXED_HISTORICAL_TAIL'});
+ fs.unlinkSync(path.join(tail,first));
+});
+test('legacy partial/existing cannot opt in fresh; empty ledger plus app schema refuses',()=>{
+ const partial=census({legacyLedgerPresent:true,legacyRows:combined.history.slice(0,1600).map(row),userSchemaObjectCount:100});
+ const r=p.classifyDatabase({layout:combined,snapshot:partial});assert.equal(r.classification,'partial-existing-legacy');assert.equal(r.legacy.pending,40);
+ assert.throws(()=>p.classifyDatabase({layout:combined,snapshot:partial,requestedMode:'fresh-baseline',unitManifest:manifest}),{code:'BASELINE_FORBIDDEN_EXISTING_LEGACY_LEDGER'});
+ assert.equal(p.classifyDatabase({layout:combined,snapshot:census()}).classification,'empty-legacy-install');
+ assert.throws(()=>p.classifyDatabase({layout:combined,snapshot:census({legacyLedgerPresent:true,userSchemaObjectCount:3})}),{code:'EMPTY_LEDGER_NONEMPTY_SCHEMA_REFUSED'});
+ const f=p.classifyDatabase({layout:split,snapshot:census(),unitManifest:manifest,requestedMode:'fresh-baseline'});assert.equal(f.activeFreshUnits,3);assert.equal(f.baselineActivationAuthorized,false);
+});
+test('fresh journal proof does not fabricate legacy history or authorize production, old mode refused',()=>{
+ const id='c'.repeat(64),operationId='00000000-0000-0000-0000-000000000001';
+ const header={epoch:'1640-v1',manifestSha256:manifest.sha256,cutoffFilename:logical.CUTOFF,historicalManifestSha256:logical.MANIFEST_SHA256,targetIdentity:id,operationId,authority:'synthetic-only',state:'complete',validationReceiptSha256:'d'.repeat(64)};
+ const rows=manifest.units.map(u=>({ordinal:u.ordinal,unitId:u.id,sha256:u.sha256,operationId,status:'applied'}));
+ const snap=census({legacyLedgerPresent:true,legacyRows:split.tail.map(row),baselineJournalPresent:true,journalHeader:header,journalRows:rows,targetIdentity:id,userSchemaObjectCount:1000,legacyWriterConnectDenied:true,runtimeAppJournalWriteDenied:true,runtimeAppSchemaCreateDenied:true,runtimeAppMigrationWriteDenied:true,nativeCatalogAclVerified:true,independentReceiptSha256:header.validationReceiptSha256,journalOwnerOnly:true});
+ assert.throws(()=>p.classifyDatabase({layout:split,snapshot:snap,unitManifest:manifest}),{code:'LEGACY_RUNTIME_MUST_NOT_OPEN_BASELINE_DATABASE'});
+ const ok=p.classifyDatabase({layout:split,snapshot:snap,unitManifest:manifest,requestedMode:'fresh-baseline'});
+ assert.equal(ok.classification,'baseline-synthetic-proof-only');assert.equal(ok.genuineHistoricalMarkers,0);assert.equal(ok.logicalHistoricalSatisfied,1640);assert.equal(ok.tail.genuineTailApplied,1);assert.equal(ok.runtimeActivationAllowed,false);
+ const mixed={...snap,legacyRows:[row(combined.history[0]),...snap.legacyRows]};
+ assert.throws(()=>p.classifyDatabase({layout:split,snapshot:mixed,unitManifest:manifest,requestedMode:'fresh-baseline'}),{code:'BASELINE_MIXED_LEGACY_OR_UNKNOWN_TAIL'});
+ const unknown={...snap,journalRows:[{...rows[0],status:'applying'}]};
+ assert.throws(()=>p.classifyDatabase({layout:split,snapshot:unknown,unitManifest:manifest,requestedMode:'fresh-baseline'}),{code:'BASELINE_UNIT_UNKNOWN_COMMIT_OR_FAILED'});
+ const wrong={...snap,targetIdentity:'e'.repeat(64)};assert.throws(()=>p.classifyDatabase({layout:split,snapshot:wrong,unitManifest:manifest,requestedMode:'fresh-baseline'}),{code:'BASELINE_TARGET_IDENTITY_MISMATCH'});
+ const fence={...snap,legacyWriterConnectDenied:false};assert.equal(p.classifyDatabase({layout:split,snapshot:fence,unitManifest:manifest,requestedMode:'fresh-baseline'}).classification,'baseline-incomplete-or-fence-unverified');
+});
+
+test('synthetic tail uses genuine exact marker only and lost intent ack is not retried',async()=>{
+ const t=require('./migration-baseline-synthetic-tail.cjs').__testOnly,op='00000000-0000-0000-0000-000000000001',target='c'.repeat(64);
+ const header={epoch:'1640-v1',manifestSha256:manifest.sha256,cutoffFilename:logical.CUTOFF,historicalManifestSha256:logical.MANIFEST_SHA256,targetIdentity:target,operationId:op,authority:'synthetic-only',state:'complete',validationReceiptSha256:'d'.repeat(64)};
+ const journalRows=manifest.units.map(u=>({ordinal:u.ordinal,unitId:u.id,sha256:u.sha256,operationId:op,status:'applied'}));
+ const existing=()=>census({legacyLedgerPresent:true,baselineJournalPresent:true,journalHeader:header,journalRows,targetIdentity:target,userSchemaObjectCount:1,legacyWriterConnectDenied:true,runtimeAppJournalWriteDenied:true,runtimeAppSchemaCreateDenied:true,runtimeAppMigrationWriteDenied:true,nativeCatalogAclVerified:true,independentReceiptSha256:header.validationReceiptSha256,journalOwnerOnly:true});
+ let rows=[],calls=[];
+ const adapter={readSnapshot:async()=>({...existing(),legacyRows:rows}),execute:async sql=>{calls.push(sql);if(calls.length===1)rows=[{...row(split.tail[0]),status:'applying'}];else rows=[row(split.tail[0])];return 1;}};
+ const a=await t.runSyntheticTail({layout:split,unitManifest:manifest,adapter});assert.equal(a.newTailUnitsApplied,1);assert.equal(a.genuineHistoricalMarkers,0);assert.equal(calls.length,2);assert.match(calls[0],/INSERT INTO public._migrations/);assert.match(calls[1],/SELECT 1;/);
+ assert.equal((await t.runSyntheticTail({layout:split,unitManifest:manifest,adapter})).newTailUnitsApplied,0);assert.equal(calls.length,2);
+ rows=[];const lost={readSnapshot:adapter.readSnapshot,execute:async sql=>{calls.push(sql);rows=[{...row(split.tail[0]),status:'applying'}];throw Error('lost intent acknowledgement');}};
+ await assert.rejects(t.runSyntheticTail({layout:split,unitManifest:manifest,adapter:lost}),/lost intent acknowledgement/);assert.equal(calls.length,3);
+ await assert.rejects(t.runSyntheticTail({layout:split,unitManifest:manifest,adapter}),{code:'BASELINE_TAIL_UNKNOWN_COMMIT'});assert.equal(calls.length,3);
+});

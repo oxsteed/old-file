@@ -65,6 +65,11 @@ function expectedMigrationFiles() {
 }
 
 async function migrationStatus(pool) {
+  // Fresh schema readiness is separate from the genuine historical ledger;
+  // the restricted synthetic web role can only read completed journal proof.
+  if(process.env.OXSTEED_MIGRATION_STRATEGY==='fresh-baseline'){
+    return require('./migrationFreshReadiness').verifyFreshUsingEnvironment(process.env,{pool});
+  }
   const expected = expectedMigrationFiles();
   const result = await pool.query('SELECT filename, status, checksum FROM _migrations');
   const rows = filterReviewedFutureMigrations(result.rows, expected);

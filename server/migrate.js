@@ -14,6 +14,7 @@ const { ensurePracticeWorldIsolation } = require('./practice/worldIsolation');
 // list keeps its historical name and order, whatever the current rules
 // say. Only files outside this set are subject to the timestamp rule.
 const legacyOrder = require('./migrationOrderLegacy.json');
+const { loadStandardLegacyLayout, assertLegacyDatabaseTarget } = require('./services/migrationLegacyAdmission');
 const LEGACY_FILES = new Set(legacyOrder.legacyFiles || []);
 const LEGACY_MAX_PREFIX = BigInt(legacyOrder.legacyMaxPrefix || '99994');
 const {
@@ -112,11 +113,20 @@ async function migrate({ through = null } = {}) {
   // processes or application replicas.
   let lockClient;
   try {
-    const migrationsDir = path.join(__dirname, 'migrations');
-    const files = listMigrationFiles(migrationsDir, through);
+    // Verify immutable history and exact tail bytes before connecting, but
+    // preserve the existing genuine runner and bounded rehearsal behavior.
+    const layout = loadStandardLegacyLayout();
+    let files = layout.catalog.files.map(row => row.filename);
+    if (through !== null) {
+      const last=files.indexOf(through);
+      if (last<0) throw new Error(`Unknown migration boundary: ${through}`);
+      files=files.slice(0,last+1);
+    }
     lockClient = await pool.connect();
     if (isPracticeMode()) await verifyPracticeMigrationIdentity(lockClient);
     await lockClient.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK_KEY]);
+    // Before CREATE/ALTER/marker writes, refuse a fresh-baseline target.
+    await assertLegacyDatabaseTarget(lockClient);
     await lockClient.query(`
       CREATE TABLE IF NOT EXISTS _migrations (
         id SERIAL PRIMARY KEY,
@@ -147,7 +157,7 @@ async function migrate({ through = null } = {}) {
     });
 
     for (const file of files) {
-      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+      const sql = layout.readSql(file);
       const checksum = migrationChecksum(sql);
       const state = migrationStates.get(file);
       const plan = resolveMigrationPlan(state);

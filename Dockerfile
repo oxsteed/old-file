@@ -87,6 +87,8 @@ LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}" \
 
 # Copy server code
 COPY --chown=node:node server/ .
+# Pinned immutable historical migration inventory; runtime reads only.
+COPY --chown=node:node docs/migration-consolidation/historical-migration-inventory-1640.json /app/docs/migration-consolidation/historical-migration-inventory-1640.json
 
 # Copy built client to correct location expected by server (../client/dist)
 COPY --from=client-build --chown=node:node /app/client/dist /app/client/dist

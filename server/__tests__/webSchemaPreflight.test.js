@@ -53,3 +53,10 @@ test('startup dispatches web verification and combined migration independently, 
   await expect(prepareRuntimeSchema({ env: { OXSTEED_RUNTIME_ROLE: 'unrecognized' }, verify, migrate })).rejects.toThrow('Invalid OXSTEED_RUNTIME_ROLE');
   expect(verify).toHaveBeenCalledTimes(1); expect(migrate).toHaveBeenCalledTimes(1);
 });
+test('ordinary runtime cannot opt into a fresh baseline provisioner or unknown strategy', async () => {
+  const verify=jest.fn(),migrate=jest.fn();
+  for(const strategy of ['fresh-baseline','unknown']) for(const role of ['web','combined']){
+    await expect(prepareRuntimeSchema({env:{OXSTEED_RUNTIME_ROLE:role,OXSTEED_MIGRATION_STRATEGY:strategy},verify,migrate})).rejects.toMatchObject({code:'FRESH_BASELINE_APPLICATION_STARTUP_REFUSED'});
+  }
+  expect(verify).not.toHaveBeenCalled();expect(migrate).not.toHaveBeenCalled();
+});

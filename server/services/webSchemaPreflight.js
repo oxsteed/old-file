@@ -5,8 +5,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { sortMigrationFiles } = require('../migrationOrder');
 const { filterReviewedFutureMigrations } = require('./migrationCompatibility');
+const { standardDir,loadStandardLegacyLayout }=require('./migrationLegacyAdmission');
 
-function loadMigrationCatalog(migrationsDir = path.join(__dirname, '../migrations')) {
+function loadMigrationCatalog(migrationsDir = standardDir) {
+  if (path.resolve(migrationsDir)===standardDir) return new Map(loadStandardLegacyLayout().catalog.files.map(e=>[e.filename,e.sha256]));
   const files = sortMigrationFiles(fs.readdirSync(migrationsDir).filter(file => file.endsWith('.sql')));
   if (!files.length) throw Object.assign(new Error('Migration catalog is empty'), { code: 'WEB_SCHEMA_CATALOG_EMPTY' });
   return new Map(files.map(file => [file,

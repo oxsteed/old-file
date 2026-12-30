@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node scripts/prepare-runtime-schema.cjs && node scripts/sync-web-assets.cjs && node index.js",
     "migrate": "node migrate.js",
+    "migrate:fresh-baseline": "node scripts/bootstrap-fresh-baseline.cjs",
     "dev": "node --watch index.js",
     "test": "jest --runInBand --forceExit",
     "test:watch": "jest --watch --runInBand",

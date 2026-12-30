@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "kind": "fresh-baseline-unit-manifest",
+  "cutoffFilename": "20261229125300_practice_account_sandbox.sql",
+  "historicalManifestSha256": "af0c5851bf9e63770b21fcadfd2c5684a579e9837ef152b26e04de4e1e3e71bc",
+  "baselineActivationAuthorized": false,
+  "units": [
+    {
+      "ordinal": 1,
+      "id": "schema-01-pre-data",
+      "sha256": "dd21a7a788095135a5c15d024520f10c94a733c8c5ec0d912f56f53bb0de4ccf"
+    },
+    {
+      "ordinal": 2,
+      "id": "schema-02-pre-data",
+      "sha256": "ad18ad0ec3659ade988d9654580b33493981aed0cdf9daf794e76da4127a0846"
+    },
+    {
+      "ordinal": 3,
+      "id": "schema-03-pre-data",
+      "sha256": "16de4c1d69169033379939ebc4b93803f1717df55e256ccbe2749a3926acb818"
+    },
+    {
+      "ordinal": 4,
+      "id": "schema-04-pre-data",
+      "sha256": "8b1705804e373ba80f24f27c0a64fa76f50d25740a3c07720356210aa6f570b8"
+    },
+    {
+      "ordinal": 5,
+      "id": "schema-05-pre-data",
+      "sha256": "4355199a896d2a11af41b49e5653d228ee6d929fbc39a2e3bfb09268043cb0a8"
+    },
+    {
+      "ordinal": 6,
+      "id": "source-seeds-one",
+      "sha256": "ffa07d4b7f31d86861cf6f0e8349eb049af62568585fd30c9a8712a2674fc9c5"
+    },
+    {
+      "ordinal": 7,
+      "id": "source-seeds-two",
+      "sha256": "76bc813a5f9aa9a184fafd8bdaca6402b6348c6fbe14080f5115a1a894836d31"
+    },
+    {
+      "ordinal": 8,
+      "id": "static-catalog",
+      "sha256": "431bdaae1d5b2b15602c9d123fe58280238c83f7eee996dbeaeabc85877efb7a"
+    },
+    {
+      "ordinal": 9,
+      "id": "static-graph",
+      "sha256": "07c5a5236a3cc6d807b8a415084e15fbe6aaad0bd980d650247ad9c56ca56699"
+    },
+    {
+      "ordinal": 10,
+      "id": "source-only-description",
+      "sha256": "f0628d94e56611d72e9a36757cc5b195cc85bc0f802f7481ac73a5148ac94103"
+    },
+    {
+      "ordinal": 11,
+      "id": "reserved-system-seeds",
+      "sha256": "941af6ccc2c8ca866fabe626d4d7adb689552bb083c6933428d5f0b5c06efa81"
+    },
+    {
+      "ordinal": 12,
+      "id": "source-policy-seeds",
+      "sha256": "2b51f17cb4730c48d59a90097ecd2d1d43f3d3102722635b57773ac693f38648"
+    },
+    {
+      "ordinal": 13,
+      "id": "operational-reference-seeds",
+      "sha256": "0116421a6bd526f00780811d5632a0128993f8bd192ce1ec090c75fe7dccd66c"
+    },
+    {
+      "ordinal": 14,
+      "id": "catalog-history",
+      "sha256": "be4908d0eb5a0121e3bca926e1cc5c131fd04bbdc29e0a9cde72db1dfa34f514"
+    },
+    {
+      "ordinal": 15,
+      "id": "schema-06-post-data",
+      "sha256": "b7fa8c8c22b6f0ef49c9fa3a50c043a15e24ca5d5e76d8f27ffd9255ca317e69"
+    },
+    {
+      "ordinal": 16,
+      "id": "schema-07-post-data",
+      "sha256": "da8dd6c9f1e3df19cdc67019f9f4154b2b26d62ad672cd3ecff6028d42f7b49a"
+    },
+    {
+      "ordinal": 17,
+      "id": "schema-08-post-data",
+      "sha256": "9675ec11a860665f0b2098c3935a9929155dfa0903bdf98d8e63755fd58194e4"
+    },
+    {
+      "ordinal": 18,
+      "id": "schema-09-post-data",
+      "sha256": "d47bcb65a4d207377ec6d65f4430555d59333a2e413d4ed2b5c52530774ae943"
+    },
+    {
+      "ordinal": 19,
+      "id": "schema-10-post-data",
+      "sha256": "c53a46c4e626cdc9bfeee2e03828246ae88aaaf959a1893601195acd07f90147"
+    },
+    {
+      "ordinal": 20,
+      "id": "schema-11-post-data",
+      "sha256": "2c6bb7363c23fc5d0bfeba1d299aabfc15e5d8f835894a81bae10d6645dd2efb"
+    },
+    {
+      "ordinal": 21,
+      "id": "schema-12-post-data",
+      "sha256": "f002add1f6629723ca177b317fe90463ad78770665065186e78fc181cd1a8867"
+    },
+    {
+      "ordinal": 22,
+      "id": "schema-13-post-data",
+      "sha256": "4f68277367833b90bede922242da9f1a8bade10029abfd742eb16ada6d695963"
+    },
+    {
+      "ordinal": 23,
+      "id": "schema-14-post-data",
+      "sha256": "3737d5de474dab098def9c3d9086990650444c5a0dc6a39ff64efdd51379b77b"
+    },
+    {
+      "ordinal": 24,
+      "id": "schema-15-post-data",
+      "sha256": "16549ab2ac8bdc298bc04200b7b8a15123f341c654784f31063727fc820207e4"
+    },
+    {
+      "ordinal": 25,
+      "id": "materialized-view-refresh",
+      "sha256": "0c74a899ec464ce10847f785709325159fae8f0f0944be667e5ca3c25ac76c1a"
+    },
+    {
+      "ordinal": 26,
+      "id": "source-view-schedule",
+      "sha256": "a4f0b41954df543f0be25dae32273319c923199b3f0ce6c7f97c51bd862b2a93"
+    },
+    {
+      "ordinal": 27,
+      "id": "exact-sequence-state",
+      "sha256": "416fab37423eb6de686e8dab35c4f9e622d87f952db76992d8dd5cc38e6dfc12"
+    }
+  ]
+}

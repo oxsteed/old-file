@@ -9,6 +9,8 @@ on:
       - scripts/verify-hosted-web-source.cjs
       - scripts/verify-hosted-web-source.test.cjs
       - scripts/verify-container-footprint.cjs
+      - scripts/prepare-baseline-footprint-control.cjs
+      - scripts/prepare-baseline-footprint-control.test.cjs
       - .github/workflows/web-image-private.yml
       - scripts/verify-native-app-database.cjs
       - scripts/inspect-hosted-pull-only.cjs
@@ -147,6 +149,7 @@ jobs:
           test "$(uname -m)" = aarch64
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           node --test scripts/verify-hosted-web-source.test.cjs scripts/verify-hosted-web-receipt.test.cjs scripts/inspect-hosted-pull-only.test.cjs scripts/plan-hosted-pull-only.test.cjs scripts/verify-native-app-database.test.cjs scripts/hosted-private-workflow-policy.test.cjs
+          node --test scripts/prepare-baseline-footprint-control.test.cjs
           docker buildx build --platform linux/arm64 --load \
             --tag oxsteed-rehearsal:candidate --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
             --label "org.opencontainers.image.source=https://github.com/oxsteed/old-file" .
@@ -170,31 +173,36 @@ jobs:
             }
             console.log(JSON.stringify({exactSnapshot:full,emptyMissingDuplicateChangedRefused:true,nativeImage:true}));
           ' > schema-proof.json
+      - name: Verify exact archived migration layout inside actual candidate image
+        run: |
+          set -euo pipefail
+          docker run --rm --pull never --network none --read-only --cap-drop ALL --entrypoint node \
+            oxsteed-rehearsal:candidate -e '
+              const assert=require("node:assert/strict");
+              const layout=require("./services/migrationLegacyAdmission").loadStandardLegacyLayout();
+              assert.equal(layout.history.length,1640);
+              assert.equal(layout.historicalManifestSha256,"af0c5851bf9e63770b21fcadfd2c5684a579e9837ef152b26e04de4e1e3e71bc");
+              assert.equal(layout.history.length+layout.tail.length,layout.catalog.files.length);
+              console.log(JSON.stringify({nativeImageArchiveVerified:true,historyFiles:layout.history.length,tailFiles:layout.tail.length,manifestSha256:layout.historicalManifestSha256,productionAuthorized:false}));
+            ' > migration-archive-image-proof.json
       - name: Real isolated candidate readiness with full disposable PostgreSQL and Redis
         run: node scripts/verify-native-app-database.cjs oxsteed-rehearsal:candidate "$SOURCE_SHA" > native-app-proof.json
       - name: Compare exact baseline and candidate footprint when the reviewed harness is present
         run: |
           set -euo pipefail
           if test -f scripts/verify-container-footprint.cjs; then
-            # Isolate the build-recipe change even when the combined release
-            # legitimately changes app or locale source. Same exact candidate
-            # source, with only the unoptimized base's Docker recipe restored.
+            # Exact same candidate source. Freeze the pre-optimization
+            # Docker recipe; current base may already be optimized.
+            # Only manifest-copy compatibility is added to old recipe.
             control="$RUNNER_TEMP/ox-footprint-base"
             git worktree add --detach "$control" "$SOURCE_SHA"
-            git show "${BASE_SHA}:Dockerfile" > "$control/Dockerfile"
-            git show "${BASE_SHA}:.dockerignore" > "$control/.dockerignore"
-            test "$(git -C "$control" rev-parse HEAD)" = "$SOURCE_SHA"
-            test -z "$(git -C "$control" diff --name-only -- . ':!Dockerfile' ':!.dockerignore')"
-            CONTROL_DOCKERFILE_SHA="$(sha256sum "$control/Dockerfile" | cut -d' ' -f1)" \
-              CONTROL_IGNORE_SHA="$(sha256sum "$control/.dockerignore" | cut -d' ' -f1)" node -e '
-              require("fs").writeFileSync("footprint-control.json",JSON.stringify({
-                kind:"synthetic-unoptimized-build-recipe-control",sourceSha:process.env.SOURCE_SHA,
-                recipeBaseSha:process.env.BASE_SHA,dockerfileSha256:process.env.CONTROL_DOCKERFILE_SHA,
-                dockerignoreSha256:process.env.CONTROL_IGNORE_SHA,deployable:false
-              }));
-            '
+            node scripts/prepare-baseline-footprint-control.cjs "$control" "$SOURCE_SHA" > footprint-control.json
             docker buildx build --platform linux/arm64 --load \
               --tag oxsteed-rehearsal:baseline --build-arg "SOURCE_COMMIT=$SOURCE_SHA" "$control"
+            docker run --rm --pull never --network none --read-only --cap-drop ALL --entrypoint node oxsteed-rehearsal:baseline -e '
+              const assert=require("node:assert/strict"),layout=require("./services/migrationLegacyAdmission").loadStandardLegacyLayout();
+              assert.equal(layout.history.length,1640);assert.equal(layout.historicalManifestSha256,"af0c5851bf9e63770b21fcadfd2c5684a579e9837ef152b26e04de4e1e3e71bc");
+            '
             node scripts/verify-container-footprint.cjs --baseline oxsteed-rehearsal:baseline --candidate oxsteed-rehearsal:candidate > footprint-proof.json
           fi
       - name: Record non-deployable rehearsal receipt
@@ -207,7 +215,7 @@ jobs:
           const receipt={kind:'non-deployable-native-rehearsal',gitSha:process.env.SOURCE_SHA,
             baseSha:process.env.BASE_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
             os:'linux',architecture:'arm64',imageConfigId:id,registryPublished:false,productionAuthorized:false,
-            shutdown:JSON.parse(fs.readFileSync('shutdown-proof.json')),schema:JSON.parse(fs.readFileSync('schema-proof.json')),nativeApp:JSON.parse(fs.readFileSync('native-app-proof.json'))};
+            shutdown:JSON.parse(fs.readFileSync('shutdown-proof.json')),schema:JSON.parse(fs.readFileSync('schema-proof.json')),nativeApp:JSON.parse(fs.readFileSync('native-app-proof.json')),migrationArchive:JSON.parse(fs.readFileSync('migration-archive-image-proof.json'))};
           if(fs.existsSync('footprint-proof.json')) {
             receipt.footprint=JSON.parse(fs.readFileSync('footprint-proof.json'));
             receipt.footprintControl=JSON.parse(fs.readFileSync('footprint-control.json'));

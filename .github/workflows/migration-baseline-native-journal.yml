@@ -1,0 +1,103 @@
+name: Migration baseline native journal
+# Approved static synthetic catalog only. No deployment, real DB, provider
+# credentials, secrets, ordinary users, funding or operational/audit data.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [old-files-claude, backup]
+    paths:
+      - '.github/workflows/migration-baseline-native-journal.yml'
+      - 'scripts/migration-baseline-native-journal*'
+      - 'scripts/migration-baseline-active-units*'
+      - 'scripts/migration-baseline-archive-source.cjs'
+      - 'scripts/migration-baseline-legacy-admission.test.cjs'
+      - 'server/services/migrationLegacyAdmission.js'
+      - 'server/migrate.js'
+      - 'server/scripts/bootstrap-fresh-baseline.cjs'
+      - 'server/scripts/prepare-runtime-schema.cjs'
+      - 'scripts/migration-baseline-bootstrap-entry.test.cjs'
+      - 'scripts/migration-baseline-fresh-readiness.test.cjs'
+      - 'scripts/migration-baseline-runtime-projection.cjs'
+      - 'scripts/migration-baseline-reserved-auth-proof.cjs'
+      - 'server/__tests__/baselineReservedIdentityAuth.db.test.js'
+      - 'server/services/migrationFreshReadiness.js'
+      - 'server/services/readinessService.js'
+      - 'server/controllers/authController.js'
+      - 'server/models/userModel.js'
+      - 'scripts/migration-baseline-synthetic-journal*'
+      - 'scripts/migration-baseline-synthetic-tail.cjs'
+      - 'server/services/migrationRuntimeLayout.js'
+      - 'server/services/migrationBaselineRuntimePlan.js'
+      - 'scripts/migration-baseline-system-seeds*'
+      - 'scripts/migration-baseline-operational-reference-seeds*'
+      - 'scripts/migration-baseline-catalog-history*'
+      - 'scripts/provision-migration-baseline-native-journal-ci.sh'
+      - 'docs/migration-consolidation/candidate-1640/**'
+      - 'scripts/migration-baseline-source-policy-seeds*'
+
+permissions:
+  contents: read
+concurrency:
+  group: migration-baseline-native-journal-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  full-candidate:
+    name: Actual native 27-unit journal and role fences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact historical Git objects
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Verify exact history and static allowlist
+        run: |
+          node scripts/historical-migration-inventory.cjs
+          node --test scripts/migration-baseline-system-seeds.test.cjs scripts/migration-baseline-operational-reference-seeds.test.cjs scripts/migration-baseline-source-policy-seeds.test.cjs
+          python3 scripts/migration-baseline-catalog-history.py --verify
+          node --test scripts/migration-baseline-static-graph-roundtrip.test.cjs scripts/migration-baseline-static-catalog-roundtrip.test.cjs scripts/migration-baseline-final-state.test.cjs
+          python3 scripts/migration-baseline-catalog-history.py --emit | cmp - docs/migration-consolidation/candidate-1640/seed/05-reviewed-catalog-history.sql
+          node --test scripts/migration-baseline-runtime-plan.test.cjs scripts/migration-baseline-active-units.test.cjs scripts/migration-baseline-legacy-admission.test.cjs scripts/migration-baseline-bootstrap-entry.test.cjs scripts/migration-baseline-fresh-readiness.test.cjs
+          bash -n scripts/provision-migration-baseline-native-journal-ci.sh
+          bash -n scripts/provision-migration-baseline-reference-ci.sh
+      - name: Provision PG16 and PostGIS before isolation
+        run: |
+          printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/static-catalog-policy-rc.d"
+          sudo install -m 755 "$RUNNER_TEMP/static-catalog-policy-rc.d" /usr/sbin/policy-rc.d
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-16 postgresql-16-postgis-3 postgresql-contrib
+      - name: Install locked dependencies before isolation
+        working-directory: server
+        run: npm ci
+      - name: Replay exact historical chain and capture only sensitive source metadata
+        run: |
+          test ! -e .env
+          test ! -e server/.env
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            bash "$PWD/scripts/provision-migration-baseline-reference-ci.sh" \
+            --capture-reference-only "$PWD" "$(command -v node)" \
+            "$RUNNER_TEMP/migration-baseline-reference-1640" --include-sensitive-metadata
+      - name: Execute all source-derived seed layers in a second isolated fresh database
+        run: |
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            bash "$PWD/scripts/provision-migration-baseline-native-journal-ci.sh" \
+            --prove-native-journal-synthetic-candidate "$PWD" "$(command -v node)" \
+            "$RUNNER_TEMP/migration-baseline-reference-1640" "$RUNNER_TEMP/migration-baseline-native-journal-1640"
+      - name: Upload full synthetic evidence only, not activation
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-native-journal-1640-${{ github.sha }}
+          path: ${{ runner.temp }}/migration-baseline-native-journal-1640/native-journal-evidence.json
+          if-no-files-found: error
+          retention-days: 14
