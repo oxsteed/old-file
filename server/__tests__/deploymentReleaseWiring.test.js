@@ -37,18 +37,28 @@ describe('deployment release identity wiring', () => {
   test('passes Sentry release and commit SHA through both Docker build stages', () => {
     const dockerfile = fs.readFileSync(path.join(repositoryRoot, 'Dockerfile'), 'utf8');
 
-    expect(dockerfile).toContain('ARG SENTRY_RELEASE');
-    expect(dockerfile).toContain('ARG COMMIT_SHA');
-    expect(dockerfile).toContain('ARG SOURCE_COMMIT');
-    expect(dockerfile).toContain('ARG GIT_SHA');
-    expect(dockerfile).toContain('RUN node scripts/build-release-metadata.cjs');
-    expect(dockerfile).toContain('COPY --from=release-meta /release-metadata.json /app/server/.release-metadata.json');
-    expect(dockerfile).toContain('COPY --from=release-meta /release /app/server/.release');
-    expect(dockerfile).toContain('VITE_SENTRY_RELEASE="$release"');
-    expect(dockerfile).toContain('ENV COMMIT_SHA=${COMMIT_SHA}');
-    expect(dockerfile).toContain('ENV SOURCE_COMMIT=${SOURCE_COMMIT}');
-    expect(dockerfile).toContain('org.opencontainers.image.revision="${SOURCE_COMMIT}"');
-    expect(dockerfile).toContain('org.opencontainers.image.version="${SENTRY_RELEASE}"');
+    const stages = dockerfile.split(/^FROM /m).slice(1);
+    const release = stages.find(stage => /^[^\r\n]+ AS release-meta\r?\n/.test(stage));
+    const client = stages.find(stage => /^[^\r\n]+ AS client-build\r?\n/.test(stage));
+    const runtime = stages.at(-1);
+    expect(release).toBeDefined();
+    expect(client).toBeDefined();
+    expect(runtime).toMatch(/^runtime-base AS runtime\r?\n/);
+    for (const key of ['SENTRY_RELEASE', 'COMMIT_SHA', 'SOURCE_COMMIT']) {
+      expect(release.split(/\r?\n/)).toContain('ARG ' + key);
+      expect(client.split(/\r?\n/)).toContain('ARG ' + key);
+      expect(runtime.split(/\r?\n/)).toContain('ARG ' + key);
+      expect(client.split(/\r?\n/)).toContain('ENV ' + key + '=${' + key + '}');
+      expect(runtime.split(/\r?\n/)).toContain('ENV ' + key + '=${' + key + '}');
+    }
+    expect(release.split(/\r?\n/)).toContain('ARG GIT_SHA');
+    expect(release).toContain('RUN node scripts/build-release-metadata.cjs');
+    expect(client).toContain('COPY --from=release-meta /release /tmp/oxsteed-release');
+    expect(client).toContain('VITE_SENTRY_RELEASE="$release"');
+    expect(runtime).toContain('COPY --from=release-meta --chown=node:node /release-metadata.json /app/server/.release-metadata.json');
+    expect(runtime).toContain('COPY --from=release-meta --chown=node:node /release /app/server/.release');
+    expect(runtime).toContain('org.opencontainers.image.revision="${SOURCE_COMMIT}"');
+    expect(runtime).toContain('org.opencontainers.image.version="${SENTRY_RELEASE}"');
   });
 
   test('provides a guarded post-deploy release identity check', () => {
