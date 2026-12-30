@@ -388,14 +388,16 @@ describe('booking gates (A9/B6/B12/B7/B13)', () => {
   });
 
   test('B7: approving a reschedule whose date passed is refused', async () => {
+    const proposalId = '00000000-0000-4000-8000-000000000005';
     mockQuery.mockResolvedValueOnce({ rows: [{
       id: 5, tool_id: 9, owner_id: 'owner-1', customer_id: 'renter-1', status: 'payment_confirmed',
       start_date: day(-10), end_date: day(-2), return_reschedule_status: 'proposed',
       return_reschedule_proposed_end_date: day(-1), return_reschedule_proposed_time: null,
+      return_reschedule_proposal_id: proposalId,
     }] });
     const next = jest.fn();
     await bookings.approveReturnReschedule(
-      { user: { id: 'owner-1' }, params: { bookingId: '5' } }, res(), next,
+      { user: { id: 'owner-1' }, params: { bookingId: '5' }, body: { proposalId } }, res(), next,
     );
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'validation_failed' }));
   });

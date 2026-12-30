@@ -271,7 +271,7 @@ object SignedQueue {
 class OperatorQueueStore(context: Context) {
     private val store = SecureStore(context, PREFS, ALIAS)
 
-    fun load(kind: String, scopeId: Long, userId: Long): SignedQueueState {
+    fun load(kind: String, scopeId: Long, userId: String): SignedQueueState {
         val saved = store.get(key(kind, scopeId, userId))
             ?.let { runCatching { JSONObject(it) }.getOrNull() }
             ?.let { SignedQueueState.fromJson(it) }
@@ -281,11 +281,11 @@ class OperatorQueueStore(context: Context) {
         return fresh
     }
 
-    fun save(kind: String, scopeId: Long, userId: Long, state: SignedQueueState) {
+    fun save(kind: String, scopeId: Long, userId: String, state: SignedQueueState) {
         store.put(key(kind, scopeId, userId), state.toJson().toString())
     }
 
-    fun signer(kind: String, scopeId: Long, userId: Long): QueueSigner {
+    fun signer(kind: String, scopeId: Long, userId: String): QueueSigner {
         val privateKey = keyPair(kind, scopeId, userId).first
         return QueueSigner { text ->
             val signature = Signature.getInstance("SHA256withECDSA")
@@ -296,7 +296,7 @@ class OperatorQueueStore(context: Context) {
     }
 
     /** Public JWK the server registers; x/y are 32-byte big-endian, base64url. */
-    fun publicKeyJwk(kind: String, scopeId: Long, userId: Long): JSONObject {
+    fun publicKeyJwk(kind: String, scopeId: Long, userId: String): JSONObject {
         val publicKey = keyPair(kind, scopeId, userId).second
         fun coordinate(value: BigInteger): String {
             val raw = value.toByteArray().dropWhile { it == 0.toByte() }.toByteArray()
@@ -309,7 +309,7 @@ class OperatorQueueStore(context: Context) {
             .put("y", coordinate(publicKey.w.affineY))
     }
 
-    private fun keyPair(kind: String, scopeId: Long, userId: Long): Pair<PrivateKey, ECPublicKey> {
+    private fun keyPair(kind: String, scopeId: Long, userId: String): Pair<PrivateKey, ECPublicKey> {
         val alias = "oxsteed_op_${kind}_${scopeId}_$userId"
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getEntry(alias, null) as? KeyStore.PrivateKeyEntry)?.let { entry ->
@@ -328,7 +328,7 @@ class OperatorQueueStore(context: Context) {
         return pair.private to pair.public as ECPublicKey
     }
 
-    private fun key(kind: String, scopeId: Long, userId: Long) = "q_${kind}_${scopeId}_$userId"
+    private fun key(kind: String, scopeId: Long, userId: String) = "q_${kind}_${scopeId}_$userId"
 
     private companion object {
         const val PREFS = "oxsteed_operator_queues"

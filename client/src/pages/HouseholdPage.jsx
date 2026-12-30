@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { currencyExponent, fromMinor, toMinor } from '../shared/money.js';
@@ -549,6 +550,7 @@ function PrepPanel({ bookingId, delegates, ownerId, onError, canEditPrep, isOwne
 }
 
 export default function HouseholdPage() {
+  const { user } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -787,7 +789,7 @@ export default function HouseholdPage() {
       const r = await api.get(`/household/templates/${tpl.id}/prefill`);
       const prefill = r.data?.prefill;
       if (!prefill) { setError(t('household.actionFailed')); return; }
-      sessionStorage.setItem(TEMPLATE_PREFILL_KEY, JSON.stringify(prefill));
+      if (user?.id) sessionStorage.setItem(`${TEMPLATE_PREFILL_KEY}:${user.id}`, JSON.stringify(prefill));
       navigate('/helpers');
     } catch (e) {
       setError(e?.response?.data?.error || t('household.actionFailed'));

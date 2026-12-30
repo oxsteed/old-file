@@ -4424,6 +4424,39 @@ exports.listPosOrders = async (req, res, next) => {
   }
 };
 
+// Read-only cash replay proof: a manager must never discard an unresolved
+// local sale based on a guessed order or a generic "already exists" error.
+exports.lookupOfflineCashReceipt = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRestaurantPermission(restaurant, req.user.id, ['pos.use', 'pos.manage', 'orders.manage']);
+    const scope = await getLocationScope(restaurant, req.user.id);
+    const paymentKey = normalizeString(req.body.paymentKey, 120);
+    const clientOrderId = normalizeString(req.body.clientOrderId, 120) || null;
+    const orderId = parsePositiveInt(req.body.orderId) || null;
+    const shiftId = parsePositiveInt(req.body.shiftId) || null;
+    if (!paymentKey || !/^pos-payment:[A-Za-z0-9_-]{1,100}$/.test(paymentKey) || (!clientOrderId && !orderId) || !shiftId) {
+      throw new AppError('Incomplete offline cash receipt identity', 400, 'validation_failed');
+    }
+    const {rows:[receipt]} = await pool.query(
+      `SELECT p.id AS payment_id, p.food_order_id AS order_id, p.location_id, p.amount_cents, p.status,
+              p.created_by, fo.client_order_id
+         FROM restaurant_pos_payments p
+         JOIN food_orders fo ON fo.id=p.food_order_id AND fo.restaurant_id=p.restaurant_id
+        WHERE p.restaurant_id=$1 AND p.idempotency_key=$2 AND p.payment_type='cash'
+          AND ($3::bigint IS NULL OR fo.id=$3) AND ($4::text IS NULL OR fo.client_order_id=$4)
+          AND p.shift_id=$5 AND p.status IN ('recorded','captured') AND p.amount_cents=fo.total_cents
+        LIMIT 1`, [restaurantId,paymentKey,orderId,clientOrderId,shiftId]);
+    if (!receipt) return res.json({ verified:false });
+    assertScopedLocation(scope, Number(receipt.location_id));
+    if (String(receipt.created_by) !== String(req.user.id)) {
+      await assertRestaurantPermission(restaurant, req.user.id, ['pos.manage']);
+    }
+    return res.json({verified:true, orderId:receipt.order_id, paymentId:receipt.payment_id, amountCents:receipt.amount_cents});
+  } catch (error) { next(error); }
+};
+
 exports.listHeldTickets = async (req, res, next) => {
   req.query.ticketState = 'held';
   return exports.listPosOrders(req, res, next);

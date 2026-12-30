@@ -40,3 +40,20 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 Device compilation passed. Reader tests, host UI, connection lifecycle, permit
 recovery UI and outage-created card tickets remain open. See
 [the runtime checkpoint](../../docs/restaurant-franchise/RUNTIME-FIVE-2026-10-25.md).
+
+### Interrupted collection recovery
+Display `recoveryAttempts()` on the main-thread host reconciliation screen,
+including entries that have no intent ID. The coordinator persists the last
+verified SDK stage and any provider reference before the next SDK action.
+For an interrupted create or unsupported brand, keep the tender reserved.
+A manager can locate the intent in the connected Stripe account using
+the permit's `offlineId` metadata and submit its `pi_…` reference through
+`reconcileReference`. Its callback must call the scoped reconcile endpoint
+and acknowledge only a durable backend result, not a merely successful
+transport. The endpoint validates account, metadata, amount and currency
+against the permit; the host displays the backend status separately.
+No result from Stripe search is not proof an intent was never created.
+Do not remove the local record or allow a replacement payment on that
+basis. A confirmed provider cancellation can be reconciled to release
+the pending tender server-side. The native host UI and reader cancellation
+workflow remain required for end-to-end operator recovery.

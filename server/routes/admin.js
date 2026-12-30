@@ -528,6 +528,7 @@ router.get('/users/:userId/workspace/links', requireAdmin, requirePermission('ma
 router.get('/users/:userId/workspace/lifecycle', requireAdmin, requirePermission('manage_users'), c360Upgrades.lifecycle);
 router.get('/users/:userId/workspace/inbox', requireAdmin, requirePermission('manage_users'), c360Upgrades.inbox);
 router.get('/users/:userId/workspace/inbox/templates/:templateKey', requireAdmin, requirePermission('message_users'), c360Upgrades.inboxTemplate);
+router.post('/users/:userId/workspace/inbox/support/:ticketId/reply', requireAdmin, rejectImpersonated, requirePermission('manage_users'), requirePermission('message_users'), strictLimiter, c360Upgrades.inboxSupportReply);
 router.post('/users/:userId/workspace/inbox/send', requireAdmin, rejectImpersonated, requirePermission('manage_users'), requirePermission('message_users'), strictLimiter, c360Upgrades.inboxSend);
 router.get('/users/:userId/workspace/playbooks', requireAdmin, requirePermission('manage_users'), c360Upgrades.playbooks);
 router.post('/users/:userId/workspace/playbooks/:playbookKey/run', requireAdmin, rejectImpersonated, requirePermission('manage_users'), strictLimiter, c360Upgrades.startPlaybook);
@@ -683,6 +684,8 @@ router.post('/stepup-challenges/money-approval', strictLimiter, requireAdmin, re
 
 // Platform settings - super-admin direct, or admin with manage_settings grant
 router.get('/settings',              requireAdmin, requirePermission('manage_settings'), superCtrl.getSettings);
+const selfSettingsCtrl = require('../controllers/adminSelfSettingsController');
+router.put('/settings/me', requireAdmin, rejectImpersonated, selfSettingsCtrl.updateMyProfile);
 router.put('/settings/:key',         requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.updateSetting);
 router.post('/settings/:key/rollback', requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.rollbackSetting);
 router.put('/feature-flags/:key',    requireAdmin, rejectImpersonated, requirePermission('manage_settings'), superCtrl.updateFeatureFlag);
@@ -1530,9 +1533,7 @@ router.delete('/licenses-lookup/:id', requireAdmin, rejectImpersonated, requireP
 });
 
 // ── Admin self-service settings ("My Settings" page) ────────────────────────
-const selfSettingsCtrl = require('../controllers/adminSelfSettingsController');
 router.get('/settings/me', requireAdmin, selfSettingsCtrl.getMyProfile);
-router.put('/settings/me', requireAdmin, rejectImpersonated, selfSettingsCtrl.updateMyProfile);
 router.get('/settings/me/sessions', requireAdmin, selfSettingsCtrl.listMySessions);
 router.delete('/settings/me/sessions/:sessionId', requireAdmin, rejectImpersonated, selfSettingsCtrl.revokeMySession);
 router.get('/settings/me/notifications', requireAdmin, selfSettingsCtrl.getMyNotificationPrefs);

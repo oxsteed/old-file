@@ -1,7 +1,7 @@
 const test=require('node:test');const assert=require('node:assert/strict');const http=require('node:http');const fs=require('node:fs');const path=require('node:path');const{build}=require('esbuild');const{chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const catalogs=Object.fromEntries(['en','fr','ar'].map(lang=>[lang,{translation:JSON.parse(fs.readFileSync(path.join(root,`src/locales/${lang}.json`)))}]));
-test('job details: viewer actions, asynchronous guards, dialogs, keyboard gallery, and responsive themes', {timeout:120_000},async()=>{
+test('job details: viewer actions, asynchronous guards, dialogs, keyboard gallery, and responsive themes', {timeout:180_000},async()=>{
   const mocks={
     '../context/AuthContext':`import React from 'react';export const AuthContext=React.createContext({});export const useAuth=()=>React.useContext(AuthContext);`,
     '../api/tokenValidator':`export const withTokenValidation=async callback=>callback();`,
@@ -46,7 +46,7 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
   };
   const bundle=await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,Routes,Route,useNavigate}from'react-router-dom';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{createInstance}from'i18next';import{I18nextProvider}from'react-i18next';import{AuthContext}from'../context/AuthContext';import{CookieConsentProvider}from'./src/context/CookieConsentContext.tsx';import JobDetailPage from './src/pages/JobDetailPage.jsx';
     const i18n=createInstance();await i18n.init({lng:'en',fallbackLng:'en',resources:${JSON.stringify(catalogs)},interpolation:{escapeValue:false}});
-    window.baseJob={title:'Kitchen sink repair',description:'Repair the kitchen sink and inspect the drain. '+ 'Detailed scope with safe wrapping. '.repeat(8),category_name:'Plumbing – general',status:'published',client_id:'1',client_name:'Synthetic Customer',assigned_helper_id:'2',helper_name:'Synthetic Helper',location_city:'Springfield',location_state:'Ohio',urgency:'flexible',job_type:'one_time',created_at:'2026-10-12T12:00:00Z',expires_at:new Date(Date.now()+30*864e5).toISOString().slice(0,10),scheduled_date:'2026-10-15',scheduled_time:'10:00',budget_type:'fixed',budget_min:1100,budget_max:1100,requirements:[{type:'license',detail:{licenseType:'Ohio plumbing license'}},{type:'insurance',detail:{minCoverage:'1m'}}],required_skills:[{id:1,name:'Plumbing'},{id:2,name:'Sink repairs'}],media_urls:['/image.svg','/sample.mp3','/image2.svg','/sample.mp4'],bid_count:0};
+    window.baseJob={title:'Kitchen sink repair',description:'Repair the kitchen sink and inspect the drain. '+ 'Detailed scope with safe wrapping. '.repeat(8),category_name:'Plumbing – general',status:'published',client_id:'1',client_name:'Synthetic Customer',assigned_helper_id:'2',helper_name:'Synthetic Helper',location_city:'Springfield',location_state:'Ohio',urgency:'flexible',job_type:'one_time',created_at:'2026-10-12T12:00:00Z',expires_at:new Date(Date.now()+30*864e5).toISOString().slice(0,10),scheduled_date:'2026-10-15',scheduled_time:'10:00',currency_code:'USD',settlement_currency:'USD',budget_type:'fixed',budget_min:1100,budget_max:1100,requirements:[{type:'license',detail:{licenseType:'Ohio plumbing license'}},{type:'insurance',detail:{minCoverage:'1m'}}],required_skills:[{id:1,name:'Plumbing'},{id:2,name:'Sink repairs'}],media_urls:['/image.svg','/sample.mp3','/image2.svg','/sample.mp4'],bid_count:0};
     window.responseGates=[];
     window.holdResponse=(kind,config,jobId=config.jobId)=>{
       if(!config['hold'+kind]||jobId!==config.jobId)return Promise.resolve();
@@ -68,10 +68,10 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
   try{
-    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();page.setDefaultTimeout(5000);const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('Browser error:',error.message);});
-    console.log('Fixture bundle ready');await page.goto(`http://127.0.0.1:${server.address().port}/jobs/initial`);await page.waitForFunction(()=>window.configure);
+    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();page.setDefaultTimeout(12000);const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('Browser error:',error.message);});
+    console.log('Fixture bundle ready');await page.goto(`http://127.0.0.1:${server.address().port}/jobs/initial`, {timeout:30000});await page.waitForFunction(()=>window.configure);
     const owner={id:1,role:'customer',default_mode:'customer'},helper={id:2,role:'helper',default_mode:'helper'};
-    const bid={id:'bid-one',helper_id:'2',helper_name:'Synthetic Helper',amount:900,eta_hours:3,status:'pending',message:'Synthetic proposal',created_at:'2026-10-12'};
+    const bid={id:'bid-one',helper_id:'2',helper_name:'Synthetic Helper',amount:900,amount_cents:90000,currency_code:'USD',eta_hours:3,status:'pending',message:'Synthetic proposal',created_at:'2026-10-12'};
     async function configure(config){
       if(process.env.JOB_DETAIL_DEBUG)console.log('Configure',config);
       const jobId=await page.evaluate(config=>window.configure(config),config);
@@ -121,11 +121,24 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     await configure({user:helper,bids:[],postError:true});await page.locator('.jdp-bid-form').waitFor();await page.locator('.jdp-bid-form input[type=number]').first().fill('800');await page.locator('.jdp-bid-form input[type=number]').last().fill('2');await page.locator('.jdp-bid-form textarea').fill('Synthetic failed proposal');await page.locator('.jdp-bid-submit').click();await page.locator('.jdp-bid-error').waitFor();assert.equal(await page.locator('.jdp-bid-form').count(),1);assert.equal(await page.getByRole('button',{name:'Manage bid',exact:true}).count(),0);
     await configure({user:helper,bids:[{malformed:true}]});await page.getByRole('button',{name:'Retry bid check',exact:true}).waitFor();assert.equal(await page.locator('.jdp-bid-form').count(),0);
     await configure({user:owner,bids:[bid],policyError:true});await page.locator('.jdp-btn-accept').click();await page.getByRole('heading',{name:'Choose Payment Method',exact:true}).waitFor();await page.locator('.fixed button').first().click();assert.equal(await page.getByRole('heading',{name:'Choose Payment Method',exact:true}).count(),0);
+    await configure({user:owner,bids:[{...bid,amount:12.65,amount_cents:1265,currency_code:'EUR'}],job:{currency_code:'EUR',settlement_currency:'EUR'}});
+    await page.locator('.jdp-bid-amount').getByText('€12.65',{exact:true}).waitFor();
+    await page.locator('.jdp-btn-accept').click({timeout:20000});
+    await page.getByRole('status').filter({hasText:'€12.65'}).waitFor();
+    await page.getByRole('button',{name:'Cancel',exact:true}).click();
     const accepted={...bid,status:'accepted',payment_method:'off_platform'};
     await configure({user:helper,bids:[accepted],job:{status:'accepted'}});await page.getByRole('button',{name:'▶ Start Job',exact:true}).click();await page.getByRole('button',{name:'Open Messages',exact:true}).waitFor();await page.getByRole('button',{name:'Open Messages',exact:true}).click();await page.waitForURL('**/helper/messages');
     await configure({user:owner,bids:[accepted],job:{status:'in_progress'}});await page.getByRole('button',{name:'Mark as Complete',exact:true}).click();await page.waitForFunction(()=>window.calls.some(c=>c.path.endsWith('/complete')));
     await configure({user:owner,bids:[accepted],job:{status:'accepted'}});await page.getByRole('button',{name:/Record direct payment/i}).click();await page.locator('form select').waitFor();await page.locator('form:has(select) button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.path==='/main-app/payment-requests'));
     const payment=await page.evaluate(()=>window.calls.find(c=>c.path==='/main-app/payment-requests').body);assert.equal(payment.amountCents,90000);assert.equal(payment.sourceType,'job');assert.equal(payment.payerId,'1');assert.equal(payment.payeeId,'2');
+    await configure({user:owner,bids:[{...accepted,currency_code:'JPY',amount_cents:1200,amount:1200}],job:{status:'accepted',currency_code:'JPY',settlement_currency:'JPY'}});
+    const priorPaymentCount=await page.evaluate(()=>window.calls.filter(c=>c.path==='/main-app/payment-requests'&&c.method==='post').length);
+    await page.getByRole('button',{name:/Record direct payment/i}).click();
+    await page.locator('form select').waitFor();await page.locator('form:has(select) button[type="submit"]').click();
+    await page.waitForFunction(count=>window.calls.filter(c=>c.path==='/main-app/payment-requests'&&c.method==='post').length===count+1,priorPaymentCount);
+    const yenPayment=await page.evaluate(count=>window.calls.filter(c=>c.path==='/main-app/payment-requests'&&c.method==='post')[count].body,priorPaymentCount);
+    assert.equal(yenPayment.amountCents,1200);assert.equal(yenPayment.currencyCode,'JPY');
+
     for(const user of [owner,helper]){await configure({user,bids:[accepted],job:{status:'accepted'}});await page.locator('.jdp-secondary-action button').first().click();const panel=page.locator(user===owner?'.jcc-panel':'.hcc-panel');await panel.waitFor();const submit=panel.locator(user===owner?'.jcc-btn-cancel':'.hcc-btn-cancel');assert.equal(await submit.isDisabled(),true);await panel.locator('input[type="checkbox"]').check();await submit.click();await panel.waitFor({state:'detached'});}
     await configure({user:owner,bids:[]});await page.locator('.jdp-secondary-action button.jdp-btn-danger').click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});assert.equal(await page.locator('.jdp-secondary-action button.jdp-btn-danger').evaluate(node=>node===document.activeElement),true);await page.locator('.jdp-secondary-action button.jdp-btn-danger').click();await page.locator('.jdp-modal textarea').fill('Synthetic cancellation reason');await page.locator('.jdp-modal .jdp-btn-danger').click();await page.locator('.jdp-modal').waitFor({state:'detached'});assert.ok(await page.evaluate(()=>window.calls.some(c=>c.body?.reason==='Synthetic cancellation reason')));
     for(const user of [owner,helper])for(const status of ['completed','closed']){await configure({user,bids:[accepted],job:{status},reviewEligible:true});await page.getByRole('button',{name:'Leave a Review',exact:true}).click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});}

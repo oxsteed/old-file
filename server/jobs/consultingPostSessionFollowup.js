@@ -35,7 +35,7 @@ async function runConsultingPostSessionFollowup() {
       `SELECT
           cs.id AS session_id,
           css.id AS scheduled_id,
-          css.scheduled_date,
+          css.scheduled_date::text AS scheduled_date,
           css.scheduled_time,
           css.timezone,
           cs.scheduled_at,

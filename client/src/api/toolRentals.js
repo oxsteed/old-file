@@ -217,13 +217,13 @@ export const toolRentalsApi = {
     return response.data;
   },
 
-  approveReturnReschedule: async (bookingId) => {
-    const response = await api.post(`/tool-rentals/bookings/${bookingId}/return-reschedule/approve`);
+  approveReturnReschedule: async (bookingId, proposalId) => {
+    const response = await api.post(`/tool-rentals/bookings/${bookingId}/return-reschedule/approve`, { proposalId });
     return response.data;
   },
 
-  declineReturnReschedule: async (bookingId, reason) => {
-    const response = await api.post(`/tool-rentals/bookings/${bookingId}/return-reschedule/decline`, { reason });
+  declineReturnReschedule: async (bookingId, reason, proposalId) => {
+    const response = await api.post(`/tool-rentals/bookings/${bookingId}/return-reschedule/decline`, { reason, proposalId });
     return response.data;
   },
 

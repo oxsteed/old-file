@@ -1,3 +1,5 @@
+import { useAuth } from '../../context/AuthContext';
+import CaseFollowup from '../../components/statements/CaseFollowup';
 import '../../styles/FoodExperience.css';
 import '../../styles/FoodFinanceExperience.css';
 import './StatementFinanceExperience.css';
@@ -111,7 +113,8 @@ function signedAmount(entry) {
 
 export default function StatementTransactionView() {
   const { documentId, entryId } = useParams();
-  return <StatementTransactionContent key={JSON.stringify([documentId, entryId])} />;
+  const {user} = useAuth();
+  return <StatementTransactionContent key={JSON.stringify([user?.id, documentId, entryId])} />;
 }
 
 function StatementTransactionContent() {
@@ -123,6 +126,8 @@ function StatementTransactionContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [data, setData] = useState(null);
+  const [openedCase, setOpenedCase] = useState(null);
+  const [visitedCases,setVisitedCases] = useState(() => new Set());
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('unrecognized');
   const [reportDetails, setReportDetails] = useState('');
@@ -381,7 +386,11 @@ function StatementTransactionContent() {
                       <dl className="stv-facts">
                         <div><dt>{text('caseOpened')}</dt><dd>{timestamp(c.openedAt)}</dd></div>
                       </dl>
-                      {c.detailUrl?.startsWith('/support/my-tickets/') && <Link to={c.detailUrl}>{text('viewRelated')}</Link>}
+                      {statement?.caseSupport === 'support_cases' && /^[a-zA-Z0-9-]+$/.test(String(c.caseId || '')) && (c.detailUrl === `/support/cases/${c.caseId}` || c.detailUrl === `/support/my-tickets/${c.caseId}`) && <Link to={c.detailUrl} state={{returnTo: `/statements/${encodeURIComponent(documentId)}/entries/${encodeURIComponent(entryId)}`}}>{text('viewRelated')}</Link>}
+                      {statement?.caseSupport === 'credit_disputes' && <>
+                        <button type="button" aria-expanded={openedCase === c.caseId} onClick={() => {setVisitedCases(old=>new Set([...old,c.caseId]));setOpenedCase(id=>id===c.caseId?null:c.caseId);}}>{text('viewRelated')}</button>
+                        {visitedCases.has(c.caseId) && <div hidden={openedCase !== c.caseId}><CaseFollowup key={JSON.stringify([documentId, entryId,c.caseId])} caseRef={{...c,caseSupport:'credit_disputes'}} /></div>}
+                      </>}
                     </li>
                   ))}
                 </ul>

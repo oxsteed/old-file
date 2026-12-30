@@ -10,19 +10,19 @@
   ],
   "summary": {
    "tables": 1801,
-   "columns": 21622,
+   "columns": 21635,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15565,
+    "O1": 15576,
     "S1": 343,
-    "S3": 4513,
+    "S3": 4515,
     "S2": 1201
    },
    "byProtection": {
-    "plaintext-justified": 15565,
+    "plaintext-justified": 15576,
     "encrypted": 155,
     "plaintext-debt": 5613,
-    "hashed": 281,
+    "hashed": 283,
     "never-stored": 8
    }
   }
@@ -13874,6 +13874,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "client_request_fingerprint": [
+    "S3",
+    "hashed",
+    "SHA-256 of normalized creation intent and request UUID; actor-scoped replay equality only, no raw address or contact content."
+   ],
    "client_request_id": [
     "O1",
     "plaintext-justified",
@@ -15466,6 +15471,16 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "customer_delivered": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "delivery_attempts": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
    "delivery_status": [
     "O1",
     "plaintext-justified",
@@ -15486,10 +15501,20 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "owner_delivered": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
    "reminder_type": [
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "retry_after": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "scheduled_at": [
     "O1",
@@ -23759,6 +23784,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "delivered_channels": [
+    "O1",
+    "plaintext-justified",
+    "Closed enum of successfully delivered notification channels, no personal content."
+   ],
    "error_message": [
     "S2",
     "plaintext-debt",
@@ -28458,6 +28488,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "review_revision": [
+    "S3",
+    "hashed",
+    "SHA-256 review digest scoped to share and reviewing account over canonical purchasable items, quantity, stamped price and currency. No raw cart snapshot is duplicated."
    ],
    "shared_cart_id": [
     "O1",
@@ -34165,6 +34200,21 @@
     "O1",
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
+   ],
+   "reminder_1h_sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reminder_24h_sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reminder_schedule_revision": [
+    "O1",
+    "plaintext-justified",
+    "Schedule revision counter for reminder deduplication, no personal content."
    ],
    "reminder_sent_at": [
     "O1",
@@ -45786,6 +45836,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "schedule_revision": [
+    "O1",
+    "plaintext-justified",
+    "Schedule revision counter for reminder deduplication, no personal content."
    ],
    "sent_at": [
     "O1",
@@ -89425,6 +89480,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "calendar_schedule_revision": [
+    "O1",
+    "plaintext-justified",
+    "Schedule revision counter for reminder deduplication, no personal content."
+   ],
    "closed_at": [
     "O1",
     "plaintext-justified",
@@ -112592,6 +112652,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "return_reschedule_proposal_id": [
+    "O1",
+    "plaintext-justified",
+    "Random revision UUID for an existing booking return proposal; grants no authorization."
    ],
    "return_reschedule_proposed_at": [
     "O1",

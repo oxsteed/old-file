@@ -1,5 +1,6 @@
 const pool = require('../db');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const { withTransaction } = require('../utils/transaction');
 const quotePolicy = require('../services/businessOwner/policyService');
@@ -47,6 +48,14 @@ function normalizeLineItems(value) {
   return { items };
 }
 
+function normalizeValidUntil(value) {
+  if (value == null || value === '') return { value: null };
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return { error: true };
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0,10) !== value || value.startsWith('0000')) return { error: true };
+  return { value };
+}
+
 function normalizeTaxRate(value) {
   const taxRate = Number(value);
   if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) return null;
@@ -74,7 +83,7 @@ function quoteContent(next) {
     return JSON.stringify(normalized.items.map((i) => [i.description, i.quantity, i.unit_price_cents]));
   };
   const text = (v) => (v == null ? '' : String(v));
-  const day = (v) => (v == null || v === '' ? '' : String(v).slice(0, 10));
+  const day = (v) => (v == null || v === '' ? '' : (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10));
   return {
     client_name: text(next.client_name), client_email: text(next.client_email),
     title: text(next.title), line_items: itemsKey(next.line_items),
@@ -90,14 +99,18 @@ function quoteContentChanged(existing, next) {
 
 exports.listQuotes = async (req, res, next) => {
   const { businessId } = req.params;
-  const { status, limit = 20, offset = 0 } = req.query;
+  const { status, limit = 20, offset = 0, search } = req.query;
   try {
     let where = 'WHERE business_id = $1';
     const params = [businessId];
     if (status) { where += ' AND status = $2'; params.push(status); }
+    if (typeof search === 'string' && search.trim()) {
+      params.push(`%${search.trim().slice(0,200)}%`);
+      where += ` AND (title ILIKE $${params.length} OR client_name ILIKE $${params.length} OR client_email ILIKE $${params.length})`;
+    }
     const rows = await pool.query(
-      `SELECT * FROM business_quotes ${where} ORDER BY created_at DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,
-      [...params, parseInt(limit), parseInt(offset)]
+      `SELECT * FROM business_quotes ${where} ORDER BY created_at DESC, id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,
+      [...params, Math.max(1,Math.min(100,parseInt(limit,10)||20)),Math.max(0,parseInt(offset,10)||0)]
     );
     const total = await pool.query(`SELECT COUNT(*), (SELECT currency_code FROM businesses WHERE id=$1) AS currency_code FROM business_quotes ${where}`, params);
     res.json({ quotes: rows.rows.map(serializeQuote), total: parseInt(total.rows[0].count), newQuoteCurrency: PLATFORM_CURRENCY_MINOR_UNITS[total.rows[0].currency_code]===2?total.rows[0].currency_code:null });
@@ -122,7 +135,11 @@ exports.getQuoteByToken = async (req, res, next) => {
   try {
     const row = await pool.query(
       `SELECT q.id, q.client_name, q.title, q.description, q.line_items, q.subtotal_cents,
-              q.tax_rate, q.total_cents, q.status, q.valid_until, q.created_at, q.updated_at, q.standard_terms,
+              q.tax_rate, q.total_cents,
+              CASE WHEN q.status='sent' AND q.valid_until < CURRENT_DATE THEN 'expired' ELSE q.status END AS status,
+              (q.status='sent' AND (q.valid_until IS NULL OR q.valid_until >= CURRENT_DATE)) AS response_eligible,
+              (q.valid_until + 1)::timestamptz AS response_eligibility_expires_at,
+              q.valid_until, q.created_at, q.updated_at, q.standard_terms,
               b.business_name, b.logo_url AS business_logo_url, q.currency_code
          FROM business_quotes q
          LEFT JOIN businesses b ON b.id = q.business_id
@@ -141,6 +158,8 @@ exports.createQuote = async (req, res, next) => {
     return res.status(400).json({ error: 'client_name, title, and line_items are required' });
   }
 
+  const expiry = normalizeValidUntil(valid_until);
+  if (expiry.error) return res.status(400).json({ error:'Invalid quote expiry date', code:'quote_expiry_invalid', fields:{valid_until:'Use YYYY-MM-DD'} });
   const normalizedItems = normalizeLineItems(line_items);
   if (req.body.standard_terms !== undefined && (typeof req.body.standard_terms !== 'string' || req.body.standard_terms.length > 4000)) return res.status(400).json({error:'Invalid quote terms'});
   const taxRate = normalizeTaxRate(tax_rate ?? 0);
@@ -154,7 +173,7 @@ exports.createQuote = async (req, res, next) => {
     const row = await pool.query(
       `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents, valid_until, token,standard_terms,created_by,currency_code)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,public.business_quote_currency_snapshot($1::integer,NULL,$13)) RETURNING *`,
-      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, valid_until, storedToken,req.body.standard_terms??null,req.user?.id||null,req.body.expected_currency_code??null]
+      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, expiry.value, storedToken,req.body.standard_terms??null,req.user?.id||null,req.body.expected_currency_code??null]
     );
     // Shown once (D-2822): the draft link activates on send, which
     // rotates again; list/detail reads never hand the token back.
@@ -167,75 +186,87 @@ exports.updateQuote = async (req, res, next) => {
   const quoteId = req.params.quoteId || req.params.id; // routes use :quoteId
   const { client_name, client_email, title, line_items, tax_rate, valid_until, status } = req.body;
   try {
-    const existingResult = await pool.query(
-      'SELECT * FROM business_quotes WHERE id=$1 AND business_id=$2',
-      [quoteId, businessId]
-    );
-    const existing = existingResult.rows[0];
-    if (!existing) return res.status(404).json({ error: 'Not found' });
-    if (req.body.standard_terms !== undefined && (typeof req.body.standard_terms !== 'string' || req.body.standard_terms.length > 4000)) return res.status(400).json({error:'Invalid quote terms'});
-    if (req.body.standard_terms !== undefined && req.body.standard_terms !== (existing.standard_terms||'') && existing.status !== 'draft') return res.status(409).json({error:'Sent quote terms cannot change',code:'quote_terms_locked'});
+    const expiry = valid_until === undefined ? null : normalizeValidUntil(valid_until);
+    if (expiry?.error) return res.status(400).json({ error:'Invalid quote expiry date', code:'quote_expiry_invalid', fields:{valid_until:'Use YYYY-MM-DD'} });
+    const result = (status, body) => ({ status, body });
+    const outcome = await withTransaction(pool, async client => {
+      const existingResult = await client.query(
+        'SELECT * FROM business_quotes WHERE id=$1 AND business_id=$2 FOR UPDATE',
+        [quoteId, businessId]
+      );
+      const existing = existingResult.rows[0];
+      if (!existing) return result(404, { error: 'Not found' });
+      if (req.body.standard_terms !== undefined && (typeof req.body.standard_terms !== 'string' || req.body.standard_terms.length > 4000)) return result(400, {error:'Invalid quote terms'});
+      if (req.body.standard_terms !== undefined && req.body.standard_terms !== (existing.standard_terms||'') && existing.status !== 'draft') return result(409, {error:'Sent quote terms cannot change',code:'quote_terms_locked'});
 
-    const nextItemsResult = normalizeLineItems(line_items === undefined ? existing.line_items : line_items);
-    const nextTaxRate = normalizeTaxRate(tax_rate === undefined ? existing.tax_rate : tax_rate);
-    if (nextItemsResult.error || nextTaxRate === null) {
-      return res.status(400).json({ error: nextItemsResult.error || 'Tax rate must be between 0 and 100' });
-    }
-    if (status !== undefined && !VALID_STATUSES.has(status)) {
-      return res.status(400).json({ error: 'Invalid quote status' });
-    }
-    // BO-B1 (D-1876, completed by D-2029): quote status moves only through
-    // its dedicated endpoints (send runs the approval gate, the customer
-    // response records who approved or declined, convert mints the
-    // invoice). The update body may echo the current status but must
-    // never flip it, so a direct PUT cannot manufacture an approved,
-    // converted, declined, or expired quote over the threshold.
-    if (status !== undefined && status !== existing.status) {
-      if (status === 'sent') {
-        return res.status(409).json({ error: 'Quotes must be sent through the send endpoint', code: 'quote_send_via_send' });
+      const nextItemsResult = normalizeLineItems(line_items === undefined ? existing.line_items : line_items);
+      const nextTaxRate = normalizeTaxRate(tax_rate === undefined ? existing.tax_rate : tax_rate);
+      if (nextItemsResult.error || nextTaxRate === null) {
+        return result(400, { error: nextItemsResult.error || 'Tax rate must be between 0 and 100' });
       }
-      return res.status(409).json({ error: 'Quote status changes only through its dedicated endpoint', code: 'quote_status_via_dedicated_endpoint' });
-    }
+      if (status !== undefined && !VALID_STATUSES.has(status)) {
+        return result(400, { error: 'Invalid quote status' });
+      }
+      // BO-B1 (D-1876, completed by D-2029): quote status moves only through
+      // its dedicated endpoints (send runs the approval gate, the customer
+      // response records who approved or declined, convert mints the
+      // invoice). The update body may echo the current status but must
+      // never flip it, so a direct PUT cannot manufacture an approved,
+      // converted, declined, or expired quote over the threshold.
+      if (status !== undefined && status !== existing.status) {
+        if (status === 'sent') {
+          return result(409, { error: 'Quotes must be sent through the send endpoint', code: 'quote_send_via_send' });
+        }
+        return result(409, { error: 'Quote status changes only through its dedicated endpoint', code: 'quote_status_via_dedicated_endpoint' });
+      }
 
-    const nextItems = nextItemsResult.items;
-    const { subtotal, tax, total } = calculateTotals(nextItems, nextTaxRate);
-    const nextContent = {
-      client_name: client_name === undefined ? existing.client_name : client_name,
-      client_email: client_email === undefined ? existing.client_email : client_email,
-      title: title === undefined ? existing.title : title,
-      line_items: nextItems, tax_rate: nextTaxRate,
-      valid_until: valid_until === undefined ? existing.valid_until : valid_until,
-      standard_terms: req.body.standard_terms === undefined
-        ? existing.standard_terms : req.body.standard_terms,
-    };
-    const contentChanged = quoteContentChanged(existing, nextContent);
-    // G5R-B1 (D-2154): approval binds the content, not only the total.
-    // Once a quote leaves draft the customer may already have seen it,
-    // so any content change is refused (no supersede path exists; the
-    // honest route is a new quote). This replaces the BO-B1 total-raise
-    // re-gate, which a same-total or lower-total swap walked around.
-    if (contentChanged && existing.status !== 'draft') {
-      return res.status(409).json({
-        error: 'This quote has already been sent, so its content cannot change. Create a new quote instead.',
-        code: 'quote_content_locked',
-      });
-    }
-    // On a draft, any content change clears the approval stamps in the
-    // same write, so a same-total line-item swap after approval must be
-    // approved again before the send gate will pass it.
-    const clearApproval = contentChanged
-      ? ', approved_by=NULL, approved_at=NULL, approved_total_cents=NULL' : '';
-    const row = await pool.query(
-      `UPDATE business_quotes SET client_name=$1, client_email=$2, title=$3, line_items=$4,
-       subtotal_cents=$5, tax_rate=$6, total_cents=$7, valid_until=$8, status=COALESCE($9,status), updated_at=NOW()
-       ,standard_terms=COALESCE($12,standard_terms)${clearApproval} WHERE id=$10 AND business_id=$11${contentChanged?" AND status='draft'":''} RETURNING *`,
-      [nextContent.client_name, nextContent.client_email, nextContent.title,
-        JSON.stringify(nextItems), subtotal, nextTaxRate,
-        total, nextContent.valid_until,
-        status, quoteId, businessId,req.body.standard_terms??null]
-    );
-    if(!row.rows.length)return res.status(409).json({error:'Quote changed before update',code:'quote_content_locked'});
-    res.json(serializeQuote(row.rows[0]));
+      const nextItems = nextItemsResult.items;
+      const { subtotal, tax, total } = calculateTotals(nextItems, nextTaxRate);
+      const nextContent = {
+        client_name: client_name === undefined ? existing.client_name : client_name,
+        client_email: client_email === undefined ? existing.client_email : client_email,
+        title: title === undefined ? existing.title : title,
+        line_items: nextItems, tax_rate: nextTaxRate,
+        valid_until: valid_until === undefined ? existing.valid_until : expiry.value,
+        standard_terms: req.body.standard_terms === undefined
+          ? existing.standard_terms : req.body.standard_terms,
+      };
+      const contentChanged = quoteContentChanged(existing, nextContent);
+      // G5R-B1 (D-2154): approval binds the content, not only the total.
+      // Once a quote leaves draft the customer may already have seen it,
+      // so any content change is refused (no supersede path exists; the
+      // honest route is a new quote). This replaces the BO-B1 total-raise
+      // re-gate, which a same-total or lower-total swap walked around.
+      if (contentChanged && existing.status !== 'draft') {
+        return result(409, {
+          error: 'This quote has already been sent, so its content cannot change. Create a new quote instead.',
+          code: 'quote_content_locked',
+        });
+      }
+      // A true no-op doesn't rewrite an earlier snapshot, update timestamp,
+      // or approval. The lock also serializes changes against publication.
+      if (!contentChanged) return result(200, serializeQuote(existing));
+      if (req.body.expected_updated_at != null && new Date(req.body.expected_updated_at).getTime() !== new Date(existing.updated_at).getTime()) {
+        return result(409, { error:'Quote changed before update', code:'quote_content_locked' });
+      }
+      // On a draft, any content change clears the approval stamps in the
+      // same write, so a same-total line-item swap after approval must be
+      // approved again before the send gate will pass it.
+      const clearApproval = contentChanged
+        ? ', approved_by=NULL, approved_at=NULL, approved_total_cents=NULL' : '';
+      const row = await client.query(
+        `UPDATE business_quotes SET client_name=$1, client_email=$2, title=$3, line_items=$4,
+         subtotal_cents=$5, tax_rate=$6, total_cents=$7, valid_until=$8, status=COALESCE($9,status), updated_at=NOW()
+         ,standard_terms=COALESCE($12,standard_terms)${clearApproval} WHERE id=$10 AND business_id=$11${contentChanged?" AND status='draft'":''} RETURNING *`,
+        [nextContent.client_name, nextContent.client_email, nextContent.title,
+          JSON.stringify(nextItems), subtotal, nextTaxRate,
+          total, nextContent.valid_until,
+          status, quoteId, businessId,req.body.standard_terms??null]
+      );
+      if(!row.rows.length)return result(409, {error:'Quote changed before update',code:'quote_content_locked'});
+      return result(200, serializeQuote(row.rows[0]));
+    }, 'business_quote_update');
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) { next(err); }
 };
 
@@ -306,18 +337,31 @@ exports.respondToQuote = async (req, res, next) => {
       let lockedPolicy=null;
       if(response==='approved'){
         const {rows:[candidate]}=await client.query("SELECT business_id FROM business_quotes WHERE token=ANY($1::text[]) AND status='sent'",[bearerTokenCandidates(token)]);
-        if(!candidate)return null;
-        lockedPolicy=await quotePolicy.lockQuotePolicy(client,candidate.business_id);
+        if(candidate) lockedPolicy=await quotePolicy.lockQuotePolicy(client,candidate.business_id);
       }
       const { rows: [quote] } = await client.query(
-        `SELECT * FROM business_quotes
-          WHERE token = ANY($1::text[])
-            AND status = 'sent'
-            AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
+        `SELECT *, (valid_until IS NULL OR valid_until >= CURRENT_DATE) AS not_expired FROM business_quotes
+          WHERE token = ANY($1::text[]) AND status <> 'draft'
           FOR UPDATE`,
         [bearerTokenCandidates(token)]
       );
       if (!quote) return null;
+      if (quote.status === 'expired' || (quote.status === 'sent' && quote.not_expired === false)) return { expired:true };
+      if (quote.status !== 'sent') {
+        const recorded = quote.status === response || (response === 'approved' && quote.status === 'converted');
+        if (recorded && quote.responded_at && quote.response_by_name === responderName && !quote.declined_internally) {
+          return { replay:true, quote: {
+            id:quote.id, client_name:quote.client_name, title:quote.title, description:quote.description, line_items:quote.line_items,
+            subtotal_cents:quote.subtotal_cents,tax_rate:quote.tax_rate,total_cents:quote.total_cents,status:quote.status,
+            valid_until:quote.valid_until,created_at:quote.created_at,updated_at:quote.updated_at,standard_terms:quote.standard_terms,
+            response_by_name:quote.response_by_name,responded_at:quote.responded_at,currency_code:quote.currency_code,
+          }};
+        }
+        return null;
+      }
+      // If a concurrent state change turned an initially non-sent quote
+      // into a sent quote, retry to take the policy lock in canonical order.
+      if(response==='approved' && !lockedPolicy) return { retry:true };
       if(response==='approved') await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy:lockedPolicy});
       const ip = responseIp(req);
       const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex') : null;
@@ -351,15 +395,20 @@ exports.respondToQuote = async (req, res, next) => {
     }, 'business_quote_respond');
     if (outcome?.currencyUnverified) return res.status(409).json({error:'Quote currency requires reconciliation',code:'quote_currency_unverified'});
     if (!outcome) return res.status(404).json({ error: 'Quote not found or already responded' });
+    if (outcome.expired) return res.status(409).json({ error:'Quote has expired', code:'quote_expired' });
+    if (outcome.retry) return res.status(409).json({error:'Quote changed; reload before responding',code:'quote_changed'});
+    if (outcome.replay) return res.json(outcome.quote);
     // Best-effort, after commit: tell the business owner who answered.
     // A notification failure never fails the response itself.
-    const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id = $1', [outcome.business_id]);
-    const { notify } = require('../services/businessOwner/common');
-    notify(biz?.user_id, outcome.status === 'approved' ? 'business_quote_accepted' : 'business_quote_declined', {
+    try {
+      const { rows: [biz] } = await pool.query('SELECT user_id FROM businesses WHERE id = $1', [outcome.business_id]);
+      const { notify } = require('../services/businessOwner/common');
+      await notify(biz?.user_id, outcome.status === 'approved' ? 'business_quote_accepted' : 'business_quote_declined', {
       quote_id: outcome.id, business_id: outcome.business_id,
       quoteTitle: outcome.title, responderName,
       params: { quoteTitle: outcome.title || '', responderName },
-    }, `business-quote-responded:${outcome.id}:${outcome.status}`, `/business/${outcome.business_id}/workspace/quotes`);
+      }, `business-quote-responded:${outcome.id}:${outcome.status}`, `/business/${outcome.business_id}/workspace/quotes`);
+    } catch (err) { logger.warn('Business quote response owner notification lookup failed', { quoteId:outcome.id }); }
     res.json(outcome);
   } catch (err) { next(err); }
 };
@@ -368,7 +417,7 @@ exports.deleteQuote = async (req, res, next) => {
   const { businessId } = req.params;
   const quoteId = req.params.quoteId || req.params.id; // routes use :quoteId
   try {
-    const { rowCount } = await pool.query('DELETE FROM business_quotes WHERE id=$1 AND business_id=$2', [quoteId, businessId]);
+    const { rowCount } = await pool.query("DELETE FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft'", [quoteId, businessId]);
     if (!rowCount) return res.status(404).json({ error: 'Not found' });
     res.json({ success: true });
   } catch (err) { next(err); }
@@ -390,6 +439,13 @@ exports.convertToInvoice = async (req, res, next) => {
       return res.status(404).json({ error: 'Quote not found' });
     }
     const quote = quoteRow.rows[0];
+    if (quote.status === 'converted' && quote.invoice_id) {
+      const existing = await client.query('SELECT * FROM business_invoices WHERE id=$1 AND business_id=$2',[quote.invoice_id,businessId]);
+      if (existing.rows[0]) {
+        await client.query('COMMIT');
+        return res.json(serializeInvoice(existing.rows[0]));
+      }
+    }
     if (!quote.currency_code) {
       await client.query('ROLLBACK');
       return res.status(409).json({error:'Quote currency requires reconciliation',code:'quote_currency_unverified'});

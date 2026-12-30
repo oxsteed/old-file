@@ -65,8 +65,11 @@ function dueRow(over = {}) {
 
 async function runOnce(row) {
   mockQuery
-    .mockResolvedValueOnce({ rows: [row] })
-    .mockResolvedValue({ rows: [], rowCount: 0 });
+    .mockImplementation(async sql => {
+      if (sql.includes('SELECT cn.id')) return { rows: [row] };
+      if (sql.includes('RETURNING id')) return { rows: [{ id: 42 }] };
+      return { rows: [], rowCount: 0 };
+    });
   await controller.processReminderNotifications();
   const statusCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('SET status'));
   return statusCall ? statusCall[1][0] : null;
@@ -120,4 +123,42 @@ describe('item 14: calendar in-app persists a notifications row', () => {
     const status = await runOnce(dueRow());
     expect(status).toBe('failed');
   });
+});
+
+test('stale selected reminder is not dispatched if the locked current row is absent', async () => {
+  mockQuery.mockResolvedValueOnce({ rows: [dueRow()] }).mockResolvedValue({ rows: [] });
+  await controller.processReminderNotifications();
+  expect(sendNotification).not.toHaveBeenCalled();
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('SET attempts = attempts + 1'))).toBe(false);
+});
+
+test('quiet hours defer without consuming an attempt', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2030-01-01T12:00:00Z'));
+  try {
+    await runOnce(dueRow({ quiet_hours_enabled: true, quiet_hours_start: '00:00', quiet_hours_end: '23:59' }));
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes("interval '5 minutes'"))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('SET attempts = attempts + 1'))).toBe(false);
+    expect(sendNotification).not.toHaveBeenCalled();
+  } finally { jest.useRealTimers(); }
+});
+
+test('partial delivery is retried independently without a second in-app notification', async () => {
+  const email = require('../services/emailService');
+  email.send = jest.fn().mockRejectedValueOnce(new Error('test failure')).mockResolvedValue({ id: 'sent' });
+  const first = dueRow({ reminder_24h_channels: ['in_app', 'email'] });
+  expect(await runOnce(first)).toBe('failed');
+  expect(mockQuery.mock.calls.find(([sql]) => sql.includes('SET status'))[1][3]).toEqual(['in_app']);
+  resetMocks();
+  expect(await runOnce({ ...first, delivered_channels: ['in_app'] })).toBe('sent');
+  expect(sendNotification).toHaveBeenCalledTimes(1);
+  expect(email.send).toHaveBeenCalledTimes(2);
+});
+
+test('CA04/CA09 cancellation events remain eligible while obsolete countdowns are excluded', async () => {
+  const status = await runOnce(dueRow({notification_type:'appointment_cancelled'}));
+  expect(status).toBe('sent');
+  expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({type:'appointment_cancelled'}));
+  const query = mockQuery.mock.calls[0][0];
+  expect(query).toContain("cn.notification_type = 'appointment_cancelled' AND a.status = 'cancelled'");
+  expect(query).toContain('a.scheduled_start_time > clock_timestamp()');
 });

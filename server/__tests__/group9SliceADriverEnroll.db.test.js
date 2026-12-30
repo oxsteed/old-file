@@ -606,7 +606,7 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     expect(String(profile.res.payload.profile.active_vehicle_id)).toBe(String(vehicleId));
   });
 
-  test('453b (G9-A12): document PATCH fixes an expiry and keeps the reminder stamps', async () => {
+  test('453b (G9-A12): document PATCH changes an expiry and resets reminder stamps', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const created = await call(localDelivery.createDriverDocument, {
       user: helperUser(driverId),
@@ -615,6 +615,12 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     const docId = created.res.payload.document.id;
     // The 30-day reminder already went out for this document.
     await pool.query('UPDATE driver_documents SET reminder_30_sent_at = NOW() WHERE id = $1', [docId]);
+    const titleOnly = await call(localDelivery.updateDriverDocument, {
+      user: helperUser(driverId), params: { documentId: String(docId) },
+      body: { title: 'Licence (renamed)' },
+    });
+    expect(titleOnly.next).not.toHaveBeenCalled();
+    expect(titleOnly.res.payload.document.reminder_30_sent_at).not.toBeNull();
     const newExpiry = new Date(Date.now() + 400 * 86400000).toISOString();
     const edited = await call(localDelivery.updateDriverDocument, {
       user: helperUser(driverId), params: { documentId: String(docId) },
@@ -624,7 +630,7 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     expect(new Date(edited.res.payload.document.expires_at).getTime())
       .toBe(new Date(newExpiry).getTime());
     const { rows: [stored] } = await pool.query('SELECT reminder_30_sent_at FROM driver_documents WHERE id = $1', [docId]);
-    expect(stored.reminder_30_sent_at).not.toBeNull();
+    expect(stored.reminder_30_sent_at).toBeNull();
   });
 
   test('451d (G9-A8): approval notifies the driver once, with a non-empty localized title', async () => {

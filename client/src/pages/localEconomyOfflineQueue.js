@@ -62,14 +62,18 @@ export function loadOfflineQueue(userId, storage) {
 }
 
 export function saveOfflineQueue(userId, queue, storage) {
-  if (!userId) return;
+  if (!userId) return false;
   const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
-  if (!store) return;
+  if (!store) return false;
   try {
     if (!queue.length) store.removeItem(storageKey(userId));
     else store.setItem(storageKey(userId), JSON.stringify(queue));
+    return true;
   } catch {
-    // Storage full/blocked: the in-memory queue still shows as waiting;
-    // nothing is claimed saved that was not.
+    return false;
   }
+}
+
+export function offlineBatch(queue) {
+  return queue.filter(entry => entry.state === 'waiting').slice(0, 20);
 }

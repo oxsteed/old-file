@@ -95,6 +95,22 @@ class SecureStore(context: Context, private val prefsName: String, private val a
             .apply()
     }
 
+    // Persist cart acknowledgement and removal of its money attempt in one
+    // SharedPreferences transaction so a crash cannot apply only one half.
+    fun putBatch(values: Map<String, String?>) {
+        val editor = prefs.edit()
+        for ((key, value) in values) {
+            if (value == null) {
+                editor.remove("${key}_iv").remove("${key}_ct")
+            } else {
+                val (iv, ciphertext) = TokenCrypto.encrypt(secretKey(), value)
+                editor.putString("${key}_iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+                    .putString("${key}_ct", Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+            }
+        }
+        check(editor.commit()) { "Unable to persist checkout reconciliation" }
+    }
+
     fun get(key: String): String? {
         val iv = prefs.getString("${key}_iv", null) ?: return null
         val ct = prefs.getString("${key}_ct", null) ?: return null
@@ -135,17 +151,17 @@ class SecureStore(context: Context, private val prefsName: String, private val a
 class PendingMessageStore(context: Context) {
     private val store = SecureStore(context, PREFS, ALIAS)
 
-    fun load(userId: Long): List<PendingMessage> =
+    fun load(userId: String): List<PendingMessage> =
         PendingQueue.deserialize(store.get(key(userId)))
 
-    fun save(userId: Long, queue: List<PendingMessage>) {
+    fun save(userId: String, queue: List<PendingMessage>) {
         if (queue.isEmpty()) store.remove(key(userId))
         else store.put(key(userId), PendingQueue.serialize(queue))
     }
 
-    fun clear(userId: Long) = store.remove(key(userId))
+    fun clear(userId: String) = store.remove(key(userId))
 
-    private fun key(userId: Long) = "pending_$userId"
+    private fun key(userId: String) = "pending_$userId"
 
     private companion object {
         const val PREFS = "oxsteed_pending_messages"

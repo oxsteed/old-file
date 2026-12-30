@@ -59603,6 +59603,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Pilih waktu yang tidak ambigu dalam zona waktu restoran.",
     "eyebrow": "Rencanakan kunjungan Anda",
     "steps": "Langkah-langkah permintaan reservasi",
     "visit": "Kunjungan Anda",

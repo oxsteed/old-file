@@ -5554,6 +5554,7 @@ export default function LearnModePage() {
   const [pastCohorts, setPastCohorts] = useState([]);
   const [cohortLoading, setCohortLoading] = useState(false);
   const [cohortError, setCohortError] = useState('');
+  const cohortRequest = useRef(0);
   const [cohortDetailId, setCohortDetailId] = useState('');
   const [cohortDetail, setCohortDetail] = useState(null);
   const [cohortDetailLoading, setCohortDetailLoading] = useState(false);
@@ -5582,6 +5583,9 @@ export default function LearnModePage() {
   useEffect(() => { loadCohorts(); }, [loadCohorts]);
 
   const loadCohortDetail = useCallback(async (cohortId) => {
+    const seq = ++cohortRequest.current;
+    setCohortDetail(null);
+    setCohortError('');
     setCohortDetailLoading(true);
     try {
       const [sessionsRes, announcementsRes, attendanceRes, rosterRes] = await Promise.all([
@@ -5590,6 +5594,7 @@ export default function LearnModePage() {
         api.get(`/learn/learner/cohorts/${cohortId}/attendance/mine`),
         api.get(`/learn/learner/cohorts/${cohortId}/roster/mine`),
       ]);
+      if (seq !== cohortRequest.current) return;
       setCohortDetail({
         id: cohortId,
         sessions: sessionsRes.data?.sessions || [],
@@ -5599,17 +5604,20 @@ export default function LearnModePage() {
       });
       setCohortError('');
     } catch {
+      if (seq !== cohortRequest.current) return;
       setCohortError(t('learn.runCohorts.loadError'));
       // Stale detail for this same cohort stays; another cohort's
       // detail never renders under this one.
       setCohortDetail((prev) => (prev?.id === cohortId ? prev : null));
     } finally {
-      setCohortDetailLoading(false);
+      if (seq === cohortRequest.current) setCohortDetailLoading(false);
     }
   }, [t]);
 
   const handleCohortDetail = useCallback((cohortId) => {
     if (cohortDetailId === cohortId) {
+      ++cohortRequest.current;
+      setCohortDetailLoading(false);
       setCohortDetailId('');
       setCohortDetail(null);
       return;
@@ -5637,6 +5645,8 @@ export default function LearnModePage() {
     try {
       await api.post(`/learn/learner/cohorts/${cohortId}/withdraw`);
       if (cohortDetailId === cohortId) {
+        ++cohortRequest.current;
+        setCohortDetailLoading(false);
         setCohortDetailId('');
         setCohortDetail(null);
       }
@@ -5655,7 +5665,7 @@ export default function LearnModePage() {
   const renderCohortDetailPanel = () => (
         <div className="lrn-learn-block">
           {cohortDetailLoading && <p className="lrn-program-intro">{t('common.loading')}</p>}
-          {cohortDetail && (
+          {cohortDetail?.id === cohortDetailId && (
             <>
               {/* 843: Group schedule */}
               <p className="lrn-learn-subhead">{t('learn.runCohorts.sessionsTitle')}</p>

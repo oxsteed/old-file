@@ -1066,6 +1066,10 @@ function restaurantListResponse(rows, limit, offset) {
   };
 }
 
+function isPresentCoordinate(value) {
+  return ['number', 'string'].includes(typeof value) && String(value).trim() !== '' && Number.isFinite(Number(value));
+}
+
 function normalizeDeliveryAddress(value) {
   if (!value || typeof value !== 'object') return null;
   const line1 = normalizeString(value.line1 || value.line_1 || value.street, 255);
@@ -1078,8 +1082,8 @@ function normalizeDeliveryAddress(value) {
     zip: normalizeString(value.postalCode || value.postal_code || value.zip, 40),
     country: normalizeCountry(value.country),
     instructions: normalizeString(value.instructions || value.notes, 500),
-    lat: Number.isFinite(Number(value.lat ?? value.latitude)) ? Number(value.lat ?? value.latitude) : null,
-    lng: Number.isFinite(Number(value.lng ?? value.longitude)) ? Number(value.lng ?? value.longitude) : null,
+    lat: isPresentCoordinate(value.lat ?? value.latitude) ? Number(value.lat ?? value.latitude) : null,
+    lng: isPresentCoordinate(value.lng ?? value.longitude) ? Number(value.lng ?? value.longitude) : null,
   };
 }
 
@@ -2964,7 +2968,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
     const { rows: restaurants } = await pool.query(
       `SELECT fr.*, ${storeMenu.locationSql('$2')}, ${onlineChannelPausesSql('fr')},
               (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ls.id, 'name', ls.name,
-                'address_city', ls.address_city, 'status', ls.status) ORDER BY ls.is_primary DESC, ls.id), '[]'::jsonb)
+                'address_city', ls.address_city, 'status', ls.status, 'timezone', ls.timezone) ORDER BY ls.is_primary DESC, ls.id), '[]'::jsonb)
                 FROM restaurant_locations ls WHERE ls.restaurant_id=fr.id) AS public_locations,
               -- Single Connect source of truth: restaurant_connect_accounts
               -- (P0 fix). The public profile's card-payments signal must match
@@ -3560,7 +3564,7 @@ exports.quoteOrder = async (req, res, next) => {
       const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
       if (deliveryRadiusMeters) {
         if (![restaurant.latitude, restaurant.longitude, deliveryAddress.lat, deliveryAddress.lng]
-          .every((coordinate) => Number.isFinite(Number(coordinate)))) {
+          .every(isPresentCoordinate)) {
           throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
         }
         const deliveryDistanceMeters = distanceMeters(
@@ -4410,7 +4414,7 @@ exports.createOrder = async (req, res, next) => {
         const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
         if (deliveryRadiusMeters) {
           if (![restaurant.latitude, restaurant.longitude, deliveryAddress.lat, deliveryAddress.lng]
-            .every((coordinate) => Number.isFinite(Number(coordinate)))) {
+            .every(isPresentCoordinate)) {
             throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
           }
           const deliveryDistanceMeters = distanceMeters(
@@ -9170,6 +9174,13 @@ exports.listMyOrders = async (req, res, next) => {
   try {
     const limit = Math.min(parsePositiveInt(req.query.limit, 30) || 30, 100);
     const offset = Math.max(parsePositiveInt(req.query.offset, 0) || 0, 0);
+    const stable = req.query.pagination === 'stable' || req.query.cursor != null;
+    const historyPagination = require('../utils/historyPagination');
+    const scope = historyPagination.scopeFor('orders', String(req.user.id), req.query.status === 'completed' || req.query.status === 'cancelled' || req.query.status === 'active' ? req.query.status : null);
+    if (stable && offset !== 0) throw new AppError('Stable history does not use offsets', 400, 'invalid_history_cursor');
+    const cursor = stable ? historyPagination.decodeCursor(req.query.cursor, scope, 'orders') : null;
+    const immutableAt = "COALESCE(fo.created_at,'-infinity'::timestamptz)";
+    const cursorFilter = cursor ? ` AND (${immutableAt},fo.id) < ($4::timestamptz,$5::bigint)` : '';
     // Status filter values are allowlisted, so the fragment is literal SQL.
     const statusFilter = req.query.status === 'completed'
       ? ` AND fo.status IN ('completed', 'delivered', 'picked_up')`
@@ -9182,6 +9193,7 @@ exports.listMyOrders = async (req, res, next) => {
       `SELECT fo.*, fr.display_name AS restaurant_name, fr.logo_url AS restaurant_logo_url,
               EXISTS (SELECT 1 FROM food_reviews rv WHERE rv.order_id = fo.id) AS has_review,
               COUNT(*) OVER()::int AS total_count,
+              ${stable ? `${immutableAt}::text AS _cursor_at,` : ''}
               COALESCE(json_agg(json_build_object(
                 'id', foi.id,
                 'menuItemId', foi.menu_item_id,
@@ -9203,16 +9215,16 @@ exports.listMyOrders = async (req, res, next) => {
          FROM food_orders fo
          JOIN food_restaurants fr ON fr.id = fo.restaurant_id
          LEFT JOIN food_order_items foi ON foi.order_id = fo.id
-        WHERE fo.customer_id = $1${statusFilter}
+        WHERE fo.customer_id = $1${statusFilter}${cursorFilter}
         GROUP BY fo.id, fr.display_name, fr.logo_url
-        ORDER BY fo.created_at DESC
+        ORDER BY ${stable ? immutableAt : 'fo.created_at'} DESC, fo.id DESC
         LIMIT $2 OFFSET $3`,
-      [req.user.id, limit, offset]
+      [req.user.id, limit, offset, ...(cursor ? [cursor.at,cursor.id] : [])]
     );
     const total = Number(rows[0]?.total_count || 0);
     const orders = [];
     for (const row of rows) {
-      const { total_count: _totalCount, ...orderRow } = row;
+      const { total_count: _totalCount, _cursor_at, ...orderRow } = row;
       orders.push(await syncFoodOrderPaymentStatus(orderRow));
     }
     // Page-independent stats: the history page's totals must not count only
@@ -9226,11 +9238,16 @@ exports.listMyOrders = async (req, res, next) => {
          FROM food_orders WHERE customer_id = $1`,
       [req.user.id]
     );
+    const last = rows.at(-1);
+    const nextCursor = stable && total > limit && last ? historyPagination.encodeCursor({
+      kind:'orders', scope, at:last._cursor_at, id:String(last.id),
+    }) : null;
     res.json({
       orders,
       total,
       limit,
       offset,
+      ...(stable ? {nextCursor} : {}),
       stats: {
         total: Number(stats?.total || 0),
         completed: Number(stats?.completed || 0),

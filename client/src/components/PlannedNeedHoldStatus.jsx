@@ -10,10 +10,9 @@ export default function PlannedNeedHoldStatus({ need, onUpdate }) {
 
   // Countdown timer
   useEffect(() => {
-    if (need.preferred_helper_status !== 'pending' || !need.helper_notified_at) return;
+    if (!['pending','accepted'].includes(need.preferred_helper_status) || !need.preferred_hold_until) {setHoursLeft(null);return;}
     const calc = () => {
-      const notified = new Date(need.helper_notified_at);
-      const expires = new Date(notified.getTime() + 72 * 60 * 60 * 1000);
+      const expires = new Date(need.preferred_hold_until);
       const h = Math.max(0, (expires - new Date()) / (1000 * 60 * 60));
       setHoursLeft(Math.round(h * 10) / 10);
     };
@@ -38,7 +37,7 @@ export default function PlannedNeedHoldStatus({ need, onUpdate }) {
   return (
     <div style={{ marginTop: '8px' }}>
       {/* Hold countdown */}
-      {need.preferred_helper_status === 'pending' && hoursLeft !== null && (
+      {['pending','accepted'].includes(need.preferred_helper_status) && hoursLeft !== null && hoursLeft > 0 && (
         <div style={{
           display: 'flex', alignItems: 'center', gap: '8px',
           padding: '8px 12px', background: '#fefce8',
@@ -46,7 +45,7 @@ export default function PlannedNeedHoldStatus({ need, onUpdate }) {
           fontSize: '13px', marginBottom: '8px',
         }}>
           <span>
-            {t('preferredHelper.holdWaiting', {
+            {need.preferred_helper_status==='accepted' ? t('preferredHelper.customerAvailabilityConfirmed') : t('preferredHelper.holdWaiting', {
               name: need.preferred_helper_display_name || need.preferred_helper_first_name || 'helper',
               hours: Math.round(hoursLeft),
             })}

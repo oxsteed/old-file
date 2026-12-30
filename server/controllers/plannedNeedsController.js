@@ -115,6 +115,9 @@ exports.listPlannedNeeds = async (req, res, next) => {
           )
           ELSE 0
         END AS sinking_fund_per_day,
+        CASE WHEN published_job.held_for_helper_id=pn.preferred_helper_id
+          AND published_job.hold_expires_at>CURRENT_TIMESTAMP
+          AND published_job.status='published' THEN published_job.hold_expires_at END AS preferred_hold_until,
         ph.first_name AS preferred_helper_first_name,
         ph.last_name  AS preferred_helper_last_name,
         ph.display_name_preference AS preferred_helper_display_name_preference,
@@ -122,6 +125,7 @@ exports.listPlannedNeeds = async (req, res, next) => {
         COALESCE(uv.nickname, uv.make_name || ' ' || uv.model_name) AS vehicle_name,
         ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameSelect:'COALESCE(uh.nickname, uh.address) AS home_name'}
       FROM planned_needs pn
+      LEFT JOIN jobs published_job ON published_job.id=pn.published_job_id
       LEFT JOIN users ph ON ph.id = pn.preferred_helper_id
       LEFT JOIN businesses pb ON pb.user_id = ph.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
       LEFT JOIN user_vehicles uv ON uv.id = pn.vehicle_id AND uv.user_id = pn.user_id
@@ -268,85 +272,91 @@ exports.updatePlannedNeed = async (req, res, next) => {
       is_paused,
     } = req.body;
 
-    // Verify ownership and editability
-    const { rows: existing } = await db.query(
-      'SELECT * FROM planned_needs WHERE id = $1 AND user_id = $2',
-      [id, userId]
-    );
-    if (!existing.length) throw new AppError('Planned need not found.', 404, 'not_found');
+    // Serialize edits with scheduler publication and concurrent edits.
+    const result = await withTransaction(db, async client => {
+      // Verify ownership and editability
+      const { rows: existing } = await client.query(
+        'SELECT * FROM planned_needs WHERE id = $1 AND user_id = $2 FOR UPDATE',
+        [id, userId]
+      );
+      if (!existing.length) throw new AppError('Planned need not found.', 404, 'not_found');
 
-    const need = existing[0];
-    if (['published', 'completed', 'cancelled'].includes(need.status)) {
-      throw new AppError(`Cannot edit a ${need.status} planned need.`, 400, 'invalid_state');
-    }
-    if (category && !VALID_CATEGORIES.includes(category)) {
-      throw new AppError('Invalid category.', 400, 'validation_failed', { category: 'Invalid' });
-    }
-    if (recurrence_type && !VALID_RECURRENCE.includes(recurrence_type)) {
-      throw new AppError('Invalid recurrence_type.', 400, 'validation_failed', { recurrence_type: 'Invalid' });
-    }
-    if (title !== undefined && String(title).length > MAX_TITLE_LEN) {
-      throw new AppError(`Title must be ${MAX_TITLE_LEN} characters or fewer.`, 400, 'validation_failed', { title: 'Too long' });
-    }
-    if (description !== undefined && description !== null && String(description).length > MAX_DESCRIPTION_LEN) {
-      throw new AppError(`Description must be ${MAX_DESCRIPTION_LEN} characters or fewer.`, 400, 'validation_failed', { description: 'Too long' });
-    }
-    if (notes !== undefined && notes !== null && String(notes).length > MAX_NOTES_LEN) {
-      throw new AppError(`Notes must be ${MAX_NOTES_LEN} characters or fewer.`, 400, 'validation_failed', { notes: 'Too long' });
-    }
-    const effectiveRecurrence = recurrence_type || need.recurrence_type;
-    const effectiveInterval   = recurrence_interval_days !== undefined ? recurrence_interval_days : need.recurrence_interval_days;
-    if (effectiveRecurrence !== 'none' && !effectiveInterval) {
-      throw new AppError('recurrence_interval_days is required when recurrence is enabled.', 400, 'validation_failed', { recurrence_interval_days: 'Required' });
-    }
+      const need = existing[0];
+      if (need.published_job_id || ['published', 'completed', 'cancelled'].includes(need.status)) {
+        throw new AppError(`Cannot edit a ${need.status} planned need.`, 400, 'invalid_state');
+      }
+      if (category && !VALID_CATEGORIES.includes(category)) {
+        throw new AppError('Invalid category.', 400, 'validation_failed', { category: 'Invalid' });
+      }
+      if (recurrence_type && !VALID_RECURRENCE.includes(recurrence_type)) {
+        throw new AppError('Invalid recurrence_type.', 400, 'validation_failed', { recurrence_type: 'Invalid' });
+      }
+      if (title !== undefined && String(title).length > MAX_TITLE_LEN) {
+        throw new AppError(`Title must be ${MAX_TITLE_LEN} characters or fewer.`, 400, 'validation_failed', { title: 'Too long' });
+      }
+      if (description !== undefined && description !== null && String(description).length > MAX_DESCRIPTION_LEN) {
+        throw new AppError(`Description must be ${MAX_DESCRIPTION_LEN} characters or fewer.`, 400, 'validation_failed', { description: 'Too long' });
+      }
+      if (notes !== undefined && notes !== null && String(notes).length > MAX_NOTES_LEN) {
+        throw new AppError(`Notes must be ${MAX_NOTES_LEN} characters or fewer.`, 400, 'validation_failed', { notes: 'Too long' });
+      }
+      const effectiveRecurrence = recurrence_type || need.recurrence_type;
+      const effectiveInterval   = recurrence_interval_days !== undefined ? recurrence_interval_days : need.recurrence_interval_days;
+      if (effectiveRecurrence !== 'none' && !effectiveInterval) {
+        throw new AppError('recurrence_interval_days is required when recurrence is enabled.', 400, 'validation_failed', { recurrence_interval_days: 'Required' });
+      }
 
-    // Re-derive status if cost or lead_time changed
-    const newDueDate    = due_date    || need.due_date;
-    const newCost       = estimated_cost !== undefined ? estimated_cost : need.estimated_cost;
-    const newLeadTime   = lead_time_days !== undefined ? lead_time_days : need.lead_time_days;
-    const newPaused = 'is_paused' in req.body ? Boolean(is_paused) : Boolean(need.is_paused);
-    const newStatus = newPaused
-      ? need.status
-      : deriveInitialStatus(newCost, newDueDate, parseInt(newLeadTime));
+      // Re-derive status if cost or lead_time changed
+      const newDueDate    = due_date    || need.due_date;
+      const newCost       = estimated_cost !== undefined ? estimated_cost : need.estimated_cost;
+      const newLeadTime   = lead_time_days !== undefined ? lead_time_days : need.lead_time_days;
+      const newPaused = 'is_paused' in req.body ? Boolean(is_paused) : Boolean(need.is_paused);
+      const newStatus = newPaused
+        ? need.status
+        : deriveInitialStatus(newCost, newDueDate, parseInt(newLeadTime));
 
-    // vehicle_id and home_id use explicit assignment (not COALESCE) so callers can pass
-    // null/0 to *clear* an existing link. Fields absent from req.body fall back to the
-    // current DB value so partial patches still work.
-    const hasVehicle = 'vehicle_id' in req.body;
-    const hasHome    = 'home_id'    in req.body;
-    const { error, vehicleId, homeId } = await ownedLifeReferences(db, userId,
-      hasVehicle ? vehicle_id : null, hasHome ? home_id : null);
-    if (error) throw new AppError('The selected vehicle or home does not belong to this account.', 400, error);
-    const newVehicleId = hasVehicle ? vehicleId : need.vehicle_id;
-    const newHomeId    = hasHome ? homeId : need.home_id;
+      // vehicle_id and home_id use explicit assignment (not COALESCE) so callers can pass
+      // null/0 to *clear* an existing link. Fields absent from req.body fall back to the
+      // current DB value so partial patches still work.
+      const hasVehicle = 'vehicle_id' in req.body;
+      const hasHome    = 'home_id'    in req.body;
+      const { error, vehicleId, homeId } = await ownedLifeReferences(client, userId,
+        hasVehicle ? vehicle_id : null, hasHome ? home_id : null);
+      if (error) throw new AppError('The selected vehicle or home does not belong to this account.', 400, error);
+      const newVehicleId = hasVehicle ? vehicleId : need.vehicle_id;
+      const newHomeId    = hasHome ? homeId : need.home_id;
 
-    const { rows } = await db.query(`
-      UPDATE planned_needs
-      SET title                    = COALESCE($3,  title),
-          description              = COALESCE($4,  description),
-          category                 = COALESCE($5,  category),
-          status                   = $6,
-          due_date                 = COALESCE($7,  due_date),
-          estimated_cost           = COALESCE($8,  estimated_cost),
-          lead_time_days           = COALESCE($9,  lead_time_days),
-          recurrence_type          = COALESCE($10, recurrence_type),
-          recurrence_interval_days = COALESCE($11, recurrence_interval_days),
-          preferred_helper_id      = COALESCE($12, preferred_helper_id),
-          notes                    = COALESCE($13, notes),
-          vehicle_id               = $14,
-          home_id                  = $15,
-          is_paused                = $16,
-          updated_at               = NOW()
-      WHERE id = $1 AND user_id = $2
-      RETURNING *
-    `, [
-      id, userId, title, description, category, newStatus, due_date,
-      estimated_cost, lead_time_days, recurrence_type,
-      recurrence_interval_days, preferred_helper_id, notes,
-      newVehicleId, newHomeId, newPaused,
-    ]);
+      const { rows } = await client.query(`
+        UPDATE planned_needs
+        SET title                    = COALESCE($3,  title),
+            description              = COALESCE($4,  description),
+            category                 = COALESCE($5,  category),
+            status                   = $6,
+            due_date                 = COALESCE($7,  due_date),
+            estimated_cost           = COALESCE($8,  estimated_cost),
+            lead_time_days           = COALESCE($9,  lead_time_days),
+            recurrence_type          = COALESCE($10, recurrence_type),
+            recurrence_interval_days = COALESCE($11, recurrence_interval_days),
+            preferred_helper_id      = $12,
+            preferred_helper_status  = CASE WHEN preferred_helper_id IS DISTINCT FROM $12::uuid THEN NULL ELSE preferred_helper_status END,
+            helper_notified_at       = CASE WHEN preferred_helper_id IS DISTINCT FROM $12::uuid THEN NULL ELSE helper_notified_at END,
+            notes                    = COALESCE($13, notes),
+            vehicle_id               = $14,
+            home_id                  = $15,
+            is_paused                = $16,
+            updated_at               = NOW()
+        WHERE id = $1 AND user_id = $2
+        RETURNING *
+      `, [
+        id, userId, title, description, category, newStatus, due_date,
+        estimated_cost, lead_time_days, recurrence_type,
+        recurrence_interval_days, 'preferred_helper_id' in req.body ? preferred_helper_id || null : need.preferred_helper_id, notes,
+        newVehicleId, newHomeId, newPaused,
+      ]);
 
-    res.json(rows[0]);
+      return rows[0];
+    }, 'planned_need_update');
+    res.json(result);
   } catch (err) {
     if (err instanceof AppError) return next(err);
     logger.error('updatePlannedNeed error', { needId: req.params?.id, userId: req.user?.id, error: err.message });
@@ -842,99 +852,66 @@ exports.getProjection = async (req, res) => {
 // ═══════════════════════════════════════════════════════════════════════════
 // TASK 2: HELPER ACCEPT preferred-helper request
 // ═══════════════════════════════════════════════════════════════════════════
-exports.helperAccept = async (req, res) => {
-  try {
-    const helperId = req.user.id;
-    const { id } = req.params; // planned_need id
-
-    const { rows: needs } = await db.query(
-      'SELECT * FROM planned_needs WHERE id = $1 AND preferred_helper_id = $2',
-      [id, helperId]
-    );
-    if (!needs.length) return res.status(404).json({ error: 'Planned need not found or you are not the preferred helper.' });
-    const need = needs[0];
-
-    if (need.preferred_helper_status !== 'pending') {
-      return res.status(400).json({ error: `Cannot accept: status is already '${need.preferred_helper_status}'.` });
-    }
-
-    // Update planned_need
-    await db.query(`
-      UPDATE planned_needs
-      SET preferred_helper_status = 'accepted', updated_at = NOW()
-      WHERE id = $1
-    `, [id]);
-
-    // Notify customer
-    const { sendNotification } = require('../services/notificationService');
-    await sendNotification({
-      userId: need.user_id,
-      type: 'preferred_helper_accepted',
-      title: 'Your preferred helper accepted!',
-      body: `Your preferred helper accepted the job for "${need.title}".`,
-      data: { planned_need_id: need.id, job_id: need.published_job_id },
-      action_url: need.published_job_id ? `/jobs/${need.published_job_id}` : '/dashboard', // Dec 2 B2 (D-1107): was '/planned-needs' (launch-bounced to /dashboard); the job link is primary, dashboard is the fallback
-    });
-
-    res.json({ message: 'Accepted successfully.', planned_need_id: need.id });
-  } catch (err) {
-    logger.error('helperAccept error', { message: err.message });
-    res.status(500).json({ error: 'Failed to accept.' });
-  }
-};
-
-// ═══════════════════════════════════════════════════════════════════════════
-// TASK 2: HELPER DECLINE preferred-helper request
-// ═══════════════════════════════════════════════════════════════════════════
-exports.helperDecline = async (req, res) => {
+async function decidePreferredOffer(req, res, decision) {
   try {
     const helperId = req.user.id;
     const { id } = req.params;
-
-    const { rows: needs } = await db.query(
-      'SELECT * FROM planned_needs WHERE id = $1 AND preferred_helper_id = $2',
-      [id, helperId]
-    );
-    if (!needs.length) return res.status(404).json({ error: 'Not found or not preferred helper.' });
-    const need = needs[0];
-
-    if (need.preferred_helper_status !== 'pending') {
-      return res.status(400).json({ error: `Cannot decline: status is '${need.preferred_helper_status}'.` });
+    const outcome = await withTransaction(db, async client => {
+      const { rows:[need] } = await client.query(
+        'SELECT * FROM planned_needs WHERE id=$1 AND preferred_helper_id=$2 FOR UPDATE', [id,helperId]);
+      if (!need) return { status:404, error:'Planned need not found or you are not the preferred helper.' };
+      if (!req.body?.jobId || String(req.body.jobId)!==String(need.published_job_id)) return {status:409,error:'This offer changed; reload before responding.'};
+      if (need.preferred_helper_status === decision) return { need, replay:true };
+      if (need.status !== 'published' || need.preferred_helper_status !== 'pending' || !need.published_job_id)
+        return {status:409,error:'This offer is no longer pending.'};
+      // Use the actual job hold deadline, not a reconstructed notification
+      // time. Lock order matches publication, cancellation and expiry.
+      const {rows:[job]} = await client.query(`
+        SELECT id FROM jobs
+        WHERE id=$1 AND planned_need_id=$2 AND held_for_helper_id=$3
+          AND hold_expires_at > clock_timestamp()
+          AND status='published' AND deleted_at IS NULL
+        FOR UPDATE`, [need.published_job_id,id,helperId]);
+      if (!job) return {status:409,error:'This offer has expired or is no longer available.'};
+      const {rows:[updated]}=await client.query(`
+        UPDATE planned_needs SET preferred_helper_status=$3, updated_at=NOW()
+        WHERE id=$1 AND preferred_helper_id=$2 AND preferred_helper_status='pending'
+        RETURNING *`, [id,helperId,decision]);
+      if (!updated) return {status:409,error:'This offer is no longer pending.'};
+      if (decision==='declined') {
+        await client.query(`UPDATE jobs SET held_for_helper_id=NULL,hold_expires_at=NULL,updated_at=NOW()
+          WHERE id=$1 AND held_for_helper_id=$2`,[job.id,helperId]);
+      }
+      // Accept records availability/interest, not an assignment, payment
+      // or an indefinite reservation. The helper can bid during the original hold.
+      return {need:updated};
+    },'planned_need_preferred_decision');
+    if (outcome.error) return res.status(outcome.status).json({error:outcome.error});
+    const need=outcome.need;
+    if (!outcome.replay) {
+      const { sendNotification }=require('../services/notificationService');
+      try {
+        await sendNotification({
+          userId:need.user_id,
+          type:decision==='accepted'?'preferred_helper_accepted':'preferred_helper_declined',
+          title:decision==='accepted'?'Your preferred helper is available':'Preferred helper declined',
+          body:decision==='accepted'
+            ? `Your preferred helper confirmed availability for "${need.title}". Review their bid before hiring.`
+            : `Your preferred helper declined "${need.title}". The job is now open to all helpers.`,
+          data:{planned_need_id:need.id,job_id:need.published_job_id},
+          action_url:`/jobs/${need.published_job_id}`,
+          idempotencyKey:`planned-need-preferred-decision:${need.id}:${need.published_job_id}:${decision}`,
+        });
+      } catch (_) { logger.warn('Preferred offer decision notification failed', {needId:need.id}); }
     }
-
-    // Update planned_need
-    await db.query(`
-      UPDATE planned_needs
-      SET preferred_helper_status = 'declined', updated_at = NOW()
-      WHERE id = $1
-    `, [id]);
-
-    // Clear the hold on the job so it's open to everyone
-    if (need.published_job_id) {
-      await db.query(`
-        UPDATE jobs
-        SET held_for_helper_id = NULL, hold_expires_at = NULL, updated_at = NOW()
-        WHERE id = $1
-      `, [need.published_job_id]);
-    }
-
-    // Notify customer
-    const { sendNotification } = require('../services/notificationService');
-    await sendNotification({
-      userId: need.user_id,
-      type: 'preferred_helper_declined',
-      title: 'Preferred helper declined',
-      body: `Your preferred helper declined "${need.title}". The job is now open to all helpers.`,
-      data: { planned_need_id: need.id, job_id: need.published_job_id },
-      action_url: need.published_job_id ? `/jobs/${need.published_job_id}` : '/dashboard', // Dec 2 B2 (D-1107): was '/planned-needs' (launch-bounced to /dashboard); the job link is primary, dashboard is the fallback
-    });
-
-    res.json({ message: 'Declined. Job is now open to all helpers.' });
-  } catch (err) {
-    logger.error('helperDecline error', { message: err.message });
-    res.status(500).json({ error: 'Failed to decline.' });
+    return res.json({message:decision==='accepted'?'Availability confirmed. Submit a bid to proceed.':'Declined. Job is now open to all helpers.',planned_need_id:need.id,status:decision});
+  } catch(err) {
+    logger.error('Preferred helper decision failed',{message:err.message});
+    return res.status(500).json({error:'Failed to record decision.'});
   }
-};
+}
+exports.helperAccept = (req,res) => decidePreferredOffer(req,res,'accepted');
+exports.helperDecline = (req,res) => decidePreferredOffer(req,res,'declined');
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TASK 3: GET OFFERS FOR HELPER (jobs held for this helper)
@@ -956,13 +933,14 @@ exports.getHelperOffers = async (req, res) => {
       LEFT JOIN jobs j ON j.id = pn.published_job_id
       WHERE pn.preferred_helper_id = $1
         AND pn.preferred_helper_status = 'pending'
+        AND pn.status='published' AND j.status='published' AND j.deleted_at IS NULL
+        AND j.held_for_helper_id=$1 AND j.hold_expires_at>CURRENT_TIMESTAMP
       ORDER BY pn.helper_notified_at ASC
     `, [helperId]);
 
     // Add countdown info
     const offers = rows.map(r => {
-      const notifiedAt = new Date(r.helper_notified_at);
-      const expiresAt = new Date(notifiedAt.getTime() + 72 * 60 * 60 * 1000);
+      const expiresAt = new Date(r.hold_expires_at);
       const hoursRemaining = Math.max(0, (expiresAt - new Date()) / (1000 * 60 * 60));
       return {
         ...r,
@@ -981,41 +959,26 @@ exports.getHelperOffers = async (req, res) => {
 // ═══════════════════════════════════════════════════════════════════════════
 // TASK 5: CUSTOMER BROADCAST NOW (cancel hold early)
 // ═══════════════════════════════════════════════════════════════════════════
-exports.broadcastNow = async (req, res) => {
+exports.broadcastNow = async (req,res) => {
   try {
-    const userId = req.user.id;
-    const { id } = req.params;
-
-    const { rows: needs } = await db.query(
-      'SELECT * FROM planned_needs WHERE id = $1 AND user_id = $2',
-      [id, userId]
-    );
-    if (!needs.length) return res.status(404).json({ error: 'Not found.' });
-    const need = needs[0];
-
-    if (need.preferred_helper_status !== 'pending') {
-      return res.status(400).json({ error: 'No active hold to cancel.' });
-    }
-
-    // Clear hold on job
-    if (need.published_job_id) {
-      await db.query(`
-        UPDATE jobs
-        SET held_for_helper_id = NULL, hold_expires_at = NULL, updated_at = NOW()
-        WHERE id = $1
-      `, [need.published_job_id]);
-    }
-
-    await db.query(`
-      UPDATE planned_needs
-      SET preferred_helper_status = 'broadcast', updated_at = NOW()
-      WHERE id = $1
-    `, [id]);
-
-    res.json({ message: 'Job is now open to all helpers.' });
-  } catch (err) {
-    logger.error('broadcastNow error', { message: err.message });
-    res.status(500).json({ error: 'Failed to broadcast.' });
+    const {id}=req.params,userId=req.user.id;
+    const outcome=await withTransaction(db,async client=>{
+      const {rows:[need]}=await client.query('SELECT * FROM planned_needs WHERE id=$1 AND user_id=$2 FOR UPDATE',[id,userId]);
+      if(!need)return 404;
+      if(need.status!=='published'||!['pending','accepted'].includes(need.preferred_helper_status)||!need.published_job_id)return 409;
+      const {rowCount}=await client.query(`UPDATE jobs SET held_for_helper_id=NULL,hold_expires_at=NULL,updated_at=NOW()
+        WHERE id=$1 AND held_for_helper_id=$2 AND status='published'`,[need.published_job_id,need.preferred_helper_id]);
+      if(!rowCount)return 409;
+      // Preserve an accepted availability decision while ending the hold.
+      if(need.preferred_helper_status==='pending')await client.query(
+        "UPDATE planned_needs SET preferred_helper_status='broadcast',updated_at=NOW() WHERE id=$1",[id]);
+      return 200;
+    },'planned_need_broadcast');
+    if(outcome!==200)return res.status(outcome).json({error:outcome===404?'Not found.':'No active hold to cancel.'});
+    return res.json({message:'Job is now open to all helpers.'});
+  } catch(err) {
+    logger.error('broadcastNow error',{message:err.message});
+    return res.status(500).json({error:'Failed to broadcast.'});
   }
 };
 

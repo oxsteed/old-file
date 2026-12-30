@@ -289,7 +289,7 @@ const addItem = async (req, res, next) => {
         throw new AppError('Cart not found or you do not own this cart', 404, 'not_found');
       }
       const productCheck = await client.query(
-        'SELECT id, price_cents, currency FROM marketplace_products WHERE id = $1 AND is_active = TRUE AND is_available = TRUE FOR SHARE',
+        'SELECT id, price_cents, currency, name AS product_name, category, product_image_url, source, is_available, sku FROM marketplace_products WHERE id = $1 AND is_active = TRUE AND is_available = TRUE FOR SHARE',
         [productId]
       );
       if (productCheck.rows.length === 0) {
@@ -302,7 +302,7 @@ const addItem = async (req, res, next) => {
          RETURNING id, product_id, quantity, unit_price_cents, notes`,
         [cartId, productId, parsedQuantity, productPrice, notes?.trim() || null]
       );
-      return result.rows[0];
+      return { ...productCheck.rows[0], ...result.rows[0] };
     }, 'shopping_cart_item_add');
 
     logger.info('Item added to cart', { cartId, productId, quantity: parsedQuantity });
@@ -370,11 +370,13 @@ const updateItem = async (req, res, next) => {
       UPDATE shopping_cart_items
       SET ${updates.join(', ')}
       WHERE id = $1 AND cart_id = $2
+        AND EXISTS (SELECT 1 FROM shopping_carts WHERE id = $2 AND helper_id = $3)
       RETURNING id, quantity, notes
     `;
 
     const result = await pool.query(query, params);
 
+    if (!result.rows.length) throw new AppError('Item not found or you do not own this cart', 404, 'not_found');
     logger.info('Cart item updated', { cartId, itemId });
     res.json(result.rows[0]);
   } catch (err) {
@@ -406,10 +408,12 @@ const removeItem = async (req, res, next) => {
     const query = `
       DELETE FROM shopping_cart_items
       WHERE id = $1 AND cart_id = $2
+        AND EXISTS (SELECT 1 FROM shopping_carts WHERE id = $2 AND helper_id = $3)
       RETURNING id
     `;
 
-    await pool.query(query, [itemId, cartId]);
+    const result = await pool.query(query, [itemId, cartId, helperId]);
+    if (!result.rows.length) throw new AppError('Item not found or you do not own this cart', 404, 'not_found');
 
     logger.info('Cart item removed', { cartId, itemId });
     res.json({ message: 'Item removed from cart' });

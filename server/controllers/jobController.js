@@ -668,6 +668,14 @@ exports.getJob = async (req, res, next) => {
         j.version, j.revision, j.material_edit_count, j.last_material_edit_at,
         j.requirements, j.media_urls, j.bid_count, j.assigned_helper_id,
         j.preferred_helper_id, j.preferred_helper_name,
+        (j.planned_need_id IS NOT NULL) AS from_planned_need,
+        CASE WHEN j.status='published' AND j.held_for_helper_id IS NOT NULL AND j.hold_expires_at>CURRENT_TIMESTAMP
+          THEN j.hold_expires_at END AS preferred_hold_until,
+        COALESCE(j.status='published' AND j.hold_expires_at>CURRENT_TIMESTAMP AND j.held_for_helper_id=$2::uuid,FALSE) AS is_preferred_helper,
+        CASE WHEN j.status='published' AND j.hold_expires_at>CURRENT_TIMESTAMP AND j.held_for_helper_id=$2::uuid
+          THEN pn.id END AS preferred_offer_id,
+        CASE WHEN j.status='published' AND j.hold_expires_at>CURRENT_TIMESTAMP AND j.held_for_helper_id=$2::uuid
+          THEN pn.preferred_helper_status END AS preferred_offer_status,
         j.recipient_user_id, j.recipient_name, j.recipient_phone,
         j.site_contact_user_id, j.site_contact_name, j.site_contact_phone,
         j.created_at, j.updated_at, j.expires_at,
@@ -726,8 +734,9 @@ exports.getJob = async (req, res, next) => {
       FROM jobs j
       JOIN users u ON j.client_id = u.id
       LEFT JOIN users h ON j.assigned_helper_id = h.id
+      LEFT JOIN planned_needs pn ON pn.id=j.planned_need_id AND pn.published_job_id=j.id
       WHERE j.id = $1 AND j.deleted_at IS NULL
-    `, [id]);
+    `, [id,req.user?.id || null]);
 
     if (rows.length === 0) {
       throw new AppError('Job not found', 404, 'job_not_found');
@@ -756,6 +765,14 @@ exports.getJob = async (req, res, next) => {
     }
     const result = serializeJob(job, { role });
     result.can_message_job = canMessage;
+    // The viewer-specific offer summary never discloses the held helper's
+    // identity to other helpers browsing this job.
+    if (job.from_planned_need && !job.is_preferred_helper && role !== 'owner' && role !== 'admin') {
+      delete result.preferred_helper_id;
+      delete result.preferred_helper_name;
+      delete result.preferred_offer_id;
+      delete result.preferred_offer_status;
+    }
     // G4R2-B6: the other party needs the pending self-report to confirm
     // or reject it; party-only, absent when none is pending.
     if (role === 'owner' || role === 'helper' || role === 'admin') {
@@ -2691,7 +2708,7 @@ exports.getMyJobs = async (req, res, next) => {
         expires_at, created_at, updated_at
       FROM jobs
       ${where}
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}
     `, params);
 

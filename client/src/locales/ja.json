@@ -59578,6 +59578,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "レストランのタイムゾーンで曖昧でない時刻を選択してください。",
     "eyebrow": "ご来店プラン",
     "steps": "予約リクエストの手順",
     "visit": "ご来店内容",

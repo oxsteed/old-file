@@ -8,7 +8,7 @@ export class MemoryStore {
     this.components = seedComponents();
     this.samples = []; this.rollups = []; this.incidents = []; this.maintenance = [];
     this.subscribers = []; this.webhooks = []; this.auditLog = []; this.notifications = [];
-    this.heartbeats = {}; this.snapshot = null; this.thresholds = {}; this.vantageReports = [];
+    this.heartbeats = {}; this.snapshot = null; this.majorOutageEvents = []; this.notificationJobs = new Map(); this.thresholds = {}; this.vantageReports = [];
   }
   async getComponents() { return this.components; }
   async saveComponents(c) { this.components = c; }
@@ -24,6 +24,16 @@ export class MemoryStore {
     return this.samples.filter((s) => s.componentId === componentId).slice(-limit);
   }
   async getRollups(componentId) { return this.rollups.filter((r) => r.componentId === componentId); }
+  async summarizeMaintenanceSamples(componentId, start, end, windows) {
+    const samples = this.samples.filter(s => s.componentId === componentId && s.rawState !== 'unknown' && s.checkedAt >= start && s.checkedAt < end);
+    const excluded = samples.filter(s => windows.some(([a, b]) => s.checkedAt >= a && s.checkedAt < b));
+    return { checks: samples.length, failures: samples.filter(s => !s.ok).length,
+      excludedChecks: excluded.length, excludedFailures: excluded.filter(s => !s.ok).length };
+  }
+  async getMajorOutageEvents() { return this.majorOutageEvents; }
+  async setMajorOutageEvents(events) { this.majorOutageEvents = events; }
+  async getIncident(id) { return this.incidents.find(i => i.id === id) || null; }
+  async createIncidentIfAbsent(i) { if (!this.incidents.some(x => x.id === i.id)) this.incidents.push(i); }
   async upsertRollup(r) {
     const i = this.rollups.findIndex((x) => x.componentId === r.componentId && x.day === r.day);
     if (i >= 0) this.rollups[i] = r; else this.rollups.push(r);
@@ -53,6 +63,36 @@ export class MemoryStore {
     return w;
   }
   async listWebhooks() { return this.webhooks; }
+  async recipientPage(kind, after = '', limit = 20, eligible = true) {
+    const source = kind === 'webhook' ? this.webhooks : this.subscribers;
+    return source.filter(r => r.id > after && (!eligible || (r.confirmed
+      && (kind === 'webhook' ? !r.disabledAt : !r.unsubscribedAt && (kind === 'email' ? r.emailCipher : r.phoneCipher)))))
+      .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).slice(0, limit);
+  }
+  async recipientById(kind, id) { return (kind === 'webhook' ? this.webhooks : this.subscribers).find(r => r.id === id) || null; }
+  async createNotificationJob(job) {
+    if (!this.notificationJobs.has(job.id)) this.notificationJobs.set(job.id, structuredClone(job));
+  }
+  async claimNotificationJob(id, owner, now, leaseExpires) {
+    const job = this.notificationJobs.get(id);
+    if (!job || job.done || job.leaseExpires > now) return null;
+    const claimed = { ...job, owner, leaseExpires };
+    this.notificationJobs.set(id, claimed);
+    return structuredClone(claimed);
+  }
+  async saveNotificationJob(job) {
+    if (this.notificationJobs.get(job.id)?.owner !== job.owner) return false;
+    this.notificationJobs.set(job.id, structuredClone(job));
+    return true;
+  }
+  async listNotificationJobs(limit = 10) {
+    return [...this.notificationJobs.values()].filter(j => !j.done)
+      .sort((a, b) => a.updatedAt - b.updatedAt).slice(0, limit).map(j => structuredClone(j));
+  }
+  async notificationBacklog() {
+    const pending = [...this.notificationJobs.values()].filter(j => !j.done);
+    return { jobs: pending.length, failedRecipients: pending.reduce((n, j) => n + j.failed.length, 0) };
+  }
   async audit(entry) { this.auditLog.push({ ...entry, at: new Date().toISOString() }); }
   async logNotification(n) { this.notifications.push({ ...n, at: new Date().toISOString() }); }
   async setHeartbeat(id, at) { this.heartbeats[id] = at; }
@@ -113,6 +153,32 @@ export class D1Store extends MemoryStore {
       .bind(componentId, limit).all();
     return results.reverse();
   }
+  async summarizeMaintenanceSamples(componentId, start, end, windows) {
+    // A day has one bounded grouped query; merged windows are non-overlapping.
+    const inside = windows.map(() => '(checked_at >= ? AND checked_at < ?)').join(' OR ');
+    const row = await this.db.prepare(`SELECT COUNT(*) AS checks, COALESCE(SUM(1-ok),0) AS failures,
+      COALESCE(SUM(CASE WHEN ${inside} THEN 1 ELSE 0 END),0) AS excludedChecks,
+      COALESCE(SUM(CASE WHEN ${inside} THEN 1-ok ELSE 0 END),0) AS excludedFailures
+      FROM probe_samples WHERE component_id=? AND checked_at >= ? AND checked_at < ? AND raw_state <> 'unknown'`)
+      .bind(...windows.flat(), ...windows.flat(), componentId, start, end).first();
+    return row;
+  }
+  async getMajorOutageEvents() {
+    const row = await this.db.prepare("SELECT value FROM status_kv WHERE key='major-outage-events'").first();
+    return row ? JSON.parse(row.value) : [];
+  }
+  async setMajorOutageEvents(events) {
+    await this.db.prepare("INSERT INTO status_kv(key,value) VALUES('major-outage-events',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .bind(JSON.stringify(events)).run();
+  }
+  async getIncident(id) {
+    const row = await this.db.prepare('SELECT data FROM incidents WHERE id=?').bind(id).first();
+    return row ? JSON.parse(row.data) : null;
+  }
+  async createIncidentIfAbsent(i) {
+    await this.db.prepare('INSERT INTO incidents(id,started_at,status,data) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING')
+      .bind(i.id, i.startedAt, i.status, JSON.stringify(i)).run();
+  }
   async getRollups(componentId) {
     const { results } = await this.db.prepare('SELECT day, checks, failures FROM daily_rollups WHERE component_id=? ORDER BY day')
       .bind(componentId).all();
@@ -146,8 +212,7 @@ export class D1Store extends MemoryStore {
     return s;
   }
   async listSubscribers() {
-    const { results } = await this.db.prepare('SELECT data FROM subscribers LIMIT 10000').all();
-    return results.map((r) => JSON.parse(r.data));
+    return this.listAllRecipients('email');
   }
   async saveWebhook(w) {
     await this.db.prepare('INSERT INTO webhooks(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
@@ -155,8 +220,58 @@ export class D1Store extends MemoryStore {
     return w;
   }
   async listWebhooks() {
-    const { results } = await this.db.prepare('SELECT data FROM webhooks LIMIT 1000').all();
-    return results.map((r) => JSON.parse(r.data));
+    return this.listAllRecipients('webhook');
+  }
+  async listAllRecipients(kind) {
+    const all = [];
+    let after = '';
+    for (;;) {
+      const page = await this.recipientPage(kind, after, 500, false);
+      all.push(...page);
+      if (page.length < 500) return all;
+      after = page.at(-1).id;
+    }
+  }
+  async recipientPage(kind, after = '', limit = 20, eligible = true) {
+    const hooks = kind === 'webhook';
+    const table = hooks ? 'webhooks' : 'subscribers';
+    const active = !eligible ? '' : hooks
+      ? "AND json_extract(data,'$.confirmed')=1 AND json_extract(data,'$.disabledAt') IS NULL"
+      : `AND json_extract(data,'$.confirmed')=1 AND json_extract(data,'$.unsubscribedAt') IS NULL
+         AND json_extract(data,'$.${kind === 'email' ? 'emailCipher' : 'phoneCipher'}') IS NOT NULL`;
+    const { results } = await this.db.prepare(`SELECT id,data FROM ${table} WHERE id>? ${active} ORDER BY id LIMIT ?`)
+      .bind(after, limit).all();
+    return results.map(r => ({ ...JSON.parse(r.data), id: r.id }));
+  }
+  async recipientById(kind, id) {
+    const table = kind === 'webhook' ? 'webhooks' : 'subscribers';
+    const row = await this.db.prepare(`SELECT id,data FROM ${table} WHERE id=?`).bind(id).first();
+    return row ? { ...JSON.parse(row.data), id: row.id } : null;
+  }
+  async createNotificationJob(job) {
+    await this.db.prepare('INSERT INTO status_kv(key,value) VALUES(?,?) ON CONFLICT(key) DO NOTHING')
+      .bind(`notify-job:${job.id}`, JSON.stringify(job)).run();
+  }
+  async claimNotificationJob(id, owner, now, leaseExpires) {
+    const row = await this.db.prepare(`UPDATE status_kv SET value=json_set(value,'$.owner',?,'$.leaseExpires',?)
+      WHERE key=? AND json_extract(value,'$.done')=0 AND COALESCE(json_extract(value,'$.leaseExpires'),0)<=?
+      RETURNING value`).bind(owner, leaseExpires, `notify-job:${id}`, now).first();
+    return row ? JSON.parse(row.value) : null;
+  }
+  async saveNotificationJob(job) {
+    const result = await this.db.prepare("UPDATE status_kv SET value=? WHERE key=? AND json_extract(value,'$.owner')=?")
+      .bind(JSON.stringify(job), `notify-job:${job.id}`, job.owner).run();
+    return result.meta.changes > 0;
+  }
+  async listNotificationJobs(limit = 10) {
+    const { results } = await this.db.prepare(`SELECT value FROM status_kv WHERE key LIKE 'notify-job:%' AND json_extract(value,'$.done')=0
+      ORDER BY json_extract(value,'$.updatedAt'), key LIMIT ?`).bind(limit).all();
+    return results.map(r => JSON.parse(r.value));
+  }
+  async notificationBacklog() {
+    const row = await this.db.prepare(`SELECT COUNT(*) AS jobs, COALESCE(SUM(json_array_length(value,'$.failed')),0) AS failedRecipients
+      FROM status_kv WHERE key LIKE 'notify-job:%' AND json_extract(value,'$.done')=0`).first();
+    return row || { jobs: 0, failedRecipients: 0 };
   }
   async audit(entry) {
     await this.db.prepare('INSERT INTO admin_audit(actor,action,detail,at) VALUES(?,?,?,?)')

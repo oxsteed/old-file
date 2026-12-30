@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const src=fs.readFileSync(new URL('../src/pages/LearnModePage.jsx',import.meta.url),'utf8');
+const loader=src.slice(src.indexOf('  const loadCohortDetail = useCallback'),src.indexOf('  const handleCohortEnroll = useCallback'));
+test('actual cohort loader rejects late and closed details',async()=>{
+ const pending=[];const api={get(path){return new Promise((resolve,reject)=>pending.push({path,resolve,reject}));}};
+ const cohortRequest={current:0};let detail=null,error='',loading=false,selected='';
+ const useCallback=fn=>fn,t=x=>x;
+ const setCohortDetail=next=>{detail=typeof next==='function'?next(detail):next;};
+ const setCohortError=next=>{error=next;}, setCohortDetailLoading=next=>{loading=next;},setCohortDetailId=next=>{selected=next;};
+ const load=new Function('api','cohortRequest','useCallback','t','setCohortDetail','setCohortError','setCohortDetailLoading','setCohortDetailId','cohortDetailId',loader+'\nreturn { loadCohortDetail,handleCohortDetail };')(api,cohortRequest,useCallback,t,setCohortDetail,setCohortError,setCohortDetailLoading,setCohortDetailId,'');
+ const a=load.loadCohortDetail('A'),b=load.loadCohortDetail('B');
+ assert.equal(detail,null);assert.equal(loading,true);
+ for(const p of pending.filter(p=>p.path.includes('/B/')))p.resolve({data:{sessions:[{id:'B-session'}]}});
+ await b;
+ assert.equal(detail.id,'B');assert.equal(loading,false);
+ for(const p of pending.filter(p=>p.path.includes('/A/')))p.reject(Error('obsolete A error'));
+ await a;
+ assert.equal(detail.id,'B');assert.equal(error,'');
+ const c=load.loadCohortDetail('C');
+ const close=new Function('api','cohortRequest','useCallback','t','setCohortDetail','setCohortError','setCohortDetailLoading','setCohortDetailId','cohortDetailId',loader+'\nreturn handleCohortDetail;')(api,cohortRequest,useCallback,t,setCohortDetail,setCohortError,setCohortDetailLoading,setCohortDetailId,'C');
+ close('C');assert.equal(selected,'');assert.equal(detail,null);
+ for(const p of pending.filter(p=>p.path.includes('/C/')))p.resolve({data:{sessions:[{id:'C-session'}]}});
+ await c;assert.equal(detail,null);assert.equal(loading,false);
+});

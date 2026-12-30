@@ -443,4 +443,6 @@
     <string name="le_confirm_amount">Confirmer %1$s</string>
     <string name="update_required">Une mise à jour obligatoire est disponible. Mettez OxSteed à jour pour continuer.</string>
     <string name="update_now">Mettre à jour</string>
+    <string name="load_more">Charger plus</string>
+    <string name="loading">Chargement…</string>
 </resources>

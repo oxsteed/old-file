@@ -279,3 +279,11 @@ describe('business hub messaging tab', () => {
     expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO business_conversations/.test(sql))).toHaveLength(2);
   });
 });
+
+test('offline business sender assertion prevents another authorized staff session replaying a draft', async () => {
+  const res = await request(buildApp()).post('/api/businesses/1/messages/conv-1')
+    .send({ content: 'Queued from another staff account', expectedSenderId: 'former-staff' });
+  expect(res.status).toBe(409);
+  expect(res.body.code).toBe('outbox_sender_changed');
+  expect(mockQuery).not.toHaveBeenCalled();
+});

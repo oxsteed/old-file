@@ -46,18 +46,33 @@ class CustomerApi(
             .mapObjects(DiscoverResult::fromJson)
     }
 
-    suspend fun conversations(): List<Conversation> =
-        get("/messages/conversations?limit=50").optJSONArray("conversations")
-            .mapObjects(Conversation::fromJson)
+    data class ConversationPage(val items: List<Conversation>, val nextCursor: String?)
+    private fun historyCursor(path: String, cursor: String?): String =
+        "$path&pagination=stable" + (cursor?.let { "&cursor=" + URLEncoder.encode(it, "UTF-8") } ?: "")
+    private fun nextHistoryCursor(json: JSONObject): String? {
+        // Older servers must not silently truncate these lists; require its
+        // stable continuation contract rather than falling back to offsets.
+        if (!json.has("nextCursor")) throw ApiException(502, null)
+        if (json.isNull("nextCursor")) return null
+        return (json.opt("nextCursor") as? String)?.takeIf { it.isNotBlank() } ?: throw ApiException(502, null)
+    }
+    suspend fun conversationPage(cursor: String? = null): ConversationPage {
+        val json = get(historyCursor("/messages/conversations?limit=50", cursor))
+        val items = json.optJSONArray("conversations").mapObjects(Conversation::fromJson)
+        val next = nextHistoryCursor(json)
+        if (json.optBoolean("hasMore") && next == null) throw ApiException(502, null)
+        return ConversationPage(items, next)
+    }
+    suspend fun conversations(): List<Conversation> = conversationPage().items
 
-    suspend fun messages(conversationId: String): List<ChatMessage> {
-        val body = request("GET", "/messages/conversations/$conversationId?limit=50&order=desc&mark_read=true", null)
+    suspend fun messages(conversationId: String, beforeMessageId: String? = null): List<ChatMessage> {
+        val cursor = beforeMessageId?.let { "&beforeMessageId=" + URLEncoder.encode(it, "UTF-8") } ?: ""
+        val body = request("GET", "/messages/conversations/$conversationId?limit=50&order=desc&mark_read=true$cursor", null)
         val array = try {
             JSONArray(body)
         } catch (_: Exception) {
             throw ApiException(502, null)
         }
-        // Newest page first from the server; display oldest-to-newest.
         return array.mapObjects(ChatMessage::fromJson).reversed()
     }
 
@@ -90,14 +105,21 @@ class CustomerApi(
         post("/notifications/mark-read", JSONObject().put("ids", "all"))
     }
 
-    data class OrdersPage(val orders: List<FoodOrder>, val activeCount: Int)
+    data class OrdersPage(val orders: List<FoodOrder>, val activeCount: Int, val nextCursor: String? = null)
 
-    suspend fun foodOrders(): OrdersPage {
-        val json = get("/food/my/orders?limit=30")
+    suspend fun foodOrders(cursor: String? = null): OrdersPage {
+        val json = get(historyCursor("/food/my/orders?limit=30", cursor))
         return OrdersPage(
             orders = json.optJSONArray("orders").mapObjects(FoodOrder::fromJson),
             activeCount = json.optJSONObject("stats")?.optInt("active") ?: 0,
+            nextCursor = nextHistoryCursor(json),
         )
+    }
+
+    suspend fun foodOrder(orderId: String): FoodOrder {
+        if (!orderId.matches(Regex("[1-9][0-9]*"))) throw ApiException(404, null)
+        val json = get("/food/orders/$orderId")
+        return json.optJSONObject("order")?.let(FoodOrder::fromJson) ?: throw ApiException(502, null)
     }
 
     suspend fun bookings(): List<Booking> =

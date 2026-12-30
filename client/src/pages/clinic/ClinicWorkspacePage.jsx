@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from 'lucide-react';
@@ -105,13 +105,42 @@ function emptyPatientForm() {
   };
 }
 
+// Scope both the stored rows and async completion to the current patient/visit.
+function useScopedPanel(scope, load) {
+  const [state, setState] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const retry = useCallback(() => setRevision(n => n + 1), []);
+  const request = useMemo(() => ({ scope, revision }), [scope, revision]);
+  useEffect(() => {
+    if (!scope) return;
+    let alive = true;
+    Promise.resolve().then(load).then(rows => {
+      if (alive) setState({ request, status: 'ready', rows: rows || [] });
+    }).catch(() => {
+      if (alive) setState({ request, status: 'error', rows: [] });
+    });
+    return () => { alive = false; };
+  }, [request]);
+  return { ...(state?.request === request ? state : { status: 'loading', rows: [] }), retry };
+}
+
+function panelStatus(panel, t) {
+  return panel.status === 'error'
+    ? <p role="alert" className="clinic-alert">{t('clinic.loadError')} <button type="button" className="clinic-btn" onClick={panel.retry}>{t('common.retry')}</button></p>
+    : <p role="status">{t('clinic.loading')}</p>;
+}
+
 // Operator workspace for one clinic. Job order: who is waiting now and
 // what happens next (queue), then the roster (patients), then the chart
 // where clinical decisions live. The queue never shows names; names open
 // only on the chart of a patient a staff member selected.
 export default function ClinicWorkspacePage() {
-  const { t } = useTranslation();
   const { clinicId } = useParams();
+  return <ClinicWorkspace key={clinicId} clinicId={clinicId} />;
+}
+
+function ClinicWorkspace({ clinicId }) {
+  const { t } = useTranslation();
   const [clinic, setClinic] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [tab, setTab] = useState('queue');
@@ -177,7 +206,7 @@ export default function ClinicWorkspacePage() {
   const [apptResults, setApptResults] = useState(null);
 
   const [medications, setMedications] = useState(null);
-  const [expiring, setExpiring] = useState([]);
+
   const [pendingRx, setPendingRx] = useState(null);
   const [pharmacyError, setPharmacyError] = useState(null);
   const [pharmacyBusy, setPharmacyBusy] = useState(false);
@@ -188,7 +217,7 @@ export default function ClinicWorkspacePage() {
   const [lots, setLots] = useState([]);
   const [adjustForm, setAdjustForm] = useState({ lotId: '', quantityDelta: '', reason: '', waste: '' });
   const [dispenseQty, setDispenseQty] = useState({});
-  const [visitRx, setVisitRx] = useState([]);
+
   const [rxForm, setRxForm] = useState({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
 
   const [invoices, setInvoices] = useState(null);
@@ -212,10 +241,10 @@ export default function ClinicWorkspacePage() {
   const [labBusy, setLabBusy] = useState(false);
   const [testForm, setTestForm] = useState({ name: '', code: '', unitLabel: '', referenceRange: '', price: '', priceCurrency: 'HTG' });
   const [resultForm, setResultForm] = useState({ orderId: '', resultValue: '', resultFlag: 'normal', notes: '' });
-  const [visitLabOrders, setVisitLabOrders] = useState([]);
+
   const [labOrderForm, setLabOrderForm] = useState({ labTestId: '' });
 
-  const [accessLog, setAccessLog] = useState([]);
+
 
   const [dueReminders, setDueReminders] = useState(null);
   const [patientReminders, setPatientReminders] = useState([]);
@@ -243,6 +272,22 @@ export default function ClinicWorkspacePage() {
   const canManageLabCatalog = ['owner', 'admin', 'lab'].includes(role);
   const canCancelRx = ['owner', 'admin', 'clinician', 'nurse', 'pharmacist'].includes(role);
   const canManageStaff = role === 'owner' || role === 'admin';
+
+  const patientScope = chartPatient ? JSON.stringify([clinicId, chartPatient.id]) : null;
+  const visitScope = chartPatient && activeVisit ? JSON.stringify([clinicId, chartPatient.id, activeVisit.id]) : null;
+  const visitRxPanel = useScopedPanel(visitScope && (canClinical || canPharmacy) ? visitScope : null, () => listVisitPrescriptions(clinicId, activeVisit.id));
+  const visitLabOrdersPanel = useScopedPanel(visitScope && canLab ? visitScope : null, () => listVisitLabOrders(clinicId, activeVisit.id));
+  const accessLogPanel = useScopedPanel(patientScope && canManageStaff ? patientScope : null, () => getPatientAccessLog(clinicId, chartPatient.id));
+  const expiryPanel = useScopedPanel(clinic && tab === 'pharmacy' ? clinicId : null, () => listExpiring(clinicId, 30));
+  const expiring = expiryPanel.rows;
+  const visitRx = visitRxPanel.rows;
+  const visitLabOrders = visitLabOrdersPanel.rows;
+  const accessLog = accessLogPanel.rows;
+  const selection = useRef({ appointment: 0, invoice: 0, chart: 0 });
+  const currentVisitScope = useRef(null);
+  const printScope = useMemo(() => ({ visitScope, rx: visitRxPanel.rows, lab: visitLabOrdersPanel.rows }), [visitScope, visitRxPanel.rows, visitLabOrdersPanel.rows]);
+  currentVisitScope.current = printScope;
+  const visitRefresh = (panel) => panel.retry();
 
   useEffect(() => {
     let alive = true;
@@ -327,6 +372,9 @@ export default function ClinicWorkspacePage() {
     [clinic, tab, refreshOverdue]);
 
   const searchApptPatient = async () => {
+    const request = ++selection.current.appointment;
+    setApptPatient(null);
+    setApptResults(null);
     const q = apptQuery.trim();
     if (!q) return;
     setApptError(null);
@@ -335,9 +383,10 @@ export default function ClinicWorkspacePage() {
       const rows = /^\+?[0-9][0-9\s-]*$/.test(q) && q.replace(/\D/g, '').length >= 8
         ? await findPatientByPhone(clinicId, q)
         : [await findPatientByCode(clinicId, q)];
-      setApptResults(rows || []);
-      if (rows && rows.length === 1) setApptPatient(rows[0]);
+      if (request !== selection.current.appointment) return;
+      setApptResults((rows || []).filter(Boolean));
     } catch (err) {
+      if (request !== selection.current.appointment) return;
       if (err?.response?.status === 404) setApptResults([]);
       else setApptError(err?.response?.data?.error || t('clinic.loadError'));
     }
@@ -399,13 +448,14 @@ export default function ClinicWorkspacePage() {
   };
 
   const refreshPharmacy = useCallback(() => {
+    expiryPanel.retry();
     Promise.all([
       listMedications(clinicId),
-      listExpiring(clinicId, 30).catch(() => []),
+
       listPendingPrescriptions(clinicId),
-    ]).then(([meds, exp, pending]) => {
+    ]).then(([meds, pending]) => {
       setMedications(meds || []);
-      setExpiring(exp || []);
+
       setPendingRx(pending || []);
       setPharmacyError(null);
     }).catch(() => setPharmacyError(t('clinic.loadError')));
@@ -420,12 +470,6 @@ export default function ClinicWorkspacePage() {
     }
   }, [clinic, tab, clinicId]);
 
-  useEffect(() => {
-    if (!activeVisit || !(canClinical || canPharmacy)) { setVisitRx([]); return; }
-    listVisitPrescriptions(clinicId, activeVisit.id)
-      .then((rows) => setVisitRx(rows || []))
-      .catch(() => setVisitRx([]));
-  }, [clinicId, activeVisit, canClinical, canPharmacy]);
 
   const submitMedication = async (event) => {
     event.preventDefault();
@@ -513,8 +557,7 @@ export default function ClinicWorkspacePage() {
       await cancelPrescription(clinicId, rx.id);
       refreshPharmacy();
       if (activeVisit) {
-        const rows = await listVisitPrescriptions(clinicId, activeVisit.id);
-        setVisitRx(rows || []);
+        visitRefresh(visitRxPanel, visitScope);
       }
     } catch (err) {
       setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
@@ -534,7 +577,7 @@ export default function ClinicWorkspacePage() {
         accept:({prescription})=>{
           if(!prescription || prescription.id!==rx.id)throw new ClinicPendingOperationError();
           setPendingRx(rows=>(rows||[]).flatMap(r=>r.id!==rx.id?[r]:['pending','partially_dispensed'].includes(prescription.status)?[prescription]:[]));
-          setVisitRx(rows=>rows.map(r=>r.id===rx.id?prescription:r));
+          visitRefresh(visitRxPanel, visitScope);
           setDispenseQty(old=>({...old,[rx.id]:''}));
         }});
       refreshPharmacy();
@@ -547,7 +590,7 @@ export default function ClinicWorkspacePage() {
 
   const submitPrescription = async (event) => {
     event.preventDefault();
-    if (!activeVisit || !rxForm.medicationId) return;
+    if (!activeVisit || !rxForm.medicationId || visitRxPanel.status !== 'ready') return;
     setSavingEncounter(true);
     setChartError(null);
     try {
@@ -560,8 +603,7 @@ export default function ClinicWorkspacePage() {
         notes: rxForm.notes || undefined,
       });
       setRxForm({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
-      const rows = await listVisitPrescriptions(clinicId, activeVisit.id);
-      setVisitRx(rows || []);
+      visitRefresh(visitRxPanel, visitScope);
     } catch (err) {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -611,6 +653,11 @@ export default function ClinicWorkspacePage() {
   };
 
   const searchInvPatient = async () => {
+    const request = ++selection.current.invoice;
+    setInvPatient(null);
+    setInvResults(null);
+    setInvVisits([]);
+    setInvForm(form => ({ ...form, visitId: '' }));
     const q = invQuery.trim();
     if (!q) return;
     setBillingError(null);
@@ -619,22 +666,25 @@ export default function ClinicWorkspacePage() {
       const rows = /^\+?[0-9][0-9\s-]*$/.test(q) && q.replace(/\D/g, '').length >= 8
         ? await findPatientByPhone(clinicId, q)
         : [await findPatientByCode(clinicId, q)];
-      setInvResults(rows || []);
-      if (rows && rows.length === 1) chooseInvPatient(rows[0]);
+      if (request !== selection.current.invoice) return;
+      setInvResults((rows || []).filter(Boolean));
     } catch (err) {
+      if (request !== selection.current.invoice) return;
       if (err?.response?.status === 404) setInvResults([]);
       else setBillingError(err?.response?.data?.error || t('clinic.loadError'));
     }
   };
 
   const chooseInvPatient = async (patient) => {
+    const request = ++selection.current.invoice;
+    setInvVisits([]);
     setInvPatient(patient);
     setInvForm((form) => ({ ...form, visitId: '' }));
     try {
       const visits = await listPatientVisits(clinicId, patient.id);
-      setInvVisits(visits || []);
+      if (request === selection.current.invoice) setInvVisits(visits || []);
     } catch {
-      setInvVisits([]);
+      if (request === selection.current.invoice) setInvVisits([]);
     }
   };
 
@@ -839,12 +889,6 @@ export default function ClinicWorkspacePage() {
     }
   }, [clinic, tab, clinicId]);
 
-  useEffect(() => {
-    if (!activeVisit || !canLab) { setVisitLabOrders([]); return; }
-    listVisitLabOrders(clinicId, activeVisit.id)
-      .then((rows) => setVisitLabOrders(rows || []))
-      .catch(() => setVisitLabOrders([]));
-  }, [clinicId, activeVisit, canLab]);
 
   const submitLabTest = async (event) => {
     event.preventDefault();
@@ -916,8 +960,7 @@ export default function ClinicWorkspacePage() {
       });
       setAmendForm({ orderId: null, resultValue: '', resultFlag: 'normal', notes: '', reason: '' });
       if (activeVisit) {
-        const rows = await listVisitLabOrders(clinicId, activeVisit.id);
-        setVisitLabOrders(rows || []);
+        visitRefresh(visitLabOrdersPanel, visitScope);
       }
     } catch (err) {
       setLabError(err?.response?.data?.error || t('clinic.loadError'));
@@ -933,8 +976,7 @@ export default function ClinicWorkspacePage() {
       await cancelLabOrder(clinicId, order.id);
       refreshLab();
       if (activeVisit) {
-        const rows = await listVisitLabOrders(clinicId, activeVisit.id);
-        setVisitLabOrders(rows || []);
+        visitRefresh(visitLabOrdersPanel, visitScope);
       }
     } catch (err) {
       setLabError(err?.response?.data?.error || t('clinic.loadError'));
@@ -945,14 +987,13 @@ export default function ClinicWorkspacePage() {
 
   const submitLabOrder = async (event) => {
     event.preventDefault();
-    if (!activeVisit || !labOrderForm.labTestId) return;
+    if (!activeVisit || !labOrderForm.labTestId || visitLabOrdersPanel.status !== 'ready') return;
     setSavingEncounter(true);
     setChartError(null);
     try {
       await orderLab(clinicId, activeVisit.id, { labTestId: labOrderForm.labTestId });
       setLabOrderForm({ labTestId: '' });
-      const rows = await listVisitLabOrders(clinicId, activeVisit.id);
-      setVisitLabOrders(rows || []);
+      visitRefresh(visitLabOrdersPanel, visitScope);
     } catch (err) {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -979,15 +1020,7 @@ export default function ClinicWorkspacePage() {
     return ()=>{alive=false;};
   }, [clinicId, chartPatient, canFrontDesk, role]);
 
-  useEffect(() => {
-    if (!chartPatient || !(role === 'owner' || role === 'admin')) {
-      setAccessLog([]);
-      return;
-    }
-    getPatientAccessLog(clinicId, chartPatient.id)
-      .then((rows) => setAccessLog(rows || []))
-      .catch(() => setAccessLog([]));
-  }, [clinicId, chartPatient, role]);
+
 
   const doReminderAction = async (reminder, action) => {
     if(!canFrontDesk)return;
@@ -1073,21 +1106,27 @@ export default function ClinicWorkspacePage() {
   };
 
   const openChart = async (patientId, visitId = null) => {
+    if (encounterDirty && !window.confirm(t('clinic.chart.unsavedWarning'))) return;
+    const request = ++selection.current.chart;
+    setChartPatient(null);
+    setChartVisits(null);
+    selectVisit(null, true);
     setChartError(null);
     try {
       const [patient, visits] = await Promise.all([
         getPatient(clinicId, patientId),
         listPatientVisits(clinicId, patientId),
       ]);
+      if (request !== selection.current.chart) return;
       setChartPatient(patient);
       setChartVisits(visits || []);
       const visit = visitId
         ? (visits || []).find((v) => v.id === visitId)
         : (visits || []).find((v) => v.status === 'waiting' || v.status === 'in_consultation');
-      selectVisit(visit || null);
+      selectVisit(visit || null, true);
       setTab('chart');
     } catch (err) {
-      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+      if (request === selection.current.chart) setChartError(err?.response?.data?.error || t('clinic.loadError'));
     }
   };
 
@@ -1097,7 +1136,10 @@ export default function ClinicWorkspacePage() {
     if (!force && encounterDirty && visit?.id !== activeVisit?.id) {
       if (!window.confirm(t('clinic.chart.unsavedWarning'))) return;
     }
+    setChartPrint(null);
     setActiveVisit(visit);
+    setRxForm({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
+    setLabOrderForm({ labTestId: '' });
     setEncounterSaved(false);
     setEncounterDirty(false);
     if (!visit) { setEncounter(null); return; }
@@ -1111,11 +1153,13 @@ export default function ClinicWorkspacePage() {
   };
 
   const printChartSheet = (mode) => {
+    if (!visitScope || visitRxPanel.status !== 'ready' || (mode === 'summary' && canLab && visitLabOrdersPanel.status !== 'ready')) return;
     setChartPrint(mode);
-    window.setTimeout(() => window.print(), 60);
+    window.setTimeout(() => { if (currentVisitScope.current === printScope) window.print(); }, 60);
   };
 
   const goTab = (next) => {
+    if (next !== 'chart') ++selection.current.chart;
     if (next !== tab && tab === 'chart' && encounterDirty) {
       if (!window.confirm(t('clinic.chart.unsavedWarning'))) return;
       setEncounterDirty(false);
@@ -2192,7 +2236,7 @@ export default function ClinicWorkspacePage() {
                         </p>
                         {canClinical && encounter ? (
                           <div className="clinic-form__actions">
-                            <button type="button" className="clinic-btn" onClick={() => printChartSheet('summary')}>
+                            <button type="button" className="clinic-btn" disabled={visitRxPanel.status !== 'ready' || (canLab && visitLabOrdersPanel.status !== 'ready')} onClick={() => printChartSheet('summary')}>
                               {t('clinic.chart.printVisitSummary')}
                             </button>
                           </div>
@@ -2271,7 +2315,7 @@ export default function ClinicWorkspacePage() {
                         ) : null}
                         {(canClinical || canPharmacy) ? <div className="clinic-panel">
                           <h3>{t('clinic.chart.prescriptions')}</h3>
-                          {visitRx.length === 0 ? (
+                          {visitRxPanel.status !== "ready" ? panelStatus(visitRxPanel, t) : visitRx.length === 0 ? (
                             <p className="clinic-empty">{t('clinic.chart.prescriptionsEmpty')}</p>
                           ) : (
                             <ul className="clinic-rows">
@@ -2337,7 +2381,7 @@ export default function ClinicWorkspacePage() {
                                 </label>
                               </div>
                               <div className="clinic-form__actions">
-                                <button type="submit" className="clinic-btn clinic-btn--primary" disabled={savingEncounter}>
+                                <button type="submit" className="clinic-btn clinic-btn--primary" disabled={savingEncounter || visitRxPanel.status !== 'ready'}>
                                   {t('clinic.chart.prescribe')}
                                 </button>
                                 {visitRx.length > 0 ? (
@@ -2356,7 +2400,7 @@ export default function ClinicWorkspacePage() {
                         {activeVisit && canLab ? (
                         <div className="clinic-panel">
                           <h3>{t('clinic.chart.labOrders')}</h3>
-                          {visitLabOrders.length === 0 ? (
+                          {visitLabOrdersPanel.status !== "ready" ? panelStatus(visitLabOrdersPanel, t) : visitLabOrders.length === 0 ? (
                             <p className="clinic-empty">{t('clinic.chart.labEmpty')}</p>
                           ) : (
                             <ul className="clinic-rows">
@@ -2518,7 +2562,7 @@ export default function ClinicWorkspacePage() {
                         {(role === 'owner' || role === 'admin') ? (
                           <div className="clinic-panel">
                             <h3>{t('clinic.chart.accessTitle')}</h3>
-                            {accessLog.length === 0 ? (
+                            {accessLogPanel.status !== "ready" ? panelStatus(accessLogPanel, t) : accessLog.length === 0 ? (
                               <p className="clinic-empty">{t('clinic.chart.accessEmpty')}</p>
                             ) : (
                               <ul className="clinic-rows">
@@ -2706,7 +2750,7 @@ export default function ClinicWorkspacePage() {
                     <Search size={16} aria-hidden />
                     <input
                       value={apptQuery}
-                      onChange={(e) => setApptQuery(e.target.value)}
+                      onChange={(e) => { ++selection.current.appointment; setApptPatient(null); setApptResults(null); setApptQuery(e.target.value); }}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchApptPatient(); } }}
                       placeholder={t('clinic.checkin.searchPlaceholder')}
                       inputMode="tel"
@@ -2816,7 +2860,7 @@ export default function ClinicWorkspacePage() {
             {pharmacyError ? <p className="clinic-alert" role="alert">{pharmacyError}</p> : null}
             {canPharmacy&&hasClinicPendingOperation(clinicId,'dispense')?<button type="button" className="clinic-btn" disabled={pharmacyBusy} onClick={()=>resolvePendingOperation('dispense')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
             {pendingResolution?.kind==='dispense'?<p role="status">{pendingResolution.message}</p>:null}
-            {expiring.length > 0 ? (
+            {expiryPanel.status !== "ready" ? panelStatus(expiryPanel, t) : expiring.length > 0 ? (
               <div className="clinic-panel">
                 <h3>{t('clinic.pharmacy.expiringTitle')}</h3>
                 <ul className="clinic-rows">
@@ -3163,7 +3207,7 @@ export default function ClinicWorkspacePage() {
                       <Search size={16} aria-hidden />
                       <input
                         value={invQuery}
-                        onChange={(e) => setInvQuery(e.target.value)}
+                        onChange={(e) => { ++selection.current.invoice; setInvPatient(null); setInvResults(null); setInvVisits([]); setInvForm(form => ({ ...form, visitId: '' })); setInvQuery(e.target.value); }}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchInvPatient(); } }}
                         placeholder={t('clinic.checkin.searchPlaceholder')}
                         inputMode="tel"

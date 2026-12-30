@@ -2506,7 +2506,7 @@ export default function Dashboard() {
                         {v.nickname && <span className="text-[10px] text-fg-gray-muted ml-1.5">{v.make_name} {v.model_name}</span>}
                         {v.year && <span className="text-[10px] text-fg-orange-muted ml-1.5">{v.year}</span>}
                       </div>
-                      <button onClick={()=>setGarageDeleteTarget(v)} className="text-gray-700 hover:text-fg-red-muted transition ml-1" data-track="ui.f7da0d332b.38"><IcoX size={12}/></button>
+                      <button aria-label={t("dashboard.carCare.removeBtn")} onClick={()=>setGarageDeleteTarget(v)} className="text-gray-700 hover:text-fg-red-muted transition ml-1" data-track="ui.f7da0d332b.38"><IcoX size={12}/></button>
                     </div>
                   ))}
                 </div>

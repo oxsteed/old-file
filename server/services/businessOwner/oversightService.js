@@ -128,14 +128,17 @@ async function myIssues(userId, appointmentId) {
 }
 
 // 225 customer view: own recent visits with any issue status.
-async function myVisits(userId) {
+async function myVisits(userId, appointmentId = null) {
+  const target = typeof appointmentId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(appointmentId)
+    ? appointmentId : null;
   const { rows } = await pool.query(`SELECT a.id, a.business_id, b.business_name, s.name AS service_name, a.start_time, a.status, a.completed_at,
       (a.status IN ('completed','no_show','in_progress') AND COALESCE(a.completed_at, a.start_time) > NOW() - INTERVAL '30 days') AS can_report,
       (SELECT json_build_object('id', i.id, 'status', i.status, 'resolution', i.resolution) FROM business_service_issues i
         WHERE i.appointment_id=a.id AND i.reporter_id=$1 ORDER BY i.created_at DESC LIMIT 1) AS issue
     FROM business_appointments a JOIN businesses b ON b.id=a.business_id LEFT JOIN business_services s ON s.id=a.service_id
-    WHERE a.customer_id=$1 AND a.start_time > NOW() - INTERVAL '60 days' AND a.start_time < NOW() + INTERVAL '1 day'
-    ORDER BY a.start_time DESC LIMIT 50`, [userId]);
+    WHERE a.customer_id=$1 AND (a.id=$2::uuid OR
+      (a.start_time > NOW() - INTERVAL '60 days' AND a.start_time < NOW() + INTERVAL '1 day'))
+    ORDER BY (a.id=$2::uuid) DESC NULLS LAST, a.start_time DESC LIMIT 50`, [userId, target]);
   return { visits: rows };
 }
 

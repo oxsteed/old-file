@@ -317,7 +317,7 @@ export default function UpgradePage() {
                 {billing === 'monthly' && <div className="mb-5" />}
 
                 <div className="w-full bg-orange-500/10 border border-line-orange-500/55 text-fg-orange font-semibold py-3.5 rounded-xl text-sm mb-6 text-center">
-                  {t('upgrade.subscribePro')} (coming soon)
+                  {t('pro.comingSoon')}
                 </div>
 
                 <ul className="space-y-0.5">
@@ -481,10 +481,10 @@ export default function UpgradePage() {
             {/* ── Bottom CTA ──────────────────────────────────────── */}
             <div className="text-center mb-8">
               <div className="inline-block bg-surf-gray-900/70 border border-line-gray-700/80 text-fg-gray font-bold px-10 py-4 rounded-xl text-base">
-                {isSubscribed ? t('upgrade.getProBtnFormatted', { price: displayPriceText, period: displayPeriod }) : t('pricingPage.inviteOnly')} (coming soon)
+                {t('pro.comingSoon')}
               </div>
               <p className="text-fg-gray text-xs mt-3">
-                Billing is managed outside the launch flow for now. Contact support if you need help with plan access.
+                <Link to="/support" className="underline text-fg-orange">{t('common.contactSupport')}</Link>
               </p>
             </div>
           </>

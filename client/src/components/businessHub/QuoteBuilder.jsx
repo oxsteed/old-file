@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useId, useRef, useLayoutEffect } from 'react';
+import { copyOrSelect } from '../../utils/copyOrSelect.mjs';
+import React, { useState, useCallback, useId, useRef, useLayoutEffect, useEffect } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Send, FileText, Copy, Check } from 'lucide-react';
@@ -16,12 +17,12 @@ const quoteDisplay = (amount, t,currency) => Number.isFinite(amount)&&currency ?
 
 const emptyLine = () => ({ description: '', quantity: 1, unit_price_cents: '' });
 
-export function QuoteBuilder({ businessId, scopeKey }) {
+export function QuoteBuilder({ businessId, scopeKey, canWrite = true, canSend = true, canReadInvoice = true }) {
   const { user } = useAuth();
-  return user?.id ? <QuoteBuilderContent key={scopeKey || `${user.id}:${currentAuthEpoch()}:${businessId}`} businessId={businessId} scopeKey={scopeKey}/> : null;
+  return user?.id ? <QuoteBuilderContent key={scopeKey || `${user.id}:${currentAuthEpoch()}:${businessId}`} businessId={businessId} scopeKey={scopeKey} canWrite={canWrite} canSend={canSend} canReadInvoice={canReadInvoice}/> : null;
 }
 
-function QuoteBuilderContent({ businessId, scopeKey }) {
+function QuoteBuilderContent({ businessId, scopeKey, canWrite, canSend, canReadInvoice }) {
   const { t } = useTranslation();
   const id = useId();
   const [saving, setSaving] = useState(false);
@@ -39,21 +40,38 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
   }, [view]);
 
   const [editing, setEditing] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [searchInput,setSearchInput] = useState('');
+  const [search,setSearch] = useState('');
+  const [openingInvoice,setOpeningInvoice] = useState(null);
+  const [invoice,setInvoice] = useState(null);
+  const invoiceGeneration = useRef(0);
+  const [converting,setConverting] = useState(null);
+  const convertingRef = useRef(false);
+  useEffect(() => () => { invoiceGeneration.current += 1; }, []);
+  const PAGE_SIZE = 20;
   const [copied, setCopied] = useState(null);
   const [form, setForm] = useState({ client_name: '', client_email: '', title: '', line_items: [emptyLine()], tax_rate: 0, valid_until: '' });
 
   const readQuotes = useCallback(async () => {
-    const res = await api.get(`/businesses/${businessId}/quotes`);
+    const res = await api.get(`/businesses/${businessId}/quotes`, {params:{limit:PAGE_SIZE,offset,search:search||undefined}});
     if (!Array.isArray(res.data?.quotes) || res.data.quotes.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid quote list');
-    return {quotes:res.data.quotes,newQuoteCurrency:res.data.newQuoteCurrency||null};
-  }, [businessId]);
-  const resource = useWorkspaceResource({ scopeKey: scopeKey || businessId, enabled: Boolean(businessId), read: readQuotes });
+    const total = Number(res.data.total);
+    if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid quote count');
+    return {quotes:res.data.quotes,total,newQuoteCurrency:res.data.newQuoteCurrency||null};
+  }, [businessId, offset, search]);
+  const resource = useWorkspaceResource({ scopeKey: JSON.stringify([scopeKey || businessId,offset,search]), enabled: Boolean(businessId), read: readQuotes });
   const quotes = resource.data?.quotes || [];
+  const totalQuotes = resource.data?.total ?? 0;
+  useEffect(() => {
+    if (resource.status === 'ready' && offset > 0 && quotes.length === 0) setOffset(Math.max(0, Math.floor((totalQuotes-1)/PAGE_SIZE)*PAGE_SIZE));
+  }, [resource.status,offset,quotes.length,totalQuotes]);
+
   const formCurrency=editing?editing.currency_code:resource.data?.newQuoteCurrency;
   const load = resource.reload;
 
   const save = async () => {
-    if (saving) return;
+    if (!canWrite || saving) return;
     if(!formCurrency)return setFormError(t('businessHub.financialAmountUnavailable'));
     if (!form.client_name) return setFormError(t('businessQuotes.toastClientNameRequired'));
     if (!form.title) return setFormError(t('businessHub.errTitleRequired'));
@@ -61,10 +79,10 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
     const items = form.line_items.map(l => ({ ...l, unit_price_cents: Math.round(parseFloat(l.unit_price_cents || 0) * 100) }));
     try {
       if (editing) {
-        await api.put(`/businesses/${businessId}/quotes/${editing.id}`, { ...form, line_items: items });
+        await api.put(`/businesses/${businessId}/quotes/${editing.id}`, { ...form, valid_until:form.valid_until||null,line_items: items, expected_updated_at:editing.updated_at });
         toast.success(t('businessQuotes.toastUpdated'));
       } else {
-        await api.post(`/businesses/${businessId}/quotes`, { ...form, line_items: items,expected_currency_code:formCurrency });
+        await api.post(`/businesses/${businessId}/quotes`, { ...form, valid_until:form.valid_until||null,line_items: items,expected_currency_code:formCurrency });
         toast.success(t('businessQuotes.toastCreated'));
       }
       setView('list'); setEditing(null); resetForm(); load();
@@ -73,6 +91,7 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
   };
 
   const sendQuote = async (id) => {
+    if (!canSend) return;
     try {
       const res = await api.post(`/businesses/${businessId}/quotes/${id}/send`);
       // Shown once (D-2822): copy the minted link now; it cannot be
@@ -85,6 +104,7 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
   };
 
   const copyFreshLink = async (id) => {
+    if (!canSend) return;
     try {
       const res = await api.post(`/businesses/${businessId}/quotes/${id}/link`);
       if (res.data?.token) {
@@ -97,14 +117,43 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
   };
 
   const deleteQuote = async (id) => {
-    if (!window.confirm(t('businessQuotes.deleteConfirm'))) return;
+    if (!canWrite || !window.confirm(t('businessQuotes.deleteConfirm'))) return;
     try { await api.delete(`/businesses/${businessId}/quotes/${id}`); toast.success(t('businessQuotes.toastDeleted')); load(); }
     catch { toast.error(t('businessQuotes.toastDeleteFailed')); }
   };
 
-  const copyLink = (token) => {
+  const openInvoice = async (invoiceId) => {
+    if (!canReadInvoice || !invoiceId) return;
+    const generation = ++invoiceGeneration.current;
+    setOpeningInvoice(invoiceId);
+    setInvoice(null);
+    try {
+      const {data} = await api.get(`/businesses/${businessId}/invoices/${invoiceId}`);
+      const inv = data?.invoice;
+      if (!inv || String(inv.id)!==String(invoiceId) || String(inv.business_id)!==String(businessId)) throw Error('Unexpected invoice');
+      if (generation===invoiceGeneration.current) setInvoice(inv);
+    } catch {
+      if (generation===invoiceGeneration.current) toast.error(t('publicInvoice.loadUnavailable'));
+    } finally {
+      if (generation===invoiceGeneration.current) setOpeningInvoice(null);
+    }
+  };
+  const convertQuote = async (q) => {
+    if (!canWrite || convertingRef.current) return;
+    convertingRef.current=true; setConverting(q.id);
+    try {
+      const {data} = await api.post(`/businesses/${businessId}/quotes/${q.id}/convert`);
+      if (!data?.id) throw Error('Missing invoice');
+      toast.success(t('businessQuotes.status.converted'));
+      load();
+      if (canReadInvoice) await openInvoice(data.id);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || t('businessQuotes.toastConvertFailed'));
+    } finally { convertingRef.current=false; setConverting(null); }
+  };
+  const copyLink = async (token) => {
     const url = `${window.location.origin}/quote/${token}`;
-    navigator.clipboard.writeText(url);
+    if (!await copyOrSelect(url,{fallback:value=>window.prompt(t("delivery.tracking.customer.copyFailed"),value)})) return;
     setCopied(token);
     setTimeout(() => setCopied(null), 2000);
   };
@@ -131,7 +180,7 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
     setFormError(''); setView('form');
   };
 
-  if (view === 'form') return (
+  if (view === 'form' && canWrite) return (
     <section className="bh-card bq-workspace" aria-labelledby={id+'-form-title'}>
       <header className="bq-heading">
         <button className="bh-btn" type="button" onClick={closeForm} disabled={saving} aria-label={t('businessQuotes.form.cancel')} data-track="ui.2ef93d209d.1">↩</button>
@@ -177,8 +226,21 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
     <section className="bh-card bq-workspace">
       <header className="bq-heading">
         <div><h2 ref={roomHeading} tabIndex={-1}>{t('businessQuotes.title')}</h2><p>{t('businessQuotes.emptyBody')}</p></div>
-        <button type="button" className="bh-btn primary" onClick={() => { setFormError(''); setView('form'); }} data-track="ui.2ef93d209d.6"><Plus size={16} /> {t('businessQuotes.form.new')}</button>
+        {canWrite && <button type="button" className="bh-btn primary" onClick={() => { setFormError(''); setView('form'); }} data-track="ui.2ef93d209d.6"><Plus size={16} /> {t('businessQuotes.form.new')}</button>}
       </header>
+      <form onSubmit={e=>{e.preventDefault();setOffset(0);setSearch(searchInput.trim());}} className="bh-field" data-track-private>
+        <label htmlFor={id+'-search'}>{t('common.search')}</label>
+        <input id={id+'-search'} type="search" value={searchInput} onChange={e=>setSearchInput(e.target.value)} maxLength={200}/>
+        <button type="submit" className="bh-btn" data-track-private>{t('common.search')}</button>
+      </form>
+      {invoice && canReadInvoice && <section className="bh-card" aria-label={t('publicInvoice.invoiceDetails')}>
+        <header className="bq-heading"><h3>{t('publicInvoice.invoice')} {invoice.invoice_number}</h3>
+          <button type="button" className="bh-btn" onClick={()=>{invoiceGeneration.current++;setInvoice(null);}} data-track-private>{t('common.close')}</button></header>
+        <p>{invoice.client_name}</p><p>{t('businessQuotes.total')}: {quoteDisplay(invoice.total==null||invoice.total===''?NaN:Number(invoice.total),t,invoice.currency_code)}</p>
+        <p>{invoice.status}</p>
+        <ul>{(invoice.line_items||[]).map((line,index)=><li key={index}>{line.description} × {line.quantity}</li>)}</ul>
+        <a href={`/business/${businessId}/workspace/invoices`} data-track-private>{t('businessHub.invoicesSection')}</a>
+      </section>}
       <WorkspaceRoomState resource={resource} loadingLabel={t('businessQuotes.loading')}>
         {quotes.length === 0 ? <div className="bh-empty"><FileText size={32} aria-hidden="true" /><p>{t('businessQuotes.emptyTitle')}</p><p>{t('businessQuotes.emptyBody')}</p></div> :
           <div className="bq-list">
@@ -189,13 +251,18 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
               </div>
               <strong className="bq-amount">{quoteDisplay(q.total_cents == null || q.total_cents === '' ? NaN : q.total_cents / 100, t,q.currency_code)}</strong>
               <div className="bq-actions">
-                {q.status === 'draft' && <button type="button" className="bh-btn" onClick={() => sendQuote(q.id)} aria-label={t('businessQuotes.actions.send')} title={t('businessQuotes.actions.send')} data-track="ui.2ef93d209d.7"><Send size={16} /></button>}
-                {q.status !== 'draft' && q.tokenOnFile && <button type="button" className="bh-btn" onClick={() => copyFreshLink(q.id)} title={t('businessQuotes.actions.copyLink')} aria-label={t('businessQuotes.actions.copyLink')} data-track="ui.2ef93d209d.8">{copied === q.id ? <Check size={16} /> : <Copy size={16} />}</button>}
-                {q.status === 'draft' && <button type="button" className="bh-btn" onClick={() => beginEdit(q)} aria-label={t('businessQuotes.form.edit')} title={t('businessQuotes.form.edit')} data-track="ui.2ef93d209d.9"><FileText size={16} /></button>}
-                <button type="button" className="bh-btn danger" onClick={() => deleteQuote(q.id)} aria-label={t('common.delete')} data-track="ui.2ef93d209d.10"><Trash2 size={16} /></button>
+                {canSend && q.status === 'draft' && <button type="button" className="bh-btn" onClick={() => sendQuote(q.id)} aria-label={t('businessQuotes.actions.send')} title={t('businessQuotes.actions.send')} data-track="ui.2ef93d209d.7"><Send size={16} /></button>}
+                {canSend && q.status !== 'draft' && q.tokenOnFile && <button type="button" className="bh-btn" onClick={() => copyFreshLink(q.id)} title={t('businessQuotes.actions.copyLink')} aria-label={t('businessQuotes.actions.copyLink')} data-track="ui.2ef93d209d.8">{copied === q.id ? <Check size={16} /> : <Copy size={16} />}</button>}
+                {canWrite && q.status === 'draft' && <button type="button" className="bh-btn" onClick={() => beginEdit(q)} aria-label={t('businessQuotes.form.edit')} title={t('businessQuotes.form.edit')} data-track="ui.2ef93d209d.9"><FileText size={16} /></button>}
+                {canWrite && q.status === 'draft' && <button type="button" className="bh-btn danger" onClick={() => deleteQuote(q.id)} aria-label={t('common.delete')} data-track="ui.2ef93d209d.10"><Trash2 size={16} /></button>}
+                {canWrite && q.status === 'approved' && <button type="button" className="bh-btn" disabled={converting!=null} onClick={()=>convertQuote(q)} data-track-private>{t('businessQuotes.actions.convertToInvoice')}</button>}
+                {canReadInvoice && q.status === 'converted' && q.invoice_id && <button type="button" className="bh-btn" disabled={openingInvoice!=null} onClick={()=>openInvoice(q.invoice_id)} data-track-private>{t('publicInvoice.invoiceDetails')}</button>}
               </div>
             </article>)}
           </div>}
+        <p role="status">{t('businessQuotes.totalQuotes',{count:totalQuotes})}</p>
+        {offset>0 && <button type="button" className="bh-btn" onClick={()=>setOffset(v=>Math.max(0,v-PAGE_SIZE))} data-track="ui.2ef93d209d.17">{t('reviewW11Learn.previousPage')}</button>}
+        {offset+PAGE_SIZE<totalQuotes && <button type="button" className="bh-btn" onClick={()=>setOffset(v=>v+PAGE_SIZE)} data-track="ui.2ef93d209d.18">{t('common.next')}</button>}
       </WorkspaceRoomState>
     </section>
   );

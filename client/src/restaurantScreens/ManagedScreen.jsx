@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -486,6 +486,7 @@ export default function ManagedScreen() {
     [query] = useSearchParams(),
     { user } = useAuth();
   const { t } = useTranslation("common");
+  const location = useLocation();
   const f = (key) => t(`screens.${key}`);
   const [device, setDevice] = useState(() => getDevice(id)),
     [code, setCode] = useState(""),
@@ -500,7 +501,7 @@ export default function ManagedScreen() {
         </div>
       </PageShell>
     ) : (
-      <Link to={`/login?redirect=${encodeURIComponent(location.pathname)}`}>
+      <Link to="/login" state={{ from: { pathname: location.pathname, search: location.search, hash: location.hash } }}>
         {f("staffSignIn")}
       </Link>
     );

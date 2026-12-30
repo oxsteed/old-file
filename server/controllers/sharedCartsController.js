@@ -4,6 +4,7 @@ const pool = require('../db');
 const crypto = require('crypto');
 const { sendError, sendSuccess, AppError } = require('../utils/apiError');
 const { assertCartItemPrice } = require('../services/marketplaceCartItemPrice');
+const { buildCartApprovalSnapshot, cartApprovalRevision } = require('../services/cartApprovalRevision');
 const logger = require('../utils/logger');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
@@ -311,7 +312,7 @@ async function findSharedCart(req, columns, db = pool, lock = false) {
     if (!req.user?.id) return { status: 401, error: 'Authentication required' };
     const { rows } = await db.query(
       `SELECT ${columns} FROM shared_carts sc
-        WHERE sc.id = $1 AND (sc.expires_at IS NULL OR sc.expires_at > NOW())${lock ? ' FOR SHARE OF sc' : ''}`,
+        WHERE sc.id = $1 AND (sc.expires_at IS NULL OR sc.expires_at > NOW())${lock === 'update' ? ' FOR UPDATE OF sc' : lock ? ' FOR SHARE OF sc' : ''}`,
       [byId]
     );
     const row = rows[0];
@@ -325,7 +326,7 @@ async function findSharedCart(req, columns, db = pool, lock = false) {
   const { rows } = await db.query(
     `SELECT ${columns} FROM shared_carts sc
       WHERE sc.share_token = ANY($1::text[])
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())${lock ? ' FOR SHARE OF sc' : ''}`,
+        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())${lock === 'update' ? ' FOR UPDATE OF sc' : lock ? ' FOR SHARE OF sc' : ''}`,
     [candidates]
   );
   if (!rows[0]) return { status: 404, error: 'Shared cart not found or link has expired' };
@@ -410,6 +411,7 @@ const viewSharedCart = async (req, res) => {
       expiresAt: sharedCart.expires_at,
       cart: sharedCart.cart,
       items: itemsResult.rows,
+      reviewRevision: cartApprovalRevision(buildCartApprovalSnapshot(sharedCart.cart, itemsResult.rows), sharedCart.id, req.user?.id),
       viewCount: sharedCart.view_count + 1,
     });
   } catch (err) {
@@ -632,70 +634,58 @@ const removeItemFromSharedCart = async (req, res) => {
 const approveCart = async (req, res) => {
   try {
     const customerId = req.user.id;
-    const { notes } = req.body;
-
+    const { notes, reviewRevision } = req.body;
     const found = await findSharedCart(req,
       'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
     if (!found.row) return sendError(res, found.status, found.error, found.code);
     const sharedCart = found.row;
-
-    // F-18: only the named customer may approve a cart shared with them.
     if (sharedCart.customer_id && String(sharedCart.customer_id) !== String(customerId)) {
       return sendError(res, 403, 'This cart was shared with a specific customer', 'shared_cart_customer_mismatch');
     }
+    if (typeof reviewRevision !== 'string' || !/^[0-9a-f]{64}$/.test(reviewRevision)) {
+      return sendError(res, 409, 'Review the current items before approving', 'shared_cart_review_required');
+    }
 
-    // Serialize approval retries for this share/customer pair. The existing
-    // approval is returned on replay, so two tabs or a mobile retry cannot
-    // create duplicate approval records or duplicate approval events.
     const result = await withTransaction(pool, async (client) => {
-      await client.query(
-        'SELECT pg_advisory_xact_lock(hashtext($1))',
-        [`marketplace-cart-approval:${sharedCart.id}:${customerId}`],
-      );
-
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+        [`marketplace-cart-approval:${sharedCart.id}`]);
+      // Reauthorize and lock the same capability inside the transaction.
+      const current = await findSharedCart(req,
+        'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by', client, 'update');
+      if (!current.row || (current.row.customer_id && String(current.row.customer_id) !== String(customerId))) {
+        throw new AppError('Shared cart no longer available', 404, 'shared_cart_unavailable');
+      }
+      const { rows: [cart] } = await client.query(
+        'SELECT id, name, description, currency FROM shopping_carts WHERE id = $1 FOR UPDATE', [current.row.cart_id]);
+      if (!cart) throw new AppError('Shared cart no longer available', 404, 'shared_cart_unavailable');
+      // Parent FOR UPDATE prevents new FK-linked items; lock all existing
+      // lines and products, not just currently available ones, until the
+      // exact review snapshot is committed.
+      const { rows: allItems } = await client.query(
+        `SELECT sci.id, sci.product_id, sci.quantity, sci.unit_price_cents, sci.notes,
+                mp.name AS product_name, mp.is_active, mp.is_available
+           FROM shopping_cart_items sci JOIN marketplace_products mp ON mp.id = sci.product_id
+          WHERE sci.cart_id = $1
+          ORDER BY sci.id FOR SHARE OF sci, mp`, [cart.id]);
+      const snapshot = buildCartApprovalSnapshot(cart, allItems);
+      const revision = cartApprovalRevision(snapshot, current.row.id, customerId);
+      if (!snapshot.items.length || revision !== reviewRevision) {
+        throw new AppError('Cart changed. Review the updated items before approving.', 409, 'shared_cart_review_required');
+      }
       const existing = await client.query(
-        `SELECT id, status, approved_at
-           FROM cart_approvals
-          WHERE shared_cart_id = $1 AND customer_id = $2
-          ORDER BY created_at DESC
-          LIMIT 1
-          FOR UPDATE`,
-        [sharedCart.id, customerId],
-      );
-
-      if (existing.rows.length && existing.rows[0].status === 'approved') {
-        return { row: existing.rows[0], replayed: true };
-      }
-
-      let approval;
-      if (existing.rows.length) {
-        approval = await client.query(
-          `UPDATE cart_approvals
-              SET status = 'approved', customer_notes = $1,
-                  approved_at = COALESCE(approved_at, CURRENT_TIMESTAMP),
-                  updated_at = CURRENT_TIMESTAMP
-            WHERE id = $2
-          RETURNING id, status, approved_at`,
-          [notes?.trim() || null, existing.rows[0].id],
-        );
-      } else {
-        approval = await client.query(
-          `INSERT INTO cart_approvals (cart_id, shared_cart_id, customer_id, status, customer_notes, approved_at)
-           VALUES ($1, $2, $3, 'approved', $4, CURRENT_TIMESTAMP)
-           RETURNING id, status, approved_at`,
-          [sharedCart.cart_id, sharedCart.id, customerId, notes?.trim() || null],
-        );
-      }
-
-      await client.query(
-        'UPDATE shared_carts SET updated_at = CURRENT_TIMESTAMP WHERE id = $1',
-        [sharedCart.id],
-      );
+        `SELECT id, status, approved_at FROM cart_approvals
+         WHERE shared_cart_id = $1 AND customer_id = $2 AND review_revision = $3 AND status = 'approved'
+         LIMIT 1`, [current.row.id, customerId, revision]);
+      if (existing.rows.length) return { row: existing.rows[0], replayed: true };
+      const approval = await client.query(
+        `INSERT INTO cart_approvals (cart_id, shared_cart_id, customer_id, status, customer_notes, approved_at, review_revision)
+         VALUES ($1, $2, $3, 'approved', $4, CURRENT_TIMESTAMP, $5)
+         RETURNING id, status, approved_at`,
+        [cart.id, current.row.id, customerId, notes?.trim() || null, revision]);
+      await client.query('UPDATE shared_carts SET updated_at = CURRENT_TIMESTAMP WHERE id = $1', [current.row.id]);
       await client.query(
         `INSERT INTO shared_cart_views (shared_cart_id, viewed_by_id, action)
-         VALUES ($1, $2, 'approve')`,
-        [sharedCart.id, customerId],
-      );
+         VALUES ($1, $2, 'approve')`, [current.row.id, customerId]);
       return { row: approval.rows[0], replayed: false };
     }, 'marketplace_cart_approval');
 
@@ -709,6 +699,7 @@ const approveCart = async (req, res) => {
     });
   } catch (err) {
     logger.error('Error approving cart', err);
+    if (err instanceof AppError) return sendError(res, err.status, err.message, err.code);
     sendError(res, 500, 'Failed to approve cart');
   }
 };

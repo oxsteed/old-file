@@ -94,7 +94,13 @@ describe('launch-bounced links point at /dashboard directly (Dec 2 B2)', () => {
   });
 
   test('the re-pointed targets are the ones actually emitted', () => {
-    expect(codeOnly(read('server/controllers/plannedNeedsController.js'))).toContain("'/dashboard'");
+    // A decided preferred-helper offer already has a published job. Its
+    // owner notification now opens that actionable, authorized job detail
+    // directly; the launch-hidden planned-needs route must stay hidden.
+    const plannedNeeds = codeOnly(read('server/controllers/plannedNeedsController.js'));
+    expect(plannedNeeds).toContain('userId:need.user_id');
+    expect(plannedNeeds).toContain('action_url:`/jobs/${need.published_job_id}`');
+    expect(read('client/src/App.jsx')).toContain('path="/jobs/:id"');
     expect(codeOnly(read('server/jobs/plannedNeedsScheduler.js'))).toContain("action_url: '/dashboard'");
     expect(codeOnly(read('server/jobs/vehicleServiceReminderNotices.js'))).toContain("action_url: '/dashboard'");
     // L3: the cancel URL keeps its ?cancelled=true signal on /dashboard

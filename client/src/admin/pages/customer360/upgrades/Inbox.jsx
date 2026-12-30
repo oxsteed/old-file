@@ -38,7 +38,7 @@ export default function Inbox({ api, copy, when, user, viewerKey }) {
 
   const available = data
     ? [
-        data.grants.support && data.tickets.length ? "support" : null,
+        data.grants.support && data.grants.messages && data.tickets.length ? "support" : null,
         "message",
         data.channels?.email?.available ? "email" : null,
         data.channels?.sms?.available ? "sms" : null,
@@ -66,7 +66,7 @@ export default function Inbox({ api, copy, when, user, viewerKey }) {
     const headers = { "Idempotency-Key": review.key };
     try {
       if (draft.channel === "support") {
-        await adminApi.post(`/admin/support/tickets/${draft.ticketId}/reply`, { content: draft.body, is_internal: false }, { headers });
+        await adminApi.post(`${api}/inbox/support/${encodeURIComponent(draft.ticketId)}/reply`, { content: draft.body, is_internal: false }, { headers });
       } else if (draft.channel === "message") {
         await adminApi.post(`/admin/messages/conversations/${user.id}/send`, { content: draft.body }, { headers });
       } else {

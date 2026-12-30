@@ -35,20 +35,11 @@ const { vehicleServiceReminders } = require('../services/vehicleServiceReminders
 
 const JOB_NAME = 'vehicle-service-reminder-notices';
 const CRON_EXPRESSION = '0 7 * * 1'; // Mondays 07:00 UTC (weekly; between the Monday 06:05 delivery report and the Monday 08:00 weekly summary)
-const BATCH_SIZE = 500; // same cap as bidDeadlineNotices; one tick never scans unbounded rows
+const BATCH_SIZE = 500; // each scan and delivery page stays bounded
 
-// G1-D5 (D-1889): the window rotates. The old query scanned
-// `ORDER BY id ASC LIMIT 500` with no cursor, so the same first 500
-// vehicles were scanned every tick and any vehicle past them was never
-// reminded. The cursor is the last scanned vehicle id, persisted in
-// job_sweep_cursors (migration 20261210143000). Each tick scans the
-// next 500 by id; when a tick scans fewer than BATCH_SIZE rows the
-// window has reached the end and the cursor wraps to 0, so the next
-// tick restarts from the beginning. Re-scanning is safe: once-only
-// delivery rides the notification delivery key above.
-// Cursor persistence is best-effort with a warning: if the table is
-// missing (migration not yet applied), the tick falls back to the old
-// from-the-start scan instead of notifying nobody.
+// Persist the last successfully scanned page, but walk all available pages
+// in the weekly run. Look one row ahead to recognize exact page boundaries:
+// a 500-row fleet must not waste the following week resetting a cursor.
 async function readSweepCursor(db) {
   try {
     const { rows } = await db.query(
@@ -113,7 +104,7 @@ function inlineBody(label, reminder) {
 
 async function runVehicleServiceReminderJob(dbClient, now = new Date()) {
   const db = dbClient || pool;
-  const cursor = await readSweepCursor(db);
+  let cursor = await readSweepCursor(db);
   logger.info('Vehicle service reminder sweep started', { batchSize: BATCH_SIZE, cursor });
 
   // The WHERE clause is the derivation's own non-empty precondition
@@ -125,7 +116,11 @@ async function runVehicleServiceReminderJob(dbClient, now = new Date()) {
   // Columns verified firsthand against the migrated schema
   // (user_vehicles: migration 057 + 299).
   // G1-D5: keyset pagination on the persisted cursor (see D-1889 above).
-  const { rows: vehicles } = await db.query(
+  let checked = 0;
+  let notified = 0;
+  let failed = 0;
+  for (;;) {
+    const { rows } = await db.query(
     `SELECT id, user_id, make_name, model_name, year, nickname,
             mileage, last_oil_change_mile, last_service_date
        FROM user_vehicles
@@ -133,11 +128,11 @@ async function runVehicleServiceReminderJob(dbClient, now = new Date()) {
         AND id > $2
       ORDER BY id ASC
       LIMIT $1`,
-    [BATCH_SIZE, cursor],
+    [BATCH_SIZE + 1, cursor],
   );
 
-  let notified = 0;
-  let failed = 0;
+  const vehicles = rows.slice(0, BATCH_SIZE);
+  checked += vehicles.length;
   for (const vehicle of vehicles) {
     const reminders = vehicleServiceReminders(vehicle, now);
     for (const reminder of reminders) {
@@ -175,14 +170,18 @@ async function runVehicleServiceReminderJob(dbClient, now = new Date()) {
     }
   }
 
-  // G1-D5: advance the cursor to the last id scanned; a short batch
-  // means the window reached the end, so wrap to 0 for the next tick.
-  const nextCursor = vehicles.length < BATCH_SIZE
-    ? 0
-    : Math.max(...vehicles.map((v) => Number(v.id)));
-  await writeSweepCursor(db, nextCursor);
+    if (rows.length <= BATCH_SIZE) {
+      await writeSweepCursor(db, 0);
+      // Recover an old exact-boundary cursor or a run whose remaining
+      // vehicles disappeared between weeks; do not spend a week on no work.
+      if (checked === 0 && cursor !== 0) { cursor = 0; continue; }
+      break;
+    }
+    cursor = Number(vehicles[vehicles.length - 1].id);
+    await writeSweepCursor(db, cursor);
+  }
 
-  const result = { checked: vehicles.length, notified, failed };
+  const result = { checked, notified, failed };
   if (notified > 0 || failed > 0) {
     logger.info('Vehicle service reminder sweep completed', { ...result, job: JOB_NAME });
   }
@@ -193,7 +192,7 @@ function startVehicleServiceReminderJob() {
   const cron = require('node-cron');
   cron.schedule(CRON_EXPRESSION, async () => {
     try {
-      await runVehicleServiceReminderJob();
+      await require('./jobLockingService').withFencedJobLock(JOB_NAME, () => runVehicleServiceReminderJob(), 300);
     } catch (err) {
       logger.error('Vehicle service reminder notices cron error', { error: err.message });
     }

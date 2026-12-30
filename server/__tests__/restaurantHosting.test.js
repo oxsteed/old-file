@@ -423,3 +423,27 @@ test('closed reservations cannot be edited (D-3031)', async () => {
   expect(response.body.code).toBe('reservation_closed');
   expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_reservations'))).toBe(false);
 });
+
+test('RS01 rejects device-local instants and accepts wall times matching the restaurant zone', async () => {
+  const startsAt = new Date(Math.ceil(Date.now() / 60000) * 60000 + 3600000).toISOString();
+  const endsAt = new Date(Date.parse(startsAt) + 3600000).toISOString();
+  const local = iso => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:location.timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)).map(({type,value})=>[type,value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  };
+  mockQuery.mockImplementation(async sql=>{
+    if(sql.startsWith('SELECT fr.id'))return {rows:[{id:3}]};
+    if(sql.startsWith('SELECT id, restaurant_id, name, status'))return {rows:[location]};
+    if(sql.startsWith('INSERT INTO restaurant_reservations'))return {rows:[{...reservation,starts_at:startsAt,ends_at:endsAt}]};
+    return {rows:[]};
+  });
+  const payload={locationId:7,guestName:'Guest',guestEmail:'guest@example.invalid',partySize:2,startsAt,endsAt,startsAtLocal:local(startsAt),endsAtLocal:local(endsAt),timezone:location.timezone};
+  const mismatch=await request(app()).post('/3/reservations/request').set('Idempotency-Key','mismatch').send({...payload,startsAtLocal:startsAt.slice(0,16)});
+  expect(mismatch.status).toBe(400);
+  const changed=await request(app()).post('/3/reservations/request').set('Idempotency-Key','zone-change').send({...payload,timezone:'America/Los_Angeles'});
+  expect(changed.status).toBe(409);
+  expect(mockQuery.mock.calls.some(([sql])=>sql.startsWith('INSERT INTO restaurant_reservations'))).toBe(false);
+  const valid=await request(app()).post('/3/reservations/request').set('Idempotency-Key','valid').send(payload);
+  expect(valid.status).toBe(201);
+  expect(valid.body.reservation.timezone).toBe(location.timezone);
+});

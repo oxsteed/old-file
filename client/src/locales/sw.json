@@ -59578,6 +59578,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Chagua saa isiyo na utata katika ukanda wa saa wa mgahawa.",
     "eyebrow": "Panga ziara yako",
     "steps": "Hatua za ombi la kuweka nafasi",
     "visit": "Ziara yako",

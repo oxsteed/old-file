@@ -409,6 +409,11 @@ const getGuestInquiryById = async (req, res) => {
 // Get all conversations for the current user (including business rep access)
 // Optional query params: ?business_id=<id> to filter by business, ?include_archived=true to show archived,
 // ?limit=<n> (default 50, max 100) and ?offset=<n> for pagination
+const historyPagination = require('../utils/historyPagination');
+
+// Stable continuation deliberately keeps the first page in recent-message
+// order, then walks immutable creation order for all remaining threads.
+// A thread that receives a message mid-pagination cannot jump past the cursor.
 const getConversations = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -421,6 +426,10 @@ const getConversations = async (req, res) => {
       : 50;
     const offset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
 
+    const stable = req.query.pagination === 'stable' || req.query.cursor != null;
+    const scope = historyPagination.scopeFor('conversations', String(userId), filterBizId, includeArchived);
+    if (stable && offset !== 0) throw new AppError('Stable history does not use offsets', 400, 'invalid_history_cursor');
+    const cursor = stable ? historyPagination.decodeCursor(req.query.cursor, scope, 'conversations') : null;
     const params = [userId];
     let bizFilter = '';
     if (filterBizId) {
@@ -434,9 +443,25 @@ const getConversations = async (req, res) => {
       ? " AND (c.status IN ('active', 'archived') OR c.archived_at IS NOT NULL)"
       : " AND c.status = 'active' AND c.archived_at IS NULL";
 
+    const immutableAt = "COALESCE(c.created_at,'-infinity'::timestamptz)";
+    let continuationFilter = '';
+    if (cursor) {
+      params.push(cursor.snapshot);
+      const snapshotParam = params.length;
+      params.push(cursor.initialIds);
+      continuationFilter = ` AND ${immutableAt} <= $${snapshotParam}::timestamptz AND NOT(c.id = ANY($${params.length}::uuid[]))`;
+      if (cursor.at != null) {
+        params.push(cursor.at);
+        const atParam = params.length;
+        params.push(cursor.id);
+        continuationFilter += ` AND (${immutableAt}, c.id) < ($${atParam}::timestamptz, $${params.length}::uuid)`;
+      }
+    }
+    const orderSql = cursor ? `${immutableAt} DESC, c.id DESC` : 'c.last_message_at DESC NULLS LAST, c.id DESC';
     const result = await pool.query(
       `SELECT c.id, c.job_id, c.customer_id, c.helper_id, c.business_id, c.status,
               c.archived_at, c.last_message_at, c.created_at, c.updated_at,
+              ${stable ? `${immutableAt}::text AS _cursor_at, statement_timestamp()::text AS _snapshot_at,` : ''}
               CASE
                 WHEN c.customer_id = $1 AND NULLIF(cb.business_name, '') IS NOT NULL THEN cb.business_name
                 WHEN c.customer_id = $1 THEN h.first_name || ' ' || h.last_name
@@ -521,25 +546,42 @@ const getConversations = async (req, res) => {
        AND NOT EXISTS (
          SELECT 1 FROM msg_conversation_leaves ml
          WHERE ml.conversation_id = c.id AND ml.user_id = $1
-       )${bizFilter}${statusFilter}
-       ORDER BY c.last_message_at DESC NULLS LAST
+       )${bizFilter}${statusFilter}${continuationFilter}
+       ORDER BY ${orderSql}
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
     );
     const total = result.rows.length > 0 ? parseInt(result.rows[0]._total_count, 10) : 0;
-    const conversations = result.rows.map(({ _total_count, ...rest }) => {
+    const conversations = result.rows.map(({ _total_count, _cursor_at, _snapshot_at, ...rest }) => {
       if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return rest;
       return { ...primaryMessageEncryption.stripInternal(rest),
         last_message: primaryMessageEncryption.hasBody(rest,'latest') ? primaryMessageEncryption.readBody(rest,rest.id,'latest') : null };
     });
+    let nextCursor;
+    const hasMore = offset + limit < total;
+    if (stable) {
+      nextCursor = null;
+      if (hasMore && result.rows.length) {
+        const last = result.rows.at(-1);
+        nextCursor = historyPagination.encodeCursor({
+          kind:'conversations', scope,
+          snapshot: cursor?.snapshot ?? last._snapshot_at,
+          initialIds: cursor?.initialIds ?? result.rows.map(row=>String(row.id)),
+          at: cursor ? last._cursor_at : null,
+          id: cursor ? String(last.id) : null,
+        });
+      }
+    }
     res.json({
       conversations,
       total,
       limit,
       offset,
-      hasMore: offset + limit < total,
+      hasMore,
+      ...(stable ? {nextCursor} : {}),
     });
   } catch (error) {
+    if (error?.code === 'invalid_history_cursor') return res.status(400).json({error:error.message,code:error.code});
     logger.error('Error fetching conversations', { err: error.message });
     res.status(500).json({ error: 'Failed to fetch conversations' });
   }
@@ -755,6 +797,14 @@ const getMessages = async (req, res, next) => {
     // Slice J, item 97 (D-1546): ?order=desc returns the newest page first
     // so "Load earlier messages" loads genuinely earlier pages. The default
     // stays ASC so existing callers are unaffected.
+    const before = req.query.beforeMessageId == null ? null : String(req.query.beforeMessageId);
+    if (before && (req.query.order !== 'desc' || offset !== 0 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(before))) {
+      throw new AppError('Invalid message cursor', 400, 'invalid_message_cursor');
+    }
+    const pageParams = before ? [conversationId, userId, limit, offset, before] : [conversationId, userId, limit, offset];
+    // Keyset anchor is looked up only in this already-authorized conversation.
+    // Retain deleted anchors (messages are soft-deleted) to avoid losing pages.
+    const cursor = before ? `AND (m.created_at, m.id) < (SELECT anchor.created_at, anchor.id FROM messages anchor WHERE anchor.id = $5 AND anchor.conversation_id = $1)` : '';
     const orderDesc = req.query.order === 'desc';
     const orderClause = orderDesc
       ? 'ORDER BY m.created_at DESC, m.id DESC'
@@ -821,11 +871,12 @@ const getMessages = async (req, res, next) => {
          WHERE id IN (
            SELECT id FROM messages
            WHERE conversation_id = $1 AND deleted_at IS NULL
+           ${cursor.replaceAll('m.', '')}
            ${orderClause.replaceAll('m.', '')}
            LIMIT $3 OFFSET $4
          ) AND sender_id != $2 AND is_read = FALSE
          RETURNING id`,
-        [conversationId, userId, limit, offset]
+        pageParams
       );
 
       // Notify the sender that their messages were seen
@@ -877,9 +928,10 @@ const getMessages = async (req, res, next) => {
        LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ' AND rm.conversation_id=m.conversation_id' : ''}
        LEFT JOIN users ru ON ru.id = rm.sender_id
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
+       ${cursor}
        ${orderClause}
        LIMIT $3 OFFSET $4`,
-      [conversationId, userId, limit, offset]
+      pageParams
     );
 
     // Re-sign attachment URLs on every read; stored keys make the 1h expiry
@@ -1161,6 +1213,12 @@ const searchMessages = async (req, res) => {
 // Send a message
 const sendMessage = async (req, res, next) => {
   try {
+    // Cookie auth can change in another tab before an offline replay is
+    // transmitted. The client-provided sender is an assertion only; the
+    // authenticated session and existing access checks remain authoritative.
+    if (req.body?.expectedSenderId != null && String(req.body.expectedSenderId) !== String(req.user.id)) {
+      throw new AppError('The sending account changed', 409, 'outbox_sender_changed');
+    }
     const userId = req.user.id;
     const { conversationId } = req.params;
     const rawContent = (req.body.content || '').trim();

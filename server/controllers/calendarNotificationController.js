@@ -6,6 +6,7 @@
 //   * Helper: respect quiet-hours and notification_preferences.
 
 const pool = require('../db');
+const { withTransaction } = require('../utils/transaction');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -21,6 +22,8 @@ const REMINDER_TYPES = new Set([
   'appointment_confirmed',
   'appointment_cancelled',
   'appointment_rescheduled',
+  'reschedule_proposed',
+  'reschedule_declined',
   'reminder_24h',
   'reminder_2h',
   'reminder_same_day',
@@ -150,16 +153,12 @@ exports.retryFailedNotification = async (req, res, next) => {
 };
 
 // ─── CRON: dispatch due notifications ────────────────────────
-exports.processReminderNotifications = async () => {
-  let dueRows;
-  try {
-    const result = await pool.query(
-      `SELECT cn.id                AS notification_id,
+const dueQuery = `SELECT cn.id                AS notification_id,
               cn.user_id,
               (SELECT preferred_language FROM users WHERE id = cn.user_id LIMIT 1) AS recipient_preferred_language,
               cn.appointment_id,
               cn.notification_type,
-              cn.channel,
+              cn.channel, cn.delivered_channels,
               a.customer_id, a.helper_id, a.service_description,
               a.scheduled_start_time, a.location_address,
               cust.first_name AS customer_name, hlp.first_name AS helper_name,
@@ -184,10 +183,18 @@ exports.processReminderNotifications = async () => {
         WHERE cn.status IN ('pending', 'failed')
           AND COALESCE(cn.next_attempt_at, cn.scheduled_send_at) <= now()
           AND cn.attempts < 5
-          AND a.status IN ('requested','confirmed','in_progress')
-        ORDER BY cn.scheduled_send_at
-        LIMIT 100`
-    );
+          AND (
+            (cn.notification_type = 'appointment_cancelled' AND a.status = 'cancelled')
+            OR (cn.notification_type = 'appointment_completed' AND a.status = 'completed')
+            OR (cn.notification_type NOT IN ('appointment_cancelled','appointment_completed')
+                AND a.status IN ('requested','confirmed','in_progress')
+                AND (cn.notification_type NOT LIKE 'reminder_%' OR a.scheduled_start_time > clock_timestamp()))
+          )`;
+
+exports.processReminderNotifications = async () => {
+  let dueRows;
+  try {
+    const result = await pool.query(dueQuery + ' ORDER BY cn.scheduled_send_at, cn.id LIMIT 100');
     dueRows = result.rows;
   } catch (err) {
     logger.error('processReminderNotifications: query failed', { err: err.message });
@@ -196,13 +203,31 @@ exports.processReminderNotifications = async () => {
 
   for (const row of dueRows) {
     try {
-      await pool.query(
-        `UPDATE calendar_notifications
-            SET attempts = attempts + 1, last_attempt_at = NOW()
-          WHERE id = $1 AND status IN ('pending', 'failed')`,
-        [row.notification_id]
-      );
-      await dispatchNotification(row);
+      await withTransaction(pool, async (client) => {
+        // Lock in the same order as lifecycle writes (appointment then event).
+        // Re-read after acquiring the lock so cancellation/reschedule cannot
+        // race a cached row or be overwritten by a stale worker.
+        await client.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [row.appointment_id]);
+        const { rows: [current] } = await client.query(
+          dueQuery + ' AND cn.id = $1 FOR UPDATE OF cn', [row.notification_id]
+        );
+        if (!current) return;
+        if (current.quiet_hours_enabled && current.quiet_hours_start && current.quiet_hours_end &&
+            isInQuietHours(current.timezone || 'UTC', current.quiet_hours_start, current.quiet_hours_end)) {
+          // A deferral is not an attempt; move it out of the current batch.
+          await client.query(
+            `UPDATE calendar_notifications SET next_attempt_at = now() + interval '5 minutes' WHERE id = $1`,
+            [current.notification_id]
+          );
+          return;
+        }
+        const claimed = await client.query(
+          `UPDATE calendar_notifications SET attempts = attempts + 1, last_attempt_at = NOW()
+            WHERE id = $1 AND status IN ('pending', 'failed') RETURNING id`, [current.notification_id]
+        );
+        if (!claimed.rows.length) return;
+        await dispatchNotification(current, client);
+      }, 'calendar_notification_dispatch');
     } catch (err) {
       // dispatchNotification already updates cn.status = 'failed';
       // this catch is the outer safety net.
@@ -219,7 +244,7 @@ exports.processReminderNotifications = async () => {
 };
 
 // ─── internal: dispatch one notification ─────────────────────
-async function dispatchNotification(row) {
+async function dispatchNotification(row, client) {
   const {
     notification_id,
     user_id,
@@ -241,21 +266,6 @@ async function dispatchNotification(row) {
     quiet_hours_start, quiet_hours_end, quiet_hours_enabled, timezone,
   } = row;
 
-  // Quiet hours - return without sending; we leave status as 'pending' so the
-  // notification fires on the next cron tick after the quiet window ends.
-  // Item 14: unified on the quiet_hours_enabled flag (same flag as the
-  // central notificationService gate and the settings toggle). Times set
-  // with the flag off mean the user has a window configured but not
-  // enabled, so reminders send normally.
-  if (quiet_hours_enabled && quiet_hours_start && quiet_hours_end) {
-    if (isInQuietHours(timezone || 'UTC', quiet_hours_start, quiet_hours_end)) {
-      logger.debug('Calendar notification deferred - quiet hours', {
-        notification_id, user_id, timezone,
-      });
-      return;
-    }
-  }
-
   const isCustomer = user_id === customer_id;
   const recipientEmail = isCustomer ? customer_email : helper_email;
   const recipientName  = isCustomer ? customer_name  : helper_name;
@@ -275,12 +285,10 @@ async function dispatchNotification(row) {
     reminder_2h:           reminder_2h_channels,
     reminder_same_day:     reminder_same_day_channels,
   };
-  const actualParty = !contactRead.encrypted || user_id === customer_id || user_id === helper_id;
-  const channels = !actualParty ? [] : (prefMap[notification_type] && prefMap[notification_type].length)
-    ? prefMap[notification_type]
-    : [channel];
-
-  let sent = false;
+  const actualParty = user_id === customer_id || user_id === helper_id;
+  const channels = !actualParty ? [] : [...new Set(prefMap[notification_type] ??
+    (notification_type === 'appointment_confirmed' ? ['in_app', 'email'] : [channel]))];
+  const delivered = new Set(row.delivered_channels || []);
   let lastError = actualParty ? null : 'recipient is not an appointment participant';
 
   // In-app: persist a notifications row through sendNotification (in-app
@@ -289,7 +297,7 @@ async function dispatchNotification(row) {
   // clients, but `sent` now depends on the persisted row, not on the
   // fire-and-forget broadcast: an opted-out or undelivered row leaves the
   // reminder failed so it retries instead of being marked sent.
-  if (channels.includes('in_app')) {
+  if (channels.includes('in_app') && !delivered.has('in_app')) {
     try {
       broadcastToUser(user_id, 'calendar:notification', {
         type: notification_type,
@@ -313,6 +321,7 @@ async function dispatchNotification(row) {
           service: service_description,
           startTime: scheduled_start_time,
         },
+        action_url: `/calendar/appointments/${appointment_id}`,
         idempotencyKey: `calendar-reminder:${notification_id}`,
         inAppChannel: true,
         pushChannel: false,
@@ -321,7 +330,7 @@ async function dispatchNotification(row) {
       const rowDelivered = inAppResult?.delivered
         ? inAppResult.delivered.inApp === true
         : inAppResult?.success === true;
-      if (rowDelivered) sent = true;
+      if (rowDelivered) delivered.add('in_app');
       else lastError = `in_app: ${inAppResult?.error || inAppResult?.reason || 'not delivered'}`;
     } catch (err) {
       lastError = err.message;
@@ -329,9 +338,10 @@ async function dispatchNotification(row) {
   }
 
   // Email
-  if (channels.includes('email') && (contactRead.encrypted || recipientEmail)) {
+  if (channels.includes('email') && !delivered.has('email')) {
     try {
       const emailTarget = contactRead.encrypted ? contactRead.hydrate(row, ['email'], { rowId: user_id }).email : recipientEmail;
+      if (!emailTarget) throw new Error('current email destination unavailable');
       const html = renderAppointmentEmail(notification_type, {
         recipientName: recipientName || 'there',
         otherName,
@@ -347,9 +357,10 @@ async function dispatchNotification(row) {
         to: emailTarget,
         subject: subjectForType(notification_type, recipientLanguage),
         html,
+        idempotencyKey: `calendar-reminder:${notification_id}:email`,
       });
       if (emailResult) {
-        sent = true;
+        delivered.add('email');
       } else {
         lastError = 'email: provider not configured';
       }
@@ -368,7 +379,7 @@ async function dispatchNotification(row) {
   // lookup reads absent and defaults to allowed. Reminder SMS is governed
   // by the checks above, not by a reminder toggle; the behaviour is safe,
   // the earlier comment claiming a toggle was wrong.
-  if (channels.includes('sms') && (contactRead.encrypted || recipientPhone)) {
+  if (channels.includes('sms') && !delivered.has('sms')) {
     try {
       if (contactRead.encrypted && !contactRead.verifiedSmsTarget(contactRead.hydrate(row, ['phone'], { rowId: user_id }))) throw new Error('current verified SMS destination unavailable');
       const body = renderAppointmentSms(notification_type, {
@@ -377,24 +388,26 @@ async function dispatchNotification(row) {
       }, recipientLanguage);
       const smsType = String(notification_type).startsWith('reminder') ? 'reminder' : notification_type;
       const smsSent = await sendSMSIfOptedIn(user_id, body, smsType);
-      if (smsSent) sent = true;
+      if (smsSent) delivered.add('sms');
       else lastError = 'sms: opted out, unverified, or rate-limited';
     } catch (err) {
       lastError = `sms: ${err.message}`;
     }
   }
 
-  await pool.query(
+  const sent = actualParty && channels.every(c => delivered.has(c));
+  await client.query(
     `UPDATE calendar_notifications
         SET status        = $1::text,
+            delivered_channels = $4,
             sent_at       = CASE WHEN $1::text = 'sent' THEN now() ELSE sent_at END,
             error_message = $2,
             next_attempt_at = CASE
               WHEN $1::text = 'failed' THEN NOW() + LEAST(60, POWER(2, GREATEST(attempts - 1, 0))) * INTERVAL '1 minute'
               ELSE NULL
             END
-      WHERE id = $3`,
-    [sent ? 'sent' : 'failed', lastError, notification_id]
+      WHERE id = $3 AND status IN ('pending','failed')`,
+    [sent ? 'sent' : 'failed', sent ? null : (lastError || 'channel not delivered'), notification_id, [...delivered]]
   );
 }
 
@@ -406,7 +419,7 @@ function isInQuietHours(timezone, startHHMM, endHHMM) {
     if ([sh, sm, eh, em].some(n => Number.isNaN(n))) return false;
 
     const formatter = new Intl.DateTimeFormat('en-US', {
-      hour: '2-digit', minute: '2-digit', hour12: false, timeZone: timezone,
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: timezone,
     });
     const parts = formatter.formatToParts(new Date());
     const hr = Number(parts.find(p => p.type === 'hour')?.value || 0);

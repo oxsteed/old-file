@@ -1,12 +1,18 @@
 // Groups 5-6 item 225 (customer side): recent business visits and issue reports.
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useBizG56, requestId } from './useBizG56';
 import './g56.css';
 
 const CATEGORIES = ['quality', 'incomplete', 'damage', 'late_or_no_show', 'conduct', 'billing', 'other'];
 
 export default function MyBusinessVisits() {
-  const p = useBizG56('/me/business-visits', 'visits');
+  const [search] = useSearchParams();
+  const appointmentId = search.get('businessAppointment');
+  const visitUrl = appointmentId
+    ? `/me/business-visits?appointmentId=${encodeURIComponent(appointmentId)}`
+    : '/me/business-visits';
+  const p = useBizG56(visitUrl, 'visits');
   const issues = useBizG56(null, 'issues');
   const [open, setOpen] = useState(null);
   if (!p.data?.visits?.length) return null;

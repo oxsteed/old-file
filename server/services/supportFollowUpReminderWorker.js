@@ -47,7 +47,7 @@ async function processSupportFollowUpReminders() {
         const title = 'Support follow-up due';
         const body = `${reminder.subject || 'A support conversation'} needs follow-up${reminder.note ? `: ${reminder.note}` : '.'}`;
         if (reminder.recipient_user_id) {
-          await sendNotification({
+          const delivery = await sendNotification({
             userId: reminder.recipient_user_id,
             type: 'support_follow_up_due',
             // The notified_at marker below is written after the send; if the
@@ -63,6 +63,7 @@ async function processSupportFollowUpReminders() {
             },
             action_url: '/admin/support/chat',
           });
+          if (delivery?.success !== true) throw new Error('Notification not accepted');
         } else {
           WebSocketService.broadcastToAdmins('support:follow-up-due', {
             conversationId: reminder.conversation_id,
