@@ -4,7 +4,7 @@
 // production authority, connect to DB, or apply the resulting candidate.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),os=require('node:os');
 const {spawnSync}=require('node:child_process');
-const {prepareInitialRootRecovery,verifyInitialRootRecovery}=require('./initialBlindIndexRootRecovery.cjs');
+const {prepareInitialRootRecovery,verifyInitialRootRecovery,withVerifiedInitialRootCandidate}=require('./initialBlindIndexRootRecovery.cjs');
 const MAX=5*1024*1024,HASH=/^[a-f0-9]{64}$/;
 const AGE=process.platform==='darwin'?'/opt/homebrew/bin/age':'/usr/bin/age';
 const KEYGEN=process.platform==='darwin'?'/opt/homebrew/bin/age-keygen':'/usr/bin/age-keygen';
@@ -62,9 +62,25 @@ function executeOwnerAdapter(args){
  }catch(_){throw refuse();}
  finally{for(const b of [ciphertext,plaintext,pkg])b?.fill(0);}
 }
+// Not a CLI operation. The private, owner-approved coordinator calls this
+// only after re-authentication and fencing. All inputs are exact file digests;
+// the root is handed to a synchronous in-process writer, never stdout.
+function withOwnerVerifiedCandidate(args,expectedCandidateSha256,consume){
+ let ciphertext,plaintext,pkg;
+ try{
+  const {action,values:v}=parse(args);check(action==='verify'&&HASH.test(expectedCandidateSha256||''));
+  const adapter=identityAdapter(v.identity);
+  ciphertext=readBound(v.current,v['current-cipher-sha']);plaintext=adapter.decrypt(ciphertext);
+  check(sha(plaintext)===v['current-plain-sha']);
+  pkg=readBound(v.package,v['package-sha']);
+  return withVerifiedInitialRootCandidate({authenticatedCurrentBytes:plaintext,expectedCurrentSha256:v['current-plain-sha'],
+   ageAdapter:adapter,encryptedPackage:pkg,expectedPackageSha256:v['package-sha'],expectedCandidateSha256},consume);
+ }catch(e){if(e?.code==='initial_root_private_handoff_ambiguous')throw e;throw refuse();}
+ finally{for(const b of [ciphertext,plaintext,pkg])b?.fill(0);}
+}
 if(require.main===module){
  let result;try{result={ok:true,...executeOwnerAdapter(process.argv.slice(2))};}
  catch(_){result={ok:false,productionChanged:false,reason:'initial_root_owner_adapter_refused'};process.exitCode=1;}
  process.stdout.write(JSON.stringify(result)+'\n');
 }
-module.exports=Object.freeze({executeOwnerAdapter});
+module.exports=Object.freeze({executeOwnerAdapter,withOwnerVerifiedCandidate});

@@ -120,3 +120,32 @@ duplicate env, already-provisioned key, exclusive/no-overwrite, correct
 package verification and private permissions). Protected CI now requires the
 same real age test alongside the synthetic tests. No real configuration or
 key was read or generated.
+
+### Coolify configuration mutation boundary (source-only)
+The installed Coolify model automatically clones a newly created production
+environment value into previews. The private Mac owner bridge pins the
+exact serving Coolify container and image, reviewed Application,
+EnvironmentVariable and Auditable model source digests, and reviewed
+mutation source digest. It authenticates the exact existing age package
+before passing only the candidate root over a private stdin pipe. No root
+is returned, put in process arguments, or logged. The PHP transaction
+locks the environment table and exact application row, checks a digest of
+all original encrypted environment rows and application metadata, refuses
+duplicates or a nonblank old root, creates a blank production row first
+(if absent), and updates that existing row only. It then verifies the
+production key in memory, runtime-only/literal/masked flags, untouched
+existing preview/unrelated rows, blank new preview, and the expected
+generated-Compose cache invalidation. A failure rolls back; an ambiguous
+process exit/receipt after handoff requires reconciliation, not retry.
+
+The PHP and JS tests simulate the actual create-preview/updated-cache
+hooks, stale and duplicate rows, changed image, failed authentication,
+unrelated mutations, unexpected preview copying, and ambiguous receipt.
+They do not boot or access the live Coolify database. The transaction
+primitive is deliberately not an HTTP endpoint or CLI command; the private
+coordinator must obtain exact owner authorization, pin an authenticated
+backup and current release, establish external writer/deployment fencing,
+and validate a fresh count-only database/Redis inventory before invoking
+it. Still required: the actual stopped-writer preflight and independently
+verified runtime injection/restart, fresh authenticated backup, then
+separate contact repair/activation approval.

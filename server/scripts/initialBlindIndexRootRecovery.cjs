@@ -122,4 +122,31 @@ function verifyInitialRootRecovery({encryptedPackage,expectedPackageSha256,authe
  }catch(_){throw refuse();}
  finally{plain?.fill?.(0);}
 }
-module.exports=Object.freeze({prepareInitialRootRecovery,verifyInitialRootRecovery});
+// Private synchronous handoff into a separately authorized, local native
+// configuration transaction. It never returns the root or accepts a callback
+// via CLI, and is NOT permission to invoke any live writer. The coordinator
+// must already hold the independent writer fence, one-use approval and exact
+// configuration/target proofs. No retry after an ambiguous callback outcome.
+function withVerifiedInitialRootCandidate({encryptedPackage,expectedPackageSha256,authenticatedCurrentBytes,expectedCurrentSha256,expectedCandidateSha256,ageAdapter},consume){
+ let plain,env,key,entered=false;
+ try{
+  envelope(encryptedPackage);check(HASH.test(expectedPackageSha256||'')&&hash(encryptedPackage)===expectedPackageSha256
+   &&Buffer.isBuffer(authenticatedCurrentBytes)&&HASH.test(expectedCurrentSha256||'')&&hash(authenticatedCurrentBytes)===expectedCurrentSha256
+   &&HASH.test(expectedCandidateSha256||'')&&typeof consume==='function');
+  plain=ageAdapter.decrypt(encryptedPackage);const {old,next}=decode(plain);
+  check(equal(old,authenticatedCurrentBytes)&&hash(next)===expectedCandidateSha256);
+  verifyPair(old,next);env=parseFull(next);key=Buffer.from(env[FIELD],'ascii');
+  check(key.length===64);
+  // Only the 64-byte hex key crosses this memory-only boundary. Caller
+  // must finish synchronously, never retain the buffer or log it.
+  entered=true;const result=consume(key);
+  check(result===undefined);
+  return Object.freeze({authenticatedCandidateVerified:true,privateHandoffReturned:true,
+   packageSha256:expectedPackageSha256,candidateSha256:expectedCandidateSha256,
+   productionAuthorized:false,actualInstallVerified:false});
+ }catch(_){
+  // After handoff a failed caller/readback may have already committed.
+  const error=refuse();if(entered){error.code='initial_root_private_handoff_ambiguous';}throw error;
+ }finally{wipe(env);key?.fill(0);plain?.fill(0);}
+}
+module.exports=Object.freeze({prepareInitialRootRecovery,verifyInitialRootRecovery,withVerifiedInitialRootCandidate});

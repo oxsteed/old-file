@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const {prepareInitialRootRecovery:prepare,verifyInitialRootRecovery:verify}=require('./initialBlindIndexRootRecovery.cjs');
+const {prepareInitialRootRecovery:prepare,verifyInitialRootRecovery:verify,withVerifiedInitialRootCandidate:handoff}=require('./initialBlindIndexRootRecovery.cjs');
 const kr=require('../utils/encryptionKeyring');
 const ageHeader=Buffer.from('age-encryption.org/v1\n');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -52,6 +52,19 @@ test('reject unbound, ambiguous, prior-root, unreadable or unsafe custody before
  assert.throws(()=>prepare(args));assert(fs.lstatSync(output).isSymbolicLink());
  const unsafe=dir(t);fs.chmodSync(unsafe,0o755);
  assert.throws(()=>prepare({...args,outputFile:path.join(unsafe,'candidate.age')}));
+});
+test('private handoff binds all authenticated evidence and wipes the buffer; ambiguous writer errors cannot be replayed as preparation',t=>{
+ const output=path.join(dir(t),'candidate.age'),age=syntheticAdapter(),args=opts(current,output,age);
+ const made=prepare(args),sealed=fs.readFileSync(output);
+ const input={...args,encryptedPackage:sealed,expectedPackageSha256:made.packageSha256,expectedCandidateSha256:made.candidateSha256};
+ let calls=0,ref;
+ assert.throws(()=>handoff({...input,expectedCandidateSha256:'0'.repeat(64)},()=>{calls++;}),{code:'initial_root_recovery_refused'});
+ assert.equal(calls,0);
+ const receipt=handoff(input,key=>{calls++;ref=key;assert.match(key.toString('ascii'),/^[a-f0-9]{64}$/);assert(!key.equals(Buffer.from(values.ENCRYPTION_KEY)));});
+ assert.equal(calls,1);assert(ref.every(b=>b===0));assert.equal(receipt.actualInstallVerified,false);
+ assert.throws(()=>handoff(input,key=>{ref=key;throw Error('unexpected secret-bearing error');}),{code:'initial_root_private_handoff_ambiguous'});
+ assert(ref.every(b=>b===0));
+ assert.throws(()=>handoff(input,key=>key),{code:'initial_root_private_handoff_ambiguous'});
 });
 const realBin=process.env.OXSTEED_TEST_AGE_BIN,realKeygen=process.env.OXSTEED_TEST_AGE_KEYGEN_BIN;
 test('real age encryption and authenticated readback with ephemeral test recipient',{skip:!(realBin&&realKeygen)},t=>{
