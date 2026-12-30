@@ -97,6 +97,7 @@ jobs:
       - name: Immutable migration history and filename order
         run: |
           node --test scripts/check-migration-history.test.cjs
+          node --test scripts/historical-migration-inventory.test.cjs
           node scripts/check-migration-history.cjs
           node scripts/check-hardcoded-fees.cjs
 
@@ -109,7 +110,7 @@ jobs:
         run: node scripts/splitLocaleCatalogs.mjs
 
       - name: Deployment command regression tests
-        run: node --test scripts/deploy-coolify.test.cjs scripts/compute-content-release.test.cjs scripts/provision-release-metadata.test.cjs scripts/reconcile-coolify-host.test.cjs scripts/reconcile-rejected-web-candidates.test.cjs scripts/install-coolify-host-reconciler.test.cjs scripts/verify-web-release.test.cjs scripts/promote-prebuilt-web.test.cjs scripts/automatic-web-release.test.cjs scripts/handoff-worker.test.cjs scripts/install-web-release-observer.test.cjs scripts/watch-verified-web-image.test.cjs scripts/configure-web-readiness.test.cjs scripts/apply-reviewed-web-schema.test.cjs
+        run: node --test scripts/deploy-coolify.test.cjs scripts/docker-build-cache.test.cjs scripts/compute-content-release.test.cjs scripts/provision-release-metadata.test.cjs scripts/reconcile-coolify-host.test.cjs scripts/reconcile-rejected-web-candidates.test.cjs scripts/install-coolify-host-reconciler.test.cjs scripts/verify-web-release.test.cjs scripts/promote-prebuilt-web.test.cjs scripts/automatic-web-release.test.cjs scripts/handoff-worker.test.cjs scripts/install-web-release-observer.test.cjs scripts/watch-verified-web-image.test.cjs scripts/configure-web-readiness.test.cjs scripts/apply-reviewed-web-schema.test.cjs
 
       - name: Two-host release policy and recovery regression tests
         run: |
@@ -547,6 +548,7 @@ jobs:
             server/scripts/bootstrap-keyring-continuity.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
             server/__tests__/fixtures/contactLeg3/planning.test.cjs \
+            server/scripts/contactLeg3WriterProjection.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \
             server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
             server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \

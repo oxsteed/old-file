@@ -1285,6 +1285,21 @@
       "calls": {},
       "columns": []
     },
+    "scripts/contactLeg3WriterProjection.test.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/offline-snapshot-key-continuity.test.cjs": {
       "imports": [
         "contactFields"
@@ -2680,6 +2695,17 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "staging/contact-leg3/writerProjection.js": {
+      "imports": [
+        "blindIndex",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "phone_blind_index"
+      ]
     },
     "utils/blindIndex.js": {
       "imports": [],
