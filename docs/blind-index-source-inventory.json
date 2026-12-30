@@ -1334,6 +1334,14 @@
         "source_content_index_probe"
       ]
     },
+    "scripts/initialBlindIndexRootRecovery.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
     "scripts/initialBlindIndexRootTransition.cjs": {
       "imports": [
         "blindIndex"

@@ -79,3 +79,44 @@ first possible new-root commit: once any new index exists, do not restore the
 old key/config unless a separate fully fenced zero-material proof or exact
 prewrite recovery demonstrates safety. No contact read activation or plaintext
 retirement follows merely from this proof.
+
+### Offline initial-root recovery preparation (not activation)
+
+The exact initial-root transition now has an offline owner-machine recovery
+adapter, `server/scripts/initialBlindIndexRootOwnerAdapter.cjs`. It accepts
+only an already authenticated, binary age-encrypted raw Docker KEY=value
+snapshot, the separately established ciphertext and plaintext SHA-256
+digests, the existing owner recovery identity, and a new owner-only
+destination. It derives the recipient from the existing locked-down identity
+descriptor, never prints the key, and uses the actual pinned age executable.
+The preparation creates a new 32-byte CSPRNG root, preserves all unrelated
+environment bytes (including ordering and values), validates the exact
+candidate transition across all DEKs, TIN and legacy behavior, and stores the
+old and new exact configurations together in an authenticated encrypted
+recovery package. It authenticates before writing and again after exclusive
+0600 file creation, file/directory fsync and independent readback. The
+separate verify operation authenticates the package and exact original
+snapshot without generating a new root. An existing package is never
+overwritten. Output contains only digests and scope/continuity counts.
+
+This is practical offline package preparation, not live authority. It must
+only be called with real inputs after owner approval and independent
+authentication of the authoritative current snapshot. It does not connect
+to a DB, grant a role, establish writer fencing, install a key, update
+Coolify, alter Redis, restart containers, backfill any data or authorize a
+rollback. In particular, once new-root writes begin the old snapshot cannot
+be restored as though the transition were still a zero-material change.
+The next live procedure must pin the exact release, authoritative runtime
+environment and recovery counterpart, fence the sole application/worker
+and any other old-root consumers, and repeat the complete native count-only
+zero inventory and cache/external evidence checks under that fence before
+actual key generation and use. Preserve the original encrypted backup and
+identity. A separate review/approval is required for the actual installation
+and first startup, not just successful package verification.
+
+The local tests exercised failure injection and the actual age CLI with an
+ephemeral synthetic identity (including tamper, mismatched readback,
+duplicate env, already-provisioned key, exclusive/no-overwrite, correct
+package verification and private permissions). Protected CI now requires the
+same real age test alongside the synthetic tests. No real configuration or
+key was read or generated.
