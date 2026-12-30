@@ -24,7 +24,7 @@
 //     /confirm-email-change, /verify-email, /verify-identity, /settings/2fa;
 //   - access/invite gates: /access*, /access-gate/*, /early-access/*,
 //     /investor/invite, /lender/invite, /internal/*;
-//   - system pages: /status;
+//   - system pages: /status and /practice/* (private sign-in, session/reset, inbox);
 //   - single-use token/share entry links (emailed links, not browsable
 //     pages): any route with a :token, :code, or :shareToken segment;
 //   - the "*" catch-all.
@@ -274,6 +274,7 @@ function isExcluded(routePath) {
   if (routePath === '/admin' || routePath.startsWith('/admin/')) return true;
   if (routePath === '/internal' || routePath.startsWith('/internal/')) return true;
   if (routePath === '/status') return true;
+  if (routePath === '/practice' || routePath.startsWith('/practice/')) return true;
   if (routePath === '/access' || routePath.startsWith('/access/') || routePath.startsWith('/access-gate/')) return true;
   if (routePath === '/early-access' || routePath.startsWith('/early-access/')) return true;
   if (routePath === '/login' || routePath.endsWith('/login')) return true;

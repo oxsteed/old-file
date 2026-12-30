@@ -3,7 +3,7 @@
 const AppError = require('../../utils/appError');
 
 async function createCardOrAchPaymentIntent({ amountCents, currency = 'usd', lenderUserId, commitmentId, method }) {
-  const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
+  const stripe = require('../../practice/stripeClient.js').getStripeClient();
   if (!stripe) {
     throw new AppError('Card and ACH funding are not configured.', 503, 'lender_stripe_unavailable');
   }

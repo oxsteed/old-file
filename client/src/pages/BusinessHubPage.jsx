@@ -10,6 +10,7 @@ import WorkspaceRoomState from '../components/businessHub/WorkspaceRoomState';
 import BusinessCreditWorkspace from '../components/businessHub/finance/BusinessCreditWorkspace';
 import BusinessInvoicesWorkspace from '../components/businessHub/finance/BusinessInvoicesWorkspace';
 import BusinessInvoiceDialogs from '../components/businessHub/finance/BusinessInvoiceDialogs';
+import InvoicePaymentDialog from '../components/businessHub/finance/InvoicePaymentDialog';
 import { validFinancialRows } from '../components/businessHub/finance/financePresentation';
 import { TaxTab, GoalsTab } from '../components/businessHub/finance/BusinessTaxGoalsWorkspaces';
 import { ServicesTab, GalleryTab, PoliciesTab, FAQsTab, HoursTab } from '../components/businessHub/content/BusinessContentWorkspaces';
@@ -83,7 +84,7 @@ const BusinessProfileEditor = lazyDefault(() => import('../components/businessHu
 import {
   completeBusinessOnboarding,
   getAnalytics,
-  listInvoices, getInvoice, createInvoice, updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
+  listInvoices, getInvoice, createInvoice, updateInvoice, deleteInvoice, sendInvoice,
   getTax, refreshTax, markTaxPaid,
   listGoals, createGoal, updateGoal, deleteGoal,
   // Business content (services, gallery, policies, faqs, hours)
@@ -742,34 +743,6 @@ function BusinessHubInner() {
     finally { invoiceFormSubmitting.current = false; setSaving(false); }
   }
 
-  async function handleMarkInvoicePaid() {
-    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== workspaceScopeKey || !invoiceActions(selected, true).pay) return;
-    invoiceFormSubmitting.current = true; setSaving(true);
-    try {
-      const proof = String(form.paymentProofReference || '').trim();
-      if (!proof) {
-        setFormErr(t('businessHub.invoicePaymentProofRequired'));
-        return;
-      }
-      await markInvoicePaid(bizId, selected.id, {
-        amount: form.amount ? parseFloat(form.amount) : undefined,
-        paymentProofReference: proof,
-        paymentProofAttachment: form.paymentProofAttachment || undefined,
-      });
-      toast.success(t('businessHub.toastInvoicePaid'));
-      closeModal();
-      await loadInvoices();
-    } catch (e) {
-      const code = e?.response?.data?.code;
-      if (code === 'invoice_mark_paid_second_approver_required') {
-        setFormErr(t('businessHub.invoiceMarkPaidSecondApprover'));
-      } else {
-        setFormErr(e?.response?.data?.error || t('businessHub.toastGenericFail'));
-      }
-    } finally {
-      invoiceFormSubmitting.current = false; setSaving(false);
-    }
-  }
 
   async function handleDeleteInvoice(inv) {
     if (!canWriteInvoice || invoiceMutation.current || !invoiceActions(inv, true).remove) return;
@@ -1646,7 +1619,7 @@ function BusinessHubInner() {
                 onPage={setInvoiceOffset} scopeKey={workspaceScopeKey}
                 onNew={() => openInvoiceForm('add-inv', null, DEFAULT_INV_FORM)}
                 onEdit={openInvoiceEdit} onSend={handleSendInvoice}
-                onPay={inv => openInvoiceForm('pay-inv', inv, { amount: inv.total || '' })}
+                onPay={inv => openInvoiceForm('pay-inv', inv, {})}
                 onDelete={handleDeleteInvoice} onAccessRefresh={loadBusinesses}
               />
             )}
@@ -1854,8 +1827,14 @@ function BusinessHubInner() {
           form={form} selected={selected} formErr={formErr} businessCurrency={currentBiz?.currency_code}
           closeModal={closeModal} openInvoiceEdit={openInvoiceEdit} fc={fc}
           updateLineItem={updateLineItem} removeLineItem={removeLineItem} addLineItem={addLineItem}
-          calcTotals={calcTotals} handleSaveInvoice={handleSaveInvoice} handleMarkInvoicePaid={handleMarkInvoicePaid}
+          calcTotals={calcTotals} handleSaveInvoice={handleSaveInvoice}
         />
+        {modal === 'pay-inv' && tab === 'invoices' && canWriteInvoice && selected?.id &&
+          workspaceScopeKey === invoiceEditScope.current && (
+            <InvoicePaymentDialog key={JSON.stringify([workspaceScopeKey, selected.id])}
+              businessId={bizId} invoiceId={selected.id} userId={user.id} onClose={() => { closeModal(); loadInvoices(); }}
+              onComplete={message => { closeModal(); toast.success(message); loadInvoices(); }} />
+          )}
 
         {/* ── Modal: Add / Edit Goal ────────────────────────────────── */}
         {(modal === 'add-goal' || modal === 'edit-goal') && (

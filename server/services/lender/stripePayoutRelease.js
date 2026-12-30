@@ -6,7 +6,7 @@ const payoutRails = require('../payoutRails');
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) return null;
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../../practice/stripeClient.js').getStripeClient();
 }
 
 async function resolveConnectDestination(client, lenderUserId) {

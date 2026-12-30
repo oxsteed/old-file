@@ -54,6 +54,27 @@ function isKnownQueueKey(queueKey) {
  * @returns {Promise<object>}  the updated delivery row
  */
 async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
+  if (require('../practice/runtime').isPracticeMode()) {
+    const simulated = await pool.query(
+      `UPDATE webhook_delivery_log
+          SET is_test = TRUE,
+              attempt_number = attempt_number + 1,
+              http_status_code = 204,
+              error_message = 'practice_external_delivery_suppressed',
+              error_category = 'config',
+              response_body = 'Practice simulation; no outside request was made.',
+              completed_at = NOW(),
+              next_retry_at = NULL
+        WHERE id = $1
+        RETURNING *`,
+      [deliveryRow.id],
+    );
+    logger.info('Practice webhook delivery simulated without external request', {
+      deliveryId: deliveryRow.id,
+      webhookId: deliveryRow.webhook_id,
+    });
+    return simulated.rows[0] || deliveryRow;
+  }
   // G19-A5: never POST to a deactivated webhook, even when called directly.
   // The worker and the admin retry both check first, but this shared path
   // is the last line: a direct caller that forgets the flag cannot dispatch.

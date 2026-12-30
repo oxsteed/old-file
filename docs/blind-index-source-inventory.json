@@ -683,6 +683,14 @@
       "calls": {},
       "columns": []
     },
+    "controllers/practiceController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
     "controllers/profileVisibilityApprovalsController.js": {
       "imports": [
         "userContactRead"
@@ -1357,6 +1365,20 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "scripts/testPracticeSandboxBoundaries.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 2
+      },
+      "columns": [
+        "email_blind_index"
+      ]
     },
     "scripts/user-contact-missing-pair-proof.test.cjs": {
       "imports": [
@@ -2423,6 +2445,28 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "services/practiceInboxService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/practiceWorldService.js": {
+      "imports": [
+        "contactFields",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
     },
     "services/privacyRetentionService.js": {
       "imports": [],

@@ -42,6 +42,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { MAX_WEBHOOK_ATTEMPTS } = require('../controllers/opsActionsController');
+const { isPracticeMode } = require('../practice/runtime');
 
 /**
  * Deliverable event catalog (D-1350). These are exactly the event types
@@ -137,6 +138,8 @@ async function enqueueBusinessWebhookEvent({ businessId, eventType, payload, cli
   // event, and a production webhook never receives a test event through
   // this path (test sends are per-webhook manual actions via
   // enqueueTestDelivery, which targets the webhook the owner chose).
+  const practice = isPracticeMode();
+  const environment = practice ? 'test' : 'production';
   const { rows } = await db.query(
     `INSERT INTO webhook_delivery_log
        (webhook_id, event_type, payload, attempt_number, next_retry_at, is_test)
@@ -144,11 +147,17 @@ async function enqueueBusinessWebhookEvent({ businessId, eventType, payload, cli
        FROM business_webhooks w
       WHERE w.business_id::text = $1::text
         AND w.is_active = TRUE
-        AND w.environment = 'production'
+        AND w.environment = $4
         AND $2::text = ANY (w.event_types)
      RETURNING *`,
-    [String(businessId), eventType, JSON.stringify(payload || {})]
+    [String(businessId), eventType, JSON.stringify(payload || {}), environment]
   );
+  if (practice && rows.length) {
+    await db.query(
+      `UPDATE webhook_delivery_log SET is_test = TRUE WHERE id = ANY($1::uuid[])`,
+      [rows.map((row) => row.id)],
+    );
+  }
   return rows;
 }
 

@@ -8,6 +8,8 @@ const path = require('path');
 const crypto = require('crypto');
 const logger = require('./utils/logger');
 const { sortMigrationFiles, isValidTimestampMigration, migrationPrefix } = require('./migrationOrder');
+const { isPracticeMode, assertStandardDatabaseTarget, validatePracticeMigrationTarget, verifyPracticeMigrationIdentity } = require('./practice/runtime');
+const { ensurePracticeWorldIsolation } = require('./practice/worldIsolation');
 // Frozen at the Q11 runner change (careers spec 6.14): every file in this
 // list keeps its historical name and order, whatever the current rules
 // say. Only files outside this set are subject to the timestamp rule.
@@ -20,8 +22,10 @@ const {
   buildDatabaseConnectionConfig,
 } = require('./utils/databaseConfig');
 
+if (isPracticeMode() || process.env.PRACTICE_DEPLOYMENT === 'true') validatePracticeMigrationTarget();
+else assertStandardDatabaseTarget();
 const pool = new Pool({
-  ...buildDatabaseConnectionConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
+  ...buildDatabaseConnectionConfig(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL, process.env.NODE_ENV),
   connectionTimeoutMillis: Math.max(1000, Math.min(Number.parseInt(process.env.DB_CONNECTION_TIMEOUT_MS, 10) || 5000, 30000)),
 });
 
@@ -111,6 +115,7 @@ async function migrate({ through = null } = {}) {
     const migrationsDir = path.join(__dirname, 'migrations');
     const files = listMigrationFiles(migrationsDir, through);
     lockClient = await pool.connect();
+    if (isPracticeMode()) await verifyPracticeMigrationIdentity(lockClient);
     await lockClient.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK_KEY]);
     await lockClient.query(`
       CREATE TABLE IF NOT EXISTS _migrations (
@@ -186,6 +191,11 @@ async function migrate({ through = null } = {}) {
       logger.info('Applying migration', { filename: file, checksum });
       const migClient = await pool.connect();
       try {
+        if (isPracticeMode()) {
+          // Migrations are trusted system work in the practice database. The
+          // application role remains separate and never receives this context.
+          await migClient.query("SELECT set_config('app.practice_system', 'on', false)");
+        }
         const detachMigrationNoticeHandler = attachMigrationNoticeHandler(migClient, file);
         try {
           await migClient.query(sql);
@@ -217,6 +227,14 @@ async function migrate({ through = null } = {}) {
       }
     }
 
+    if (isPracticeMode()) {
+      const isolation = await ensurePracticeWorldIsolation(pool);
+      logger.info('Practice world isolation is current', {
+        protectedTables: isolation.tableCount,
+        protectedViews: isolation.viewCount,
+      });
+    }
+
     logger.info('All migrations complete');
   } finally {
     if (lockClient) {
@@ -235,7 +253,7 @@ if (require.main === module) migrate({
       : '__invalid_migration_arguments__',
 }).catch(async (err) => {
   const databaseFailure = classifyDatabaseError(err);
-  const databaseTarget = describeDatabaseTarget(process.env.DATABASE_URL);
+  const databaseTarget = describeDatabaseTarget(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL);
   logger.error('Migration process failed', {
     category: databaseFailure.category,
     code: err.code || null,

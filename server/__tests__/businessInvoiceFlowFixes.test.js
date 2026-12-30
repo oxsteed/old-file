@@ -1,4 +1,9 @@
 'use strict';
+jest.mock('../utils/businessInvoicePaymentReview', () => ({
+  ...jest.requireActual('../utils/businessInvoicePaymentReview'),
+  assertUnusedProof: jest.fn().mockResolvedValue(undefined),
+  appendProofUse: jest.fn().mockResolvedValue('00000000-0000-4000-8000-000000000001'),
+}));
 
 const { mockQuery, resetMocks } = require('./setup');
 const ctrl = require('../controllers/businessInvoiceController');
@@ -122,6 +127,13 @@ describe('business invoice flow fixes', () => {
           total: '100.00',
           amount_paid: '25.00',
           status: 'partial',
+          currency_code: 'USD',
+          payment_review_version: '99.123',
+          payment_proof_binding_id: '00000000-0000-4000-8000-000000000001',
+          payment_proof_submitted_at: '2026-12-29T00:00:00Z',
+          payment_proof_amount_minor: '1500', payment_proof_total_minor: '10000',
+          payment_proof_previous_paid_minor: '2500', payment_proof_currency_code: 'USD',
+          payment_proof_currency_minor_units: 2,
           payment_proof_reference: 'CHK-1',
           payment_proof_submitted_by: '00000000-0000-4000-8000-000000000001',
           mark_paid_confirmed_by: null,
@@ -134,13 +146,13 @@ describe('business invoice flow fixes', () => {
     const req = {
       user: { id: ownerId },
       params: { id: '8', invoiceId: '99' },
-      body: { amount: '15', paymentProofReference: 'CHK-1' },
+      body: { expectedPaymentVersion: '99.123', amount: '15', paymentProofReference: 'CHK-1' },
     };
     const res = mockResponse();
     await ctrl.markInvoicePaid(req, res);
 
     const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE business_invoices SET'));
-    expect(updateCall[1][0]).toBe(40);
+    expect(updateCall[1][0]).toBe('40.00');
   });
 
   test('createInvoicePaymentIntent is gated until Connect is enabled', async () => {

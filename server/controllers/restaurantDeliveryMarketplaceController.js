@@ -9,6 +9,7 @@ const { withTransaction } = require('../utils/transaction');
 const { logBusinessAction } = require('../services/businessAuditLog');
 const marketplace = require('../services/restaurantDeliveryMarketplaceService');
 const {getLocationScope}=require('../services/restaurantLocationAccessService');
+const { isPracticeMode } = require('../practice/runtime');
 
 async function access(req) {
   const restaurantId = strictInteger(req.params.restaurantId);
@@ -48,6 +49,7 @@ exports.listIntegrations = async (req, res, next) => {
 
 exports.upsertIntegration = async (req, res, next) => {
   try {
+    if (isPracticeMode()) throw new AppError('External delivery marketplace integrations are disabled in practice mode.', 403, 'practice_external_integration_disabled');
     const restaurant = await access(req);
     const locationId=await storeId(req,restaurant);
     const integration = await withTransaction(pool, async (client) => {

@@ -1,6 +1,7 @@
 const db = require('../db');
 const crypto = require('crypto');
 const { invalidateTrialCache, DEFAULT_TRIAL_DURATION_DAYS } = require('../utils/trial');
+
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 

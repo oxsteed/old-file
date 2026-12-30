@@ -13,8 +13,13 @@
  */
 
 const AppError = require('../../utils/appError');
+const { isPracticeMode } = require('../../practice/runtime');
+const { isPracticeStripeClient } = require('../../practice/stripeClient');
 
 function requireProviderMethod(stripe, group, method) {
+  if (isPracticeMode() && !isPracticeStripeClient(stripe)) {
+    throw new AppError('External payout providers are disabled in practice mode', 503, 'practice_payout_simulation_required');
+  }
   const fn = stripe?.[group]?.[method];
   if (typeof fn !== 'function') {
     throw new AppError('Payout rail is unavailable', 503, 'payout_rail_unavailable');

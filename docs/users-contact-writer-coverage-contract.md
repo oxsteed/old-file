@@ -118,3 +118,39 @@ Clinic operations, rotation and legacy key retirement stay OFF.
 All source and owner authorization gates remain OFF. No new runtime code,
 keys, migrations, actual proof receipt or operational entrypoint has been
 introduced.
+
+## Reconciliation with disabled practice-account candidate
+
+When integrating the independently accepted practice source with protected
+default `415abfea0f85e53a2869f3e40ce7b083d6891d22`, the exact shared
+conservative inventories contain 279 blind-index lexical files and 602
+reviewed users-contact reader dispositions. Default's updated narrow
+missing-pair repair and synthetic proof helper occurrences are preserved.
+The ordinary product table above remains **21 logical sites, 20 staged**
+across the same 16 files; the broad sweeper remains the sole uncovered
+logical site in that named accounting.
+
+The separate `services/practiceWorldService.js` has exactly one canonical
+`userContactColumns` site and one source-disabled successor hook, both in
+synthetic practice persona provisioning. Its creation/seed entrypoints
+refuse ordinary standard mode; the practice database and keys are separate.
+Account for it explicitly in an isolated-practice category, not as an
+ordinary production writer or proof of active successor coverage. The
+aggregate source report is therefore **22 known / 21 staged** (ordinary
+21/20 plus isolated practice 1/1). The lexical test asserts each category
+separately and their exact aggregate, preserving every prior ordinary
+per-file check, uncovered sweeper check, and OFF/owner-evidence blocker.
+Definitions, comments and the owner-disabled missing-pair synthetic apply
+seam remain nonproduct; no source gate, runtime writer, reader, migration,
+key or production authorization changed in this contract-only reconciliation.
+
+The later combined default `f6e28b9a8c5f9ad5dced4d019c3c498385abba5f`
+adds the clinic family inventory described above. After merging practice,
+there are 282 blind-index lexical files and 603 reviewed users-contact
+reader dispositions. The clinic two additional legacy columns remain a
+separately blocked family (9 legacy tables / 11 columns aggregate); ordinary
+21/20, isolated practice 1/1, and aggregate users-contact 22/21 stay exact.
+The combined classification registry preserves 1,800 tables, 21,601
+columns, 554 JSONB columns, 154 encrypted, 281 hashed, and the unchanged
+5,613 plaintext-debt baseline. Neither practice nor clinic is activated by
+this source-only reconciliation.

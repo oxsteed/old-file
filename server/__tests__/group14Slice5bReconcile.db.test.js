@@ -490,7 +490,11 @@ describeDb('Group 14 Slice 5b: reconcile records (706-710)', () => {
   });
 
   test('706: mark-paid does NOT auto-match — no link is created by paying, and a stranger gets 404', async () => {
-    const paid = await postAs(owner, `/api/businesses/${businessId}/invoices/${invoiceId}/pay`, { amount: 100 }).expect(200);
+    const path = `/api/businesses/${businessId}/invoices/${invoiceId}`;
+    const makerReview = (await getAs(manager,path).expect(200)).body.invoice.payment_review_version;
+    await postAs(manager,path+'/pay/proof',{expectedPaymentVersion:makerReview,paymentProofReference:'SYNTHETIC-G14-'+runId,amount:100}).expect(200);
+    const checkerReview = (await getAs(owner,path).expect(200)).body.invoice.payment_review_version;
+    const paid = await postAs(owner,path+'/pay',{expectedPaymentVersion:checkerReview,amount:100}).expect(200);
     expect(paid.body.invoice.status).toBe('paid');
     expect(Number(paid.body.invoice.amount_paid)).toBe(100);
 

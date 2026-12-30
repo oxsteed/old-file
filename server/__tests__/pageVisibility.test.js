@@ -197,7 +197,7 @@ describe('hideRoute', () => {
   });
 
   test('rejects unknown and admin/auth/system patterns with 400', async () => {
-    for (const pattern of ['/not-a-route', '/admin/users', '/login', '/status']) {
+    for (const pattern of ['/not-a-route', '/admin/users', '/login', '/status', '/practice/enter', '/practice/home', '/practice/inbox']) {
       const res = resDouble();
       await pageVisibilityCtrl.hideRoute(reqDouble({ body: { pattern, scope: 'exact', reason: 'admin_decision' } }), res);
       expect(res.statusCode).toBe(400);
@@ -416,6 +416,11 @@ describe('registry generator contract', () => {
     expect(entries.some((entry) => entry.path === '/careers/salaries')).toBe(true);
     expect(entries.some((entry) => entry.path === '/login')).toBe(false);
     expect(entries.some((entry) => entry.path.startsWith('/admin'))).toBe(false);
+    expect(entries.some((entry) => entry.path.startsWith('/practice/'))).toBe(false);
+    expect(entries.some((entry) => entry.path === '/settings/practice')).toBe(true);
+    for (const route of ['/practice', '/practice/enter', '/practice/home', '/practice/inbox', '/practice/*']) {
+      expect(pageVisibility.isNeverHideable(route)).toBe(true);
+    }
   });
 });
 

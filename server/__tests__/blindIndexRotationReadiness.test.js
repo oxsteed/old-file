@@ -34,6 +34,7 @@ test('exact static source inventory detects new consumers, direct key references
   expect(reviewed.files['security/supportAiDraftBodyEncryption.js']).toMatchObject({calls:{indexPair:1}});
   expect(reviewed.files['security/backgroundCheckIdentity.js']).toMatchObject({calls:{blindIndex:1,insertBackgroundCheck:1,completeBackgroundCheck:1}});
   expect(reviewed.files['services/encryptionRotationSweeper.js'].calls.userContactColumns).toBeGreaterThan(0);
+  expect(reviewed.files['services/practiceWorldService.js']).toMatchObject({calls:{userContactColumns:1,finishUserContactSuccessorWrite:1}});
   expect(reviewed.files['security/sessionDeviceContextEncryption.js'].env).toContain('OXSTEED_BLIND_INDEX_KEY');
 });
 test('source literals hard OFF; synthetic reported successes and env flags cannot authorize anything',()=>{
@@ -46,7 +47,7 @@ test('source literals hard OFF; synthetic reported successes and env flags canno
       ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,sourceCutoverApproved:false,sourceRetirementApproved:false,
       candidateGenerationEnabled:false,strictUserReadsEnabled:false,strictBackgroundReadsEnabled:false,
       legacyTables:9,legacyColumns:11,stagedSuccessorColumns:8,candidateCacheColumns:1,
-      allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,usersStagedLogicalWriters:20,usersKnownLogicalWriters:21});
+      allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,usersStagedLogicalWriters:21,usersKnownLogicalWriters:22});
     for(const f of FAMILIES){if(f.gates)expect(Object.values(f.gates).every(v=>v===false)).toBe(true);}
     const support=read('security/supportAiDraftBodyEncryption.js');
     for(const gate of CANDIDATE_CACHE.sourceGates)expect(support).toMatch(new RegExp('const '+gate+'\\s*=\\s*false\\s*;'));

@@ -1,4 +1,9 @@
 'use strict';
+jest.mock('../utils/businessInvoicePaymentReview', () => ({
+  ...jest.requireActual('../utils/businessInvoicePaymentReview'),
+  assertUnusedProof: jest.fn().mockResolvedValue(undefined),
+  appendProofUse: jest.fn().mockResolvedValue('00000000-0000-4000-8000-000000000001'),
+}));
 
 const { mockQuery, resetMocks } = require('./setup');
 const ctrl = require('../controllers/businessInvoiceController');
@@ -76,6 +81,13 @@ describe('business invoice currency contract', () => {
           amount_paid: '0.00',
           status: 'sent',
           paid_at: null,
+          currency_code: 'GHS',
+          payment_review_version: '99.123',
+          payment_proof_binding_id: '00000000-0000-4000-8000-000000000001',
+          payment_proof_submitted_at: '2026-12-29T00:00:00Z',
+          payment_proof_amount_minor: '2500', payment_proof_total_minor: '2500',
+          payment_proof_previous_paid_minor: '0', payment_proof_currency_code: 'GHS',
+          payment_proof_currency_minor_units: 2,
           payment_proof_reference: 'WIRE-25',
           payment_proof_submitted_by: proofSubmitterId,
           mark_paid_confirmed_by: null,
@@ -94,7 +106,7 @@ describe('business invoice currency contract', () => {
     const req = {
       user: { id: confirmerId },
       params: { id: '8', invoiceId: '99' },
-      body: { amount: '25' },
+      body: { expectedPaymentVersion: '99.123', amount: '25' },
     };
     const res = mockResponse();
 
@@ -109,7 +121,7 @@ describe('business invoice currency contract', () => {
     expect(updateCall[0]).toMatch(/id\s*=\s*\$3::bigint/);
     expect(updateCall[0]).toMatch(/business_id\s*=\s*\$4::integer/);
     expect(updateCall[0]).toMatch(/mark_paid_confirmed_by\s*=\s*\$5/);
-    expect(updateCall[1]).toEqual([25, 'paid', '99', 8, confirmerId]);
+    expect(updateCall[1]).toEqual(['25.00', 'paid', '99', 8, confirmerId]);
     expect(res.json).toHaveBeenCalledWith({
       invoice: expect.objectContaining({ id: 99, status: 'paid' }),
     });

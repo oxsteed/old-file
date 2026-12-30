@@ -110,6 +110,11 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Manual invoice proof-use receipts use a row-bound payout envelope. The
+  // version is an operational PostgreSQL concurrency marker, not a credential.
+  'public.business_invoice_payment_proof_uses.proof_ref_encrypted': ['S2', 'encrypted', 'v2 payout DEK envelope; bound to ledger ID, business and invoice; retained decrypt key required'],
+  'public.business_invoice_payment_proof_uses.review_version': ['O1', 'plaintext-justified', 'Invoice row-version marker, compared only for concurrency; grants no authorization'],
+
   'public.payout_reconciliation_private.reconciliation_id': ['O1', 'plaintext-justified', 'Operational statement evidence FK; original retention, no bank reference or amount'],
   'public.payout_reconciliation_private.bank_reference_encrypted': ['S2', 'encrypted', 'Proof-only exact nullable statement reference; statement provenance and settlement owner parity unresolved, source OFF'],
   'public.payout_reconciliation_private.bank_amount_cents_encrypted': ['S2', 'encrypted', 'Proof-only exact signed bigint statement amount, no currency inference; statement provenance and settlement owner parity unresolved, source OFF'],
@@ -360,6 +365,19 @@ const OVERRIDES = {
   'public.business_ein_successor_indexes.generation_id': ['O1', 'plaintext-justified', 'Public operational successor blind-index generation ID, no key material'],
   'public.business_ein_successor_indexes.ein_blind_index': ['S2', 'hashed', 'Staged generation-bound tax-ID HMAC; nonunique lookup, no tax or business eligibility change'],
   'public.businesses.ein_last4': ['S2', 'hashed', 'Display last-4 of the tax id only; full value is ein_encrypted'],
+  // Practice sandbox: the real account display name only crosses the
+  // one-time handoff and remains envelope-encrypted in the isolated world.
+  'public.practice_worlds.display_name': ['S3', 'encrypted', 'v2 identity envelope bound to the practice world UUID'],
+  // Captured practice notifications may contain user contact details or
+  // message content. Each field is encrypted with the message UUID as AAD.
+  'public.practice_inbox_messages.to_address': ['S2', 'encrypted', 'v2 contact envelope bound to the practice message UUID'],
+  'public.practice_inbox_messages.subject': ['S2', 'encrypted', 'v2 messaging envelope bound to the practice message UUID'],
+  'public.practice_inbox_messages.body': ['S2', 'encrypted', 'v2 messaging envelope bound to the practice message UUID'],
+  'public.practice_inbox_messages.context': ['S2', 'encrypted', 'Serialized context in a v2 messaging envelope bound to the practice message UUID'],
+  'public.practice_account_links.deletion_last_error': ['O1', 'plaintext-justified', 'Fixed internal failure code only; provider response text is never stored.'],
+  'public.practice_handoff_codes.practice_host': ['O1', 'plaintext-justified', 'Configured practice service host used for handoff audience binding; contains no user data.'],
+  'public.practice_world_personas.persona': ['O1', 'plaintext-justified', 'Closed practice persona enum, check-constrained; not user content.'],
+  'public.practice_inbox_messages.channel': ['O1', 'plaintext-justified', 'Closed notification channel enum (email/sms), check-constrained; not user content.'],
   // Phase 2 identity-tax slice (D-2507): legacy plaintext dual-read only.
   'public.delivery_vehicles.plate': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use plate_encrypted + plate_blind_index + plate_last4 (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
   'public.delivery_vehicles.plate_blind_index': ['S2', 'hashed', 'HMAC blind index (vehicle-plate purpose) for plate lookup/dedupe; plaintext never stored'],
