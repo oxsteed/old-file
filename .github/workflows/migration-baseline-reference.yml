@@ -129,3 +129,13 @@ jobs:
           path: ${{ runner.temp }}/migration-baseline-candidate-1640/candidate-evidence.json
           if-no-files-found: error
           retention-days: 14
+      - name: Upload synthetic schema-only mismatch diagnostic (failure remains failure)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-candidate-schema-mismatch-1640-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/migration-baseline-candidate-1640-schema-mismatch/schema.sql
+            ${{ runner.temp }}/migration-baseline-candidate-1640-schema-mismatch/catalog.json
+          if-no-files-found: ignore
+          retention-days: 3
