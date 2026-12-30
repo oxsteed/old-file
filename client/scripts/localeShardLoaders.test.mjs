@@ -106,7 +106,8 @@ test('real bootstrap requests only compact English until switch; full English an
   assert.match(privacy,/ensureLanguageLoaded\(locale\)\.then/);
   assert.match(privacy,/active && new URLSearchParams/);
   const languageContext = read('src/context/LanguageContext.jsx');
-  assert.match(languageContext,/writeLocalStorage\('oxs:language', normalizedCode\);\s*if \(normalizedCode === language\) return;/);
+  assert.match(languageContext,/createVerifiedLanguageSelection/);
+  assert.match(languageContext,/selection.current.choose\(normalizeLanguage\(code\)\)/);
   assert.match(source,/normalizedCode === initialLanguage \? Promise\.resolve\(\) : installFullEnglish\(\)/);
 });
 
@@ -128,4 +129,41 @@ test('conditional English preload follows URL, saved language, browser preferenc
     });
     assert.equal(appended.length,expect);
   }
+});
+
+test('failed language switch preserves the verified preference, blocks reload while pending, and ignores stale intents', async () => {
+  const {createVerifiedLanguageSelection}=await import('../src/i18n/verifiedLanguageSelection.mjs');
+  let verified='ht',saved='ht',guards=0;
+  const pending=new Map(),failures=[];
+  const selection=createVerifiedLanguageSelection({
+    getVerified:()=>verified,readPreference:()=>saved,persist:code=>{saved=code},
+    load:code=>new Promise((resolve,reject)=>pending.set(code,{resolve,reject})),
+    commit:code=>{verified=code},onFailure:(code,source)=>failures.push([code,source]),
+    deferUpdates:()=>{guards++;return ()=>{guards--}},
+  });
+  const failed=selection.choose('en');
+  await Promise.resolve();
+  assert.equal(guards,1);
+  assert.equal(saved,'ht');assert.equal(verified,'ht');
+  pending.get('en').reject(new Error('offline missing full English shard'));
+  assert.equal(await failed,false);
+  assert.deepEqual([verified,saved,guards],['ht','ht',0]);
+  assert.deepEqual(failures,[['en','local']]);
+
+  const stale=selection.choose('en');await Promise.resolve();
+  assert.equal(await selection.choose('ht'),true);
+  pending.get('en').resolve();assert.equal(await stale,false);
+  assert.deepEqual([verified,saved,guards],['ht','ht',0]);
+
+  const retry=selection.choose('en');await Promise.resolve();
+  pending.get('en').resolve();assert.equal(await retry,true);
+  assert.deepEqual([verified,saved,guards],['en','en',0]);
+
+  // A newer cross-tab verified preference supersedes earlier intent.
+  const old=selection.choose('fr');await Promise.resolve();
+  assert.equal(selection.hasLocalPending(),true);
+  saved='ar';const external=selection.choose('ar','storage');await Promise.resolve();
+  pending.get('fr').resolve();assert.equal(await old,false);
+  pending.get('ar').resolve();assert.equal(await external,true);
+  assert.deepEqual([verified,saved,guards],['ar','ar',0]);
 });
