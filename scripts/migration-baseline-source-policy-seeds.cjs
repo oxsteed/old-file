@@ -9,6 +9,7 @@ const hashes={
  "021_create_platform_config.sql": "544d54f8e035111dbf4a1cd5737ecce8a3ff9435afd42dcbe6bc21fc6d192928",
  "023_create_platform_settings_and_feature_flags.sql": "06ff6f6fbe610af6d62693965c85db425696c74cff04dd3127605071693fe408",
  "030_update_plan_prices_stripe_ids.sql": "19fe327e48bef735525efadf2baa9cbef5f81792c249a5457b5cf342ca0af127",
+ "050_database_reconciliation.sql": "bc11f7a713502b3665307273d84b57b78227adccc61885044895141e6351a0e4",
  "032_update_plans_pricing.sql": "0a88f616d1f32efd1b71416f0df1ef8306f588ab74deef6ce3ccd5dfcb479922",
  "422_oxsteed_credit_emergency_controls.sql": "39feddbad94ac8fa645ae7133045f57ed38cfbd20d1b29bc84cd5faa18c6bd86",
  "591_admin_control_plane_hardening.sql": "6f8cddd718e6144e0102e62c21ebf5803c5cfa9be96a5fb648a44a24a9ca5cf7",
@@ -40,6 +41,17 @@ function statements(){
  const result=[];
  for(const file of Object.keys(hashes)){
   const text=source(file),masked=maskSql(text);
+  // The exact byte-pinned 591 DO body contains two static data corrections
+  // intentionally hidden from the generic SQL lexical scan. Its IF guard
+  // is already proven by the fresh target schema. Extract only these two
+  // complete statements, not DDL or the entire procedural source.
+  if(file==='591_admin_control_plane_hardening.sql'){
+   const corrections=text.match(/^ {4}UPDATE platform_settings\n[\s\S]*?;/gm);
+   assert.equal(corrections?.length,2);
+   assert(corrections[0].includes('SET value = (value::numeric / 100)::text'));
+   assert(corrections[1].includes('SET min_numeric_value = CASE')&&corrections[1].includes('validation_pattern = CASE'));
+   for(const sql of corrections)result.push({file,table:'platform_settings',sql:sql.trim()});
+  }
   const re=new RegExp('^\\s*(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+(?:public\\.)?('+tables.join('|')+')\\b','gmi');
   for(const m of masked.matchAll(re)){
    const start=m.index+m[0].search(/(?:INSERT|UPDATE|DELETE)/i),end=masked.indexOf(';',start);
@@ -54,7 +66,7 @@ function statements(){
   }
  }
  const counts={};for(const r of result)counts[r.table]=(counts[r.table]||0)+1;
- assert.deepEqual(counts,{plans:11,feature_flags:7,platform_settings:8,platform_config:2,payment_country_policies:6,verify_config:4,pricing_rules:4,oxsteed_funding_instructions:1});
+ assert.deepEqual(counts,{plans:11,feature_flags:7,platform_settings:10,platform_config:2,payment_country_policies:6,verify_config:4,pricing_rules:4,oxsteed_funding_instructions:1});
  return result;
 }
 function seedSql(){
@@ -64,7 +76,20 @@ function seedSql(){
  // only in fresh isolated DB. Drop temporary names before real constraints.
  // No trigger disables, no source/production data copy, no provider calls.
  for(const t of tables)parts.push('CREATE UNIQUE INDEX baseline_seed_tmp_'+t+' ON public.'+t+' ('+conflictKeys[t]+');');
- for(const r of statements())parts.push(r.sql);
+ // 005 and 023 both predate the 050 SERIAL addition. 023's conflicting
+ // inserts consumed no sequence values in the historical schema. Preserve
+ // exact first-seed IDs and reset only the fresh synthetic sequence after
+ // the duplicate cohort; subsequent DML then consumes the same legacy IDs.
+ const earlySettingKeys=['platform_fee_starter','platform_fee_pro','platform_fee_elite','platform_fee_broker','broker_cut_rate','max_job_budget','bid_expiry_hours','escrow_release_delay_hrs','maintenance_mode','new_user_registrations','require_id_verification','min_helper_rating','support_email'];
+ assert(/ALTER TABLE platform_settings ADD COLUMN id SERIAL;/.test(source('050_database_reconciliation.sql')));
+ for(const r of statements()){
+  parts.push(r.sql);
+  if(r.file==='023_create_platform_settings_and_feature_flags.sql'&&r.table==='platform_settings'){
+   const expected=earlySettingKeys.map((key,i)=>"("+ (i+1)+", '"+key+"')").join(',');
+   parts.push("DO $$ BEGIN IF EXISTS ((SELECT id,key FROM public.platform_settings EXCEPT SELECT * FROM (VALUES "+expected+") AS expected(id,key)) UNION ALL (SELECT * FROM (VALUES "+expected+") AS expected(id,key) EXCEPT SELECT id,key FROM public.platform_settings)) THEN RAISE EXCEPTION 'legacy platform settings initial identity mismatch'; END IF; END $$;");
+   parts.push("SELECT pg_catalog.setval('public.platform_settings_id_seq'::regclass,13,true);");
+  }
+ }
  for(const t of tables)parts.push('DROP INDEX public.baseline_seed_tmp_'+t+';');
  parts.push("SET search_path='';");return parts.join('\n')+'\n';
 }
