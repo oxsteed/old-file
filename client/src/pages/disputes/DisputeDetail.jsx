@@ -287,7 +287,7 @@ export default function DisputeDetail() {
                 <img
                   src={avatar || '/default-avatar.png'}
                   alt=""
-                  className="w-9 h-9 rounded-full object-cover border border-gray-200"
+                  className="w-9 h-9 rounded-full object-cover border border-line-gray-800"
                 />
                 <div>
                   <p className="text-xs text-fg-gray-muted">{label}</p>
@@ -300,24 +300,24 @@ export default function DisputeDetail() {
 
           {/* Resolution (if resolved) */}
           {dispute.resolution && (
-            <div className="mt-4 bg-green-950/35 border border-line-green-800 rounded-xl p-4">
-              <p className="text-xs font-semibold text-green-300 uppercase tracking-wider mb-1">
+            <div className="mt-4 bg-green-500/10 border border-line-green-500/65 rounded-xl p-4">
+              <p className="text-xs font-semibold text-fg-green-muted uppercase tracking-wider mb-1">
                 {t('disputes.detail.resolutionTitle')}
               </p>
-              <p className="text-sm font-semibold text-green-200 capitalize">
+              <p className="text-sm font-semibold text-fg-green-strong capitalize">
                 {dispute.resolution.replace(/_/g, ' ')}
               </p>
               {dispute.resolution_summary && (
-                <p className="text-sm text-green-200 leading-relaxed mt-2 whitespace-pre-wrap">
+                <p className="text-sm text-fg-green leading-relaxed mt-2 whitespace-pre-wrap">
                   {dispute.resolution_summary}
                 </p>
               )}
               {dispute.refund_amount && (
-                <p className="text-sm font-bold text-green-200 mt-1">
+                <p className="text-sm font-bold text-fg-green-strong mt-1">
                   {t('disputes.detail.refund', { amount: parseFloat(dispute.refund_amount).toFixed(2) })}
                 </p>
               )}
-              <p className="text-xs text-green-400 mt-2">
+              <p className="text-xs text-fg-green-muted mt-2">
                 {t('disputes.detail.resolvedBy', { name: dispute.resolved_by_name })} · {new Date(dispute.resolved_at).toLocaleString(i18n.language)}
               </p>
             </div>
@@ -325,19 +325,19 @@ export default function DisputeDetail() {
 
           {/* Slice C item 27: appeal a resolved dispute. */}
           {dispute.status === 'resolved' && !isBusinessReader && (
-            <div className="mt-4 bg-amber-950/35 border border-line-amber-800 rounded-xl p-4">
-              <p className="text-xs font-semibold text-amber-300 uppercase tracking-wider mb-1">
+            <div className="mt-4 bg-amber-500/10 border border-line-amber-500/55 rounded-xl p-4">
+              <p className="text-xs font-semibold text-fg-amber-muted uppercase tracking-wider mb-1">
                 {t('disputes.detail.appealTitle')}
               </p>
-              <p className="text-sm text-amber-100 leading-relaxed mb-3">
+              <p className="text-sm text-fg-amber leading-relaxed mb-3">
                 {t('disputes.detail.appealBody')}
               </p>
               {appealDone ? (
-                <p className="text-sm font-semibold text-amber-100">
+                <p className="text-sm font-semibold text-fg-amber-strong">
                   {t('disputes.detail.appealSubmitted')}
                 </p>
               ) : dispute.appeal_already_decided ? (
-                <p className="text-sm font-semibold text-amber-100">
+                <p className="text-sm font-semibold text-fg-amber-strong">
                   {t('disputes.detail.appealAlreadyDecided')}
                 </p>
               ) : (
@@ -366,8 +366,8 @@ export default function DisputeDetail() {
           )}
 
           {dispute.status === 'appeal_pending' && (
-            <div className="mt-4 bg-amber-950/35 border border-line-amber-800 rounded-xl p-4">
-              <p className="text-sm text-amber-100 leading-relaxed">
+            <div className="mt-4 bg-amber-500/10 border border-line-amber-500/55 rounded-xl p-4">
+              <p className="text-sm text-fg-amber leading-relaxed">
                 {t('disputes.detail.appealPending')}
               </p>
             </div>
@@ -392,7 +392,7 @@ export default function DisputeDetail() {
                   <div key={item.id}
                        className={`border rounded-xl p-4 ${
                     item.submitted_by === user?.id
-                      ? 'border-line-orange-800/60 bg-orange-950/25'
+                      ? 'border-line-orange-500/55 bg-orange-500/10'
                       : 'border-line-gray-800 bg-surf-gray-900/80'
                   }`}>
                     <div className="flex items-center gap-2 mb-2">
@@ -406,17 +406,17 @@ export default function DisputeDetail() {
                       </p>
                       <span className={`text-xs px-1.5 py-0.5 rounded-full capitalize ml-auto ${
                         item.submitter_role === 'client'
-                          ? 'bg-blue-100 text-blue-600'
+                          ? 'bg-blue-500/15 text-fg-blue-muted'
                           : item.submitter_role === 'admin'
-                          ? 'bg-purple-100 text-purple-600'
-                          : 'bg-green-100 text-green-600'
+                          ? 'bg-purple-500/15 text-fg-purple-muted'
+                          : 'bg-green-500/15 text-fg-green-muted'
                       }`}>
                         {item.submitter_role}
                       </span>
                       {/* Slice C item 28: per-evidence visibility. */}
                       <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                         item.visibility === 'shared'
-                          ? 'bg-teal-100 text-teal-700'
+                          ? 'bg-teal-500/15 text-fg-teal-muted'
                           : 'bg-surf-gray-700 text-fg-gray-muted'
                       }`}>
                         {item.visibility === 'shared'
@@ -515,7 +515,7 @@ export default function DisputeDetail() {
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {evFiles.map((f, i) => (
                       <span key={i}
-                            className="text-xs bg-orange-950/40 text-orange-300 px-2 py-0.5 rounded-full border border-line-orange-800">
+                            className="text-xs bg-orange-500/10 text-fg-orange-muted px-2 py-0.5 rounded-full border border-line-orange-500/55">
                         {f.name}
                       </span>
                     ))}
@@ -620,10 +620,10 @@ export default function DisputeDetail() {
 
 function DisputeStatusBadge({ status }) {
   const map = {
-    open:         'bg-yellow-950/50 text-yellow-300',
-    under_review: 'bg-blue-950/50 text-blue-300',
-    resolved:     'bg-green-950/50 text-green-300',
-    appeal_pending: 'bg-amber-950/50 text-amber-300',
+    open:         'bg-yellow-500/15 text-fg-yellow-muted',
+    under_review: 'bg-blue-500/15 text-fg-blue-muted',
+    resolved:     'bg-green-500/15 text-fg-green-muted',
+    appeal_pending: 'bg-amber-500/15 text-fg-amber-muted',
     closed:       'bg-surf-gray-800 text-fg-gray-muted',
   };
   return (
