@@ -3,7 +3,7 @@
 # data copied, no real DB/provider and no baseline activation.
 set -euo pipefail
 umask 077
-[[ $# -eq 5 && ( "$1" == --prove-schema-only || "$1" == --prove-first-seeds ) ]]
+[[ $# -eq 5 && ( "$1" == --prove-schema-only || "$1" == --prove-first-seeds || "$1" == --prove-second-seeds ) ]]
 mode="$1"
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true && "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
@@ -13,6 +13,7 @@ repo="$(realpath "$2")"; node_bin="$(realpath "$3")"; ref="$(realpath "$4")";out
 [[ "$(basename "$ref")" == migration-baseline-reference-1640 && -O "$ref" ]]
 expected_out=migration-baseline-candidate-1640
 [[ "$mode" != --prove-first-seeds ]] || expected_out=migration-baseline-candidate-1640-first-seeds
+[[ "$mode" != --prove-second-seeds ]] || expected_out=migration-baseline-candidate-1640-second-seeds
 [[ "$out" == /* && "$(basename "$out")" == "$expected_out" && ! -e "$out" && ! -L "$out" ]]
 [[ "$(realpath "$(dirname "$out")")" == "$(dirname "$out")" && -O "$(dirname "$out")" ]]
 rootdir="${PRACTICE_DISPOSABLE_ROOT:?}"
@@ -45,7 +46,7 @@ psql_fixture -c 'CREATE ROLE authenticated_user NOLOGIN NOSUPERUSER NOCREATEDB N
 # Emit only all 15 hash-verified ordered SQL units. No COPY seed rows and
 # no baseline data marker. All schema SQL executes in one fresh connection.
 fixture_start="$(psql_fixture -c 'SELECT clock_timestamp()')"
-if [[ "$mode" == --prove-first-seeds ]]; then
+if [[ "$mode" != --prove-schema-only ]]; then
  "$node_bin" scripts/migration-baseline-seed-stage-one.cjs --verify >/dev/null
  { "$node_bin" scripts/migration-baseline-candidate.cjs --emit-pre-data
    # Explicit empty relation preflight before curated seed DML; no conflict
@@ -54,6 +55,14 @@ if [[ "$mode" == --prove-first-seeds ]]; then
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM public.currency_minor_units) OR EXISTS(SELECT 1 FROM public.credit_business_holidays) OR EXISTS(SELECT 1 FROM public.activity_tracking_rollout) OR EXISTS(SELECT 1 FROM public.country_access) THEN RAISE EXCEPTION 'seed target not empty'; END IF; END $$;
 SQL
    "$node_bin" scripts/migration-baseline-seed-stage-one.cjs --emit
+   if [[ "$mode" == --prove-second-seeds ]]; then
+     "$node_bin" - <<'JS'
+ const s=require('./scripts/migration-baseline-seed-stage-two.cjs');s.verify();
+ const tables=Object.keys(s.expected);
+ console.log("DO $$ BEGIN IF "+tables.map(t=>"EXISTS(SELECT 1 FROM public."+t+")").join(" OR ")+" THEN RAISE EXCEPTION 'second seed target not empty'; END IF; END $$;");
+JS
+     "$node_bin" scripts/migration-baseline-seed-stage-two.cjs --emit
+   fi
    "$node_bin" scripts/migration-baseline-candidate.cjs --emit-post-data
  } | psql_fixture
 else
@@ -66,13 +75,13 @@ psql_fixture -f scripts/migration-baseline-reference-catalog.sql > "$out/catalog
 psql_fixture -f scripts/migration-baseline-reference-seeds.sql > "$out/seed-candidates.ndjson"
 "$node_bin" scripts/migration-baseline-schema-parity.cjs --truth-sql "$ref/schema.sql" | psql_fixture > "$out/schema-truth-proof.txt"
 grep -Fxq schema_cast_and_truth_verified "$out/schema-truth-proof.txt"
-if [[ "$mode" == --prove-first-seeds ]]; then
+if [[ "$mode" != --prove-schema-only ]]; then
  psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-seed-stage-one.sql > "$out/seed-stage-one.json"
  psql_fixture -f scripts/migration-baseline-sequence-state.sql > "$out/sequence-state.ndjson"
  psql_fixture -f scripts/migration-baseline-mv-state.sql > "$out/mv-state.ndjson"
- "$node_bin" - "$ref" "$out" <<'JS'
+ "$node_bin" - "$ref" "$out" "$mode" <<'JS'
  const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
- const [ref,out]=process.argv.slice(2);
+ const [ref,out,mode]=process.argv.slice(2);
  const e=require('./scripts/migration-baseline-reference-evidence.cjs');
  const p=require('./scripts/migration-baseline-schema-parity.cjs');
  const a=e.artifactEvidence(ref),b=e.artifactEvidence(out);
@@ -80,9 +89,15 @@ if [[ "$mode" == --prove-first-seeds ]]; then
  p.compare(fs.readFileSync(path.join(ref,'schema.sql')),fs.readFileSync(path.join(out,'schema.sql')));
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out,'ledger.json'))),[]);
  assert.equal(fs.readFileSync(path.join(out,'schema-truth-proof.txt'),'utf8'),'schema_cast_and_truth_verified\n');
- assert.deepEqual(e.seedRows(fs.readFileSync(path.join(out,'seed-candidates.ndjson'))).map(r=>r.table),['activity_tracking_rollout','country_access','credit_business_holidays','currency_minor_units','spatial_ref_sys']);
+ const expected=['activity_tracking_rollout','country_access','credit_business_holidays','currency_minor_units','spatial_ref_sys'];
+ if(mode==='--prove-second-seeds')expected.push(...Object.keys(require('./scripts/migration-baseline-seed-stage-two.cjs').expected));
+ assert.deepEqual(e.seedRows(fs.readFileSync(path.join(out,'seed-candidates.ndjson'))).map(r=>r.table),expected.sort());
 JS
  "$node_bin" scripts/migration-baseline-seed-stage-one.cjs --compare "$ref-seed-state" "$out"
+ if [[ "$mode" == --prove-second-seeds ]]; then
+   psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-seed-stage-two.sql > "$out/seed-stage-two.json"
+   "$node_bin" scripts/migration-baseline-seed-stage-two.cjs --compare "$ref-seed-state" "$out"
+ fi
  complete=1
  exit 0
 fi

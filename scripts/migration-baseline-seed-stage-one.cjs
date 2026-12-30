@@ -39,7 +39,7 @@ function metadata(raw,kind){
  return rows;
 }
 function verifyReference(ref){
- const names=['mv-state.ndjson','seed-stage-one.json','sequence-state.ndjson'];
+ const names=['mv-state.ndjson','seed-stage-one.json','seed-stage-two.json','sequence-state.ndjson'];
  assert.deepEqual(fs.readdirSync(ref).sort(),names);
  for(const name of names){const st=fs.lstatSync(path.join(ref,name));assert(st.isFile()&&!st.isSymbolicLink()&&(st.mode&0o077)===0);}
  const projectionRows=projection(fs.readFileSync(path.join(ref,'seed-stage-one.json')));
