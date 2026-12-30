@@ -6887,6 +6887,7 @@
     "unblockFailed": "No se pudo desbloquear a este usuario.",
     "unblockConfirm": "¿Desbloquear a esta persona para que puedan enviarse mensajes de nuevo?",
     "blockConfirm": "¿Bloquear a esta persona para que no te envíe mensajes?",
+    "businessReadOnly": "Puedes leer esta conversación, pero no tienes permiso para responder.",
     "archivedReadOnly": "Esta conversación está archivada. Restáurala para seguir enviando mensajes."
   },
   "msgA11y": {

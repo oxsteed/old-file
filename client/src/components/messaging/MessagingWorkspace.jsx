@@ -147,6 +147,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const convFetchSeqRef = useRef(0);
   const archivedFetchSeqRef = useRef(0);
   const fetchArchivedRef = useRef(null);
+  const [businessCanReply, setBusinessCanReply] = useState(false);
+  const canManageThreads = !businessId || businessCanReply;
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
   // Only non-sensitive filters belong in shareable URLs. Keep names
@@ -442,11 +444,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         setLoading(true);
       }
       if (businessId) {
+        const offset = append ? page.offset : 0;
         const settled = await settleSections({
-          conversations: getBusinessConversations(businessId, { limit: 100, offset: 0 }),
-          guestInquiries: api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
+          conversations: getBusinessConversations(businessId, { limit: 100, offset }),
+          guestInquiries: append ? Promise.resolve({ data: [] }) : api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
         });
         if (!isCurrentFetch()) return;
+        if (append && settled.errors.conversations) throw settled.errors.conversations;
+        const payload = settled.values.conversations;
+        setBusinessCanReply(payload?.permissions?.canReply === true);
         if (settled.allFailed) throw settled.errors.conversations;
         if (settled.hasFailure) {
           setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
@@ -456,7 +462,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           .map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
         const guestInquiries = Array.isArray(settled.values.guestInquiries?.data)
           ? settled.values.guestInquiries.data : [];
-        setConversations(sortConversationsByActivity([...guestInquiries, ...businessConversations]));
+        setConversations(previous => {
+          const initial = append ? previous : guestInquiries;
+          const seen = new Set(initial.map(item => String(item.id)));
+          return sortConversationsByActivity([...initial, ...businessConversations.filter(item => !seen.has(String(item.id)))]);
+        });
+        page.offset = offset + businessConversations.length;
+        page.hasMore = businessConversations.length > 0 && page.offset < Number(payload?.total);
+        setConvHasMore(page.hasMore);
         return;
       }
       const baseParams = businessFilter !== 'all' ? { business_id: businessFilter } : undefined;
@@ -525,6 +538,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           offset: nextOffset,
         });
         if (!isCurrentFetch()) return;
+        setBusinessCanReply(data?.permissions?.canReply === true);
         const incoming = (data?.conversations || []).map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
         setArchivedConversations((previous) => {
           if (!append) return incoming;
@@ -592,6 +606,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // the top immediately instead of waiting for the socket echo.
   useEffect(() => {
     const handleSent = (event) => {
+      if (String(event?.detail?.workspaceBusinessId || '') !== String(businessId || '')) return;
       const id = String(event?.detail?.conversationId || '');
       if (!id) return;
       const updated = applySentConversationUpdate(conversationsRef.current, id, {
@@ -602,7 +617,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     };
     window.addEventListener('oxs:conversation-sent', handleSent);
     return () => window.removeEventListener('oxs:conversation-sent', handleSent);
-  }, []);
+  }, [businessId]);
 
   // Targeted list update for an inbound socket message: refresh the
   // conversation's snippet/timestamp and re-sort. Falls back to a full
@@ -694,6 +709,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       if (payload?.conversationId) applyInboundMessage(payload);
     };
     const handleMessagesRead = (payload) => {
+      if (businessId) return;
       if (String(payload?.readBy) !== String(userId)) return;
       const id = String(payload?.conversationId || '');
       if (!id) return;
@@ -708,10 +724,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         previous.map((conv) => (String(conv.id) === id ? { ...conv, unread_count: 0 } : conv))
       );
     };
+    let businessRefresh;
     const handleBusinessConversation = (payload) => {
       if (!businessId || String(payload?.business_id) !== String(businessId)) return;
-      fetchConversations();
-      if (showArchived) fetchArchived();
+      clearTimeout(businessRefresh);
+      businessRefresh = setTimeout(() => {
+        void fetchConversations();
+        if (showArchived) void fetchArchived();
+      }, 100);
     };
     const handleArchiveUpdated = (payload) => {
       const changedId = payload?.conversationId;
@@ -727,6 +747,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       if (showArchived) fetchArchived();
     };
     const handleListFlag = (payload) => {
+      if (businessId) return;
       const field = { pinned: 'is_pinned', muted: 'is_muted', starred: 'is_starred' }[payload?.flag];
       if (!field || !payload?.conversationId) return;
       const apply = (previous) => previous.map((item) => (
@@ -740,13 +761,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     socket.on('profile_chat:new_message', handleProfileChat);
     socket.on('messages:read', handleMessagesRead);
     if (businessId) socket.on('business_inbox:conversation', handleBusinessConversation);
+    if (businessId) socket.on('business_inbox:message', handleBusinessConversation);
     if (!businessId) socket.on('conversation:archive_updated', handleArchiveUpdated);
     return () => {
+      clearTimeout(businessRefresh);
       socket.off('conversation:list_flag_updated', handleListFlag);
       socket.off('message:new', handleMessageNew);
       socket.off('profile_chat:new_message', handleProfileChat);
       socket.off('messages:read', handleMessagesRead);
       if (businessId) socket.off('business_inbox:conversation', handleBusinessConversation);
+      if (businessId) socket.off('business_inbox:message', handleBusinessConversation);
       if (!businessId) socket.off('conversation:archive_updated', handleArchiveUpdated);
     };
   }, [businessId, fetchArchived, fetchConversations, showArchived, socket, userId, applyInboundMessage]);
@@ -867,6 +891,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
   // Slice H (item 79): mark every direct conversation read.
   const handleMarkAllRead = async () => {
+    if (businessId) return;
     try {
       await api.post('/messages/notify/read-all');
       setNewInbound(new Set());
@@ -1309,7 +1334,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   )}
                 </button>}
                 <span className="msg-list-title-spacer" />
-                {unreadCount > 0 && (
+                {!businessId && unreadCount > 0 && (
                   <button
                     type="button"
                     className="msg-list-mark-read-btn"
@@ -1464,12 +1489,12 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     </button>
                   </div>
                   <div className="msg-list-sections">
-                    <section>
+                    {!businessId && <section>
                       <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'advanced'} onClick={() => toggleSection('advanced')} data-track="ui.ff5a46a66a.20">
                         <span>{t('msgShell.moreFilters')}</span>
                         <ChevronDown size={15} aria-hidden className={openSection === 'advanced' ? 'is-open' : ''} />
                       </button>
-                    </section>
+                    </section>}
                     <section>
                       <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'archived'} aria-pressed={showArchived} onClick={() => { if (showArchived && openSection === 'archived') toggleArchived(); toggleSection('archived'); if (!showArchived) toggleArchived(); }} data-track="ui.ff5a46a66a.7">
                         <span><Archive size={15} aria-hidden /> {t('messages.viewArchived')}</span>
@@ -1505,9 +1530,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                               <FileText size={14} aria-hidden /> {t('messages.quoteHistory.button')}
                             </button>
                           )}
-                          <button type="button" aria-pressed={selectMode} onClick={() => handleSelectModeChange(!selectMode)} data-track="ui.ff5a46a66a.21">
+                          {canManageThreads && <button type="button" aria-pressed={selectMode} onClick={() => handleSelectModeChange(!selectMode)} data-track="ui.ff5a46a66a.21">
                             {selectMode ? t('msgList.selectDone') : t('msgShell.selectBulk')}
-                          </button>
+                          </button>}
                           <button type="button" aria-pressed={compactListMode} onClick={() => setCompactListMode((value) => !value)} data-track="ui.ff5a46a66a.19">
                             {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
                           </button>
@@ -1573,7 +1598,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     getDraftPreview={(conv) => loadConversationDraftPreview({
                       userId, conversationId: conv.id, businessId,
                     })}                    className={compactListMode ? 'msg-compact' : ''}
-                    onRestore={(conversation) => restoreArchived(conversation.id)}
+                    onRestore={canManageThreads ? (conversation) => restoreArchived(conversation.id) : null}
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
                     ariaLabel={t('messages.viewArchived')}
@@ -1668,13 +1693,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   onToggleMute={businessId ? null : toggleMute}
                   onToggleStar={businessId ? null : toggleStar}
                   onMarkRead={businessId ? null : markReadRow}
-                  onArchive={archiveRow}
-                  selectMode={selectMode}
-                  onSelectModeChange={handleSelectModeChange}
+                  onArchive={canManageThreads ? archiveRow : null}
+                  selectMode={canManageThreads && selectMode}
+                  onSelectModeChange={canManageThreads ? handleSelectModeChange : null}
                   selectedIds={selectedIds}
                   onToggleSelect={toggleSelect}
                   onBulkMarkRead={businessId ? null : bulkMarkRead}
-                  onBulkArchive={bulkArchive}
+                  onBulkArchive={canManageThreads ? bulkArchive : null}
                   onBulkMute={businessId ? null : bulkMute}
                   presence={presence}
                 />                </MobilePullToRefresh>
@@ -1717,8 +1742,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 role={threadRole}
                 providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
                 onBack={closeThread}
-                onArchive={() => archiveConversation(conversationId)}
-                onRestore={() => restoreArchived(conversationId)}
+                onArchive={canManageThreads ? () => archiveConversation(conversationId) : null}
+                onRestore={canManageThreads ? () => restoreArchived(conversationId) : null}
                 businessId={businessId}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}

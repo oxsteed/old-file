@@ -70,6 +70,7 @@ export function useConversationChat(
   const [otherTyping, setOtherTyping] = useState(false);
   const [lastReadAt, setLastReadAt] = useState(null);
   const [isArchived, setIsArchived] = useState(false);
+  const businessSendDisabled = Boolean(workspaceBusinessId) && (businessMeta?.canReply !== true || isArchived);
   const [stickToBottom, setStickToBottom] = useState(true);
   // Terminal send states: the composer stays disabled until the thread changes.
   const [sendBlocked, setSendBlocked] = useState(false);
@@ -156,6 +157,7 @@ export function useConversationChat(
       // messages" loads genuinely earlier pages.
       const params = { limit: MESSAGE_PAGE_SIZE, offset: 0, order: 'desc' };
       if (options.markRead ?? tabVisible) params.markRead = true;
+      else if (workspaceBusinessId) params.markRead = false;
       const res = workspaceBusinessId
         ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params })).data
         : await api.get(`/messages/conversations/${conversationId}`, { params }).then((response) => response.data);
@@ -168,7 +170,10 @@ export function useConversationChat(
       const current = messageIdsRef.current;
       const page = data.filter(m => !initialIds.has(m.id) || current.has(m.id));
       const pageIds = new Set(page.map(m => m.id));
-      const keep = id => !pageIds.has(id) && (!initialIds.has(id) || String(id).startsWith('temp_'));
+      // A workspace refresh returns only the newest page. Retain older
+      // pages the viewer already loaded while the order rail was open.
+      const retainHistory = workspaceBusinessId && options.background && data.length >= MESSAGE_PAGE_SIZE;
+      const keep = id => !pageIds.has(id) && (retainHistory || !initialIds.has(id) || String(id).startsWith('temp_'));
       messageIdsRef.current = new Set([...pageIds, ...[...current].filter(keep)]);
       setHasMoreMessages(data.length >= MESSAGE_PAGE_SIZE);
       setMessages(prev => sortMessagesChronologically([...page, ...prev.filter(m => keep(m.id))]));
@@ -180,6 +185,7 @@ export function useConversationChat(
         setLegacyConversationId(res?.legacy_conversation_id || null);
         setBusinessConversationType(res?.conversation_type || null);
         setBusinessMeta({
+          canReply: res?.permissions?.canReply === true,
           status: res?.status || null,
           customerName: res?.customer_name || null,
           subject: res?.subject || null,
@@ -197,6 +203,7 @@ export function useConversationChat(
       if (resolveSendErrorState(err) === 'recipient_inactive') {
         setCounterpartInactive(true);
       } else if (err.response?.status === 403 || err.response?.status === 404 || err.response?.status === 410) {
+        if (workspaceBusinessId) setBusinessMeta(null);
         setNotFound(true);
       } else {
         setLoadError(true);
@@ -237,7 +244,7 @@ export function useConversationChat(
       // same visibility rule as the initial load.
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         params.markRead = true;
-      }
+      } else if (workspaceBusinessId) params.markRead = false;
       const res = workspaceBusinessId
         ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params })).data
         : await api.get(`/messages/conversations/${conversationId}`, { params }).then((response) => response.data);
@@ -463,8 +470,22 @@ export function useConversationChat(
     };
 
     socket.on('message:new', onMessageNew);
-    const onBusinessInboxMessage = ({ conversation_id: cid }) => {
-      if (workspaceBusinessId && String(cid) === String(conversationId)) fetchMessages({ markRead: false });
+    let refreshTimer;
+    const refreshBusinessThread = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => fetchMessages({ markRead: false, background: true }), 80);
+    };
+    const onBusinessInboxMessage = ({ business_id: bid, conversation_id: cid } = {}) => {
+      if (String(bid) === String(workspaceBusinessId)
+          && (String(cid) === String(conversationId) || (legacyConversationId && String(cid) === String(legacyConversationId)))) {
+        refreshBusinessThread();
+      }
+    };
+    const onOrderChanged = (event) => {
+      const bid = event?.business_id ?? event?.businessId ?? event?.order?.business_id;
+      if (businessConversationType !== 'customer' || (bid != null && String(bid) !== String(workspaceBusinessId))) return;
+      // Order events may carry only IDs. Read the authorized rail from the server.
+      refreshBusinessThread();
     };
     const onBusinessTyping = ({ businessId: bid, conversationId: cid, userId }) => {
       if (!workspaceBusinessId || String(bid) !== String(workspaceBusinessId) || String(cid) !== String(conversationId)) return;
@@ -480,6 +501,9 @@ export function useConversationChat(
     };
     if (workspaceBusinessId) socket.on('business_inbox:message', onBusinessInboxMessage);
     if (workspaceBusinessId) {
+      socket.on('business_inbox:conversation', onBusinessInboxMessage);
+      socket.on('food:order:created', onOrderChanged);
+      socket.on('food:order:updated', onOrderChanged);
       socket.on('business:user:typing', onBusinessTyping);
       socket.on('business:user:stopped_typing', onBusinessStoppedTyping);
     }
@@ -501,6 +525,10 @@ export function useConversationChat(
       socket.off('message:new', onMessageNew);
       if (workspaceBusinessId) socket.off('business_inbox:message', onBusinessInboxMessage);
       if (workspaceBusinessId) {
+        clearTimeout(refreshTimer);
+        socket.off('business_inbox:conversation', onBusinessInboxMessage);
+        socket.off('food:order:created', onOrderChanged);
+        socket.off('food:order:updated', onOrderChanged);
         socket.off('business:user:typing', onBusinessTyping);
         socket.off('business:user:stopped_typing', onBusinessStoppedTyping);
       }
@@ -517,7 +545,7 @@ export function useConversationChat(
         socket.off(event, handler);
       }
     };
-  }, [socket, conversationId, user?.id, clearOtherTyping, markConversationRead, appendMessageIfNew, listenProfileChat, workspaceBusinessId, fetchMessages]); // eslint-disable-line react-hooks/exhaustive-deps -- extraSocketEvents intentionally omitted (often new [] per render)
+  }, [socket, conversationId, user?.id, clearOtherTyping, markConversationRead, appendMessageIfNew, listenProfileChat, workspaceBusinessId, businessConversationType, legacyConversationId, fetchMessages]); // eslint-disable-line react-hooks/exhaustive-deps -- extraSocketEvents intentionally omitted (often new [] per render)
 
   // ── Typing indicator emit ─────────────────────────────────────
   const handleInputChange = (e) => {
@@ -679,7 +707,7 @@ export function useConversationChat(
 
   const sendMessage = useCallback(async ({ content, attachments, metadata, replyToMessageId = null, replyTo = null } = {}) => {
     // Terminal states: the composer is disabled, so never attempt a send.
-    if (sendBlocked || counterpartInactive || conversationBlocked) return;
+    if (businessSendDisabled || sendBlocked || counterpartInactive || conversationBlocked) return;
     const storedAttachments = (attachments || []).map(toStoredAttachment).filter(Boolean);
     const text = (content ?? newMessage).trim();
     if ((!text && storedAttachments.length === 0) || sending || !conversationId) return;
@@ -727,7 +755,7 @@ export function useConversationChat(
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('oxs:conversation-sent', {
         detail: {
-          conversationId,
+          conversationId, workspaceBusinessId,
           message: { content: text, created_at: optimisticMsg.created_at },
         },
       }));
@@ -763,10 +791,11 @@ export function useConversationChat(
     }
 
     await sendContent(text, tempId, storedAttachments, clientMessageId, metadata || null, { replyToMessageId, replyTo });
-  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked, refreshOutboxCount]);
+  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled, workspaceBusinessId, refreshOutboxCount]);
   // Slice J, item 93: flush this thread's queued messages in FIFO order
   // when the connection returns (or when the thread opens while online).
   const flushOutbox = useCallback(async (isCurrent) => {
+    if (businessSendDisabled) return;
     const queue = getBrowserOutboxQueue(user?.id, workspaceBusinessId);
     if (!queue || !conversationId) return;
     const result = await queue.flushFor(conversationId, async (entry) => {
@@ -786,7 +815,7 @@ export function useConversationChat(
       if (!ok) throw new Error('Outbox send failed');
     });
     if (result.sent > 0) await refreshOutboxCount();
-  }, [conversationId, user?.id, workspaceBusinessId, sendContent, refreshOutboxCount]);
+  }, [conversationId, user?.id, workspaceBusinessId, businessSendDisabled, sendContent, refreshOutboxCount]);
 
   useEffect(() => {
     let current = true;
@@ -808,7 +837,7 @@ export function useConversationChat(
   }, [sendMessage]);
 
   const retryMessage = useCallback(async (tempId) => {
-    if (sendBlocked || counterpartInactive || conversationBlocked) return;
+    if (businessSendDisabled || sendBlocked || counterpartInactive || conversationBlocked) return;
     setMessages((prev) =>
       prev.map((m) => (m.id === tempId ? { ...m, _pending: true, _failed: false } : m))
     );
@@ -832,7 +861,7 @@ export function useConversationChat(
         replyTo: msg.reply_to || null,
       });
     }
-  }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked]);
+  }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {

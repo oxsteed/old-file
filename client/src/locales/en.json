@@ -6887,6 +6887,7 @@
     "unblockFailed": "Could not unblock this user.",
     "unblockConfirm": "Unblock this person so you can message each other again?",
     "blockConfirm": "Block this person from messaging you?",
+    "businessReadOnly": "You can read this conversation, but you don’t have permission to reply.",
     "archivedReadOnly": "This conversation is archived. Restore it to continue messaging."
   },
   "msgA11y": {

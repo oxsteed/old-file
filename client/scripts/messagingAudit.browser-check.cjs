@@ -12,6 +12,8 @@ before(async () => {
   const routes = [...read('App.jsx').matchAll(/<Route path="(\/(?:helper\/)?messages[^"]*)"[^\n]*?<RouteErrorBoundary><(\w+) /g)];
   assert.equal(routes.length, 7);
   const modules = [...new Set(routes.map(m => m[2]))];
+  const workspace = read('pages/BusinessHubPage.jsx').match(/<MessagingWorkspace key=\{workspaceScopeKey\}[^>]*embedded \/>/)?.[0];
+  assert.ok(workspace && read('App.jsx').includes('path="/business/:businessId/workspace/:tab"'));
   const files = await build({
     entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
     preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
@@ -28,7 +30,15 @@ before(async () => {
       b.onLoad({ filter: /.*/, namespace: 'fixtures' }, ({ path: id }) => ({
         loader: 'jsx', resolveDir: src, contents: ({
           'mounted-message-routes': modules.map(m => `import ${m} from './pages/${m}';`).join('\n')
-            + 'export default [' + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
+            + `
+               import MessagingWorkspace from './components/messaging/MessagingWorkspace';
+               import { useParams } from 'react-router-dom';
+               function MerchantMessages() {
+                 const { businessId: bizId } = useParams();
+                 const workspaceScopeKey = JSON.stringify([window.user.id, bizId]);
+                 return ${workspace};
+               }`
+            + "export default [['/business/:businessId/workspace/messages', MerchantMessages]," + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
           AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
           useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
           axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
@@ -497,4 +507,58 @@ test('payment request rejects a fractional cent, focuses amount and preserves it
   assert.equal(attempts[0].amountCents, 1005);
   assert.ok(attempts[0].idempotencyKey);
   assert.equal(attempts[0].idempotencyKey, attempts[1].idempotencyKey);
+});
+
+const shopRoute = '/business/41/workspace/messages';
+const merchantRow = page => page.locator('.messages-row').filter({ hasText: 'Jamie' }).first();
+test('merchant viewer can inspect an authorized order without reply, quote or personal mark-all controls', async t => {
+  const page = await open(t, shopRoute + '?viewer', 1190, 700);
+  await merchantRow(page).click();
+  const rail = page.locator('.msg-order-rail');
+  await rail.getByText(/Fixture plate/).waitFor();
+  assert.match(await rail.innerText(), /HTG/);
+  assert.equal(await page.locator('.provider-messenger-toolbar, .messages-composer textarea, .msg-mobile-sheet textarea').count(), 0);
+  assert.equal(await page.locator('.msg-list-mark-read-btn').count(), 0);
+  assert.equal(await page.evaluate(() => merchant.posts.length), 0);
+});
+test('merchant active inbox can reach the 101st thread and send a team message on mobile', async t => {
+  const page = await open(t, shopRoute + '?pages', 375, 667);
+  await merchantRow(page).waitFor();
+  const more = page.locator('.messages-archive-more');
+  assert.equal(await more.count(), 1);
+  await more.click();
+  await page.waitForFunction(() => merchant.offsets.includes(100));
+  await page.locator('.messages-row').filter({ hasText: 'Staff huddle' }).first().click();
+  const composer = page.locator('.msg-mobile-sheet textarea:visible');
+  await composer.fill('Staff fixture');
+  await page.locator('.msg-mobile-sheet button[type=submit]').click();
+  await page.locator('#msg-shop-post').waitFor();
+  assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
+  assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
+});
+test('merchant order update clears stale details and never marks a background refresh read', async t => {
+  const page = await open(t, shopRoute, 375, 667);
+  await merchantRow(page).click();
+  await page.locator('.msg-order-rail').waitFor();
+  await page.evaluate(() => {
+    merchant.rail = { state: 'multiple' };
+    receive('food:order:updated', { business_id: 41, order_id: 'order1' });
+  });
+  await page.waitForFunction(() => merchant.reads.length > 1);
+  await page.locator('.msg-order-rail').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => merchant.reads.at(-1).markRead), false);
+});
+test('merchant socket refresh ignores another business and removes controls after reply access changes', async t => {
+  const page = await open(t, shopRoute, 1180, 640);
+  await merchantRow(page).click();
+  await page.locator(quoteButton).waitFor();
+  await page.evaluate(() => receive('business_inbox:message', { business_id: 55, conversation_id: 'counter' }));
+  await page.waitForTimeout(200); // exceed the business event coalescing window
+  assert.equal(await page.evaluate(() => merchant.reads.length), 1);
+  await page.evaluate(() => {
+    merchant.canReply = false;
+    receive('business_inbox:message', { business_id: 41, conversation_id: 'counter' });
+  });
+  await page.locator(quoteButton).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.messages-composer textarea:visible').count(), 0);
 });

@@ -491,11 +491,15 @@ export default function ConversationThread({
     }
   };
 
-  const canUseProviderTools = (providerMode || (helperId && String(helperId) === String(user?.id)))
+  const businessReadOnly = isBusinessConversation && businessMeta?.canReply !== true;
+  useEffect(() => {
+    if (businessReadOnly) closeThreadOverlays();
+  }, [businessReadOnly]); // eslint-disable-line react-hooks/exhaustive-deps -- close only on access change
+  const canUseProviderTools = !businessReadOnly && (providerMode || (helperId && String(helperId) === String(user?.id)))
     && !isArchived
     && isBusinessCustomerConversation
     && Boolean(artifactConversationId);
-  const archiveAction = isArchived ? onRestore : onArchive;
+  const archiveAction = businessReadOnly ? null : (isArchived ? onRestore : onArchive);
 
   // v2 slice 4: persona thread hero. The thread's `role` prop IS
   // conversationSide (MessagingWorkspace.jsx:900), so the persona here
@@ -1736,7 +1740,7 @@ export default function ConversationThread({
                             <QuoteCard
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                               guestVerified={false}
                               conversationId={artifactConversationId}
@@ -1762,7 +1766,7 @@ export default function ConversationThread({
                               conversationId={artifactConversationId}
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               onRefundRequest={(target) => {
                                 setRefundTarget(target);
                                 openThreadOverlay('refund');
@@ -1774,7 +1778,7 @@ export default function ConversationThread({
                               markerText={msg.content}
                               conversationId={artifactConversationId}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                               payeeBusinessId={businessId}
                               payeeHelperId={helperId}
@@ -1784,7 +1788,7 @@ export default function ConversationThread({
                             <AgreementCard
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                             />
                           ) : null}
@@ -1792,7 +1796,7 @@ export default function ConversationThread({
                             <BookingRequestCard
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                               conversationId={artifactConversationId}
                               onProposeTime={({ booking }) => {
@@ -2240,10 +2244,10 @@ export default function ConversationThread({
           ) : null}
         </div>
       )}
-      {isArchived ? (
+      {isArchived || businessReadOnly ? (
         <div className="messages-archived-notice" role="status">
-          <p>{t('messages.archivedReadOnly')}</p>
-          {onRestore ? (
+          <p>{businessReadOnly ? t('messages.businessReadOnly') : t('messages.archivedReadOnly')}</p>
+          {!businessReadOnly && onRestore ? (
             <button type="button" onClick={onRestore} data-track="ui.5e3226263f.15">
               <RotateCcw size={15} aria-hidden />
               {t('messages.restore')}

@@ -139,7 +139,7 @@ async function getConversations(req, res, next) {
     `;
     const params = [...filterParams];
 
-    query += ` ORDER BY bc.last_message_at DESC NULLS LAST, bc.created_at DESC
+    query += ` ORDER BY bc.last_message_at DESC NULLS LAST, bc.created_at DESC, bc.id DESC
                LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(safeLimit, safeOffset);
 
@@ -203,12 +203,13 @@ async function getConversation(req, res, next) {
     const requestedLimit = Number.parseInt(limit,10), requestedOffset = Number.parseInt(offset,10);
     const safeLimit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit,1),100) : 50;
     const safeOffset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset,0) : 0;
+    const markRead = !['false', '0'].includes(String(req.query.markRead ?? req.query.mark_read ?? 'true'));
     const messageParams = [conversationId,safeLimit,safeOffset,req.user.id,businessId];
     const messageScope = messageScopeClause(req,messageParams);
     const messages = await pool.query(
       `WITH allowed_conversation AS (
-         SELECT id FROM business_conversations WHERE id = $1 AND business_id = $5${messageScope}
-       ), latest_message AS (
+         SELECT id FROM business_conversations WHERE id = $1 AND business_id = $5${messageScope} AND $4::uuid IS NOT NULL
+       )${markRead ? `, latest_message AS (
          SELECT m.id, m.created_at
          FROM business_messages m JOIN allowed_conversation c ON c.id = m.conversation_id
          WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
@@ -221,7 +222,9 @@ async function getConversation(req, res, next) {
          ON CONFLICT (conversation_id, user_id) DO UPDATE
            SET last_read_message_id = EXCLUDED.last_read_message_id,
                last_read_at = EXCLUDED.last_read_at
-       )
+           WHERE business_conversation_participants.last_read_at IS NULL
+              OR business_conversation_participants.last_read_at <= EXCLUDED.last_read_at
+       )` : ''}
        SELECT
          bm.id, bm.sender_id, bm.sender_type, bm.content, bm.message_type, bm.created_at,
          COALESCE(NULLIF(bm.sender_name, ''), ${senderNameSql('u')}) AS sender_name,
@@ -273,17 +276,25 @@ async function getConversation(req, res, next) {
       assignedName = assigned.rows[0]?.assigned_name || null;
     }
     let orderRail = null;
-    if (conversation.conversation_type === 'customer' && conversation.customer_id) {
+    const canViewOrders = req.businessRole === 'owner'
+      || ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update'].some(code => req.permissions?.has(code));
+    if (canViewOrders && conversation.conversation_type === 'customer' && conversation.customer_id) {
       // Store boundary: a location-assigned member only sees rail orders
       // at their assigned locations (mirrors needsAttention countFoodOrders);
       // the owner and members with no location assignment keep all stores.
+      const orderParams = [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES, req.user.id, conversationId];
+      const orderScope = messageScopeClause(req, orderParams, 'bc');
       const activeOrders = await pool.query(
         `SELECT fo.id, fo.status, fo.fulfillment_type, fo.payment_status,
                 fo.total_cents, fo.currency_code, fo.queue_number,
-                fo.promised_at, fo.pickup_code, fo.pickup_code_verified_at
+                fo.promised_at, NULLIF(fo.pickup_code::text, '') IS NOT NULL AS has_pickup_code,
+                fo.pickup_code_verified_at
            FROM food_orders fo
           WHERE fo.business_id = $1 AND fo.customer_id = $2
             AND fo.status = ANY($3::text[])
+            AND EXISTS (SELECT 1 FROM business_conversations bc
+                         WHERE bc.id = $5 AND bc.business_id = fo.business_id
+                           AND bc.customer_id = fo.customer_id${orderScope})
             AND (
               EXISTS (SELECT 1 FROM businesses b
                        WHERE b.id = fo.business_id AND b.user_id = $4)
@@ -306,7 +317,7 @@ async function getConversation(req, res, next) {
             )
           ORDER BY fo.created_at DESC, fo.id DESC
           LIMIT 2`,
-        [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES, req.user.id]
+        orderParams
       );
       let itemRows = [];
       if (activeOrders.rows.length === 1) {
@@ -420,10 +431,12 @@ async function sendMessage(req, res, next) {
            WHERE conversation_id = $1 AND client_message_id = $2`,
           [conversationId, clientMessageId]
         );
-        if (!replay.rows.length) {
-          throw new AppError('Failed to send message', 500);
+        const previous = replay.rows[0];
+        if (!previous || previous.deleted_at || String(previous.sender_id) !== String(req.user.id)
+            || previous.content !== normalizedContent || previous.message_type !== message_type) {
+          throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
         }
-        return { message: replay.rows[0], replayed: true };
+        return { message: previous, replayed: true };
       }
 
       await client.query(

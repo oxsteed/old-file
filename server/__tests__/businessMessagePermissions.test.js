@@ -100,3 +100,52 @@ test('all business messaging HTTP routes register their fine permission gate',()
     expect(business).toBeGreaterThan(-1);expect(fine).toBeGreaterThan(business);
   }
 });
+
+test('message permission alone does not disclose merchant orders', async () => {
+  const f = grant(['messages.view_assigned']);
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'customer', customer_id: other, legacy_conversation_id: 'one' }] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValue({ rows: [{ id: 4, status: 'ready' }] });
+  await controller.getConversation(f.req, f.res, jest.fn());
+  expect(f.res.json.mock.calls[0][0].order_rail).toBeNull();
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('FROM food_orders'))).toBe(false);
+});
+
+test('merchant order query keeps the store and assignment scope and never selects a raw pickup code', async () => {
+  const f = grant(['messages.view_assigned', 'orders.view']);
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'customer', customer_id: other, legacy_conversation_id: 'one' }] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [
+      { id: 'order', status: 'ready', fulfillment_type: 'pickup', has_pickup_code: true, queue_number: null, total_cents: null },
+    ] }).mockResolvedValueOnce({ rows: [{ item_name: 'Fixture', quantity: 1, line_total_cents: null }] });
+  await controller.getConversation(f.req, f.res, jest.fn());
+  const [sql, args] = mockQuery.mock.calls.find(([query]) => query.includes('FROM food_orders'));
+  expect(sql).toContain('restaurant_location_memberships');
+  expect(sql).toContain('assigned_to_user_id');
+  expect(sql).not.toMatch(/fo\.pickup_code\s*,/);
+  expect(args.slice(0, 2)).toEqual(['4', other]);
+  expect(f.res.json.mock.calls[0][0].order_rail.order).toMatchObject({
+    totalCents: null, queueNumber: null, pickupCodeState: 'pending', items: [{ lineTotalCents: null }],
+  });
+});
+
+test('background refresh cannot advance the workspace receipt', async () => {
+  const f = grant(['messages.view_all']);
+  f.req.query = { markRead: 'false' };
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'team' }] }).mockResolvedValue({ rows: [] });
+  await controller.getConversation(f.req, f.res, jest.fn());
+  expect(mockQuery.mock.calls[1][0]).not.toContain('INSERT INTO business_conversation_participants');
+});
+
+test.each(['another-author', 'different-content', 'deleted'])('a conflicting business retry fails closed: %s', async scenario => {
+  const f = grant(['messages.view_all', 'messages.reply'], 'reply');
+  f.req.body = { content: 'Fixture', clientMessageId: '22222222-2222-4222-8222-222222222222' };
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'team' }] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{
+      id: 'message', sender_id: scenario === 'another-author' ? other : self,
+      content: scenario === 'different-content' ? 'Different' : 'Fixture',
+      deleted_at: scenario === 'deleted' ? '2026-01-01' : null, message_type: 'text',
+    }] });
+  const next = jest.fn();
+  await controller.sendMessage(f.req, f.res, next);
+  expect(next.mock.calls[0]?.[0]?.statusCode).toBe(409);
+  expect(f.res.json).not.toHaveBeenCalled();
+});

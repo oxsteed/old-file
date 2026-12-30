@@ -6887,6 +6887,7 @@
     "unblockFailed": "Impossible de débloquer cet utilisateur.",
     "unblockConfirm": "Débloquer cette personne pour pouvoir vous écrire à nouveau ?",
     "blockConfirm": "Bloquer cette personne pour qu'elle ne vous écrive plus ?",
+    "businessReadOnly": "Vous pouvez lire cette conversation, mais vous n’avez pas l’autorisation de répondre.",
     "archivedReadOnly": "Cette conversation est archivée. Restaurez-la pour continuer à échanger."
   },
   "msgA11y": {

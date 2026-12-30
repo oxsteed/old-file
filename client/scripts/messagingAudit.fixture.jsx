@@ -9,7 +9,7 @@ import ar from '../src/locales/ar.json';
 import { buildQuoteMarker } from '../src/components/helperProfile/chat/messengerQuotes';
 import routes from 'mounted-message-routes';
 
-const helper = location.pathname.startsWith('/helper/');
+const helper = location.pathname.startsWith('/helper/') || location.pathname.startsWith('/business/');
 window.user = { id: helper ? 'provider' : 'customer' };
 const first = { id: 'one', customer_id: 'customer', helper_id: 'provider',
   other_user_id: helper ? 'customer' : 'provider', other_user_name: helper ? 'Jamie' : 'Morgan',
@@ -19,8 +19,34 @@ const messages = [];
 const quote = { kind: 'helper', id: 'fixture', title: 'Test estimate', total_cents: 1200, currency:'USD',currency_code:'USD',status: 'sent' };
 window.shares = [];
 window.payments = [];
+const merchant = {
+  id: 'counter', business_id: 41, conversation_type: 'customer', customer_name: 'Jamie',
+  customer_id: 'customer', subject: 'Pickup inquiry', legacy_conversation_id: 'one',
+  status: 'active', unread_count: 2, last_message: 'Pickup time', last_message_at: '2026-01-04',
+};
+const staff = { ...merchant, id: 'staff', conversation_type: 'team', subject: 'Staff huddle',
+  customer_id: null, customer_name: null, legacy_conversation_id: null, unread_count: 0 };
+window.merchant = {
+  reads: [], offsets: [], canReply: !location.search.includes('viewer'), posts: [],
+  rail: { state: 'single', order: { id: 'order1', status: 'preparing', paymentStatus: 'paid',
+    queueNumber: 7, fulfillmentType: 'pickup', pickupCodeState: 'pending', totalCents: 2599, currencyCode: 'HTG',
+    items: [{ name: 'Fixture plate', quantity: 2, lineTotalCents: 2599 }] } },
+};
 window.api = {
-  async get(url) {
+  async get(url, { params = {} } = {}) {
+    const shop = window.merchant;
+    const permissions = { canReply: shop.canReply, all: false, canAssign: false };
+    if (url === '/businesses/41/messages') {
+      shop.offsets.push(params.offset);
+      const list = location.search.includes('pages') ? [merchant, ...Array.from({ length: 99 }, (_, i) =>
+        ({ ...staff, id: 'row' + i, subject: 'Fixture ' + i })), staff] : [merchant, staff];
+      return { data: { permissions, conversations: list.slice(params.offset, params.offset + params.limit), total: list.length } };
+    }
+    if (url.startsWith('/businesses/41/messages/')) {
+      shop.reads.push(params);
+      const team = url.endsWith('/staff');
+      return { data: { ...(team ? staff : merchant), permissions, order_rail: team ? null : shop.rail, messages: [...messages] } };
+    }
     let data = {};
     if (url === '/chat/payments/credit-hint') data = { partnerEligible: true, canPay: !!window.eligible };
     if (url === '/messages/conversations') data = { conversations };
@@ -32,6 +58,12 @@ window.api = {
     return { data };
   },
   async post(url, body) {
+    if (url.startsWith('/businesses/41/messages/')) {
+      window.merchant.posts.push({ url, body });
+      const message = { id: 'shop-post', content: body.content, sender_id: user.id, created_at: new Date().toISOString() };
+      messages.push(message);
+      return { data: message };
+    }
     if (url === '/chat/payments/oxsteed-credit') {
       payments.push(body.idempotencyKey);
       return { data: {} }; // ambiguous response must never produce success

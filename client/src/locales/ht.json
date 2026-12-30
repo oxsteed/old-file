@@ -7188,6 +7188,7 @@
     "unblockFailed": "Nou pa t kapab debloke itilizatè sa a.",
     "unblockConfirm": "Debloke moun sa a pou nou ka voye mesaj youn bay lòt ankò?",
     "blockConfirm": "Bloke moun sa a pou li pa voye mesaj ba ou?",
+    "businessReadOnly": "Ou ka li konvèsasyon sa a, men ou pa gen pèmisyon pou reponn.",
     "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj."
   },
   "msgA11y": {
