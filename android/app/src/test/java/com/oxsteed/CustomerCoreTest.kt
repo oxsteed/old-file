@@ -78,7 +78,7 @@ class CustomerCoreTest {
         assertEquals("wallet", DeepLinkRouter.routeFor("https://oxsteed.com/oxsteed-credit"))
         assertEquals("orders", DeepLinkRouter.routeFor("/food/orders"))
         assertEquals("order-detail/31", DeepLinkRouter.routeFor("/food/orders/31"))
-        assertEquals("order-detail/31", DeepLinkRouter.routeFor("/orders/31"))
+        assertEquals("orders", DeepLinkRouter.routeFor("/orders/31"))
         assertEquals("notifications", DeepLinkRouter.routeFor("/notifications?x=1"))
         assertEquals("messages", DeepLinkRouter.routeFor("/messages/a%2Fb"))
         assertEquals("messages", DeepLinkRouter.routeFor("oxsteed://messages/..%2Fadmin"))

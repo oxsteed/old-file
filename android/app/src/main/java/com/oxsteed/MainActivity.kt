@@ -437,7 +437,8 @@ private fun SignedInShell(
             }
             composable("orders") {
                 Column(Modifier.fillMaxSize()) {
-                    PendingAttemptsCard(checkoutApi, checkoutStore, user.id, kind = "food_order")
+                    PendingAttemptsCard(checkoutApi, checkoutStore, user.id, kind = "food_order",
+                        onResolved = { _, orderId, _ -> nav.navigate("order-detail/$orderId") })
                     PendingAttemptsCard(checkoutApi, checkoutStore, user.id, kind = "booking")
                     OrdersScreen(api) { order ->
                         selectedOrder = order

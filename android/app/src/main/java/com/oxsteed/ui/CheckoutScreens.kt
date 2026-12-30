@@ -1043,7 +1043,7 @@ fun BookingScreen(
         }
         Button(
             onClick = {
-                if (store.loadAttempts(userId).any { it.kind == "booking" && sameProvider(it) }) return@Button
+                if (sending || store.loadAttempts(userId).any { it.kind == "booking" && sameProvider(it) }) return@Button
                 val draft = currentDraft()
                 if (!BookingDraft.isValid(draft)) {
                     showInvalid = true

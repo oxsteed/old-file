@@ -403,7 +403,7 @@ object DeepLinkRouter {
                     "restaurant/${segments[2]}"
                 else -> "food"
             }
-            "orders" -> segments.getOrNull(1)?.takeIf { it.matches(Regex("[1-9][0-9]*")) }?.let { "order-detail/$it" } ?: "orders"
+            "orders" -> "orders"
             "bookings" -> "orders"
             "notifications" -> "notifications"
             "profile", "account" -> "profile"
