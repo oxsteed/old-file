@@ -1,5 +1,6 @@
 'use strict';
-const cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {readHistoricalSource}=require('./migration-baseline-archive-source.cjs');
+const crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {maskSql}=require('./migration-baseline-operational-reference-seeds.cjs');
 const SOURCE='2c44de09ce9ed4d49badb0d20fd84199bde87da7';
 const hashes={
@@ -36,7 +37,7 @@ const hashes={
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const tables=['feature_flags','payment_country_policies','plans','platform_config','platform_settings','pricing_rules','verify_config','oxsteed_funding_instructions'];
 const conflictKeys={feature_flags:'key',payment_country_policies:'country_code',plans:'slug',platform_config:'key',platform_settings:'key',pricing_rules:"channel,version,COALESCE(country,''),COALESCE(currency,'')",verify_config:'key',oxsteed_funding_instructions:'country_code,currency_code'};
-function source(file){const raw=cp.execFileSync('git',['show',SOURCE+':server/migrations/'+file],{maxBuffer:8*1024*1024});assert.equal(hash(raw),hashes[file]);return raw.toString('utf8');}
+function source(file){const raw=readHistoricalSource(SOURCE,file);assert.equal(hash(raw),hashes[file]);return raw.toString('utf8');}
 function statements(){
  const result=[];
  for(const file of Object.keys(hashes)){

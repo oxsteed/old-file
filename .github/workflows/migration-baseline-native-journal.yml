@@ -9,6 +9,10 @@ on:
       - '.github/workflows/migration-baseline-native-journal.yml'
       - 'scripts/migration-baseline-native-journal*'
       - 'scripts/migration-baseline-active-units*'
+      - 'scripts/migration-baseline-archive-source.cjs'
+      - 'scripts/migration-baseline-legacy-admission.test.cjs'
+      - 'server/services/migrationLegacyAdmission.js'
+      - 'server/migrate.js'
       - 'scripts/migration-baseline-synthetic-journal*'
       - 'server/services/migrationRuntimeLayout.js'
       - 'server/services/migrationBaselineRuntimePlan.js'
@@ -49,7 +53,8 @@ jobs:
           node --test scripts/migration-baseline-system-seeds.test.cjs scripts/migration-baseline-operational-reference-seeds.test.cjs scripts/migration-baseline-source-policy-seeds.test.cjs
           python3 scripts/migration-baseline-catalog-history.py --verify
           node --test scripts/migration-baseline-static-graph-roundtrip.test.cjs scripts/migration-baseline-static-catalog-roundtrip.test.cjs scripts/migration-baseline-final-state.test.cjs
-          node --test scripts/migration-baseline-runtime-plan.test.cjs scripts/migration-baseline-active-units.test.cjs
+          python3 scripts/migration-baseline-catalog-history.py --emit | cmp - docs/migration-consolidation/candidate-1640/seed/05-reviewed-catalog-history.sql
+          node --test scripts/migration-baseline-runtime-plan.test.cjs scripts/migration-baseline-active-units.test.cjs scripts/migration-baseline-legacy-admission.test.cjs
           bash -n scripts/provision-migration-baseline-native-journal-ci.sh
           bash -n scripts/provision-migration-baseline-reference-ci.sh
       - name: Provision PG16 and PostGIS before isolation

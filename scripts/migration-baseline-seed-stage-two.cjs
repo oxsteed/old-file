@@ -1,5 +1,6 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),cp=require('node:child_process');
+const {readHistoricalSource}=require('./migration-baseline-archive-source.cjs');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640/seed');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const expectedHash='76bc813a5f9aa9a184fafd8bdaca6402b6348c6fbe14080f5115a1a894836d31';
@@ -12,7 +13,7 @@ function verify(){
  assert.deepEqual(m.tables.map(t=>t.table).sort(),Object.keys(expected));
  for(const t of m.tables){
   assert.equal(t.rows,expected[t.table]);
-  const old=cp.execFileSync('git',['show',m.sourceCommit+':server/migrations/'+t.sourceMigration],{maxBuffer:4*1024*1024});
+  const old=readHistoricalSource(m.sourceCommit,t.sourceMigration,t.sourceSha256);
   assert.equal(hash(old),t.sourceSha256);
   const statement=old.toString('utf8').match(new RegExp('^INSERT INTO '+t.table+'\\s*\\([\\s\\S]*?;','m'))[0];
   assert.equal(hash(statement),t.sourceStatementSha256);

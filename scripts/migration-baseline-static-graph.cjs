@@ -1,7 +1,8 @@
 'use strict';
+const {readHistoricalSource}=require('./migration-baseline-archive-source.cjs');
 // Reviewed generated static catalog graph only. Deterministic identifiers
 // are public catalog identity, never authentication/recovery/session tokens.
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),cp=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640/seed');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const SPEC='6a47672f1758ec921029e1ef1ac0911f0597601f246922789481c7b76b4027d5';
@@ -19,7 +20,7 @@ function spec(){
 // One archived static illustrative mailbox description is source-only:
 // never export its contact-shaped string in the static graph artifact.
 function sourceOnlyDescription(){
- const source=cp.execFileSync('git',['show','2c44de09ce9ed4d49badb0d20fd84199bde87da7:server/migrations/415_business_launch_direct_catalog.sql']);
+ const source=readHistoricalSource('2c44de09ce9ed4d49badb0d20fd84199bde87da7','415_business_launch_direct_catalog.sql','2286c0ac86c75ba5ce47ee4f649c61322484247f00b08ddc0721c0c07ea38522');
  assert.equal(hash(source),'2286c0ac86c75ba5ce47ee4f649c61322484247f00b08ddc0721c0c07ea38522');
  const lines=source.toString('utf8').split('\n').filter(l=>l.includes("('digital-identity', 'professional-email-setup',"));
  assert.equal(lines.length,1);

@@ -23,8 +23,17 @@ runtime classifier refuses legacy mode on a baseline journal and refuses
 fresh mode on historical or mixed state. Unverified receipt/roles or an
 incomplete journal are not ready.
 
-No production runner, Docker image role provisioning, activation policy, or
-physical archive relocation is changed here. The synthetic fixture owner
+The legacy runtime now checks the entire immutable archive before it connects,
+uses verified SQL bytes and rejects any baseline journal under the legacy
+migration lock before changing schema or metadata. Standard web preflight
+uses the exact full catalog. Docker includes the pinned archive manifest.
+No Docker image role provisioning, activation policy or physical archive
+relocation is changed here.
+
+The source compiler reads only the pinned filesystem archive: no Git or
+Python executable required to assemble 27 units. The compiled public
+catalog-history seed is byte-matched against its archived source compiler in
+protected CI; source-sensitive fields remain derived only in memory. The synthetic fixture owner
 name is not a production identity. The original live migration count remains
 1,640 (plus any tail), until a separately approved integration is completed.
 All native tests use a fresh disposable loopback-only database with no

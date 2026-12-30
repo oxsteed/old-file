@@ -40,7 +40,7 @@ async function main(){
    const before=readJournal();assert.equal(before.header.state,'applying');assert.equal(before.units.length,27);assert.equal(before.legacyRows,0);assert.equal(before.journalOwnerOnly,true);
    // Fixed exported function from separate synthetic fixture shell; it
    // captures native re-dump/ACL and every source projection independently.
-   const r=cp.spawnSync('/bin/bash',['-c','capture_native_journal_parity'],{stdio:['ignore','inherit','inherit'],timeout:180000});
+   const r=cp.spawnSync('/bin/bash',['-euo','pipefail','-c','capture_native_journal_parity'],{stdio:['ignore','inherit','inherit'],timeout:180000});
    assert.equal(r.status,0,'Independent native parity capture failed');
    const receipt=fs.readFileSync(path.join(out,'full-candidate-evidence.json')),v=JSON.parse(receipt);
    assert.equal(v.fullSyntheticSchemaAndSourceSeedParityVerified,true);assert.equal(v.legacyHistoryRows,0);assert.equal(v.baselineActivationAuthorized,false);

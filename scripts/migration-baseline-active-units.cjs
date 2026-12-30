@@ -2,9 +2,8 @@
 // Fresh baseline logical units. Source-only/synthetic compiler, no DB,
 // credentials or stdout SQL. Exact archive and unit manifests are pinned.
 // Fixture owner identities are NOT production role provisioning.
-const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640');
-const repo=path.resolve(__dirname,'..');
 const layout=require('../server/services/migrationBaselineRuntimePlan');
 const legacy=require('../server/services/logicalMigrationCatalog');
 const verifiedProofs=new WeakSet();
@@ -34,7 +33,7 @@ function compileSyntheticUnits(){
  add('reserved-system-seeds',sys.seedSql());
  add('source-policy-seeds',policy.seedSql());
  add('operational-reference-seeds',ops.preSql());
- add('catalog-history',cp.execFileSync('python3',[path.join(__dirname,'migration-baseline-catalog-history.py'),'--repo',repo,'--emit'],{maxBuffer:8*1024*1024}));
+ add('catalog-history',fs.readFileSync(path.join(root,'seed','05-reviewed-catalog-history.sql')));
  for(const u of schema.m.units.filter(u=>u.phase==='post'))part(u);
  add('materialized-view-refresh',seq.mvSql);
  add('source-view-schedule',ops.postSql());

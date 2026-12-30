@@ -1,5 +1,6 @@
 'use strict';
-const cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {readHistoricalSource}=require('./migration-baseline-archive-source.cjs');
+const crypto=require('node:crypto'),assert=require('node:assert/strict');
 const SOURCE='2c44de09ce9ed4d49badb0d20fd84199bde87da7';
 const hashes={
  "149_support_employers.sql": "6c0771e4cddbff71a487fdb4889aa66ffbd58e8c37723eb19870e9ae2d1392dc",
@@ -13,7 +14,7 @@ const hashes={
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 // Source-defined reference metadata only, no raw audit row copying, provider
 // interaction, claim of historical execution, or live operation.
-function source(file){const raw=cp.execFileSync('git',['show',SOURCE+':server/migrations/'+file],{maxBuffer:8*1024*1024});assert.equal(hash(raw),hashes[file]);return raw.toString('utf8');}
+function source(file){const raw=readHistoricalSource(SOURCE,file);assert.equal(hash(raw),hashes[file]);return raw.toString('utf8');}
 // Mask quoted strings, dollar bodies and comments; an apparent semicolon
 // or ON CONFLICT inside a runbook's stored prose is not executable syntax.
 function maskSql(text){

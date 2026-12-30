@@ -1,8 +1,9 @@
 'use strict';
+const {readHistoricalSource}=require('./migration-baseline-archive-source.cjs');
 // Source-only reserved system identity seed proof. Never copy a historical
 // password/hash, emit alias or credential in logs/artifacts, or grant real
 // account access. Only isolated fresh schema candidate before activation.
-const cp=require('node:child_process'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const crypto=require('node:crypto'),assert=require('node:assert/strict');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const SOURCE='2c44de09ce9ed4d49badb0d20fd84199bde87da7';
 const hashes={
@@ -17,7 +18,7 @@ const hashes={
 };
 
 function source(file){
- const raw=cp.execFileSync('git',['show',SOURCE+':server/migrations/'+file],{maxBuffer:4*1024*1024});
+ const raw=readHistoricalSource(SOURCE,file);
  assert.equal(hash(raw),hashes[file]);return raw.toString('utf8');
 }
 // Capture only the explicit two source statement shapes; substitute the
