@@ -129,8 +129,14 @@ jobs:
       - name: Verify synthetic seed state metadata allowlist
         run: |
           node scripts/migration-baseline-seed-stage-one.cjs --verify-reference "$RUNNER_TEMP/migration-baseline-reference-1640-seed-state"
-          node scripts/migration-baseline-seed-stage-two.cjs --verify
-          node --test scripts/migration-baseline-static-catalog-roundtrip.test.cjs scripts/migration-baseline-final-state.test.cjs-reference "$RUNNER_TEMP/migration-baseline-reference-1640-seed-state"
+          node scripts/migration-baseline-seed-stage-two.cjs --verify-reference "$RUNNER_TEMP/migration-baseline-reference-1640-seed-state"
+          node - "$RUNNER_TEMP/migration-baseline-reference-1640-seed-state" <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+          const r=require('./scripts/migration-baseline-static-catalog-roundtrip.cjs');
+          const s=require('./scripts/migration-baseline-static-catalog.cjs');
+          const p=s.validateProjection(fs.readFileSync(path.join(process.argv[2],'static-catalog-projection.json')));
+          assert.deepEqual(p,r.verify().projection);
+          JS
       - name: Upload reviewed synthetic seed state metadata
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -6,8 +6,12 @@
 # production data, or baseline activation.
 set -euo pipefail
 umask 077
-[[ ( $# -eq 4 || ( $# -eq 5 && "$5" == --include-static-catalog ) ) && "$1" == --capture-reference-only ]]
-include_static=0; [[ $# -ne 5 ]] || include_static=1
+[[ ( $# -eq 4 || ( $# -eq 5 && ( "$5" == --include-static-catalog || "$5" == --include-static-graph ) ) ) && "$1" == --capture-reference-only ]]
+include_static=0; include_graph=0
+if [[ $# -eq 5 ]];then
+ [[ "$5" != --include-static-catalog ]] || include_static=1
+ [[ "$5" != --include-static-graph ]] || include_graph=1
+fi
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true &&
    "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
@@ -49,9 +53,11 @@ cd "$repo"
 '
 meta="$out-seed-state"
 static="$out-static-catalog"
+graph="$out-static-graph"
 [[ ! -e "$meta" && ! -L "$meta" ]]
 mkdir -m 700 "$out" "$meta"
 if [[ "$include_static" == 1 ]];then [[ ! -e "$static" && ! -L "$static" ]];mkdir -m 700 "$static";fi
+if [[ "$include_graph" == 1 ]];then [[ ! -e "$graph" && ! -L "$graph" ]];mkdir -m 700 "$graph";fi
 complete=0
 cleanup(){
   code=$?
@@ -63,6 +69,7 @@ cleanup(){
     # Remove only this fresh exact fixture artifact directory.
     rm -rf -- "$out" "$meta"
     if [[ "$include_static" == 1 ]];then rm -rf -- "$static";fi
+    if [[ "$include_graph" == 1 ]];then rm -rf -- "$graph";fi
   fi
   exit "$code"
 }
@@ -114,6 +121,11 @@ if [[ "$include_static" == 1 ]]; then
  "$node_bin" scripts/migration-baseline-static-catalog.cjs --projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$static/projection.json"
  "$node_bin" scripts/migration-baseline-static-catalog.cjs --ownership-sql | psql_fixture > "$static/owned-sequences.ndjson"
  "$node_bin" scripts/migration-baseline-static-catalog.cjs --verify-export "$static" "$meta/sequence-state.ndjson" "$out/reference-evidence.json"
+fi
+if [[ "$include_graph" == 1 ]]; then
+ "$node_bin" scripts/migration-baseline-static-graph.cjs --export-sql | psql_fixture > "$graph/graph-catalog.sql"
+ "$node_bin" scripts/migration-baseline-static-graph.cjs --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$graph/projection.json"
+ "$node_bin" scripts/migration-baseline-static-graph.cjs --verify-export "$graph" "$out/reference-evidence.json"
 fi
 complete=1
 printf 'Synthetic reference captured; baseline NOT activated or operationally approved.\n'
