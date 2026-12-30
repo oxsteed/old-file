@@ -84,10 +84,15 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
       assert.ok(await Promise.race([chunkRequested, delay(15000, false, { ref: false })]), 'expected the discovery chunk within 15 seconds');
       // Suspense can retain the auth-loading shell with display:none while
       // showing the chunk fallback. Count the UI users can see and access.
-      await page.locator('.ox-loading-state:visible').waitFor();
+      // Wait for the accessible loading shell, not merely the outgoing
+      // auth spinner: the HomePage preload request starts before React
+      // commits the next Suspense fallback. The chunk stays held throughout
+      // this assertion, so a missing landmark cannot pass on the real page.
+      const fallbackMain = page.getByRole('main').filter({ has: page.locator('.ox-loading-state:visible') });
+      await fallbackMain.waitFor({ state: 'visible', timeout: 15000 });
+      assert.equal(await page.getByRole('main').count(), 1, 'fallback keeps one accessible main landmark');
       assert.equal(await page.locator('.ox-loading-state:visible').count(), 1, 'one visible loading announcement');
       assert.equal(await page.locator('.ox-navbar:visible').count(), 1, 'navigation remains available during loading');
-      assert.equal(await page.getByRole('main').count(), 1, 'fallback keeps one accessible main landmark');
       releaseChunk();
       await page.getByRole('heading', { name: catalogs.en.hero.title.replace(/\s+/g, ' '), exact: true }).waitFor();
       assert.equal(await page.locator('.ox-loading-state:visible').count(), 0, 'loading clears when discovery is ready');
