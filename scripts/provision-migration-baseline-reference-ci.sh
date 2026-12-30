@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Hosted disposable reference capture only. Run via the already existing
+# run-practice-acceptance-no-egress.sh namespace harness, with native
+# PG16/PostGIS and Node/dependencies preinstalled on a fresh Linux runner.
+# No caller DSN, provider, application runtime, legacy archive relocation,
+# production data, or baseline activation.
+set -euo pipefail
+umask 077
+[[ $# -eq 4 && "$1" == --capture-reference-only ]]
+[[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
+[[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true &&
+   "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
+[[ "$(ip -o link show | wc -l)" -eq 1 && -z "$(ip -4 route show default)" && -z "$(ip -6 route show default)" ]]
+# Independently check kernel denial in the current namespace; never contact a
+# real provider. The outer approved harness also performs the same proof.
+python3 - <<'PY'
+import errno,socket
+for family,address in ((socket.AF_INET,("192.0.2.1",443)),(socket.AF_INET6,("2001:db8::1",443,0,0))):
+    try:
+        with socket.socket(family,socket.SOCK_STREAM) as s:
+            s.settimeout(1);s.connect(address)
+    except OSError as e:
+        assert e.errno in {errno.ENETUNREACH,errno.EHOSTUNREACH,errno.EACCES,errno.EPERM,errno.EAFNOSUPPORT}
+    else:
+        raise RuntimeError("external TCP not denied")
+PY
+# Reject inherited credentials/target options even though approved wrapper
+# starts with env -i. Only newly generated synthetic auth is ever used.
+[[ -z "${DATABASE_URL:-}${MIGRATION_DATABASE_URL:-}${PGHOST:-}${PGPASSWORD:-}${PGSERVICE:-}${AWS_ACCESS_KEY_ID:-}${STRIPE_SECRET_KEY:-}" ]]
+repo="$(realpath "$2")"; node_bin="$(realpath "$3")"; out="$4"
+[[ "$out" == /* && "$(basename "$out")" =~ ^migration-baseline-reference-[A-Za-z0-9_-]+$ && ! -e "$out" && ! -L "$out" ]]
+[[ "$(realpath "$(dirname "$out")")" == "$(dirname "$out")" && -O "$(dirname "$out")" ]]
+[[ "$("$node_bin" --version)" =~ ^v22\. ]]
+rootdir="${PRACTICE_DISPOSABLE_ROOT:?}"
+[[ -d "$rootdir" && -O "$rootdir" && ! -L "$rootdir" && ! -e "$rootdir/baseline-pgdata" ]]
+pg=/usr/lib/postgresql/16/bin
+for x in initdb pg_ctl createdb psql pg_dump; do [[ -x "$pg/$x" ]]; done
+[[ -r /usr/share/postgresql/16/extension/postgis.control ]]
+cd "$repo"
+[[ ! -e .env && ! -e server/.env ]]
+# The pinned inventory must be available through Git objects. Current SQL
+# files are separately verified from disk before the actual legacy runner.
+"$node_bin" scripts/historical-migration-inventory.cjs >/dev/null
+"$node_bin" -e '
+ const c=require("./server/services/logicalMigrationCatalog");
+ const v=c.fromDirectory({migrationsDir:"server/migrations",manifestFile:"docs/migration-consolidation/historical-migration-inventory-1640.json"});
+ if(v.historicalCount!==1640)process.exit(1);
+'
+mkdir -m 700 "$out"
+complete=0
+cleanup(){
+  code=$?
+  trap - EXIT
+  if [[ -s "$rootdir/baseline-pgdata/postmaster.pid" ]]; then
+    "$pg/pg_ctl" -D "$rootdir/baseline-pgdata" -m fast -w stop >/dev/null 2>&1 || code=1
+  fi
+  if [[ "$complete" != 1 ]]; then
+    # Remove only this fresh exact fixture artifact directory.
+    rm -rf -- "$out"
+  fi
+  exit "$code"
+}
+trap cleanup EXIT
+owner=baseline_fixture_owner
+db=baseline_reference_fixture
+pw="$(openssl rand -hex 32)"
+printf '%s\n' "$pw" > "$rootdir/baseline-password"
+"$pg/initdb" -D "$rootdir/baseline-pgdata" --username="$owner" --pwfile="$rootdir/baseline-password" --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8 --locale=C >/dev/null
+rm -- "$rootdir/baseline-password"
+"$pg/pg_ctl" -D "$rootdir/baseline-pgdata" -l "$rootdir/baseline-pg.log" -o "-h 127.0.0.1 -p 5432 -k $rootdir -c max_locks_per_transaction=4096 -c shared_buffers=128MB -c max_connections=30" -w -t 45 start >/dev/null
+PGPASSWORD="$pw" "$pg/createdb" -h 127.0.0.1 -p 5432 -U "$owner" "$db"
+export NODE_ENV=test OXSTEED_APP_MODE=standard
+export DATABASE_SSL_ALLOW_PLAINTEXT=true DATABASE_SSL_REQUIRE_TLS=false
+export ENCRYPTION_KEY="$(openssl rand -hex 32)" OXSTEED_BLIND_INDEX_KEY="$(openssl rand -hex 32)"
+export DATABASE_URL="postgresql://$owner:$pw@127.0.0.1:5432/$db?sslmode=disable"
+export MIGRATION_DATABASE_URL="$DATABASE_URL"
+cutoff=20261229125300_practice_account_sandbox.sql
+# EXACT deployed historical runner, twice; no SQL concatenation or fake
+# markers. Future appended migrations intentionally not part of this epoch.
+"$node_bin" server/migrate.js --through "$cutoff" > "$rootdir/baseline-migrate-first.log" 2>&1
+"$node_bin" server/migrate.js --through "$cutoff" > "$rootdir/baseline-migrate-repeat.log" 2>&1
+psql_fixture(){ PGPASSWORD="$pw" "$pg/psql" -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" "$@"; }
+# Actual historical markers include SHA256, status and filename. No
+# backdating/marker generation; evidence is produced only by migrate.js.
+psql_fixture -c "SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filename,'status',status,'checksum',checksum) ORDER BY filename),'[]'::jsonb) FROM _migrations" > "$out/ledger.json"
+# Schema-only dump from fresh synthetic database (never owner production).
+# Keep ownership/ACL in output; role metadata is separately captured.
+PGPASSWORD="$pw" "$pg/pg_dump" --schema-only --no-password --lock-wait-timeout=5s -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" > "$out/schema.sql"
+# Metadata only; no rolpassword, DSNs, runtime keys or raw application rows.
+psql_fixture -f scripts/migration-baseline-reference-catalog.sql > "$out/catalog.json"
+# Inventory seed candidates by exact row count + ordered SHA256 of canonical
+# row JSON in this *synthetic* database. Never export rows. Timestamps,
+# generated IDs etc may differ across replays: a mismatch is not waived.
+psql_fixture -f scripts/migration-baseline-reference-seeds.sql > "$out/seed-candidates.ndjson"
+"$node_bin" scripts/migration-baseline-reference-evidence.cjs --capture "$out"
+complete=1
+printf 'Synthetic reference captured; baseline NOT activated or operationally approved.\n'
