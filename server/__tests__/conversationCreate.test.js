@@ -53,6 +53,31 @@ describe('getOrCreateConversation', () => {
     expect(res.body.id).toBe('conv-10');
   });
 
+  test('public business can open a scoped thread without exposing owner ID in the request', async () => {
+    mockQuery.mockResolvedValueOnce({rows:[{user_id:'owner-1'}]})
+      .mockResolvedValueOnce({rows:[{id:'owner-1'}]})
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[{one:1}]})
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[{id:'business-thread',customer_id:'user-123',helper_id:'owner-1',business_id:7}]});
+    const res=await request(buildApp()).post('/api/messages/conversations').send({businessId:7});
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe('business-thread');
+    expect(mockQuery.mock.calls[0][0]).toContain('is_hidden_by_admin');
+    expect(mockQuery.mock.calls[1][1]).toEqual(['owner-1']);
+    expect(mockQuery.mock.calls.at(-1)[1]).toEqual(['user-123','owner-1',null,7]);
+  });
+
+  test('hidden, unavailable or malformed business cannot be used to create a thread',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[]});
+    const denied=await request(buildApp()).post('/api/messages/conversations').send({businessId:7});
+    expect(denied.status).toBe(404);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+    const malformed=await request(buildApp()).post('/api/messages/conversations').send({businessId:'7-not-a-business'});
+    expect(malformed.status).toBe(400);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
   test('rejects missing counterpart id', async () => {
     const res = await request(buildApp())
       .post('/api/messages/conversations')

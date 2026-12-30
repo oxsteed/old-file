@@ -1,3 +1,4 @@
+import { isImeComposing } from '../utils/keyboardInput.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -16,7 +17,7 @@ import {
 } from '../components/messaging/OutboxQueue';
 import { triggerHaptic } from '../components/messaging/mobileHaptics';
 import { isOlderPage } from '../components/messaging/msgMobileUtils';
-import { sortMessagesChronologically } from '../components/messaging/msgThreadHelpers';
+import { sortMessagesChronologically, reactionsForViewer, olderLoadedMessageIds } from '../components/messaging/msgThreadHelpers';
 
 const TYPING_EMIT_COOLDOWN = 2000;
 const TYPING_AUTO_CLEAR_MS = 5000; // clear indicator if no stop event received (e.g. disconnect)
@@ -101,6 +102,13 @@ export function useConversationChat(
   const pendingClientMessageRef = useRef(new Map());
 
   const { user } = useAuth();
+  const latestMessagesRef = useRef(messages);
+  latestMessagesRef.current = messages;
+  const scope = JSON.stringify([user?.id, conversationId, workspaceBusinessId]);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const olderRequestRef = useRef(null);
+  const deletedMessageIdsRef = useRef(new Set());
   const draftKey = draftStorageKey(user?.id, conversationId, workspaceBusinessId);
   const [draft, setDraft] = useState(() => ({ key: draftKey, text: loadMessageDraft(draftKey) }));
   // Reset before rendering the composer with a different account or thread.
@@ -112,6 +120,9 @@ export function useConversationChat(
   const { t } = useTranslation();
 
   useEffect(() => {
+    olderRequestRef.current?.abort();
+    olderRequestRef.current = null;
+    deletedMessageIdsRef.current = new Set();
     setLoading(true);
     setLoadError(false);
     setNotFound(false);
@@ -137,7 +148,7 @@ export function useConversationChat(
     setCounterpartInactive(false);
     setOlderLoading(false);
     setHasMoreMessages(false);
-  }, [conversationId, workspaceBusinessId]);
+  }, [conversationId, workspaceBusinessId, user?.id]);
 
   const historyRequest = useRef(0);
   // ── Initial load ─────────────────────────────────────────────
@@ -148,34 +159,69 @@ export function useConversationChat(
       setLoading(false);
       return;
     }
+    if (scopeRef.current !== scope) return;
     const request = ++historyRequest.current;
+    const requestedScope = scope;
+    const isCurrent = () => request === historyRequest.current && scopeRef.current === requestedScope;
     const initialIds = new Set(messageIdsRef.current);
     try {
       setLoadError(false);
       const tabVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
       // Slice J, item 97 (D-1546): newest page first so "Load earlier
       // messages" loads genuinely earlier pages.
-      const params = { limit: MESSAGE_PAGE_SIZE, offset: 0, order: 'desc' };
-      if (options.markRead ?? tabVisible) params.markRead = true;
-      else if (workspaceBusinessId) params.markRead = false;
-      const res = workspaceBusinessId
-        ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params })).data
-        : await api.get(`/messages/conversations/${conversationId}`, { params }).then((response) => response.data);
-      if (request !== historyRequest.current) return;
-      const data = workspaceBusinessId
-        ? mapBusinessMessages(res?.messages)
-        : (Array.isArray(res) ? res : []);
+      // On reconnect, revalidate the already loaded history with contiguous
+      // pages, rather than retaining bodies that could have been edited or
+      // deleted while offline. Bound to ten pages; older history remains
+      // available via the ordinary older-message action.
+      if (options.revalidateHistory) {
+        olderRequestRef.current?.abort();
+        olderRequestRef.current = null;
+        setOlderLoading(false);
+      }
+      const loadedCount = [...initialIds].filter(id => !String(id).startsWith('temp_')).length;
+      const wanted = options.revalidateHistory
+        ? Math.min(500, Math.max(MESSAGE_PAGE_SIZE, loadedCount + MESSAGE_PAGE_SIZE))
+        : MESSAGE_PAGE_SIZE;
+      const readPage = async (offset, limit) => {
+        const params = { limit, offset, order:'desc', markRead:Boolean(options.markRead ?? tabVisible) };
+        return workspaceBusinessId
+          ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params })).data
+          : (await api.get(`/messages/conversations/${conversationId}`, { params })).data;
+      };
+      let offset = 0;
+      let res = null;
+      let lastPageFull = true;
+      const byId = new Map();
+      while (offset < wanted && lastPageFull) {
+        const limit = Math.min(MESSAGE_PAGE_SIZE, wanted-offset);
+        const result = await readPage(offset,limit);
+        if (!isCurrent()) return;
+        if (res === null) res=result;
+        const rows = workspaceBusinessId ? mapBusinessMessages(result?.messages)
+          : (Array.isArray(result) ? result : []);
+        rows.forEach(message => byId.set(message.id,message));
+        lastPageFull=rows.length>=limit;
+        offset+=rows.length;
+      }
+      const data=[...byId.values()];
       // The response is a snapshot. A send, echo or deletion may already
       // have arrived since it was requested. Preserve local retries too.
       const current = messageIdsRef.current;
-      const page = data.filter(m => !initialIds.has(m.id) || current.has(m.id));
+      const page = data.filter(m => !deletedMessageIdsRef.current.has(String(m.id)) && (!initialIds.has(m.id) || current.has(m.id)));
       const pageIds = new Set(page.map(m => m.id));
-      // A workspace refresh returns only the newest page. Retain older
-      // pages the viewer already loaded while the order rail was open.
-      const retainHistory = workspaceBusinessId && options.background && data.length >= MESSAGE_PAGE_SIZE;
-      const keep = id => !pageIds.has(id) && (retainHistory || !initialIds.has(id) || String(id).startsWith('temp_'));
+      // A full latest page is not an authoritative deletion of older
+      // pages. Preserve messages outside that window, plus local sends and
+      // events arriving since the request. Rows missing within the window
+      // are removed rather than kept as stale content.
+      // If we missed an entire page there is an unknown middle gap.
+      // Start a contiguous newest window so offset pagination can recover
+      // that gap; retaining a disconnected old page would skip messages.
+      const overlaps = data.some(message => initialIds.has(message.id));
+      const olderIds = overlaps && !options.revalidateHistory
+        ? olderLoadedMessageIds(latestMessagesRef.current, data, MESSAGE_PAGE_SIZE) : new Set();
+      const keep = id => !pageIds.has(id) && (olderIds.has(id) || !initialIds.has(id) || String(id).startsWith('temp_'));
       messageIdsRef.current = new Set([...pageIds, ...[...current].filter(keep)]);
-      setHasMoreMessages(data.length >= MESSAGE_PAGE_SIZE);
+      setHasMoreMessages(prev => lastPageFull && (olderIds.size ? prev : true));
       setMessages(prev => sortMessagesChronologically([...page, ...prev.filter(m => keep(m.id))]));
       const other = data.find(m => m.sender_id !== user?.id);
       if (other?.sender_name) setOtherName(other.sender_name);
@@ -199,7 +245,7 @@ export function useConversationChat(
         setJobTitle(res?.subject || '');
       }
     } catch (err) {
-      if (request !== historyRequest.current) return;
+      if (!isCurrent()) return;
       if (resolveSendErrorState(err) === 'recipient_inactive') {
         setCounterpartInactive(true);
       } else if (err.response?.status === 403 || err.response?.status === 404 || err.response?.status === 410) {
@@ -210,15 +256,20 @@ export function useConversationChat(
       }
       console.error('[useConversationChat] fetch error:', err?.response?.status);
     } finally {
-      if (request === historyRequest.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [conversationId, user?.id, workspaceBusinessId]);
+  }, [conversationId, user?.id, workspaceBusinessId, scope]);
 
   useEffect(() => {
     void fetchMessages();
-    const unsubscribe = subscribeSocketReconnect(() => { void fetchMessages(); });
+    const unsubscribe = subscribeSocketReconnect(() => {
+      const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
+      void fetchMessages({markRead:visible,background:true,revalidateHistory:true});
+    });
     return () => {
       historyRequest.current += 1;
+      olderRequestRef.current?.abort();
+      olderRequestRef.current = null;
       unsubscribe();
     };
   }, [fetchMessages]);
@@ -230,7 +281,11 @@ export function useConversationChat(
   // (D-1547: content-based, so business threads whose controller reverses
   // DESC rows to ASC are covered too).
   const loadMoreMessages = useCallback(async () => {
-    if (!conversationId || olderLoading || !hasMoreMessages) return;
+    if (!conversationId || olderLoading || !hasMoreMessages || olderRequestRef.current || scopeRef.current !== scope) return;
+    const requestedScope = scope;
+    const controller = new AbortController();
+    olderRequestRef.current = controller;
+    const isCurrent = () => !controller.signal.aborted && scopeRef.current === requestedScope && olderRequestRef.current === controller;
     const el = threadRef.current;
     const prevHeight = el ? el.scrollHeight : 0;
     const prevTop = el ? el.scrollTop : 0;
@@ -246,12 +301,13 @@ export function useConversationChat(
         params.markRead = true;
       } else if (workspaceBusinessId) params.markRead = false;
       const res = workspaceBusinessId
-        ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params })).data
-        : await api.get(`/messages/conversations/${conversationId}`, { params }).then((response) => response.data);
+        ? (await api.get(`/businesses/${workspaceBusinessId}/messages/${conversationId}`, { params, signal: controller.signal })).data
+        : await api.get(`/messages/conversations/${conversationId}`, { params, signal: controller.signal }).then((response) => response.data);
+      if (!isCurrent()) return;
       const incoming = workspaceBusinessId
         ? mapBusinessMessages(res?.messages)
         : (Array.isArray(res) ? res : []);
-      const fresh = incoming.filter((m) => m && !messageIdsRef.current.has(m.id));
+      const fresh = incoming.filter((m) => m && !deletedMessageIdsRef.current.has(String(m.id)) && !messageIdsRef.current.has(m.id));
       fresh.forEach((m) => messageIdsRef.current.add(m.id));
       if (fresh.length > 0) {
         const prepend = isOlderPage(fresh, messages);
@@ -270,11 +326,11 @@ export function useConversationChat(
       }
       if (incoming.length < MESSAGE_PAGE_SIZE) setHasMoreMessages(false);
     } catch (err) {
-      console.error('[useConversationChat] load more error:', err?.response?.status);
+      if (isCurrent()) console.error('[useConversationChat] load more error:', err?.response?.status);
     } finally {
-      setOlderLoading(false);
+      if (isCurrent()) { olderRequestRef.current = null; setOlderLoading(false); }
     }
-  }, [conversationId, workspaceBusinessId, olderLoading, hasMoreMessages, messages]);
+  }, [conversationId, workspaceBusinessId, olderLoading, hasMoreMessages, messages, scope]);
 
   // Load conversation metadata for the header
   useEffect(() => {
@@ -376,6 +432,14 @@ export function useConversationChat(
   }, []);
 
   // ── Real-time events ─────────────────────────────────────────
+  const removeMessage = useCallback((messageId) => {
+    deletedMessageIdsRef.current.add(String(messageId));
+    for (const id of messageIdsRef.current) {
+      if (String(id) === String(messageId)) messageIdsRef.current.delete(id);
+    }
+    setMessages(prev => prev.filter(item => String(item.id) !== String(messageId)));
+  }, []);
+
   useEffect(() => {
     if (!socket) {
       return;
@@ -446,17 +510,23 @@ export function useConversationChat(
 
     const onMessageDeleted = ({ conversationId: cid, messageId }) => {
       if (String(cid) !== String(conversationId)) return;
-      setMessages((prev) => prev.filter((m) => m.id !== messageId));
-      messageIdsRef.current.delete(messageId);
+      removeMessage(messageId);
     };
 
     const onMessageUpdated = ({ conversationId: cid, message }) => {
       if (String(cid) !== String(conversationId)) return;
       setMessages((prev) =>
-        prev.map((m) => (m.id === message.id ? message : m))
+        prev.map((m) => (String(m.id) === String(message.id) ? { ...m, ...message } : m))
       );
     };
 
+
+    const onMessageReaction = ({ conversationId: cid, messageId, allReactions }) => {
+      if (workspaceBusinessId || String(cid) !== String(conversationId) || !Array.isArray(allReactions)) return;
+      const reactions = reactionsForViewer(allReactions, user?.id);
+      setMessages(prev => prev.map(message => String(message.id) === String(messageId)
+        ? { ...message, reactions } : message));
+    };
 
     const onBookingChatUpdated = (payload) => {
       try {
@@ -464,9 +534,12 @@ export function useConversationChat(
           window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', { detail: payload }));
         }
       } catch { /* ignore */ }
-      // Refresh thread so status system messages appear. This is a background
-      // refetch: it must not mark messages read.
-      fetchMessages({ markRead: false });
+      // User rooms receive booking changes for many threads. Only refresh
+      // the open primary conversation (or this business thread's legacy ID).
+      const related = payload?.conversationId || payload?.conversation_id;
+      const currentThread = workspaceBusinessId ? legacyConversationId : conversationId;
+      if (!related || !currentThread || String(related) !== String(currentThread)) return;
+      fetchMessages({ markRead: false, background: true });
     };
 
     socket.on('message:new', onMessageNew);
@@ -513,6 +586,8 @@ export function useConversationChat(
     socket.on('messages:read', onMessagesRead);
     socket.on('message:deleted', onMessageDeleted);
     socket.on('message:updated', onMessageUpdated);
+    socket.on('message:reaction', onMessageReaction);
+    socket.on('message:reaction_removed', onMessageReaction);
     if (listenProfileChat) {
       socket.on('profile_chat:new_message', onProfileChatNew);
     }
@@ -538,6 +613,8 @@ export function useConversationChat(
       socket.off('messages:read', onMessagesRead);
       socket.off('message:deleted', onMessageDeleted);
       socket.off('message:updated', onMessageUpdated);
+      socket.off('message:reaction', onMessageReaction);
+      socket.off('message:reaction_removed', onMessageReaction);
       if (listenProfileChat) {
         socket.off('profile_chat:new_message', onProfileChatNew);
       }
@@ -545,7 +622,7 @@ export function useConversationChat(
         socket.off(event, handler);
       }
     };
-  }, [socket, conversationId, user?.id, clearOtherTyping, markConversationRead, appendMessageIfNew, listenProfileChat, workspaceBusinessId, businessConversationType, legacyConversationId, fetchMessages]); // eslint-disable-line react-hooks/exhaustive-deps -- extraSocketEvents intentionally omitted (often new [] per render)
+  }, [socket, conversationId, user?.id, clearOtherTyping, markConversationRead, appendMessageIfNew, listenProfileChat, workspaceBusinessId, businessConversationType, legacyConversationId, fetchMessages, removeMessage]); // eslint-disable-line react-hooks/exhaustive-deps -- extraSocketEvents intentionally omitted (often new [] per render)
 
   // ── Typing indicator emit ─────────────────────────────────────
   const handleInputChange = (e) => {
@@ -864,6 +941,7 @@ export function useConversationChat(
   }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled]);
 
   const handleKeyDown = (e) => {
+    if (isImeComposing(e)) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -889,9 +967,7 @@ export function useConversationChat(
       String(item.id) === String(messageId) ? { ...item, reactions: reactions || [] } : item
     )));
   }, []);
-  const removeMessage = useCallback((messageId) => {
-    setMessages((prev) => prev.filter((item) => String(item.id) !== String(messageId)));
-  }, []);
+
 
   return {
     messages,

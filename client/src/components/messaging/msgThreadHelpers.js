@@ -230,3 +230,29 @@ export function pickPayableQuote({ quotes = [], isCustomer = false, unpaidPaymen
 export function resolveVerifiedCounterpart(trust, otherVerified) {
   return Boolean(trust?.otherVerified ?? otherVerified);
 }
+
+
+/** Socket payloads carry a shared aggregate; each viewer's pressed state is
+ * derived from their own ID, not the actor who initiated the mutation. */
+export function reactionsForViewer(rows, viewerId) {
+  return (Array.isArray(rows) ? rows : []).map(row => {
+    const users = (Array.isArray(row.users) ? row.users : []).map(user =>
+      typeof user === 'object' && user !== null ? user : { user_id: user });
+    return { ...row, users, user_reacted: users.some(user => viewerId != null
+      && String(user.user_id) === String(viewerId)) };
+  });
+}
+
+/** A filled latest-page response is authoritative only from its oldest row
+ * onward. Loaded older pages are outside that window, not deleted messages. */
+export function olderLoadedMessageIds(previous, latest, pageSize = 50) {
+  if (!Array.isArray(latest) || latest.length < pageSize) return new Set();
+  const oldest = sortMessagesChronologically(latest)[0];
+  const cutoff = Date.parse(oldest?.created_at || '');
+  if (!Number.isFinite(cutoff)) return new Set();
+  const boundaryId = String(oldest.id);
+  return new Set((Array.isArray(previous) ? previous : []).filter(m => {
+    const time = Date.parse(m.created_at || '');
+    return Number.isFinite(time) && (time < cutoff || (time === cutoff && String(m.id) < boundaryId));
+  }).map(m=>m.id));
+}

@@ -8,6 +8,8 @@ jest.mock('../services/guestProfileChatVerification',()=>{
   const actual=jest.requireActual('../services/guestProfileChatVerification');
   return {...actual, extractGuestAuth:jest.fn(),loadVerifiedGuestSession:jest.fn(),verifyGuestCode:jest.fn(),tokenMatchesProfile:jest.fn(()=>true)};
 });
+jest.mock('../utils/storage',()=>({...jest.requireActual('../utils/storage'),getSignedDownloadUrl:jest.fn()}));
+const storage=require('../utils/storage');
 const encryption=require('../security/guestProfileMessageEncryption');
 const verify=require('../services/guestProfileChatVerification');
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
@@ -50,9 +52,11 @@ function response(){
 }
 
 test('actual mounted verified guest history strict projection decrypts bound session only; no cipher disclosure or raw fallback',async()=>{
-  mockQuery.mockResolvedValueOnce({rows});
+  mockQuery.mockResolvedValueOnce({rows:[...rows].reverse()});
   const res=await request(guestApp()).get('/api/chat/sessions/guest/messages').set('Authorization','Guest fixture-token');
   expect(res.status).toBe(200);expect(res.body.map(r=>r.content)).toEqual(['Synthetic guest','Synthetic reply']);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(mockQuery.mock.calls[0][0]).toMatch(/ORDER BY created_at DESC, id DESC/);
   expect(JSON.stringify(res.body)).not.toContain('message_encrypted');
   expect(mockQuery.mock.calls[0][1]).toEqual([session]);
   expect(mockQuery.mock.calls[0][0].split('FROM')[0]).not.toMatch(/(?:^|[,\s])message(?:[,\s]|$)/);
@@ -64,6 +68,22 @@ test('actual mounted verified guest history strict projection decrypts bound ses
   expect(corrupt.status).toBe(500);expect(JSON.stringify(corrupt.body)).not.toContain('legacy should');
   resetMocks();const denied=await request(guestApp()).get('/api/chat/sessions/guest/messages');
   expect(denied.status).toBe(401);expect(mockQuery).not.toHaveBeenCalled();
+});
+
+test('guest history returns only scoped attachment URLs, never raw storage keys',async()=>{
+  const ownKey=`guest-chat-attachments/s-${session}/own.pdf`;
+  const foreignKey=`guest-chat-attachments/s-${foreign}/foreign.pdf`;
+  const row=encrypted(3,session,'helper','');
+  row.attachments=[{key:ownKey,url:'https://fixture.invalid/old.pdf',filename:'own.pdf',type:'application/pdf'},
+    {key:foreignKey,url:'https://fixture.invalid/private.pdf',filename:'foreign.pdf',type:'application/pdf'}];
+  storage.getSignedDownloadUrl.mockResolvedValueOnce('https://fixture.invalid/signed.pdf');
+  mockQuery.mockResolvedValueOnce({rows:[row]});
+  const res=await request(guestApp()).get('/api/chat/sessions/guest/messages').set('Authorization','Guest fixture-token');
+  expect(res.status).toBe(200);
+  expect(res.body[0].attachments).toEqual([{url:'https://fixture.invalid/signed.pdf',filename:'own.pdf',type:'application/pdf'}]);
+  expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(1);
+  expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith(ownKey,900);
+  expect(JSON.stringify(res.body)).not.toContain(foreignKey);
 });
 
 test('helper thread strict body read preserves authorization, scoped rows and true empty case without inbound plaintext seed',async()=>{

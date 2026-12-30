@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
@@ -1666,6 +1667,7 @@ export default function ConversationThread({
                     value={editText}
                     onChange={(event) => setEditText(event.target.value)}
                     onKeyDown={(event) => {
+                      if (isImeComposing(event)) return;
                       if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
                         handleSaveEdit(msg.id);
@@ -2325,7 +2327,7 @@ export default function ConversationThread({
             placeholder={inbox && otherName ? t('msgShell.inbox.compose', { name: otherName }) : role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
             disabled={composerDisabled}
             uploadAttachment={isBusinessConversation
-              ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+              ? (id, file, options) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file, options)
               : undefined}
           />
         </>

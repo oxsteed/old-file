@@ -49,6 +49,7 @@ export default function MessengerAvailabilityPicker({
   open = false,
   onClose,
   onSelectSlot,
+  submitting = false,
   // Slice E (item 49): reschedule prefill. When the current booking slot is
   // supplied, its date is preselected and the matching slot is marked.
   prefillDate = null,
@@ -315,6 +316,8 @@ export default function MessengerAvailabilityPicker({
                     key={slot.startIso || `${slot.date}-${slot.start}`}
                     type="button"
                     className={`messenger-availability__slot${isCurrentSlot ? ' is-current' : ''}`}
+                    disabled={submitting}
+                    aria-busy={submitting}
                     aria-label={isCurrentSlot ? t('msgMoney.booking.currentSlotOption') : undefined}
                     onClick={() =>
                       onSelectSlot?.({

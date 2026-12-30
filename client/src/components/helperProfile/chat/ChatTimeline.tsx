@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, X } from 'lucide-react';
@@ -118,6 +119,7 @@ const ChatTimeline: React.FC<ChatTimelineProps> = ({
                   value={editingText}
                   onChange={e => onEditTextChange?.(e.target.value)}
                   onKeyDown={e => {
+                    if (isImeComposing(e)) return;
                     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onEditSave?.(); }
                     if (e.key === 'Escape') onEditCancel?.();
                   }}

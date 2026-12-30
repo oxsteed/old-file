@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import InboxNavigation from './InboxNavigation';
 import NewMessagePicker from './NewMessagePicker.jsx';
 import { MessageCallProvider } from './MessageCalls';
@@ -235,7 +236,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // the panel so a remembered collapsed rail never reads as blank.
   useEffect(() => {
     if (!detailsOpen) return undefined;
-    const onKey = (event) => { if (event.key === 'Escape') setDetailsOpen(false); };
+    const onKey = (event) => { if (!isImeComposing(event) && event.key === 'Escape') setDetailsOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [detailsOpen]);

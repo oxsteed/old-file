@@ -53,7 +53,7 @@ before(async () => {
   css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}'
     + read('index.css').replace(/^@.*$/gm, line => /^@(import|config)/.test(line) ? '' : line)
     + files.outputFiles.find(f => f.path.endsWith('.css')).text;
-  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true });
 });
 after(() => browser?.close());
 async function open(t, route, width, height, rtl = false, pair = {}) {
@@ -577,4 +577,364 @@ test('merchant mobile sends the upload key for the selected customer and keeps s
   assert.equal(post.url, '/businesses/41/messages/counter');
   assert.equal(post.body.attachments[0].file_key, 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf');
   assert.equal(post.body.attachments[0].file_url, undefined);
+});
+
+
+test('voice recording cancel stops the microphone and ignores a delayed recorder stop', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await recorder.getByRole('button', { name: 'Cancel recording' }).click();
+  await recorder.locator('.msg-voice-record-button').waitFor();
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders[0].state), 'inactive');
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+
+async function recordPreview(page) {
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  if (await recorder.locator('xpath=ancestor::*[contains(@class,"msg-mobile-sheet")]').count()) await page.waitForTimeout(1100);
+  await recorder.getByRole('button', { name: 'Stop recording' }).click();
+  const preview = page.locator('.msg-voice-recorder.preview:visible').first();
+  await preview.getByRole('button', { name: 'Attach voice note' }).waitFor();
+  return preview;
+}
+
+test('voice permission pending is single-flight and late permission after thread change releases mic', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.evaluate(() => { voiceMedia.deferMic = true; });
+  const record = page.locator('.msg-voice-record-button:visible').first();
+  await record.evaluate(button => { button.click(); button.click(); });
+  await page.waitForFunction(() => typeof voiceMedia.releaseMic === 'function');
+  assert.equal(await page.evaluate(() => voiceMedia.permissionRequests), 1);
+  await page.getByRole('button', { name: 'Cancel recording' }).first().waitFor();
+  await page.evaluate(() => go('/messages/two'));
+  await page.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseMic());
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders.length), 0);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+test('voice recorder start and runtime errors release tracks and allow a clean retry', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await page.evaluate(() => { voiceMedia.failStart = true; });
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  await page.evaluate(() => { voiceMedia.failStart = false; });
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await page.evaluate(() => voiceMedia.recorders.at(-1).onerror?.());
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await page.evaluate(() => tracks.at(-1).dispatchEvent(new Event('ended')));
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  const preview = await recordPreview(page);
+  await preview.getByRole('button', { name: 'Discard voice note' }).click();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+});
+
+test('registered voice attachment failure retains preview, double press does not duplicate, retry attaches once', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.failedUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).evaluate(button => { button.click(); button.click(); });
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  assert.equal(await page.evaluate(() => voiceMedia.uploadCalls.length), 1);
+  await page.evaluate(() => { voiceMedia.failedUpload = false; voiceMedia.missingUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => voiceMedia.uploadCalls.length === 2);
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  await page.evaluate(() => { voiceMedia.missingUpload = false; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => voiceMedia.uploadCalls.length === 3);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+test('switching threads during voice upload aborts it and discards the scoped preview', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await page.evaluate(() => go('/messages/two'));
+  await page.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+});
+
+
+test('mobile guest voice upload failure retains recording and confirmed retry stays in that inquiry', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.failedUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  assert.equal(await page.evaluate(() => voiceMedia.uploadCalls.length), 1);
+  await page.evaluate(() => { voiceMedia.failedUpload = false; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  const calls = await page.evaluate(() => voiceMedia.uploadCalls);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url === `/messages/guest-inquiries/${id}/attachments` && call.size > 0));
+  await page.getByText(/voice-note.*\.webm/).first().waitFor();
+});
+
+test('switching guest inquiry while voice upload is pending cannot populate the next guest', async t => {
+  const first = '11111111-1111-4111-8111-111111111111';
+  const second = '22222222-2222-4222-8222-222222222222';
+  const page = await open(t, '/helper/messages/guest/' + first, 375, 640);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await page.evaluate(id => go('/helper/messages/guest/' + id), second);
+  await page.waitForURL('**/' + second);
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+});
+
+
+test('voice cancel while permission is pending stops a late granted microphone without starting recorder', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.evaluate(() => { voiceMedia.deferMic = true; });
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseMic === 'function');
+  await recorder.getByRole('button', { name: 'Cancel recording' }).click();
+  await page.evaluate(() => voiceMedia.releaseMic());
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders.length), 0);
+  await recorder.locator('.msg-voice-record-button').waitFor();
+});
+
+test('320 px registered composer keeps voice preview and discard controls reachable', async t => {
+  const page = await open(t, '/messages/one', 320, 568);
+  const preview = await recordPreview(page);
+  await visible(page, '.msg-voice-recorder.preview:visible button[aria-label="Attach voice note"]');
+  await visible(page, '.msg-voice-recorder.preview:visible button[aria-label="Discard voice note"]');
+  assert.equal(await page.locator('.msg-mobile-sheet textarea:visible').count(), 0);
+  assert.equal(await page.locator('.msg-mobile-sheet button[type=submit]:visible').count(), 0);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await preview.getByRole('button', { name: 'Discard voice note' }).click();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+});
+
+
+test('rotating from desktop to mobile never leaves the hidden voice recorder capturing', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const record = page.locator('.msg-voice-record-button:visible').first();
+  await record.click();
+  await page.locator('.msg-voice-dot:visible').waitFor();
+  await page.setViewportSize({ width: 375, height: 640 });
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders[0].state), 'inactive');
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+});
+
+
+test('mobile voice recorder preserves the supported MP4 container on retryable attach', async t => {
+  const page = await open(t, '/messages/one', 375, 640);
+  await page.evaluate(() => { voiceMedia.supportedTypes = ['video/mp4']; });
+  const preview = await recordPreview(page);
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  const [uploaded] = await page.evaluate(() => voiceMedia.uploadCalls);
+  assert.equal(uploaded.mimeType, 'video/mp4');
+  assert.match(uploaded.name, /\.mp4$/);
+});
+
+
+test('reaction counts and own selected state stay correct for both participants', async t => {
+  const pair={};
+  const a=await open(t,'/helper/messages/one',1160,650,false,pair);
+  const b=await open(t,'/messages/one',760,650,false,pair);
+  for(const p of [a,b]) await p.evaluate(()=>window.enableReactionFixture=true);
+  const input=a.locator('.messages-composer textarea:visible').first();
+  await input.fill('Reaction fixture');
+  await a.locator('.messages-composer button[type=submit]:visible').first().click();
+  await b.locator('.messages-bubble').getByText('Reaction fixture',{exact:true}).waitFor();
+  const chip=p=>p.locator('.msg-reaction-chip').first();
+  await a.locator('.msg-reactions-add:visible').first().click();
+  await a.locator('.msg-reactions-picker-btn').nth(1).click();
+  await chip(a).waitFor(); await chip(b).waitFor();
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'true');
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'false');
+  await b.evaluate(()=>window.receive('message:reaction',{conversationId:'foreign',messageId:'posted',allReactions:[]}));
+  assert.equal(await chip(b).count(),1);
+  await chip(b).click();
+  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('2'));
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  await chip(a).click();
+  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('1'));
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  await chip(b).click();
+  await chip(a).waitFor({state:'detached'}); await chip(b).waitFor({state:'detached'});
+  await b.setViewportSize({width:375,height:650});
+  await b.locator('.msg-reactions-add:visible').first().click();
+  await b.locator('.msg-reactions-picker-btn').first().click();
+  await chip(a).waitFor(); await chip(b).waitFor();
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
+});
+
+
+test('IME candidate selection preserves drafts on desktop and narrow composer', async t=>{
+  for(const [width,height] of [[1160,650],[375,650]]){
+    const p=await open(t,'/messages/one',width,height);
+    const input=p.locator('textarea:visible').last();
+    await input.fill('Composition fixture');
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(await input.inputValue(),'Composition fixture');
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(await input.isVisible(),true);
+    assert.equal(await p.locator('.messages-bubble').getByText('Composition fixture',{exact:true}).count(),0);
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true})));
+    assert.equal(await input.inputValue(),'Composition fixture');
+    await input.press('Enter');
+    await p.locator('.messages-bubble').getByText('Composition fixture',{exact:true}).waitFor();
+  }
+});
+
+test('loaded older history survives reconnect; unrelated booking event does not refetch open thread',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.fixtureHistoryRequests=[];
+    const all=Array.from({length:80},(_,i)=>({id:'hist-'+i,content:'History fixture '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,79-i)).toISOString()}));
+    api.get=async(url,config)=>{
+      if(url==='/messages/conversations/one' && config?.params?.limit){
+        window.fixtureHistoryRequests.push(config.params);
+        const current=window.fixtureOlderMutations?all.filter(m=>m.id!=='hist-79').map(m=>m.id==='hist-78'?{...m,content:'Updated older fixture'}:m):all;
+        return {data:current.slice(config.params.offset,config.params.offset+config.params.limit)};
+      }
+      return get(url,config);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-hist-0').waitFor();
+  await p.getByRole('button',{name:/load earlier|load more/i}).click();
+  await p.locator('#msg-hist-79').waitFor();
+  const before=await p.evaluate(()=>window.fixtureHistoryRequests.length);
+  await p.evaluate(()=>receive('booking:chat_updated',{conversationId:'elsewhere',bookingId:'foreign'}));
+  await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(()=>window.fixtureHistoryRequests.length),before);
+  await p.evaluate(()=>{window.fixtureOlderMutations=true;receive('reconnect');});
+  await p.waitForFunction(n=>window.fixtureHistoryRequests.length>n,before);
+  await p.getByText('Updated older fixture',{exact:true}).waitFor();
+  assert.equal(await p.locator('#msg-hist-79').count(),0);
+  assert.equal(await p.locator('#msg-hist-77').count(),1);
+  assert.equal(await p.locator('#msg-hist-0').count(),1);
+});
+
+
+test('a delayed older page cannot populate the next conversation',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.returnOlder=null;
+    const latest=Array.from({length:50},(_,i)=>({id:'first-'+i,content:'First thread '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,50-i)).toISOString()}));
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        if(opts.params.offset>0){
+          await new Promise(resolve=>window.returnOlder=resolve);
+          return {data:[{id:'foreign-old',content:'Never show in other thread',sender_id:'provider',created_at:'2025-12-01'}]};
+        }
+        return {data:latest};
+      }
+      return get(url,opts);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-first-0').waitFor();
+  await p.locator('.messages-archive-more').click();
+  await p.waitForFunction(()=>typeof window.returnOlder==='function');
+  await p.evaluate(()=>go('/messages/two'));
+  await p.locator('.messages-thread-name').filter({hasText:'Sky'}).first().waitFor();
+  await p.evaluate(()=>window.returnOlder());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('#msg-foreign-old').count(),0);
+});
+
+
+test('reconnect with an entire missing page recovers the contiguous gap and respects read visibility',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.testReadParams=[];window.largeGap=false;
+    const msg=i=>({id:'gap-row-'+i,content:'Gap fixture '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,i)).toISOString()});
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        window.testReadParams.push(opts.params);
+        const all=Array.from({length:window.largeGap?180:40},(_,i)=>msg((window.largeGap?179:39)-i));
+        return {data:all.slice(opts.params.offset,opts.params.offset+opts.params.limit)};
+      }
+      return get(url,opts);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-gap-row-39').waitFor();
+  assert.equal(await p.evaluate(()=>window.testReadParams.at(-1).markRead),true);
+  await p.evaluate(()=>{
+    window.largeGap=true;
+    Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+    receive('reconnect');
+  });
+  await p.locator('#msg-gap-row-179').waitFor();
+  assert.notEqual(await p.evaluate(()=>window.testReadParams.at(-1).markRead),true);
+  assert.equal(await p.locator('#msg-gap-row-39').count(),0);
+  await p.locator('.messages-archive-more').click();
+  await p.locator('#msg-gap-row-89').waitFor();
+  assert.equal(await p.evaluate(()=>window.testReadParams.at(-1).offset),90);
+  await p.locator('.messages-archive-more').click();
+  await p.locator('#msg-gap-row-39').waitFor();
+});
+
+
+test('a local delete survives an in-flight history snapshot without socket echo',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;
+    const row={id:'local-delete',sender_id:'customer',content:'Delete this fixture',created_at:'2026-01-01T00:00:00Z'};
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        if(window.delayDeleteSnapshot)await new Promise(resolve=>window.releaseDeleteSnapshot=resolve);
+        return {data:[row]};
+      }
+      return get(url,opts);
+    };
+    api.delete=async()=>({data:{success:true}});
+    receive('reconnect');
+  });
+  await p.locator('#msg-local-delete').waitFor();
+  await p.evaluate(()=>{window.delayDeleteSnapshot=true;receive('reconnect');});
+  await p.waitForFunction(()=>typeof window.releaseDeleteSnapshot==='function');
+  await p.locator('#msg-local-delete').hover();
+  await p.locator('#msg-local-delete .messages-bubble-menu-btn').click();
+  await p.getByRole('menuitem',{name:/delete/i}).click();
+  await p.getByRole('alertdialog').getByRole('button').last().click();
+  await p.locator('#msg-local-delete').waitFor({state:'detached'});
+  await p.evaluate(()=>window.releaseDeleteSnapshot());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('#msg-local-delete').count(),0);
 });
