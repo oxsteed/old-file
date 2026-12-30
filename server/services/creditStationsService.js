@@ -3200,10 +3200,11 @@ async function adminStations() {
   };
 }
 
+const releaseFence = require('./stationParcelReleaseFence');
 module.exports = {
   hashPin, verifyPinHash, wholesalePrice, cashOutCash, TIER_DAILY_CAP,
   setPin, pinStatus, registerStation, completeTraining, buyInventory, createSession,
-  previewSession, confirmSession, finder, reserve, reverseSameDay, rateStation, complain,
+  previewSession, confirmSession: releaseFence.wrap('stationConfirm', confirmSession), finder, reserve, reverseSameDay, rateStation, complain,
   setAvailability, suspendStation, myStations, stationHistory, stationWorkspace,
   myStationTransactions, sessionConsentFacts, signConsent, verifyConsent, COMPLAINT_CATEGORIES,
   floatLine, drawFloat, repayFloat, createCircle, circleContribute, circlePayout, getCircle, closeCircle,

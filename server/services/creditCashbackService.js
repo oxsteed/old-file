@@ -1609,9 +1609,10 @@ async function adminReport() {
   return { lots: rows, reconciliation: await reconciliation(), config: await getConfig() };
 }
 
+const releaseFence = require('./stationParcelReleaseFence');
 module.exports = {
   DEFAULTS, computeBonus, eligibleBase, allocateSpend, tierFor, capForCurrency,
-  getConfig, setConfig, preview, earn, vestDue, adjustForRefund,
+  getConfig, setConfig: releaseFence.wrap('cashbackConfigWrite', setConfig), preview, earn, vestDue, adjustForRefund,
   bonusBalance, spendBonus, restoreSpentBonus, restoreSpentBonusInTransaction,
   lockSpendRestoreRef, spendRestoreLockKey, payoutBoost, expirySweep, forfeit,
   walletSummary, reconciliation, adminReport, trailingSpend,
