@@ -1171,6 +1171,10 @@ async function confirmSession(input) {
   const pinWeb = !input.customerUserId || Boolean(provisional && !provisional.verified_at);
   try {
   const result = await withTransaction(pool, async (client) => {
+    // Lock the current settings before taking any session, station,
+    // customer or journal locks. Keep the fresh snapshot through commit;
+    // the earlier read was for consent/identity only, never money authority.
+    const confirmationConfig = await cashback.assertEnabled(client, { lockForConfirmation: true });
     const { rows } = await client.query('SELECT * FROM credit_station_sessions WHERE id=$1 FOR UPDATE', [session0.id]);
     const session = rows[0];
     if (session.status !== 'open') fail('Station session is no longer open', 'station_session_closed', 409);
@@ -1178,7 +1182,7 @@ async function confirmSession(input) {
     const station = await getStation(client, session.station_id, true);
     if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
     assertKindAvailable(station, session.kind);
-    verifyConsent(session, station, cfg, input.consentToken);
+    verifyConsent(session, station, confirmationConfig, input.consentToken);
     if (String(station.owner_user_id) === String(customerUserId)) {
       fail('You cannot transact at your own station', 'station_self_transaction', 403);
     }
@@ -1187,10 +1191,10 @@ async function confirmSession(input) {
     // both pass.
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`station-customer:${customerUserId}`]);
     const amount = Number(session.amount_minor);
-    await amlCheck(client, { station, customerUserId, amountMinor: amount, currencyCode: session.currency_code, cfg, pinWeb });
+    await amlCheck(client, { station, customerUserId, amountMinor: amount, currencyCode: session.currency_code, cfg: confirmationConfig, pinWeb });
     if (provisional && !provisional.verified_at) {
-      const caps = cfg.station_provisional_caps_minor || {};
-      const capHtg = caps.HTG ?? cfg.station_provisional_monthly_cap_htg_minor ?? 1500000;
+      const caps = confirmationConfig.station_provisional_caps_minor || {};
+      const capHtg = caps.HTG ?? confirmationConfig.station_provisional_monthly_cap_htg_minor ?? 1500000;
       const usedHtg = await provisionalMonthlyUsedHtg(client, customerUserId);
       const amountHtg = await toHtgMinor(client, amount, session.currency_code);
       if (usedHtg === null || amountHtg === null || usedHtg + amountHtg > capHtg) {

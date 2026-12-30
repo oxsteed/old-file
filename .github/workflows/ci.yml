@@ -568,6 +568,8 @@ jobs:
           bash server/scripts/test-business-invoice-edits.sh
           node --test server/scripts/stationParcelReleaseFence.test.cjs server/scripts/businessInvoiceManualReleaseFence.test.cjs server/scripts/scopedReleaseFence.test.cjs
           node --test server/scripts/scopedReleaseFence.mounted.test.cjs
+          bash server/scripts/test-station-config-integrity.sh
+          bash server/scripts/test-parcel-config-integrity.sh
 
       - name: Native PostgreSQL guest messaging intake transaction races
         working-directory: server
