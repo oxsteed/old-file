@@ -303,3 +303,90 @@ reconciliation, never repeat a body on blind replay. No claim of independent
 business-body/guest-body read activation or ciphertext retirement. This
 increment proves two more actual primary helper sites; remaining variants
 and 19-site scope inventory still need their own representative acceptance.
+
+### Food restaurant contact and conversation shared-cart actual callers
+
+The existing Food contact endpoint is createRestaurantCustomerMessage in
+foodController, using foodKeyed; it is a restaurant inquiry, not an order,
+quote, checkout, or payment endpoint. The stage-only transaction now pins
+retained current actor and rechecks exact contactable restaurant, business,
+owner and display name before claiming the existing primary thread. For a
+prior request the restaurant record is already scoped by restaurant/customer/
+request; also lock and verify the exact retained unedited primary sender,
+conversation, request, text and authenticated current-key envelope, with no
+unrelated card/reply. An authenticated existing primary supplies the exact
+mirror body, not a recomputed unverified payload. Keep existing idempotent
+postcommit mirror recovery (missing mirror may be repaired); check returned
+mirror's exact primary ID, sender, content, business/customer/legacy thread
+and live text row in stage mode. Do not return a mismatched mirror success.
+No new generic message notification intent is added: this endpoint's existing
+restaurant-specific scoped postcommit notification is intentionally retained
+rather than duplicated with a different notification type. A lost notification
+after primary commit/mirror failure, later attendee revocation/erasure, and
+postcommit mirror recovery still need separate durable reconciliation, not a
+claim of atomic external delivery.
+
+Native restricted actual caller test uses existing 358/359/543 Food record
+DDL (only relevant 543 slice), no payment/provider path. Primary body,
+current-key authenticated shadow and exact linked Food record one backend
+PID/XID; canonical business owner recipient only, exact separate business
+mirror verified. Same request 200/no repeat notification, changed body or
+other same-business restaurant with already used primary request 409, wrong
+AAD/corrupt shadow refuses, wrong mirror rejects and missing exact mirror
+repairs once (without duplicate notification). Own restaurant, old owner
+changed between early lookup and locked scope, actor lock, invalid key and
+record insert failure all deny or roll back including empty new thread.
+Legacy OFF original record+body still succeeds without ciphertext.
+
+The existing shareCart POST with conversationId previously committed share
+capability/token hash + growth callback before attempting an independent
+primary card write; a duplicate request could create a second capability and
+adopt a different prior card. Stage-only conversation share now owns one
+transaction: require existing client request UUID (current PartsListPanel
+already supplies it), exact current retained cart owner and named canonical
+customer, current reply scope and locked thread, owned cart/job binding
+(job-linked cart cannot post to another job), and lock existing cart/item
+rows before preserving the original display total/count/currency semantics.
+Reject unrepresentable/negative minor-unit aggregate rather than round it.
+No cart approval, payment rail, inventory, price or FX state changes. Share
+hash (existing shown-once bearer helper), existing growth event callback,
+primary card/body/current-key envelope, exact stored attachment readback,
+thread timestamp and existing canonical durable intent are atomic. The
+card contains only share ID and display snapshot, never plaintext token or
+stored hash; the body AEAD does NOT independently authenticate JSON attachments
+or enforce DB owner privileges. The transaction verifies actual stored card
+and the current replay share relation; direct owner mutation remains outside
+this limited stage assurance.
+
+A used request key is always a conflict before any new issuance. Only an
+authorized retained matching sender/body/card/current-key envelope and active
+share whose exact cart, customer and sharer match can receive safe 409
+shared_cart_already_posted recovery fields (share ID/message ID,
+tokenReissue:false), no plaintext token or URL; mismatch, corrupt envelope,
+missing or expired share gets generic 409 without recovery IDs. This is
+not a second successful share or evidence of an identical changed request's
+settings; no resurrection/rotation. Existing standalone link route and
+legacy OFF conversation behavior unchanged. UI PartsListPanel currently makes
+a new request ID each share click: manual retry after uncertain outcome with
+a new ID is a new request, not covered by same-key idempotency. Before
+activation review stable retry key and conflict recovery UX so an operator
+does not mint an accidental second capability. No public token service,
+real charge, external provider or activated analytics used in fixture.
+
+Native restricted actual shareCart source endpoint uses exact 125 cart/share/
+item/product table definitions plus token-width migration slice; selected
+cart 2 lines and 2650 HTG integer display snapshot unchanged, actual
+shown-once hash matches synthetic token. Primary card, capability and durable
+recipient intent share same PID/XID, read-back card exact. Actual two
+concurrent same-key requests yield 201+409 with exactly one new share/card/
+envelope/intent and one token. Wrong cart owner/customer/job/foreign request,
+expired or corrupt replay, missing request key and partial-erased named
+customer deny. Actual CHECK sidecar/outbox faults, card-rewrite trigger,
+invalid synthetic key, injected growth event failure and actor lifecycle
+lock leave no share/card/intent or returned token; actual existing growth
+function invoked with same transaction in explicit hard-OFF mode, enabled
+analytics emission is not certified. Standalone share still works with stage
+ON without primary card; both legacy OFF Food/cart calls tested. No active
+SQL migrations, external communications or production flags changed; one
+final native fixture pass covers all earlier caller increments plus these
+two sources. Hosted fresh CI and actual remaining caller routes still needed.

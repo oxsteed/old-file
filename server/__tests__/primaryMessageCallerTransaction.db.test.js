@@ -14,6 +14,40 @@ jest.mock('../utils/storage',()=>({
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn(async()=>undefined)}));
 // These unused provider/assistant/booking branches may not even be reached
 // by the isolated profile-live / claim fixture. Fail on attempted I/O.
+jest.mock('../services/runnerTaskFactory',()=>({}));
+jest.mock('../controllers/businessController',()=>({}));
+jest.mock('../services/foodWalletService',()=>({}));
+jest.mock('../services/foodWalletAuditService',()=>({}));
+jest.mock('../services/oxsteedCreditService',()=>({}));
+jest.mock('../services/creditSpendAdapter',()=>({}));
+jest.mock('../services/creditKioskCheckout',()=>({}));
+jest.mock('../services/oxsteedCreditCardService',()=>({}));
+jest.mock('../services/restaurantPosPaymentLedgerService',()=>({}));
+jest.mock('../practice/stripeClient.js',()=>({getStripeClient:()=>new Proxy({}, {get:()=>{throw Error('payment provider forbidden')}})}));
+jest.mock('../utils/directQuote',()=>({}));
+jest.mock('../services/restaurantPersona/ownerService',()=>({}));
+jest.mock('../services/restaurantPersona/teamService',()=>({}));
+jest.mock('../services/restaurantStoreMenuService',()=>({}));
+jest.mock('../services/restaurantMerchantHomeService',()=>({}));
+jest.mock('../services/restaurantDeliveryPricing',()=>({}));
+jest.mock('../services/restaurantOrderTaxService',()=>({}));
+jest.mock('../services/restaurantPrepTimeService',()=>({}));
+jest.mock('../services/restaurantLocationAccessService',()=>({}));
+jest.mock('../services/restaurantStoreBoundary',()=>({}));
+jest.mock('../services/scopeModel',()=>({}));
+jest.mock('../pricing/pricingRegistry',()=>({}));
+
+jest.mock('../services/promoRedemptionService',()=>({}));
+jest.mock('../services/smsNotificationService',()=>({}));
+jest.mock('../services/refundNotification',()=>({}));
+jest.mock('../services/emailService',()=>({}));
+jest.mock('../services/restaurantOrderQuoteService',()=>({}));
+jest.mock('../services/restaurantKitchenPrinterService',()=>({}));
+jest.mock('../services/restaurantInventoryOrderService',()=>({}));
+jest.mock('../services/supportCaseService',()=>({}));
+jest.mock('../services/supportNotificationService',()=>({}));
+jest.mock('../analytics/promotionAttribution',()=>({}));
+jest.mock('../analytics/campaignAnalytics',()=>({}));
 jest.mock('../services/localAiChat',()=>({isLocalAiConfigured:jest.fn(()=>{throw Error('AI forbidden')}),fetchLocalAiChat:jest.fn(()=>{throw Error('AI forbidden')})}));
 jest.mock('../utils/redis',()=>new Proxy({}, {get:()=>()=>{throw Error('Redis forbidden')}}));
 jest.mock('../services/helperContext',()=>({}));
@@ -40,8 +74,8 @@ const nativeBin=process.env.PRIMARY_MESSAGE_CALLER_PG_BIN;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [customer,helper,agent,owner,stranger,personal,linked,thread,foreign]=[1,2,3,4,5,6,7,8,9].map(id);
 const ddl=`
- CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text);
- CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,is_hidden_by_admin bool DEFAULT false);
+ CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true);
+ CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,is_hidden_by_admin bool DEFAULT false,deleted_at timestamptz);
  CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false);
  CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz);
  CREATE TABLE team_roles(id int PRIMARY KEY,code text);
@@ -54,7 +88,7 @@ const ddl=`
    archived_at timestamptz,last_message_at timestamptz,updated_at timestamptz,archived_by uuid,created_at timestamptz DEFAULT now());
  CREATE TABLE messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id uuid REFERENCES conversations,
    sender_id uuid REFERENCES users,content text,message_type text DEFAULT 'text',attachments jsonb DEFAULT '[]',metadata jsonb DEFAULT '{}',client_message_id uuid,
-   reply_to_message_id uuid,deleted_at timestamptz,created_at timestamptz DEFAULT now());
+   reply_to_message_id uuid,is_read bool DEFAULT false,deleted_at timestamptz,edited_at timestamptz,created_at timestamptz DEFAULT now());
  CREATE UNIQUE INDEX message_request_unique ON messages(conversation_id,client_message_id) WHERE client_message_id IS NOT NULL;
  CREATE TABLE business_conversations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,business_id int,conversation_type text,
    status text,legacy_conversation_id uuid,assigned_to_user_id uuid,last_message_at timestamptz,customer_name text,
@@ -65,6 +99,8 @@ const ddl=`
  CREATE UNIQUE INDEX business_message_request_unique ON business_messages(conversation_id,client_message_id) WHERE client_message_id IS NOT NULL;
  CREATE TABLE business_message_attachments(id serial,message_id uuid REFERENCES business_messages,file_name text,file_url text,
    file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
+ CREATE TABLE food_restaurants(id bigint PRIMARY KEY,business_id int REFERENCES businesses,owner_user_id uuid REFERENCES users,display_name text,status text,is_hidden_by_admin bool DEFAULT false);
+ CREATE TABLE jobs(id uuid PRIMARY KEY);
  CREATE TABLE notifications(id bigserial PRIMARY KEY);
  CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);
  CREATE TABLE conversation_mutes(user_id uuid,conversation_key text);
@@ -85,7 +121,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, authenticated profile and guest claim callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -103,7 +139,7 @@ runNative('real direct, Hub, scheduled, authenticated profile and guest claim ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -134,16 +170,30 @@ runNative('real direct, Hub, scheduled, authenticated profile and guest claim ca
   await q(migration('559_guest_profile_chat_schema_repair.sql'));
   await q(migration('561_guest_chat_access_codes.sql'));
   await q(migration('360_user_visible_case_links.sql').match(/ALTER TABLE guest_profile_chat_inbound[\s\S]*?;/)[0]);
+  await q(migration('358_food_restaurant_customer_contact.sql'));
+  await q(migration('359_restaurant_messages_chat_link.sql'));
+  await q(migration('543_dispute_and_restaurant_message_idempotency.sql').split('ALTER TABLE food_restaurant_customer_messages')[1].replace(/^/,'ALTER TABLE food_restaurant_customer_messages'));
+  const cartSql=migration('125_marketplace_products_carts_sharing.sql');
+  for(const table of ['marketplace_products','shopping_carts','shopping_cart_items','shared_carts']){
+   const start=cartSql.indexOf('CREATE TABLE IF NOT EXISTS '+table+' (');
+   const end=cartSql.indexOf(');',start)+2;
+   expect(start).toBeGreaterThanOrEqual(0);await q(cartSql.slice(start,end));
+  }
+  await q(migration('20261222234500_encryption_readback_public_tokens.sql').match(/ALTER TABLE public.shared_carts[\s\S]*?;/)[0]);
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts TO caller_writer;
     GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
-    GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq TO caller_writer;`);
+    GRANT UPDATE(display_name) ON food_restaurants TO caller_writer;
+    GRANT UPDATE(name) ON shopping_carts TO caller_writer;
+    GRANT UPDATE(quantity) ON shopping_cart_items TO caller_writer;
+    GRANT UPDATE(view_count) ON shared_carts TO caller_writer;
+    GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
   await q("INSERT INTO business_members VALUES(1,4,$1,'active','staff',null,null),(2,4,$2,'active','staff',null,null)",[agent,stranger]);
@@ -699,6 +749,192 @@ runNative('real direct, Hub, scheduled, authenticated profile and guest claim ca
   const offClaim=await claim();expect(offClaim.status).toBe(200);expect(offClaim.body.count).toBe(1);
   expect(offClaim.body.claimed[0].inquiryId).toBe(legacyClaim);
   expect((await q("SELECT e.message_id FROM messages m LEFT JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.content LIKE '%Legacy claim rollback'")).rows).toEqual([{message_id:null}]);
+  // Exact Food contact primary path: no order/payment endpoint or external
+  // notification provider. Existing restaurant-specific notification is a
+  // separate postcommit effect; no new generic duplicate intent is added.
+  const food=require('../controllers/foodController'),shared=require('../controllers/sharedCartsController');
+  const notify=require('../services/notificationService').sendNotification;
+  const growth=require('../growth/emit').emitDomainEvent;
+  const actualGrowth=jest.requireActual('../growth/emit').emitDomainEvent;
+  const oldGrowth=process.env.GROWTH_TRACKING_HARD_OFF;
+  process.env.GROWTH_TRACKING_HARD_OFF='true'; // actual existing safe OFF gate
+  growth.mockImplementation((...args)=>actualGrowth(...args));
+  await q("INSERT INTO food_restaurants(id,business_id,owner_user_id,display_name,status) VALUES(55,4,$1,'Synthetic Kitchen','active'),(56,4,$1,'Same Business Second Kitchen','active')",[owner]);
+  await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(5,$1,true,'Second Fixture Business')",[stranger]);
+  await q("INSERT INTO food_restaurants(id,business_id,owner_user_id,display_name,status) VALUES(57,5,$1,'Second Fixture Kitchen','active')",[stranger]);
+  const foodCartInsert=primary.insertMessage,foodCartVerify=primary.verifyExistingPrimaryReplayShadow;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  let foodCartKeyEnv=env;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(['foodKeyed','cartKeyedId']).toContain(spec);expect(t).toBe(true);
+   return foodCartInsert(client,spec,t,values,{stage:true,env:foodCartKeyEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>foodCartVerify(client,row,env));
+  async function foodSend(request,message,restaurantId=55,user=customer,subject='Fixture subject'){
+   const res=response();let err;
+   await food.createRestaurantCustomerMessage({user:{id:user,first_name:'Synthetic',last_name:'Buyer',email:'fixture@example.invalid'},
+    params:{restaurantId:String(restaurantId)},body:{clientMessageId:id(request),subject,message},get:()=>undefined},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  const foodCounts=async()=>({...await count(),food:(await q('SELECT count(*)::int n FROM food_restaurant_customer_messages')).rows[0].n});
+  const foodWriteAt=writes.length,foodNotify=notify.mock.calls.length;
+  const foodSent=await foodSend(101,'Food & question');
+  expect(foodSent.status).toBe(201);
+  const frow=foodSent.body.message;
+  expect(frow).toMatchObject({restaurant_id:'55',business_id:'4',customer_user_id:customer,subject:'Fixture subject',message:'Food & question'});
+  const {rows:[fprimary]}=await q('SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.id=$1',[frow.chat_message_id]);
+  expect(fprimary).toMatchObject({conversation_id:foodSent.body.conversationId,sender_id:customer,content:'Fixture subject\n\nFood &amp; question',encryption_version:2});
+  expect(primary.decrypt(fprimary,env)).toBe(fprimary.content);
+  const foodWrites=writes.slice(foodWriteAt).filter(r=>/INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO food_restaurant_customer_messages/i.test(r.sql));
+  expect(foodWrites).toHaveLength(3);expect(new Set(foodWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  expect(notify.mock.calls.slice(foodNotify).map(([entry])=>[entry.userId,entry.type])).toEqual([[owner,'food_restaurant_message']]);
+  expect((await q('SELECT id FROM message_notification_outbox WHERE message_id=$1',[fprimary.id])).rows).toHaveLength(0);
+  const {rows:[fmirror]}=await q(`SELECT bm.id,bm.content,bc.business_id,bc.customer_id,bc.legacy_conversation_id FROM business_messages bm JOIN business_conversations bc ON bc.id=bm.conversation_id WHERE bm.legacy_message_id=$1`,[fprimary.id]);
+  expect(fmirror).toMatchObject({content:fprimary.content,business_id:4,customer_id:customer,legacy_conversation_id:fprimary.conversation_id});
+  const fbase=await foodCounts(),fFanout=socket.broadcastToUser.mock.calls.length,fNotify=notify.mock.calls.length;
+  expect((await foodSend(101,'Food & question')).status).toBe(200);
+  expect((await foodSend(101,'Different food body')).status).toBe(409);
+  expect((await foodSend(101,'Food & question',56)).status).toBe(409);
+  expect((await foodSend(102,'Own restaurant',55,owner)).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[fprimary.id,profileDirect.content_encrypted]);
+  expect((await foodSend(101,'Food & question')).status).toBe(503);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[fprimary.id,fprimary.content_encrypted]);
+  await q("UPDATE business_messages SET content='Unrelated mirror' WHERE id=$1",[fmirror.id]);
+  expect((await foodSend(101,'Food & question')).status).toBe(503);
+  await q('UPDATE business_messages SET content=$2 WHERE id=$1',[fmirror.id,fprimary.content]);
+  // Lost postcommit mirror: existing exact authenticated source is repaired
+  // once by the real idempotent mirror without repeating notification.
+  await q('DELETE FROM business_messages WHERE id=$1',[fmirror.id]);
+  expect((await foodSend(101,'Food & question')).status).toBe(200);
+  expect((await foodSend(101,'Food & question')).status).toBe(200);
+  expect(await foodCounts()).toEqual(fbase);expect(socket.broadcastToUser.mock.calls.length).toBe(fFanout);expect(notify.mock.calls.length).toBe(fNotify);
+  // Early venue lookup stale before lock; no rerouting into another owner.
+  let venueRace=true;
+  mockQuery.mockImplementation(async(sql,args)=>{
+   const result=await writerPool.query(sql,args);
+   if(venueRace&&sql.includes('FROM food_restaurants fr')&&sql.includes('owner.onboarding_completed')){
+    venueRace=false;await q('UPDATE food_restaurants SET owner_user_id=$1 WHERE id=55',[stranger]);
+   }
+   return result;
+  });
+  expect((await foodSend(103,'Stale venue')).status).toBe(409);expect(venueRace).toBe(false);
+  await q('UPDATE food_restaurants SET owner_user_id=$1 WHERE id=55',[owner]);
+  mockQuery.mockImplementation((sql,args)=>writerPool.query(sql,args));
+  const foodThreads=(await q('SELECT count(*)::int n FROM conversations')).rows[0].n;
+  foodCartKeyEnv={};
+  expect((await foodSend(104,'Bad food key',57)).status).toBe(503);
+  foodCartKeyEnv=env;
+  await q('ALTER TABLE food_restaurant_customer_messages ADD CONSTRAINT fixture_food_deny CHECK(false) NOT VALID');
+  expect((await foodSend(105,'Failed food record',57)).status).toBe(500);
+  await q('ALTER TABLE food_restaurant_customer_messages DROP CONSTRAINT fixture_food_deny');
+  const foodLock=await ownerPool.connect();
+  try{
+   await foodLock.query('BEGIN');await foodLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+   expect((await foodSend(106,'Food lifecycle denial',57)).code).toBe('55P03');
+  }finally{await foodLock.query('ROLLBACK');foodLock.release();}
+  expect((await q('SELECT count(*)::int n FROM conversations')).rows[0].n).toBe(foodThreads);
+  expect(await foodCounts()).toEqual(fbase);expect(notify.mock.calls.length).toBe(fNotify);
+
+  // Actual shared-cart conversation path: immutable capability identity
+  // and durable intent must commit with the primary body/envelope.
+  const [cartId,otherCart,foreignCart,jobCart,job,product]=[111,112,113,114,115,116].map(id);
+  await q('INSERT INTO jobs(id) VALUES($1)',[job]);
+  await q("INSERT INTO marketplace_products(id,name,price_cents,currency) VALUES($1,'Fixture product',1250,'HTG')",[product]);
+  await q("INSERT INTO shopping_carts(id,helper_id,job_id,name,currency) VALUES($1,$2,NULL,'Fixture parts','HTG'),($3,$2,NULL,'Another list','HTG'),($4,$5,NULL,'Foreign list','HTG'),($6,$2,$7,'Job list','HTG')",
+   [cartId,helper,otherCart,foreignCart,stranger,jobCart,job]);
+  await q('INSERT INTO shopping_cart_items(cart_id,product_id,quantity,unit_price_cents) VALUES($1,$2,2,1250),($1,$2,3,50)',[cartId,product]);
+  async function share(request,cart=cartId,conv=personal,user=helper,extra={}){
+   const res=response();await shared.shareCart({user:{id:user,first_name:'Synthetic',last_name:'Helper'},body:{
+    cartId:cart,conversationId:conv,clientMessageId:request==null?null:id(request),...extra},headers:{},get:()=>undefined},res);
+   return {status:res.statusCode,body:res.body};
+  }
+  const cartCounts=async()=>({...await count(),shares:(await q('SELECT count(*)::int n FROM shared_carts')).rows[0].n});
+  const cartAt=writes.length,cartGrowthAt=growth.mock.calls.length;
+  const posted=await share(121);expect(posted.status).toBe(201);
+  const postedData=posted.body;expect(postedData.shareToken).toMatch(/^[a-f0-9]{64}$/);
+  const bearers=require('../security/bearerTokens');
+  const {rows:[shareRow]}=await q('SELECT id,cart_id,shared_by,customer_id,share_token FROM shared_carts WHERE id=$1',[postedData.sharedCartId]);
+  expect(shareRow).toEqual({id:postedData.sharedCartId,cart_id:cartId,shared_by:helper,customer_id:customer,share_token:bearers.hashBearerToken(postedData.shareToken)});
+  expect(shareRow.share_token).not.toBe(postedData.shareToken);
+  const {rows:[card]}=await q('SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.id=$1',[postedData.messageId]);
+  expect(card).toMatchObject({conversation_id:personal,sender_id:helper,message_type:'text',encryption_version:2});
+  expect(primary.decrypt(card,env)).toBe(card.content);
+  expect(card.attachments).toEqual([{type:'shared_cart',shared_cart_id:postedData.sharedCartId,cart_name:'Fixture parts',item_count:2,total_cents:2650,currency:'HTG'}]);
+  expect(JSON.stringify(card.attachments)).not.toContain(postedData.shareToken);expect(JSON.stringify(card.attachments)).not.toContain(shareRow.share_token);
+  const {rows:intent}=await q('SELECT recipient_id,conversation_id,payload FROM message_notification_outbox WHERE message_id=$1',[card.id]);
+  expect(intent).toEqual([{recipient_id:customer,conversation_id:personal,payload:expect.objectContaining({body:'Fixture parts: 2 items',messageId:card.id})}]);
+  const cartWrites=writes.slice(cartAt).filter(r=>/INSERT INTO shared_carts|INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox|UPDATE conversations/i.test(r.sql));
+  expect(cartWrites).toHaveLength(5);expect(new Set(cartWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  expect(growth.mock.calls.slice(cartGrowthAt)).toHaveLength(1);
+  expect(growth.mock.calls.at(-1)[1]).toBe('marketplace.cart_shared');expect(growth.mock.calls.at(-1)[2]).toEqual({entity_id:postedData.sharedCartId});
+  const cbase=await cartCounts(),cGrowth=growth.mock.calls.length;
+  const retry=await share(121);
+  expect(retry).toEqual({status:409,body:{error:expect.any(String),code:'shared_cart_already_posted',sharedCartId:postedData.sharedCartId,messageId:card.id,tokenReissue:false}});
+  expect(retry.body).not.toHaveProperty('shareToken');expect(retry.body).not.toHaveProperty('shareUrl');
+  await q("UPDATE shared_carts SET expires_at=NOW()-interval '1 day' WHERE id=$1",[postedData.sharedCartId]);
+  const expiredReplay=await share(121);expect(expiredReplay.body.code).toBe('shared_cart_request_conflict');
+  expect(expiredReplay.body).not.toHaveProperty('sharedCartId');
+  await q('UPDATE shared_carts SET expires_at=NULL WHERE id=$1',[postedData.sharedCartId]);
+  await q('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+  expect((await share(134)).status).toBe(403);
+  await q('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[customer]);
+  expect((await share(121,otherCart)).body.code).toBe('shared_cart_request_conflict');
+  expect((await share(122,foreignCart)).status).toBe(404);
+  expect((await share(123,cartId,personal,stranger)).status).toBe(403);
+  expect((await share(124,cartId,personal,helper,{customerId:stranger})).status).toBe(403);
+  expect((await share(125,jobCart)).status).toBe(409);
+  expect((await share(81)).body.code).toBe('shared_cart_request_conflict'); // preexisting foreign sender/body key
+  expect((await share(null)).body.code).toBe('shared_cart_request_required');
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[card.id,fprimary.content_encrypted]);
+  const badReplay=await share(121);expect(badReplay.status).toBe(409);expect(badReplay.body).not.toHaveProperty('sharedCartId');
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[card.id,card.content_encrypted]);
+  expect(await cartCounts()).toEqual(cbase);expect(growth.mock.calls.length).toBe(cGrowth);
+  // Actual concurrent retries serialize at the conversation row and
+  // cannot both create a capability/card/intent.
+  const simultaneous=await Promise.all([share(126),share(126)]);
+  expect(simultaneous.map(r=>r.status).sort()).toEqual([201,409]);
+  const afterConcurrent=await cartCounts();
+  expect(afterConcurrent.shares-cbase.shares).toBe(1);
+  expect(afterConcurrent.messages-cbase.messages).toBe(1);
+  expect(afterConcurrent.envelopes-cbase.envelopes).toBe(1);
+  expect(afterConcurrent.intents-cbase.intents).toBe(1);
+  // Real failed sidecar, durable intent, invalid key and injected growth
+  // failure all roll the *same* share+card transaction back; no token.
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_cart_shadow CHECK(false) NOT VALID');
+  expect((await share(127)).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_cart_shadow');
+  await q(`CREATE FUNCTION fixture_rewrite_cart() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+    NEW.attachments='[]'::jsonb; RETURN NEW; END$$;
+    CREATE TRIGGER fixture_rewrite_cart BEFORE INSERT ON messages FOR EACH ROW EXECUTE FUNCTION fixture_rewrite_cart()`);
+  expect((await share(135)).status).toBe(503);
+  await q('DROP TRIGGER fixture_rewrite_cart ON messages');
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_cart_intent CHECK(false) NOT VALID');
+  expect((await share(128)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_cart_intent');
+  foodCartKeyEnv={};expect((await share(129)).status).toBe(503);foodCartKeyEnv=env;
+  growth.mockRejectedValueOnce(Error('synthetic event failure'));
+  expect((await share(130)).status).toBe(500);
+  const cartLock=await ownerPool.connect();
+  try{
+   await cartLock.query('BEGIN');await cartLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[helper]);
+   expect((await share(131)).status).toBe(503);
+  }finally{await cartLock.query('ROLLBACK');cartLock.release();}
+  expect(await cartCounts()).toEqual(afterConcurrent);
+  // Standalone link remains existing behavior even with primary stage ON.
+  const standalone=await share(132,cartId,null);
+  expect(standalone.status).toBe(201);expect(standalone.body.messageId).toBeNull();
+  expect((await cartCounts()).shares).toBe(afterConcurrent.shares+1);
+  expect((await cartCounts()).messages).toBe(afterConcurrent.messages);
+  // Gate OFF normal restaurant and cart callers still emit original
+  // legacy bodies, no new ciphertext.
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  expect((await foodSend(107,'Legacy food message')).status).toBe(201);
+  expect((await scheduledBody(107))[0].content_encrypted).toBeNull();
+  const legacyCart=await share(133);expect(legacyCart.status).toBe(201);
+  expect((await scheduledBody(133))[0].content_encrypted).toBeNull();
+  if(oldGrowth===undefined)delete process.env.GROWTH_TRACKING_HARD_OFF;else process.env.GROWTH_TRACKING_HARD_OFF=oldGrowth;
+
 
 
  }finally{
