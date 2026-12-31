@@ -6,6 +6,7 @@
 const {mockQuery,resetMocks}=require('./setup');
 jest.mock('../utils/storage',()=>({
   uploadFile:jest.fn(),getSignedDownloadUrl:jest.fn(),deleteFile:jest.fn(),
+  generateKey:jest.fn(),scopePracticeObjectKey:jest.fn(value=>value),normalizeStorageKey:jest.fn(value=>value),
 }));
 jest.mock('../services/storageCleanupService',()=>({enqueueStorageDeletion:jest.fn()}));
 const storage=require('../utils/storage');
@@ -31,6 +32,8 @@ beforeEach(()=>{
   resetMocks();jest.clearAllMocks();
   storage.getSignedDownloadUrl.mockResolvedValue('https://synthetic.invalid/opaque-fixture');
   storage.uploadFile.mockResolvedValue(key);
+  storage.generateKey.mockReturnValue(key);
+  cleanup.enqueueStorageDeletion.mockResolvedValue(true);
 });
 test.each([
   [applicant,'customer','shared',200],[applicant,'customer','applicant_only',200],
@@ -72,14 +75,50 @@ test('stranger upload is rejected before provider access and list redacts intern
   expect(JSON.stringify(listed.body)).not.toContain(key);
   expect(mockQuery.mock.calls.at(-1)[0]).toMatch(/visibility IN \('shared', 'applicant_only'\)/);
 });
-test('non-uploader party may not delete; uploader path uses deletion queue not direct delete',async()=>{
-  mockQuery.mockResolvedValueOnce({rows:[row]});
+test('non-uploader party may not delete; uploader path atomically queues on its transaction client',async()=>{
+  mockQuery.mockImplementation(async sql=>({rows:/SELECT a.id, a.storage_key/.test(sql)?[row]:[]}));
   const response=res();await controller.deleteAttachment(req(consultant,'helper'),response);
   expect(response.statusCode).toBe(403);expect(cleanup.enqueueStorageDeletion).not.toHaveBeenCalled();expect(storage.deleteFile).not.toHaveBeenCalled();
-  mockQuery.mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:[]});
   const removed=res();await controller.deleteAttachment(req(applicant),removed);
   expect(removed.body).toEqual({deleted:true});
-  expect(cleanup.enqueueStorageDeletion).toHaveBeenCalledWith(key,'business_launch_attachment_deleted');
+  expect(cleanup.enqueueStorageDeletion).toHaveBeenCalledWith(key,'business_launch_attachment_deleted',{client:expect.objectContaining({query:expect.any(Function)})});
+  expect(storage.deleteFile).not.toHaveBeenCalled();
+});
+test('missing reservation / revoked current assignment cannot perform object put',async()=>{
+  const parent={id:requestId,user_id:applicant,consultant_assigned_id:consultant};
+  mockQuery.mockImplementation(async sql=>({rows:sql.includes('FROM consulting_requests')?[parent]:[]}));
+  const collided=res();await controller.uploadAttachment(req(applicant),collided);
+  expect(collided.statusCode).toBe(503);expect(storage.uploadFile).not.toHaveBeenCalled();
+  mockQuery.mockImplementation(async sql=>{
+    if(sql.includes('FROM consulting_requests'))return {rows:sql.includes('FOR SHARE')?[{...parent,user_id:stranger}]:[parent]};
+    if(sql.includes('storage_deletion_queue'))return {rows:[{id:1}]};
+    return {rows:[]};
+  });
+  const revoked=res();await controller.uploadAttachment(req(applicant),revoked);
+  expect(revoked.statusCode).toBe(404);expect(storage.uploadFile).not.toHaveBeenCalled();
+  expect(mockQuery.mock.calls.some(([sql])=>sql==='ROLLBACK')).toBe(true);
+});
+test('ambiguous commit refreshes only same durable reservation and never directly deletes',async()=>{
+  const parent={id:requestId,user_id:applicant,consultant_assigned_id:consultant};
+  mockQuery.mockImplementation(async sql=>{
+    if(sql==='COMMIT')throw Error('synthetic lost reply');
+    if(sql.includes('FROM consulting_requests'))return {rows:[parent]};
+    if(sql.includes('storage_deletion_queue'))return {rows:[{id:1}]};
+    if(sql.includes('INSERT INTO business_launch_attachments'))return {rows:[row]};
+    return {rows:[]};
+  });
+  const result=res();await controller.uploadAttachment(req(applicant),result);
+  expect(result.statusCode).toBe(500);
+  expect(storage.uploadFile).toHaveBeenCalledWith(key,expect.any(Buffer),'application/pdf',expect.objectContaining({abortSignal:expect.anything()}));
+  expect(storage.deleteFile).not.toHaveBeenCalled();
+  expect(mockQuery.mock.calls.at(-1)[0]).toMatch(/UPDATE storage_deletion_queue[\s\S]*reason=\$2 AND deleted_at IS NULL/);
+});
+test('delete queue failure rolls back the tombstone transaction',async()=>{
+  mockQuery.mockImplementation(async sql=>({rows:/SELECT a.id, a.storage_key/.test(sql)?[row]:[]}));
+  cleanup.enqueueStorageDeletion.mockResolvedValue(false);
+  const result=res();await controller.deleteAttachment(req(applicant),result);
+  expect(result.statusCode).toBe(503);
+  expect(mockQuery.mock.calls.at(-1)[0]).toBe('ROLLBACK');
   expect(storage.deleteFile).not.toHaveBeenCalled();
 });
 test('all eight previously implemented private upload families remain source-off',()=>{
@@ -108,7 +147,17 @@ const PGLITE_MODULE=process.env.PRIVATE_UPLOAD_PROOF_PGLITE_MODULE;
       INSERT INTO users VALUES ('${applicant}'),('${consultant}'),('${admin}');
       INSERT INTO consulting_requests VALUES ('${requestId}','${applicant}','${consultant}');`);
     await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261116163000_business_launch_attachments.sql'),'utf8'));
+    await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations/779_storage_deletion_queue.sql'),'utf8'));
     mockQuery.mockImplementation(async(sql,args)=>{const r=await pg.query(sql,args);return {...r,rowCount:r.affectedRows??r.rows.length};});
+    // The exact queue service is invoked only against the synthetic DB.
+    const realCleanup=jest.requireActual('../services/storageCleanupService');
+    cleanup.enqueueStorageDeletion.mockImplementation(realCleanup.enqueueStorageDeletion);
+    storage.uploadFile.mockImplementation(async (storedKey)=>{
+      expect(storedKey).toBe(key);
+      const reservation=await pg.query('SELECT reason FROM storage_deletion_queue WHERE storage_key=$1',[key]);
+      expect(reservation.rows).toEqual([{reason:'business-launch-attachment-source-staged'}]);
+      return storedKey;
+    });
     const uploaded=res();await controller.uploadAttachment(req(applicant,'customer',{visibility:'applicant_only'}),uploaded);
     expect(uploaded.statusCode).toBe(201);const id=uploaded.body.attachment.id;
     expect(JSON.stringify(uploaded.body)).not.toContain(key);
@@ -117,7 +166,11 @@ const PGLITE_MODULE=process.env.PRIVATE_UPLOAD_PROOF_PGLITE_MODULE;
     expect(denied.statusCode).toBe(404);expect(storage.getSignedDownloadUrl).not.toHaveBeenCalled();
     const byOwner=req(applicant);byOwner.params.attachmentId=id;
     const read=res();await controller.downloadAttachment(byOwner,read);expect(read.statusCode).toBe(200);
-    cleanup.enqueueStorageDeletion.mockResolvedValue(true);
+    cleanup.enqueueStorageDeletion.mockResolvedValue(false);
+    const failed=res();await controller.deleteAttachment(byOwner,failed);
+    expect(failed.statusCode).toBe(503);
+    expect((await pg.query('SELECT deleted_at FROM business_launch_attachments WHERE id=$1',[id])).rows[0].deleted_at).toBeNull();
+    cleanup.enqueueStorageDeletion.mockImplementation(realCleanup.enqueueStorageDeletion);
     const removed=res();await controller.deleteAttachment(byOwner,removed);
     expect(removed.statusCode).toBe(200);
     expect((await pg.query('SELECT deleted_at FROM business_launch_attachments WHERE id=$1',[id])).rows[0].deleted_at).toBeTruthy();
@@ -127,6 +180,7 @@ const PGLITE_MODULE=process.env.PRIVATE_UPLOAD_PROOF_PGLITE_MODULE;
     // safely implemented by only adding a shadow column to that handler.
     await pg.query('DELETE FROM consulting_requests WHERE id=$1',[requestId]);
     expect((await pg.query('SELECT count(*)::int AS n FROM business_launch_attachments')).rows[0].n).toBe(0);
-    expect(cleanup.enqueueStorageDeletion).toHaveBeenCalledTimes(1);
+    expect(cleanup.enqueueStorageDeletion).toHaveBeenCalledTimes(2);
+    expect((await pg.query('SELECT reason FROM storage_deletion_queue WHERE storage_key=$1',[key])).rows[0].reason).toBe('business_launch_attachment_deleted');
   }finally{await pg.close();}
 },30000);

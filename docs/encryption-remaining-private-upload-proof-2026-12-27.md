@@ -214,3 +214,57 @@ plaintext storage/deletion behavior remain untouched.
 Both focused source-proof suites, including the optional PGlite actual
 canonical DDL fixtures, passed 35/35 tests. No real files, object store, identity
 provider, customer record, credentials or production operations were used.
+
+## Business Launch source-lifecycle candidate (2026-12-30, isolated proof)
+
+This is a **source-only prerequisite**, not ciphertext, a production census,
+a provider read/write, or a release authorization. No migration, auth role,
+encrypted registry status, or source-off private encryption flags change.
+
+The existing mounted controller now generates an exact canonical private key
+(in the existing practice-world scope if applicable), registers an insert-only
+24-hour durable cleanup reservation before acquiring its writer connection,
+locks that same queue row, rechecks the current request audience and visibility
+under a parent share lock, then performs the bounded explicit-key write and
+inserts the attachment in the same writer transaction. There is a per-process
+two-upload admission cap, 30-second provider abort signal, 5-second lock
+timeout and 45-second idle-in-transaction ceiling. A failed or uncertain put
+or commit refreshes only the exact already-durable reservation after the
+transaction; it never deletes a possibly committed object. The normal cleanup
+worker recognizes this exact source namespace, takes the same queue lock,
+and protects live references before deletion. The source-key shape is not
+a general public/storage URL classifier.
+
+Explicit removal now locks the current parent and attachment, rechecks the
+existing uploader/admin rule, and atomically tombstones and queues the original
+key using the same transaction client. A failed queue insert rolls the
+tombstone back. No client/API shape change or ciphertext fallback is implied;
+unexpected stored source keys are denied for removal rather than deleting
+unverified bytes.
+
+Synthetic acceptance, no credentials or network provider:
+- `server/scripts/business-launch-upload-lifecycle.test.cjs` with explicit
+  local PGlite module and no DATABASE_URL invokes the real controller,
+  reservation and cleanup service; provider bytes/delete are stubs. It proves
+  reservation before put; exact audience; active reference keeper; rollback
+  on queue failure; repeat delete; committed SQL after lost acknowledgement;
+  assignment revocation between initial read and put; key shape.
+- `server/scripts/test-business-launch-upload-locks.sh` uses a temporary
+  native PostgreSQL cluster (socket-only) with exact current migration files;
+  the queue lock and parent share lock deny the concurrent worker and
+  reassignment (55P03), both proceed after commit.
+- Existing focused Jest source-proof assertions were updated to reflect the
+  new actual transaction and queue semantics. Hosted CI must run them; the
+  local dependency-backed Jest launcher stalled before its tests ran.
+
+**Do not activate or roll back blindly.** Older cleanup code does not consult
+Business Launch active references and could delete a new due reservation;
+the release must retire or positively fence old cleanup workers before due
+time and keep the fence through any rollback to old code. The explicit delete
+path does not solve parent ON DELETE CASCADE after a previously kept queue
+reservation has been removed; that remains a separate durable retention
+decision (including legal holds). Existing 900-second bearer downloads also
+remain unchanged; an authenticated content gateway, encrypted shadow/keyring
+stage, legacy actual byte census/readback, exact scope/custody and provider
+retention review remain prerequisites. No claim of private object encryption
+or complete lifecycle is made by this source batch.
