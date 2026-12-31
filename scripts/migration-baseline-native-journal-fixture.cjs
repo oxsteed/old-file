@@ -114,22 +114,10 @@ async function main(){
  assert(denialAgain.status!==0&&/permission denied|42501/i.test(denialAgain.stderr||''),'App has raw journal write');
  const appEnv={...process.env,NODE_ENV:'test',OXSTEED_RUNTIME_ROLE:'web',OXSTEED_MIGRATION_STRATEGY:'fresh-baseline',OXSTEED_BASELINE_NATIVE_RECEIPT:path.join(out,'full-candidate-evidence.json'),DATABASE_URL:`postgresql://baseline_runtime_app:${appPassword}@127.0.0.1:5432/${db}?sslmode=disable`};
  for(const k of ['PGPASSWORD','OXSTEED_BASELINE_PROVISIONER_ROLE','MIGRATION_DATABASE_URL'])delete appEnv[k];
- const freshProcess=cp.spawnSync(process.execPath,[path.join(server,'scripts/prepare-runtime-schema.cjs')],{cwd:server,env:appEnv,encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
- assert.equal(freshProcess.status,0,'Restricted actual schema prep refused');
- const freshLine=(freshProcess.stdout||'').split('\n').find(l=>l.includes('"migrationStrategy":"fresh-baseline"'));
- assert(freshLine,'Fresh startup admission result missing');
- const freshReport=JSON.parse(freshLine);
- assert.equal(freshReport.activeBaselineUnits,27);assert.equal(freshReport.logicalHistoricalSatisfied,1640);assert.equal(freshReport.genuineHistoricalApplied,0);assert.equal(freshReport.genuineTailApplied,0);assert.equal(freshReport.productionActivationAuthorized,false);
- const freshDenied=cp.spawnSync(process.execPath,[path.join(server,'scripts/prepare-runtime-schema.cjs')],{cwd:server,env:{...appEnv,OXSTEED_RUNTIME_ROLE:'combined'},encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
- assert(freshDenied.status!==0,'Combined fresh runtime startup must remain refused');
- assert.equal(JSON.stringify(readJournal()),durableBefore,'Fresh read-only admission mutated journal');
-
- // Actual future-tail proof: one source-only synthetic additive unit,
- // after verified baseline journal, genuine _migrations entry only.
- const tailDir=fs.mkdtempSync(path.join(root,'future-tail-'));
- const tailFilename='20261229125400_synthetic_tail.sql';
- fs.writeFileSync(path.join(tailDir,tailFilename),'CREATE TABLE public.baseline_synthetic_tail_fixture(id integer PRIMARY KEY);\n',{mode:0o600});
- const layout=require('../server/services/migrationRuntimeLayout').loadLayout({legacyDir:path.join(repo,'server/migrations'),tailDir,manifestFile:path.join(repo,'docs/migration-consolidation/historical-migration-inventory-1640.json')});
+ const startup=env=>cp.spawnSync(process.execPath,[path.join(server,'scripts/prepare-runtime-schema.cjs')],{cwd:server,env,encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
+ const layoutApi=require('../server/services/migrationRuntimeLayout');
+ const manifestFile=path.join(repo,'docs/migration-consolidation/historical-migration-inventory-1640.json');
+ const currentLayout=layoutApi.loadLayout({legacyDir:path.join(repo,'server/migrations'),manifestFile});
  const tailAdapter={
   execute:async sql=>Number(exec(sql)),
   readSnapshot:async()=>{
@@ -139,21 +127,64 @@ async function main(){
   }
  };
  const tailRunner=require('./migration-baseline-synthetic-tail.cjs').__testOnly;
- console.log('Native proof: genuine future-tail marker and no-op replay');
- const tail=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
- assert.equal(tail.newTailUnitsApplied,1);assert.equal(tail.genuineTailApplied,1);assert.equal(tail.activeFreshUnits,28);assert.equal(tail.genuineHistoricalMarkers,0);
- const replay=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
- assert.equal(replay.newTailUnitsApplied,0);assert.equal(replay.genuineTailApplied,1);
- assert.equal(exec("SELECT pg_catalog.to_regclass('public.baseline_synthetic_tail_fixture') IS NOT NULL;"),'t');
- const projectionRead=asRole('baseline_runtime_app',appPassword,`BEGIN READ ONLY; SELECT ${J}.runtime_readiness(); COMMIT;`);
- assert.equal(projectionRead.status,0);
- const tailFresh=require('../server/services/migrationFreshReadiness').assessFreshRuntimeEvidence({layout,unitManifest:verified.manifest,evidence:JSON.parse(projectionRead.stdout.trim()),receiptBytes:fs.readFileSync(path.join(out,'full-candidate-evidence.json'))});
- assert.equal(tailFresh.activeBaselineUnits,27);assert.equal(tailFresh.genuineHistoricalApplied,0);assert.equal(tailFresh.genuineTailApplied,1);assert.equal(tailFresh.expected,28);
- const trows=(await tailAdapter.readSnapshot()).legacyRows;
- assert.deepEqual(trows,[{filename:tailFilename,status:'applied',checksum:layout.tail[0].sha256}]);
- fs.rmSync(tailDir,{recursive:true,force:true});
+ const readiness=require('../server/services/migrationFreshReadiness');
+ const receiptBytes=fs.readFileSync(path.join(out,'full-candidate-evidence.json'));
+ const readProjection=()=>{
+  const p=asRole('baseline_runtime_app',appPassword,`BEGIN READ ONLY; SELECT ${J}.runtime_readiness(); COMMIT;`);
+  assert.equal(p.status,0,'Restricted projection refused');return JSON.parse(p.stdout.trim());
+ };
+ // Prove the actual CLI and classifier refuse an incomplete current tail,
+ // not merely a missing connection or malformed environment.
+ if(currentLayout.tail.length){
+  assert.throws(()=>readiness.assessFreshRuntimeEvidence({layout:currentLayout,unitManifest:verified.manifest,evidence:readProjection(),receiptBytes}),{code:'BASELINE_LOGICAL_SCHEMA_NOT_READY'});
+  const premature=startup(appEnv);
+  assert(premature.status!==0&&!premature.error,'Incomplete genuine tail admitted');
+  assert.equal(JSON.stringify(readJournal()),durableBefore,'Incomplete-tail admission changed the journal');
+ }
+ console.log('Native proof: exact current genuine tail applied before restricted admission');
+ const current=await tailRunner.runSyntheticTail({layout:currentLayout,unitManifest:verified.manifest,adapter:tailAdapter});
+ const currentCount=currentLayout.tail.length;
+ assert.equal(current.newTailUnitsApplied,currentCount);assert.equal(current.genuineTailApplied,currentCount);
+ assert.equal(current.activeFreshUnits,27+currentCount);assert.equal(current.genuineHistoricalMarkers,0);
+ const currentReplay=await tailRunner.runSyntheticTail({layout:currentLayout,unitManifest:verified.manifest,adapter:tailAdapter});
+ assert.equal(currentReplay.newTailUnitsApplied,0);assert.equal(currentReplay.genuineTailApplied,currentCount);
+ const expectedCurrent=currentLayout.tail.map(u=>({filename:u.filename,status:'applied',checksum:u.sha256}));
+ assert.deepEqual((await tailAdapter.readSnapshot()).legacyRows,expectedCurrent);
+ const afterCurrent=JSON.stringify(readJournal());
+ const freshProcess=startup(appEnv);
+ assert.equal(freshProcess.status,0,'Restricted actual schema prep refused');
+ const freshLine=(freshProcess.stdout||'').split('\n').find(l=>l.includes('"migrationStrategy":"fresh-baseline"'));
+ assert(freshLine,'Fresh startup admission result missing');
+ const freshReport=JSON.parse(freshLine);
+ assert.equal(freshReport.activeBaselineUnits,27);assert.equal(freshReport.logicalHistoricalSatisfied,1640);assert.equal(freshReport.genuineHistoricalApplied,0);assert.equal(freshReport.genuineTailApplied,currentCount);assert.equal(freshReport.expected,27+currentCount);assert.equal(freshReport.productionActivationAuthorized,false);
+ const freshDenied=startup({...appEnv,OXSTEED_RUNTIME_ROLE:'combined'});
+ assert(freshDenied.status!==0&&!freshDenied.error,'Combined fresh runtime startup must remain refused');
+ assert.equal(JSON.stringify(readJournal()),afterCurrent,'Fresh read-only admission mutated journal');
+
+ // Prove one genuinely new future unit on an exact split layout. Copy
+ // verified original bytes to a disposable archive; never edit repository.
+ const splitRoot=fs.mkdtempSync(path.join(root,'future-tail-'));
+ const legacyDir=path.join(splitRoot,'archive'),tailDir=path.join(splitRoot,'tail');
+ fs.mkdirSync(legacyDir,{mode:0o700});fs.mkdirSync(tailDir,{mode:0o700});
+ const tailFilename='20991231235959_synthetic_tail.sql';
+ try{
+  for(const u of currentLayout.history)fs.writeFileSync(path.join(legacyDir,u.filename),currentLayout.readSql(u.filename),{mode:0o600});
+  for(const u of currentLayout.tail)fs.writeFileSync(path.join(tailDir,u.filename),currentLayout.readSql(u.filename),{mode:0o600});
+  fs.writeFileSync(path.join(tailDir,tailFilename),'CREATE TABLE public.baseline_synthetic_tail_fixture(id integer PRIMARY KEY);\n',{mode:0o600,flag:'wx'});
+  const layout=layoutApi.loadLayout({legacyDir,tailDir,manifestFile});
+  assert.equal(layout.tail.length,currentCount+1);assert.equal(layout.tail.at(-1).filename,tailFilename);
+  console.log('Native proof: genuine future-tail marker and no-op replay');
+  const tail=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
+  assert.equal(tail.newTailUnitsApplied,1);assert.equal(tail.genuineTailApplied,currentCount+1);assert.equal(tail.activeFreshUnits,28+currentCount);assert.equal(tail.genuineHistoricalMarkers,0);
+  const replay=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
+  assert.equal(replay.newTailUnitsApplied,0);assert.equal(replay.genuineTailApplied,currentCount+1);
+  assert.equal(exec("SELECT pg_catalog.to_regclass('public.baseline_synthetic_tail_fixture') IS NOT NULL;"),'t');
+  const tailFresh=readiness.assessFreshRuntimeEvidence({layout,unitManifest:verified.manifest,evidence:readProjection(),receiptBytes});
+  assert.equal(tailFresh.activeBaselineUnits,27);assert.equal(tailFresh.genuineHistoricalApplied,0);assert.equal(tailFresh.genuineTailApplied,currentCount+1);assert.equal(tailFresh.expected,28+currentCount);
+  assert.deepEqual((await tailAdapter.readSnapshot()).legacyRows,[...expectedCurrent,{filename:tailFilename,status:'applied',checksum:layout.tail.at(-1).sha256}]);
+ }finally{fs.rmSync(splitRoot,{recursive:true,force:true});}
  const authProof=require('./migration-baseline-reserved-auth-proof.cjs').proveReservedAuth({root,repo,owner,password:process.env.PGPASSWORD,db});
- const report={...receipt,...authProof,...acl,applicationProvisionerEntrypointVerified:true,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFreshReadOnlySchemaAdmissionVerified:true,actualFreshCombinedStartupRefused:true,actualFreshTailLogicalReadinessVerified:true,actualFullApplicationBootVerified:false,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualTailUnitCount:tail.genuineTailApplied,activeFreshUnitsWithSyntheticTail:tail.activeFreshUnits,actualRuntimeActivationAuthorized:false};
+ const report={...receipt,...authProof,...acl,applicationProvisionerEntrypointVerified:true,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFreshReadOnlySchemaAdmissionVerified:true,actualFreshCombinedStartupRefused:true,actualFreshTailLogicalReadinessVerified:true,actualFullApplicationBootVerified:false,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualCurrentTailUnitCount:currentCount,actualIncompleteCurrentTailRefused:currentCount>0,actualTailUnitCount:currentCount+1,activeFreshUnitsWithSyntheticTail:28+currentCount,actualRuntimeActivationAuthorized:false};
  fs.writeFileSync(path.join(out,'native-journal-evidence.json'),JSON.stringify(report)+'\n',{flag:'wx',mode:0o600});console.log(JSON.stringify(report));
 }
 module.exports={main};
