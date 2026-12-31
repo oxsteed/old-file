@@ -352,8 +352,11 @@ test('strict self-profile current policy and concurrent role revocation cannot a
   for(const update of ["is_restricted=TRUE","is_suspended=TRUE,suspended_until=NULL","pseudonymized_at=NOW()","deletion_finalized_at=NOW()"]){
     await real.query("UPDATE users SET is_restricted=FALSE,is_suspended=FALSE,suspended_until=NULL,pseudonymized_at=NULL,deletion_finalized_at=NULL WHERE id=$1",[ids.admin]);
     await real.query('UPDATE users SET '+update+' WHERE id=$1',[ids.admin]);
-    assert.equal((await strictProfileRequest('get')).status,403);
-    assert.equal((await strictProfileRequest('put',ids.admin,{first_name:'Not authorized'})).status,403);
+    // The stricter actor boundary now refuses before the profile handler;
+    // retain proof of denial, no stale identity, and no write.
+    assert.equal((await strictProfileRequest('get')).status,401);lastIdentity(false);
+    assert.equal((await strictProfileRequest('put',ids.admin,{first_name:'Not authorized'})).status,401);lastIdentity(false);
+    assert.equal((await rowFor()).first_name,'admin');
   }
   await real.query("UPDATE users SET is_restricted=FALSE,is_suspended=TRUE,suspended_until=NOW()-INTERVAL '1 hour',pseudonymized_at=NULL,deletion_finalized_at=NULL WHERE id=$1",[ids.admin]);
   assert.equal((await strictProfileRequest('get')).status,200);
@@ -444,4 +447,28 @@ test('actual selected source readers together: canonical actor/profile and Didit
   assert.equal(queue.status,200);assert.equal(queue.headers['cache-control'],'private, no-store');assert.equal(queue.body.verifications[0].email,'customer@fixture.test');
   const old=await request(legacyActorApp).get('/api/admin/didit-stalled').set('Authorization',header);
   assert.equal(old.status,200);assert.equal(old.body.verifications[0].email,'legacy-customer@fixture.test');
+});
+
+test('strict current actor eligibility refuses retained restriction after promotion, live suspension and erasure for either admin role; rollback stays legacy',async()=>{
+  for(const [role,endpoint] of [['admin',profilePath],['super_admin',statsPath]]){
+    const id=ids.customer;
+    await real.query("UPDATE users SET role='customer',is_active=TRUE,totp_enabled=TRUE,is_restricted=TRUE,is_suspended=FALSE,suspended_until=NULL,pseudonymized_at=NULL,deletion_finalized_at=NULL WHERE id=$1",[id]);
+    // Match the actual promotion's role-only update; retained restriction
+    // must not turn into privileged actor eligibility after the role change.
+    await real.query("UPDATE users SET role=$2 WHERE id=$1 AND role='customer'",[id,role]);
+    const credential='Bearer '+token(id);
+    const get=app=>request(app).get(endpoint).set('Authorization',credential);
+    const expected=role==='admin'?401:403;
+    const restricted=await get(strictActorApp);assert.equal(restricted.status,expected);lastIdentity(false);
+    assert.equal((await get(legacyActorApp)).status,200);
+    await real.query("UPDATE users SET is_restricted=FALSE WHERE id=$1",[id]);assert.equal((await get(strictActorApp)).status,200);lastIdentity(true);
+    for(const clause of ["is_suspended=TRUE,suspended_until=NULL","is_suspended=TRUE,suspended_until=NOW()+INTERVAL '1 hour'","pseudonymized_at=NOW()","deletion_finalized_at=NOW()"]){
+      await real.query("UPDATE users SET is_suspended=FALSE,suspended_until=NULL,pseudonymized_at=NULL,deletion_finalized_at=NULL WHERE id=$1",[id]);
+      await real.query("UPDATE users SET "+clause+" WHERE id=$1",[id]);
+      assert.equal((await get(strictActorApp)).status,expected);lastIdentity(false);
+      assert.equal((await get(legacyActorApp)).status,200);
+    }
+    await real.query("UPDATE users SET is_suspended=TRUE,suspended_until=NOW()-INTERVAL '1 hour',pseudonymized_at=NULL,deletion_finalized_at=NULL WHERE id=$1",[id]);
+    assert.equal((await get(strictActorApp)).status,200);lastIdentity(true);
+  }
 });

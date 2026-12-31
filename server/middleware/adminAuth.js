@@ -38,6 +38,15 @@ function rejectStrictAdminCredential(decoded, res) {
   return false;
 }
 
+// A restricted ordinary user may later be promoted by the existing
+// account-request service. Active/TOTP alone must not turn that retained
+// restriction (or erasure state) into platform-admin authority. Align the
+// scoped actor read with self-profile/Didit current eligibility. Legacy
+// OFF behavior and existing timed-suspension semantics remain unchanged.
+const STRICT_ADMIN_ACTOR_ELIGIBILITY = ` AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL
+       AND is_restricted IS NOT TRUE
+       AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until <= NOW()))`;
+
 function strictSubjectMatches(rows, decoded) {
   return !contactRead.encrypted || (rows.length === 1 && rows[0].id === decoded.id && rows[0].is_active === true);
 }
@@ -154,7 +163,7 @@ exports.requireAdmin = async (req, res, next) => {
 
     const { rows } = await db.query(
       `SELECT id, role, is_active, first_name, last_name, ${contactRead.project(['email'])}, COALESCE(totp_enabled, FALSE) AS totp_enabled
-       FROM users WHERE id = $1 AND deleted_at IS NULL`,
+       FROM users WHERE id = $1 AND deleted_at IS NULL${contactRead.encrypted ? STRICT_ADMIN_ACTOR_ELIGIBILITY : ''}`,
       [decoded.id]
     );
 
@@ -210,7 +219,7 @@ exports.requireSuperAdmin = async (req, res, next) => {
 
     const { rows } = await db.query(
       `SELECT id, role, is_active, first_name, last_name, ${contactRead.project(['email'])}, COALESCE(totp_enabled, FALSE) AS totp_enabled
-       FROM users WHERE id = $1 AND deleted_at IS NULL`,
+       FROM users WHERE id = $1 AND deleted_at IS NULL${contactRead.encrypted ? STRICT_ADMIN_ACTOR_ELIGIBILITY : ''}`,
       [decoded.id]
     );
 
