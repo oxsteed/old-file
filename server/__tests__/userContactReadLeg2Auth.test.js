@@ -14,7 +14,7 @@ const { errorHandler } = require('../middleware/errorHandler');
 
 const email = 'contact@example.test';
 const phone = '+15550100';
-const makeRow = () => { const { email: _e, phone: _p, ...row } = userContactColumns(generateUserId(), { email, phone }); return { ...row, phone_verified: true, phone_number: phone, preferred_language: 'en', role: 'customer', is_active: true }; };
+const makeRow = () => { const { email: _e, phone: _p, ...row } = userContactColumns(generateUserId(), { email, phone }); return { ...row, phone_verified: true, email_verified: true, phone_number: phone, preferred_language: 'en', role: 'customer', is_active: true }; };
 function app() { const a = express(); a.use(express.json()); a.use('/api/auth', authRoutes); a.use(errorHandler); return a; }
 const post = (path, body) => request(app()).post(`/api/auth/${path}`).send(body);
 function assertLookup(row, sql, params, { alias = '' } = {}) {
@@ -35,6 +35,15 @@ test('OTP delivers only to actual current encrypted contact, never caller phone;
   expect(mockQuery.mock.calls[0][0]).toContain('phone_encrypted');
   expect(sendOTPSMS).toHaveBeenCalledWith(phone, expect.stringMatching(/^\d{6}$/));
   expect(sendOTPEmail).not.toHaveBeenCalled();
+});
+
+test('SMS cannot verify an unverified email in strict mode', async () => {
+  const row = { ...makeRow(), email_verified: false };
+  mockQuery.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rows: [{ id: row.id }] });
+  const result = await post('request-otp', { email, channel: 'sms' });
+  expect(result.status).toBe(200);
+  expect(sendOTPSMS).not.toHaveBeenCalled();
+  expect(sendOTPEmail).toHaveBeenCalledWith(email, expect.stringMatching(/^\d{6}$/), 'en');
 });
 
 test('verified number differs from canonical phone: actual account email used, no SMS', async () => {
