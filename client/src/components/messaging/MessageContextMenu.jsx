@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Ban, Copy, Flag, History, Pencil, Reply, Star, Trash2 } from 'lucide-react';
@@ -62,36 +62,7 @@ export default function MessageContextMenu({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, touchOpened]);
 
-  const openingMenuClickBlocked = useRef(false);
-  const [touchActionsReady, setTouchActionsReady] = useState(!touchOpened);
-  useEffect(() => {
-    if (!touchOpened) {
-      openingMenuClickBlocked.current = false;
-      setTouchActionsReady(true);
-      return undefined;
-    }
-    openingMenuClickBlocked.current = true;
-    setTouchActionsReady(false);
-    const onClick = (event) => {
-      if (!openingMenuClickBlocked.current || !menuRef.current?.contains(event.target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      openingMenuClickBlocked.current = false;
-      setTouchActionsReady(true);
-    };
-    document.addEventListener('click', onClick, true);
-    const fallback = window.setTimeout(() => {
-      openingMenuClickBlocked.current = false;
-      setTouchActionsReady(true);
-    }, 450);
-    return () => {
-      document.removeEventListener('click', onClick, true);
-      window.clearTimeout(fallback);
-    };
-  }, [touchOpened, anchor.x, anchor.y]);
-
   const run = (fn) => () => {
-    if (touchOpened && openingMenuClickBlocked.current) return;
     fn();
     onClose();
   };
@@ -202,10 +173,7 @@ export default function MessageContextMenu({
     <>
       <div
         className="messages-context-menu-backdrop"
-        onPointerDown={() => {
-          if (touchOpened && openingMenuClickBlocked.current) return;
-          onClose();
-        }}
+        onPointerDown={onClose}
         onContextMenu={(event) => {
           event.preventDefault();
           onClose();
