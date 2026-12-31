@@ -17,7 +17,7 @@ function appDirect(){
   put(url,...handlers){routes.set('PUT '+url,handlers);},
   async invoke(method,url,headers,query,body){
    const handlers=routes.get(method+' '+url);const req={headers,query,body};
-   const result={status:200,body:null};const res={status(n){result.status=n;return this;},json(v){result.body=JSON.parse(JSON.stringify(v));return this;}};
+   const result={status:200,body:null,headers:{}};const res={status(n){result.status=n;return this;},json(v){result.body=JSON.parse(JSON.stringify(v));return this;},set(k,v){result.headers[k.toLowerCase()]=v;return this;}};
    for(const handler of handlers){let permitted=false;await handler(req,res,()=>{permitted=true;});if(!permitted)break;}
    return result;
   }
@@ -31,7 +31,7 @@ function request(app){
  return {get:url=>make('GET',url),put:url=>make('PUT',url)};
 }
 const {userContactColumns}=require('../security/contactFields'),{generateExplicitKeyring}=require('../utils/encryptionKeyring');
-const {createUserContactReader,userContactRead,adminAuthContactRead,adminProfileContactRead}=require('../security/userContactRead');
+const {createUserContactReader,userContactRead,adminAuthContactRead,adminProfileContactRead,adminDiditStalledContactRead}=require('../security/userContactRead');
 const {NORMALIZERS}=require('../utils/blindIndex');
 const {withTransaction}=require('../utils/transaction');
 const {runUserContactSourceWrite,finishUserContactSuccessorWrite}=require('../security/userContactSuccessor');
@@ -39,7 +39,7 @@ const accessSource=fs.readFileSync(path.join(__dirname,'../utils/accessToken.js'
 const isAccessTokenPayload=directFixture
  ? vm.runInNewContext(accessSource.slice(accessSource.indexOf('const ACCESS_TOKEN_TYPE'),accessSource.indexOf('class AccessTokenTypeError'))+'\nisAccessTokenPayload;')
  : require('../utils/accessToken').isAccessTokenPayload;
-assert.equal(userContactRead.encrypted,false);assert.equal(adminAuthContactRead.encrypted,false);assert.equal(adminProfileContactRead.encrypted,false);
+assert.equal(userContactRead.encrypted,false);assert.equal(adminAuthContactRead.encrypted,false);assert.equal(adminProfileContactRead.encrypted,false);assert.equal(adminDiditStalledContactRead.encrypted,false);
 const env={ENCRYPTION_KEY:'11'.repeat(32),OXSTEED_KEK:'22'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'33'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.ENCRYPTION_KEY,version:'auditfixture'}));
 const strict=createUserContactReader({encrypted:true,env}),legacy=createUserContactReader({encrypted:false,env});
@@ -55,20 +55,21 @@ function verifyToken(t){
  if(!directFixture)return jwt.verify(t,secret,{algorithms:['HS256']});
  const parts=t.split('.');assert.equal(parts.length,2);assert.equal(parts[1],digest(parts[0]));return JSON.parse(Buffer.from(parts[0],'base64url').toString());
 }
-let root,data,socket,port,bin,real,started=false,legacyActorApp,strictActorApp,strictProfileApp,profileOnlyApp,revoked=false,revocationOutage=false,practice=false,forcedRows=null,identitySnapshots=[],lockStarted=null,forcedProfileRows=null,wrongReturnedGeneration=false;
+let root,data,socket,port,bin,real,started=false,legacyActorApp,strictActorApp,strictProfileApp,profileOnlyApp,diditOnlyApp,strictDiditApp,revoked=false,revocationOutage=false,practice=false,forcedRows=null,identitySnapshots=[],lockStarted=null,forcedProfileRows=null,wrongReturnedGeneration=false,revokeDiditGrantAfterList=null;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 function load(relative,dependencies){const exports={},module={exports};const source=fs.readFileSync(path.join(__dirname,relative),'utf8');vm.runInNewContext(source,{exports,module,require(name){assert(Object.hasOwn(dependencies,name),'unexpected module dependency: '+name);return dependencies[name];},Buffer,Date,Promise,decodeURIComponent},{filename:relative});return module.exports;}
 async function recordedQuery(target,q,args){
  queries.push([q,args]);
  if(lockStarted&&q.includes('FOR UPDATE')&&q.includes('contact_credential_generation'))lockStarted();
  const result=await target.query(q,args);
+ if(revokeDiditGrantAfterList&&q.includes("FROM users u")&&q.includes("ORDER BY started.started_at")){ await real.query("UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1",[revokeDiditGrantAfterList]); revokeDiditGrantAfterList=null; }
  if(forcedRows&&q.includes('COALESCE(totp_enabled, FALSE) AS totp_enabled'))return {rows:forcedRows};
  if(forcedProfileRows&&q.includes('contact_credential_generation')&&!q.includes('COALESCE(totp_enabled, FALSE) AS totp_enabled')&&q.includes('FOR UPDATE'))return {rows:forcedProfileRows};
  if(wrongReturnedGeneration&&q.includes('UPDATE users SET')&&q.includes('RETURNING')&&q.includes('contact_credential_generation'))return {rows:result.rows.map(row=>({...row,contact_credential_generation:'0'}))};
  return result;
 }
 const db={query:(q,args)=>recordedQuery(real,q,args),async connect(){const client=await real.connect();return {query:(q,args)=>recordedQuery(client,q,args),release:()=>client.release()};}};
-function app(actorReader=legacy,profileReader=legacy){
+function app(actorReader=legacy,profileReader=legacy,diditReader=legacy){
  const auth=load('../middleware/adminAuth.js',{'../security/userContactRead':{adminAuthContactRead:actorReader},'../services/authService':{verifyToken},crypto,'../db':db,'../utils/logger':logger,'../services/tokenRevocationService':{isRevoked:async()=>{if(revocationOutage)throw Object.assign(Error('fixture outage'),{code:'token_revocation_unavailable'});return revoked;}},'../utils/accessToken':{isAccessTokenPayload},'../practice/runtime':{isPracticeMode:()=>require('../practice/runtime').isPracticeMode({OXSTEED_APP_MODE:practice?'practice':'standard'})}});
  const ctrl=load('../controllers/adminSearchController.js',{'../security/primaryMessageContentEncryption':{},'../security/userContactRead':{userContactRead:legacy},'../db':db,'../utils/encryption':{},'../utils/logger':logger,'../middleware/adminAuth':auth});
  const routes=fs.readFileSync(path.join(__dirname,'../routes/admin.js'),'utf8');
@@ -101,6 +102,10 @@ function app(actorReader=legacy,profileReader=legacy){
  const invokeProfile=fn=>(req,res)=>fn(req,res,err=>res.status(err.status||500).json({code:err.code}));
  a.get('/api/admin/settings/me',guard(auth.requireAdmin),invokeProfile(profile.getMyProfile));
  a.put('/api/admin/settings/me',guard(auth.requireAdmin),reject.rejectImpersonated,invokeProfile(profile.updateMyProfile));
+ const didit=load('../services/adminDiditStalledService.js',{'../security/userContactRead':{adminDiditStalledContactRead:diditReader},'../db':db});
+ const diditCtrl=load('../controllers/adminDiditStalledController.js',{'../security/userContactRead':{adminDiditStalledContactRead:diditReader,adminAuthContactRead:actorReader},'../middleware/adminAuth':auth,'../db':db,'../services/adminDiditStalledService':didit});
+ assert.match(routes,/router.get\('\/didit-stalled', requireAdmin, requirePermission\('verify_users'\),/);
+ a.get('/api/admin/didit-stalled',guard(auth.requireAdmin),auth.requirePermission('verify_users'),(req,res)=>diditCtrl.listStalled(req,res,err=>res.status(503).json({code:err.code})));
  return a;
 }
 before(async()=>{
@@ -116,16 +121,21 @@ before(async()=>{
   pseudonymized_at timestamptz,deletion_finalized_at timestamptz,email_verified bool DEFAULT true,
   phone_number text,phone_e164 text,phone_verified bool DEFAULT false,phone_verified_at timestamptz,
   otp_code text,otp_expires_at timestamptz,reset_token text,reset_token_expires timestamptz,
-  otp_attempts integer DEFAULT 0,otp_locked_until timestamptz,otp_last_sent_at timestamptz)`);
+  otp_attempts integer DEFAULT 0,otp_locked_until timestamptz,otp_last_sent_at timestamptz, didit_status text, didit_session_id text, didit_enforcement_required bool DEFAULT false)`);
  await real.query(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
  await real.query(fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8'));
  const ddl=fs.readFileSync(path.join(__dirname,'../migrations/049_admin_search_and_permissions.sql'),'utf8');await real.query(ddl.slice(ddl.indexOf('CREATE TABLE IF NOT EXISTS admin_search_log'),ddl.indexOf('-- ── 2.')));
+ await real.query(`CREATE TABLE didit_session_mints(user_id uuid,session_id text,minted_at timestamptz);
+ CREATE TABLE identity_verifications(didit_session_id text,created_at timestamptz);
+ CREATE TABLE admin_permission_grants(id uuid PRIMARY KEY,grantee_id uuid,permissions jsonb,expires_at timestamptz,revoked_at timestamptz,region_id uuid);
+ CREATE TABLE delegation_grants(id uuid PRIMARY KEY,grantor_admin_id uuid,grantee_admin_id uuid,scopes text[],status text,expires_at timestamptz)`);
+ diditOnlyApp=app(legacy,legacy,strict);strictDiditApp=app(strict,legacy,strict);
  legacyActorApp=app(legacy);strictActorApp=app(strict);strictProfileApp=app(strict,strict);profileOnlyApp=app(legacy,strict);
 });
 after(async()=>{if(real)await real.end();if(started)run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);if(root)fs.rmSync(root,{recursive:true,force:true});});
 beforeEach(async()=>{
- revoked=false;revocationOutage=false;practice=false;forcedRows=null;identitySnapshots=[];queries.length=0;lockStarted=null;forcedProfileRows=null;wrongReturnedGeneration=false;
- await real.query('TRUNCATE admin_search_log, users');
+ revoked=false;revocationOutage=false;practice=false;forcedRows=null;identitySnapshots=[];queries.length=0;lockStarted=null;forcedProfileRows=null;wrongReturnedGeneration=false;revokeDiditGrantAfterList=null;
+ await real.query('TRUNCATE admin_search_log, users, didit_session_mints, identity_verifications, admin_permission_grants, delegation_grants');
  for(const [label,id] of Object.entries(ids)){
   const verified=label==='admin';
   const c=userContactColumns(id,{email:label+'@fixture.test',phone:verified?'+15550101111':null},env);
@@ -386,4 +396,32 @@ test('literal OFF null blank and whitespace profile phone never clear or open a 
     assert.equal(updated.phone_blind_index,before.phone_blind_index);
     assert.equal(updated.contact_credential_generation,before.contact_credential_generation);
   }
+});
+
+test('scoped stalled Didit queue needs current strict actor and global grant and discloses canonical email only',async()=>{
+ const started=await real.query("UPDATE users SET didit_status='pending',didit_session_id='session-'||id::text,updated_at=NOW()-INTERVAL '80 hours' WHERE id IN ($1,$2,$3) RETURNING id",[ids.admin,ids.customer,ids.deleted]);
+ assert.equal(started.rowCount,3);
+ const get=(app,id=ids.admin)=>request(app).get('/api/admin/didit-stalled').set('Authorization','Bearer '+token(id));
+ assert.equal((await get(strictDiditApp)).status,403);
+ const grant=crypto.randomUUID();
+ await real.query(`INSERT INTO admin_permission_grants VALUES ($1,$2,'["verify_users"]'::jsonb,NOW()+INTERVAL '1 day',NULL,$3)`,[grant,ids.admin,crypto.randomUUID()]);
+ assert.equal((await get(strictDiditApp)).status,403);
+ await real.query("UPDATE admin_permission_grants SET region_id=NULL WHERE id=$1",[grant]);
+ assert.equal((await get(diditOnlyApp)).status,403);
+ const success=await get(strictDiditApp);assert.equal(success.status,200);assert.equal(success.headers['cache-control'],'private, no-store');
+ assert.equal(success.body.total,2);assert.deepEqual(success.body.verifications.map(r=>r.user_id),[ids.admin,ids.customer].sort());
+ const data=success.body.verifications;assert.deepEqual(data.map(r=>r.email).sort(),['admin@fixture.test','customer@fixture.test']);
+ assert(data.every(r=>r.match_summary===null&&!Object.hasOwn(r,'didit_session_id')&&!Object.hasOwn(r,'email_encrypted')));
+ const legacyResult=await get(legacyActorApp);assert.equal(legacyResult.status,200);assert(legacyResult.body.verifications.every(r=>r.email.startsWith('legacy-')));
+ revokeDiditGrantAfterList=grant;const revokedDuringRead=await get(strictDiditApp);assert.equal(revokedDuringRead.status,403);assert(!Object.hasOwn(revokedDuringRead.body,"verifications"));
+ assert.equal((await get(strictDiditApp)).status,403);
+ await real.query("INSERT INTO delegation_grants VALUES ($1,$2,$3,ARRAY['verify_users'],'active',NOW()+INTERVAL '1 day')",[crypto.randomUUID(),ids.super,ids.admin]);
+ assert.equal((await get(strictDiditApp)).status,200);
+ await real.query("UPDATE users SET role='customer' WHERE id=$1",[ids.super]);assert.equal((await get(strictDiditApp)).status,403);
+});
+test('strict Didit queue refuses corrupt target email instead of fallback and preserves legacy projection',async()=>{
+ await real.query("UPDATE users SET didit_status='pending',didit_session_id='current-session',updated_at=NOW()-INTERVAL '80 hours',email_blind_index='corrupt' WHERE id=$1",[ids.customer]);
+ const get=app=>request(app).get('/api/admin/didit-stalled').set('Authorization','Bearer '+token(ids.super));
+ const denied=await get(strictDiditApp);assert.equal(denied.status,503);assert.equal(denied.body.code,'user_contact_read_unavailable');
+ const prior=await get(legacyActorApp);assert.equal(prior.status,200);assert.equal(prior.body.verifications[0].email,'legacy-customer@fixture.test');
 });

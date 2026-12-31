@@ -44,6 +44,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/adminDiditStalledController.js": {
+    "status": "staged",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "controllers/adminFeaturedPlacementController.js": {
     "status": "staged",
     "contactHint": true,
