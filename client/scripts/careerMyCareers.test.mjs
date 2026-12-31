@@ -18,7 +18,7 @@ const API_NAMES = [
   'deleteProfileEntry', 'downloadResumePdf', 'getCareerAccessLog', 'getCareerEeo',
   'getCareerGrowth', 'getCareerPreferences', 'getCareerProfile', 'getCareerResumeUrl', 'downloadCareerResume',
   'getCareerTracker', 'getCareerWorkSummary', 'getJobsForYou', 'getMyCareerMessages', 'getMyInterviewProposals',
-  'getMyOnboarding', 'getMyReferrals', 'getScreenerDefaults', 'getStructuredProfile',
+  'getMyOnboarding', 'getMyReferrals', 'getPendingCareerOfferCount', 'getScreenerDefaults', 'getStructuredProfile',
   'getTeamCareerMessages', 'importParsedResume', 'listCareerAlerts', 'listCareerFollows',
   'listMessageTemplates', 'listMyBackgroundChecks', 'listMyCareerApplications',
   'listMyCareerInvitations', 'muteCareerBusiness', 'myInterviewIcsUrl',
@@ -49,13 +49,15 @@ const I18N_MOCK = `export const useTranslation = () => ({
 });
 export const initReactI18next = { type: '3rdParty', init: () => {} };`;
 
-const API_MOCK = API_NAMES.map((n) => `export const ${n} = () => Promise.resolve(null);`).join('\n');
+const API_MOCK = API_NAMES.map((n) => `export const ${n} = () => Promise.resolve(${n === 'getPendingCareerOfferCount' ? '0' : 'null'});`).join('\n');
 
 async function renderModule(entry, label) {
   const mocks = {
     'react-i18next': I18N_MOCK,
     '../components/PageShell': `export default ({ children }) => <main>{children}</main>;`,
     '../components/PageMeta': `export default () => null;`,
+    // Server rendering cannot subscribe to a mounted authenticated socket.
+    '../hooks/useLiveRefresh': `export default () => {};`,
     'react-hot-toast': `export default { success: () => {}, error: () => {} };`,
     // The page is behind ProtectedRoute, so a user always exists; the
     // banner needs it to decide whether to fetch the work summary.

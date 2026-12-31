@@ -19,8 +19,9 @@ const profile=actor=>({profile:{headline:'Fixture '+actor+' profile',desired_rol
 export default {
  async get(url,options){
  const actor=window.fixtureUser.id;window.requests.push({method:'GET',url,actor});
+ const count=window.empty||window.withdrawn?0:(window.offerCount??1);
  if(window.modes[url]==='fail')throw Error('fixture failure');if(window.modes[url]==='delay')await new Promise(r=>window.pending[url]=r);
- if(url==='/careers/me/applications/offer-count')return response({count:window.empty||window.withdrawn?0:1});
+ if(url==='/careers/me/applications/offer-count')return response({count});
  if(url==='/careers/me/applications')return response({applications:window.empty?[]:[app(actor)]});
  if(url==='/careers/me/invitations')return response({invitations:window.empty?[]:[{id:61,business_id:555,employer_name:'Fixture invitation',opening_title:'Fixture invited role',opening_id:13,status:window.declined?'declined':'sent',reason_code:'skills_match',expires_at:'2099-01-01'}]});
  if(url==='/careers/me/tracker')return response({saved:window.archived||window.empty?[]:[saved],archived:window.archived?[saved]:[],applied:window.empty?[]:[{id:71,unread_messages:1,open_proposals:0}]});
@@ -77,7 +78,18 @@ test('My Careers actual entry route: single current reads, tab controls, exact s
  const f=await fixture(),{page,origin}=f,goto=q=>page.goto(origin+'/careers/me'+q),toggle=id=>page.getByRole('tab',{name:new RegExp('careers.my.tabs.'+id)}).click(),writes=()=>page.evaluate(()=>window.requests.filter(r=>r.method!=='GET'));
  try{
   await goto('');await page.getByText('Fixture A job',{exact:true}).waitFor();
-  const initial=await page.evaluate(()=>window.requests);for(const url of ['applications','tracker','invitations','alerts','profile','jobs-for-you'])assert.equal(initial.filter(r=>r.url==='/careers/me/'+url).length,1);
+  const initial=await page.evaluate(()=>window.requests);for(const url of ['applications','applications/offer-count','tracker','invitations','alerts','profile','jobs-for-you'])assert.equal(initial.filter(r=>r.url==='/careers/me/'+url).length,1);
+  // The authoritative total is independent of the application page. A slow
+  // previous response must not overwrite a newer live refresh.
+  const badge=page.locator('#mc-panel-applications .ox-careers-badge');
+  await page.evaluate(()=>{window.offerCount=7;window.liveRefresh()});
+  await page.waitForFunction(()=>document.querySelector('#mc-panel-applications .ox-careers-badge')?.textContent==='7');
+  await page.evaluate(()=>{window.offerCount=8;window.modes['/careers/me/applications/offer-count']='delay';window.liveRefresh()});
+  await page.waitForFunction(()=>typeof window.pending['/careers/me/applications/offer-count']==='function');
+  await page.evaluate(()=>{window.offerCount=9;delete window.modes['/careers/me/applications/offer-count'];window.liveRefresh()});
+  await page.waitForFunction(()=>document.querySelector('#mc-panel-applications .ox-careers-badge')?.textContent==='9');
+  await page.evaluate(async()=>{window.pending['/careers/me/applications/offer-count']();await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame)});
+  assert.equal(await badge.textContent(),'9');
   await page.getByRole('tab').first().focus();await page.keyboard.press('ArrowRight');await page.waitForURL('**/*tab=saved');await page.locator('#mc-panel-saved[aria-selected=true]').waitFor();await page.locator('#mc-panel-saved').focus();await page.keyboard.press('ArrowLeft');await page.waitForURL('**/*tab=applications');
   await page.getByRole('button',{name:'careers.mk.messages.open (1)'}).click();await page.getByText('Fixture message',{exact:true}).waitFor();
   await page.getByRole('button',{name:'careers.mk.messages.loadEarlier'}).click();
