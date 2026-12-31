@@ -562,6 +562,7 @@ jobs:
             server/scripts/selective-dek-rotation-owner-adapter.test.cjs \
             server/scripts/selective-dek-rotation-journal.test.cjs \
             server/scripts/selective-dek-coolify-phase-coordinator.test.cjs \
+            server/scripts/selective-dek-coolify-bridge.test.cjs \
             server/scripts/selective-dek-coolify-private-host-transport.test.cjs \
             server/scripts/selective-dek-private-configuration-operator.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
@@ -648,6 +649,19 @@ jobs:
             node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
+          # Fresh socket-only and in-memory fixtures for the isolated private
+          # attachment, immutable audit, profile JSONB, and payout stages.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test \
+            server/scripts/business-launch-upload-lifecycle.test.cjs \
+            server/scripts/creditAuditJsonbRetirementBlocker.test.cjs \
+            server/scripts/customer360ProfileJsonbStage.test.cjs \
+            server/staging/support-conversation-attachment-encryption/contract.test.cjs \
+            server/staging/support-conversation-body-encryption/contract.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/driverPayoutDestination.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/customer360-profile-jsonb/native-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/business-launch-attachment-gateway-native-check.cjs
 
       - name: Native Station counter reconciliation evidence (source-only)
         run: |
