@@ -19,4 +19,5 @@
 // activation of a contact reader or the completed passkey flow. Direct
 // post-WebAuthn commit is a separate disabled prerequisite and does not
 // include the MFA/admin continuation.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });
+// Independent admin actor role gates; no downstream admin contact reader or search/audit activation.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: false });
