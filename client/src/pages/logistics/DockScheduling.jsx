@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import axios from '../../api/axios';
 import { useFulfillmentRead, viewerScope } from '../../components/logistics/fulfillmentReads';
 import DockPlanEditor from './DockPlanEditor';
+import HubDockActions,{useHubDockText} from './hub/HubDockActions';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/DockScheduling.css';
 
@@ -25,9 +26,9 @@ function Read({state,children}) {
   return children;
 }
 
-export function DayGrid({board,mode,choose}) {
+export function DayGrid({board,mode,choose,chooseOperations}) {
   const {t,i18n}=useTranslation();
-  const l=labels(t);
+  const l=labels(t),op=useHubDockText();
   const staff=mode==='operator';
   const doors=[...new Set([...(staff?board.doors:[]),...board.appointments.map(a=>a.door)])];
   return <section className="dy-day" aria-label={l('calendar')}>
@@ -39,6 +40,7 @@ export function DayGrid({board,mode,choose}) {
         {board.appointments.filter(a=>a.door===door).map(row=><article key={row.id} className="dy-card">
           <strong><bdi>{timeRange(row,board.zone,i18n.language)}</bdi></strong>
           <div><bdi>{row.load}</bdi> · <bdi>{row.carrier}</bdi></div>
+          {chooseOperations&&<div className="dy-actions"><button data-track-private type="button" className="lx-btn-secondary" onClick={()=>chooseOperations(row)}>{op('actions')}</button></div>}
           {row.future&&<div className="dy-actions">
             {[staff?'reassign':'reschedule','cancel'].map(kind=><button data-track-private type="button" className="lx-btn-secondary"
               key={kind} onClick={()=>choose({kind,row})}>{l(kind)}</button>)}
@@ -207,12 +209,13 @@ function Change({base,board,action,send,close}) {
   </section>;
 }
 
-function Schedule({scope,mode,locked,setLocked,initialDay}) {
+function Schedule({scope,mode,locked,setLocked,initialDay,operational=false}) {
   const {t}=useTranslation();
   const l=labels(t);
   const base=endpoint+mode+'/'+scope.id;
   const [day,setDay]=useState(()=>initialDay||localDay(scope.zone));
   const [action,choose]=useState(null);
+  const [opsContext,setOpsContext]=useState(null);
   const [message,notify]=useState('');
   const [pending,retain]=useState(null);
   const sending=useRef(false);
@@ -221,8 +224,9 @@ function Schedule({scope,mode,locked,setLocked,initialDay}) {
     if (data?.id!==scope.id||data.day!==day||!['appointments','intents','doors','loads'].every(k=>Array.isArray(data[k]))
       || !data.appointments.every(a=>a?.id&&a.expected&&a.door&&hasTime(a)) || !data.intents.every(hasTime)
       || (data.planId&&!data.zone)) throw Error('Invalid calendar');
+    if (operational&&mode==='operator'&&(!data.operational||!['canArrive','canOperate','canStageYard'].every(k=>typeof data.operational[k]==='boolean')||!Array.isArray(data.operational.spots)||!data.operational.spots.every(v=>typeof v==='string')||!Array.isArray(data.operational.arrivals)||!data.operational.arrivals.every(a=>a.appointmentId&&a.arrivalId&&a.placementId&&typeof a.recordedAt==='string'&&Number.isFinite(Date.parse(a.recordedAt))))) throw Error('Invalid operational board');
     return data;
-  },[base,scope.id,day]);
+  },[base,scope.id,day,operational,mode]);
   const read=useFulfillmentRead(base+day,fetchDay,!!day);
   const board=read.data;
   async function send(values) {
@@ -248,6 +252,8 @@ function Schedule({scope,mode,locked,setLocked,initialDay}) {
       }
     } finally {sending.current=false;}
   }
+  const openOperations=row=>{setOpsContext({board,row});setLocked(true);};
+  const closeOperations=()=>{setOpsContext(null);setLocked(false);read.refresh();};
   return <>
     {message&&<p role={message==='saved'?'status':'alert'}>{l(message)}</p>}
     {pending&&<button data-track-private type="button" className="lx-btn-primary" onClick={()=>send(pending)}>{t('logistics.custody.retry')}</button>}
@@ -267,14 +273,15 @@ function Schedule({scope,mode,locked,setLocked,initialDay}) {
           {!action&&mode==='carrier'&&board.loads.length>0&&
             <button data-track-private type="button" className="lx-btn-primary" onClick={()=>choose({kind:'book'})}>{l('new')}</button>}
           {action?<Change {...{base,board,action,send}} close={()=>choose(null)}/>:
-            <DayGrid board={board} mode={mode} choose={choose}/>}
+            <DayGrid board={board} mode={mode} choose={choose} chooseOperations={operational&&mode==='operator'&&board.operational?.canArrive?openOperations:undefined}/>}
         </>}
       </Read>}
     </fieldset>
+    {opsContext&&<HubDockActions key={opsContext.row.id} base={base} {...opsContext} setLocked={()=>{}} close={closeOperations}/>}
   </>;
 }
 
-function Workspace({mode,initialDay}) {
+function Workspace({mode,initialDay,operational}) {
   const {t}=useTranslation();
   const l=labels(t);
   const [grant,setGrant]=useState('');
@@ -303,15 +310,15 @@ function Workspace({mode,initialDay}) {
           onClick={()=>setFloor(v=>!v)}>{floor?l('floorExit'):l('floorEnter')}</button>
       </div>}
       {scope&&(floor&&mode==='operator'?<FloorRoom key={grant} scope={scope}/>:
-        <Schedule key={grant} {...{scope,mode,locked,setLocked,initialDay}}/>)}
+        <Schedule key={grant} {...{scope,mode,locked,setLocked,initialDay,operational}}/>)}
     </Read>
   </section>;
 }
 
 // Caller selects the surface only. The authenticated API grants access.
 // Keep out of navigation and route tables pending isolated acceptance.
-export default function DockScheduling({mode,initialDay}) {
+export default function DockScheduling({mode,initialDay,operational=false}) {
   const {user}=useAuth();
   if (!user?.id||!['carrier','operator'].includes(mode)) return null;
-  return <Workspace key={JSON.stringify([viewerScope(user),user.country,mode])} mode={mode} initialDay={initialDay}/>;
+  return <Workspace key={JSON.stringify([viewerScope(user),user.country,mode])} mode={mode} initialDay={initialDay} operational={operational}/>;
 }

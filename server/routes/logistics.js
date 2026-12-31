@@ -148,6 +148,21 @@ if (['development','test'].includes(process.env.NODE_ENV) && process.env.OXSTEED
   require('../staging/hub/router').mount(router,process.env);
 }
 
+// Operational entrepreneur workflows are separately gated and use the real
+// app's scoped repositories and canonical payment ledger. The trial router
+// above never serves these paths, nor can the two flags coexist.
+const { requireHubOperations, hubOperationsEnabled } = require('../services/hubOperationsGate');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+router.use('/hub-operations', requireAuth, requireHubOperations, rejectImpersonated, require('./hubOperations')());
+router.use('/hub-commerce', requireAuth, requireHubOperations, rejectImpersonated, require('./hubCommerce'));
+router.use('/hub-finance', requireAuth, requireHubOperations, rejectImpersonated, require('./hubFinance'));
+router.use('/hub-materials', requireAuth, requireHubOperations, rejectImpersonated, require('./hubMaterialProcurement'));
+// The DockScheduling screen retains its established route only in operational
+// mode. Test trial and real role-verified Dock mounts cannot coexist.
+if (hubOperationsEnabled()) {
+  router.use('/dock-scheduling', requireAuth, requireHubOperations, rejectImpersonated, require('./hubDockOperations')());
+}
+
 const { createWarehouseRuntime } = require('../services/warehouseRuntime');
 const warehouseClientRuntime = createWarehouseRuntime('client');
 const warehouseOperatorRuntime = createWarehouseRuntime('operator');

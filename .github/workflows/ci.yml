@@ -429,6 +429,13 @@ jobs:
           NODE_ENV: test
         run: npm run migrate
 
+      - name: Native operational Hub ledger, commerce and procurement acceptance
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          HUB_CI_TEMPLATE_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test
+        run: node scripts/hub-native-ci.cjs
+
       - name: Server regression and security tests
         working-directory: server
         env:
@@ -842,6 +849,7 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-gate
           bash scripts/test-wms-foundation.sh --dock-operations
           bash scripts/test-wms-foundation.sh --dock-yard
+          env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-dock-operational.sh
           bash scripts/test-wms-foundation.sh --dock-driver-request
           bash scripts/test-wms-foundation.sh --dock-scorecard
           bash server/scripts/test-wms-audit-trigger-fences.sh
@@ -853,6 +861,14 @@ jobs:
             scripts/pricing-schema-first-orchestrator.test.cjs \
             scripts/pricing-schema-first-host-evidence.test.cjs \
             server/scripts/pricingScopeSchemaBridge.test.cjs
+
+      - name: Isolated Hub journey and mounted Station browser acceptance (source only)
+        run: |
+          set -euo pipefail
+          # Both dependencies were installed from the committed lockfiles above.
+          # Strip service DB URLs, provider credentials, and trial activation flags.
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test npm --prefix server run test:hub
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test node --test client/scripts/hubTrial.browser.cjs
 
       - name: Staffed Station native evidence (source only)
         run: |

@@ -175,6 +175,7 @@ async function cancelOrder(req, res, next) {
     }
 
     const currentOrder = order.rows[0];
+    if(currentOrder.hub_marketplace_order_id)throw new AppError('Use Hub Station order workflow',409,'hub_commerce_order');
     if (currentOrder.status === 'pending') {
       // Review fix (HIGH 1, D-2214): a pending order whose
       // PaymentIntent already succeeded is a paid order. Reconcile
@@ -360,6 +361,7 @@ async function createReturnRequest(req, res, next) {
     // Only orders the customer actually paid for (or that are being
     // fulfilled) can be returned. Pending orders are cancelled, not
     // returned; cancelled/refunded orders are already closed.
+    if(order.rows[0].hub_marketplace_order_id)throw new AppError('Use Hub Station dispute workflow',409,'hub_commerce_order');
     const status = order.rows[0].status;
     if (!['paid', 'processing', 'completed'].includes(status)) {
       throw new AppError(`Cannot request a return for an order in ${status} status`, 400, 'invalid_order_state');
@@ -670,6 +672,7 @@ async function confirmDelivery(req, res, next) {
     if (!order) {
       throw new AppError('Order not found', 404, 'order_not_found');
     }
+    if(order.hub_marketplace_order_id)throw new AppError('Use Station recipient proof',409,'hub_commerce_order');
     if (order.status === 'completed' && order.delivered_at) {
       return res.json({ success: true, data: order, alreadyConfirmed: true });
     }

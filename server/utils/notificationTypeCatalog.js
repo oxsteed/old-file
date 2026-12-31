@@ -294,6 +294,7 @@ const NOTIFICATION_TYPES = [
   // marketplace order, with the tracking number when one was provided.
   { type: 'supplier_order_shipped', group: 'orders' },
   { type: 'supplier_order_ready', group: 'orders' },
+  { type: 'hub_order_update', group: 'orders' }, // canonical transactional in-app Hub states
   { type: 'statement_report_updated', group: 'statements' },
   { type: 'credit_station_suspended', group: 'credit' },
   { type: 'credit_station_transaction_completed', group: 'credit' },

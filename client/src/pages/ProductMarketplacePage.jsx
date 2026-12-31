@@ -55,7 +55,10 @@ function FilterPanel({category,categories,minPrice,maxPrice,currency,change,erro
 }
 const CardSkeleton=()=> <div aria-hidden="true" className="ox-explore-card ox-products-skeleton"><div/><span/><span/><span/></div>;
 
-const HubTrial=import.meta.env.VITE_HUB_TRIAL==='true'?lazy(()=>import('./logistics/hub/HubTrial')):null;
+const HubStationCheckout=lazy(()=>import('./logistics/hub/HubCommerce').then(m=>({default:m.HubStationCheckout})));
+const HubCommerceDesk=lazy(()=>import('./logistics/hub/HubCommerce').then(m=>({default:m.HubCommerceDesk})));
+const operationalHub=import.meta.env.VITE_HUB_OPERATIONS==='true'&&import.meta.env.VITE_HUB_COMMERCE==='true'&&import.meta.env.VITE_HUB_TRIAL!=='true';
+const HubTrial=import.meta.env.VITE_HUB_TRIAL==='true'&&import.meta.env.VITE_HUB_OPERATIONS!=='true'&&import.meta.env.VITE_HUB_COMMERCE!=='true'?lazy(()=>import('./logistics/hub/HubTrial')):null;
 export default function ProductMarketplacePage(){
   const auth=useAuth(),actor=auth.user?.id||null;
   const scope=`${actor||'public'}:${Boolean(auth.hasHelperAccess)}`,ref=useRef(scope);
@@ -86,6 +89,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
   useEffect(()=>()=>debounced.cancel(),[debounced]);
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [detailTrail,setDetailTrail]=useState([]);
+  const [hubCheckout,setHubCheckout]=useState(null),[hubOrdersOpen,setHubOrdersOpen]=useState(()=>operationalHub&&params.get('hubOrders')==='1');
   const detail=detailTrail.at(-1)||null;
   const [detailRevision,setDetailRevision]=useState(0);
   const [cartHint,setCartHint]=useState(()=>actor?readCartHint(actor):'');
@@ -205,6 +209,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
     lock.current=true;setBusy(true);setActionError('');
     try{
       const latest=await freshProduct(product);if(!latest||!current())return false;
+      if(latest.source==='hub_wms'){if(!operationalHub)return fail(t('productExplore.productUnavailable'));setHubCheckout({product:latest,quantity});return false;}
       if(!activeCart||productPrice(latest).currency!=='USD'){setPending(latest,quantity,!!detail);return false;}
       let verified;
       try{verified=await checkedCart(activeCart.id);}catch{if(current()){chooseCart('');cartRead.refetch();setPending(latest,quantity,!!detail);setCartError(t('productExplore.cartUnavailable'));}return false;}
@@ -262,6 +267,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
           {cartRead.isError&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>cartRead.refetch()} data-track="ui.038c715468.20">{t('productExplore.cartReadFailed')} · {t('common.retry')}</button>}
         </div>}
       </header>
+      {actor&&operationalHub&&<button data-track-private type="button" className="ox-explore-action" onClick={()=>setHubOrdersOpen(x=>!x)}>OxSteed Hub · HTG</button>}
       {actor&&HubTrial&&<details data-track-private><summary>OxSteed Hub · HTG</summary>
         <Suspense fallback={<p role="status">…</p>}><HubTrial shopOnly/></Suspense>
       </details>}
@@ -303,7 +309,9 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
         </section>
       </div>
       {filtersOpen&&<ProductExploreDialog title={t('marketplace.filters')} drawer onClose={()=>setFiltersOpen(false)} footer={<button type="button" className="ox-explore-action ox-explore-action--primary" onClick={()=>setFiltersOpen(false)} data-track="ui.038c715468.4">{t('marketplace.showResults')}</button>}><FilterPanel {...filterProps}/></ProductExploreDialog>}
-      {detail&&!cartDialog&&<ProductDetailModal key={`${detail.id}:${detailRevision}`} product={detail} onClose={backDetail} onAddToCart={addToCart} onOpenRelated={openRelated} signedIn={!!actor} actionBusy={busy} actionError={actionError} />}
+      {hubCheckout&&<ProductExploreDialog title={hubCheckout.product.name} onClose={()=>setHubCheckout(null)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubStationCheckout key={hubCheckout.product.id} {...hubCheckout} onClose={()=>{setHubCheckout(null);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
+      {actor&&hubOrdersOpen&&<Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubCommerceDesk/></Suspense>}
+      {detail&&!cartDialog&&!hubCheckout&&<ProductDetailModal key={`${detail.id}:${detailRevision}`} product={detail} onClose={backDetail} onAddToCart={addToCart} onOpenRelated={openRelated} signedIn={!!actor} actionBusy={busy} actionError={actionError} />}
       {cartDialog&&<ProductExploreDialog title={t('productExplore.addToShoppingCart')} busy={busy} onClose={onCartClose}>
         <div className="ox-explore-panel ox-products-pending"><strong>{cartDialog.product.name}</strong><span>{t('marketplace.quantity')}: {cartDialog.quantity} · <bdi>{productPriceLabel(cartDialog.product,locale)||t('productExplore.priceUnavailable')}</bdi></span></div>
         {cartError&&<p className="ox-products-error" role="alert">{cartError}</p>}

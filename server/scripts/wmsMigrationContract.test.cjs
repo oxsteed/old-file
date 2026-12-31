@@ -23,8 +23,30 @@ test('ordered WMS migrations are the exact source rehearsed under native Postgre
 
 test('WMS schema introduces classified operational fields and no plaintext debt or unclassified payload',()=>{
   const tables=Object.entries(registry.tables).filter(([key])=>key.startsWith('public.wms_'));
-  assert.equal(tables.length,41);
-  assert.equal(tables.reduce((n,[,fields])=>n+Object.keys(fields).length,0),310);
+  // Keep the original 41-table / 310-column custody contract pinned.
+  // Only the explicitly promoted Hub schema (cross-checked by
+  // wmsStagedCustodyIsolation.test.cjs) and these five evidence columns
+  // extend it. Do not hide unexpected additions by raising a global count.
+  const originalNames=new Set(files.flatMap(([,migration])=>
+    [...fs.readFileSync(path.join(__dirname,'../migrations',migration),'utf8')
+      .matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(wms_[a-z_]+)/gi)]
+      .map(m=>'public.'+m[1])));
+  const original=tables.filter(([name])=>originalNames.has(name));
+  const hub=tables.filter(([name])=>!originalNames.has(name));
+  const evidence={
+    'public.wms_lpns':['assembly_plan_id'],
+    'public.wms_movements':['assembly_line_id','assembly_plan_id','assembly_units'],
+    'public.wms_receipt_lines':['assembly_plan_id'],
+  };
+  assert.equal(originalNames.size,41);
+  assert.equal(original.length,41);
+  for(const [name,columns] of Object.entries(evidence)){
+    for(const col of columns)assert.ok(Object.hasOwn(registry.tables[name],col),name+'.'+col);
+  }
+  assert.equal(original.reduce((n,[name,fields])=>
+    n+Object.keys(fields).filter(col=>!evidence[name]?.includes(col)).length,0),310);
+  assert.equal(hub.length,25);
+  assert.equal(hub.reduce((n,[,fields])=>n+Object.keys(fields).length,0),168);
   for(const [name,columns] of tables)for(const [col,[classification,protection,note]] of Object.entries(columns)){
     assert.ok((classification==='O1'&&protection==='plaintext-justified')||(classification==='S1'&&protection==='hashed'),name+'.'+col);
     assert.ok(note,name+'.'+col);

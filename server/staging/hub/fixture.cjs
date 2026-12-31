@@ -6,7 +6,7 @@ const { join } = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const floor = require('../../services/warehouseCustodyService');
 
-async function fixture() {
+async function fixture({operations=false}={}) {
   if (process.env.NODE_ENV !== 'test') throw Error('Isolated tests only');
   const pg = new PGlite('memory://', {parsers: {20: String, 1700: String, 17: value => Buffer.from(value.slice(2),'hex')}});
   const scripts = ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing',
@@ -90,7 +90,17 @@ async function fixture() {
     VALUES ($1,$2,1,$3,'operator',NULL,true,true),($4,$2,1,$5,'carrier',3,false,true)`,[staff,site,operator,carrier,other]);
   await query('INSERT INTO dock_facility_plan_grants VALUES($1,$2,1,$3,true)',[staff,site,operator]);
   await query('INSERT INTO dock_gate_grants VALUES($1,true)',[staff]);
-  await pg.exec("SET ROLE oxsteed_hub_trial");
+  if(operations){
+    // Exercise production operation services against the same physical WMS
+    // schema; the isolated upstream fixture supplies only paid evidence.
+    await pg.exec("ALTER TABLE users ADD COLUMN is_banned boolean DEFAULT false, ADD COLUMN is_restricted boolean DEFAULT false, ADD COLUMN is_suspended boolean DEFAULT false");
+    await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231193017_hub_operations_authority.sql'),'utf8'));
+    await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231193018_hub_capacity_role_guards.sql'),'utf8'));
+    for(const f of ['operations','yard-staging'])await pg.exec(readFileSync(join(__dirname,'../dock-yard',f+'.sql'),'utf8'));
+    await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231193042_hub_receiving_dock_guard.sql'),'utf8'));
+    await pg.exec("CREATE TABLE hub_ops_rental_funding(reservation_id uuid PRIMARY KEY,custody_id uuid,payer_user_id uuid,amount_minor bigint,currency_code text,state text)");
+    await query('INSERT INTO hub_ops_sites(custody_id,enabled,approved_by,approved_at) VALUES($1,true,$2,now())',[site,approver]);
+  }else await pg.exec("SET ROLE oxsteed_hub_trial");
   return {pool,query,staff,carrier,cashier,site,owner,operator,qa,clerk,buyer,worker,other,station,otherStation,pallet,workstation,job,
     product,variant,input,output,post,bins};
 }

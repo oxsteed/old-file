@@ -2439,6 +2439,21 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/hubCommerceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubFinanceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubOnboarding.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/identityVerificationService.js": {
     "status": "staged",
     "contactHint": true,
@@ -3088,6 +3103,26 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "staging/hub/core.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/hub/fixture.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/hub/journey.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "staging/hub/router.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
   },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",

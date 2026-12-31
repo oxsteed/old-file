@@ -94,6 +94,8 @@ const { startMarketplaceRefundReconciliationJob } = require('../jobs/marketplace
 const { startMarketplacePendingOrderExpiryJob } = require('../jobs/marketplacePendingOrderExpiry');
 const { startPaymentRefundReconciliationJob } = require('../jobs/paymentRefundReconciliation');
 const { startExternalRefundReconciliationJob } = require('../jobs/externalRefundReconciliation');
+const {startHubRentalRefundReconciliationJob}=require('../jobs/hubRentalRefundReconciliation');
+const {startHubReservationExpiryJob}=require('../jobs/hubReservationExpiry');
 const { startLogisticsRefundProposalExpiryJob } = require('../jobs/logisticsRefundProposalExpiry');
 const { startPayoutSettlementReconciliationJob } = require('../jobs/payoutSettlementReconciliation');
 const { startRestaurantPayoutReconciliationJob } = require('../jobs/restaurantPayoutReconciliation');
@@ -302,6 +304,8 @@ class BackgroundWorkers {
       startPaymentRefundReconciliationJob();
       startExternalRefundReconciliationJob();
       startLogisticsRefundProposalExpiryJob();
+      this.handles.push(startHubRentalRefundReconciliationJob());
+      this.handles.push(startHubReservationExpiryJob());
       startPayoutSettlementReconciliationJob();
       startRestaurantPayoutReconciliationJob();
       startWebhookRetryJob();
