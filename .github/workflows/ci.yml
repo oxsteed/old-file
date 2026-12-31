@@ -646,6 +646,8 @@ jobs:
             node server/scripts/career-job-alert-notification-private-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/business-client-address-full-scope.native.test.cjs server/scripts/business-client-address-route.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test MARKETPLACE_SHIPPING_READER_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/marketplaceShippingReaderParity.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test USER_STREET_GRAPH_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
