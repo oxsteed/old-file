@@ -141,3 +141,13 @@ uploads key with retained prior keys and recovery evidence, review existing
 historical object ownership (no adoption), and design legal-hold/retention/
 cascade reconciliation. Remote S3/R2 remains refused; no unverified provider
 conditional-write semantics are assumed.
+
+The protected CI job executes all four cases from the three fixture suites
+with PostgreSQL 16 explicitly available and a non-root, kernel-isolated
+disposable runner. The runner supplies temporary HOME/TMPDIR and denies
+external IPv4/IPv6; no production environment or provider credentials
+are inherited. Missing binaries or failed isolation abort CI instead of
+skipping tests. At exact base 07ea800e, a full tracked-tree literal search
+found no occurrence of the new encrypted work-agreement shadow namespace;
+the runtime diff therefore introduces two reserved-prefix deny guards
+without removing or changing existing namespace behavior.

@@ -711,6 +711,21 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/business-launch-attachment-gateway-native-check.cjs
 
+      - name: Native protected work agreement document fixtures (source only)
+        run: |
+          set -euo pipefail
+          # Required in the protected CI job. Reuse installed PostgreSQL 16,
+          # start only private socket fixtures under disposable roots, and
+          # deny external IPv4/IPv6 via the existing kernel isolation runner.
+          test -x /usr/lib/postgresql/16/bin/initdb
+          test -x /usr/lib/postgresql/16/bin/postgres
+          test -x /usr/lib/postgresql/16/bin/pg_ctl
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" --test \
+            "$PWD/server/staging/work-agreement-document/conditional-shadow-storage.test.cjs" \
+            "$PWD/server/staging/work-agreement-document/bytes.native.test.cjs" \
+            "$PWD/server/staging/work-agreement-document/reservation.native.test.cjs"
+
       - name: Native Station counter reconciliation evidence (source-only)
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
