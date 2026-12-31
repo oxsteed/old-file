@@ -38,6 +38,14 @@ compose was rejected: it forces a data-volume migration for no TLS gain.
 - `scripts/check-tls-posture.cjs [--strict]`: secret-free posture gate.
 - Compose plumbs every new variable with bridge-preserving defaults, so
   deploying this checkpoint changes no live behavior.
+- Required-TLS modes additionally pin a TLS 1.2 minimum in actual connector
+  options, independent of Node process defaults. The strict posture gate
+  verifies that explicit floor for both primary dependencies and configured
+  Growth Redis; optional bridge and transition modes remain unchanged.
+  Synthetic loopback-only TLS handshakes confirm the strict floor rejects
+  TLS 1.1 even under a deliberately lowered process default, accepts a
+  trusted TLS 1.2 certificate, and still denies wrong certificate identity.
+  This is not production transport or certificate deployment proof.
 
 Local proof (2026-12-21): throwaway Postgres with the generated cert,
 `hostssl`-only pg_hba: app config connected `ssl=true, TLSv1.3`;

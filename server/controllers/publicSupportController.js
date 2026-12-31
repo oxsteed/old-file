@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const {readTranscriptAfterAuthorization} = require('../security/supportTranscriptRead');
 const emailService = require('../utils/email');
 const logger = require('../utils/logger');
 const { waitingState, processWaiting } = require('../services/supportWaitService');
@@ -472,14 +473,8 @@ async function downloadGuestConversation(req, res) {
       [conversationId, hash(req.guestToken)]
     );
     if (!conversations.length) return sendError(res, 404, 'Support conversation not found or expired');
-    const { rows: messages } = await pool.query(
-      `SELECT content, attachment_name, is_agent, message_type, created_at
-       FROM support_conversation_messages
-       WHERE conversation_id = $1
-         AND COALESCE(message_type, 'text') <> 'internal_note'
-       ORDER BY created_at ASC`,
-      [conversationId]
-    );
+    const messages = await readTranscriptAfterAuthorization(pool, conversationId, { guestTokenHash: hash(req.guestToken) });
+    res.set('Cache-Control', 'private, no-store');
     const conversation = conversations[0];
     const lines = [
       'OxSteed Support Conversation',

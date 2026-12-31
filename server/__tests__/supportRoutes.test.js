@@ -626,6 +626,11 @@ describe('support routes', () => {
     expect(res.headers['content-type']).toMatch(/text\/plain/);
     expect(res.text).toContain('Public reply');
     expect(res.text).not.toContain('Private note');
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    const [sql,params] = mockQuery.mock.calls.find(([sql]) => /FROM support_conversation_messages m/.test(sql));
+    expect(sql).toContain('m.expires_at > statement_timestamp()');
+    expect(sql).toContain('CASE WHEN m.redacted_at IS NULL');
+    expect(params).toEqual(['conversation-1',false]);
   });
 
   test('allows authorized staff to download a full case record with internal notes', async () => {
@@ -645,6 +650,9 @@ describe('support routes', () => {
     expect(res.headers['content-disposition']).toContain('case-record');
     expect(res.text).toContain('Private note');
     expect(res.text).toContain('Internal support note');
+    expect(logAdminAction).toHaveBeenCalledWith(expect.objectContaining({
+      adminId:ADMIN_ID, targetId:'conversation-1',throwOnError:true,
+    }));
   });
 
   test('lets a verified guest download the conversation transcript', async () => {
@@ -659,6 +667,25 @@ describe('support routes', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toContain('oxsteed-support-guest-1.txt');
     expect(res.text).toContain('Guest-visible message');
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    const [sql,params] = mockQuery.mock.calls.find(([sql]) => /FROM support_conversation_messages m/.test(sql));
+    expect(sql).toContain('sc.guest_access_token_hash=$3');
+    expect(sql).toContain('m.expires_at > statement_timestamp()');
+    expect(params).toEqual(['guest-1',false,require('node:crypto').createHash('sha256').update('verified-guest-token').digest('hex')]);
+  });
+
+
+  test('does not fetch or disclose staff transcript when required audit fails', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ ...authUserRow(), id: ADMIN_ID, role: 'super_admin' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: USER_ID, status: 'closed', agent_id: null }] });
+    logAdminAction.mockRejectedValueOnce(new Error('synthetic audit unavailable'));
+    const res = await request(buildApp())
+      .get('/api/support/conversations/conversation-1/download?include_internal=true')
+      .set('Authorization', adminAuthHeader());
+    expect(res.status).toBe(500);
+    expect(res.headers['content-disposition']).toBeUndefined();
+    expect(mockQuery.mock.calls.some(([sql]) => /FROM support_conversation_messages m/.test(sql))).toBe(false);
   });
 
   test('lets a verified guest review a finished conversation', async () => {

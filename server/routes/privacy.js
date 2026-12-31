@@ -1,5 +1,5 @@
 const notificationEncryption=require('../security/newMessageNotificationEncryption');
-const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const { exportPrimaryMessages } = require('../services/primaryMessageSubjectExport');
 const { privacyInvoiceExportQuery } = require('../services/privacyInvoiceExportQuery');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const express = require('express');
@@ -50,7 +50,7 @@ const EXPORT_CSV_COLUMNS = {
   // Export the human-readable event envelope only. Raw props can contain
   // internal entity identifiers and are not part of the portability contract.
   activity_events: ['event_name','occurred_at','route'],
-  messages: ['id', 'sender_id', 'receiver_id', 'conversation_id', 'content', 'created_at'],
+  messages: ['id', 'sender_id', 'receiver_id', 'conversation_id', 'business_id', 'content', 'created_at'],
   payments: ['id', 'job_id', 'payer_id', 'payee_id', 'amount', 'status', 'created_at', 'updated_at'],
   invoices: ['id', 'business_id', 'invoice_number', 'client_name', 'client_email', 'status', 'due_date', 'total', 'amount_paid', 'created_at', 'updated_at'],
   credit_accounts: ['id', 'account_type', 'currency_code', 'balance_cents', 'reserved_cents', 'status', 'created_at', 'updated_at'],
@@ -340,11 +340,6 @@ router.get('/export', authenticate, async (req, res) => {
     if (!verificationRows[0]) {
       return verificationError(res, 403, 'EXPORT_VERIFICATION_REQUIRED', 'Verify your password and email code before exporting data.');
     }
-    // Legacy receiver_id export contract needs a separate canonical
-    // subject-scope migration. Do not emit an incomplete/plaintext export.
-    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) {
-      return verificationError(res, 503, 'PRIMARY_MESSAGE_EXPORT_UNAVAILABLE', 'Message export is temporarily unavailable.');
-    }
     // Gather all user data across tables
     const userResult = await pool.query(
       `SELECT id, ${contactRead.project(['email', 'phone'])}, first_name, last_name, role,
@@ -385,12 +380,8 @@ router.get('/export', authenticate, async (req, res) => {
     const [messages, payments, invoices] = process.env.NODE_ENV === 'test'
       ? [[], [], []]
       : await Promise.all([
-        queryOptional(
-          `SELECT id, sender_id, receiver_id, conversation_id, content, created_at
-           FROM messages WHERE ${userIdEq('sender_id')} OR ${userIdEq('receiver_id')}
-           ORDER BY created_at DESC LIMIT 10001`,
-          [String(userId)],
-        ).then((rows) => enforceExportCap('messages', rows, 10000)),
+        // Message scope is mandatory, not an optional missing-column query.
+        exportPrimaryMessages(pool,String(userId)),
         queryOptional(
           `SELECT id, job_id, payer_id, payee_id, amount, status, created_at, updated_at
            FROM payments WHERE ${userIdEq('payer_id')} OR ${userIdEq('payee_id')}
@@ -522,6 +513,10 @@ router.get('/export', authenticate, async (req, res) => {
     res.end(archiveBuffer);
   } catch (err) {
     const requestId = requestIdFor(req);
+    if (['primary_message_export_scope_review_required','primary_message_export_limit','primary_message_export_unavailable'].includes(err.code)) {
+      return verificationError(res, err.status || 503, err.code.toUpperCase(),
+        'Message export requires a verified delivery workflow. Please contact support.', {requestId});
+    }
     logger.error('Privacy data export failed', {
       message: err.message,
       code: err.code,

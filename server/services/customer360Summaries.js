@@ -20,6 +20,7 @@
 const db = require("../db");
 const { mapBounded } = require("../utils/boundedBatch");
 const { sources } = require("./customer360Sources");
+const profileJsonbStage = require("../security/customer360ProfileJsonbEncryption");
 
 const MODEL_VERSION = "c360-summary-v1";
 const ttlHours = () => Math.max(1, Math.min(24 * 30, Number(process.env.CUSTOMER360_SUMMARY_TTL_HOURS) || 24));
@@ -106,6 +107,7 @@ async function computeOne(customerId) {
          dirty_since = CASE WHEN s.dirty_since > $7 THEN s.dirty_since ELSE NULL END
        RETURNING *`,
       [customerId, MODEL_VERSION, JSON.stringify(summary), Number(d.events.maxId), Date.now() - started, failed, markAt]);
+    if (profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB) await profileJsonbStage.captureIfStaged(client, customerId);
     await client.query("COMMIT");
     return row;
   } catch (err) {

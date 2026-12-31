@@ -3,12 +3,15 @@
 # never claim production role/security/provider/activation readiness.
 set -euo pipefail
 umask 077
-[[ $# -eq 5 && "$1" == --prove-native-journal-synthetic-candidate ]]
+[[ $# -eq 6 && "$1" == --prove-native-journal-synthetic-candidate ]]
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true && "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
 [[ "$(ip -o link show | wc -l)" -eq 1 && -z "$(ip -4 route show default)" && -z "$(ip -6 route show default)" ]]
 [[ -z "${DATABASE_URL:-}${MIGRATION_DATABASE_URL:-}${PGHOST:-}${PGPASSWORD:-}${PGSERVICE:-}" ]]
 repo="$(realpath "$2")";node_bin="$(realpath "$3")";ref="$(realpath "$4")";out="$5"
+legacy_server="$(realpath "$6")"
+[[ "$legacy_server" == "$6" && "$(basename "$legacy_server")" == server && "$(basename "$(dirname "$legacy_server")")" == migration-baseline-legacy-runtime-71bf50 ]]
+[[ -O "$legacy_server" && -O "$legacy_server/node_modules" && ! -L "$legacy_server/node_modules" && -f "$legacy_server/package.json" && -f "$legacy_server/package-lock.json" ]]
 [[ "$(basename "$ref")" == migration-baseline-reference-1640 && -O "$ref" ]]
 [[ "$out" == /* && "$(basename "$out")" == migration-baseline-native-journal-1640 && ! -e "$out" && ! -L "$out" ]]
 [[ "$(realpath "$(dirname "$out")")" == "$(dirname "$out")" && -O "$(dirname "$out")" ]]
@@ -58,6 +61,7 @@ python3 scripts/migration-baseline-catalog-history.py --repo "$repo" --candidate
 }
 export -f psql_fixture capture_native_journal_parity
 export rootdir owner db pw pg repo ref out node_bin fixture_start
+export OXSTEED_BASELINE_HISTORICAL_SERVER="$legacy_server"
 PGPASSWORD="$pw" OXSTEED_MIGRATION_STRATEGY=fresh-baseline OXSTEED_BASELINE_PROVISIONER_ROLE=baseline_fixture_owner "$node_bin" server/scripts/bootstrap-fresh-baseline.cjs --prove-disposable-native-journal "$out"
 unset pw
 complete=1

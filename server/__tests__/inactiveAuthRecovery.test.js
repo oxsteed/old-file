@@ -54,18 +54,20 @@ test.each(['inactive', 'deleted', 'missing'])('forgot-password: %s indistinguish
   expect(sendPasswordResetEmail).not.toHaveBeenCalled();
 });
 
-test.each(['deactivation', 'deletion'])('forgot-password: %s winning between read and claim results in no delivery', async () => {
-  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en' }])).mockResolvedValueOnce(result([]));
+test.each(['deactivation', 'deletion', 'contact change'])('forgot-password: %s winning between read and claim results in no delivery', async () => {
+  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([]));
   const res = response();
   await auth.forgotPassword(request({ email }), res);
   for (const sql of sqls()) eligibility(sql);
   expect(sqls()[1]).toMatch(/RETURNING id/);
+  expect(sqls()[1]).toMatch(/contact_credential_generation = \$4/);
+  expect(mockQuery.mock.calls[1][1][3]).toBe('7');
   expect(res.json).toHaveBeenCalledWith(generic);
   expect(sendPasswordResetEmail).not.toHaveBeenCalled();
 });
 
 test('forgot-password: eligible account receives only the link for a successfully stored bearer hash', async () => {
-  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en' }])).mockResolvedValueOnce(result([{ id }]));
+  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([{ id }]));
   const res = response();
   await auth.forgotPassword(request({ email }), res);
   expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1);
@@ -138,7 +140,7 @@ test.each(['inactive', 'deleted', 'missing'])('OTP issue/verify: %s indistinguis
 });
 
 test('OTP issue: a deactivation winning between lookup and claim prevents delivery', async () => {
-  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en' }])).mockResolvedValueOnce(result([]));
+  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([]));
   const res = response();
   await auth.requestOTP(request({ email }), res);
   for (const sql of sqls()) eligibility(sql);
@@ -148,7 +150,7 @@ test('OTP issue: a deactivation winning between lookup and claim prevents delive
 });
 
 const otpRow = () => ({
-  id, email, role: 'customer', country: 'US', otp_code: require('node:crypto')
+  id, email, contact_credential_generation: '7', role: 'customer', country: 'US', otp_code: require('node:crypto')
     .createHmac('sha256', process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET).update('123456').digest('hex'),
   otp_expires_at: new Date(Date.now() + 60 * 1000), otp_attempts: 0,
 });
@@ -165,6 +167,7 @@ test('OTP verify: deactivation winning before correct code consume blocks verifi
   const writes = sqls().filter(s => /^(UPDATE|INSERT|DELETE) /i.test(s));
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatch(/otp_code = \$2/);
+  expect(writes[0]).toMatch(/contact_credential_generation = \$3/);
 });
 
 test('OTP verify: deactivation winning before wrong-code bump is not reported as an account lockout', async () => {

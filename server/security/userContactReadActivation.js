@@ -9,4 +9,6 @@
 // switch only. Shared auth middleware, OTP/recovery, passkey, phone/email
 // change, and other readers remain on the separately reviewed legacy paths.
 // The aggregate flag reports ALL readers and must stay false until then.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true });
+// OTP/password recovery has a separate review and activation; no request or
+// environment override, no automatic promotion from the primary-session cohort.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false });

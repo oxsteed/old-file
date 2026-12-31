@@ -32,7 +32,7 @@ test('concrete pg Client retains the trusted CA, servername, valid query and sam
   const client=new Client(config);
   expect(client.host).toBe('postgres');
   expect(client.port).toBe(5432);
-  expect(client.ssl).toMatchObject({rejectUnauthorized:true,servername:'postgres',ca:CA});
+  expect(client.ssl).toMatchObject({rejectUnauthorized:true,servername:'postgres',ca:CA,minVersion:'TLSv1.2'});
   expect(client.connectionParameters.application_name).toBe('fixture');
   expect(config.connectionString).not.toContain('sslmode');
   for(const query of ['host=public.example.invalid','hostaddr=203.0.113.5','%68ost=public.example.invalid','path=%2Ffixture.sock','port=5440','ssl=false','sslrootcert=%2Ffixture.pem','sslmode=verify-full&sslmode=disable','sslmode=verfy-full','SSLMODE=disable','uselibpqcompat=true']){
@@ -62,7 +62,7 @@ test('concrete lazy Redis constructor retains trusted TLS and target; conflictin
     expect(redis.options.port).toBe(6380);
     expect(redis.options.family).toBe(4);
     expect(redis.options.connectionName).toBe('fixture');
-    expect(redis.options.tls).toMatchObject({rejectUnauthorized:true,servername:'redis',ca:CA});
+    expect(redis.options.tls).toMatchObject({rejectUnauthorized:true,servername:'redis',ca:CA,minVersion:'TLSv1.2'});
   } finally { redis.disconnect(); }
   for(const query of ['tls=false','tls=RedisCloud','%74ls=false','path=%2Ffixture.sock','host=public.example.invalid','port=6379','servername=public.example.invalid','rejectUnauthorized=false','ca=not-a-ca','ssl=true']){
     expect(()=>getRedisTlsOptions(REDIS+'?'+query,nodeEnv,strict)).toThrow(/transport overrides/);
@@ -102,3 +102,29 @@ test('all four identified operational constructors use the shared connection con
   expect(source).not.toContain('getDatabaseSslConfig(');
  }
 });
+
+test('strict transport pins TLSv1.2 even if Node defaults allow weaker protocols',()=>{
+  expect(getDatabaseSslConfig(DB+'?sslmode=verify-full',nodeEnv,{}).minVersion).toBeUndefined();
+  expect(getRedisTlsOptions(REDIS,nodeEnv,{}).tls.minVersion).toBeUndefined();
+  expect(describeDatabaseTlsPosture(DB,nodeEnv,strict).minVersion).toBe('TLSv1.2');
+  expect(describeRedisTlsPosture(REDIS,nodeEnv,strict).minVersion).toBe('TLSv1.2');
+  const database={mode:'verified-tls',requireTls:true,minVersion:'TLSv1.2'};
+  const redis={configured:true,mode:'verified-tls',requireTls:true,minVersion:'TLSv1.2'};
+  expect(evaluatePosture({database,redis,growthRedis:redis,strict:true})).toEqual([]);
+  expect(evaluatePosture({database:{...database,minVersion:'TLSv1.1'},redis,strict:true})).toContain('database minimum protocol is not explicitly TLSv1.2 or newer in strict mode');
+  expect(evaluatePosture({database,redis:{...redis,minVersion:null},strict:true})).toContain('redis minimum protocol is not explicitly TLSv1.2 or newer in strict mode');
+  expect(evaluatePosture({database,redis,growthRedis:{...redis,minVersion:null},strict:true})).toContain('Configured GROWTH_REDIS_URL must use verified TLS with explicit TLSv1.2+ and REDIS_SSL_REQUIRE_TLS=true in strict mode');
+  const nodeTls=require('tls');
+  const prior=nodeTls.DEFAULT_MIN_VERSION;
+  try {
+    nodeTls.DEFAULT_MIN_VERSION='TLSv1.3';
+    expect(describeDatabaseTlsPosture(DB,nodeEnv,strict).minVersion).toBe('TLSv1.3');
+    expect(describeRedisTlsPosture(REDIS,nodeEnv,strict).minVersion).toBe('TLSv1.3');
+  } finally { nodeTls.DEFAULT_MIN_VERSION=prior; }
+  const {execFileSync}=require('child_process');
+  const result=execFileSync(process.execPath,[
+    '--tls-min-v1.1','--tls-cipher-list=DEFAULT@SECLEVEL=0',
+    path.join(__dirname,'fixtures/strictTransportProtocolFixture.cjs')
+  ],{env:{PATH:process.env.PATH,LANG:'C',LC_ALL:'C'},encoding:'utf8',timeout:12000});
+  expect(JSON.parse(result)).toEqual({weakControl:'TLSv1.1',databaseWeakDenied:true,redisWeakDenied:true,databaseModern:'TLSv1.2',redisModern:'TLSv1.2',wrongIdentityDenied:true});
+},15000);

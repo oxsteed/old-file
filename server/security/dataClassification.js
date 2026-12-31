@@ -110,6 +110,21 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Public reference taxonomy and fixed operational enums only. See
+  // docs/encryption-public-reference-classification-2026-12-31.md.
+  'public.categories.category_group': ['O1', 'plaintext-justified', 'Static service taxonomy group seeded by 036; no member-specific category, runtime writer or private owner data.'],
+  'public.categories.icon': ['O1', 'plaintext-justified', 'Static UI glyph identifier seeded by 019/036 and returned by public helper registration categories, not an upload locator.'],
+  'public.categories.name': ['O1', 'plaintext-justified', 'Static service taxonomy display label seeded by 019/036 and returned by public helper registration categories, not a person name.'],
+  'public.categories.slug': ['O1', 'plaintext-justified', 'Static taxonomy navigation slug seeded by 019/036 and returned by public helper registration categories, not an account slug.'],
+  'public.credit_sanctions_list_sources.authority': ['O1', 'plaintext-justified', 'Seeded reference authority label in 20261027120000; source refresh only mutates health and active version fields, not subject evidence.'],
+  'public.credit_sanctions_list_sources.display_name': ['O1', 'plaintext-justified', 'Seeded official-list or internal source display label in 20261027120000; not the name of a screened or designated person.'],
+  'public.credit_sanctions_list_sources.format': ['O1', 'plaintext-justified', 'Closed six-format ingestion enum enforced by source table CHECK; no subject or private payload.'],
+  'public.credit_sanctions_list_versions.ingested_via': ['O1', 'plaintext-justified', 'Closed fetch/file/custom provenance enum enforced by version table CHECK; does not expose uploaded content or a subject.'],
+  'public.credit_sanctions_list_names.strength': ['O1', 'plaintext-justified', 'Closed strong/weak alias quality enum enforced by name table CHECK; actual name and screening association stay separately classified.'],
+  'public.direct_catalog_categories.icon_key': ['O1', 'plaintext-justified', 'Catalog UI glyph allowlist normalized by Direct admin saveEntity and returned by public catalog, not an object key.'],
+  'public.direct_catalog_tools.icon_key': ['O1', 'plaintext-justified', 'Catalog UI glyph allowlist normalized by Direct admin saveEntity and returned by public catalog, not an object key.'],
+  'public.direct_catalog_services.available_days': ['O1', 'plaintext-justified', 'Catalog-level weekday list from fixed weekday normalizer in Direct admin saveEntity; legacy seeded schedule compatibility, not individual staff availability.'],
+  'public.direct_catalog_tools.available_days': ['O1', 'plaintext-justified', 'Catalog-level weekday list from fixed weekday normalizer in Direct admin saveEntity; legacy seeded schedule compatibility, not individual staff availability.'],
   // Closed-drawer correction is restricted financial operation evidence. No
   // narrative, customer contact, provider credentials or raw receipt data.
   'public.restaurant_pos_late_cash_corrections.reason_code': ['O1','plaintext-justified','Closed manager attestation reason enum, not personal narrative.'],
@@ -436,7 +451,17 @@ const OVERRIDES = {
   'public.career_opening_background_private.opening_id': ['O1','plaintext-justified','Opening row identifier and FK for authenticated private configuration'],
   'public.career_opening_background_private.background_check_package_encrypted': ['S2','encrypted','Authenticated per-opening background package, typed nullable v2 envelope; phase2-background'],
   'public.career_opening_background_private.background_check_reason_encrypted': ['S2','encrypted','Authenticated per-opening background compliance reason, typed nullable v2 envelope; phase2-background'],
-  'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
+  'public.oxsteed_credit_cards.pin_salt': ['O1', 'plaintext-justified', 'Non-secret random per-PIN KDF salt generated with crypto.randomBytes(16); supports existing scrypt and legacy PIN-hash verification, not a PIN, bearer credential or pepper; still excluded from DTOs and logs'],
+  'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: source-off private row-bound payment-method stage; retain legacy until complete owner proof and separate retirement'],
+  'public.career_job_alert_notification_private.notification_id': ['O1','plaintext-justified','Exact notification primary/FK required for authenticated recipient and delivery-key binding, existing notification deletion cascade'],
+  'public.career_job_alert_notification_private.alert_name_encrypted': ['S3','encrypted','phase-jsonb: source-off authenticated career_job_alert data.params.alertName only, bound to exact notification recipient/type/delivery key; legacy retained'],
+  'public.career_job_alert_notification_private.title_encrypted': ['S3','encrypted','Source-off authenticated exact localized career_job_alert title containing the private alert name; legacy retained'],
+  'public.guest_intake_jsonb_envelopes.intake_id': ['O1','plaintext-justified','Exact intake UUID/FK for authenticated row and provider scope; parent deletion cascade'],
+  'public.guest_intake_jsonb_envelopes.fields_encrypted': ['S3','encrypted','phase-jsonb: source-off authenticated exact PostgreSQL JSONB text of private intake fields, bound to intake/session/provider; legacy retained'],
+  'public.guest_intake_jsonb_envelopes.responses_encrypted': ['S3','encrypted','phase-jsonb: source-off authenticated exact PostgreSQL JSONB text including typed SQL NULL of private intake responses; legacy retained'],
+  'public.lender_bank_method_private.user_id': ['O1', 'plaintext-justified', 'Exact lender profile primary/foreign key required for authenticated binding and existing deletion cascade; no bank identifier'],
+  'public.delivery_driver_payout_destination_private.destination_encrypted': ['S2', 'encrypted', 'Staged explicit wrapped payout-DEK, exact external evidence and destination tuple binding; no source retirement or payment authority'],
+  'public.lender_bank_method_private.payment_method_encrypted': ['S2', 'encrypted', 'Source-off v2 payout envelope binds exact lender UUID and authenticated provider customer, Financial Connections account and payment-method tuple; legacy retained'],
   'public.verify_audit_tenant_name_private.audit_id': ['O1','plaintext-justified','Audit row primary/foreign key required for exact authenticated row binding and existing audit deletion cascade'],
   'public.verify_audit_tenant_name_private.name_encrypted': ['S3','encrypted','phase-jsonb: exact typed name key bound to immutable audit row UUID; source-off tenant_created family only; legacy audit detail retained','strict-envelope-staged-source-off'],
   'public.verify_audit_tenant_name_private.created_at': ['O1','plaintext-justified','Operational timestamp of additive audit-name shadow creation; original audit timestamp unchanged'],
@@ -564,6 +589,7 @@ const OVERRIDES = {
   'public.booking_update_email_successor_indexes.email_blind_index': ['S2', 'hashed', 'Staged generation-bound update email HMAC; unique only per booking/link-kind/generation'],
   'public.booking_link_deliveries.delivered_to_email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext only; new deliveries record delivered_to_email_blind_index and never the address (D-2862), sweeper nulls this column'],
   'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
+  'public.users.contact_credential_generation': ['O1', 'plaintext-justified', 'Database-managed monotonic revision binding OTP/reset claims to the current contact tuple; no secret or contact value'],
   'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
   'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
   // Additive source-disabled users-contact successor generation. Keep hashes

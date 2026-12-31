@@ -177,5 +177,11 @@ module.exports=Object.freeze({afterStreetWrite,verifyUserProfileStreet,applyUser
  ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({selectColumns:SELECT_COLUMNS,
   prove(pool,opts){assert(opts?.env&&opts.env!==process.env);return prove(pool,opts);},
   insertMissing(pool,snapshot,env){assert(env&&env!==process.env);return insertMissing(pool,snapshot,env);},
-  writeInTransaction(client,input,env){assert(env&&env!==process.env);return writeInTransaction(client,input,prepareKeys(env));}
+  writeInTransaction(client,input,env){assert(env&&env!==process.env);return writeInTransaction(client,input,prepareKeys(env));},
+  // Synthetic congruence evidence only, not an operational reader. Verify
+  // both fields, exact row identity, active key and all source eligibility
+  // before returning the decrypted line for the isolated graph parity test.
+  projectGraphStreet(row,env){assert(env&&env!==process.env);const keys=prepareKeys(env);
+   assert(inspect(row,keys)==='authenticatedCurrent');
+   return readField(row,'address_line1',row.address_line1_encrypted,keys).value;}
  })}:{})});

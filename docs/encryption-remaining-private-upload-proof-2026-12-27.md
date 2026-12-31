@@ -214,3 +214,67 @@ plaintext storage/deletion behavior remain untouched.
 Both focused source-proof suites, including the optional PGlite actual
 canonical DDL fixtures, passed 35/35 tests. No real files, object store, identity
 provider, customer record, credentials or production operations were used.
+
+## Business Launch source-lifecycle candidate (2026-12-30, isolated proof)
+
+This is a **source-only prerequisite**, not ciphertext, a production census,
+a provider read/write, or a release authorization. No migration, auth role,
+encrypted registry status, or source-off private encryption flags change.
+
+The existing mounted controller now generates an exact canonical private key
+(in the existing practice-world scope if applicable), registers an insert-only
+24-hour durable cleanup reservation before acquiring its writer connection,
+locks that same queue row, rechecks the current request audience and visibility
+under a parent share lock, then performs the bounded explicit-key write and
+inserts the attachment in the same writer transaction. There is a per-process
+two-upload admission cap, 30-second provider abort signal, 5-second lock
+timeout and 45-second idle-in-transaction ceiling. A failed or uncertain put
+or commit refreshes only the exact already-durable reservation after the
+transaction; it never deletes a possibly committed object. The normal cleanup
+worker recognizes this exact source namespace, takes the same queue lock,
+and protects live references before deletion. The source-key shape is not
+a general public/storage URL classifier.
+
+Explicit removal now locks the current parent and attachment, rechecks the
+existing uploader/admin rule, and atomically tombstones and queues the original
+key using the same transaction client. A failed queue insert rolls the
+tombstone back. No client/API shape change or ciphertext fallback is implied;
+unexpected stored source keys are denied for removal rather than deleting
+unverified bytes.
+
+Synthetic acceptance, no credentials or network provider:
+- `server/scripts/business-launch-upload-lifecycle.test.cjs` with explicit
+  local PGlite module and no DATABASE_URL invokes the real controller,
+  reservation and cleanup service; provider bytes/delete are stubs. It proves
+  reservation before put; exact audience; active reference keeper; rollback
+  on queue failure; repeat delete; committed SQL after lost acknowledgement;
+  assignment revocation between initial read and put; key shape.
+- `server/scripts/test-business-launch-upload-locks.sh` uses a temporary
+  native PostgreSQL cluster (socket-only) with exact current migration files;
+  the queue lock and parent share lock deny the concurrent worker and
+  reassignment (55P03), both proceed after commit.
+- Existing focused Jest source-proof assertions were updated to reflect the
+  new actual transaction and queue semantics. Hosted CI must run them; the
+  local dependency-backed Jest launcher stalled before its tests ran.
+
+**Do not activate or roll back blindly.** Older cleanup code does not consult
+Business Launch active references and could delete a new due reservation;
+the release must retire or positively fence old cleanup workers before due
+time and keep the fence through any rollback to old code. The explicit delete
+path does not solve parent ON DELETE CASCADE after a previously kept queue
+reservation has been removed; that remains a separate durable retention
+decision (including legal holds). Existing 900-second bearer downloads also
+remain unchanged; an authenticated content gateway, encrypted shadow/keyring
+stage, legacy actual byte census/readback, exact scope/custody and provider
+retention review remain prerequisites. No claim of private object encryption
+or complete lifecycle is made by this source batch.
+
+## Business Launch download source-authorization follow-up
+
+At base `7f618dfbf987575a1a2628531027c72a02491405`, the mounted download checked the actor/visibility once, then passed the persisted `storage_key` directly to an asynchronous generic signer. The signer is not an attachment/request authorization boundary. A mismatched stored private key could reference another case or even another namespace; reassignment, visibility change or tombstone while signing could also leave the response issuing a stale bearer capability.
+
+The bounded source correction preserves the existing JSON `{url}` contract while requiring the exact canonical generated key for the stored request ID and the actual scope resolver's current practice namespace (no automatic remapping or trust in a claimed world prefix), both before signing and after a fresh read. Before delivering the URL, require the exact unchanged current row, assignment, audience and storage pointer and the actor's current access. Missing rows, cross-case keys, external URLs, wrong world and changed state fail closed; no signed URL is returned in those responses. Previously minted links cannot be revoked by this change; there is still a bearer TTL of up to 900 seconds and a remaining release-to-use race after the last database read. Full authenticated byte gateway, durable shadow reservation/parent-cascade lifecycle and object census are still required. No blanket private object encryption, provider or public storage policy change.
+
+Actual controller and cleanup fixture using the exact legacy DDL in disposable PGlite passed 2/2 suites, including all prior upload reservation/uncertain commit/cleanup assertions and new cross-case key refusal, committed ownership/tombstone change during fake asynchronous signer, no leaked URL. Pure resolver tests also enforce standard vs practice mode key identity. Additional mounted-controller Jest regression cases preserve old audience tests and cover foreign namespaces, visibility/assignment/pointer changes, and tombstone; hosted execution remains necessary. No real objects, data or signed provider requests were accessed.
+
+Tool rental safety documents are an explicitly public product surface when the listing passes its public availability gates; they cannot safely be globally privatized under this batch. Private condition/dispute evidence currently uses the broadly public `tool-rentals/` namespace and some small-file inline base64 fallbacks. Separately distinguish condition evidence from listing imagery and public safety documents, audit exact object/URL provenance and previously issued links, then migrate after a privacy and retention decision. No public prefix was changed.

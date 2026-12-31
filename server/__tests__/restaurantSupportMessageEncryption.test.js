@@ -67,7 +67,13 @@ test('production source inventory keeps one direct message-body writer and no ed
     }
   }
   walk(root);
-  expect(paths.sort()).toEqual(['security/restaurantSupportMessageEncryption.js']);
+  // Count the one exact native disposable fixture explicitly rather than excluding scripts.
+  // Every other direct writer remains an inventory failure.
+  expect(paths.sort()).toEqual(['scripts/atomic-message-shadow.native.test.cjs','security/restaurantSupportMessageEncryption.js']);
+  const fixture = fs.readFileSync(path.join(root, 'scripts/atomic-message-shadow.native.test.cjs'), 'utf8');
+  expect(fixture).toContain('atomic_message_shadow_fixture');
+  expect(fixture).toContain('runAtomicMessageShadowFixture');
+  expect(fixture).toContain('atomic_message_owner_refused');
 });
 
 const modulePath = process.env.PGLITE_MODULE;

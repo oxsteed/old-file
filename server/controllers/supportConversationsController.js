@@ -22,6 +22,7 @@ async function verifiedGuestAccount(email){
  return {id:current.id,index:rows[0].email_blind_index};
 }
 const { query } = pool;
+const {readTranscriptAfterAuthorization} = require('../security/supportTranscriptRead');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
@@ -1615,7 +1616,7 @@ async function downloadConversation(req, res) {
     if (!access.allowed) return sendError(res, 403, 'Access denied');
     const includeInternal = !access.isCustomer && ['true', '1', 'yes'].includes(String(req.query.include_internal || '').toLowerCase());
     if (!access.isCustomer) {
-      void logAdminAction({
+      await logAdminAction({
         adminId: req.user.id,
         action: includeInternal ? 'support_case_record_downloaded' : 'support_transcript_downloaded',
         targetType: 'support_conversation',
@@ -1623,18 +1624,12 @@ async function downloadConversation(req, res) {
         description: includeInternal
           ? 'Authorized staff downloaded a full support case record'
           : 'Authorized staff downloaded a customer-visible support transcript',
-        req,
+        req, throwOnError: true,
       });
     }
 
-    const { rows: messages } = await query(
-      `SELECT content, attachment_name, message_type, is_agent, created_at
-       FROM support_conversation_messages
-       WHERE conversation_id = $1
-         AND ($2::boolean = true OR COALESCE(message_type, 'text') <> 'internal_note')
-       ORDER BY created_at ASC`,
-      [conversationId, includeInternal]
-    );
+    const messages = await readTranscriptAfterAuthorization(pool, conversationId, { includeInternal });
+    res.set('Cache-Control', 'private, no-store');
     res.set('Content-Type', 'text/plain; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="${transcriptFilename(access.conversation.subject, conversationId, includeInternal ? 'case-record' : '')}"`);
     return res.send(buildTranscript(access.conversation, messages, { includeInternal }));

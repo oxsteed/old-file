@@ -1449,6 +1449,16 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/businessLaunchAttachmentSqlGateway.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/careerJobAlertNotificationPrivate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/contactFields.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
@@ -2982,6 +2992,11 @@
   "staging/staffed-station/desk.test.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/support-conversation-body-encryption/contract.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
     "wildcardHint": true
   },
   "staging/wms/capacityCanonicalEvidence.js": {

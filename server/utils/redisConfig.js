@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const net = require('net');
-const { isPrivateDatabaseHost, validConnectionHost, assertSecureTlsEnvironment, validateCaBundle } = require('./databaseConfig');
+const { isPrivateDatabaseHost, validConnectionHost, assertSecureTlsEnvironment, requiredTlsMinVersion, validateCaBundle } = require('./databaseConfig');
 
 /**
  * Redis TLS posture (D-2451), mirroring the database rules (D-2430/D-2439):
@@ -30,11 +30,16 @@ function readRedisCa(env = process.env) {
   const caPath = String(env.REDIS_SSL_CA_PATH || '').trim();
   if (inlineCa) return { ca: inlineCa, source: 'REDIS_SSL_CA' };
   if (caPath) {
+    let ca;
     try {
-      return { ca: fs.readFileSync(caPath, 'utf8'), source: 'REDIS_SSL CA file' };
+      ca = fs.readFileSync(caPath, 'utf8');
     } catch {
       throw new Error(`REDIS_SSL CA file could not be read: ${caPath}`);
     }
+    // Explicitly configured trust material must never fall through to
+    // implicit system roots because the mounted certificate file is empty.
+    if (!ca.trim()) throw new Error('REDIS_SSL CA file is empty');
+    return { ca, source: 'REDIS_SSL CA file' };
   }
   return { ca: null, source: null };
 }
@@ -90,7 +95,9 @@ function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.
     return {};
   }
 
-  const tls = { rejectUnauthorized: !envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env) };
+  // Keep strict policy independent of mutable Node TLS defaults.
+  const tls = { rejectUnauthorized: !envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env),
+    ...(requireTls ? { minVersion: requiredTlsMinVersion() } : {}) };
   const hostname = String(parsed.hostname || '').replace(/^\[|\]$/g, '');
   if (hostname && !net.isIP(hostname)) {
     tls.servername = hostname;
@@ -120,6 +127,7 @@ function describeRedisTlsPosture(redisUrl = process.env.REDIS_URL, nodeEnv = pro
     mode: options.tls
       ? (options.tls.rejectUnauthorized ? 'verified-tls' : 'tls-skip-verify')
       : 'plaintext',
+    minVersion: options.tls?.minVersion || null,
     caConfigured: Boolean(ca),
     caExpiresAt: ca ? validateCaBundle(ca, 'REDIS_SSL_CA') : [],
     requireTls: envFlag('REDIS_SSL_REQUIRE_TLS', env),

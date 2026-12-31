@@ -1285,6 +1285,15 @@
       "calls": {},
       "columns": []
     },
+    "scripts/contactCredentialBinding.native.test.cjs": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/contactLeg3WriterProjection.test.cjs": {
       "imports": [
         "contactFields"
@@ -1416,6 +1425,23 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearse-recovery-contact-cohort.native.test.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseInitialBlindIndexRootCensus.cjs": {
       "imports": [],
       "env": [],
@@ -1500,6 +1526,61 @@
         "email_blind_index",
         "phone_blind_index"
       ]
+    },
+    "scripts/selective-dek-coolify-phase-coordinator.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/selective-dek-private-configuration-operator.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/selective-dek-rotation-continuity.test.cjs": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 2
+      },
+      "columns": []
+    },
+    "scripts/selective-dek-rotation-owner-adapter.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/selectiveDekRotationContinuity.cjs": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 2,
+        "messageWordBlindIndexes": 2
+      },
+      "columns": []
+    },
+    "scripts/siteVisitDeviceMinimization.native.test.cjs": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
     },
     "scripts/supportAiDraftBodyEncryption.js": {
       "imports": [
