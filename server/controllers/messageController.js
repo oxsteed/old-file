@@ -1534,6 +1534,7 @@ const sendMessage = async (req, res, next) => {
         senderId: userId,
         customerId: conv.customer_id,
         helperId: conv.helper_id,
+        triggerMessageId: messagePayload.id,
       });
     } catch (autoReplyError) {
       logger.warn('away auto-reply failed', {
@@ -1651,7 +1652,7 @@ const editMessage = async (req, res) => {
 
     // Verify message exists and user is the sender
     const msgResult = await pool.query(
-      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.created_at${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? '' : ', m.content'}
+      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.created_at${(primaryMessageEncryption.READ_PRIMARY_MESSAGES || primaryMessageEncryption.STAGE_PRIMARY_MESSAGES || editHistoryEncryption.STAGE_MESSAGE_EDIT_HISTORY) ? '' : ', m.content'}
        FROM messages m
        WHERE m.id = $1 AND m.conversation_id = $2`,
       [messageId, conversationId]

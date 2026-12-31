@@ -7,7 +7,8 @@ const { enqueueMessageNotification, enqueueConversationMessageNotifications } = 
 const { withTransaction } = require('../utils/transaction');
 const { maskEmail } = require('../utils/directQuote');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { hasGlobalGrant, lookupGrants } = require('../middleware/adminAuth');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 const { createSupportCase } = require('../services/supportCaseService');
 
 function getClientRequestId(req) {
@@ -332,6 +333,96 @@ async function sendTicketEscalationEmails({ ticketNumber, visitorName, visitorEm
  *
  * Send a message in support chat (guest or authenticated user)
  */
+// Reuse the exact global grant lookup, then pin the returned authority
+// while this private support follow-up commits. Delegated support access
+// remains valid only while its original grantor retains global authority.
+async function pinSupportGrant(client,adminId){
+  const grants=await lookupGrants(adminId,'manage_support',client);
+  const grant=grants.find(row=>row.region_id==null);
+  if(!grant)return false;
+  const direct=async(grantee,grantId=null)=>{
+    const {rows:[row]}=await client.query(
+      `SELECT id FROM admin_permission_grants WHERE grantee_id=$1 AND ($2::bigint IS NULL OR id=$2)
+        AND region_id IS NULL AND permissions ? 'manage_support' AND revoked_at IS NULL
+        AND expires_at>clock_timestamp() ORDER BY id LIMIT 1 FOR SHARE NOWAIT`,[grantee,grantId]);
+    return Boolean(row);
+  };
+  if(grant.grant_source==='direct')return direct(adminId,grant.id);
+  if(grant.grant_source!=='delegated')return false;
+  const {rows:[delegation]}=await client.query(
+    `SELECT grantor_admin_id FROM delegation_grants WHERE id=$1 AND grantee_admin_id=$2
+      AND scopes @> ARRAY['manage_support']::text[] AND status='active' AND revoked_at IS NULL
+      AND expires_at>clock_timestamp() FOR SHARE NOWAIT`,[grant.id,adminId]);
+  if(!delegation)return false;
+  const {rows:[grantor]}=await client.query('SELECT id,role FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[delegation.grantor_admin_id]);
+  if(!grantor)return false;
+  return grantor.role==='super_admin'||(grantor.role==='admin'&&await direct(grantor.id));
+}
+
+// Stage-only: a support follow-up must belong to an actual traceable
+// support chat, not every ordinary customer/helper conversation. Legacy
+// threads without the existing initiation request identifier need separate
+// provenance review; do not infer support identity from an admin role alone.
+async function sendStageSupportMessage(req,res,{conversationId,message,clientRequestId,userId}){
+  const denied=()=>Object.assign(new Error('Support conversation unavailable'),{status:403,code:'support_scope_denied'});
+  const conflict=()=>Object.assign(new Error('Support message retry does not match'),{status:409,code:'support_request_conflict'});
+  if(!clientRequestId)return res.status(400).json({error:'A support message request ID is required',code:'validation_failed'});
+  if(isImpersonatedRequest(req))return res.status(403).json({error:'Impersonated sessions cannot send support messages',code:'impersonation_blocked'});
+  try{
+    const {msg,replayed}=await withTransaction(pool,async client=>{
+      const {rows:[actor]}=await client.query('SELECT id,role FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[userId]);
+      if(!actor)throw denied();
+      const {rows:[conv]}=await client.query(
+        `SELECT id,customer_id,helper_id,status,archived_at,support_client_request_id FROM conversations WHERE id=$1
+          AND (customer_id=$2 OR helper_id=$2) AND business_id IS NULL AND job_id IS NULL
+          AND support_client_request_id IS NOT NULL FOR UPDATE`,[conversationId,userId]);
+      if(!conv||!conv.customer_id||!conv.helper_id||String(conv.customer_id)===String(conv.helper_id)||
+        conv.status!=='active'||conv.archived_at)throw denied();
+      const {rows:[customer]}=await client.query('SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[conv.customer_id]);
+      const {rows:[admin]}=await client.query('SELECT id,role FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[conv.helper_id]);
+      if(!customer||!admin||!['admin','super_admin'].includes(admin.role)||
+        (admin.role==='admin'&&!await pinSupportGrant(client,admin.id)))throw denied();
+      // The old initiation could commit an empty parent before its message
+      // transaction. Prove the existing keyed customer message itself.
+      const {rows:[opening]}=await client.query(
+        'SELECT * FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR SHARE NOWAIT',
+        [conversationId,conv.support_client_request_id]);
+      if(!opening||String(opening.sender_id)!==String(customer.id)||opening.message_type!=='text'||opening.deleted_at!=null||
+        opening.reply_to_message_id!=null||(opening.attachments!=null&&(!Array.isArray(opening.attachments)||opening.attachments.length)))throw denied();
+      try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,opening);}catch{throw denied();}
+      if(String(clientRequestId).toLowerCase()===String(conv.support_client_request_id).toLowerCase())throw conflict();
+      const recipientId=String(userId)===String(customer.id)?admin.id:customer.id;
+      const {rows:[prior]}=await client.query('SELECT * FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE',[conversationId,clientRequestId]);
+      if(prior){
+        if(String(prior.sender_id)!==String(userId)||prior.message_type!=='text'||prior.content!==message||
+          prior.deleted_at!=null||prior.reply_to_message_id!=null||
+          (prior.attachments!=null&&(!Array.isArray(prior.attachments)||prior.attachments.length)))throw conflict();
+        try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,prior);}catch{throw conflict();}
+        return {msg:prior,replayed:true};
+      }
+      const {rows:[msg]}=await insertSupportFollowup(client,conversationId,userId,message,clientRequestId);
+      if(!msg)throw conflict();
+      await client.query('UPDATE conversations SET last_message_at=NOW(),updated_at=NOW() WHERE id=$1',[conversationId]);
+      await enqueueConversationMessageNotifications({dbClient:client,messageId:msg.id,conversationId,recipientIds:[recipientId],senderId:userId,
+        senderName:String(userId)===String(admin.id)?'OxSteed support':'OxSteed customer',body:message,actionUrl:`/messages/${conversationId}`});
+      return {msg,replayed:false};
+    },'support_stage_followup');
+    if(!replayed){
+      socketService.broadcastToConversation(conversationId,'message:new',{conversationId,messageId:msg.id,senderId:userId,content:message,timestamp:msg.created_at});
+    }
+    return res.status(replayed?200:201).json({success:true,messageId:msg.id,timestamp:msg.created_at,idempotent:replayed});
+  }catch(error){
+    if(error?.status===403||error?.status===409)return res.status(error.status).json({error:error.message,code:error.code});
+    if(error?.code==='55P03'||error?.status===503||error?.statusCode===503)return res.status(503).json({error:'Support message temporarily unavailable',code:'support_message_unavailable'});
+    logger.error('Staged support message failed',{code:error?.code||'support_message_error'});
+    return res.status(500).json({error:'Failed to send message'});
+  }
+}
+
+function insertSupportFollowup(client,conversationId,userId,message,clientRequestId){
+  return primaryMessageEncryption.insertMessage(client,'supportKeyedBody',true,[conversationId,userId,message,clientRequestId]);
+}
+
 async function sendSupportMessage(req, res) {
   try {
     const { conversationId, message } = req.body;
@@ -349,6 +440,8 @@ async function sendSupportMessage(req, res) {
       return res.status(400).json({ error: 'Conversation ID and message are required' });
     }
 
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES)return await sendStageSupportMessage(req,res,{conversationId,message,clientRequestId,userId});
+
     // Verify user has access to this conversation (customer, helper, or admin)
     const { rows: [conv] } = await pool.query(
       `SELECT id, customer_id, helper_id, status FROM conversations
@@ -361,9 +454,7 @@ async function sendSupportMessage(req, res) {
     }
 
     const { msg, replayed } = await withTransaction(pool, async (client) => {
-      const { rows: inserted } = await primaryMessageEncryption.insertMessage(client, 'supportKeyedBody', true,
-        [conversationId, userId, message, clientRequestId]
-      );
+      const { rows: inserted } = await insertSupportFollowup(client,conversationId,userId,message,clientRequestId);
       let msg = inserted[0] || null;
       const replayed = !msg && Boolean(clientRequestId);
       if (!msg && clientRequestId) {

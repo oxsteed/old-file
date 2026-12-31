@@ -6,6 +6,7 @@ const { messageScopeClause } = require('../middleware/requireBusinessMessageAcce
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const pool = require('../db');
 const businessBody = require('../security/businessMessageBodyEncryption');
+const { isPrimaryMessageSenderContention } = require('../security/primaryMessageContentEncryption');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusinessTeam } = require('../utils/businessOwnership');
@@ -536,6 +537,11 @@ async function sendMessage(req, res, next) {
     res.status(replayed ? 200 : 201).json(message);
   } catch (error) {
     if (error instanceof AppError) return next(error);
+    // This exact error can only be branded by the stage-on primary
+    // sender lifecycle lock. withTransaction has already rolled back;
+    // do not retry/fan out or leak internal SQL/row-lock details.
+    if (isPrimaryMessageSenderContention(error))
+      return next(new AppError('Message temporarily unavailable. Please try again.', 503, 'primary_message_sender_busy'));
     logger.error('Error sending message', { error: error.message, conversationId: req.params.conversationId });
     next(new AppError('Failed to send message', 500));
   }

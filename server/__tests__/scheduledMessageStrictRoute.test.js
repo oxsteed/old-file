@@ -71,6 +71,10 @@ const mod=process.env.PGLITE_MODULE;
   await pg.exec(`
    CREATE TABLE users(id uuid PRIMARY KEY,first_name text,last_name text,is_active bool DEFAULT true,deleted_at timestamptz,pseudonymized_at timestamptz);
    CREATE TABLE jobs(id uuid PRIMARY KEY);
+   CREATE TABLE notifications(id bigserial PRIMARY KEY);
+   CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);
+   CREATE TABLE conversation_mutes(user_id uuid,conversation_key text);
+   CREATE TABLE msg_notify_conversation_prefs(user_id uuid,conversation_id uuid,level text,email_digest bool);
    CREATE TABLE businesses(id bigint PRIMARY KEY,user_id uuid,business_name text,is_active bool);
    CREATE TABLE business_members(id bigint PRIMARY KEY,business_id bigint,member_id uuid,role text,status text,access_valid_until timestamptz,expires_at timestamptz);
    CREATE TABLE team_roles(id bigint PRIMARY KEY,code text);CREATE TABLE team_permissions(id bigint PRIMARY KEY,code text);
@@ -79,7 +83,7 @@ const mod=process.env.PGLITE_MODULE;
   for(const n of ['024_create_messaging_tables.sql','091_message_edit_delete.sql','298_message_attachments.sql','540_message_idempotency.sql',
    '20261207141000_msg_slice_b_thread_reading.sql','20261207142002_msg_slice_c_messages_metadata.sql',
    '20261207142001_msg_slice_c_scheduled_messages.sql','20261227034000_primary_message_content_envelopes.sql','20261227040000_message_edit_history_envelopes.sql',
-   '20261227040400_scheduled_message_content_envelopes.sql'])await pg.exec(file(n));
+   '20261227040400_scheduled_message_content_envelopes.sql','555_message_notification_outbox.sql','592_outbox_lease_fencing.sql','20261227041200_message_notification_outbox_envelopes.sql'])await pg.exec(file(n));
   await pg.exec('ALTER TABLE conversations ADD COLUMN business_id bigint,ADD COLUMN archived_at timestamptz;');
   await pg.exec(file('219_business_messaging.sql'));await pg.exec(file('233_business_conversation_legacy_link.sql'));
   await pg.exec(file('352_main_app_long_term_contract_fields.sql').match(/ALTER TABLE messages[\s\S]*?;/)[0]);
@@ -97,8 +101,11 @@ const mod=process.env.PGLITE_MODULE;
   });
   db.connect.mockResolvedValue({query:(...a)=>db.query(...a),release:()=>{}});
   sockets.broadcastToConversation.mockImplementation(()=>expect(committed).toBe(true));
-  enqueueMessageNotifications.mockImplementation(async({messageId})=>{
-    expect(committed).toBe(true);expect((await pg.query('SELECT 1 FROM messages WHERE id=$1',[messageId])).rows).toHaveLength(1);
+  const actualEnqueue=jest.requireActual('../services/messageNotificationService').enqueueMessageNotifications;
+  enqueueMessageNotifications.mockImplementation(async options=>{
+    expect(committed).toBe(false);
+    expect((await options.dbClient.query('SELECT 1 FROM messages WHERE id=$1',[options.messageId])).rows).toHaveLength(1);
+    return actualEnqueue(options);
   });
   const a=app(),base='/threads/'+conv+'/scheduled';
   const create=async content=>{const r=await request(a).post(base).send({content,scheduled_for:future()});expect(r.status).toBe(201);return r.body;};
@@ -146,13 +153,16 @@ const mod=process.env.PGLITE_MODULE;
   expect((await request(a).delete(base+'/'+unready.id)).status).toBe(200);
 
   // Known subject erasure completes after worker message commit and
-  // before the post-commit sender check: no notification/broadcast.
+  // before the post-commit sender check: no broadcast; the already
+  // durable intent is redacted/suppressed by the actual subject trigger.
   const final=await create('sender before proof');
   await pg.query("UPDATE scheduled_messages SET scheduled_for=NOW()-INTERVAL '1 minute' WHERE id=$1",[final.id]);
   eraseBeforeFanout=true;
   expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:1,failed:0});
-  expect(enqueueMessageNotifications).toHaveBeenCalledTimes(1);
+  expect(enqueueMessageNotifications).toHaveBeenCalledTimes(2);
   expect(sockets.broadcastToConversation).toHaveBeenCalledTimes(1);
+  const {rows:[intent]}=await pg.query(`SELECT o.status,o.payload FROM message_notification_outbox o JOIN messages m ON m.id=o.message_id WHERE m.client_message_id=$1`,[final.client_message_id]);
+  expect(intent.status).toBe('sent');expect(intent.payload).not.toHaveProperty('body');expect(intent.payload).not.toHaveProperty('senderName');
   expect((await pg.query('SELECT status,content FROM scheduled_messages WHERE id=$1',[final.id])).rows[0]).toEqual({status:'sent',content:'[erased]'});
   expect((await pg.query('SELECT * FROM scheduled_message_content_envelopes')).rows).toEqual([]);
  }finally{await pg.close();}
