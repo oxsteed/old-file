@@ -9,8 +9,8 @@ const ext={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'};
 const endpoint=mode=>mode==='admin'?'/admin/review':mode==='station'?'/station':'/mine';
 const css={
   card:'rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-3',
-  button:'inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold min-h-11 disabled:opacity-50',
-  primary:'inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-action)] text-[var(--color-on-action)] px-3 py-2 text-sm font-semibold min-h-11 disabled:opacity-50',
+  button:'inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold min-h-11 disabled:opacity-85',
+  primary:'inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-action)] text-[var(--color-on-action)] px-3 py-2 text-sm font-semibold min-h-11 disabled:opacity-85',
 };
 export default function MailDigital({mode='recipient'}){
   const {t,i18n}=useTranslation('common');
