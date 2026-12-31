@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const logger = require('../utils/logger');
+const uaStorage = require('../security/siteVisitDeviceMinimizationActivation');
 
 // ── Site visitor history ──────────────────────────────────────────────────────
 // Records page views sent by the client beacon. Location comes from Cloudflare
@@ -89,7 +90,8 @@ async function recordVisit({ path, referrer, req, userId }) {
     countryCode,
     regionName,
     city,
-    ua.slice(0, 500),
+    // Classification stays intact; staged minimization drops only the raw UA.
+    uaStorage.omitRawUserAgent === true ? null : ua.slice(0, 500),
     deviceType,
     isBot,
     userId || null,
