@@ -133,6 +133,13 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
+// This single scenario intentionally shares domain state and assertions across
+// 15 controller families. Hosted PostgreSQL has LLVM JIT whereas the local
+// native Homebrew build does not; repeated permission SQL compilation can
+// consume seconds per small query. This is correctness, not a query benchmark.
+// Bound the disposable server, client and each fixture phase independently.
+const FIXTURE_TOTAL_TIMEOUT_MS=360000;
+const FIXTURE_PHASE_TIMEOUT_MS=120000;
 runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message and non-spending payment request and tip callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
@@ -151,6 +158,13 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
+ let currentPhase='fixture setup',phaseStarted=performance.now();
+ function checkpoint(next){
+  const elapsed=Math.round(performance.now()-phaseStarted);
+  process.stdout.write('[primary-message native] '+currentPhase+' completed in '+elapsed+'ms\n');
+  expect(elapsed).toBeLessThan(FIXTURE_PHASE_TIMEOUT_MS);
+  currentPhase=next;phaseStarted=performance.now();
+ }
  const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves|admin_audit_log|chat_payment_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
@@ -166,8 +180,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  }
  try{
   command('initdb',['-D',data,'-U','fixture','-A','trust','--no-locale','-E','UTF8']);
-  command('pg_ctl',['-D',data,'-l',path.join(root,'postgres.log'),'-o',`-c listen_addresses='' -c unix_socket_directories='${sock}' -c unix_socket_permissions=0700 -p ${port} -c max_connections=10 -c shared_buffers=16MB`,'-w','start']);started=true;
-  const config={host:sock,port,user:'fixture',database:'postgres',ssl:false,max:4,connectionTimeoutMillis:3000};
+  command('pg_ctl',['-D',data,'-l',path.join(root,'postgres.log'),'-o',`-c listen_addresses='' -c unix_socket_directories='${sock}' -c unix_socket_permissions=0700 -p ${port} -c max_connections=10 -c shared_buffers=16MB -c jit=off -c statement_timeout=20000 -c lock_timeout=10000 -c idle_in_transaction_session_timeout=60000`,'-w','start']);started=true;
+  const config={host:sock,port,user:'fixture',database:'postgres',ssl:false,max:4,connectionTimeoutMillis:3000,query_timeout:25000};
   ownerPool=new realPg.Pool(config);
   await ownerPool.query('CREATE DATABASE primary_callers_fixture');
   await ownerPool.end();ownerPool=new realPg.Pool({...config,database:'primary_callers_fixture'});
@@ -297,6 +311,13 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   writerPool=new realPg.Pool({...config,user:'caller_writer',database:'primary_callers_fixture'});
   const {rows:[identity]}=await writerPool.query("SELECT current_user AS role,session_user AS login,current_database() AS db,inet_server_addr() IS NULL AS socket_only,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user");
   expect(identity).toEqual({role:'caller_writer',login:'caller_writer',db:'primary_callers_fixture',socket_only:true,rolsuper:false,rolbypassrls:false});
+  for(const pool of [ownerPool,writerPool]){
+   const {rows:[settings]}=await pool.query(`SELECT current_setting('jit') AS jit,current_setting('statement_timeout') AS statement,
+    current_setting('lock_timeout') AS lock,current_setting('idle_in_transaction_session_timeout') AS idle`);
+   expect(settings).toEqual({jit:'off',statement:'20s',lock:'10s',idle:'1min'});
+  }
+  checkpoint('direct and linked Hub');
+
   resetMocks();mockQuery.mockImplementation((sql,args)=>writerPool.query(sql,args));
   require('pg').Pool.mockConnect.mockImplementation(async()=>observeClient(await writerPool.connect()));
   // External notification transports already mocked. Away reply is a separate
@@ -413,6 +434,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     LEFT JOIN message_content_envelopes e ON e.message_id=m.id
     WHERE m.client_message_id=ANY($1::uuid[]) ORDER BY m.client_message_id`,[[id(40),id(41)]]);
   expect(legacy).toEqual([{client_message_id:id(40),message_id:null},{client_message_id:id(41),message_id:null}]);
+  checkpoint('scheduled composer and delivery');
   // Scheduled delivery: run the actual worker and actual scoped composer
   // due/cancel endpoints with the separate primary-stage fixture opt-in.
   // The schedule family and all strict read gates remain source OFF.
@@ -617,6 +639,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(legacyRows[0].content_encrypted).toBeNull();
   expect((await status(legacySchedule)).status).toBe('sent');
   expect((await q('SELECT id FROM message_notification_outbox WHERE message_id=$1',[legacyRows[0].id])).rows).toHaveLength(0);
+  checkpoint('authenticated profile and guest claim');
   // Authenticated live profile send is the guestKeyedFull PRIMARY caller;
   // unverified/verified anonymous guest traffic uses a different family.
   // Claim copies historical guest/helper rows only into the exact authenticated
@@ -846,6 +869,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   // Exact Food contact primary path: no order/payment endpoint or external
   // notification provider. Existing restaurant-specific notification is a
   // separate postcommit effect; no new generic duplicate intent is added.
+  checkpoint('food and shared cart');
   const food=require('../controllers/foodController'),shared=require('../controllers/sharedCartsController');
   const notify=require('../services/notificationService').sendNotification;
   const growth=require('../growth/emit').emitDomainEvent;
@@ -1031,6 +1055,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
 
 
 
+  checkpoint('agreement share');
   // Actual text agreement share controller. Same domain row, original,
   // authenticated shadow, marker link and durable intent commit together.
   const agreementsController=require('../controllers/chatAgreementsController');
@@ -1125,6 +1150,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await scheduledBody(145))[0].content_encrypted).toBeNull();
 
 
+  checkpoint('booking create');
   // Actual booking creation, including genuine availability and agreement
   // checks, domain event writer and scope policy. Payment/settlement refused.
   const bookingController=require('../controllers/chatBookingRequestsController');
@@ -1252,6 +1278,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   if(oldGrowth===undefined)delete process.env.GROWTH_TRACKING_HARD_OFF;else process.env.GROWTH_TRACKING_HARD_OFF=oldGrowth;
 
 
+  checkpoint('quote share');
   // Actual quote share existing transaction, real quote policy, native
   // currency snapshot trigger and exact message/share replay. No settlement.
   const quoteController=require('../controllers/chatQuotesController');
@@ -1399,6 +1426,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await shareQuote(167,personal,helper,{preface:'Different legacy text'})).status).toBe(200);
 
 
+  checkpoint('manual POP share');
   // Actual manual proof submission is unverified evidence, never a
   // platform receipt/settlement. Fixture-only manual confirm below exposes
   // the separate existing false-success on an expired payment request.
@@ -1541,6 +1569,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(await payState()).toEqual(paymentBase);expect(await quotePayState()).toEqual(quotePaymentBase);
 
 
+  checkpoint('manual POP confirmation');
   // Actual stage-only confirmation. No provider activity: the existing
   // manual close helper changes the request record, never a Credit ledger.
   const confirmationInsert=primary.insertMessage,confirmationVerify=primary.verifyExistingPrimaryReplayShadow;
@@ -1703,6 +1732,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   primary.STAGE_PRIMARY_MESSAGES=false;
 
 
+  checkpoint('support followup');
   // Actual legacy support initiation success supplies provenance to the
   // separately staged followup. The initial parent remains outside its
   // message transaction; no broad intake/fallback proof is claimed.
@@ -1816,6 +1846,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await scheduledBody(199))[0].content_encrypted).toBeNull();
 
 
+  checkpoint('away reply');
   // Actual direct send -> postcommit automatic away reply. The synthetic
   // flag covers actual preference writers as well as the discrete reply.
   const notifySettings=require('../services/msgNotifyService'),notifyDb=require('../db');
@@ -1950,6 +1981,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const legacyAway=await notifySettings.maybeSendAwayAutoReply({conversationId:personal,senderId:customer,customerId:customer,helperId:helper});
   expect(legacyAway.message.content).toBe('Fixture legacy reply');
   expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[legacyAway.message.id])).rows[0].n).toBe(0);
+  checkpoint('trust actions');
   const trust=require('../controllers/msgTrustController');
   const trustDirect=id(301),trustTeam=id(302),trustArchived=id(303),trustForeign=id(304),trustFail=id(305);
   await q(`INSERT INTO conversations(id,customer_id,helper_id,business_id,status)
@@ -2063,6 +2095,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await trustCall('pauseConversation',customer,trustArchived)).statusCode).toBe(201);
   expect(await trustCounts()).toEqual({...legacyTrust,pauses:legacyTrust.pauses+1,messages:legacyTrust.messages+1});
 
+  checkpoint('admin inbox');
   const adminSend=require('../controllers/adminMessageController');
   const [inboxTarget,inboxSecond,inboxThird,inboxFourth,inboxInternal]=[401,402,403,404,405].map(id);
   await q(`INSERT INTO users(id,first_name,last_name,role,email,is_internal_contact_domain)
@@ -2223,6 +2256,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await adminCall(supportAdmin,inboxSecond,420)).statusCode).toBe(409);
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
 
+  checkpoint('super user message');
   // Actual /super/users/:userId/message writer accepts current global
   // regular-admin grants as well as true super-admins; non-admin target only.
   const superMessage=require('../controllers/superAdminController');
@@ -2327,6 +2361,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await superCall(superGrantor,superTargetOld,460)).statusCode).toBe(409);
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
 
+  checkpoint('non-spending payment request');
   const requestController=require('../controllers/chatOxsteedCreditPaymentController');
   const requestTools=require('../services/chatOxsteedCreditPayment');
   let requestEnv=env;
@@ -2466,6 +2501,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await paymentCall(507)).status).toBe(409);
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
 
+  checkpoint('non-spending tip request');
   const tipController=require('../controllers/msgMoneyController');
   // Status/catalog proof uses the actual later completed status constraint.
   // Earlier cases intentionally mutate synthetic booking status under owner;
@@ -2588,6 +2624,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
   expect((await tipCall(559,personal,customer,{bookingId:tipBookingId})).code).toBe('chat_idempotency_conflict');
   replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+  checkpoint('cleanup');
 
  }finally{
   if(primarySpy)primarySpy.mockRestore();
@@ -2599,4 +2636,4 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   if(started)command('pg_ctl',['-D',data,'-m','immediate','-w','stop']);
   fs.rmSync(root,{recursive:true,force:true});
  }
-},120000);
+},FIXTURE_TOTAL_TIMEOUT_MS);
