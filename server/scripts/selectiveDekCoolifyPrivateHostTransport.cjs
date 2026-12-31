@@ -310,11 +310,15 @@ function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,j
  const ownerProofSha256=sha(canonical(ownerApprovalAttestation));
  const fence=(phase,step,planSha256=null,journalProofDigest=null)=>fenceFor({p,ownerProofSha256,fenceKey:fencePublicKey,observeFence,phase,step,planSha256,journalProofDigest});
  fence('compatibility','open');
- const attempts=claims(attemptRoot,p);let phase='compatibility',state='new',before,write,pending;
+ const attempts=claims(attemptRoot,p);let phase='compatibility',state='new',before,write,pending,lastReadbackPhase=null,finalSnapshotVerified=false;
  function inspect(expectedPhase){
   check(expectedPhase===phase&&state==='new');
   try{
-   fence(phase,'before-inspect');const r=native(spawn,p.target,'inspect',null,undefined);readReceipt(r,p,phase);fence(phase,'after-inspect');
+   fence(phase,'before-inspect');const r=native(spawn,p.target,'inspect',null,undefined);readReceipt(r,p,phase);
+   // Both phases keep the old fleet stopped. No unrelated row/app/cache
+   // mutation is allowed between the compatibility readback and active CAS.
+   if(phase==='active')check(lastReadbackPhase==='compatibility'&&finalSnapshotVerified&&write&&PRE.every(k=>r.receipt[k]===write.receipt[k]));
+   fence(phase,'after-inspect');
    before=JSON.parse(JSON.stringify(r));state='inspected';return JSON.parse(JSON.stringify(r));
   }catch(_){state='refused';throw fail();}
  }
@@ -341,12 +345,44 @@ function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,j
    const r=native(spawn,p.target,'inspect',null,undefined);exact(r.receipt,PRE);
    check(r.backendPid!==write.backendPid&&PRE.every(k=>r.receipt[k]===write.receipt[k]));
    fence(phase,'after-readback',pending.planSha256,pending.entry);
-   state=phase==='compatibility'?'new':'complete-config-only';if(phase==='compatibility')phase='active';
+   lastReadbackPhase=phase;finalSnapshotVerified=false;state=phase==='compatibility'?'new':'complete-config-only';if(phase==='compatibility')phase='active';
    return JSON.parse(JSON.stringify(r));
   }catch(_){state='ambiguous';throw fail('ambiguous');}
  }
+ // Final independent raw snapshot after isolated probe and full-config
+ // read. A later unrelated Coolify config edit is not silently accepted.
+ function verifyPersistedSnapshot(expectedPhase){
+  check(lastReadbackPhase===expectedPhase&&['new','complete-config-only'].includes(state)&&pending&&write);
+  try{
+   fence(expectedPhase,'before-final-snapshot',pending.planSha256,pending.entry);
+   const r=native(spawn,p.target,'inspect',null,undefined);exact(r.receipt,PRE);
+   check(r.backendPid!==write.backendPid&&PRE.every(k=>r.receipt[k]===write.receipt[k]));
+   fence(expectedPhase,'after-final-snapshot',pending.planSha256,pending.entry);
+   finalSnapshotVerified=true;return JSON.parse(JSON.stringify(r));
+  }catch(_){state='ambiguous';throw fail('ambiguous');}
+ }
+ // Metadata only. Does not confer authority or expose recovery/row bytes.
+ function operationMetadata(){return JSON.parse(JSON.stringify({mode:p.mode,operationNonce:p.operationNonce,binding:p.binding,target:p.target,
+  ringDigests:p.ringDigests,selectedPurposes:p.selectedPurposes,keyIdVersion:p.keyIdVersion,fenceId:p.fenceId,journalRoot,ownerProofSha256}));}
+ // Private coordinator can bind the actual challenged physical observer to
+ // the age handoff and post-readback isolated probe, no caller success flag.
+ function assertPhaseFence(scope,step){
+  check(!['refused','ambiguous','closed'].includes(state));
+  exact(scope,[...PHASE_BIND,'operationNonce','intentSha256','backupManifestSha256','sourceSha256','fenceSha256']);
+  const after=['after-native-readback','after-native-write','after-isolated-candidate-proof','after-isolated-candidate-proof-readback'];
+  check(['issue','consume','before-native-inspect','before-native-mutation',...after].includes(step));
+  const selected=scope.phase,post=after.includes(step);
+  check(['compatibility','active'].includes(selected)&&(post?lastReadbackPhase===selected:selected===phase));
+  const from=selected==='compatibility'?'original':'compatibility',to=selected==='compatibility'?'compatibility':'active';
+  check(scope.fenceId===p.fenceId&&scope.packageSha256===p.binding.packageSha256&&scope.operationNonce===p.operationNonce&&
+   ['originalSha256','compatibilitySha256','activeSha256','intentSha256','backupManifestSha256','sourceSha256','fenceSha256'].every(k=>scope[k]===p.binding[k])&&
+   scope.candidateSha256===p.binding[to+'Sha256']&&scope.currentSha256===p.binding[(post&&step!=='after-native-readback'&&step!=='after-isolated-candidate-proof'?to:from)+'Sha256']&&
+   same(scope.ringDigests,p.ringDigests)&&same(scope.selectedPurposes,p.selectedPurposes)&&scope.keyIdVersion===p.keyIdVersion);
+  try{fence(selected,'handoff-'+step,post?pending.planSha256:null,post?pending.entry:null);return true;}
+  catch(_){state=post?'ambiguous':'refused';throw fail(post?'ambiguous':'refused');}
+ }
  function close(){state='closed';attempts.close();}
- return Object.freeze({inspect,replace,readback,close});
+ return Object.freeze({inspect,replace,readback,verifyPersistedSnapshot,operationMetadata,assertPhaseFence,close});
 }
 function createSyntheticHostTransport(input){try{return createSyntheticHostTransportInternal(input);}catch(_){throw fail();}}
 module.exports=Object.freeze({createPrivateCoolifyHostTransport,

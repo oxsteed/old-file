@@ -555,6 +555,7 @@ jobs:
             server/scripts/selective-dek-rotation-journal.test.cjs \
             server/scripts/selective-dek-coolify-phase-coordinator.test.cjs \
             server/scripts/selective-dek-coolify-private-host-transport.test.cjs \
+            server/scripts/selective-dek-private-configuration-operator.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
             server/__tests__/fixtures/contactLeg3/planning.test.cjs \
             server/scripts/contactLeg3WriterProjection.test.cjs \

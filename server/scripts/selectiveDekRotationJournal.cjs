@@ -16,7 +16,7 @@ const NEXT=Object.freeze({
  'recovery-backup-verified':['complete','reconciliation-required'],
  'complete':[],'reconciliation-required':[],'aborted-before-mutation':[],
 });
-const C=fs.constants;
+const C=fs.constants,handles=new WeakMap();
 function refuse(){return Object.assign(new Error('Selective rotation journal refused'),{code:'selective_dek_journal_refused'});}
 function must(v){if(!v)throw refuse();}
 function dir(p,fd){
@@ -54,7 +54,17 @@ function createSelectiveRotationJournal({root,operationNonce,binding}){
     return Object.freeze({state,sequence,productionAuthorized:false});
    }catch(_){failed=true;throw refuse();}
   }
-  return Object.freeze({stamp,close});
+  const handle=Object.freeze({stamp,close});
+  handles.set(handle,{root,operationNonce,binding,status:()=>({state,closed,failed})});
+  return handle;
  }catch(_){if(fd!==undefined)fs.closeSync(fd);if(rootFd!==undefined)fs.closeSync(rootFd);throw refuse();}
 }
-module.exports=Object.freeze({createSelectiveRotationJournal});
+// Same-process capability only. A copied object or reopened prior nonce
+// cannot stand in for the root coordinator's durable live journal handle.
+function isOpenSelectiveRotationJournal(handle,expected,state){
+ try{const actual=handles.get(handle);if(!actual||!exact(expected,['root','operationNonce','binding'])||!exact(expected.binding,BINDING))return false;
+  const s=actual.status();return s.state===state&&!s.closed&&!s.failed&&actual.root===expected.root&&actual.operationNonce===expected.operationNonce&&
+   BINDING.every(k=>actual.binding[k]===expected.binding[k]);
+ }catch(_){return false;}
+}
+module.exports=Object.freeze({createSelectiveRotationJournal,isOpenSelectiveRotationJournal});

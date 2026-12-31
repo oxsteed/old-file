@@ -89,6 +89,7 @@ test('signed local approval attestation and fresh fence, exact durable journal a
   f.journal.stamp(phase+'-entering',proof);
   const writer=h.replace({phaseBinding,plan},raw);assert(f.wiped());assert(fs.existsSync(f.attempt(phase)));assert.equal(fs.statSync(f.attempt(phase)).mode&0o777,0o600);
   const reader=h.readback(phase);assert.notEqual(writer.backendPid,reader.backendPid);
+  const final=h.verifyPersistedSnapshot(phase);assert.notEqual(writer.backendPid,final.backendPid);
   f.journal.stamp(phase+'-verified',sha('isolated verified fixture '+phase));
  }
  assert.equal(f.mutations(),2);assert(f.fenceCalls()>10);
@@ -166,7 +167,7 @@ test('distinct private fixture policy pins exact approval and runs real isolated
  for(const phase of ['compatibility','active']){
   const before=h.inspect(phase),{phaseBinding,plan,proof,raw}=f.planFor(phase,before);
   f.journal.stamp(phase+'-entering',proof);const writer=h.replace({phaseBinding,plan},raw),reader=h.readback(phase);
-  assert.notEqual(writer.backendPid,reader.backendPid);f.journal.stamp(phase+'-verified',sha('synthetic isolated probe '+phase));
+  assert.notEqual(writer.backendPid,reader.backendPid);h.verifyPersistedSnapshot(phase);f.journal.stamp(phase+'-verified',sha('synthetic isolated probe '+phase));
  }
  assert(f.mutations()===2&&p.observerCalls()>10);
  h.close();assert.throws(()=>testOnly.createInstalledFixtureHostTransport(p.input),refused);
