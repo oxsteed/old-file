@@ -600,6 +600,10 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-primary-message-subject-export.sh
           bash server/scripts/test-primary-message-body-census.sh
+          bash server/scripts/test-contact-leg3-phone-bridge.sh
+          bash server/scripts/test-business-launch-upload-locks.sh
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test LENDER_BANK_METHOD_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
 
       - name: Native Station counter reconciliation evidence (source-only)
         run: |
