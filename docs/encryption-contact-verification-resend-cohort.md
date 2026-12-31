@@ -74,3 +74,46 @@ CI disposable statement database, and the aggregate statement result gate
 requires both suites to execute with no skipped or failed tests. This is
 source-only test preparation; actual mounted results remain pending
 protected hosted CI. No local full test/build was performed.
+
+### Proposed one-gate activation candidate (base 19580bb)
+
+The historical source-OFF staging and hosted proofs above remain the
+rollback reference. This candidate selects only verificationResendReads
+in the existing immutable literal; encryptedReads, recoveryReads,
+sharedAuthReads and both passkey prerequisites stay false, while the
+previously approved primarySessionReads stays true. There is no new
+schema, key, configuration, provider or implementation change. This is a
+source-only activation proposal, not proof of any production activation.
+
+Exact scope: authenticated POST /api/auth/resend-verification and its
+existing support action caller, plus staff Customer360 verification_help
+playbook recipient/precheck/current authority and issueEmailVerificationCode.
+The main client VerifyEmailPage still requests POST /api/auth/otp/request
+and submits POST /api/auth/otp/verify; those recovery paths remain legacy,
+as do registration and the broader shared reader. This is not all
+verification-email issuance or an encrypted-only verification workflow.
+
+An OTP issued by strict resend uses the existing OTP hash, expiry,
+generation and verification-consume transaction. The mounted default
+candidate now rehearses the actual still-legacy verify-email consumer
+with a genuinely congruent synthetic current/retained email: accepted
+once, verified flag set and code cleared, replay denied. Canonical and
+retained email congruence is therefore a mandatory current live preflight
+and ongoing dual-writer guarantee during this transition, not an excuse
+to silently fall back in strict resend. No plaintext retirement.
+Existing Customer360 service regression now seeds the real canonical
+contact tuple and current TOTP admin/global permission; no authorization
+mock or assertion is relaxed. The separate legacy mounted test explicitly
+mocks only the prior false resend literal and verifies rollback behavior.
+The strict mounted test uses the actual source literal, no activation mock.
+
+Remaining before deployment: exact protected CI re-run (including both
+required mounted DB suites, Customer360 existing idempotent/audit suite,
+standalone native recovery+resend and unchanged source inventories),
+fresh exact production source/key continuity and full canonical
+cipher/AAD/blind-index/retained plaintext/classification census (including
+active unverified eligibility and no unexpected outstanding credential),
+verified current encrypted backup and rollback, plus separate owner
+approval of the residual after-final-read/provider acceptance race
+described above and the specific rollout. No external acceptance
+atomicity, provider delivery or currently live activation is claimed.

@@ -14,7 +14,7 @@ const neutral={message:'OTP sent'},generic={message:'If that email exists, a res
 const source=fs.readFileSync(path.join(__dirname,'../controllers/authController.js'),'utf8');
 function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return source.slice(a,b);}
 const bodies=slice('async function requestOTP(', '// Hard cap on a refresh-token family')+'\n'+slice('async function forgotPassword(', '// ===== SETTINGS PAGE ENDPOINTS =====')+'\n'+slice('async function resendVerification(', '// Switch a user\'s account-type');
-const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
+const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
 let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint,adminId,hasGlobalGrant,claimHook,providerResult,playbookCheck,workspaceTarget;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 const sql=(q,a)=>real.query(q,a);
@@ -78,7 +78,7 @@ before(async()=>{
  const playbookSource=fs.readFileSync(path.join(__dirname,'../services/customer360Playbooks.js'),'utf8');
  const checkBody=playbookSource.slice(playbookSource.indexOf('async run({ customerId, adminId })'),playbookSource.indexOf('{ key: "resend_verification"'));
  playbookCheck=vm.runInNewContext('({'+checkBody.replace(/}\s*,\s*$/, '')+'}).run',{db:pool,verificationStaffAuthorized,verificationResendContactRead:strict,userContactRead,require:context.require});
- legacyResend=vm.runInNewContext(bodies+'\n({resendVerification,issueEmailVerificationCode});',{...context,verificationResendContactRead},{filename:'exact-legacy-verification-controller-bodies.js'});
+ legacyResend=vm.runInNewContext(bodies+'\n({resendVerification,issueEmailVerificationCode});',{...context,verificationResendContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-legacy-verification-controller-bodies.js'});
 });
 after(async()=>{if(real)await real.end();if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});});
 beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;actualGrants=false;claimHook=null;providerResult={success:true};await sql('TRUNCATE admin_search_log,admin_permission_grants,admin_regions,delegation_grants,users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges,platform_features,platform_feature_grants,platform_feature_invites,investor_admissions,investor_invitations');await sql("INSERT INTO platform_features(key,sector,access_level) VALUES('templates','fixture','invite_only')");adminId=(await seed({verified:true})).id;await sql("UPDATE users SET role='super_admin',totp_enabled=true WHERE id=$1",[adminId]);});

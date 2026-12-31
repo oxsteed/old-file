@@ -16,8 +16,8 @@ function verificationResendMountedSuite({strict}) {
   if(url&&url!==exact)throw new Error('Verification resend requires the exact disposable CI database');
   const native=url?describe:describe.skip;
   const declared=jest.requireActual('../../security/userContactReadActivation');
-  test('source activation is independently OFF; mounted test selects only intended verification scope',()=>{
-    expect(declared).toMatchObject({encryptedReads:false,primarySessionReads:true,recoveryReads:false,sharedAuthReads:false,verificationResendReads:false});
+  test('production candidate selects only reviewed resend scope; rollback is explicitly mocked',()=>{
+    expect(declared).toMatchObject({encryptedReads:false,primarySessionReads:true,recoveryReads:false,sharedAuthReads:false,verificationResendReads:true});
     expect(require('../../security/userContactReadActivation').verificationResendReads).toBe(strict);
   });
 
@@ -62,7 +62,7 @@ function verificationResendMountedSuite({strict}) {
         .set('X-Forwarded-For',address).set('Authorization',`Bearer ${bearer}`)
         .set('Idempotency-Key',crypto.randomUUID()).send({confirm});
     }
-    async function seed({role='customer',verified=false,internal=false,active=true,totp=true,corrupt=false}={}){
+    async function seed({role='customer',verified=false,internal=false,active=true,totp=true,corrupt=false,congruent=false}={}){
       const id=crypto.randomUUID(),domain=internal?'oxsteed.internal':'example.invalid';
       const email=`resend-mounted-${id}@${domain}`,decoy=`resend-legacy-${id}@${domain}`;
       const {userContactColumns}=require('../../security/contactFields');
@@ -70,7 +70,7 @@ function verificationResendMountedSuite({strict}) {
       await query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,totp_enabled,
         preferred_language,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
         VALUES($1,$2,'fixture-password-not-a-login','Resend','Mounted',$3,$4,$5,$6,'ht',$7,$8,$9,$10)`,
-        [id,decoy,role,verified,active,totp,corrupt?'synthetic-corrupt-cipher':x.email_encrypted,x.email_blind_index,x.phone_encrypted,x.phone_blind_index]);
+        [id,congruent?email:decoy,role,verified,active,totp,corrupt?'synthetic-corrupt-cipher':x.email_encrypted,x.email_blind_index,x.phone_encrypted,x.phone_blind_index]);
       return {id,email,decoy,role};
     }
     async function credential(u){
@@ -130,6 +130,19 @@ function verificationResendMountedSuite({strict}) {
       expect(sendOTPEmail).toHaveBeenCalledTimes(2);
     });
     if(strict){
+      test('actual strict resend code is accepted once by the still-legacy mounted verify-email consumer on congruent contact',async()=>{
+        const u=await seed({congruent:true});
+        expect((await customer(u)).status).toBe(200);
+        expect(sendOTPEmail).toHaveBeenCalledWith(u.email,expect.stringMatching(/^\d{6}$/),'ht');
+        const code=sendOTPEmail.mock.calls[0][1];
+        const consume=()=>request(app).post('/api/auth/otp/verify').set('X-Forwarded-For',newIP())
+          .set('Authorization','Bearer '+token(u)).send({email:u.email,otp:code,type:'email_verification'});
+        const result=await consume();expect(result.status).toBe(200);expect(result.body).toEqual({message:'Email verified'});
+        expect((await query('SELECT email_verified,otp_code FROM users WHERE id=$1',[u.id])).rows[0]).toEqual({email_verified:true,otp_code:null});
+        expect((await consume()).status).toBe(400);
+        expect(sendOTPEmail).toHaveBeenCalledTimes(1);
+      });
+
       test('actual staff permission guard denies absent grant; global grant permits current ordinary target',async()=>{
         const u=await seed();
         expect((await staff(u,{adminUser:admin})).status).toBe(403);
