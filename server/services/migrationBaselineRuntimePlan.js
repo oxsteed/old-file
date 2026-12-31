@@ -21,6 +21,44 @@ function parsePinnedUnitManifest(raw,pinnedSha256){
  const value=Object.freeze({sha256:pinnedSha256,units:Object.freeze(units),cutoffFilename:legacy.CUTOFF});
  manifests.add(value);return value;
 }
+// These consecutive source files can share a transaction on the synthetic
+// fresh path. Each digest pins JSON [[filename, sha256], ...] in runner order.
+// The legacy runner still executes and records every migration separately.
+const reviewedGroups=[
+ ['20261231171400','20261231171520','60264321be7da7cec518b96164f8facb844fde8ff6ec026286ccfd4b806a4334'], // Mail and Station
+ ['20261231171530','20261231171600','0a93664484eba95244062b3b142adf35b377e0980a9f3101bff3dc5c085383da'], // Mail services
+ ['20261231184527','20261231191500','91ae14fb35efd0ea8f2673c51db95487a5d21cfec8628b1ae8c0f56d66ec1b31'], // Printed Credit
+ ['20261231193010','20261231193014','a627f26308d963c9e9bc188976f362ea875528864647abd44899c62ac1d115d9'], // Assembly
+ ['20261231193015','20261231193019','e33e8e1fba2cd8090e94c793caa68da8ca6a57dc60631fb41c19b04ae2264ec0'], // Dock and Yard
+ ['20261231193020','20261231193029','3854f9d20b20c8f809518159936fec5ac740fec4ff6c6b25edeca4efa8907f82'], // Commerce
+ ['20261231193030','20261231193032','fa97f74e9d26f61ed30bdd892eecfd8583425191a54d95321d6f60bc198e5935'], // Finance
+ ['20261231193040','20261231193044','b01ab18816754bf04d6eeef16885a0a55131d15af150601e2cb186dce5a87984'], // Procurement and custody
+ ['20261231194010','20261231194011','0c779157d3c47c9ef9ef84393461abd94ef34ffd2c472607e54bcef689ba0b93'], // Metering
+ ['20261231194020','20261231194022','fc74455727e9a471e3b505c952974edb9d1b8545d91ec4c0f3d47b6c2ffb3069']  // Rental deposits
+];
+const plans=new WeakMap();
+function freshTailUnits(layout){
+ assertLayout(layout);
+ if(plans.has(layout))return plans.get(layout);
+ const units=[];
+ for(let i=0;i<layout.tail.length;){
+  const prefix=layout.tail[i].filename.slice(0,14);
+  const group=reviewedGroups.find(([start,end])=>prefix>=start&&prefix<=end);
+  let next=i+1;
+  if(group)while(next<layout.tail.length&&layout.tail[next].filename.slice(0,14)<=group[1])next++;
+  const files=layout.tail.slice(i,next);
+  if(group)need(hash(JSON.stringify(files.map(f=>[f.filename,f.sha256])))===group[2],'BASELINE_TAIL_GROUP_MISMATCH');
+  units.push(Object.freeze(files));
+  i=next;
+ }
+ plans.set(layout,Object.freeze(units));
+ return units;
+}
+function activeUnitCount(layout,manifest){
+ const count=manifest.units.length+freshTailUnits(layout).length;
+ need(count<100,'BASELINE_ACTIVE_UNIT_LIMIT');
+ return count;
+}
 function assessTail(layout,rows){
  const expected=new Map(layout.tail.map(e=>[e.filename,e]));const seen=new Map();
  for(const r of rows){
@@ -28,10 +66,17 @@ function assessTail(layout,rows){
   need(['applied','failed','applying'].includes(r.status)&&H.test(r.checksum||'')&&r.checksum===expected.get(r.filename).sha256,'BASELINE_TAIL_CHECKSUM_OR_STATUS');
   need(r.status!=='applying','BASELINE_TAIL_UNKNOWN_COMMIT');seen.set(r.filename,r);
  }
- let pending=false,applied=0,failed=0;
- for(const e of layout.tail){const r=seen.get(e.filename);if(!r){pending=true;continue;}
-  need(!pending,'BASELINE_TAIL_NONCONTIGUOUS');if(r.status==='failed'){pending=true;failed++;}else applied++;}
- return Object.freeze({genuineTailApplied:applied,tailPending:layout.tail.length-applied,tailFailed:failed,tailComplete:applied===layout.tail.length});
+ let pending=false,applied=0,appliedUnits=0,failed=0;
+ for(const files of freshTailUnits(layout)){
+  const status=seen.get(files[0].filename)?.status;
+  need(files.every(f=>seen.get(f.filename)?.status===status),'BASELINE_TAIL_PARTIAL_GROUP');
+  if(!status){pending=true;continue;}
+  need(!pending,'BASELINE_TAIL_NONCONTIGUOUS');
+  if(status==='failed'){pending=true;failed+=files.length;continue;}
+  applied+=files.length;
+  appliedUnits++;
+ }
+ return Object.freeze({genuineTailApplied:applied,appliedUnits,tailPending:layout.tail.length-applied,tailFailed:failed,tailComplete:applied===layout.tail.length});
 }
 function assessJournal(manifest,header,rows,target){
  need(manifests.has(manifest),'BASELINE_UNIT_MANIFEST_UNVERIFIED');
@@ -70,13 +115,12 @@ function classifyDatabase({layout,unitManifest,snapshot,requestedMode='legacy'})
   need(snapshot.userSchemaObjectCount===0,'EMPTY_LEDGER_NONEMPTY_SCHEMA_REFUSED');
   if(requestedMode==='legacy')return {...common,classification:'empty-legacy-install',legacy:legacy.assessLegacyLedger(layout.catalog,[]),baselineEligible:false};
   need(manifests.has(unitManifest),'BASELINE_UNIT_MANIFEST_UNVERIFIED');
-  need(unitManifest.units.length+layout.tail.length<100,'BASELINE_ACTIVE_UNIT_LIMIT');
-  return {...common,classification:'empty-fresh-baseline-provisioner-required',activeFreshUnits:unitManifest.units.length+layout.tail.length,baselineEligibleForIndependentProvisionerReview:true,baselineEligible:false};
+  return {...common,classification:'empty-fresh-baseline-provisioner-required',activeFreshUnits:activeUnitCount(layout,unitManifest),baselineEligibleForIndependentProvisionerReview:true,baselineEligible:false};
  }
  need(requestedMode==='fresh-baseline','LEGACY_RUNTIME_MUST_NOT_OPEN_BASELINE_DATABASE');
  need(snapshot.legacyLedgerPresent,'BASELINE_MIGRATION_LEDGER_ABSENT');
  const journal=assessJournal(unitManifest,snapshot.journalHeader,snapshot.journalRows,snapshot.targetIdentity);
- need(unitManifest.units.length+layout.tail.length<100,'BASELINE_ACTIVE_UNIT_LIMIT');
+ const activeFreshUnits=activeUnitCount(layout,unitManifest);
  const tail=assessTail(layout,snapshot.legacyRows);
  need(journal.headerComplete||snapshot.legacyRows.length===0,'BASELINE_TAIL_BEFORE_JOURNAL_COMPLETE');
  // Independent, actual DB privilege/identity proof must ultimately be
@@ -85,7 +129,7 @@ function classifyDatabase({layout,unitManifest,snapshot,requestedMode='legacy'})
  const ready=journal.headerComplete&&tail.tailComplete&&fences&&snapshot.nativeCatalogAclVerified===true&&snapshot.independentReceiptSha256===journal.receiptSha256&&snapshot.journalOwnerOnly===true;
  return {...common,classification:ready?'baseline-synthetic-proof-only':'baseline-incomplete-or-fence-unverified',
   logicalHistoricalSatisfied:journal.headerComplete?legacy.HISTORY_COUNT:0,genuineHistoricalMarkers:0,
-  activeFreshUnits:unitManifest.units.length+layout.tail.length,journal,tail,rollbackFenceEvidence:fences,
+  activeFreshUnits,journal,tail,rollbackFenceEvidence:fences,
   baselineEligible:false};
 }
-module.exports={parsePinnedUnitManifest,assessTail,assessJournal,classifyDatabase};
+module.exports={parsePinnedUnitManifest,freshTailUnits,assessTail,assessJournal,classifyDatabase};

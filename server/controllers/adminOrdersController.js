@@ -300,6 +300,7 @@ async function markShipped(req, res) {
       }
 
       const order = orderResult.rows[0];
+      if(order.hub_marketplace_order_id)throw Object.assign(new Error('Use Hub Station workflow'),{status:409,code:'hub_commerce_order'});
       // ADM-063: only paid orders can be shipped (processing is idempotent
       // for tracking updates). Unpaid (pending) orders, completed orders,
       // and terminal cancelled/refunded orders are rejected with 409.
@@ -458,11 +459,12 @@ async function cancelOrder(req, res) {
     // through the refund action; an unverifiable payment state
     // refuses the cancel instead of stranding the buyer's money.
     const preCheck = await pool.query(
-      'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
+      'SELECT status,hub_marketplace_order_id FROM marketplace_orders WHERE id = $1', [orderId]
     );
     if (!preCheck.rows.length) {
       return sendError(res, 404, 'Order not found');
     }
+    if(preCheck.rows[0].hub_marketplace_order_id)return sendError(res,409,'Use Hub Station workflow','hub_commerce_order');
     if (preCheck.rows[0].status === 'pending') {
       const reconciled = await reconcileOrderPaymentBeforeCancel(pool, stripe, orderId);
       if (reconciled.paid) {

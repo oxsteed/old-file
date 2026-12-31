@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import PrintedCredit from '../components/credit/PrintedCredit';
 import { useAuth } from '../hooks/useAuth';
 import useAccessProjection, { ACCESS_PROJECTION_STATES, notifyAccessChanged } from '../hooks/useAccessProjection';
 import { currentAuthEpoch } from '../api/authSessionEpoch';
@@ -123,6 +124,8 @@ function QrPaySetupBody({user}) {
   const [codesError, setCodesError] = useState(false);
 
   const [label, setLabel] = useState('');
+  const [currency,setCurrency]=useState('USD');
+  const [htgEnabled,setHtgEnabled]=useState(false);
   const [amountMode, setAmountMode] = useState('open'); // open | fixed
   const [amountDollars, setAmountDollars] = useState('');
   const [creating, setCreating] = useState(false);
@@ -161,7 +164,11 @@ function QrPaySetupBody({user}) {
     try {
       const { data } = await api.get('/qr-payments/codes');
       if(!Array.isArray(data?.codes))throw new Error('Codes unavailable');
-      if(current()&&seq===codeSequence.current)setCodes(data.codes);
+      if(current()&&seq===codeSequence.current) {
+        setCodes(data.codes);
+        setHtgEnabled(data.htgEnabled===true);
+        if(!data.htgEnabled) setCurrency('USD');
+      }
     } catch {
       if(current()&&seq===codeSequence.current)setCodesError(true);
     } finally {
@@ -237,16 +244,16 @@ function QrPaySetupBody({user}) {
     }
     let amountCents = null;
     if (amountMode === 'fixed') {
-      amountCents=exactMajorToMinor(amountDollars,'USD');
+      amountCents=exactMajorToMinor(amountDollars,currency);
       if (amountCents == null || amountCents < MIN_AMOUNT_CENTS || amountCents > MAX_AMOUNT_CENTS) {
-        setFormError(t('qrPay.amountInvalid'));
+        setFormError(t('qrPay.amountRange',{min:formatMoney(MIN_AMOUNT_CENTS,currency,i18n.language),max:formatMoney(MAX_AMOUNT_CENTS,currency,i18n.language)}));
         return;
       }
     }
     mutationLock.current=true;setCreating(true);
     try {
       const { data } = await api.post('/qr-payments/codes', {
-        label: trimmed.slice(0, MAX_LABEL_LENGTH),
+        label: trimmed.slice(0, MAX_LABEL_LENGTH), currency,
         ...(amountCents != null ? { amount_cents: amountCents } : {}),
       });
       const created = data?.code || data;
@@ -509,6 +516,7 @@ function QrPaySetupBody({user}) {
           </div>
         </header>
 
+        <PrintedCredit initial="merchant"/>
         {!canAttemptCreation || connectState !== 'ready' ? renderConnectGate() : (
           <>
             <section className="qrp-panel" aria-labelledby="qrp-create-title">
@@ -558,11 +566,20 @@ function QrPaySetupBody({user}) {
                   </div>
                 </fieldset>
 
+                {htgEnabled && <label className="qrp-field">{t('qrPay.amountCurrency',{currency})}
+                  <select className="qrp-input" value={currency} disabled={creating} onChange={event=>{
+                    setCurrency(event.target.value);
+                    setAmountDollars('');
+                  }}>
+                    <option value="USD">USD</option>
+                    <option value="HTG">HTG</option>
+                  </select>
+                </label>}
                 {amountMode === 'fixed' && (
                   <div className="qrp-field">
-                    <label htmlFor="qrp-amount">{t('qrPay.amountLabel')}</label>
+                    <label htmlFor="qrp-amount">{t('qrPay.amountCurrency',{currency})}</label>
                     <div className="qrp-amount-input">
-                      <span aria-hidden="true">USD</span>
+                      <span aria-hidden="true">{currency}</span>
                       <input
                         id="qrp-amount"
                         type="number"

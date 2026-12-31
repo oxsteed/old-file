@@ -1,6 +1,7 @@
 'use strict';
 
 const router = require('express').Router();
+router.use('/printed', require('./creditPrinted'));
 const multer = require('multer');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { creditMutationLimiter, creditExportLimiter } = require('../middleware/rateLimiter');

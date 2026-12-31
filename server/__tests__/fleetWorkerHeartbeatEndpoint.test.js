@@ -46,7 +46,7 @@ jest.mock('../middleware/rejectImpersonated', () => ({
 }));
 jest.mock('../middleware/rateLimiter', () => {
   const pass = (req, res, next) => next();
-  return { generalLimiter: pass, strictLimiter: pass, creditAdminMutationLimiter: pass, creditExportLimiter: pass, adminPhoneVerificationLimiter: pass };
+  return { generalLimiter: pass, authenticatedReadLimiter: pass, strictLimiter: pass, creditAdminMutationLimiter: pass, creditExportLimiter: pass, adminPhoneVerificationLimiter: pass };
 });
 jest.mock('../jobs/jobLockingService', () => ({
   withFencedJobLock: jest.fn(async (_name, fn) => fn()),

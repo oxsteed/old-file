@@ -10,7 +10,12 @@ const digest=crypto.createHash('sha256').update(receipt).digest('hex'),op='12345
 const evidence=()=>({actualRestrictedRole:'baseline_runtime_app',actualRestrictedRoleProof:true,actualTargetIdentity:target,journalProjectionExecuteOnly:true,legacyLedgerPresent:true,legacyRows:layout.tail.map(t=>({filename:t.filename,status:'applied',checksum:t.sha256})),baselineJournalPresent:true,userSchemaObjectCount:1000,journalOwnerOnly:true,legacyWriterConnectDenied:true,runtimeAppJournalWriteDenied:true,runtimeAppSchemaCreateDenied:true,runtimeAppMigrationWriteDenied:true,journalHeader:{epoch:'1640-v1',cutoffFilename:legacy.CUTOFF,historicalManifestSha256:legacy.MANIFEST_SHA256,authority:'synthetic-only',state:'complete',manifestSha256:r.PIN,operationId:op,targetIdentity:target,validationReceiptSha256:digest},journalRows:manifest.units.map(u=>({ordinal:u.ordinal,unitId:u.id,sha256:u.sha256,operationId:op,status:'applied'}))});
 const assess=(x=evidence(),bytes=receipt)=>r.assessFreshRuntimeEvidence({layout,unitManifest:manifest,evidence:x,receiptBytes:bytes});
 test('read-only completed journal gives 27 baseline units plus exact current tail and zero genuine historic marks',()=>{
- const x=assess();assert.equal(x.expected,27+layout.tail.length);assert.equal(x.activeBaselineUnits,27);assert.equal(x.genuineTailApplied,layout.tail.length);assert.equal(x.logicalHistoricalSatisfied,1640);assert.equal(x.genuineHistoricalApplied,0);assert.equal(x.physicalHistoricalArchiveFiles,1640);assert.equal(x.productionActivationAuthorized,false);
+ const x=assess();
+ const units=p.freshTailUnits(layout);
+ assert.equal(x.expected,27+units.length);
+ assert.ok(x.expected<100);
+ assert.deepEqual(units.flat(),layout.tail);
+ assert.equal(x.activeBaselineUnits,27);assert.equal(x.genuineTailApplied,layout.tail.length);assert.equal(x.logicalHistoricalSatisfied,1640);assert.equal(x.genuineHistoricalApplied,0);assert.equal(x.physicalHistoricalArchiveFiles,1640);assert.equal(x.productionActivationAuthorized,false);
 });
 test('wrong role, receipt, target, missing fence and altered source proof fail closed',()=>{
  for(const override of [{actualRestrictedRole:'wrong'},{actualRestrictedRoleProof:false},{actualTargetIdentity:'b'.repeat(64)},{journalProjectionExecuteOnly:false},{runtimeAppJournalWriteDenied:false},{journalOwnerOnly:false}]){

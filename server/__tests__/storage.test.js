@@ -207,3 +207,13 @@ test('credit evidence shadows cannot mint or validate bearer links; exact local 
     await fs.rm(root,{recursive:true,force:true});
   }
 });
+
+test('encrypted Mail scans cannot mint public or bearer downloads even with a valid signature',async()=>{
+ const storage=require('../utils/storage'),crypto=require('crypto');
+ const key='private/encrypted-mail-scans/'+'a'.repeat(64)+'.enc';
+ const exp=Math.floor(Date.now()/1000)+60;
+ const sig=crypto.createHmac('sha256',process.env.STORAGE_SIGNING_SECRET||process.env.JWT_SECRET).update(key+':'+exp).digest('hex');
+ await expect(storage.getSignedDownloadUrl(key,60)).rejects.toThrow('authenticated download');
+ expect(storage.isPublicKeyAllowed(key)).toBe(false);
+ expect(storage.verifyLocalDownloadSignature(key,exp,sig)).toBe(false);
+});

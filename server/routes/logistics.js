@@ -143,6 +143,31 @@ router.get('/shipments/:id/documents/:docId/download', requireAuth, shipCtrl.dow
 
 // ─── Warehouses / Receiving / Allocations / Delivery ─────────
 
+// Isolated local integration only. Never load trial schemas on the primary service.
+if (['development','test'].includes(process.env.NODE_ENV) && process.env.OXSTEED_HUB_TRIAL==='true') {
+  require('../staging/hub/router').mount(router,process.env);
+}
+
+// Operational entrepreneur workflows are separately gated and use the real
+// app's scoped repositories and canonical payment ledger. The trial router
+// above never serves these paths, nor can the two flags coexist.
+const { requireHubOperations, hubOperationsEnabled } = require('../services/hubOperationsGate');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+router.use('/hub-operations', requireAuth, requireHubOperations, rejectImpersonated, require('./hubOperations')());
+router.use('/hub-commerce', requireAuth, requireHubOperations, rejectImpersonated, require('./hubCommerce'));
+router.use('/hub-finance', requireAuth, requireHubOperations, rejectImpersonated, require('./hubFinance'));
+router.use('/hub-materials', requireAuth, requireHubOperations, rejectImpersonated, require('./hubMaterialProcurement'));
+// For existing money obligations the feature pause may not strand disputes or refunds.
+// Meter and deposit routers enforce the new-obligation flag at their own route boundary.
+router.use('/hub-meter-invoices', requireAuth, rejectImpersonated, require('./hubMeterInvoice'));
+router.use('/hub-deposits', requireAuth, rejectImpersonated, require('./hubRentalDeposits'));
+router.use('/hub-quality', requireAuth, requireHubOperations, rejectImpersonated, require('./hubQualityDisposition')());
+// The DockScheduling screen retains its established route only in operational
+// mode. Test trial and real role-verified Dock mounts cannot coexist.
+if (hubOperationsEnabled()) {
+  router.use('/dock-scheduling', requireAuth, requireHubOperations, rejectImpersonated, require('./hubDockOperations')());
+}
+
 const { createWarehouseRuntime } = require('../services/warehouseRuntime');
 const warehouseClientRuntime = createWarehouseRuntime('client');
 const warehouseOperatorRuntime = createWarehouseRuntime('operator');

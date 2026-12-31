@@ -1,0 +1,9 @@
+.mail-expansion-tabs{display:flex;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
+.mail-expansion-tabs button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:2px}
+.mail-capability-list{display:grid;gap:.6rem;padding:0;list-style:none}
+.mail-capability-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.6rem .75rem;border:1px solid var(--border-color,#8291a855);border-radius:.6rem}
+.mail-activation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}
+.mail-activation-grid fieldset{display:grid;gap:.6rem;margin:.8rem 0;padding:.7rem;border:1px solid var(--border-color,#8291a855);border-radius:.5rem}
+.mail-activation-grid label{display:block;margin:.45rem 0}
+.mail-activation-grid input:not([type="checkbox"]){display:block;width:100%;max-width:100%;box-sizing:border-box}
+.mail-activation-grid input[type="checkbox"]{margin-inline-end:.5rem}

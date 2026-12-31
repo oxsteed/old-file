@@ -1,0 +1,84 @@
+.pc {
+  --pc-line: color-mix(in srgb,currentColor 23%,transparent);
+  color: inherit;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.pc fieldset,.pc form,.pc article,.pc-slip { display:grid; gap:.75rem; min-width:0; }
+.pc fieldset,.pc article { border:1px solid var(--pc-line); padding:1rem; border-radius:1rem; margin:.5rem 0; }
+.pc nav { display:flex; flex-wrap:wrap; gap:.5rem; }
+.pc label { display:block; font-size:.94rem; font-weight:500; }
+.pc input:not([type=checkbox]),.pc select,.pc button {
+  font:inherit; color:inherit; padding:.65rem .9rem; min-height:44px; max-width:100%;
+  background:transparent; border:1px solid var(--pc-line); border-radius:.65rem;
+}
+.pc input:not([type=checkbox]),.pc select { display:block; width:100%; box-sizing:border-box; margin-top:.25rem; }
+.pc option { background:Canvas; color:CanvasText; }
+.pc button,.pc summary { cursor:pointer; }
+.pc button:disabled { opacity:.55; }
+.pc>button,.pc button[aria-pressed=true],.pc form button:not([type=button]) { background:#075e60; color:white; }
+.pc-photo,.pc video { max-width:100%; width:16rem; border-radius:.75rem; }
+.pc-sheet {
+  width:min(100%,172mm); aspect-ratio:172/108; display:grid;
+  grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr;
+  container-type:inline-size; background:#fffaf0; color:#093e46;
+  border:1px dashed #777; print-color-adjust:exact; -webkit-print-color-adjust:exact;
+}
+.pc-sheet>div { display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1cqw; font-size:2.45cqw; padding:1cqw 3cqw; min-width:0; min-height:0; line-height:1.25;
+  border:.15mm dotted #7f9294; text-align:center; }
+.pc-sheet .pc-front,.pc-sheet .pc-back { transform:rotate(180deg); }
+.pc-sheet .pc-front { background:#054b55; color:#fff9ea; }
+.pc-front img { width:10cqw; height:12.5cqw; object-fit:cover; border-radius:1cqw; }
+.pc-sheet hr { width:72%; margin-top:3cqw; border:0; border-top:1px solid currentColor; }
+.pc-code canvas { display:block; width:26cqw; height:26cqw; }
+@media print {
+  .pc { display:none!important; }
+  .pc:has(.pc-sheet),.pc:has(.pc-print) { display:block!important; }
+  body:has(.pc-sheet) *,body:has(.pc-print) * { visibility:hidden!important; }
+  body:has(.pc-sheet,.pc-print) *:not(:has(.pc-sheet,.pc-print),.pc-sheet,.pc-print,.pc-sheet *,.pc-print *) {
+    display:none!important;
+  }
+  body:has(.pc-sheet,.pc-print) *:has(.pc-sheet,.pc-print) {
+    transform:none!important; position:static!important; overflow:visible!important;
+    height:auto!important; min-height:0!important; padding:0!important; margin:0!important;
+  }
+  body:has(.pc-sheet) .pc-sheet,body:has(.pc-print) .pc-print {
+    visibility:visible!important; position:absolute; top:5mm; left:5mm;
+    width:172mm; max-width:none; color:#062e33; background:white;
+  }
+  body:has(.pc-sheet) .pc-sheet *,body:has(.pc-print) .pc-print * {visibility:visible!important;}
+  .pc-sheet .pc-front {background:white;color:black;}
+}
+
+/* Local camera and photo fallback: the preview is bounded and the native
+   file control remains keyboard/touch accessible on older mobile browsers. */
+.pc-scanner {display:grid;gap:.6rem;min-width:0;}
+.pc-scanner video {width:min(100%,24rem);aspect-ratio:4/3;object-fit:contain;background:#101820;justify-self:center;}
+.pc-scanner small {font-size:.82rem;line-height:1.4;}
+.pc-scanner input[type=file] {overflow:hidden;text-overflow:ellipsis;}
+.pc-code canvas {max-width:100%;image-rendering:pixelated;background:#fff;}
+.pc figure canvas {display:block;max-width:100%;height:auto;}
+
+/* Print layout uses explicit physical dimensions rather than container units:
+   some Chromium print contexts resolve cqw to zero for an isolated absolute
+   grid even though its sheet width is correct. This keeps all four panels
+   and the QR at the intended physical size. */
+@media print {
+  .pc-sheet {container-type:normal!important;height:108mm!important;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));}
+  .pc-sheet>div {width:100%;height:100%;font-size:4.2mm;gap:1.72mm;padding:1.72mm 5.16mm;}
+  .pc-front img {width:17.2mm;height:21.5mm;border-radius:1.72mm;}
+  .pc-sheet hr {margin-top:5.16mm;}
+  .pc-code canvas {width:44.72mm;height:44.72mm;max-width:none;}
+}
+.pc-adjustments {display:grid;gap:.3rem;border-block-start:1px solid var(--pc-line);padding-block-start:.4rem;}
+.pc-adjustments p {margin:0;}
+
+.pc-calibration-sheet{display:grid;justify-items:center;gap:.5rem;background:white;color:black;padding:.5rem;text-align:center}
+.pc-calibration-sheet canvas{display:block;width:44.72mm;height:44.72mm;max-width:100%;image-rendering:pixelated}
+.pc-calibration-ruler{width:50mm;max-width:100%;height:4mm;border:solid black;border-width:0 1px 1px}
+@media print{
+ .pc-calibration-sheet.pc-print{width:172mm!important;padding:5mm!important}
+ .pc-calibration-sheet canvas{width:44.72mm!important;height:44.72mm!important;max-width:none!important}
+ .pc-calibration-ruler{width:50mm!important;max-width:none!important}
+}

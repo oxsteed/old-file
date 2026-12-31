@@ -49,6 +49,16 @@ test('own order returns order, items, and latest payment', async () => {
   expect(orderArgs).toEqual(['42', 7]);
 });
 
+test('Hub order returns buyer-scoped HTG record without generic payment or supplier evidence', async () => {
+  const orderRow={id:42,customer_id:7,total_cents:5125,currency_code:'HTG',hub_marketplace_order_id:'hub-owned',status:'processing'};
+  mockQuery.mockResolvedValueOnce({rows:[orderRow]}).mockResolvedValueOnce({rows:[{id:1,product_name:'Soap',quantity:10}]});
+  const res=mockRes();await controller.getMarketplaceOrder({user:{id:7},params:{orderId:'42'}},res);
+  expect(mockQuery.mock.calls[0][0]).toMatch(/currency_code, hub_marketplace_order_id/);
+  expect(mockQuery.mock.calls[0][0]).toMatch(/CASE WHEN hub_marketplace_order_id IS NULL AND status IN/);
+  expect(mockQuery).toHaveBeenCalledTimes(2);
+  expect(res.json).toHaveBeenCalledWith({success:true,data:{order:orderRow,items:[{id:1,product_name:'Soap',quantity:10}],fulfillment:null,delays:[],payment:null,cashback:null}});
+});
+
 test("another buyer's order returns 404 without revealing it", async () => {
   mockQuery.mockResolvedValueOnce({ rows: [] });
   const res = mockRes();

@@ -1,5 +1,33 @@
 # OxSteed Credit Requirements Matrix
 
+## 2026-12-31 printed Credit card pilot
+
+The [printed card implementation and verification guide](credit-print-edition.md)
+covers consent, independent Station review, home or Station printing, handover,
+revocation, merchant photo checks, private approval, HTG and USD, reservations,
+receipts, refunds, disputes and shift reconciliation. The implementation is
+behind a default-off switch. No Mail integration or production activation was made.
+
+### Continuation verification and remaining launch gates (draft PR #1674)
+
+| Requirement | Implementation and verified evidence | Remaining |
+| --- | --- | --- |
+| Permanent printable edition, consent, independent Station photo verification, home/Station delivery, private activation and replacement | Canonical Card + Verify IDs; explicit v2 identity encryption and rotation registration; normalized metadata-stripped portrait; bounded handover attempts; expiry retirement clears portrait and PIN and preserves locked/frozen or ledger history appropriately. Real native migration/encryption, Ed25519 and PGlite lifecycle checks passed. | Physical paper, printer, camera, Station operating verification. |
+| Phone-free assisted enrollment/recovery | One-use hashed invitation, private authenticated holder consent and step-up, loss retirement and replacement from the same canonical card; operator cannot operate wallet or know credentials. Actual PGlite with real keyring and mounted narrow/mobile RTL fixture passed. | Personal-device-free private Station hardware and existing canonical identity/account recovery; no transfer of value from identity transfer. |
+| Merchant QR and private PIN authorization | Local camera native/JS decoder, local photo and reader fallback, verified portrait comparison, exact price/currency, privately controlled graphical keypad, no merchant PIN entry. Mounted 10/10 on five locales, 4/4 focused client checks; printed QR raster decoded exactly in print-media emulation. | Physical iOS/Android scanner and print/pad acceptance. |
+| Terminal management | Authorized admin Cards UI, verified merchant/cashier registration, digest-only pairing/rotation, revocation tombstones and shared-transaction fencing. Mounted terminal UI, PGlite authority, native full-schema PostgreSQL revocation/lock proof passed. | Operator-managed credentials and dedicated hardware security. |
+| Ledger and reservations | Native disposable full-schema PostgreSQL 6/6: concurrent exact USD/HTG purchases/refunds, retries after commit, real canonical holds/capture/cancel/expiry, merchant payable/account and double-entry evidence, refund/dispute adjustment scope, expired membership, and one committed merchant notice per pay/refund. Separate native kiosk/chat regression 11/11. Fixed stale join-after-lock/reservation actor evidence and changed-currency kiosk replay. | Regulatory/operational approvals and real provider interoperability; no live money moved. |
+| Graphical pad reconnect | Private local pad service, exact signed reservation tickets, restart-safe queue, automatic synchronization with no reusable PIN persistence; never paid before matching posted receipt. Node 5/5 and actual 320px mounted check passed. Fully disconnected checkouts remain pending; no unsupported balance guarantee. | Physical terminal and low-connectivity field test. |
+| Secure device setup and physical calibration | Noncredential 44.72 mm calibration QR and 50 mm measuring line; printer/reader/camera/local photo check separate from checkout. Private graphical pad verifies current paired merchant access, bounded masked synthetic input, private queue readability/write probe, reservation configuration and public-key presence without initiating a sale. Actual mounted synthetic test and native PostgreSQL no-sale/no-wallet-mutation check. Corrupt queued records retained; no secret, PIN, card or sale contents in diagnostics. | Physical print at 100%, actual scanner/keypad and private Station device inspection; field connectivity; no hardware or future sale attestation. |
+| Notifications, reconciliation, retention | Canonical wallet notices unchanged; new durable scoped merchant notices with current role/terminal check and dedup; canonical external refund/merchant net and platform dispute credit separately reported. Integrated PGlite merchant 4/4 and receipt/retention 2/2; no external delivery. | Existing notification service deliberately sends merchant activity in-app only. External provider approval/delivery and operational dispute reconciliation sign-off remain external. |
+| Registry and release | All five new migrations; 21,851 classified columns including 89 additions, 555 JSONB flagged, all 21,762 predecessor classifications and 5,600 named debt entries unchanged. Focused server 124/124 on pre-final integration and 35/35 final focused/PGlite checks; six isolated native ledger tests and one isolated terminal-native test executed separately. Protected CI still must verify final tree. | Hosted CI and review after branch update, physical/human readiness. |
+
+### Receipt recovery follow-up
+
+PR #1674 at `f20863b4` passed hosted CI and CodeQL, including the native ledger, terminal and mounted Credit checks. The subsequent patch aligns both pads with external full and partial refunds, preserves unresolved authorizations, checks reservation eligibility by currency and amount, and displays the two final dispute outcomes. A terminal refund needs a matching canonical purchase. The client and selected pad Node tests passed locally (4 and 6). An isolated Node adapter ran 18 access, payment, signature and edition checks using test dependencies, real Ed25519 keys and the identity keyring. The standard and assisted flows now enforce the same Station training, verification and operator checks. Home printing and activation require the original reviewer to remain authorized. A verified pad's status polling has its own read budget. The payment mutation limit still applies to approval, reservation and collection. The disk queue needs POSIX ownership checks, so its native acceptance runs on Linux CI. Verify the latest head's native PostgreSQL, browser and pad jobs before release. Physical hardware and Station acceptance remain outstanding.
+
+No production feature flag, credentials, account, provider or deployment was changed. The existing launch switch remains default off. The [verification guide](credit-print-edition.md) and isolated CI fixtures record commands and limits; do not treat simulation as acceptance of live financial services.
+
 ## 2026-10-25 integrity follow-up
 
 Default-branch source now guards scheduled/admin deletion against unresolved

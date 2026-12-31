@@ -80,6 +80,7 @@ const localeLoaders = {
     // hardcoded, so a new shard must be listed here or its content
     // never loads and renders as raw keys.
     import('../locales/generated/ar-5.json'),
+    import('../locales/generated/ar-6.json'),
     optionalLocaleModule(import('./locales/ar/common.json')),
     optionalLocaleModule(import('./locales/ar/translator.json')),
     optionalLocaleModule(import('./locales/ar/credit.json')),
@@ -104,6 +105,7 @@ const localeLoaders = {
     import('../locales/generated/ko-2.json'),
     import('../locales/generated/ko-3.json'),
     import('../locales/generated/ko-4.json'),
+    import('../locales/generated/ko-5.json'),
     optionalLocaleModule(import('./locales/ko/common.json')),
     optionalLocaleModule(import('./locales/ko/translator.json')),
     optionalLocaleModule(import('./locales/ko/credit.json')),
@@ -197,6 +199,7 @@ const localeLoaders = {
     import('../locales/generated/de-2.json'),
     import('../locales/generated/de-3.json'),
     import('../locales/generated/de-4.json'),
+    import('../locales/generated/de-5.json'),
     optionalLocaleModule(import('./locales/de/common.json')),
     optionalLocaleModule(import('./locales/de/translator.json')),
     optionalLocaleModule(import('./locales/de/credit.json')),
@@ -307,7 +310,7 @@ function loadCompactEnglishResources() {
   ]).then(modules => getLocaleResources(modules, localeLegacyShardCounts.en));
 }
 
-const localeLegacyShardCounts = { en: 5, es: 5, fr: 6, ht: 5, ar: 6, hi: 9, vi: 6, ru: 8, ja: 6, ur: 7, bn: 9, th: 9, de: 5, it: 5, ko: 5, pt: 5, tr: 5, sw: 5, id: 5, zh: 5 };
+const localeLegacyShardCounts = { en: 5, es: 5, fr: 6, ht: 5, ar: 7, hi: 9, vi: 6, ru: 8, ja: 6, ur: 7, bn: 9, th: 9, de: 6, it: 5, ko: 6, pt: 5, tr: 5, sw: 5, id: 5, zh: 5 };
 
 // Only the separate admin entry needs these catalogs. Keep this mapping
 // out of the public startup graph, including on later language switches.

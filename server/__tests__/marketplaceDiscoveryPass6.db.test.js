@@ -59,9 +59,12 @@ describeDb('marketplace discovery on migrated PostgreSQL (MP51/52/53)', () => {
     expect(cols).not.toContainEqual({table_name:'helper_profiles',column_name:'jobs_completed'});
     expect(cols).not.toContainEqual({table_name:'user_skills',column_name:'skill_id'});
     expect(cols).not.toContainEqual({table_name:'marketplace_products',column_name:'rating'});
-    // The migrated seed has job kits. This test uses its own database only,
-    // so truncate the dependent synthetic catalog, never a shared template.
-    await pool.query('TRUNCATE marketplace_products CASCADE');
+    // Only migration 662's internal kit SKUs belong to this empty-catalog
+    // setup. Cascading a table reset would reach immutable Hub custody
+    // history even in an empty clone. Leave its guards and all other rows intact.
+    await pool.query(`DELETE FROM marketplace_products p
+      WHERE p.source = 'internal' AND p.business_product_id IS NULL
+        AND EXISTS (SELECT 1 FROM job_kit_definitions k WHERE k.sku = p.sku)`);
     admin=await user('super_admin'); first=await user('helper'); second=await user('helper');
     app=express();app.use(express.json());app.use(require('../middleware/auth').parseAuthIdentity);
     app.use('/api/marketplace/products',require('../routes/marketplaceProducts'));
