@@ -2979,6 +2979,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/support-conversation-body-encryption/contract.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "staging/wms/capacityCanonicalEvidence.js": {
     "status": "not-contact-reader",
     "contactHint": false,
