@@ -1285,6 +1285,15 @@
       "calls": {},
       "columns": []
     },
+    "scripts/contactCredentialBinding.native.test.cjs": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/contactLeg3WriterProjection.test.cjs": {
       "imports": [
         "contactFields"
@@ -1372,6 +1381,37 @@
         "email_blind_index",
         "phone_blind_index"
       ]
+    },
+    "scripts/selective-dek-rotation-continuity.test.cjs": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 2
+      },
+      "columns": []
+    },
+    "scripts/selective-dek-rotation-owner-adapter.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/selectiveDekRotationContinuity.cjs": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 2,
+        "messageWordBlindIndexes": 2
+      },
+      "columns": []
     },
     "scripts/supportAiDraftBodyEncryption.js": {
       "imports": [
