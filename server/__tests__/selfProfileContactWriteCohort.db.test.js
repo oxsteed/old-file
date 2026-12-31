@@ -45,8 +45,13 @@ test('self profile write literal remains off outside the isolated route proof',(
  test('actual auth profile rejects corrupted current contact and restricted write, leaving existing phone untouched',async()=>{
   const actor=await seed();
   const pair=fixtureContactParams(actor.id,actor.email,phone);
+  // Actual migrated schema rejects malformed BI storage. Keep the wrong
+  // index structurally valid while proving current key/AAD congruence denies.
+  expect(pair[3]).toMatch(/^[0-9a-f]{64}$/);
+  const wrongIndex=(pair[3][0]==='0'?'1':'0')+pair[3].slice(1);
+  expect(wrongIndex).not.toBe(pair[3]);
   try{
-   await pool.query("UPDATE users SET phone_blind_index='fixture-invalid-current-index' WHERE id=$1",[actor.id]);
+   await pool.query('UPDATE users SET phone_blind_index=$2 WHERE id=$1',[actor.id,wrongIndex]);
    const corrupt=await invoke(actor,'/api/auth/profile','put',{phone:'+15550102222'});
    expect(corrupt.status).toBe(500);expect(corrupt.body).not.toHaveProperty('user');
   }finally{await pool.query('UPDATE users SET phone_blind_index=$2 WHERE id=$1',[actor.id,pair[3]]);}

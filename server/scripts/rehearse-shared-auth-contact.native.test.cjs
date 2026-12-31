@@ -25,8 +25,37 @@ const jwt={JsonWebTokenError:JWTError,verify(token,key,opts){
  const actual=Buffer.from(sig,'base64url'),expected=crypto.createHmac('sha256',key).update(head+'.'+pay).digest();if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))throw new JWTError('fixture token refused');
  const claims=JSON.parse(Buffer.from(pay,'base64url'));if(!Number.isInteger(claims.exp)||claims.exp<=Math.floor(Date.now()/1000))throw new JWTError('fixture token expired');return claims;
 }};
-const access=vm.runInNewContext(slice(accessSource,'function hasNonAccessMarker(', '/** Non-throwing variant')+'\n({isAccessTokenPayload,verifyAccessToken});',{jwt,ACCESS_TOKEN_TYPE:'access',process:{env:{JWT_SECRET:secret}}});
-const {isAccessTokenPayload,verifyAccessToken}=access;
+// Execute the complete access-token and rotation source modules in the same
+// isolated fixture boundary. Only the JWT cryptographic library is synthetic
+// here; runtime gate selection, fallback and token-type checks are actual.
+const rotationSource=fs.readFileSync(path.join(__dirname,'../utils/accessSigningRotationPrep.cjs'),'utf8');
+const fixtureProcess={env:{JWT_SECRET:secret,NODE_ENV:'test'}};
+const lifetime=require('../utils/accessTokenLifetime');
+let access,rotation;
+function evaluateModule(src,filename,resolve){
+ const module={exports:{}};
+ vm.runInNewContext(src,{module,exports:module.exports,require:resolve,process:fixtureProcess,Buffer},{filename});
+ return module.exports;
+}
+access=evaluateModule(accessSource,'exact-access-token.js',name=>{
+ if(name==='jsonwebtoken')return jwt;
+ if(name==='./accessTokenLifetime')return lifetime;
+ if(name==='./accessSigningRotationPrep.cjs'&&rotation)return rotation;
+ throw Error('unexpected access module');
+});
+rotation=evaluateModule(rotationSource,'exact-access-signing-rotation.js',name=>{
+ if(name==='jsonwebtoken')return jwt;
+ if(name==='node:crypto')return crypto;
+ if(name==='./accessToken')return access;
+ if(name==='./accessTokenLifetime')return lifetime;
+ throw Error('unexpected rotation module');
+});
+assert.equal(rotation.SOURCE_ACCESS_SIGNING_ROTATION_ENABLED,false);
+assert.equal(rotation.SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED,false);
+assert.equal(rotation.SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED,false);
+assert.equal(rotation.getRuntimeAccessSigningAdapter(secret),null);
+const {isAccessTokenPayload,verifyAccessToken,verifyAccessTokenSignature,allowsLegacyGuestTokenFallback}=access;
+assert.equal(allowsLegacyGuestTokenFallback(secret),true);
 let root,data,socket,port,bin,real,started=false,auth,legacy,queries,expiry,revoked,revokedImpersonation,practice,provider,replaceIdentity;
 const sql=(q,a)=>real.query(q,a);
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
@@ -64,7 +93,7 @@ before(async()=>{
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
  const pool={async query(q,a){queries.push([q,a]);const r=await sql(q,a);if(replaceIdentity&&q.includes('FROM users u'))return {rows:[replaceIdentity]};return r;}};
  provider={env:{}};
- const context={pool,contactRead:strict,jwt,crypto,Date,Buffer,JWT_SECRET:secret,isAccessTokenPayload,verifyAccessToken,
+ const context={pool,contactRead:strict,jwt,crypto,Date,Buffer,JWT_SECRET:secret,isAccessTokenPayload,verifyAccessToken,verifyAccessTokenSignature,allowsLegacyGuestTokenFallback,
   logger:{error(){},warn(){}},tokenRevocationService:{async isRevoked(t,id){return revoked.has(id);},async isImpersonationSessionRevoked(j){return revokedImpersonation.has(j);}},
   isDiditIdentitySatisfied,liftExpiredSuspension:async()=>{throw Error('unexpected suspension fixture');},isPracticeMode:()=>practice,currentPracticeContext,normalizeWorldId,PRACTICE_PERSONAS,
   process:provider,diditUnconfiguredWarned:false,require(name){if(name==='../services/businessMembershipExpiry')return {async expireForUser(id){expiry.push(id);}};throw Error('unexpected module');}};
@@ -109,6 +138,11 @@ test('duplicate required-auth join refuses ambiguity before hydration; optional 
 test('bad signature, nonaccess token, revoked identity never query or attach; guest and presented-session semantics unchanged',async()=>{
  const u=await seed(),bad=sign({typ:'access',id:u.id,sid:'fixture'},true),mfa=sign({typ:'access',id:u.id,sid:'fixture',isMfaToken:true});
  for(const t of [bad,mfa]){const a=await invoke(auth.authenticate,request(t));assert.equal(a.r.code,401);assert.equal(a.next,0);const b=await invoke(auth.optionalAuth,request(t,{stale:true}));noIdentity(b.req);}
+ // Signature-invalid legacy browser artifact may continue only as a guest
+ // while rotation is hard-OFF; a signature-valid non-access token must deny.
+ const staleGuest=await invoke(auth.authenticateIfPresent,request(bad,{stale:true}));assert.equal(staleGuest.next,1);noIdentity(staleGuest.req);
+ const nonAccess=await invoke(auth.authenticateIfPresent,request(mfa,{stale:true}));assert.equal(nonAccess.next,0);assert.equal(nonAccess.r.code,401);noIdentity(nonAccess.req);
+ const tokenless=await invoke(auth.authenticateIfPresent,request(null,{stale:true}));assert.equal(tokenless.next,1);noIdentity(tokenless.req);
  revoked.add(u.id);const a=await invoke(auth.authenticate,request(token(u),{stale:true}));assert.equal(a.r.code,401);noIdentity(a.req);const b=await invoke(auth.authenticateIfPresent,request(token(u),{stale:true}));assert.equal(b.r.code,401);noIdentity(b.req);
  const guest=await invoke(auth.optionalAuth,request(null,{stale:true}));noIdentity(guest.req);assert.deepEqual(queries,[]);assert.deepEqual(expiry,[]);
 });

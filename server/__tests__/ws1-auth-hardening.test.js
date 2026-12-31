@@ -661,12 +661,24 @@ describe('source-level regression guards', () => {
     expect(chat).toContain('verifyAccessTokenSignature(token, jwtSecret)');
     expect(chat).not.toContain('jwt.verify(');
     const rotation = read('utils/accessSigningRotationPrep.cjs');
-    expect(rotation).toMatch(/jwt\.verify\(token,key,\{algorithms:\['HS256'\]\}\)/);
+    const rotatedVerifier = rotation.slice(rotation.indexOf('function verifyAccess(token)'), rotation.indexOf('function signAccess(', rotation.indexOf('function verifyAccess(token)')));
+    expect(rotatedVerifier).toMatch(/jwt\.verify\(token,\s*key,\s*\{\s*algorithms:\s*\['HS256'\]\s*\}\)/);
     const logout = authSource.slice(authSource.indexOf('async function logout('), authSource.indexOf('// ===== CUSTOMER REGISTRATION FLOW'));
     expect(logout).toContain('tryVerifyAccessToken(accessToken, JWT_SECRET)');
     expect(logout).not.toContain('jwt.verify(');
     const shared = read('utils/accessToken.js');
-    expect(shared).toMatch(/function verifyAccessToken[\s\S]*?jwt\.verify\(token, secret, \{ algorithms: \['HS256'\] \}\)/);
-    expect(shared).toMatch(/function tryVerifyAccessToken[\s\S]*?return verifyAccessToken\(token, secret\)/);
+    // Follow the actual wrapper: both hard-OFF legacy and future selected
+    // keyring verification must pin HS256, and the typed verifier/logout
+    // must delegate to that wrapper rather than bypass it.
+    const signature = shared.slice(shared.indexOf('function verifyAccessTokenSignature('), shared.indexOf('function allowsLegacyGuestTokenFallback('));
+    expect(signature).toContain("require('./accessSigningRotationPrep.cjs').getRuntimeAccessSigningAdapter(secret)");
+    expect(signature).toMatch(/return\s+adapter\s*\?\s*adapter\.verifyAccess\(token\)\s*:\s*jwt\.verify\(token,\s*secret,\s*\{\s*algorithms:\s*\['HS256'\]\s*\}\)/);
+    const typed = shared.slice(shared.indexOf('function verifyAccessToken(token'), shared.indexOf('function tryVerifyAccessToken('));
+    expect(typed).toContain('verifyAccessTokenSignature(token,secret)');
+    expect(typed).toContain('isAccessTokenPayload(decoded)');
+    expect(typed).not.toContain('jwt.verify(');
+    const attempted = shared.slice(shared.indexOf('function tryVerifyAccessToken('), shared.indexOf('module.exports'));
+    expect(attempted).toMatch(/return verifyAccessToken\(token, secret\)/);
+    expect(attempted).not.toContain('jwt.verify(');
   });
 });
