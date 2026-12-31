@@ -16,9 +16,13 @@ function isManagedKiosk({ device, role, locationId }) {
   return device?.app_key === 'display' && role === 'kiosk' && !!locationId;
 }
 
+function supportsCurrency(code) {
+  return code === 'USD' || (code === 'HTG' && process.env.OXSTEED_CREDIT_KIOSK_HTG === 'true');
+}
+
 function isCheckoutEnabled(scope) {
   return isManagedKiosk(scope) && scope.restaurant?.screens_v2_enabled === true
-    && scope.restaurant.currency_code === 'USD'
+    && supportsCurrency(scope.restaurant.currency_code)
     && process.env.OXSTEED_CREDIT_CHECKOUT_KIOSK_ID === String(scope.device.id);
 }
 
@@ -53,6 +57,7 @@ function receiptForOrder(order) {
 module.exports = {
   ORDER_KEY_PREFIX,
   SCREEN_ORDER_KEY_PREFIX,
+  supportsCurrency,
   isManagedKiosk,
   isCheckoutEnabled,
   orderKey,

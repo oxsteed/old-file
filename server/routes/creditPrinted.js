@@ -1,0 +1,49 @@
+'use strict';
+const router = require('express').Router();
+const pool = require('../db');
+const { withTransaction } = require('../utils/transaction');
+const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
+const { strictLimiter, creditMutationLimiter, authenticatedReadLimiter } = require('../middleware/rateLimiter');
+const { enabled, requireThat, padFor } = require('../services/creditPrint/rules');
+const editions = require('../services/creditPrint/editions');
+const sales = require('../services/creditPrint/sales');
+
+router.use((req,res,next)=>{
+  res.set('Cache-Control','private, no-store');
+  if(!enabled()) return res.status(404).json({code:'credit_print_disabled'});
+  next();
+});
+const run = fn => async (req,res,next)=>{
+  try {
+    const result=await withTransaction(pool,db=>fn(db,req.user?.id || null,req.body || {},req),'credit_print');
+    if(result.refused) return res.status(403).json({code:'credit_print_pin_refused'});
+    res.json(result);
+  } catch(error) {
+    next(error);
+  } finally {
+    if(req.body) for(const key of ['pin','token','photo','handover']) delete req.body[key];
+  }
+};
+// No cookie fallback and no customer secret via the merchant session.
+function pad(req) {
+  requireThat(!req.user && !req.headers.cookie,'terminal',403);
+  return padFor(req.get('X-Oxsteed-Print-Pad'));
+}
+router.post('/pad/review',creditMutationLimiter,run((db,_,body,req)=>sales.padReview(db,pad(req),body.id)));
+router.post('/pad/approve',strictLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req))));
+
+router.use(authenticate,rejectImpersonated);
+router.get('/',authenticatedReadLimiter,run(async(db,actor)=>({
+  ...await editions.list(db,actor),...await sales.history(db,actor)
+})));
+router.post('/request',strictLimiter,requireSensitiveReauth,run(editions.request));
+router.post('/manage',creditMutationLimiter,(req,res,next)=>
+  ['approve','activate','print'].includes(req.body?.action)
+    ? requireSensitiveReauth(req,res,next) : next(),run(editions.manage));
+router.post('/scan',creditMutationLimiter,run(sales.scan));
+router.post('/decision',creditMutationLimiter,run(sales.decide));
+router.post('/approve',strictLimiter,run((db,actor,body)=>sales.approve(db,actor,body)));
+router.post('/refund',strictLimiter,requireSensitiveReauth,run(sales.refund));
+module.exports=router;

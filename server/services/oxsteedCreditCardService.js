@@ -927,8 +927,18 @@ async function setCardLimits(args) {
 // today's purchases of that order type (the order type rides the purchase
 // metadata). Cash-outs carry no order type, so only the daily limit
 // applies to them.
-async function assertCardSpendLimits(client, card, { amountCents, orderType = null } = {}) {
-  const amount = parseAmountCents(amountCents);
+async function assertWalletCurrency(client, card, currencyCode) {
+  const { rows: [wallet] } = await client.query(
+    `SELECT currency_code FROM oxsteed_credit_accounts
+      WHERE id=$1 AND customer_id=$2 AND account_type='customer_wallet' AND status='active'`,
+    [card.account_id, card.customer_id]);
+  if (!wallet || !currencyCode || wallet.currency_code !== String(currencyCode).trim().toUpperCase()) {
+    throw new AppError('Card and sale currencies must match', 409, 'credit_currency_mismatch');
+  }
+}
+
+async function assertCardSpendLimits(client, card, { amountCents, orderType = null, currencyCode = CREDIT_CURRENCY } = {}) {
+  const amount = parseAmountCents(amountCents, 'amountCents', currencyCode);
   const normalizedOrderType = normalizeString(orderType, 40)?.toLowerCase() || null;
   const dailyLimit = card.daily_limit_cents === null || card.daily_limit_cents === undefined
     ? null
@@ -1146,7 +1156,7 @@ function classifyKioskRedeemJournal(row, { deviceId, partnerId, customerId, amou
 }
 
 async function redeemCardAtPartner({ credential, pin, partnerId, deviceId = null, amountCents, currencyCode = null, idempotencyKey, orderType, category, categories, menuItemId, menuItemIds, city, state, postalCode, country, referenceType = 'credit_kiosk_redemption', referenceId, correlationId, requestIp, description, actorType = 'kiosk', metadata = {} }) {
-  const amount = parseAmountCents(amountCents);
+  const amount = parseAmountCents(amountCents, 'amountCents', currencyCode);
   const normalizedIdempotencyKey = normalizeString(idempotencyKey, 160);
   if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required to redeem a card', 400, 'credit_idempotency_key_required');
   const normalizedPin = normalizeString(pin, 12);
@@ -1203,7 +1213,8 @@ async function redeemCardAtPartner({ credential, pin, partnerId, deviceId = null
     // limits gate the spend before any ledger movement. Replays
     // return above, before the limits, so a retry of a completed
     // redemption still replays after the limit is reached.
-    await assertCardSpendLimits(client, card, { amountCents: amount, orderType });
+    await assertWalletCurrency(client, card, currencyCode);
+    await assertCardSpendLimits(client, card, { amountCents: amount, orderType, currencyCode });
     // Resolve the partner to a restaurant participant for the adapter.
     // Kiosk redemptions are always at a restaurant partner.
     const { rows: partnerRows } = await client.query(
@@ -1296,6 +1307,7 @@ module.exports = {
   resetCardSecurityCode,
   setCardLimits,
   assertCardSpendLimits,
+  assertWalletCurrency,
   listCustomerCards,
   adminListCards,
   redeemCardAtPartner,

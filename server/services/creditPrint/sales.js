@@ -1,0 +1,187 @@
+'use strict';
+const { requireThat, uuid, amount, terminalFor, terminals, decodeEdition,
+  canSpend, sameSale, receipt } = require('./rules');
+const { current, profile, event } = require('./editions');
+const { resolveParticipant, assertParticipantActive, assertSurfaceAllowed } = require('../creditParticipantService');
+const { spendWithCreditInTransaction } = require('../creditSpendAdapter');
+const credit = require('../oxsteedCreditService');
+const cards = require('../oxsteedCreditCardService');
+
+const projection = `SELECT s.*, c.customer_id, c.credential_last4 AS last4
+  FROM credit_print_sales s JOIN credit_print_editions e ON e.id=s.edition_id
+  JOIN oxsteed_credit_cards c ON c.id=e.card_id`;
+
+async function merchant(db,t,payer) {
+  requireThat(require('../../middleware/featureFlags').envFlagEnabled('QR_CREDIT_ENABLED',false)
+    && require('../access/featureRegistry').isLevelOn('qrCredit'),'merchant_disabled',503);
+  // Configuration delegates a particular terminal to an existing merchant
+  // owner or employee. Both the delegation and live membership are required.
+  const {rows:[merchant]}=await db.query(`SELECT p.business_id,p.user_id,b.user_id AS owner
+    FROM credit_participants p LEFT JOIN businesses b ON b.id=p.business_id
+    JOIN users u ON u.id=$2 AND u.is_active AND u.deleted_at IS NULL
+      AND NOT coalesce(u.is_banned,false) AND NOT coalesce(u.is_restricted,false)
+      AND NOT coalesce(u.is_suspended,false)
+    WHERE p.id=$1 AND p.participant_type='qr_merchant' AND p.status='active'
+      AND (p.user_id=u.id OR b.user_id=u.id OR EXISTS
+        (SELECT 1 FROM business_members m WHERE m.business_id=b.id
+          AND m.member_id=u.id AND m.status='active'))
+      AND NOT EXISTS (SELECT 1 FROM user_restrictions r WHERE r.user_id=u.id AND r.is_active
+        AND r.restriction_type IN ('checkout','all') AND (r.expires_at IS NULL OR r.expires_at>now()))
+    FOR SHARE OF p,u`,[t.participantId,t.cashierId]);
+  requireThat(merchant,'merchant',403);
+  if(payer) {
+    const owner=merchant.owner || merchant.user_id;
+    requireThat(owner && payer!==owner && payer!==t.cashierId,'self_payment',403);
+    const {rows}=await db.query(`SELECT 1 FROM business_members bm JOIN businesses b ON b.id=bm.business_id
+      WHERE b.user_id=$1 AND bm.member_id=$2 AND bm.status='active' LIMIT 1`,[owner,payer]);
+    requireThat(!rows.length,'self_payment',403);
+  }
+  const ref={type:'qr_merchant',subjectId:String(merchant.business_id ?? merchant.user_id)};
+  const resolved=await resolveParticipant(db,ref);
+  requireThat(resolved?.participant?.id===t.participantId && resolved.agreement,'merchant',403);
+  assertParticipantActive(resolved);
+  assertSurfaceAllowed(resolved.participant,'qr');
+  return {ref,currency:resolved.partner.settlement_currency_code,partner:String(resolved.partner.id)};
+}
+async function history(db,actor) {
+  const devices=terminals().filter(t=>t.cashierId===actor);
+  const {rows}=await db.query(projection+`
+    WHERE (c.customer_id=$1 AND s.state<>'photo')
+      OR (s.cashier_id=$1 AND s.terminal_id=ANY($2::text[]))
+    ORDER BY s.created_at DESC LIMIT 100`,[actor,devices.map(t=>t.id)]);
+  return {terminals:devices.map(t=>({id:t.id,name:t.name,refund:t.refund===true})),
+    sales:rows.map(s=>({...receipt(s),mine:s.customer_id===actor}))};
+}
+async function sale(db,id,locked=true) {
+  const {rows:[s]}=await db.query(projection+' WHERE s.id=$1'+(locked?' FOR UPDATE OF s':''),[uuid(id)]);
+  requireThat(s,'sale',404);
+  return s;
+}
+function live(s,stage) {
+  requireThat(s.state===stage && Date.parse(s.expires_at)>Date.now(),'stage');
+}
+async function scan(db,actor,input) {
+  const t=terminalFor(input.terminal,actor);
+  const value=amount(input.amountMinor,input.currencyCode);
+  const claims=decodeEdition(input.token);
+  const id=uuid(input.id);
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['credit-print:'+id]);
+  const {rows:[old]}=await db.query(projection+' WHERE s.id=$1 FOR UPDATE OF s',[id]);
+  if(old) {
+    sameSale(old,{...input,editionId:claims.ref,merchant:t.name},t);
+    if(receipt(old).state!=='photo') return receipt(old);
+  }
+  const {edition:e,card}=await current(db,claims.ref);
+  canSpend(e,claims);
+  const m=await merchant(db,t,card.customer_id);
+  await credit.assertCreditRailEnabled(db);
+  requireThat(m.currency===input.currencyCode && m.currency===card.wallet_currency,'currency');
+  const s=old || (await db.query(`INSERT INTO credit_print_sales
+    (id,edition_id,participant_id,cashier_id,terminal_id,merchant_name,amount_minor,currency_code,state)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'photo') RETURNING *`,
+    [id,e.id,t.participantId,actor,t.id,t.name,value,input.currencyCode])).rows[0];
+  await event(db,e.id,'portrait_viewed',actor,id,t.id);
+  const {name,photo}=profile(e);
+  return {...receipt(s),name,photo,last4:card.credential_last4};
+}
+async function decide(db,actor,input) {
+  const s=await sale(db,input.id);
+  const holder=actor===s.customer_id;
+  if(holder) {
+    requireThat(input.action==='cancel','holder',403);
+    live(s,'confirm');
+  } else {
+    const t=terminalFor(s.terminal_id,actor);
+    sameSale(s,input,t);
+    await merchant(db,t,s.customer_id);
+    live(s,input.action==='cancel' && s.state==='confirm'?'confirm':'photo');
+  }
+  const next={match:'confirm',mismatch:'mismatch',cancel:'cancelled'}[input.action];
+  requireThat(['confirm','mismatch','cancelled'].includes(next),'stage');
+  await db.query(`UPDATE credit_print_sales SET state=$2,
+    matched_at=CASE WHEN $2='confirm' THEN now() ELSE matched_at END WHERE id=$1`,[s.id,next]);
+  await event(db,s.edition_id,next,actor,s.id,s.terminal_id);
+  return receipt({...s,state:next});
+}
+async function padReview(db,t,id) {
+  const s=await sale(db,id,false);
+  sameSale(s,receipt(s),t);
+  if(!s.purchase_id) {
+    live(s,'confirm');
+    const {edition}=await current(db,s.edition_id);
+    canSpend(edition);
+    await merchant(db,t,s.customer_id);
+  }
+  return receipt(s);
+}
+// Returning a refusal instead of throwing commits the attempt counter.
+// No payment side effects precede this check.
+async function pinConsent(db,s,e,pin,actor) {
+  requireThat(!e.locked_until || Date.parse(e.locked_until)<=Date.now(),'locked',423);
+  const correct=typeof pin==='string' && /^\d{6,8}$/.test(pin)
+    && await cards.verifyScryptPinHash(e.pin_hash,pin);
+  if(correct) return true;
+  const attempts=(e.locked_until?0:e.pin_failures)+1;
+  await db.query(`UPDATE credit_print_editions SET pin_failures=$2,
+    locked_until=CASE WHEN $2>=5 THEN clock_timestamp()+interval '30 minutes' END WHERE id=$1`,[e.id,attempts]);
+  await event(db,e.id,attempts>=5?'locked':'pin_refused',actor,s.id,s.terminal_id);
+  return false;
+}
+async function approve(db,actor,input,pad=null) {
+  const s=await sale(db,input.id);
+  const t=pad || terminalFor(s.terminal_id,s.cashier_id);
+  if(!pad) requireThat(actor===s.customer_id,'holder',403);
+  sameSale(s,input,t);
+  if(s.purchase_id) return receipt(s);
+  live(s,'confirm');
+  const {card,edition:e}=await current(db,s.edition_id);
+  canSpend(e);
+  requireThat(!card.pin_locked_until || Date.parse(card.pin_locked_until)<=Date.now(),'locked',423);
+  const m=await merchant(db,t,card.customer_id);
+  const cents=amount(Number(s.amount_minor),s.currency_code);
+  requireThat(card.wallet_currency===s.currency_code && m.currency===s.currency_code,'currency');
+  if(!await pinConsent(db,s,e,input.pin,actor)) return {refused:true};
+  await cards.assertCardSpendLimits(db,card,{amountCents:cents,orderType:'qr',currencyCode:s.currency_code});
+  live(s,'confirm');
+  const result=await spendWithCreditInTransaction(db,{
+    participantRef:m.ref,customerId:card.customer_id,actorUserId:card.customer_id,
+    surface:'qr',mode:'debit',orderType:'qr',amountCents:cents,currency:s.currency_code,
+    referenceType:'credit_print_sale',referenceId:s.id,idempotencyKey:'credit-print-sale:'+s.id,
+    metadata:{cardId:card.id,cardLast4:card.credential_last4,redemptionMethod:'printed_card',
+      terminalId:t.id,editionId:e.id,cashierId:s.cashier_id}
+  });
+  const tx=result.purchase?.transaction;
+  requireThat(tx?.id && !tx.replayed && !result.purchase.replayed && tx.status==='posted'
+    && tx.debitAccountId===String(card.account_id) && tx.amountCents===cents
+    && tx.currencyCode===s.currency_code && tx.partnerId===m.partner,'journal');
+  const {rows:[paid]}=await db.query(`UPDATE credit_print_sales SET state='paid',
+    purchase_id=$2,paid_at=clock_timestamp(),approval_method=$3
+    WHERE id=$1 AND state='confirm' AND expires_at>clock_timestamp() RETURNING *`,
+    [s.id,tx.id,pad?'pad':'holder']);
+  requireThat(paid,'expired');
+  await db.query('UPDATE credit_print_editions SET pin_failures=0,locked_until=NULL WHERE id=$1',[e.id]);
+  await db.query('UPDATE oxsteed_credit_cards SET last_used_at=now() WHERE id=$1',[card.id]);
+  await event(db,e.id,'paid',actor,s.id,t.id);
+  return receipt({...paid,last4:s.last4});
+}
+async function refund(db,actor,input) {
+  const s=await sale(db,input.id);
+  const t=terminalFor(s.terminal_id,actor);
+  sameSale(s,input,t);
+  requireThat(t.refund===true && s.purchase_id,'refund',403);
+  if(s.refund_id) return receipt(s);
+  await merchant(db,t,s.customer_id);
+  requireThat(typeof input.reason==='string' && input.reason.trim().length>=3,'reason',400);
+  const {transaction:tx}=await credit.refundCreditInTransaction(db,{
+    purchaseTransactionId:s.purchase_id,amountCents:Number(s.amount_minor),
+    idempotencyKey:'credit-print-refund:'+s.id,actorType:'system',actorUserId:actor,
+    reason:input.reason.trim().slice(0,300),metadata:{saleId:s.id,terminalId:t.id}
+  });
+  requireThat(tx?.id && tx.status==='posted' && tx.currencyCode===s.currency_code &&
+    tx.amountCents===Number(s.amount_minor) && tx.referenceId===s.purchase_id,'journal');
+  const {rows:[updated]}=await db.query(`UPDATE credit_print_sales SET state='refunded',
+    refund_id=$2,refunded_at=now() WHERE id=$1 RETURNING *`,[s.id,tx.id]);
+  await event(db,s.edition_id,'refunded',actor,s.id,t.id);
+  return receipt({...updated,last4:s.last4});
+}
+module.exports={history,scan,decide,padReview,approve,refund};
