@@ -62,7 +62,7 @@ describe('read-back token home additions (D-2820)', () => {
       expect(c.protection).toBe('hashed');
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5612); // prior 5613; one explicitly justified non-secret per-PIN KDF salt
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5599); // 5613 - one non-secret PIN salt - 13 explicitly reviewed reference fields
     // 258 after D-2860..D-2862, +1 le_documents.reference_hash (D-2902).
     expect(classifyColumn('public.background_checks','checkr_candidate_id_blind_index','text').protection).toBe('hashed');
     expect(registry.header.summary.byProtection.hashed).toBe(283); // +2 for booking request and cart approval review digests; no plaintext debt added

@@ -112,13 +112,13 @@ describe('migration and registry (D-3100/D-3102)', () => {
       expect(c.note).toMatch(/D-3100/);
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection.encrypted).toBe(156); // prior 155 + one source-off lender payment-method sidecar
+    expect(registry.header.summary.byProtection.encrypted).toBe(160); // 155 + 1 lender payment sidecar + 2 guest intake + 2 career alert shadows
     for (const [table,column,classification] of [
       ['public.practice_worlds','display_name','S3'], ['public.practice_inbox_messages','to_address','S2'],
       ['public.practice_inbox_messages','subject','S2'], ['public.practice_inbox_messages','body','S2'],
       ['public.practice_inbox_messages','context','S2'],
     ]) expect(registry.tables[table][column].slice(0,2)).toEqual([classification,'encrypted']);
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5612); // prior 5613; one explicitly justified non-secret per-PIN KDF salt
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5599); // 5613 - one non-secret PIN salt - 13 explicitly reviewed reference fields
     const registered = ENCRYPTED_COLUMNS
       .filter((e) => e.table === 'public.users')
       .map((e) => e.column);
