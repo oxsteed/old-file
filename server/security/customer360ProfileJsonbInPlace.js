@@ -4,6 +4,7 @@
 const {MARKER,encryptStrictJsonbPayload,decryptStrictJsonbPayload}=require('./jsonbStrictEncryption');
 const {validateProfilePathText}=require('./customer360ProfileJsonbEncryption');
 const {keyringStatus,classifyCiphertext}=require('../utils/encryptionKeyring');
+const {isDeepStrictEqual}=require('node:util');
 const WRITE_PROFILE_PATHS_ACTIVE=false;
 const STRICT_PROFILE_PATHS_READS=false;
 const EXACT_PROFILE_MAINTENANCE=false;
@@ -77,11 +78,50 @@ async function convertCurrent(client,customerId,env=process.env){
  ok(decodedAfter.health===decoded.health&&decodedAfter.lifecycle===decoded.lifecycle&&currentGeneration(after.summary,id));
  return {row:after,converted:true};
 }
-async function writeIfStaged(client,row){
+// New runtime writer never binds plaintext private leaves to an INSERT or
+// UPDATE (even a subsequently overwritten tuple can appear in WAL/audit).
+// Lock the authoritative user first, then existing summary; all runtime
+// producers follow this lock order. The owner-only conversion stays separate.
+async function lockProfileActor(client,customerId){
+ const {rows}=await client.query(`SELECT 1 FROM public.users WHERE id=$1 AND deleted_at IS NULL
+   AND pseudonymized_at IS NULL FOR UPDATE`,[customerId]);
+ return rows.length===1;
+}
+async function lockActorIfStaged(client,customerId){
+ if(!WRITE_PROFILE_PATHS_ACTIVE)return null;
+ return lockProfileActor(client,customerId);
+}
+async function prepareProfileWrite(client,customerId,model,summary,eventId,env=process.env){
+ const id=activeKey(env);
+ const {rows:[prior]}=await client.query('SELECT event_watermark::text FROM public.customer360_summaries WHERE customer_id=$1 FOR UPDATE',[customerId]);
+ const incoming=watermark(eventId),previous=watermark(prior?.event_watermark??0);
+ const event_watermark=BigInt(previous)>BigInt(incoming)?previous:incoming;
+ const {rows:[clock]}=await client.query('SELECT extract(epoch FROM NOW())::text AS computed_epoch');
+ const row={customer_id:customerId,model_version:model,event_watermark,computed_epoch:clock?.computed_epoch};
+ // This is new producer content, not an existing JSONB archival value:
+ // preserve the producer JSON representation before writing to storage.
+ const texts=Object.fromEntries(FIELDS.map(field=>[field,JSON.stringify(summary[field])]));
+ const encoded=seal({...row,health_text:texts.health,lifecycle_text:texts.lifecycle},env);
+ const payload={...summary,...encoded};
+ const decoded=openText(row,payload,env);
+ ok(decoded.health===texts.health&&decoded.lifecycle===texts.lifecycle&&currentGeneration(payload,id));
+ return {row,payload,texts,activeKeyId:id};
+}
+async function prepareWriteIfStaged(client,customerId,model,summary,eventId){
+ if(!WRITE_PROFILE_PATHS_ACTIVE)return null;
+ return prepareProfileWrite(client,customerId,model,summary,eventId);
+}
+function proveProfileWrite(row,prepared,env=process.env){
+ ok(row&&prepared&&row.customer_id===prepared.row.customer_id&&row.model_version===prepared.row.model_version&&
+   watermark(row.event_watermark)===prepared.row.event_watermark&&row.computed_epoch===prepared.row.computed_epoch&&
+   activeKey(env)===prepared.activeKeyId&&isDeepStrictEqual(row.summary,prepared.payload)&&currentGeneration(row.summary,prepared.activeKeyId));
+ const decoded=openText(row,row.summary,env);
+ ok(decoded.health===prepared.texts.health&&decoded.lifecycle===prepared.texts.lifecycle);
+ return row;
+}
+async function writeIfStaged(client,row,prepared){
  if(!WRITE_PROFILE_PATHS_ACTIVE)return row;
- const {row:saved}=await convertCurrent(client,row.customer_id);
- const {health_text,lifecycle_text,operational_text,canonical_text,...runtime}=saved;
- return runtime;
+ return proveProfileWrite(row,prepared);
 }
 // Caller is the already-authorized customer summary presentation. Legacy
 // plaintext stays exact in OFF; typed compatibility mode authenticates both
@@ -155,5 +195,5 @@ async function exactProfileMaintenance(pool,options){
  return proveExactProfileCohort(pool,options);
 }
 module.exports={WRITE_PROFILE_PATHS_ACTIVE,STRICT_PROFILE_PATHS_READS,EXACT_PROFILE_MAINTENANCE,
- watermark,writeIfStaged,privateProfile,PROFILE_CENSUS_SQL,exactProfileMaintenance,
- ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({seal,openText,convertCurrent,proveExactProfileCohort})}:{})};
+ watermark,lockActorIfStaged,prepareWriteIfStaged,writeIfStaged,privateProfile,PROFILE_CENSUS_SQL,exactProfileMaintenance,
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({seal,openText,convertCurrent,proveExactProfileCohort,lockProfileActor,prepareProfileWrite,proveProfileWrite})}:{})};

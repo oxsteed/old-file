@@ -4585,8 +4585,7 @@ exports.setUserPasswordBySuperAdmin = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const crypto = require('crypto');
-const jwt    = require('jsonwebtoken');
-const { ACCESS_TOKEN_TYPE } = require('../utils/accessToken');
+const { ACCESS_TOKEN_TYPE, signAccessToken } = require('../utils/accessToken');
 
 /**
  * POST /admin/users/:userId/impersonate
@@ -4728,7 +4727,7 @@ exports.exchangeImpersonationCode = async (req, res) => {
     if (target.is_suspended === true) {
       return res.status(403).json({ error: 'impersonation_target_suspended', message: 'Cannot impersonate a suspended account.' });
     }
-    const impersonationToken = jwt.sign(
+    const impersonationToken = signAccessToken(
       // F-16: impersonation tokens are access tokens (allow-listed by typ).
       { id: target.id, email: target.email, role: target.role, impersonation: true, impersonated_by: adminId, jti: rows[0].token_jti, typ: ACCESS_TOKEN_TYPE },
       process.env.JWT_SECRET, { expiresIn: '30m', algorithm: 'HS256' }

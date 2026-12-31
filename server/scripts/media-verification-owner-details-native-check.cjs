@@ -9,7 +9,7 @@ const {execFileSync}=require('node:child_process'),{randomBytes}=require('node:c
 const net=require('node:net');
 const {Client,Pool}=require('pg');
 const family=require('../security/mediaVerificationDetails');
-const {encodeBoundDetails,decodeBoundDetails,planOwnerBoundBackfill,encodeDetails,proveExactOneNote}=family.testOnly;
+const {encodeBoundDetails,decodeBoundDetails,planOwnerBoundBackfill,encodeDetails,proveExactOneNote,lockWriteActor,proveWrittenRequest}=family.testOnly;
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'35'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'mediafixture'}));
@@ -73,6 +73,51 @@ async function main(){
    await owner.query('INSERT INTO media_verification_requests(id,requester_user_id,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)',[id,subject,'restaurant',entity,JSON.stringify(details)]);
   }
   const read=async(client,id)=>(await client.query('SELECT id,requester_user_id,entity_type,entity_id,details,status,updated_at::text FROM media_verification_requests WHERE id=$1',[id])).rows[0];
+  // Restricted application-role active-writer rehearsal: actor/entity
+  // locks and exact persisted typed receipt in its own transaction.
+  await owner.query(`GRANT SELECT(id,is_active,deleted_at,pseudonymized_at),UPDATE(id) ON public.users TO ${WRITER};
+   GRANT SELECT(id,owner_user_id,status),UPDATE(id) ON public.food_restaurants TO ${WRITER}`);
+  await stage.query('BEGIN');try{
+   assert.equal(await lockWriteActor(stage,uid),true);
+   assert.equal(await lockWriteActor(stage,'00000000-0000-4000-8000-000000000099'),false);
+   const entity=await stage.query("SELECT id::text FROM public.food_restaurants WHERE id=7 AND owner_user_id=$1 AND status<>'suspended' FOR SHARE",[uid]);
+   assert.equal(entity.rowCount,1);
+   await owner.query('BEGIN');
+   await assert.rejects(owner.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE NOWAIT',[uid]),e=>e.code==='55P03');
+   await owner.query('ROLLBACK');
+   await owner.query('BEGIN');
+   await assert.rejects(owner.query('SELECT 1 FROM food_restaurants WHERE id=7 FOR UPDATE NOWAIT'),e=>e.code==='55P03');
+   await owner.query('ROLLBACK');
+   const current=await read(stage,a),scope={id:a,requester_user_id:uid,entity_type:'restaurant',entity_id:'7'};
+   const typed=encodeBoundDetails(notes,scope,env);
+   const {rows:[saved]}=await stage.query('UPDATE media_verification_requests SET details=$2 WHERE id=$1 RETURNING id,requester_user_id,entity_type,entity_id,details,status',[a,JSON.stringify(typed)]);
+   assert.deepEqual(proveWrittenRequest(saved,scope,notes,env).details,notes);
+   for(const bad of [{...saved,status:'withdrawn'},{...saved,entity_id:'9'},{...saved,details:notes},{...saved,details:encodeBoundDetails({notes:'other synthetic'},scope,env)},{...saved,details:{notes:{'$encPath':'invalid'}}}]){
+    assert.throws(()=>proveWrittenRequest(bad,scope,notes,env));
+   }
+   assert.deepEqual(proveWrittenRequest({...saved,details:{}},scope,{},env).details,{});
+   assert.throws(()=>proveWrittenRequest({...saved,details:null},scope,{},env));
+   // A trigger-mutated persisted result is detected before COMMIT; rollback
+   // restores existing plaintext and timestamps (no false-success request).
+   const rotated={OXSTEED_KEK:env.OXSTEED_KEK,OXSTEED_DEK_KEYRING:JSON.stringify([
+    ...generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'writefixture2'}),
+    ...JSON.parse(env.OXSTEED_DEK_KEYRING).map(k=>({...k,status:'retired'}))])};
+   assert.throws(()=>proveWrittenRequest(saved,scope,notes,rotated));
+  }finally{await stage.query('ROLLBACK');}
+  assert.deepEqual((await read(stage,a)).details,notes);
+  await owner.query(`CREATE FUNCTION synthetic_writer_drift() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN NEW.details=jsonb_build_object('notes','synthetic wrong');RETURN NEW;END$$;
+    CREATE TRIGGER synthetic_writer_drift BEFORE UPDATE OF details ON media_verification_requests FOR EACH ROW EXECUTE FUNCTION synthetic_writer_drift()`);
+  await stage.query('BEGIN');try{
+   const scope={id:a,requester_user_id:uid,entity_type:'restaurant',entity_id:'7'};
+   const typed=encodeBoundDetails(notes,scope,env);
+   const {rows:[drift]}=await stage.query('UPDATE media_verification_requests SET details=$2 WHERE id=$1 RETURNING id,requester_user_id,entity_type,entity_id,details,status',[a,JSON.stringify(typed)]);
+   assert.throws(()=>proveWrittenRequest(drift,scope,notes,env));
+  }finally{await stage.query('ROLLBACK');}
+  await owner.query('DROP TRIGGER synthetic_writer_drift ON media_verification_requests; DROP FUNCTION synthetic_writer_drift()');
+  assert.deepEqual((await read(stage,a)).details,notes);
+  await owner.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[uid]);
+  await stage.query('BEGIN');try{assert.equal(await lockWriteActor(stage,uid),false);}finally{await stage.query('ROLLBACK');}
+  await owner.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[uid]);
   const before=await read(stage,a);
   assert.equal(await read(stage,b),undefined);assert.equal(await read(legacy,a),undefined);
   assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[false,false,false,false]);
@@ -175,7 +220,7 @@ async function main(){
    assert.deepEqual(await read(owner,b),after);
   }finally{await maintenance.end();await filtered.end();}
 
-  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, compatibility writer/strict reader and maintenance OFF; strict codec verified separately');
+  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, compatibility writer/strict reader and maintenance OFF; strict codec/active actor and entity locks/exact precommit write receipt/trigger drift rollback verified separately');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
   if(startAttempted){try{command('pg_ctl',['-D',dir,'-m','fast','-w','stop']);stopped=true;}catch{console.error('Disposable PostgreSQL cleanup unproven; fixture directory retained');process.exitCode=1;}}

@@ -53,8 +53,9 @@ const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { NORMALIZERS: contactNormalizers } = require('../utils/blindIndex');
 const { verificationStaffAuthorized, recheckVerificationResend } = require('../security/verificationResendDelivery');
 const { recheckRecoveryDelivery } = require('../security/recoveryDeliveryRecheck');
-const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, verificationResendContactRead, authUserProjection } = require('../security/userContactRead');
+const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, verificationResendContactRead, authUserProjection, selfProfileContactRead, selfProfileUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
+const { isPracticeMode } = require('../practice/runtime');
 const {
   isValidReferralLinkCode,
   resolveReferralLink,
@@ -2472,9 +2473,25 @@ async function getMe(req, res) {
   }
 }
 
+// Independent source-OFF profile-write cohort. Existing required auth
+// remains the authority; the locked row must still be its exact owner.
+function selfProfileGeneration(value) {
+  if (typeof value !== 'string' || !/^\d{1,19}$/.test(value) || BigInt(value) > 9223372036854775807n)
+    throw new AppError('Profile state changed', 409, 'profile_state_conflict');
+  return BigInt(value);
+}
+
 async function updateProfile(req, res) {
   const client = await pool.connect();
+  const strictProfile = selfProfileContactRead.encrypted;
   try {
+    if (strictProfile && (!req.user || typeof req.user.id !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(req.user.id) ||
+        req.isImpersonated || req.impersonatedBy != null || req.impersonationJti != null ||
+        req.user.internal_access_id != null || req.user.internal_access_route != null ||
+        req.user.practice_world_id != null || req.user.practice_persona != null || isPracticeMode())) {
+      return res.status(403).json({error:'profile_access_denied'});
+    }
     const { phone, zip_code, zipcode, display_name_preference, default_mode, preferred_language, bio, profile_photo_url,
       address_line1, address_line2, city, state, country } = req.body;
     // Address: each field is optional. Omitted (undefined/null) leaves it untouched;
@@ -2592,6 +2609,38 @@ async function updateProfile(req, res) {
     let modeTokens = null;
     let modeIssued = null;
     await client.query('BEGIN');
+    let lockedProfile;
+    let oldGeneration;
+    let strictPhone = phone;
+    if (strictProfile) {
+      // Own this row before any role/mode or phone decision. Existing
+      // auth/support exemptions do not authorize a restricted profile write.
+      const {rows: locked} = await client.query(
+        `SELECT id, role, default_mode, country, ${selfProfileContactRead.project(['email','phone'])},
+                phone_verified, phone_verified_at, contact_credential_generation::text AS profile_generation
+           FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active IS TRUE
+             AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL
+             AND is_restricted IS NOT TRUE
+             AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until<=NOW()))
+           FOR UPDATE`, [req.user.id]);
+      if (locked.length !== 1 || locked[0].id !== req.user.id || locked[0].role !== currentRole ||
+          (locked[0].default_mode || (['admin','super_admin'].includes(locked[0].role) ? 'admin' :
+            ['helper','helper_pro','broker'].includes(locked[0].role) ? 'helper' : 'customer')) !== currentMode ||
+          (locked[0].country || 'US') !== (req.user.country || 'US')) {
+        throw new AppError('Profile state changed', 409, 'profile_state_conflict');
+      }
+      lockedProfile = selfProfileContactRead.hydrate(locked[0], ['email','phone'], {rowId:req.user.id});
+      oldGeneration = selfProfileGeneration(lockedProfile.profile_generation);
+      if (strictPhone !== undefined && strictPhone !== null && typeof strictPhone !== 'string')
+        throw new AppError('Invalid phone', 400, 'invalid_phone');
+      strictPhone = typeof strictPhone === 'string' ? strictPhone.trim() : null;
+      if (!strictPhone || strictPhone === lockedProfile.phone) strictPhone = null;
+      else {
+        const digits = strictPhone.replace(/\D/g,'');
+        if (!/^\+?[0-9(). -]+$/.test(strictPhone) || digits.length<7 || digits.length>15)
+          throw new AppError('Invalid phone', 400, 'invalid_phone');
+      }
+    }
     if (requestedMode && requestedMode !== currentMode) {
       if (requestedMode === 'admin' && !['admin', 'super_admin'].includes(currentRole)) {
         await client.query('ROLLBACK');
@@ -2632,8 +2681,12 @@ async function updateProfile(req, res) {
       if (!gate.allowed) {
         modeChangeIgnored = { code: gate.code, capability: gate.capability };
       } else {
-        updatedUser = await modeRoleUtil.applyModeSwitch(client, req.user.id, requestedMode);
-        if (!updatedUser) {
+        if (strictProfile && !sessionContactRead.encrypted)
+          throw new AppError('Profile state changed', 409, 'profile_state_conflict');
+        updatedUser = strictProfile
+          ? await modeRoleUtil.applyModeSwitchForLogin(client, req.user.id, requestedMode)
+          : await modeRoleUtil.applyModeSwitch(client, req.user.id, requestedMode);
+        if (!updatedUser || (strictProfile && updatedUser.id !== req.user.id)) {
           await client.query('ROLLBACK');
           return res.status(409).json({ error: 'state_conflict' });
         }
@@ -2646,7 +2699,10 @@ async function updateProfile(req, res) {
     // unverified number. Digit-normalized comparison so a formatting-only
     // edit does not force re-verification.
     let phoneChanged = false;
-    if (phone) {
+    if (strictProfile) {
+      phoneChanged = Boolean(strictPhone && (!lockedProfile.phone ||
+        contactNormalizers.phone(strictPhone) !== contactNormalizers.phone(lockedProfile.phone)));
+    } else if (phone) {
       const { rows: phoneRows } = await client.query(
         `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['phone'])} FROM users WHERE id = $1`,
         [req.user.id]
@@ -2657,8 +2713,9 @@ async function updateProfile(req, res) {
 
     // D-3100: a supplied phone dual-writes ciphertext + blind index;
     // an omitted phone (NULL) keeps the existing representations.
-    const contact = phone
-      ? userContactColumns(req.user.id, { phone })
+    const nextPhone = strictProfile ? strictPhone : phone;
+    const contact = nextPhone
+      ? userContactColumns(req.user.id, { phone: nextPhone })
       : null;
     const setFragments = [
       'phone = COALESCE($1, phone)',
@@ -2705,20 +2762,40 @@ async function updateProfile(req, res) {
       }
     }
     updateParams.push(req.user.id);
+    const profileOwnerParam = updateParams.length;
+    if (strictProfile) updateParams.push(oldGeneration.toString());
     const { rows } = await client.query(
       `UPDATE users
        SET ${setFragments.join(',\n           ')},
            updated_at = NOW()
-       WHERE id = $${updateParams.length}
-       RETURNING ${authUserProjection()}`,
+       WHERE id = $${profileOwnerParam}${strictProfile ? ` AND contact_credential_generation = $${updateParams.length}::bigint AND deleted_at IS NULL AND is_active IS TRUE
+         AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL AND is_restricted IS NOT TRUE
+         AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until<=NOW()))` : ''}
+       RETURNING ${strictProfile ? selfProfileUserProjection()+', phone_verified, phone_verified_at, contact_credential_generation::text AS profile_generation' : authUserProjection()}`,
       updateParams
     );
+    let strictFinal;
+    if (strictProfile) {
+      if (rows.length !== 1 || rows[0].id !== req.user.id ||
+          rows[0].role !== (didModeSwitch ? updatedUser.role : lockedProfile.role))
+        throw new AppError('Profile state changed',409,'profile_state_conflict');
+      strictFinal = selfProfileContactRead.hydrate(rows[0], ['email','phone'], {rowId:req.user.id});
+      if (selfProfileGeneration(strictFinal.profile_generation) !== oldGeneration+(contact?.phone?1n:0n) ||
+          strictFinal.email!==lockedProfile.email || strictFinal.phone!==(contact?.phone || lockedProfile.phone) ||
+          (phoneChanged ? strictFinal.phone_verified!==false || strictFinal.phone_verified_at!==null :
+            strictFinal.phone_verified!==lockedProfile.phone_verified ||
+            (strictFinal.phone_verified_at==null?null:new Date(strictFinal.phone_verified_at).getTime())!==
+            (lockedProfile.phone_verified_at==null?null:new Date(lockedProfile.phone_verified_at).getTime())))
+        throw new AppError('Profile state changed',409,'profile_state_conflict');
+      delete strictFinal.profile_generation;
+      delete strictFinal.phone_verified;
+      delete strictFinal.phone_verified_at;
+    }
     if (contact?.phone && rows[0]) await finishUserContactSuccessorWrite(client, contact, rows[0].id);
     const streetTouched=Object.fromEntries(addressSets.filter(([field,value])=>['address_line1','address_line2'].includes(field)&&value!==undefined));
     if (Object.keys(streetTouched).length&&rows[0]) await afterStreetWrite(client,{id:rows[0].id,expected:streetTouched});
-    const finalRow = didModeSwitch && updatedUser
-      ? { ...updatedUser, ...contactRead.hydrate(rows[0], ['email', 'phone']) }
-      : contactRead.hydrate(rows[0], ['email', 'phone']);
+    const finalProfile = strictProfile ? strictFinal : contactRead.hydrate(rows[0], ['email', 'phone']);
+    const finalRow = didModeSwitch && updatedUser ? { ...updatedUser, ...finalProfile } : finalProfile;
 
     if (didModeSwitch) {
       const tokens = generateTokens(finalRow);
@@ -2747,7 +2824,10 @@ async function updateProfile(req, res) {
     });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
-    logger.error('Update profile error', { err: err.message });
+    logger.error('Update profile error', strictProfile ? {code:'profile_write_unavailable'} : { err: err.message });
+    if (strictProfile && ['profile_state_conflict','invalid_phone'].includes(err.code)) {
+      return res.status(err.statusCode).json({error:err.code});
+    }
     if (err.code === '23514' && /OxSteed Credit/.test(err.message || '')) {
       return res.status(409).json({
         error: 'credit_customer_mode_locked',

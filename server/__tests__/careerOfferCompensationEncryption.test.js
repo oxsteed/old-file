@@ -14,7 +14,7 @@ function row({compensation='123.45',pay='12344',shape='object',payShape='number'
 }
 function strictRow(r){const {compensation,pay_cents,source_snapshot_shape,source_snapshot_pay_shape,source_snapshot_pay_text,...rest}=r;return rest;}
 test('source-off gate cannot be enabled by environment and strict requires writer',()=>{
- expect(activation).toEqual({dualWrite:false,strictRead:false});expect(Object.isFrozen(activation)).toBe(true);
+ expect(activation).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});expect(Object.isFrozen(activation)).toBe(true);
  expect(offer.mode.columns('of')).toBe('of.*');
  expect(()=>offer.createMode({strictRead:true})).toThrow();
 });

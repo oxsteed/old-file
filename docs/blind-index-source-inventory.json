@@ -1500,6 +1500,25 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearse-self-profile-contact.native.test.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "finishUserContactSuccessorWrite": 2,
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearse-shared-auth-contact.native.test.cjs": {
       "imports": [
         "contactFields",

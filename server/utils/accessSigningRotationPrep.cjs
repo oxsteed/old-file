@@ -1,13 +1,17 @@
 'use strict';
 
-// Inert source-only preparation. The live signer/verifiers and every
-// JWT_SECRET-derived non-JWT key remain unchanged. No environment flag can
-// activate a source-disabled adapter, and no private configuration is read.
+// Source-gated runtime preparation. Every gate is OFF in this release.
+// No environment switch can enable a source-disabled verifier/issuer, and
+// JWT_SECRET-derived non-access keys are never changed.
 const SOURCE_ACCESS_SIGNING_ROTATION_ENABLED = false;
+const SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED = false;
+const SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED = false;
+const KEYRING_ENV = 'OXSTEED_ACCESS_SIGNING_KEYRING_JSON';
 const VERIFY_FLAG = 'OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED';
 const SIGN_FLAG = 'OXSTEED_ACCESS_SIGNING_KEYRING_SIGN_ENABLED';
 const jwt = require('jsonwebtoken'), crypto = require('node:crypto');
 const { isAccessTokenPayload } = require('./accessToken');
+const {accessTokenMaxSeconds}=require('./accessTokenLifetime');
 const PHASES = ['compatibility', 'active', 'legacy-retired'];
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
 const CFG = ['version', 'phase', 'nextKeyId', 'nextKeyBase64'];
@@ -28,9 +32,39 @@ function readiness(env = {}) {
   return Object.freeze({ sourceEnabled: SOURCE_ACCESS_SIGNING_ROTATION_ENABLED, verifyRequested, signRequested,
     verificationEnabled: false, signingEnabled: false, runtimeActivationAllowed: false });
 }
-function createRuntimeAccessSigningAdapter() {
-  // Deliberately refuse before accessing any provided argument or env.
-  throw refuse();
+function createRuntimeAccessSigningAdapter(input) {
+  // Refuse before touching arguments while verifier source gate is OFF.
+  need(SOURCE_ACCESS_SIGNING_ROTATION_ENABLED);
+  const {legacySecret,env}=input;
+  need(env&&legacySecret===env.JWT_SECRET&&typeof legacySecret==='string');
+  need(String(env.OXSTEED_APP_MODE||'standard').trim().toLowerCase()==='standard');
+  const verify=env[VERIFY_FLAG],sign=env[SIGN_FLAG],raw=env[KEYRING_ENV];
+  need(verify==='true'&&(sign==='true'||sign==='false')&&typeof raw==='string'&&raw.length<=1024);
+  let config;try{config=JSON.parse(raw);need(config&&typeof config==='object'&&JSON.stringify(config)===raw);}catch(_){throw refuse();}
+  need(config.phase==='compatibility'?sign==='false':sign==='true'&&SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED);
+  if(config.phase==='legacy-retired')need(SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED);
+  return buildAdapter({legacySecret,config,preserveJwtErrors:true,syntheticOnly:false});
+}
+let runtime;
+function getRuntimeAccessSigningAdapter(legacySecret,env=process.env){
+  if(!SOURCE_ACCESS_SIGNING_ROTATION_ENABLED){
+    need(!SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED&&!SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED);
+    return null;
+  }
+  need(!SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED||SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED);
+  // Bind once per process, including app mode; never silently reinterpret
+  // mutable settings or switch to a weaker practice verifier.
+  const fingerprint=crypto.createHash('sha256').update(JSON.stringify([
+    legacySecret,env.JWT_SECRET,env[VERIFY_FLAG],env[SIGN_FLAG],env[KEYRING_ENV],env.OXSTEED_APP_MODE,env.JWT_EXPIRES_IN])).digest('hex');
+  if(runtime){need(runtime.fingerprint===fingerprint);return runtime.adapter;}
+  // Practice remains a distinct deployment with its own legacy secret and
+  // mixed access/refresh world-context verifier. No standard keyring there.
+  let adapter;
+  if(String(env.OXSTEED_APP_MODE||'standard').trim().toLowerCase()==='practice'){
+    need(!env[KEYRING_ENV]&&!flag(env[VERIFY_FLAG])&&!flag(env[SIGN_FLAG])&&legacySecret===env.JWT_SECRET);
+    adapter=null;
+  }else adapter=createRuntimeAccessSigningAdapter({legacySecret,env});
+  runtime=Object.freeze({fingerprint,adapter});return adapter;
 }
 function parseFixtureConfig(config) {
   need(exact(config, CFG) && config.version === 1 && PHASES.includes(config.phase)
@@ -57,7 +91,7 @@ function verifyTransition(prior, next, direction) {
   } finally { a?.fill(0); b?.fill(0); }
 }
 
-function fixtureAdapter({ legacySecret, config }) {
+function buildAdapter({ legacySecret, config, preserveJwtErrors=false, syntheticOnly=true }) {
   let nextKey, legacyBytes;
   try {
     need(typeof legacySecret==='string' && legacySecret.length>0 && legacySecret.length<=8192);
@@ -90,12 +124,13 @@ function fixtureAdapter({ legacySecret, config }) {
       if (!own(header,'kid')) {need(acceptsLegacy);key=legacy;}
       else {need(typeof header.kid==='string'&&header.kid===id);key=next;}
       let decoded;
-      try {decoded=jwt.verify(token,key,{algorithms:['HS256']});} catch (_) {throw refuse();}
+      try {decoded=jwt.verify(token,key,{algorithms:['HS256']});} catch (err) {if(preserveJwtErrors&&err instanceof jwt.JsonWebTokenError)throw err;throw refuse();}
       // The existing access-type validator retains its shared-secret
       // separation from refresh, MFA, passkey and internal access tokens.
       // All ordinary and impersonation access signers mint finite expiry.
       need(isAccessTokenPayload(decoded)&&Number.isSafeInteger(decoded.iat)&&Number.isSafeInteger(decoded.exp)
-        &&decoded.exp>decoded.iat);
+        &&decoded.iat>=0&&decoded.iat<=Math.floor(Date.now()/1000)&&decoded.exp>decoded.iat
+        &&decoded.exp-decoded.iat<=accessTokenMaxSeconds(decoded));
       return decoded;
     }
     function signAccess(payload, expiresInSeconds) {
@@ -103,15 +138,16 @@ function fixtureAdapter({ legacySecret, config }) {
       // claim can bypass the exact issuer's access-type checks.
       need(payload&&Object.getPrototypeOf(payload)===Object.prototype&&isAccessTokenPayload(payload)
         &&!['iat','exp','nbf'].some(k=>own(payload,k))
-        &&Number.isSafeInteger(expiresInSeconds)&&expiresInSeconds>0&&expiresInSeconds<=30*86400);
+        &&Number.isSafeInteger(expiresInSeconds)&&expiresInSeconds>0&&expiresInSeconds<=accessTokenMaxSeconds(payload));
       try { return jwt.sign(payload,signsLegacy?legacy:next,{algorithm:'HS256',expiresIn:expiresInSeconds,
         ...(signsLegacy?{}:{keyid:id})}); } catch (_) {throw refuse();}
     }
     return Object.freeze({ signAccess, verifyAccess,
       metadata: Object.freeze({phase,nextKeyId:id,acceptsLegacyNoKid:acceptsLegacy,signsLegacyNoKid:signsLegacy,
-        syntheticOnly:true,runtimeActivationAllowed:false}) });
+        syntheticOnly,runtimeActivationAllowed:false}) });
   } finally { nextKey?.fill(0);legacyBytes?.fill(0); }
 }
 
-module.exports=Object.freeze({SOURCE_ACCESS_SIGNING_ROTATION_ENABLED,readiness,createRuntimeAccessSigningAdapter,
+function fixtureAdapter({legacySecret,config}){return buildAdapter({legacySecret,config});}
+module.exports=Object.freeze({SOURCE_ACCESS_SIGNING_ROTATION_ENABLED,SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED,SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED,readiness,createRuntimeAccessSigningAdapter,getRuntimeAccessSigningAdapter,
   ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({fixtureAdapter,verifyTransition})}:{})});

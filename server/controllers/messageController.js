@@ -1,4 +1,5 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const personalStrictCohort = require('../security/personalDirectStrictCohort');
 const editHistoryEncryption = require('../security/messageEditHistoryEncryption');
 const {userContactRead: contactRead}=require('../security/userContactRead');
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
@@ -457,6 +458,7 @@ const getConversations = async (req, res) => {
         continuationFilter += ` AND (${immutableAt}, c.id) < ($${atParam}::timestamptz, $${params.length}::uuid)`;
       }
     }
+    if(personalStrictCohort.enabled()&&primaryMessageEncryption.READ_PRIMARY_MESSAGES)throw personalStrictCohort.unavailable();
     const orderSql = cursor ? `${immutableAt} DESC, c.id DESC` : 'c.last_message_at DESC NULLS LAST, c.id DESC';
     const result = await pool.query(
       `SELECT c.id, c.job_id, c.customer_id, c.helper_id, c.business_id, c.status,
@@ -517,7 +519,7 @@ const getConversations = async (req, res) => {
        LEFT JOIN businesses hb ON hb.user_id = c.helper_id AND hb.is_primary = TRUE AND hb.is_active = TRUE
        LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
        LEFT JOIN LATERAL (
-         SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('', 'latest') : 'content'}, sender_id
+         SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('', 'latest') : personalStrictCohort.inboxPreviewContentSql()}, sender_id
          FROM messages
          WHERE conversation_id = c.id
          ORDER BY created_at DESC
@@ -546,7 +548,7 @@ const getConversations = async (req, res) => {
        AND NOT EXISTS (
          SELECT 1 FROM msg_conversation_leaves ml
          WHERE ml.conversation_id = c.id AND ml.user_id = $1
-       )${bizFilter}${statusFilter}${continuationFilter}
+       )${personalStrictCohort.inboxScopeFilter('c',req)}${bizFilter}${statusFilter}${continuationFilter}
        ORDER BY ${orderSql}
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
@@ -815,6 +817,15 @@ const getMessages = async (req, res, next) => {
       || markReadParam === 'true'
       || markReadParam === '1';
 
+    if(personalStrictCohort.enabled()){
+      const scoped=await withTransaction(pool,async client=>{
+        const scope=await personalStrictCohort.lockScope(client,conversationId,req);
+        if(!scope)return null;
+        return personalStrictCohort.readPage(client,{scope,req,limit,offset,before,orderDesc,shouldMarkRead});
+      },'personal_direct_strict_history');
+      if(scoped!==null)return res.json(scoped);
+    }
+
     // Verify user is part of conversation (direct participant or active business rep)
     const conv = await pool.query(
       `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at FROM conversations c
@@ -1029,6 +1040,12 @@ const getConversationMeta = async (req, res) => {
 // Search messages in a conversation by keyword and/or sender
 const searchMessages = async (req, res) => {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const userId = req.user.id;
     const { conversationId } = req.params;
     const filters = (req.method === 'POST' ? req.body : req.query) || {};
@@ -1215,8 +1232,11 @@ const sendMessage = async (req, res, next) => {
       replayed,
       repIds = [],
       senderName: resultSenderName,
+      strictPersonal=false,
       replyTarget = null,
     } = await withTransaction(pool, async (client) => {
+      const strictScope=personalStrictCohort.enabled()
+        ?await personalStrictCohort.lockScope(client,conversationId,req):null;
       // Verify user is part of conversation and fetch metadata
       const convResult = await client.query(
         `SELECT c.customer_id, c.helper_id, c.business_id, c.job_id,
@@ -1262,6 +1282,7 @@ const sendMessage = async (req, res, next) => {
       // conversation. The target is fetched here so the response and the
       // socket broadcast can carry the inline quote with the reply.
       const replyToMessageId = req.body.replyToMessageId || req.body.reply_to_message_id || null;
+      if(strictScope)personalStrictCohort.requirePlainText({content,attachments,metadata,clientMessageId,replyToMessageId});
       let replyTarget = null;
       if (replyToMessageId) {
         if (!isUuid(replyToMessageId)) {
@@ -1288,6 +1309,7 @@ const sendMessage = async (req, res, next) => {
       // Bounded writer-copy lane only; other routes/body shapes retain
       // their previous stage selection and no strict reader is enabled.
       const canonicalStage=isCanonicalPrimaryText({route:'direct',conv,userId,req,content,attachments,metadata,clientMessageId,replyToMessageId});
+      if(strictScope&&!canonicalStage)throw personalStrictCohort.unavailable();
       if(canonicalStage)await lockCanonicalPrimaryScope(client,{route:'direct',conversationId,userId,conv,req});
       const msgResult = await insertConversationMessage(client, {
         conversationId, userId, content, attachments, metadata, clientMessageId, replyToMessageId,...(canonicalStage?{canonicalStage:true}:{}),
@@ -1295,14 +1317,15 @@ const sendMessage = async (req, res, next) => {
 
       if (!msgResult.rows.length) {
         const replayResult = await client.query(
-          `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages
+          `SELECT ${strictScope?primaryMessageEncryption.fullProjection('',true):primaryMessageEncryption.fullProjection()} FROM messages
            WHERE conversation_id = $1 AND client_message_id = $2`,
           [conversationId, clientMessageId]
         );
         if (!replayResult.rows.length) {
           throw new Error('Failed to create message');
         }
-        const prior = primaryMessageEncryption.present(replayResult.rows[0], conversationId);
+        const prior = strictScope?personalStrictCohort.strictPresent(replayResult.rows[0],strictScope)
+          :primaryMessageEncryption.present(replayResult.rows[0], conversationId);
         const files = items => (items || []).map(item => [item.key || item.url, item.filename, item.size, item.type, item.caption, item.altText]);
         if (prior.deleted_at || String(prior.sender_id) !== String(userId) || prior.content !== content
             || (prior.reply_to_message_id || null) !== replyToMessageId
@@ -1322,7 +1345,7 @@ const sendMessage = async (req, res, next) => {
           );
           replayReplyTarget = targetResult.rows[0] ? primaryMessageEncryption.present(targetResult.rows[0], conversationId) : null;
         }
-        return { messagePayload: prior, conv, replayed: true, senderName, replyTarget: replayReplyTarget };
+        return { messagePayload: prior, conv, replayed: true, senderName, replyTarget: replayReplyTarget,...(strictScope?{strictPersonal:true}:{}) };
       }
 
       if(canonicalStage)await verifyCanonicalPrimaryText(client,{conversationId,userId,content,clientMessageId,expectedId:msgResult.rows[0].id});
@@ -1359,8 +1382,8 @@ const sendMessage = async (req, res, next) => {
         conversationId,
         recipientIds: notificationRecipients,
         senderId: userId,
-        senderName,
-        body: content,
+        senderName:strictScope?'OxSteed':senderName,
+        body:strictScope?'New message':content,
         actionUrl: `/messages/${conversationId}`,
       });
 
@@ -1371,6 +1394,7 @@ const sendMessage = async (req, res, next) => {
         repIds,
         notificationRecipients: [...notificationRecipients],
         senderName,
+        ...(strictScope?{strictPersonal:true}:{}),
         replyTarget,
       };
     }, 'send_message');
@@ -1403,6 +1427,13 @@ const sendMessage = async (req, res, next) => {
           ? { id: messagePayload.reply_to_message_id, deleted: true }
           : null),
     };
+
+    // The first private cohort is direct-only. Until current recipient
+    // delivery/revocation and away-writer proof is independently completed,
+    // never fan a body into a potentially stale socket room or auto-reply.
+    // Existing durable, body-free notification and explicit history refresh
+    // remain available; this scoped UX requires owner review before enable.
+    if(strictPersonal)return res.status(replayed?200:201).json(fullMessagePayload);
 
     // Keep the Business Hub copy durable as well as realtime. Profile-chat
     // creation already uses this bridge, but ordinary customer messages can
@@ -1539,6 +1570,12 @@ async function syncBusinessMirrorMutation(client,{conversationId,messageId,conte
 
 const deleteMessage = async (req, res) => {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const userId = req.user.id;
     const { conversationId, messageId } = req.params;
 
@@ -1629,6 +1666,12 @@ const deleteMessage = async (req, res) => {
 // Edit a message (only the sender can edit)
 const editMessage = async (req, res) => {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const userId = req.user.id;
     const { conversationId, messageId } = req.params;
     const rawContent = (req.body.content || '').trim();
@@ -2015,7 +2058,7 @@ const getArchivedConversations = async (req, res) => {
        LEFT JOIN users cu ON c.customer_id = cu.id
        LEFT JOIN jobs j   ON c.job_id      = j.id
        LEFT JOIN LATERAL (
-         SELECT content, sender_id
+         SELECT ${personalStrictCohort.inboxPreviewContentSql()}, sender_id
          FROM messages
          WHERE conversation_id = c.id
          ORDER BY created_at DESC
@@ -2040,7 +2083,7 @@ const getArchivedConversations = async (req, res) => {
            OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })}
            OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$1', action: 'view' })})
          )
-         AND (c.archived_at IS NOT NULL OR c.status = 'archived')
+         AND (c.archived_at IS NOT NULL OR c.status = 'archived')${personalStrictCohort.inboxScopeFilter('c',req)}
        ORDER BY c.archived_at DESC
        LIMIT $2 OFFSET $3`,
       [userId, limit, offset]
@@ -2053,7 +2096,7 @@ const getArchivedConversations = async (req, res) => {
            OR (helper_id = $1 AND (business_id IS NULL OR ${businessMessageScopeSql({ businessExpr: 'conversations.business_id', helperExpr: 'conversations.helper_id', userParam: '$1', action: 'view' })}))
            OR (business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'conversations.business_id', helperExpr: 'conversations.helper_id', userParam: '$1', action: 'view' })})
          )
-         AND (archived_at IS NOT NULL OR status = 'archived')`,
+         AND (archived_at IS NOT NULL OR status = 'archived')${personalStrictCohort.inboxScopeFilter('conversations',req)}`,
       [userId]
     );
 
@@ -2511,6 +2554,12 @@ const unstarMessage = async (req, res) => {
 // The viewer's starred messages in this thread, newest star first.
 const listStarredMessages = async (req, res) => {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const userId = req.user.id;
     const { conversationId } = req.params;
     if (!(await assertThreadReader(conversationId, userId))) {
@@ -2582,6 +2631,12 @@ const listAllStarredMessages = async (req, res) => {
 // visible to both before the edit (D-1467).
 const getEditHistory = async (req, res) => {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const strict = primaryMessageEncryption.READ_PRIMARY_MESSAGES && editHistoryEncryption.READ_MESSAGE_EDIT_HISTORY;
     // Never mix decrypted current content with raw prior history, or the
     // reverse. Both separately reviewed read paths/proofs are required.
@@ -2651,6 +2706,12 @@ const GALLERY_SCAN_LIMIT = 500;
 // its message id so the thread can jump to the source bubble.
 const getThreadGallery = async (req, res) => {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Message link gallery is unavailable', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { conversationId } = req.params;
@@ -2837,6 +2898,12 @@ async function collectConversationAttachments(conversationId, { forZip = false }
  */
 async function listConversationAttachments(req, res, next) {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const { conversationId } = req.params;
     await assertConversationReadAccess(conversationId, req.user.id);
     const kind = typeof req.query.type === 'string' ? req.query.type.trim().toLowerCase() : '';
@@ -2868,6 +2935,12 @@ const MSG_MEDIA_ZIP_MAX_BYTES = 100 * 1024 * 1024;
  */
 async function downloadConversationAttachments(req, res, next) {
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const { conversationId } = req.params;
     await assertConversationReadAccess(conversationId, req.user.id);
     const { items } = await collectConversationAttachments(conversationId, { forZip: true });
@@ -2924,6 +2997,12 @@ async function downloadConversationAttachments(req, res, next) {
 async function uploadAttachment(req, res) {
   let uploadedKey = null;
   try {
+    if(personalStrictCohort.enabled()){
+      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
+      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
+        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+    }
+
     const userId = req.user.id;
     const { conversationId } = req.params;
 

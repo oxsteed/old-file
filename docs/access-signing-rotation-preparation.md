@@ -70,7 +70,7 @@ indexes, ledgers and proofs before any eventual old-root retirement.
   helper provides no session authorization, role grant, world binding,
   revocation exemption or DB identity. Existing issuer must continue to
   own all claims and lifetime. Candidate requires explicit finite seconds,
-  with synthetic ceiling 30 days; actual configured existing TTL and
+  with ceiling 15 minutes ordinary / 30 minutes impersonation, matching revocation markers; actual configured existing TTL and
   legacy token envelope/expiry census must be independently verified
   before selecting any real maximum.
 - **Rollback compatibility:** only from active, retains the exact new kid
@@ -93,3 +93,113 @@ compatibility to all readers, independently demonstrate old/new read
 continuity, then choose signed issuance. No mixed old-only readers may
 serve a new signer. Keep old verification until exact controlled retirement;
 nothing here authorizes any actual change.
+
+## Source-gated standard runtime seam (not activated)
+
+The standard access-only issuance/verification boundary is now connected
+to the previously isolated algorithm. All THREE source switches remain
+literal false: verifier admission, new-key issuance, and legacy retirement.
+While OFF, wrapper calls use the exact legacy jsonwebtoken signing/verify
+options; no keyring is read and no new key is installed. Existing startup,
+auth, refresh, provider, CSRF, rate-limit, and session behavior remains
+unchanged. Startup validation calls the adapter; once a future reviewed
+source gate is enabled it refuses inconsistent config before public
+readiness, and captures immutable phase/key config for that process.
+
+- First review/activate the verifier source only, with explicit
+  `OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED=true`,
+  `OXSTEED_ACCESS_SIGNING_KEYRING_SIGN_ENABLED=false` and compact canonical
+  `OXSTEED_ACCESS_SIGNING_KEYRING_JSON` containing exactly
+  version=1, phase='compatibility', nextKeyId, nextKeyBase64. Generate the
+  new independent private random key only under separate owner approval and
+  custody; this source adds no Compose value or secret. Every standard
+  verifier must accept both exact legacy no-kid and exact new kid first.
+- Next separately approve the issuance source switch and phase='active',
+  SIGN=true. Same new key bytes and ID, keep old JWT_SECRET intact for
+  legacy tokens and all existing non-access functions. No unknown-kid or
+  algorithm fallback. Rollback after new issuance must retain both verifier
+  keys, never original old-only executable/config. Changing phase/key
+  material in a running process refuses rather than silently replacing it.
+- Third separately approve retirement source and phase='legacy-retired'
+  only after every legacy issuer is retired, and exact longest actual
+  access expiry plus clock skew after last legacy mint (default ordinary
+  15m, impersonation 30m; configured values may differ), or explicit
+  session drain/revocation. Close/reconnect existing authenticated sockets
+  and recheck session revocation/identity policy; JWT expiry does not
+  automatically end every admitted socket. Reject all remaining legacy
+  no-kid access tokens. Do not remove JWT_SECRET or rotate its independent
+  refresh/MFA/guest/passkey/internal/OTP/CSRF/HMAC uses. This first rotation
+  covers legacy→one new generation, not an arbitrary future chain.
+
+The actual standard handlers now route ordinary login and refresh
+`generateTokens` access issuance, impersonation issuance, direct HTTP
+required/preliminary optional signature checks, admin auth service,
+support/chat socket auth, and existing typed accessToken consumers
+(CSRF/rate limit/logout/etc.) through one adapter. Non-access refresh token
+issuance and existing session byte-hash and SID remain unmodified.
+Practice's mixed refresh/access world-context verifier is deliberately
+legacy and isolated; standard keyring config is refused in practice mode.
+No practice tokens share the proposed standard key.
+
+Fixture proof executes actual source modules with isolated synthetic env,
+literal source gate variants compiled only in-memory, real
+jsonwebtoken9.0.3, no DB/provider. It proves real generateTokens
+legacy→compatibility→active→retirement, unchanged refresh signing/SID,
+admin signature verification, old/new cross-validation, exact
+impersonation signer, expired HTTP 401 response, unknown kid pre-DB
+refusal, invalid/mixed phase and practice refusal, and mutable config
+denial. No actual phase is deployed. Full mounted HTTP/socket and
+native session DB continuity, explicit all-process rollout and
+owner-approved key/rollback recovery package remain separate operational
+prerequisites. Configured access expiry under the new mode must be
+positive seconds (number) or positive integer with explicit s/m/h/d
+unit, at most 15 minutes for ordinary access; impersonation uses its separate
+30-minute revocation ceiling. Do not silently reinterpret arbitrary legacy
+jsonwebtoken duration strings.
+
+## Exact merged-tree follow-up (525cf57)
+
+The newer default already carried the inert synthetic algorithm but not the
+runtime seam. This rebased source-only cohort preserves newer contact,
+role and message changes. It also closes a future activation defect in
+authenticateIfPresent: the legacy signature-only guest exception could
+downgrade a correctly signed non-access token or retired generation when
+strict access verification rejects it. With the keyring enabled, invalid
+presented sessions on money-moving guest-capable routes return 401
+session_invalid; genuinely tokenless guests still continue. Hard-OFF and
+isolated legacy practice behavior remain unchanged. Runtime config drift
+cannot authorize guest fallback. Future activation must confirm the client
+can sign in or clear stale session state.
+
+The source-level HS256 guard now follows the delegated chat verifier into
+both legacy and rotated verification rather than requiring a brittle direct
+jwt.verify call. Protected native CI explicitly executes source-gate fixture
+tests with the locked JWT library. No actual signing key or session changed.
+
+## Native session continuity and revocation lifetime follow-up
+
+The previous source fixture permitted a 30-day access token. That is unsafe:
+the actual per-token blacklist lasts only 15 minutes and the impersonation
+JTI marker 30 minutes. This successor shares constants with those existing
+revocation methods (identical current TTLs). Source-gated compatibility and
+active readers reject even correctly signed tokens with future iat, invalid
+lifetime, ordinary lifetime over 900 seconds or impersonation over 1800.
+The source-gated issuer and startup validate the same bound; runtime config
+fingerprint includes JWT_EXPIRES_IN. Source-OFF behavior stays unchanged.
+Activation refuses incompatible prior ordinary durations: prove actual
+configured old TTL and drain any longer-lived tokens, never simply shorten
+the verifier window without evidence.
+
+Native socket-only PG16 fixture executes exact authored refresh/logout
+functions and SQL, with actual auth, cookie/session issuance, CSRF,
+revocation, transaction and admin-policy modules; provider/context and
+contact-decryption presentation seams are synthetic and explicitly bounded.
+A shared deterministic synthetic Redis command store supplies only get/set/
+delete/scan and records existing TTL values; this is not a live Redis or
+mounted HTTP test. It proves old refresh hash to new kid, unchanged legacy
+refresh signing, stable SID/deadline/CSRF, old/new reader overlap and
+retirement, concurrent refresh single child, replay family isolation,
+admin idle/allowlist denial before consuming a token, strict current
+actor/target impersonation ceremony and ended denial, revocation outage
+transaction rollback and successful logout across both access generations.
+No actual credentials, data, providers, live database or network.

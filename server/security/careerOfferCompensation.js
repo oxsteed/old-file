@@ -1,5 +1,5 @@
 'use strict';
-const { encryptValue,decryptValue,loadKeyring,bootstrapKeyId,classifyCiphertext }=require('../utils/encryptionKeyring');
+const { encryptValue,decryptValue,loadKeyring,bootstrapKeyId,deriveBootstrapDek,classifyCiphertext }=require('../utils/encryptionKeyring');
 const activation=require('./careerOfferCompensationActivation');
 const TABLE='career_offer_compensation_private';
 const FIELDS=Object.freeze(['compensation','pay_cents','snapshot_pay']);
@@ -45,7 +45,11 @@ function binding(row,field){
 function explicitRing(env){
  let ring;try{ring=loadKeyring(env);}catch{throw unavailable();}
  const active=ring.activeByPurpose.get('payroll');
- if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId===bootstrapKeyId('payroll'))throw unavailable();
+ if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId.includes('bootstrap'))throw unavailable();
+ const kek=Buffer.from(env.OXSTEED_KEK.trim(),'hex'),legacy=env.ENCRYPTION_KEY?(/^[0-9a-f]{64}$/i.test(env.ENCRYPTION_KEY.trim())?Buffer.from(env.ENCRYPTION_KEY.trim(),'hex'):null):null;
+ if((env.ENCRYPTION_KEY&&!legacy)||(legacy&&legacy.equals(kek))||active.dek.equals(kek)||active.dek.equals(deriveBootstrapDek(kek,'payroll'))||
+    (legacy&&(active.dek.equals(legacy)||active.dek.equals(deriveBootstrapDek(legacy,'payroll')))))throw unavailable();
+ const distinct=new Set();for(const entry of ring.keys.values()){const hex=entry.dek.toString('hex');if(distinct.has(hex))throw unavailable();distinct.add(hex);}
  return {ring,active};
 }
 function encode(row,field,raw,env=process.env){
@@ -59,7 +63,7 @@ function encode(row,field,raw,env=process.env){
 function decode(row,field,env=process.env){
  try{
    const cipher=row[field+'_encrypted'];
-   if(typeof cipher!=='string'||!cipher.startsWith('v2.'))throw unavailable();
+   if(typeof cipher!=='string'||Buffer.byteLength(cipher,'utf8')>2048||!cipher.startsWith('v2.'))throw unavailable();
    const p=cipher.split('.');
    const canonical=(part,len)=>typeof part==='string'&&part.length&&/^[A-Za-z0-9_-]+$/.test(part)&&Buffer.from(part,'base64url').toString('base64url')===part&&(len===undefined||Buffer.from(part,'base64url').length===len);
    if(p.length!==5||p[1]===bootstrapKeyId('payroll')||!canonical(p[2],12)||!canonical(p[3])||!canonical(p[4],16))throw unavailable();
@@ -86,21 +90,22 @@ const snapshotProjection=a=>`jsonb_typeof(${a}.accepted_terms_snapshot) AS compe
  CASE WHEN jsonb_typeof(${a}.accepted_terms_snapshot)='object' THEN ${a}.accepted_terms_snapshot-'pay_cents' ELSE NULL END AS compensation_snapshot_rest`;
 const readProjection=a=>SAFE_COLUMNS.map(c=>a+'.'+c).join(', ')+', '+snapshotProjection(a)+', '+shadowProjection;
 const legacyProjection=a=>`${a}.id,${a}.application_id,${a}.compensation::text AS compensation,${a}.pay_cents::text AS pay_cents,${a}.currency_code,${a}.pay_period,${a}.compensation_period,${a}.accepted_terms_snapshot::text AS source_snapshot_raw,`+sourceSnapshot(a)+', '+shadowProjection;
-function readStrict(row,env=process.env){
- requireKeys(env);
+function readStrict(row,env=process.env,{requireCurrent=true}={}){
+ const {activePayrollKeyId}=requireKeys(env);
  if(row.compensation_offer_id==null||exactId(row.compensation_offer_id)!==exactId(row.id))throw unavailable();
+ if(requireCurrent&&FIELDS.some(f=>classifyCiphertext(row[f+'_encrypted']).keyId!==activePayrollKeyId))throw unavailable();
  return Object.fromEntries(FIELDS.map(f=>[f,decode(row,f,env)]));
 }
 function sourceValues(row){
  return {compensation:value('compensation',row.compensation),pay_cents:value('pay_cents',row.pay_cents),snapshot_pay:snapshotState(row)};
 }
-function validatePrior(row,{strict=false,env=process.env}={}){
+function validatePrior(row,{strict=false,requireCurrent=strict,env=process.env}={}){
  const legacy=sourceValues(row);
  if(row.compensation_offer_id==null){
    if(strict||CIPHERS.some(f=>row[f]!=null))throw unavailable();
    return legacy;
  }
- const actual=readStrict(row,env);
+ const actual=readStrict(row,env,{requireCurrent});
  for(const field of FIELDS)if(JSON.stringify(actual[field])!==JSON.stringify(legacy[field]))throw unavailable();
  return actual;
 }

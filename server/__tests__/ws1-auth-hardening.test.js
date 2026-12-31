@@ -652,11 +652,16 @@ describe('source-level regression guards', () => {
     }
   });
 
-  test('M22: direct MFA/chat verifiers and delegated logout access verifier pin HS256', () => {
+  test('M22: direct MFA and delegated chat/logout access verifiers pin HS256', () => {
     const authSource = read('controllers/authController.js');
-    for (const source of [authSource, read('controllers/twoFactorController.js'), read('realtime/chatNamespace.js')]) {
+    for (const source of [authSource, read('controllers/twoFactorController.js')]) {
       expect(source).toMatch(/jwt\.verify\([^,]+,[^,]+,\s*\{\s*algorithms:\s*\['HS256'\]/);
     }
+    const chat = read('realtime/chatNamespace.js');
+    expect(chat).toContain('verifyAccessTokenSignature(token, jwtSecret)');
+    expect(chat).not.toContain('jwt.verify(');
+    const rotation = read('utils/accessSigningRotationPrep.cjs');
+    expect(rotation).toMatch(/jwt\.verify\(token,key,\{algorithms:\['HS256'\]\}\)/);
     const logout = authSource.slice(authSource.indexOf('async function logout('), authSource.indexOf('// ===== CUSTOMER REGISTRATION FLOW'));
     expect(logout).toContain('tryVerifyAccessToken(accessToken, JWT_SECRET)');
     expect(logout).not.toContain('jwt.verify(');

@@ -8,7 +8,8 @@
  *    plaintext to a public host, unreadable/expired CA, ...),
  *  - a configured CA expires within 30 days,
  *  - --strict is passed (post-cutover) and primary Redis is unconfigured,
- *    either primary dependency or configured Growth Redis is plaintext
+ *    either primary dependency, configured Growth Redis or configured
+ *    migration/WMS database authority is plaintext
  *    or skip-verify, or DATABASE_SSL_REQUIRE_TLS / REDIS_SSL_REQUIRE_TLS
  *    is not set. Strict mode is the regression gate that keeps the
  *    plaintext bridge deleted once certs are live.
@@ -27,6 +28,7 @@ const { describeRedisTlsPosture } = require(
 );
 
 const EXPIRY_WARN_MS = 30 * 24 * 3600 * 1000;
+const AUXILIARY_DATABASE_KEYS=Object.freeze(['MIGRATION_DATABASE_URL','WMS_OPERATOR_DATABASE_URL','WMS_CLIENT_DATABASE_URL']);
 
 function expiryProblems(label, posture, now = Date.now()) {
   return (posture.caExpiresAt || [])
@@ -34,11 +36,12 @@ function expiryProblems(label, posture, now = Date.now()) {
     .map((iso) => `${label} CA expires ${iso} (within 30 days); rotate (docs/postgres-redis-tls-runbook.md)`);
 }
 
-function evaluatePosture({ database, redis, growthRedis = { configured: false }, strict, now = Date.now() }) {
+function evaluatePosture({ database, redis, growthRedis = { configured: false }, auxiliaryDatabases = {}, warehouseEnabled = false, strict, now = Date.now() }) {
   const problems = [
     ...expiryProblems('database', database, now),
     ...expiryProblems('redis', redis, now),
     ...expiryProblems('growth Redis', growthRedis, now),
+    ...Object.entries(auxiliaryDatabases).flatMap(([name, posture])=>expiryProblems(name, posture, now)),
   ];
   if (strict) {
     if (database.mode !== 'verified-tls') {
@@ -60,6 +63,15 @@ function evaluatePosture({ database, redis, growthRedis = { configured: false },
     if (redis.configured && !redis.requireTls) {
       problems.push('REDIS_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
     }
+    for (const name of AUXILIARY_DATABASE_KEYS) {
+      const posture = auxiliaryDatabases[name];
+      if (warehouseEnabled && name.startsWith('WMS_') && !posture) {
+        problems.push(`${name} is required when warehouse runtime is enabled`);
+      }
+      if (posture && (posture.mode !== 'verified-tls' || !posture.requireTls || !['TLSv1.2', 'TLSv1.3'].includes(posture.minVersion))) {
+        problems.push(`${name} must use verified TLS with explicit TLSv1.2+ and DATABASE_SSL_REQUIRE_TLS=true in strict mode`);
+      }
+    }
     if (growthRedis.configured && (growthRedis.mode !== 'verified-tls' || !growthRedis.requireTls || !['TLSv1.2', 'TLSv1.3'].includes(growthRedis.minVersion))) {
       problems.push('Configured GROWTH_REDIS_URL must use verified TLS with explicit TLSv1.2+ and REDIS_SSL_REQUIRE_TLS=true in strict mode');
     }
@@ -76,11 +88,13 @@ function main(argv = process.argv.slice(2), env = process.env) {
   let database;
   let redis;
   let growthRedis;
+  let auxiliaryDatabases;
   try {
     database = describeDatabaseTlsPosture(env.DATABASE_URL || '', env.NODE_ENV, env);
     redis = describeRedisTlsPosture(env.REDIS_URL || '', env.NODE_ENV, env);
     if (!redis.configured && /^(1|true|yes|on)$/i.test(String(env.REDIS_SSL_REQUIRE_TLS || '').trim())) throw new Error('REDIS_URL is required when REDIS_SSL_REQUIRE_TLS=true');
     growthRedis = describeRedisTlsPosture(env.GROWTH_REDIS_URL || '', env.NODE_ENV, env);
+    auxiliaryDatabases = Object.fromEntries(AUXILIARY_DATABASE_KEYS.filter(name=>String(env[name]||'').trim()).map(name=>[name,describeDatabaseTlsPosture(env[name],env.NODE_ENV,env)]));
   } catch (err) {
     console.error(`tls-posture: configuration refused: ${err.message}`);
     return 1;
@@ -97,7 +111,11 @@ function main(argv = process.argv.slice(2), env = process.env) {
   console.log(growthRedis.configured
     ? `growth Redis: host=${growthRedis.host} mode=${growthRedis.mode} requireTls=${growthRedis.requireTls} minVersion=${growthRedis.minVersion || "(default)"}`
     : 'growth Redis: unconfigured');
-  const problems = evaluatePosture({ database, redis, growthRedis, strict });
+  for (const [name, posture] of Object.entries(auxiliaryDatabases)) {
+    // Field label and transport posture only: no role, DSN, password or DB name.
+    console.log(`${name}: mode=${posture.mode} requireTls=${posture.requireTls} minVersion=${posture.minVersion || '(default)'}`);
+  }
+  const problems = evaluatePosture({ database, redis, growthRedis, auxiliaryDatabases, warehouseEnabled:env.WMS_RUNTIME_ENABLED==='true', strict });
   for (const problem of problems) console.error(`tls-posture: FAIL ${problem}`);
   if (problems.length) return 1;
   console.log(`tls-posture: ok${strict ? ' (strict)' : ''}`);

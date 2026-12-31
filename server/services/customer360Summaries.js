@@ -85,7 +85,8 @@ async function computeOne(customerId) {
   try {
     await client.query("BEGIN");
     await client.query(`SET LOCAL statement_timeout = ${SOURCE_TIMEOUT_MS}`);
-    const { rows: [exists] } = await client.query(`SELECT 1 FROM users WHERE id = $1`, [customerId]);
+    const stagedActor=await profileInPlace.lockActorIfStaged(client,customerId);
+    const exists=stagedActor===null?(await client.query(`SELECT 1 FROM users WHERE id = $1`, [customerId])).rows[0]:stagedActor;
     if (!exists) {
       await client.query("ROLLBACK");
       return null;
@@ -99,6 +100,8 @@ async function computeOne(customerId) {
       events: { n: Number(d.events.n), lastAt: d.events.lastAt },
       health: d.health, lifecycle: d.lifecycle, anomalies: d.anomalies, queues: d.queues,
     };
+    if(profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB&&profileInPlace.WRITE_PROFILE_PATHS_ACTIVE)throw new Error("Conflicting customer profile protection stages");
+    const prepared=await profileInPlace.prepareWriteIfStaged(client,customerId,MODEL_VERSION,summary,d.events.maxId);
     let { rows: [row] } = await client.query(
       `INSERT INTO customer360_summaries AS s (customer_id, model_version, summary, event_watermark, computed_at, compute_ms, failed_sources, dirty_since, claimed_until)
        VALUES ($1, $2, $3, $4, NOW(), $5, $6, NULL, NULL)
@@ -107,12 +110,12 @@ async function computeOne(customerId) {
          failed_sources = EXCLUDED.failed_sources, claimed_until = NULL,
          dirty_since = CASE WHEN s.dirty_since > $7 THEN s.dirty_since ELSE NULL END
        RETURNING *, extract(epoch FROM computed_at)::text AS computed_epoch`,
-      [customerId, MODEL_VERSION, JSON.stringify(summary), profileInPlace.watermark(d.events.maxId), Date.now() - started, failed, markAt]);
+      [customerId, MODEL_VERSION, JSON.stringify(prepared?prepared.payload:summary), prepared?prepared.row.event_watermark:profileInPlace.watermark(d.events.maxId), Date.now() - started, failed, markAt]);
     if (profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB) {
       if(profileInPlace.WRITE_PROFILE_PATHS_ACTIVE)throw new Error("Conflicting customer profile protection stages");
       await profileJsonbStage.captureIfStaged(client, customerId);
     }
-    row=await profileInPlace.writeIfStaged(client,row);
+    row=await profileInPlace.writeIfStaged(client,row,prepared);
     await client.query("COMMIT");
     return row;
   } catch (err) {

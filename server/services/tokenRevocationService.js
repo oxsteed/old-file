@@ -1,6 +1,7 @@
 const redis = require('../utils/redis');
 const logger = require('../utils/logger');
 const { createTtlCache } = require('../utils/processState');
+const { STANDARD_ACCESS_MAX_SECONDS, IMPERSONATION_ACCESS_MAX_SECONDS } = require('../utils/accessTokenLifetime');
 
 // Token revocation service for managing JWT blacklist
 // When a user logs out or changes password, their tokens are revoked
@@ -36,7 +37,7 @@ class TokenRevocationService {
    * Revoke an access token (15-minute TTL)
    */
   async revokeAccessToken(tokenId) {
-    const ttl = 15 * 60; // 15 minutes
+    const ttl = STANDARD_ACCESS_MAX_SECONDS; // 15 minutes
     return this.revoke(tokenId, ttl, 'access');
   }
 
@@ -44,7 +45,7 @@ class TokenRevocationService {
   // raw JWT. Keep a dedicated name so callers do not hash an already-hashed
   // value and accidentally leave the revoked session usable.
   async revokeAccessTokenId(tokenId) {
-    const ttl = 15 * 60;
+    const ttl = STANDARD_ACCESS_MAX_SECONDS;
     return this.revoke(tokenId, ttl, 'access');
   }
 
@@ -67,7 +68,7 @@ class TokenRevocationService {
    */
   async revokeImpersonationSession(jti) {
     if (!jti) return;
-    return this.revoke(`impersonation-jti:${jti}`, 30 * 60, 'impersonation');
+    return this.revoke(`impersonation-jti:${jti}`, IMPERSONATION_ACCESS_MAX_SECONDS, 'impersonation');
   }
 
   /**

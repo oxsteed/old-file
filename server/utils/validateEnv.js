@@ -384,6 +384,12 @@ module.exports = function validateEnv() {
     process.exit(1);
   }
 
+  // Future access-key rotation admission. Source OFF never reads next-key
+  // material; separately enabled verifier/issuer refuses inconsistent
+  // config at startup, not after public readiness or the first login.
+  try { require('./accessToken').assertAccessSigningRuntime(); }
+  catch (_) { logger.error('Access signing rotation configuration refused'); process.exit(1); return; }
+
   // Dec 1 audit batch (B18, D-1148): the pepper must be a real secret, not
   // a short placeholder.
   if (process.env.CAREERS_IP_PEPPER.length < 32) {
