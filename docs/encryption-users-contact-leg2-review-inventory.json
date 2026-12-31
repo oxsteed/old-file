@@ -1564,6 +1564,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/primaryMessageMissingOnlyMaintenance.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/purchaseOrderAddressEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
