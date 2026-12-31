@@ -23,3 +23,72 @@ After owner-reviewed writers, separate source release can enable dualWrite and o
 ## Validation
 
 Synthetic PGlite runs actual migrations 031/041/042/045/047/057/058/069/070/156 and this additive migration. Test-only fixture keys and actual controller calls exercise legacy/staged/strict paths, full and bounded proof, transaction rollback, owner-qualified fallback, nickname null/empty and cascade semantics. Registry reports added ciphertext columns only, no decrease in plaintext debt. This is code readiness, not production encryption or deletion evidence.
+
+## Current-source readiness hardening (07ea800e)
+
+The exact legacy OFF route behavior and source gates are unchanged. Strict
+owner list and single-home metadata update now require both address and ZIP
+to authenticate under the current dedicated address generation. Task/need
+nickname-null fallback also requires current-generation address; an explicit
+nickname (including empty) still does not decrypt address. That projection
+never exposes ZIP, owner binding or ciphertext. A stale retired-generation
+value can be rewrapped only by owner maintenance, not treated as strict-read
+readiness. No active migration is added. Owner maintenance additionally
+checks exact PostgreSQL column types/nullability, validated owner UUID
+cascade FK, sidecar BIGINT FK, ordinary-table/no-inheritance contract and
+the actual source-change trigger's enabled mode, identity and precise
+watched columns. Compare the live migration checksum and function body
+before activation; catalog identity alone is not body integrity proof.
+
+The native fixture uses actual house CRUD, Life home-task and dashboard
+snapshot (other snapshot sections stubbed), planned-need list, and the real
+household delegation resolver for the separate saved-location address book.
+No household membership or delegate grant authorizes a foreign
+`user_homes` row. The ordinary authenticated routes exclusively scope
+`req.user.id`; task and need links additionally qualify reference owner in
+SQL. The fixture verifies an accepted manage_addresses delegate can read the
+owner's separate shared address book but cannot list, update or delete that
+owner's home profile; wrong-owner historical task/need references disclose
+no address. It uses injected synthetic authenticated actors and isolated
+provider boundaries, not mounted HTTP/session/browser acceptance.
+
+**What remains unprotected:** this stage does not encrypt exact
+latitude/longitude (NUMERIC(10,7), sufficient to infer an address), city/state,
+flood zone, free-text notes or nickname. ZIP can reveal geographic area and
+the two protected fields remain retained plaintext until separate retirement.
+The runtime inventory is confined to the owner-qualified list/create/
+metadata update/delete, Life snapshot, home-task and planned-needs fallback,
+and ID/reference checks; no SQL geography search requires these two raw
+columns in the reviewed table. Nevertheless the broad home-profile privacy
+claim remains blocked by precise coordinates and other classified debt.
+
+Separate privacy/retention boundaries: public GET /house/lookup carries
+raw address in a query string, uses raw lowercased address as a process cache
+key, keeps enriched results for seven days (up to 300 entries), sends address
+to the US Census service and geographic coordinates to OSM/FEMA. No calls
+were made in this review. The GET/cache/providers/logging and retention
+policy is **not** protected by this DB sidecar. The Life snapshot
+returns authorized cleartext and the browser seeds a user-keyed short-lived
+cache; that cache and sign-out/eviction are distinct boundaries. The
+planned-needs UI can copy `home_name` (including address fallback) into
+post-job navigation and prefill/drafts; those downstream job/booking
+location fields and retention need their own classification/workflow proof.
+Do not remove these values from existing UX or claim they are encrypted here.
+
+Separate read-only DB verify role, actual live catalog/constraint/trigger
+function body/ACL review, wrapped nonbootstrap dedicated address key with
+all old generations recoverable, old writer drain, scoped dual-write release,
+bounded missing-only repair, complete current-generation census and
+mounted acceptance remain required. The native repair role has a test-only
+UPDATE(id) privilege on the parent for FOR UPDATE OF l; not a proposed live
+grant. Prefer an audited narrow lock method, as this privilege can mutate
+the parent ID in principle. No raw user data, external provider, production
+keyring, live DB, migration, deployment or activation was accessed.
+
+Local required native PostgreSQL 16 + focused Jest proof: 8/8 passed,
+no skips. It exercises current/retired generation refusal in all
+authorized fallback paths, missing-key/sidecar failure rollback, two actual
+adjacent BIGINT records beyond JS safe integer, cross-owner ciphertext
+transplant denial, exact full/partial proof and native restricted role/RLS/
+temp-shadow/disabled-trigger/wrong-nullability refusal. Protected CI runs
+the mandatory native fixture with a private socket-only cluster.
