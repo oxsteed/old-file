@@ -205,7 +205,7 @@ describe('session-scoped invalidation primitives', () => {
 
 function userRow() {
   const future = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-  return {
+  const row = {
     id: 'u-scope',
     first_name: 'Scope',
     last_name: 'User',
@@ -238,6 +238,9 @@ function userRow() {
     suspended_until: null,
     didit_enforcement_required: false,
   };
+  const { email, phone, ...rest } = row;
+  const { email: _email, phone: _phone, ...contact } = require('../security/contactFields').userContactColumns(row.id, { email, phone });
+  return { ...rest, ...contact };
 }
 
 function installRefreshMocks({ csrfSid }) {

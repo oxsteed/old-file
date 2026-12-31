@@ -54,6 +54,7 @@ function warmServiceWorkerAssets() {
 }
 
 function sentryRootFallback({ error, resetError }) {
+  window.__oxFinishPreview?.();
   return (
     <div className="min-h-screen bg-surf-gray-950 text-fg-gray-strong flex flex-col items-center justify-center px-6 py-16">
       <p className="text-lg font-semibold text-fg-white mb-2">{i18next.t('errorBoundary.title')}</p>
@@ -83,6 +84,7 @@ function sentryRootFallback({ error, resetError }) {
 }
 
 function renderBootstrapFailure() {
+  window.__oxFinishPreview?.();
   document.getElementById('oxsteed-splash')?.remove();
   document.getElementById('root').innerHTML = `
     <main style="min-height:100vh;display:grid;place-items:center;padding:2rem;background:#030712;color:#e5e7eb;font-family:system-ui,sans-serif;text-align:center">

@@ -14,6 +14,7 @@ const contactHint = /\b(?:email|phone|phone_number|phone_e164|email_blind_index|
 const operatorInfrastructure = [
   'scripts/userContactReadiness.js', 'scripts/rehearseUserContactReadinessPglite.cjs',
   'scripts/rehearseUserContactMissingPairRepairPglite.cjs', 'scripts/user-contact-missing-pair-proof.test.cjs',
+  'scripts/rehearseStrictUserContactRead.cjs',
 ];
 // Named indirect query-builder consumer with no direct users SQL token.
 const reviewedIndirect = ['controllers/disputeAdminController.js'];

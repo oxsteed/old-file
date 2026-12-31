@@ -16,12 +16,29 @@ const guestVerify=require('../services/guestProfileChatVerification');
 const socket=require('../services/socketService');
 const controller=require('../controllers/chatClientIntakeController');
 const ring=require('../utils/encryptionKeyring'),guestEncryption=jest.requireActual('../security/guestProfileMessageEncryption');
+const {userContactColumns}=require('../security/contactFields');
+const {userContactRead}=require('../security/userContactRead');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const helper=uuid(1),businessOwner=uuid(2),member=uuid(3),stranger=uuid(4),removed=uuid(5),viewOnly=uuid(6);
 const a=uuid(10),b=uuid(11),c=uuid(12);
 const guestToken=id=>'synthetic-token-'+id;
 const kek='7'.repeat(64),keys=ring.generateExplicitKeyring({newKekHex:kek,version:'intakefixture'});
-const env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(keys)};
+const env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(keys),OXSTEED_BLIND_INDEX_KEY:'8'.repeat(64)};
+// The contact reader uses process.env, whereas the guest-message seam above
+// receives an injected environment. Both must use the same synthetic keys;
+// never mock the real contact-reader activation or substitute plaintext.
+let previousContactEnv;
+beforeAll(()=>{
+  previousContactEnv=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
+  Object.assign(process.env,env);
+});
+afterAll(()=>{
+  for(const [k,v] of Object.entries(previousContactEnv||{})){
+    if(v===undefined)delete process.env[k];else process.env[k]=v;
+  }
+  ring.resetKeyringCacheForTests();
+});
+const emailFor=id=>`fixture-${id}@example.invalid`;
 const nativeBin=process.env.INTAKE_TEST_NATIVE_BIN,mod=process.env.PGLITE_MODULE;
 const native=Boolean(nativeBin);
 function nativeFixture(){
@@ -53,7 +70,7 @@ async function fixture(){
   try{
     if(native){const {rows:[local]}=await db.query('SELECT current_setting(\'listen_addresses\') AS listen,current_setting(\'server_version_num\') AS version');
       expect(local.listen).toBe('');expect(Number(local.version)).toBeGreaterThanOrEqual(160000);}
-    await db.exec(`CREATE TABLE users(id uuid PRIMARY KEY,first_name text DEFAULT 'Fixture',last_name text DEFAULT 'Provider',email text DEFAULT 'synthetic@example.invalid',phone text,role text,
+    await db.exec(`CREATE TABLE users(id uuid PRIMARY KEY,first_name text DEFAULT 'Fixture',last_name text DEFAULT 'Provider',email text,phone text,email_blind_index text,phone_blind_index text,role text,
       email_verified bool DEFAULT true,is_verified bool DEFAULT true,onboarding_status text,onboarding_completed bool DEFAULT true,
       contact_completed bool,profile_completed bool,tier_selected bool,w9_completed bool,terms_accepted bool,tier text,membership_tier text,subscription_status text,
       id_verified bool DEFAULT true,background_check_passed bool,address_line1 text,address_line2 text,city text,state text,zip_code text,country text,country_confirmed bool,
@@ -72,11 +89,25 @@ async function fixture(){
     const file=n=>fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8');
     for(const n of ['085_allow_guest_contact_and_guest_chat.sql','098_guest_chat_enhanced.sql','099_guest_chat_constraints.sql','100_guest_chat_messages.sql',
       '544_profile_chat_idempotency.sql','559_guest_profile_chat_schema_repair.sql','562_guest_chat_client_intakes.sql',
-      '20261225000000_guest_profile_chat_attachments.sql','20261227030600_guest_profile_message_encryption.sql'])await db.exec(file(n));
+      '20261223093000_encryption_users_contact_leg1.sql','20261225000000_guest_profile_chat_attachments.sql','20261227030600_guest_profile_message_encryption.sql'])await db.exec(file(n));
     // Migration 360 also touches unrelated dispute/conversation tables.
     // Its claimed-user FK is required by the current guest bearer lookup.
     await db.exec('ALTER TABLE guest_profile_chat_inbound ADD COLUMN claimed_user_id UUID REFERENCES users(id) ON DELETE SET NULL');
-    for(const id of [helper,businessOwner,member,stranger,removed,viewOnly])await db.query("INSERT INTO users(id,role) VALUES($1,'helper')",[id]);
+    for(const id of [helper,businessOwner,member,stranger,removed,viewOnly]){
+      const contact=userContactColumns(id,{email:emailFor(id),phone:null},env);
+      await db.query(`INSERT INTO users(id,role,email,phone,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
+        VALUES($1,'helper',$2,$3,$4,$5,$6,$7)`,
+        [id,contact.email,contact.phone,contact.email_encrypted,contact.email_blind_index,contact.phone_encrypted,contact.phone_blind_index]);
+      // Exercise the actual configured reader against the persisted canonical
+      // ciphertext/index projection before hitting the transaction routes.
+      const {rows:[persisted]}=await db.query(`SELECT id,${userContactRead.project(['email','phone'])} FROM users WHERE id=$1`,[id]);
+      if(userContactRead.encrypted){
+        expect(persisted).not.toHaveProperty('email');
+        expect(persisted).not.toHaveProperty('phone');
+        expect(persisted.email_encrypted).toMatch(/^v2\./);
+      }
+      expect(userContactRead.hydrate(persisted,['email','phone'])).toMatchObject({id,email:emailFor(id),phone:null});
+    }
     await db.query("INSERT INTO businesses VALUES(1,$1,true,true,'Fixture business')",[businessOwner]);
     await db.exec("INSERT INTO team_roles VALUES(1,'support_agent'),(2,'employee'); INSERT INTO team_permissions VALUES(1,'business.view'),(2,'messages.view_all'),(3,'messages.reply'),(4,'messages.view_assigned'); INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true),(1,3,true),(2,1,true),(2,2,true)");
     await db.query("INSERT INTO business_members VALUES(1,1,$1,'support_agent','active',NULL,NULL),(2,1,$2,'support_agent','removed',NULL,NULL),(3,1,$3,'employee','active',NULL,NULL),(4,1,$4,'support_agent','active',NULL,NULL)",[member,removed,viewOnly,helper]);
@@ -118,7 +149,7 @@ async function fixture(){
     app.post('/intakes/:id/follow-up',authenticate,controller.addFollowUpRound);
     app.post('/intakes/:id/respond',verifiedGuest,controller.respondToIntake);
     app.use((err,req,res,next)=>res.status(err.status||500).json({error:err.message}));
-    const token=id=>'Bearer '+generateTokens({id,role:'helper',email:'synthetic@example.invalid'}).accessToken;
+    const token=id=>'Bearer '+generateTokens({id,role:'helper',email:emailFor(id)}).accessToken;
     const create=(session=a,actor=helper,fields=[{label:'Question',id:'q',required:true}])=>request(app).post('/intakes').set('Authorization',token(actor)).send({guestSessionId:session,title:'Fixture intake',fields});
     const follow=(id,fields,actor=helper)=>request(app).post('/intakes/'+id+'/follow-up').set('Authorization',token(actor)).send({fields});
     const respond=(id,responses,session=a,raw=guestToken(session))=>request(app).post('/intakes/'+id+'/respond').set('Authorization','Guest '+raw).set('x-guest-session-id',session).send({responses});

@@ -255,22 +255,23 @@ function catalogFingerprint(rows){
   tuples.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
   return crypto.createHash('sha256').update(JSON.stringify(tuples)).digest('hex');
 }
-async function proveReadOnlyScope(client,expected){
+async function proveScopedTransaction(client,expected,{write=false}={}){
   // Do not accept DSNs, caller-supplied SQL, advisory writes, arbitrary
   // schema/table names or an environment mode flag. RLS off does not bypass
   // RLS for a restricted subject: PostgreSQL errors if rows would be hidden.
   const {rows}=await client.query(`SELECT current_database() AS database_name,
     current_user AS active_role,session_user AS session_role,pg_catalog.pg_is_in_recovery() AS recovery,
     current_setting('transaction_read_only') AS read_only,current_setting('transaction_isolation') AS isolation,
-    current_setting('row_security') AS row_security,
+    current_setting('row_security') AS row_security,pg_catalog.pg_backend_pid() AS backend_pid,
     (SELECT relkind FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass('public.users')) AS relation_kind`);
   check(rows.length===1&&rows[0].database_name===expected.databaseName&&rows[0].active_role===expected.roleName
-    &&rows[0].session_role===expected.roleName&&rows[0].recovery===false&&rows[0].read_only==='on'
-    &&rows[0].isolation==='repeatable read'&&rows[0].row_security==='off'&&rows[0].relation_kind==='r','database_scope');
+    &&rows[0].session_role===expected.roleName&&rows[0].recovery===false&&rows[0].read_only===(write?'off':'on')
+    &&rows[0].isolation===(write?'serializable':'repeatable read')&&rows[0].row_security==='off'&&rows[0].relation_kind==='r','database_scope');
   const {rows:migrations}=await client.query(`SELECT filename,status,checksum FROM public._migrations
     ORDER BY filename COLLATE "C" LIMIT $1`,[expected.schemaMigrationCount+1]);
   check(migrations.length===expected.schemaMigrationCount
     &&digestEqual(catalogFingerprint(migrations),expected.migrationCatalogSha256),'schema_scope');
+  return rows[0].backend_pid;
 }
 // Operational READ-ONLY adapter, not a standalone CLI. A separately reviewed
 // trusted local operator supplies the explicitly pinned private env and pool,
@@ -296,9 +297,9 @@ async function censusConfiguredUserContacts(pool,options={}){
     await client.query("SET LOCAL lock_timeout = '3s'");
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '30s'");
     await client.query('SET LOCAL row_security = off');
-    await proveReadOnlyScope(client,scope);
+    await proveScopedTransaction(client,scope);
     const {tally}=await census(client,ctx,batchSize,{collectPlans:false,diagnostics,generation});
-    await proveReadOnlyScope(client,scope);
+    await proveScopedTransaction(client,scope);
     requireProof(proofContext(env),ctx.proof);
     await client.query('COMMIT');transaction=false;
     return Object.freeze({version:'users-contact-configured-census-v1',readOnly:true,scopeVerified:true,
@@ -311,12 +312,240 @@ async function censusConfiguredUserContacts(pool,options={}){
   }finally{if(client)client.release();}
 }
 
+// A separate contact-only verification receipt, never a global rotation sweep.
+// Private operator API only: the caller must authenticate the actual owner
+// approval, config, serving release and repair journal before invoking it.
+// The transaction independently recomputes every row and writes only an
+// aggregate evidence record; it cannot touch user/contact or successor data.
+const CONTACT_VERIFY_MODE='contact_verify';
+const CONTACT_VERIFY_VERSION='users-contact-verification-v1';
+function evidenceDigest(value){
+  return crypto.createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])))).digest('hex');
+}
+function verifyEvidenceOptions(options){
+  check(options&&Object.keys(options).every(k=>['env','expectedKeyProof','expectedScope','expectedCounts','repairIntentDigest','batchSize','runId'].includes(k)),'verification_input');
+  const {env,expectedKeyProof,expectedScope,expectedCounts,repairIntentDigest,batchSize=250,runId}=options;
+  const ctx=proofContext(env),scope=validatedScope(expectedScope);requireProof(ctx,expectedKeyProof);
+  check(ctx.proof.blindIndexKeySource==='dedicated'&&HASH.test(repairIntentDigest||'')
+    &&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS
+    &&expectedCounts&&Object.keys(expectedCounts).sort().join(',')===COUNTS.slice().sort().join(',')
+    &&COUNTS.every(k=>Number.isSafeInteger(expectedCounts[k])&&expectedCounts[k]>=0)
+    &&expectedCounts.activeRows>0&&expectedCounts.activeRows<=MAX_ROWS
+    &&expectedCounts.deletedWithContactMaterial===0&&expectedCounts.missingPairs===0&&expectedCounts.missingIndexes===0
+    &&expectedCounts.repairableRows===0&&expectedCounts.verifiedRows===expectedCounts.activeRows&&!blockers(expectedCounts),'verification_input');
+  return {env,ctx,scope,batchSize,runId,report:Object.freeze({version:CONTACT_VERIFY_VERSION,mode:CONTACT_VERIFY_MODE,
+    scope:'users.email_phone_only',repairIntentDigest,scopeDigest:evidenceDigest(scope),keyProofDigest:evidenceDigest(ctx.proof),
+    counts:Object.freeze(Object.fromEntries(COUNTS.map(k=>[k,expectedCounts[k]]))),globalSweep:false,activationChanged:false})};
+}
+function matchingReceipt(a,b){
+  return a&&Object.keys(a).sort().join(',')===Object.keys(b).sort().join(',')
+    &&Object.keys(b).every(k=>k==='counts'?equalCounts(b.counts,a.counts):a[k]===b[k]);
+}
+async function scopedContactVerification(pool,options,record){
+  const {env,ctx,scope,batchSize,runId,report}=verifyEvidenceOptions(options);
+  check(record?runId===undefined:typeof runId==='string'&&/^[1-9][0-9]{0,18}$/.test(runId)&&BigInt(runId)<=9223372036854775807n,'verification_input');
+  let client,transaction=false,commitPending=false;
+  try{
+    client=await pool.connect();await setupScoped(client,record);transaction=true;
+    if(record){
+      // Prevent competing verifier receipts and concurrent contact changes
+      // during the census. NOWAIT is intentionally fail-closed.
+      await client.query('LOCK TABLE public.users, public.user_contact_successor_indexes IN SHARE MODE NOWAIT');
+      await client.query('LOCK TABLE public.encryption_rotation_runs IN SHARE ROW EXCLUSIVE MODE NOWAIT');
+    }
+    await proveScopedTransaction(client,scope,{write:record});
+    await requireEmptySuccessor(client);
+    const {tally}=await census(client,ctx,batchSize,{collectPlans:false});
+    check(equalCounts(tally,report.counts),'verification_census_changed');
+    requireProof(proofContext(env),ctx.proof);
+    await proveScopedTransaction(client,scope,{write:record});
+    let row;
+    if(record){
+      const prior=await client.query(`SELECT id::text FROM public.encryption_rotation_runs WHERE mode=$1 AND report->>'repairIntentDigest'=$2 LIMIT 2`,[CONTACT_VERIFY_MODE,report.repairIntentDigest]);
+      check(prior.rows.length===0,'verification_receipt_already_exists');
+      const inserted=await client.query(`INSERT INTO public.encryption_rotation_runs(mode,converted,skipped_concurrent,errors,report)
+        VALUES($1,0,0,0,$2::jsonb) RETURNING id::text,created_at`,[CONTACT_VERIFY_MODE,JSON.stringify(report)]);
+      check(inserted.rows.length===1,'verification_receipt_missing');row=inserted.rows[0];
+    }else{
+      const selected=await client.query(`SELECT id::text,mode,converted,skipped_concurrent,errors,report,created_at,transaction_timestamp() AS snapshot_at
+        FROM public.encryption_rotation_runs WHERE id=$1::bigint`,[runId]);
+      check(selected.rows.length===1,'verification_receipt_missing');row=selected.rows[0];
+      check(row.mode===CONTACT_VERIFY_MODE&&count(row.converted)===0&&count(row.skipped_concurrent)===0&&count(row.errors)===0
+        &&matchingReceipt(row.report,report)&&Number.isFinite(Date.parse(row.created_at))&&Number.isFinite(Date.parse(row.snapshot_at))
+        &&Date.parse(row.snapshot_at)-Date.parse(row.created_at)>=0&&Date.parse(row.snapshot_at)-Date.parse(row.created_at)<=24*60*60*1000,'verification_receipt_invalid');
+    }
+    commitPending=record;await client.query('COMMIT');transaction=false;commitPending=false;
+    return Object.freeze({runId:row.id,recorded:record,independentVerification:!record,scope:'users.email_phone_only',
+      counts:report.counts,globalSweep:false,strictReadiness:false,activationChanged:false});
+  }catch(e){
+    if(commitPending)throw fail('verification_commit_uncertain_no_retry');
+    if(transaction)try{await client.query('ROLLBACK');}catch(_){}
+    if(typeof e?.code==='string'&&e.code.startsWith('contact_missing_pair_'))throw e;
+    throw fail('verification_refused');
+  }finally{if(client)client.release(commitPending?Error('Uncertain evidence commit'):undefined);}
+}
+// No HTTP, scheduler or CLI entry point. A recorded receipt is not itself
+// proof of activation; a fresh independent read must re-authenticate it.
+async function recordScopedContactVerification(pool,options){return scopedContactVerification(pool,options,true);}
+async function verifyScopedContactVerification(pool,options){return scopedContactVerification(pool,options,false);}
+
+// Concrete operator transaction protocol, not a production authority.
+// The fixture seam below shares the exact canonical census/CAS primitives.
+// A future private Mac adapter must independently authenticate the signed
+// owner intent, current config/backup and externally fenced writer fleet;
+// no input flags or injected booleans can enable the production entrypoint.
+const OPERATOR_SOURCE_BASE='696759f976d8e221e59554764e31942e4c6389b8';
+const OPERATOR_FIELDS=['operationNonce','sourceBase','ownerApprovalDigest','configDigest','backupDigest',
+  'fleetFenceDigest','expectedScope','approvedCounts','expectedKeyProof','syntheticOnly'];
+function fixtureIntent(intent,scope,ctx){
+  check(intent&&Object.keys(intent).sort().join(',')===OPERATOR_FIELDS.slice().sort().join(',')
+    &&intent.syntheticOnly===true&&intent.sourceBase===OPERATOR_SOURCE_BASE
+    &&['operationNonce','ownerApprovalDigest','configDigest','backupDigest','fleetFenceDigest'].every(k=>typeof intent[k]==='string'&&HASH.test(intent[k])),
+    'operator_intent_invalid');
+  const expected=validatedScope(intent.expectedScope);
+  check(Object.keys(scope).every(k=>scope[k]===expected[k]),'operator_intent_scope');
+  requireProof(ctx,intent.expectedKeyProof);
+  const counts=intent.approvedCounts;
+  check(counts&&Object.keys(counts).sort().join(',')===COUNTS.slice().sort().join(',')
+    &&COUNTS.every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0)
+    &&counts.activeRows>0&&counts.activeRows<=MAX_ROWS&&!blockers(counts)
+    &&counts.repairableRows>0&&counts.missingPairs+counts.missingIndexes>0,'operator_intent_counts');
+  // Only fixed bounded metadata leaves this function: key probe/rows do not.
+  const canonical=Object.fromEntries(OPERATOR_FIELDS.map(k=>[k,
+    k==='expectedScope'?Object.fromEntries(Object.keys(expected).sort().map(n=>[n,expected[n]])):
+      k==='approvedCounts'?Object.fromEntries(COUNTS.map(n=>[n,counts[n]])):
+      k==='expectedKeyProof'?Object.fromEntries(Object.keys(ctx.proof).sort().map(n=>[n,ctx.proof[n]])):intent[k]]));
+  return Object.freeze({nonce:intent.operationNonce,intentDigest:crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex'),
+    approvedCounts:Object.freeze({...counts})});
+}
+async function setupScoped(client,write){
+  await client.query(write?'BEGIN ISOLATION LEVEL SERIALIZABLE READ WRITE':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  await client.query("SET LOCAL statement_timeout = '30s'");
+  await client.query("SET LOCAL lock_timeout = '3s'");
+  await client.query("SET LOCAL idle_in_transaction_session_timeout = '30s'");
+  await client.query("SET LOCAL row_security = off");
+  await client.query('SET LOCAL search_path TO pg_catalog, public');
+}
+async function requireEmptySuccessor(client){
+  const {rows}=await client.query('SELECT count(*)::bigint AS total FROM public.user_contact_successor_indexes');
+  check(rows.length===1&&count(rows[0].total)===0,'operator_successor_not_empty');
+}
+function requireCompletedCensus(before,after){
+  check(!blockers(after)&&after.activeRows===before.activeRows&&after.deletedRows===before.deletedRows
+    &&after.deletedWithContactMaterial===before.deletedWithContactMaterial&&after.missingPairs===0
+    &&after.missingIndexes===0&&after.verifiedRows===before.activeRows,'post_census');
+}
+async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSize=250}={}){
+  check(env&&env!==process.env&&typeof journal==='function'&&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS,'synthetic_operator_required');
+  const scope=validatedScope(expectedScope),ctx=proofContext(env),binding=fixtureIntent(intent,scope,ctx);
+  return runBoundOperator(pool,{env,scope,ctx,binding,journal,batchSize,syntheticOnly:true});
+}
+async function assertOwnerDatabaseFence(client,address,otherClients){
+  const {rows}=await client.query(`SELECT host(inet_server_addr()) AS address,
+    (SELECT count(*)::bigint FROM pg_stat_activity WHERE datname=current_database()
+      AND backend_type='client backend' AND pid<>pg_backend_pid()) AS other_clients`);
+  check(rows.length===1&&rows[0].address===address&&count(rows[0].other_clients)===otherClients,'operator_external_db_fence');
+}
+async function runBoundOperator(pool,{env,scope,ctx,binding,journal,batchSize,syntheticOnly,expectedDbAddress}){
+  let phase='new',writer,reader;
+  async function stamp(state,counts){
+    // Synthetic callback and private fsynced owner journal share the exact
+    // state graph. An uncertain COMMIT never permits automatic replay.
+    const metadata=Object.freeze({version:1,syntheticOnly,operationNonce:binding.nonce,
+      intentDigest:binding.intentDigest,state,...(counts?{counts:Object.freeze({...counts})}:{}),
+      productionAuthorized:!syntheticOnly});
+    check(await journal(metadata)===true,'operator_journal_unacknowledged');
+  }
+  try{
+    await stamp('intent-recorded');
+    writer=await pool.connect();phase='transaction';
+    await setupScoped(writer,true);
+    const writerPid=await proveScopedTransaction(writer,scope,{write:true});
+    check(Number.isSafeInteger(writerPid)&&writerPid>0,'operator_writer_identity');
+    if(!syntheticOnly){check(Date.now()<binding.expiresAt,'owner_intent_expired');await assertOwnerDatabaseFence(writer,expectedDbAddress,0);}
+    await writer.query('LOCK TABLE public.users, public.user_contact_successor_indexes IN SHARE ROW EXCLUSIVE MODE NOWAIT');
+    await requireEmptySuccessor(writer);
+    const {tally,plans}=await census(writer,ctx,batchSize);
+    check(!blockers(tally)&&equalCounts(tally,binding.approvedCounts)&&plans.length===tally.repairableRows,'apply_evidence');
+    for(const plan of plans){requireProof(proofContext(env),ctx.proof);await applyRow(writer,plan,ctx);}
+    const post=(await census(writer,ctx,batchSize,{collectPlans:false})).tally;
+    requireCompletedCensus(tally,post);
+    await requireEmptySuccessor(writer);
+    check(await proveScopedTransaction(writer,scope,{write:true})===writerPid,'operator_writer_identity');
+    requireProof(proofContext(env),ctx.proof);
+    if(!syntheticOnly){check(Date.now()<binding.expiresAt,'owner_intent_expired');await assertOwnerDatabaseFence(writer,expectedDbAddress,0);}
+    await stamp('commit-pending',post);phase='commit-pending';
+    await writer.query('COMMIT');phase='committed-unverified';
+    // Keep the acknowledged writer checked out until the distinct reader
+    // has completed: a pooled reconnect must not reuse its physical session.
+    // No further DML or retry is permitted after COMMIT.
+    await stamp('commit-acknowledged');
+    reader=await pool.connect();
+    await setupScoped(reader,false);
+    const readerPid=await proveScopedTransaction(reader,scope);
+    check(Number.isSafeInteger(readerPid)&&readerPid>0&&readerPid!==writerPid,'operator_independent_reader');
+    if(!syntheticOnly)await assertOwnerDatabaseFence(reader,expectedDbAddress,1);
+    await requireEmptySuccessor(reader);
+    const independent=(await census(reader,ctx,batchSize,{collectPlans:false})).tally;
+    requireCompletedCensus(tally,independent);
+    check(equalCounts(post,independent),'operator_post_readback_mismatch');
+    check(await proveScopedTransaction(reader,scope)===readerPid,'operator_independent_reader');
+    requireProof(proofContext(env),ctx.proof);
+    if(!syntheticOnly)await assertOwnerDatabaseFence(reader,expectedDbAddress,1);
+    await reader.query('COMMIT');
+    await stamp('readback-verified',independent);phase='verified';
+    return Object.freeze({syntheticOnly,productionAuthorized:!syntheticOnly,strictReadiness:false,activationChanged:false,
+      intentDigest:binding.intentDigest,updatedRows:plans.length,independentReadbackVerified:true,counts:Object.freeze({...independent})});
+  }catch(error){
+    if(phase==='commit-pending'||phase==='committed-unverified'){
+      // A missing acknowledgement can mean COMMIT actually succeeded.
+      // Never claim rollback, retry apply or reopen the stopped fleet.
+      try{await stamp('reconciliation-required-no-retry');}catch(_){}
+      throw fail('operator_commit_or_readback_uncertain');
+    }
+    if(phase==='transaction'&&writer){
+      try{await writer.query('ROLLBACK');await stamp('rolled-back');}
+      catch(_){phase='rollback-uncertain';try{await stamp('reconciliation-required-no-retry');}catch(__){}throw fail('operator_rollback_uncertain');}
+    }
+    if(typeof error?.code==='string'&&error.code.startsWith('contact_missing_pair_'))throw error;
+    throw fail('operator_refused');
+  }finally{
+    // Unknown COMMIT/session state must not return a pooled writer as clean.
+    if(writer)writer.release(['commit-pending','rollback-uncertain'].includes(phase)?Error('Uncertain scoped transaction'):undefined);
+    if(reader)reader.release(phase==='verified'?undefined:Error('Unverified scoped readback'));
+  }
+}
+
 // A local test is not authority to run a production operation. A distinct
 // reviewed source change must supply a trusted owner package adapter/fleet
 // lock and approval binding, not expose this function via env or a CLI flag.
 async function repairMissingUserContacts(){throw fail('owner_maintenance_inactive');}
-module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,...(process.env.NODE_ENV==='test'?{
+// Explicit private maintenance entry only. There is still no public/web/
+// scheduled repair path. The local coordinator separately verifies actual
+// owner approval, recovery, source, backup and external writer fence;
+// the signed one-use intent binds those independently verified facts.
+async function runPrivateOwnerContactRepair(pool,{authority,configBytes,journalRoot,batchSize=250}={}){
+  check(process.env.NODE_ENV!=='test'&&Buffer.isBuffer(configBytes)&&configBytes.length>0&&configBytes.length<=2*1024*1024
+    &&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS,'owner_maintenance_inactive');
+  const {consumeOwnerContactRepairIntent}=require('../scripts/contactRepairOwnerIntent.cjs');
+  const signed=consumeOwnerContactRepairIntent(authority),intent=signed.intent;
+  check(digestEqual(crypto.createHash('sha256').update(configBytes).digest('hex'),intent.configDigest),'owner_config_digest');
+  const env=Object.create(null),{TextDecoder}=require('node:util');let durable;
+  try{
+    const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(configBytes);
+    check(!text.includes('\u0000')&&!text.includes('\r'),'owner_config_format');
+    const lines=text.endsWith('\n')?text.slice(0,-1).split('\n'):text.split('\n');
+    for(const line of lines){const i=line.indexOf('=');check(i>0&&/^[A-Za-z_][A-Za-z0-9_]*$/.test(line.slice(0,i))&&!Object.hasOwn(env,line.slice(0,i)),'owner_config_format');env[line.slice(0,i)]=line.slice(i+1);}
+    const scope=validatedScope(intent.expectedScope),ctx=proofContext(env);requireProof(ctx,intent.expectedKeyProof);
+    check(ctx.proof.blindIndexKeySource==='dedicated','owner_dedicated_root_required');
+    const binding=Object.freeze({nonce:intent.operationNonce,intentDigest:signed.intentDigest,approvedCounts:intent.approvedCounts,expiresAt:intent.expiresAt});
+    durable=require('../scripts/contactRepairDurableJournal.cjs').createOwnerContactRepairDurableJournal({root:journalRoot,binding:signed});
+    return await runBoundOperator(pool,{env,scope,ctx,binding,journal:durable.stamp,batchSize,syntheticOnly:false,expectedDbAddress:intent.expectedDbAddress});
+  }finally{durable?.close();for(const k of Object.keys(env))delete env[k];}
+}
+module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,runPrivateOwnerContactRepair,recordScopedContactVerification,verifyScopedContactVerification,...(process.env.NODE_ENV==='test'?{
   testOnly:Object.freeze({
     keyProof(env){check(env&&env!==process.env,'synthetic_env_required');return proofContext(env).proof;},
-    run(pool,options){check(options?.env&&options.env!==process.env,'synthetic_env_required');return runSynthetic(pool,options);}
+    run(pool,options){check(options?.env&&options.env!==process.env,'synthetic_env_required');return runSynthetic(pool,options);},
+    operatorFixture(pool,options){return runOperatorFixture(pool,options);}
   })}: {})});
