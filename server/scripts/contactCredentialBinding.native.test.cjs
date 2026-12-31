@@ -9,9 +9,17 @@ function sqlWithin(start,end,fragment){
  const found=tokens.filter(s=>s.includes(fragment)&&s.includes('UPDATE users'));
  a.equal(found.length,1,fragment);return found[0];
 }
-const otpIssue=sqlWithin('async function requestOTP(', 'async function verifyOTP(', 'SET otp_code = $1');
-const otpConsume=sqlWithin('async function verifyOTP(', '// Hard cap on a refresh-token','SET email_verified = true');
-const resetIssue=sqlWithin('async function forgotPassword(', 'async function resetPassword(', 'SET reset_token = $1');
+// The legacy recovery cohort is source-off. Render only the one exact
+// reviewed optional strict fragment from each real controller SQL template;
+// refuse any other interpolation instead of evaluating source code.
+a.equal(require('../security/userContactReadActivation').recoveryReads,false);
+function legacyRecoverySQL(sql,fragment){
+ a.equal(sql.split(fragment).length,2);const rendered=sql.replace(fragment,'');
+ a(!rendered.includes('${'));return rendered;
+}
+const otpIssue=legacyRecoverySQL(sqlWithin('async function requestOTP(', 'async function verifyOTP(', 'SET otp_code = $1'),'${claimPredicate(6)}');
+const otpConsume=legacyRecoverySQL(sqlWithin('async function verifyOTP(', '// Hard cap on a refresh-token','SET email_verified = true'),'${verifiedPredicate(4)}');
+const resetIssue=legacyRecoverySQL(sqlWithin('async function forgotPassword(', 'async function resetPassword(', 'SET reset_token = $1'),"\${recoveryContactRead.encrypted ? ' AND email_blind_index = $5 AND email_encrypted = $6' : ''}");
 const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8');
 test('controller SQL binds actual OTP and reset claims, OTP consumes; send cooldown before delivery',()=>{
  a.match(otpIssue,/contact_credential_generation = \$5/);

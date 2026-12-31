@@ -51,7 +51,7 @@ const { generateUserId, userContactColumns } = require('../security/contactField
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { NORMALIZERS: contactNormalizers } = require('../utils/blindIndex');
-const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, authUserProjection } = require('../security/userContactRead');
+const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -949,15 +949,15 @@ async function requestOTP(req, res) {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const wantsSms = req.body?.channel === 'sms' || Boolean(req.body?.phone);
     if (!email) return uniform();
-    const lookup = contactRead.emailLookup(email);
-    const otpContact = contactRead.encrypted
-      ? `${contactRead.project(['email', 'phone'])}, phone_number` : 'phone, phone_number';
+    const lookup = recoveryContactRead.emailLookup(email);
+    const otpContact = recoveryContactRead.encrypted
+      ? `${recoveryContactRead.project(['email', 'phone'])}, phone_number` : 'phone, phone_number';
     const { rows: userRows } = await pool.query(
       `SELECT id, preferred_language, otp_locked_until, otp_last_sent_at, contact_credential_generation, ${otpContact}, phone_verified
          FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
       lookup.params
     );
-    const pending = contactRead.hydrate(userRows[0], contactRead.encrypted ? ['email', 'phone'] : ['phone'], { matchedEmail: email });
+    const pending = recoveryContactRead.hydrate(userRows[0], recoveryContactRead.encrypted ? ['email', 'phone'] : ['phone'], { matchedEmail: email });
     if (!pending) return uniform();
     // H10: never clear an active OTP lockout via re-request.
     if (pending.otp_locked_until && new Date(pending.otp_locked_until) > new Date()) {
@@ -974,7 +974,12 @@ async function requestOTP(req, res) {
     const canonicalPhone = pending.phone && contactNormalizers.phone(pending.phone);
     const verifiedPhone = pending.phone_number && contactNormalizers.phone(pending.phone_number);
     const smsTarget = wantsSms && canonicalPhone && canonicalPhone === verifiedPhone
-      ? contactRead.verifiedSmsTarget(pending) : null;
+      ? recoveryContactRead.verifiedSmsTarget(pending) : null;
+    // The generation guard remains universal (including legacy). Strict
+    // readers additionally bind the exact authenticated ciphertext/index
+    // tuple and existing SMS verification destination to the same claim.
+    const claimContact = recoveryContactRead.encrypted ? [lookup.params[0], userRows[0].email_encrypted, ...(smsTarget ? [userRows[0].phone_blind_index, userRows[0].phone_encrypted, pending.phone_number] : [])] : [];
+    const claimPredicate = param => recoveryContactRead.encrypted ? ` AND email_blind_index = $${param} AND email_encrypted = $${param + 1}${smsTarget ? ` AND phone_blind_index = $${param + 2} AND phone_encrypted = $${param + 3} AND phone_verified IS TRUE AND phone_number IS NOT DISTINCT FROM $${param + 4}` : ''}` : '';
     if (wantsSms && !smsTarget) {
       logger.info('OTP SMS requested without a verified phone on file; sending by email', { userId: pending.id });
     }
@@ -991,14 +996,14 @@ async function requestOTP(req, res) {
           AND is_active IS TRUE AND deleted_at IS NULL
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
-               OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
+               OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))${claimPredicate(6)}
         RETURNING id`,
-      [hashOtp(otp), expiresAt, pending.id, OTP_RESEND_COOLDOWN_MS, pending.contact_credential_generation]
+      [hashOtp(otp), expiresAt, pending.id, OTP_RESEND_COOLDOWN_MS, pending.contact_credential_generation, ...claimContact]
     );
     if (!claimed.length) return uniform();
     const delivery = smsTarget
       ? await sendOTPSMS(smsTarget, otp)
-      : await sendOTPEmail(contactRead.encrypted ? pending.email : email, otp, pending.preferred_language);
+      : await sendOTPEmail(recoveryContactRead.encrypted ? pending.email : email, otp, pending.preferred_language);
     if (!delivery || delivery.success === false) {
       logger.warn('OTP delivery failed', { userId: pending.id, channel: smsTarget ? 'sms' : 'email' });
       return uniform();
@@ -1006,7 +1011,7 @@ async function requestOTP(req, res) {
     return uniform();
   } catch (err) {
     logger.error('OTP error', { err });
-    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return uniform();
+    if (recoveryContactRead.encrypted && err.code === 'user_contact_read_unavailable') return uniform();
     res.status(500).json({ error: 'Failed to send OTP' });
   }
 }
@@ -1014,14 +1019,16 @@ async function requestOTP(req, res) {
 async function verifyOTP(req, res) {
   try {
     const { email, otp } = req.body;
-    const lookup = contactRead.emailLookup(email.toLowerCase());
+    const lookup = recoveryContactRead.emailLookup(email.toLowerCase());
     const { rows } = await pool.query(
-      `SELECT id, ${contactRead.project(['email'])}, otp_code, otp_expires_at, otp_attempts, otp_locked_until, contact_credential_generation, role, country, membership_tier FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
+      `SELECT id, ${recoveryContactRead.project(['email'])}, otp_code, otp_expires_at, otp_attempts, otp_locked_until, contact_credential_generation, role, country, membership_tier FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
       lookup.params
     );
     // Return same 400 for missing user to prevent account enumeration.
     if (!rows[0]) return res.status(400).json({ error: 'Invalid or expired OTP' });
-    const user = contactRead.hydrate(rows[0], ['email'], { matchedEmail: email });
+    const user = recoveryContactRead.hydrate(rows[0], ['email'], { matchedEmail: email });
+    const verifiedLookup = recoveryContactRead.encrypted ? [lookup.params[0], rows[0].email_encrypted] : [];
+    const verifiedPredicate = param => recoveryContactRead.encrypted ? ` AND email_blind_index = $${param} AND email_encrypted = $${param + 1}` : '';
 
     if (user.otp_locked_until && new Date(user.otp_locked_until) > new Date()) {
       return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.', lockUntil: user.otp_locked_until });
@@ -1046,14 +1053,14 @@ async function verifyOTP(req, res) {
             END
           WHERE id = $1 AND contact_credential_generation = $2
             AND is_active IS TRUE AND deleted_at IS NULL
-            AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+            AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())${verifiedPredicate(3)}
           RETURNING otp_attempts, otp_locked_until`,
-        [user.id, user.contact_credential_generation],
+        [user.id, user.contact_credential_generation, ...verifiedLookup],
       );
       if (!bumped.length) {
         const { rows: locked } = await pool.query(
-          'SELECT id FROM users WHERE id = $1 AND contact_credential_generation = $2 AND is_active IS TRUE AND deleted_at IS NULL AND otp_locked_until > NOW()',
-          [user.id, user.contact_credential_generation]
+          `SELECT id FROM users WHERE id = $1 AND contact_credential_generation = $2 AND is_active IS TRUE AND deleted_at IS NULL AND otp_locked_until > NOW()${verifiedPredicate(3)}`,
+          [user.id, user.contact_credential_generation, ...verifiedLookup]
         );
         if (locked.length) return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.' });
         return res.status(400).json({ error: 'Invalid or expired OTP' });
@@ -1066,8 +1073,8 @@ async function verifyOTP(req, res) {
     }
     const { rows: verifyRows, minted } = await withTransaction(pool, async (client) => {
       const result = await client.query(
-        'UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 AND contact_credential_generation = $3 AND is_active IS TRUE AND deleted_at IS NULL AND otp_expires_at > NOW() AND (otp_locked_until IS NULL OR otp_locked_until <= NOW()) RETURNING id',
-        [user.id, user.otp_code, user.contact_credential_generation]
+        `UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 AND contact_credential_generation = $3 AND is_active IS TRUE AND deleted_at IS NULL AND otp_expires_at > NOW() AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())${verifiedPredicate(4)} RETURNING id`,
+        [user.id, user.otp_code, user.contact_credential_generation, ...verifiedLookup]
       );
       let minted = { feature: [], investor: [] };
       if (result.rows.length) {
@@ -1098,7 +1105,7 @@ async function verifyOTP(req, res) {
     res.json({ message: 'Email verified' });
   } catch (err) {
     logger.error('Verify OTP error', { err });
-    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.status(400).json({ error: 'Invalid or expired OTP' });
+    if (recoveryContactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.status(400).json({ error: 'Invalid or expired OTP' });
     res.status(500).json({ error: 'Verification failed' });
   }
 }
@@ -2239,12 +2246,12 @@ async function forgotPassword(req, res) {
     if (errs) return res.status(400).json({ error: 'validation_failed', fields: errs });
 
     const normalizedEmail = email.toLowerCase().trim();
-    const lookup = contactRead.emailLookup(normalizedEmail);
+    const lookup = recoveryContactRead.emailLookup(normalizedEmail);
     const { rows: rawRows } = await pool.query(
-      `SELECT id, ${contactRead.project(['email'])}, preferred_language, contact_credential_generation FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
+      `SELECT id, ${recoveryContactRead.project(['email'])}, preferred_language, contact_credential_generation FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
       lookup.params
     );
-    const rows = rawRows.map(row => contactRead.hydrate(row, ['email'], { matchedEmail: normalizedEmail }));
+    const rows = rawRows.map(row => recoveryContactRead.hydrate(row, ['email'], { matchedEmail: normalizedEmail }));
 
     // Respond with the same message regardless of account existence.
     const genericResponse = {
@@ -2261,9 +2268,9 @@ async function forgotPassword(req, res) {
     const { rows: claimed } = await pool.query(
       `UPDATE users
        SET reset_token = $1, reset_token_expires = $2, updated_at = NOW()
-       WHERE id = $3 AND contact_credential_generation = $4 AND is_active IS TRUE AND deleted_at IS NULL
+       WHERE id = $3 AND contact_credential_generation = $4 AND is_active IS TRUE AND deleted_at IS NULL${recoveryContactRead.encrypted ? ' AND email_blind_index = $5 AND email_encrypted = $6' : ''}
        RETURNING id`,
-      [resetTokenHash, resetExpires, rows[0].id, rows[0].contact_credential_generation]
+      [resetTokenHash, resetExpires, rows[0].id, rows[0].contact_credential_generation, ...(recoveryContactRead.encrypted ? [lookup.params[0], rawRows[0].email_encrypted] : [])]
     );
 
     // The row update serializes with contact changes and deactivation/deletion. A lost claim
@@ -2277,7 +2284,7 @@ async function forgotPassword(req, res) {
     return res.json(genericResponse);
   } catch (err) {
     logger.error('Forgot password error', { err });
-    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.json({ message: 'If that email exists, a reset link has been sent.' });
+    if (recoveryContactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.json({ message: 'If that email exists, a reset link has been sent.' });
     return res.status(500).json({ error: 'Failed to process password reset request' });
   }
 }

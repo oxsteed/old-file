@@ -1,0 +1,89 @@
+'use strict';
+// Standalone native proof of the exact controller function bodies and actual
+// strict reader. The full-module Jest fixture is a separate hosted check.
+// Only delivery/growth/grant side effects are synthetic, no app DB import.
+const {test,before,after,beforeEach}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),crypto=require('node:crypto'),vm=require('node:vm');
+const {Pool}=require('pg'),{userContactColumns}=require('../security/contactFields'),{generateExplicitKeyring}=require('../utils/encryptionKeyring');
+const {createUserContactReader,recoveryContactRead,primarySessionContactRead,userContactRead}=require('../security/userContactRead'),{issueBearerToken}=require('../security/bearerTokens'),{validate,rules}=require('../utils/validate');
+const env={ENCRYPTION_KEY:'11'.repeat(32),OXSTEED_KEK:'22'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'33'.repeat(32)};
+env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.ENCRYPTION_KEY,version:'recoveryfixture'}));
+const otp='123456',OTP_HMAC_SECRET='synthetic-native-recovery-hmac',hashOtp=x=>crypto.createHmac('sha256',OTP_HMAC_SECRET).update(String(x)).digest('hex');
+const neutral={message:'OTP sent'},generic={message:'If that email exists, a reset link has been sent.'},invalid={error:'Invalid or expired OTP'};
+const source=fs.readFileSync(path.join(__dirname,'../controllers/authController.js'),'utf8');
+function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return source.slice(a,b);}
+const bodies=slice('async function requestOTP(', '// Hard cap on a refresh-token family')+'\n'+slice('async function forgotPassword(', 'async function resetPassword(');
+const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
+let root,data,socket,port,bin,real,started=false,auth,deliveries,grants,queries;
+function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
+const sql=(q,a)=>real.query(q,a);
+function res(){return {code:200,body:null,status(code){this.code=code;return this;},json(body){this.body=JSON.parse(JSON.stringify(body));return this;}};}
+const req=body=>({body,headers:{},ip:'127.0.0.1'});
+before(async()=>{
+ assert.notEqual(process.getuid(),0);bin=fs.realpathSync(process.env.CONTACT_RECOVERY_NATIVE_PG_BIN||'');assert.match(cp.execFileSync(path.join(bin,'postgres'),['--version'],{encoding:'utf8'}),/^postgres \(PostgreSQL\) 16\./);
+ root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'ox-recovery-cohort-node-')));data=path.join(root,'data');socket=path.join(root,'socket');fs.mkdirSync(socket,{mode:0o700});port=22000+process.pid%20000;
+ run('initdb',['-D',data,'-U','fixture','-A','trust','--no-locale','-E','UTF8']);run('pg_ctl',['-D',data,'-l',path.join(root,'postgres.log'),'-o',`-c listen_addresses='' -c unix_socket_directories='${socket}' -c unix_socket_permissions=0700 -p ${port} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);started=true;
+ const opts={host:socket,port,user:'fixture',database:'postgres',password:'',ssl:false,max:6,connectionTimeoutMillis:3000,statement_timeout:10000,lock_timeout:8000},bootstrap=new Pool(opts);
+ try{await bootstrap.query('CREATE DATABASE recovery_cohort_fixture');}finally{await bootstrap.end();}
+ real=new Pool({...opts,database:'recovery_cohort_fixture'});
+ assert.deepEqual((await sql("SELECT current_database() db,host(inet_server_addr()) addr,current_setting('data_directory') dir,current_setting('listen_addresses') listen")).rows[0],{db:'recovery_cohort_fixture',addr:null,dir:data,listen:''});
+ await sql(`CREATE TABLE users(id uuid PRIMARY KEY,email text,phone text,email_blind_index text,phone_blind_index text,deleted_at timestamptz,is_active bool NOT NULL DEFAULT true,
+ preferred_language text DEFAULT 'ht',phone_verified bool DEFAULT true,phone_number text,phone_verified_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,otp_code text,otp_expires_at timestamptz,otp_attempts int DEFAULT 0,otp_locked_until timestamptz,otp_last_sent_at timestamptz,email_verified bool DEFAULT false,role text DEFAULT 'customer',country text DEFAULT 'HT',membership_tier text DEFAULT 'starter',reset_token text,reset_token_expires timestamptz,updated_at timestamptz DEFAULT NOW());CREATE UNIQUE INDEX uq_users_email_lower ON users(lower(email));`);
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8'));
+ const pool={query:(q,a)=>{queries.push([q,a]);return sql(q,a);},connect:()=>real.connect()};
+ const withTransaction=async(p,fn)=>{const c=await p.connect();try{await c.query('BEGIN');const r=await fn({query:(q,a)=>{queries.push([q,a]);return c.query(q,a);}});await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
+ const deliver=kind=>async(...a)=>{deliveries.push({kind,args:a});return {success:true};};
+ const context={pool,contactNormalizers:require('../utils/blindIndex').NORMALIZERS,recoveryContactRead:strict,crypto,Buffer,Date,hashOtp,OTP_RESEND_COOLDOWN_MS:60000,validate,rules,issueBearerToken,withTransaction,
+  process:{env:{APP_URL:'https://fixture.invalid'}},logger:{info(){},warn(){},error(){}},sendOTPEmail:deliver('email'),sendOTPSMS:deliver('sms'),sendPasswordResetEmail:deliver('reset'),
+  require(name){if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return {feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
+ auth=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword});',context,{filename:'exact-recovery-controller-bodies.js'});
+});
+after(async()=>{if(real)await real.end();if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});});
+beforeEach(async()=>{deliveries=[];grants=[];queries=[];await sql('TRUNCATE users');});
+async function seed({corrupt=false,active=true,deleted=false}={}){
+ const id=crypto.randomUUID(),email='recovery-'+id+'@example.invalid',phone='+15550102222',x=userContactColumns(id,{email,phone},env),decoy='legacy-'+id+'@example.invalid';
+ await sql(`INSERT INTO users(id,email,phone,email_encrypted,phone_encrypted,email_blind_index,phone_blind_index,is_active,deleted_at,phone_number,otp_code,otp_expires_at,reset_token,reset_token_expires) VALUES($1,$2,'+15559990000',$3,$4,$5,$6,$7,CASE WHEN $8 THEN NOW() ELSE NULL END,$9,$10,NOW()+interval '10 minutes','old-synthetic-reset',NOW()+interval '10 minutes')`,[id,decoy,corrupt?'invalid':x.email_encrypted,x.phone_encrypted,x.email_blind_index,x.phone_blind_index,active,deleted,phone,hashOtp(otp)]);
+ return{id,email,phone,x,decoy};
+}
+async function read(u){return(await sql('SELECT otp_code,otp_attempts,otp_last_sent_at,email_verified,reset_token,contact_credential_generation FROM users WHERE id=$1',[u.id])).rows[0];}
+function lookup(u){assert.match(queries[0][0],/email_blind_index = \$1/);assert.doesNotMatch(queries[0][0],/\bemail\s*=|\bphone\s*[,=]/i);assert.deepEqual(Array.from(queries[0][1]),[u.x.email_blind_index]);}
+async function race(u,kind,call){
+ const c=await real.connect();let p;
+ try{await c.query('BEGIN');const pid=(await c.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+  if(kind==='email'){const x=userContactColumns(u.id,{email:'replacement-'+u.id+'@example.invalid',phone:u.phone},env);await c.query('UPDATE users SET email=$1,email_encrypted=$2,email_blind_index=$3 WHERE id=$4',[x.email,x.email_encrypted,x.email_blind_index,u.id]);}
+  else if(kind==='email-cipher')await c.query("UPDATE users SET email_encrypted='corrupt-concurrent' WHERE id=$1",[u.id]);
+  else if(kind==='phone'){const x=userContactColumns(u.id,{email:u.email,phone:'+15550103333'},env);await c.query('UPDATE users SET phone=$1,phone_encrypted=$2,phone_blind_index=$3,phone_number=$1 WHERE id=$4',[x.phone,x.phone_encrypted,x.phone_blind_index,u.id]);}
+  else if(kind==='verification')await c.query('UPDATE users SET phone_verified=false WHERE id=$1',[u.id]);
+  else await c.query('UPDATE users SET is_active=false WHERE id=$1',[u.id]);
+  p=call();let blocked=false;for(let i=0;i<250&&!blocked;i++){blocked=(await sql('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1::int=ANY(pg_blocking_pids(pid))) blocked',[pid])).rows[0].blocked;if(!blocked)await new Promise(r=>setTimeout(r,20));}
+  assert(blocked);await c.query('COMMIT');await p;
+ }finally{await c.query('ROLLBACK').catch(()=>{});c.release();if(p)await p;}
+}
+test('actual approved primary-session reader remains independently strict on same native fixture',async()=>{
+ const u=await seed(),reader=primarySessionContactRead,l=reader.emailLookup(u.email);
+ const {rows}=await sql(`SELECT id,${reader.project(['email','phone'])} FROM users WHERE ${l.where}`,l.params);
+ assert.equal(rows.length,1);const hydrated=reader.hydrate(rows[0],['email','phone'],{matchedEmail:u.email});assert.equal(hydrated.email,u.email);assert.equal(hydrated.phone,u.phone);
+ const poison=reader.emailLookup(u.decoy);assert.equal((await sql(`SELECT id FROM users WHERE ${poison.where}`,poison.params)).rows.length,0);
+ assert.equal(recoveryContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);
+});
+test('native strict email and SMS issuance/reset use only authenticated contact despite poisoned retained plaintext',async()=>{
+ const u=await seed(),r=res();await auth.requestOTP(req({email:u.email,channel:'sms',phone:'+15559997777'}),r);lookup(u);assert.deepEqual(r.body,neutral);assert.equal(deliveries[0].kind,'sms');assert.equal(deliveries[0].args[0],u.phone);
+ await sql('UPDATE users SET otp_last_sent_at=NULL WHERE id=$1',[u.id]);queries=[];await auth.requestOTP(req({email:u.email}),res());lookup(u);assert.equal(deliveries[1].kind,'email');assert.equal(deliveries[1].args[0],u.email);
+ queries=[];await auth.forgotPassword(req({email:u.email}),res());lookup(u);assert.equal(deliveries[2].kind,'reset');assert.equal(deliveries[2].args[0],u.email);assert.notEqual((await read(u)).reset_token,'old-synthetic-reset');
+});
+test('actual verify consumes exactly matching email and grants only current AAD-bound user, replay denies',async()=>{
+ const u=await seed(),r=res();await auth.verifyOTP(req({email:u.email,otp}),r);lookup(u);assert.deepEqual(r.body,{message:'Email verified'});assert.deepEqual(grants,[{userId:u.id,email:u.email}]);assert.equal((await read(u)).email_verified,true);
+ const replay=res();await auth.verifyOTP(req({email:u.email,otp}),replay);assert.equal(replay.code,400);assert.equal(grants.length,1);
+});
+test('legacy-only lookup, malformed ciphertext, inactive and deleted all deny with no sends or verification',async()=>{
+ const good=await seed(),bad=await seed({corrupt:true}),inactive=await seed({active:false}),deleted=await seed({deleted:true});
+ for(const email of [good.decoy,bad.email,inactive.email,deleted.email]){let r=res();await auth.requestOTP(req({email}),r);assert.deepEqual(r.body,neutral);r=res();await auth.forgotPassword(req({email}),r);assert.deepEqual(r.body,generic);r=res();await auth.verifyOTP(req({email,otp}),r);assert.equal(r.code,400);assert.deepEqual(r.body,invalid);}
+ assert.deepEqual(deliveries,[]);assert.deepEqual(grants,[]);
+});
+for(const [kind,action] of [['email','otp'],['email-cipher','otp'],['phone','sms'],['verification','sms'],['email','reset'],['email-cipher','reset'],['email','verify'],['email','attempt'],['inactive','reset']])test('native locked '+kind+' wins against '+action,async()=>{
+ const u=await seed(),before=await read(u),r=res(),body={email:u.email,otp:action==='attempt'?'000000':otp,...(action==='sms'?{channel:'sms'}:{})};
+ await race(u,kind,()=>action==='reset'?auth.forgotPassword(req(body),r):['verify','attempt'].includes(action)?auth.verifyOTP(req(body),r):auth.requestOTP(req(body),r));
+ assert.deepEqual(await read(u),{...before,otp_code:null,reset_token:null,contact_credential_generation:String(BigInt(before.contact_credential_generation)+1n)});assert.deepEqual(deliveries,[]);assert.deepEqual(grants,[]);
+ if(action==='reset')assert.deepEqual(r.body,generic);else if(['verify','attempt'].includes(action)){assert.equal(r.code,400);assert.deepEqual(r.body,invalid);}else assert.deepEqual(r.body,neutral);
+});
