@@ -27,12 +27,15 @@ beforeEach(()=>{
 afterEach(()=>{ delete process.env.OXSTEED_KEK; delete process.env.OXSTEED_DEK_KEYRING; });
 const opts={active:true,env};
 const note='Synthetic sensitive verification evidence only. مثال';
-test('exact key path classified S3; staging is hard off, no environment activates runtime modes', async()=>{
+test('exact key path classified S3; scoped runtime activated, both maintenance paths hard off', async()=>{
  expect(classifyJsonbKey('notes')).toMatchObject({class:'S3',protection:'encrypt-per-value'});
- expect([WRITE_ACTIVE,STRICT_READ_ACTIVE,BACKFILL_ACTIVE]).toEqual([false,false,false]);
+ expect([WRITE_ACTIVE,STRICT_READ_ACTIVE,BACKFILL_ACTIVE]).toEqual([true,true,false]);
  process.env.JSONB_MEDIA_DETAILS_WRITE_ACTIVE='true';
- expect(writeDetails({notes:note},A)).toEqual({notes:note});
- expect(readDetails({notes:note},A)).toEqual({notes:note});
+ const scope={id:A,requester_user_id:USER,entity_type:'restaurant',entity_id:'7'};
+ const active=writeDetails({notes:note},A,scope);
+ expect(active.notes.$encPath).toMatch(/^v2\.jsonb-fixture1\./);
+ expect(readDetails(active,A,scope)).toEqual({notes:note});
+ expect(()=>readDetails({notes:note},A,scope)).toThrow(/Owner-bound/);
  const db={query:jest.fn()}; await expect(backfillOwnerDetails(db,{requesterUserId:USER,apply:true})).rejects.toThrow(/inactive/);
  expect(db.query).not.toHaveBeenCalled();
  delete process.env.JSONB_MEDIA_DETAILS_WRITE_ACTIVE;
@@ -62,10 +65,12 @@ test('compatibility legacy shapes, unknown keys preserved, strict read rejects p
 });
 test('authorized serialization uses row UUID; compatibility readers decrypt and never expose raw envelope',()=>{
  const keyEnv=env;
- const d=encodeDetails({notes:note},A,{active:true,env:keyEnv});
- expect(readRequest({id:A,details:d,status:'submitted'})).toEqual({id:A,details:{notes:note},status:'submitted'});
- expect(readCenterRequest({request_id:A,request_details:d})).toEqual({request_id:A,request_details:{notes:note}});
- expect(()=>readRequest({id:B,details:d})).toThrow();
+ const scope={id:A,requester_user_id:USER,entity_type:'restaurant',entity_id:'7'};
+ const d=testOnly.encodeBoundDetails({notes:note},scope,keyEnv);
+ expect(readRequest({...scope,details:d,status:'submitted'})).toEqual({...scope,details:{notes:note},status:'submitted'});
+ expect(readCenterRequest({request_id:A,request_details:d},scope)).toEqual({request_id:A,request_details:{notes:note}});
+ expect(()=>readRequest({...scope,id:B,details:d})).toThrow();
+ expect(()=>readRequest({...scope,details:encodeDetails({notes:note},A,opts)})).toThrow(/Owner-bound/);
  expect(readCenterRequest({request_id:null,request_details:null})).toEqual({request_id:null,request_details:null});
 });
 test('owner-bounded backfill dry run and CAS apply; unknown/malformed cases quarantine, no note records logged',async()=>{
@@ -119,7 +124,7 @@ test('writer and all response paths route through only scoped helper; maker/chec
  const root=path.join(__dirname,'..');
  const owner=fs.readFileSync(path.join(root,'controllers/mediaVerificationController.js'),'utf8');
  expect(owner.match(/JSON.stringify\(writeDetails\(/g)).toHaveLength(2);
- expect(owner.match(/rows.map\(readCenterRequest\)/g)).toHaveLength(2);
+ expect(owner.match(/rows.map\(row=>readCenterRequest\(row,/g)).toHaveLength(2);
  expect(owner).toContain('request: readRequest(existing.rows[0])');
  expect(owner).toContain('request: readRequest(request)');
  const admin=fs.readFileSync(path.join(root,'controllers/mediaVerificationAdminController.js'),'utf8');
@@ -133,7 +138,8 @@ describe('actual compatibility controller serialization',()=>{
  const {getCenter,createRequest}=require('../controllers/mediaVerificationController');
  const {listVerificationRequests}=require('../controllers/mediaVerificationAdminController');
  const mockRes=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()});
- const encrypted=()=>encodeDetails({notes:note},A,{active:true,env});
+ const scope={id:A,requester_user_id:USER,entity_type:'business',entity_id:'7'};
+ const encrypted=()=>testOnly.encodeBoundDetails({notes:note},scope,env);
  beforeEach(()=>resetMocks());
  test('requester center and reviewer list return exact plaintext, not envelopes',async()=>{
   const cipher=encrypted();
@@ -144,7 +150,7 @@ describe('actual compatibility controller serialization',()=>{
   expect(own.json.mock.calls[0][0].businesses[0].request_details).toEqual({notes:note});
   expect(mockQuery.mock.calls[1][0]).toContain('r.requester_user_id = $1');
   expect(mockQuery.mock.calls[1][1]).toEqual([USER]);
-  mockQuery.mockResolvedValueOnce({rows:[{id:A,details:cipher,status:'submitted'}]});
+  mockQuery.mockResolvedValueOnce({rows:[{...scope,details:cipher,status:'submitted'}]});
   const review=mockRes();await listVerificationRequests({query:{status:'submitted'}},review);
   expect(review.json.mock.calls[0][0].requests[0].details).toEqual({notes:note});
   expect(mockQuery.mock.calls.at(-1)[1]).toEqual(['submitted']);
@@ -154,7 +160,7 @@ describe('actual compatibility controller serialization',()=>{
    resetMocks();
    mockQuery.mockResolvedValueOnce({rows:[]}) // BEGIN
     .mockResolvedValueOnce({rows:[{id:'7',is_verified:false}]})
-    .mockResolvedValueOnce({rows:[{id,status:'submitted',details:encrypted()}]})
+    .mockResolvedValueOnce({rows:[{...scope,id,status:'submitted',details:testOnly.encodeBoundDetails({notes:note},{...scope,entity_type:'restaurant'},env)}]})
     .mockResolvedValueOnce({rows:[]});
    const out=mockRes();
    await createRequest({user:{id:USER},body:{entity_type:'restaurant',entity_id:'7'}},out);
@@ -168,4 +174,26 @@ describe('actual compatibility controller serialization',()=>{
    expect(mockQuery.mock.calls.some(([sql])=>String(sql).includes('INSERT INTO media_verification_requests'))).toBe(false);
   }
  });
+});
+
+test('owner-bound typed notes keep legacy OFF and avoid request/entity substitutions',async()=>{
+ const scope={id:A,requester_user_id:USER,entity_type:'restaurant',entity_id:'7'};
+ const d=testOnly.encodeBoundDetails({notes:note},scope,env);
+ expect(d.notes.$encPath).toMatch(/^v2\.jsonb-fixture1\./);
+ expect(testOnly.decodeBoundDetails(d,scope,{strict:true,env})).toEqual({notes:note});
+ expect(readRequest({...scope,details:writeDetails({notes:note},A,scope)}).details).toEqual({notes:note});
+ expect(readRequest({...scope,details:d}).details).toEqual({notes:note});
+ expect(readCenterRequest({request_id:A,request_details:d},scope).request_details).toEqual({notes:note});
+ for(const changed of [{id:B},{requester_user_id:'10000000-0000-4000-8000-000000000002'},{entity_type:'business'},{entity_id:'8'}]){
+  expect(()=>testOnly.decodeBoundDetails(d,{...scope,...changed},{strict:false,env})).toThrow(/authenticate/);
+ }
+ expect(()=>readCenterRequest({request_id:A,request_details:d})).toThrow(/authenticate/);
+ const old=encodeDetails({notes:note},A,opts);
+ expect(testOnly.decodeBoundDetails(old,scope,{env})).toEqual({notes:note});
+ expect(()=>testOnly.decodeBoundDetails(old,scope,{strict:true,env})).toThrow(/Owner-bound/);
+});
+
+test('an authorized entity without a verification request remains an empty center slot',()=>{
+ const empty={id:'7',request_id:null,request_details:null};
+ expect(readCenterRequest(empty,{requester_user_id:USER,entity_type:'restaurant',entity_id:'7'})).toBe(empty);
 });

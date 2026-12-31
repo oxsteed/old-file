@@ -15,8 +15,9 @@ afterAll(()=>{for(const [k,v] of Object.entries(old))if(v===undefined)delete pro
 beforeEach(()=>jest.clearAllMocks());
 test.each(['valid','bad-contact','bad-notes','deleted'])('reviewer projection authenticates current contact and scoped JSONB: %s',async mode=>{
  const c=userContactColumns(id,{email,phone:null},env);
- const details=testOnly.encodeDetails({notes},mode==='bad-notes'?'20000000-0000-4000-8000-000000000002':requestId,{active:true,env});
- pool.query.mockResolvedValue({rows:[{id:requestId,requester_name:null,details,__uc_requester_id:id,__uc_requester_deleted_at:mode==='deleted'?new Date():null,__uc_requester_email_encrypted:c.email_encrypted,__uc_requester_email_blind_index:mode==='bad-contact'?'wrong':c.email_blind_index}]});
+ const scope={id:requestId,requester_user_id:id,entity_type:'restaurant',entity_id:'7'};
+ const details=testOnly.encodeBoundDetails({notes},{...scope,id:mode==='bad-notes'?'20000000-0000-4000-8000-000000000002':requestId},env);
+ pool.query.mockResolvedValue({rows:[{...scope,requester_name:null,details,__uc_requester_id:id,__uc_requester_deleted_at:mode==='deleted'?new Date():null,__uc_requester_email_encrypted:c.email_encrypted,__uc_requester_email_blind_index:mode==='bad-contact'?'wrong':c.email_blind_index}]});
  const res={status:jest.fn().mockReturnThis(),json:jest.fn()};
  await listVerificationRequests({query:{status:'submitted'}},res);
  const [sql,p]=pool.query.mock.calls[0];expect(sql).not.toMatch(/\bu\.email\b/);expect(sql).toContain('u.email_encrypted');expect(p).toEqual(['submitted']);

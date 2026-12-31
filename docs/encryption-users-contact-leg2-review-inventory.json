@@ -1524,6 +1524,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/mediaVerificationDetails.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/messageEditHistoryEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
