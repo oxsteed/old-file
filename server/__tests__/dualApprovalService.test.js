@@ -292,6 +292,7 @@ describe('decideMoneyMovementApproval', () => {
     const rejectedRow = approvalRow({ status: 'rejected', decided_by: CHECKER });
     mockQuerySequence([
       [row],
+      [], // no linked durably authorized provider attempt
       [rejectedRow],
     ]);
     const result = await dualApproval.decideMoneyMovementApproval({
@@ -303,6 +304,19 @@ describe('decideMoneyMovementApproval', () => {
     expect(result.executed).toBe(false);
     expect(result.approval.status).toBe('rejected');
   });
+
+  test('cannot reject a pending job refund with a linked authorized provider attempt', async () => {
+    mockQuerySequence([[approvalRow()], [{ id: 17 }]]);
+    await expect(dualApproval.decideMoneyMovementApproval({
+      approvalId: 42, approverId: CHECKER, decision: 'reject', reason: 'duplicate request',
+    })).rejects.toMatchObject({ status: 409, code: 'refund_approval_reconciliation_required' });
+    const check = mockQuery.mock.calls.find(([sql]) => sql.includes('FROM payment_refund_attempts'));
+    expect(check[0]).toContain('movement_approval_id=$1');
+    expect(check[0]).toContain('execution_authorized_at IS NOT NULL');
+    expect(check[1]).toEqual([42]);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes("SET status = 'rejected'"))).toBe(false);
+  });
+
 
   test('missing approval is a 404', async () => {
     mockQuerySequence([[]]);

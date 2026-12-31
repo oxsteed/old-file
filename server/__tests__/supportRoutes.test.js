@@ -29,7 +29,7 @@ jest.mock('../middleware/validateFileUpload', () => (req, res, next) => next());
 jest.mock('../utils/storage', () => ({
   ...jest.requireActual('../utils/storage'),
   uploadFile: jest.fn(async () => 'support-conversations/test-upload.png'),
-  getSignedDownloadUrl: jest.fn(async () => '/api/storage/public/support-conversations/test-upload.png'),
+  getSignedDownloadUrl: jest.fn(async () => '/api/storage/files/support-conversations/test-upload.png?exp='+(Math.floor(Date.now()/1000)+900)+'&sig='+'a'.repeat(64)),
   deleteFile: jest.fn(async () => {}),
 }));
 
@@ -1320,11 +1320,26 @@ describe('support routes', () => {
     const counterIndex = mockQuery.mock.calls.findIndex(([sql]) => /UPDATE support_conversations SET\s+message_count/.test(sql));
     expect(insertIndex).toBeGreaterThan(-1);
     expect(counterIndex).toBe(insertIndex + 1);
-    // The stored URL is the uploaded file's public URL, not a pasted link.
+    // Store only the exact short-lived private bearer from this upload, never a pasted or public link.
     const params = mockQuery.mock.calls[insertIndex][1];
     expect(params[0]).toBe('conversation-1');
     expect(params[1]).toBe(ADMIN_ID);
-    expect(params[3]).toBe('private://support-conversations/test-upload.png');
+    expect(params[3]).toMatch(/^\/api\/storage\/files\/support-conversations\/test-upload\.png\?exp=\d+&sig=[a-f0-9]{64}$/);
+  });
+
+  test('rejects a public or mismatched storage bearer before inserting a protected attachment', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ ...authUserRow(), id: ADMIN_ID, role: 'super_admin' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: 42 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    require('../utils/storage').getSignedDownloadUrl.mockResolvedValueOnce('/api/storage/public/support-conversations/test-upload.png');
+    const res = await request(buildApp())
+      .post('/api/support/42/conversations/conversation-1/attachment')
+      .set('Authorization', adminAuthHeader())
+      .field('attachmentName', 'proof.png')
+      .attach('file', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), { filename: 'proof.png', contentType: 'image/png' });
+    expect(res.status).toBe(500);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toBe(false);
   });
 
   test('rejects oversized attachment names before authorization or database writes', async () => {

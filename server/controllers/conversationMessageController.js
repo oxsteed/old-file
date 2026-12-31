@@ -6,7 +6,7 @@ const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
 const { withTransaction } = require('../utils/transaction');
 const { sendNotification } = require('../services/notificationService');
-const { safeSupportMessage } = require('../services/supportAttachmentRead');
+const { safeSupportMessage, isFreshSupportBearer } = require('../services/supportAttachmentRead');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 
 async function loadAuthorizedConversation(req, conversationId, { requireAction = false } = {}) {
@@ -240,7 +240,7 @@ async function addAttachment(req, res) {
       return sendValidationError(res, { file: 'The file could not be stored' });
     }
     const normalizedAttachmentUrl = await getSignedDownloadUrl(uploadedKey, 900);
-    if (!normalizedAttachmentUrl) throw new Error('Signed support attachment URL unavailable');
+    if (!isFreshSupportBearer(normalizedAttachmentUrl,uploadedKey)) throw new Error('Signed support attachment URL unavailable');
     storedAttachmentReference = normalizedAttachmentUrl;
 
     const storedAttachmentName = normalizedAttachmentName || 'Attachment';

@@ -131,6 +131,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       is_agent BOOLEAN DEFAULT FALSE, is_ai BOOLEAN DEFAULT FALSE, ai_model VARCHAR(50),
       status VARCHAR(20) DEFAULT 'sent', read_by_recipient BOOLEAN DEFAULT FALSE, read_at TIMESTAMP,
       edited_at TIMESTAMPTZ, edit_count INTEGER DEFAULT 0, original_content TEXT, redacted_at TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL '180 days'),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMP DEFAULT now())`);
     await db.query(`CREATE TABLE ${schema}.support_agents (
       id TEXT PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
