@@ -182,6 +182,7 @@ function createUserContactReader({ encrypted, env = process.env }) {
 const userContactRead = createUserContactReader(activation.encryptedReads ? { encrypted: true } : { encrypted: false });
 // Fixed source cohort only: never accepts request, environment, or mutable
 // per-user selection. Global activation eventually supersedes the cohort.
+const verificationResendContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.verificationResendReads === true });
 const sharedAuthContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.sharedAuthReads === true });
 const recoveryContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.recoveryReads === true });
 const primarySessionContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.primarySessionReads === true });
@@ -204,4 +205,4 @@ function authProjectionFor(reader, alias) {
 function authUserProjection(alias = '') { return authProjectionFor(userContactRead, alias); }
 function primarySessionUserProjection(alias = '') { return authProjectionFor(primarySessionContactRead, alias); }
 
-module.exports = { userContactRead, primarySessionContactRead, recoveryContactRead, sharedAuthContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection };
+module.exports = { userContactRead, primarySessionContactRead, recoveryContactRead, sharedAuthContactRead, verificationResendContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection };

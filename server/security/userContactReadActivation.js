@@ -11,5 +11,6 @@
 // The aggregate flag reports ALL readers and must stay false until then.
 // OTP/password recovery has a separate review and activation; no request or
 // environment override, no automatic promotion from the primary-session cohort.
-// Required/optional request identity hydration is independently gated.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false });
+// Required/optional request identity hydration and authenticated/staff
+// verification resends are independently gated.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false });

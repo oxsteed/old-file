@@ -51,7 +51,7 @@ const { generateUserId, userContactColumns } = require('../security/contactField
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { NORMALIZERS: contactNormalizers } = require('../utils/blindIndex');
-const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, authUserProjection } = require('../security/userContactRead');
+const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, verificationResendContactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -3038,11 +3038,11 @@ async function getPublicProfile(req, res) {
 async function resendVerification(req, res) {
   try {
     const { rows } = await pool.query(
-      `SELECT id, ${contactRead.project(['email'])}, preferred_language, email_verified, otp_locked_until, contact_credential_generation FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
+      `SELECT id, ${verificationResendContactRead.project(['email'])}, preferred_language, email_verified, otp_locked_until, contact_credential_generation FROM users WHERE id = $1${verificationResendContactRead.encrypted ? ' AND is_active IS TRUE AND deleted_at IS NULL' : ''}`,
       [req.user.id]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'User not found' });
-    const recipient = contactRead.hydrate(rows[0], ['email']);
+    if (!rows[0] || (verificationResendContactRead.encrypted && (rows.length !== 1 || rows[0].id !== req.user.id))) return res.status(404).json({ error: 'User not found' });
+    const recipient = verificationResendContactRead.hydrate(rows[0], ['email'], { rowId: req.user.id });
     if (rows[0].email_verified) return res.status(400).json({ error: 'Email already verified' });
     if (rows[0].otp_locked_until && new Date(rows[0].otp_locked_until) > new Date()) {
       return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.', code: 'otp_locked', lockUntil: rows[0].otp_locked_until });
@@ -3055,14 +3055,14 @@ async function resendVerification(req, res) {
       `UPDATE users SET otp_code = $1, otp_expires_at = $2, otp_last_sent_at = NOW()
         WHERE id = $3 AND contact_credential_generation = $5
           AND is_active IS TRUE AND deleted_at IS NULL
-          AND email_verified IS NOT TRUE
+          AND email_verified IS NOT TRUE${verificationResendContactRead.encrypted ? ' AND email_blind_index = $6 AND email_encrypted = $7' : ''}
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
         RETURNING id`,
-      [hashedOtp, expiresAt, req.user.id, OTP_RESEND_COOLDOWN_MS, rows[0].contact_credential_generation]
+      [hashedOtp, expiresAt, req.user.id, OTP_RESEND_COOLDOWN_MS, rows[0].contact_credential_generation, ...(verificationResendContactRead.encrypted ? [rows[0].email_blind_index, rows[0].email_encrypted] : [])]
     );
-    if (!claimedVerify.length) {
+    if (!claimedVerify.length || (verificationResendContactRead.encrypted && (claimedVerify.length !== 1 || claimedVerify[0].id !== req.user.id))) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown', retryAfterMs: OTP_RESEND_COOLDOWN_MS });
     }
     await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
@@ -3077,6 +3077,38 @@ async function resendVerification(req, res) {
 // expiry and H10 60-second cooldown as the customer resend, claimed
 // atomically so concurrent requests cannot double-send.
 async function issueEmailVerificationCode(userId) {
+  // In strict mode, authenticate the exact recipient before consuming the
+  // verification budget. Claim only the observed contact generation/pair;
+  // a concurrent contact change invalidates credentials in the DB trigger.
+  if (verificationResendContactRead.encrypted) {
+    const { rows } = await pool.query(
+      `SELECT id, ${verificationResendContactRead.project(['email'])}, preferred_language, contact_credential_generation
+       FROM users WHERE id = $1 AND is_active IS TRUE AND deleted_at IS NULL AND email_verified IS NOT TRUE`,
+      [userId]
+    );
+    if (rows.length !== 1 || rows[0].id !== userId) return { sent: false, reason: 'not_eligible_or_cooldown' };
+    let recipient;
+    try {
+      recipient = verificationResendContactRead.hydrate(rows[0], ['email'], { rowId: userId });
+    } catch (err) {
+      if (err.code !== 'user_contact_read_unavailable') throw err;
+      return { sent: false, reason: 'not_eligible_or_cooldown' };
+    }
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const { rows: claimed } = await pool.query(
+      `UPDATE users SET otp_code = $2, otp_expires_at = NOW() + interval '15 minutes', otp_last_sent_at = NOW()
+       WHERE id = $1 AND email_verified IS NOT TRUE AND is_active IS TRUE AND deleted_at IS NULL
+         AND contact_credential_generation = $4 AND email_blind_index = $5 AND email_encrypted = $6
+         AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+         AND (otp_last_sent_at IS NULL OR otp_last_sent_at <= NOW() - ($3::int * interval '1 millisecond'))
+       RETURNING id`,
+      [userId, hashOtp(otp), OTP_RESEND_COOLDOWN_MS, rows[0].contact_credential_generation, rows[0].email_blind_index, rows[0].email_encrypted]
+    );
+    if (claimed.length !== 1 || claimed[0].id !== userId) return { sent: false, reason: 'not_eligible_or_cooldown' };
+    const delivery = await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
+    if (delivery && delivery.success === false) return { sent: false, reason: 'delivery_failed' };
+    return { sent: true };
+  }
   const otp = crypto.randomInt(100000, 1000000).toString();
   const { rows: [u] } = await pool.query(
     `UPDATE users

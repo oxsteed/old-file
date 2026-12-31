@@ -18,7 +18,7 @@ function app(middleware,{stale=false}={}){
 beforeEach(()=>{resetMocks();revocation.isRevoked.mockResolvedValue(false);});
 function assertNoMetadata(user){for(const k of ['email_encrypted','email_blind_index','phone_encrypted','phone_blind_index'])expect(user).not.toHaveProperty(k);}
 test('real JWT required auth uses current encrypted contact/role; aggregate and shared source flags remain off',async()=>{
- expect(jest.requireActual('../security/userContactReadActivation')).toMatchObject({encryptedReads:false,primarySessionReads:true,recoveryReads:false,sharedAuthReads:false});
+ expect(jest.requireActual('../security/userContactReadActivation')).toMatchObject({encryptedReads:false,primarySessionReads:true,recoveryReads:false,sharedAuthReads:false,verificationResendReads:false});
  expect(sharedAuthContactRead.encrypted).toBe(true);expect(userContactRead.encrypted).toBe(false);
  const row=fixture();mockQuery.mockResolvedValueOnce({rows:[row]});
  const r=await request(app(authenticate)).get('/protected').set('Authorization','Bearer '+token(row));
