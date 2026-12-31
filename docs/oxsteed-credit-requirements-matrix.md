@@ -1,5 +1,22 @@
 # OxSteed Credit Requirements Matrix
 
+## 2026-12-31 printed Credit card pilot
+
+The [printed card implementation and verification guide](credit-print-edition.md)
+covers consent, independent Station review, home or Station printing, handover,
+revocation, merchant photo checks, private approval, HTG and USD, reservations,
+receipts, refunds, disputes and shift reconciliation. The implementation is
+behind a default-off switch. No Mail integration or production activation was made.
+
+Evidence includes the two 20261231 Credit print migrations, the Credit print
+services and routes, the three existing page integrations, the managed pad
+client and focused server and client tests. An isolated JavaScript harness
+passed 18 checks using synthetic dependencies. Native Jest, signatures,
+PostgreSQL, browser build and hardware checks remain unverified.
+The next action is to run the guide's test commands with the disposable
+PGlite module configured, then verify journal and hold behavior in the
+isolated Credit stack before enabling any pilot.
+
 ## 2026-10-25 integrity follow-up
 
 Default-branch source now guards scheduled/admin deletion against unresolved
