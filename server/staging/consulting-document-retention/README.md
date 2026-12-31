@@ -1,0 +1,76 @@
+# Consulting document reservation and retention evidence, source-only
+
+## Verified existing gap
+
+At d127eb410d777b72ad2925a43e6719427fca8164, the actual
+`server/controllers/consultantDeliverableController.js` attachment handler
+checks session and actor, uploads bytes, then inserts the metadata. Its catch
+directly invokes `deleteFile(storageKey)` without distinguishing a failed
+insert from a committed insert whose acknowledgement was lost. The latter can
+destroy a committed private attachment. The session/assignment check also
+precedes the provider call. Current download authorization permits a 900-second
+bearer URL; session revocation after URL creation cannot retract that URL.
+The shared storage cleanup service has no dedicated consulting document queue
+or exact retained-reference check. The canonical document table cascades on
+deliverable/uploader deletion; disappearance of a row is not proof that an
+object is eligible for deletion.
+
+This stage addresses the durable evidence precursor for that failure only.
+**Every runtime gate remains false**, including deletion. The existing route,
+cleanup worker, and download contracts are unchanged. It is not a production
+fix or proof of encrypted provider bytes.
+
+## Disposable protocol
+
+1. Reserve the exact generated source key, session, deliverable, current actor,
+   document UUID, visibility, byte count, and SHA-256 metadata in an independent
+   transaction, before any potential put. Collision fails closed. The stage
+   accepts only canonical ordinary consulting source keys and does not support
+   practice-world or caller URL keys.
+2. A later isolated metadata transaction locks the reserved row; rechecks
+   active/nondeleted current user role, exact session assignment and archive
+   state, deliverable/session association, and same actor/visibility; then
+   writes the canonical document and marks the reservation committed atomically.
+   Scope checks lock current parents and actor. An acknowledgement loss must
+   never trigger provider deletion. Repeat or changed intent is refused and
+   requires exact independent reconciliation, not a second document.
+3. Reservation survives parent/document/uploader cascade. Even a reserved
+   (not committed) row is not deletion evidence: object put may have had an
+   uncertain result, or older writers may bypass the stage. There is no delete
+   function, no exposed restricted runtime grant, no age-based sweep, and
+   no provider client. Existing bytes remain intact.
+
+The metadata hash and size are not trusted byte-readback evidence. The stage
+does not authenticate a person from a UUID; the native proof uses synthetic
+owner-only calls, with all public privileges revoked. A real integrated
+adapter must bind a current authenticated session and trusted gateway actor
+to exact reservation context, institute a bounded provider put and
+authenticated readback, establish all old-writer fencing, and never infer
+trust from caller-supplied metadata. Use the existing wrapped uploads-purpose
+v2 keyring and authenticated immutable document/session/object tuple;
+retain original bytes until independently reviewed retention and recovery
+proof. For future authenticated content reads, recheck live assignment,
+participant/share, visibility, expiry and tombstone after bounded verified
+decryption and immediately before release, with no bearer URL or plaintext
+fallback. Mixed-version old writer protection and owner-approved retention
+policies precede any activation. No generic purge or baseline migration.
+
+## Synthetic verification
+
+```sh
+node --test server/staging/consulting-document-retention/contract.test.cjs
+CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+  bash server/staging/consulting-document-retention/native-lock-acl.sh
+```
+
+Node tests assert source-hard-off and exact existing unsafe seam.
+The native test uses a fresh socket-only PostgreSQL 16 cluster, synthetic
+parent/user fixture, and canonical document-table DDL extracted directly from
+the immutable archived migration. It verifies cross-session/cross-actor/key
+denial, restricted login denial, unique reservation and replay, a committed
+metadata row despite simulated lost acknowledgement, archive/assignment
+denial, native parent lock conflict, and retained reservation after the
+canonical cascade. It does not touch a provider, application database,
+actual credentials or object bytes. Register both in protected hosted CI
+with the same isolated environment as existing staged upload proves before
+integration; no production schema or activation change.
