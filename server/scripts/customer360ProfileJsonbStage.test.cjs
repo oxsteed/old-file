@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 process.env.NODE_ENV = 'test';
 const stage = require('../security/customer360ProfileJsonbEncryption');
+const inPlace = require('../security/customer360ProfileJsonbInPlace');
 const { generateExplicitKeyring } = require('../utils/encryptionKeyring');
 const key = 'b1'.repeat(32);
 const env = { OXSTEED_KEK: key, ENCRYPTION_KEY: 'b2'.repeat(32),
@@ -12,7 +13,7 @@ const env = { OXSTEED_KEK: key, ENCRYPTION_KEY: 'b2'.repeat(32),
 const a = '00000000-0000-4000-8000-000000000111', b = '00000000-0000-4000-8000-000000000222';
 const load = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 const service = load('services/customer360Summaries.js');
-const insertSql = service.match(/`(INSERT INTO customer360_summaries AS s \(customer_id, model_version, summary,[\s\S]*?RETURNING \*)`/)[1];
+const insertSql = service.match(/`(INSERT INTO customer360_summaries AS s \(customer_id, model_version, summary,[\s\S]*?RETURNING \*, extract\(epoch FROM computed_at\)::text AS computed_epoch)`/)[1];
 const profile = { sources: {}, events: { n: 0, lastAt: null }, health: {
   churnBand: 'low', paymentBand: 'medium', supportBand: 'high', computedAt: '2026-01-01T00:00:00.123456+00:00',
 }, lifecycle: { stage: 'active', stageSince: '2026-01-01T00:00:00Z', transactions90d: 2,
@@ -20,7 +21,10 @@ const profile = { sources: {}, events: { n: 0, lastAt: null }, health: {
 test('actual source-off hook never reads or writes', async () => {
   assert.equal(stage.STAGE_CUSTOMER360_PROFILE_JSONB, false);
   await stage.captureIfStaged({ query() { throw Error('unexpected database call'); } }, a);
-  assert.match(service, /if \(profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB\) await profileJsonbStage.captureIfStaged\(client, customerId\);\s*await client.query\("COMMIT"\)/);
+  assert.match(service, /if \(profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB\) \{\s*if\(profileInPlace.WRITE_PROFILE_PATHS_ACTIVE\)throw new Error\("Conflicting customer profile protection stages"\);\s*await profileJsonbStage.captureIfStaged\(client, customerId\);\s*\}\s*row=await profileInPlace.writeIfStaged\(client,row\);\s*await client.query\("COMMIT"\)/);
+  assert.equal(inPlace.WRITE_PROFILE_PATHS_ACTIVE,false);
+  const legacy={customer_id:a,summary:profile};
+  assert.equal(await inPlace.writeIfStaged({query(){throw Error('unexpected database call');}},legacy),legacy);
 });
 test('actual compute upsert, exact private paths, invalidation, rollback, isolation and DSR cascade', async () => {
   const modulePath = process.env.C360_PROFILE_PGLITE_MODULE;

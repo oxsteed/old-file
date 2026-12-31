@@ -8,6 +8,7 @@ const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
 const { errorHandler } = require('../middleware/errorHandler');
 const { generateTokens } = require('../middleware/auth');
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
 const incidentStore = require('../services/incidentStore');
 const queueClosure = require('../services/queueClosure');
 const { webhookFailureIncident } = require('../jobs/webhookRetryWorker');
@@ -196,7 +197,7 @@ describe('G19R-B15 live resolve route', () => {
   function routeQueryMock(row) {
     return (sql) => {
       if (/FROM users WHERE id/.test(sql)) {
-        return Promise.resolve({ rows: [{ id: VERIFIER_ID, role: 'super_admin', is_active: true, totp_enabled: true }] });
+        return Promise.resolve({ rows: [{ id: VERIFIER_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...canonicalFixtureContact(VERIFIER_ID, 'admin@example.com') }] });
       }
       if (/SELECT \* FROM incident_log/.test(sql)) return Promise.resolve({ rows: [row] });
       if (/UPDATE incident_log/.test(sql)) {

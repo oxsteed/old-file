@@ -115,8 +115,9 @@ async function createIntake(req, res, next) {
         [sessionId, session.helper_id, session.business_id || null, title, description, JSON.stringify(fields)],
       );
       if (rows.length !== 1) throw new Error('Intake insert failed');
-      const intake = rows[0];
+      let intake = rows[0];
       await intakeJsonbEncryption.captureIfStaged(client, intake.id, sessionId);
+      intake = await intakeJsonbEncryption.hydrateIfStrict(client,intake);
       const marker = encodeMarker(INTAKE_MARKER, {
         id: intake.id,
         title: intake.title,
@@ -156,12 +157,13 @@ async function addFollowUpRound(req, res, next) {
         'SELECT * FROM guest_profile_chat_intakes WHERE id = $1 AND session_id = $2 FOR UPDATE',
         [intakeId, target.session_id],
       );
-      const intake = rows[0];
+      let intake = rows[0];
       if (!intake) return reject(404, { error: 'Intake not found' });
       if (intake.status === 'withdrawn') {
         return reject(409, { error: 'This intake is withdrawn and cannot be reopened', code: 'intake_withdrawn' });
       }
 
+      intake = await intakeJsonbEncryption.hydrateIfStrict(client,intake);
       const body = req.body || {};
       const existingFields = Array.isArray(intake.fields) ? intake.fields : [];
       const newFields = normalizeFields(body.fields, existingFields.length);
@@ -184,8 +186,9 @@ async function addFollowUpRound(req, res, next) {
         [intake.id, JSON.stringify(mergedFields), intake.session_id],
       );
       if (updatedRows.length !== 1) throw new Error('Intake follow-up update failed');
-      const updated = updatedRows[0];
+      let updated = updatedRows[0];
       await intakeJsonbEncryption.captureIfStaged(client, updated.id, intake.session_id);
+      updated = await intakeJsonbEncryption.hydrateIfStrict(client,updated);
       const senderName = senderNameFor(req);
       const marker = encodeMarker(INTAKE_MARKER, {
         id: updated.id,
@@ -207,7 +210,35 @@ async function addFollowUpRound(req, res, next) {
   }
 }
 
+async function getIntakeStrict(req,res,next){
+  try{
+    const result=await withTransaction(pool,async client=>{
+      // Discover parent only; authorize against current locked parent
+      // before accessing private fields or decrypting any snapshot.
+      const target=await client.query('SELECT session_id FROM guest_profile_chat_intakes WHERE id=$1',[req.params.id]);
+      if(!target.rows[0])return reject(404,{error:'Intake not found'});
+      const sessionId=target.rows[0].session_id;
+      let isGuest=false,isProvider=false;
+      if(req.guestSession&&req.guestToken&&String(req.guestSession.id)===String(sessionId)){
+        isGuest=Boolean(await loadVerifiedGuestSession(req.guestToken,sessionId,{client,lock:true}));
+      }
+      if(req.user){
+        try{isProvider=Boolean(await assertProviderAccess(req.user.id,sessionId,client));}
+        catch(error){if(error.status!==403)throw error;}
+      }
+      if(!isGuest&&!isProvider)return reject(403,{error:'Forbidden'});
+      const {rows}=await client.query(`SELECT i.*, g.guest_name, g.guest_email, g.helper_id AS session_helper_id
+       FROM guest_profile_chat_intakes i JOIN guest_profile_chat_inbound g ON g.id=i.session_id
+       WHERE i.id=$1 AND i.session_id=$2 FOR UPDATE OF i`,[req.params.id,sessionId]);
+      if(!rows[0])return reject(404,{error:'Intake not found'});
+      return {intake:await intakeJsonbEncryption.hydrateIfStrict(client,rows[0])};
+    },'get_guest_intake_strict');
+    if(result.rejected)return res.status(result.status).json(result.body);
+    return res.json(result);
+  }catch(error){next(error);}
+}
 async function getIntake(req, res, next) {
+  if(intakeJsonbEncryption.STRICT_GUEST_INTAKE_JSONB_READS)return getIntakeStrict(req,res,next);
   try {
     const { rows } = await pool.query(
       `SELECT i.*, g.guest_name, g.guest_email, g.helper_id AS session_helper_id
@@ -252,9 +283,10 @@ async function respondToIntake(req, res, next) {
           WHERE i.id = $1 AND i.session_id = $2 FOR UPDATE`,
         [req.params.id, session.id],
       );
-      const intake = rows[0];
+      let intake = rows[0];
       if (!intake) return reject(404, { error: 'Intake not found' });
       if (intake.status !== 'open') return reject(409, { error: 'This intake is no longer accepting responses' });
+      intake = await intakeJsonbEncryption.hydrateIfStrict(client,intake);
       const input = req.body?.responses && typeof req.body.responses === 'object' ? req.body.responses : {};
       // Preserve exact existing merging, field limits and required checks.
       const existingResponses = intake.responses && typeof intake.responses === 'object' ? intake.responses : {};
@@ -273,6 +305,7 @@ async function respondToIntake(req, res, next) {
       );
       if (updated.rowCount !== 1) throw new Error('Intake response update failed');
       await intakeJsonbEncryption.captureIfStaged(client, intake.id, session.id);
+      await intakeJsonbEncryption.verifyIfStrict(client,intake.id,session.id);
       const marker = encodeMarker(RESPONSE_MARKER, {
         id: intake.id,
         title: intake.title,

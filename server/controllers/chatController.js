@@ -30,6 +30,8 @@ const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { sendNotification } = require('../services/notificationService');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+const { prepareConversationSend } = require('../services/conversationSendPolicy');
+const { messageRecipientsSql } = require('../services/businessMemberScope');
 const redis = require('../utils/redis');
 const { getCachedGuideReply, setCachedGuideReply } = require('../services/guideHelpCache');
 const { MAX_IMAGE_BASE64_CHARS } = require('../constants/supportChatLimits');
@@ -809,6 +811,17 @@ async function createAiBookingFromAction(action, helperId, threadId, realCustome
  *   returns the threadId so subsequent requests skip sending full history.
  *   Falls back to client-supplied `messages` array when Redis is unavailable.
  */
+// Exact stage-on profile / historical inquiry target. A transferred or
+// hidden business cannot silently graft an old helper's history onto a
+// different tenant; historical transfer policy needs separate review.
+async function lockPrimaryProfileBusiness(client,businessId,helperId) {
+  if (businessId == null) return;
+  const {rows}=await client.query(
+    'SELECT id FROM businesses WHERE id=$1 AND user_id=$2 AND is_active=TRUE AND COALESCE(is_hidden_by_admin,FALSE)=FALSE FOR SHARE NOWAIT',
+    [businessId,helperId]);
+  if(rows.length!==1)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+}
+
 exports.profileChatMessage = async (req, res, next) => {
   try {
     const {
@@ -937,56 +950,87 @@ exports.profileChatMessage = async (req, res, next) => {
     // ── Live mode: authenticated customer OR verified guest + provider online + destination=helper ──
     if (mayEnterLive && userId) {
 
-      // Get or create conversation - scope by business_id when present
-      const existingConv = await pool.query(
-        resolvedBusinessId
-          ? `SELECT id FROM conversations
-              WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id = $3
-              LIMIT 1`
-          : `SELECT id FROM conversations
-              WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id IS NULL
-              LIMIT 1`,
-        resolvedBusinessId ? [userId, resolvedHelperId, resolvedBusinessId] : [userId, resolvedHelperId]
-      );
-
-      let conversationId;
-      if (existingConv.rows.length) {
-        conversationId = existingConv.rows[0].id;
-      } else {
-        const newConv = await pool.query(
+      const stagePrimary=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
+      const resolveConversation=async db=>{
+        // Get or create the exact canonical conversation.
+        const existingConv = await db.query(
           resolvedBusinessId
-            ? `INSERT INTO conversations (customer_id, helper_id, business_id)
-               VALUES ($1, $2, $3)
-               ON CONFLICT DO NOTHING
-               RETURNING id`
-            : `INSERT INTO conversations (customer_id, helper_id)
-               VALUES ($1, $2)
-               ON CONFLICT DO NOTHING
-               RETURNING id`,
+            ? `SELECT id FROM conversations
+                WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id = $3
+                LIMIT 1`
+            : `SELECT id FROM conversations
+                WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id IS NULL
+                LIMIT 1`,
           resolvedBusinessId ? [userId, resolvedHelperId, resolvedBusinessId] : [userId, resolvedHelperId]
         );
-        if (newConv.rows.length) {
-          conversationId = newConv.rows[0].id;
+
+        let conversationId;
+        if (existingConv.rows.length) {
+          conversationId = existingConv.rows[0].id;
         } else {
-          // Row was inserted concurrently - fetch it
-          const fetched = await pool.query(
+          const newConv = await db.query(
             resolvedBusinessId
-              ? `SELECT id FROM conversations WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id = $3 LIMIT 1`
-              : `SELECT id FROM conversations WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id IS NULL LIMIT 1`,
+              ? `INSERT INTO conversations (customer_id, helper_id, business_id)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT DO NOTHING
+                 RETURNING id`
+              : `INSERT INTO conversations (customer_id, helper_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING
+                 RETURNING id`,
             resolvedBusinessId ? [userId, resolvedHelperId, resolvedBusinessId] : [userId, resolvedHelperId]
           );
-          conversationId = fetched.rows[0]?.id;
+          if (newConv.rows.length) {
+            conversationId = newConv.rows[0].id;
+          } else {
+            // Row was inserted concurrently - fetch it
+            const fetched = await db.query(
+              resolvedBusinessId
+                ? `SELECT id FROM conversations WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id = $3 LIMIT 1`
+                : `SELECT id FROM conversations WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id IS NULL LIMIT 1`,
+              resolvedBusinessId ? [userId, resolvedHelperId, resolvedBusinessId] : [userId, resolvedHelperId]
+            );
+            conversationId = fetched.rows[0]?.id;
+          }
         }
-      }
-      if (!conversationId) throw new AppError('Failed to resolve conversation', 500, 'processing_error');
+        if (!conversationId) throw new AppError('Failed to resolve conversation', 500, 'processing_error');
+        return conversationId;
+      };
+      // Preserve the legacy resolution order. Stage-on creation joins the
+      // primary message transaction and cannot leave an empty new thread.
+      let conversationId=stagePrimary?null:await resolveConversation(pool);
 
       // Save message and notification intent atomically. Realtime and the
       // business mirror remain downstream effects after the commit.
       const lastMsg = msgHistory[msgHistory.length - 1];
-      const content = String(lastMsg.content || '').trim().slice(0, 2000);
+      let content = String(lastMsg.content || '').trim().slice(0, 2000);
       if (!content) throw new AppError('Empty message', 400, 'validation_failed', { content: 'Message cannot be empty' });
 
-      const { message, replayed } = await withTransaction(pool, async (client) => {
+      const { message, replayed, profileRecipientIds } = await withTransaction(pool, async (client) => {
+        let recipientIds=[resolvedHelperId,...activeRepIds];
+        if(stagePrimary){
+          if(String(userId)===String(resolvedHelperId))throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+          const {rows:[actor]}=await client.query(
+            'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+          if(!actor)throw new AppError('Conversation unavailable',403,'conversation_scope_changed');
+          await lockPrimaryProfileBusiness(client,resolvedBusinessId,resolvedHelperId);
+          const {rows:[target]}=await client.query(
+            'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[resolvedHelperId]);
+          if(!target)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+          const {rows:[profile]}=await client.query(
+            'SELECT COALESCE(is_hidden_by_admin,FALSE) AS hidden,COALESCE(allow_live_chat,TRUE) AS allowed FROM helper_profiles WHERE user_id=$1 FOR SHARE NOWAIT',[resolvedHelperId]);
+          if(profile&&(profile.hidden||profile.allowed!==true))throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+          conversationId=await resolveConversation(client);
+          const {rows:[conv]}=await client.query(
+            'SELECT customer_id,helper_id,business_id,job_id,status,archived_at FROM conversations WHERE id=$1 AND customer_id=$2 AND helper_id=$3 AND job_id IS NULL AND business_id IS NOT DISTINCT FROM $4::integer FOR UPDATE',
+            [conversationId,userId,resolvedHelperId,resolvedBusinessId]);
+          if(!conv)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+          ({content}=await prepareConversationSend(client,{conv,conversationId,userId,rawContent:content}));
+          if(resolvedBusinessId){
+            const {rows}=await client.query(messageRecipientsSql(),[resolvedBusinessId,conversationId]);
+            recipientIds=rows.map(row=>row.member_id).filter(id=>String(id)!==String(userId));
+          }
+        }
         const insertedMessage = await primaryMessageEncryption.insertMessage(client, 'guestKeyedFull', true,
           [conversationId, userId, content, clientMessageId]
         );
@@ -996,12 +1040,20 @@ exports.profileChatMessage = async (req, res, next) => {
           const existingMessage = await client.query(
           `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages
            WHERE conversation_id = $1 AND client_message_id = $2
-           LIMIT 1`,
+           LIMIT 1${stagePrimary?' FOR UPDATE':''}`,
           [conversationId, clientMessageId]
           );
           message = existingMessage.rows[0] ? primaryMessageEncryption.present(existingMessage.rows[0], conversationId) : undefined;
           if (!message) {
             throw new AppError('Message retry could not be resolved', 409, 'idempotency_conflict');
+          }
+          if(stagePrimary){
+            if(String(message.conversation_id)!==String(conversationId)
+              ||String(message.sender_id)!==String(userId)||String(message.client_message_id)!==String(clientMessageId)
+              ||message.deleted_at!=null||message.content!==content||message.message_type!=='text'
+              ||(message.attachments||[]).length||message.reply_to_message_id!=null)
+              throw new AppError('Message retry does not match',409,'idempotency_conflict');
+            await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,message);
           }
         }
 
@@ -1018,15 +1070,15 @@ exports.profileChatMessage = async (req, res, next) => {
             senderName: 'A customer',
             body: content,
             actionUrl: `/messages/${conversationId}`,
-            recipientIds: [resolvedHelperId, ...activeRepIds],
+            recipientIds,
           });
         }
-        return { message, replayed };
+        return { message, replayed, profileRecipientIds:recipientIds };
       }, 'profile_chat_message');
 
       // Phase 1a: mirror into business_conversations / business_messages so the
       // business workspace inbox shows the same thread. Fire-and-forget.
-      if (resolvedBusinessId) {
+      if (resolvedBusinessId && (!stagePrimary || !replayed)) {
         try {
           const senderRowRes = await pool.query(
             contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1',
@@ -1052,6 +1104,7 @@ exports.profileChatMessage = async (req, res, next) => {
               content,
               messageType: 'text',
               legacyMessageId: message?.id || null,
+              ...(stagePrimary?{legacyConversationId:conversationId}:{}),
               clientMessageId,
             });
           }
@@ -1076,7 +1129,9 @@ exports.profileChatMessage = async (req, res, next) => {
 
       // Notify the business owner AND all online reps, not just resolvedHelperId.
       if (!replayed) {
-        const notifyTargets = new Set([resolvedHelperId, ...onlineRepIds]);
+        const notifyTargets = new Set(stagePrimary
+          ? profileRecipientIds.filter(id=>String(id)===String(resolvedHelperId)||onlineRepIds.some(online=>String(online)===String(id)))
+          : [resolvedHelperId, ...onlineRepIds]);
         notifyTargets.forEach(targetId => {
           socketService.broadcastToUser(targetId, 'profile_chat:new_message', socketPayload);
         });
@@ -1593,13 +1648,14 @@ exports.guestProfileChatSession = async (req, res, next) => {
 exports.claimGuestProfileChatSessions = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const stagePrimary=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
     // The JWT/previous middleware snapshot cannot authorize a claim of
     // private history after a contact change. Lock the current account
     // through the exact guest match and claim writes in both read modes.
     const { claimed, userName, userEmail } = await withTransaction(pool, async (client) => {
       const { rows: [raw] } = await client.query(
         `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, email_verified, is_active
-         FROM users WHERE id = $1 AND deleted_at IS NULL AND is_active = TRUE AND email_verified = TRUE FOR UPDATE`,
+         FROM users WHERE id = $1 AND deleted_at IS NULL AND is_active = TRUE AND email_verified = TRUE${stagePrimary?' AND pseudonymized_at IS NULL':''} FOR UPDATE`,
         [userId]
       );
       if (!raw || raw.email_verified !== true || raw.is_active !== true) {
@@ -1613,18 +1669,22 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       const inboundStrict=inboundEncryption.READ_GUEST_INBOUND_BODY;
       const inbound = inboundStrict ? inboundEncryption.projection('',true) : strict ? "(NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
       const { rows: sessions } = await client.query(
-        `SELECT id, helper_id, business_id, guest_name, guest_email, ${inbound}, created_at
+        `SELECT id, helper_id, business_id, guest_name, guest_email, ${stagePrimary?'':inbound+', '}created_at
            FROM guest_profile_chat_inbound
           WHERE LOWER(guest_email) = $1
-            AND claimed_user_id IS NULL
+            AND claimed_user_id IS NULL${stagePrimary?' AND (guest_id IS NULL OR guest_id = $2)':''}
           ORDER BY created_at ASC
           LIMIT 25
           FOR UPDATE SKIP LOCKED`,
-        [userEmail]
+        stagePrimary?[userEmail,userId]:[userEmail]
       );
 
       const results = [];
       for (const session of sessions) {
+        if(stagePrimary){
+          if(!session.helper_id)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+          await lockPrimaryProfileBusiness(client,session.business_id,session.helper_id);
+        }
         if (String(session.helper_id) === String(userId)) {
           await client.query(
             `UPDATE guest_profile_chat_inbound
@@ -1690,6 +1750,12 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
           }
         }
         if (!conversationId) throw new AppError('Failed to resolve claimed conversation', 500, 'processing_error');
+        if(stagePrimary){
+          const {rows}=await client.query(
+            'SELECT id FROM conversations WHERE id=$1 AND customer_id=$2 AND helper_id=$3 AND job_id IS NULL AND business_id IS NOT DISTINCT FROM $4::integer FOR UPDATE',
+            [conversationId,userId,session.helper_id,session.business_id||null]);
+          if(rows.length!==1)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+        }
 
         const fields = ['sender_type','sender_name','message','created_at'];
         const { rows } = await client.query(
@@ -1701,8 +1767,18 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
         );
 
         const guestMessages = guestMessageEncryption.presentRows(rows,fields,session.id,strict);
-        const seedMessage=inboundStrict&&!guestMessages.length?inboundEncryption.present(session,session.id,true).message:session.message;
-        if (strict && !inboundStrict && !guestMessages.length && session.has_legacy_body)
+        // The stage-on locked session metadata intentionally omitted the
+        // body. Only read the exact inbound fallback after target scope
+        // proof, and only when no guest/helper message history exists.
+        let seedSession=session;
+        if(stagePrimary&&!guestMessages.length){
+          const {rows:[bodyRow]}=await client.query(
+            `SELECT ${inbound} FROM guest_profile_chat_inbound WHERE id=$1`,[session.id]);
+          if(!bodyRow)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
+          seedSession={...session,...bodyRow};
+        }
+        const seedMessage=inboundStrict&&!guestMessages.length?inboundEncryption.present(seedSession,session.id,true).message:seedSession.message;
+        if (strict && !inboundStrict && !guestMessages.length && seedSession.has_legacy_body)
           throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
         const messagesToClaim = guestMessages.length
           ? guestMessages.filter((msg) => msg.sender_type === 'guest' || msg.sender_type === 'helper')

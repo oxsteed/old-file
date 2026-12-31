@@ -112,26 +112,38 @@ describe('OxSteed Media verification paths', () => {
     });
   });
 
-  test('only creates a request for an owned unverified entity', async () => {
+  test('only creates a request for an owned unverified entity, with owner-bound notes', async () => {
     const client = { query: jest.fn(), release: jest.fn() };
-    pool.connect.mockResolvedValue(client);
-    client.query
-      .mockResolvedValueOnce({})
-      .mockResolvedValueOnce({ rows: [{ id: '7', display_name: 'Ox Cafe', is_verified: false }] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'request-1', status: 'submitted' }] })
-      .mockResolvedValueOnce({});
-    const res = resMock();
-
-    await verification.createRequest({
-      user: { id: 'user-1' },
-      body: { entity_type: 'restaurant', entity_id: '7', details: { notes: 'Downtown location' } },
-    }, res);
-
-    expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith({ request: expect.objectContaining({ id: 'request-1' }) });
-    expect(client.query.mock.calls.some(([sql]) => sql.includes('INSERT INTO media_verification_requests'))).toBe(true);
-    expect(client.query).toHaveBeenCalledWith('COMMIT');
+    const uid='10000000-0000-4000-8000-000000000001';
+    const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+    const fixture={OXSTEED_KEK:'61'.repeat(32)};
+    fixture.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:fixture.OXSTEED_KEK,version:'mediafixture'}));
+    const old=process.env;
+    process.env={...old,...fixture};
+    try{
+      pool.connect.mockResolvedValue(client);
+      client.query.mockResolvedValueOnce({})
+        .mockResolvedValueOnce({ rows: [{ id: '7', display_name: 'Ox Cafe', is_verified: false }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockImplementationOnce(async(sql,params)=>{
+          expect(sql).toContain('INSERT INTO media_verification_requests');
+          const details=JSON.parse(params[3]);
+          expect(details).toEqual({notes:'Downtown location'});
+          // OFF wire writer preserves legacy plaintext until owner conversion.
+          return {rows:[{id:params[4],requester_user_id:params[0],entity_type:params[1],entity_id:params[2],details,status:'submitted'}]};
+        })
+        .mockResolvedValueOnce({});
+      const res = resMock();
+      await verification.createRequest({
+        user: { id: uid },
+        body: { entity_type: 'restaurant', entity_id: '7', details: { notes: 'Downtown location' } },
+      }, res);
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(res.json).toHaveBeenCalledWith({request:expect.objectContaining({details:{notes:'Downtown location'},requester_user_id:uid})});
+      expect(client.query).toHaveBeenCalledWith('COMMIT');
+    }finally{
+      process.env=old;
+    }
   });
 
   test('admin approval queues for a second admin instead of flipping the flag (Dec 2 A10, D-1103)', async () => {

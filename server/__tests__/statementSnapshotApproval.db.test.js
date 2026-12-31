@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 /**
  * Disposable-DB behavior tests for the Item 750 snapshot approval workflow
@@ -140,9 +141,9 @@ ddescribe('statement snapshot approval on the disposable database', () => {
       [CUSTOMER_A, 'customer'],
     ]) {
       await pool.query(
-        `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-         VALUES ($1, $2, 'synthetic-unusable-hash', 'Stmt', 'Fixture', $3, TRUE, TRUE, TRUE)
-         ON CONFLICT (id) DO UPDATE SET totp_enabled = TRUE, role = EXCLUDED.role`, [id, `${id}@example.invalid`, role]);
+        `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+         VALUES ($1, $2, 'synthetic-unusable-hash', 'Stmt', 'Fixture', $3, TRUE, TRUE, TRUE, $4, $5, $6, $7)
+         ON CONFLICT (id) DO UPDATE SET totp_enabled = TRUE, role = EXCLUDED.role, email=EXCLUDED.email, phone=EXCLUDED.phone, email_encrypted=EXCLUDED.email_encrypted, email_blind_index=EXCLUDED.email_blind_index, phone_encrypted=EXCLUDED.phone_encrypted, phone_blind_index=EXCLUDED.phone_blind_index`, [id, `${id}@example.invalid`, role, ...fixtureContactParams(id,`${id}@example.invalid`)]);
     }
 
     await pool.query('DELETE FROM admin_permission_grants WHERE grantee_id = ANY($1)',
@@ -522,10 +523,12 @@ ddescribe('statement snapshot approval on the disposable database', () => {
     // A real account owner: a fresh user with a customer_wallet account,
     // so the decision resolves the owner from snapshot.account_id.
     const ownerId = crypto.randomUUID();
+    const ownerEmail = `${ownerId}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'synthetic-unusable-hash', 'Snap', 'Owner', 'customer', TRUE, TRUE, TRUE)`,
-      [ownerId, `${ownerId}@example.invalid`],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled,
+                          email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'synthetic-unusable-hash', 'Snap', 'Owner', 'customer', TRUE, TRUE, TRUE, $3, $4, $5, $6)`,
+      [ownerId, ownerEmail, ...fixtureContactParams(ownerId, ownerEmail)],
     );
     const { rows: [account] } = await pool.query(
       `INSERT INTO oxsteed_credit_accounts (account_type, customer_id, currency_code)

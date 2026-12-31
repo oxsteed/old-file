@@ -94,5 +94,5 @@ async function capture(client, customerId, env) {
 async function captureIfStaged(client, customerId) {
   if (STAGE_CUSTOMER360_PROFILE_JSONB) await capture(client, customerId, process.env);
 }
-module.exports = { STAGE_CUSTOMER360_PROFILE_JSONB, captureIfStaged,
+module.exports = { STAGE_CUSTOMER360_PROFILE_JSONB, captureIfStaged, validateProfilePathText:validate,
   ...(process.env.NODE_ENV === 'test' ? { testOnly: Object.freeze({ capture, seal, open, parity, validate }) } : {}) };

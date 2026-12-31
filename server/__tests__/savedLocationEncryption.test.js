@@ -10,8 +10,8 @@ const env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(old)};
 const newer={...env,OXSTEED_DEK_KEYRING:JSON.stringify([...old.map(e=>({...e,status:'retired'})),...generateExplicitKeyring({newKekHex:kek,version:'locfixture2'})])};
 const owner=crypto.randomUUID(),other=crypto.randomUUID();
 const row={id:crypto.randomUUID(),user_id:owner,label:'Synthetic home 🏠',address:'Synthetic address 1',entry_instructions:'',private_notes:'owner-only fixture'};
-test('source gates hard off; owner and row authenticated; optional null vs empty; delegates never decrypt private notes',async()=>{
- expect([helper.STAGE_SAVED_LOCATIONS,helper.READ_SAVED_LOCATIONS,helper.OWNER_SAVED_LOCATION_SWEEP]).toEqual([false,false,false]);
+test('source writer/read gates on; owner maintenance off; owner and row authenticated; optional null vs empty; delegates never decrypt private notes',async()=>{
+ expect([helper.STAGE_SAVED_LOCATIONS,helper.READ_SAVED_LOCATIONS,helper.OWNER_SAVED_LOCATION_SWEEP]).toEqual([true,true,false]);
  await expect(helper.ownerSweep({},{})).rejects.toThrow('Saved location unavailable');
  const encrypted={...row,...seal(row,env)};
  expect(encrypted.address_encrypted).toMatch(/^v2\.address-/);

@@ -1,6 +1,11 @@
 'use strict';
-const encryption=require('../security/primaryMessageContentEncryption');
+const ownerGates=require('../security/messageOwnerMaintenanceGates');
 async function main(args){
+  if(!ownerGates.PRIMARY_MESSAGE_OWNER_MAINTENANCE_APPROVED)
+    throw Object.assign(new Error('disabled'),{code:'primary_message_encryption_owner_maintenance_disabled'});
+  const encryption=require('../security/primaryMessageContentEncryption');
+  if(!ownerGates.primaryOwnerMaintenanceEnabled(encryption.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && encryption.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED))
+    throw Object.assign(new Error('disabled'),{code:'primary_message_encryption_owner_maintenance_disabled'});
   // Refuse before opening DB or reading any records on the source-OFF tree.
   if(!encryption.STAGE_PRIMARY_MESSAGES)throw Object.assign(new Error('disabled'),{code:'primary_message_encryption_stage_disabled'});
   const [operation,confirmation,afterFlag,rawId,limitFlag,rawLimit]=args;

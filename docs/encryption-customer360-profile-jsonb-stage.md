@@ -22,3 +22,85 @@ Old writers, recompute races, pending-model placeholders created by markFromEven
 - `server/staging/customer360-profile-jsonb/native-acl.sh`: disposable native PG16, socket-only, separate restricted LOGINs. Direct sidecar SELECT/INSERT and trigger EXECUTE denied 42501; normal dirty update preserves, exact canonical row lock prevents simultaneous revision mutation (55P03), and legitimate later update invalidates through narrow definer. Uses dummy v2 strings for ACL/lock test; PGlite exercises real authenticated envelopes separately.
 
 No actual private data, runtime credentials, provider or production accesses.
+
+## Separate in-place candidate — no runtime schema change, literal OFF
+
+The prior sidecar proof stays intact and OFF. For this exact cache the two
+source-known S3 private profile leaves can instead use the existing JSONB
+column, because no direct SQL predicates consume either leaf; worker
+freshness, reporting and all other operational data use separate columns/
+summary paths. Health is business churn/payment/support profiling, not a
+medical record. Lifecycle is customer activity stage, stage time, 90-day
+transaction count and compute time; neither is public operational metadata.
+No classification debt is retired by this source proof.
+
+Exact typed envelopes replace only summary.health and summary.lifecycle,
+including explicit JSON null. AAD binds customer UUID, current model,
+exact native BIGINT event watermark, PostgreSQL microsecond compute epoch
+and distinct leaf identity. The actual compute transaction captures the
+already-persisted canonical source text, authenticates both new envelopes,
+updates only the two JSONB paths with exact row/model/watermark/revision/
+original-JSONB CAS, reads back both authenticated values and verifies
+unchanged operational JSON text, revision, failed sources, compute time,
+dirty/lease values. The existing 16 KiB summary CHECK is untouched; any
+oversized candidate fails and rolls back, not truncates. No new DDL.
+
+A separate precision correction passes MAX(event id) as SQL text before
+JSON serialization and compares watermarks as validated exact BigInt
+strings. The old Number conversion and comparison lost distinct IDs
+above 2^53 and could cause an incorrect freshness state. Native actual
+computeOne/load-source proof exercises >2^53; the caller's operational
+watermark is preserved and the adjacent larger ID properly marks dirty.
+
+Compatibility read recognizes both typed markers and authenticates the
+pair, refusing mixtures, malformed or wrong-bound data; old plaintext
+output remains unchanged while source gates are OFF. It reads microsecond
+revision from the actual selected row, not the JS Date. Existing
+customer360UpgradesController workspace.target/audit authorization is not
+changed. A new typed profile projection mirrors the dedicated health
+route's existing per-grant payment/support band visibility (churn band
+and lifecycle are shown only inside the already-authorized target
+workspace). The legacy summary currently returns payment/support bands
+regardless of those source grants: that is a separate legacy projection
+gap, not permission to broaden access. Typed compatibility and strict
+paths omit disallowed bands. Other source/anomaly/queue scopes remain
+exact. No new route/API or reporting consumer.
+
+PROFILE_CENSUS_SQL is a count-only shape query: total, current-model,
+paired-path, object/null shape for both leaves, typed pairs and near-size
+limit count, no user IDs or profile values. The exact 12-row proof is
+separately hard OFF: dedicated transaction pool, full visibility,
+bounded timeouts, summary table fence and existing nonerased customer
+row locks. All 12 need exact current model and both leaves, including
+explicit null; missing/unknown shape, corrupt/mixed/retired envelope or
+unavailable owner refuses the whole transaction. Dry-run has no persisted
+coverage claim; apply returns current authenticated pair count only plus
+nonsecret key ID, and validates all 12 typed pairs under the same fence.
+If any conversion or capacity check fails, roll back everything. No
+production data, key or provider was accessed.
+
+Native PG16 fixture uses exact existing summary migration with synthetic
+source projections and actual computeOne SQL/production presentation
+functions (only the local fixture DB connection injected), actual
+restricted LOGINs / fixture-only RLS and separate full-visibility
+maintenance role. It verifies exact >2^53 watermark, role masks,
+row/revision/path/key substitution denial, mixed-shape refusal, both
+private path parity, 12 rows including 4 nullable lifecycle values,
+atomic rollback when the last row is malformed, idempotence, retired
+generation refusal, unchanged operational metadata and user cascade.
+The mandatory new protected CI step uses the existing kernel no-egress
+runner with synthetic credentials. Local native proof is not an
+assertion that actual role grants or source shapes pass.
+
+Before actual activation: review count-only source shapes, actual
+entitlement semantics/owner scope, backup/key and current runtime role;
+drain old recompute workers and summary readers; deploy verified
+typed-compatible reader before any in-place maintenance. Old source
+binaries would expose typed marker objects and could overwrite them
+with plaintext, so never rollback to a pre-compatibility application.
+Keep a verified compatible writer/reader fallback or remain in
+maintenance after a failure. Separate current-key authenticated
+exact-scope receipt and all protected CI are required before strict
+runtime start; both maintenance and old sidecar gates remain OFF in
+runtime. Independent source-table health scores/lifecycle/history and
+export debt remain outside this pair.

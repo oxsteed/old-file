@@ -26,11 +26,16 @@ const {
   toPublicPaymentRequestCard,
   chatRequestStoredKey,
   chatRequestMessageClientId,
+  sameChatId,chatPaymentPayeeMatches,
 } = require('../services/chatOxsteedCreditPayment');
 const { findChatRequestReplay } = require('../services/chatCreditIdempotency');
 const { AppError } = require('../middleware/errorHandler');
 const { paymentRequestExpiresAt } = require('../services/chatPaymentRequestExpiry');
-const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+const { enqueueConversationMessageNotifications, resolveConversationRecipients } = require('../services/messageNotificationService');
+const { withTransaction } = require('../utils/transaction');
+const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
+const { canAccessBusinessThread } = require('../services/businessMemberScope');
 // D-1636: contact.verified reuses the same 2-year Didit freshness rule the
 // trust endpoint uses; never duplicate the window here.
 const { isDiditVerificationFresh } = require('../utils/diditGate');
@@ -418,6 +423,152 @@ async function updateChecklistItem(req, res, next) {
   }
 }
 
+async function insertTipArtifact(db,transactional,conversationId,userId,content,clientMessageId){
+  return primaryMessageEncryption.insertMessage(db,'artifact',transactional,[conversationId,userId,content,clientMessageId]);
+}
+
+// The tip action is a non-spending conversation card. Actual Credit
+// settlement is separate and stage-refused pending its ledger proof.
+async function stageTip(req,res){
+  const userId=req.user.id,conversationId=req.params.conversationId;
+  const normalized=normalizePaymentRequestPayload({
+    ...(req.body||{}),conversationId,memo:`Tip${req.body?.memo?`: ${String(req.body.memo).slice(0,400)}`:''}`,
+  });
+  if(normalized.error)return bad(res,400,normalized.error,normalized.code);
+  const denied=()=>new AppError('Only the current customer can add a tip',403,'customer_only');
+  const conflict=()=>new AppError('Tip request conflicts with an existing record',409,'chat_idempotency_conflict');
+  if(req.impersonatedBy||isImpersonatedRequest(req))throw denied();
+  const rawKey=normalized.idempotencyKey;
+  if(!rawKey||rawKey.length<8||String(req.body?.idempotencyKey||req.body?.idempotency_key||'').trim()!==rawKey)
+    return bad(res,400,'Tip idempotency key is required','idempotency_required');
+  if(String(req.body?.currency||'USD').trim().toUpperCase()!==normalized.currency||PLATFORM_CURRENCY_MINOR_UNITS[normalized.currency]!==2)
+    return bad(res,400,'Unsupported tip currency','invalid_currency');
+  if(normalized.quoteKind||normalized.quoteId||/\[(?:payment_req|pop|tip|credit_refund|quote):/i.test(normalized.memo||''))
+    return bad(res,400,'Tip cannot reference a quote or reserved artifact marker','validation_failed');
+  const bookingId=req.body?.bookingId||req.body?.booking_id||null;
+  const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if(bookingId&&!UUID.test(String(bookingId)))return bad(res,400,'Invalid booking ID','validation_failed');
+  const storedKey=chatRequestStoredKey('tip',userId,conversationId,rawKey);
+  const messageKey=chatRequestMessageClientId('tip',userId,conversationId,rawKey);
+  const result=await withTransaction(pool,async client=>{
+    const {rows:[actor]}=await client.query('SELECT id,first_name,last_name FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+    if(!actor)throw denied();
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[storedKey]);
+    const prior=await findChatRequestReplay(client,{kind:'tip',userId,conversationId,guestSessionId:null,
+      amountCents:normalized.amountCents,currency:normalized.currency,quoteKind:null,quoteId:null,rawKey});
+    if(prior?.legacy)throw conflict();
+    let payReq=prior?(await client.query('SELECT * FROM chat_payment_requests WHERE id=$1 FOR UPDATE',[prior.row.id])).rows[0]:null;
+    if(prior&&!payReq)throw conflict();
+    const {rows:[conv]}=await client.query(
+      'SELECT id,job_id,customer_id,helper_id,business_id,status,archived_at FROM conversations WHERE id=$1 AND customer_id=$2 FOR UPDATE',
+      [conversationId,userId]);
+    if(!conv||conv.status!=='active'||conv.archived_at)throw denied();
+    const helperId=conv.helper_id??null,businessId=conv.business_id??null;
+    if(sameChatId(helperId,userId)||(!helperId&&!businessId))throw denied();
+    let ownerId=null;
+    if(businessId!=null){
+      const {rows:[business]}=await client.query('SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE FOR SHARE NOWAIT',[businessId]);
+      if(!business||sameChatId(business.user_id,userId))throw denied();
+      ownerId=business.user_id;
+    }
+    const providerIds=[...new Set([helperId,ownerId].filter(Boolean))].sort();
+    const {rows:retained}=await client.query(
+      'SELECT id FROM users WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE ORDER BY id FOR SHARE NOWAIT',[providerIds]);
+    if(retained.length!==providerIds.length)throw denied();
+    const pinMember=async(memberId)=>{
+      if(businessId==null||sameChatId(memberId,ownerId))return true;
+      const {rows:[member]}=await client.query(
+        `SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+          AND (expires_at IS NULL OR expires_at>clock_timestamp()) AND (access_valid_until IS NULL OR access_valid_until>clock_timestamp()) FOR SHARE NOWAIT`,[businessId,memberId]);
+      return Boolean(member&&await canAccessBusinessThread(memberId,businessId,{assignedHelperId:helperId,action:'view',client,fresh:true}));
+    };
+    if(helperId&&businessId!=null&&!await pinMember(helperId))throw denied();
+
+    // Completed booking is an eligibility observation, not immutable
+    // attribution: the existing tip row and marker have no booking ID.
+    // Current exact supplied booking must match all canonical parties.
+    const {rows:bookings}=await client.query(
+      `SELECT id,conversation_id,customer_id,helper_id,business_id,guest_session_id,status FROM booking_requests
+         WHERE conversation_id=$1 AND ($2::uuid IS NULL OR id=$2)
+           AND ($2::uuid IS NOT NULL OR (status='completed' AND customer_id=$3
+             AND helper_id IS NOT DISTINCT FROM $4 AND business_id IS NOT DISTINCT FROM $5 AND guest_session_id IS NULL))
+         ORDER BY id LIMIT 1 FOR SHARE NOWAIT`,[conversationId,bookingId,userId,helperId,businessId]);
+    const matchesBooking=row=>sameChatId(row.conversation_id,conversationId)&&sameChatId(row.customer_id,userId)
+      &&sameChatId(row.helper_id,helperId)&&sameChatId(row.business_id,businessId)&&row.guest_session_id==null&&row.status==='completed';
+    if(bookingId&&!bookings.length)throw new AppError('Booking not found in this conversation',404,'not_found');
+    let completed=bookings.some(matchesBooking);
+    if(!bookingId&&!completed&&conv.job_id&&businessId==null&&helperId){
+      const {rows:[job]}=await client.query(
+        'SELECT id,client_id,assigned_helper_id,status FROM jobs WHERE id=$1 AND deleted_at IS NULL FOR SHARE NOWAIT',[conv.job_id]);
+      completed=Boolean(job&&sameChatId(job.client_id,userId)&&sameChatId(job.assigned_helper_id,helperId)&&['completed','closed'].includes(job.status));
+    }
+    // A business job fallback lacks an exact immutable business payee
+    // link here; require a canonical completed booking instead.
+    if(!completed)throw new AppError('Tips are available once the booking is completed',409,'booking_not_completed');
+
+    const valid=row=>row&&sameChatId(row.requested_by,userId)&&sameChatId(row.conversation_id,conversationId)
+      &&row.guest_session_id==null&&chatPaymentPayeeMatches(row,conv)&&row.quote_kind==null&&row.quote_id==null
+      &&row.request_type==='tip'&&row.idempotency_key===storedKey&&Number(row.amount_cents)===normalized.amountCents
+      &&row.currency===normalized.currency&&row.memo===normalized.memo&&row.status==='open'&&row.expires_at!=null
+      &&row.paid_pop_id==null&&row.paid_at==null&&row.credit_txn_id==null&&Number(row.refunded_amount_cents)===0
+      &&row.refund_credit_txn_id==null&&row.refunded_at==null;
+    const replayed=Boolean(payReq);
+    if(!payReq){
+      const {rows:[clock]}=await client.query('SELECT clock_timestamp() AS now');
+      const expires=paymentRequestExpiresAt(clock.now);
+      ({rows:[payReq]}=await client.query(
+        `INSERT INTO chat_payment_requests(conversation_id,guest_session_id,business_id,helper_id,quote_kind,quote_id,amount_cents,currency,memo,
+           requested_by,idempotency_key,status,expires_at,request_type)
+          VALUES($1,NULL,$2,$3,NULL,NULL,$4,$5,$6,$7,$8,'open',$9,'tip')
+          ON CONFLICT(requested_by,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING *`,
+        [conversationId,businessId,helperId,normalized.amountCents,normalized.currency,normalized.memo,userId,storedKey,expires]));
+      if(!payReq||payReq.message_id!=null||new Date(payReq.expires_at).getTime()!==expires.getTime())throw conflict();
+    }
+    if(!valid(payReq))throw conflict();
+    const stillOpen=async()=>{
+      const {rows:[clock]}=await client.query('SELECT expires_at>clock_timestamp() AS unexpired FROM chat_payment_requests WHERE id=$1',[payReq.id]);
+      if(clock?.unexpired!==true)throw new AppError('Tip request has expired',410,'payment_request_expired');
+    };
+    await stillOpen();
+    const marker=buildPaymentRequestMarker({id:payReq.id,amountCents:payReq.amount_cents,currency:payReq.currency,status:payReq.status,memo:payReq.memo,quoteKind:null,quoteId:null});
+    const content=buildPaymentRequestShareContent({marker,amountCents:payReq.amount_cents,currency:payReq.currency,memo:payReq.memo,preface:'Tip added'});
+    if(replayed){
+      if(!payReq.message_id)throw conflict();
+      const {rows:[row]}=await client.query(
+        'SELECT * FROM messages WHERE id::text=$1 AND conversation_id=$2 AND client_message_id=$3 FOR UPDATE',
+        [String(payReq.message_id),conversationId,messageKey]);
+      if(!row||!sameChatId(row.sender_id,userId)||row.message_type!=='text'||row.deleted_at||row.edited_at||row.content!==content)throw conflict();
+      try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,row);}catch{throw conflict();}
+      // Even exact row/body/AEAD cannot authenticate its original completed
+      // booking/job identity. Never return a false per-booking success or
+      // create another tip. Only expose verified current scoped IDs for recovery.
+      return {ambiguous:true,paymentRequestId:payReq.id,messageId:row.id};
+    }
+    const {recipientIds:current}=await resolveConversationRecipients({dbClient:client,conversationId,senderId:userId});
+    const permissible=[];
+    for(const recipient of [...new Set(current)].sort()){
+      const {rows:[party]}=await client.query(
+        'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[recipient]);
+      if(party&&await pinMember(recipient))permissible.push(recipient);
+    }
+    if(!permissible.includes(businessId!=null?ownerId:helperId))throw denied();
+    const {rows:[message]}=await insertTipArtifact(client,true,conversationId,userId,content,messageKey);
+    if(!message)throw conflict();
+    const {rows:[bound]}=await client.query(
+      'UPDATE chat_payment_requests SET message_id=$1,updated_at=NOW() WHERE id=$2 AND message_id IS NULL RETURNING *',[String(message.id),payReq.id]);
+    if(!valid(bound)||!sameChatId(bound.id,payReq.id)||!sameChatId(bound.message_id,message.id)
+      ||new Date(bound.expires_at).getTime()!==new Date(payReq.expires_at).getTime())throw conflict();
+    await client.query('UPDATE conversations SET last_message_at=NOW(),updated_at=NOW() WHERE id=$1',[conversationId]);
+    await enqueueConversationMessageNotifications({dbClient:client,conversationId,messageId:message.id,senderId:userId,
+      senderName:[actor.first_name,actor.last_name].filter(Boolean).join(' ')||'Customer',body:content,recipientIds:permissible});
+    await stillOpen();
+    return {payReq:bound,message,marker};
+  },'chat_tip_request_stage');
+  if(result.ambiguous)return bad(res,409,'Existing tip completion cannot be authenticated for replay','tip_completion_replay_unverified',
+    {paymentRequestId:result.paymentRequestId,messageId:result.messageId});
+  return res.status(201).json({paymentRequest:publicPaymentRequestWithRefund(result.payReq,{}),message:result.message,marker:result.marker,replayed:false});
+}
+
 /**
  * POST /api/messages/conversations/:id/tip (item 45)
  * Customer-only. Creates a payment request of type tip on a completed
@@ -428,6 +579,7 @@ async function requestTip(req, res, next) {
   try {
     const userId = req.user?.id;
     if (!userId) return bad(res, 401, 'Authentication required', 'auth_required');
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES)return await stageTip(req,res);
     const { conversationId } = req.params;
     const conv = await loadConversationForUser(conversationId, userId);
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
@@ -574,9 +726,7 @@ async function requestTip(req, res, next) {
     // Message dedupe binds kind + user + conversation + raw key, so
     // a payment request reusing the raw key posts its own card.
     const clientMessageId = chatRequestMessageClientId('tip', userId, conversationId, rawKey);
-    const { rows: msgRows } = await primaryMessageEncryption.insertMessage(pool, 'artifact', false,
-      [conversationId, userId, content, clientMessageId],
-    );
+    const { rows: msgRows } = await insertTipArtifact(pool,false,conversationId,userId,content,clientMessageId);
     let message = msgRows[0] || null;
     const messageInserted = Boolean(message);
     if (!message) {
@@ -617,6 +767,10 @@ async function requestTip(req, res, next) {
       replayed,
     });
   } catch (err) {
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES){
+      if(err instanceof AppError&&err.status<500)return bad(res,err.status,err.message,err.code);
+      if(err.code==='55P03')return bad(res,503,'Tip request temporarily unavailable','tip_request_unavailable');
+    }
     next(err);
   }
 }

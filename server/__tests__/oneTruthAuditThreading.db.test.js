@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Email-audit batch C5 (D-1021): One Truth audit threading.
 // - P2-9: the access-request audit call receives req, so an impersonated
@@ -48,9 +49,9 @@ dbDescribe('one truth audit threading', () => {
     const id = crypto.randomUUID();
     const email = `c5-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email)],
     );
     return { id, email };
   }

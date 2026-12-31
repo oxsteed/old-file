@@ -182,15 +182,109 @@ async function prepareConversationSend(client, { conv, conversationId, userId, r
   return { content, warnings };
 }
 
+// Optional first writer-only copy cohort. Neither current strict readers nor
+// any other primary writer/owner gate is selected by this independent flag.
+const STAGE_CANONICAL_PRIMARY_TEXT = true;
+const CANONICAL_PRIMARY_TEXT_APPROVED = true;
+if(STAGE_CANONICAL_PRIMARY_TEXT&&!CANONICAL_PRIMARY_TEXT_APPROVED)
+  throw new Error('canonical_primary_text_not_approved');
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const same=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
+const conflict=()=>new AppError('Message retry does not match',409,'message_retry_mismatch');
+const unavailable=()=>new AppError('Message temporarily unavailable',503,'canonical_primary_text_unavailable');
+function plainCanonicalText({content,attachments,metadata={},clientMessageId,replyToMessageId=null}){
+  return typeof content==='string'&&content.length>0&&Array.isArray(attachments)&&attachments.length===0
+    &&metadata!=null&&typeof metadata==='object'&&!Array.isArray(metadata)&&Object.keys(metadata).length===0
+    &&uuid.test(String(clientMessageId||''))&&replyToMessageId==null
+    &&!(/\[[a-z_]+:/i.test(content));
+}
+function isCanonicalPrimaryText({route,conv,thread,userId,req,...body}){
+  if(!module.exports.STAGE_CANONICAL_PRIMARY_TEXT||!conv||conv.job_id!=null||!plainCanonicalText(body)
+    ||!uuid.test(String(conv.customer_id||''))||!uuid.test(String(conv.helper_id||''))||same(conv.customer_id,conv.helper_id))return false;
+  if(req?.isImpersonated||req?.impersonatedBy)return false;
+  if(route==='direct')return conv.business_id==null&&(same(conv.customer_id,userId)||same(conv.helper_id,userId));
+  return route==='hub'&&conv.business_id!=null&&thread?.conversation_type==='customer'
+    &&same(thread.legacy_conversation_id,conv.id)&&same(thread.customer_id,conv.customer_id)&&!same(userId,conv.customer_id);
+}
+async function lockCanonicalPrimaryScope(client,{route,conversationId,userId,conv,thread,req}){
+  const {rows:[current]}=await client.query(
+    'SELECT id,customer_id,helper_id,business_id,job_id,status,archived_at FROM conversations WHERE id=$1 FOR UPDATE',[conversationId]);
+  if(!current||!same(current.customer_id,conv.customer_id)||!same(current.helper_id,conv.helper_id)
+    ||String(current.business_id??'')!==String(conv.business_id??'')||current.job_id!=null
+    ||current.status!=='active'||current.archived_at)throw unavailable();
+  const ids=[...new Set([String(userId),String(current.customer_id),String(current.helper_id)])].sort();
+  const {rows:retained}=await client.query(
+    `SELECT id FROM users WHERE id=ANY($1::uuid[]) AND is_active=TRUE
+      AND deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL ORDER BY id FOR SHARE NOWAIT`,[ids]);
+  if(retained.length!==ids.length)throw unavailable();
+  if(route==='direct'){
+    if(current.business_id!=null||!(same(userId,current.customer_id)||same(userId,current.helper_id)))throw unavailable();
+    return;
+  }
+  if(!req?.messageAccess?.canReply||typeof req.messageAccess.all!=='boolean'||!same(req.messageAccess.userId,userId)
+    ||!same(req.business?.id,current.business_id)||!thread||!same(thread.legacy_conversation_id,current.id)
+    ||!same(thread.customer_id,current.customer_id)||thread.conversation_type!=='customer'
+    ||(!req.messageAccess.all&&!same(thread.assigned_to_user_id,userId)))throw unavailable();
+  const {rows:[business]}=await client.query(
+    'SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND COALESCE(is_hidden_by_admin,FALSE)=FALSE FOR SHARE NOWAIT',
+    [current.business_id]);
+  if(!business)throw unavailable();
+  const {rows:[owner]}=await client.query(
+    'SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL FOR SHARE NOWAIT',[business.user_id]);
+  if(!owner)throw unavailable();
+  if(!same(business.user_id,userId)){
+    const {rows:members}=await client.query(
+      `SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+         AND (access_valid_until IS NULL OR access_valid_until>clock_timestamp())
+         AND (expires_at IS NULL OR expires_at>clock_timestamp()) FOR SHARE NOWAIT`,[current.business_id,userId]);
+    if(members.length!==1)throw unavailable();
+  }
+  const {resolveMemberScopes,messageScopeFor}=require('./businessMemberScope');
+  const scope=messageScopeFor((await resolveMemberScopes(userId,{client,fresh:true})).get(Number(current.business_id)),'reply');
+  if(!(scope==='all'||(scope==='assigned'&&same(thread.assigned_to_user_id,userId))))throw unavailable();
+}
+async function verifyCanonicalPrimaryText(client,{conversationId,userId,content,clientMessageId,expectedId}){
+  const {rows}=await client.query(
+    `SELECT id,conversation_id,sender_id,content,message_type,client_message_id,attachments,metadata,
+            reply_to_message_id,deleted_at,edited_at FROM messages
+      WHERE conversation_id=$1 AND client_message_id=$2 FOR SHARE NOWAIT`,[conversationId,clientMessageId]);
+  const [row]=rows;
+  if(rows.length!==1||!same(row.id,expectedId)||!same(row.conversation_id,conversationId)||!same(row.sender_id,userId)
+    ||!same(row.client_message_id,clientMessageId)||row.message_type!=='text'||row.content!==content
+    ||row.deleted_at!=null||row.edited_at!=null||!plainCanonicalText({content:row.content,attachments:row.attachments,
+      metadata:row.metadata,clientMessageId:row.client_message_id,replyToMessageId:row.reply_to_message_id}))throw conflict();
+  try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,row);}catch{throw conflict();}
+}
+async function verifyCanonicalLinkedMirror(client,{id,conversationId,businessId,linkedId,primaryId,userId,content,clientMessageId}){
+  const {rows}=await client.query(
+    `SELECT bm.id,bm.conversation_id,bm.legacy_message_id,bm.sender_id,bm.sender_type,bm.message_type,
+       bm.client_message_id,bm.content,bm.deleted_at,
+       NOT EXISTS(SELECT 1 FROM business_message_attachments a WHERE a.message_id=bm.id) AS no_files
+       FROM business_messages bm JOIN business_conversations bc ON bc.id=bm.conversation_id
+       WHERE bm.id=$1 AND bm.conversation_id=$2 AND bc.business_id=$3
+         AND bc.legacy_conversation_id=$4 AND bc.conversation_type='customer' FOR SHARE OF bm NOWAIT`,
+    [id,conversationId,businessId,linkedId]);
+  const [row]=rows;
+  if(rows.length!==1||!same(row.legacy_message_id,primaryId)||!same(row.sender_id,userId)
+    ||!same(row.client_message_id,clientMessageId)||row.content!==content||row.sender_type!=='team_member'
+    ||row.message_type!=='text'||row.deleted_at!=null||row.no_files!==true)throw conflict();
+  // The workspace mirror is still plaintext; verify exact link/body and
+  // canonical primary AEAD, never claim mirror encryption or provenance.
+  await verifyCanonicalPrimaryText(client,{conversationId:linkedId,userId,content,clientMessageId,expectedId:primaryId});
+}
+
 // One canonical primary write, including the existing encrypted-storage
 // gates and idempotency conflict behavior, for either entry point.
 function insertConversationMessage(client, {
-  conversationId, userId, content, attachments, clientMessageId, metadata = {}, replyToMessageId = null,
+  conversationId, userId, content, attachments, clientMessageId, metadata = {}, replyToMessageId = null, canonicalStage=false,
 }) {
-  return primaryMessageEncryption.insertMessage(client, 'messageFull', true, [
+  if(canonicalStage&&(!module.exports.STAGE_CANONICAL_PRIMARY_TEXT||!plainCanonicalText({content,attachments,metadata,clientMessageId,replyToMessageId})))throw unavailable();
+  const values=[
     conversationId, userId, content, attachments.length > 0 && !content ? 'attachment' : 'text',
     JSON.stringify(attachments), JSON.stringify(metadata), clientMessageId, replyToMessageId,
-  ]);
+  ];
+  return primaryMessageEncryption.insertMessage(client,'messageFull',true,values,...(canonicalStage?[{stage:true}]:[]));
 }
 
-module.exports = { hasConversationBlock, getActiveConversationBlock, prepareConversationSend, insertConversationMessage };
+module.exports = { hasConversationBlock, getActiveConversationBlock, prepareConversationSend, insertConversationMessage,
+  STAGE_CANONICAL_PRIMARY_TEXT,isCanonicalPrimaryText,lockCanonicalPrimaryScope,verifyCanonicalPrimaryText,verifyCanonicalLinkedMirror };

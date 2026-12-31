@@ -3,6 +3,7 @@
 jest.mock('../services/creditStatementService', () => ({ getStatement: jest.fn() }));
 jest.mock('../services/creditStatementExport', () => ({ renderStatementPdfInWorker: jest.fn() }));
 const { mockQuery, resetMocks } = require('./setup');
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -20,7 +21,7 @@ const adminPath = `/api/admin/super/oxsteed-credit/accounts/${CUSTOMER}/document
 let user;
 beforeEach(() => {
   resetMocks(); jest.clearAllMocks();
-  user = { id: OWNER, role: 'customer', default_mode: 'customer', email: 'synthetic@example.invalid',
+  user = { ...canonicalFixtureContact(OWNER, 'synthetic@example.invalid'), role: 'customer', default_mode: 'customer',
     is_active: true, email_verified: true, id_verified: true, didit_status: 'verified', didit_verified_at: new Date().toISOString(), totp_enabled: true };
   // B4 (D-1011): the admin documents route is grant-gated
   // (view_financials). The generic user row must NOT satisfy the grant

@@ -55,6 +55,7 @@ exports.logAdminAction = async ({
   client      = null,
   targetKey   = null,
   throwOnError = false,
+  orderedClock = false,
 }) => {
   const runner = client || db;
   const safeTargetId = typeof targetId === 'string' && UUID_RE.test(targetId.trim())
@@ -62,12 +63,22 @@ exports.logAdminAction = async ({
     : null;
   const safeTargetKey = targetKey || (!safeTargetId && targetId != null ? String(targetId).slice(0, 160) : null);
   try {
+    if (orderedClock) {
+      if (!client) throw new Error('Ordered audit clock requires a transaction client');
+      // Existing immutable chain (406/854) uses this same lock and orders by
+      // created_at,id. NOW() is transaction start; a delayed outer TX may
+      // otherwise append an earlier timestamp after another committed row.
+      // Do not wait for the chain lock while holding other domain locks:
+      // another transaction may already own it and need one of our rows.
+      const {rows:[lock]}=await client.query('SELECT pg_try_advisory_xact_lock(406,1) AS acquired');
+      if (lock?.acquired!==true) throw Object.assign(new Error('Ordered audit temporarily unavailable'),{code:'55P03'});
+    }
     await runner.query(`
       INSERT INTO admin_audit_log (
         admin_id, action, target_type, target_id,
         target_key, description, ip_address, user_agent,
-        before_state, after_state, impersonated_by, target_bigint
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        before_state, after_state, impersonated_by, target_bigint${orderedClock?', created_at':''}
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12${orderedClock?", GREATEST(clock_timestamp(),(SELECT MAX(created_at)+interval '1 microsecond' FROM admin_audit_log))":''})
     `, [
       adminId,
       action,
@@ -91,7 +102,7 @@ exports.logAdminAction = async ({
     // Fail closed for transactional audit writes: a caller inside a
     // transaction passes its client so the mutation and its audit row
     // commit or roll back together. Never silently drop those.
-    if (throwOnError || client) throw err;
+    if (throwOnError || client || orderedClock) throw err;
   }
 };
 

@@ -9,6 +9,7 @@ DECLARE
   ids uuid[];
   message_id_to_check uuid;
   proven_erasure boolean;
+  sender_pseudonymized boolean;
   envelope text;
   envelope_version smallint;
 BEGIN
@@ -32,11 +33,11 @@ BEGIN
     -- not trust historical NEW or caller booleans. Never return body data.
     SELECT (m.content='[erased]' AND m.deleted_at IS NOT NULL
       AND u.pseudonymized_at IS NOT NULL AND u.deleted_at IS NOT NULL),
-      e.content_encrypted,e.encryption_version
-    INTO proven_erasure,envelope,envelope_version
+      u.pseudonymized_at IS NOT NULL,e.content_encrypted,e.encryption_version
+    INTO proven_erasure,sender_pseudonymized,envelope,envelope_version
     FROM public.messages m JOIN public.users u ON u.id=m.sender_id
     LEFT JOIN public.message_content_envelopes e ON e.message_id=m.id
-    WHERE m.id=message_id_to_check;
+    WHERE m.id=message_id_to_check FOR SHARE OF u NOWAIT;
     -- Hard delete/canonical FK cascade is allowed. A missing sender is not
     -- possible in the canonical FK contract; verify actual FK before rollout.
     IF NOT FOUND THEN
@@ -51,6 +52,11 @@ BEGIN
         RAISE EXCEPTION 'Primary message erased shadow must be absent' USING ERRCODE='23514';
       END IF;
     ELSE
+      -- A touched pseudonymized sender must not recreate a body even if
+      -- the submitted sidecar has syntactically valid v2 shape.
+      IF sender_pseudonymized IS TRUE THEN
+        RAISE EXCEPTION 'Primary message pseudonymized sender is not retained' USING ERRCODE='23514';
+      END IF;
       IF envelope IS NULL OR envelope_version IS DISTINCT FROM 2
         OR octet_length(envelope)>87896
         OR envelope !~ '^v2\.[a-z][a-z0-9-]{1,63}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{22}$' THEN

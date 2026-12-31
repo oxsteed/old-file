@@ -21,6 +21,7 @@ const db = require("../db");
 const { mapBounded } = require("../utils/boundedBatch");
 const { sources } = require("./customer360Sources");
 const profileJsonbStage = require("../security/customer360ProfileJsonbEncryption");
+const profileInPlace = require("../security/customer360ProfileJsonbInPlace");
 
 const MODEL_VERSION = "c360-summary-v1";
 const ttlHours = () => Math.max(1, Math.min(24 * 30, Number(process.env.CUSTOMER360_SUMMARY_TTL_HOURS) || 24));
@@ -64,7 +65,7 @@ async function sourceCounts(client, customerId) {
 
 async function derived(client, customerId) {
   const { rows: [r] } = await client.query(
-    `SELECT (SELECT json_build_object('n', COUNT(*), 'lastAt', MAX(occurred_at), 'maxId', COALESCE(MAX(id), 0)) FROM customer_events WHERE customer_id = $1) AS events,
+    `SELECT (SELECT json_build_object('n', COUNT(*), 'lastAt', MAX(occurred_at), 'maxId', COALESCE(MAX(id), 0)::text) FROM customer_events WHERE customer_id = $1) AS events,
             (SELECT json_build_object('churnBand', churn_band, 'paymentBand', payment_band, 'supportBand', support_band, 'computedAt', computed_at)
                FROM customer_health_scores WHERE customer_id = $1) AS health,
             (SELECT json_build_object('stage', stage, 'stageSince', stage_since, 'transactions90d', transactions_90d, 'computedAt', computed_at)
@@ -98,16 +99,20 @@ async function computeOne(customerId) {
       events: { n: Number(d.events.n), lastAt: d.events.lastAt },
       health: d.health, lifecycle: d.lifecycle, anomalies: d.anomalies, queues: d.queues,
     };
-    const { rows: [row] } = await client.query(
+    let { rows: [row] } = await client.query(
       `INSERT INTO customer360_summaries AS s (customer_id, model_version, summary, event_watermark, computed_at, compute_ms, failed_sources, dirty_since, claimed_until)
        VALUES ($1, $2, $3, $4, NOW(), $5, $6, NULL, NULL)
        ON CONFLICT (customer_id) DO UPDATE SET model_version = EXCLUDED.model_version, summary = EXCLUDED.summary,
          event_watermark = GREATEST(s.event_watermark, EXCLUDED.event_watermark), computed_at = NOW(), compute_ms = EXCLUDED.compute_ms,
          failed_sources = EXCLUDED.failed_sources, claimed_until = NULL,
          dirty_since = CASE WHEN s.dirty_since > $7 THEN s.dirty_since ELSE NULL END
-       RETURNING *`,
-      [customerId, MODEL_VERSION, JSON.stringify(summary), Number(d.events.maxId), Date.now() - started, failed, markAt]);
-    if (profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB) await profileJsonbStage.captureIfStaged(client, customerId);
+       RETURNING *, extract(epoch FROM computed_at)::text AS computed_epoch`,
+      [customerId, MODEL_VERSION, JSON.stringify(summary), profileInPlace.watermark(d.events.maxId), Date.now() - started, failed, markAt]);
+    if (profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB) {
+      if(profileInPlace.WRITE_PROFILE_PATHS_ACTIVE)throw new Error("Conflicting customer profile protection stages");
+      await profileJsonbStage.captureIfStaged(client, customerId);
+    }
+    row=await profileInPlace.writeIfStaged(client,row);
     await client.query("COMMIT");
     return row;
   } catch (err) {
@@ -183,14 +188,14 @@ function staleness(row, latestEventId) {
   const ageSeconds = Math.max(0, Math.round((Date.now() - new Date(row.computed_at).getTime()) / 1000));
   const base = { ageSeconds, computedAt: row.computed_at, ttlHours: ttlHours(), dirtySince: row.dirty_since };
   if (row.model_version !== MODEL_VERSION) return { ...base, state: "outdated_model" };
-  if (row.dirty_since || Number(latestEventId || 0) > Number(row.event_watermark)) return { ...base, state: "dirty" };
+  if (row.dirty_since || BigInt(profileInPlace.watermark(latestEventId ?? 0)) > BigInt(profileInPlace.watermark(row.event_watermark))) return { ...base, state: "dirty" };
   if (ageSeconds > ttlHours() * 3600) return { ...base, state: "stale" };
   return { ...base, state: "fresh" };
 }
 
 /** Load, computing synchronously only when the customer has no summary yet. */
 async function load(customerId, { force = false } = {}) {
-  let { rows: [row] } = await db.query(`SELECT * FROM customer360_summaries WHERE customer_id = $1`, [customerId]);
+  let { rows: [row] } = await db.query(`SELECT *, extract(epoch FROM computed_at)::text AS computed_epoch FROM customer360_summaries WHERE customer_id = $1`, [customerId]);
   let computedNow = false;
   if (force || !row || row.model_version === "pending") {
     row = await computeOne(customerId);
@@ -226,6 +231,7 @@ async function present({ row, staleness: st, computedNow }, { can, anomalyKinds 
   }
   const anomalies = Object.fromEntries(Object.entries(s.anomalies || {}).filter(([k]) => anomalyKinds.includes(k)));
   const queues = Object.fromEntries(Object.entries(s.queues || {}).filter(([k]) => topics.includes(k)));
+  const profile=await profileInPlace.privateProfile(row,{can,paymentsSource:sources.payments,ticketsSource:sources.tickets});
   return {
     modelVersion: row?.model_version || null,
     staleness: st,
@@ -234,8 +240,8 @@ async function present({ row, staleness: st, computedNow }, { can, anomalyKinds 
     incomplete: (row?.failed_sources || []).length > 0 || hidden.length > 0,
     areas: Object.values(areas).sort((x, y) => (y.lastAt || "").localeCompare(x.lastAt || "")),
     events: s.events || null,
-    health: s.health || null,
-    lifecycle: s.lifecycle || null,
+    health: profile.health,
+    lifecycle: profile.lifecycle,
     anomalies,
     queues,
   };

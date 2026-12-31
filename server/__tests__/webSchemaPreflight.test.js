@@ -60,3 +60,63 @@ test('ordinary runtime cannot opt into a fresh baseline provisioner or unknown s
   }
   expect(verify).not.toHaveBeenCalled();expect(migrate).not.toHaveBeenCalled();
 });
+
+test('explicit external standard combined startup only verifies; a failed proof never falls back to migrations', async () => {
+  const verify = jest.fn().mockResolvedValue({ ok: true }), migrate = jest.fn();
+  const env = { OXSTEED_EXTERNAL_RUNTIME_SCHEMA: 'true', OXSTEED_RUNTIME_ROLE: 'combined' };
+  await expect(prepareRuntimeSchema({ env, verify, migrate })).resolves.toEqual({ok:true});
+  expect(verify).toHaveBeenCalledWith(env);
+  verify.mockRejectedValueOnce(Object.assign(Error('fixture pending schema'), {code:'WEB_SCHEMA_NOT_READY'}));
+  await expect(prepareRuntimeSchema({env,verify,migrate})).rejects.toMatchObject({code:'WEB_SCHEMA_NOT_READY'});
+  expect(migrate).not.toHaveBeenCalled();
+});
+test.each([
+  {MIGRATION_DATABASE_URL:'postgres://fixture:synthetic@db/catalog'},
+  {MIGRATION_DATABASE_URL:''},
+  {OXSTEED_APP_MODE:'practice'},
+  {PRACTICE_DEPLOYMENT:'true'},
+  {OXSTEED_MIGRATION_STRATEGY:'fresh-baseline'},
+  {OXSTEED_EXTERNAL_RUNTIME_SCHEMA:'TRUE'},
+])('external standard startup refuses conflicting or malformed configuration before connecting',async extra=>{
+  const verify=jest.fn(),migrate=jest.fn();
+  const env={OXSTEED_EXTERNAL_RUNTIME_SCHEMA:'true',...extra};
+  const {usesExternalRuntimeSchema}=require('../utils/externalSchemaMode');
+  expect(()=>usesExternalRuntimeSchema(env)).toThrow('Standard external runtime schema configuration refused');
+  await expect(prepareRuntimeSchema({env,verify,migrate})).rejects.toMatchObject({code:'EXTERNAL_RUNTIME_SCHEMA_REFUSED'});
+  expect(verify).not.toHaveBeenCalled();expect(migrate).not.toHaveBeenCalled();
+});
+test('explicit false and absent gate preserve existing combined and practice dispatch',async()=>{
+  const verify=jest.fn(),migrate=jest.fn();
+  await prepareRuntimeSchema({env:{OXSTEED_EXTERNAL_RUNTIME_SCHEMA:'false',OXSTEED_RUNTIME_ROLE:'combined'},verify,migrate});
+  expect(migrate).toHaveBeenCalledTimes(1);expect(verify).not.toHaveBeenCalled();
+  await prepareRuntimeSchema({env:{OXSTEED_APP_MODE:'practice',PRACTICE_MIGRATIONS_MANAGED:'true'},verify,migrate});
+  expect(verify).toHaveBeenCalledTimes(1);
+});
+
+function externalFixture(rows, overrides = {}) {
+  const f = fixture(rows);
+  const role = {identity_ok:true,memberships_ok:true,ownership_ok:true,permanent_create_ok:true,ledger_ok:true,...overrides};
+  f.client.query.mockImplementation(async statement => ({rows: statement.startsWith('WITH runtime AS') ? [role] : statement.startsWith('SELECT ') ? rows : []}));
+  return {...f,externalRuntime:true};
+}
+test('external role admission and the checksummed ledger are checked on one read-only connection', async () => {
+  const f=externalFixture([{filename:file,status:'applied',checksum}]);
+  await expect(verifyWebSchema(f)).resolves.toEqual({ok:true,appliedMigrations:1,checksumVerified:1,legacyUnverified:0});
+  const statements=f.client.query.mock.calls.map(([statement])=>statement);
+  expect(statements[0]).toBe('BEGIN READ ONLY');
+  expect(statements[2]).toMatch(/WITH runtime AS/);
+  expect(statements[3]).toMatch(/SELECT filename, status, checksum/);
+  expect(statements[4]).toBe('COMMIT');
+  expect(f.pool.connect).toHaveBeenCalledTimes(1);
+});
+test.each(['identity_ok','memberships_ok','ownership_ok','permanent_create_ok','ledger_ok'])('external role rejects %s before reading migration rows',async field=>{
+  const f=externalFixture([{filename:file,status:'applied',checksum}],{[field]:false});
+  await expect(verifyWebSchema(f)).rejects.toMatchObject({code:'EXTERNAL_RUNTIME_SCHEMA_REFUSED'});
+  expect(f.client.query.mock.calls.at(-1)[0]).toBe('ROLLBACK');
+  expect(f.client.query.mock.calls.some(([statement])=>statement.startsWith('SELECT filename'))).toBe(false);
+});
+test('external startup refuses an unchecksummed legacy record rather than backfilling or relaxing role gate',async()=>{
+  const f=externalFixture([{filename:file,status:'applied',checksum:null}]);
+  await expect(verifyWebSchema(f)).rejects.toMatchObject({code:'EXTERNAL_RUNTIME_SCHEMA_REFUSED'});
+  expect(f.client.query.mock.calls.at(-1)[0]).toBe('ROLLBACK');
+});

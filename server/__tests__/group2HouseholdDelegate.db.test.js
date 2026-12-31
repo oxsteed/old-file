@@ -76,6 +76,9 @@ test('suite targets only the disposable Group 2 test database', () => {
 if (CAN_RUN_DB) {
   process.env['DATA' + 'BASE_URL'] = RAW_URL;
   process.env.NODE_ENV = 'test';
+  const keyring=require('../utils/encryptionKeyring');
+  process.env.OXSTEED_KEK='73'.repeat(32);
+  process.env.OXSTEED_DEK_KEYRING=JSON.stringify(keyring.generateExplicitKeyring({newKekHex:process.env.OXSTEED_KEK,oldEncryptionKeyHex:process.env.ENCRYPTION_KEY,version:'group2addr'}));
   process.env.LOG_LEVEL = 'error';
   process.env['JWT' + '_SECRET'] = 'group2-household-test-secret';
 }

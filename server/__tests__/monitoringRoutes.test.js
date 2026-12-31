@@ -5,6 +5,7 @@ const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
 const { errorHandler } = require('../middleware/errorHandler');
 const { generateTokens } = require('../middleware/auth');
+const { userContactColumns } = require('../security/contactFields');
 
 jest.mock('../services/backupMonitor', () => ({
   getStatus: jest.fn(),
@@ -37,7 +38,7 @@ beforeEach(() => resetMocks());
 describe('monitoring routes', () => {
   test('reports safe security posture signals without returning secret values', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] })
       .mockResolvedValueOnce({ rows: [{ total: 2, enabled: 2 }] });
 
     const res = await request(buildApp())
@@ -59,7 +60,7 @@ describe('monitoring routes', () => {
 
   test('warns when an active admin has not enrolled in MFA', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] })
       .mockResolvedValueOnce({ rows: [{ total: 3, enabled: 2 }] });
 
     const res = await request(buildApp())
@@ -74,7 +75,7 @@ describe('monitoring routes', () => {
   });
 
   test('reports upload scanning policy without exposing scanner configuration', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] });
 
     const res = await request(buildApp())
       .get('/api/monitoring/upload-security')
@@ -93,7 +94,7 @@ describe('monitoring routes', () => {
 
   test('reports a healthy tamper-evident audit chain', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] })
       .mockResolvedValueOnce({ rows: [{
         valid: true,
         checked_count: '12',
@@ -119,7 +120,7 @@ describe('monitoring routes', () => {
 
   test('raises an integrity failure without exposing audit row contents', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] })
       .mockResolvedValueOnce({ rows: [{
         valid: false,
         checked_count: '12',
@@ -146,7 +147,7 @@ describe('monitoring routes', () => {
 
   test('includes durable incident alerts alongside runtime security events', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] })
       .mockResolvedValueOnce({ rows: [{
         id: 42,
         type: 'FAILED_LOGIN_SPIKE',
@@ -183,7 +184,7 @@ describe('monitoring routes', () => {
 
   test('acknowledges an open incident and audits the action', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] })
       .mockResolvedValueOnce({ rows: [{
         id: 42,
         type: 'HIGH_ERROR_RATE',
@@ -208,7 +209,7 @@ describe('monitoring routes', () => {
   });
 
   test('rejects malformed incident ids before touching incident storage', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] });
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] });
 
     const res = await request(buildApp())
       .post('/api/monitoring/incidents/not-an-id/resolve')
@@ -227,7 +228,7 @@ describe('release gate', () => {
   function gateQueryMock({ chainValid = true, failedWebhooks24h = 0, overdueWebhooks = 0, failedRefunds = 0 } = {}) {
     return (sql) => {
       if (/FROM users WHERE id/.test(sql)) {
-        return Promise.resolve({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] });
+        return Promise.resolve({ rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] });
       }
       if (/verify_admin_audit_hash_chain/.test(sql)) {
         return Promise.resolve({

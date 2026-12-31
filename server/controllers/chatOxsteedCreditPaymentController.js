@@ -64,7 +64,9 @@ const {
   closePaymentRequestAsPaid,
 } = require('../services/chatPaymentRequestExpiry');
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
-const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+const { enqueueConversationMessageNotifications, resolveConversationRecipients } = require('../services/messageNotificationService');
+const { isQuoteExpired } = require('../services/chatQuotes');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 const { notifyRefundIssued } = require('../services/refundNotification');
 const { creditRemainder } = require('../utils/creditRemainder');
 
@@ -89,13 +91,20 @@ async function postConversationMessage(client, {
   businessId = null,
   clientMessageId = null,
   recipientIds = null,
+  stageRequestEffects = null,
 }) {
+  const staged=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
+  // Charge/refund have their own ledger and postcommit proof still pending.
+  // Only the exact reviewed non-spending request caller owns these effects.
+  if (staged && (!client || !Array.isArray(stageRequestEffects) || !clientMessageId))
+    throw new AppError('Payment message path is unavailable',503,'payment_message_stage_unavailable');
   const db = client || pool;
   const { rows } = await primaryMessageEncryption.insertMessage(db, 'artifact', Boolean(client),
     [conversationId, senderId, content, clientMessageId],
   );
   let messageRow = rows[0];
   const replayed = !messageRow && Boolean(clientMessageId);
+  if (staged && !messageRow) throw new AppError('Payment request message key conflicts',409,'chat_idempotency_conflict');
   if (!messageRow && clientMessageId) {
     const replay = await db.query(
       `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
@@ -119,8 +128,9 @@ async function postConversationMessage(client, {
     body: content,
     actionUrl: `/messages/${conversationId}`,
     recipientIds,
-    bestEffort: true,
+    bestEffort: !staged,
   });
+  const emit=async()=>{
   try {
     socketService.broadcastToConversation(conversationId, 'message:new', { conversationId, message });
     socketService.broadcastToConversation(conversationId, 'profile_chat:new_message', {
@@ -129,7 +139,7 @@ async function postConversationMessage(client, {
       senderName,
     });
   } catch (e) {
-    logger.warn('[chatCreditPay] socket emit failed', { error: e.message });
+    logger.warn('[chatCreditPay] socket emit failed', staged ? {} : { error: e.message });
   }
   try {
     await mirrorLegacyMessage?.({
@@ -139,8 +149,11 @@ async function postConversationMessage(client, {
       senderName,
     });
   } catch (e) {
-    logger.warn('[chatCreditPay] business mirror failed', { error: e.message });
+    logger.warn('[chatCreditPay] business mirror failed', staged ? {} : { error: e.message });
   }
+  };
+  if (staged) stageRequestEffects.push(emit);
+  else await emit();
   return message;
 }
 
@@ -454,6 +467,8 @@ async function updateQuotePaymentMetadata(client,context,amountCents,creditTxnId
  */
 exports.payWithOxsteedCredit = async (req, res, next) => {
   try {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES)
+      return bad(res,503,'Credit settlement messaging is unavailable','payment_message_stage_unavailable');
     const userId = req.user?.id;
     const gate = canPayWithOxsteedCredit({
       isAuthenticated: Boolean(userId),
@@ -829,6 +844,141 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
   }
 };
 
+// Non-spending provider payment-request card. The real request row, exact
+// existing financial reference, canonical destination and primary artifact
+// are one transaction; no Credit posting, provider call or quote mutation.
+async function stageConversationRequest(req,res,normalized) {
+  const userId=req.user.id,conversationId=normalized.conversationId;
+  const rawKey=normalized.idempotencyKey;
+  const rawCurrency=String(req.body?.currency||'USD').trim().toUpperCase();
+  const conflict=()=>new AppError('Payment request conflicts with existing record',409,'chat_idempotency_conflict');
+  const denied=()=>new AppError('Only the current provider can request payment',403,'provider_only');
+  if (req.impersonatedBy || isImpersonatedRequest(req)) throw denied();
+  if (!rawKey || rawKey.length<8 || String(req.body.idempotencyKey||req.body.idempotency_key||'').trim()!==rawKey)
+    return bad(res,400,'Payment request idempotency key is required','idempotency_required');
+  if (rawCurrency!==normalized.currency || PLATFORM_CURRENCY_MINOR_UNITS[normalized.currency]!==2)
+    return bad(res,400,'Unsupported payment request currency','invalid_currency');
+  if ([normalized.memo,normalized.preface].some(value=>/\[(?:payment_req|pop|tip|credit_refund|quote):/i.test(value||'')))
+    return bad(res,400,'Payment request contains a reserved artifact marker','validation_failed');
+  const storedKey=chatRequestStoredKey('payment',userId,conversationId,rawKey);
+  const messageClientId=chatRequestMessageClientId('payment',userId,conversationId,rawKey);
+  const afterCommit=[];
+  const outcome=await withTransaction(pool,async client=>{
+    const {rows:[actor]}=await client.query('SELECT id,first_name,last_name FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+    if(!actor)throw denied();
+    const senderName=[actor.first_name,actor.last_name].filter(Boolean).join(' ')||'Provider';
+    // Request before conversation lock follows the existing money path.
+    // Scoped advisory serializes missing keys; old writers must drain.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[storedKey]);
+    const prior=await findChatRequestReplay(client,{
+      kind:'payment',userId,conversationId,guestSessionId:null,amountCents:normalized.amountCents,
+      currency:normalized.currency,quoteKind:normalized.quoteKind,quoteId:normalized.quoteId,rawKey,
+    });
+    if(prior?.legacy)throw conflict();
+    let payReq=prior?(await client.query('SELECT * FROM chat_payment_requests WHERE id=$1 FOR UPDATE',[prior.row.id])).rows[0]:null;
+    if(prior&&!payReq)throw conflict();
+    const conv=await assertConversationParticipant(userId,conversationId,{writable:true,client,lock:true});
+    if(!conv || conv.status!=='active'||conv.archived_at||!conv.customer_id||sameChatId(userId,conv.customer_id))throw denied();
+    // The participant helper admits site contacts; only the actual current
+    // provider may issue a payment request. Ignore supplied payee overrides
+    // exactly as the existing financial contract does.
+    const businessId=conv.business_id??null,helperId=conv.helper_id??null;
+    const parties=[...new Set([conv.customer_id,helperId].filter(Boolean))].sort();
+    const {rows:retained}=await client.query(
+      'SELECT id FROM users WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE ORDER BY id FOR SHARE NOWAIT',[parties]);
+    if(retained.length!==parties.length)throw denied();
+    if(businessId!=null){
+      const {rows:[business]}=await client.query('SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE FOR SHARE NOWAIT',[businessId]);
+      if(!business)throw denied();
+      for(const member of [...new Set([userId,helperId].filter(id=>id!=null&&!sameChatId(id,business.user_id)))].sort()){
+        const {rows:[pin]}=await client.query(
+          `SELECT member_id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+             AND (expires_at IS NULL OR expires_at>clock_timestamp())
+             AND (access_valid_until IS NULL OR access_valid_until>clock_timestamp()) FOR SHARE NOWAIT`,[businessId,member]);
+        if(!pin)throw denied();
+      }
+      if(!await canAccessBusinessThread(userId,businessId,{assignedHelperId:helperId,action:'reply',client,fresh:true}))throw denied();
+    }else if(!sameChatId(userId,helperId))throw denied();
+
+    if(normalized.quoteKind){
+      const kind=normalized.quoteKind;
+      if((kind==='business')!==(businessId!=null)) throw new AppError('Quote does not match this payment context',409,'quote_thread_mismatch');
+      const policy=kind==='business'?await quotePolicy.lockQuotePolicy(client,businessId):null;
+      const {rows:[quote]}=kind==='business'
+        ?await client.query('SELECT * FROM business_quotes WHERE id::text=$1 FOR SHARE NOWAIT',[normalized.quoteId])
+        :await client.query('SELECT * FROM helper_quotes WHERE id::text=$1 FOR SHARE NOWAIT',[normalized.quoteId]);
+      if(!chatQuoteMatchesPayment(quote,{quoteKind:kind,quoteId:normalized.quoteId,conversationId,guestSessionId:null,businessId,helperId})||
+        (quote.client_user_id!=null&&!sameChatId(quote.client_user_id,conv.customer_id)))
+        throw new AppError('Quote does not match this payment context',409,'quote_thread_mismatch');
+      if(quote.currency_code!==normalized.currency)throw new AppError('Quote currency cannot be verified',409,'quote_currency_unverified');
+      const {rows:[clock]}=await client.query('SELECT clock_timestamp() AS now');
+      if(quote.superseded_at||isQuoteExpired(quote,clock.now)||!['sent','accepted','approved'].includes(quote.status))
+        throw new AppError('Quote is no longer payable',409,'quote_locked');
+      const total=Number(quote.total_cents),paid=Number(quote.amount_paid_cents);
+      if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0||paid+normalized.amountCents>total)
+        throw new AppError('Quote payment exceeds verified balance',409,'quote_amount_mismatch');
+      if(policy)await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy});
+    }
+
+    const validRequest=row=>row&&sameChatId(row.requested_by,userId)&&sameChatId(row.conversation_id,conversationId)
+      &&row.guest_session_id==null&&chatPaymentPayeeMatches(row,conv)
+      &&sameChatQuote(row.quote_kind,row.quote_id,normalized.quoteKind,normalized.quoteId)
+      &&row.request_type==='payment'&&row.idempotency_key===storedKey
+      &&Number(row.amount_cents)===normalized.amountCents&&row.currency===normalized.currency
+      &&row.memo===normalized.memo&&row.status==='open'&&row.expires_at!=null
+      &&row.paid_pop_id==null&&row.paid_at==null&&row.credit_txn_id==null
+      &&Number(row.refunded_amount_cents)===0&&row.refund_credit_txn_id==null&&row.refunded_at==null;
+    const replayed=Boolean(payReq);
+    if(!payReq){
+      const {rows:[clock]}=await client.query('SELECT clock_timestamp() AS now');
+      const expires=paymentRequestExpiresAt(clock.now);
+      ({rows:[payReq]}=await client.query(
+        `INSERT INTO chat_payment_requests(conversation_id,guest_session_id,business_id,helper_id,quote_kind,quote_id,amount_cents,currency,memo,
+           requested_by,idempotency_key,status,expires_at,request_type)
+          VALUES($1,NULL,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open',$11,'payment')
+          ON CONFLICT(requested_by,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING *`,
+        [conversationId,businessId,helperId,normalized.quoteKind,normalized.quoteId,normalized.amountCents,normalized.currency,normalized.memo,userId,storedKey,expires]));
+      if(!payReq||payReq.message_id!=null||new Date(payReq.expires_at).getTime()!==expires.getTime())throw conflict();
+    }
+    if(!validRequest(payReq))throw conflict();
+    async function stillOpen(){
+      const {rows:[clock]}=await client.query('SELECT expires_at>clock_timestamp() AS unexpired FROM chat_payment_requests WHERE id=$1',[payReq.id]);
+      if(clock?.unexpired!==true)throw new AppError('Payment request has expired',410,'payment_request_expired');
+    }
+    await stillOpen();
+    const marker=buildPaymentRequestMarker({id:payReq.id,amountCents:payReq.amount_cents,currency:payReq.currency,status:payReq.status,
+      memo:payReq.memo,quoteKind:payReq.quote_kind,quoteId:payReq.quote_id});
+    const content=buildPaymentRequestShareContent({marker,amountCents:payReq.amount_cents,currency:payReq.currency,memo:payReq.memo,preface:normalized.preface});
+    if(replayed){
+      // Never repair an old orphan, adopt an unrelated same-key message or
+      // regenerate the old open marker after settlement/cancellation.
+      if(!payReq.message_id)throw conflict();
+      const {rows:[row]}=await client.query(
+        'SELECT * FROM messages WHERE id::text=$1 AND conversation_id=$2 AND client_message_id=$3 FOR UPDATE',
+        [String(payReq.message_id),conversationId,messageClientId]);
+      if(!row||!sameChatId(row.sender_id,userId)||row.message_type!=='text'||row.deleted_at||row.edited_at||row.content!==content)throw conflict();
+      try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,row);}catch{throw conflict();}
+      return {payReq,message:{id:row.id},marker,replayed:true};
+    }
+    const {recipientIds:permitted}=await resolveConversationRecipients({dbClient:client,conversationId,senderId:userId});
+    const recipientIds=[conv.customer_id,helperId].filter(id=>id!=null&&permitted.includes(id));
+    if(!recipientIds.includes(conv.customer_id))throw denied();
+    const message=await postConversationMessage(client,{conversationId,senderId:userId,content,senderName,businessId,
+      clientMessageId:messageClientId,recipientIds,stageRequestEffects:afterCommit});
+    const {rows:[bound]}=await client.query(
+      'UPDATE chat_payment_requests SET message_id=$1,updated_at=NOW() WHERE id=$2 AND message_id IS NULL RETURNING *',
+      [String(message.id),payReq.id]);
+    if(!validRequest(bound)||!sameChatId(bound.message_id,message.id)||!sameChatId(bound.id,payReq.id)
+      ||new Date(bound.expires_at).getTime()!==new Date(payReq.expires_at).getTime())throw conflict();
+    await stillOpen();
+    return {payReq:bound,message,marker,replayed:false};
+  },'chat_payment_request_stage');
+  for(const effect of afterCommit)await effect();
+  return res.status(outcome.replayed?200:201).json({
+    paymentRequest:toPublicPaymentRequestCard(outcome.payReq),message:outcome.message,marker:outcome.marker,replayed:outcome.replayed,
+  });
+}
+
 /**
  * POST /api/chat/payments/request — provider sends a payment-request card.
  */
@@ -839,6 +989,8 @@ exports.requestPayment = async (req, res, next) => {
 
     const normalized = normalizePaymentRequestPayload(req.body || {});
     if (normalized.error) return bad(res, 400, normalized.error, normalized.code);
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES&&normalized.conversationId)
+      return await stageConversationRequest(req,res,normalized);
 
     let helperId = null;
     // Dec 1 audit batch (A3, MSG-X1): a client-supplied businessId is
@@ -1070,6 +1222,8 @@ exports.requestPayment = async (req, res, next) => {
     });
   } catch (err) {
     if(err instanceof AppError&&err.status<500)return bad(res,err.status,err.message,err.code);
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES&&err.code==='55P03')
+      return bad(res,503,'Payment request temporarily unavailable','payment_request_unavailable');
     next(err);
   }
 };
@@ -1194,6 +1348,8 @@ exports.getCreditPayHint = async (req, res, next) => {
  */
 exports.refundChatCreditPayment = async (req, res, next) => {
   try {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES)
+      return bad(res,503,'Credit settlement messaging is unavailable','payment_message_stage_unavailable');
     const userId = req.user?.id;
     if (!userId) return bad(res, 401, 'Authentication required', 'auth_required');
 

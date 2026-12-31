@@ -7,11 +7,15 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const tokenRevocationService = require('../services/tokenRevocationService');
 const { requireAdmin } = require('../middleware/adminAuth');
+const { userContactColumns } = require('../security/contactFields');
+const ADMIN_ID='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const OTHER_ID='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const canonicalAdmin=()=>userContactColumns(ADMIN_ID,{email:'admin@example.com',phone:null});
 
 function buildApp() {
   const app = express();
   app.get('/admin-only', requireAdmin, (req, res) => {
-    res.json({ adminId: req.user.id });
+    res.json({ adminId: req.user.id, email: req.user.email });
   });
   return app;
 }
@@ -33,7 +37,7 @@ describe('admin auth middleware security boundaries', () => {
   });
 
   test('rejects refresh tokens before admin lookup', async () => {
-    const refreshToken = signToken({ id: 1, type: 'refresh' });
+    const refreshToken = signToken({ id: ADMIN_ID, type: 'refresh' });
 
     const res = await request(buildApp())
       .get('/admin-only')
@@ -45,7 +49,7 @@ describe('admin auth middleware security boundaries', () => {
   });
 
   test('rejects revoked admin access tokens', async () => {
-    const token = signToken({ id: 1, email: 'admin@example.com', role: 'admin' });
+    const token = signToken({ id: ADMIN_ID, email: 'admin@example.com', role: 'admin' });
     tokenRevocationService.isRevoked.mockResolvedValueOnce(true);
 
     const res = await request(buildApp())
@@ -58,13 +62,14 @@ describe('admin auth middleware security boundaries', () => {
   });
 
   test('requires enabled 2FA for admin accounts', async () => {
-    const token = signToken({ id: 1, email: 'admin@example.com', role: 'admin' });
+    const token = signToken({ id: ADMIN_ID, email: 'admin@example.com', role: 'admin' });
     mockQuery.mockResolvedValueOnce({
       rows: [{
-        id: 1,
+        id: ADMIN_ID,
         role: 'admin',
         is_active: true,
-        email: 'admin@example.com',
+        ...canonicalAdmin(),
+        email: 'retained-legacy@example.invalid',
         totp_enabled: false,
       }],
     });
@@ -82,10 +87,11 @@ describe('admin auth cookie fallback (web admin SPA sessions)', () => {
   function mockAdminUser(overrides = {}) {
     mockQuery.mockResolvedValueOnce({
       rows: [{
-        id: 1,
+        id: ADMIN_ID,
         role: 'admin',
         is_active: true,
-        email: 'admin@example.com',
+        ...canonicalAdmin(),
+        email: 'retained-legacy@example.invalid',
         totp_enabled: true,
         ...overrides,
       }],
@@ -93,7 +99,7 @@ describe('admin auth cookie fallback (web admin SPA sessions)', () => {
   }
 
   test('accepts the oxsteed_access cookie when no Bearer header is present', async () => {
-    const token = signToken({ id: 1, email: 'admin@example.com', role: 'admin' });
+    const token = signToken({ id: ADMIN_ID, email: 'admin@example.com', role: 'admin' });
     mockAdminUser();
 
     const res = await request(buildApp())
@@ -101,12 +107,13 @@ describe('admin auth cookie fallback (web admin SPA sessions)', () => {
       .set('Cookie', `oxsteed_access=${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.adminId).toBe(1);
+    expect(res.body.adminId).toBe(ADMIN_ID);
+    expect(res.body.email).toBe('admin@example.com');
   });
 
   test('prefers the Bearer header over the cookie', async () => {
-    const cookieToken = signToken({ id: 99, email: 'other@example.com', role: 'admin' });
-    const bearerToken = signToken({ id: 1, email: 'admin@example.com', role: 'admin' });
+    const cookieToken = signToken({ id: OTHER_ID, email: 'other@example.com', role: 'admin' });
+    const bearerToken = signToken({ id: ADMIN_ID, email: 'admin@example.com', role: 'admin' });
     mockAdminUser();
 
     const res = await request(buildApp())
@@ -115,7 +122,8 @@ describe('admin auth cookie fallback (web admin SPA sessions)', () => {
       .set('Cookie', `oxsteed_access=${cookieToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.adminId).toBe(1);
+    expect(res.body.adminId).toBe(ADMIN_ID);
+    expect(res.body.email).toBe('admin@example.com');
   });
 
   test('still 401s with neither header nor cookie', async () => {

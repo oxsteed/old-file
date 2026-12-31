@@ -9,6 +9,7 @@ const socketService = require('../services/socketService');
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile } = require('../utils/storage');
 const {
   assertConversationParticipant,
+  conversationParticipantSql,
   assertGuestInquiryAccess,
   assertBusinessAccess,
   resolveGuestFromRequest,
@@ -27,7 +28,7 @@ const {
   scheduleBlockedByAgreements,
 } = require('../services/chatAgreements');
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
-const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+const { enqueueConversationMessageNotifications, resolveConversationRecipients } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 
@@ -77,13 +78,15 @@ function getClientRequestId(req) {
     : false;
 }
 
+function insertAgreementArtifact(client,conversationId,senderId,content,clientMessageId){
+  return primaryMessageEncryption.insertMessage(client,'artifact',true,[conversationId,senderId,content,clientMessageId||null]);
+}
+
 async function postConversationMessage({ conversationId, senderId, content, senderName, businessId = null, clientMessageId, recipientIds = null }) {
   const { messageRow, replayed } = await withTransaction(pool, async (client) => {
     let messageRow;
     let replayed = false;
-    const { rows } = await primaryMessageEncryption.insertMessage(client, 'artifact', true,
-    [conversationId, senderId, content, clientMessageId || null],
-    );
+    const { rows } = await insertAgreementArtifact(client,conversationId,senderId,content,clientMessageId);
     messageRow = rows[0];
     replayed = !messageRow && Boolean(clientMessageId);
     if (!messageRow && clientMessageId) {
@@ -312,6 +315,87 @@ async function postAgreementMessage(ctx, content, senderName, userId, clientMess
   return null;
 }
 
+// Stage-only text agreement share. Attachment uploads and existing object
+// references require their own commit-ACK/object ownership proof before this
+// writer cohort can be activated. Never delete an object on an uncertain DB
+// result. Legacy/guest/standalone pathways are unchanged.
+async function shareTextAgreementToConversation(req, res, {conversationId, requestedBusinessId, clientRequestId, normalized}) {
+  const userId = req.user.id;
+  const conflict = () => Object.assign(new Error('Agreement request conflicts with an existing record'), {status:409,statusCode:409,code:'agreement_request_conflict'});
+  const forbidden = () => Object.assign(new Error('Agreement access denied'), {status:403,statusCode:403,code:'forbidden'});
+  const senderName = [req.user.first_name,req.user.last_name].filter(Boolean).join(' ') || 'Provider';
+  const result = await withTransaction(pool, async client => {
+    const {rows:[actor]} = await client.query(
+      'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+    if (!actor) throw forbidden();
+    const {rows:[conv]} = await client.query(
+      `SELECT c.id,c.customer_id,c.helper_id,c.business_id,c.status,c.archived_at FROM conversations c
+        WHERE c.id=$1 AND ${conversationParticipantSql('$2',{action:'reply'})} FOR UPDATE OF c`,[conversationId,userId]);
+    if (!conv || String(conv.customer_id)===String(userId) ||
+      (!conv.business_id && String(conv.helper_id)!==String(userId)) ||
+      (requestedBusinessId!=null && String(requestedBusinessId)!==String(conv.business_id))) throw forbidden();
+    if (conv.archived_at || ['archived','blocked'].includes(conv.status)) throw conflict();
+    const {rows:[customer]} = await client.query(
+      'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[conv.customer_id]);
+    if (!customer) throw forbidden();
+    const readPrior = async () => (await client.query(
+      'SELECT * FROM chat_agreements WHERE shared_by=$1 AND client_request_id=$2 FOR UPDATE',[userId,clientRequestId])).rows[0];
+    let agreement = await readPrior();
+    let replayed = Boolean(agreement);
+    if (!agreement) {
+      const {stored} = issueBearerToken();
+      const {rows} = await client.query(
+        `INSERT INTO chat_agreements(conversation_id,business_id,helper_id,title,body_text,version,token,status,required_before_schedule,shared_by,client_request_id)
+          VALUES($1,$2,$3,$4,$5,1,$6,'shared',$7,$8,$9)
+          ON CONFLICT(shared_by,client_request_id) WHERE client_request_id IS NOT NULL DO NOTHING RETURNING *`,
+        [conversationId,conv.business_id,conv.helper_id||userId,normalized.title,normalized.bodyText,stored,normalized.requiredBeforeSchedule,userId,clientRequestId]);
+      agreement = rows[0];
+      if (!agreement) {agreement = await readPrior();replayed = true;}
+    }
+    if (!agreement || String(agreement.conversation_id)!==String(conversationId) ||
+      String(agreement.business_id)!==String(conv.business_id) ||
+      String(agreement.helper_id)!==String(conv.helper_id||userId) ||
+      agreement.guest_session_id!=null || agreement.attachment_key!=null ||
+      agreement.version!==1 || agreement.status!=='shared' || agreement.superseded_at!=null ||
+      agreement.title!==normalized.title || agreement.body_text!==normalized.bodyText ||
+      agreement.required_before_schedule!==normalized.requiredBeforeSchedule) throw conflict();
+    const marker = buildAgreementMarker({id:agreement.id,status:agreement.status,version:agreement.version,title:agreement.title});
+    const content = buildAgreementShareContent({marker,title:agreement.title,preface:req.body.preface});
+    if (replayed) {
+      const {rows:[prior]} = await client.query(
+        'SELECT * FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE',
+        [conversationId,clientRequestId]);
+      if (!prior || String(prior.id)!==String(agreement.message_id) ||
+        String(prior.sender_id)!==String(userId) || prior.message_type!=='text' ||
+        prior.content!==content || prior.deleted_at!=null || prior.reply_to_message_id!=null ||
+        (prior.attachments!=null && (!Array.isArray(prior.attachments)||prior.attachments.length))) throw conflict();
+      try {await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,prior);}
+      catch {throw conflict();}
+      return {agreement,marker,message:{...prior,sender_name:senderName},replayed};
+    }
+    const {rows:[message]} = await insertAgreementArtifact(client,conversationId,userId,content,clientRequestId);
+    if (!message) throw conflict();
+    const {rows:[bound]} = await client.query(
+      'UPDATE chat_agreements SET message_id=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[String(message.id),agreement.id]);
+    if (!bound || String(bound.message_id)!==String(message.id)) throw conflict();
+    await client.query('UPDATE conversations SET last_message_at=NOW(),updated_at=NOW() WHERE id=$1',[conversationId]);
+    // Preserve the agreement's explicit customer/helper recipient set,
+    // intersected with the existing live business-message ACL. Do not widen
+    // a private agreement notice to every business member.
+    const {recipientIds: permitted} = await resolveConversationRecipients({dbClient:client,conversationId,senderId:userId});
+    const recipientIds = [conv.customer_id,conv.helper_id].filter(id=>permitted.includes(id));
+    await enqueueConversationMessageNotifications({dbClient:client,conversationId,messageId:message.id,senderId:userId,senderName,body:content,actionUrl:`/messages/${conversationId}`,recipientIds});
+    return {agreement:bound,marker,message:{...message,sender_name:senderName},replayed};
+  },'chat_agreement_stage_share');
+  if (!result.replayed) {
+    socketService.broadcastToConversation(conversationId,'message:new',{conversationId,message:result.message});
+    socketService.broadcastToConversation(conversationId,'profile_chat:new_message',{conversationId,message:result.message,senderName});
+    try {await mirrorLegacyMessage?.({legacyConversationId:conversationId,businessId:result.agreement.business_id,message:result.message,senderName});}
+    catch(err){logger.warn('[chatAgreements] business mirror failed',{error:err.message});}
+  }
+  return res.status(result.replayed?200:201).json({agreement:toPublicAgreementCard(result.agreement),message:result.message,marker:result.marker,idempotent:result.replayed});
+}
+
 exports.shareAgreement = async (req, res, next) => {
   let uploadedKey = null;
   try {
@@ -340,6 +424,13 @@ exports.shareAgreement = async (req, res, next) => {
       attachment_key: req.body.attachment_key || req.body.attachmentKey,
     });
     if (normalized.error) return bad(res, 400, normalized.error, 'validation_failed');
+
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES && conversationId) {
+      if (!clientRequestId || guestSessionId) return bad(res,400,'A conversation agreement requires an exact request ID','validation_failed');
+      if (req.file || ['attachment_key','attachmentKey','attachment_name','attachmentName','attachment_mime','attachmentMime','attachment_size','attachmentSize'].some(key=>req.body[key]!=null))
+        return bad(res,503,'Agreement attachment staging is not ready','agreement_attachment_stage_unavailable');
+      return await shareTextAgreementToConversation(req,res,{conversationId,requestedBusinessId:businessId,clientRequestId,normalized});
+    }
 
     let agreement = null;
     let replayed = false;

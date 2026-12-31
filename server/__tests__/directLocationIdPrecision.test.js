@@ -1,6 +1,16 @@
 'use strict';
 const {Pool}=require('pg');
 const {mockQuery,resetMocks}=require('./setup');
+// Historical SQL-only fixture; strict actual PG16 ID precision and rollback
+// are independently required by directSavedAddressEncryption.test.js.
+jest.mock('../security/directSavedAddressActivation',()=>({dualWrite:false,strictRead:false,ownerMaintenance:false}));
+jest.mock('../utils/storage',()=>({}));
+jest.mock('../services/notificationService',()=>({}));
+jest.mock('../services/directCatalogAI',()=>({}));
+jest.mock('../services/geoRouteProviderService',()=>({}));
+jest.mock('../services/directSlotEngine',()=>({}));
+jest.mock('../services/directServiceAreas',()=>({}));
+jest.mock('../services/directCatalogService',()=>({}));
 const direct=require('../controllers/directController');
 const owner='00000000-0000-4000-8000-000000000111';
 const exact='9007199254740993';

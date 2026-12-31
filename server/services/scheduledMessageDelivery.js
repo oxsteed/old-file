@@ -35,7 +35,13 @@ async function markFailed(client, id, reason) {
   );
 }
 
+function scheduledRecipients(conv,senderId) {
+  return new Set([conv.customer_id,conv.helper_id]
+    .filter(recipient=>recipient&&String(recipient)!==String(senderId)));
+}
+
 async function deliverOne(client, row) {
+  const stagePrimary=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
   const convResult = await client.query(
     `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at,
             b.business_name
@@ -97,11 +103,12 @@ async function deliverOne(client, row) {
   );
 
   let message = inserted.rows[0] || null;
+  const replayed=!message;
   if (!message) {
     // A previous pass inserted the message but crashed before marking the
     // row sent: adopt the existing row instead of sending a duplicate.
     const replay = await client.query(
-      `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
+      `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2${stagePrimary?' FOR UPDATE':''}`,
       [row.conversation_id, row.client_message_id],
     );
     message = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], row.conversation_id) : null;
@@ -116,6 +123,7 @@ async function deliverOne(client, row) {
       || !isDeepStrictEqual(message.metadata || {}, metadata)) {
       throw Object.assign(new Error('Scheduled message replay conflict'), { code: 'scheduled_message_replay_conflict' });
     }
+    if(stagePrimary) await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,message);
   }
 
   await client.query(
@@ -132,8 +140,17 @@ async function deliverOne(client, row) {
   const senderName = (conv.business_id && conv.business_name)
     ? conv.business_name
     : `${row.sender_first_name || ''} ${row.sender_last_name || ''}`.trim();
+  if(stagePrimary&&!replayed){
+    // Existing intent API is database-only. Persist exact selected and
+    // authorized recipient intent inside the same claimed-row savepoint.
+    // Any SQL/crypto failure rolls the body, envelope and sent status back.
+    await enqueueMessageNotifications({dbClient:client,messageId:message.id,
+      conversationId:row.conversation_id,recipientIds:scheduledRecipients(conv,row.sender_id),
+      senderId:row.sender_id,senderName,body:message.content,actionUrl:'/messages/'+row.conversation_id});
+  }
   return {
     failed: false,
+    stagePrimary,replayed,
     message: { ...message, sender_name: senderName },
     conv,
     senderName,
@@ -194,7 +211,11 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
 
   // Broadcasts and notifications happen after commit, mirroring sendMessage.
   for (const item of delivered.delivered) {
-    const { message, conv, senderName } = item;
+    const { message, conv, senderName, stagePrimary, replayed } = item;
+    // An existing message may previously have been published; absence of
+    // an old intent is not proof it was never sent. Never recreate intent
+    // or fanout on a staged replay. Legacy OFF behavior is unchanged.
+    if(stagePrimary&&replayed)continue;
     const fullMessage = { ...message, sender_name: senderName };
     try {
       // Subject erasure/inactivation may have completed after the DB
@@ -207,20 +228,14 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
         conversationId: message.conversation_id,
         message: fullMessage,
       });
-      const recipients = new Set();
-      if (conv.customer_id && String(conv.customer_id) !== String(message.sender_id)) {
-        recipients.add(conv.customer_id);
-      }
-      if (conv.helper_id && String(conv.helper_id) !== String(message.sender_id)) {
-        recipients.add(conv.helper_id);
-      }
+      const recipients = scheduledRecipients(conv,message.sender_id);
       for (const recipientId of recipients) {
         socketService.broadcastToUser(recipientId, 'message:new', {
           conversationId: message.conversation_id,
           message: fullMessage,
         });
       }
-      await enqueueMessageNotifications({
+      if(!stagePrimary) await enqueueMessageNotifications({
         dbClient: db,
         messageId: message.id,
         conversationId: message.conversation_id,

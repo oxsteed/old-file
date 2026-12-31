@@ -86,6 +86,8 @@ ddescribe('control-state slice 5 dashboard has_active_grant (real database)', ()
     service = require('../services/access/featureAccessService');
   });
 
+  afterAll(async () => { if (pool) await pool.end(); });
+
   beforeEach(() => { jest.clearAllMocks(); registry._resetForTests(); });
 
   test('listRequests marks a granted requester and clears the flag on revoke', async () => {

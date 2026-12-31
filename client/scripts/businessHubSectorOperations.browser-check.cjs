@@ -51,7 +51,7 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
   for(const [lang,width] of [['en',1150],['ar',320]]){
    const page=await browser.newPage({viewport:{width,height:900}}),errors=[],writes=[],calls=[];
    page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
-   const mode=Object.fromEntries(Object.keys(sectors).map(s=>[s,'error']));let propertyFail=true,delay=false,deleteFail=false,packageDeleted=false,createdUnit=null;
+   const mode=Object.fromEntries(Object.keys(sectors).map(s=>[s,'error'])),mutationState=new Map();let propertyFail=true,delay=false,deleteFail=false,packageDeleted=false,createdUnit=null;
    await page.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),p=url.pathname,m=request.method();
     if(url.origin!==origin)return route.abort();if(!p.startsWith('/api/'))return route.continue();calls.push({p,m});
@@ -63,6 +63,9 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
       const body=request.postDataJSON();writes.push({p,m,body});
       if(m==='DELETE'){if(deleteFail)return json({error:'Synthetic delete failure'},503);if(sector==='beauty'&&suffix==='packages/8')packageDeleted=true;return json({});}
       if(sector==='property'&&suffix==='units'&&m==='POST')createdUnit={id:23,...body};
+      if(m==='PUT'&&desc.mutation&&suffix===desc.mutation+'/1'){
+        mutationState.set(sector+':'+biz,{status:body.status,workflow_stage:body.workflow_stage});
+      }
       return json({request:{id:1},unit:{id:23},settings:{}});
     }
     if(delay&&biz==='4')await new Promise(r=>setTimeout(r,450));
@@ -70,7 +73,7 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
     const data={metrics:{open_requests:2,open_intakes:2,total_units:2},settings:null,...Object.fromEntries(desc.rows.map(k=>[k,[]]))};
     if(mode[sector]==='malformed'){data.settings={trust_artifacts:'invalid'};return json(data);}
     if(mode[sector]==='normal'){
-      data[desc.main]=[{id:1,title:`Fixture ${sector} ${biz}`,[desc.field]:`Fixture ${sector} ${biz}`,focus_area:`Fixture ${sector} ${biz}`,intake_focus:`Fixture ${sector} ${biz}`,status:'new',template_slug:sector,workflow_stage:'intake',urgency:'normal'}];
+      data[desc.main]=[{id:1,title:`Fixture ${sector} ${biz}`,[desc.field]:`Fixture ${sector} ${biz}`,focus_area:`Fixture ${sector} ${biz}`,intake_focus:`Fixture ${sector} ${biz}`,status:'new',template_slug:sector,workflow_stage:'intake',urgency:'normal',...mutationState.get(sector+':'+biz)}];
       if(sector==='beauty'){data.packages=packageDeleted?[]:[{id:8,package_name:'Fixture package',package_type:'membership',active:true,price_cents:1200}];data.trustRecords=[{id:18,title:'Fixture trust evidence',record_type:'License',status:'active'}];}
       if(sector==='property'&&createdUnit)data.units=[createdUnit];
     }return json(data);
@@ -92,10 +95,27 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
      assert.ok(bounds.controls.every(c=>c.h>=44&&c.w>=44),`touch target: ${sector} ${lang} ${JSON.stringify(bounds.controls.filter(c=>c.h<44||c.w<44))}`);
      if(process.env.OXSTEED_SECTOR_SCREENSHOTS){fs.mkdirSync(process.env.OXSTEED_SECTOR_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.OXSTEED_SECTOR_SCREENSHOTS,`sector-${sector}-${lang}-${width}.png`),fullPage:true});}
      if(desc.mutation){
-       await panel.locator('.bh-sector-row .bh-sector-actions button').first().click();
-       await panel.getByText(`Fixture ${sector} 4`,{exact:true}).first().waitFor();
-       const w=writes.at(-1);assert.match(w.p,new RegExp('/'+sector+'-operations/business/4/'+desc.mutation+'/1$'));
+       const writeAt=writes.length;
+       // The old row title is visible before the async mutation even starts.
+       // Capture the actual response, including a wrong endpoint if clicked,
+       // then require the persisted new stage after the real scoped reload.
+       const [mutationResponse]=await Promise.all([
+        page.waitForResponse(r=>new URL(r.url()).origin===origin&&new URL(r.url()).pathname.startsWith('/api/')&&r.request().method()!=='GET'),
+        panel.locator('.bh-sector-row .bh-sector-actions button').first().click(),
+       ]);
+       assert.equal(mutationResponse.ok(),true);
+       const newWrites=writes.slice(writeAt);
+       assert.equal(newWrites.length,1);
+       const [w]=newWrites;
+       assert.equal(w.p,'/api/'+sector+'-operations/business/4/'+desc.mutation+'/1');
+       assert.equal(w.m,'PUT');
+       assert.equal(new URL(mutationResponse.url()).pathname,w.p);
+       assert.equal(mutationResponse.request().method(),w.m);
        assert.deepEqual(w.body,{status:desc.status[0],workflow_stage:desc.status[1]});
+       assert.deepEqual(mutationResponse.request().postDataJSON(),w.body);
+       const changedRow=panel.locator('.bh-sector-row').filter({has:page.getByText(`Fixture ${sector} 4`,{exact:true})});
+       await changedRow.locator('.ox-status-pill').filter({hasText:new RegExp('^'+desc.status[1]+'$')}).waitFor();
+       assert.equal(writes.length,writeAt+1);
        if(sector==='beauty'){
         deleteFail=true;const packageRow=panel.locator('.bh-sector-row').filter({hasText:'Fixture package'});await packageRow.locator('button').last().click();
         await packageRow.getByRole('alert').getByText(require('../src/locales/'+lang+'.json').common.failedToDelete,{exact:true}).waitFor();

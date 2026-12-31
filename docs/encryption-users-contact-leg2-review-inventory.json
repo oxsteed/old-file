@@ -44,6 +44,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/adminDiditStalledController.js": {
+    "status": "staged",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "controllers/adminFeaturedPlacementController.js": {
     "status": "staged",
     "contactHint": true,
@@ -274,6 +279,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/chatAgreementsController.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "controllers/chatBookingRequestsController.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -282,6 +292,16 @@
   "controllers/chatController.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/chatOxsteedCreditPaymentController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/chatProofOfPaymentController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "controllers/chatQuotesController.js": {
@@ -1479,6 +1499,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/customer360ProfileJsonbInPlace.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/customerPolicyIpProof.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1504,6 +1529,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/guestIntakeJsonbEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/guestMessageQueueEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1520,6 +1550,11 @@
     "wildcardHint": false
   },
   "security/logisticsRecordAddressEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/mediaVerificationDetails.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
@@ -1545,6 +1580,11 @@
     "wildcardHint": true
   },
   "security/primaryMessageContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/primaryMessageMissingOnlyMaintenance.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
@@ -1780,6 +1820,11 @@
     "wildcardHint": true
   },
   "services/adminGrantFanout.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/adminMessageStageAuthority.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
@@ -3043,6 +3088,16 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "staging/work-agreement-document/bytes.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/work-agreement-document/reservation.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "utils/disputeView.js": {
     "status": "staged",

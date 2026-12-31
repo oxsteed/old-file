@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Group 16 Slice 5 (G16-A8, item 815): stranded assessment on
 // reassignment.
@@ -78,9 +79,9 @@ dbDescribe('stranded assessment on reassignment', () => {
     const id = crypto.randomUUID();
     const email = `learn-g16s5-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email)],
     );
     return { id, email };
   }
@@ -126,8 +127,9 @@ dbDescribe('stranded assessment on reassignment', () => {
           languages: ['en'],
         });
       expect(profile.status).toBe(200);
-      await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentor.id}/review`), adminUser)
+      const review = await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentor.id}/review`), adminUser)
         .send({ decision: 'approve' });
+      expect(review.status).toBe(200);
     }
     // Consent + match with the first mentor, then a rubric and an
     // in-flight assessment request against that match.

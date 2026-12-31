@@ -8,6 +8,11 @@ const stripeSql=stripeSource.match(/`(UPDATE identity_verifications\s+SET status
 const diditSql=diditSource.match(/`(UPDATE identity_verifications\s+SET status = 'verified',\s+verified_name = \$1,[\s\S]*?RETURNING user_id)`/)[1];
 const ownerSummary=fs.readFileSync(path.join(__dirname,'../services/access/identitySummary.js'),'utf8');
 const sanctions=fs.readFileSync(path.join(__dirname,'../services/sanctionsScreeningService.js'),'utf8');
+const routes=fs.readFileSync(path.join(__dirname,'../routes/verification.js'),'utf8');
+const adminRoutes=fs.readFileSync(path.join(__dirname,'../routes/adminAccessControl.js'),'utf8');
+const adminController=fs.readFileSync(path.join(__dirname,'../controllers/accessControlController.js'),'utf8');
+const actualOwnerSql=stripeSource.match(/`(SELECT status, verified_name, last_error, created_at FROM identity_verifications[\s\S]*?LIMIT 1)`/)[1];
+const migration=name=>fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8');
 const A='00000000-0000-4000-8000-000000000901',B='00000000-0000-4000-8000-000000000902';
 test('source OFF, no provider/receipt or identity policy change; actual verified updates and readers preserved',()=>{
  const m=require('../security/identityVerifiedNamePrivate');a(Object.values(m.ACTIVATION).every(v=>v===false));
@@ -15,6 +20,11 @@ test('source OFF, no provider/receipt or identity policy change; actual verified
  a(!stripeSource.includes('identityVerifiedNamePrivate'));a(!diditSource.includes('identityVerifiedNamePrivate'));
  a.match(stripeSql,/last_event_created_at <= \$3::timestamptz/);a.match(diditSql,/WHERE didit_session_id = \$3/);
  a.match(ownerSummary,/normalizeName\(verification.verified_name\) === accountName/);
+ a.match(routes,/router.get\('\/identity\/status', authenticate, ctrl.getIdentityStatus\)/);
+ a.match(adminRoutes,/router.use\(authenticate, requireAdmin\)/);
+ a.match(adminRoutes,/const manage = requirePermission\('manage_settings'\)/);
+ a.match(adminRoutes,/router.get\('\/identity\/:userId', manage, ctrl.getIdentitySummary\)/);
+ a.match(adminController,/res.set\('Cache-Control', 'no-store'\)/);
  a.match(sanctions,/SELECT verified_name FROM identity_verifications\s+WHERE user_id = u.id AND status = 'verified'/);
 });
 test('native exact provider update SQL and source-shadow proof, duplicate/owner/provider/snapshot denial, old writer invalidation', {skip:!bin,timeout:120000},async()=>{
@@ -31,13 +41,20 @@ test('native exact provider update SQL and source-shadow proof, duplicate/owner/
  const run=(program,args)=>cp.execFileSync(path.join(bin,program),args,{env:clean,encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']});
  let started=false,pool;
  try{
-  run('initdb',['-D',data,'-U','fixture_admin','-A','trust','--no-locale']);
+  run('initdb',['-D',data,'-U','fixture_admin','-A','trust','--no-locale','--encoding=UTF8']);
   run('pg_ctl',['-D',data,'-l',path.join(root,'log'),'-o',`-h '' -k ${socket} -p ${port} -c shared_buffers=16MB -c max_connections=10`,'-w','start']);started=true;
   pool=new Pool({host:socket,port,user:'fixture_admin',database:'postgres',max:3});
-  await pool.query(`CREATE TABLE users(id uuid PRIMARY KEY);
-   CREATE TABLE identity_verifications(id serial PRIMARY KEY,user_id uuid REFERENCES users(id) ON DELETE CASCADE,stripe_verification_session_id varchar(255) UNIQUE,didit_session_id varchar(255),provider text NOT NULL DEFAULT 'stripe',provider_session_id text,person_public_id text,provider_identity_hash text,status varchar(30),document_type varchar(50),verified_name varchar(255),last_event_created_at timestamptz,updated_at timestamptz,created_at timestamptz DEFAULT NOW());`);
+  const {rows:[cluster]}=await pool.query("SELECT current_setting('server_version_num')::int version,current_setting('data_directory') directory,inet_server_addr() address");
+  a(cluster.version>=160000&&cluster.version<170000);a.equal(fs.realpathSync(cluster.directory),fs.realpathSync(data));a.equal(cluster.address,null);
+  await pool.query(`CREATE TABLE users(id uuid PRIMARY KEY,first_name TEXT,last_name TEXT);
+   CREATE TABLE entity_ids(public_id TEXT PRIMARY KEY,entity_type TEXT,entity_key TEXT);`);
+  await pool.query(migration('011_phase3_create_background_checks.sql'));
+  await pool.query(migration('035_fix_didit.sql'));
+  const entityMigration=migration('671_identity_verification_entities.sql');
+  await pool.query(entityMigration.slice(0,entityMigration.indexOf('-- ── 2. duplicate_of')));
+  await pool.query(migration('797_webhook_event_watermarks.sql'));
   await pool.query('INSERT INTO users VALUES($1),($2)',[A,B]);
-  await pool.query(fs.readFileSync(path.join(__dirname,'../migrations/20261231004510_identity_verified_name_private.sql'),'utf8'));
+  await pool.query(migration('20261231004510_identity_verified_name_private.sql'));
   await pool.query(`INSERT INTO identity_verifications(id,user_id,stripe_verification_session_id,didit_session_id,provider,provider_session_id,status)
    VALUES(1,$1,'vs_fixture_1',NULL,'stripe',NULL,'requires_input'),
    (2,$2,NULL,'didit-fixture-2','didit','didit-fixture-2','processing'),
@@ -58,7 +75,75 @@ test('native exact provider update SQL and source-shadow proof, duplicate/owner/
   });
   await apply(stripeSql,['Fixture Élodie  Name','vs_fixture_1','2026-01-01T12:00:00Z'],1,A);
   await apply(diditSql,['Fixture Other Name','passport','didit-fixture-2'],2,B);
+  await pool.query("UPDATE identity_verifications SET created_at='2026-02-01' WHERE id IN(1,2)");
+  await pool.query("UPDATE identity_verifications SET created_at='2026-01-01' WHERE id NOT IN(1,2)");
   const x=await read(pool,1),y=await read(pool,2);
+  await pool.query("CREATE ROLE fixture_reader LOGIN NOSUPERUSER;CREATE ROLE fixture_filtered LOGIN NOSUPERUSER;GRANT SELECT ON identity_verifications,identity_verified_name_private TO fixture_reader,fixture_filtered");
+  const readers=new Pool({host:socket,port,user:'fixture_reader',database:'postgres',max:1});
+  const filtered=new Pool({host:socket,port,user:'fixture_filtered',database:'postgres',max:1});
+  try{
+    const client=await readers.connect();
+    try{
+      a.deepEqual((await client.query('SELECT current_user name,rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0],{name:'fixture_reader',rolsuper:false});
+      a.deepEqual(await s.ownerLatestProof(client,A,A,keys),(await pool.query(actualOwnerSql,[A])).rows[0]);
+      a.deepEqual(await s.ownerLatestProof(client,B,B,keys),(await pool.query(actualOwnerSql,[B])).rows[0]);
+      await a.rejects(s.ownerLatestProof(client,A,B,keys),/unavailable/);
+      await pool.query('UPDATE identity_verified_name_private SET verified_name_encrypted=$2 WHERE verification_id=$1',[1,y.verified_name_encrypted]);
+      await a.rejects(s.ownerLatestProof(client,A,A,keys),/unavailable/);
+      a.equal((await s.coverageProof(client,keys)).invalid,1);
+      await pool.query('UPDATE identity_verified_name_private SET verified_name_encrypted=$2 WHERE verification_id=$1',[1,x.verified_name_encrypted]);
+      await pool.query("UPDATE identity_verifications SET provider_identity_hash=repeat('x',4096) WHERE id=1");
+      await a.rejects(s.ownerLatestProof(client,A,A,keys),/unavailable/);
+      a.equal((await s.coverageProof(client,keys)).invalid,1);
+      await pool.query('UPDATE identity_verifications SET provider_identity_hash=NULL WHERE id=1');
+      await tx(async c=>s.stageExact(c,await read(c,1),keys));
+      // A fresh valid envelope is nondeterministic; preserve the original
+      // equivalent ciphertext for the later older-event/trigger assertions.
+      await pool.query('UPDATE identity_verified_name_private SET verified_name_encrypted=$2 WHERE verification_id=$1',[1,x.verified_name_encrypted]);
+      const absent='00000000-0000-4000-8000-000000000903';
+      a.equal(await s.ownerLatestProof(client,absent,absent,keys),null);
+      a.deepEqual(await s.coverageProof(client,keys,{batchSize:1,maxRows:8}),{checked:8,current:2,retired:0,missing:0,invalid:0,absent:6,complete:true,ready:true,orphan:0});
+      a.equal((await s.coverageProof(client,keys,{maxRows:3})).complete,false);
+      await client.query('CREATE TEMP TABLE identity_verifications(id integer)');
+      a.equal((await s.coverageProof(client,keys)).checked,8);
+      // Same legacy latest-row order: do not fall back to an older verified
+      // row when the latest row is nonverified with retained private name.
+      await pool.query("INSERT INTO identity_verifications(id,user_id,status,verified_name,created_at) VALUES(9,$1,'processing','Retained fixture','2026-03-01')",[A]);
+      await a.rejects(s.ownerLatestProof(client,A,A,keys),/unavailable/);
+      a.equal((await s.coverageProof(client,keys)).invalid,1);
+      await pool.query("UPDATE identity_verifications SET verified_name=NULL WHERE id=9");
+      a.deepEqual(await s.ownerLatestProof(client,A,A,keys),(await pool.query(actualOwnerSql,[A])).rows[0]);
+      await pool.query("UPDATE identity_verifications SET status='verified' WHERE id=9");
+      await a.rejects(s.ownerLatestProof(client,A,A,keys),/unavailable/);
+      await pool.query('DELETE FROM identity_verifications WHERE id=9');
+      await pool.query("INSERT INTO identity_verifications(id,user_id,didit_session_id,provider,status,created_at) VALUES(9,$1,'didit-fixture-2','didit','processing','2026-01-01')",[A]);
+      await a.rejects(s.ownerLatestProof(client,B,B,keys),/unavailable/);
+      a.equal((await s.coverageProof(client,keys)).invalid,1);
+      await pool.query('DELETE FROM identity_verifications WHERE id=9');
+      // Current-generation proof; retained authenticated old identity key
+      // is not a fallback for the strict owner read.
+      const newer={...env,OXSTEED_DEK_KEYRING:JSON.stringify([...JSON.parse(env.OXSTEED_DEK_KEYRING).map(k=>({...k,status:'retired'})),...generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'idfixture2'})])};
+      const newKeys=s.prepare(newer);await a.rejects(s.ownerLatestProof(client,A,A,newKeys),/unavailable/);
+      a.equal((await s.coverageProof(client,newKeys)).retired,2);
+      await pool.query('ALTER TABLE identity_verifications ENABLE ROW LEVEL SECURITY;CREATE POLICY identity_filtered ON identity_verifications FOR SELECT TO fixture_filtered USING(FALSE)');
+      const fc=await filtered.connect();try{await a.rejects(s.coverageProof(fc,keys),/unavailable/);}finally{fc.release();}
+      await pool.query('ALTER TABLE identity_verifications DISABLE ROW LEVEL SECURITY');
+      await pool.query('ALTER TABLE identity_verifications DISABLE TRIGGER trg_identity_verified_name_private_invalidate');
+      await a.rejects(s.coverageProof(client,keys),/unavailable/);
+      await pool.query('ALTER TABLE identity_verifications ENABLE TRIGGER trg_identity_verified_name_private_invalidate');
+      await pool.query('ALTER TABLE identity_verified_name_private ALTER COLUMN verified_name_encrypted DROP NOT NULL');
+      await a.rejects(s.coverageProof(client,keys),/unavailable/);
+      await pool.query('ALTER TABLE identity_verified_name_private ALTER COLUMN verified_name_encrypted SET NOT NULL');
+    }finally{client.release();}
+  }finally{await readers.end();await filtered.end();}
+  // Existing privileged audit service returns a name-match boolean only,
+  // never the name, document identifier or provider/session binding.
+  const {getDiditSummary}=require('../services/access/identitySummary');
+  await pool.query("UPDATE users SET first_name='Fixture Élodie',last_name='Name',didit_status='verified' WHERE id=$1",[A]);
+  await pool.query("UPDATE identity_verifications SET updated_at='2026-01-01'");
+  await pool.query("UPDATE identity_verifications SET updated_at='2026-03-01' WHERE id=1");
+  const summary=await getDiditSummary(pool,A);a.equal(summary.nameMatchesAccount,true);
+  a(!JSON.stringify(summary).includes('Fixture Élodie'));a(!JSON.stringify(summary).includes('vs_fixture_1'));a(!Object.hasOwn(summary,'verified_name'));
   a.deepEqual(s.authenticate(x,x.verified_name_encrypted,keys),{matches:true,current:true});
   a.deepEqual(s.authenticate(y,y.verified_name_encrypted,keys),{matches:true,current:true});
   a.throws(()=>s.authenticate(y,x.verified_name_encrypted,keys),/unavailable/);

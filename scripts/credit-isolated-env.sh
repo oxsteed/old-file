@@ -49,6 +49,9 @@ load_state() {
     mv "$STATE_FILE" "$STATE_FILE.invalid.$(date +%s)"
   fi
   [ -f "$STATE_FILE" ] || create_state
+  if [ "${OXSTEED_MEDIA_TEST_MODE:-false}" = true ]; then
+    node "$ROOT_DIR/scripts/append-media-fixture-keyring.cjs" "$STATE_FILE"
+  fi
   # The generated state contains only shell-safe hex and identifiers.
   set -a
   # shellcheck disable=SC1090

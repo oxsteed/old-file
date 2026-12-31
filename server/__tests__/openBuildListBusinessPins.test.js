@@ -26,7 +26,10 @@ const makeRes = () => {
   return res;
 };
 
+const fixtureKek='73'.repeat(32);
+const fixtureRing=JSON.stringify(require('../utils/encryptionKeyring').generateExplicitKeyring({newKekHex:fixtureKek,version:'crmroutepins'}));
 beforeEach(() => {
+  process.env.OXSTEED_KEK=fixtureKek;process.env.OXSTEED_DEK_KEYRING=fixtureRing;
   resetMocks();
   jest.clearAllMocks();
 });

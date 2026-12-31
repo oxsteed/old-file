@@ -20,6 +20,8 @@ const jwt = require('jsonwebtoken');
 const AppError = require('../utils/appError');
 
 const SECRET = process.env.JWT_SECRET;
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+const ADMIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 jest.mock('../services/stepupChallengeService', () => ({
   verifyStepupChallenge: jest.fn(),
@@ -50,7 +52,7 @@ const conversionPolicyService = require('../services/oxsteedCreditRestaurantConv
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 
 function bearer(claims) {
-  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: 'admin-1', ...claims }, SECRET, { algorithm: 'HS256' })}`;
+  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: ADMIN_ID, ...claims }, SECRET, { algorithm: 'HS256' })}`;
 }
 
 function buildApp() {
@@ -74,7 +76,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockQuery.mockImplementation(async (sql) => {
     if (String(sql).includes('COALESCE(totp_enabled')) {
-      return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+      return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...canonicalFixtureContact(ADMIN_ID, 'admin@example.invalid') }] };
     }
     return { rows: [], rowCount: 0 };
   });
@@ -136,13 +138,13 @@ describe('Domain 7 #9: fee-schedule PUT verifies a maker step-up before queueing
     expect(res.status).toBe(202);
     expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
       challengeId: 'ch-1',
-      actorUserId: 'admin-1',
+      actorUserId: ADMIN_ID,
       actionType: 'pending_action_request',
       code: '123456',
     }));
     expect(requestPendingAction).toHaveBeenCalledWith(expect.objectContaining({
       actionType: 'credit_fee_schedule_update',
-      requestedBy: 'admin-1',
+      requestedBy: ADMIN_ID,
     }));
   });
 });

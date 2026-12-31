@@ -272,6 +272,7 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
   key = scopePracticeObjectKey(key);
   const logicalKey = logicalPracticeObjectKey(key);
   // Ciphertext shadows are never bearer-download objects.
+  if(logicalKey?.startsWith('private/encrypted-work-agreement-documents/'))throw Error('Encrypted work agreement document requires authenticated download');
   if(logicalKey?.startsWith('private/encrypted-lender-proofs/'))throw Error('Encrypted proof requires authenticated download');
   if(logicalKey?.startsWith('private/encrypted-franchise-standard-signatures/'))throw Error('Encrypted signature has no bearer download');
   if(logicalKey?.startsWith('private/encrypted-restaurant-sop-signatures/'))throw Error('Encrypted signature requires authenticated download');
@@ -627,7 +628,7 @@ function verifyLocalDownloadSignature(key, exp, sig) {
   let normalized, logicalKey;
   try { normalized = scopePracticeObjectKey(key); logicalKey = logicalPracticeObjectKey(normalized); } catch { return false; }
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || (logicalKey.startsWith('private/encrypted-staff-documents/') || logicalKey.startsWith('private/encrypted-credit-dispute-evidence/') || logicalKey.startsWith('private/encrypted-restaurant-support-attachments/') || logicalKey.startsWith('private/encrypted-career-resumes/') || logicalKey.startsWith('private/encrypted-access-request-attachments/') || logicalKey.startsWith('private/encrypted-food-wallet-load-proofs/') || logicalKey.startsWith('private/encrypted-franchise-application-documents/') || logicalKey.startsWith('private/encrypted-lender-proofs/') || logicalKey.startsWith('private/encrypted-restaurant-sop-signatures/') || logicalKey.startsWith('private/encrypted-franchise-standard-signatures/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (logicalKey.startsWith('private/encrypted-work-agreement-documents/') || logicalKey.startsWith('private/encrypted-staff-documents/') || logicalKey.startsWith('private/encrypted-credit-dispute-evidence/') || logicalKey.startsWith('private/encrypted-restaurant-support-attachments/') || logicalKey.startsWith('private/encrypted-career-resumes/') || logicalKey.startsWith('private/encrypted-access-request-attachments/') || logicalKey.startsWith('private/encrypted-food-wallet-load-proofs/') || logicalKey.startsWith('private/encrypted-franchise-application-documents/') || logicalKey.startsWith('private/encrypted-lender-proofs/') || logicalKey.startsWith('private/encrypted-restaurant-sop-signatures/') || logicalKey.startsWith('private/encrypted-franchise-standard-signatures/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
