@@ -89,3 +89,32 @@ It returns no keyring bytes and explicitly attests no authority.
   exact phase and package/assignment digest consistency, old/next CAS,
   metadata-only postflight, refused original rollback, and hard-off real entry.
   It does not sign or authenticate an actual owner package, or execute PHP.
+
+### Actual isolated native model rehearsal
+
+Explicit local-only command:
+`bash server/scripts/test-selective-dek-coolify-native.sh`.
+
+Pins cached Coolify image
+`sha256:2a6d994513284cae8b5d8a07ae02f981d78fd286e096a0157a2fd38e482191f4`
+and PostgreSQL 15 image
+`sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1`,
+plus the three reviewed model/trait source hashes and exact mutation SHA256.
+The ephemeral PG fixture uses network none, a bounded tmpfs and memory;
+PHP joins only that isolated loopback and mounts only the three named
+synthetic source files read-only. Explicit synthetic database, user and
+server-identity checks precede queries; no production credentials,
+configuration, volumes, network or real keyring rows. Exact created container
+IDs are cleaned and verified absent.
+
+Observed PASS: six real native Laravel/Eloquent same-row phase mutations
+(two complete original -> compatibility -> active -> compatibility sequences,
+one with preview present and one with preview absent); 27 refused cases
+without changes; actual encrypted raw casts and model flags, byte-equal raw
+unrelated/preview rows, actual generated compose cache invalidation, and
+injected PostgreSQL AFTER UPDATE trigger's unexpected unrelated write rolled
+back atomically. This tests native model behavior with synthetic isolated
+schema and an unauthenticated maintenance process, not actual authenticated
+Coolify audit configuration or real application restart. No owner authority,
+external fleet closure, runtime restart, production key continuity, or
+rotation activation is established by this fixture.
