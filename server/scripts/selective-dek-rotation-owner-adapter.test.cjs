@@ -178,3 +178,49 @@ test('revoked fence or changed current between issue and consume blocks callback
   refused(()=>next.consume(v,r,()=>{calls++;}));assert.equal(calls,0);
  }finally{observed.fill(0);}
 });
+
+test('real encrypted handoff binds exact Coolify CAS phases and refuses original-ring rollback',t=>{
+ const {verifyTransitionMetadata,verifyMutationReceipt}=require('./selectiveDekCoolifyOwnerBridge.cjs');
+ const f=setup(t),p=prep(f),v=verifyArgs(f,p),fenceId='synthetic-coolify-fence-01';
+ let current=Buffer.from(f.raw),sequence=0,mutations=0;
+ const gate=createSelectiveDekOwnerHandoff({
+  verifyFence:b=>b.fenceId===fenceId&&b.packageSha256===p.receipt.packageSha256,
+  readFencedCurrent:()=>Buffer.from(current),
+ });
+ const snapshot=(raw,index)=>({snapshot_sha256:SHA(Buffer.from('snapshot:'+index)),production_row_id:42,
+  production_raw_value_sha256:SHA(Buffer.from('encrypted-row:'+index)),
+  production_wrapped_value_sha256:SHA(Buffer.from(getRing(raw))),
+  environment_rows:17,preview_present:true,existing_runtime_only_masked:true});
+ const phase=(name,expected)=>gate.issue(v,{phase:name,expectedObservedCurrentSha256:expected,fenceId});
+ const mutate=row=>{
+  const before=snapshot(current,sequence);
+  const currentRingBytes=Buffer.from(getRing(row.currentBytes)),candidateRingBytes=Buffer.from(getRing(row.candidateBytes));
+  try{
+   const plan=verifyTransitionMetadata({
+    phase:row.phase,ringDigests:row.ringDigests,before,expectedPackageSha256:p.receipt.packageSha256,
+    actualPackageSha256:row.packageSha256,currentRingBytes,candidateRingBytes,
+   });
+   assert.equal(plan.mutationAuthorized,false);
+   current.fill(0);current=Buffer.from(row.candidateBytes);sequence++;mutations++;
+   const after={...snapshot(current,sequence),production_keyring_verified:true,preview_rows_unchanged:true,
+    unrelated_environment_rows_unchanged:true,runtime_restart_verified:false,external_writer_fence_verified:false,owner_authority_verified:false};
+   const receipt=verifyMutationReceipt({before,after,plan});
+   assert.equal(receipt.configurationReceiptConsistent,true);
+   assert.equal(receipt.ownerAuthorityVerified,false);
+  }finally{currentRingBytes.fill(0);candidateRingBytes.fill(0);}
+ };
+ try{
+  const compatible=phase('compatibility',p.receipt.currentSha256);
+  gate.consume(v,compatible,mutate);
+  assert.equal(SHA(current),p.receipt.compatibilitySha256);
+  const active=phase('active',p.receipt.compatibilitySha256);
+  gate.consume(v,active,mutate);
+  assert.equal(SHA(current),p.receipt.activeSha256);
+  refused(()=>phase('rollback-original',p.receipt.activeSha256));
+  refused(()=>gate.consume(v,active,mutate));
+  const rollback=phase('rollback-compatibility',p.receipt.activeSha256);
+  gate.consume(v,rollback,mutate);
+  assert.equal(SHA(current),p.receipt.compatibilitySha256);
+  assert.equal(mutations,3);
+ }finally{current.fill(0);}
+});
