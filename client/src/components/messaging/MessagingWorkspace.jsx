@@ -349,8 +349,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       document.documentElement.style.setProperty('--msg-keyboard-inset', `${inset}px`);
       document.documentElement.style.setProperty('--msg-visual-height', `${viewport.height}px`);
-      const shortViewport = viewport.height <= 520;
-      document.documentElement.classList.toggle('msg-keyboard-open', inset > 48 || shortViewport);
+      document.documentElement.classList.toggle('msg-keyboard-open', inset > 48);
     };
     update();
     viewport.addEventListener('resize', update);

@@ -74,7 +74,9 @@ export default function MobileComposerSheet({
   };
 
   useLayoutEffect(() => {
-    autoResize(textareaRef.current);
+    const el = textareaRef.current;
+    if (!el || el.getBoundingClientRect().height === 0) return;
+    autoResize(el);
   }, [placeholder, expanded, conversationId]);
 
   const handleChange = (event) => {

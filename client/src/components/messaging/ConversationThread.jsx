@@ -356,10 +356,9 @@ export default function ConversationThread({
       const keyboardOpen = inset > 150;
       const viewportHeight = viewport?.height ?? window.innerHeight;
       const heightShrunk = viewportHeight < lastViewportHeight - 40;
-      if ((keyboardOpen && !wasKeyboardOpen) || heightShrunk) {
-        if (document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet') || heightShrunk) {
-          settleTimer = window.setTimeout(() => scrollToLatest('auto'), heightShrunk ? 80 : 250);
-        }
+      const composerFocused = document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet');
+      if (composerFocused && ((keyboardOpen && !wasKeyboardOpen) || heightShrunk)) {
+        settleTimer = window.setTimeout(() => scrollToLatest('auto'), heightShrunk ? 80 : 250);
       }
       wasKeyboardOpen = keyboardOpen;
       lastViewportHeight = viewportHeight;

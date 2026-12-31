@@ -803,6 +803,13 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 }
 
 @media (max-width: 1023px) {
+  .messages-page.workspace.has-thread .messages-composer,
+  .messages-page.workspace.has-thread .msg-mobile-sheet {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (max-width: 1023px) {
   /* Provider deal tools stay above the sticky sheet; starters hide via MsgMobile.css */
   .messages-page.workspace .provider-messenger-toolbar {
     position: relative;
@@ -869,6 +876,16 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
   .messages-embedded-workspace .messages-page.workspace .messages-thread-scroll {
     scroll-padding-block-end: 7rem;
     padding-block-end: 0.65rem;
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 520px) {
+  .messages-embedded-workspace .messages-page.workspace.has-thread .messages-thread-scroll {
+    flex: 1 1 auto;
+    min-height: max(
+      6.5rem,
+      calc(var(--msg-visual-height, 100dvh) - var(--msg-keyboard-inset, 0px) - 17rem)
+    );
   }
 }
 

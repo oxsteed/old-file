@@ -193,13 +193,11 @@ async function createScheduled(req, res, next) {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
     const conv = await requireConversationParticipant(conversationId, req.user.id, { action: 'reply' });
-    if (!conv.is_business) {
-      if (conv.status === 'archived' || conv.archived_at) {
-        throw new AppError('Conversation is archived', 409, 'conversation_archived');
-      }
-      if (conv.status === 'blocked') {
-        throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
-      }
+    if (conv.status === 'archived' || conv.archived_at) {
+      throw new AppError('Conversation is archived', 409, 'conversation_archived');
+    }
+    if (conv.status === 'blocked') {
+      throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
     }
     const scheduledConversationId = conv.is_business ? conv.legacy_conversation_id : conversationId;
     if (!scheduledConversationId) {
@@ -345,7 +343,11 @@ async function deliverDue(req, res, next) {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
     await requireConversationParticipant(conversationId, req.user.id);
-    const result = await deliverDueScheduledMessages(pool, { conversationId, limit: 10 });
+    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id, {
+      action: 'reply',
+    });
+    if (!scheduledConversationId) badRequest('Scheduled messages are not available for this conversation');
+    const result = await deliverDueScheduledMessages(pool, { conversationId: scheduledConversationId, limit: 10 });
     res.json(result);
   } catch (err) { next(err); }
 }

@@ -203,7 +203,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   };
 
   useLayoutEffect(() => {
-    autoResize(textareaRef.current);
+    const el = textareaRef.current;
+    if (!el || el.getBoundingClientRect().height === 0) return;
+    autoResize(el);
   }, [placeholder, conversationId]);
 
   const setValueAndCaret = (next, caret) => {

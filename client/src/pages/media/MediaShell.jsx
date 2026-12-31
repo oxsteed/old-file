@@ -56,8 +56,11 @@ function MediaShellContent({ children }) {
     const sync = () => {
       shell.style.setProperty('--media-visible-height', `${viewport.height}px`);
       shell.style.setProperty('--media-visible-top', `${viewport.offsetTop}px`);
-      const keyboardLikely = window.innerHeight - viewport.height > 80 && viewport.scale === 1;
-      shell.classList.toggle('media-keyboard-open', keyboardLikely);
+      const viewportShrunk = window.innerHeight - viewport.height > 80 && viewport.scale === 1;
+      const composerFocused = document.activeElement?.closest?.(
+        '.media-messages-page textarea, .media-messages-page .messages-composer, .media-messages-page .msg-mobile-sheet',
+      );
+      shell.classList.toggle('media-keyboard-open', viewportShrunk && Boolean(composerFocused));
     };
     const nav = shell.querySelector('.media-bottom-nav');
     const header = shell.querySelector('.media-app-header');

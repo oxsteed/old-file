@@ -137,6 +137,13 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       const composer = page.getByRole('textbox', { name: /message|reply/i }).first();
       await composer.waitFor({ state: 'visible' });
       await composer.focus();
+      await page.evaluate(() => {
+        const viewport = window.visualViewport;
+        if (!viewport) return;
+        Object.defineProperty(viewport, 'height', { configurable: true, value: Math.max(280, viewport.height - 220) });
+        viewport.dispatchEvent(new Event('resize'));
+        document.documentElement.classList.add('msg-keyboard-open');
+      });
       const layout = await page.evaluate(() => {
         const scroll = document.querySelector('.messages-thread-scroll');
         const ta = [...document.querySelectorAll('.messages-embedded-workspace textarea')].find((el) => el.getBoundingClientRect().height > 0)

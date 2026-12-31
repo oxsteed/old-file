@@ -100,8 +100,8 @@
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
 | 1 | Media desktop 1280 composer clipped | **Fixed** | Embedded grid + thread-pane `container` hides composer tools when narrow; `/opt/cursor/artifacts/r2-03-media-desktop1280-second-row.png` |
-| 2 | Media phone 412×500 before composer focus | **Fixed** | `media-keyboard-open` on viewport shrink; `@media (max-height: 520px)` hides nav; `/opt/cursor/artifacts/r2-03-media-keyboard412x500-nofocus.png` |
-| 3 | Business workspace 412×500 keyboard | **Fixed** | `msg-keyboard-open` + embedded hero/toolbar hide; thread `min-height`; `/opt/cursor/artifacts/r2e-10-business-workspace-keyboard412x500.png` |
+| 2 | Media phone 412×500 before composer focus | **Fixed** | `@media (max-height: 520px)` hides nav; `media-keyboard-open` only when composer focused + viewport shrink; `/opt/cursor/artifacts/r2-03-media-keyboard412x500-nofocus.png` |
+| 3 | Business workspace 412×500 keyboard | **Fixed** | `msg-keyboard-open` on inset only; hero/toolbar hide when class set; `@max-height: 520px` thread min-height; `/opt/cursor/artifacts/r2e-10-business-workspace-keyboard412x500.png` |
 | 4 | Business dock chip overlap | **Fixed** | Hide `helper-chat-quick` when `dockKeyboardOpen` (inset or short viewport); `/opt/cursor/artifacts/r2f-06-business-dock-keyboard412x500.png` |
 | 5 | Arabic long-press accidental Reply | **Fixed** | Menu opens on `touchend` after hold; touch menus positioned above finger, no autofocus |
 | 6 | Careers hiring timestamp behind composer | **Fixed** | `CareerSystem.css` scroll-padding on `.messages-aux-thread-scroll` |

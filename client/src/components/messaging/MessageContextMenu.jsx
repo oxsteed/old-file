@@ -101,9 +101,14 @@ export default function MessageContextMenu({
   const estimatedHeight = (actionItems.length + 1) * 41 + 12;
   const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
-  const top = (touchOpened || coarsePointer)
-    ? Math.max(8, anchor.y - estimatedHeight - 16)
-    : Math.max(8, Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
+  const touchLike = touchOpened || coarsePointer;
+  let top = touchLike
+    ? anchor.y - estimatedHeight - 16
+    : Math.min(anchor.y, window.innerHeight - estimatedHeight - 8);
+  if (touchLike && (top < 8 || top + estimatedHeight > anchor.y - 12)) {
+    top = anchor.y + 28;
+  }
+  top = Math.max(8, Math.min(top, window.innerHeight - estimatedHeight - 8));
 
   // Read aloud sits with the everyday actions, right after star when the
   // message can be starred, otherwise after copy.

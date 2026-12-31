@@ -452,6 +452,7 @@ test('mobile thread: one-row sheet composer, no footer or persona bar under an o
   // Composer focus and keyboard opening settle the thread at the latest
   // message.
   assert.match(thread, /addEventListener\('focusin', onFocusIn\)/);
+  assert.match(thread, /composerFocused/);
   assert.match(thread, /keyboardOpen && !wasKeyboardOpen/);
 });
 
