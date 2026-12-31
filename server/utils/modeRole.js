@@ -13,7 +13,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
+const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, authUserProjection, primarySessionUserProjection } = require('../security/userContactRead');
 const tokenRevocationService = require('../services/tokenRevocationService');
 
 // ── Mode → DB role mapping ───────────────────────────────────────────────────
@@ -116,7 +116,7 @@ function roleForMode(mode, { currentRole } = {}) {
  * @param {string}          newMode  one of MODE_ROLE_MAP keys
  * @returns {Promise<object|null>}   the updated users row, or null on conflict
  */
-async function applyModeSwitch(client, userId, newMode) {
+async function applyModeSwitchCore(client, userId, newMode, reader, projection) {
   if (!isValidMode(newMode)) {
     throw Object.assign(new Error('invalid_mode'), { code: 'invalid_mode' });
   }
@@ -183,7 +183,7 @@ async function applyModeSwitch(client, userId, newMode) {
   // Re-fetch joined with helper_profiles + primary business so the response
   // shape matches what formatAuthUser expects.
   const { rows } = await client.query(
-    `SELECT ${authUserProjection('u')}, b.business_name, hp.is_listed
+    `SELECT ${projection('u')}, b.business_name, hp.is_listed
        FROM users u
        LEFT JOIN businesses b
               ON b.user_id = u.id AND b.is_primary = TRUE
@@ -192,7 +192,13 @@ async function applyModeSwitch(client, userId, newMode) {
       WHERE u.id = $1`,
     [userId],
   );
-  return contactRead.hydrate(rows[0], ['email', 'phone']) || null;
+  return reader.hydrate(rows[0], ['email', 'phone']) || null;
+}
+function applyModeSwitch(client, userId, newMode) {
+  return applyModeSwitchCore(client, userId, newMode, contactRead, authUserProjection);
+}
+function applyModeSwitchForLogin(client, userId, newMode) {
+  return applyModeSwitchCore(client, userId, newMode, sessionContactRead, primarySessionUserProjection);
 }
 
 /**
@@ -254,6 +260,7 @@ module.exports = {
   isGrantedMode,
   roleForMode,
   applyModeSwitch,
+  applyModeSwitchForLogin,
   invalidateUserSessions,
   invalidateCurrentSession,
 };

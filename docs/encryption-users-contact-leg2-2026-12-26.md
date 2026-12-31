@@ -585,3 +585,34 @@ with zero unreviewed files, and both contact and staged-family activation
 gates remain off.
 
 Integration review: security/legacyUserBackgroundArchive.js selects only user IDs, eligibility/deletion state, and two background provider identifiers for its bounded owner archive and verification; no email/phone or wildcard reads.
+
+### Native strict-reader proof (staged, source-off)
+
+The disposable PostgreSQL 16 matrix `test-strict-user-contact-read.sh` exercises the real strict reader's parameterized pre-login, exact login, recovery receiver, administrator search, verified SMS target and joined-owner projections. It uses only synthetic data and an ephemeral authenticated local database, including deliberately poisoned legacy plaintext, deleted and absent owners, cross-row ciphertext, mismatched indexes and exact joined AAD failure. No actual account, provider, production gate, or session is used. This strengthens SQL/projection proof; it does not replace the mounted route and recovery acceptance gates, and cannot authorize plaintext retirement.
+
+### Primary-session source cohort candidate (not deployed)
+
+Global reader activation was evaluated on the exact candidate and found
+substantial unresolved test and workflow coverage. Do not activate all
+219 references simultaneously. This candidate selects a fixed immutable
+primary-session cohort: password login, MFA completion, refresh, and the
+login-specific mode switch result. It does not activate shared auth middleware,
+`/me`, passkeys, OTP, password reset, contact mutations, other mode switches,
+or downstream notification/administrative/financial readers. The aggregate
+strict-read flag remains OFF and all leg3/successor/writer gates remain OFF.
+
+Selection is through a fixed named reader and fixed projection wrapper, not
+environment flags, request parameters or error-based plaintext fallback.
+The login mode switch must return the same authenticated contact after
+mode mutation; it cannot silently rehydrate plaintext from the legacy helper.
+Corrupt/missing contact metadata on active paths fails closed. Existing
+legacy contracts retain their computations and fixture coverage; focused
+strict tests explicitly exercise future paths in isolation. Source-only
+changes are not actual activation. Exact current production proof and
+controlled release checks still required.
+
+OTP/reset issuance/consumption and canonical contact-change invalidation
+require independent generation-bound concurrency hardening before that
+cohort advances. Shared middleware and all other consumers require their
+own exact workflow proof; no plaintext retirement is authorized by this
+candidate.

@@ -17,6 +17,14 @@ jest.mock('bcrypt', () => ({
 
 const crypto = require('crypto');
 const { bearerTokenCandidates } = require('../security/bearerTokens');
+const { userContactColumns } = require('../security/contactFields');
+// Exact synthetic current-row ciphertext/index pairs (the actual strict reader
+// authenticates them with test setup keys). Deliberately omit legacy plaintext.
+function strictContactFixture(id, email) {
+  const { email: _email, phone: _phone, ...shadow } = userContactColumns(id, { email, phone: null });
+  return shadow;
+}
+
 const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
@@ -255,7 +263,7 @@ describe('H10 authController lockout and cooldowns', () => {
   const auth = require('../controllers/authController');
 
   const baseUser = {
-    id: 'u1', first_name: 'A', last_name: 'B', email: 'admin@oxsteed.com',
+    ...strictContactFixture('u1', 'admin@oxsteed.com'), first_name: 'A', last_name: 'B',
     password_hash: 'hash', role: 'admin', is_active: true,
     failed_login_attempts: 0, login_locked_until: null,
   };
@@ -271,6 +279,10 @@ describe('H10 authController lockout and cooldowns', () => {
     expect(next).toHaveBeenCalledTimes(1);
     expect(next.mock.calls[0][0].status).toBe(429);
     expect(bcrypt.compare).not.toHaveBeenCalled();
+    const lookup = mockQuery.mock.calls.find(([sql]) => /^SELECT u\.id/i.test(sql));
+    expect(lookup[0]).toContain('u.email_blind_index = $1');
+    expect(lookup[0]).not.toMatch(/u\.email\b/);
+    expect(lookup[1]).toEqual([baseUser.email_blind_index]);
   });
 
   test('login: wrong password increments the counter with escalating lockout', async () => {
@@ -513,7 +525,7 @@ describe('H8d refresh token via httpOnly cookie', () => {
   const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
   const userRow = {
-    id: 'u1', first_name: 'A', last_name: 'B', email: 'u@x.com', role: 'customer',
+    ...strictContactFixture('u1', 'u@x.com'), first_name: 'A', last_name: 'B', role: 'customer',
     email_verified: true, is_verified: true, preferred_language: 'en',
   };
 
@@ -543,6 +555,10 @@ describe('H8d refresh token via httpOnly cookie', () => {
       expect.objectContaining({ httpOnly: true, sameSite: 'lax' })
     );
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const lookup = mockQuery.mock.calls.find(([sql]) => /FROM users WHERE id/i.test(sql));
+    expect(lookup[0]).toContain('email_encrypted');
+    expect(lookup[0]).toContain('email_blind_index');
+    expect(lookup[0]).not.toMatch(/(?:SELECT|,)\s*email\s*(?:,|FROM)/i);
   });
 
   test('legacy body token still works (native/mobile compat)', async () => {

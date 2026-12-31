@@ -5,4 +5,8 @@
 // sweep + full authenticated ciphertext/blind-index congruence evidence,
 // key continuity, all runtime reader inventory dispositions and rollout.
 // No environment variable, dry-run, request or local test can enable it.
-module.exports = Object.freeze({ encryptedReads: false });
+// Candidate 1: primary password login, MFA completion, refresh and login-mode
+// switch only. Shared auth middleware, OTP/recovery, passkey, phone/email
+// change, and other readers remain on the separately reviewed legacy paths.
+// The aggregate flag reports ALL readers and must stay false until then.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true });

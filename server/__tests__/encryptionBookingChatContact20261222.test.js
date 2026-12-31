@@ -220,8 +220,15 @@ describe('contact encryption + blind indexes (D-2862)', () => {
     expect(svc).toContain('decryptBookingUpdateEmail(row)');
     expect(svc).not.toContain('to: row.email');
     const auth = read('controllers/authController.js');
-    expect(auth).toContain("contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true })");
-    const {createUserContactReader}=require('../security/userContactRead');
+    // The first controlled cohort uses its own strict reader; the global
+    // reader must still serve legacy recovery and unrelated surfaces.
+    expect(auth).toContain('primarySessionContactRead: sessionContactRead');
+    expect(auth).toContain("sessionContactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true })");
+    expect(auth).not.toContain("contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true })");
+    const {createUserContactReader, primarySessionContactRead, userContactRead}=require('../security/userContactRead');
+    expect(require('../security/userContactReadActivation')).toEqual({encryptedReads:false,primarySessionReads:true});
+    expect(primarySessionContactRead.encrypted).toBe(true);
+    expect(userContactRead.encrypted).toBe(false);
     const input='alice@example.test';
     const legacy=createUserContactReader({encrypted:false}).emailLookup(input,{alias:'u',legacyDual:true});
     const strict=createUserContactReader({encrypted:true}).emailLookup(input,{alias:'u',legacyDual:true});
@@ -232,6 +239,8 @@ describe('contact encryption + blind indexes (D-2862)', () => {
     expect(strict.where).toContain('u.deleted_at IS NULL');
     expect(strict.where).not.toMatch(/u\.email\b/);
     expect(strict.params).toEqual([index]);
+    expect(primarySessionContactRead.emailLookup(input,{alias:'u',legacyDual:true})).toEqual(strict);
+    expect(userContactRead.emailLookup(input,{alias:'u',legacyDual:true})).toEqual(legacy);
     // Leg 1 (D-3100) superseded blind-index-only writers with the
     // single dual-write helper.
     expect(auth).toContain('userContactColumns(generateUserId()');

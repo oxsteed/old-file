@@ -17,11 +17,15 @@ const pool = require('../db');
 const security = require('../services/oxsteedCreditCardSecurity');
 const cards = require('../services/oxsteedCreditCardService');
 const recovery = require('../services/oxsteedCreditCardRecovery');
+const { userContactColumns } = require('../security/contactFields');
+const { userContactRead } = require('../security/userContactRead');
 
 async function run() {
   const owner = crypto.randomUUID();
-  await pool.query(`INSERT INTO users (id,email,password_hash,first_name,last_name,role,email_verified,is_active)
-    VALUES ($1,$2,'synthetic-hash','Card','Fixture','customer',TRUE,TRUE)`, [owner, `${owner}@example.invalid`]);
+  const contact = userContactColumns(owner, { email: `${owner}@example.invalid`, phone: null });
+  await pool.query(`INSERT INTO users (id,email,email_encrypted,email_blind_index,phone,phone_encrypted,phone_blind_index,password_hash,first_name,last_name,role,email_verified,is_active)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,'synthetic-hash','Card','Fixture','customer',TRUE,TRUE)`,
+  [owner, contact.email, contact.email_encrypted, contact.email_blind_index, contact.phone, contact.phone_encrypted, contact.phone_blind_index]);
   const account = (await pool.query(`INSERT INTO oxsteed_credit_accounts (account_type,customer_id)
     VALUES ('customer_wallet',$1) RETURNING id`, [owner])).rows[0].id;
   const frozen = (await pool.query(`INSERT INTO oxsteed_credit_cards (customer_id,account_id,card_type,status,freeze_origin)
@@ -29,7 +33,9 @@ async function run() {
   const base = { customerId: owner, actorUserId: owner, sessionBinding: 'synthetic-session', stepupCode: '123456' };
   async function grant(cardId, action, payload = {}) {
     const args = { ...base, cardId, ...payload, idempotencyKey: crypto.randomUUID() };
-    const user = (await pool.query('SELECT * FROM users WHERE id=$1', [owner])).rows[0];
+    const raw = (await pool.query(`SELECT id, ${userContactRead.project(['email'])}, password_hash,totp_enabled,totp_secret FROM users WHERE id=$1`, [owner])).rows[0];
+    const user = userContactRead.hydrate(raw, ['email']);
+    assert.equal(user.email, contact.email);
     const result = await pool.query(`INSERT INTO oxsteed_credit_card_security_challenges
       (customer_id,card_id,action,binding_hash,code_hash,expires_at,delivered_at)
       VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '10 minutes',NOW()) RETURNING id`,

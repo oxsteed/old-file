@@ -1309,6 +1309,91 @@
         "phone_blind_index"
       ]
     },
+    "scripts/credit-card-security-rehearsal.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/initial-blind-index-root-census.test.cjs": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "source_content_index_generation"
+      ]
+    },
+    "scripts/initial-blind-index-root-transition.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/initialBlindIndexRootCensus.cjs": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "checkr_candidate_id_blind_index",
+        "delivered_to_email_blind_index",
+        "ein_blind_index",
+        "email_blind_index",
+        "phone_blind_index",
+        "plate_blind_index",
+        "source_content_blind_index",
+        "source_content_index_generation",
+        "source_content_index_probe"
+      ]
+    },
+    "scripts/initialBlindIndexRootRecovery.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/initialBlindIndexRootTransition.cjs": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "blindIndex": 2,
+        "messageWordBlindIndexes": 2
+      },
+      "columns": []
+    },
+    "scripts/media-isolated-fixtures.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/offline-snapshot-key-continuity.test.cjs": {
       "imports": [
         "contactFields"
@@ -1340,6 +1425,49 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearseInitialBlindIndexRootCensus.cjs": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index",
+        "source_content_index_generation"
+      ]
+    },
+    "scripts/rehearsePrivateOwnerContactRepair.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 1,
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearseStrictUserContactRead.cjs": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
       "imports": [
         "contactFields"
@@ -1348,7 +1476,7 @@
         "OXSTEED_BLIND_INDEX_KEY"
       ],
       "calls": {
-        "userContactColumns": 4
+        "userContactColumns": 5
       },
       "columns": [
         "email_blind_index",

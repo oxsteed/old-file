@@ -1404,6 +1404,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "scripts/rehearseStrictUserContactRead.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": true,
