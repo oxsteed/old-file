@@ -3,6 +3,9 @@
 // Source-proof only: do not call a real object store, identity provider or DB.
 // These tests record the existing audience boundary the next encryption
 // implementation must preserve, not proof of stored ciphertext.
+// This suite checks actual transactional SQL boundaries against the
+// mocked pool / disposable DB. Opt out of the global no-transaction shim.
+jest.unmock('../utils/transaction');
 const {mockQuery,resetMocks}=require('./setup');
 jest.mock('../utils/storage',()=>({
   uploadFile:jest.fn(),getSignedDownloadUrl:jest.fn(),deleteFile:jest.fn(),
