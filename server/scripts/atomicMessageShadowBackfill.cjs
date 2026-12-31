@@ -78,19 +78,19 @@ function verifyPoolTarget(pool,s){
   o.database===s.databaseName&&o.user===s.roleName&&o.ssl===false&&(!o.connectionString)&&
   Number.isInteger(o.port)&&o.port>1024&&o.port<=65535,'fixture_scope');
 }
-async function proveIdentity(c,s,isolation,readOnly){
+async function proveIdentity(c,s,isolation,readOnly,target){
  const {rows}=await c.query(`SELECT current_database() db,current_user role,session_user login,pg_backend_pid() pid,
-  host(inet_server_addr()) addr,current_setting('listen_addresses') listen,current_setting('data_directory') datadir,
+  host(inet_server_addr()) addr,inet_server_port() port,current_setting('listen_addresses') listen,current_setting('data_directory') datadir,
   current_setting('transaction_isolation') isolation,current_setting('transaction_read_only') ro,current_setting('row_security') rls,
   pg_is_in_recovery() recovery,current_setting('server_version_num')::int version,current_setting('search_path') path,pg_my_temp_schema()::int temp_schema`);
- need(rows.length===1&&rows[0].db===s.databaseName&&rows[0].role===s.roleName&&rows[0].login===s.roleName&&rows[0].addr===null&&rows[0].listen===''&&
+ need(rows.length===1&&rows[0].db===s.databaseName&&rows[0].role===s.roleName&&rows[0].login===s.roleName&&(target?.transport==='private-docker-tcp'||target?.transport==='synthetic-loopback-tcp'?rows[0].addr===target.host&&rows[0].port===target.port:rows[0].addr===null&&rows[0].listen==='')&&
   rows[0].datadir===s.dataDirectory&&rows[0].recovery===false&&rows[0].version>=160000&&rows[0].version<170000&&rows[0].temp_schema===0&&
   (!isolation||(rows[0].isolation===isolation&&rows[0].rls==='off'&&rows[0].ro===(readOnly?'on':'off')&&rows[0].path==='pg_catalog, public, pg_temp'))&&
   Number.isSafeInteger(rows[0].pid)&&rows[0].pid>0,'fixture_scope');
  return rows[0].pid;
 }
-async function proveScope(c,s,isolation,readOnly=false){
- const pid=await proveIdentity(c,s,isolation,readOnly);
+async function proveScope(c,s,isolation,readOnly=false,target){
+ const pid=await proveIdentity(c,s,isolation,readOnly,target);
  const catalog=(await c.query(`SELECT filename,status,checksum FROM public._migrations ORDER BY filename COLLATE "C" LIMIT $1`,[s.schemaMigrationCount+1])).rows;
  need(catalog.length===s.schemaMigrationCount&&new Set(catalog.map(x=>x.filename)).size===catalog.length&&
   catalog.every(x=>typeof x.filename==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,255}\.sql$/.test(x.filename)&&x.status==='applied'&&(x.checksum===null||SHA.test(x.checksum)))&&
@@ -265,11 +265,11 @@ async function runAtomicCore(input,authority){
   else await authority.check('reserve',null);
   const intent=authority?authority.intent:sha(JSON.stringify({contract:CONTRACT,scope:s,expected,expectedMessagingKeyId}));
   journal=createJournal(journalDirectory,intent);
-  c=await pool.connect();await proveIdentity(c,s,null);if(authority)await authority.check('connected',c);
+  c=await pool.connect();await proveIdentity(c,s,null,false,authority?.target);if(authority)await authority.check('connected',c);
   await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');tx=true;
   // No snapshot-taking SELECT before locks: the approved census snapshot
   // must be established only after all source/shadow writers are excluded.
-  await settings(c);await lockAll(c);const firstPid=await proveScope(c,s,'serializable');
+  await settings(c);await lockAll(c);const firstPid=await proveScope(c,s,'serializable',false,authority?.target);
   if(authority)await authority.check('locked',c);
   equalCensus(await censusAll(c),expected);
   const reports=[];
@@ -281,7 +281,7 @@ async function runAtomicCore(input,authority){
   // All ten families authenticated in same transaction before committing.
   for(const f of families)await runFamily(c,f,'verify',pinned,expectedMessagingKeyId,expected[f.source].sourceRows);
   await c.query('SET CONSTRAINTS ALL IMMEDIATE');equalCensus(await censusAll(c),expected,true);
-  await verifyWrites(c,expected,'backfill');need(await proveScope(c,s,'serializable')===firstPid,'fixture_scope');assertGatesOff();
+  await verifyWrites(c,expected,'backfill');need(await proveScope(c,s,'serializable',false,authority?.target)===firstPid,'fixture_scope');assertGatesOff();
   // Fsync before COMMIT; from this point any uncertain outcome is a
   // reconciliation-required state, no automatic retry or replay.
   if(authority)await authority.check('precommit',c);
@@ -291,15 +291,15 @@ async function runAtomicCore(input,authority){
   // Fresh physical connection, verify-only SQL facade and no xact writes.
   // The existing owner verifier uses row-locking SELECT FOR UPDATE, so PG
   // read-only mode cannot be used; no mutating query is admitted.
-  reader=await pool.connect();await proveIdentity(reader,s,null);if(authority)await authority.check('readback-connected',reader);
+  reader=await pool.connect();await proveIdentity(reader,s,null,false,authority?.target);if(authority)await authority.check('readback-connected',reader);
   await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ');readTx=true;
-  await settings(reader);await lockAll(reader);const secondPid=await proveScope(reader,s,'repeatable read');
+  await settings(reader);await lockAll(reader);const secondPid=await proveScope(reader,s,'repeatable read',false,authority?.target);
   need(secondPid!==firstPid,'readback_not_independent');
   equalCensus(await censusAll(reader),expected,true);
   for(const f of families){const verifiedCount=await runFamily(reader,f,'verify',pinned,expectedMessagingKeyId,expected[f.source].sourceRows);
    reports.find(r=>r.family===f.source).verified=verifiedCount;}
   await verifyWrites(reader,expected,'verify');equalCensus(await censusAll(reader),expected,true);
-  need(await proveScope(reader,s,'repeatable read')===secondPid,'fixture_scope');assertGatesOff();
+  need(await proveScope(reader,s,'repeatable read',false,authority?.target)===secondPid,'fixture_scope');assertGatesOff();
   if(authority)await authority.check('readback-verified',reader);
   await reader.query('ROLLBACK');readTx=false;reader.release(true);reader=null;
   journal.append('verified');

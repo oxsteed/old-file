@@ -64,7 +64,16 @@ async function fixture(t){
  const input={pool,scope,expectedCensus,env,expectedMessagingKeyId,journalDirectory};
  const journal=()=>fs.readdirSync(journalDirectory).filter(name=>name.endsWith('.jsonl')).map(name=>fs.readFileSync(path.join(journalDirectory,name),'utf8').trim().split('\n').map(line=>JSON.parse(line).state));
  const census=()=>readAtomicMessageShadowFixtureCensus({pool,scope});
- return {pool,scope,env,input,journal,census};
+ async function enableSyntheticTcp(authMethod='scram-sha-256'){
+  await pool.query("ALTER ROLE fixture PASSWORD 'synthetic-fixture-password-only'");
+  await pool.end();pool=null;
+  run('pg_ctl',['-D',data,'-m','fast','-w','stop']);started=false;
+  const hba=path.join(data,'pg_hba.conf');assert(['scram-sha-256','trust','password'].includes(authMethod));fs.writeFileSync(hba,'local all all trust\nhost atomic_message_shadow_fixture fixture 127.0.0.1/32 '+authMethod+'\n',{mode:0o600});
+  run('pg_ctl',['-D',data,'-l',path.join(root,'postgres.log'),'-o',`-c listen_addresses=127.0.0.1 -c unix_socket_directories='${socket}' -c unix_socket_permissions=0700 -p ${port} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);started=true;
+  const tcpOptions={...options,host:'127.0.0.1',password:'synthetic-fixture-password-only'};
+  pool=new Pool(tcpOptions);return pool;
+ }
+ return {pool,scope,env,input,journal,census,enableSyntheticTcp};
 }
 function rejects(p,code){return assert.rejects(p,e=>e.code==='atomic_message_shadow_'+code&&e.message==='Atomic message shadow operation refused');}
 function proxyPool(pool,intercept){
@@ -177,19 +186,19 @@ test('reused physical readback session cannot claim verification after a real co
 
 function canonicalOwner(x){if(x===null||typeof x!=='object')return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(canonicalOwner).join(',')+']';return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonicalOwner(x[k])).join(',')+'}';}
 function signOwner(x,key){const body=canonicalOwner(x);return {body,signature:crypto.sign(null,Buffer.from(body),key).toString('base64')};}
-async function ownerFixture(t){
- const f=await fixture(t);
- const {rows:[r]}=await f.pool.query("SELECT (pg_control_system()).system_identifier::text cluster_id,(SELECT oid::text FROM pg_database WHERE datname=current_database()) db_oid");
+async function ownerFixture(t,tcp=false,authMethod){
+ const f=await fixture(t);if(tcp)f.pool=await f.enableSyntheticTcp(authMethod);
+ const {rows:[r]}=await f.pool.query(`SELECT (pg_control_system()).system_identifier::text cluster_id,(SELECT oid::text FROM pg_database WHERE datname=current_database()) db_oid,to_char(pg_postmaster_start_time() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') started`);
  // Fixture pool may retain an idle physical connection; destroy it before
  // authorizing and replace with the same exact socket-only pool options.
- const opts={...f.pool.options};await f.pool.end();f.pool.end=async()=>{};const pool=new Pool(opts);t.after(()=>pool.end());
+ const opts={...f.pool.options};await f.pool.end();f.pool.end=async()=>{};const pool=tcp?null:new Pool(opts);if(pool)t.after(()=>pool.end());
  const owner=crypto.generateKeyPairSync('ed25519'),fence=crypto.generateKeyPairSync('ed25519'),pub=k=>k.publicKey.export({format:'pem',type:'spki'}).toString();
- const p={sourceSha:'54fdea56df47b087d02b669b2d30540df84a97f7',backupSha256:hash('synthetic-backup'),keyringSha256:hash(f.env.OXSTEED_DEK_KEYRING),purpose:'messaging',messagingKeyId:f.input.expectedMessagingKeyId,scope:f.scope,target:{clusterId:r.cluster_id,databaseOid:r.db_oid,host:opts.host,port:opts.port},leases:['synthetic-app-fence','synthetic-worker-fence'],ownerPublicKey:pub(owner),fencePublicKey:pub(fence),journalDirectory:f.input.journalDirectory,questionSha256:hash('synthetic-question'),answerSha256:hash('synthetic-answer'),maxRows:139,coreSha256:hash('synthetic-core'),adapterSha256:hash('synthetic-adapter')};
+ const p={sourceSha:'54fdea56df47b087d02b669b2d30540df84a97f7',backupSha256:hash('synthetic-backup'),keyringSha256:hash(f.env.OXSTEED_DEK_KEYRING),purpose:'messaging',messagingKeyId:f.input.expectedMessagingKeyId,scope:f.scope,target:{clusterId:r.cluster_id,databaseOid:r.db_oid,host:opts.host,port:opts.port,transport:tcp?'synthetic-loopback-tcp':'socket',postmasterStartedAt:r.started,hostBinding:null},leases:['synthetic-app-fence','synthetic-worker-fence'],ownerPublicKey:pub(owner),fencePublicKey:pub(fence),journalDirectory:f.input.journalDirectory,questionSha256:hash('synthetic-question'),answerSha256:hash('synthetic-answer'),maxRows:139,coreSha256:hash('synthetic-core'),adapterSha256:hash('synthetic-adapter')};
  const issuedAt=Date.now(),expiresAt=issuedAt+120000;
  const body={contract:'atomic-message-owner-v1',sourceSha:p.sourceSha,backupSha256:p.backupSha256,keyringSha256:p.keyringSha256,purposes:['messaging'],messagingKeyId:p.messagingKeyId,censusSha256:hash(canonicalOwner(f.input.expectedCensus)),maxRows:139,totalRows:11,questionSha256:p.questionSha256,answerSha256:p.answerSha256,nonce:hash('nonce'),issuedAt,expiresAt,scopeSha256:hash(canonicalOwner(p.scope)),targetSha256:hash(canonicalOwner(p.target)),policySha256:hash(canonicalOwner(p))};
  const phases=[];
- function reply(challenge){phases.push(challenge.phase);const t=Date.now();return signOwner({challengeSha256:hash(canonicalOwner(challenge)),leaseId:hash('synthetic-held-lease'),heldLeases:p.leases,writersAbsent:true,issuedAt:t,expiresAt:t+15000},fence.privateKey);}
- const input={pool,approval:signOwner(body,owner.privateKey),challengeFence:reply,expectedCensus:f.input.expectedCensus,env:f.env,expectedMessagingKeyId:p.messagingKeyId};
+ function reply(challenge){phases.push(challenge.phase);const t=Date.now();return signOwner({challengeSha256:hash(canonicalOwner(challenge)),leaseId:hash('synthetic-held-lease'),heldLeases:p.leases,writersAbsent:true,issuedAt:t,expiresAt:t+15000,hostFenceSha256:null},fence.privateKey);}
+ const input={pool,approval:signOwner(body,owner.privateKey),challengeFence:reply,expectedCensus:f.input.expectedCensus,env:f.env,expectedMessagingKeyId:p.messagingKeyId,databasePassword:tcp?Buffer.from('synthetic-fixture-password-only'):null};
  return {f,p,input,body,owner,fence,phases,reply};
 }
 test('separate synthetic signed owner authority actual PG16, six fresh fence challenges and distinct readback',async t=>{
@@ -214,4 +223,28 @@ test('signed lease cannot override actual physical writer absence, before any st
  assert.deepEqual(a.f.journal(),[['reserved','aborted']]);assert.deepEqual(a.phases,['reserve']);
  const {rows:[r]}=await other.query('SELECT count(*)::int n FROM message_content_envelopes');assert.equal(r.n,0);
  }finally{other.release(true);}
+});
+
+test('real disposable PG16 loopback TCP SCRAM and exact physical identity, only synthetic policy',async t=>{
+ const a=await ownerFixture(t,true);
+ const result=await runSyntheticOwnerAtomicMessageShadowBackfill(a.input,a.p);
+ assert.equal(result.totalVerified,11);assert.equal(result.actualOwnerAuthorized,false);assert.equal(result.fixtureOnly,true);
+ assert.deepEqual(a.phases,['reserve','connected','locked','precommit','readback-connected','readback-verified']);
+});
+test('TCP policy refuses generic/external/DNS/production transport and wrong password before mutation',async t=>{
+ const a=await ownerFixture(t,true);
+ for(const host of ['8.8.8.8','localhost','127.0.0.2','169.254.169.254']){
+  await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill(a.input,{...a.p,target:{...a.p.target,host}}),{code:'atomic_message_owner_refused'});
+ }
+ await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill(a.input,{...a.p,target:{...a.p.target,transport:'private-docker-tcp'}}),{code:'atomic_message_owner_refused'});
+ await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill({...a.input,databasePassword:Buffer.from('wrong-fixture-password')},a.p),{code:'atomic_message_shadow_fixture_refused'});
+ assert.deepEqual(a.f.journal(),[['reserved','aborted']]);assert.deepEqual(a.phases,['reserve']);
+});
+
+test('TCP requires actual SCRAM, refuses trust and cleartext PostgreSQL authentication',async t=>{
+ for(const method of ['trust','password'])await t.test(method,async t=>{
+  const a=await ownerFixture(t,true,method);
+  await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill(a.input,a.p),{code:'atomic_message_shadow_fixture_refused'});
+  assert.deepEqual(a.f.journal(),[['reserved','aborted']]);assert.deepEqual(a.phases,['reserve']);
+ });
 });
