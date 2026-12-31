@@ -26,7 +26,7 @@ export function shouldPreloadEnglish({ search, stored, preferred, connection }) 
   return preloadLanguage({ search, stored, preferred }) === 'en';
 }
 
-export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = [], authLocaleHrefs = {}, authRouteHrefs = {}) {
+export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = [], authLocaleHrefs = {}, authRouteHrefs = {}, routeStyles = {}) {
   return `(() => { try {
     const preloadLanguage = ${preloadLanguage.toString()};
     const shouldPreloadEnglish = ${shouldPreloadEnglish.toString()};
@@ -38,6 +38,14 @@ export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, home
       preferred: Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language],
       connection: navigator.connection || navigator.mozConnection || navigator.webkitConnection,
     };
+    try {
+    const previewLanguage = preloadLanguage(options);
+    if (browserHomepageBootCandidate() &&
+        [...new URLSearchParams(options.search).keys()].every(key => ['lang','lng','locale'].includes(key)) &&
+        !sessionStorage.getItem('oxsteed:join-draft:v1') && !sessionStorage.getItem('oxsteed:idle-signout') && !sessionStorage.getItem('oxs:preview_as')) {
+      document.documentElement.setAttribute('data-ox-preview-language',previewLanguage);
+    }
+    } catch (_) { /* preview eligibility does not affect ordinary hints */ }
     if (options.connection?.saveData || /^(slow-2g|2g|3g)$/.test(options.connection?.effectiveType || '')) return;
     const homeLocales = ${JSON.stringify(homepageLocaleHrefs)};
     const language = preloadLanguage(options);
@@ -49,6 +57,18 @@ export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, home
       : candidate === 'home' && homeLocales[language]
       ? [...new Set([homeLocales.en, homeLocales[language], ...${JSON.stringify(homepageHrefs)}])].filter(Boolean)
       : shouldPreloadEnglish(options) ? ${JSON.stringify(hrefs)} : [];
+    const hints = candidate ? (${JSON.stringify(routeStyles)})[window.location.pathname] || [] : [];
+    for (const href of hints) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'style';
+      // Vite applies route stylesheets with anonymous CORS; matching the
+      // preload mode is necessary for reuse instead of a duplicate fetch.
+      link.crossOrigin = 'anonymous';
+      link.href = href;
+      link.onerror = () => link.remove();
+      document.head.append(link);
+    }
     for (const href of urls) {
       const link = document.createElement('link');
       link.rel = 'modulepreload';

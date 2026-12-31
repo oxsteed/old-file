@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import OxSteedIcon from '../components/OxSteedIcon';
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../styles/HomePage.css';
 import PageShell from '../components/PageShell';
@@ -591,6 +591,7 @@ function HomeSearch() {
 }
 
 export default function HomePage() {
+  useLayoutEffect(() => { window.__oxFinishPreview?.(); }, []);
   useEffect(() => {
     // Two animation frames give the browser an opportunity to paint the
     // meaningful hero before the optional session recorder snapshots the DOM.

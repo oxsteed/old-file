@@ -1,3 +1,4 @@
+import { hasPartialHomepageLocales } from '../i18n/homepageLocaleAccess.mjs';
 import { useState, useEffect, useId, lazy, Suspense } from 'react';
 import OxSteedIcon from './OxSteedIcon';
 import { createPortal } from 'react-dom';
@@ -30,6 +31,21 @@ const OXSTEED_MAIN_PHONE = '+1 (937) 408-5169';
 export default function Footer() {
   const { user } = useAuth();
   const year = new Date().getFullYear();
+  const [newsletterReady, setNewsletterReady] = useState(() => !hasPartialHomepageLocales());
+  useEffect(() => {
+    if (newsletterReady) return;
+    let idle;
+    const ready = () => setNewsletterReady(true);
+    // The footer is not a prerequisite for the guest form/hero. Keep its
+    // reserved footprint and ensure it becomes available even without scroll.
+    const timer = setTimeout(() => {
+      idle = window.requestIdleCallback ? window.requestIdleCallback(ready, { timeout: 1500 }) : setTimeout(ready, 0);
+    }, 1500);
+    return () => {
+      clearTimeout(timer);
+      if (idle != null) (window.cancelIdleCallback || clearTimeout)(idle);
+    };
+  }, [newsletterReady]);
   const [vortexOpen, setVortexOpen] = useState(false);
   const [vortexPrefill, setVortexPrefill] = useState('');
   // Visitor location (D-1767). Starts on the Springfield, Ohio fallback so
@@ -180,7 +196,7 @@ export default function Footer() {
 
           <div className="site-footer__newsletter">
             <Suspense fallback={<div className="site-footer__newsletter-loading" aria-hidden="true" />}>
-              <NewsletterSignup />
+              {newsletterReady ? <NewsletterSignup /> : <div className="site-footer__newsletter-loading" aria-hidden="true" />}
             </Suspense>
           </div>
         </div>

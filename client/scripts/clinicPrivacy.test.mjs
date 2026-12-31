@@ -80,12 +80,15 @@ test('instrument and clinic client bind the privacy fence before probes and do n
   const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
   const instrument=source('src/instrument.jsx');
   assert.match(instrument,/clinicInitial\s*=\s*clinicTelemetryPrivate\(\)/);
-  assert.match(instrument,/createReplay\s*=\s*\(\)\s*=>\s*Sentry\.replayIntegration/);
-  assert.match(instrument,/clinicInitial \|\| deferHomeReplay \? null : createReplay\(\)/);
-  assert.match(instrument,/if \(replay \|\| clinicTelemetryPrivate\(\)\) return;/);
+  const replay=source('src/utils/maskedReplay.js');
+  assert.match(replay,/maskAllText: true, maskAllInputs: true, blockAllMedia: true/);
+  assert.match(replay,/beforeAddRecordingEvent: event => clinicTelemetryPrivate\(\) \? null : event/);
+  assert.match(instrument,/import\('\s*\.\/utils\/maskedReplay'\)/);
+  assert.match(instrument,/blocked: clinicTelemetryPrivate/);
+  assert.match(source('src/utils/deferredReplay.mjs'),/if \(replay \|\| blocked\(\)\) return;/);
   assert.match(instrument,/Sentry\.addIntegration\(replay\)/);
   assert.match(instrument,/clinicPrivateTransport\(Sentry\.makeFetchTransport\(options\)\)/);
-  assert.match(instrument,/registerClinicRecordingStop\(\(\)\s*=>\s*replay\s*\?\s*replay\.stop\(\)/);
+  assert.match(instrument,/registerClinicRecordingStop\(recorder\.stop\)/);
   assert.match(instrument,/beforeSendTransaction:\s*scrubEvent/);
   const gate=source('src/pages/clinic/ClinicLaunchGate.jsx');
   assert.match(gate,/enterClinicPrivacy\(\)\.then\(\(\)=>alive && viewerId \? api\.get\('\/clinic\/availability'\)/);
@@ -95,4 +98,36 @@ test('instrument and clinic client bind the privacy fence before probes and do n
   assert.doesNotMatch(api,/api\.get\(`\/clinic\/\$\{clinicId\}\/patients\/by-(?:phone|code)/);
   const logger=source('src/utils/frontendLogger.js');
   assert.match(logger,/function output\(level, entry\)\s*\{\s*if \(clinicTelemetryPrivate\(\)\) return/);
+});
+
+test('deferred replay cannot reattach after the clinic latch, even while its SDK import is held',async()=>{
+  const {createReplayAttachment}=await import('../src/utils/deferredReplay.mjs');
+  let privateDocument=false, created=0, added=0, stopped=0, release;
+  const held=new Promise(resolve=>{release=resolve});
+  const recorder=createReplayAttachment({
+    blocked:()=>privateDocument,load:()=>held,
+    add:()=>{added++},
+  });
+  const pending=recorder.attach();
+  assert.equal(recorder.attach(),pending);
+  privateDocument=true;
+  await recorder.stop();
+  release({createReplay:()=>{created++;return{stop:()=>{stopped++}}}});
+  await pending;
+  assert.equal(created,0); assert.equal(added,0); assert.equal(stopped,0);
+  await recorder.attach(); assert.equal(created,0);
+});
+test('normal late replay starts once, stops on privacy entry; failures are optional',async()=>{
+  const {createReplayAttachment}=await import('../src/utils/deferredReplay.mjs');
+  let hidden=false,created=0,added=0,stopped=0;
+  const recorder=createReplayAttachment({
+    blocked:()=>hidden,load:async()=>({createReplay:()=>{created++;return{stop:()=>{stopped++}}}}),
+    add:()=>{added++},
+  });
+  await recorder.attach();await recorder.attach();
+  assert.equal(created,1);assert.equal(added,1);
+  hidden=true;await recorder.stop();await recorder.attach();
+  assert.equal(created,1);assert.equal(stopped,1);
+  const failure=createReplayAttachment({blocked:()=>false,load:()=>Promise.reject(Error('synthetic asset failure')),add:()=>assert.fail()});
+  await failure.attach();
 });

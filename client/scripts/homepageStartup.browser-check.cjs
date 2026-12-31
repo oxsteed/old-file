@@ -42,9 +42,11 @@ test('guest homepage transfers only its locale, preserves all public content, an
         await page.locator('.hp-skills-toggle').click();
         assert.equal(await page.locator('.hp-skills-toggle').getAttribute('aria-expanded'), 'true');
         assert.ok(requests.some(name => compactName.test(name)), language);
+        assert.equal(requests.filter(name => /^HomePage-[\w-]+\.css$/.test(name)).length, 1, 'one homepage CSS transfer');
         assert.ok(!requests.some(name => fullName.test(name)), `${language}: full shard leaked into guest startup: ${requests.join(',')}`);
         assert.ok(!requests.some(name => /^credit-[\w-]+\.js$/.test(name)), `${language}: unrelated Credit namespace requested`);
         assert.ok(!requests.some(name => /^food-[\w-]+\.js$/.test(name)), `${language}: unrelated Food API requested`);
+        assert.ok(!requests.some(name => /^elementKeys-[\w-]+\.js$/.test(name)), 'signed-in-only registry omitted for a guest');
         if (language === 'ar' || language === 'ur') assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
         assert.deepEqual(errors, [], language);
 
@@ -84,6 +86,7 @@ test('guest homepage transfers only its locale, preserves all public content, an
       try {
         await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /\/assets\/en-0-[\w-]+\.js$/.test(e.name)), null, { timeout: 30000 });
         await page.locator('.hp-hero-title').waitFor({timeout:30000});
+        await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /\/assets\/elementKeys-[\w-]+\.js$/.test(e.name)), null, { timeout:30000 });
         assert.equal(requests.some(name => compactName.test(name)), !hinted);
         assert.deepEqual(errors, []);
       } finally { await context.close(); }

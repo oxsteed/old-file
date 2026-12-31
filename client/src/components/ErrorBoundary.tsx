@@ -33,6 +33,7 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, E
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    if (typeof window !== 'undefined') (window as Window & { __oxFinishPreview?: () => void }).__oxFinishPreview?.();
     // Log error to console in development
     console.error('[ErrorBoundary] Uncaught error:', error, errorInfo);
   }
