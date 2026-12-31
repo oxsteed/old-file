@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const net = require('net');
-const { isPrivateDatabaseHost, validConnectionHost, assertSecureTlsEnvironment, validateCaBundle } = require('./databaseConfig');
+const { isPrivateDatabaseHost, validConnectionHost, assertSecureTlsEnvironment, requiredTlsMinVersion, validateCaBundle } = require('./databaseConfig');
 
 /**
  * Redis TLS posture (D-2451), mirroring the database rules (D-2430/D-2439):
@@ -90,7 +90,9 @@ function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.
     return {};
   }
 
-  const tls = { rejectUnauthorized: !envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env) };
+  // Keep strict policy independent of mutable Node TLS defaults.
+  const tls = { rejectUnauthorized: !envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env),
+    ...(requireTls ? { minVersion: requiredTlsMinVersion() } : {}) };
   const hostname = String(parsed.hostname || '').replace(/^\[|\]$/g, '');
   if (hostname && !net.isIP(hostname)) {
     tls.servername = hostname;
@@ -120,6 +122,7 @@ function describeRedisTlsPosture(redisUrl = process.env.REDIS_URL, nodeEnv = pro
     mode: options.tls
       ? (options.tls.rejectUnauthorized ? 'verified-tls' : 'tls-skip-verify')
       : 'plaintext',
+    minVersion: options.tls?.minVersion || null,
     caConfigured: Boolean(ca),
     caExpiresAt: ca ? validateCaBundle(ca, 'REDIS_SSL_CA') : [],
     requireTls: envFlag('REDIS_SSL_REQUIRE_TLS', env),
