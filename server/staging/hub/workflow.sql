@@ -115,6 +115,40 @@ CREATE TABLE hub_commands (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX hub_history ON hub_commands(custody_id,reference_id,created_at);
+-- Derive each amount from the underlying order, reservation or batch.
+-- Comparing only net balances would miss equal and opposite errors.
+CREATE VIEW hub_reconciliation AS
+ WITH expected AS (
+   SELECT o.custody_id,o.id AS reference_id,t.kind,t.from_user,t.to_user,t.amount_minor
+   FROM hub_orders o
+   CROSS JOIN LATERAL (SELECT o.gross_minor-floor(o.gross_minor::numeric*o.fee_bps/10000) AS net) p
+   CROSS JOIN LATERAL (VALUES
+     ('capture',o.buyer_id,NULL::uuid,o.gross_minor,o.state NOT IN ('requested','reserved','cancelled')),
+     ('earning',NULL::uuid,o.merchant_id,p.net,o.collected_by IS NOT NULL),
+     ('refund',NULL::uuid,o.buyer_id,o.gross_minor,o.state IN ('returned','refunded')),
+     ('reversal',o.merchant_id,NULL::uuid,p.net,o.collected_by IS NOT NULL AND o.state='returned')
+   ) t(kind,from_user,to_user,amount_minor,needed) WHERE t.needed
+   UNION ALL
+   SELECT r.custody_id,r.id,'rental',r.actor_id,NULL::uuid,r.price_minor
+     FROM wms_capacity_reservations r
+    WHERE r.price_minor>0 AND EXISTS (SELECT FROM hub_commands c WHERE c.reference_id=r.id
+      AND c.custody_id=r.custody_id AND c.kind='confirm' AND c.outcome='confirmed')
+   UNION ALL
+   SELECT r.custody_id,r.id,'rental_refund',NULL::uuid,r.actor_id,r.price_minor
+     FROM wms_capacity_reservations r
+    WHERE r.price_minor>0 AND r.status='cancelled' AND EXISTS (SELECT FROM hub_commands c WHERE c.reference_id=r.id
+      AND c.custody_id=r.custody_id AND c.kind='confirm' AND c.outcome='confirmed')
+   UNION ALL
+   SELECT b.custody_id,b.plan_id,'labor',p.actor_id,b.helper_id,b.labor_minor
+     FROM hub_batches b JOIN wms_assembly_plans p ON p.id=b.plan_id
+     JOIN wms_assembly_outputs a ON a.plan_id=b.plan_id WHERE b.labor_minor>0
+ )
+ SELECT custody_id,reference_id,kind,
+   CASE WHEN e.kind IS NULL THEN 'unexpected' WHEN t.kind IS NULL THEN 'missing'
+     WHEN e.from_user IS DISTINCT FROM t.from_user OR e.to_user IS DISTINCT FROM t.to_user
+       OR e.amount_minor<>t.amount_minor THEN 'mismatch' ELSE 'matched' END AS result
+   FROM expected e FULL OUTER JOIN hub_transfers t USING(custody_id,reference_id,kind);
+
 CREATE TABLE hub_dispatch (
   command_id uuid PRIMARY KEY, custody_id uuid NOT NULL, order_id uuid NOT NULL,
   actor_id uuid NOT NULL REFERENCES users, kind text NOT NULL CHECK(kind IN ('pick','pack','stage','ship','cancel')),

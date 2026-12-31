@@ -41,7 +41,7 @@ GRANT EXECUTE ON FUNCTION hub_lock(uuid,uuid),hub_assigned_helper(uuid,uuid),
   dock_record_arrival(uuid,text,text,uuid,uuid,uuid,uuid) TO oxsteed_hub_trial;
 GRANT SELECT(user_id) ON businesses TO oxsteed_hub_trial;
 GRANT SELECT(id,title,client_id,status,assigned_helper_id) ON jobs TO oxsteed_hub_trial;
-GRANT SELECT ON hub_sites,hub_clerks,hub_stations,hub_catalog,hub_accounts,hub_balances,
+GRANT SELECT ON hub_sites,hub_clerks,hub_stations,hub_catalog,hub_accounts,hub_balances,hub_reconciliation,
   wms_rate_drafts,wms_approved_capacity_rates,wms_capacity_resources,wms_capacity_operator_grants,
   wms_capacity_entitlements,wms_assembly_grants,wms_commerce_grants,wms_commerce_hold_grants,wms_out_stock,wms_commerce_qa_stock,
   dock_scopes,dock_grants,dock_active,dock_arrivals,dock_gate_grants TO oxsteed_hub_trial;

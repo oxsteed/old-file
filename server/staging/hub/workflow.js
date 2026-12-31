@@ -168,6 +168,13 @@ async function workspace(pool,actor,site) {
     }
     if(s.merchant) {
       data.report=await statement(ctx);
+      data.reconciliation=await one(db,`SELECT count(*)::int AS total,
+          count(*) FILTER(WHERE result<>'matched')::int AS issues
+        FROM hub_reconciliation WHERE custody_id=$1`,[site]);
+      if(data.reconciliation.issues) {
+        data.reconciliation.errors=await rows(`SELECT reference_id,kind,result FROM hub_reconciliation
+          WHERE custody_id=$1 AND result<>'matched' ORDER BY reference_id,kind LIMIT 100`);
+      }
       data.jobs=await rows("SELECT id,title FROM jobs WHERE client_id=$1 AND status='in_progress' AND assigned_helper_id IS NOT NULL ORDER BY id LIMIT 100",[user]);
       data.rates=await rows(`SELECT r.id,r.kind,t.draft_id,t.unit_minor::text,t.period_seconds,t.valid_from::text,t.valid_until::text
         FROM wms_capacity_resources r JOIN wms_capacity_entitlements e ON e.resource_id=r.id

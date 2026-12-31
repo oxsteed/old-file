@@ -106,4 +106,4 @@ async function transfer(ctx,ref,kind,from,to,minor) {
   await db.query(`INSERT INTO hub_transfers(custody_id,reference_id,kind,from_user,to_user,amount_minor)
      VALUES($1,$2,$3,$4,$5,$6)`,[site,ref,kind,from,to,String(minor)]);
 }
-module.exports={transaction,context,sites,check,one,amount,uuid,shape,code,digest,transfer};
+module.exports={transaction,nested,context,sites,check,one,amount,uuid,shape,code,digest,transfer};

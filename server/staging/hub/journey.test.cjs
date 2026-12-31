@@ -36,6 +36,10 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   t.after(()=>pool.end());
   const send=(user,kind,input,requestId=id())=>hub.execute(pool,actor(user),site,{kind,input,requestId});
   const view=user=>hub.workspace(pool,actor(user),site);
+  const scenario=(name,run)=>t.test(name,()=>f.scenario(tx=>run(
+    (user,kind,input)=>hub.execute(tx,actor(user),site,{kind,input,requestId:id()}),
+    user=>hub.workspace(tx,actor(user),site)
+  )));
   await assert.rejects(hub.workspace(pool,actor(id()),site),{code:'hub_scope'});
   await assert.rejects(hub.workspace(pool,{userId:owner,country:'US'},site),{code:'hub_scope'});
   const rates=(await view(owner)).rates;
@@ -71,6 +75,15 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   await assert.rejects(send(owner,'publish',publish),{code:'hub_lot'});
   const review={planId,checks:['weight','seal'].map(checkCode=>({checkCode,passed:true}))};
   await assert.rejects(send(operator,'review',review));
+  await scenario('one failed QA check prevents release and publication',async(run,inspect)=>{
+    const result=await run(qa,'review',{planId,checks:[review.checks[0],{checkCode:'seal',passed:false}]});
+    assert.equal(result.state,'failed');
+    const [batch]=(await inspect(qa)).batches;
+    assert.equal(batch.state,'failed');
+    await assert.rejects(run(qa,'qualityRelease',{planId,positionEvent:batch.position_event,destinationBinId:bins.S}));
+    await assert.rejects(run(owner,'publish',publish),{code:'hub_lot'});
+    assert.equal((await inspect(buyer)).listings.length,0);
+  });
   await send(qa,'review',review);
   const {position_event:positionEvent}=(await view(qa)).batches[0];
   await send(qa,'qualityRelease',{planId,positionEvent,destinationBinId:bins.S});
@@ -90,6 +103,13 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   const terms={orderId,pin:'242462',currency:'HTG',acceptedMinor:'5000'};
   await assert.rejects(send(other,'pay',terms),{code:'hub_scope'});
   await assert.rejects(send(buyer,'pay',{...terms,currency:'USD'}),{code:'hub_quote'});
+  await scenario('expired reservation blocks payment and can be released without debiting the buyer',async(run,inspect)=>{
+    await query("UPDATE hub_orders SET expires_at=now()-interval '1 minute' WHERE id=$1",[orderId]);
+    await assert.rejects(run(buyer,'pay',terms),{code:'hub_expired'});
+    await run(operator,'cancel',{orderId});
+    assert.equal((await inspect(buyer)).balance,'100000');
+    assert.equal((await inspect(buyer)).listings[0].available,'100');
+  });
   const payKey=id();
   const paid=await send(buyer,'pay',terms,payKey);
   assert.equal((await send(buyer,'pay',terms,payKey)).ticket,undefined);
@@ -108,6 +128,19 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   await send(clerk,'shelve',shelf);
   assert.equal((await view(owner)).report.earned,'0');
   const pickup={orderId,pin:terms.pin,packageCode:'BOX1',ticket:paid.ticket};
+  await scenario('unclaimed package goes back through two scans and refunds without a merchant credit',async(run,inspect)=>{
+    await query("UPDATE hub_orders SET expires_at=now()-interval '1 minute' WHERE id=$1",[orderId]);
+    await assert.rejects(run(clerk,'collect',pickup),{code:'hub_pickup'});
+    const box={orderId,packageCode:'BOX1'};
+    await run(clerk,'returnPackage',box);
+    await run(operator,'acceptReturn',box);
+    assert.equal((await inspect(buyer)).balance,'100000');
+    const report=await inspect(owner);
+    assert.equal(report.report.earned,'0');
+    assert.equal(report.report.held,'0');
+    assert.equal(report.report.refunded,'5000');
+    assert.equal(report.reconciliation.issues,0);
+  });
   assert.equal((await send(clerk,'collect',{...pickup,ticket:id()})).state,'invalid_ticket');
   assert.equal((await send(clerk,'collect',{...pickup,pin:'111111'})).state,'invalid_ticket');
   const retry=id();
@@ -118,6 +151,22 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   assert.equal(result.stock.find(r=>r.sku_id===output).on_hand,'90');
   assert.equal(result.listings[0].available,'90');
   assert.equal(result.balance,'103250');
+  assert.deepEqual(result.reconciliation,{total:5,issues:0});
+  assert.equal((await view(buyer)).reconciliation,undefined);
+  await t.test('reconciliation catches missing, mismatched and unexpected transfers independently',async()=>{
+    // Inject faults only inside a rolled-back transaction in the memory fixture.
+    // Never update or delete an existing posting, even in this test.
+    const extra=id();
+    await query('BEGIN');
+    try {
+      await query(`INSERT INTO hub_transfers(custody_id,reference_id,kind,to_user,amount_minor)
+        VALUES($1,$2,'refund',$3,1),($1,$4,'earning',$3,1)`,[site,orderId,buyer,extra]);
+      await query("UPDATE hub_orders SET state='returned' WHERE id=$1",[orderId]);
+      const diff=await query(`SELECT result FROM hub_reconciliation WHERE custody_id=$1 AND result<>'matched' ORDER BY result`,[site]);
+      assert.deepEqual(diff.rows.map(r=>r.result),['mismatch','missing','unexpected']);
+    } finally {await query('ROLLBACK');}
+    assert.deepEqual((await view(owner)).reconciliation,{total:5,issues:0});
+  });
   assert.deepEqual(result.report,{gross:'5000',earned:'4750',fees:'250',rental:'500',production:'3000',
     cost:'300',unsold:'2700',margin:'3950',held:'0',refunded:'0'});
   assert.equal(JSON.stringify(result).includes(paid.ticket),false);
@@ -168,6 +217,7 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
     assert.equal(after.report.earned,'0');
     assert.equal(after.report.refunded,'10000');
     assert.equal(after.balance,'98500');
+    assert.deepEqual(after.reconciliation,{total:9,issues:0});
   });
   await t.test('counter sale works without a phone or address and requires a second clerk',async()=>{
     const {cashier}=f;

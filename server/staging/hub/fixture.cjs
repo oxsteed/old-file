@@ -121,7 +121,18 @@ async function fixture({operations=false,qualityDisposition=false,nativeQuality=
     for(const name of ['20261231194020_hub_rental_deposits.sql','20261231194021_hub_deposit_credit_evidence.sql'])await pg.exec(readFileSync(join(__dirname,'../../migrations',name),'utf8'));
     if(qualityDisposition)await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231194030_hub_quality_disposition_ledger.sql'),'utf8'));
   }else await pg.exec("SET ROLE oxsteed_hub_trial");
-  return {pool,query,staff,carrier,cashier,site,owner,operator,qa,clerk,buyer,worker,other,station,otherStation,pallet,workstation,job,
+  // Exercise mutually exclusive outcomes against the same prepared lot.
+  // Savepoints keep the application's real transaction boundaries intact.
+  async function scenario(run) {
+    const db=await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await run(require('./core').nested(db));
+    } finally {
+      try { await db.query('ROLLBACK'); } finally {db.release();}
+    }
+  }
+  return {pool,query,scenario,staff,carrier,cashier,site,owner,operator,qa,clerk,buyer,worker,other,station,otherStation,pallet,workstation,job,
     product,variant,input,output,post,bins};
 }
 const dock=require('../../services/dockScheduling');

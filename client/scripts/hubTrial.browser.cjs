@@ -192,9 +192,15 @@ test('Hub screens run one sale from rental to collection using the HTTP adapter 
   await submit('Dispatch',{packageCode,lane});
   await enter('clerk','Orders');
   await submit('Receive at Station',{packageCode,shelf:'A1'});
+  await enter('buyer','Station shop');
+  await page.getByRole('button',{name:/Ready for pickup.*Cap-Haïtien/}).click();
+  await page.getByText('Order history',{exact:true}).click();
+  assert.match(await page.locator('ol li').last().innerText(),/Ready for pickup/);
+  await enter('clerk','Orders');
   await submit('Verify and hand over',{packageCode,ticket,pin});
   await enter('owner','Statement');
   assert.equal(read.listings[0].available,'90');
+  assert.equal(await page.getByText('Transfers reconciled · 5').count(),1);
   assert.match(await page.locator('.hub-trial dl').innerText(),/HTG 47\.50/);
   assert.match(await page.locator('.hub-trial dl').innerText(),/HTG 39\.50/);
   assert.deepEqual(errors,[]);

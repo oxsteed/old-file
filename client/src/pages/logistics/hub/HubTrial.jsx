@@ -81,7 +81,7 @@ function Order({o}) {
   const expired=o.expires_at && Date.parse(o.expires_at)<=Date.now();
   const parcel=<Field name="packageCode" label="package"/>;
   return <Row title={o.name+' × '+o.units} amount={o.gross_minor} status={state}>
-    <p><bdi>{o.station}</bdi> · <bdi>#{ref(o.id)}</bdi>{o.expires_at&&<> · {time(o.expires_at)}</>}
+    <p><bdi>{o.station}</bdi> · <bdi>#{ref(o.id)}</bdi>{o.expires_at&&<> · {expired?l('expired'):l('deadline')} {time(o.expires_at)}</>}
       {o.shelf&&<> · {l('shelf')} <bdi>{o.shelf}</bdi></>}</p>
     {o.history?.length>0&&<details>
       <summary>{l('history')}</summary>
@@ -248,6 +248,12 @@ function Factory() {
 function Statement() {
   const {data,l,time}=useContext(Hub);
   return <>
+    {data.reconciliation&&<section role={data.reconciliation.issues?'alert':'status'}>
+      <strong>{data.reconciliation.issues?l('unmatched'):l('matched')} · {data.reconciliation.issues||data.reconciliation.total}</strong>
+      {data.reconciliation.errors?.map(e=><p key={e.reference_id+e.kind}>
+        <bdi>#{ref(e.reference_id)}</bdi> · {l(e.kind)} · {l(e.result)}
+      </p>)}
+    </section>}
     {data.report&&<dl>{Object.entries(data.report).map(([k,v])=>
       <div key={k}><dt>{l(k)}</dt><dd><bdi>{price(v)}</bdi></dd></div>)}</dl>}
     {data.ledger?.map(r=><Row key={r.reference_id+r.kind} title={l(r.kind)+' · '+ref(r.reference_id)} amount={r.amount}>
@@ -262,7 +268,7 @@ function Workspace({site,l,time,shopOnly}) {
   const [selected,select]=useState(''),[version,bump]=useState(0);
   const active=useRef(false),lock=useRef(false);
   const path=base+'/'+site;
-  const invalid=()=>setError(true);
+  const invalid=()=>setError('error');
   useEffect(()=>{
     const abort=new AbortController();
     active.current=true;
@@ -297,7 +303,8 @@ function Workspace({site,l,time,shopOnly}) {
       refresh();
     }catch(e) {
       if(!active.current)return;
-      invalid();
+      const code=e.response?.data?.code;
+      setError(['hub_pickup','hub_balance','hub_quote','hub_inventory','hub_capacity','hub_expired'].includes(code)?code:'error');
       if(!e.response || e.response.status>=500)setRetry({kind,input,requestId});
       else setRetry(null);
     }finally{
@@ -318,7 +325,7 @@ function Workspace({site,l,time,shopOnly}) {
       <button data-track-private type="button" onClick={()=>setSlip(null)}>{l('close')}</button>
     </section>}
     {notice&&<p role="status">{notice}</p>}
-    {error&&<p role="alert">{l('error')}</p>}
+    {error&&<p role="alert">{l(error)}</p>}
     {retry&&<button data-track-private type="button" disabled={busy} onClick={()=>send(retry.kind,retry.input,retry.requestId)}>{l('retry')}</button>}
     <div className="hub-heading">
       {data?.balance!=null&&<strong><Wallet size={18}/>{l('balance')} · <bdi>{price(data.balance)}</bdi></strong>}
@@ -326,6 +333,12 @@ function Workspace({site,l,time,shopOnly}) {
     </div>
     {!data&&!error&&<p role="status">{l('wait')}</p>}
     {data&&<fieldset disabled={busy||!!retry} aria-busy={busy}>
+      {tab!=='orders'&&data.orders.filter(o=>o.mine&&o.state==='ready'&&Date.parse(o.expires_at)>Date.now())
+        .map(o=><p key={o.id} role="status">
+          <button data-track-private type="button" onClick={()=>select('orders')}>
+            {l('ready')} · <bdi>{o.name} × {o.units}</bdi> · <bdi>{o.station}</bdi> · {time(o.expires_at)}
+          </button>
+        </p>)}
       <div className="hub-tabs">{tabs.map(k=><button data-track-private key={k} type="button" aria-pressed={tab===k} onClick={()=>select(k)}>{l(k)}</button>)}</div>
       {tab==='market'&&(data.listings.length?data.listings.map(item=><Listing key={item.offer_id} item={item}/>):<p>{l('none')}</p>)}
       {tab==='orders'&&(data.orders.length?data.orders.map(o=><Order key={o.id} o={o}/>):<p>{l('none')}</p>)}

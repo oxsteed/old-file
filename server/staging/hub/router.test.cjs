@@ -70,6 +70,7 @@ test('HTTP adapter uses the session, country, capability, impersonation and chec
   const summary=(await request(app).get(path).expect(200)).body.data;
   assert.equal(summary.balance,'100000');
   assert.equal(summary.report.rental,'0');
+  assert.deepEqual(summary.reconciliation,{total:2,issues:0});
   user=f.buyer;
   const shopper=(await request(app).get(path).expect(200)).body.data;
   for(const key of ['stock','rates','report','jobs','batches','bins','gate','inbound'])assert.equal(shopper[key],undefined);
