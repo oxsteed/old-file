@@ -27,6 +27,43 @@ describe('checked-in registry', () => {
     expect(registry.debtBaseline.length).toBeGreaterThan(0);
   });
 
+  test('reviewed public taxonomy and narrow operational fields do not exempt mixed private data', () => {
+    const reviewed = [
+      'categories.category_group', 'categories.icon', 'categories.name', 'categories.slug',
+      'credit_sanctions_list_sources.authority', 'credit_sanctions_list_sources.display_name',
+      'credit_sanctions_list_sources.format', 'credit_sanctions_list_versions.ingested_via',
+      'credit_sanctions_list_names.strength', 'direct_catalog_categories.icon_key',
+      'direct_catalog_tools.icon_key', 'direct_catalog_services.available_days',
+      'direct_catalog_tools.available_days',
+    ];
+    const retained = [
+      'credit_sanctions_list_entries.primary_name', 'credit_sanctions_list_entries.birth_dates',
+      'credit_sanctions_list_entries.countries', 'credit_sanctions_list_entries.programs',
+      'credit_sanctions_list_entries.remarks', 'credit_sanctions_list_names.name',
+      'credit_sanctions_list_names.normalized', 'credit_sanctions_list_deltas.normalized',
+      'credit_sanctions_custom_entries.primary_name', 'credit_sanctions_custom_entries.legal_basis',
+      'credit_sanctions_screening_matches.query_name', 'credit_sanctions_screening_matches.matched_name',
+      'credit_sanctions_list_sources.url', 'credit_sanctions_list_sources.aux_url',
+      'credit_sanctions_list_sources.last_error', 'credit_sanctions_list_versions.sha256',
+      'direct_catalog_categories.name_i18n', 'direct_catalog_tools.name_i18n',
+      'direct_catalog_tools.description_i18n', 'direct_catalog_tools.slug',
+      'direct_catalog_services.service_area', 'direct_catalog_services.paused_reason',
+      'direct_catalog_services.availability_days', 'direct_catalog_tools.availability_days',
+      'categories.suggested_reqs', 'business_staff_availability.notes',
+      'knowledge_base_categories.category_name', 'budget_categories.category',
+    ];
+    for (const key of reviewed) {
+      const [table, column] = key.split('.');
+      expect(registry.tables['public.' + table][column].slice(0, 2)).toEqual(['O1', 'plaintext-justified']);
+      expect(registry.debtBaseline).not.toContain('public.' + key);
+    }
+    for (const key of retained) {
+      const [table, column] = key.split('.');
+      expect(registry.tables['public.' + table][column][1]).toBe('plaintext-debt');
+      expect(registry.debtBaseline).toContain('public.' + key);
+    }
+  });
+
   test('job creation replay stores only operational references and a non-bearer hashed intent', () => {
     const table = registry.tables['public.job_creation_requests'];
     expect(Object.keys(table).sort()).toEqual([

@@ -110,6 +110,21 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Public reference taxonomy and fixed operational enums only. See
+  // docs/encryption-public-reference-classification-2026-12-31.md.
+  'public.categories.category_group': ['O1', 'plaintext-justified', 'Static service taxonomy group seeded by 036; no member-specific category, runtime writer or private owner data.'],
+  'public.categories.icon': ['O1', 'plaintext-justified', 'Static UI glyph identifier seeded by 019/036 and returned by public helper registration categories, not an upload locator.'],
+  'public.categories.name': ['O1', 'plaintext-justified', 'Static service taxonomy display label seeded by 019/036 and returned by public helper registration categories, not a person name.'],
+  'public.categories.slug': ['O1', 'plaintext-justified', 'Static taxonomy navigation slug seeded by 019/036 and returned by public helper registration categories, not an account slug.'],
+  'public.credit_sanctions_list_sources.authority': ['O1', 'plaintext-justified', 'Seeded reference authority label in 20261027120000; source refresh only mutates health and active version fields, not subject evidence.'],
+  'public.credit_sanctions_list_sources.display_name': ['O1', 'plaintext-justified', 'Seeded official-list or internal source display label in 20261027120000; not the name of a screened or designated person.'],
+  'public.credit_sanctions_list_sources.format': ['O1', 'plaintext-justified', 'Closed six-format ingestion enum enforced by source table CHECK; no subject or private payload.'],
+  'public.credit_sanctions_list_versions.ingested_via': ['O1', 'plaintext-justified', 'Closed fetch/file/custom provenance enum enforced by version table CHECK; does not expose uploaded content or a subject.'],
+  'public.credit_sanctions_list_names.strength': ['O1', 'plaintext-justified', 'Closed strong/weak alias quality enum enforced by name table CHECK; actual name and screening association stay separately classified.'],
+  'public.direct_catalog_categories.icon_key': ['O1', 'plaintext-justified', 'Catalog UI glyph allowlist normalized by Direct admin saveEntity and returned by public catalog, not an object key.'],
+  'public.direct_catalog_tools.icon_key': ['O1', 'plaintext-justified', 'Catalog UI glyph allowlist normalized by Direct admin saveEntity and returned by public catalog, not an object key.'],
+  'public.direct_catalog_services.available_days': ['O1', 'plaintext-justified', 'Catalog-level weekday list from fixed weekday normalizer in Direct admin saveEntity; legacy seeded schedule compatibility, not individual staff availability.'],
+  'public.direct_catalog_tools.available_days': ['O1', 'plaintext-justified', 'Catalog-level weekday list from fixed weekday normalizer in Direct admin saveEntity; legacy seeded schedule compatibility, not individual staff availability.'],
   // Closed-drawer correction is restricted financial operation evidence. No
   // narrative, customer contact, provider credentials or raw receipt data.
   'public.restaurant_pos_late_cash_corrections.reason_code': ['O1','plaintext-justified','Closed manager attestation reason enum, not personal narrative.'],

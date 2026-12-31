@@ -13,15 +13,15 @@
    "columns": 21660,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15597,
+    "O1": 15610,
     "S1": 342,
-    "S3": 4519,
+    "S3": 4506,
     "S2": 1202
    },
    "byProtection": {
-    "plaintext-justified": 15597,
+    "plaintext-justified": 15610,
     "encrypted": 160,
-    "plaintext-debt": 5612,
+    "plaintext-debt": 5599,
     "hashed": 283,
     "never-stored": 8
    }
@@ -1151,10 +1151,6 @@
   "public.cart_approvals.customer_notes",
   "public.catalog_status_history.changed_by",
   "public.catalog_status_history.reason",
-  "public.categories.category_group",
-  "public.categories.icon",
-  "public.categories.name",
-  "public.categories.slug",
   "public.categories.suggested_reqs",
   "public.ccpa_data_exports.content_sha256",
   "public.ccpa_data_exports.download_count",
@@ -1708,14 +1704,9 @@
   "public.credit_sanctions_list_entries.remarks",
   "public.credit_sanctions_list_names.name",
   "public.credit_sanctions_list_names.normalized",
-  "public.credit_sanctions_list_names.strength",
-  "public.credit_sanctions_list_sources.authority",
   "public.credit_sanctions_list_sources.aux_url",
-  "public.credit_sanctions_list_sources.display_name",
-  "public.credit_sanctions_list_sources.format",
   "public.credit_sanctions_list_sources.last_error",
   "public.credit_sanctions_list_sources.url",
-  "public.credit_sanctions_list_versions.ingested_via",
   "public.credit_sanctions_list_versions.rejection_reason",
   "public.credit_sanctions_list_versions.sha256",
   "public.credit_sanctions_screening_matches.birth_dates",
@@ -2035,21 +2026,17 @@
   "public.direct_calendar_reminder_deliveries.recipient_email",
   "public.direct_catalog_audit_events.action",
   "public.direct_catalog_audit_events.payload",
-  "public.direct_catalog_categories.icon_key",
   "public.direct_catalog_categories.name_i18n",
   "public.direct_catalog_categories.slug",
   "public.direct_catalog_services.availability_days",
-  "public.direct_catalog_services.available_days",
   "public.direct_catalog_services.description_i18n",
   "public.direct_catalog_services.name_i18n",
   "public.direct_catalog_services.paused_reason",
   "public.direct_catalog_services.service_area",
   "public.direct_catalog_services.slug",
   "public.direct_catalog_tools.availability_days",
-  "public.direct_catalog_tools.available_days",
   "public.direct_catalog_tools.category_slug",
   "public.direct_catalog_tools.description_i18n",
-  "public.direct_catalog_tools.icon_key",
   "public.direct_catalog_tools.name_i18n",
   "public.direct_catalog_tools.paused_reason",
   "public.direct_catalog_tools.service_area",
@@ -28570,9 +28557,9 @@
   },
   "public.categories": {
    "category_group": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Static service taxonomy group seeded by 036; no member-specific category, runtime writer or private owner data."
    ],
    "created_at": [
     "O1",
@@ -28580,9 +28567,9 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "icon": [
-    "S3",
-    "plaintext-debt",
-    "phase5-uploads: storage keys random/unguessable; private media app-layer encrypted"
+    "O1",
+    "plaintext-justified",
+    "Static UI glyph identifier seeded by 019/036 and returned by public helper registration categories, not an upload locator."
    ],
    "id": [
     "O1",
@@ -28595,9 +28582,9 @@
     "Boolean operational flag needed for workflow gating."
    ],
    "name": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: field-encrypt unless proven public-by-design"
+    "O1",
+    "plaintext-justified",
+    "Static service taxonomy display label seeded by 019/036 and returned by public helper registration categories, not a person name."
    ],
    "parent_id": [
     "O1",
@@ -28610,9 +28597,9 @@
     "Boolean operational flag needed for workflow gating."
    ],
    "slug": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Static taxonomy navigation slug seeded by 019/036 and returned by public helper registration categories, not an account slug."
    ],
    "sort_order": [
     "O1",
@@ -38915,9 +38902,9 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "strength": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Closed strong/weak alias quality enum enforced by name table CHECK; actual name and screening association stay separately classified."
    ]
   },
   "public.credit_sanctions_list_sources": {
@@ -38927,9 +38914,9 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "authority": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Seeded reference authority label in 20261027120000; source refresh only mutates health and active version fields, not subject evidence."
    ],
    "aux_url": [
     "S3",
@@ -38942,9 +38929,9 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "display_name": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: field-encrypt, blind index for search"
+    "O1",
+    "plaintext-justified",
+    "Seeded official-list or internal source display label in 20261027120000; not the name of a screened or designated person."
    ],
    "enabled": [
     "O1",
@@ -38952,9 +38939,9 @@
     "Boolean operational flag needed for workflow gating."
    ],
    "format": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Closed six-format ingestion enum enforced by source table CHECK; no subject or private payload."
    ],
    "id": [
     "O1",
@@ -39019,9 +39006,9 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "ingested_via": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Closed fetch/file/custom provenance enum enforced by version table CHECK; does not expose uploaded content or a subject."
    ],
    "name_count": [
     "O1",
@@ -45927,9 +45914,9 @@
     "Aggregate counter needed for limits and reporting; not user content."
    ],
    "icon_key": [
-    "S3",
-    "plaintext-debt",
-    "phase5-uploads: storage keys random/unguessable; private media app-layer encrypted"
+    "O1",
+    "plaintext-justified",
+    "Catalog UI glyph allowlist normalized by Direct admin saveEntity and returned by public catalog, not an object key."
    ],
    "id": [
     "O1",
@@ -46002,9 +45989,9 @@
     }
    ],
    "available_days": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Catalog-level weekday list from fixed weekday normalizer in Direct admin saveEntity; legacy seeded schedule compatibility, not individual staff availability."
    ],
    "booking_slot_minutes": [
     "O1",
@@ -46141,9 +46128,9 @@
     }
    ],
    "available_days": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Catalog-level weekday list from fixed weekday normalizer in Direct admin saveEntity; legacy seeded schedule compatibility, not individual staff availability."
    ],
    "booking_slot_minutes": [
     "O1",
@@ -46175,9 +46162,9 @@
     "Aggregate counter needed for limits and reporting; not user content."
    ],
    "icon_key": [
-    "S3",
-    "plaintext-debt",
-    "phase5-uploads: storage keys random/unguessable; private media app-layer encrypted"
+    "O1",
+    "plaintext-justified",
+    "Catalog UI glyph allowlist normalized by Direct admin saveEntity and returned by public catalog, not an object key."
    ],
    "id": [
     "O1",
