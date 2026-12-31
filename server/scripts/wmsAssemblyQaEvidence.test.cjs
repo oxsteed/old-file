@@ -293,11 +293,13 @@ test('occupied workstation and live stock are required for exact, once-only cano
   // Seed a *historical already-approved* card in the disposable-only fixture.
   // The normal rate API refuses backdating, and cannot simulate yesterday's
   // approval. All booking, plan, occupancy and issue writes below are real.
+  // valid_until is midnight UTC, not the end of that calendar day. Give
+  // the 45-minute forward reservation room across the UTC day boundary.
   const seed=await pool.connect();
   try{
     await seed.query('BEGIN');
     await seed.query("SET LOCAL session_replication_role=replica");
-    await seed.query("INSERT INTO wms_rate_drafts(id,custody_id,request_id,created_by,country,currency,decimals,valid_from,valid_until,receive_lpn,putaway_lpn,pick_unit,pack_order,ship_order,on_hand_lpn_day,created_at) VALUES($1,$2,$3,$4,'HT','HTG',2,$5,$6,0,0,0,0,0,0,clock_timestamp()-interval '2 days')",[rateDraft,scope.id,randomUUID(),reviewers[0].user_id,day(-1),day(1)]);
+    await seed.query("INSERT INTO wms_rate_drafts(id,custody_id,request_id,created_by,country,currency,decimals,valid_from,valid_until,receive_lpn,putaway_lpn,pick_unit,pack_order,ship_order,on_hand_lpn_day,created_at) VALUES($1,$2,$3,$4,'HT','HTG',2,$5,$6,0,0,0,0,0,0,clock_timestamp()-interval '2 days')",[rateDraft,scope.id,randomUUID(),reviewers[0].user_id,day(-1),day(2)]);
     await seed.query("INSERT INTO wms_capacity_rate_terms(draft_id,custody_id,resource_id,created_by,unit_minor,period_seconds) VALUES($1,$2,$3,$4,300,3600)",[rateDraft,scope.id,resource,reviewers[0].user_id]);
     await seed.query("INSERT INTO wms_rate_cards(draft_id,custody_id,version,approval_id,approved_by,pricing_rule_id,pricing_rule_version,registry_version,approved_at) VALUES($1,$2,4,$3,$4,$5,$6,1,clock_timestamp()-interval '2 days')",[rateDraft,scope.id,randomUUID(),reviewers[1].user_id,anchor.id,anchor.version]);
     await seed.query('COMMIT');
