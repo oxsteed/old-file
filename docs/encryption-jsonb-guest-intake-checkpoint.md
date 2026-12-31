@@ -53,3 +53,18 @@ explicit wrapped key, wrong row/session/provider/field, restricted old writer
 invalidating only derived copies, transaction rollback and deletion cascade.
 No production rows or keys were inspected. Native protected CI and actual
 restricted production role/activation proof are separate requirements.
+
+Native PostgreSQL 16 proof is additionally reproducible with
+PG16_BIN_DIR pointing to the installed PG16 bin directory and
+node server/scripts/guest-intake-jsonb-native-check.cjs. The script creates
+its own unique private disposable cluster, random credentials, and explicit
+loopback port, verifies server data directory/version and actual login role
+identities before queries, applies the exact two migration files, and always
+stops/removes only its own cluster. It uses 16 MiB shared buffers and four
+clients; no Docker, DSN, external service or existing database is consulted.
+The native proof specifically exercises genuine independent restricted LOGINs,
+no legacy private-table read/update/direct trigger execute, two observed
+pg_blocking_pids waits (staged parent/intake before old writer, and old
+parent-provider update before staged capture), scope invalidation, NULL
+parity, rollback and retention cascade. Native test credentials and content
+are synthetic only; operational ACL and cutover review remain outstanding.
