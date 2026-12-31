@@ -2682,8 +2682,8 @@ html:not(.dark) .msg-thread-context-badge {
 .messages-page.workspace.messages-page--inbox .messages-thread-head:has(.messages-thread-overflow[open]) {
   z-index: 12;
 }
-.messages-page.workspace .messages-thread-overflow-menu {
-  max-height: min(55dvh, 440px);
+.messages-page.workspace :is(.messages-thread-overflow, .messages-guest-overflow) .messages-thread-overflow-menu {
+  max-height: min(55dvh, 440px, var(--msg-menu-available, 440px));
 }
 .messages-thread-overflow-menu {
   max-width: calc(100vw - 16px);
@@ -2756,4 +2756,40 @@ html:not(.dark) .msg-thread-context-badge {
   min-width: 32px;
   min-height: 40px;
   justify-content: center;
+}
+
+/* The header icon buttons are intentionally framed; menu rows are not.
+ * The specific light override neutralizes older header-wide !important rules. */
+.messages-page.workspace :is(.messages-thread-overflow, .messages-guest-overflow) .messages-thread-overflow-menu button {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--color-text, var(--messenger-text));
+  font-size: .82rem;
+  font-weight: 600;
+  text-align: start;
+}
+html:not(.dark) .messages-page.workspace :is(.messages-thread-overflow, .messages-guest-overflow) .messages-thread-overflow-menu button {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--color-text) !important;
+}
+.messages-page.workspace :is(.messages-thread-overflow, .messages-guest-overflow) .messages-thread-overflow-menu button:not(:disabled):is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--color-text, #64748b) 8%, transparent) !important;
+}
+.messages-page.workspace :is(.messages-thread-overflow, .messages-guest-overflow) .messages-thread-overflow-menu button:focus-visible {
+  outline: 2px solid var(--color-primary, #E65100);
+  outline-offset: -2px;
+}
+.messages-page.workspace :is(.messages-thread-overflow, .messages-guest-overflow) .messages-thread-overflow-menu button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
 }

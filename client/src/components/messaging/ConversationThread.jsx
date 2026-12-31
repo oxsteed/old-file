@@ -85,7 +85,7 @@ import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
 import { MSG_THREAD_PANEL_EVENTS } from './messengerShellState';
-import { clampDetailsPopover, closeDetailsOnEscape } from './popoverClamp';
+import { useConversationMenuFit, closeDetailsOnEscape } from './popoverClamp';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
@@ -142,6 +142,7 @@ export default function ConversationThread({
   conversationStarred = false,
   onToggleStar = null,
 }) {
+  const fitConversationMenu = useConversationMenuFit(conversationId);
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
   const [editingId, setEditingId] = useState(null);
@@ -1289,7 +1290,7 @@ export default function ConversationThread({
             </button>
           )}
           {!inbox && threadTools}
-          <details key={conversationId} className="messages-thread-overflow" onToggle={clampDetailsPopover} onKeyDown={closeDetailsOnEscape}>
+          <details key={conversationId} className="messages-thread-overflow" onToggle={fitConversationMenu} onKeyDown={closeDetailsOnEscape}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
               <MoreHorizontal size={16} aria-hidden />
             </summary>

@@ -144,7 +144,8 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(contextPanel, /aiAvailable \? \([\s\S]*Calculator/);
   assert.ok(!support.includes('PROACTIVE_PATHS'), 'support proactive auto-open deleted');
   assert.ok(!support.includes('proactivePostJob'), 'support proactive message deleted');
-  assert.match(thread, /clampDetailsPopover/);
+  assert.match(thread, /useConversationMenuFit/);
+  assert.match(read('popoverClamp.js'), /clampDetailsPopover\(event\)/);
   assert.match(bubbleActions, /clampDetailsPopover/);
   assert.match(css, /messages-jump-latest[\s\S]*inset-inline-end: 16px/);
   assert.match(css, /messages-thread-overflow-menu[\s\S]*max-width: min\(320px, calc\(100vw - 24px\)\)/);

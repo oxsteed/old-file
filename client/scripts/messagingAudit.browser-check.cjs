@@ -979,6 +979,34 @@ test('single Work tools menu and quick replies keep guest and regular drafts on 
       assert.equal(await menu.evaluate(el => el === document.activeElement), true);
       await menu.click();
       await group.waitFor();
+      const menuBox = page.locator('.messages-thread-overflow-menu:visible');
+      const composer = page.locator(guest ? '.messages-guest-composer' : '.msg-mobile-sheet').filter({ visible: true });
+      await page.waitForFunction(() => {
+        const menu = document.querySelector('details[open] .messages-thread-overflow-menu');
+        return Boolean(menu?.style.getPropertyValue('--msg-menu-available'));
+      });
+      const menuRect = await menuBox.boundingBox();
+      const composerRect = await composer.boundingBox();
+      assert.ok(menuRect && composerRect && menuRect.y + menuRect.height <= composerRect.y - 4,
+        `menu overlaps composer at ${width}px: ${JSON.stringify({ menuRect, composerRect })}`);
+      const rows = await menuBox.locator('button').evaluateAll(els => els.map(el => {
+        const style = getComputedStyle(el);
+        const icon = el.querySelector('svg');
+        const iconInset = icon ? icon.getBoundingClientRect().left - el.getBoundingClientRect().left : null;
+        return { justify: style.justifyContent, bg: style.backgroundColor, border: style.borderTopWidth,
+          active: el.getAttribute('aria-pressed') === 'true' || el.matches(':hover'), iconInset };
+      }));
+      assert.ok(rows.every(row => ['flex-start', 'flow-start', 'start'].includes(row.justify) && (row.active || row.bg === 'rgba(0, 0, 0, 0)') && row.border === '0px' && (row.iconInset === null || (row.iconInset >= 6 && row.iconInset <= 14))), JSON.stringify(rows));
+      await menuBox.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      const last = menuBox.locator('button').last();
+      await last.evaluate(el => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      const reachable = await last.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const p = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.top >= 0 && r.bottom <= innerHeight && el.contains(p);
+      });
+      assert.ok(reachable, 'last menu action remains reachable');
+      await menuBox.evaluate(el => { el.scrollTop = 0; });
       assert.equal(await page.locator('.messages-back:visible').count(), 1);
       assert.equal(await page.locator('.provider-messenger-toolbar:visible,.messages-guest-composer-tools:visible').count(), 0);
       await visible(page, guest ? guestMenu : workMenu);

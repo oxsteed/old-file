@@ -3,7 +3,7 @@ import { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef, Fra
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { clampDetailsPopover, closeDetailsOnEscape } from './popoverClamp';
+import { useConversationMenuFit, closeDetailsOnEscape } from './popoverClamp';
 import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
 import EmojiPicker from './EmojiPicker';
 import VoiceRecorder from './VoiceRecorder';
@@ -116,6 +116,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   }, [rawId]);
 
   const uploadScope = JSON.stringify([user?.id, inquiryUuid]);
+  const fitConversationMenu = useConversationMenuFit(uploadScope);
   const uploadScopeRef = useRef(uploadScope);
   uploadScopeRef.current = uploadScope;
   const uploadControllerRef = useRef(null);
@@ -506,7 +507,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                   {t('messages.guestEmailButton')}
                 </a>
               )}
-                <details key={uploadScope} className="messages-guest-overflow" onToggle={clampDetailsPopover} onKeyDown={closeDetailsOnEscape}>
+                <details key={uploadScope} className="messages-guest-overflow" onToggle={fitConversationMenu} onKeyDown={closeDetailsOnEscape}>
                   <summary
                     className="messages-guest-action-btn messages-guest-action-btn--icon"
                     aria-haspopup="menu"
