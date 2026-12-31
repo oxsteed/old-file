@@ -631,6 +631,7 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-primary-message-subject-export.sh
           bash server/scripts/test-primary-message-body-census.sh
+          bash server/scripts/test-primary-message-writer-fence.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test ATOMIC_MESSAGE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/atomic-message-shadow.native.test.cjs server/scripts/atomic-message-owner-worker-protocol.test.cjs
           bash server/scripts/test-contact-leg3-phone-bridge.sh
@@ -682,6 +683,7 @@ jobs:
           npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
           PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
           test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageWriterFence.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
             PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" BUSINESS_MESSAGE_BODY_PGLITE_MODULE="$PGLITE_MODULE" node --test \
             server/scripts/business-launch-upload-lifecycle.test.cjs \
