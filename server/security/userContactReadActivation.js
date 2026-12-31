@@ -14,5 +14,7 @@
 // Required/optional request identity hydration and authenticated/staff
 // verification resends are independently gated. User passkey authentication
 // challenge-generation binding is a separate disabled prerequisite, not
-// activation of a contact reader or the completed passkey flow.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false, userPasskeyChallengeBinding: false });
+// activation of a contact reader or the completed passkey flow. Direct
+// post-WebAuthn commit is a separate disabled prerequisite and does not
+// include the MFA/admin continuation.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });

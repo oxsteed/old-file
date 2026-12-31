@@ -1,8 +1,10 @@
 'use strict';
 const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
-const { userPasskeyChallengeBinding } = require('../security/userContactReadActivation');
+const { userPasskeyChallengeBinding, userPasskeyPostVerifyCommit } = require('../security/userContactReadActivation');
 const { validGeneration, validRawChallenge, saveBoundAuthenticationChallenge, consumeBoundAuthenticationChallenge } = require('../security/userPasskeyChallengeBinding');
+const { safeCounter, commitVerifiedDirectPasskey } = require('../security/userPasskeyPostVerifyCommit');
+const loginAgreementIpActivation = require('../security/loginAgreementIpActivation');
 
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -91,12 +93,12 @@ async function consumeChallenge(userId, purpose, challenge) {
   return result.rows[0]?.challenge || null;
 }
 
-async function getUser(userId, generation = null) {
-  const { rows } = await db.query(
+async function getUser(userId, generation = null, queryDb = db) {
+  const { rows } = await queryDb.query(
     `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, role, is_active,
             login_locked_until, totp_enabled, terms_accepted, email_verified,
             onboarding_completed, onboarding_status, profile_completed,
-            tier_selected, w9_completed, contact_completed, membership_tier
+            tier_selected, w9_completed, contact_completed, membership_tier${userPasskeyPostVerifyCommit === true && generation !== null ? ', password_hash' : ''}
      FROM users WHERE id = $1 AND deleted_at IS NULL${generation === null ? '' : ' AND is_active IS TRUE AND contact_credential_generation = $2'}`,
     generation === null ? [userId] : [userId, generation]
   );
@@ -276,6 +278,32 @@ async function authenticationOptions(req, res, next) {
   }
 }
 
+// The verified assertion is not a session authorization until current user
+// and credential state are locked and session creation commits atomically.
+// This source-only path refuses MFA/admin completion until the independent
+// continuation protocol can enforce the same generation and credential state.
+async function completeBoundDirectSession(user, generation, stored, nextCounter, req, res) {
+  const committed = await commitVerifiedDirectPasskey(db, {
+    userId: user.id, generation, role: user.role, passwordHash: user.password_hash, stored, nextCounter,
+  }, async (client) => {
+    const locked = await getUser(user.id, generation, client);
+    if (!locked || locked.id !== user.id || locked.role !== user.role || locked.totp_enabled === true) return null;
+    const { password_hash: _privatePasswordHash, ...current } = locked;
+    assertLoginAgreement(req.body || {}, current);
+    await recordLoginAgreement(req, current, req.body.agreementName, client);
+    const tokens = generateTokens(current, { authMethod: 'passkey' });
+    const issued = await insertSession(client, { user: current, tokens });
+    return { user: current, tokens, issued };
+  });
+  if (!committed) return res.status(401).json({ error: 'Invalid or expired passkey session.' });
+  const { user: current, tokens, issued } = committed;
+  await writeLastLoginIp(db, req.ip || null, current.id, { touchTimestamp: true }).catch(() => {});
+  await db.query(`INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`, [current.id, req.ip || null, req.headers['user-agent'] || null]).catch(() => {});
+  setIssuedSessionCookies(res, tokens, issued);
+  await issueSessionCsrf(res, current.id, tokens.sid);
+  return res.json({ success: true, user: formatAuthUser(current), ...bodyTokens(req, tokens) });
+}
+
 async function issueUserSession(user, req, res) {
   const tokens = generateTokens(user, { authMethod: 'passkey' });
   const issued = await insertSession(db, { user, tokens });
@@ -297,6 +325,12 @@ async function verifyAuthentication(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Invalid or expired passkey session.' });
   if (!response || typeof response !== 'object' || typeof response.id !== 'string') return validationError(res, { response: 'WebAuthn response is required' });
   try {
+    // The independently staged agreement-IP dual writer owns a pool
+    // transaction today, not an existing transaction client. Refuse this
+    // combination instead of silently swallowing a nested-writer failure.
+    if (userPasskeyPostVerifyCommit === true && (userPasskeyChallengeBinding !== true || loginAgreementIpActivation.dualWrite !== false)) {
+      return res.status(401).json({ error: 'Invalid or expired passkey session.' });
+    }
     const generation = userPasskeyChallengeBinding === true ? token.contactGeneration : null;
     const rawChallenge = userPasskeyChallengeBinding === true ? challengeFromResponse(response) : null;
     if (userPasskeyChallengeBinding === true && (!validGeneration(generation) || !validRawChallenge(rawChallenge) || rawChallenge !== token.boundChallenge)) {
@@ -334,6 +368,9 @@ async function verifyAuthentication(req, res, next) {
     }
     if (!consumedChallenge) return res.status(400).json({ error: 'Passkey authentication expired. Start again.' });
     const stored = rows[0];
+    if (userPasskeyPostVerifyCommit === true && (!safeCounter(stored.counter) || rows.length !== 1)) {
+      return res.status(401).json({ error: 'Passkey counter validation failed.' });
+    }
     const verification = await verifyAuthenticationResponse({
       response,
       expectedChallenge: consumedChallenge,
@@ -348,6 +385,11 @@ async function verifyAuthentication(req, res, next) {
       },
     });
     if (!verification.verified) return res.status(401).json({ error: 'Passkey verification failed.' });
+    if (userPasskeyPostVerifyCommit === true) {
+      const counter = verification.authenticationInfo?.newCounter;
+      if (!Number.isSafeInteger(counter) || counter < 0) return res.status(401).json({ error: 'Passkey counter validation failed.' });
+      return await completeBoundDirectSession(user, generation, stored, counter, req, res);
+    }
     const nextCounter = Number(verification.authenticationInfo.newCounter);
     // Review P1-111: synced passkeys (iCloud Keychain, Google Password Manager)
     // always report counter 0; only enforce monotonicity once a counter is used.

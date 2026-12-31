@@ -1629,6 +1629,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/userPasskeyPostVerifyCommit.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/userProfileStreetEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
