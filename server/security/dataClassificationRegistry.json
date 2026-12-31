@@ -13,15 +13,15 @@
    "columns": 21664,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15612,
+    "O1": 15611,
     "S1": 342,
-    "S3": 4507,
+    "S3": 4508,
     "S2": 1203
    },
    "byProtection": {
-    "plaintext-justified": 15612,
+    "plaintext-justified": 15611,
     "encrypted": 162,
-    "plaintext-debt": 5599,
+    "plaintext-debt": 5600,
     "hashed": 283,
     "never-stored": 8
    }
@@ -2668,6 +2668,7 @@
   "public.household_visit_preps.supplies",
   "public.identity_verifications.last_error",
   "public.identity_verifications.provider",
+  "public.identity_verifications.verified_dob",
   "public.identity_verifications.verified_name",
   "public.incident_log.acknowledged_by",
   "public.incident_log.dedupe_key",
@@ -58099,9 +58100,9 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "verified_dob": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+    "S3",
+    "plaintext-debt",
+    "Verified legal-identity birth date is private personal evidence, not an operational event timestamp; historic nullable DATE, no storage absence or encryption asserted"
    ],
    "verified_name": [
     "S3",

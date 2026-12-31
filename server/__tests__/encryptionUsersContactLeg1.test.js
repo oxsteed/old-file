@@ -118,7 +118,7 @@ describe('migration and registry (D-3100/D-3102)', () => {
       ['public.practice_inbox_messages','subject','S2'], ['public.practice_inbox_messages','body','S2'],
       ['public.practice_inbox_messages','context','S2'],
     ]) expect(registry.tables[table][column].slice(0,2)).toEqual([classification,'encrypted']);
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5599); // 5613 - one non-secret PIN salt - 13 explicitly reviewed reference fields
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5600); // 5599 + explicitly reviewed private verified DOB debt
     const registered = ENCRYPTED_COLUMNS
       .filter((e) => e.table === 'public.users')
       .map((e) => e.column);

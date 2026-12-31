@@ -34,7 +34,7 @@ describe('booking links (D-2860)', () => {
     ]) expect(keys).toContain(col);
   });
 
-  test('registry: five token columns hashed, debt baseline pinned at 5599 after explicit reference-only classifications', () => {
+  test('registry: five token columns hashed, debt baseline pinned at 5600 after explicit reference and verified-DOB classifications', () => {
     for (const [table, column] of [
       ['public.booking_requests', 'recipient_token'],
       ['public.booking_requests', 'status_token'],
@@ -47,7 +47,10 @@ describe('booking links (D-2860)', () => {
       expect(c.protection).toBe('hashed');
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5599); // 5613 - one non-secret PIN salt - 13 exact public/provenance dispositions
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5600); // 5599 + explicitly reviewed private verified DOB debt
+    expect(registry.tables['public.identity_verifications'].verified_dob.slice(0,2)).toEqual(['S3','plaintext-debt']);
+    expect(classifyColumn('public.identity_verifications','verified_dob','date')).toMatchObject({class:'S3',protection:'plaintext-debt'});
+    expect(registry.debtBaseline).toContain('public.identity_verifications.verified_dob');
     expect(registry.tables['public.oxsteed_credit_cards'].pin_salt.slice(0,2)).toEqual(['O1','plaintext-justified']);
     expect(registry.debtBaseline).not.toContain('public.oxsteed_credit_cards.pin_salt');
     expect(registry.tables['public.lender_bank_method_private'].payment_method_encrypted.slice(0,2)).toEqual(['S2','encrypted']);
