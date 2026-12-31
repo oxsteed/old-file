@@ -235,7 +235,12 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
         const hr = hero?.getBoundingClientRect();
         const br = bubble?.getBoundingClientRect();
         const overlap = hr && br && hr.bottom > br.top + 8 && br.top < hr.bottom;
-        return { overlap: Boolean(overlap), heroZ: hero && getComputedStyle(hero).zIndex, scrollZ: getComputedStyle(document.querySelector('.messages-thread-scroll')).zIndex };
+        const scroll = document.querySelector('.messages-thread-scroll');
+        return {
+          overlap: Boolean(overlap),
+          heroZ: hero ? getComputedStyle(hero).zIndex : null,
+          scrollZ: scroll ? getComputedStyle(scroll).zIndex : null,
+        };
       });
       assert.equal(heroOverlap.overlap, false, JSON.stringify(heroOverlap));
       await page.screenshot({ path: path.join(artifacts, 'r2-01-inbox-phone412-light.png') });
@@ -284,7 +289,9 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
         const bubble = document.querySelector('.chat-panel--dock .messages-bubble, .messenger-dock .messages-bubble');
         const cr = chip?.getBoundingClientRect();
         const br = bubble?.getBoundingClientRect();
-        if (!cr || !br || cr.width === 0) return { chipHidden: getComputedStyle(chip).display === 'none', ok: true };
+        if (!chip || !cr || !br || cr.width === 0) {
+          return { chipHidden: !chip || getComputedStyle(chip).display === 'none', ok: true };
+        }
         const overlap = cr.bottom > br.top + 2 && cr.top < br.bottom - 2
           && cr.left < br.right - 2 && cr.right > br.left + 2;
         return { chipHidden: false, overlap, chipTop: cr.top, bubbleTop: br.top };
