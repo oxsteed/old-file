@@ -1285,6 +1285,21 @@
       "calls": {},
       "columns": []
     },
+    "scripts/contact-leg3-classification-successor-native-check.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/contact-leg3-credential-generation-native-check.cjs": {
       "imports": [
         "contactFields",

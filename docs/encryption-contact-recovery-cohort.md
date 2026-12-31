@@ -188,3 +188,17 @@ Local full-module Jest invocation timed out before emitting any test results
 (60-second isolated dependency startup limit); no persistent fixture remained.
 Standalone native and writer projection tests passed; mounted exact protected
 CI remains required.
+
+## Future combined source integration
+
+The future additive branch preserves all ten authenticated/staff resend
+native assertions on top of the 26 scoped OTP/reset/actual feature-grant
+assertions (36/36 combined). Existing shared auth 12/12, user passkey 27/27,
+writer projection 6/6 and contact credential binding 2/2 remain exact source
+proofs. The post-retirement credential trigger fixture's independently rendered
+strict SMS SQL now includes the same current email_verified predicate; a
+native unverified-account claim with otherwise exact current generation,
+ciphertext, index and verified alias is denied. The independently staged
+classification/successor negative bridge remains unchanged and its native
+restricted-role lock/rollback proof passed. These are isolated native/source
+checks, not hosted mounted, live schema or source activation evidence.
