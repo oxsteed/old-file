@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { LANGUAGES } from '../src/i18n/languages.mjs';
 
 const root = process.cwd();
 const languages = ['en', 'es', 'fr', 'ht', 'ar'];
@@ -134,15 +135,27 @@ function compareKeySets(label, pathForLanguage) {
 
 function verifyI18nIndex() {
   const source = fs.readFileSync(path.join(root, 'src/i18n/index.js'), 'utf8');
+  // The actual boot module and build-time public preview share this pure
+  // registry. Import it rather than requiring a duplicate inline declaration
+  // or executing the browser-dependent i18n bootstrap in Node.
+  const codes = LANGUAGES.map(({ code }) => code);
+  if (new Set(codes).size !== codes.length) {
+    throw new Error('src/i18n/languages.mjs contains duplicate LANGUAGES codes');
+  }
   for (const language of languages) {
-    if (!source.includes(`code: '${language}'`)) {
-      throw new Error(`src/i18n/index.js is missing LANGUAGES entry for ${language}`);
+    if (!codes.includes(language)) {
+      throw new Error(`src/i18n/languages.mjs is missing LANGUAGES entry for ${language}`);
     }
+  }
+  if (!/import\s*\{\s*LANGUAGES\s*\}\s*from\s*['"]\.\/languages\.mjs['"]/.test(source)) {
+    throw new Error('src/i18n/index.js must import the shared LANGUAGES registry');
+  }
+  for (const language of codes) {
     if (!source.includes(`${language}: {`) && !source.includes(`${language}: () =>`)) {
       throw new Error(`src/i18n/index.js is missing resources or lazy loader entry for ${language}`);
     }
   }
-  console.log(`ok i18n index declares ${languages.join('/')}`);
+  console.log(`ok shared i18n registry and index loaders declare ${codes.join('/')}`);
 }
 
 function verifyCanonicalBrands() {

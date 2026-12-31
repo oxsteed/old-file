@@ -54,12 +54,44 @@ describe('prerender streaming (D-2725)', () => {
     expect(splitPrerenderHtml('<p>fragment</p>')).toEqual(['<p>fragment</p>']);
   });
 
+  test('anonymous home, login and join previews stream complete HTML through Express', async () => {
+    const express = require('express');
+    const request = require('supertest');
+    const { resetMocks } = require('./setup');
+    const registry = require('../services/access/featureRegistry');
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    resetMocks();
+    try {
+      await registry.getRegistry();
+      const app = express();
+      app.use(require('../middleware/securityHeaders'));
+      app.use(require('../middleware/prerenderHelperProfile'));
+      for (const route of ['/', '/login', '/join']) {
+        const response = await request(app).get(`${route}?lang=en`);
+        expect(response.status).toBe(200);
+        expect(response.headers['x-accel-buffering']).toBe('no');
+        expect(response.headers['transfer-encoding']).toBe('chunked');
+        expect(response.headers['content-length']).toBeUndefined();
+        expect(response.text).toContain('id="ox-public-preview"');
+        expect(response.text).toContain('<script type="module"');
+        expect(response.text.trim()).toMatch(/<\/html>$/);
+      }
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+
   test('every prerender send site streams', () => {
     const middleware = fs.readFileSync(
       path.join(__dirname, '..', 'middleware', 'prerenderHelperProfile.js'),
       'utf8',
     );
-    expect(middleware).not.toContain('res.send(html)');
-    expect(middleware.match(/streamPrerenderHtml\(res, html\)/g).length).toBeGreaterThanOrEqual(13);
+    // Count actual return sites, independent of whitespace or whether the
+    // HTML argument is a variable or a decorated expression. Keep the same
+    // minimum and reject direct sends even with another argument spelling.
+    expect(middleware).not.toMatch(/\bres\s*\.\s*send\s*\(/);
+    const streamingReturns = middleware.match(/^\s*return\s+streamPrerenderHtml\s*\(\s*res\s*,\s*(?=\S)/gm) || [];
+    expect(streamingReturns.length).toBeGreaterThanOrEqual(13);
   });
 });

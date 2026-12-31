@@ -153,3 +153,139 @@ the exact deployed commit; use the reported LCP element, waterfall and
 long-task attribution to choose the next optimization. The desired 90+
 score / homepage LCP ≤2.5s / auth TBT <200ms are targets, not verified
 production outcomes from this local comparison.
+
+## Phase three: continuous public-page paint and guest navigation
+
+Base: `305a98948b251c796a88009266f180d39cb28bae` (deployed phase two).
+The reported issue was the blank/branding spinner and then a second loading
+state before homepage, sign-in and account creation appeared, plus visible
+loading on homepage → sign-in → signup links. The change does not promise
+zero time before a network response or pretend that a noninteractive form
+can accept input before the application is ready.
+
+- The production build renders the actual guest route components with
+  explicit anonymous providers for all twenty languages and emits a private
+  build manifest (not another separately maintained page). The HTML response
+  contains that visual-only, inert preview outside the React root. A
+  matching locale and ordinary anonymous request are required; credentials,
+  uncertain sessions, signup drafts, installed displays, preview audiences,
+  special queries and custom launch/hidden navigation policies retain the
+  existing path. Existing crawlable metadata, SEO shell, and no-JavaScript
+  behavior remain. No password, autofill, submit, link or interactive action
+  exists in the preview. Theme and responsive nav reflect the live components.
+- The actual route's layout commit removes the snapshot and inline preview
+  CSS before the next paint. Errors, recovered identity and a bounded 12s
+  timeout release it as well. Cookie consent remains the real separately
+  policy-ready banner/modal and is accessible even before route commit.
+  No new telemetry or consent rule. This is progressive startup continuity,
+  not general React SSR hydration: authenticated routing, storage/locale
+  state, dynamic feature gates and signup continuation still belong to live
+  React and the authoritative server.
+- Only URL-free, exact emitted CSS is inlined for missing route styles, with
+  normal same-origin stylesheet fallback for other CSS. The snapshot's CSS
+  is removed at handoff once Vite has applied the real stylesheet. In two
+  paired signup tests, inline instead of linked render-blocking route CSS
+  moved median first actual paint 1064 → 698ms, readiness 4321 → 4101ms,
+  and actual LCP 2514 → 2296ms. LCP was the real consent paragraph on both.
+- The live production CSP header was verified to disallow all inline script
+  execution, including the existing authored theme, manifest and locale
+  preload snippets. The build now hashes exactly four known script IDs
+  (those three plus the fixed snapshot handoff); both script directives
+  receive only these immutable trusted hashes. No script unsafe-inline,
+  user/request-derived hashes, nonce broadening, or external origin changes.
+  The current application style policy already allows inline CSS; the
+  generated CSS has no external URLs/imports or closing style tag. Real
+  Express tests hash the exact response bytes and Chromium confirms an
+  unauthorized injected script is blocked.
+- Guest home and auth can merge the complementary compact language scope
+  instead of hydrating the whole catalog on navigation. Both selected and
+  English fallback resources must load, or the existing full hydration and
+  retry path takes over. Authenticated/recovering users, all other routes,
+  actual identity writes, explicit language switches and optional widgets
+  still require full resources exactly as before. Post-paint intent/idle
+  hints warm actual route-specific JS/CSS/compact locale only for verified
+  anonymous, good connections, never SaveData/slow/offline. These are
+  browser asset hints, not form mounts or API writes.
+
+### Measurement procedure
+
+Build each exact version. In the candidate, run
+`STARTUP_CAPTURE_DIR=/tmp/public-capture NODE_ENV=test npx --no-install jest --runInBand __tests__/prerenderMarketing.test.js`
+from `server` to capture real production response documents using the
+synthetic test database. For the base capture use the same opt-in capture
+harness against its middleware. Then from `client` use
+`node scripts/measurePublicPreview.cjs <base-dist> <base-capture> <candidate-dist> <candidate-capture>`
+and `node scripts/measurePublicNavigation.cjs <base-dist> <candidate-dist>`;
+repeat alternating pairs. Both use the matching build's actual strict CSP
+script-source policy, intercepted synthetic read-only API, Chromium at
+12 Mbps/70ms latency and 2x CPU. Direct entry uses mobile 390x844; link
+clicks use visible desktop nav. No real accounts, third-party provider,
+production writes, or DSN. First paint is not LCP or interactive readiness;
+long-task blocking through ready+1.2s is not DebugBear TBT. Timing is noisy
+and not an assertion about deployed field scores.
+
+### Final safety review and measured results
+
+Preview-bearing documents are explicitly `private, no-store` even for
+anonymous visitors; neither CDN handling of `Vary: Cookie` nor a stale
+policy response is a session/visibility boundary. Existing visibility
+and registry enforcement keeps its prior behavior. The optional snapshot
+alone requires successful fresh relevant registry, sector, country, and
+hidden-rule cache reads; a failure or unknown policy declines the preview.
+All presented anchor destinations and home search actions are checked.
+For public-but-starter-hidden navbar links, the server uses the same
+`resolveSectors(null)` guest projection as `/api/feature-access` and
+removes only those inert nav anchors. Actual allowed content CTAs are not
+hidden by starter navigation. A live anonymous read confirmed Discover is
+public/enabled, relevant content sectors are public/allowed, and starter
+navigation hides Learn and Direct; no relevant hidden rules were returned.
+No privileged or identity-specific projection is cached in the document.
+
+Two alternating base/candidate pairs with each build's real script CSP
+produced the following locally simulated readings. The shared executor
+was variable and a low-priority typecheck ran during part of the series;
+these are directional measurements, not production DebugBear scores.
+The final confidence/no-store and starter-projection refinement leaves
+all JS/CSS unchanged; final home HTML is 401 bytes smaller, and final
+login/join response HTML is byte-identical to the measured candidate.
+
+| Route | First paint median base → candidate (ms) | Ready median (range) base → candidate (ms) | LCP median (range) base → candidate (ms) |
+|---|---:|---:|---:|
+| Homepage | 878 → 806 | 6550 (5477–7622) → 4198 (3327–5069) | 4500 (4064–4936) → 2458 (2100–2816) |
+| Login | 876 → 984 | 7270 (4920–9620) → 3624 (2948–4300) | 3984 (2760–5208) → 2330 (1996–2664) |
+| Signup | 924 → 1270 | 7457 (5577–9336) → 4933 (4926–4940) | 4026 (3408–4644) → 2592 (2480–2704) |
+
+All candidate snapshots were active by the first actual paint, remained
+visible until live route commit, and never reverted to blank or branding
+loading states after visible paint. The first login/signup paint may be
+later than the old logo or SEO text because it now shows the real form
+layout. Actual consent paragraph remained the measured LCP element;
+CLS was ≤0.0005. Extra HTML is approximately 11.8/6.8/8.8 KB gzipped for
+home/login/signup; post-ready hints intentionally increase some asset
+transfers on fast connections. No new initial budget or full guest
+catalog was introduced.
+
+Actual link navigation, two alternating pairs; target heading visible:
+
+| Dwell time after paint | Home → login median base → candidate | Login → signup median base → candidate |
+|---|---:|---:|
+| Immediate click | 2927 → 1996 ms | 1436 → 1561 ms |
+| 1.2s ordinary dwell | 3749 → 2130 ms | 2182 → 1056 ms |
+
+The second hop with an immediate click is not demonstrably faster; the
+warmed ordinary-dwell path improved. All candidate link sequences used
+compact English rather than full English/Credit. Do not claim instant
+navigation; rerun the same mobile DebugBear tests after an approved
+merge/deployment and measure actual click-to-form-ready on the deployed
+revision. No deployment or live writes were made by these tests.
+
+Final static build verification: PWA 770,950 raw / 245,918 gzip, below
+unchanged 246,000 cap; homepage 440,159, login 438,311, signup 454,576
+critical bytes; all 1,745 assets verified. TypeScript completed with a
+4GB heap after default 2GB heap exhausted. Six mounted browser suites
+passed under strict script CSP, then three focused final route dependency,
+held preview and CSP tests passed again. Actual production Express
+prerender/CSP tests passed 25/25 including visibility uncertainty, no-store
+and real starter navigation. All previously checked auth form, OTP,
+consent modal, language switch, recovered account, error/timeout,
+no-JS, desktop dark and EN/AR/HT transition behavior remain covered.

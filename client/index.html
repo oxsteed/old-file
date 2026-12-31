@@ -5,7 +5,7 @@
     <link rel="preload" href="/src/assets/fonts/inter-10.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link id="oxsteed-manifest" rel="manifest" data-oxsteed-manifest-base="/manifest.json" />
-    <script>
+    <script id="oxs-startup-manifest">
       (() => {
         const path = window.location.pathname;
         if (/^\/(restaurants|food)\/(queue|kiosk|kitchen)\/\d+$/.test(path)) {
@@ -80,10 +80,37 @@
       #oxsteed-splash { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
       #oxsteed-splash img { width: 72px; height: 72px; border-radius: 16px; animation: oxsteed-splash-pulse 2.4s ease-in-out infinite; }
       body:has(#ssr-shell) #oxsteed-splash, body:has(#status-seo-shell) #oxsteed-splash { display: none; }
+      /* Visual-only static snapshot is present only on verified anonymous
+         public documents. No JS means the ordinary SEO shell remains. */
+      #ox-public-preview, #ox-preview-status { display: none; }
+      html[data-ox-preview-active] { overflow:hidden; }
+      html[data-ox-preview-active] #ox-public-preview {
+        display:block; position:fixed; inset:0; width:100%; max-width:100%; overflow:hidden; contain:layout paint; pointer-events:none;
+        background:var(--color-bg, #f8fafc); color:var(--color-text, #0f172a);
+      }
+      html[data-ox-preview-active] #root { visibility:hidden; position:fixed; inset:0; overflow:hidden; contain:layout paint; pointer-events:none; }
+      /* Consent is a real, independently ready surface. Its verified
+         policy may resolve while the route loads; it remains visible and
+         actionable, unlike the static visual snapshot or hidden forms. */
+      html[data-ox-preview-active] #root .cookie-consent-banner,
+      html[data-ox-preview-active] #root .cookie-consent-overlay {
+        visibility:visible; pointer-events:auto;
+      }
+      html[data-ox-preview-active] #oxsteed-splash { display:none; }
+      html[data-ox-preview-active] #ox-preview-status {
+        display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+      }
+      .ox-preview-narrow-nav, .ox-preview-theme-dark { display:none !important; }
+      html[data-theme="dark"] #ox-public-preview .ox-preview-theme-light { display:none !important; }
+      html[data-theme="dark"] #ox-public-preview .ox-preview-theme-dark { display:inline-flex !important; }
+      @media (max-width:1023px) {
+        .ox-preview-wide-nav { display:none; }
+        .ox-preview-narrow-nav { display:block !important; }
+      }
       @keyframes oxsteed-splash-pulse { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.04); } 24% { transform: scale(1); } 36% { transform: scale(1.025); } 48% { transform: scale(1); } }
       @media (prefers-reduced-motion: reduce) { #oxsteed-splash img { animation: none; } }
     </style>
-    <script>
+    <script id="oxs-startup-theme">
       (() => {
         try {
           const saved = localStorage.getItem('theme');
@@ -101,6 +128,32 @@
   </head>
   <body>
     <div id="root"></div>
+    <script id="oxs-startup-preview">
+      (() => {
+        try {
+          const root = document.documentElement;
+          const preview = document.getElementById('ox-public-preview');
+          if (!preview) return;
+          const remove = () => {
+            preview.remove();
+            document.getElementById('ox-preview-status')?.remove();
+            document.getElementById('ox-preview-css')?.remove();
+          };
+          if (root.getAttribute('data-ox-preview-language') !== preview.lang) {
+            remove();
+            return;
+          }
+          root.setAttribute('data-ox-preview-active', '');
+          window.__oxFinishPreview = () => {
+            root.removeAttribute('data-ox-preview-active');
+            remove();
+            delete window.__oxFinishPreview;
+            window.dispatchEvent(new Event('oxsteed:preview-finished'));
+          };
+          setTimeout(() => window.__oxFinishPreview?.(), 12000);
+        } catch (_) { /* ordinary app bootstrap remains authoritative */ }
+      })();
+    </script>
     <div id="oxsteed-splash" aria-hidden="true"><img src="/icons/icon.svg" alt="" width="72" height="72" /></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

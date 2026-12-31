@@ -1,16 +1,6 @@
 const helmet = require('helmet');
-
-/** Allowed external script origins — mirrored on script-src and script-src-elem for consistent browser behavior */
-const SCRIPT_SOURCES = [
-  "'self'",
-  'https://js.stripe.com',
-  'https://www.googletagmanager.com',
-  'https://www.google-analytics.com',
-  // Cloudflare Web Analytics beacon when proxied via CF
-  'https://static.cloudflareinsights.com',
-  // Cloudflare Turnstile widget (verifyCaptcha), e.g. the public delivery estimate
-  'https://challenges.cloudflare.com',
-];
+const path = require('path');
+const {startupScriptHashes,startupScriptSources}=require('../utils/startupScriptPolicy');
 const AWS_LOCATION_REGION = process.env.AWS_REGION || 'us-east-1';
 
 function imageSourceList(env = process.env) {
@@ -61,13 +51,15 @@ function imageSourceList(env = process.env) {
  *   const securityHeaders = require('./middleware/securityHeaders');
  *   app.use(securityHeaders);
  */
-const securityHeaders = helmet({
+function createSecurityHeaders(distDirectory = path.join(__dirname,'../../client/dist')) {
+const scriptSources=startupScriptSources(distDirectory);
+return helmet({
   // Content Security Policy
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: SCRIPT_SOURCES,
-      scriptSrcElem: SCRIPT_SOURCES,
+      scriptSrc: scriptSources,
+      scriptSrcElem: scriptSources,
       workerSrc: ["'self'", 'blob:'],
       // NOTE: styleSrc still carries 'unsafe-inline' because the SPA
       // renders 5,292 inline style={} attributes across 269 client files
@@ -138,5 +130,8 @@ const securityHeaders = helmet({
   permittedCrossDomainPolicies: { permittedPolicies: 'none' },
 });
 
-module.exports = securityHeaders;
+}
+module.exports = createSecurityHeaders();
+module.exports.createSecurityHeaders = createSecurityHeaders;
+module.exports.startupScriptHashes = startupScriptHashes;
 module.exports.imageSourceList = imageSourceList;
