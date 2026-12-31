@@ -332,10 +332,15 @@
   .msg-mobile-sheet {
     display: block;
     flex: 0 0 auto;
-    background: var(--messenger-surface);
+    background-color: var(--messenger-surface);
     border-top: 1px solid var(--messenger-border);
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12);
+    backdrop-filter: none;
+  }
+
+  .messages-page.workspace.has-thread .msg-mobile-sheet {
+    isolation: isolate;
   }
 
   .msg-mobile-sheet .msg-mobile-sheet-row {

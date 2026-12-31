@@ -291,6 +291,15 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       const openDock = page.getByRole('button', { name: /send a message to this business/i });
       await openDock.click();
       await page.locator('.messenger-dock-root[data-open="true"]').waitFor({ timeout: 60000 });
+      const dockComposer = page.locator('.messenger-dock textarea:visible').first();
+      await dockComposer.focus();
+      await page.evaluate(() => {
+        const viewport = window.visualViewport;
+        if (viewport) {
+          Object.defineProperty(viewport, 'height', { configurable: true, value: Math.max(240, viewport.height - 220) });
+          viewport.dispatchEvent(new Event('resize'));
+        }
+      });
       const chipOverlap = await page.evaluate(() => {
         const chip = document.querySelector('.helper-chat-quick__chip');
         const bubble = document.querySelector('.chat-panel--dock .messages-bubble, .messenger-dock .messages-bubble');
@@ -303,7 +312,7 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
           && cr.left < br.right - 2 && cr.right > br.left + 2;
         return { chipHidden: false, overlap, chipTop: cr.top, bubbleTop: br.top };
       });
-      assert.ok(chipOverlap.chipHidden || !chipOverlap.overlap, JSON.stringify(chipOverlap));
+      assert.equal(chipOverlap.chipHidden, true, JSON.stringify(chipOverlap));
       await page.screenshot({ path: path.join(artifacts, 'r2f-06-business-dock-keyboard412x500.png') });
       await context.close();
     }

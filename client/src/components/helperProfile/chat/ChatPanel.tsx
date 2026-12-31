@@ -1288,7 +1288,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
         : 0;
       document.documentElement.style.setProperty('--dock-keyboard-inset', `${inset}px`);
-      setDockKeyboardOpen(inset > 48);
+      const shortViewport = Boolean(viewport && viewport.height < window.innerHeight * 0.72);
+      setDockKeyboardOpen(inset > 48 || shortViewport);
     };
     sync();
     viewport?.addEventListener('resize', sync);

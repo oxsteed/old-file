@@ -1775,6 +1775,17 @@ a.helper-chat-job-card:hover { border-color: #f97316; }
     display: none;
   }
 }
+
+.messenger-dock .chat-panel--dock:has(textarea:focus) .helper-chat-quick,
+.messenger-dock .chat-panel--dock:has(.chat-panel__composer--dock:focus-within) .helper-chat-quick {
+  display: none;
+}
+
+@media (max-height: 580px) {
+  .messenger-dock .chat-panel--dock .helper-chat-quick {
+    display: none;
+  }
+}
 .helper-chat-quick__chip {
   flex: 1 1 calc(50% - 0.35rem);
   min-width: min(100%, 8.5rem);

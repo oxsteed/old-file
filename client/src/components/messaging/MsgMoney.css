@@ -314,7 +314,8 @@
 
 .msg-money-timeline-name {
   display: block;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: keep-all;
   line-height: 1.15;
 }
 
@@ -678,6 +679,22 @@
 
 .msg-thread-hero .msg-money-timeline {
   margin: 6px 0 12px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.msg-thread-hero .msg-money-timeline-step {
+  flex: 0 0 auto;
+  min-width: 3.6rem;
+}
+
+.msg-thread-hero .msg-money-timeline-name {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+  white-space: nowrap;
 }
 
 .msg-thread-hero__actions {

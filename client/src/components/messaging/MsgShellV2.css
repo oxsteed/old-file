@@ -597,7 +597,7 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 }
 @media (max-width: 640px) {
   .messages-page.workspace .messages-jump-latest {
-    bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(200px + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
   }
   .messages-page.workspace .msg-trust-scam-banner {
     flex-wrap: wrap;
@@ -871,12 +871,28 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 
   .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet,
   .messages-embedded-workspace .messages-page.workspace .messages-composer {
-    background: var(--messenger-surface, var(--color-surface));
+    background-color: var(--messenger-surface, var(--color-surface));
+    backdrop-filter: none;
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.14);
+  }
+
+  html.dark .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet,
+  html.dark .messages-embedded-workspace .messages-page.workspace .messages-composer {
+    box-shadow: 0 -6px 24px rgba(2, 6, 23, 0.55);
   }
 
   .messages-embedded-workspace .messages-page.workspace .messages-thread-scroll {
-    scroll-padding-block-end: 7rem;
-    padding-block-end: 0.65rem;
+    scroll-padding-block-end: calc(10rem + var(--msg-keyboard-inset, 0px));
+    padding-block-end: 1rem;
+  }
+
+  .ox-main > .messages-page.workspace.has-thread .messages-thread-scroll {
+    scroll-padding-block-end: calc(10rem + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+    padding-block-end: 0.75rem;
+  }
+
+  .messages-page.workspace .messages-thread:has(.messages-jump-latest) .messages-thread-scroll {
+    scroll-padding-block-end: calc(11.5rem + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
   }
 }
 

@@ -581,7 +581,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               <p className="messages-guest-live-hint">{t('messages.guestInquiryLiveHint')}</p>
               <p className="messages-guest-info-ask">
                 <strong>{heroTitle}</strong>
-                {guestAsk.text ? <> &ldquo;{guestAsk.text}&rdquo;</> : null}
+                {guestAsk.text && !guestAsk.topic ? <> &ldquo;{guestAsk.text}&rdquo;</> : null}
               </p>
               {heroQuoteParts.length > 0 ? (
                 <p className="messages-guest-info-quote">{heroQuoteParts.join(' · ')}</p>

@@ -97,9 +97,16 @@ test('embedded Media messaging retains thread and draft controls above navigatio
             submitRight: sr?.right,
           };
         });
-        assert.ok((layout.threadWidth || 0) >= 200, JSON.stringify({ layout, composerBox }));
+        assert.ok((layout.threadWidth || 0) >= 300, JSON.stringify({ layout, composerBox }));
         assert.ok((composerBox.submitRight || 0) <= (composerBox.paneRight || 0) + 2, JSON.stringify(composerBox));
         assert.ok((composerBox.textareaRight || 0) <= (composerBox.paneRight || 0) + 2, JSON.stringify(composerBox));
+        const timelineStyles = await page.evaluate(() => (
+          [...document.querySelectorAll('.media-messages-page .msg-money-timeline-name')]
+            .map((el) => getComputedStyle(el).whiteSpace)
+        ));
+        if (timelineStyles.length) {
+          assert.ok(timelineStyles.every((value) => value === 'nowrap' || value === 'pre'), JSON.stringify(timelineStyles));
+        }
       }
       if (scenario.width < 701 && layout.navVisible) assert.ok(layout.bottom <= layout.navTop + 1, JSON.stringify(layout));
       if (scenario.nofocus) {
