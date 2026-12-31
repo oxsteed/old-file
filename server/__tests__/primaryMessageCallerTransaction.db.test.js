@@ -40,6 +40,11 @@ jest.mock('../pricing/pricingRegistry',()=>({}));
 jest.mock('../services/promoRedemptionService',()=>({}));
 jest.mock('../services/smsNotificationService',()=>({}));
 jest.mock('../services/refundNotification',()=>({}));
+// Super user-message controller imports unrelated privileged operations.
+// No such operations may run in this fixture.
+jest.mock('../services/paymentRefundService',()=>({processPaymentRefund:()=>{throw Error('refund forbidden')}}));
+jest.mock('../services/adminAccountRequestService',()=>({}));
+jest.mock('../services/stepupChallengeService',()=>({issueStepupChallenge:()=>{throw Error('step-up provider forbidden')},verifyStepupChallenge:()=>{throw Error('step-up forbidden')}}));
 jest.mock('../services/emailService',()=>({}));
 jest.mock('../services/restaurantOrderQuoteService',()=>({}));
 jest.mock('../services/restaurantKitchenPrinterService',()=>({}));
@@ -128,7 +133,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -168,7 +173,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await ownerPool.end();ownerPool=new realPg.Pool({...config,database:'primary_callers_fixture'});
   const q=(sql,args)=>ownerPool.query(sql,args);
   await q(ddl);
-  await q('ALTER TABLE users ADD COLUMN is_internal_contact_domain boolean DEFAULT false');
+  await q('ALTER TABLE users ADD COLUMN is_internal_contact_domain boolean DEFAULT false,ADD COLUMN totp_enabled boolean DEFAULT false');
   const initialAudit=migration('001_initial_schema.sql');
   const auditStart=initialAudit.indexOf('CREATE TABLE admin_audit_log (');
   await q(initialAudit.slice(auditStart,initialAudit.indexOf(');',auditStart)+2));
@@ -2061,6 +2066,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(`INSERT INTO users(id,first_name,last_name,role,email,is_internal_contact_domain)
    SELECT x,'Synthetic','Target','customer','fixture@example.invalid',x=$2 FROM unnest($1::uuid[]) x`,
    [[inboxTarget,inboxSecond,inboxThird,inboxFourth,inboxInternal],inboxInternal]);
+  await q('UPDATE users SET totp_enabled=true WHERE id=ANY($1::uuid[])',[[supportAdmin,adminGrantor,superGrantor]]);
   const {rows:[inboxGrant]}=await q(`INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at)
    VALUES($1,$2,'["message_users"]',NOW()+interval '1 hour') RETURNING id`,[superGrantor,supportAdmin]);
   const {rows:[inboxParent]}=await q(`INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at)
@@ -2105,6 +2111,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(new Set(inboxWrites.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
   const inboxStable=await inboxCounts(),inboxStableSignals=inboxFanout();
   expect((await adminCall(supportAdmin,inboxTarget,411)).statusCode).toBe(200);
+  await q('UPDATE users SET totp_enabled=false WHERE id=$1',[supportAdmin]);
+  expect((await adminCall(supportAdmin,inboxTarget,411)).statusCode).toBe(403);
+  await q('UPDATE users SET totp_enabled=true WHERE id=$1',[supportAdmin]);
+
   expect((await adminCall(supportAdmin,inboxTarget,411,'Changed notice')).statusCode).toBe(409);
   expect((await adminCall(supportAdmin,inboxTarget,null)).statusCode).toBe(400);
   expect((await adminCall(supportAdmin,inboxTarget,412,'Synthetic',{isImpersonated:true})).statusCode).toBe(403);
@@ -2159,6 +2169,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   // direction uses one parent and same key with a different author conflicts.
   const reverse=await adminCall(supportAdmin,adminGrantor,414);
   expect(reverse.statusCode).toBe(201);
+  await q('UPDATE users SET totp_enabled=false WHERE id=$1',[adminGrantor]);
+  expect((await adminCall(supportAdmin,adminGrantor,414)).statusCode).toBe(403);
+  await q('UPDATE users SET totp_enabled=true WHERE id=$1',[adminGrantor]);
+
   expect((await adminCall(adminGrantor,supportAdmin,414)).statusCode).toBe(409);
   const reverseLeg=await adminCall(adminGrantor,supportAdmin,415);
   expect(reverseLeg.statusCode).toBe(201);expect(reverseLeg.body.conversation_id).toBe(reverse.body.conversation_id);
@@ -2205,6 +2219,110 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>actualInsert(client,spec,t,values,{stage:true,env}));
   replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
   expect((await adminCall(supportAdmin,inboxSecond,420)).statusCode).toBe(409);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+
+  // Actual /super/users/:userId/message writer accepts current global
+  // regular-admin grants as well as true super-admins; non-admin target only.
+  const superMessage=require('../controllers/superAdminController');
+  const [superTarget,superTargetFail,superTargetOld]=[451,452,453].map(id);
+  await q(`INSERT INTO users(id,first_name,last_name,role,email,is_internal_contact_domain)
+   SELECT x,'Synthetic','Target','customer','fixture@example.invalid',false FROM unnest($1::uuid[]) x`,
+   [[superTarget,superTargetFail,superTargetOld]]);
+  const superBusiness=id(454);
+  await q("INSERT INTO conversations(id,customer_id,helper_id,business_id,status) VALUES($1,$2,$3,4,'active')",[superBusiness,superGrantor,superTarget]);
+  const superCall=async(actor,target,key,content='Synthetic user system notice',extra={})=>{
+   const res=response();await superMessage.sendAdminMessage({user:{id:actor,role:actor===superGrantor?'super_admin':'admin',first_name:'Stale',last_name:'Name'},
+     params:{userId:target},body:{clientMessageId:key==null?null:id(key),content},headers:{},get:()=>undefined,...extra},res);return res;
+  };
+  let superEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('systemKeyedIdTime');expect(t).toBe(true);return actualInsert(client,spec,t,values,{stage:true,env:superEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  const superAt=writes.length,superBase=await inboxCounts(),superSignals=inboxFanout(),superCommit=commits.length;
+  let superAfterCommit=false;
+  socket.broadcastToUser.mockImplementationOnce(()=>{superAfterCommit=commits.length===superCommit+1});
+  const firstSuper=await superCall(superGrantor,superTarget,455,'  Synthetic user system notice  ');
+  expect(firstSuper.statusCode).toBe(201);expect(superAfterCommit).toBe(true);
+  expect(firstSuper.body.conversation_id).not.toBe(superBusiness);
+  const [superPrimary]=await scheduledBody(455);
+  expect(superPrimary).toMatchObject({id:firstSuper.body.message_id,conversation_id:firstSuper.body.conversation_id,sender_id:superGrantor,message_type:'system',encryption_version:2});
+  expect(primary.decrypt(superPrimary,env)).toBe('Synthetic user system notice');
+  expect((await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[superPrimary.id])).rows).toEqual([{recipient_id:superTarget,payload:expect.objectContaining({senderName:'OxSteed Admin',body:'Synthetic user system notice',actionUrl:'/messages/'+superPrimary.conversation_id})}]);
+  const {rows:[superAudit]}=await q("SELECT admin_id,target_id,description,after_state,entry_hash FROM admin_audit_log WHERE after_state->>'message_id'=$1",[superPrimary.id]);
+  expect(superAudit).toEqual({admin_id:superGrantor,target_id:superTarget,description:'Admin message sent',
+   after_state:{conversation_id:superPrimary.conversation_id,message_id:superPrimary.id,writer:'super_user_message'},entry_hash:expect.stringMatching(/^[0-9a-f]{64}$/)});
+  expect(JSON.stringify(superAudit)).not.toContain('Synthetic user system notice');expect(JSON.stringify(superAudit)).not.toContain('fixture@example.invalid');
+  expect(await inboxCounts()).toEqual({...superBase,messages:superBase.messages+1,envelopes:superBase.envelopes+1,intents:superBase.intents+1,audit:superBase.audit+1});
+  expect(inboxFanout()).toBe(superSignals+1);
+  expect(socket.broadcastToUser.mock.calls.at(-1)).toEqual([superTarget,'new_message',expect.objectContaining({sender:expect.objectContaining({first_name:'Synthetic',last_name:'Super',role:'super_admin'})})]);
+  const superWrites=writes.slice(superAt);
+  expect(superWrites.filter(r=>/INSERT INTO (messages|message_content_envelopes|message_notification_outbox|admin_audit_log)/i.test(r.sql))).toHaveLength(4);
+  expect(new Set(superWrites.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
+  const superStable=await inboxCounts(),superStableSignals=inboxFanout();
+  expect((await superCall(superGrantor,superTarget,455)).statusCode).toBe(200);
+  expect((await superCall(superGrantor,superTarget,455,'Different notice')).statusCode).toBe(409);
+  expect((await adminCall(superGrantor,superTarget,455,'Synthetic user system notice')).statusCode).toBe(409);
+  expect((await superCall(supportAdmin,inboxTarget,411,'Synthetic admin notice')).statusCode).toBe(409);
+  expect((await superCall(superGrantor,superTarget,null)).statusCode).toBe(400);
+  expect((await superCall(superGrantor,adminGrantor,456)).statusCode).toBe(404);
+  expect((await superCall(superGrantor,superGrantor,456)).statusCode).toBe(404);
+  expect((await superCall(superGrantor,inboxInternal,456)).statusCode).toBe(404);
+  expect((await superCall(superGrantor,superTarget,456,'Synthetic',{isImpersonated:true})).statusCode).toBe(403);
+  expect((await superCall(customer,superTarget,456)).statusCode).toBe(403);
+  await q('UPDATE users SET totp_enabled=false WHERE id=$1',[superGrantor]);
+  expect((await superCall(superGrantor,superTarget,455)).statusCode).toBe(403);
+  await q('UPDATE users SET totp_enabled=true WHERE id=$1',[superGrantor]);
+  const totpLock=await ownerPool.connect();
+  try{
+   await totpLock.query('BEGIN');await totpLock.query('UPDATE users SET totp_enabled=false WHERE id=$1',[superGrantor]);
+   expect((await superCall(superGrantor,superTarget,456)).statusCode).toBe(503);
+  }finally{await totpLock.query('ROLLBACK');totpLock.release();}
+  await q("UPDATE users SET role='admin' WHERE id=$1",[superGrantor]);
+  expect((await superCall(superGrantor,superTarget,455)).statusCode).toBe(403);
+  await q("UPDATE users SET role='super_admin' WHERE id=$1",[superGrantor]);
+  await q("UPDATE users SET pseudonymized_at=NOW() WHERE id=$1",[superTarget]);
+  expect((await superCall(superGrantor,superTarget,455)).statusCode).toBe(404);
+  await q("UPDATE users SET pseudonymized_at=NULL WHERE id=$1",[superTarget]);
+  await q("UPDATE conversations SET status='archived' WHERE id=$1",[superPrimary.conversation_id]);
+  expect((await superCall(superGrantor,superTarget,455)).statusCode).toBe(409);
+  await q("UPDATE conversations SET status='active' WHERE id=$1",[superPrimary.conversation_id]);
+  expect((await superCall(supportAdmin,inboxFourth,456)).statusCode).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',superPrimary.id]);
+  expect((await superCall(superGrantor,superTarget,455)).statusCode).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[superPrimary.content_encrypted,superPrimary.id]);
+  superEnv={};expect((await superCall(superGrantor,superTargetFail,457)).statusCode).toBe(503);superEnv=env;
+  for(const [table,constraint] of [['messages','fixture_super_original_deny'],['message_content_envelopes','fixture_super_shadow_deny'],['message_notification_outbox','fixture_super_intent_deny'],['admin_audit_log','fixture_super_audit_deny']]){
+   await q(`ALTER TABLE ${table} ADD CONSTRAINT ${constraint} CHECK(false) NOT VALID`);
+   expect((await superCall(superGrantor,superTargetFail,457)).statusCode).toBe(500);
+   await q(`ALTER TABLE ${table} DROP CONSTRAINT ${constraint}`);
+  }
+  expect((await q('SELECT count(*)::int n FROM conversations WHERE customer_id=$1 AND helper_id=$2',[superGrantor,superTargetFail])).rows[0].n).toBe(0);
+  expect(await inboxCounts()).toEqual(superStable);expect(inboxFanout()).toBe(superStableSignals);
+  // Same exact real grant and delegated parent controls this named route.
+  await q('UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1',[inboxGrant.id]);
+  const delegatedSuper=await Promise.all([superCall(supportAdmin,superTarget,458),superCall(supportAdmin,superTarget,458)]);
+  expect(delegatedSuper.map(r=>r.statusCode).sort()).toEqual([200,201]);
+  await q('UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1',[inboxParent.id]);
+  expect((await superCall(supportAdmin,superTarget,458)).statusCode).toBe(403);
+  await q('UPDATE admin_permission_grants SET revoked_at=NULL WHERE id=$1',[inboxParent.id]);
+  await q("UPDATE delegation_grants SET status='revoked',revoked_at=NOW() WHERE id=$1",[adminDelegation.id]);
+  expect((await superCall(supportAdmin,superTarget,458)).statusCode).toBe(403);
+  await q("UPDATE delegation_grants SET status='active',revoked_at=NULL WHERE id=$1",[adminDelegation.id]);
+  // Existing direct admin caller also accepted by this route.
+  await q('UPDATE admin_permission_grants SET revoked_at=NULL WHERE id=$1',[inboxGrant.id]);
+  expect((await superCall(supportAdmin,superTargetFail,459)).statusCode).toBe(201);
+  expect((await q('SELECT valid,broken_count::int AS broken FROM verify_admin_audit_hash_chain()')).rows[0]).toEqual({valid:true,broken:0});
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+  const oldSuper=await superCall(superGrantor,superTargetOld,460);
+  expect(oldSuper.statusCode).toBe(201);
+  expect((await scheduledBody(460))[0].content_encrypted).toBeNull();
+  expect((await superCall(superGrantor,superTargetOld,460,'Changed legacy notice')).statusCode).toBe(200);
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>actualInsert(client,spec,t,values,{stage:true,env}));
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  expect((await superCall(superGrantor,superTargetOld,460)).statusCode).toBe(409);
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
 
  }finally{

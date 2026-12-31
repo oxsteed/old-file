@@ -4227,13 +4227,20 @@ exports.listUserSessions = async (req, res) => {
 exports.sendAdminMessage = async (req, res) => {
   const socketService = require('../services/socketService');
   try {
-    const { userId } = req.params;
+    let { userId } = req.params;
+    const staged=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
+    const {pinAdminMessageGrant,stagedDenied,sameId,exactAdminMessageAudit}=require('../services/adminMessageStageAuthority');
+    if (staged && typeof userId==='string') userId=userId.toLowerCase();
+    if (staged && (req.impersonatedBy || require('../middleware/rejectImpersonated').isImpersonatedRequest(req)))
+      return res.status(403).json({error:'Impersonated sessions cannot perform this action.'});
     const { content } = req.body;
     const clientMessageId = req.get?.('Idempotency-Key')
       || req.body?.clientMessageId
       || req.body?.client_message_id
       || null;
 
+    if (staged && (!UUID_RE.test(String(userId)) || !clientMessageId || !UUID_RE.test(String(clientMessageId))))
+      return res.status(400).json({error:'Valid target and clientMessageId are required.'});
     if (!content?.trim()) {
       return res.status(400).json({ error: 'Message content is required.' });
     }
@@ -4246,15 +4253,18 @@ exports.sendAdminMessage = async (req, res) => {
 
     // Verify target user exists, is not an admin, and is not soft-deleted (scheduled deletion
     // locks the row — use cancel-pending-deletion / restore first).
-    const { rows: targetRows } = await db.query(
+    let targetRows=[],currentAdmin=req.user;
+    if (!staged) {
+    ({ rows: targetRows } = await db.query(
       `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role FROM users
        WHERE id::text = $1
          AND role NOT IN ('admin', 'super_admin')
          AND deleted_at IS NULL`,
       [String(userId)]
-    );
+    ));
     if (!targetRows.length) return res.status(404).json({ error: 'User not found.' });
 
+    }
     const adminId  = req.user.id;
     const targetId = userId;
 
@@ -4265,13 +4275,41 @@ exports.sendAdminMessage = async (req, res) => {
     try {
       await client.query('BEGIN');
 
+      if (staged) {
+        const {rows:current}=await client.query(
+          `SELECT id,role,first_name,last_name,is_internal_contact_domain,totp_enabled FROM users
+             WHERE id=ANY($1::uuid[]) AND is_active=TRUE AND deleted_at IS NULL
+               AND pseudonymized_at IS NULL ORDER BY id FOR SHARE NOWAIT`,[[adminId,targetId]]);
+        currentAdmin=current.find(row=>sameId(row.id,adminId));
+        const target=current.find(row=>sameId(row.id,targetId));
+        // Despite the controller name, the actual mounted route permits
+        // current regular admins with global message_users as well as super.
+        if (!currentAdmin || currentAdmin.role!==req.user.role || !await pinAdminMessageGrant(client,currentAdmin))
+          throw stagedDenied();
+        if (!target || ['admin','super_admin'].includes(target.role) || sameId(targetId,adminId)
+          || target.is_internal_contact_domain!==false || sameId(target.id,AI_BOOKING_PLACEHOLDER_USER_ID))
+          throw stagedDenied('User not found.',404);
+        targetRows=[target];
+        const [pairLo,pairHi]=[String(adminId).toLowerCase(),targetId].sort();
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))',[`admin-message:${pairLo}`,pairHi]);
+      }
+
+      const stageFind=()=>client.query(
+        `SELECT id,customer_id,helper_id,status,archived_at,support_client_request_id FROM conversations
+          WHERE job_id IS NULL AND business_id IS NULL AND customer_id=$1 AND helper_id=$2 ORDER BY id FOR UPDATE`,
+        [adminId,targetId]);
+      const checkStageThread=rows=>{
+        if (rows.length!==1 || rows[0].status!=='active' || rows[0].archived_at || rows[0].support_client_request_id)
+          throw stagedDenied('Admin conversation is unavailable.',409);
+        return rows[0].id;
+      };
       // Find-or-create the admin→user conversation.
       // ON CONFLICT DO NOTHING cannot be used here because PostgreSQL's
       // UNIQUE constraint treats NULL job_id values as distinct, so every
       // INSERT would succeed and create a new conversation.
       // Instead, lock any existing row first (FOR UPDATE serializes
       // concurrent callers), then insert only if none was found.
-      const { rows: existing } = await client.query(`
+      const { rows: existing } = staged ? await stageFind() : await client.query(`
         SELECT id FROM conversations
         WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
         LIMIT 1
@@ -4279,7 +4317,7 @@ exports.sendAdminMessage = async (req, res) => {
       `, [adminId, targetId]);
 
       if (existing.length) {
-        conversationId = existing[0].id;
+        conversationId = staged ? checkStageThread(existing) : existing[0].id;
       } else {
         const { rows: newConv } = await client.query(`
           INSERT INTO conversations (customer_id, helper_id, job_id, status)
@@ -4289,28 +4327,44 @@ exports.sendAdminMessage = async (req, res) => {
         `, [adminId, targetId]);
         conversationId = newConv[0]?.id;
         if (!conversationId) {
-          const { rows: raced } = await client.query(`
+          const { rows: raced } = staged ? await stageFind() : await client.query(`
             SELECT id FROM conversations
             WHERE job_id IS NULL AND customer_id = $1 AND helper_id = $2
             LIMIT 1
             FOR UPDATE
           `, [adminId, targetId]);
-          conversationId = raced[0]?.id;
+          conversationId = staged ? checkStageThread(raced) : raced[0]?.id;
         }
       }
 
       if (!conversationId) throw new Error('Failed to resolve admin conversation');
+      const auditEvidence=messageId=>exactAdminMessageAudit(client,{
+        adminId,targetId,conversationId,messageId,writer:'super_user_message',
+      });
+      if (staged && (!sameId(checkStageThread((await stageFind()).rows),conversationId)
+        || !await pinAdminMessageGrant(client,currentAdmin))) throw stagedDenied();
 
       // Insert the message
       const result = await primaryMessageEncryption.insertMessage(client, 'systemKeyedIdTime', true, [conversationId, adminId, content.trim(), clientMessageId]);
       msgRows = result.rows;
       replayed = !msgRows[0] && Boolean(clientMessageId);
       if (!msgRows[0] && clientMessageId) {
-        const existingMessage = await client.query(`
+        const existingMessage = staged ? await client.query(
+          `SELECT id,created_at,conversation_id,sender_id,content,message_type,client_message_id,deleted_at,edited_at
+            FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE`,[conversationId,clientMessageId]) : await client.query(`
           SELECT id, created_at FROM messages
           WHERE conversation_id = $1 AND client_message_id = $2
         `, [conversationId, clientMessageId]);
         msgRows = existingMessage.rows;
+        if (staged) {
+          const row=msgRows[0];
+          if (!row || !sameId(row.conversation_id,conversationId) || !sameId(row.sender_id,adminId)
+            || !sameId(row.client_message_id,clientMessageId) || row.message_type!=='system'
+            || row.deleted_at || row.edited_at || row.content!==content.trim()) throw stagedDenied('Admin message retry does not match.',409);
+          try { await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,row); }
+          catch { throw stagedDenied('Admin message retry does not match.',409); }
+          if (!await auditEvidence(row.id)) throw stagedDenied('Admin message retry does not match.',409);
+        }
       }
       if (!msgRows[0]) throw new Error('Message insert did not return a row');
 
@@ -4329,8 +4383,16 @@ exports.sendAdminMessage = async (req, res) => {
           body: content.trim(),
           actionUrl: `/messages/${conversationId}`,
         });
+        if (staged) {
+          await logAdminAction({
+            client,orderedClock:true,adminId,action:'admin_message_sent',targetType:'user',targetId,
+            description:'Admin message sent',after:{conversation_id:conversationId,message_id:msgRows[0].id,writer:'super_user_message'},req,
+          });
+          if (!await auditEvidence(msgRows[0].id)) throw Error('Admin message audit evidence unavailable');
+        }
       }
 
+      if (staged && !await pinAdminMessageGrant(client,currentAdmin)) throw stagedDenied();
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK');
@@ -4340,6 +4402,7 @@ exports.sendAdminMessage = async (req, res) => {
     }
 
     if (!replayed) {
+      try {
       // Push real-time event to target user
       socketService.broadcastToUser(targetId, 'new_message', {
         conversation_id: conversationId,
@@ -4354,13 +4417,17 @@ exports.sendAdminMessage = async (req, res) => {
         },
         sender: {
           id:         req.user.id,
-          first_name: req.user.first_name,
-          last_name:  req.user.last_name,
-          role:       req.user.role,
+          first_name: currentAdmin.first_name,
+          last_name:  currentAdmin.last_name,
+          role:       currentAdmin.role,
         },
       });
 
-      await logAdminAction({
+      } catch (error) {
+        if (!staged) throw error;
+        logger.warn('Staged admin user message committed; realtime delivery unavailable');
+      }
+      if (!staged) await logAdminAction({
         adminId: req.user.id,
         action: 'admin_message_sent',
         targetType: 'user',
@@ -4378,6 +4445,12 @@ exports.sendAdminMessage = async (req, res) => {
       ...(replayed ? { idempotent: true } : {}),
     });
   } catch (err) {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES) {
+      if (err.code==='admin_stage_denied') return res.status(err.status).json({error:err.message});
+      if (err.code==='55P03' || err.status===503) return res.status(503).json({error:'Admin messaging temporarily unavailable.'});
+      logger.error('Staged admin user message failed',{code:err.code || 'failed'});
+      return res.status(500).json({error:'Failed to send message.'});
+    }
     logger.error('sendAdminMessage error', { err });
     res.status(500).json({ error: 'Failed to send message.' });
   }

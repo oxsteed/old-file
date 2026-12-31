@@ -969,3 +969,53 @@ Literal-OFF legacy changed-body replay and no shadow remains demonstrated;
 no active schema or gate changes, real sends/providers/live access.
 Representative coverage now 14 of 20, two partial, four wholly unproven
 (Credit artifact, tip artifact, super-admin system writer, messageModel).
+
+### Actual super user-card admin system writer (stage only)
+
+POST /api/admin/super/users/:userId/message is mounted with requireAdmin,
+rejectImpersonated and global message_users, **not** requireSuperAdmin.
+The controller name does not grant an extra role or remove the real regular
+admin/delegation path. Stage shares the already-reviewed inbox grant proof in
+adminMessageStageAuthority, with current locked totp_enabled=true for the
+actor (and the other route's admin recipient); genuine mount must still
+authenticate token/MFA and deny impersonation. This recheck is TOTP enrollment,
+not an invented fresh challenge/assurance. Current role must match authenticated
+role. No actual external TOTP challenge or payment/refund operation. Actor
+must be current retained active; this endpoint accepts only a current retained
+active nonadmin target, known noninternal classification and no system/AI
+placeholder/self. Only exact current active non-support direct jobless/
+businessless parent, same pair advisory lock as inbox, no broader scope.
+Older unknown parent provenance and mixed-writer drainage remain gates.
+
+The system text is user-supplied by an authorized admin, not a verified payment,
+safety action or automatic financial event. Preserve this endpoint's exact
+legacy trimmed body contract (inbox separately retains sanitizeMessage).
+Stage requires existing canonical UUID request key and exact locked original
+sender/thread/key/type/body/current-key AEAD, nondeleted/nonedited, plus
+the exact sealed metadata receipt writer=super_user_message. An inbox-origin
+receipt, even with identical sender/body/key and authenticated envelope, is
+not a replay of this endpoint; reverse rejection also holds. New original,
+shadow, parent timestamp, existing scoped user outbox and immutable
+metadata-only ordered-clock audit are one actual caller transaction. Same
+existing single socket new_message to the user only after commit, current
+locked actor name/role rather than stale request fields. Audit remains
+admin_message_sent and exact IDs, no preview/raw email. Prior audit chain
+ordering and independent legacy writer limitations documented above; no
+broad global audit repair, no mounted role/TOTP middleware or UI/body rendering
+proof. Neither actual admin send is enabled.
+
+Actual source controller invocation on restricted disposable native PG16
+proved real super and direct/delegated ordinary admin, exact current locked
+TOTP unavailable and concurrent disable, stale role, foreign/target admin/
+self/internal/pseudo, known support-origin/archived denial, real original
+and current-key AEAD, exact outbox and hash-sealed metadata-only receipt,
+same PID/XID, postcommit single socket, concurrent same-key 201/200, altered
+content/cross-endpoint replay/corrupt/legacy original denial, grantor and
+delegation revocation, key/original/shadow/intent/audit failure total rollback.
+Actual existing chain verifier continued to return valid/zero broken.
+Literal-OFF original raw trimmed plaintext-only message and changed-body
+legacy replay remain demonstrated. Unused provider/privileged operations
+explicitly denied in fixture, no actual mounted HTTP/real sends/keys/data or
+schema activation. Exact helper call inventory still 20; representative
+coverage now 15/20, two partial, three wholly unproven (Credit artifact,
+tip artifact, and messageModel with no located active importer).
