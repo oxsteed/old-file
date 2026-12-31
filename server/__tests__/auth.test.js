@@ -30,7 +30,18 @@ const request = require('supertest');
 const jwt     = require('jsonwebtoken');
 const bcrypt  = require('bcrypt');
 const { encrypt } = require('../utils/encryption');
+const { userContactColumns } = require('../security/contactFields');
 const authRoutes = require('../routes/auth');
+
+// These primary-session fixtures represent actual strict SELECT projections.
+// Legacy OTP/register/logout rows are intentionally left alone. Each fixture
+// invokes the real contact writer; no global query mock or gate override.
+function sessionRow(row, emailOnly = false) {
+  const { email, phone = null, ...rest } = row;
+  const contact = userContactColumns(row.id, emailOnly ? { email } : { email, phone });
+  delete contact.email; delete contact.phone;
+  return { ...rest, ...contact };
+}
 
 function buildApp() {
   const app = express();
@@ -334,7 +345,7 @@ describe('POST /api/auth/login', () => {
     const passwordHash = await bcrypt.hash('SecurePass123!', 4);
     mockQuery
       .mockResolvedValueOnce({ rows: [{ role: 'customer' }] })
-      .mockResolvedValueOnce({ rows: [{
+      .mockResolvedValueOnce({ rows: [sessionRow({
         id: 1,
         first_name: 'Jane',
         last_name: 'Doe',
@@ -343,7 +354,7 @@ describe('POST /api/auth/login', () => {
         is_active: true,
         totp_enabled: false,
         role: 'customer',
-      }] });
+      })] });
 
     const res = await request(buildApp())
       .post('/api/auth/login')
@@ -359,23 +370,26 @@ describe('POST /api/auth/login', () => {
     // email without termsAgreed got a 400 terms error before the password
     // was ever checked, while an admin email got the generic 401. Both
     // must now be indistinguishable without a valid password.
+    const wrongPasswordHash = await bcrypt.hash('DifferentPassword123!', 4);
     const attempt = async (role) => {
       resetMocks();
       mockQuery
         .mockResolvedValueOnce({ rows: [{ role }] })
-        .mockResolvedValueOnce({ rows: [{
+        .mockResolvedValueOnce({ rows: [sessionRow({
           id: 1,
           first_name: 'Jane',
           last_name: 'Doe',
           email: 'user@example.com',
-          password_hash: '$2b$12$invalid_hash_that_never_matches',
+          password_hash: wrongPasswordHash,
           is_active: true,
           totp_enabled: false,
           role,
-        }] });
-      return request(buildApp())
+        })] });
+      const res = await request(buildApp())
         .post('/api/auth/login')
         .send({ email: 'user@example.com', password: 'WrongPassword!' });
+      expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE users SET failed_login_attempts'))).toBe(true);
+      return res;
     };
 
     const customerRes = await attempt('customer');
@@ -417,13 +431,14 @@ describe('POST /api/auth/login', () => {
 
   test('returns 401 when password is wrong', async () => {
     // bcrypt.compare will fail because the stored hash won't match
+    const wrongPasswordHash = await bcrypt.hash('DifferentPassword123!', 4);
     mockQuery
       .mockResolvedValueOnce({ rows: [{ role: 'customer' }] }) // pre-check role
-      .mockResolvedValueOnce({ rows: [{
+      .mockResolvedValueOnce({ rows: [sessionRow({
         id: 1, email: 'test@example.com',
-        password_hash: '$2b$12$invalid_hash_that_never_matches',
+        password_hash: wrongPasswordHash,
         is_active: true, totp_enabled: false, role: 'customer',
-      }] });
+      })] });
 
     const res = await request(buildApp())
       .post('/api/auth/login')
@@ -434,13 +449,14 @@ describe('POST /api/auth/login', () => {
         agreementName: 'Jane Doe',
       });
     expect(res.status).toBe(401);
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE users SET failed_login_attempts'))).toBe(true);
   });
 
   test('normalizes email and preserves remember-me in an MFA challenge', async () => {
     const passwordHash = await bcrypt.hash('SecurePass123!', 4);
     mockQuery
       .mockResolvedValueOnce({ rows: [{ role: 'customer' }] })
-      .mockResolvedValueOnce({ rows: [{
+      .mockResolvedValueOnce({ rows: [sessionRow({
         id: 7,
         first_name: 'Jane',
         last_name: 'Doe',
@@ -449,7 +465,7 @@ describe('POST /api/auth/login', () => {
         is_active: true,
         totp_enabled: true,
         role: 'customer',
-      }] });
+      })] });
 
     const res = await request(buildApp())
       .post('/api/auth/login')
@@ -463,13 +479,13 @@ describe('POST /api/auth/login', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.requiresTwoFactor).toBe(true);
-    expect(mockQuery.mock.calls[0][1]).toEqual(['jane@example.com']);
-    // D-2862: credential lookup dual-reads the contact blind index.
+    // The activated primary-session cohort must use only the exact current blind index.
     const { userEmailBlindIndex } = require('../security/contactFields');
-    expect(mockQuery.mock.calls[1][1]).toEqual([
-      'jane@example.com', userEmailBlindIndex('jane@example.com'),
-    ]);
-    expect(mockQuery.mock.calls[1][0]).toContain('email_blind_index = $2 OR u.email = $1');
+    expect(mockQuery.mock.calls[0][1]).toEqual([userEmailBlindIndex('jane@example.com')]);
+    expect(mockQuery.mock.calls[1][1]).toEqual([userEmailBlindIndex('jane@example.com')]);
+    expect(mockQuery.mock.calls[0][0]).toContain('email_blind_index = $1 AND deleted_at IS NULL');
+    expect(mockQuery.mock.calls[1][0]).toContain('u.email_blind_index = $1 AND u.deleted_at IS NULL');
+    expect(mockQuery.mock.calls[1][0]).not.toContain(' OR u.email = ');
     expect(jwt.verify(res.body.mfaToken, process.env.JWT_SECRET)).toMatchObject({
       id: 7,
       isMfaToken: true,
@@ -517,8 +533,8 @@ describe('POST /api/auth/login/2fa', () => {
       // Domain 6 #7: the replay guard's atomic upsert returns a row when
       // the step counter is fresh.
       if (text.includes('INSERT INTO totp_used_counters')) return { rows: [{ max_counter: 1 }] };
-      if (text.includes('SELECT id, email, role, is_active, totp_secret')) {
-        return { rows: [{
+      if (text.includes('SELECT id, email_encrypted, email_blind_index, role, is_active, totp_secret')) {
+        return { rows: [sessionRow({
           id: 8,
           email: 'maya@example.com',
           role: 'helper',
@@ -526,9 +542,9 @@ describe('POST /api/auth/login/2fa', () => {
           totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 8 }),
           totp_enabled: true,
           backup_codes: [],
-        }] };
+        }, true)] };
       }
-      if (text.includes('SELECT u.id, u.first_name')) return { rows: [fullUser] };
+      if (text.includes('SELECT u.id, u.first_name')) return { rows: [sessionRow(fullUser)] };
       return { rows: [], rowCount: 0 };
     });
 
@@ -572,8 +588,8 @@ describe('POST /api/auth/login/2fa', () => {
       // Domain 6 #7: the replay guard's atomic upsert returns a row when
       // the step counter is fresh.
       if (text.includes('INSERT INTO totp_used_counters')) return { rows: [{ max_counter: 1 }] };
-      if (text.includes('SELECT id, email, role, is_active, totp_secret')) {
-        return { rows: [{
+      if (text.includes('SELECT id, email_encrypted, email_blind_index, role, is_active, totp_secret')) {
+        return { rows: [sessionRow({
           id: 9,
           email: 'maya@example.com',
           role: 'helper',
@@ -581,9 +597,9 @@ describe('POST /api/auth/login/2fa', () => {
           totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 9 }),
           totp_enabled: true,
           backup_codes: [],
-        }] };
+        }, true)] };
       }
-      if (text.includes('SELECT u.id, u.first_name')) return { rows: [fullUser] };
+      if (text.includes('SELECT u.id, u.first_name')) return { rows: [sessionRow(fullUser)] };
       return { rows: [], rowCount: 0 };
     });
 
@@ -614,8 +630,8 @@ describe('POST /api/auth/login/2fa', () => {
       // Domain 6 #7: the replay guard's atomic upsert returns a row when
       // the step counter is fresh.
       if (text.includes('INSERT INTO totp_used_counters')) return { rows: [{ max_counter: 1 }] };
-      if (text.includes('SELECT id, email, role, is_active, totp_secret')) {
-        return { rows: [{
+      if (text.includes('SELECT id, email_encrypted, email_blind_index, role, is_active, totp_secret')) {
+        return { rows: [sessionRow({
           id: 10,
           email: 'admin@example.com',
           role: 'admin',
@@ -623,10 +639,10 @@ describe('POST /api/auth/login/2fa', () => {
           totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 10 }),
           totp_enabled: true,
           backup_codes: [],
-        }] };
+        }, true)] };
       }
       if (text.includes('SELECT u.id, u.first_name')) {
-        return { rows: [{ id: 10, first_name: 'Admin', last_name: 'User', email: 'admin@example.com', role: 'admin' }] };
+        return { rows: [sessionRow({ id: 10, first_name: 'Admin', last_name: 'User', email: 'admin@example.com', role: 'admin' })] };
       }
       return { rows: [], rowCount: 0 };
     });
@@ -668,7 +684,7 @@ describe('POST /api/auth/refresh', () => {
     mockQuery.mockImplementation(async (sql) => {
       const t = String(sql);
       if (t.includes('FROM sessions s WHERE')) return { rows: [{ id: 17, user_id: 3, is_valid: true, is_revoked: false, expires_at: new Date(Date.now() + 86400000).toISOString() }] };
-      if (t.includes('FROM users WHERE id')) return { rows: [{ id: 3, email: 'a@b.c', role: 'customer' }] };
+      if (t.includes('FROM users WHERE id')) return { rows: [sessionRow({ id: 3, email: 'a@b.c', role: 'customer' })] };
       // The atomic consume+insert found no live row to consume.
       return { rows: [] };
     });
@@ -697,7 +713,7 @@ describe('POST /api/auth/refresh', () => {
       const t = String(sql);
       if (t.includes('FROM sessions s WHERE')) return { rows: [{ id: 17, user_id: 3, is_valid: true, is_revoked: false, remember_me: false, expires_at: new Date(Date.now() + 86400000).toISOString(), absolute_expires_at: deadline }] };
       if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
-      if (t.includes('FROM users WHERE id')) return { rows: [{ id: 3, email: 'a@b.c', role: 'customer' }] };
+      if (t.includes('FROM users WHERE id')) return { rows: [sessionRow({ id: 3, email: 'a@b.c', role: 'customer' })] };
       return { rows: [] };
     });
     const res = await request(buildApp()).post('/api/auth/refresh').send({ refreshToken: 'fam-token' });
@@ -720,7 +736,7 @@ describe('POST /api/auth/refresh', () => {
       const t = String(sql);
       if (t.includes('FROM sessions s WHERE')) return { rows: [{ id: 17, user_id: 3, is_valid: true, is_revoked: false, remember_me: true, expires_at: new Date(Date.now() + 86400000).toISOString(), absolute_expires_at: deadline }] };
       if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
-      if (t.includes('FROM users WHERE id')) return { rows: [{ id: 3, email: 'a@b.c', role: 'customer' }] };
+      if (t.includes('FROM users WHERE id')) return { rows: [sessionRow({ id: 3, email: 'a@b.c', role: 'customer' })] };
       return { rows: [] };
     });
     const res = await request(buildApp()).post('/api/auth/refresh').send({ refreshToken: 'fam-token' });
@@ -742,7 +758,7 @@ describe('POST /api/auth/refresh', () => {
       }
       if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) {
-        return { rows: [{ id: 3, email: 'inactive@example.com', role: 'customer', is_active: false }] };
+        return { rows: [sessionRow({ id: 3, email: 'inactive@example.com', role: 'customer', is_active: false })] };
       }
       return { rows: [] };
     });
@@ -767,8 +783,8 @@ describe('POST /api/auth/refresh', () => {
       }
       if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) {
-        return { rows: [{ id: 3, email: 'suspended@example.com', role: 'customer', is_active: true,
-          is_suspended: true, suspended_until: new Date(Date.now() + 3600000).toISOString() }] };
+        return { rows: [sessionRow({ id: 3, email: 'suspended@example.com', role: 'customer', is_active: true,
+          is_suspended: true, suspended_until: new Date(Date.now() + 3600000).toISOString() })] };
       }
       return { rows: [] };
     });
@@ -792,9 +808,9 @@ describe('POST /api/auth/refresh', () => {
       }
       if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) {
-        return { rows: [{ id: 3, email: 'expired-suspension@example.com', role: 'customer',
+        return { rows: [sessionRow({ id: 3, email: 'expired-suspension@example.com', role: 'customer',
           is_active: false, is_suspended: true,
-          suspended_until: new Date(Date.now() - 3600000).toISOString() }] };
+          suspended_until: new Date(Date.now() - 3600000).toISOString() })] };
       }
       if (t.includes('UPDATE users') && t.includes('is_active = TRUE')) return { rows: [], rowCount: 1 };
       if (t.includes('INSERT INTO sessions')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
