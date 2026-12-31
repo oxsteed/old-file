@@ -84,6 +84,17 @@
 | `scheduledMessageDeliverySafety.test` | `resolveScheduledConversationId` accepts `{ dbClient, action }`; fixes mistaken third-argument client object under the old signature. |
 | Client browser shard 1 / clinic | `clinicWorkspace.browser-check.cjs` retries pharmacy Retry click until alert clears (flake unrelated to messaging UI). |
 
+## Dec 31 verification (`uploads/2026-12-30-messaging-fixes-verification.md`)
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| 1 Touch reactions cover bubble text | **Fixed** | Coarse pointer: reactions on row below bubble; add control long-press (`messages-bubble-stack--touch-armed`); `/opt/cursor/artifacts/inbox-thread-phone412-*.png` |
+| 3 Media desktop thread squeeze | **Fixed** | Embedded workspace forces two-pane grid + Details sheet; `media-desktop1280-thread.png` |
+| 3 Media keyboard nav vs composer | **Fixed** | `.media-keyboard-open` hides bottom nav; `media-keyboard412x500-thread.png` |
+| 6 Dock quick chip overlap | **Fixed** | Hide `helper-chat-quick` when dock composer focused; timeline `scroll-padding-block-end` |
+| 7 Careers hiring contrast | **Fixed** | `.ox-careers-panel .messages-bubble.mine` text color; `careers-hiring-phone412-thread-contrast.png` |
+| 10 Business workspace keyboard | **Fixed** | `html.msg-keyboard-open` trims hero/toolbar; embedded thread `min-height` + sheet clamp; `business-workspace-keyboard412x500-composer.png` |
+
 ## Next steps if live screenshot review finds more
 
 1. Capture before/after on device with keyboard + Arabic RTL thread.

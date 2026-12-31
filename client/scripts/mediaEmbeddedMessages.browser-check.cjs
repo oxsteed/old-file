@@ -26,6 +26,7 @@ test('embedded Media messaging retains thread and draft controls above navigatio
     fixture.state.readResponses['/api/media/verification'] = { publishers: [] };
     for (const scenario of [
       { width: 390, height: 844, dark: false, language: 'en' },
+      { width: 412, height: 500, dark: false, language: 'en', keyboard: true },
       { width: 320, height: 800, dark: true, language: 'ar' },
       { width: 1320, height: 900, dark: false, language: 'en' },
     ]) {
@@ -54,11 +55,19 @@ test('embedded Media messaging retains thread and draft controls above navigatio
       const layout = await page.evaluate(() => {
         const nav = document.querySelector('.media-bottom-nav');
         const rect = [...document.querySelectorAll('.media-messages-page textarea')].filter(el => el.getBoundingClientRect().height > 0).at(-1)?.getBoundingClientRect();
-        return { overflow: document.documentElement.scrollWidth > innerWidth + 1, bottom: rect?.bottom, navTop: nav?.getBoundingClientRect().top, navVisible: getComputedStyle(nav).display !== 'none' };
+        const threadPane = document.querySelector('.media-messages-page .messages-thread-pane');
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth + 1,
+          bottom: rect?.bottom,
+          navTop: nav?.getBoundingClientRect().top,
+          navVisible: getComputedStyle(nav).display !== 'none',
+          threadWidth: threadPane?.getBoundingClientRect().width,
+        };
       });
       assert.equal(layout.overflow, false, JSON.stringify(layout));
+      if (scenario.width >= 1024) assert.ok((layout.threadWidth || 0) >= 280, JSON.stringify(layout));
       if (scenario.width < 701 && layout.navVisible) assert.ok(layout.bottom <= layout.navTop + 1, JSON.stringify(layout));
-      if (scenario.width < 701) {
+      if (scenario.keyboard || scenario.width < 701) {
         await composer.focus();
         await page.evaluate(() => {
           const viewport = window.visualViewport;
@@ -67,6 +76,13 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         });
         await page.locator('.media-keyboard-open').waitFor();
         assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'hidden');
+        const aboveNav = await composer.evaluate((el) => {
+          const nav = document.querySelector('.media-bottom-nav');
+          const r = el.getBoundingClientRect();
+          const navTop = nav?.getBoundingClientRect().top ?? innerHeight;
+          return r.bottom <= navTop + 2;
+        });
+        assert.equal(aboveNav, true);
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
         await page.locator('.media-keyboard-open').waitFor({state:'detached'});
