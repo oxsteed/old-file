@@ -86,10 +86,14 @@ test('native CRM gates and handlers prove legacy/dual/strict scope and key/role 
   // only from this throwaway cluster before the legacy regression phases.
   const configured=ctrl();
   assert.equal((await withActor(configured,'listBusinessClients',OWNER,1)).body.total,0);
-  const configuredNew=await withActor(configured,'createBusinessClient',OWNER,1,{display_name:'Configured fixture',address_line:'Configured street'});
-  assert.equal(configuredNew.statusCode,201);
-  const configuredId=String(configuredNew.body.client.id);
-  assert.equal(require(helperPath).decodeAddress(await get(configuredId),env),'Configured street');
+  assert.equal((await withActor(configured,'createBusinessClient',REP,1,{display_name:'Denied link',customer_id:EMP})).statusCode,403);
+  const missing=await withActor(configured,'createBusinessClient',MANAGER,1,{display_name:'Missing link',customer_id:'77777777-7777-4777-8777-777777777777'});
+  assert.equal(missing.statusCode,400);assert.equal(missing.body.fields.customer_id,'Customer not found');
+  const configuredNew=await withActor(configured,'createBusinessClient',MANAGER,1,{display_name:'Configured fixture',address_line:'Configured street',customer_id:EMP,status:'lead'});
+  assert.equal(configuredNew.statusCode,201);assert.equal(configuredNew.body.client.customer_id,EMP);
+  const configuredId=String(configuredNew.body.client.id), configuredStored=await get(configuredId);
+  assert.equal(configuredStored.customer_id,EMP);assert.equal(configuredStored.status,'lead');
+  assert.equal(require(helperPath).decodeAddress(configuredStored,env),'Configured street');
   assert.equal((await withActor(configured,'listBusinessClients',OWNER,1)).body.clients[0].address_line,'Configured street');
   assert.equal((await withActor(configured,'updateBusinessClient',OWNER,1,{address_line:null},configuredId)).body.client.address_line,null);
   assert.equal((await withActor(configured,'updateBusinessClient',OTHER,2,{address_line:'Denied'},configuredId)).statusCode,404);
