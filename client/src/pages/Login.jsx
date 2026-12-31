@@ -39,7 +39,8 @@ function errorKey(err,method){
   return 'errors.loginFailed';
 }
 
-export default function Login({ embedded = false, returnTo } = {}) {
+export default function Login({ embedded = false, returnTo, staticPreview = false } = {}) {
+  useLayoutEffect(() => { if (!embedded) window.__oxFinishPreview?.(); }, [embedded]);
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
   const [showPassword,setShowPassword]=useState(false);
@@ -252,7 +253,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                 <button type="button" onClick={handlePasskeySignIn} disabled={Boolean(busy)||!canPasskey||!passkeySupported} className={SECONDARY} data-track-private>
                   <KeyRound size={18} aria-hidden="true"/>{t(busy==='passkey'?'login.passkeyWorking':'login.signInWithPasskey')}
                 </button>
-                {!passkeySupported&&<p className="account-auth-help">{t('login.passkeyUnsupported')}</p>}
+                {!staticPreview&&!passkeySupported&&<p className="account-auth-help">{t('login.passkeyUnsupported')}</p>}
               </>}
             </fieldset>
           </form>

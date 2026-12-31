@@ -1,3 +1,4 @@
+import { buildPublicStartup } from './scripts/buildPublicStartup.mjs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -11,6 +12,18 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Resolve the actual hashed URLs at build time. A modulepreload prepares
 // code without evaluating the module, starting effects or calling an API.
+function publicStartupAssets() {
+  let client, outDir;
+  return {
+    name:'oxsteed-static-public-startup',
+    apply:'build',
+    configResolved(config) {
+      client=config.root; outDir=resolve(client,config.build.outDir);
+    },
+    async closeBundle() { await buildPublicStartup(client,outDir); },
+  };
+}
+
 function pageAssets() {
   const pages = {
     SmartDashboard: 'dashboard', BusinessHubPage: 'businessWorkspace',
@@ -50,14 +63,41 @@ function pageAssets() {
         if (authLocale) authLocaleHrefs[authLocale] = href;
         if (/\/src\/pages\/Login\.[jt]sx?$/.test(id)) authRouteHrefs['/login'].push(href);
         if (/\/src\/pages\/JoinPage\.[jt]sx?$/.test(id)) authRouteHrefs['/join'].push(href);
-        if (/\/src\/components\/HomepageLocaleGate\.[jt]sx?$/.test(id)) Object.values(authRouteHrefs).forEach(list => list.push(href));
-        if (/\/src\/(?:pages\/HomePage|components\/HomepageLocaleGate)\.[jt]sx?$/.test(id)) homepageHrefs.push(href);
+        // These route guards are real critical lazy dependencies. Prepare
+        // their code in parallel; imports still evaluate only after normal
+        // locale, launch visibility and identity gates.
+        if (/\/src\/(?:components\/(?:HomepageLocaleGate|HiddenPageRouteGate)|i18n\/homepageLocaleLoader)\.[jt]sx?$/.test(id)) {
+          Object.values(authRouteHrefs).forEach(list => list.push(href));
+          homepageHrefs.push(href);
+        }
+        if (/\/src\/pages\/HomePage\.[jt]sx?$/.test(id)) homepageHrefs.push(href);
         const page = id.match(/\/src\/pages\/(?:food\/|logistics\/)?(\w+)\.[jt]sx?$/)?.[1];
         if (page && Object.hasOwn(pages, page)) {
           tags.push({ tag: 'meta', attrs: { name: 'oxs-route-' + pages[page], content: href } });
         }
       }
-      if (englishLocaleHrefs.length) tags.push({ tag: 'script', children: englishLocalePreloadScript(englishLocaleHrefs, homepageLocaleHrefs, homepageHrefs, authLocaleHrefs, authRouteHrefs, routeStyles), injectTo: 'head-prepend' });
+      // Post-interactive guest intent warming needs the actual target's
+      // static dependency graph, not just its facade (Vite otherwise waits
+      // to discover account styles/country data until the clicked import).
+      const entryAssets=new Set();
+      const visit=(file,files,css)=>{
+        if(files.has(file))return;
+        files.add(file);
+        const chunk=bundle[file];
+        if(chunk?.type!=='chunk')return;
+        for(const name of chunk.viteMetadata?.importedCss||[])css.add(name);
+        for(const child of chunk.imports||[])visit(child,files,css);
+      };
+      const entryCss=new Set();
+      for(const chunk of Object.values(bundle))if(chunk.type==='chunk'&&chunk.isEntry&&chunk.facadeModuleId?.replaceAll('\\','/').endsWith('/index.html'))visit(chunk.fileName,entryAssets,entryCss);
+      const publicAssets=Object.fromEntries(Object.entries({'/':homepageHrefs,...authRouteHrefs}).map(([route,js])=>{
+        const files=new Set(),css=new Set();
+        for(const href of js)visit(href.slice(1),files,css);
+        return [route,{js:[...files].filter(file=>!entryAssets.has(file)).map(file=>'/'+file),css:[...css].filter(file=>!entryCss.has(file)).map(file=>'/'+file)}];
+      }));
+      tags.push({tag:'meta',attrs:{name:'oxs-public-route-assets',content:JSON.stringify(publicAssets)}});
+      tags.push({tag:'meta',attrs:{name:'oxs-public-locale-assets',content:JSON.stringify({home:homepageLocaleHrefs,auth:authLocaleHrefs})}});
+      if (englishLocaleHrefs.length) tags.push({ tag: 'script', attrs: {id:'oxs-startup-locale'}, children: englishLocalePreloadScript(englishLocaleHrefs, homepageLocaleHrefs, homepageHrefs, authLocaleHrefs, authRouteHrefs, routeStyles), injectTo: 'head-prepend' });
       return tags;
     },
   };
@@ -124,6 +164,7 @@ export default defineConfig(({ mode }) => {
   plugins: [
     react(),
     pageAssets(),
+    publicStartupAssets(),
     largeChunkAudit(),
     ...(sentryUpload
       ? [
