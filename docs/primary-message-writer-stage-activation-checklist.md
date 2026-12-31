@@ -900,3 +900,72 @@ No schema changes, full mounted HTTP, providers or actual live data.
 Representative coverage now 13 of 20 sites, two partial (support opening and
 old cart), five wholly unproven (Credit artifact, tip artifact, two admin
 system writers and unlocated messageModel importer). All gates remain OFF.
+
+### Actual admin inbox direct system send (stage only)
+
+Admin inbox POST retains existing mounted admin MFA/auth/impersonation and
+message_users permission middleware. Staged controller independently locks
+the exact current active retained actor and target; actor role must match
+authenticated role. It reuses the canonical global grant resolution and pins
+the precise direct/delegated message_users row, current retained grantor and
+the grantor's direct global authority (or genuine current super-admin).
+Regional-only/expired/revoked/role-changed/impersonation scopes deny, including
+an admin recipient without current inbox authority. Grant expiry is rechecked
+against DB wall clock before message and commit. Exact current target's
+existing internal-system classification must be false; reject placeholder,
+self, deleted, pseudonymized, inactive and unclassified targets. No raw contact
+field is selected on the staged writer. Existing nonadmin recipient policy is
+narrowed only in stage; review that compatibility before activation.
+
+Current canonical jobless, businessless, active non-support-origin direct
+conversation is resolved under sorted pair serialization and locked row
+readback. Old nonadmin target lookup could adopt a business thread because it
+omitted business_id IS NULL; stage cannot. Two admins may use either exact
+orientation, but ambiguous dual parents refuse; known support-origin parent
+refuses rather than mixing purposes despite the old unique personal pair
+constraint. No separate thread-origin marker exists for older unclassified
+direct rows, so historical provenance/collision review remains necessary.
+New stage requires a canonical UUID client key; same conversation/key must
+match retained exact sender, canonical system type, unchanged live original
+and current-key AEAD, plus exact metadata-only sealed admin-inbox audit receipt.
+No old plaintext-only or different-route system replay is adopted. New original,
+AEAD, conversation timestamps, existing exact recipient notification intent
+(subject to existing mutes), and corresponding sealed admin audit commit in
+one transaction. Audit after_state contains exact conversation/message IDs and
+writer discriminator, not content preview or raw recipient email. The existing
+audit privacy policy for request IP/user-agent is separate. Readback detects
+suppressed/mismatched audit insert. Known current key/lock failure is retryable,
+neither audit nor notification is synthesized on replay. Socket follows commit
+and staged socket failure cannot make committed send look failed.
+
+Moving this audit into an existing longer transaction exposes a known chain
+ordering hazard: installed 406/854 trigger serializes on advisory
+(406,1), but orders by created_at,id and legacy NOW() is transaction start.
+Only this new staged path passes orderedClock to the actual existing
+logAdminAction client function. It tries the same transaction advisory lock
+(nonblocking to avoid lock cycles with other domain writers) before insert,
+uses GREATEST(clock_timestamp(),MAX(created_at)+1 microsecond) under that lock,
+then existing trigger seals exact monotonic row. Contention rolls back the
+whole send with 503. No other audit writer changes; unrelated legacy long
+transactions may still append stale chronology and must be reviewed separately.
+This does not claim repair of the global historical chain or enforce against
+the current DB owner. The actual secondary audit-to-customer-event capture
+triggers, full role/catalog permissions and mounted route/MFA/recipient/UI
+compatibility remain release gates.
+
+Restricted disposable native PG16 actual controller and audit migration
+406/854/target_bigint final verifier prove direct and delegated sender, scoped
+target, reverse admin pair, exact current envelope and immutable metadata audit,
+one PID/XID for transactional writes, scoped notification, duplicate concurrent
+201/200, changed sender/body/old replay/foreign scope/archived/support-origin/
+internal/expired/regional/revoked/impersonation/pseudonymized denial, grant and
+audit chain lock contention, genuine key/sidecar/intent/audit rollback, audit
+trigger suppression refusal, and older open TX after newer committed audit
+still native verifier valid (zero broken rows). Exact helper count remains 20.
+Dedicated prior adminMessageIdempotency Jest run was attempted but shared
+dependency hydration stalled in webidl-conversions before native resources;
+only that isolated process stopped. Integrated native + static suites passed.
+Literal-OFF legacy changed-body replay and no shadow remains demonstrated;
+no active schema or gate changes, real sends/providers/live access.
+Representative coverage now 14 of 20, two partial, four wholly unproven
+(Credit artifact, tip artifact, super-admin system writer, messageModel).

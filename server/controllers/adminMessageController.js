@@ -22,7 +22,8 @@ const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { enqueueMessageNotification } = require('../services/messageNotificationService');
 // Dec 1 audit batch (B2, D-1133): conversation user search uses the shared LIKE escaper.
 const { likeContains } = require('../utils/likeEscape');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { hasGlobalGrant, lookupGrants } = require('../middleware/adminAuth');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -54,6 +55,37 @@ function getClientMessageId(req) {
     || req.body?.client_message_id
     || null;
 }
+
+// Use the canonical global grant resolution, then lock the exact qualifying
+// direct grant or delegation and its original grantor's current authority.
+// The route's existing MFA/auth/permission middleware remains mandatory.
+async function pinAdminMessageGrant(client, actor) {
+  if (actor.role==='super_admin') return true;
+  if (actor.role!=='admin') return false;
+  const grants=await lookupGrants(actor.id,'message_users',client);
+  const grant=grants.find(row=>row.region_id==null);
+  if (!grant) return false;
+  const direct=async(id,grantId=null)=>{
+    const {rows:[row]}=await client.query(
+      `SELECT id FROM admin_permission_grants WHERE grantee_id=$1 AND ($2::bigint IS NULL OR id=$2)
+         AND region_id IS NULL AND permissions ? 'message_users' AND revoked_at IS NULL
+         AND expires_at>clock_timestamp() ORDER BY id LIMIT 1 FOR SHARE NOWAIT`,[id,grantId]);
+    return Boolean(row);
+  };
+  if (grant.grant_source==='direct') return direct(actor.id,grant.id);
+  if (grant.grant_source!=='delegated') return false;
+  const {rows:[delegation]}=await client.query(
+    `SELECT grantor_admin_id FROM delegation_grants WHERE id=$1 AND grantee_admin_id=$2
+       AND scopes @> ARRAY['message_users']::text[] AND status='active' AND revoked_at IS NULL
+       AND expires_at>clock_timestamp() FOR SHARE NOWAIT`,[grant.id,actor.id]);
+  if (!delegation) return false;
+  const {rows:[grantor]}=await client.query(
+    'SELECT id,role FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',
+    [delegation.grantor_admin_id]);
+  return Boolean(grantor && (grantor.role==='super_admin' || (grantor.role==='admin' && await direct(grantor.id))));
+}
+const stagedDenied=(message='Admin messaging access denied.',status=403)=>Object.assign(new Error(message),{status,code:'admin_stage_denied'});
+const sameId=(a,b)=>a!=null&&b!=null&&String(a).toLowerCase()===String(b).toLowerCase();
 
 /**
  * GET /api/admin/messages/conversations
@@ -320,9 +352,15 @@ exports.getThread = async (req, res) => {
 exports.send = async (req, res) => {
   try {
     const adminId  = req.user.id;
-    const { userId } = req.params;
+    let { userId } = req.params;
     const rawContent = (req.body.content || '').trim();
     const clientMessageId = getClientMessageId(req);
+    const staged=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
+    if (staged && typeof userId==='string') userId=userId.toLowerCase();
+    if (staged && (req.impersonatedBy || isImpersonatedRequest(req)))
+      return res.status(403).json({error:'Impersonated sessions cannot perform this action.'});
+    if (staged && (!UUID_RE.test(String(userId)) || !clientMessageId || !UUID_RE.test(String(clientMessageId))))
+      return res.status(400).json({error:'Valid target and clientMessageId are required.'});
 
     if (!rawContent) return res.status(400).json({ error: 'Message content is required.' });
     if (rawContent.length > 4000) return res.status(400).json({ error: 'Message must be 4000 characters or fewer.' });
@@ -334,18 +372,20 @@ exports.send = async (req, res) => {
 
     // ADMIN-A1 (D-1971): admin targets are allowed; messaging yourself
     // is not a conversation.
-    if (String(userId) === String(adminId)) {
+    if (staged ? sameId(userId,adminId) : String(userId) === String(adminId)) {
       return res.status(400).json({ error: 'You cannot send a message to yourself.' });
     }
 
     // Verify target user (must not be soft-deleted)
-    const { rows: targetRows } = await db.query(
+    let targetRows=[],targetIsAdmin=false,currentAdmin=req.user;
+    if (!staged) {
+    ({ rows: targetRows } = await db.query(
       `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role, is_active FROM users
        WHERE id::text = $1 AND deleted_at IS NULL`,
       [String(userId)]
-    );
+    ));
     if (!targetRows.length) return res.status(404).json({ error: 'User not found.' });
-    const targetIsAdmin = ['admin', 'super_admin'].includes(targetRows[0].role);
+    targetIsAdmin = ['admin', 'super_admin'].includes(targetRows[0].role);
 
     // ADMIN-B1 (D-2114): an admin target who cannot open the admin
     // inbox must not be offered or messaged. Every inbox leg requires
@@ -370,24 +410,48 @@ exports.send = async (req, res) => {
       }
     }
 
+    }
     const client = await db.connect();
     let conversationId, msgRow, replayed = false;
     try {
       await client.query('BEGIN');
+
+      if (staged) {
+        const {rows: current}=await client.query(
+          `SELECT id,role,first_name,last_name,is_internal_contact_domain FROM users
+             WHERE id=ANY($1::uuid[]) AND is_active=TRUE AND deleted_at IS NULL
+               AND pseudonymized_at IS NULL ORDER BY id FOR SHARE NOWAIT`,[[adminId,userId]]);
+        currentAdmin=current.find(row=>sameId(row.id,adminId));
+        const target=current.find(row=>sameId(row.id,userId));
+        if (!currentAdmin || currentAdmin.role!==req.user.role || !await pinAdminMessageGrant(client,currentAdmin))
+          throw stagedDenied();
+        if (!target || target.is_internal_contact_domain!==false || sameId(target.id,AI_BOOKING_PLACEHOLDER_USER_ID))
+          throw stagedDenied('User not found.',404);
+        targetRows=[target];
+        targetIsAdmin=['admin','super_admin'].includes(target.role);
+        if (targetIsAdmin && !await pinAdminMessageGrant(client,target))
+          throw stagedDenied('This admin cannot open the admin inbox.');
+      }
 
       // ADMIN-A1 (D-1971): an admin-to-admin pair shares ONE thread
       // whichever side opened it (customer_id is the opener). The
       // advisory lock on the sorted pair serializes two admins opening
       // the thread at the same moment in opposite directions, which
       // the (customer_id, helper_id) unique index alone cannot stop.
-      if (targetIsAdmin) {
-        const [pairLo, pairHi] = [String(adminId), String(userId)].sort();
+      if (staged || targetIsAdmin) {
+        const [pairLo, pairHi] = (staged?[String(adminId).toLowerCase(),String(userId).toLowerCase()]:[String(adminId),String(userId)]).sort();
         await client.query(
           `SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`,
           [`admin-message:${pairLo}`, pairHi]
         );
       }
-      const findConversation = () => (targetIsAdmin
+      const findConversation = () => staged
+        ? client.query(
+          `SELECT id,customer_id,helper_id,status,archived_at,support_client_request_id FROM conversations
+             WHERE job_id IS NULL AND business_id IS NULL
+               AND ((customer_id=$1 AND helper_id=$2) OR ($3 AND customer_id=$2 AND helper_id=$1))
+             ORDER BY id FOR UPDATE`,[adminId,userId,targetIsAdmin])
+        : (targetIsAdmin
         ? client.query(
           `SELECT id FROM conversations
            WHERE job_id IS NULL AND business_id IS NULL
@@ -406,8 +470,13 @@ exports.send = async (req, res) => {
       // Find-or-create admin conversation (SELECT FOR UPDATE to prevent duplicates)
       const { rows: existing } = await findConversation();
 
+      const checkThread=rows=>{
+        if (staged && (rows.length!==1 || rows[0].status!=='active' || rows[0].archived_at || rows[0].support_client_request_id))
+          throw stagedDenied('Admin conversation is unavailable.',409);
+        return rows[0]?.id;
+      };
       if (existing.length) {
-        conversationId = existing[0].id;
+        conversationId = checkThread(existing);
       } else {
         const { rows: newConv } = await client.query(
           `INSERT INTO conversations (customer_id, helper_id, job_id, status)
@@ -419,11 +488,25 @@ exports.send = async (req, res) => {
         conversationId = newConv[0]?.id;
         if (!conversationId) {
           const { rows: raced } = await findConversation();
-          conversationId = raced[0]?.id;
+          conversationId = staged ? checkThread(raced) : raced[0]?.id;
         }
       }
 
       if (!conversationId) throw new Error('Failed to resolve admin conversation');
+      if (staged && !sameId(checkThread((await findConversation()).rows),conversationId))
+        throw stagedDenied('Admin conversation is unavailable.',409);
+
+      const auditEvidence=async messageId=>{
+        const {rows}=await client.query(
+          `SELECT id FROM admin_audit_log WHERE admin_id=$1 AND action='admin_message_sent'
+             AND target_type='user' AND target_id::text=$2 AND description='Admin message sent'
+             AND after_state=jsonb_build_object('conversation_id',$3::text,'message_id',$4::text,'writer','admin_inbox')
+             AND entry_hash IS NOT NULL AND impersonated_by IS NULL`,
+          [adminId,userId,conversationId,messageId]);
+        return rows.length===1;
+      };
+      if (staged && (!await pinAdminMessageGrant(client,currentAdmin)
+        || (targetIsAdmin && !await pinAdminMessageGrant(client,targetRows[0])))) throw stagedDenied();
 
       const { rows: inserted } = await primaryMessageEncryption.insertMessage(client, 'systemKeyedIdTime', true,
         [conversationId, adminId, content, clientMessageId]
@@ -432,11 +515,23 @@ exports.send = async (req, res) => {
       replayed = !msgRow && Boolean(clientMessageId);
       if (!msgRow && clientMessageId) {
         const { rows: existingMessage } = await client.query(
-          `SELECT id, created_at FROM messages
+          staged
+            ? `SELECT id,created_at,conversation_id,sender_id,content,message_type,client_message_id,deleted_at,edited_at
+                 FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE`
+            : `SELECT id, created_at FROM messages
            WHERE conversation_id = $1 AND client_message_id = $2`,
           [conversationId, clientMessageId]
         );
         msgRow = existingMessage[0];
+        if (staged) {
+          if (!msgRow || !sameId(msgRow.conversation_id,conversationId)
+            || !sameId(msgRow.sender_id,adminId) || !sameId(msgRow.client_message_id,clientMessageId)
+            || msgRow.message_type!=='system' || msgRow.deleted_at || msgRow.edited_at || msgRow.content!==content)
+            throw stagedDenied('Admin message retry does not match.',409);
+          try { await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,msgRow); }
+          catch { throw stagedDenied('Admin message retry does not match.',409); }
+          if (!await auditEvidence(msgRow.id)) throw stagedDenied('Admin message retry does not match.',409);
+        }
       }
       if (!msgRow) throw new Error('Message insert did not return a row');
 
@@ -449,7 +544,7 @@ exports.send = async (req, res) => {
         // to them and lands in the admin inbox; a regular user still
         // sees the generic OxSteed Admin sender.
         const senderName = targetIsAdmin
-          ? (`${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'OxSteed Admin')
+          ? (`${currentAdmin.first_name || ''} ${currentAdmin.last_name || ''}`.trim() || 'OxSteed Admin')
           : 'OxSteed Admin';
         await enqueueMessageNotification({
           dbClient: client,
@@ -462,8 +557,17 @@ exports.send = async (req, res) => {
             ? `/admin/messages?conversation=${conversationId}`
             : `/messages/${conversationId}`,
         });
+        if (staged) {
+          await logAdminAction({
+            client,orderedClock:true,adminId,action:'admin_message_sent',targetType:'user',targetId:userId,
+            description:'Admin message sent',after:{conversation_id:conversationId,message_id:msgRow.id,writer:'admin_inbox'},req,
+          });
+          if (!await auditEvidence(msgRow.id)) throw Error('Admin message audit evidence unavailable');
+        }
       }
 
+      if (staged && (!await pinAdminMessageGrant(client,currentAdmin)
+        || (targetIsAdmin && !await pinAdminMessageGrant(client,targetRows[0])))) throw stagedDenied();
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK');
@@ -480,19 +584,20 @@ exports.send = async (req, res) => {
       message_type:    'system',
       is_read:         false,
       created_at:      msgRow.created_at,
-      sender_first_name: req.user.first_name,
-      sender_last_name:  req.user.last_name,
-      sender_role:       req.user.role,
+      sender_first_name: currentAdmin.first_name,
+      sender_last_name:  currentAdmin.last_name,
+      sender_role:       currentAdmin.role,
     };
 
     if (!replayed) {
+      try {
       // Standard inbox event (user's MessagesPage picks this up)
       socketService.broadcastToUser(userId, 'message:new', {
         conversationId,
         message: {
           ...messagePayload,
           sender_name: targetIsAdmin
-            ? (`${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'OxSteed Admin')
+            ? (`${currentAdmin.first_name || ''} ${currentAdmin.last_name || ''}`.trim() || 'OxSteed Admin')
             : 'OxSteed Admin',
         },
       });
@@ -503,13 +608,17 @@ exports.send = async (req, res) => {
         message: messagePayload,
         admin: {
           id:         adminId,
-          first_name: req.user.first_name,
-          last_name:  req.user.last_name,
-          role:       req.user.role,
+          first_name: currentAdmin.first_name,
+          last_name:  currentAdmin.last_name,
+          role:       currentAdmin.role,
         },
       });
 
-      await logAdminAction({
+      } catch (error) {
+        if (!staged) throw error;
+        logger.warn('Staged admin message committed; realtime delivery unavailable');
+      }
+      if (!staged) await logAdminAction({
         adminId,
         action:      'admin_message_sent',
         targetType:  'user',
@@ -531,6 +640,12 @@ exports.send = async (req, res) => {
       ...(replayed ? { idempotent: true } : {}),
     });
   } catch (err) {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES) {
+      if (err.code==='admin_stage_denied') return res.status(err.status).json({error:err.message});
+      if (err.code==='55P03' || err.status===503) return res.status(503).json({error:'Admin messaging temporarily unavailable.'});
+      logger.error('Staged admin message failed',{code:err.code || 'failed'});
+      return res.status(500).json({error:'Failed to send message.'});
+    }
     logger.error('adminMessages.send error', { err: err.message });
     res.status(500).json({ error: 'Failed to send message.' });
   }
