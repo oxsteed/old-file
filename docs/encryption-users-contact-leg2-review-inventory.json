@@ -3044,6 +3044,16 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "staging/work-agreement-document/bytes.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/work-agreement-document/reservation.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "utils/disputeView.js": {
     "status": "staged",
     "contactHint": true,
