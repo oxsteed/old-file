@@ -24,6 +24,7 @@
  */
 
 const crypto = require('crypto');
+const bankExportProof = require('../security/creditBankExportCongruence');
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
@@ -108,16 +109,17 @@ async function exportBatch({ actorUserId, countryCode, currencyCode, requestIp =
   const currency = String(currencyCode || '').toUpperCase();
   if (!/^[A-Z]{2}$/.test(country) || !/^[A-Z]{3}$/.test(currency)) throw new AppError('Country and currency are required', 400, 'validation_failed');
   const { decryptDetails } = require('./creditPayoutDestinationService');
+  const proofKeys = bankExportProof.prepareExport();
   return withTransaction(pool, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`credit-bank-payout-export:${country}:${currency}`]);
     const { rows } = await client.query(
-      `SELECT i.*, d.encrypted_details, d.user_id AS destination_user_id, d.holder_name, d.bank_name, d.bank_code, d.status AS destination_status
+      `SELECT i.*, d.encrypted_details, d.user_id AS destination_user_id, d.holder_name, d.bank_name, d.bank_code, d.status AS destination_status${proofKeys ? bankExportProof.DESTINATION_PROOF_SELECT : ''}
          FROM credit_bank_payout_instructions i
          JOIN credit_payout_destinations d ON d.id = i.destination_id
         WHERE i.status = 'pending_export' AND i.country_code = $1 AND i.currency_code = $2
         ORDER BY i.id
         LIMIT 2000
-        FOR UPDATE OF i`,
+        FOR UPDATE OF i${proofKeys ? ' FOR SHARE OF d' : ''}`,
       [country, currency]
     );
     if (!rows.length) throw new AppError('Nothing to export', 409, 'bank_payout_nothing_pending');
@@ -125,7 +127,7 @@ async function exportBatch({ actorUserId, countryCode, currencyCode, requestIp =
     const lines = [header.map(csvCell).join(',')];
     let total = 0n;
     for (const row of rows) {
-      const details = decryptDetails(row);
+      const details = proofKeys ? bankExportProof.proveForExport(row, proofKeys) : decryptDetails(row);
       total += BigInt(row.amount_minor);
       lines.push([
         row.id, row.payment_reference, details.holderName || row.holder_name, details.bankName || row.bank_name,
