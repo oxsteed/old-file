@@ -79,3 +79,32 @@ test('HTTPS remote adapter sends only dedicated token, omits cookies, and checks
  await call('review',{id:ID});terminal='wrong';await assert.rejects(call('review',{id:ID}),{code:'invalid_receipt'});
  assert.throws(()=>createRemote({origin:'http://example.invalid',terminal:TERM,secret}),{code:'configuration'});
 });
+test('private device diagnostics are read-only, reject unsafely configured or corrupt queues, and never expose pending sale details',async t=>{
+ const {dir,queue}=setup(t);const actions=[];
+ queue.put({...exact,kind:'pay'});
+ const pad=createPad({terminal:TERM,queue,verifyKey:publicKey,call:async(action,input)=>{
+   actions.push(action);assert.equal(action,'readiness');assert.deepEqual(input,{});
+   return {paired:true,currencyCode:'HTG',reservationConfigured:true};
+ }});
+ assert.deepEqual(await pad.diagnostics(),{queueReadable:true,pending:1,connection:'paired',currencyCode:'HTG',reservationConfigured:true,reservationKeyAvailable:true});
+ assert.deepEqual(fs.readdirSync(dir),[ID+'.json']);
+ const local=createLocalServer({pad,port:0,nonce:'fixture-setup'});const origin=await local.listen();t.after(()=>local.close());
+ const endpoint=origin+'/local/diagnostics',headers={'Content-Type':'application/json',Origin:origin,'X-Pad-Session':'fixture-setup'};
+ assert.equal((await fetch(endpoint,{method:'POST',headers:{...headers,'X-Pad-Session':'bad'},body:'{}'})).status,403);
+ assert.equal((await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({id:ID,pin:'654321'})})).status,409);
+ const result=await (await fetch(endpoint,{method:'POST',headers,body:'{}'})).json();
+ assert.equal(result.pending,1);assert.equal(JSON.stringify(result).includes(ID),false);
+ fs.writeFileSync(path.join(dir,ID+'.json'),'corrupt pending record');
+ assert.equal((await pad.diagnostics()).queueReadable,false);
+ assert.equal(fs.readFileSync(path.join(dir,ID+'.json'),'utf8'),'corrupt pending record');
+ assert.deepEqual(actions,['readiness','readiness','readiness']);
+});
+test('remote readiness validates exact terminal and uses only paired token and empty read-only body',async()=>{
+ let terminal=TERM;
+ const call=createRemote({origin:'https://example.invalid',terminal:TERM,secret:'x'.repeat(43),fetchImpl:async(url,opt)=>{
+  assert.equal(url.pathname,'/api/oxsteed-credit/printed/pad/readiness');assert.equal(opt.body,'{}');assert.equal(opt.credentials,'omit');
+  return {ok:true,json:async()=>({terminal,paired:true,currencyCode:'HTG',reservationConfigured:false,ignored:'private'})};
+ }});
+ assert.deepEqual(await call('readiness',{}),{paired:true,currencyCode:'HTG',reservationConfigured:false});
+ terminal='wrong';await assert.rejects(call('readiness',{}),{code:'configuration'});
+});

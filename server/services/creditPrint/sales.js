@@ -171,6 +171,12 @@ async function decide(db,actor,input) {
   await event(db,s.edition_id,next,actor,s.id,s.terminal_id);
   return receipt({...s,state:next});
 }
+async function padReadiness(db,t) {
+  const binding=await merchant(db,t,null);
+  // A current pairing/merchant agreement is not approval of a future sale.
+  return {terminal:t.id,paired:true,currencyCode:binding.currency,
+    reservationConfigured:Boolean(t.reserve && Object.keys(t.reserve).length)};
+}
 async function padReview(db,t,id) {
   const s=await sale(db,id,false);
   sameSale(s,receipt(s),t);
@@ -286,4 +292,4 @@ async function closeout(db,actor,input) {
   requireThat(from<to && to-from<=31*86400000,'range',400);
   return closeoutAdjustments(db,{terminalId:t.id,cashierId:actor,participantId:t.participantId,from:new Date(from),to:new Date(to)});
 }
-module.exports={history,lookup,scan,decide,padReview,approve,refund,closeout};
+module.exports={history,lookup,scan,decide,padReadiness,padReview,approve,refund,closeout};

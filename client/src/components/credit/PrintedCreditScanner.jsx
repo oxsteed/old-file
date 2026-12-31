@@ -4,7 +4,7 @@ import { decodeLocalFrame,decodeLocalImage,nativeQrDetector,plausibleEditionToke
 // The fallback is lazy-loaded only when the camera needs it or the user
 // explicitly selects a local image. No image or diagnostic frame is sent
 // over the network, recorded, or stored.
-export default function PrintedCreditScanner({read,t,canStart}) {
+export default function PrintedCreditScanner({read,t,canStart,accept=plausibleEditionToken}) {
   const video=useRef(null),cb=useRef(read),mounted=useRef(false),generation=useRef(0);
   const [running,setRunning]=useState(false);
   const [reading,setReading]=useState(false);
@@ -32,7 +32,7 @@ export default function PrintedCreditScanner({read,t,canStart}) {
       stop();
       if(!live)return;
       setRunning(false);
-      if(!plausibleEditionToken(value)){setMessage(t.scanInvalid);return;}
+      if(!accept(value)){setMessage(t.scanInvalid);return;}
       cb.current(value);
     };
     async function detect() {
@@ -45,7 +45,7 @@ export default function PrintedCreditScanner({read,t,canStart}) {
             if(!live)return;
             // The detector may be available but unable to read this frame
             // or device. Switch to the bounded software path after misses.
-            value=results?.find(r=>plausibleEditionToken(r?.rawValue))?.rawValue;
+            value=results?.find(r=>accept(r?.rawValue))?.rawValue;
             if(!value && ++misses>=5)detector=null;
           } catch {detector=null;}
         }
@@ -69,7 +69,7 @@ export default function PrintedCreditScanner({read,t,canStart}) {
     }
     start().catch(fail);
     return ()=>{live=false;clearTimeout(timer);stop();};
-  },[running,t]);
+  },[running,t,accept]);
 
   async function imageSelected(event) {
     const file=event.currentTarget.files?.[0];
@@ -80,7 +80,7 @@ export default function PrintedCreditScanner({read,t,canStart}) {
     try {
       const token=await decodeLocalImage(file);
       if(!mounted.current||generation.current!==current||document.hidden)return;
-      if(!plausibleEditionToken(token)){setMessage(t.scanInvalid);return;}
+      if(!accept(token)){setMessage(t.scanInvalid);return;}
       cb.current(token);
     } catch {
       if(mounted.current&&generation.current===current)setMessage(t.scanImageFailed);

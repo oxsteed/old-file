@@ -134,11 +134,11 @@ async function enforce(req, res, next, key, params) {
   try {
     let subject = req.user || null;
     // A paired customer pad has no browser session. Resolve the wallet
-    // gate against its assigned cashier only on the four pad operations.
+    // gate against its assigned cashier only on the explicit pad operations.
     // This never creates a user session or grants an admin preview.
     if (!subject && key === 'creditWallet' && req.method === 'POST'
       && !req.headers?.cookie && !req.headers?.authorization
-      && /^\/api\/oxsteed-credit\/printed\/pad\/(review|approve|reserve|capture)\/?$/.test(normalizePath(req))) {
+      && /^\/api\/oxsteed-credit\/printed\/pad\/(review|approve|reserve|capture|readiness)\/?$/.test(normalizePath(req))) {
       const { enabled, padFor } = require('../services/creditPrint/rules');
       if (enabled()) {
         try {

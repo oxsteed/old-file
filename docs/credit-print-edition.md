@@ -42,7 +42,7 @@ The counter shows **Paid** after a matching posted Credit journal transaction co
 
 The dedicated [graphical pad](credit-graphical-pad.md) provides a private masked keypad with explicit exact-amount consent, a durable restricted reconciliation queue and automatic recovery/capture of previously authorized reservations on reconnect. It runs on an independently controlled device; the merchant browser never receives the terminal secret or PIN. A terminal can still run the CLI reference below. The graphical browser and service tests use synthetic payment responses and real signed tickets; physical hardware and live funds remain outside software verification.
 
-Use a dedicated, privately controlled POSIX terminal with a screen, keyboard or scanner, private input, current Node.js and HTTPS access to the API. The CLI is a reference client and does not attest hardware. Provide the process with `PAD_ORIGIN`, `PAD_TERMINAL`, `PAD_LANGUAGE` (en, ht, fr, es, ar) and a unique secret `PAD_TOKEN` generated from at least 32 random bytes encoded as unpadded base64url. Store the lowercase SHA-256 hex digest of that token string as the terminal's `padHash` server-side. Never put the token in a cashier browser or command argument. The pad presents its own header and no session cookie or bearer authorization. The feature gate checks the paired cashier's access on the four pad routes only.
+Use a dedicated, privately controlled POSIX terminal with a screen, keyboard or scanner, private input, current Node.js and HTTPS access to the API. The CLI is a reference client and does not attest hardware. Provide the process with `PAD_ORIGIN`, `PAD_TERMINAL`, `PAD_LANGUAGE` (en, ht, fr, es, ar) and a unique secret `PAD_TOKEN` generated from at least 32 random bytes encoded as unpadded base64url. Store the lowercase SHA-256 hex digest of that token string as the terminal's `padHash` server-side. Never put the token in a cashier browser or command argument. The pad presents its own header and no session cookie or bearer authorization. The feature gate checks the paired cashier's access only on the exact paired-pad review, approve, reserve, capture and read-only readiness routes.
 
 Run from the repository root. Scan the sale reference shown after the photo check. The pad displays merchant, price, currency and masked card. Confirm and enter the PIN privately.
 
@@ -56,6 +56,37 @@ Run from the repository root. Scan the sale reference shown after the photo chec
 For deferred collection, configure `PAD_QUEUE` as a private absolute directory owned by the pad user with mode 0700, and `PAD_VERIFY_PUBLIC_KEY` as a file path to the pinned Verify public PEM. Run sync on reconnect before the 15-minute deadline. A ticket is valid for one terminal and one exact sale. The server checks ticket and rolling 24-hour caps. Cancellation releases the hold. The regular Credit hold expiry worker handles abandoned holds. The local queue excludes the QR scan, portrait and PIN. Reconcile any terminal error against the receipt and hold before handing over merchandise.
 
 A fully disconnected checkout can save a price draft in the current browser tab only. Reconnect to scan and authorize. A reservation is pending until online capture posts. There is no offline debit or automatic guarantee of payment.
+
+## Device setup without money
+
+In the printed card, Station or merchant desk, open **Printer and scanner
+calibration**. The deliberately noncredential test QR is comparable in size to
+the card QR; print the test sheet at 100% and measure its 50 mm line. Use the
+actual camera, keyboard-style reader or local photo decoder to read the printed
+test QR. The real sale scanner rejects this test marker. A local successful read
+does not certify the printer, paper durability or device security. The test
+never requests a card, balance or customer PIN.
+
+On the independently managed graphical customer pad, use **Private device
+setup** before a customer interaction. Its explicit device check verifies the
+current pairing, merchant binding and QR/wallet feature access through the same
+sessionless paired-pad authentication. It sends no sale reference or PIN and
+cannot post, hold or capture money. A local queue probe checks ownership,
+permissions, pending record readability and private temporary file read/write
+without altering any pending sale. The count is not payment confirmation.
+The masked input check accepts only synthetic test code 102938 locally; do not
+enter a real PIN. A configured reserve policy and loaded Ed25519 public key are
+prerequisites, not proof of a future reservation or signature. If pairing cannot
+be verified, reconnect or ask the authorized terminal administrator to review
+configuration; never copy the secret into the cashier browser. If the queue
+check fails, preserve the records and reconcile through the authoritative sale
+references with authorized support. Do not delete the queue to force a pass.
+
+The merchant activity notice worker intentionally uses only the existing
+preference-aware in-app Credit notification type, with durable retry and
+deduplication. This setup check does not call or certify external email, push or
+payment providers. Independent provider approval and actual device/Station
+acceptance remain launch gates.
 
 ## Verification record
 

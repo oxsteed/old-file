@@ -95,6 +95,15 @@ describeNative('Printed Credit real journal and reservations',()=>{
   async function payable(f){const {rows:[r]}=await pool.query("SELECT balance_cents FROM oxsteed_credit_accounts WHERE account_type='partner_payable' AND partner_id=$1 AND currency_code=$2",[f.partnerId,f.currency]);return Number(r?.balance_cents||0);}
   async function purchases(s){const {rows}=await pool.query("SELECT * FROM oxsteed_credit_transactions WHERE reference_type='credit_print_sale' AND reference_id=$1 AND transaction_type='purchase' AND status='posted'",[s.id]);return rows;}
   async function notices(s){const {rows}=await pool.query('SELECT event_type,recipient_user_id,transaction_id FROM credit_print_merchant_notices WHERE sale_id=$1 ORDER BY event_type',[s.id]);return rows;}
+  test('paired-device readiness returns only current merchant binding; no sale or wallet changes',async()=>{
+    for(const f of Object.values(cases)){
+      const before=await balance(f), count=(await pool.query('SELECT COUNT(*) FROM credit_print_sales WHERE terminal_id=$1',[f.terminal])).rows[0].count;
+      expect(await tx(async db=>sales.padReadiness(db,await rules.padFor(db,f.padToken)))).toEqual({terminal:f.terminal,paired:true,currencyCode:f.currency,reservationConfigured:true});
+      expect(await balance(f)).toEqual(before);
+      expect((await pool.query('SELECT COUNT(*) FROM credit_print_sales WHERE terminal_id=$1',[f.terminal])).rows[0].count).toBe(count);
+      await expect(tx(async db=>sales.padReadiness(db,await rules.padFor(db,'x'.repeat(43))))).rejects.toMatchObject({code:'credit_print_terminal'});
+    }
+  });
   test.each(['USD','HTG'])('%s online sale exact recovery, concurrent approval and refund post once',async currency=>{
     const f=cases[currency],s=await begin(f),w=await balance(f),p=await payable(f);
     const [first,second]=await Promise.all([tx(sales.approve,f.holder,{...s,pin:'194682'}),tx(sales.approve,f.holder,{...s,pin:'194682'})]);

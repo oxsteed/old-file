@@ -199,3 +199,30 @@ test('unknown committed scan retains the original sale draft through status outa
  const scans=await page.evaluate(()=>fixture.calls.filter(c=>c.path.endsWith('/scan')).map(c=>c.body.id));
  assert.deepEqual(scans,[first,first]);
 });
+
+test('mounted printer calibration uses a clearly noncredential QR, exact physical scale, and only local reader/image paths',async t=>{
+ const {page,copy}=await open(t,{lang:'en',actor:'cashier',initial:'merchant'});
+ await page.getByText('Printer and scanner calibration',{exact:true}).click();
+ const sheet=page.locator('.pc-calibration-sheet'),canvas=sheet.locator('canvas');
+ await canvas.waitFor();assert.equal(await page.locator('input[name=price]').count(),0);await page.getByRole('button',{name:'Print test sheet'}).waitFor();
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Print test sheet')?.disabled);
+ const testMarker=await canvas.evaluate(el=>fixture.decodeLocalFrame(el));
+ assert.match(testMarker,/^OXSTEED-CALIBRATION-NOT-CREDIT-/);assert.equal(testMarker.includes('.'),false);
+ await page.getByLabel('Test keyboard-style QR reader').fill('unrelated string');
+ await page.getByRole('button',{name:'Check test code'}).click();await page.getByText('Test QR did not match.',{exact:false}).waitFor();
+ const png=Buffer.from(await canvas.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64');
+ await sheet.locator('..').locator('input[type=file]').setInputFiles({name:'test-print.png',mimeType:'image/png',buffer:png});
+ await page.getByText('Test QR read correctly.',{exact:false}).waitFor();
+ await sheet.evaluate(el=>el.classList.add('pc-print'));await page.emulateMedia({media:'print'});
+ const dims=await sheet.evaluate(el=>({qr:el.querySelector('canvas').getBoundingClientRect().width,ruler:el.querySelector('.pc-calibration-ruler').getBoundingClientRect().width}));
+ assert.ok(Math.abs(dims.qr-44.72*96/25.4)<2,JSON.stringify(dims));assert.ok(Math.abs(dims.ruler-50*96/25.4)<2,JSON.stringify(dims));
+ await page.emulateMedia({media:'screen'});await sheet.evaluate(el=>el.classList.remove('pc-print'));
+ await page.getByRole('button',{name:'Print test sheet'}).click();
+ assert.equal(await page.evaluate(()=>fixture.printed),1);
+ assert.equal(await page.evaluate(()=>fixture.calls.filter(c=>c.path.endsWith('/scan')).length),0);
+ await page.getByText('Printer and scanner calibration',{exact:true}).click();await sheet.waitFor({state:'detached'});
+ await page.locator('input[name=price]').fill('20');await page.locator('input[name=reader]').fill(testMarker);
+ await page.getByRole('button',{name:copy.reader,exact:true}).click();
+ await page.getByText(copy.scanInvalid,{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>fixture.calls.filter(c=>c.path.endsWith('/scan')).length),0);
+});

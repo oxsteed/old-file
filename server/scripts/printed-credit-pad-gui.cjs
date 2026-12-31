@@ -40,6 +40,11 @@ function createRemote({origin,terminal,secret,fetchImpl=fetch}){
    if(response.status===423&&error==='credit_print_locked')fail('locked');
    fail('unknown');
   }
+  if(action==='readiness'){
+   const r=await response.json();
+   ensure(r?.terminal===terminal&&r.paired===true&&['HTG','USD'].includes(r.currencyCode)&&typeof r.reservationConfigured==='boolean','configuration');
+   return {paired:true,currencyCode:r.currencyCode,reservationConfigured:r.reservationConfigured};
+  }
   const s=receipt(await response.json(),terminal);ensure(s.id===data.id,'invalid_receipt');return s;
  };
 }
@@ -74,7 +79,18 @@ function createQueue(dir){
   finally{try{fs.unlinkSync(tmp);}catch(e){if(e.code!=='ENOENT')throw e;}}
  }
  function remove(id){try{fs.unlinkSync(file(id));flushDir();}catch(e){if(e.code!=='ENOENT')throw e;}}
- return {get,put,remove,list};
+ function probe(){
+  // A malformed pending record is a reconciliation blocker, not permission
+  // to delete it. Never return IDs, amounts, or contents.
+  for(const id of list())ensure(get(id),'queue');
+  const file=path.join(dir,'.self-test-'+crypto.randomUUID()),sample=crypto.randomBytes(16);
+  let fd;
+  try{fd=fs.openSync(file,'wx',0o600);fs.writeFileSync(fd,sample);fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
+    ensure(fs.readFileSync(file).equals(sample),'queue');}
+  finally{if(fd!==undefined)fs.closeSync(fd);try{fs.unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}}
+  flushDir();return true;
+ }
+ return {get,put,remove,list,probe};
 }
 function createPad({terminal,call,queue,verifyKey=null}){
  const serial=new Map();let syncing=false;
@@ -147,7 +163,17 @@ function createPad({terminal,call,queue,verifyKey=null}){
    }
   }finally{syncing=false;}
  }
- return {review,approve,sync,pending:()=>queue.list().length,pendingFor:id=>Boolean(queue.get(id)),reserveAvailable:Boolean(verifyKey)};
+ async function diagnostics(){
+  let queueReadable=false;
+  try{queueReadable=queue.probe()===true;}catch{}
+  let connection='unverified',currencyCode=null,reservationConfigured=false;
+  try{const r=await call('readiness',{});ensure(r?.paired===true&&['HTG','USD'].includes(r.currencyCode),'configuration');
+   connection='paired';currencyCode=r.currencyCode;reservationConfigured=r.reservationConfigured===true;
+  }catch(e){if(e.code==='offline')connection='offline';}
+  return {queueReadable,pending:queue.list().length,connection,currencyCode,
+   reservationConfigured,reservationKeyAvailable:verifyKey?.asymmetricKeyType==='ed25519'};
+ }
+ return {review,approve,sync,diagnostics,pending:()=>queue.list().length,pendingFor:id=>Boolean(queue.get(id)),reserveAvailable:Boolean(verifyKey)};
 }
 const UI=path.join(__dirname,'printed-credit-pad-ui');
 function createLocalServer({pad,language='en',port=8765,nonce=crypto.randomBytes(32).toString('base64url')}){
@@ -176,12 +202,16 @@ function createLocalServer({pad,language='en',port=8765,nonce=crypto.randomBytes
   }
   // No cookies, CORS, redirects, remote origin, DNS rebinding or form POST.
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-pad-session']!==nonce||req.headers['content-type']!=='application/json')return send(res,403,{code:'forbidden'});
-  if(!['/local/review','/local/approve','/local/status','/local/reset','/local/sync'].includes(route))return send(res,404,{code:'not_found'});
+  if(!['/local/review','/local/approve','/local/status','/local/reset','/local/sync','/local/diagnostics'].includes(route))return send(res,404,{code:'not_found'});
   if(route==='/local/sync'){void pad.sync();return send(res,200,{pending:pad.pending()});}
   if(busy)return send(res,409,{code:'busy'});
   busy=true;let input;
   try{
    input=await body(req);
+   if(route==='/local/diagnostics'){
+    ensure(!activeId && Object.keys(input).length===0,'busy');
+    return send(res,200,await pad.diagnostics());
+   }
    if(route==='/local/reset'){
     if(activeId&&activeState!=='reserved'&&!FINAL.has(activeState)&&pad.pendingFor(activeId))fail('unknown');
     grant=null;activeId=null;activeState=null;return send(res,200,{});
@@ -211,6 +241,7 @@ async function main(){
  const call=createRemote({origin:process.env.PAD_ORIGIN,terminal,secret});
  const queue=createQueue(process.env.PAD_QUEUE||'');
  const key=process.env.PAD_VERIFY_PUBLIC_KEY?crypto.createPublicKey(fs.readFileSync(process.env.PAD_VERIFY_PUBLIC_KEY)):null;
+ ensure(!key||key.asymmetricKeyType==='ed25519','configuration');
  const pad=createPad({terminal,call,queue,verifyKey:key});
  const port=Number(process.env.PAD_GUI_PORT||8765);ensure(Number.isInteger(port)&&port>=1024&&port<=65535,'configuration');
  const local=createLocalServer({pad,language:process.env.PAD_LANGUAGE,port});

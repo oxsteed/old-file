@@ -32,6 +32,12 @@ async function pad(req,db) {
   requireThat(!req.user && !req.headers.cookie && !req.headers.authorization,'terminal',403);
   return padFor(db,req.get('X-Oxsteed-Print-Pad'));
 }
+// Read-only diagnostic: the same paired terminal and live merchant checks,
+ // with no sale reference, payment, reservation or PIN accepted.
+router.post('/pad/readiness',creditMutationLimiter,run(async(db,_,body,req)=>{
+  requireThat(Object.keys(body).length===0,'terminal',400);
+  return sales.padReadiness(db,await pad(req,db));
+}));
 router.post('/pad/review',creditMutationLimiter,run(async(db,_,body,req)=>sales.padReview(db,await pad(req,db),body.id)));
 router.post('/pad/approve',creditMutationLimiter,run(async(db,_,body,req)=>sales.approve(db,null,body,await pad(req,db))));
 

@@ -11,6 +11,7 @@ test('dedicated graphical pad masks PIN, confirms exact amount, automatically re
  const pad=createPad({terminal,queue,verifyKey:publicKey,call:async(action,input)=>{
   calls.push({action,input});
   if(!online)throw Object.assign(Error(),{code:'offline'});
+  if(action==='readiness')return {paired:true,currencyCode:'HTG',reservationConfigured:true};
   if(action==='review')return state;
   if(action==='reserve'){
    approvals++;assert.equal(input.pin,'654321');assert.equal(input.amountMinor,1250);
@@ -23,10 +24,20 @@ test('dedicated graphical pad masks PIN, confirms exact amount, automatically re
  }});
  const local=createLocalServer({pad,port:0}),origin=await local.listen();let browser;
  try{
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),headless:true});
   const page=await browser.newPage({viewport:{width:320,height:720}});page.setDefaultTimeout(10000);
   await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
-  await page.goto(origin);await page.getByLabel('Scan or type the sale reference').fill(sale.id);await page.getByRole('button',{name:'Review sale'}).click();
+  await page.goto(origin);
+  await page.getByText('Private device setup',{exact:true}).click();
+  await page.getByLabel('Enter test code 102938 (not your PIN)').fill('102938');
+  await page.getByRole('button',{name:'Check input'}).click();
+  await page.getByText('Test input matched.').waitFor();assert.equal(await page.locator('#test-code').inputValue(),'');
+  await page.getByRole('button',{name:'Check connection and private queue'}).click();
+  await page.getByText(/Current pairing and merchant verified/).waitFor();
+  assert.deepEqual(calls.map(c=>c.action),['readiness']);
+  assert.equal(queue.list().length,0);
+  await page.getByText('Private device setup',{exact:true}).click();
+  await page.getByLabel('Scan or type the sale reference').fill(sale.id);await page.getByRole('button',{name:'Review sale'}).click();
   await page.getByText('Synthetic merchant',{exact:true}).waitFor();
   assert.equal(await page.locator('#amount').textContent(),'HTG 12.50');
   assert.equal(await page.getByRole('button',{name:'Authorize selected payment'}).isDisabled(),true);

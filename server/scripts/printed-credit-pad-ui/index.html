@@ -18,6 +18,16 @@
         <input id="reference" maxlength="36" spellcheck="false" autocapitalize="off" autocomplete="off" required dir="ltr">
         <button id="review" type="submit" class="primary"></button>
       </form>
+      <details id="setup">
+        <summary id="setup-title"></summary>
+        <p id="setup-help"></p>
+        <button id="check-device" type="button"></button>
+        <p id="device-result" role="status" aria-live="polite"></p>
+        <label id="test-label" for="test-code"></label>
+        <input id="test-code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" dir="ltr">
+        <button id="test-keypad" type="button"></button>
+        <p id="test-result" role="status"></p>
+      </details>
     </section>
     <section id="terms" hidden aria-labelledby="terms-title">
       <h1 id="terms-title"></h1>

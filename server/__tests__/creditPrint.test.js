@@ -102,6 +102,15 @@ function fixture() {
   };
 }
 
+scenario('paired device readiness recomputes current merchant eligibility without selecting or writing any sale',async db=>{
+  const original=db.query.bind(db);const statements=[];
+  db.query=async(sql,params)=>{statements.push(sql);return original(sql,params);};
+  expect(await sales.padReadiness(db,terminal)).toEqual({terminal:'t1',paired:true,currencyCode:'HTG',reservationConfigured:true});
+  expect(statements.every(sql=>!sql.includes('credit_print_sales')&&!/^(INSERT|UPDATE|DELETE)\b/i.test(sql.trim()))).toBe(true);
+  expect(db.posts).toHaveLength(0);expect(db.audit).toHaveLength(0);
+  db.query=async(sql,params)=>sql.includes('FROM credit_participants p')?{rows:[]}:original(sql,params);
+  await refuses(()=>sales.padReadiness(db,terminal),'merchant');
+});
 scenario('an authenticated scan discloses just a portrait and masked details, never approval',async db=>{
   db.sale.state='photo';
   const token=rules.signEdition(db.edition);

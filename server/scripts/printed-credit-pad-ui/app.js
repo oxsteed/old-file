@@ -4,6 +4,22 @@
  const nonce=document.querySelector('meta[name="pad-session"]').content;
  const texts={private:'private','reference-label':'reference',review:'review','terms-title':'title','consent-label':'consent','mode-label':'mode','pay-label':'pay','reserve-label':'reserve','pin-label':'pin','pin-hint':'hint',approve:'approve',refresh:'refresh',next:'next'};
  for(const [id,k] of Object.entries(texts))$(id).textContent=t[k];
+ const setup=t.setup;
+ for(const [id,i] of Object.entries({'setup-title':0,'setup-help':1,'check-device':2,'test-label':3,'test-keypad':4}))$(id).textContent=setup[i];
+ function clearSetup(){
+  $('test-code').value='';$('test-result').textContent='';$('device-result').textContent='';$('setup').open=false;
+ }
+ $('setup').addEventListener('toggle',()=>{if(!$('setup').open){$('test-code').value='';$('test-result').textContent='';$('device-result').textContent='';}});
+ $('test-keypad').addEventListener('click',()=>{
+  $('test-result').textContent=$('test-code').value==='102938'?setup[5]:setup[6];$('test-code').value='';
+ });
+ $('check-device').addEventListener('click',async()=>{
+  if(busy||sale)return;busy=true;update();$('check-device').disabled=true;
+  try{const d=await call('diagnostics');if(!$('setup').open)return;
+   $('device-result').textContent=[setup[d.connection==='paired'?7:d.connection==='offline'?8:9],setup[d.queueReadable?10:11],setup[12]+': '+d.pending,setup[d.reservationConfigured&&d.reservationKeyAvailable?13:14]].join(' · ');
+  }catch{$('device-result').textContent=setup[9];}
+  finally{busy=false;update();$('check-device').disabled=false;}
+ });
  const reference=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
  let sale=null,grant=null,digits='',busy=false,epoch=0,uncertain=false;
  const clearPin=()=>{digits='';$('pin').value='';update();};
@@ -39,7 +55,7 @@
  function render(result){
   sale=result.sale;grant=result.grant||null;uncertain=Boolean(result.unresolved);
   $('reserve').closest('label').hidden=!result.reserveAvailable;
-  $('lookup').hidden=true;$('terms').hidden=false;
+  clearSetup();$('lookup').hidden=true;$('terms').hidden=false;
   $('merchant').textContent=sale.merchant;
   $('amount').textContent=new Intl.NumberFormat(document.documentElement.lang,{style:'currency',currency:sale.currencyCode,currencyDisplay:'code'}).format(sale.amountMinor/100);
   $('card').textContent=sale.last4?'•••• '+sale.last4:'';
@@ -77,6 +93,7 @@
   if(sale&&(sale.state==='reserved'||(uncertain&&$('actions').hidden)))void refresh(sale.id,'status');
  };
  window.addEventListener('online',background);setInterval(background,10000);
- window.addEventListener('pagehide',()=>{++epoch;clearPin();grant=null;});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearPin();clearSetup();$('consent').checked=false;update();}});
+ window.addEventListener('pagehide',()=>{++epoch;clearPin();clearSetup();grant=null;});
  update();
 })();

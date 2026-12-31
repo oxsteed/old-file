@@ -26,7 +26,7 @@ async function call(path,headers={},method='POST') {
 }
 test('only paired, sessionless pad requests use the assigned cashier for the wallet gate',async()=>{
   const prefix='/api/oxsteed-credit/printed/';
-  for(const op of ['review','approve','reserve','capture']) {
+  for(const op of ['review','approve','reserve','capture','readiness']) {
     const path=prefix+'pad/'+op;
     expect(await call(path,{pad:'fixture'})).toBe(200);
     expect(await call(path,{pad:'unknown'})).toBe(403);

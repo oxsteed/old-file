@@ -9,6 +9,7 @@ import { parsePrice, terms, loadDraft, saveDraft, portrait, newPrintId, issuance
 import PrintedCreditScanner from './PrintedCreditScanner';
 import { decodeLocalFrame, plausibleEditionToken } from './printedQrScanner';
 import './PrintedCredit.css';
+const PrintedCreditCalibration=React.lazy(()=>import('./PrintedCreditCalibration'));
 const PrintedCreditAssisted=React.lazy(()=>import('./PrintedCreditAssisted'));
 
 const base='/oxsteed-credit/printed';
@@ -236,9 +237,10 @@ function Desk({initial,cards,actor,lang}) {
   const [busy,setBusy]=useState(false);
   const [hidden,setHidden]=useState(false);
   const [open,setOpen]=useState(false);
+  const [calibrating,setCalibrating]=useState(false);
   const active=useRef(false), lock=useRef(false), sequence=useRef(0);
   const privateEpoch=useRef(0), visible=useRef(false);
-  const clearPrivate=()=>{privateEpoch.current++;setView(null);};
+  const clearPrivate=()=>{privateEpoch.current++;setView(null);setCalibrating(false);};
   const storageKey='credit-print:'+actor;
   const load=React.useCallback(async({preserveMessage=false}={})=>{
     const id=++sequence.current;
@@ -344,8 +346,11 @@ function Desk({initial,cards,actor,lang}) {
       {view?.token?<><Paper key={view.token} data={view} t={t}/><button onClick={clearPrivate}>{t.close}</button></>:
         data && <>
           {data.offline && <p role="alert">{t.offline}</p>}
-          {!data.offline && ['holder','station'].includes(tab) && <Issuance {...{t,data,tab,cards,run,view}}/>}
-          {tab==='merchant' && <Counter {...{t,data,run,lang,storageKey,view,setView,setMessage}}/>}
+          {!calibrating && !data.offline && ['holder','station'].includes(tab) && <Issuance {...{t,data,tab,cards,run,view}}/>}
+          {['holder','station','merchant'].includes(tab) && <React.Suspense fallback={null}>
+            <PrintedCreditCalibration key={tab} lang={lang} t={t} onOpenChange={value=>{if(value){privateEpoch.current++;setView(null);}setCalibrating(value);}}/>
+          </React.Suspense>}
+          {!calibrating && tab==='merchant' && <Counter {...{t,data,run,lang,storageKey,view,setView,setMessage}}/>}
           {tab==='sales' && !data.offline && <form onSubmit={event=>{
             event.preventDefault();
             run('receipt',{id:fields(event).id.trim()});
@@ -378,7 +383,7 @@ function Desk({initial,cards,actor,lang}) {
             <Receipt key={item.id} {...{item,t,run,lang}} devices={data.terminals}/>))}
         </>}
     </fieldset>}
-    {open&&!hidden&&['holder','station'].includes(tab)&&['holder','station'].includes(initial)&&
+    {open&&!hidden&&!calibrating&&['holder','station'].includes(tab)&&['holder','station'].includes(initial)&&
       <React.Suspense fallback={null}><PrintedCreditAssisted initial={tab} onEditionChanged={()=>load()}/></React.Suspense>}
   </section>;
 }
