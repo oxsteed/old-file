@@ -142,3 +142,49 @@ perform a separately authorized exact derived-cache invalidation CAS, then
 independently authenticate the effective runtime configuration and current
 keyring. Keep the writer/maintenance fence closed; no stale-keyring startup.
 Do not change this flag to force cache invalidation.
+
+
+### Native runtime environment regeneration with unchanged cache
+
+The exact cached Coolify 4.7.13 image's
+`ApplicationDeploymentJob.php` (SHA256
+`c5e42172329405eea2ec9baca62ad75322d63b066eb08a8cde3904fc033c3831`)
+proves the **normal Docker Compose deployment**, not a simple restart of
+an existing container, loads repository Compose and parses/regenerates it
+(lines 967–1005), then calls
+`save_runtime_environment_variables()` after build and before pull/start
+(lines 1024–1054). The generator queries fresh sorted production runtime
+environment relations (2447–2451), filters runtime flags and serializes
+through its native assignment method (2480–2499, 2586–2606); the save method
+replaces both workdir and configuration-directory .env (2741–2780).
+The existing native deploy path marks environment write commands
+`skip_command_log`; their base64 is *not encryption*. Never print or
+capture its raw command/values in the private operator output.
+
+Explicit local fixture:
+`bash server/scripts/test-selective-dek-coolify-runtime-env-native.sh`.
+It pins the exact cached image IDs, native mutation/job/model/trait/helper
+source hashes, uses only synthetic rows and values in network-none PG15
+bounded tmpfs and isolated PHP on its loopback. It invokes the actual
+private production runtime generator; only unrelated generated Coolify
+metadata is overridden in the fixture. The real runtime DB query, flag
+filter, application model, exact assignment serialization and .env byte
+assembly remain unchanged. The fixture writes ONLY generated synthetic .env
+bytes within a temporary private directory and checks them with a separate
+actual local Docker Compose parser (`config --format json`, no run/pull/
+build/daemon mutation). No raw values printed; all test resources cleaned.
+
+Observed PASS: four exact Compose-roundtrip keyring digests after actual
+existing-row false-show-once compatibility/active CAS for both legacy
+escaping true and false, cached Compose placeholder byte-for-byte unchanged,
+exactly one production key assignment, preview empty and unrelated generated
+lines unchanged. This evidence supports using the normal native deployment
+path and **no additional derived-cache mutation** if the actual current raw/
+generated Compose still references the expected placeholder, exact job source
+matches, and the controlled deployment regenerates .env before creating new
+containers. Do not use simple restart of old containers. Before releasing
+public/worker admission, independently compare the newly created actual
+container's exact effective wrapped-ring assignment SHA256 against the
+approved active package, verify original and new generations privately,
+configuration keys/release/role and sole worker ownership. Keep the physical
+fence closed on any stale/mismatched config or uncertain startup.
