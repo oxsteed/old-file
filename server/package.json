@@ -10,6 +10,7 @@
     "dev": "node --watch index.js",
     "test": "jest --runInBand --forceExit",
     "test:watch": "jest --watch --runInBand",
+    "test:hub": "NODE_ENV=test node --test staging/hub/*.test.cjs",
     "test:active-job-statuses": "jest __tests__/activeJobStatuses.test.js --runInBand --forceExit",
     "test:food-e2e": "jest __tests__/foodOrderLoop.test.js --runInBand --forceExit",
     "test:food-loyalty": "jest __tests__/foodLoyalty.test.js --runInBand --forceExit",
@@ -118,6 +119,7 @@
     "semver@^7.0.0": "7.8.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "deepmerge": "file:vendor/deepmerge",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",

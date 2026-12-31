@@ -143,6 +143,11 @@ router.get('/shipments/:id/documents/:docId/download', requireAuth, shipCtrl.dow
 
 // ─── Warehouses / Receiving / Allocations / Delivery ─────────
 
+// Isolated local integration only. Never load trial schemas on the primary service.
+if (['development','test'].includes(process.env.NODE_ENV) && process.env.OXSTEED_HUB_TRIAL==='true') {
+  require('../staging/hub/router').mount(router,process.env);
+}
+
 const { createWarehouseRuntime } = require('../services/warehouseRuntime');
 const warehouseClientRuntime = createWarehouseRuntime('client');
 const warehouseOperatorRuntime = createWarehouseRuntime('operator');
