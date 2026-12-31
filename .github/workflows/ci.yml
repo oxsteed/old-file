@@ -673,6 +673,8 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/driverPayoutDestination.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/consulting-document-retention/contract.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/credit-audit-archive/contract.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" CREDIT_AUDIT_ARCHIVE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin node --test server/staging/credit-audit-archive/native-verifier.test.cjs
           env -i PATH="$PATH" HOME="$HOME" CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin bash server/staging/consulting-document-retention/native-lock-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/customer360-profile-jsonb/native-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/business-message-body-encryption/native-acl.sh
