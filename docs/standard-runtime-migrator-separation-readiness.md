@@ -149,3 +149,66 @@ adds no roles, grants, active SQL migrations, worker changes, new owner
 maintenance capability or production config. Native actual restricted role
 and restore parity are still outstanding, as are the ordinary deployment
 job wiring and owner-only maintenance dependencies.
+
+## Supplemental minimum admission and native fixture
+
+The literal external gate now runs a minimum role admission query on the
+same checked-out connection inside the read-only migration transaction.
+It refuses a session/current-role mismatch, non-LOGIN, privileged or
+INHERIT role, any membership, observed database/schema/relation/routine/
+type/extension ownership, effective permanent CREATE, and effective
+migration-ledger DML, TRUNCATE, REFERENCES, TRIGGER or SELECT grant option
+(including column grants). It requires exact SELECT on filename/status/
+checksum and refuses any applicable legacy NULL checksum. Standard
+gate-off web startup retains existing legacy behavior. This is a minimum
+startup checkpoint, not a per-pool-session proof or comprehensive ACL/RLS/
+routine/ownership audit. TEMP privilege, other DDL-capable object classes,
+other databases, reviewed future compatibility exceptions, later role
+changes, and the entire application privilege manifest still need review.
+A passing role check is not authority to enable this opt-in.
+
+Run the lightweight native PG16 fixture (private Unix socket, no TCP;
+new synthetic cluster and roles; no production credentials or data):
+`PG16_BIN=/path/to/pg16/bin bash scripts/verify-external-runtime-role-native.sh`.
+It demonstrates actual restricted LOGIN, rejection of SET ROLE, role
+membership/INHERIT, object ownership, effective schema/database CREATE,
+column UPDATE/SELECT grant option and PUBLIC TRUNCATE; restores the clean
+fixture after each negative case. The next test is mounted startup with
+the real app image and exact reviewed native privilege manifest, and
+fresh restored role/ACL evidence; no production role probe.
+
+Concrete remaining privileged runtime boundaries:
+- `services/cancellationStatsRefresh.js` refreshes exactly
+  `public.customer_cancellation_stats` and `public.helper_cancellation_stats`;
+  PG16 needs their owner authority. Its refresh and `mv_refresh_log` update
+  are separate queries today. A fixed, scoped, owner-controlled capability
+  should atomically refresh one of the reviewed views and write precisely
+  its corresponding log; define no arbitrary SQL/name parameter, pin the
+  owner/path, revoke PUBLIC EXECUTE explicitly and test manual admin and
+  scheduled-worker authorization. Consider separate scheduler authority
+  where compatible. Owner privilege does not belong in the app.
+- `jobs/jobRevisionMaintenance.js` invokes
+  `ensure_job_revision_partitions(3)` (079/760 legacy chain), then discovers
+  inherited leaves by parent relname and regex and detaches/drops them in
+  separate statements. The current invoker function uses unqualified names
+  and session-timezone month calculation, and presence-by-name does not
+  prove attachment/bounds. A future fixed owner-controlled bounded capability
+  must verify exact parent/child catalog identity and stored bounds,
+  explicitly preserve agreed UTC retention semantics, refuse default-partition
+  conflicts, guard lock and legal retention failures, and prove no partially
+  detached leaf can be left untracked. It must not expose arbitrary
+  CREATE/ALTER/DROP. Test parent-routed insert/grants on the new leaf with
+  actual LOGIN, not arbitrary direct partition grants.
+- `scripts/backup-coolify-encrypted.cjs` and
+  `scripts/backup-coolify-production.sh` use `--no-owner --no-privileges`
+  with separate role dump lacking passwords; `scripts/offline-app-restore.cjs`
+  and `scripts/verify-production-restore.sh` restore similarly.
+  Clean restore and migration-checksum proof therefore do NOT establish
+  role/owner/ACL parity. Authenticate exact catalog, default ACL, routine
+  security-definer/search_path, table and column grants, and role
+  memberships/attributes plus separately private credential recovery
+  from actual deployed adapter; replay/compare only reviewed explicit
+  privileges and reject any drift. Preserve each WMS operator/client and
+  Dock reader/writer distinct LOGIN, their owner/routine/direct-access
+  denials, and clinic's application-level role guards, with no new broad
+  grants. Prove read/write and negative role checks after restore.

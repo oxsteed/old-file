@@ -13,7 +13,7 @@ async function verifyUsingEnvironment(env) {
     connectionTimeoutMillis: 5000, statement_timeout: 10000,
     idle_in_transaction_session_timeout: 15000,
     application_name: 'oxsteed-web-schema-preflight' });
-  try { return await verifyWebSchema({ pool }); } finally { await pool.end(); }
+  try { return await verifyWebSchema({ pool, externalRuntime: usesExternalRuntimeSchema(env) }); } finally { await pool.end(); }
 }
 
 async function prepareRuntimeSchema({ env = process.env, verify = verifyUsingEnvironment,
