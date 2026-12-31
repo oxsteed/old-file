@@ -4,7 +4,8 @@
 const fs=require('node:fs'),path=require('node:path');
 const HEX=/^[a-f0-9]{64}$/;
 const NEXT=Object.freeze({
- 'new':['intent-recorded'],
+ 'new':['intent-recorded','reconciliation-intent-recorded'],
+ 'reconciliation-intent-recorded':['active-entering','aborted-before-mutation'],
  'intent-recorded':['compatibility-entering','aborted-before-mutation'],
  'compatibility-entering':['compatibility-verified','reconciliation-required'],
  'compatibility-verified':['active-entering','reconciliation-required'],
@@ -31,7 +32,7 @@ const BINDING=['intentSha256','backupManifestSha256','packageSha256','originalSh
 // for mutation is forbidden even if the first process failed before fsync.
 // Reconciliation performs independent read-only actual state checks; never
 // replays an ambiguous key or data commit using this journal.
-function createSelectiveRotationJournal({root,operationNonce,binding}){
+function createSelectiveRotationJournal({root,operationNonce,binding,activeOnly=false}){
  let rootFd,fd,state='new',sequence=0,closed=false,failed=false;
  try{
   must(typeof root==='string'&&path.isAbsolute(root)&&fs.realpathSync(root)===root&&HEX.test(operationNonce)&&
@@ -45,7 +46,7 @@ function createSelectiveRotationJournal({root,operationNonce,binding}){
   function stamp(next,proofDigest){
    must(!closed&&!failed);
    try{
-    must(typeof next==='string'&&NEXT[state].includes(next)&&typeof proofDigest==='string'&&HEX.test(proofDigest));
+    must(typeof next==='string'&&NEXT[state].includes(next)&&(state!=='new'||next===(activeOnly?'reconciliation-intent-recorded':'intent-recorded'))&&typeof proofDigest==='string'&&HEX.test(proofDigest));
     const event={version:1,operationNonce,binding,sequence:sequence+1,previous:state,state:next,proofDigest,productionAuthorized:false};
     dir(root,rootFd);dir(target,fd);
     const record=fs.openSync(path.join(target,String(sequence+1).padStart(2,'0')+'-'+next+'.json'),C.O_CREAT|C.O_EXCL|C.O_WRONLY|C.O_NOFOLLOW,0o600);
@@ -55,16 +56,17 @@ function createSelectiveRotationJournal({root,operationNonce,binding}){
    }catch(_){failed=true;throw refuse();}
   }
   const handle=Object.freeze({stamp,close});
-  handles.set(handle,{root,operationNonce,binding,status:()=>({state,closed,failed})});
+  handles.set(handle,{root,operationNonce,binding,activeOnly,status:()=>({state,closed,failed})});
   return handle;
  }catch(_){if(fd!==undefined)fs.closeSync(fd);if(rootFd!==undefined)fs.closeSync(rootFd);throw refuse();}
 }
 // Same-process capability only. A copied object or reopened prior nonce
 // cannot stand in for the root coordinator's durable live journal handle.
-function isOpenSelectiveRotationJournal(handle,expected,state){
+function isOpenSelectiveRotationJournal(handle,expected,state,activeOnly=false){
  try{const actual=handles.get(handle);if(!actual||!exact(expected,['root','operationNonce','binding'])||!exact(expected.binding,BINDING))return false;
-  const s=actual.status();return s.state===state&&!s.closed&&!s.failed&&actual.root===expected.root&&actual.operationNonce===expected.operationNonce&&
+  const s=actual.status();return actual.activeOnly===activeOnly&&s.state===state&&!s.closed&&!s.failed&&actual.root===expected.root&&actual.operationNonce===expected.operationNonce&&
    BINDING.every(k=>actual.binding[k]===expected.binding[k]);
  }catch(_){return false;}
 }
-module.exports=Object.freeze({createSelectiveRotationJournal,isOpenSelectiveRotationJournal});
+function createActiveOnlyReconciliationJournal(input){must(exact(input,['root','operationNonce','binding']));return createSelectiveRotationJournal({...input,activeOnly:true});}
+module.exports=Object.freeze({createSelectiveRotationJournal,createActiveOnlyReconciliationJournal,isOpenSelectiveRotationJournal});

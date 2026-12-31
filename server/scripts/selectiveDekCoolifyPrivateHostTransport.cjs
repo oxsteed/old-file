@@ -55,8 +55,8 @@ function fresh(issued,expires,maxAge){
  const now=Date.now();check(Number.isSafeInteger(issued)&&Number.isSafeInteger(expires)&&issued<=now&&expires>=now&&expires>issued&&expires-issued<=maxAge&&now-issued<=maxAge);
 }
 function owner(envelope,key,mode){
- const p=signedPayload(envelope,key);exact(p,OWNER);
- check(p.version===1&&p.mode===mode&&p.purpose==='local-attestation-of-authenticated-owner-keyring-config-approval');digest(p.operationNonce);
+ const p=signedPayload(envelope,key);exact(p,p.version===2?[...OWNER,'reconciliation']:OWNER);
+ check([1,2].includes(p.version)&&p.mode===mode&&p.purpose==='local-attestation-of-authenticated-owner-keyring-config-approval');digest(p.operationNonce);
  exact(p.binding,BIND);for(const k of BIND)digest(p.binding[k]);
  exact(p.target,TARGET);const t=p.target;digest(t.containerId);check(/^sha256:[a-f0-9]{64}$/.test(t.imageId)&&/^[A-Za-z0-9-]{8,64}$/.test(t.applicationUuid));
  for(const k of ['profileSha256','dbIdentitySha256','initialSnapshotSha256','initialRawValueSha256','mutationSourceSha256'])digest(t[k]);
@@ -77,17 +77,17 @@ function privateDir(dir,fd){
 }
 function openDir(dir){privateDir(dir);const fd=fs.openSync(dir,C.O_RDONLY|C.O_DIRECTORY|C.O_NOFOLLOW);try{privateDir(dir,fd);return fd;}catch(e){fs.closeSync(fd);throw e;}}
 function sameStat(a,b){return ['ino','dev','uid','nlink','size','mtimeMs','ctimeMs','mode'].every(k=>a[k]===b[k]);}
-function readRecord(file){
+function readRecord(file,withDigest=false){
  const fd=fs.openSync(file,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK);let bytes;
  try{const stat=fs.fstatSync(fd);check(stat.isFile()&&stat.uid===process.getuid()&&stat.nlink===1&&(stat.mode&0o7777)===0o600&&stat.size>0&&stat.size<=64*1024&&sameStat(stat,fs.lstatSync(file)));
   bytes=fs.readFileSync(fd);check(bytes.length===stat.size&&sameStat(stat,fs.fstatSync(fd))&&sameStat(stat,fs.lstatSync(file)));
-  return JSON.parse(bytes.toString('utf8'));
+  const row=JSON.parse(bytes.toString('utf8'));return withDigest?{row,sha256:sha(bytes)}:row;
  }finally{zero(bytes);fs.closeSync(fd);}
 }
 function journalEntering(root,p,phase,proofDigest){
  const dir=path.join(root,p.operationNonce),rootFd=openDir(root);let fd;
  try{
-  fd=openDir(dir);const states=phase==='compatibility'?['intent-recorded','compatibility-entering']:
+  fd=openDir(dir);const states=p.version===2?['reconciliation-intent-recorded','active-entering']:phase==='compatibility'?['intent-recorded','compatibility-entering']:
    ['intent-recorded','compatibility-entering','compatibility-verified','active-entering'];
   const names=states.map((s,i)=>String(i+1).padStart(2,'0')+'-'+s+'.json');
   check(same(fs.readdirSync(dir).sort(),names));
@@ -95,11 +95,50 @@ function journalEntering(root,p,phase,proofDigest){
    const row=readRecord(path.join(dir,names[i]));exact(row,['version','operationNonce','binding','sequence','previous','state','proofDigest','productionAuthorized']);
    check(row.version===1&&row.operationNonce===p.operationNonce&&same(row.binding,p.binding)&&row.sequence===i+1&&row.previous===(states[i-1]||'new')&&
     row.state===states[i]&&row.productionAuthorized===false);digest(row.proofDigest);
-   if(i===0)check(row.proofDigest===p.binding.intentSha256);
+   if(i===0)check(row.proofDigest===(p.version===2?sha(canonical({intentSha256:p.binding.intentSha256,reconciliation:p.reconciliation})):p.binding.intentSha256));
    if(i===names.length-1)check(row.proofDigest===proofDigest);
   }
   privateDir(root,rootFd);privateDir(dir,fd);
  }finally{if(fd!==undefined)fs.closeSync(fd);fs.closeSync(rootFd);}
+}
+function priorReconciliation(p,key,journalRoot,attemptRoot,requireFresh){
+ check(p.version===2);
+ const q=signedPayload(p.reconciliation,key);
+ exact(q,['version','mode','purpose','priorOperationNonce','newOperationNonce','priorJournalSha256s','priorAttemptSha256','compatibilityProofSha256','compatibilityReceipt','compatibilityConfigSha256','censusSha256','totalRows','shadowRows','oldFleetStopped','noActiveAttempt','noCiphertext','observedAt','expiresAt']);
+ check(q.version===1&&q.mode===p.mode&&q.purpose==='selective-dek-active-only-reconciliation'&&q.newOperationNonce===p.operationNonce&&q.priorOperationNonce!==p.operationNonce);
+ digest(q.priorOperationNonce);digest(q.priorAttemptSha256);digest(q.compatibilityProofSha256);digest(q.censusSha256);
+ check(Array.isArray(q.priorJournalSha256s)&&q.priorJournalSha256s.length===4);q.priorJournalSha256s.forEach(digest);
+ check(q.compatibilityConfigSha256===p.binding.compatibilitySha256&&q.totalRows===139&&q.shadowRows===0&&q.oldFleetStopped===true&&q.noActiveAttempt===true&&q.noCiphertext===true);
+ if(requireFresh)fresh(q.observedAt,q.expiresAt,30000);
+ exact(q.compatibilityReceipt,PRE);check(q.compatibilityReceipt.snapshot_sha256===p.target.initialSnapshotSha256&&q.compatibilityReceipt.production_raw_value_sha256===p.target.initialRawValueSha256&&q.compatibilityReceipt.production_wrapped_value_sha256===p.ringDigests.compatibility&&q.compatibilityReceipt.production_row_id===p.target.productionRowId&&q.compatibilityReceipt.production_is_shown_once===p.target.initialProductionIsShownOnce&&q.compatibilityReceipt.existing_runtime_only_literal===true);
+ const old=path.join(journalRoot,q.priorOperationNonce),oldAttempts=path.join(attemptRoot,q.priorOperationNonce);
+ const rootFd=openDir(journalRoot),attemptRootFd=openDir(attemptRoot);let jfd,afd;
+ try{
+  jfd=openDir(old);afd=openDir(oldAttempts);
+  const states=['intent-recorded','compatibility-entering','compatibility-verified','reconciliation-required'];
+  const names=states.map((state,i)=>String(i+1).padStart(2,'0')+'-'+state+'.json');
+  check(same(fs.readdirSync(old).sort(),names)&&same(fs.readdirSync(oldAttempts).sort(),['compatibility-attempt.json']));
+  let binding,entering;
+  for(let i=0;i<names.length;i++){
+   const {row,sha256}=readRecord(path.join(old,names[i]),true);check(sha256===q.priorJournalSha256s[i]);
+   exact(row,['version','operationNonce','binding','sequence','previous','state','proofDigest','productionAuthorized']);
+   check(row.version===1&&row.operationNonce===q.priorOperationNonce&&row.sequence===i+1&&row.previous===(states[i-1]||'new')&&row.state===states[i]&&row.productionAuthorized===false);digest(row.proofDigest);
+   if(i===0){binding=row.binding;exact(binding,BIND);for(const k of BIND)digest(binding[k]);check(row.proofDigest===binding.intentSha256&&binding.intentSha256!==p.binding.intentSha256&&['backupManifestSha256','packageSha256','originalSha256','compatibilitySha256','activeSha256'].every(k=>binding[k]===p.binding[k]));}
+   else check(same(row.binding,binding));
+   if(i===1)entering=row.proofDigest;if(i===2)check(row.proofDigest===q.compatibilityProofSha256);
+  }
+  const a=readRecord(path.join(oldAttempts,'compatibility-attempt.json'),true);check(a.sha256===q.priorAttemptSha256);exact(a.row,['version','operationNonce','phase','proofDigest','productionAuthorized']);check(a.row.version===1&&a.row.operationNonce===q.priorOperationNonce&&a.row.phase==='compatibility'&&a.row.proofDigest===entering&&a.row.productionAuthorized===false);
+  privateDir(journalRoot,rootFd);privateDir(attemptRoot,attemptRootFd);privateDir(old,jfd);privateDir(oldAttempts,afd);
+  return q;
+ }finally{if(jfd!==undefined)fs.closeSync(jfd);if(afd!==undefined)fs.closeSync(afd);fs.closeSync(rootFd);fs.closeSync(attemptRootFd);}
+}
+function reservePriorReconciliation(root,p,prior){
+ const fd=openDir(root);let claim;
+ try{
+  const file=path.join(root,'reconciliation-'+prior.priorOperationNonce+'.json');
+  claim=fs.openSync(file,C.O_CREAT|C.O_EXCL|C.O_WRONLY|C.O_NOFOLLOW,0o600);
+  fs.writeFileSync(claim,JSON.stringify({version:1,priorOperationNonce:prior.priorOperationNonce,newOperationNonce:p.operationNonce,proofSha256:sha(canonical(p.reconciliation)),productionAuthorized:false})+'\n');fs.fsyncSync(claim);fs.fsyncSync(fd);privateDir(root,fd);
+ }finally{if(claim!==undefined)fs.closeSync(claim);fs.closeSync(fd);}
 }
 function claims(root,p){
  const rootFd=openDir(root);let fd,closed=false;
@@ -158,7 +197,7 @@ function readReceipt(r,p,phase){
  check(q.production_row_id===p.target.productionRowId&&q.existing_runtime_only_literal===true&&q.production_is_shown_once===p.target.initialProductionIsShownOnce&&
   typeof q.preview_present==='boolean'&&Number.isSafeInteger(q.environment_rows)&&q.environment_rows>0&&
   q.production_wrapped_value_sha256===p.ringDigests[phase==='compatibility'?'original':'compatibility']);
- if(phase==='compatibility')check(q.snapshot_sha256===p.target.initialSnapshotSha256&&q.production_raw_value_sha256===p.target.initialRawValueSha256);
+ if(phase==='compatibility'||p.version===2)check(q.snapshot_sha256===p.target.initialSnapshotSha256&&q.production_raw_value_sha256===p.target.initialRawValueSha256);
 }
 function checkPlan(p,phase,phaseBinding,plan,before,raw){
  exact(phaseBinding,PHASE_BIND);exact(plan,PLAN);
@@ -215,7 +254,7 @@ function loadPinnedPolicy(file,expectedDigest,mode){
   // Exact compact JSON bytes prevent ambiguous duplicate members.
   check(bytes.equals(Buffer.from(JSON.stringify(policy)))||bytes.equals(Buffer.from(JSON.stringify(policy)+'\n')));
   exact(policy,POLICY);check(policy.version===1&&policy.mode===mode);
-  exact(policy.ownerExpectation,OWNER_EXPECTATION);check(policy.ownerExpectation.mode===mode);
+  exact(policy.ownerExpectation,policy.ownerExpectation.version===2?[...OWNER_EXPECTATION,'reconciliation']:OWNER_EXPECTATION);check(policy.ownerExpectation.mode===mode);
   const approvalKey=publicKey(policy.localApprovalAttestationPublicKeyDer),fenceKey=publicKey(policy.fenceAttestationPublicKeyDer);
   check(sha(approvalKey.export({type:'spki',format:'der'}))!==sha(fenceKey.export({type:'spki',format:'der'})));
   for(const key of ['observerSourceSha256','nodeExecutableSha256','dockerExecutableSha256'])digest(policy[key]);
@@ -259,10 +298,10 @@ function pinnedObserver(policy,run,checkExecutable){
   }finally{zero(source);zero(input);zero(r?.stdout);zero(r?.stderr);if(v)closeBoundPrivate(v);}
  };
 }
-function installedFactory({file,expectedDigest,mode,ownerApprovalAttestation,observeSpawn,nativeSpawn,checkExecutable}){
+function installedFactory({file,expectedDigest,mode,ownerApprovalAttestation,observeSpawn,nativeSpawn,checkExecutable,activeOnly=false}){
  const {policy,approvalKey,fenceKey}=loadPinnedPolicy(file,expectedDigest,mode);
- const p=owner(ownerApprovalAttestation,approvalKey,mode);
- const expectation=Object.fromEntries(OWNER_EXPECTATION.map(k=>[k,p[k]]));
+ const p=owner(ownerApprovalAttestation,approvalKey,mode);check((p.version===2)===activeOnly);
+ const expectation=Object.fromEntries((p.version===2?[...OWNER_EXPECTATION,'reconciliation']:OWNER_EXPECTATION).map(k=>[k,p[k]]));
  check(same(expectation,policy.ownerExpectation));
  if(checkExecutable){
   check(mode==='actual'&&policy.nodeExecutablePath===fs.realpathSync(process.execPath)&&executableDigest(policy.nodeExecutablePath)===policy.nodeExecutableSha256);
@@ -280,44 +319,48 @@ function installedFactory({file,expectedDigest,mode,ownerApprovalAttestation,obs
 // Actual invocation exists only in an explicitly pinned, privately installed
 // copy. It accepts only the signed local attestation; paths, public keys,
 // observer, roots and native runner are fixed by the private policy/source.
-function createPrivateCoolifyHostTransport(input){
+function createPrivateHostTransport(input,activeOnly){
  try{
   check(typeof INSTALLED_POLICY_PATH==='string'&&typeof INSTALLED_POLICY_SHA256==='string');digest(INSTALLED_POLICY_SHA256);
   exact(input,['ownerApprovalAttestation']);
   return installedFactory({file:INSTALLED_POLICY_PATH,expectedDigest:INSTALLED_POLICY_SHA256,mode:'actual',
-   ownerApprovalAttestation:input.ownerApprovalAttestation,observeSpawn:spawnSync,nativeSpawn:spawnSync,checkExecutable:true});
+   ownerApprovalAttestation:input.ownerApprovalAttestation,observeSpawn:spawnSync,nativeSpawn:spawnSync,checkExecutable:true,activeOnly});
  }catch(_){throw fail();}
 }
-function createSyntheticHostTransportInternal(input){
+function createPrivateCoolifyHostTransport(input){return createPrivateHostTransport(input,false);}
+function createPrivateActiveOnlyHostTransport(input){return createPrivateHostTransport(input,true);}
+function createSyntheticHostTransportInternal(input,activeOnly=false){
  check(process.env.NODE_ENV==='test');
  exact(input,['syntheticOnly','ownerApprovalAttestation','localApprovalAttestationPublicKey','fencePublicKey','observeFence','journalRoot','attemptRoot','spawn']);
  const {syntheticOnly,ownerApprovalAttestation,localApprovalAttestationPublicKey,fencePublicKey,observeFence,journalRoot,attemptRoot,spawn}=input;
  check(syntheticOnly===true&&typeof observeFence==='function'&&typeof spawn==='function'&&journalRoot!==attemptRoot);
- const p=owner(ownerApprovalAttestation,localApprovalAttestationPublicKey,'fixture');
+ const p=owner(ownerApprovalAttestation,localApprovalAttestationPublicKey,'fixture');check((p.version===2)===activeOnly);
  check(fencePublicKey.type==='public'&&fencePublicKey.asymmetricKeyType==='ed25519'&&
   sha(localApprovalAttestationPublicKey.export({type:'spki',format:'der'}))!==sha(fencePublicKey.export({type:'spki',format:'der'})));
  return transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,journalRoot,attemptRoot,spawn});
 }
-function createInstalledFixtureHostTransport(input){
+function createInstalledFixtureHostTransport(input,activeOnly=false){
  try{
   check(process.env.NODE_ENV==='test');exact(input,['syntheticOnly','policyPath','policySha256','ownerApprovalAttestation','observeSpawn','nativeSpawn']);
   check(input.syntheticOnly===true&&typeof input.observeSpawn==='function'&&typeof input.nativeSpawn==='function');
   return installedFactory({file:input.policyPath,expectedDigest:input.policySha256,mode:'fixture',ownerApprovalAttestation:input.ownerApprovalAttestation,
-   observeSpawn:input.observeSpawn,nativeSpawn:input.nativeSpawn,checkExecutable:false});
+   observeSpawn:input.observeSpawn,nativeSpawn:input.nativeSpawn,checkExecutable:false,activeOnly});
  }catch(_){throw fail();}
 }
 function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,journalRoot,attemptRoot,spawn}){
  const ownerProofSha256=sha(canonical(ownerApprovalAttestation));
  const fence=(phase,step,planSha256=null,journalProofDigest=null)=>fenceFor({p,ownerProofSha256,fenceKey:fencePublicKey,observeFence,phase,step,planSha256,journalProofDigest});
- fence('compatibility','open');
- const attempts=claims(attemptRoot,p);let phase='compatibility',state='new',before,write,pending,lastReadbackPhase=null,finalSnapshotVerified=false;
+ const prior=p.version===2?priorReconciliation(p,fencePublicKey,journalRoot,attemptRoot,true):null;
+ fence(prior?'active':'compatibility','open');
+ if(prior)reservePriorReconciliation(attemptRoot,p,prior);
+ const attempts=claims(attemptRoot,p);let phase=prior?'active':'compatibility',state='new',before,write,pending,lastReadbackPhase=null,finalSnapshotVerified=false;
  function inspect(expectedPhase){
   check(expectedPhase===phase&&state==='new');
   try{
    fence(phase,'before-inspect');const r=native(spawn,p.target,'inspect',null,undefined);readReceipt(r,p,phase);
    // Both phases keep the old fleet stopped. No unrelated row/app/cache
    // mutation is allowed between the compatibility readback and active CAS.
-   if(phase==='active')check(lastReadbackPhase==='compatibility'&&finalSnapshotVerified&&write&&PRE.every(k=>r.receipt[k]===write.receipt[k]));
+   if(phase==='active'){if(prior){priorReconciliation(p,fencePublicKey,journalRoot,attemptRoot,false);check(PRE.every(k=>r.receipt[k]===prior.compatibilityReceipt[k]));}else check(lastReadbackPhase==='compatibility'&&finalSnapshotVerified&&write&&PRE.every(k=>r.receipt[k]===write.receipt[k]));}
    fence(phase,'after-inspect');
    before=JSON.parse(JSON.stringify(r));state='inspected';return JSON.parse(JSON.stringify(r));
   }catch(_){state='refused';throw fail();}
@@ -330,7 +373,7 @@ function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,j
    journalEntering(journalRoot,p,phase,entry);fence(phase,'before-replace',planSha256,entry);
    // One durable exact attempt marker, even if subsequent execution times out.
    attempts.enter(phase,entry);entered=true;state='entering';
-   journalEntering(journalRoot,p,phase,entry);fence(phase,'immediate-replace',planSha256,entry);
+   journalEntering(journalRoot,p,phase,entry);if(prior)priorReconciliation(p,fencePublicKey,journalRoot,attemptRoot,false);fence(phase,'immediate-replace',planSha256,entry);
    copy=Buffer.from(raw);const r=native(spawn,p.target,'replace',plan,copy);
    verifyMutationReceipt({before:before.receipt,after:r.receipt,plan});
    fence(phase,'after-replace',planSha256,entry);
@@ -363,7 +406,7 @@ function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,j
  }
  // Metadata only. Does not confer authority or expose recovery/row bytes.
  function operationMetadata(){return JSON.parse(JSON.stringify({mode:p.mode,operationNonce:p.operationNonce,binding:p.binding,target:p.target,
-  ringDigests:p.ringDigests,selectedPurposes:p.selectedPurposes,keyIdVersion:p.keyIdVersion,fenceId:p.fenceId,journalRoot,ownerProofSha256}));}
+  ringDigests:p.ringDigests,selectedPurposes:p.selectedPurposes,keyIdVersion:p.keyIdVersion,fenceId:p.fenceId,journalRoot,ownerProofSha256,...(prior?{reconciliation:p.reconciliation}: {})}));}
  // Private coordinator can bind the actual challenged physical observer to
  // the age handoff and post-readback isolated probe, no caller success flag.
  function assertPhaseFence(scope,step){
@@ -385,5 +428,6 @@ function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,j
  return Object.freeze({inspect,replace,readback,verifyPersistedSnapshot,operationMetadata,assertPhaseFence,close});
 }
 function createSyntheticHostTransport(input){try{return createSyntheticHostTransportInternal(input);}catch(_){throw fail();}}
-module.exports=Object.freeze({createPrivateCoolifyHostTransport,
- ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({createSyntheticHostTransport,createInstalledFixtureHostTransport})}:{})});
+function createSyntheticActiveOnlyHostTransport(input){try{return createSyntheticHostTransportInternal(input,true);}catch(_){throw fail();}}
+module.exports=Object.freeze({createPrivateCoolifyHostTransport,createPrivateActiveOnlyHostTransport,
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({createSyntheticHostTransport,createSyntheticActiveOnlyHostTransport,createInstalledFixtureHostTransport,createInstalledActiveOnlyFixtureHostTransport:input=>createInstalledFixtureHostTransport(input,true)})}:{})});

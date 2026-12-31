@@ -3,7 +3,7 @@
 // helper path or digest and refuses without reading input. The actual host
 // transport has its own separate pinned owner/fence policy and real runner.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),Module=require('node:module');
-const {createPrivateCoolifyHostTransport}=require('./selectiveDekCoolifyPrivateHostTransport.cjs');
+const {createPrivateCoolifyHostTransport,createPrivateActiveOnlyHostTransport}=require('./selectiveDekCoolifyPrivateHostTransport.cjs');
 const {createSelectiveDekOwnerHandoff,executeOwnerAdapter}=require('./selectiveDekRotationOwnerAdapter.cjs');
 const {isOpenSelectiveRotationJournal}=require('./selectiveDekRotationJournal.cjs');
 const {verifyTransitionMetadata,verifyMutationReceipt}=require('./selectiveDekCoolifyOwnerBridge.cjs');
@@ -107,12 +107,13 @@ function proofCheck(r,expected,mode){
  for(const k of ['probeReceiptSha256','encryptedRecoveryEvidenceSha256','isolationEvidenceSha256'])digest(r[k]);
  check(Number.isSafeInteger(r.observedAt)&&r.observedAt<=Date.now()&&Date.now()-r.observedAt<=30000);
 }
-function runCore({mode,transport,helper,ownerVerifyArgs:args,journal}){
+function canonical(v){if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';}
+function runCore({mode,transport,helper,ownerVerifyArgs:args,journal,activeOnly=false}){
  check(['actual','fixture'].includes(mode));check(Array.isArray(args)&&args.every(x=>typeof x==='string'));
  const ownerVerifyArgs=Object.freeze([...args]),meta=transport.operationMetadata();
- exact(meta,['mode','operationNonce','binding','target','ringDigests','selectedPurposes','keyIdVersion','fenceId','journalRoot','ownerProofSha256']);
+ exact(meta,['mode','operationNonce','binding','target','ringDigests','selectedPurposes','keyIdVersion','fenceId','journalRoot','ownerProofSha256',...(activeOnly?['reconciliation']:[])]);
  check(meta.mode===mode);digest(meta.operationNonce);digest(meta.ownerProofSha256);exact(meta.binding,BIND);for(const k of BIND)digest(meta.binding[k]);
- check(isOpenSelectiveRotationJournal(journal,{root:meta.journalRoot,operationNonce:meta.operationNonce,binding:meta.binding},'new'));
+ check(isOpenSelectiveRotationJournal(journal,{root:meta.journalRoot,operationNonce:meta.operationNonce,binding:meta.binding},'new',activeOnly));
  const verified=executeOwnerAdapter(ownerVerifyArgs);
  check(verified.authenticatedPackageVerified===true&&verified.productionAuthorized===false&&verified.packageSha256===meta.binding.packageSha256&&
   verified.currentSha256===meta.binding.originalSha256&&verified.compatibilitySha256===meta.binding.compatibilitySha256&&verified.activeSha256===meta.binding.activeSha256&&
@@ -137,8 +138,8 @@ function runCore({mode,transport,helper,ownerVerifyArgs:args,journal}){
  let state='new';
  function stamp(s,d){journal.stamp(s,d);state=s;}
  try{
-  stamp('intent-recorded',meta.binding.intentSha256);const phases=[];
-  for(const [phase,current,candidate] of [['compatibility',verified.currentSha256,verified.compatibilitySha256],['active',verified.compatibilitySha256,verified.activeSha256]]){
+  stamp(activeOnly?'reconciliation-intent-recorded':'intent-recorded',activeOnly?sha(canonical({intentSha256:meta.binding.intentSha256,reconciliation:meta.reconciliation})):meta.binding.intentSha256);const phases=[];
+  for(const [phase,current,candidate] of [...(activeOnly?[]:[['compatibility',verified.currentSha256,verified.compatibilitySha256]]),['active',verified.compatibilitySha256,verified.activeSha256]]){
    const capability=gate.issue(ownerVerifyArgs,{phase,expectedObservedCurrentSha256:current,fenceId:meta.fenceId});
    let evidence;
    const handoff=gate.consume(ownerVerifyArgs,capability,row=>{
@@ -148,7 +149,7 @@ function runCore({mode,transport,helper,ownerVerifyArgs:args,journal}){
      check(fenced(binding,'before-native-inspect')===true);
      from=assignment(currentBytes);to=assignment(candidateBytes);
      const before=nativeResult(transport.inspect(phase),'inspect',meta);
-     if(phase==='compatibility')check(before.receipt.snapshot_sha256===meta.target.initialSnapshotSha256&&before.receipt.production_raw_value_sha256===meta.target.initialRawValueSha256);
+     if(phase==='compatibility'||activeOnly)check(before.receipt.snapshot_sha256===meta.target.initialSnapshotSha256&&before.receipt.production_raw_value_sha256===meta.target.initialRawValueSha256);
      const plan=verifyTransitionMetadata({phase,ringDigests:binding.ringDigests,before:before.receipt,expectedPackageSha256:meta.binding.packageSha256,
       actualPackageSha256:binding.packageSha256,currentRingBytes:from,candidateRingBytes:to});
      check(fenced(binding,'before-native-mutation')===true);
@@ -181,14 +182,14 @@ function runCore({mode,transport,helper,ownerVerifyArgs:args,journal}){
     handoff.packageSha256===verified.packageSha256&&handoff.currentSha256===current&&handoff.candidateSha256===candidate&&handoff.productionAuthorized===false);
    stamp(phase+'-verified',sha(JSON.stringify(evidence)));phases.push(evidence);
   }
-  check(isOpenSelectiveRotationJournal(journal,{root:meta.journalRoot,operationNonce:meta.operationNonce,binding:meta.binding},'active-verified'));
+  check(isOpenSelectiveRotationJournal(journal,{root:meta.journalRoot,operationNonce:meta.operationNonce,binding:meta.binding},'active-verified',activeOnly));
   // Root retains the same in-process journal handle (not returned/exported)
   // for later separately verified ciphertext and final backup phases.
   return Object.freeze({mode,syntheticOnly:mode==='fixture',operationNonce:meta.operationNonce,phases:Object.freeze(phases),
-   journalState:'active-verified',configurationPhasesVerified:true,productionRestartVerified:false,workerAdmissionVerified:false,rotationComplete:false});
+   journalState:'active-verified',configurationPhasesVerified:!activeOnly,...(activeOnly?{activeOnlyReconciliationVerified:true}:{}),productionRestartVerified:false,workerAdmissionVerified:false,rotationComplete:false});
  }catch(_){
   try{
-   if(state==='intent-recorded')stamp('aborted-before-mutation',sha('configuration-pre-mutation-refusal'));
+   if(['intent-recorded','reconciliation-intent-recorded'].includes(state))stamp('aborted-before-mutation',sha('configuration-pre-mutation-refusal'));
    else if(['compatibility-entering','compatibility-verified','active-entering','active-verified'].includes(state))
     stamp('reconciliation-required',sha('configuration-requires-reconciliation'));
   }catch(_){}
@@ -198,25 +199,27 @@ function runCore({mode,transport,helper,ownerVerifyArgs:args,journal}){
 // Both this private helper source pin and the separate private host transport
 // policy must be installed after actual scoped owner approval. No fixture
 // path, injected transport, helper callback, mode or trust flags accepted.
-function runPrivateConfigurationPhases(input){
+function runPrivateOperator(input,activeOnly){
  let transport;
  try{
   check(typeof INSTALLED_HELPER_PATH==='string'&&typeof INSTALLED_HELPER_SHA256==='string');digest(INSTALLED_HELPER_SHA256);
   exact(input,['ownerApprovalAttestation','ownerVerifyArgs','journal']);
   const helper=loadPrivateHelper(INSTALLED_HELPER_PATH,INSTALLED_HELPER_SHA256);
-  transport=createPrivateCoolifyHostTransport({ownerApprovalAttestation:input.ownerApprovalAttestation});
-  return runCore({mode:'actual',transport,helper,ownerVerifyArgs:input.ownerVerifyArgs,journal:input.journal});
+  transport=(activeOnly?createPrivateActiveOnlyHostTransport:createPrivateCoolifyHostTransport)({ownerApprovalAttestation:input.ownerApprovalAttestation});
+  return runCore({mode:'actual',transport,helper,ownerVerifyArgs:input.ownerVerifyArgs,journal:input.journal,activeOnly});
  }catch(e){throw fail(e?.code==='selective_dek_private_operator_reconciliation_required'?'reconciliation_required':'refused');}
  finally{transport?.close();}
 }
-function runInstalledFixture(input){
+function runPrivateConfigurationPhases(input){return runPrivateOperator(input,false);}
+function runPrivateActiveOnlyReconciliation(input){return runPrivateOperator(input,true);}
+function runInstalledFixture(input,activeOnly=false){
  let transport;
  try{
   check(process.env.NODE_ENV==='test');exact(input,['syntheticOnly','transport','helper','ownerVerifyArgs','journal']);
   check(input.syntheticOnly===true);transport=input.transport;
-  return runCore({mode:'fixture',transport,helper:input.helper,ownerVerifyArgs:input.ownerVerifyArgs,journal:input.journal});
+  return runCore({mode:'fixture',transport,helper:input.helper,ownerVerifyArgs:input.ownerVerifyArgs,journal:input.journal,activeOnly});
  }catch(e){throw fail(e?.code==='selective_dek_private_operator_reconciliation_required'?'reconciliation_required':'refused');}
  finally{transport?.close();}
 }
-module.exports=Object.freeze({runPrivateConfigurationPhases,reconstructFencedRawConfig,
- ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({runInstalledFixture})}:{})});
+module.exports=Object.freeze({runPrivateConfigurationPhases,runPrivateActiveOnlyReconciliation,reconstructFencedRawConfig,
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({runInstalledFixture,runInstalledActiveOnlyFixture:input=>runInstalledFixture(input,true)})}:{})});

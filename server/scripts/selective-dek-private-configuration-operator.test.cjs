@@ -4,9 +4,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cryp
 const {spawnSync}=require('node:child_process');
 const ring=require('../utils/encryptionKeyring');
 const {executeOwnerAdapter}=require('./selectiveDekRotationOwnerAdapter.cjs');
-const {runPrivateConfigurationPhases,reconstructFencedRawConfig,testOnly}=require('./selectiveDekPrivateConfigurationOperator.cjs');
+const {runPrivateConfigurationPhases,runPrivateActiveOnlyReconciliation,reconstructFencedRawConfig,testOnly}=require('./selectiveDekPrivateConfigurationOperator.cjs');
 const {testOnly:hostFixture}=require('./selectiveDekCoolifyPrivateHostTransport.cjs');
-const {createSelectiveRotationJournal,isOpenSelectiveRotationJournal}=require('./selectiveDekRotationJournal.cjs');
+const {createSelectiveRotationJournal,createActiveOnlyReconciliationJournal,isOpenSelectiveRotationJournal}=require('./selectiveDekRotationJournal.cjs');
 const AGE=process.platform==='darwin'?'/opt/homebrew/bin/age':'/usr/bin/age';
 const KEYGEN=process.platform==='darwin'?'/opt/homebrew/bin/age-keygen':'/usr/bin/age-keygen';
 const SHA=b=>crypto.createHash('sha256').update(b).digest('hex'),FIELD='OXSTEED_DEK_KEYRING';
@@ -96,6 +96,7 @@ function fixture(t,{fault=null}={}){
   localApprovalAttestationPublicKey:ownerKey.publicKey,fencePublicKey:fenceKey.publicKey,observeFence,journalRoot,attemptRoot,spawn});
  const journalSpec={root:journalRoot,operationNonce,binding},journal=createSelectiveRotationJournal(journalSpec);t.after(()=>journal.close());t.after(()=>transport.close());
  const helper={readFencedCurrent(scope,step){
+  if(fault==='stop-after-compatibility'&&scope.phase==='active'&&step==='issue')throw Error('synthetic interruption');
   if(fault==='reader-drift'&&step==='after-native-write')return Buffer.from('synthetic wrong full config');
   return reconstructFencedRawConfig({authenticatedOriginalBytes:f.raw,expectedOriginalSha256:p.receipt.currentSha256,
    actualPersistedRingBytes:actualRing,expectedCurrentSha256:scope.currentSha256});
@@ -107,7 +108,29 @@ function fixture(t,{fault=null}={}){
    probeReceiptSha256:sha('synthetic-probe'),encryptedRecoveryEvidenceSha256:sha('synthetic-recovery'),isolationEvidenceSha256:sha('synthetic-isolation'),observedAt:Date.now()};
  }};
  const input={syntheticOnly:true,transport,helper,ownerVerifyArgs,journal};
- return {input,journal,journalSpec,steps,mutations:()=>mutations,p,probeWiped:()=>probeCopies.every(b=>b.every(x=>x===0)),
+ function reconciliation(t,faultKind=null){
+  journal.close();fault=null;
+  const priorDir=path.join(journalRoot,operationNonce),priorAttempts=path.join(attemptRoot,operationNonce);
+  const priorFiles=fs.readdirSync(priorDir).sort(),priorRows=priorFiles.map(n=>JSON.parse(fs.readFileSync(path.join(priorDir,n))));
+  assert.deepEqual(priorRows.map(x=>x.state),['intent-recorded','compatibility-entering','compatibility-verified','reconciliation-required']);
+  const nonce=sha('fresh reconciliation nonce '+String(faultKind)),newBinding={...binding,intentSha256:sha('fresh reconciliation intent '+String(faultKind)),sourceSha256:sha('new source'),fenceSha256:sha('fresh fence')};
+  const compatibilityReceipt=receipt(),newTarget={...target,initialSnapshotSha256:compatibilityReceipt.snapshot_sha256,initialRawValueSha256:compatibilityReceipt.production_raw_value_sha256};
+  const prior={version:1,mode:'fixture',purpose:'selective-dek-active-only-reconciliation',priorOperationNonce:operationNonce,newOperationNonce:nonce,
+   priorJournalSha256s:priorFiles.map(n=>sha(fs.readFileSync(path.join(priorDir,n)))),priorAttemptSha256:sha(fs.readFileSync(path.join(priorAttempts,'compatibility-attempt.json'))),
+   compatibilityProofSha256:priorRows[2].proofDigest,compatibilityReceipt,compatibilityConfigSha256:newBinding.compatibilitySha256,censusSha256:sha('synthetic exact source census'),totalRows:139,shadowRows:0,oldFleetStopped:true,noActiveAttempt:true,noCiphertext:true,observedAt:Date.now(),expiresAt:Date.now()+25000};
+  if(faultKind==='wrong-proof')prior.compatibilityProofSha256=sha('wrong proof');
+  if(faultKind==='stale')prior.expiresAt=Date.now()-1;
+  if(faultKind==='wrong-receipt')prior.compatibilityReceipt={...compatibilityReceipt,environment_rows:999};
+  if(faultKind==='old-active-attempt')fs.writeFileSync(path.join(priorAttempts,'active-attempt.json'),'{}\n',{mode:0o600});
+  const newPayload={...payload,version:2,operationNonce:nonce,binding:newBinding,target:newTarget,authenticatedOwnerReplyId:'Sentinel_fresh_reconciliation_owner_reply',authenticatedOwnerReplySha256:sha('fresh owner reply'),approvalQuestionSha256:sha('fresh reconciliation question'),issuedAt:Date.now(),expiresAt:Date.now()+600000,reconciliation:sign(prior,fenceKey)};
+  const newTransport=hostFixture.createSyntheticActiveOnlyHostTransport({syntheticOnly:true,ownerApprovalAttestation:sign(newPayload,ownerKey),localApprovalAttestationPublicKey:ownerKey.publicKey,fencePublicKey:fenceKey.publicKey,observeFence,journalRoot,attemptRoot,spawn});
+  t.after(()=>newTransport.close());const spec={root:journalRoot,operationNonce:nonce,binding:newBinding},newJournal=createActiveOnlyReconciliationJournal(spec);t.after(()=>newJournal.close());
+  return {input:{syntheticOnly:true,transport:newTransport,helper,ownerVerifyArgs,journal:newJournal},newJournal,spec,
+   oldHashes:prior.priorJournalSha256s,oldHashesNow:()=>priorFiles.map(n=>sha(fs.readFileSync(path.join(priorDir,n)))),
+   states:()=>fs.readdirSync(path.join(journalRoot,nonce)).sort().map(n=>JSON.parse(fs.readFileSync(path.join(journalRoot,nonce,n))).state),
+   attempts:()=>fs.readdirSync(path.join(attemptRoot,nonce)).sort()};
+ }
+ return {reconciliation,input,journal,journalSpec,steps,mutations:()=>mutations,p,probeWiped:()=>probeCopies.every(b=>b.every(x=>x===0)),
   states:()=>fs.readdirSync(path.join(journalRoot,operationNonce)).sort().map(name=>JSON.parse(fs.readFileSync(path.join(journalRoot,operationNonce,name))).state)};
 }
 test('actual age one-use handoff, signed fixture host transport, journal and isolated proof compose both exact configuration phases',t=>{
@@ -141,4 +164,26 @@ test('private full-config reconstruction preserves exact unrelated bytes, traili
  assert.throws(()=>reconstructFencedRawConfig({...input,actualPersistedRingBytes:Buffer.from('new\nOTHER=bad')}),REF);
  const duplicate=Buffer.concat([original,Buffer.from('OXSTEED_DEK_KEYRING=duplicate')]);
  assert.throws(()=>reconstructFencedRawConfig({...input,authenticatedOriginalBytes:duplicate,expectedOriginalSha256:sha(duplicate)}),REF);
+});
+
+test('active-only new owner/fence/journal proceeds from actual prior fixture compatibility receipt, never restamps or repeats compatibility',t=>{
+ const f=fixture(t,{fault:'stop-after-compatibility'});assert.throws(()=>testOnly.runInstalledFixture(f.input),RECON);assert.equal(f.mutations(),1);
+ const r=f.reconciliation(t),result=testOnly.runInstalledActiveOnlyFixture(r.input);
+ assert.equal(f.mutations(),2);assert.equal(result.activeOnlyReconciliationVerified,true);assert.equal(result.configurationPhasesVerified,false);assert.deepEqual(result.phases.map(x=>x.phase),['active']);
+ assert.deepEqual(r.states(),['reconciliation-intent-recorded','active-entering','active-verified']);assert.deepEqual(r.attempts(),['active-attempt.json']);assert.deepEqual(r.oldHashesNow(),r.oldHashes);
+ assert(isOpenSelectiveRotationJournal(r.newJournal,r.spec,'active-verified',true));assert.throws(()=>testOnly.runInstalledActiveOnlyFixture(r.input),REF);assert.equal(f.mutations(),2);
+});
+for(const fault of ['wrong-proof','stale','old-active-attempt','wrong-receipt'])test('active-only reconciliation refuses '+fault,t=>{
+ const f=fixture(t,{fault:'stop-after-compatibility'});assert.throws(()=>testOnly.runInstalledFixture(f.input),RECON);assert.equal(f.mutations(),1);
+ if(fault==='wrong-receipt'){const r=f.reconciliation(t,fault);assert.throws(()=>testOnly.runInstalledActiveOnlyFixture(r.input),REF);assert.deepEqual(r.attempts(),[]);}
+ else assert.throws(()=>f.reconciliation(t,fault),{code:'selective_dek_host_refused'});
+ assert.equal(f.mutations(),1);
+});
+test('default active-only actual entry refuses before caller inspection',()=>{let touched=false;assert.throws(()=>runPrivateActiveOnlyReconciliation({get ownerApprovalAttestation(){touched=true;throw Error('bad');}}),REF);assert.equal(touched,false);});
+
+test('prior terminal reconciliation is durably consumed once even with a different fresh signed nonce before active mutation',t=>{
+ const f=fixture(t,{fault:'stop-after-compatibility'});assert.throws(()=>testOnly.runInstalledFixture(f.input),RECON);
+ const first=f.reconciliation(t);assert.deepEqual(first.attempts(),[]);
+ assert.throws(()=>f.reconciliation(t,'different-nonce'),{code:'selective_dek_host_refused'});
+ assert.equal(f.mutations(),1);
 });
