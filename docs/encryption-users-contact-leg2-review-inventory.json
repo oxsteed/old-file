@@ -1449,6 +1449,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/businessLaunchAttachmentSqlGateway.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/careerJobAlertNotificationPrivate.js": {
     "status": "not-contact-reader",
     "contactHint": false,
