@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1804,
-   "columns": 21657,
+   "tables": 1805,
+   "columns": 21660,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15596,
+    "O1": 15597,
     "S1": 342,
-    "S3": 4517,
+    "S3": 4519,
     "S2": 1202
    },
    "byProtection": {
-    "plaintext-justified": 15596,
-    "encrypted": 158,
+    "plaintext-justified": 15597,
+    "encrypted": 160,
     "plaintext-debt": 5612,
     "hashed": 283,
     "never-stored": 8
@@ -26295,6 +26295,23 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.career_job_alert_notification_private": {
+   "alert_name_encrypted": [
+    "S3",
+    "encrypted",
+    "phase-jsonb: source-off authenticated career_job_alert data.params.alertName only, bound to exact notification recipient/type/delivery key; legacy retained"
+   ],
+   "notification_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact notification primary/FK required for authenticated recipient and delivery-key binding, existing notification deletion cascade"
+   ],
+   "title_encrypted": [
+    "S3",
+    "encrypted",
+    "Source-off authenticated exact localized career_job_alert title containing the private alert name; legacy retained"
    ]
   },
   "public.career_job_alerts": {
