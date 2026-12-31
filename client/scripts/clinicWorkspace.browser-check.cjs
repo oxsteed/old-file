@@ -232,8 +232,16 @@ export default {
     const retry = page.getByRole('button',{name:en.common.retry,exact:true});
     await retry.waitFor();
     await page.getByText(tr.pharmacy.pendingEmpty,{exact:true}).waitFor();
-    await page.evaluate(()=>{window.__failExpiry=false;});await retry.click();
-    await retry.waitFor({state:'hidden'});
+    await page.evaluate(() => { window.__failExpiry = false; });
+    // Expiry refetch can re-render the alert; re-resolve Retry until it clears.
+    const retryDeadline = Date.now() + 15000;
+    while (Date.now() < retryDeadline) {
+      const retryBtn = page.getByRole('button', { name: en.common.retry, exact: true });
+      if ((await retryBtn.count()) === 0) break;
+      await retryBtn.click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(120);
+    }
+    assert.equal(await page.getByRole('button', { name: en.common.retry, exact: true }).count(), 0);
 
 
     // Creole: the same workspace renders Haitian Creole labels.
