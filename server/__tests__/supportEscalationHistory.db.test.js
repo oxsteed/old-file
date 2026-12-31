@@ -76,6 +76,7 @@ async function insertUser(id, email, first, last) {
 }
 
 suite('289 escalation history endpoint (DB)', () => {
+  afterAll(async () => { await db.end(); });
   beforeAll(async () => {
     await insertUser(OWNER, `esc-owner-${stamp}@example.com`, 'Olive', 'Owner');
     await insertUser(CUSTOMER, `esc-customer-${stamp}@example.com`, 'Casey', 'Customer');

@@ -68,6 +68,8 @@ dbDescribe('investigation revoke middleware grant', () => {
     );
   });
 
+  afterAll(async () => { if (pool) await pool.end(); });
+
   test('an admin without manage_users is refused at the middleware (403)', async () => {
     const res = await auth(
       request(app).post('/api/admin/investigations/access/999999/revoke'),
