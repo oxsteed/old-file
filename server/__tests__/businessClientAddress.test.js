@@ -2,8 +2,9 @@
 const fs=require('node:fs'),path=require('node:path');
 const {generateExplicitKeyring,encryptValue}=require('../utils/encryptionKeyring');
 const {binding,rowIdText,businessIdText,addressValue,encodeAddress,decodeAddress,validatePriorAddress,requireAddressKeys,createAddressMode,addressMode}=require('../security/businessClientAddress');
-const {maintainBusinessClientAddress,verifyBusinessClientAddress}=require('../security/businessClientAddressMaintenance');
-const {parseArgs}=require('../scripts/businessClientAddressMaintenance');
+
+const {parseArgs,main}=require('../scripts/businessClientAddressMaintenance');
+const {assertOwnerMaintenance,runOwnerMaintenance}=require('../security/businessClientAddressMaintenance');
 const {classifyColumn}=require('../security/dataClassification');
 const {ENCRYPTED_COLUMNS}=require('../security/encryptedColumns');
 const env={OXSTEED_KEK:'54'.repeat(32)};
@@ -48,26 +49,36 @@ test('frozen stage/read gates OFF irrespective of env, legacy projection/respons
  expect(()=>strict.serialize({...row(),address_line_encrypted:null},env)).toThrow();
 });
 test('owner mutation/verification explicit wrapped keys before SQL; dedicated exact rotation, no enable env or generic single-binding registry',async()=>{
- const db={query:jest.fn().mockResolvedValue({rows:[{n:0}]})};
+ let fixture;
+ jest.isolateModules(()=>{
+  jest.doMock('../security/businessClientAddressActivation',()=>({dualWrite:true,strictRead:false,ownerMaintenance:true}));
+  fixture=require('../security/businessClientAddressMaintenance');
+ });
+ jest.dontMock('../security/businessClientAddressActivation');
+ const db={connect:jest.fn()};
  for(const bad of [{OXSTEED_KEK:env.OXSTEED_KEK},{...env,OXSTEED_KEK:undefined,ENCRYPTION_KEY:env.OXSTEED_KEK},{}]){
-   for(const mode of ['apply','rotate'])await expect(maintainBusinessClientAddress(db,{mode,env:bad})).rejects.toThrow();
-   await expect(verifyBusinessClientAddress(db,{env:bad})).rejects.toThrow();
+   for(const mode of ['apply','rotate','verify'])await expect(fixture.runOwnerMaintenance(db,{mode,env:bad})).rejects.toThrow();
  }
- expect(db.query).not.toHaveBeenCalled();
- expect(await maintainBusinessClientAddress(db)).toMatchObject({mode:'dry-run',remaining:0});
+ expect(db.connect).not.toHaveBeenCalled();
  expect(requireAddressKeys(env)).toMatchObject({keyringMode:'explicit-wrapped',kekSource:'OXSTEED_KEK',activeAddressKeyId:'address-addressfixture'});
  expect(()=>parseArgs(['--apply'])).toThrow();expect(()=>parseArgs(['--rotate'])).toThrow();
  expect(ENCRYPTED_COLUMNS.find(entry=>entry.table==='public.business_clients'&&entry.column==='address_line_encrypted')).toBeUndefined();
- const r=row();
- const calls=[];
- const writeDb={query:jest.fn(async(sql,args)=>{
+ const r=row(),calls=[];
+ const query=jest.fn(async(sql,args)=>{
    calls.push({sql,args});
-   if(sql.includes('COUNT(*)'))return{rows:[{n:calls.some(c=>c.sql.includes('UPDATE business_clients'))?0:1}]};
+   if(/^(SET|RESET) row_security/.test(sql))return{rows:[]};
+   if(sql.includes("current_setting('row_security')"))return{rows:[{rls:'off'}]};
+   if(sql.includes('FROM pg_catalog.pg_class'))return{rows:[{relkind:'r',inherited:false}]};
+   if(sql.includes('FROM pg_catalog.pg_attribute'))return{rows:[['address_line','character varying(255)',false],['address_line_encrypted','text',false],['business_id','integer',true],['deleted_at','timestamp with time zone',false],['id','bigint',true]].map(([name,type,required])=>({name,type,required}))};
+   if(sql.includes('FROM pg_catalog.pg_index'))return{rows:[{name:'id'}]};
+   if(sql.includes('COUNT(*)'))return{rows:[{n:calls.some(c=>c.sql.includes('UPDATE public.business_clients'))?0:1}]};
    if(sql.includes('SELECT id::text'))return{rows:[{...r,address_line_encrypted:null}]};
-   if(sql.includes('UPDATE business_clients')){expect(args.slice(1)).toEqual([rowId,tenant,raw,null]);return{rowCount:1};}
+   if(sql.includes('UPDATE public.business_clients')){expect(args.slice(1)).toEqual([rowId,tenant,raw,null]);return{rowCount:1};}
    throw Error('unexpected SQL');
- })};
- const report=await maintainBusinessClientAddress(writeDb,{mode:'apply',env,maxBatches:1});
+ });
+ const writeDb={connect:async()=>({query,release:jest.fn()})};
+ expect(await fixture.runOwnerMaintenance(writeDb,{mode:'dry-run'})).toMatchObject({mode:'dry-run',remaining:1});
+ const report=await fixture.runOwnerMaintenance(writeDb,{mode:'apply',env,maxBatches:1});
  expect(report).toMatchObject({converted:1,remaining:0,errors:0});
  expect(JSON.stringify(report)).not.toContain(raw);
 });
@@ -84,4 +95,19 @@ test('scope writer/read inventory: only concrete CRM controller and dedicated he
  expect(classifyColumn('public.business_clients','address_line','varchar').protection).toBe('plaintext-debt');
  expect(classifyColumn('public.business_clients','postal_code','varchar').protection).toBe('plaintext-debt');
  expect(classifyColumn('public.business_clients','address_line_encrypted','text').protection).toBe('encrypted');
+});
+
+test('all operational maintenance modes refuse while owner source gate is OFF before DB or key lookup',async()=>{
+ const frozen=require('../security/businessClientAddressActivation');expect(frozen).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});expect(Object.isFrozen(frozen)).toBe(true);
+ const db={connect:jest.fn(),query:jest.fn()};
+ const log=jest.spyOn(console,'error').mockImplementation(()=>{});
+ try{
+  for(const mode of ['dry-run','verify','apply','rotate']){
+   expect(()=>assertOwnerMaintenance(mode)).toThrow('owner maintenance disabled');
+   await expect(runOwnerMaintenance(db,{mode,env})).rejects.toThrow('owner maintenance disabled');
+   const args=['--'+mode,...(['apply','rotate'].includes(mode)?['--ack-ciphertext-only']:[])];
+   expect(await main(args)).toBe(1);
+  }
+  expect(db.connect).not.toHaveBeenCalled();expect(db.query).not.toHaveBeenCalled();
+ }finally{log.mockRestore();}
 });

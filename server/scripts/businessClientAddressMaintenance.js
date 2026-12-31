@@ -1,5 +1,5 @@
 'use strict';
-const {maintainBusinessClientAddress,verifyBusinessClientAddress}=require('../security/businessClientAddressMaintenance');
+const {assertOwnerMaintenance,runOwnerMaintenance}=require('../security/businessClientAddressMaintenance');
 const {requireAddressKeys}=require('../security/businessClientAddress');
 function parseArgs(args){
  const modes=args.filter(arg=>['--dry-run','--apply','--verify','--rotate'].includes(arg));
@@ -20,9 +20,10 @@ async function main(args=process.argv.slice(2)){
  let db;
  try{
   const {mode,opts}=parseArgs(args);
+  assertOwnerMaintenance(mode);
   if(mode!=='dry-run')requireAddressKeys();
   db=require('../db');
-  const report=mode==='verify'?await verifyBusinessClientAddress(db,opts):await maintainBusinessClientAddress(db,{...opts,mode});
+  const report=await runOwnerMaintenance(db,{...opts,mode});
   console.log(JSON.stringify(report));
   return mode==='verify'?(report.zeroAddressCoverageDebt?0:1):report.errors||(['apply','rotate'].includes(mode)&&report.remaining)?1:0;
  }catch{console.error('Business client address maintenance refused or failed; no record details printed.');return 1;}
