@@ -111,6 +111,27 @@ async function main(){
   await stage.query('ROLLBACK');assert.equal(await shadow(),undefined);
   await legacy.query('UPDATE guest_profile_chat_inbound SET helper_id=$2 WHERE id=$1',[parent,helper]);await recapture();
   const before=await shadow();
+  // Reject owner/key or field substitution; a snapshot cannot be used by
+  // another session, another business, or under a different wrapped key.
+  const sourceRow=await source();
+  for(const identity of [{id:other},{session_id:other},{helper_id:other},{business_id:9}]){
+   assert.throws(()=>open({...sourceRow,...identity},before,env),/unavailable/);
+  }
+  assert.throws(()=>open(sourceRow,{...before,responses_encrypted:before.fields_encrypted},env),/unavailable/);
+  const wrongEnv={OXSTEED_KEK:'45'.repeat(32)};
+  wrongEnv.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:wrongEnv.OXSTEED_KEK,version:'intakefixture'}));
+  assert.throws(()=>open(sourceRow,before,wrongEnv),/unavailable/);
+  // Actual legacy JSONB can contain an inherited property name from its
+  // controller. Staged capture must refuse it; transaction rollback must
+  // retain the original source and previously authenticated snapshot.
+  for(const reserved of [...Object.getOwnPropertyNames(Object.prototype),'prototype']){
+   await stage.query('BEGIN');await parentLock(stage);
+   await stage.query('UPDATE guest_profile_chat_intakes SET fields=$2::jsonb WHERE id=$1',[id,JSON.stringify([{...fields[0],id:reserved}])]);
+   await assert.rejects(capture(stage,id,parent,env),/unavailable/);
+   await stage.query('ROLLBACK');
+   assert.deepEqual(await shadow(),before);
+   assert.deepEqual(await source(),sourceRow);
+  }
   // Post-capture marker failure rolls back exact old source and envelope.
   await stage.query('BEGIN');await parentLock(stage);
   await stage.query("UPDATE guest_profile_chat_intakes SET responses='null'::jsonb WHERE id=$1",[id]);await capture(stage,id,parent,env);
@@ -119,7 +140,7 @@ async function main(){
   await stage.query("UPDATE guest_profile_chat_intakes SET responses='null'::jsonb WHERE id=$1",[id]);await capture(stage,id,parent,env);
   await stage.query('COMMIT');assert.equal(open(await source(),await shadow(),env).responses_text,'null');
   await owner.query('DELETE FROM guest_profile_chat_inbound WHERE id=$1',[parent]);assert.equal(await shadow(),undefined);
-  console.log('PASS native PostgreSQL16: exact migrations, actual restricted LOGIN ACLs, two observed concurrent lock waits, old writer/parent scope invalidation, null parity, rollback, cascade, source off');
+  console.log('PASS native PostgreSQL16: exact migrations, actual restricted LOGIN ACLs, two observed concurrent lock waits, old writer/parent scope invalidation, null parity, wrong owner/key, prototype IDs quarantined, rollback, cascade, source off');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
   // A timed-out startup can still have launched a daemon. Never remove a
