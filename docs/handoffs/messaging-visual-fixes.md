@@ -2,7 +2,7 @@
 
 - **Branch:** `cursor/messaging-visual-fixes-3d1d`
 - **Base:** `old-files-claude` @ `ad3e332f6`
-- **PR:** (open after push)
+- **PR:** [#1660](https://github.com/oxsteed/old-file/pull/1660)
 - **Decision:** **D-3214** in `persona-roadmap-decisions.md`
 
 ## Emile live thread (`/messages/:id`, keyboard open)
