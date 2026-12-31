@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ThemeToggle from './ThemeToggle';
@@ -10,6 +11,13 @@ import './Navbar.css';
 // styling, so the two bars cannot drift apart.
 export default function AuthNavbar({ links = [], cta = null }) {
   const { t } = useTranslation();
+  useEffect(() => {
+    let second;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => window.dispatchEvent(new Event('oxsteed:auth-form-painted')));
+    });
+    return () => { cancelAnimationFrame(first); if (second) cancelAnimationFrame(second); };
+  }, []);
 
   return (
     <nav

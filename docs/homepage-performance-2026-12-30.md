@@ -71,3 +71,85 @@ DebugBear mobile baseline for sign-in: [report](https://www.debugbear.com/test/w
 Both pages downloaded about 850 KB of English/common/Credit catalog assets. Guest /login and /join now share a separate route-specific catalog for all 20 languages, retaining auth, validation, consent, verification, shared shell and footer translations. Ordinary bootstrap remains for hinted accounts, preview, standalone, other routes and embedded fixtures. A real production document marker prevents pathname alone from enabling this optimization in unrelated embedded apps. Full locales load before session-establishing credential/OTP requests (with original account-epoch checks), before leaving the covered route group, on a language change, and on demand for optional widgets. The server remains authoritative for authentication and access. No change to account requirements or legal agreements.
 
 Separate budgets cover auth English locale <= 50 KiB gzip, sign-in critical assets <= 430 KiB and registration <= 450 KiB with fonts counted raw. Homepage/PWA limits remain unchanged. Isolated final production build measured sign-in 436,725 bytes, registration 453,083 bytes, homepage 438,794 bytes, and global startup 772,947 bytes raw / 245,982 gzip (existing ceiling 246,000). All 20 locale source checks passed; mounted build tests passed in 5 representative languages (direct login/signup, cross-route, consent, validation, switching, session establishment, signup OTP continuation, first optional widget interaction, missing asset fallback). Record final integrated CI results before merge. Live DebugBear measurements must be repeated only after authorized deployment.
+
+## Follow-up: phase 2 public startup contention
+
+The user approved a separate cohesive performance follow-up on default
+`ad3e332f6967dfc2757575e9f72e56b0db6f4e2b`, after the first-phase deployment.
+DebugBear mobile readings supplied for that deployed version: homepage
+89 / LCP 3.35s / TBT 208ms / 752 KB; login 86 / 2.72s / 400ms / 746 KB;
+signup 82 / 2.74s / 550ms / 804 KB. Signup's largest blocking work was
+attributed to shared JavaScript. These are the pre-follow-up field-style
+lab readings, not measurements of this new candidate.
+
+- Split the optional masked Replay implementation into a dynamic module.
+  Error/trace reporting is initialized immediately as before. Eligible
+  guest forms and hero signal actual paint before optional recorder load;
+  no timed fallback snapshots a still-loading public form. A document
+  that enters clinic privacy cannot attach a pending recorder, and an
+  attached recorder stops through the existing privacy latch. Existing
+  masks, URL scrubbing, cookie consent behavior and server gates remain.
+- Anonymous activity collection is denied by the authoritative server gate;
+  don't download/parse its large UI registry until an account exists.
+  The authenticated registry and consent/config checks remain in place.
+  The below-fold newsletter loads after a bounded idle delay on compact
+  guest startup, with the existing reserved footprint.
+- Coalesce PWA notice layout inspection only while the existing cookie
+  gate already holds updates; collect all geometry before writing style
+  properties, and skip identical writes. Immediate observation outside
+  that gate still protects edited forms, modals and worker updates.
+- Preload only the selected eligible public route's CSS, matching Vite's
+  anonymous CORS stylesheet requests so they reuse the preload. Do not
+  pre-apply styles or speculate on hidden/protected/slow-data routes.
+  No new eager font hints: comparative tests showed extra Latin-serif
+  hints competed with text/JS startup. Existing self-hosted swap fonts
+  retain their behavior. Global CSS is deliberately not split across
+  features without a broader cascade/visual audit.
+
+### Controlled measurements and uncertainty
+
+Use `node scripts/measurePublicStartup.cjs <baseline-dist> <candidate-dist>`
+with the same isolated fixture, 390x844 viewport, 12 Mbps/70ms network,
+2x CPU and a synthetic, intercepted DSN (`https://public@example.invalid/1`).
+No real account, provider, tracking data or production request is used.
+The script measures visible hero/first form input readiness, latest reported
+LCP and long-task blocking through readiness + 1.2s; the latter is **not**
+DebugBear/Lighthouse TBT. Three alternating samples per route showed:
+
+| Route | Baseline readiness median (range), ms | Intermediate candidate readiness median (range), ms | Baseline LCP median (range), ms | Intermediate candidate LCP median (range), ms | Blocking median baseline → candidate, ms |
+|---|---:|---:|---:|---:|---:|
+| Homepage | 5140 (4331–10754) | 4988 (4647–8702) | 2672 (2508–5356) | 3136 (2504–3580) | 1648 → 1784 |
+| Login | 5376 (4974–8366) | 4359 (3152–6328) | 3244 (3096–5872) | 2440 (2164–4276) | 1502 → 1311 |
+| Signup | 5533 (4985–8315) | 4320 (3468–4977) | 3308 (3076–5944) | 2544 (2336–2712) | 1459 → 1120 |
+
+These were measured before removing speculative font hints and correcting
+stylesheet preload CORS; the initial homepage median LCP regression was
+investigated rather than accepted. Three paired HTML-only tests removed
+the fonts: median home LCP 3116 → 2332 ms, readiness 4655 → 3813 ms.
+Then three paired tests compared no homepage CSS hint against a corrected
+anonymous-CORS CSS hint (identical code/assets, no new fonts): median LCP
+3340 → 1828 ms, readiness 5188 → 2873 ms, pre-readiness blocking
+1607 → 354 ms. Median transferred asset bytes were identical (517,652),
+eliminating the earlier duplicate stylesheet transfer. This is a directional
+local comparison with noisy shared-executor timing, not a promise of live
+LCP/TBT or a Lighthouse score.
+
+With synthetic telemetry enabled, the clean static JS graph decreased
+994,701 → 874,513 bytes raw / 317,652 → 281,952 gzip; the optional recorder
+became a separate 123,899-byte raw chunk. Global CSS remained exactly
+57,746 bytes gzip. Normal non-DSN build PWA/route budgets remain unweakened: final PWA 770,539 bytes raw / 245,802 gzip; homepage 438,640 bytes, login 436,784, signup 453,058; all 1,745 emitted assets verified. All 46 focused source tests and four final mounted browser suites passed.
+Regression tests cover all existing language/auth/OTP/consent/session cases,
+guest registry omission and authenticated loading, PWA offline/worker update
+safety, support clearance and one request per critical stylesheet. A
+separate synthetic-DSN browser verification
+(`node scripts/checkSyntheticReplay.cjs <synthetic-dist>`) captured an early
+error while the Replay import was held, navigated to clinic before releasing
+the import and verified no late private telemetry reached the intercepted
+endpoint. The dropped initial replay seconds are an intentional tradeoff;
+error/trace reporting remains immediately active.
+
+After approved deployment, repeat the same DebugBear mobile tests against
+the exact deployed commit; use the reported LCP element, waterfall and
+long-task attribution to choose the next optimization. The desired 90+
+score / homepage LCP ≤2.5s / auth TBT <200ms are targets, not verified
+production outcomes from this local comparison.

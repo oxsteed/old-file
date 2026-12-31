@@ -28,6 +28,10 @@ export default function ActivityTracker({ children }) {
   const { i18n } = useTranslation();
   const [registries, setRegistries] = useState(null);
   useEffect(() => {
+    // The server activity gate explicitly denies unidentified visitors.
+    // The full registry (including thousands of unrelated UI identifiers)
+    // cannot collect a guest event, so don't parse it on a guest cold start.
+    if (!user?.id || clinicTelemetryPrivate()) return;
     let active = true;
     Promise.all([
       import("./eventProps.json"),
@@ -48,7 +52,7 @@ export default function ActivityTracker({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
   const namedKeys = useMemo(
     () => new Set(registries?.elementKeys ?? []),
     [registries],
@@ -80,7 +84,7 @@ export default function ActivityTracker({ children }) {
   const track = useCallback(
     (name, props) => {
       if (clinicTelemetryPrivate()) { queue.current = []; return; }
-      if (!config.current?.enabled || !registries) return;
+      if (!user?.id || !config.current?.enabled || !registries) return;
       props = safeProps(name, props, registries.eventProps, registries.routes);
       if (!props) return;
       // Session id lives in sessionStorage with 30-minute idle rotation
@@ -96,7 +100,7 @@ export default function ActivityTracker({ children }) {
       });
       if (queue.current.length >= 20) flush();
     },
-    [flush, registries],
+    [flush, registries, user?.id],
   );
   useEffect(() => {
     let active = true;
@@ -157,7 +161,7 @@ export default function ActivityTracker({ children }) {
   useEffect(() => {
     const capture = (event) => {
       if (clinicTelemetryPrivate()) { queue.current = []; return; }
-      if (!config.current?.enabled || !registries) return;
+      if (!user?.id || !config.current?.enabled || !registries) return;
       const route = routeTemplate(window.location.pathname, registries.routes);
       if (!route) return;
       const element =

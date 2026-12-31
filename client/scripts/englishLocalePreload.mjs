@@ -26,7 +26,7 @@ export function shouldPreloadEnglish({ search, stored, preferred, connection }) 
   return preloadLanguage({ search, stored, preferred }) === 'en';
 }
 
-export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = [], authLocaleHrefs = {}, authRouteHrefs = {}) {
+export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = [], authLocaleHrefs = {}, authRouteHrefs = {}, routeStyles = {}) {
   return `(() => { try {
     const preloadLanguage = ${preloadLanguage.toString()};
     const shouldPreloadEnglish = ${shouldPreloadEnglish.toString()};
@@ -49,6 +49,18 @@ export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, home
       : candidate === 'home' && homeLocales[language]
       ? [...new Set([homeLocales.en, homeLocales[language], ...${JSON.stringify(homepageHrefs)}])].filter(Boolean)
       : shouldPreloadEnglish(options) ? ${JSON.stringify(hrefs)} : [];
+    const hints = candidate ? (${JSON.stringify(routeStyles)})[window.location.pathname] || [] : [];
+    for (const href of hints) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'style';
+      // Vite applies route stylesheets with anonymous CORS; matching the
+      // preload mode is necessary for reuse instead of a duplicate fetch.
+      link.crossOrigin = 'anonymous';
+      link.href = href;
+      link.onerror = () => link.remove();
+      document.head.append(link);
+    }
     for (const href of urls) {
       const link = document.createElement('link');
       link.rel = 'modulepreload';
