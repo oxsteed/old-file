@@ -1,5 +1,6 @@
 'use strict';
 const router=require('express').Router();
+const {authenticate}=require('../middleware/auth');
 const {rejectImpersonated}=require('../middleware/rejectImpersonated');
 const {authenticatedLimiter,strictLimiter}=require('../middleware/rateLimiter');
 const requireBusinessAccess=require('../middleware/requireBusinessAccess');
@@ -7,7 +8,8 @@ const service=require('../services/oxsteedMailBusinessService');
 // Mounted by authenticated Mail router behind business capability.
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
 const base=req=>({businessId:req.params.businessId,userId:req.user.id});
-router.use(rejectImpersonated,authenticatedLimiter,(req,res,next)=>{res.set('Cache-Control','no-store');next();});
+// Keep the child router itself authenticated before every tenant gate.
+router.use(authenticate,rejectImpersonated,authenticatedLimiter,(req,res,next)=>{res.set('Cache-Control','no-store');next();});
 router.get('/',wrap(async(req,res)=>res.json({businesses:await service.listBusinesses(req.user.id)})));
 router.get('/:businessId/box',requireBusinessAccess.member(),wrap(async(req,res)=>res.json(await service.getBox(req.params.businessId,req.user.id))));
 router.put('/:businessId/box',requireBusinessAccess.owner(),strictLimiter,wrap(async(req,res)=>res.json(await service.saveBox({...base(req),stationId:req.body.stationId,recipientUserId:req.body.recipientUserId,revision:req.body.revision}))));
