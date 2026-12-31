@@ -154,7 +154,7 @@ describeDb('message composer (slice C)', () => {
     [CONV, CUSTOMER, HELPER, BUSINESS, ARCHIVED_CONV]);
     await db.query(`INSERT INTO business_conversations
       (id,business_id,customer_id,assigned_to_user_id,legacy_conversation_id,conversation_type,status)
-      VALUES ($1,$2,$3,$4,$5,'customer','open')`,
+      VALUES ($1,$2,$3,$4,$5,'customer','active')`,
       [WORKSPACE_CONV,BUSINESS,CUSTOMER,HELPER,CONV]);
     await db.query(`UPDATE conversations SET archived_at = NOW() WHERE id = $1`, [ARCHIVED_CONV]);
   });
