@@ -70,7 +70,7 @@ function LeadPipelineBody({businessId}) {
     catch { toast.error(t('common.failed')); }
   };
 
-  const stageLabel = stage => stage.id==='cancelled'?t('common.cancelled'):t(`businessHub.leads.stages.${({pending:'new',accepted:'negotiating',completed:'won',rejected:'lost',cancelled:'cancelled'})[stage.id]||stage.id}`);
+  const stageLabel = stage => stage.id==='cancelled'?t('businessHub.statusCancelled'):t(`businessHub.leads.stages.${({pending:'new',accepted:'negotiating',completed:'won',rejected:'lost',cancelled:'cancelled'})[stage.id]||stage.id}`);
   const getStageCount = (stage) => (summary.find(s => s.status === stage.id)?.count) || 0;
   const totalValue = leads.reduce((s, l) => s + (l.budget_cents || 0), 0);
 
