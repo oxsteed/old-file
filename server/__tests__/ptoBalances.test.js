@@ -277,8 +277,10 @@ describe('ptoBalances service', () => {
   });
 
   test('grantAccrual: a grant from a different period is granted', async () => {
-    const lastMonth = new Date();
-    lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1);
+    const now = new Date();
+    // Construct a date inside the previous month; subtracting a month from
+    // the 31st can roll over into the current month.
+    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     const policy = {
       id: 7, business_id: 2, user_id: STAFF, request_type: 'vacation',
       accrual_amount: 2, accrual_unit: 'days', accrual_period: 'monthly', carryover_cap: null,
