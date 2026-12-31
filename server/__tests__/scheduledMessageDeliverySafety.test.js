@@ -5,7 +5,12 @@ jest.unmock('../utils/transaction');
 jest.mock('../services/contactMaskingService',()=>({evaluate:jest.fn(async()=>({mask:false})),hasContactDetails:jest.fn(()=>false),maskContactDetails:jest.fn(x=>x)}));
 jest.mock('../services/socketService',()=>({broadcastToConversation:jest.fn(),broadcastToUser:jest.fn()}));
 jest.mock('../services/messageNotificationService',()=>({enqueueMessageNotifications:jest.fn(async()=>[])}));
-const fs=require('fs'),path=require('path'),express=require('express'),request=require('supertest');
+const fs=require('fs'),path=require('path');
+// Resolve actual HTTP fixture dependencies with Node's package-local
+// resolution (superagent has its own MIME version); no HTTP mocks.
+const nativeRequire=process.getBuiltinModule('module').createRequire;
+const express=nativeRequire(require.resolve('express/package.json'))('express');
+const request=nativeRequire(require.resolve('supertest/package.json'))('supertest');
 const db=require('../db'),sockets=require('../services/socketService'),{enqueueMessageNotifications}=require('../services/messageNotificationService');
 const composer=require('../controllers/messageComposerController'),{deliverDueScheduledMessages}=require('../services/scheduledMessageDelivery');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -62,6 +67,9 @@ const modulePath=process.env.PGLITE_MODULE;
    INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true),(2,1,true),(2,2,true),(2,4,true);
   `);
   await pg.exec(file('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  await pg.exec(file('20261231171040_independent_msg_schedule_retry.sql'));
+  await pg.exec(file('285_user_blocks_and_reports.sql'));
+  await pg.exec(file('20261207145000_msg_trust_safety.sql'));
   await pg.exec(file('219_business_messaging.sql'));await pg.exec(file('233_business_conversation_legacy_link.sql'));
   for(const id of [customer,helper,viewOnly,rep,inactive])await pg.query("INSERT INTO users(id,first_name,last_name) VALUES($1,'Fixture','User')",[id]);
   await pg.query('UPDATE users SET is_active=false WHERE id=$1',[inactive]);
@@ -150,6 +158,9 @@ const modulePath=process.env.PGLITE_MODULE;
   expect(enqueueMessageNotifications).toHaveBeenCalledTimes(1);
   expect(db.query.mock.calls.some(([sql])=>sql==='ROLLBACK TO SAVEPOINT scheduled_delivery_row')).toBe(true);
   await pg.exec('ALTER TABLE messages DROP CONSTRAINT messages_content_check');
+  expect((await pg.query('SELECT status,attempt_count,next_attempt_at>NOW() AS delayed FROM scheduled_messages WHERE id=$1',[bad.id])).rows[0]).toEqual({status:'pending',attempt_count:1,delayed:true});
+  expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:0,failed:0});
+  expect((await pg.query("UPDATE scheduled_messages SET next_attempt_at=NOW()-interval '1 second' WHERE id=$1 AND attempt_count=1 AND next_attempt_at>NOW() RETURNING id",[bad.id])).rows).toEqual([{id:bad.id}]);
   expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:1,failed:0});
   expect((await pg.query('SELECT count(*)::int AS n FROM messages')).rows[0].n).toBe(2);
 
@@ -161,7 +172,7 @@ const modulePath=process.env.PGLITE_MODULE;
   await pg.query("INSERT INTO messages(conversation_id,sender_id,content,message_type,client_message_id) VALUES($1,$2,'other body','text',$3)",[conv,customer,mismatch.client_message_id]);
   expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:1,failed:1});
   expect((await pg.query('SELECT status FROM scheduled_messages WHERE id=$1',[same.id])).rows[0].status).toBe('sent');
-  expect((await pg.query('SELECT status FROM scheduled_messages WHERE id=$1',[mismatch.id])).rows[0].status).toBe('pending');
+  expect((await pg.query('SELECT status,failure_reason FROM scheduled_messages WHERE id=$1',[mismatch.id])).rows[0]).toEqual({status:'failed',failure_reason:'scheduled_message_replay_conflict'});
   expect(enqueueMessageNotifications).toHaveBeenCalledTimes(3);
   expect((await pg.query('SELECT count(*)::int AS n FROM messages')).rows[0].n).toBe(4);
 

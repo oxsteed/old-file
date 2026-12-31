@@ -671,7 +671,7 @@ async function insertChatBooking(client,{bookingId,customerId,helperId,businessI
    client_request_id, counter_proposed_at
  ) VALUES (
    $1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $10, $11,
-   $12, NULL, $13, $14, $15, $16, $17, CASE WHEN $16='counter_proposed' THEN clock_timestamp() ELSE NULL END
+   $12, NULL, $13, $14, $15, $16::text, $17, CASE WHEN $16::text='counter_proposed' THEN clock_timestamp() ELSE NULL END
  )
  ON CONFLICT (conversation_id, client_request_id)
  WHERE conversation_id IS NOT NULL AND client_request_id IS NOT NULL DO NOTHING

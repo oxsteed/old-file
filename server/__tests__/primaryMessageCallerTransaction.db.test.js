@@ -207,10 +207,12 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(migration('20261227034000_primary_message_content_envelopes.sql'));
   await q(migration('555_message_notification_outbox.sql'));
   await q(migration('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  await q(migration('20261231171040_independent_msg_schedule_retry.sql'));
   await q(migration('592_outbox_lease_fencing.sql'));
   await q(migration('20261227041200_message_notification_outbox_envelopes.sql'));
   await q(migration('20261227040400_scheduled_message_content_envelopes.sql'));
   await q(migration('559_guest_profile_chat_schema_repair.sql'));
+  await q(migration('20261225000000_guest_profile_chat_attachments.sql'));
   await q(migration('561_guest_chat_access_codes.sql'));
   await q(migration('360_user_visible_case_links.sql').match(/ALTER TABLE guest_profile_chat_inbound[\s\S]*?;/)[0]);
   await q(migration('358_food_restaurant_customer_contact.sql'));
@@ -223,6 +225,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
    expect(start).toBeGreaterThanOrEqual(0);await q(cartSql.slice(start,end));
   }
   await q(migration('20261222234500_encryption_readback_public_tokens.sql').match(/ALTER TABLE public.shared_carts[\s\S]*?;/)[0]);
+  // Exact shared-cart portion; unrelated restaurant training tables are outside this fixture.
+  await q(migration('20261231171010_independent_rst_attempt_identity.sql').split('ALTER TABLE restaurant_training_assignments')[0]);
   const agreements=migration('534_chat_pop_agreements_admin.sql');
   await q(agreements.slice(agreements.indexOf('CREATE TABLE IF NOT EXISTS chat_proof_of_payments'),agreements.indexOf('-- ── Agreements')));
 
@@ -231,6 +235,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(migration('545_chat_artifact_idempotency.sql'));
   await q(migration('20261223034500_encryption_booking_chat_contact.sql').match(/ALTER TABLE public.chat_agreements[\s\S]*?;/)[0]);
   await q(migration('176_booking_requests.sql'));
+  await q(migration('294_mobile_booking_recurring_counter.sql').split('CREATE TABLE IF NOT EXISTS recurring_booking_subscriptions')[0]);
   await q(migration('179_booking_requests_confirmation.sql'));
   await q(migration('214_business_full_independence.sql').match(/ALTER TABLE booking_requests[\s\S]*?;/)[0]);
   await q(migration('537_chat_booking_requests.sql'));
@@ -469,6 +474,14 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
    return {status:error?.statusCode||error?.status||(error?500:res.statusCode),body:res.body};
   }
   const status=async sid=>(await q('SELECT status,sent_message_id,failure_reason FROM scheduled_messages WHERE id=$1',[sid])).rows[0];
+  const advanceRetry=async (sid,attempt)=>{
+   const {rows:[retry]}=await q('SELECT status,attempt_count,next_attempt_at>NOW() AS delayed FROM scheduled_messages WHERE id=$1',[sid]);
+   expect(retry).toEqual({status:'pending',attempt_count:attempt,delayed:true});
+   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:0});
+   // Age only this disposable fixture's exact retry time instead of waiting
+   // real minutes. Worker still owns attempt_count and scheduling policy.
+   expect((await q("UPDATE scheduled_messages SET next_attempt_at=NOW()-interval '1 second' WHERE id=$1 AND status='pending' AND attempt_count=$2 AND next_attempt_at>NOW() RETURNING id",[sid,attempt])).rows).toEqual([{id:sid}]);
+  };
   const scheduledBody=async request=>(await q(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m
      LEFT JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.client_message_id=$1`,[id(request)])).rows;
   const checkDelivery=async(sid,request,body,conversation,sender,recipient)=>{
@@ -516,8 +529,11 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(new Set(hubScheduleWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
   expect(commits.length-hCommit).toBe(1);
   const linkedMessage=await checkDelivery(dueHub,62,'Scheduled linked synthetic',linked,agent,customer);
-  // Existing scheduled route doesn't create a business_messages mirror.
-  expect((await q('SELECT id FROM business_messages WHERE legacy_message_id=$1',[linkedMessage.id])).rows).toHaveLength(0);
+  // Current external workflow intentionally creates exact linked Hub mirror
+  // inside the same caller transaction as original, ciphertext and intent.
+  expect((await q('SELECT conversation_id,sender_id,content,legacy_message_id,client_message_id FROM business_messages WHERE legacy_message_id=$1',[linkedMessage.id])).rows)
+   .toEqual([{conversation_id:thread,sender_id:agent,content:'Scheduled linked synthetic',legacy_message_id:linkedMessage.id,client_message_id:id(62)}]);
+  expect(hubScheduleWrites.some(r=>/INSERT INTO business_messages/i.test(r.sql))).toBe(true);
   expect((await compose('cancelScheduled',thread,agent,dueHub)).status).toBe(404);
 
   // Real sweep with two rows, one exact intent CHECK failure: savepoint
@@ -532,6 +548,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await checkDelivery(goodPeer,66,'Scheduled good peer',personal,customer,helper);
   expect(socket.broadcastToUser.mock.calls.length-deliveriesBefore).toBe(1);
   await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_sched_outbox');
+  await advanceRetry(badOutbox,1);
   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
   const recovered=await checkDelivery(badOutbox,65,'Scheduled outbox refusal',personal,customer,helper);
 
@@ -551,6 +568,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
   expect((await status(badOutbox)).status).toBe('pending');
   await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[recovered.id,recovered.content_encrypted]);
+  await advanceRetry(badOutbox,2);
   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
   expect(await count()).toEqual(beforeReplay);expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
   // Exact legacy original exists, but no sidecar: never fabricate coverage.
@@ -561,7 +579,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(await count()).toEqual(beforeReplay);
   const conflict=await schedule(73,21,'Conflicting historical body');
   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
-  expect((await status(conflict)).status).toBe('pending');
+  expect(await status(conflict)).toMatchObject({status:'failed',failure_reason:'scheduled_message_replay_conflict'});
   expect((await compose('cancelScheduled',personal,customer,conflict)).status).toBe(200);
   expect(await count()).toEqual(beforeReplay);
   // Competing scheduler/canceller claim lock is not double-delivered.
@@ -584,6 +602,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
   expect((await status(badKey)).status).toBe('pending');expect(await scheduledBody(68)).toHaveLength(0);
   scheduleKeyEnv=env;
+  await advanceRetry(badKey,1);
   const competitor=await ownerPool.connect();
   try{
    await competitor.query('BEGIN');
@@ -592,6 +611,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
    expect(await scheduledBody(68)).toHaveLength(0);
   }finally{await competitor.query('ROLLBACK');competitor.release();}
   expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
+  await advanceRetry(badKey,2);
   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
   await checkDelivery(badKey,68,'Scheduled bad key',personal,customer,helper);
 
@@ -663,8 +683,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   primary.STAGE_PRIMARY_MESSAGES=true;
   let profileKeyEnv=env,claimFailAt=0,claimInserts=0;
   primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
-   expect(['guestKeyedFull','claimedTextId','messageFull']).toContain(spec);expect(t).toBe(true);
-   const supplied=spec==='claimedTextId'&&claimFailAt&&++claimInserts===claimFailAt?{}:profileKeyEnv;
+   expect(['guestKeyedFull','claimedFullId','messageFull']).toContain(spec);expect(t).toBe(true);
+   const supplied=spec==='claimedFullId'&&claimFailAt&&++claimInserts===claimFailAt?{}:profileKeyEnv;
    return claimInsert(client,spec,t,values,{stage:true,env:supplied});
   });
   replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>claimVerify(client,row,env));
