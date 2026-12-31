@@ -799,8 +799,20 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 .messages-page.workspace .msg-mobile-sheet {
   position: sticky;
   bottom: 0;
-  z-index: 5;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+}
+
+@media (max-width: 1023px) {
+  /* Provider deal tools stay above the sticky sheet; starters hide via MsgMobile.css */
+  .messages-page.workspace .provider-messenger-toolbar {
+    position: relative;
+    z-index: 6;
+    flex-shrink: 0;
+  }
+
+  .messages-page.workspace .msg-mobile-sheet {
+    z-index: 4;
+  }
 }
 
 @media (max-width: 1023px) {

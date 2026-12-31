@@ -410,6 +410,12 @@
     display: none;
   }
 
+  /* Empty thread: mobile starters overlapped provider quote tools on short
+     viewports after the sheet gained sticky stacking (audit 2026-12-31). */
+  .messages-thread:has(.provider-messenger-toolbar) .msg-mobile-sheet .messages-starters {
+    display: none;
+  }
+
   .msg-back-fab {
     position: fixed;
     left: 12px;
