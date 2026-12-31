@@ -41,3 +41,34 @@ Audit all other current writers, including separate OTP legacy/candidate bodies,
 ## Local synthetic planning evidence
 
 Run `node --test server/__tests__/fixtures/contactLeg3/planning.test.cjs`. Test-only fixture exercises the hard-OFF existing gates, pure historical metadata projection, absent-vs-false phone, distinct explicit-wrapped/bootstrap/nonbootstrap posture using new synthetic keys, current authenticated row/BI mismatches, current sidecar SQL references and preserved registry. It accepts no DB connection, commands, caller-controlled SQL, provider, activated environment, or actual production data. It is not a census or approval; no operator action is implemented. Retained/deleted cases are deliberately excluded from the synthetic tuple helper (not cleared/accepted), and remain a separate exact authorization and evidence prerequisite.
+
+### Additive phone-shape bridge candidate
+
+The native PostgreSQL 16 catalog of the authenticated offline current release
+confirmed canonical column dependencies: email uniqueness and lower-email
+index, user_effective_tier view, internal-domain and re-verification triggers;
+phone country-confirmation trigger. The whole-row and function-body inventory
+also includes updated_at and contact-successor invalidation, so a bulk UPDATE
+backfill is not a metadata-only operation.
+
+Use a **stored generated boolean** as the reversible legacy-writer bridge
+instead of adding a nullable ordinary column and backfilling every row with
+UPDATE: `server/staging/contact-leg3/phone-shape-generated-bridge.sql`.
+This preserves the existing exact phone-shape predicate, cannot be directly
+forged by a legacy writer, and preserves all other row values. It requires a
+table rewrite and an exclusive lock, hence a controlled schema release.
+Nothing is added to active migrations and no runtime caller is changed here.
+
+On a network-isolated memory-backed PG16 restore of the authenticated current
+backup, the rollback-only proof file verified every existing row was
+unchanged except the new marker, rejected attempted direct marker assignment,
+matched the existing full country-evidence predicate on varied synthetic
+phones, and confirmed that PostgreSQL 16 DROP EXPRESSION retained the stored
+values. Rollback removed the candidate column. No actual production row,
+schema, trigger, credential, gate, or key changed.
+
+A later strict writer release would need to detach the generated expression
+and install the complete authenticated writer/metadata guard in the same
+controlled schema transaction. Until then no strict writer can write that
+marker; it is not authorization to relax email constraints, drop phone,
+replace country/verification/successor triggers, or retire plaintext.
