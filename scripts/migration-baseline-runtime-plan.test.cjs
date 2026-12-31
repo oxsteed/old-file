@@ -67,3 +67,16 @@ test('synthetic tail uses genuine exact marker only and lost intent ack is not r
  await assert.rejects(t.runSyntheticTail({layout:split,unitManifest:manifest,adapter:lost}),/lost intent acknowledgement/);assert.equal(calls.length,3);
  await assert.rejects(t.runSyntheticTail({layout:split,unitManifest:manifest,adapter}),{code:'BASELINE_TAIL_UNKNOWN_COMMIT'});assert.equal(calls.length,3);
 });
+
+test('reviewed real outer transactions preserve exact source marker checksum and reject unknown wrappers',()=>{
+ const {atomicBody}=require('./migration-baseline-synthetic-tail.cjs').__testOnly;
+ const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
+ for(const filename of ['20261230174831_calendar_proposal_delivery.sql','20261230174832_consulting_reminder_revision.sql','20261230174833_business_reminder_claim.sql','20261230174834_direct_reminder_revision.sql']){
+  const sql=fs.readFileSync(path.join(__dirname,'../server/migrations',filename),'utf8');
+  const unit={filename,sha256:sha(sql)};
+  assert.equal(atomicBody(sql,unit),sql.slice(7,-8));
+  assert.throws(()=>atomicBody(sql+'-- changed\n',{...unit,sha256:sha(sql+'-- changed\n')}),{code:'TAIL_REVIEWED_WRAPPER_HASH'});
+ }
+ const unknown='BEGIN;\nSELECT 1;\nCOMMIT;\n';
+ assert.throws(()=>atomicBody(unknown,{filename:'20990101000000_unknown.sql',sha256:sha(unknown)}),{code:'TAIL_TRANSACTION_BOUNDARY'});
+});
