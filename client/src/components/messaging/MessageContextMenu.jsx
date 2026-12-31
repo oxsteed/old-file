@@ -15,6 +15,7 @@ import ReadAloudButton from './ReadAloudButton';
  */
 export default function MessageContextMenu({
   anchor,
+  touchOpened = false,
   onClose,
   onCopy,
   onEdit,
@@ -42,7 +43,9 @@ export default function MessageContextMenu({
   const items = buildMessageActionItems({ canEdit, canDelete, canModerate, canReply, canStar, showHistory, isStarred });
 
   useEffect(() => {
-    menuRef.current?.querySelector('button:not([disabled])')?.focus();
+    if (!touchOpened) {
+      menuRef.current?.querySelector('button:not([disabled])')?.focus();
+    }
     // Escape must close only the menu. The workspace thread handler
     // (useMessageKeyboardNav) also closes the thread on Escape, and the
     // portalled menu's key events still reach it, so this listener runs
@@ -57,7 +60,7 @@ export default function MessageContextMenu({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [onClose, touchOpened]);
 
   const run = (fn) => () => {
     fn();
@@ -96,8 +99,11 @@ export default function MessageContextMenu({
   const actionItems = items.filter((item) => item.kind === 'action');
   const menuWidth = 232;
   const estimatedHeight = (actionItems.length + 1) * 41 + 12;
+  const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
-  const top = Math.max(8, Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
+  const top = (touchOpened || coarsePointer)
+    ? Math.max(8, anchor.y - estimatedHeight - 16)
+    : Math.max(8, Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
 
   // Read aloud sits with the everyday actions, right after star when the
   // message can be starred, otherwise after copy.

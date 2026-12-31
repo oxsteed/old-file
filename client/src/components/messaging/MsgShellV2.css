@@ -855,6 +855,37 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
     overflow-y: auto;
     line-height: 1.35;
   }
+
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace.has-thread .msg-thread-hero,
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace.has-thread .provider-messenger-toolbar {
+    display: none;
+  }
+
+  .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet,
+  .messages-embedded-workspace .messages-page.workspace .messages-composer {
+    background: var(--messenger-surface, var(--color-surface));
+  }
+
+  .messages-embedded-workspace .messages-page.workspace .messages-thread-scroll {
+    scroll-padding-block-end: 7rem;
+    padding-block-end: 0.65rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .messages-page--inbox .msg-thread-hero--no-job {
+    position: relative;
+    z-index: 0;
+    flex-shrink: 0;
+  }
+  .messages-page--inbox .messages-thread-scroll {
+    position: relative;
+    z-index: 1;
+  }
+  .messages-page--inbox .msg-thread-hero--no-job:not(.is-collapsed) {
+    max-height: min(26vh, 10.5rem);
+    overflow-y: auto;
+  }
 }
 
 /* Embedded workspaces in narrow shells: Details is a sheet, not a third column. */

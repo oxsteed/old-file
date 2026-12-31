@@ -305,11 +305,17 @@
 }
 
 .msg-money-timeline-step {
-  flex: 1;
+  flex: 1 1 3.5rem;
   min-width: 0;
   text-align: center;
   font-size: 11px;
   color: var(--messages-text-muted, #5b6678);
+}
+
+.msg-money-timeline-name {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 .msg-money-timeline-dot {

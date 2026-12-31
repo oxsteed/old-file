@@ -172,6 +172,20 @@ html.dark .media-reference-shell {
 .media-reference-shell .media-content:not(:has(.media-messages-page)) .media-notification-title { overflow-wrap: anywhere; }
 .media-reference-shell .media-content:not(:has(.media-messages-page)) .media-notification-description { overflow-wrap: anywhere; }
 .media-reference-shell .media-content:not(:has(.media-messages-page)) .media-report-menu summary { min-height: 44px; min-width: 44px; }
+@media (max-height: 520px) {
+  .media-reference-shell:has(.media-messages-page) .media-bottom-nav {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .media-reference-shell:has(.media-messages-page) .media-messages-page .messages-composer,
+  .media-reference-shell:has(.media-messages-page) .media-messages-page .msg-mobile-sheet {
+    margin-bottom: 0;
+  }
+  .media-reference-shell:has(.media-messages-page) .media-content:has(.media-messages-page) .messages-embedded-workspace > .messages-page.workspace {
+    height: max(200px, calc(var(--media-visible-height, 100dvh) - var(--media-header-height, 110px)));
+  }
+}
+
 /* Keep the existing AI launcher and Media navigation where they are. Give
    keyboard/scroll targeting clearance instead of covering the last action. */
 @media(max-width:700px) {
@@ -195,12 +209,51 @@ html.dark .media-reference-shell {
   .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace,
   .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel,
   .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel.messages-workspace--panel-collapsed {
-    grid-template-columns: minmax(200px, 32%) minmax(280px, 1fr);
+    grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
   }
   .media-reference-shell .media-messages-page .messages-embedded-workspace .msg-details-pane {
     display: none;
   }
   .media-reference-shell .media-messages-page .messages-thread-pane {
-    min-width: 280px;
+    min-width: 0;
+    overflow: clip;
+    container-type: inline-size;
+    container-name: media-thread-pane;
+  }
+  @container media-thread-pane (max-width: 420px) {
+    .media-reference-shell .media-messages-page .messages-composer .messages-composer-tools {
+      display: none;
+    }
+    .media-reference-shell .media-messages-page .messages-starters,
+    .media-reference-shell .media-messages-page .messages-quick-replies {
+      flex-wrap: wrap;
+    }
+  }
+  .media-reference-shell .media-messages-page .messages-thread,
+  .media-reference-shell .media-messages-page .messages-composer,
+  .media-reference-shell .media-messages-page .msg-mobile-sheet {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .media-reference-shell .media-messages-page .messages-composer-row {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .media-reference-shell .media-messages-page .messages-composer-row textarea,
+  .media-reference-shell .media-messages-page .msg-mobile-sheet-row textarea {
+    min-width: 0;
+    flex: 1 1 0;
+    width: 0;
+    max-width: 100%;
+  }
+  .media-reference-shell .media-messages-page .msg-thread-hero .msg-money-timeline-name {
+    display: block;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+    hyphens: auto;
   }
 }

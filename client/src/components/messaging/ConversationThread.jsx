@@ -191,24 +191,30 @@ export default function ConversationThread({
     if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
     stopReadAloud();
   }, []);
-  const openMessageMenu = useCallback((id, x, y) => {
-    setCtxMenu({ id, x, y });
+  const openMessageMenu = useCallback((id, x, y, opts = {}) => {
+    setCtxMenu({ id, x, y, touch: Boolean(opts.touch) });
     if (!isBusinessConversation) setTouchReactionArmId(id);
   }, [isBusinessConversation]);
   const cancelLongPress = useCallback(() => {
-    if (longPressRef.current) {
+    if (longPressRef.current?.timer) {
       window.clearTimeout(longPressRef.current.timer);
-      longPressRef.current = null;
     }
+    longPressRef.current = null;
   }, []);
   const startLongPress = useCallback((id, x, y) => {
     cancelLongPress();
     const timer = window.setTimeout(() => {
-      longPressRef.current = null;
+      if (!longPressRef.current || longPressRef.current.id !== id) return;
+      longPressRef.current.ready = true;
       try { navigator.vibrate?.(10); } catch { /* ignore */ }
-      openMessageMenu(id, x, y);
     }, 500);
-    longPressRef.current = { timer, x, y };
+    longPressRef.current = { timer, x, y, id, ready: false };
+  }, [cancelLongPress]);
+  const finishLongPress = useCallback((id, x, y) => {
+    const ref = longPressRef.current;
+    cancelLongPress();
+    if (!ref || ref.id !== id || !ref.ready) return;
+    openMessageMenu(id, x, y, { touch: true });
   }, [cancelLongPress, openMessageMenu]);
   const [scamDismissed, setScamDismissed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
@@ -1658,7 +1664,10 @@ export default function ConversationThread({
                   const touch = event.touches[0];
                   if (touch && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) cancelLongPress();
                 }}
-                onTouchEnd={cancelLongPress}
+                onTouchEnd={(event) => {
+                  const touch = event.changedTouches[0];
+                  finishLongPress(msg.id, touch?.clientX ?? 0, touch?.clientY ?? 0);
+                }}
                 onTouchCancel={cancelLongPress}
               >
                 {!isMe && index === 0 && msg.sender_name && (
@@ -1898,6 +1907,7 @@ export default function ConversationThread({
                     {ctxMenu?.id === msg.id && (
                       <MessageContextMenu
                         anchor={{ x: ctxMenu.x, y: ctxMenu.y }}
+                        touchOpened={Boolean(ctxMenu.touch)}
                         onClose={() => setCtxMenu(null)}
                         onCopy={async () => {
                           try {

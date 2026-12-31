@@ -95,6 +95,26 @@
 | 7 Careers hiring contrast | **Fixed** | `.ox-careers-panel .messages-bubble.mine` text color; `careers-hiring-phone412-thread-contrast.png` |
 | 10 Business workspace keyboard | **Fixed** | `html.msg-keyboard-open` trims hero/toolbar; embedded thread `min-height` + sheet clamp; `business-workspace-keyboard412x500-composer.png` |
 
+## Dec 31 verification round 2 (`uploads/2026-12-30-messaging-fixes-verification-round2.md`)
+
+| # | Item | Status | Evidence |
+|---|------|--------|----------|
+| 1 | Media desktop 1280 composer clipped | **Fixed** | Embedded grid + thread-pane `container` hides composer tools when narrow; `/opt/cursor/artifacts/r2-03-media-desktop1280-second-row.png` |
+| 2 | Media phone 412×500 before composer focus | **Fixed** | `media-keyboard-open` on viewport shrink; `@media (max-height: 520px)` hides nav; `/opt/cursor/artifacts/r2-03-media-keyboard412x500-nofocus.png` |
+| 3 | Business workspace 412×500 keyboard | **Fixed** | `msg-keyboard-open` + embedded hero/toolbar hide; thread `min-height`; `/opt/cursor/artifacts/r2e-10-business-workspace-keyboard412x500.png` |
+| 4 | Business dock chip overlap | **Fixed** | Hide `helper-chat-quick` when `dockKeyboardOpen` (inset or short viewport); `/opt/cursor/artifacts/r2f-06-business-dock-keyboard412x500.png` |
+| 5 | Arabic long-press accidental Reply | **Fixed** | Menu opens on `touchend` after hold; touch menus positioned above finger, no autofocus |
+| 6 | Careers hiring timestamp behind composer | **Fixed** | `CareerSystem.css` scroll-padding on `.messages-aux-thread-scroll` |
+| 7 | Inbox no-job hero covers message | **Fixed** | Inbox hero z-index + max-height scroll; `/opt/cursor/artifacts/r2-01-inbox-phone412-light.png` |
+| 8 | Business Hub phone composer overlap | **Fixed** | Embedded thread `scroll-padding-block-end: 7rem`; `/opt/cursor/artifacts/r2e-05-business-hub-phone412-top.png` |
+
+### Commands (round 2)
+
+- `node --test client/scripts/mediaEmbeddedMessages.browser-check.cjs`
+- `node --test client/scripts/messagingVisualRealPages.browser-check.cjs` (production `dist` + real routes)
+- `node --test client/scripts/messagingVisualVerify.browser-check.cjs`
+- `node --test client/src/components/messaging/messagesShellV2.test.mjs`
+
 ## Next steps if live screenshot review finds more
 
 1. Capture before/after on device with keyboard + Arabic RTL thread.

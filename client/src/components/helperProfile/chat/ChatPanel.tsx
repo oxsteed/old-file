@@ -1278,6 +1278,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const isDockMode = variant === 'dock';
   const dockChrome = resolveDockChatChrome({ dockMode: isDockMode });
   const [composerFocused, setComposerFocused] = useState(false);
+  const [dockKeyboardOpen, setDockKeyboardOpen] = useState(false);
 
   useEffect(() => {
     if (!isDockMode) return undefined;
@@ -1287,6 +1288,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
         : 0;
       document.documentElement.style.setProperty('--dock-keyboard-inset', `${inset}px`);
+      const shortViewport = (viewport?.height ?? window.innerHeight) <= 520;
+      setDockKeyboardOpen(inset > 48 || shortViewport);
     };
     sync();
     viewport?.addEventListener('resize', sync);
@@ -1941,7 +1944,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               if (nearBottom) clearUnreadMessages();
               if (container.scrollTop <= 24) handleTimelineScroll(container);
             }}
-            className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0${!stickToBottom && !(isDockMode && composerFocused) ? ' helper-chat-timeline--jump-visible' : ''}${isDockMode && shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination }) && !composerFocused ? ' helper-chat-timeline--quick-chips' : ''}`}
+            className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0${!stickToBottom && !(isDockMode && composerFocused) ? ' helper-chat-timeline--jump-visible' : ''}${isDockMode && shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination }) && !composerFocused && !dockKeyboardOpen ? ' helper-chat-timeline--quick-chips' : ''}`}
           >
             {guestHistoryEnabled && guestHistoryLoading && (
               <p className="px-4 pt-2 text-center text-xs text-fg-gray-muted" role="status">{t('messages.loadingMessages')}</p>
@@ -2467,7 +2470,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* ── Composer ────────────────────────────────────────── */}
       {shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination })
-        && !(isDockMode && composerFocused) ? (
+        && !(isDockMode && (composerFocused || dockKeyboardOpen)) ? (
         <div className="helper-chat-quick" role="group" aria-label={t('helperProfile.messenger.v2MoreActions')}>
           {HELPER_CHAT_QUICK_ACTIONS.filter(
             (action) => !(action === 'check_availability' && availabilityPickerAllowed),

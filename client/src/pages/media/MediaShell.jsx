@@ -56,8 +56,8 @@ function MediaShellContent({ children }) {
     const sync = () => {
       shell.style.setProperty('--media-visible-height', `${viewport.height}px`);
       shell.style.setProperty('--media-visible-top', `${viewport.offsetTop}px`);
-      const editing = document.activeElement?.matches('input:not([type=button]),textarea,[contenteditable=true]');
-      shell.classList.toggle('media-keyboard-open', Boolean(editing && window.innerHeight - viewport.height > 120 && viewport.scale === 1));
+      const keyboardLikely = window.innerHeight - viewport.height > 80 && viewport.scale === 1;
+      shell.classList.toggle('media-keyboard-open', keyboardLikely);
     };
     const nav = shell.querySelector('.media-bottom-nav');
     const header = shell.querySelector('.media-app-header');
