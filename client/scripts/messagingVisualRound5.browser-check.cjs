@@ -208,6 +208,65 @@ test('PR #1660 round 5: layout screenshots and overlap checks', { timeout: 42000
       await context.close();
     }
 
+    // Business dock chips hidden when composer focused at 412×500
+    {
+      const dockConv = '30000000-0000-4000-8000-000000000077';
+      fixture.state.readResponses['/api/businesses/1/public'] = {
+        business: {
+          id: 1,
+          business_name: 'Dock Service Co',
+          business_kind: 'service',
+          owner_allow_guest_contact: true,
+        },
+        services: [],
+        reviews: [],
+        gallery: [],
+        faqs: [],
+        policies: [],
+        hours: [],
+      };
+      fixture.state.readResponses['/api/messages/guest-inquiries'] = [];
+      fixture.state.readResponses['/api/messages/conversations'] = { conversations: [], hasMore: false };
+      fixture.state.readResponses[`/api/messages/conversations/${dockConv}`] = {
+        messages: [
+          { id: 'w1', content: 'Hi! Ask me anything about the job.', sender_id: 'biz-1', created_at: '2026-12-21T10:00:00Z' },
+        ],
+      };
+      const context = await browser.newContext({ viewport: { width: 412, height: 500 }, hasTouch: true, isMobile: true });
+      await context.addInitScript(() => {
+        localStorage.setItem('oxsteed_cookie_consent', JSON.stringify({
+          essential: true, analytics: false, marketing: false, functional: false, version: '2026-10-13',
+        }));
+      });
+      await context.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== fixture.origin) return route.abort();
+        if (url.pathname === '/api/messages/conversations' && route.request().method() === 'POST') {
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: dockConv }) });
+        }
+        return route.continue();
+      });
+      const page = await context.newPage();
+      await page.goto(`${fixture.origin}/businesses/public/1`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /send a message to this business/i }).first().click();
+      await page.locator('.messenger-dock-root[data-open="true"]').waitFor();
+      await page.locator('.messenger-dock textarea:visible').first().focus();
+      await page.evaluate(() => {
+        const viewport = window.visualViewport;
+        if (viewport) {
+          Object.defineProperty(viewport, 'height', { configurable: true, value: Math.max(240, viewport.height - 220) });
+          viewport.dispatchEvent(new Event('resize'));
+        }
+      });
+      const chip = await page.evaluate(() => {
+        const quick = document.querySelector('.helper-chat-quick');
+        return { hidden: !quick || getComputedStyle(quick).display === 'none' };
+      });
+      assert.equal(chip.hidden, true, JSON.stringify(chip));
+      await page.screenshot({ path: path.join(artifacts, 'r5-04-business-dock-412x500.png') });
+      await context.close();
+    }
+
     // Arabic inbox
     {
       const conversation = seedInboxJump(fixture);

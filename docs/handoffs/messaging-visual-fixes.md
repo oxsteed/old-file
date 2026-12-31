@@ -115,6 +115,35 @@
 - `node --test client/scripts/messagingVisualVerify.browser-check.cjs`
 - `node --test client/src/components/messaging/messagesShellV2.test.mjs`
 
+## Dec 31 verification round 3 / 4 (Emile on-screen, seed `4f74fd1ea` screenshots in `uploads/r4-*`)
+
+| # | Item | Status | Evidence / notes |
+|---|------|--------|------------------|
+| 1 | Media desktop 1280: narrow thread, timeline mid-word breaks, list truncation | **Fixed (fixture)** | `MediaExperience.css` grid `minmax(240px,32%)` + `minmax(280px,1fr)`; timeline `nowrap` + horizontal scroll; list `text-overflow: ellipsis`. Compare Emile `uploads/r4-01-media-desktop1280.png` → agent `/opt/cursor/artifacts/r5-01-media-desktop1280.png` |
+| 2 | Business dock 412×500: Check availability overlaps | **Fixed (fixture)** | CSS `:focus-within` + `@max-height: 580px`; `ChatPanel` short-viewport keyboard flag; dock test requires chips hidden when focused. `r5-04-business-dock-412x500.png` |
+| 3 | Business Hub phone: composer covers last message | **Fixed (fixture)** | Embedded `scroll-padding-block-end` 10rem + opaque sheet shadow; Maple Street seed overlap assert. `r5-08-business-hub-412-top.png` |
+| 4 | Arabic inbox: last message behind composer | **Fixed (fixture)** | Same scroll-padding + sheet chrome; `r5-inbox-ar-412.png` |
+| 5 | Inbox scrolled: New messages pill over bubble | **Fixed (fixture)** | Jump pill higher bottom + `:has(.messages-jump-latest)` scroll-padding; `r5-07-inbox-jump-pill.png` |
+| 6 | Round 3 rechecks (media no-focus, workspace see-through, careers timestamp, no-job hero, etc.) | **Fixed / inherited** | Prior round 2 + this pass: `MsgMobile.css` isolation; `CareerSystem.css` mobile aux padding; inbox hero z-index unchanged; media `media-keyboard-open` requires focus + inset (`MediaShell.jsx` on head) |
+| 7 | Dispute avatars broken; guest header duplicate ask | **Fixed** | `DisputePartyAvatar` initials fallback (no `/default-avatar.png`); guest info omits quoted text when `guestAsk.topic` set |
+| 8 | Touch context menu EN/AR | **No new code this pass** | Deferred 300ms open + cancel timer on `ConversationThread.jsx` from commits `613334f61`…`1e5fbf91f`; needs device QA — not re-run on live device in cloud agent |
+| 9 | Regression recheck (reactions, placeholder, header, landscape 844×390, etc.) | **Pass (automated)** | `messagesShellV2.test.mjs`, `messagingVisualVerify.browser-check.cjs`, `mediaEmbeddedMessages.browser-check.cjs`, `messagingVisualRealPages.browser-check.cjs`, `messagingVisualRound5.browser-check.cjs` |
+| 10 | CI green | **Pending** | See PR #1660 checks on head (see footer) |
+
+### Head / commands (round 4 agent pass)
+
+- **Final commit:** update to latest `cursor/messaging-visual-fixes-3d1d` head after push (includes `d0554a972` visual fixes + `messagingVisualRound5.browser-check.cjs`)
+- `npm run build` (client)
+- `node --test client/scripts/messagingVisualRound5.browser-check.cjs`
+- `node --test client/scripts/mediaEmbeddedMessages.browser-check.cjs`
+- `node --test client/scripts/messagingVisualRealPages.browser-check.cjs`
+- `node --test client/scripts/messagingVisualVerify.browser-check.cjs`
+- `node --test client/src/components/messaging/messagesShellV2.test.mjs`
+
+### Bugbot (PR #1660)
+
+- Latest automated review referenced commit `304c2207ab` (pre-merge). Server findings on `deliverDue` / `createScheduled` are addressed on current head (`resolveScheduledConversationId` + archived/blocked for all conv types). Keyboard/double-inset and `msg-keyboard-open` on short viewport were fixed in `886b1694e` / `MessagingWorkspace.jsx` (inset-only class). **Re-run Bugbot** on `0a0a02f98` when check completes.
+
 ## Next steps if live screenshot review finds more
 
 1. Capture before/after on device with keyboard + Arabic RTL thread.
