@@ -283,7 +283,9 @@ describe('item 9: POST /admin/users/:userId/impersonate route wiring', () => {
       app.use((err, _req, res, _next) => res.status(err.statusCode || 500).json({ code: err.code }));
     });
 
-    const adminBearer = () => bearer({ id: 'admin-1' });
+    const ADMIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+    const adminBearer = () => bearer({ id: ADMIN_ID });
     let freshAuthRows;
 
     beforeEach(() => {
@@ -294,7 +296,7 @@ describe('item 9: POST /admin/users/:userId/impersonate route wiring', () => {
         const sql = String(text);
         // requireSuperAdmin's admin lookup (TOTP-enrolled super-admin).
         if (sql.includes('COALESCE(totp_enabled')) {
-          return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+          return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...canonicalFixtureContact(ADMIN_ID, 'admin@example.invalid') }] };
         }
         // Fresh-auth step-up event lookup.
         if (sql.includes('logistics_fresh_auth_events')) return { rows: freshAuthRows };
