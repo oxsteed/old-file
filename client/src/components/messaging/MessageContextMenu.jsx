@@ -62,18 +62,36 @@ export default function MessageContextMenu({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, touchOpened]);
 
+  const openingMenuClickBlocked = useRef(false);
   const [touchActionsReady, setTouchActionsReady] = useState(!touchOpened);
   useEffect(() => {
     if (!touchOpened) {
+      openingMenuClickBlocked.current = false;
       setTouchActionsReady(true);
       return undefined;
     }
+    openingMenuClickBlocked.current = true;
     setTouchActionsReady(false);
-    const timer = window.setTimeout(() => setTouchActionsReady(true), 120);
-    return () => window.clearTimeout(timer);
+    const onClick = (event) => {
+      if (!openingMenuClickBlocked.current || !menuRef.current?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openingMenuClickBlocked.current = false;
+      setTouchActionsReady(true);
+    };
+    document.addEventListener('click', onClick, true);
+    const fallback = window.setTimeout(() => {
+      openingMenuClickBlocked.current = false;
+      setTouchActionsReady(true);
+    }, 450);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.clearTimeout(fallback);
+    };
   }, [touchOpened, anchor.x, anchor.y]);
 
   const run = (fn) => () => {
+    if (touchOpened && openingMenuClickBlocked.current) return;
     fn();
     onClose();
   };
@@ -142,8 +160,6 @@ export default function MessageContextMenu({
     return copyIdx >= 0 ? copyIdx + 1 : 0;
   })();
 
-  const swallowOpeningTap = touchOpened && !touchActionsReady;
-
   const rows = [];
   items.forEach((item, index) => {
     if (item.kind === 'sep') {
@@ -159,12 +175,6 @@ export default function MessageContextMenu({
         role="menuitem"
         className={`messages-context-menu-item${action.danger ? ' messages-context-menu-item--danger' : ''}`}
         onClick={action.onClick}
-        onPointerDown={(event) => {
-          if (swallowOpeningTap) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }}
         data-track-private
       >
         {action.icon}
@@ -193,7 +203,7 @@ export default function MessageContextMenu({
       <div
         className="messages-context-menu-backdrop"
         onPointerDown={() => {
-          if (swallowOpeningTap) return;
+          if (touchOpened && openingMenuClickBlocked.current) return;
           onClose();
         }}
         onContextMenu={(event) => {
