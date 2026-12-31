@@ -10,7 +10,7 @@ reviewed private owner runner. It has no CLI, HTTP route, or deployment hook.
 The intended target is exactly one existing non-preview
 `OXSTEED_DEK_KEYRING` environment variable for the exact pinned dockercompose
 application UUID. It must already be runtime-only, literal, single-line,
-masked (`is_shown_once`), and non-shared. Missing, blank, malformed,
+the existing boolean `is_shown_once` (true or false), and non-shared. Missing, blank, malformed,
 duplicate, or differently flagged rows refuse. This is not a row-creating
 procedure. The primitive reads/locks the complete raw encrypted environment
 row set and application row, including the existing preview (or its absence);
@@ -23,7 +23,7 @@ candidate bytes to their own SHA256. It changes only the existing model
 `value`. No creation or preview write is attempted. After the normal save
 hooks, reread verifies exact candidate bytes, changed raw ciphertext digest,
 the same row and row count, byte-identical preview and all unrelated raw rows,
-and every target attribute except value/timestamp. The application must be
+and every target attribute (including the exact existing show-once flag) except value/timestamp. The application must be
 identical except normal timestamp/generated compose cache invalidation.
 Unexpected hook changes roll back. No plaintext value or error cause leaves
 the primitive. The lock timeout is five seconds, one transaction attempt, no
@@ -111,10 +111,34 @@ Observed PASS: six real native Laravel/Eloquent same-row phase mutations
 (two complete original -> compatibility -> active -> compatibility sequences,
 one with preview present and one with preview absent); 27 refused cases
 without changes; actual encrypted raw casts and model flags, byte-equal raw
-unrelated/preview rows, actual generated compose cache invalidation, and
+unrelated/preview rows, actual generated compose cache behavior, and
 injected PostgreSQL AFTER UPDATE trigger's unexpected unrelated write rolled
 back atomically. This tests native model behavior with synthetic isolated
 schema and an unauthenticated maintenance process, not actual authenticated
 Coolify audit configuration or real application restart. No owner authority,
 external fleet closure, runtime restart, production key continuity, or
 rotation activation is established by this fixture.
+
+
+## Show-once compatibility and generated cache (native evidence)
+
+The existing runtime-only literal row may have `is_shown_once` true or
+false. Preserve that exact boolean, never change it or misrepresent an
+unmasked row as masked. Receipts explicitly report
+`existing_runtime_only_literal:true` and
+`production_is_shown_once:<actual boolean>`; the initial signed target,
+full raw snapshot, same-row postflight and independent readback preserve it.
+Wrapped keyring bytes still never leave the authorized private process.
+
+Exact revised native Coolify/PG15 rehearsal observed 12 same-row phase
+mutations across both flag states and preview presence/absence, 51 refused
+cases with no unintended changes, actual encrypted cast preservation and
+injected unexpected trigger-effect rollback. **Generated Compose cache
+invalidation differs by show-once flag**: six of six true-flag mutations
+invalidated the cache, zero of six false-flag mutations did. Never assume the
+false-flag update regenerated effective runtime Compose. Before any new
+production app/worker can start, separately prove cache regeneration or
+perform a separately authorized exact derived-cache invalidation CAS, then
+independently authenticate the effective runtime configuration and current
+keyring. Keep the writer/maintenance fence closed; no stale-keyring startup.
+Do not change this flag to force cache invalidation.

@@ -7,14 +7,14 @@ const {createSelectiveDekOwnerHandoff,executeOwnerAdapter}=require('./selectiveD
 const {createSelectiveRotationJournal}=require('./selectiveDekRotationJournal.cjs');
 const {verifyTransitionMetadata,verifyMutationReceipt}=require('./selectiveDekCoolifyOwnerBridge.cjs');
 const HEX=/^[a-f0-9]{64}$/,FIELD=Buffer.from('OXSTEED_DEK_KEYRING='),MAX=1024*1024;
-const SHA_SOURCE='1806075e3172373c193071ee4b2473768d16392ba9baac6d475fd9aff15b619b';
+const SHA_SOURCE='aaf1bf9412184177a328a7d650ee883b26957b41440703fb57cae29caf5dbfcb';
 const MODELS=Object.freeze({
  '/var/www/html/app/Models/EnvironmentVariable.php':'cd195d2102d6279a01e35caff335d2b06c122e1dd69bf69fb9610344a3b57102',
  '/var/www/html/app/Models/Application.php':'d073d29146f37fd6eb7a995685fd0dcc9b1673d35801a473676c184c14bc3c8b',
  '/var/www/html/app/Traits/Auditable.php':'86c4a855e7add9a909a1269d2d7f393e1212c69e00a3fc74b9908496fbc7ec97',
 });
 const PRE=['snapshot_sha256','production_row_id','production_raw_value_sha256','production_wrapped_value_sha256',
- 'environment_rows','preview_present','existing_runtime_only_masked'];
+ 'environment_rows','preview_present','existing_runtime_only_literal','production_is_shown_once'];
 const BIND=['intentSha256','backupManifestSha256','packageSha256','originalSha256','compatibilitySha256','activeSha256','sourceSha256','fenceSha256'];
 const PLAN=['phase','expectedSnapshotSha256','expectedProductionRowId','expectedRawValueSha256','expectedWrappedValueSha256',
  'expectedCandidateSha256','packageSha256','ownerAuthorityVerified','externalWriterFenceVerified','mutationAuthorized'];

@@ -10,7 +10,7 @@ const PHASES = Object.freeze({
   'rollback-compatibility': ['active', 'compatibility'],
 });
 const PRE = ['snapshot_sha256','production_row_id','production_raw_value_sha256',
-  'production_wrapped_value_sha256','environment_rows','preview_present','existing_runtime_only_masked'];
+  'production_wrapped_value_sha256','environment_rows','preview_present','existing_runtime_only_literal','production_is_shown_once'];
 const POST = [...PRE,'production_keyring_verified','preview_rows_unchanged',
   'unrelated_environment_rows_unchanged','runtime_restart_verified',
   'external_writer_fence_verified','owner_authority_verified'];
@@ -29,7 +29,7 @@ function preflight(r,post=false){
  for(const k of ['snapshot_sha256','production_raw_value_sha256','production_wrapped_value_sha256'])digest(r[k]);
  check(Number.isSafeInteger(r.production_row_id)&&r.production_row_id>0
   &&Number.isSafeInteger(r.environment_rows)&&r.environment_rows>=1
-  &&typeof r.preview_present==='boolean'&&r.existing_runtime_only_masked===true);
+  &&typeof r.preview_present==='boolean'&&r.existing_runtime_only_literal===true&&typeof r.production_is_shown_once==='boolean');
  if(post)check(r.production_keyring_verified===true&&r.preview_rows_unchanged===true&&r.unrelated_environment_rows_unchanged===true
   &&r.runtime_restart_verified===false&&r.external_writer_fence_verified===false&&r.owner_authority_verified===false);
  return r;
@@ -68,7 +68,7 @@ function verifyMutationReceipt({before,after,plan}={}){
   &&plan.expectedWrappedValueSha256!==plan.expectedCandidateSha256
   &&post.production_wrapped_value_sha256===plan.expectedCandidateSha256
   &&post.snapshot_sha256!==pre.snapshot_sha256&&post.production_raw_value_sha256!==pre.production_raw_value_sha256
-  &&post.production_row_id===pre.production_row_id&&post.environment_rows===pre.environment_rows&&post.preview_present===pre.preview_present);
+  &&post.production_row_id===pre.production_row_id&&post.environment_rows===pre.environment_rows&&post.preview_present===pre.preview_present&&post.production_is_shown_once===pre.production_is_shown_once);
  return Object.freeze({phase:plan.phase,snapshotSha256:post.snapshot_sha256,
   rowId:post.production_row_id,configurationReceiptConsistent:true,
   ownerAuthorityVerified:false,externalWriterFenceVerified:false,runtimeRestartVerified:false});

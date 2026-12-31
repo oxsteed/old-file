@@ -150,11 +150,11 @@ namespace {
     $other=row(1,'UNRELATED','synthetic-unrelated');
     $prod=row(2,KEY_NAME,$original);
     $preview=row(3,KEY_NAME,'synthetic-preview',true);
-    foreach ([false,true] as $withPreview) {
-        State::reset([1=>$other,2=>$prod]+($withPreview?[3=>$preview]:[]));
+    foreach ([[false,false],[false,true],[true,false],[true,true]] as [$withPreview,$shownOnce]) {
+        State::reset([1=>$other,2=>array_replace($prod,['is_shown_once'=>$shownOnce])]+($withPreview?[3=>$preview]:[]));
         $pre=Mutation::inspect('test-app-uuid');
-        check($pre['existing_runtime_only_masked']&&$pre['production_row_id']===2);
-        check($pre['preview_present']===$withPreview);
+        check($pre['existing_runtime_only_literal']&&$pre['production_row_id']===2);
+        check($pre['preview_present']===$withPreview && $pre['production_is_shown_once']===$shownOnce);
         check($pre['production_wrapped_value_sha256']===hash('sha256',$original));
         check($pre['production_raw_value_sha256']!==$pre['production_wrapped_value_sha256']);
         check(in_array('LOCK TABLE environment_variables IN SHARE ROW EXCLUSIVE MODE',State::$statements,true));
@@ -165,7 +165,7 @@ namespace {
                 && $result['unrelated_environment_rows_unchanged'] && !$result['runtime_restart_verified']
                 && !$result['external_writer_fence_verified'] && !$result['owner_authority_verified']);
             check($result['production_wrapped_value_sha256']===hash('sha256',$candidate));
-            check($result['production_raw_value_sha256']!==$pre['production_raw_value_sha256']);
+            check($result['production_raw_value_sha256']!==$pre['production_raw_value_sha256'] && $result['production_is_shown_once']===$shownOnce && State::$rows[2]['is_shown_once']===$shownOnce);
             check(State::$rows[1]===$other && (State::$rows[3]??null)===($withPreview?$preview:null));
             check(count(State::$rows)===($withPreview?3:2) && State::$createdValues===[]);
             check(!str_contains(json_encode($result),'synthetic-'));
@@ -179,7 +179,7 @@ namespace {
       [1=>$other,2=>row(2,KEY_NAME,null)], [1=>$other,2=>$prod,3=>row(3,KEY_NAME,$original)],
       [1=>$other,2=>$prod,3=>$preview,4=>row(4,KEY_NAME,'duplicate',true)],
       [1=>$other,2=>array_replace($prod,['is_buildtime'=>true])],
-      [1=>$other,2=>array_replace($prod,['is_shown_once'=>false])]] as $rows) {
+      [1=>$other,2=>array_replace($prod,['is_shown_once'=>null])]] as $rows) {
         State::reset($rows); refused(fn()=>Mutation::inspect('test-app-uuid'));
     }
     State::reset([1=>$other,2=>$prod,3=>$preview]); $pre=Mutation::inspect('test-app-uuid');

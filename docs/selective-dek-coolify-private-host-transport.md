@@ -1,7 +1,7 @@
 # Staged local Coolify key phase transport
 
 Source only; no actual installed owner/fence trust policy or live entry.
-`createPrivateCoolifyHostTransport()` unconditionally refuses. The isolated
+Repository `createPrivateCoolifyHostTransport()` refuses before reading inputs because exact private install pins are null. The isolated
 fixture factory is test-only, accepts **fixture-mode** attestations and an
 injected fake subprocess runner. It does not authorize real Docker access.
 There is no CLI, automatic release hook, or application import.
@@ -108,3 +108,64 @@ PHP mutation and program were independently exercised in isolated native
 Coolify/PG15, including distinct backend and real commit-ACK fault fixture,
 in the preceding source work; this new host transport's Docker exec wrapper
 has not been exercised against native models or actual Coolify target.
+
+
+## Actual private installation seam (not installed)
+
+The separately reviewed private installation may copy the exact source
+bundle into a private owner-controlled mode0700 directory and replace
+**only** these two literal pins in the private copy, never in the protected
+repository/runtime source:
+
+- `const INSTALLED_POLICY_PATH = null;` → exact absolute private policy file.
+- `const INSTALLED_POLICY_SHA256 = null;` → SHA256 of that actual policy file.
+
+Do not perform this installation before the authenticated exact owner
+reply and independent positive physical writer fence are proven. The
+policy is mode0400/0600, ordinary file, single link, same owner, canonical
+compact JSON with optional final LF, and its parent must be mode0700 and
+canonical non-symlink. It contains **public** local attestation/fence keys,
+not private signing material or owner recovery identity. Exact keys:
+
+- `version:1`, `mode:"actual"`
+- `ownerExpectation`: exact approved local-attestation payload excluding only
+  issuedAt/expiresAt; includes exact owner message ID/digest and question
+  digest, scope purpose, operationNonce, journal binding digests, target
+  metadata (including actual initial show-once bit), original/compat/active
+  wrapped assignment digests, selected purposes/version and fence ID.
+- `localApprovalAttestationPublicKeyDer`, `fenceAttestationPublicKeyDer`:
+  independently pinned distinct Ed25519 public SPKI DER base64.
+- `journalRoot`, `attemptRoot`: distinct canonical private existing mode0700
+  directories; actual append-only journal and one-use transport claims.
+- `observerPath`, `observerSourceSha256`: exact reviewed standalone private
+  fence observer sibling file, mode0400/0600, immutable source digest.
+  Observer reads the fresh challenged metadata JSON from stdin, genuinely
+  measures physical route/old fleet/lease/writer state and returns only
+  challenge-bound signed evidence. Its private key stays in its separate
+  owner-protected custody. Do not sign arbitrary supplied success JSON.
+- `nodeExecutablePath`, `nodeExecutableSha256`,
+  `dockerExecutableSha256`: exact local canonical Node binary and fixed
+  Docker binary identity. Executables must be regular, executable, not
+  group/world writable. They are independently rehashed before invocation.
+
+The actual private factory's whole API is
+`createPrivateCoolifyHostTransport({ownerApprovalAttestation})`. No
+caller-supplied target, key, policy path, observer callback, command,
+subprocess runner or mode switch. It verifies the signed local attestation
+against the exact installed policy and separately pinned public keys, rechecks
+policy/observer identity before each fresh challenge, runs only the fixed
+native transport and pinned observer. Observer source travels through an
+opened private descriptor; the child independently verifies its SHA256 before
+compiling, with request metadata only on stdin. No raw wrapped assignment is
+ever sent to the observer. Future private coordinator uses the reviewed actual
+age one-use handoff and journal before calling inspect/replace/readback; no
+test-only entry on actual data. Actual authority remains absent from the
+repository. Distinct fixture-policy tests exercise a real standalone synthetic
+observer subprocess and fake Docker runner, wrong/modified policy/observer,
+revoked source, and default hard refusal. No actual policy installed and no
+production call rehearsed.
+
+The false show-once flag does **not** invalidate generated Compose in the
+native model. Before startup, obtain a separate authoritative derived-cache/
+effective-runtime proof; preserving the flag means no assumption of cache
+refresh, and no production worker restart across the two keyring row phases.

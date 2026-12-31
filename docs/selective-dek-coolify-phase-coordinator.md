@@ -1,7 +1,7 @@
 # Staged private selective-DEK configuration phase coordinator
 
 This source combines the authenticated age recovery handoff, exact existing
-Coolify masked runtime row CAS and append-only rotation journal. It is
+Coolify runtime-only literal row CAS and append-only rotation journal. It is
 **not a production operator**. `runSelectiveDekCoolifyRotation()` always
 throws; the injected coordinator fixture is only exported in NODE_ENV=test
 and requires explicit syntheticOnly. There is no live Docker/CLI entrypoint,

@@ -76,12 +76,12 @@ final class SelectiveDekCoolifyMutation
                 $prod = $row;
             }
         }
-        // Existing runtime-only masked row required. Never call a create
+        // Existing runtime-only literal row required. Preserve either actual show-once boolean. Never call a create
         // hook, change its flags, or copy anything to a preview row.
         self::requireCondition($prod !== null &&
             $prod->is_runtime === true && $prod->is_buildtime === false &&
             $prod->is_literal === true && $prod->is_multiline === false &&
-            $prod->is_shown_once === true && $prod->is_shared === false);
+            is_bool($prod->is_shown_once) && $prod->is_shared === false);
         return [$prod, $preview, $other];
     }
 
@@ -155,7 +155,8 @@ final class SelectiveDekCoolifyMutation
                 'production_wrapped_value_sha256' => hash('sha256', $value),
                 'environment_rows' => count($rows),
                 'preview_present' => $preview !== null,
-                'existing_runtime_only_masked' => true,
+                'existing_runtime_only_literal' => true,
+                'production_is_shown_once' => $prod->is_shown_once,
             ];
         });
     }
@@ -201,13 +202,14 @@ final class SelectiveDekCoolifyMutation
             $afterRows = self::rows($app);
             [$stored, $storedPreview, $afterOther] = self::split($afterRows);
             self::requireCondition($stored->getKey() === $expectedProductionRowId
+                && $stored->is_shown_once === $prod->is_shown_once
                 && hash_equals($candidateRing, self::ringBytes($stored))
                 && !hash_equals($expectedRawValueSha256, self::rawValueDigest($stored))
                 && count($afterRows) === count($rows)
                 && $afterOther === $other
                 && ($storedPreview === null ? null : self::raw($storedPreview)) === $previewBefore);
             $storedRaw = self::raw($stored);
-            // All attributes and masked runtime flags preserved except
+            // All attributes and existing runtime flags preserved except
             // encrypted value and normal update timestamp.
             unset($prodBefore['value'], $prodBefore['updated_at'], $storedRaw['value'], $storedRaw['updated_at']);
             self::requireCondition($prodBefore === $storedRaw);
@@ -226,7 +228,8 @@ final class SelectiveDekCoolifyMutation
                 'production_wrapped_value_sha256' => hash('sha256', self::ringBytes($stored)),
                 'environment_rows' => count($afterRows),
                 'preview_present' => $storedPreview !== null,
-                'existing_runtime_only_masked' => true,
+                'existing_runtime_only_literal' => true,
+                'production_is_shown_once' => $stored->is_shown_once,
                 'production_keyring_verified' => true,
                 'preview_rows_unchanged' => true,
                 'unrelated_environment_rows_unchanged' => true,

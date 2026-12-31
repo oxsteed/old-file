@@ -1,4 +1,5 @@
 'use strict';
+const {spawnSync}=require('node:child_process');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {createPrivateCoolifyHostTransport,testOnly}=require('./selectiveDekCoolifyPrivateHostTransport.cjs');
 const {createSelectiveRotationJournal}=require('./selectiveDekRotationJournal.cjs');
@@ -20,7 +21,7 @@ function setup(t,{fault=null}={}){
  const binding=Object.fromEntries(['intentSha256','backupManifestSha256','packageSha256','originalSha256','compatibilitySha256','activeSha256','sourceSha256','fenceSha256'].map(k=>[k,sha(k)]));
  const target={containerId:'a'.repeat(64),imageId:'sha256:'+'b'.repeat(64),applicationUuid:'fixture-app-15',profileSha256:sha('profile'),
   dbIdentitySha256:sha('isolated native fixture identity'),productionRowId:42,initialSnapshotSha256:sha('snapshot0'),
-  initialRawValueSha256:sha('raw0'),mutationSourceSha256:'1806075e3172373c193071ee4b2473768d16392ba9baac6d475fd9aff15b619b'};
+  initialRawValueSha256:sha('raw0'),initialProductionIsShownOnce:false,mutationSourceSha256:'aaf1bf9412184177a328a7d650ee883b26957b41440703fb57cae29caf5dbfcb'};
  const payload={version:1,mode:'fixture',purpose:'local-attestation-of-authenticated-owner-keyring-config-approval',operationNonce,binding,target,ringDigests,
   selectedPurposes:['messaging','jsonb'],keyIdVersion:'fixture2',fenceId:'fixture-maintenance-fence',
   authenticatedOwnerReplyId:'Sentinel_fixture_owner_reply',authenticatedOwnerReplySha256:sha('fixture approved exact operation'),
@@ -39,7 +40,7 @@ function setup(t,{fault=null}={}){
   lastProof=sign(facts,fenceKey);return lastProof;
  }
  function receipt(){return {snapshot_sha256:sha('snapshot'+version),production_row_id:42,production_raw_value_sha256:sha('raw'+version),
-  production_wrapped_value_sha256:ringDigests[current],environment_rows:9,preview_present:true,existing_runtime_only_masked:true};}
+  production_wrapped_value_sha256:ringDigests[current],environment_rows:9,preview_present:true,existing_runtime_only_literal:true,production_is_shown_once:false};}
  function spawn(bin,args,options){
   assert.equal(bin,'/usr/local/bin/docker');assert.deepEqual(args.slice(0,2),['--context','colima']);assert.equal(options.timeout,25000);
   assert.deepEqual(Object.keys(options.env).sort(),['HOME','LANG','LC_ALL','PATH']);calls.push(args[2]);
@@ -61,7 +62,7 @@ function setup(t,{fault=null}={}){
   const read=version>0;
   return {status:0,stderr:Buffer.alloc(0),stdout:Buffer.from(JSON.stringify({operation:'inspect',
    backendPid:read&&fault==='same-pid'?writePid:++pid,dbIdentitySha256:read&&fault==='different-db'?sha('other database'):target.dbIdentitySha256,
-   receipt:read&&fault==='changed-readback'?{...receipt(),environment_rows:10}:receipt()}))};
+   receipt:read&&fault==='changed-readback'?{...receipt(),environment_rows:10}:((read&&fault==='changed-show-once')||(!read&&fault==='wrong-initial-show-once'))?{...receipt(),production_is_shown_once:true}:receipt()}))};
  }
  const input={syntheticOnly:true,ownerApprovalAttestation,localApprovalAttestationPublicKey:localApproval.publicKey,
   fencePublicKey:fenceKey.publicKey,observeFence,journalRoot,attemptRoot,spawn};
@@ -78,7 +79,7 @@ function setup(t,{fault=null}={}){
   const proof=sha(JSON.stringify({binding:phaseBinding,plan,db:before.dbIdentitySha256,backendPid:before.backendPid}));
   return {phaseBinding,plan,proof,raw:ring[to]};
  }
- return {input,payload,localApproval,fenceKey,journal,open,planFor,calls,mutations:()=>mutations,fenceCalls:()=>fenceCalls,
+ return {root,input,payload,localApproval,fenceKey,journal,open,planFor,calls,mutations:()=>mutations,fenceCalls:()=>fenceCalls,
   wiped:()=>ringInputRef?.every(x=>x===0),attempt:phase=>path.join(attemptRoot,operationNonce,phase+'-attempt.json')};
 }
 test('signed local approval attestation and fresh fence, exact durable journal and one-use native attempts for both phases',t=>{
@@ -108,9 +109,9 @@ test('invalid approval, same signer or production entry refuse before any subpro
  assert.throws(()=>f.open({ownerApprovalAttestation:sign({...f.payload,mode:'actual'},f.localApproval)}),refused);
  assert.equal(f.calls.length,0);assert.throws(()=>createPrivateCoolifyHostTransport(f.input),refused);
 });
-for(const fault of ['wrong-image','fence-replay','bad-fence','old-writer','lost-ack','same-pid','different-db','changed-readback'])test('native host refuses or becomes sticky ambiguous: '+fault,t=>{
+for(const fault of ['wrong-image','wrong-initial-show-once','fence-replay','bad-fence','old-writer','lost-ack','same-pid','different-db','changed-readback','changed-show-once'])test('native host refuses or becomes sticky ambiguous: '+fault,t=>{
  const f=setup(t,{fault}),h=f.open();
- if(['wrong-image','fence-replay'].includes(fault)){
+ if(['wrong-image','wrong-initial-show-once','fence-replay'].includes(fault)){
   assert.throws(()=>h.inspect('compatibility'),refused);assert.equal(f.mutations(),0);return;
  }
  const before=h.inspect('compatibility'),{phaseBinding,plan,proof,raw}=f.planFor('compatibility',before);
@@ -124,4 +125,70 @@ for(const fault of ['wrong-image','fence-replay','bad-fence','old-writer','lost-
  }
  assert.throws(()=>h.replace({phaseBinding,plan},raw),refused);assert.throws(()=>h.inspect('active'),refused);
  h.close();assert.throws(()=>f.open(),refused);
+});
+function fixturePolicy(f){
+ const observerPath=path.join(f.root,'fixture-observer.cjs'),signerPath=path.join(f.root,'fixture-fence-private.pem');
+ // Disposable synthetic key, fixture process only. No real owner/fence keys.
+ fs.writeFileSync(signerPath,f.fenceKey.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600,flag:'wx'});
+ const source=`'use strict';const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+ const canon=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canon).join(',')+']':
+ '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+ const request=JSON.parse(fs.readFileSync(0,'utf8'));if(request.mode!=='fixture')process.exit(1);
+ const sha=v=>crypto.createHash('sha256').update(v).digest('hex');
+ const key=crypto.createPrivateKey(fs.readFileSync(path.join(__dirname,'fixture-fence-private.pem')));
+ const payload={request,observedAt:Date.now(),expiresAt:Date.now()+10000,oldFleetStopped:true,noWorkerStarted:true,noCompetingDeployment:true,
+ externalWriterFenceVerified:true,noOldWriters:true,routeClosureSha256:sha('synthetic route'),stoppedFleetSha256:sha('synthetic fleet'),
+ backupLeaseSha256:sha('synthetic backup lease'),releaseLeaseSha256:sha('synthetic release lease'),writerCensusSha256:sha('synthetic writers')};
+ const signature=crypto.sign(null,Buffer.concat([Buffer.from('OxSteed selective DEK private host receipt v1\\0'),Buffer.from(canon(payload))]),key).toString('base64');
+ process.stdout.write(JSON.stringify({keyId:sha(crypto.createPublicKey(key).export({type:'spki',format:'der'})),payload,signature}));`;
+ fs.writeFileSync(observerPath,source,{mode:0o600,flag:'wx'});
+ const {issuedAt,expiresAt,...ownerExpectation}=f.payload;
+ const policy={version:1,mode:'fixture',ownerExpectation,
+  localApprovalAttestationPublicKeyDer:f.localApproval.publicKey.export({type:'spki',format:'der'}).toString('base64'),
+  fenceAttestationPublicKeyDer:f.fenceKey.publicKey.export({type:'spki',format:'der'}).toString('base64'),
+  journalRoot:f.input.journalRoot,attemptRoot:f.input.attemptRoot,observerPath,observerSourceSha256:sha(source),
+  nodeExecutablePath:fs.realpathSync(process.execPath),nodeExecutableSha256:sha('fixture-only node identity'),dockerExecutableSha256:sha('fixture-only docker identity')};
+ const policyPath=path.join(f.root,'fixture-policy.json');
+ function write(value=policy){const bytes=Buffer.from(JSON.stringify(value)+'\n');fs.writeFileSync(policyPath,bytes,{mode:0o600});return sha(bytes);}
+ const policySha256=write();
+ let observerCalls=0;
+ const observeSpawn=(bin,args,options)=>{
+  observerCalls++;assert.equal(bin,policy.nodeExecutablePath);assert.equal(args[0],'-e');assert.equal(args.length,2);
+  assert(!args[1].includes('BEGIN PRIVATE KEY'));assert(!JSON.stringify(options.env).includes('PRIVATE KEY'));
+  assert.equal(options.stdio.length,4);assert(Number.isSafeInteger(options.stdio[3]));assert.equal(JSON.parse(options.input.toString()).mode,'fixture');
+  return spawnSync(bin,args,options);
+ };
+ const input={syntheticOnly:true,policyPath,policySha256,ownerApprovalAttestation:f.input.ownerApprovalAttestation,observeSpawn,nativeSpawn:f.input.spawn};
+ return {policy,policyPath,observerPath,input,write,observerCalls:()=>observerCalls};
+}
+test('distinct private fixture policy pins exact approval and runs real isolated challenged observer via descriptor, fixed native runner only',t=>{
+ const f=setup(t),p=fixturePolicy(f),h=testOnly.createInstalledFixtureHostTransport(p.input);t.after(()=>h.close());
+ for(const phase of ['compatibility','active']){
+  const before=h.inspect(phase),{phaseBinding,plan,proof,raw}=f.planFor(phase,before);
+  f.journal.stamp(phase+'-entering',proof);const writer=h.replace({phaseBinding,plan},raw),reader=h.readback(phase);
+  assert.notEqual(writer.backendPid,reader.backendPid);f.journal.stamp(phase+'-verified',sha('synthetic isolated probe '+phase));
+ }
+ assert(f.mutations()===2&&p.observerCalls()>10);
+ h.close();assert.throws(()=>testOnly.createInstalledFixtureHostTransport(p.input),refused);
+});
+test('untrusted policy digest, modified owner expectation, source replacement and insecure policy refuse before native command',t=>{
+ for(const fault of ['digest','expectation','observer','permission','wrong-mode','duplicate-json']){
+  const f=setup(t),p=fixturePolicy(f);let input={...p.input};
+  if(fault==='digest')input.policySha256=sha('wrong');
+  if(fault==='expectation')input.policySha256=p.write({...p.policy,ownerExpectation:{...p.policy.ownerExpectation,authenticatedOwnerReplyId:'Sentinel_different_fixture_reply'}});
+  if(fault==='observer')fs.appendFileSync(p.observerPath,'\n// changed');
+  if(fault==='permission')fs.chmodSync(p.policyPath,0o644);
+  if(fault==='wrong-mode')input.policySha256=p.write({...p.policy,mode:'unrecognized'});
+  if(fault==='duplicate-json'){const raw=fs.readFileSync(p.policyPath,'utf8').replace('"version":1,','"version":1,"version":1,');fs.writeFileSync(p.policyPath,raw);input.policySha256=sha(raw);}
+  assert.throws(()=>testOnly.createInstalledFixtureHostTransport(input),refused);assert.equal(f.calls.length,0);assert.equal(p.observerCalls(),0);
+ }
+});
+test('pinned policy and observer reverified at every challenge and default actual entry refuses before any caller getter',t=>{
+ for(const changed of ['observer','policy']){
+  const f=setup(t),p=fixturePolicy(f),h=testOnly.createInstalledFixtureHostTransport(p.input);t.after(()=>h.close());
+  assert.equal(p.observerCalls(),1);if(changed==='observer')fs.appendFileSync(p.observerPath,'\n// changed after open');else fs.appendFileSync(p.policyPath,' ');
+  assert.throws(()=>h.inspect('compatibility'),refused);assert.equal(f.calls.length,0);assert.equal(p.observerCalls(),1);
+ }
+ let accessed=false;const poison={get ownerApprovalAttestation(){accessed=true;throw Error('untrusted getter');}};
+ assert.throws(()=>createPrivateCoolifyHostTransport(poison),refused);assert.equal(accessed,false);
 });

@@ -190,7 +190,7 @@ test('real encrypted handoff binds exact Coolify CAS phases and refuses original
  const snapshot=(raw,index)=>({snapshot_sha256:SHA(Buffer.from('snapshot:'+index)),production_row_id:42,
   production_raw_value_sha256:SHA(Buffer.from('encrypted-row:'+index)),
   production_wrapped_value_sha256:SHA(Buffer.from(getRing(raw))),
-  environment_rows:17,preview_present:true,existing_runtime_only_masked:true});
+  environment_rows:17,preview_present:true,existing_runtime_only_literal:true,production_is_shown_once:false});
  const phase=(name,expected)=>gate.issue(v,{phase:name,expectedObservedCurrentSha256:expected,fenceId});
  const mutate=row=>{
   const before=snapshot(current,sequence);

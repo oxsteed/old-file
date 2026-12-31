@@ -1,17 +1,24 @@
 'use strict';
-// Staged private-host transport. No operational trust roots installed and no
-// production entrypoint. The fixture path requires independently signed
+// Private-host transport seam. Repository trust pins are null, so there is
+// no operational authority or public live entry. A separately reviewed
+// private installation must pin the exact actual trust policy. The fixture path requires independently signed
 // synthetic local approval-attestation/fence proofs and injected subprocess runner; never use it
 // against a live Coolify target or real recovery package.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
+const {spawnSync}=require('node:child_process');
 const {buildPrivateNativeProgram}=require('./selectiveDekCoolifyPhaseCoordinator.cjs');
 const {verifyMutationReceipt}=require('./selectiveDekCoolifyOwnerBridge.cjs');
 const HEX=/^[a-f0-9]{64}$/,C=fs.constants,DOCKER='/usr/local/bin/docker',CTX='colima';
 const DOMAIN=Buffer.from('OxSteed selective DEK private host receipt v1\0');
-const PHP_SHA='1806075e3172373c193071ee4b2473768d16392ba9baac6d475fd9aff15b619b';
-const PRE=['snapshot_sha256','production_row_id','production_raw_value_sha256','production_wrapped_value_sha256','environment_rows','preview_present','existing_runtime_only_masked'];
+// These two pins are intentionally null in repository/runtime source. Only a
+// separately reviewed private installation may replace these literal pins
+// after authentic owner approval and independent positive physical fencing.
+const INSTALLED_POLICY_PATH = null;
+const INSTALLED_POLICY_SHA256 = null;
+const PHP_SHA='aaf1bf9412184177a328a7d650ee883b26957b41440703fb57cae29caf5dbfcb';
+const PRE=['snapshot_sha256','production_row_id','production_raw_value_sha256','production_wrapped_value_sha256','environment_rows','preview_present','existing_runtime_only_literal','production_is_shown_once'];
 const BIND=['intentSha256','backupManifestSha256','packageSha256','originalSha256','compatibilitySha256','activeSha256','sourceSha256','fenceSha256'];
-const TARGET=['containerId','imageId','applicationUuid','profileSha256','dbIdentitySha256','productionRowId','initialSnapshotSha256','initialRawValueSha256','mutationSourceSha256'];
+const TARGET=['containerId','imageId','applicationUuid','profileSha256','dbIdentitySha256','productionRowId','initialSnapshotSha256','initialRawValueSha256','initialProductionIsShownOnce','mutationSourceSha256'];
 const OWNER=['version','mode','purpose','operationNonce','binding','target','ringDigests','selectedPurposes','keyIdVersion','fenceId',
  'authenticatedOwnerReplyId','authenticatedOwnerReplySha256','approvalQuestionSha256','issuedAt','expiresAt'];
 const PLAN=['phase','expectedSnapshotSha256','expectedProductionRowId','expectedRawValueSha256','expectedWrappedValueSha256','expectedCandidateSha256','packageSha256','ownerAuthorityVerified','externalWriterFenceVerified','mutationAuthorized'];
@@ -47,13 +54,13 @@ function signedPayload(envelope,trustedKey){
 function fresh(issued,expires,maxAge){
  const now=Date.now();check(Number.isSafeInteger(issued)&&Number.isSafeInteger(expires)&&issued<=now&&expires>=now&&expires>issued&&expires-issued<=maxAge&&now-issued<=maxAge);
 }
-function owner(envelope,key){
+function owner(envelope,key,mode){
  const p=signedPayload(envelope,key);exact(p,OWNER);
- check(p.version===1&&p.mode==='fixture'&&p.purpose==='local-attestation-of-authenticated-owner-keyring-config-approval');digest(p.operationNonce);
+ check(p.version===1&&p.mode===mode&&p.purpose==='local-attestation-of-authenticated-owner-keyring-config-approval');digest(p.operationNonce);
  exact(p.binding,BIND);for(const k of BIND)digest(p.binding[k]);
  exact(p.target,TARGET);const t=p.target;digest(t.containerId);check(/^sha256:[a-f0-9]{64}$/.test(t.imageId)&&/^[A-Za-z0-9-]{8,64}$/.test(t.applicationUuid));
  for(const k of ['profileSha256','dbIdentitySha256','initialSnapshotSha256','initialRawValueSha256','mutationSourceSha256'])digest(t[k]);
- check(t.mutationSourceSha256===PHP_SHA&&Number.isSafeInteger(t.productionRowId)&&t.productionRowId>0);
+ check(t.mutationSourceSha256===PHP_SHA&&Number.isSafeInteger(t.productionRowId)&&t.productionRowId>0&&typeof t.initialProductionIsShownOnce==='boolean');
  exact(p.ringDigests,['original','compatibility','active']);for(const v of Object.values(p.ringDigests))digest(v);
  check(new Set(Object.values(p.ringDigests)).size===3&&new Set([p.binding.originalSha256,p.binding.compatibilitySha256,p.binding.activeSha256]).size===3);
  check(Array.isArray(p.selectedPurposes)&&p.selectedPurposes.length>0&&new Set(p.selectedPurposes).size===p.selectedPurposes.length&&p.selectedPurposes.every(x=>['messaging','jsonb'].includes(x)));
@@ -112,7 +119,7 @@ function claims(root,p){
 function fenceFor({p,ownerProofSha256,fenceKey,observeFence,phase,step,planSha256=null,journalProofDigest=null}){
  fresh(p.issuedAt,p.expiresAt,45*60*1000);
  const challenge=crypto.randomBytes(32).toString('hex'),request=Object.freeze({
-  version:1,mode:'fixture',purpose:'selective-dek-host-fence',challenge,operationNonce:p.operationNonce,phase,step,
+  version:1,mode:p.mode,purpose:'selective-dek-host-fence',challenge,operationNonce:p.operationNonce,phase,step,
   ownerProofSha256,packageSha256:p.binding.packageSha256,fenceSha256:p.binding.fenceSha256,targetProfileSha256:p.target.profileSha256,
   planSha256,journalProofDigest
  });
@@ -148,7 +155,7 @@ function native(spawn,t,mode,plan,input){
 function readReceipt(r,p,phase){
  exact(r.receipt,PRE);const q=r.receipt;
  for(const k of ['snapshot_sha256','production_raw_value_sha256','production_wrapped_value_sha256'])digest(q[k]);
- check(q.production_row_id===p.target.productionRowId&&q.existing_runtime_only_masked===true&&
+ check(q.production_row_id===p.target.productionRowId&&q.existing_runtime_only_literal===true&&q.production_is_shown_once===p.target.initialProductionIsShownOnce&&
   typeof q.preview_present==='boolean'&&Number.isSafeInteger(q.environment_rows)&&q.environment_rows>0&&
   q.production_wrapped_value_sha256===p.ringDigests[phase==='compatibility'?'original':'compatibility']);
  if(phase==='compatibility')check(q.snapshot_sha256===p.target.initialSnapshotSha256&&q.production_raw_value_sha256===p.target.initialRawValueSha256);
@@ -167,18 +174,139 @@ function checkPlan(p,phase,phaseBinding,plan,before,raw){
   plan.externalWriterFenceVerified===false&&plan.mutationAuthorized===false&&Buffer.isBuffer(raw)&&raw.length>0&&raw.length<=1024*1024&&sha(raw)===plan.expectedCandidateSha256);
  return sha(JSON.stringify({binding:phaseBinding,plan,db:before.dbIdentitySha256,backendPid:before.backendPid}));
 }
-// No installed actual trust roots, no operational caller. A separately reviewed
-// private installation would have to pin genuine trust policy, owner proof,
-// host target and fence observer; do not replace this refusal with env flags.
-function createPrivateCoolifyHostTransport(){throw fail();}
+// A pinned private file may contain public trust metadata, never private
+// signing keys or raw runtime config. The parent directory and file must
+// remain exact owner-controlled identities across access.
+function openBoundPrivate(file,max){
+ check(typeof file==='string'&&path.isAbsolute(file)&&path.normalize(file)===file);
+ const parent=path.dirname(file),parentFd=openDir(parent);let fd;
+ try{
+  fd=fs.openSync(file,C.O_RDONLY|C.O_NOFOLLOW|C.O_NONBLOCK);
+  const stat=fs.fstatSync(fd);check(stat.isFile()&&stat.uid===process.getuid()&&stat.nlink===1&&
+   [0o400,0o600].includes(stat.mode&0o7777)&&stat.size>0&&stat.size<=max&&sameStat(stat,fs.lstatSync(file)));
+  return {file,parent,parentFd,fd,stat};
+ }catch(e){if(fd!==undefined)fs.closeSync(fd);fs.closeSync(parentFd);throw e;}
+}
+function checkBoundPrivate(v){
+ privateDir(v.parent,v.parentFd);check(sameStat(v.stat,fs.fstatSync(v.fd))&&sameStat(v.stat,fs.lstatSync(v.file)));
+}
+function readBoundPrivate(v){
+ checkBoundPrivate(v);const data=Buffer.alloc(v.stat.size);let good=false;
+ try{for(let offset=0;offset<data.length;){const n=fs.readSync(v.fd,data,offset,data.length-offset,offset);check(n>0);offset+=n;}
+  checkBoundPrivate(v);good=true;return data;
+ }finally{if(!good)zero(data);}
+}
+function closeBoundPrivate(v){fs.closeSync(v.fd);fs.closeSync(v.parentFd);}
+function publicKey(encoded){
+ check(typeof encoded==='string'&&/^[A-Za-z0-9+/]{59}=$/.test(encoded));
+ const der=Buffer.from(encoded,'base64');
+ try{check(der.length===44&&der.toString('base64')===encoded);const k=crypto.createPublicKey({key:der,format:'der',type:'spki'});
+  check(k.type==='public'&&k.asymmetricKeyType==='ed25519');return k;
+ }finally{zero(der);}
+}
+const POLICY=['version','mode','ownerExpectation','localApprovalAttestationPublicKeyDer','fenceAttestationPublicKeyDer',
+ 'journalRoot','attemptRoot','observerPath','observerSourceSha256','nodeExecutablePath','nodeExecutableSha256','dockerExecutableSha256'];
+const OWNER_EXPECTATION=OWNER.filter(k=>!['issuedAt','expiresAt'].includes(k));
+function loadPinnedPolicy(file,expectedDigest,mode){
+ digest(expectedDigest);check(['actual','fixture'].includes(mode));let v,bytes;
+ try{
+  v=openBoundPrivate(file,128*1024);bytes=readBoundPrivate(v);check(sha(bytes)===expectedDigest);
+  const policy=JSON.parse(bytes.toString('utf8'));
+  // Exact compact JSON bytes prevent ambiguous duplicate members.
+  check(bytes.equals(Buffer.from(JSON.stringify(policy)))||bytes.equals(Buffer.from(JSON.stringify(policy)+'\n')));
+  exact(policy,POLICY);check(policy.version===1&&policy.mode===mode);
+  exact(policy.ownerExpectation,OWNER_EXPECTATION);check(policy.ownerExpectation.mode===mode);
+  const approvalKey=publicKey(policy.localApprovalAttestationPublicKeyDer),fenceKey=publicKey(policy.fenceAttestationPublicKeyDer);
+  check(sha(approvalKey.export({type:'spki',format:'der'}))!==sha(fenceKey.export({type:'spki',format:'der'})));
+  for(const key of ['observerSourceSha256','nodeExecutableSha256','dockerExecutableSha256'])digest(policy[key]);
+  check(typeof policy.observerPath==='string'&&path.dirname(policy.observerPath)===path.dirname(file)&&policy.observerPath!==file);
+  check(typeof policy.nodeExecutablePath==='string'&&path.isAbsolute(policy.nodeExecutablePath));
+  privateDir(policy.journalRoot);privateDir(policy.attemptRoot);check(policy.journalRoot!==policy.attemptRoot);
+  // Validate the exact observer file independently at policy load. The
+  // invocation pins/rehashes its descriptor again; no path TOCTOU.
+  let observer,source;
+  try{observer=openBoundPrivate(policy.observerPath,1024*1024);source=readBoundPrivate(observer);check(sha(source)===policy.observerSourceSha256);}
+  finally{zero(source);if(observer)closeBoundPrivate(observer);}
+  checkBoundPrivate(v);return {policy,approvalKey,fenceKey};
+ }finally{zero(bytes);if(v)closeBoundPrivate(v);}
+}
+function executableDigest(file){
+ check(typeof file==='string'&&path.isAbsolute(file)&&fs.realpathSync(file)===file);
+ const fd=fs.openSync(file,C.O_RDONLY|C.O_NOFOLLOW);const data=Buffer.alloc(128*1024);
+ try{const st=fs.fstatSync(fd);check(st.isFile()&&(st.mode&0o111)!==0&&(st.mode&0o022)===0&&st.size>0&&st.size<=256*1024*1024&&sameStat(st,fs.lstatSync(file)));
+  const h=crypto.createHash('sha256');let offset=0;while(offset<st.size){const n=fs.readSync(fd,data,0,Math.min(data.length,st.size-offset),offset);check(n>0);h.update(data.subarray(0,n));offset+=n;}
+  check(sameStat(st,fs.fstatSync(fd))&&sameStat(st,fs.lstatSync(file)));return h.digest('hex');
+ }finally{zero(data);fs.closeSync(fd);}
+}
+function pinnedObserver(policy,run,checkExecutable){
+ return request=>{
+  let v,source,input,r;
+  try{
+   if(checkExecutable)check(executableDigest(policy.nodeExecutablePath)===policy.nodeExecutableSha256);
+   v=openBoundPrivate(policy.observerPath,1024*1024);source=readBoundPrivate(v);check(sha(source)===policy.observerSourceSha256);
+   input=Buffer.from(JSON.stringify(request));
+   // Verify descriptor bytes again inside the child BEFORE compiling them;
+   // the fixed loader receives only public source hash/path, the exact
+   // observer source is on fd3 and challenge metadata is on stdin.
+   const loader="'use strict';const fs=require('node:fs'),crypto=require('node:crypto'),Module=require('node:module'),path=require('node:path');"+
+    "const b=fs.readFileSync(3);if(crypto.createHash('sha256').update(b).digest('hex')!=="+JSON.stringify(policy.observerSourceSha256)+
+    ")process.exit(1);const file="+JSON.stringify(policy.observerPath)+";const m=new Module(file,module);m.filename=file;m.paths=Module._nodeModulePaths(path.dirname(file));m._compile(b.toString('utf8'),file);";
+   r=run(policy.nodeExecutablePath,['-e',loader],{input,stdio:['pipe','pipe','pipe',v.fd],
+    env:{PATH:'/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin',HOME:os.homedir(),LANG:'C',LC_ALL:'C'},
+    cwd:path.dirname(policy.observerPath),timeout:25000,killSignal:'SIGKILL',maxBuffer:65536});
+   check(r&&r.status===0&&!r.error&&!r.signal&&Buffer.isBuffer(r.stdout)&&Buffer.isBuffer(r.stderr)&&r.stderr.length===0);
+   checkBoundPrivate(v);const result=JSON.parse(r.stdout.toString('utf8'));return result;
+  }finally{zero(source);zero(input);zero(r?.stdout);zero(r?.stderr);if(v)closeBoundPrivate(v);}
+ };
+}
+function installedFactory({file,expectedDigest,mode,ownerApprovalAttestation,observeSpawn,nativeSpawn,checkExecutable}){
+ const {policy,approvalKey,fenceKey}=loadPinnedPolicy(file,expectedDigest,mode);
+ const p=owner(ownerApprovalAttestation,approvalKey,mode);
+ const expectation=Object.fromEntries(OWNER_EXPECTATION.map(k=>[k,p[k]]));
+ check(same(expectation,policy.ownerExpectation));
+ if(checkExecutable){
+  check(mode==='actual'&&policy.nodeExecutablePath===fs.realpathSync(process.execPath)&&executableDigest(policy.nodeExecutablePath)===policy.nodeExecutableSha256);
+  const dockerPath=fs.realpathSync(DOCKER);check(executableDigest(dockerPath)===policy.dockerExecutableSha256);
+ }
+ const observer=pinnedObserver(policy,observeSpawn,checkExecutable);
+ const observeFence=request=>{
+  const current=loadPinnedPolicy(file,expectedDigest,mode);check(same(current.policy,policy));
+  return observer(request);
+ };
+ const spawn=checkExecutable?((bin,args,options)=>{check(bin===DOCKER&&executableDigest(fs.realpathSync(DOCKER))===policy.dockerExecutableSha256);return nativeSpawn(bin,args,options);}):nativeSpawn;
+ return transportCore({p,ownerApprovalAttestation,fencePublicKey:fenceKey,observeFence,journalRoot:policy.journalRoot,attemptRoot:policy.attemptRoot,spawn});
+}
+// Repository source refuses before touching any input, path or process.
+// Actual invocation exists only in an explicitly pinned, privately installed
+// copy. It accepts only the signed local attestation; paths, public keys,
+// observer, roots and native runner are fixed by the private policy/source.
+function createPrivateCoolifyHostTransport(input){
+ try{
+  check(typeof INSTALLED_POLICY_PATH==='string'&&typeof INSTALLED_POLICY_SHA256==='string');digest(INSTALLED_POLICY_SHA256);
+  exact(input,['ownerApprovalAttestation']);
+  return installedFactory({file:INSTALLED_POLICY_PATH,expectedDigest:INSTALLED_POLICY_SHA256,mode:'actual',
+   ownerApprovalAttestation:input.ownerApprovalAttestation,observeSpawn:spawnSync,nativeSpawn:spawnSync,checkExecutable:true});
+ }catch(_){throw fail();}
+}
 function createSyntheticHostTransportInternal(input){
  check(process.env.NODE_ENV==='test');
  exact(input,['syntheticOnly','ownerApprovalAttestation','localApprovalAttestationPublicKey','fencePublicKey','observeFence','journalRoot','attemptRoot','spawn']);
  const {syntheticOnly,ownerApprovalAttestation,localApprovalAttestationPublicKey,fencePublicKey,observeFence,journalRoot,attemptRoot,spawn}=input;
  check(syntheticOnly===true&&typeof observeFence==='function'&&typeof spawn==='function'&&journalRoot!==attemptRoot);
- const p=owner(ownerApprovalAttestation,localApprovalAttestationPublicKey);
+ const p=owner(ownerApprovalAttestation,localApprovalAttestationPublicKey,'fixture');
  check(fencePublicKey.type==='public'&&fencePublicKey.asymmetricKeyType==='ed25519'&&
   sha(localApprovalAttestationPublicKey.export({type:'spki',format:'der'}))!==sha(fencePublicKey.export({type:'spki',format:'der'})));
+ return transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,journalRoot,attemptRoot,spawn});
+}
+function createInstalledFixtureHostTransport(input){
+ try{
+  check(process.env.NODE_ENV==='test');exact(input,['syntheticOnly','policyPath','policySha256','ownerApprovalAttestation','observeSpawn','nativeSpawn']);
+  check(input.syntheticOnly===true&&typeof input.observeSpawn==='function'&&typeof input.nativeSpawn==='function');
+  return installedFactory({file:input.policyPath,expectedDigest:input.policySha256,mode:'fixture',ownerApprovalAttestation:input.ownerApprovalAttestation,
+   observeSpawn:input.observeSpawn,nativeSpawn:input.nativeSpawn,checkExecutable:false});
+ }catch(_){throw fail();}
+}
+function transportCore({p,ownerApprovalAttestation,fencePublicKey,observeFence,journalRoot,attemptRoot,spawn}){
  const ownerProofSha256=sha(canonical(ownerApprovalAttestation));
  const fence=(phase,step,planSha256=null,journalProofDigest=null)=>fenceFor({p,ownerProofSha256,fenceKey:fencePublicKey,observeFence,phase,step,planSha256,journalProofDigest});
  fence('compatibility','open');
@@ -222,4 +350,4 @@ function createSyntheticHostTransportInternal(input){
 }
 function createSyntheticHostTransport(input){try{return createSyntheticHostTransportInternal(input);}catch(_){throw fail();}}
 module.exports=Object.freeze({createPrivateCoolifyHostTransport,
- ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({createSyntheticHostTransport})}:{})});
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({createSyntheticHostTransport,createInstalledFixtureHostTransport})}:{})});

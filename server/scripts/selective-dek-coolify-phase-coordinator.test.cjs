@@ -59,7 +59,7 @@ function syntheticFixture(t,{fault=null}={}){
  const nativeIdentity=SHA('synthetic-isolated-native-db');
  function before(){return {snapshot_sha256:SHA('snapshot-'+counter),production_row_id:42,
   production_raw_value_sha256:SHA('encrypted-raw-'+counter),production_wrapped_value_sha256:SHA(Buffer.from(getRing(current))),
-  environment_rows:8,preview_present:true,existing_runtime_only_masked:true};}
+  environment_rows:8,preview_present:true,existing_runtime_only_literal:true,production_is_shown_once:false};}
  const transport={
   inspect(){return {operation:'inspect',backendPid:++pid,dbIdentitySha256:nativeIdentity,receipt:before()};},
   replace(plan,candidate){

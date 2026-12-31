@@ -10,7 +10,7 @@ try {
       '/var/www/html/app/Models/EnvironmentVariable.php'=>'cd195d2102d6279a01e35caff335d2b06c122e1dd69bf69fb9610344a3b57102',
       '/var/www/html/app/Models/Application.php'=>'d073d29146f37fd6eb7a995685fd0dcc9b1673d35801a473676c184c14bc3c8b',
       '/var/www/html/app/Traits/Auditable.php'=>'86c4a855e7add9a909a1269d2d7f393e1212c69e00a3fc74b9908496fbc7ec97',
-      '/fixture/selectiveDekCoolifyMutation.php'=>'1806075e3172373c193071ee4b2473768d16392ba9baac6d475fd9aff15b619b',
+      '/fixture/selectiveDekCoolifyMutation.php'=>'aaf1bf9412184177a328a7d650ee883b26957b41440703fb57cae29caf5dbfcb',
     ];
     foreach($models as $file=>$hash) if(!hash_equals($hash,hash_file('sha256',$file))) throw new RuntimeException('source mismatch');
     require '/var/www/html/vendor/autoload.php';
@@ -35,11 +35,11 @@ try {
     $DB=\Illuminate\Support\Facades\DB::class;
     $EV=\App\Models\EnvironmentVariable::class;
     function f(bool $ok):void{if(!$ok)throw new RuntimeException('synthetic assertion');}
-    function varRow(string $k,string $v,bool $preview=false):object{
+    function varRow(string $k,string $v,bool $preview=false,bool $shownOnce=true):object{
         return \App\Models\EnvironmentVariable::create([
             'key'=>$k,'value'=>$v,'resourceable_type'=>\App\Models\Application::class,
             'resourceable_id'=>15,'is_preview'=>$preview,'is_literal'=>true,'is_runtime'=>true,'is_buildtime'=>false,
-            'is_multiline'=>false,'is_shown_once'=>true,'is_shared'=>false
+            'is_multiline'=>false,'is_shown_once'=>$shownOnce,'is_shared'=>false
         ]);
     }
     function rowState():array{
@@ -71,17 +71,17 @@ try {
     $next=['keyId'=>'messaging-fixture','purpose'=>'messaging','status'=>'retired','wrapped'=>bin2hex(random_bytes(48))];
     $original=ring([$old]);$compat=ring([$old,$next]);
     $active=ring([array_replace($old,['status'=>'retired']),array_replace($next,['status'=>'active'])]);
-    $mutations=0;$refusals=0;
-    foreach([true,false] as $previewPresent){
+    $mutations=0;$refusals=0;$cache=['shownOnceTrue'=>0,'shownOnceFalse'=>0];
+    foreach([[true,true],[true,false],[false,true],[false,false]] as [$previewPresent,$shownOnce]){
         resetRows();
         $preview=varRow('OXSTEED_DEK_KEYRING','synthetic-preview-ciphertext',true);
-        $prod=varRow('OXSTEED_DEK_KEYRING',$original,false);
+        $prod=varRow('OXSTEED_DEK_KEYRING',$original,false,$shownOnce);
         $other=varRow('UNRELATED','synthetic-unrelated',false);
         if(!$previewPresent)$DB::table('environment_variables')->where('id',$preview->id)->delete();
         $prod=$prod->fresh();$id=$prod->id;
         f($prod->value===$original&&$prod->getRawOriginal('value')!==$original);
         $pre=$m::inspect('synthetic-app-15');
-        f($pre['preview_present']===$previewPresent&&$pre['production_row_id']===$id);
+        f($pre['preview_present']===$previewPresent&&$pre['production_row_id']===$id&&$pre['production_is_shown_once']===$shownOnce);
         f($pre['production_raw_value_sha256']===hash('sha256',$prod->getRawOriginal('value')));
         f($pre['production_wrapped_value_sha256']===hash('sha256',$original));
         foreach([$compat,$active,$compat] as $new){
@@ -94,7 +94,7 @@ try {
             f($after->id===$id&&$after->value===$new&&$after->getRawOriginal('value')!==$new);
             f($r['production_raw_value_sha256']===hash('sha256',$after->getRawOriginal('value')));
             f($r['production_raw_value_sha256']!==$pre['production_raw_value_sha256']);
-            f($r['production_wrapped_value_sha256']===hash('sha256',$new)&&$r['production_row_id']===$id);
+            f($r['production_wrapped_value_sha256']===hash('sha256',$new)&&$r['production_row_id']===$id&&$r['production_is_shown_once']===$shownOnce&&$after->is_shown_once===$shownOnce);
             f(!$r['runtime_restart_verified']&&!$r['external_writer_fence_verified']&&!$r['owner_authority_verified']);
             $newRows=rowState();f(count($oldRows)===count($newRows));
             foreach($oldRows as $i=>$raw){
@@ -102,7 +102,8 @@ try {
                 if($raw['id']===$id){unset($raw['value'],$raw['updated_at'],$actual['value'],$actual['updated_at']);}
                 f($raw===$actual);
             }
-            $newApp=appState();f($newApp['docker_compose']===null);
+            $newApp=appState();f($newApp['docker_compose']===null||$newApp['docker_compose']===$oldApp['docker_compose']);
+            if($newApp['docker_compose']===null)$cache[$shownOnce?'shownOnceTrue':'shownOnceFalse']++;
             unset($oldApp['docker_compose'],$oldApp['updated_at'],$newApp['docker_compose'],$newApp['updated_at']);f($oldApp===$newApp);
             $mutations++;
             refuse(fn()=>cas($pre,$new));$refusals++;
@@ -136,7 +137,7 @@ try {
     ob_end_clean();
     echo json_encode(['ok'=>true,'nativeLaravelModel'=>true,'pgMajor'=>15,'verifiedModelSourceCount'=>4,
       'successfulSameRowPhaseMutations'=>$mutations,'refusalsWithoutChanges'=>$refusals,'previewPresentAndAbsent'=>true,
-      'rawCiphertextVerified'=>true,'unrelatedAndPreviewRowsByteEqual'=>true,'composeCacheInvalidationVerified'=>true,
+      'rawCiphertextVerified'=>true,'unrelatedAndPreviewRowsByteEqual'=>true,'shownOnceTrueAndFalsePreserved'=>true,'composeCacheInvalidations'=>$cache,
       'unexpectedTriggerEffectRolledBack'=>true,'ownerAuthorityVerified'=>false,'runtimeRestartVerified'=>false],JSON_THROW_ON_ERROR)."\n";
 } catch(Throwable $e) {
     while(ob_get_level()>0)ob_end_clean();
