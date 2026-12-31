@@ -1292,7 +1292,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       const shortViewport = Boolean(viewport && viewport.height < window.innerHeight * 0.72);
       setDockKeyboardOpen(inset > 48 || shortViewport);
       const chromeHeight = viewport?.height || window.innerHeight;
-      setDockShortChrome(chromeHeight <= 580);
+      const mobileDockChrome = window.matchMedia('(max-width: 768px)').matches;
+      setDockShortChrome(mobileDockChrome && chromeHeight <= 580);
     };
     sync();
     viewport?.addEventListener('resize', sync);

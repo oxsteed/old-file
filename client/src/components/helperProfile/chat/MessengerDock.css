@@ -1781,7 +1781,7 @@ a.helper-chat-job-card:hover { border-color: #f97316; }
   display: none;
 }
 
-@media (max-height: 580px) {
+@media (max-width: 768px) and (max-height: 580px) {
   .messenger-dock .chat-panel--dock .helper-chat-quick,
   .messenger-dock .chat-panel--dock .messenger-availability-toggle {
     display: none !important;
