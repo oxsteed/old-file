@@ -1,7 +1,6 @@
 'use strict';
 
 const { AppError } = require('../../middleware/errorHandler');
-const { timingSafeEqual, createHash } = require('node:crypto');
 const verify = require('../verifyCrypto');
 
 function requireThat(ok, code = 'not_available', status = 409) {
@@ -14,29 +13,9 @@ function uuid(id) {
 function enabled() {
   return process.env.OXSTEED_PRINT_CREDIT_ENABLED === 'true';
 }
-function terminals() {
-  const rows = JSON.parse(process.env.OXSTEED_PRINT_TERMINALS || '[]');
-  requireThat(Array.isArray(rows) && rows.every(t => t && typeof t.id === 'string'
-    && /^[a-zA-Z0-9_-]{1,48}$/.test(t.id) && uuid(t.participantId) && uuid(t.cashierId)
-    && typeof t.name === 'string' && t.name.trim() && t.name.length <= 80 && !/[\p{C}]/u.test(t.name)
-    && (!t.padHash || /^[a-f0-9]{64}$/.test(t.padHash))), 'configuration', 503);
-  const pads = rows.map(t => t.padHash).filter(Boolean);
-  requireThat(new Set(rows.map(t => t.id)).size === rows.length
-    && new Set(pads).size === pads.length, 'configuration', 503);
-  return rows;
-}
-function terminalFor(id, cashier) {
-  const device = terminals().find(t => t.id === id && t.cashierId === cashier);
-  requireThat(device, 'terminal', 403);
-  return device;
-}
-function padFor(token) {
-  requireThat(typeof token === 'string' && /^[A-Za-z0-9_-]{43,128}$/.test(token), 'terminal', 403);
-  const digest = createHash('sha256').update(token).digest();
-  const device = terminals().find(t => t.padHash && timingSafeEqual(Buffer.from(t.padHash, 'hex'), digest));
-  requireThat(device, 'terminal', 403);
-  return device;
-}
+async function terminals(db) { return require('./terminalRegistry').terminals(db); }
+async function terminalFor(db,id,cashier) { return require('./terminalRegistry').terminalFor(db,id,cashier); }
+async function padFor(db,token,options) { return require('./terminalRegistry').padFor(db,token,options); }
 function amount(n, currency) {
   requireThat(Number.isSafeInteger(n) && n > 0 && n <= 2147483647 &&
     ['HTG','USD'].includes(currency), 'amount', 400);
@@ -69,7 +48,14 @@ function sameSale(s, input, terminal) {
 }
 function receipt(s) {
   const overdue = ['photo','confirm'].includes(s.state) && new Date(s.expires_at).getTime() <= Date.now();
-  return { id:s.id, editionId:s.edition_id, state:overdue ? 'expired' : (s.hold_id && s.state==='confirm' ? 'reserved' : s.state),
+  let state=overdue?'expired':s.state;
+  if(s.state==='confirm'&&s.hold_id) {
+    if(s.hold_status==='released') state='cancelled';
+    else if(s.hold_status==='expired'||(s.hold_status==='active'&&(new Date(s.hold_expires_at).getTime()<=Date.now()||overdue))) state='expired';
+    else if(s.hold_status==='active'&&new Date(s.hold_expires_at).getTime()>Date.now()) state='reserved';
+    else state='reconciliation_required';
+  }
+  return { id:s.id, editionId:s.edition_id, state,
     terminal:s.terminal_id, merchant:s.merchant_name, currencyCode:s.currency_code,
     amountMinor:Number(s.amount_minor), last4:s.last4, createdAt:s.created_at,
     expiresAt:s.expires_at, paidAt:s.paid_at, refundedAt:s.refunded_at,

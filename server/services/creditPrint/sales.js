@@ -8,9 +8,18 @@ const credit = require('../oxsteedCreditService');
 const cards = require('../oxsteedCreditCardService');
 
 const reservations = require('./reservations');
-const projection = `SELECT s.*, c.customer_id, c.credential_last4 AS last4
+const {enrichReceipt,closeoutAdjustments}=require('./receipts');
+const {enqueueMerchantNotice}=require('./merchantNotices');
+const canonicalReceipt=(db,row)=>enrichReceipt(db,row,receipt(row));
+const projection = `SELECT s.*, c.customer_id, c.credential_last4 AS last4,
+    h.status AS hold_status,h.expires_at AS hold_expires_at
   FROM credit_print_sales s JOIN credit_print_editions e ON e.id=s.edition_id
-  JOIN oxsteed_credit_cards c ON c.id=e.card_id`;
+  JOIN oxsteed_credit_cards c ON c.id=e.card_id
+  LEFT JOIN oxsteed_credit_holds h ON h.id=CASE WHEN s.hold_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN s.hold_id::uuid ELSE NULL END
+    AND h.customer_id=c.customer_id AND h.account_id=c.account_id AND h.amount_cents=s.amount_minor
+    AND h.currency_code=s.currency_code AND h.reference_type='credit_print_sale'
+    AND h.reference_id=s.id::text AND h.purpose='credit_print_sale' AND h.metadata->>'participantId'=s.participant_id::text`;
 
 async function merchant(db,t,payer) {
   requireThat(require('../../middleware/featureFlags').envFlagEnabled('QR_CREDIT_ENABLED',false)
@@ -29,17 +38,33 @@ async function merchant(db,t,payer) {
     WHERE p.id=$1 AND p.participant_type='qr_merchant' AND p.status='active'
       AND (p.user_id=u.id OR b.user_id=u.id OR EXISTS
         (SELECT 1 FROM business_members m WHERE m.business_id=b.id
-          AND m.member_id=u.id AND m.status='active'))
+          AND m.member_id=u.id AND m.status='active' AND (m.access_valid_until IS NULL OR m.access_valid_until>now())))
+      AND (p.business_id IS NULL OR (b.is_active IS TRUE AND b.deleted_at IS NULL))
       AND NOT EXISTS (SELECT 1 FROM user_restrictions r WHERE r.user_id=u.id AND r.is_active
         AND r.restriction_type IN ('checkout','all') AND (r.expires_at IS NULL OR r.expires_at>now()))
     FOR SHARE OF p,u`,[t.participantId,t.cashierId]);
   requireThat(merchant,'merchant',403);
+  if(merchant.business_id){
+    const {rows:[b]}=await db.query(`SELECT b.user_id FROM businesses b JOIN users u ON u.id=b.user_id
+      WHERE b.id=$1 AND b.is_active IS TRUE AND b.deleted_at IS NULL AND u.is_active AND u.deleted_at IS NULL
+      AND NOT coalesce(u.is_banned,false) AND NOT coalesce(u.is_restricted,false) AND NOT coalesce(u.is_suspended,false)
+      FOR SHARE OF b,u`,[merchant.business_id]);
+    requireThat(b,'merchant',403);
+    if(b.user_id!==t.cashierId){
+      const {rows:[membership]}=await db.query(`SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2
+        AND status='active' AND (access_valid_until IS NULL OR access_valid_until>now()) FOR SHARE`,[merchant.business_id,t.cashierId]);
+      requireThat(membership,'merchant',403);
+    }
+    merchant.owner=b.user_id;
+  }
   if(payer) {
     const owner=merchant.owner || merchant.user_id;
     requireThat(owner && payer!==owner && payer!==t.cashierId,'self_payment',403);
-    const {rows}=await db.query(`SELECT 1 FROM business_members bm JOIN businesses b ON b.id=bm.business_id
-      WHERE b.user_id=$1 AND bm.member_id=$2 AND bm.status='active' LIMIT 1`,[owner,payer]);
-    requireThat(!rows.length,'self_payment',403);
+    if(merchant.business_id){
+      const {rows}=await db.query(`SELECT 1 FROM business_members bm WHERE bm.business_id=$1 AND bm.member_id=$2
+        AND bm.status='active' AND (bm.access_valid_until IS NULL OR bm.access_valid_until>now()) LIMIT 1`,[merchant.business_id,payer]);
+      requireThat(!rows.length,'self_payment',403);
+    }
   }
   const ref={type:'qr_merchant',subjectId:String(merchant.business_id ?? merchant.user_id)};
   const resolved=await resolveParticipant(db,ref);
@@ -50,7 +75,7 @@ async function merchant(db,t,payer) {
 }
 async function history(db,actor) {
   const devices=[];
-  for (const t of terminals().filter(d=>d.cashierId===actor)) {
+  for (const t of (await terminals(db)).filter(d=>d.cashierId===actor)) {
     try {
       await merchant(db,t,null);
       devices.push(t);
@@ -65,10 +90,18 @@ async function history(db,actor) {
         (SELECT * FROM unnest($2::text[],$3::uuid[])))
     ORDER BY s.created_at DESC LIMIT 100`,[actor,devices.map(t=>t.id),devices.map(t=>t.participantId)]);
   return {terminals:devices.map(t=>({id:t.id,name:t.name,refund:t.refund===true})),
-    sales:rows.map(s=>({...receipt(s),mine:s.customer_id===actor}))};
+    sales:await Promise.all(rows.map(async s=>({...await canonicalReceipt(db,s),mine:s.customer_id===actor})))};
 }
 async function sale(db,id,locked=true) {
-  const {rows:[s]}=await db.query(projection+' WHERE s.id=$1'+(locked?' FOR UPDATE OF s':''),[uuid(id)]);
+  const key=uuid(id);
+  if(locked){
+    // Join data evaluated before waiting on a row lock can belong to
+    // the prior snapshot (notably a just-committed reservation). First
+    // acquire the sale lock, then read a fresh canonical hold projection.
+    const {rows:[row]}=await db.query('SELECT id FROM credit_print_sales WHERE id=$1 FOR UPDATE',[key]);
+    requireThat(row,'sale',404);
+  }
+  const {rows:[s]}=await db.query(projection+' WHERE s.id=$1',[key]);
   requireThat(s,'sale',404);
   return s;
 }
@@ -77,27 +110,28 @@ async function lookup(db,actor,input) {
   const mine=s.customer_id===actor;
   if(mine) requireThat(s.state!=='photo','sale',404);
   else {
-    const t=terminalFor(s.terminal_id,actor);
+    const t=await terminalFor(db,s.terminal_id,actor);
     sameSale(s,receipt(s),t);
     await merchant(db,t,null);
   }
-  return {found:{...receipt(s),mine}};
+  return {found:{...await canonicalReceipt(db,s),mine}};
 }
 function live(s,stage) {
   requireThat(s.state===stage && new Date(s.expires_at).getTime()>Date.now(),'stage');
 }
 async function scan(db,actor,input) {
-  const t=terminalFor(input.terminal,actor);
+  const t=await terminalFor(db,input.terminal,actor);
   const value=amount(input.amountMinor,input.currencyCode);
   const claims=decodeEdition(input.token);
   const id=uuid(input.id);
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['credit-print:'+id]);
-  const {rows:[old]}=await db.query(projection+' WHERE s.id=$1 FOR UPDATE OF s',[id]);
+  await db.query('SELECT id FROM credit_print_sales WHERE id=$1 FOR UPDATE',[id]);
+  const {rows:[old]}=await db.query(projection+' WHERE s.id=$1',[id]);
   if(old) {
     sameSale(old,{...input,editionId:claims.ref,merchant:t.name},t);
     if(receipt(old).state!=='photo') {
       await merchant(db,t,old.customer_id);
-      return receipt(old);
+      return canonicalReceipt(db,old);
     }
   }
   const {edition:e,card}=await current(db,claims.ref);
@@ -120,13 +154,14 @@ async function decide(db,actor,input) {
     requireThat(input.action==='cancel','holder',403);
     live(s,'confirm');
   } else {
-    const t=terminalFor(s.terminal_id,actor);
+    const t=await terminalFor(db,s.terminal_id,actor);
     sameSale(s,input,t);
     await merchant(db,t,s.customer_id);
     live(s,input.action==='cancel' && s.state==='confirm'?'confirm':'photo');
   }
   if (s.hold_id) {
     requireThat(input.action==='cancel','stage');
+    requireThat(['active','released','expired'].includes(s.hold_status),'reservation');
     await credit.releaseCreditHoldSystemInTransaction(db,{holdId:s.hold_id,reason:'Cancelled printed Credit sale'});
   }
   const next={match:'confirm',mismatch:'mismatch',cancel:'cancelled'}[input.action];
@@ -146,7 +181,7 @@ async function padReview(db,t,id) {
     canSpend(edition);
   }
   requireThat(s.state!=='photo','stage');
-  return receipt(s).state==='reserved' ? reservations.signed(s) : receipt(s);
+  return receipt(s).state==='reserved' ? reservations.signed(s) : canonicalReceipt(db,s);
 }
 // Returning a refusal instead of throwing commits the attempt counter.
 // No payment side effects precede this check.
@@ -163,12 +198,18 @@ async function pinConsent(db,s,e,pin,actor) {
 }
 async function approve(db,actor,input,pad=null,operation='pay') {
   const s=await sale(db,input.id);
-  const t=pad || terminalFor(s.terminal_id,s.cashier_id);
   if(!pad) requireThat(actor===s.customer_id,'holder',403);
+  // The holder can recover their already-committed exact receipt even if
+  // the merchant terminal was revoked after the commit. No new debit.
+  if(s.purchase_id&&!pad){
+    sameSale(s,input,{id:s.terminal_id,cashierId:s.cashier_id,participantId:s.participant_id,name:s.merchant_name});
+    return canonicalReceipt(db,s);
+  }
+  const t=pad || await terminalFor(db,s.terminal_id,s.cashier_id);
   sameSale(s,input,t);
   if(s.purchase_id) {
     if(pad) await merchant(db,t,s.customer_id);
-    return receipt(s);
+    return canonicalReceipt(db,s);
   }
   live(s,'confirm');
   const {card,edition:e}=await current(db,s.edition_id);
@@ -179,9 +220,10 @@ async function approve(db,actor,input,pad=null,operation='pay') {
   requireThat(card.wallet_currency===s.currency_code && m.currency===s.currency_code,'currency');
   if(operation==='capture') {
     requireThat(pad,'terminal',403);
+    requireThat(s.hold_status==='active'&&new Date(s.hold_expires_at).getTime()>Date.now(),'reservation');
     reservations.verifyTicket(s,input.ticket);
   } else {
-    if(operation==='reserve' && pad && s.hold_id) return reservations.signed(s);
+    if(operation==='reserve' && pad && s.hold_id){requireThat(s.hold_status==='active'&&new Date(s.hold_expires_at).getTime()>Date.now(),'reservation');return reservations.signed(s);}
     requireThat(!s.hold_id,'reservation');
     if(!await pinConsent(db,s,e,input.pin,actor)) return {refused:true};
   }
@@ -213,15 +255,16 @@ async function approve(db,actor,input,pad=null,operation='pay') {
   await db.query('UPDATE credit_print_editions SET pin_failures=0,locked_until=NULL WHERE id=$1',[e.id]);
   await db.query('UPDATE oxsteed_credit_cards SET last_used_at=now() WHERE id=$1',[card.id]);
   await event(db,e.id,'paid',actor,s.id,t.id);
-  return receipt({...paid,last4:s.last4});
+  await enqueueMerchantNotice(db,s.id,'paid');
+  return canonicalReceipt(db,{...paid,last4:s.last4});
 }
 async function refund(db,actor,input) {
   const s=await sale(db,input.id);
-  const t=terminalFor(s.terminal_id,actor);
+  const t=await terminalFor(db,s.terminal_id,actor);
   sameSale(s,input,t);
   requireThat(t.refund===true && s.purchase_id,'refund',403);
   await merchant(db,t,s.customer_id);
-  if(s.refund_id) return receipt(s);
+  if(s.refund_id) return canonicalReceipt(db,s);
   requireThat(typeof input.reason==='string' && input.reason.trim().length>=3,'reason',400);
   const {transaction:tx}=await credit.refundCreditInTransaction(db,{
     purchaseTransactionId:s.purchase_id,amountCents:Number(s.amount_minor),
@@ -233,24 +276,14 @@ async function refund(db,actor,input) {
   const {rows:[updated]}=await db.query(`UPDATE credit_print_sales SET state='refunded',
     refund_id=$2,refunded_at=now() WHERE id=$1 RETURNING *`,[s.id,tx.id]);
   await event(db,s.edition_id,'refunded',actor,s.id,t.id);
-  return receipt({...updated,last4:s.last4});
+  await enqueueMerchantNotice(db,s.id,'refunded');
+  return canonicalReceipt(db,{...updated,last4:s.last4});
 }
 async function closeout(db,actor,input) {
-  const t=terminalFor(input.terminal,actor);
+  const t=await terminalFor(db,input.terminal,actor);
   await merchant(db,t,null);
   const from=Date.parse(input.from),to=Date.parse(input.to);
   requireThat(from<to && to-from<=31*86400000,'range',400);
-  const {rows}=await db.query(`WITH movements AS (
-    SELECT currency_code,amount_minor AS gross,0::bigint AS refunds
-      FROM credit_print_sales WHERE terminal_id=$1 AND cashier_id=$2 AND participant_id=$3
-      AND paid_at >= $4 AND paid_at < $5
-    UNION ALL
-    SELECT currency_code,0::bigint,amount_minor
-      FROM credit_print_sales WHERE terminal_id=$1 AND cashier_id=$2 AND participant_id=$3
-      AND refunded_at >= $4 AND refunded_at < $5)
-    SELECT currency_code AS currency,count(*) AS entries,sum(gross) AS gross,
-      sum(refunds) AS refunds,sum(gross-refunds) AS net FROM movements GROUP BY currency_code`,
-    [t.id,actor,t.participantId,new Date(from),new Date(to)]);
-  return {totals:rows};
+  return closeoutAdjustments(db,{terminalId:t.id,cashierId:actor,participantId:t.participantId,from:new Date(from),to:new Date(to)});
 }
 module.exports={history,lookup,scan,decide,padReview,approve,refund,closeout};

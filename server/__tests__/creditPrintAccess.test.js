@@ -7,7 +7,7 @@ jest.mock('../services/access/sectorCatalog',()=>({SECTORS:[],sectorKeyForFeatur
 jest.mock('../utils/logger',()=>({}));
 jest.mock('../services/creditPrint/rules',()=>({
   enabled:()=>true,
-  padFor:token=>{
+  padFor:async(_db,token)=>{
     if(token!=='fixture') throw Error('Refuse');
     return {cashierId:'cashier'};
   }

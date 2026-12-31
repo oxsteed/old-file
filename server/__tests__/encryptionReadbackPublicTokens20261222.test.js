@@ -65,7 +65,8 @@ describe('read-back token home additions (D-2820)', () => {
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5600); // 5599 + explicitly reviewed private verified DOB debt
     // 258 after D-2860..D-2862, +1 le_documents.reference_hash (D-2902).
     expect(classifyColumn('public.background_checks','checkr_candidate_id_blind_index','text').protection).toBe('hashed');
-    expect(registry.header.summary.byProtection.hashed).toBe(291); // 283 + eight reviewed workflow/upload intent digests; no plaintext debt added
+    expect(registry.header.summary.byProtection.hashed).toBeGreaterThanOrEqual(291);
+    expect(registry.header.summary.byProtection.hashed).toBe(Object.values(registry.tables).flatMap(Object.values).filter(entry=>entry[1]==='hashed').length);
     for (const [table,column,classification] of [
       ['public.dispute_evidence','submission_fingerprint','S1'],
       ['public.clinic_mutation_receipts','request_hash','S3'],

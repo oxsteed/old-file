@@ -5,13 +5,20 @@ import { useAuth } from '../../hooks/useAuth';
 import api from '../../api/axios';
 import { openOxsteedCreditDispute } from '../../api/oxsteedCredit';
 import { printCopy } from './printCopy';
-import { parsePrice, terms, loadDraft, saveDraft, portrait } from './printFlow';
+import { parsePrice, terms, loadDraft, saveDraft, portrait, newPrintId, issuanceIntent, clearConfirmedIssuance } from './printFlow';
+import PrintedCreditScanner from './PrintedCreditScanner';
+import { decodeLocalFrame, plausibleEditionToken } from './printedQrScanner';
 import './PrintedCredit.css';
+const PrintedCreditAssisted=React.lazy(()=>import('./PrintedCreditAssisted'));
 
 const base='/oxsteed-credit/printed';
 const money=(s,lang)=>new Intl.NumberFormat(lang,{style:'currency',currency:s.currencyCode,
   currencyDisplay:'code'}).format(s.amountMinor/100);
 const fields=event=>Object.fromEntries(new FormData(event.currentTarget));
+const clearSecrets=form=>{
+  if(!form)return;
+  for(const input of form.querySelectorAll('input[type="password"]'))input.value='';
+};
 
 function Reauth({t}) {
   return <>
@@ -27,66 +34,36 @@ function Paper({data:d,t}) {
   const node=useRef(null);
   const [loaded,setLoaded]=useState(false);
   const [photoLoaded,setPhotoLoaded]=useState(false);
+  const [failed,setFailed]=useState(false);
   useEffect(()=>{
     const target=node.current;
-    setLoaded(false);
+    setLoaded(false);setFailed(false);
     const qr=new QRCodeStyling({width:640,height:640,type:'canvas',margin:50,data:d.token,
-      qrOptions:{errorCorrectionLevel:'M'}});
+      qrOptions:{errorCorrectionLevel:'M'},dotsOptions:{color:'#000000'},backgroundOptions:{color:'#ffffff'}});
     qr.append(target);
     let live=true;
-    qr.getRawData('png').then(blob=>{ if(live && blob) setLoaded(true); }).catch(()=>{});
+    qr.getRawData('png').then(async blob=>{
+      if(!live)return;
+      if(!blob)throw Error('qr_not_readable');
+      const canvas=target.querySelector('canvas');
+      if(!canvas || await decodeLocalFrame(canvas)!==d.token)throw Error('qr_not_readable');
+      if(live)setLoaded(true);
+    }).catch(()=>{if(live)setFailed(true);});
     return ()=>{ live=false; target.replaceChildren(); };
   },[d.token]);
   const detail=<><bdi>{d.name} •••• {d.last4}</bdi><small>{d.currency} · V{d.version} · {d.expiresAt.slice(0,10)}</small></>;
   return <>
     <p>{t.fold}</p><p>{t.handover} <strong>{d.handover}</strong></p>
     <div className="pc-sheet" dir="ltr">
-      <div className="pc-front"><b>OxSteed Credit</b><img alt="" src={d.photo} onLoad={()=>setPhotoLoaded(true)}/>{detail}</div>
+      <div className="pc-front"><b>OxSteed Credit</b><img alt="" src={d.photo} onLoad={()=>setPhotoLoaded(true)} onError={()=>{setPhotoLoaded(false);setFailed(true);}}/>{detail}</div>
       <div className="pc-back"><b>OxSteed</b><span dir="auto">{t.help}</span><hr/></div>
       <div className="pc-code"><div ref={node}/><b dir="auto">{t.open}</b></div>
       <div className="pc-inside">{detail}<span dir="auto">{t.help}</span></div>
     </div>
-    <button type="button" disabled={!loaded || !photoLoaded} onClick={()=>window.print()}>{t.print}</button>
+    {failed&&<p role="alert">{t.printFailed}</p>}
+    <button type="button" disabled={failed||!loaded||!photoLoaded} onClick={()=>window.print()}>{t.print}</button>
   </>;
 }
-function Camera({read,t}) {
-  const video=useRef(null);
-  const [running,setRunning]=useState(false);
-  const [failed,setFailed]=useState(false);
-  const cb=useRef(read);
-  useEffect(()=>{cb.current=read;},[read]);
-  useEffect(()=>{
-    if(!running) return;
-    let live=true,stream,timer;
-    const stop=()=>stream?.getTracks().forEach(track=>track.stop());
-    const fail=()=>{ if(live){setFailed(true);setRunning(false);} };
-    async function start() {
-      const detector=new window.BarcodeDetector({formats:['qr_code']});
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
-      if(!live) {stop();return;}
-      video.current.srcObject=stream;
-      await video.current.play();
-      async function detect() {
-        if(!live) return;
-        const [result]=await detector.detect(video.current);
-        if(!live) return;
-        if(result?.rawValue) {
-          setRunning(false);
-          cb.current(result.rawValue);
-        } else timer=setTimeout(()=>detect().catch(fail),180);
-      }
-      await detect();
-    }
-    start().catch(fail);
-    return ()=>{ live=false;clearTimeout(timer);stop(); };
-  },[running]);
-  return <>
-    {running && <video muted playsInline ref={video}/>}
-    <button type="button" onClick={()=>setRunning(!running)}>{running?t.cancel:t.scan}</button>
-    {failed && <p role="alert">{t.reader}</p>}
-  </>;
-}
-
 function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
   const [draft,setDraft]=useState(()=>loadDraft(storageKey));
   const form=useRef(null);
@@ -95,12 +72,19 @@ function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
   const save=d=>{saveDraft(storageKey,d);setDraft(d);};
   const pending=draft && data.sales.find(s=>s.id===draft.id);
   const focused=pending?.state==='photo' && view?.state==='photo' && view.id===draft?.id && view.photo?view:pending;
+  function canStart(){
+    if(!form.current?.reportValidity())return false;
+    if(!(draft?.amountMinor||parsePrice(form.current.elements.price.value))){setMessage(t.amount);return false;}
+    return true;
+  }
   function begin(token) {
-    if(!form.current.reportValidity()) return;
+    if(!canStart())return;
+    // A camera/photo/reader never navigates to the scanned value and never
+    // submits arbitrary QR data. The API still verifies the signature and terms.
+    if(token&&!plausibleEditionToken(token)){setMessage(t.scanInvalid);return;}
     const input=fields({currentTarget:form.current});
-    const d=draft || {id:crypto.randomUUID(),terminal:input.terminal,currencyCode:input.currencyCode,
+    const d=draft || {id:newPrintId(),terminal:input.terminal,currencyCode:input.currencyCode,
       amountMinor:parsePrice(input.price)};
-    if(!d.amountMinor) {setMessage(t.amount);return;}
     try {save(d);} catch {setMessage(t.error);return;}
     form.current.elements.reader.value='';
     if(!token || !navigator.onLine || data.offline) {setMessage(t.draft);return;}
@@ -114,7 +98,7 @@ function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
       {['match','mismatch'].map(action=><button key={action}
         onClick={()=>run('decision',{...terms(focused),action})}>{t[action]}</button>)}
     </>}
-    {['cancelled','mismatch','paid','refunded','expired','reserved'].includes(focused.state) &&
+    {['cancelled','mismatch','paid','partially_refunded','refunded','expired','reserved'].includes(focused.state) &&
       <button onClick={()=>{save(null);setView(null);}}>{t.close}</button>}
   </>;
   return <form ref={form} key={draft?.id || 'new'} onSubmit={e=>{e.preventDefault();begin(fields(e).reader?.trim());}}>
@@ -123,12 +107,12 @@ function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
     <label>{t.amount}<select name="currencyCode" disabled={!!draft} defaultValue={draft?.currencyCode || 'HTG'}>
       <option>HTG</option><option>USD</option></select>
       <input name="price" required inputMode="decimal" defaultValue={draft?(draft.amountMinor/100).toFixed(2):''} readOnly={!!draft}/></label>
-    {!data.offline && <Camera read={begin} t={t}/>}
-    <label>{t.reader}<input type="password" disabled={data.offline} autoComplete="off" name="reader" maxLength={1024}/></label>
+    {!data.offline && <PrintedCreditScanner read={begin} t={t} canStart={canStart}/>}
+    <label>{t.reader}<input type="password" disabled={data.offline} autoComplete="off" name="reader" maxLength={1024} dir="ltr"/></label>
     <button type="submit" disabled={data.offline}>{t.reader}</button>
     {!draft && <button type="button" onClick={()=>begin(null)}>{t.save}</button>}
     {draft && !pending && <><bdi>{draft.id}</bdi>
-      <button type="button" onClick={()=>save(null)}>{t.cancel}</button></>}
+      <button type="button" disabled={data.offline} onClick={()=>save(null)}>{t.cancel}</button></>}
     {pending && <button type="button" onClick={()=>run('decision',{...terms(pending),action:'cancel'})}>{t.cancel}</button>}
   </form>;
 }
@@ -143,15 +127,38 @@ function SaleCode({id,label}) {
   },[id]);
   return <figure><div ref={target}/><figcaption>{label}</figcaption></figure>;
 }
+const safeMoney=(amountMinor,currencyCode,lang)=>{
+  if(amountMinor===null||amountMinor===undefined||!Number.isSafeInteger(Number(amountMinor))||!['HTG','USD'].includes(currencyCode))return null;
+  return money({amountMinor:Number(amountMinor),currencyCode},lang);
+};
+function AdjustmentLine({label,value,currencyCode,lang}) {
+  const amount=safeMoney(value,currencyCode,lang);
+  return amount===null?null:<p>{label} · <bdi>{amount}</bdi></p>;
+}
 function Receipt({item:s,t,run,lang,devices,showCode=false}) {
-  const canRefund=!s.mine && s.state==='paid' && devices.some(d=>d.id===s.terminal && d.refund);
+  const reconcile=s.reconciliationRequired===true||s.state==='reconciliation_required';
+  const status=reconcile?'reconciliation_required':s.state;
+  const canRefund=!!s.transactionId&&!reconcile&&!s.mine && status==='paid' && !(Number(s.totalRefundMinor)>0) && devices.some(d=>d.id===s.terminal && d.refund);
+  const canDispute=!!s.transactionId&&!reconcile&&s.mine&&['paid','partially_refunded'].includes(status);
+  const adjustments=s.transactionId&&s.totalRefundMinor!==undefined&&!reconcile;
+  const disputeStatus=['open','in_review','resolved','rejected'].includes(s.disputeStatus)?t['dispute_'+s.disputeStatus]:null;
+
   return <article className="pc-receipt">
     <div className="pc-slip">
-      <strong>{s.merchant} · {money(s,lang)}</strong>
-      <b>{t[s.state]}</b>
+      <strong>{s.merchant} · {s.transactionId?t.originalPurchase+' · ':''}{money(s,lang)}</strong>
+      <b>{t[status]}</b>
       <small>{s.terminal} · •••• {s.last4} · {new Date(s.paidAt || s.createdAt).toLocaleString(lang)}</small>
       <bdi>{s.id}</bdi>
       {s.transactionId && <small>#{s.transactionId} {s.refundId && ' / #'+s.refundId}</small>}
+      {reconcile&&<p role="alert">{t.reconciliationWarning}</p>}
+      {adjustments&&<div className="pc-adjustments">
+        <AdjustmentLine label={t.totalRefunds} value={s.totalRefundMinor} currencyCode={s.currencyCode} lang={lang}/>
+        {Number(s.externalRefundMinor)>0&&<AdjustmentLine label={t.externalRefunds} value={s.externalRefundMinor} currencyCode={s.currencyCode} lang={lang}/>}
+        <AdjustmentLine label={t.merchantNet} value={s.merchantNetMinor} currencyCode={s.currencyCode} lang={lang}/>
+        {Number(s.disputeCreditMinor)!==0&&s.disputeCreditMinor!==undefined&&
+          <AdjustmentLine label={t.platformDisputeCredit} value={s.disputeCreditMinor} currencyCode={s.currencyCode} lang={lang}/>}
+        {disputeStatus&&<p>{t.disputeStatus} · {disputeStatus}</p>}
+      </div>}
     </div>
     {s.state==='confirm' && <p>{t.private}</p>}
     {showCode && !s.mine && s.state==='confirm' && <SaleCode id={s.id} label={t.pad}/>}
@@ -165,7 +172,7 @@ function Receipt({item:s,t,run,lang,devices,showCode=false}) {
       slip.classList.add('pc-print');
       try {window.print();} finally {slip.classList.remove('pc-print');}
     }}>{t.print}</button>}
-    {(canRefund || (s.mine && s.state==='paid')) && <details><summary>{s.mine?t.dispute:t.refund}</summary>
+    {(canRefund || canDispute) && <details><summary>{s.mine?t.dispute:t.refund}</summary>
       <form onSubmit={e=>{e.preventDefault();const values=fields(e);e.currentTarget.reset();
         run(s.mine?'dispute':'refund',{...terms(s),...values,transactionId:s.transactionId});}}>
         <label>{t.reason}<input required name="reason" minLength={3} maxLength={300}/></label>
@@ -183,7 +190,7 @@ function Issuance({t,data,tab,cards,run,view}) {
     {!station && <p>{t.guide}</p>}
     {!station && !!available.length && <form onSubmit={e=>{
       e.preventDefault(); const body=fields(e);
-      run('request',{...body,id:crypto.randomUUID(),consent:body.consent==='on',stationPrint:body.stationPrint==='on'},e.currentTarget);
+      run('request',{...body,consent:body.consent==='on',stationPrint:body.stationPrint==='on'},e.currentTarget);
     }}>
       <label>{t.holder}<select name="cardId" required>{available.map(c=>
         <option key={c.id} value={c.id}>{c.currencyCode} · •••• {c.credentialLast4}</option>)}</select></label>
@@ -196,9 +203,9 @@ function Issuance({t,data,tab,cards,run,view}) {
       <Reauth t={t}/><button>{t.apply}</button>
     </form>}
     {station && !rows.length && <p>{t.empty}</p>}
-    {rows.map(e=><article key={e.id}>
-      <strong>•••• {e.last4} · V{e.version} · {t[e.state]}</strong>
-      {station && e.state==='review' && (view?.id===e.id && view.photo?
+    {rows.map(e=>{const expired=Date.parse(e.expiresAt)<=Date.now();return <article key={e.id}>
+      <strong>•••• {e.last4} · V{e.version} · {expired?t.expired:t[e.state]}</strong>
+      {!expired && station && e.state==='review' && (view?.id===e.id && view.photo?
         <form onSubmit={ev=>{ev.preventDefault();run('manage',{...fields(ev),id:e.id,action:'approve',inPerson:true},ev.currentTarget);}}>
           <img className="pc-photo" src={view.photo} alt={view.name}/><b>{view.name}</b>
           <label><input type="checkbox" required/> {t.verify}</label><Reauth t={t}/>
@@ -206,17 +213,17 @@ function Issuance({t,data,tab,cards,run,view}) {
           <button type="button" onClick={()=>run('manage',{id:e.id,action:'reject'})}>{t.reject}</button>
         </form>:
         <button onClick={()=>run('manage',{id:e.id,action:'review'})}>{t.review}</button>)}
-      {e.state==='ready' && e.stationPrint===station &&
+      {!expired && e.state==='ready' && e.stationPrint===station &&
         <form onSubmit={ev=>{ev.preventDefault();run('manage',{...fields(ev),id:e.id,action:'print'},ev.currentTarget);}}>
           <Reauth t={t}/><button>{t.print}</button>
         </form>}
-      {!station && e.state==='ready' && e.printed &&
+      {!expired && !station && e.state==='ready' && e.printed &&
         <form onSubmit={ev=>{ev.preventDefault();run('manage',{...fields(ev),id:e.id,action:'activate',received:true},ev.currentTarget);}}>
           <label>{t.handover}<input type="password" autoComplete="off" name="handover" required pattern="[0-9]{8}"/></label>
           <Pin t={t}/><Reauth t={t}/><button>{t.activate}</button>
         </form>}
       {!station && <button onClick={()=>{if(window.confirm(t.retire+'?'))run('manage',{id:e.id,action:'retire'});}}>{t.retire}</button>}
-    </article>)}
+    </article>})}
   </>;
 }
 
@@ -230,8 +237,10 @@ function Desk({initial,cards,actor,lang}) {
   const [hidden,setHidden]=useState(false);
   const [open,setOpen]=useState(false);
   const active=useRef(false), lock=useRef(false), sequence=useRef(0);
+  const privateEpoch=useRef(0), visible=useRef(false);
+  const clearPrivate=()=>{privateEpoch.current++;setView(null);};
   const storageKey='credit-print:'+actor;
-  const load=React.useCallback(async()=>{
+  const load=React.useCallback(async({preserveMessage=false}={})=>{
     const id=++sequence.current;
     try {
       const result=(await api.get(base+'/')).data;
@@ -248,25 +257,28 @@ function Desk({initial,cards,actor,lang}) {
         }
         if(!active.current || sequence.current!==id) return;
       }
+      clearConfirmedIssuance(storageKey,result.mine);
       setData(result);
+      return true;
     } catch(err) {
       if(!active.current || sequence.current!==id) return;
       if([403,404].includes(err.response?.status)) setHidden(true);
       setData(previous=>!err.response && previous?.terminals.length
         ? {terminals:previous.terminals,mine:[],jobs:[],stations:[],sales:[],offline:true} : null);
       setView(null);
-      setMessage(t.error);
+      if(!preserveMessage)setMessage(t.error);
+      return false;
     }
   },[t,storageKey]);
   useEffect(()=>{
-    active.current=true;
+    active.current=true;visible.current=open;
     load();
-    return ()=>{active.current=false;sequence.current++;};
+    return ()=>{active.current=false;visible.current=false;privateEpoch.current++;sequence.current++;};
   },[load]);
   useEffect(()=>{
     if(!open) return;
     const refresh=()=>{if(!document.hidden && !lock.current) load();};
-    const clear=()=>{if(document.hidden) {setView(null);setOpen(false);}};
+    const clear=()=>{if(document.hidden){visible.current=false;clearPrivate();setOpen(false);}};
     const interval=setInterval(refresh,12000);
     window.addEventListener('online',refresh);
     document.addEventListener('visibilitychange',clear);
@@ -281,39 +293,55 @@ function Desk({initial,cards,actor,lang}) {
   async function run(action,body,form) {
     if(lock.current) return;
     lock.current=true;setBusy(true);setMessage('');sequence.current++;
-    setView(null);
+    clearPrivate();const epoch=privateEpoch.current;
+    let submitted=false;
     try {
-      form?.reset();
-      if(action==='request') body.photo=await portrait(body.photo);
+      // Clear credentials immediately, but keep the chosen card/Station and
+      // local file until authoritative issuance succeeds. A close/hide
+      // unmounts the form, destroying the local photo selection as well.
+      if(action==='request') {
+        clearSecrets(form);
+        body.id=issuanceIntent(storageKey,body.cardId);
+        body.photo=await portrait(body.photo);
+      } else form?.reset();
+      if(!active.current || privateEpoch.current!==epoch || !visible.current || document.hidden)return;
+      submitted=true;
       const result=action==='dispute'
         ? await openOxsteedCreditDispute({transactionId:body.transactionId,reasonCode:'other',description:body.reason},
           'print-dispute-'+body.id)
         : (await api.post(base+'/'+action,body,{timeout:25000})).data;
       if(!active.current) return;
-      if((result?.photo || result?.totals || result?.found) && !document.hidden) setView(result);
+      if(action==='request') form?.reset();
+      if(privateEpoch.current===epoch && visible.current && !document.hidden
+        && (result?.photo || result?.totals || result?.found)) setView(result);
       if(action==='dispute') setMessage('✓ '+t.dispute);
       await load();
     } catch(err) {
       if(!active.current) return;
       const code=err.response?.data?.code;
-      setMessage(['credit_print_pin_refused','credit_print_locked'].includes(code)?t.decline:
-        (!err.response && ['scan','approve','refund'].includes(action)?t.unknown:t.error));
+      const uncertain=submitted&&(!err.response||Number(err.response.status)>=500);
+      const uncertainIssue=action==='request'&&uncertain;
+      setMessage(uncertainIssue?t.issueUnknown:['credit_print_pin_refused','credit_print_locked'].includes(code)?t.decline:
+        (uncertain && ['scan','approve','refund'].includes(action)?t.unknown:t.error));
+      // A lost HTTP response may have created the edition. Refresh before
+      // offering further attempts; reuse its durable opaque ID if absent.
+      if(submitted&&['request','scan','approve','refund'].includes(action))await load({preserveMessage:true});
     } finally { lock.current=false;if(active.current) setBusy(false); }
   }
   if(hidden) return null;
   return <section className="pc" data-track-private aria-busy={busy}>
-    <button type="button" aria-expanded={open} onClick={()=>{setOpen(!open);setView(null);if(!open) load();}}>
+    <button type="button" aria-expanded={open} onClick={()=>{visible.current=!open;clearPrivate();setOpen(!open);if(!open)load();}}>
       {t.title} {open?'−':'+'}
     </button>
     {open && <fieldset disabled={busy}>
       <nav>{['holder','station','merchant','sales'].filter(key=>
         key===initial || key==='sales' || (key==='merchant' && data?.terminals.length)
         || (key==='station' && data?.jobs.length)).map(key=>
-          <button key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setView(null);setMessage('');}}>{t[key]}</button>)}
+          <button key={key} aria-pressed={tab===key} onClick={()=>{clearPrivate();setTab(key);setMessage('');}}>{t[key]}</button>)}
         <button onClick={()=>{setMessage('');load();}}>{t.refresh}</button>
       </nav>
       {message && <p role="status">{message}</p>}
-      {view?.token?<><Paper data={view} t={t}/><button onClick={()=>setView(null)}>{t.close}</button></>:
+      {view?.token?<><Paper key={view.token} data={view} t={t}/><button onClick={clearPrivate}>{t.close}</button></>:
         data && <>
           {data.offline && <p role="alert">{t.offline}</p>}
           {!data.offline && ['holder','station'].includes(tab) && <Issuance {...{t,data,tab,cards,run,view}}/>}
@@ -337,17 +365,21 @@ function Desk({initial,cards,actor,lang}) {
                 <label>{t.to}<input type="datetime-local" name="to" required/></label>
                 <button>{t.closeout}</button>
               </form>
-              {view?.totals?.length===0 && <p>{t.empty}</p>}
+              {Number(view?.reconciliationRequiredCount)>0&&<p role="alert">{t.closeoutReconciliation} · {view.reconciliationRequiredCount}</p>}
+              {view?.totals?.length===0 && !(Number(view?.reconciliationRequiredCount)>0) && <p>{t.empty}</p>}
               {view?.totals?.map(row=><article key={row.currency}>
-                {['gross','refunds','net'].map(k=><b key={k}>{k==='refunds'?t.returns:t[k]} · {money({currencyCode:row.currency,amountMinor:Number(row[k])},lang)}</b>)}
+                {[['gross',t.gross],['refunds',t.totalRefunds],['externalRefunds',t.externalRefunds],['net',t.merchantNet],['disputeCredits',t.platformDisputeCredit]].map(([k,label])=>
+                  <AdjustmentLine key={k} {...{label,lang}} value={row[k]} currencyCode={row.currency}/>)}
               </article>)}
             </details>}
           {tab==='sales' && view?.found && <><Receipt {...{t,run,lang}} item={data.sales.find(s=>s.id===view.found.id)||view.found}
-            devices={data.terminals}/><button onClick={()=>setView(null)}>{t.close}</button></>}
+            devices={data.terminals}/><button onClick={clearPrivate}>{t.close}</button></>}
           {tab==='sales' && !view?.found && (!data.sales.length?<p>{t.empty}</p>:data.sales.map(item=>
             <Receipt key={item.id} {...{item,t,run,lang}} devices={data.terminals}/>))}
         </>}
     </fieldset>}
+    {open&&!hidden&&['holder','station'].includes(tab)&&['holder','station'].includes(initial)&&
+      <React.Suspense fallback={null}><PrintedCreditAssisted initial={tab} onEditionChanged={()=>load()}/></React.Suspense>}
   </section>;
 }
 

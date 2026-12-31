@@ -111,6 +111,23 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Printed Credit: the portrait is encrypted and the paper PIN is a one-way hash.
+  'public.credit_print_editions.profile_cipher': ['S2','encrypted','Consented identity portrait and holder first name in row-bound v2 identity envelope; encrypted handover hash removed upon activation, cleared on retirement.'],
+  'public.credit_print_editions.reviewed_by': ['O1','plaintext-justified','Authenticated Station reviewer user UUID foreign key for audit provenance, never personal content or credential.'],
+  'public.credit_print_editions.pin_hash': ['S1','hashed','Salted scrypt paper PIN verifier, never reusable plaintext.'],
+  'public.credit_print_sales.merchant_name': ['O1','plaintext-justified','Configured public-facing merchant checkout label shown to the paying customer on the receipt; no customer identity.'],
+  'public.credit_print_sales.approval_method': ['O1','plaintext-justified','Closed approval channel enum holder, pad, or offline_pad; no credential.'],
+  'public.credit_print_terminals.merchant_name': ['O1','plaintext-justified','Public-facing checkout label displayed to the paying customer; no customer name or portrait.'],
+  'public.credit_print_terminals.reserve_caps': ['O1','plaintext-justified','Validated HTG/USD per-ticket and rolling-day integer minor-unit limits; no user text or private data.','classified-closed-currency-limit-keys'],
+  'public.credit_print_terminals.pad_hash': ['S1','hashed','SHA-256 of a high-entropy dedicated terminal pairing secret; raw secret never stored or returned.'],
+  'public.credit_print_terminals.created_by': ['O1','plaintext-justified','Authorized administrator UUID foreign key needed for terminal registration audit.'],
+  'public.credit_print_terminal_pad_digests.pad_hash': ['S1','hashed','Irreversible high-entropy pad credential digest tombstone prevents reuse; no raw secret.'],
+  'public.credit_print_terminal_pad_digests.registered_at': ['O1','plaintext-justified','Operational registration timestamp needed for audit chronology.'],
+  'public.credit_print_assisted_sessions.purpose': ['O1','plaintext-justified','Closed Station assistance workflow enum enrollment or lost_card; no user content.'],
+  'public.credit_print_assisted_sessions.invitation_hash': ['S1','hashed','High-entropy one-use Station assistance invitation digest; separate private holder authentication still mandatory.'],
+  'public.credit_print_assisted_sessions.revoked_by': ['O1','plaintext-justified','Authenticated revocation actor UUID foreign key for audit provenance.'],
+  'public.credit_print_merchant_notices.lease_token': ['O1','plaintext-justified','Internal random lease fencing UUID for worker delivery; never a bearer credential or customer token.'],
+  'public.credit_print_events.event': ['O1','plaintext-justified','Server-generated closed printed-card lifecycle or payment audit event name; no user text or credentials.'],
   'public.conversation_translate_prefs.translate_mode': ['O1','plaintext-justified','Closed display mode enum, not chat text or identity; needed to honor authenticated viewer settings.'],
   'public.guest_inquiry_email_reminders.digest_batch_id': ['O1','plaintext-justified','Opaque stable per-recipient/inquiry digest delivery identity, no message content or bearer credential.'],
   'public.guest_inquiry_email_reminders.id': ['O1','plaintext-justified','Opaque random row identifier.'],

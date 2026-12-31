@@ -53,6 +53,7 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.work_agreement_signatures', column: 'signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'signer_id' },
   { table: 'public.work_agreement_change_orders', column: 'proposer_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
   { table: 'public.work_agreement_change_orders', column: 'decider_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
+  { table: 'public.credit_print_editions', column: 'profile_cipher', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.verify_identities', column: 'birth_year_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_contract_milestones', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_emergency_alerts', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'created_by' },

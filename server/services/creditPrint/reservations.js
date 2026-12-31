@@ -38,18 +38,19 @@ async function reserve(db,s,t,m,card) {
     metadata:{creditSpendSurface:'qr',participantId:t.participantId,cardId:card.id,terminalId:t.id}
   });
   requireThat(!replayed && hold?.status==='active' && hold.currencyCode===s.currency_code
-    && hold.amountCents===amount && hold.partnerId===m.partner,'reservation');
+    && hold.amountCents===amount && hold.partnerId===m.partner && hold.customerId===card.customer_id
+    && hold.referenceType==='credit_print_sale' && hold.referenceId===s.id && hold.purpose==='credit_print_sale','reservation');
   const {rows:[row]}=await db.query(`UPDATE credit_print_sales SET hold_id=$2,
     reserved_at=clock_timestamp(),expires_at=$3 WHERE id=$1 AND expires_at>clock_timestamp()
     AND state='confirm' AND hold_id IS NULL RETURNING *`,[s.id,hold.id,hold.expiresAt]);
   requireThat(row,'expired');
   await db.query('UPDATE credit_print_editions SET pin_failures=0,locked_until=NULL WHERE id=$1',[s.edition_id]);
   await event(db,s.edition_id,'reserved',null,s.id,t.id);
-  return signed({...row,last4:s.last4});
+  return signed({...row,last4:s.last4,hold_status:hold.status,hold_expires_at:hold.expiresAt});
 }
 async function capture(db,s,details) {
   const purchase=await credit.captureCreditHoldInTransaction(db,{
-    ...details,holdId:s.hold_id,actorType:'system',currencyCode:s.currency_code,
+    ...details,holdId:s.hold_id,actorType:'system',actorUserId:null,currencyCode:s.currency_code,
     idempotencyKey:'print-collect:'+s.id,reason:'Printed Credit reservation'
   });
   requireThat(!purchase.expired && purchase.hold?.id===s.hold_id,'reservation');

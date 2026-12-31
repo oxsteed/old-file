@@ -1144,14 +1144,15 @@ async function kioskJournalRowByKey(client, idempotencyKey) {
 // match with a different amount is a conflict (the same operation
 // identity must never move a second, different amount); anything
 // else is another operation's row and is ignored, never a block.
-function classifyKioskRedeemJournal(row, { deviceId, partnerId, customerId, amountCents }) {
+function classifyKioskRedeemJournal(row, { deviceId, partnerId, customerId, accountId, currencyCode, amountCents }) {
   if (!row) return 'none';
   if (row.transaction_type !== 'purchase' || row.reference_type !== 'credit_kiosk_redemption') return 'other';
   if (String(row.reference_id) !== String(deviceId)) return 'other';
   if (String(row.debit_customer_id).toLowerCase() !== String(customerId).toLowerCase()) return 'other';
   if (String(row.partner_id).toLowerCase() !== String(partnerId).toLowerCase()) return 'other';
   if (row.status !== 'posted') return 'conflict';
-  if (Number(row.amount_cents) !== Number(amountCents)) return 'conflict';
+  if (Number(row.amount_cents) !== Number(amountCents) || row.currency_code !== currencyCode
+      || String(row.debit_account_id) !== String(accountId)) return 'conflict';
   return 'ours';
 }
 
@@ -1172,9 +1173,15 @@ async function redeemCardAtPartner({ credential, pin, partnerId, deviceId = null
     if (kioskDeviceId === null || kioskDeviceId === undefined || String(kioskDeviceId) === '') {
       throw new AppError('Kiosk device identity is required to redeem a card', 400, 'credit_kiosk_device_required');
     }
+    // Currency and wallet identity are part of the exact operation, including
+    // replay. A request to pay HTG must not report a prior USD debit as success.
+    if (currencyCode == null || typeof currencyCode !== 'string' || !currencyCode.trim()) {
+      throw new AppError('Currency is required', 400, 'credit_currency_required');
+    }
+    const saleCurrency = assertSupportedCreditCurrency(currencyCode);
     const scopedKey = kioskRedeemJournalKey(kioskDeviceId, partnerId, card.customer_id, normalizedIdempotencyKey);
     const classifyArgs = {
-      deviceId: kioskDeviceId, partnerId, customerId: card.customer_id, amountCents: amount,
+      deviceId: kioskDeviceId, partnerId, customerId: card.customer_id, accountId:card.account_id, currencyCode:saleCurrency, amountCents: amount,
     };
     // Serialize same-raw-key operations so the legacy check and the
     // scoped posting are atomic against other scoped writers.
@@ -1213,8 +1220,8 @@ async function redeemCardAtPartner({ credential, pin, partnerId, deviceId = null
     // limits gate the spend before any ledger movement. Replays
     // return above, before the limits, so a retry of a completed
     // redemption still replays after the limit is reached.
-    await assertWalletCurrency(client, card, currencyCode);
-    await assertCardSpendLimits(client, card, { amountCents: amount, orderType, currencyCode });
+    await assertWalletCurrency(client, card, saleCurrency);
+    await assertCardSpendLimits(client, card, { amountCents: amount, orderType, currencyCode:saleCurrency });
     // Resolve the partner to a restaurant participant for the adapter.
     // Kiosk redemptions are always at a restaurant partner.
     const { rows: partnerRows } = await client.query(
@@ -1229,7 +1236,7 @@ async function redeemCardAtPartner({ credential, pin, partnerId, deviceId = null
       participantRef: { type: 'restaurant', subjectId: String(kioskRestaurantId) },
       customerId: card.customer_id,
       amountCents: amount,
-      currency: currencyCode,
+      currency: saleCurrency,
       surface: 'card_kiosk',
       referenceType,
       referenceId: referenceId ?? String(kioskDeviceId),

@@ -5,7 +5,7 @@ const rules = require('../services/creditPrint/rules');
 const reservations = require('../services/creditPrint/reservations');
 const { verifyReservation, terms } = require('../scripts/printed-credit-pad.cjs');
 
-test('Verify, the Credit API and the managed pad agree on real signatures and scoped device access',()=>{
+test('Verify, the Credit API and the managed pad agree on real signatures and scoped device access',async()=>{
   const {privateKey,publicKey}=generateKeyPairSync('ed25519');
   const previous={};
   const token=randomBytes(32).toString('base64url');
@@ -22,13 +22,14 @@ test('Verify, the Credit API and the managed pad agree on real signatures and sc
       previous[key]=process.env[key];
       process.env[key]=value;
     }
-    expect(rules.padFor(token).id).toBe('pad');
-    expect(()=>rules.padFor(randomBytes(32).toString('base64url'))).toThrow();
+    const db={query:async()=>({rows:[]})};
+    expect((await rules.padFor(db,token)).id).toBe('pad');
+    await expect(rules.padFor(db,randomBytes(32).toString('base64url'))).rejects.toThrow();
     const e={id:id(3),version:3,state:'active',expires_at:new Date(Date.now()+60000)};
     const qr=rules.signEdition(e);
     rules.canSpend(e,rules.decodeEdition(qr));
     const s={id:id(4),edition_id:e.id,hold_id:'100',terminal_id:'pad',state:'confirm',
-      merchant_name:'Example',amount_minor:850,currency_code:'HTG',expires_at:e.expires_at};
+      merchant_name:'Example',amount_minor:850,currency_code:'HTG',expires_at:e.expires_at,hold_status:'active',hold_expires_at:e.expires_at};
     const receipt=reservations.signed(s);
     expect(receipt.state).toBe('reserved');
     expect(()=>rules.decodeEdition(receipt.ticket)).toThrow();

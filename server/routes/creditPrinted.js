@@ -18,6 +18,7 @@ router.use((req,res,next)=>{
 const run = fn => async (req,res,next)=>{
   try {
     const result=await withTransaction(pool,db=>fn(db,req.user?.id || null,req.body || {},req),'credit_print');
+    if(result.handoverRefused) return res.status(403).json({code:'credit_print_handover'});
     if(result.refused) return res.status(403).json({code:'credit_print_pin_refused'});
     res.json(result);
   } catch(error) {
@@ -27,15 +28,16 @@ const run = fn => async (req,res,next)=>{
   }
 };
 // No cookie fallback and no customer secret via the merchant session.
-function pad(req) {
+async function pad(req,db) {
   requireThat(!req.user && !req.headers.cookie && !req.headers.authorization,'terminal',403);
-  return padFor(req.get('X-Oxsteed-Print-Pad'));
+  return padFor(db,req.get('X-Oxsteed-Print-Pad'));
 }
-router.post('/pad/review',creditMutationLimiter,run((db,_,body,req)=>sales.padReview(db,pad(req),body.id)));
-router.post('/pad/approve',creditMutationLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req))));
+router.post('/pad/review',creditMutationLimiter,run(async(db,_,body,req)=>sales.padReview(db,await pad(req,db),body.id)));
+router.post('/pad/approve',creditMutationLimiter,run(async(db,_,body,req)=>sales.approve(db,null,body,await pad(req,db))));
 
-router.post('/pad/reserve',creditMutationLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req),'reserve')));
-router.post('/pad/capture',creditMutationLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req),'capture')));
+router.post('/pad/reserve',creditMutationLimiter,run(async(db,_,body,req)=>sales.approve(db,null,body,await pad(req,db),'reserve')));
+router.post('/pad/capture',creditMutationLimiter,run(async(db,_,body,req)=>sales.approve(db,null,body,await pad(req,db),'capture')));
+router.use('/assisted',require('./creditPrintAssisted'));
 router.use(authenticate,rejectImpersonated);
 router.post('/receipt',authenticatedReadLimiter,run(sales.lookup));
 router.post('/closeout',authenticatedReadLimiter,run(sales.closeout));

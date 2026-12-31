@@ -142,7 +142,7 @@ async function enforce(req, res, next, key, params) {
       const { enabled, padFor } = require('../services/creditPrint/rules');
       if (enabled()) {
         try {
-          subject = { id: padFor(req.get('X-Oxsteed-Print-Pad')).cashierId };
+          subject = { id: (await padFor(require('../db'),req.get('X-Oxsteed-Print-Pad'),{withLock:false})).cashierId };
         } catch {
           return res.status(403).json({ code: 'credit_print_terminal' });
         }

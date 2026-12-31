@@ -68,6 +68,8 @@ const { releaseExpiredInventoryReservations } = require('../services/restaurantI
 const { cancelAbandonedPayNowOrders } = require('../services/foodAbandonedOrderSweeper');
 const { cleanupExpiredWalletOperations } = require('../services/foodWalletOperationsService');
 const { startOxsteedCreditHoldExpiryJob } = require('../jobs/oxsteedCreditHoldExpiry');
+const { startCreditPrintRetentionJob } = require('../jobs/creditPrintRetention');
+const { startCreditPrintMerchantNoticesJob } = require('../jobs/creditPrintMerchantNotices');
 const { startDirectSlotHoldExpiryJob } = require('../jobs/directSlotHoldExpiry');
 const { startJobEventOutboxJob } = require('../jobs/jobEventOutbox');
 const { startJobRevisionMaintenanceJob } = require('../jobs/jobRevisionMaintenance');
@@ -269,6 +271,8 @@ class BackgroundWorkers {
       startRecurringJobScheduler();
       startCustomerReengagementJob();
       startOxsteedCreditHoldExpiryJob();
+      this.handles.push(startCreditPrintRetentionJob());
+      this.handles.push(startCreditPrintMerchantNoticesJob());
       startDirectSlotHoldExpiryJob();
       startOxsteedCreditEntitlementExpiryJob();
       startOxsteedCreditReconciliationJob();

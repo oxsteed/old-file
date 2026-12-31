@@ -50,3 +50,26 @@
   body:has(.pc-sheet) .pc-sheet *,body:has(.pc-print) .pc-print * {visibility:visible!important;}
   .pc-sheet .pc-front {background:white;color:black;}
 }
+
+/* Local camera and photo fallback: the preview is bounded and the native
+   file control remains keyboard/touch accessible on older mobile browsers. */
+.pc-scanner {display:grid;gap:.6rem;min-width:0;}
+.pc-scanner video {width:min(100%,24rem);aspect-ratio:4/3;object-fit:contain;background:#101820;justify-self:center;}
+.pc-scanner small {font-size:.82rem;line-height:1.4;}
+.pc-scanner input[type=file] {overflow:hidden;text-overflow:ellipsis;}
+.pc-code canvas {max-width:100%;image-rendering:pixelated;background:#fff;}
+.pc figure canvas {display:block;max-width:100%;height:auto;}
+
+/* Print layout uses explicit physical dimensions rather than container units:
+   some Chromium print contexts resolve cqw to zero for an isolated absolute
+   grid even though its sheet width is correct. This keeps all four panels
+   and the QR at the intended physical size. */
+@media print {
+  .pc-sheet {container-type:normal!important;height:108mm!important;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));}
+  .pc-sheet>div {width:100%;height:100%;font-size:4.2mm;gap:1.72mm;padding:1.72mm 5.16mm;}
+  .pc-front img {width:17.2mm;height:21.5mm;border-radius:1.72mm;}
+  .pc-sheet hr {margin-top:5.16mm;}
+  .pc-code canvas {width:44.72mm;height:44.72mm;max-width:none;}
+}
+.pc-adjustments {display:grid;gap:.3rem;border-block-start:1px solid var(--pc-line);padding-block-start:.4rem;}
+.pc-adjustments p {margin:0;}

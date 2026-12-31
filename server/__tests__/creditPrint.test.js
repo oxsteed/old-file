@@ -22,6 +22,9 @@ jest.mock('../services/oxsteedCreditCardService',()=>({
   verifyScryptPinHash:async (_,pin)=>pin==='315709',
   assertCardSpendLimits:async(db,_,details)=>{db.limits.push(details);}
 }));
+// Synthetic ledger boundary; the native suite verifies exact transactional merchant outbox rows.
+jest.mock('../services/creditPrint/merchantNotices',()=>({enqueueMerchantNotice:async()=>{}}));
+jest.mock('../services/creditPrint/receipts',()=>({enrichReceipt:async(_db,_row,receipt)=>receipt,closeoutAdjustments:async()=>({totals:[],reconciliationRequiredCount:0})}));
 jest.mock('../services/creditSpendAdapter',()=>({
   spendWithCreditInTransaction:async(db,args)=>({purchase:db.post(args)})
 }));
@@ -31,7 +34,7 @@ jest.mock('../services/oxsteedCreditService',()=>({
     db.holds++;
     return {hold:{...args,id:'7',status:'active'}};
   },
-  releaseCreditHoldSystemInTransaction:async db=>{db.releases++;},
+  releaseCreditHoldSystemInTransaction:async db=>{db.releases++;db.sale.hold_status='released';},
   captureCreditHoldInTransaction:async(db,args)=>({...db.post(args),hold:{id:args.holdId}}),
   refundCreditInTransaction:async(db,args)=>{
     db.refunds++;
@@ -80,15 +83,17 @@ function fixture() {
         partnerId:'88',status:'posted'}};
     },
     async query(sql,params) {
+      if(sql.includes('FROM credit_print_terminals')||sql.includes('FROM credit_print_terminal_pad_digests')) return {rows:[]};
       if(sql.includes('FROM credit_participants p')) return {rows:[{user_id:cashier}]};
       if(sql.includes('FROM business_members bm')||sql.includes('pg_advisory')) return {rows:[]};
       if(sql.includes(' AS used')) return {rows:[{used:this.used}]};
+      if(sql.includes('SELECT id FROM credit_print_sales WHERE')) return {rows:[{id:this.sale.id}]};
       if(sql.includes('FROM credit_print_sales s')) return {rows:[{...this.sale}]};
       if(sql.includes('SET state=$2')) this.sale.state=params[1];
       else if(sql.includes('SET pin_failures=$2')){
         this.edition.pin_failures=params[1];
         if(params[1]>=5) this.edition.locked_until=new Date(Date.now()+1800000);
-      } else if(sql.includes('SET hold_id=')) Object.assign(this.sale,{hold_id:params[1],expires_at:params[2]});
+      } else if(sql.includes('SET hold_id=')) Object.assign(this.sale,{hold_id:params[1],expires_at:params[2],hold_status:'active',hold_expires_at:params[2]});
       else if(sql.includes("SET state='paid'")) Object.assign(this.sale,{state:'paid',purchase_id:params[1]});
       else if(sql.includes("SET state='refunded'")) Object.assign(this.sale,{state:'refunded',refund_id:params[1]});
       else if(!sql.includes('SET last_used_at') && !sql.includes('SET pin_failures=0')) throw Error(sql);
@@ -155,7 +160,7 @@ scenario('a capped reservation is bound to the exact ticket and collected once',
   await refuses(()=>sales.approve(db,null,wrong,terminal,'capture'),'reservation');
   check((await sales.approve(db,null,reserved,terminal,'capture')).state==='paid');
   await sales.approve(db,null,reserved,terminal,'capture');
-  check(db.posts.length===1 && db.posts[0].holdId==='7');
+  check(db.posts.length===1 && db.posts[0].holdId==='7' && db.posts[0].actorType==='system' && db.posts[0].actorUserId===null);
 });
 scenario('cancellation releases the hold and stops a later sync',async db=>{
   const reserved=await sales.approve(db,null,input,terminal,'reserve');

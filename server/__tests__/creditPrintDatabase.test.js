@@ -3,6 +3,10 @@
 // Optional disposable PostgreSQL engine, following the shipping-address tests.
 // This suite never reads a database URL. The ledger boundary is synthetic.
 const fs=require('node:fs');
+const ring=require('../utils/encryptionKeyring');
+let originalKey,originalRing;
+beforeAll(()=>{originalKey=process.env.OXSTEED_KEK;originalRing=process.env.OXSTEED_DEK_KEYRING;process.env.OXSTEED_KEK='8'.repeat(64);process.env.OXSTEED_DEK_KEYRING=JSON.stringify(ring.generateExplicitKeyring({newKekHex:process.env.OXSTEED_KEK,version:'printdbfixture'}));});
+afterAll(()=>{for(const [name,value] of [['OXSTEED_KEK',originalKey],['OXSTEED_DEK_KEYRING',originalRing]])if(value===undefined)delete process.env[name];else process.env[name]=value;});
 const path=require('node:path');
 const pglite=process.env.CREDIT_PRINT_PGLITE_MODULE;
 jest.mock('../middleware/featureFlags',()=>({envFlagEnabled:()=>true}));
@@ -13,7 +17,7 @@ jest.mock('../services/verifyCrypto',()=>({
   signCredential:value=>JSON.stringify(value),
   verifyCredentialToken:value=>({valid:true,payload:JSON.parse(value)})
 }));
-jest.mock('../utils/encryption',()=>({encrypt:v=>v,decrypt:v=>v}));
+
 jest.mock('../services/oxsteedCreditCardService',()=>({
   hashCardPinScrypt:async()=> 'fixture',verifyScryptPinHash:async(_,pin)=>pin==='194682',
   assertCardSpendLimits:async()=>{}
@@ -28,6 +32,9 @@ jest.mock('../services/oxsteedCreditService',()=>({
   refundCreditInTransaction:async(_,args)=>({transaction:{id:'refund',referenceId:args.purchaseTransactionId,
     currencyCode:'HTG',amountCents:args.amountCents,status:'posted'}})
 }));
+// Synthetic ledger boundary; the native suite verifies exact transactional merchant outbox rows.
+jest.mock('../services/creditPrint/merchantNotices',()=>({enqueueMerchantNotice:async()=>{}}));
+jest.mock('../services/creditPrint/receipts',()=>({enrichReceipt:async(_db,_row,receipt)=>receipt,closeoutAdjustments:async(db,{terminalId,cashierId,participantId,from,to})=>{const {rows}=await db.query(`WITH moves AS (SELECT currency_code,amount_minor gross,0::bigint refunds FROM credit_print_sales WHERE terminal_id=$1 AND cashier_id=$2 AND participant_id=$3 AND paid_at >= $4 AND paid_at < $5 UNION ALL SELECT currency_code,0::bigint,amount_minor FROM credit_print_sales WHERE terminal_id=$1 AND cashier_id=$2 AND participant_id=$3 AND refunded_at >= $4 AND refunded_at < $5) SELECT currency_code currency,sum(gross) gross,sum(refunds) refunds,sum(gross-refunds) net FROM moves GROUP BY currency_code`,[terminalId,cashierId,participantId,from,to]);return {totals:rows,reconciliationRequiredCount:0};}}));
 jest.mock('../services/creditSpendAdapter',()=>({
   spendWithCreditInTransaction:async(db,args)=>{
     await db.query('INSERT INTO fixture_spend VALUES ($1)',[args.idempotencyKey]);
@@ -52,14 +59,17 @@ jest.mock('../services/creditSpendAdapter',()=>({
       CREATE TABLE users(id uuid PRIMARY KEY,role text DEFAULT 'customer',is_active boolean DEFAULT true,
         is_banned boolean,is_suspended boolean,suspended_until timestamptz,is_restricted boolean,deleted_at timestamptz);
       CREATE TABLE user_restrictions(user_id uuid,is_active boolean,expires_at timestamptz,restriction_type text);
-      CREATE TABLE businesses(id uuid PRIMARY KEY,user_id uuid);
-      CREATE TABLE business_members(business_id uuid,member_id uuid,status text);
+      CREATE TABLE businesses(id uuid PRIMARY KEY,user_id uuid,is_active boolean DEFAULT true,deleted_at timestamptz);
+      CREATE TABLE business_members(id uuid DEFAULT gen_random_uuid(),business_id uuid,member_id uuid,status text,access_valid_until timestamptz);
       CREATE TABLE credit_stations(id uuid PRIMARY KEY,name text,owner_user_id uuid,status text);
       CREATE TABLE credit_participants(id uuid PRIMARY KEY,business_id uuid,user_id uuid,participant_type text,status text);
       CREATE TABLE verify_identities(id uuid PRIMARY KEY,user_id uuid,display_name text,entity_type text,status text,tier int);
       CREATE TABLE oxsteed_credit_accounts(id bigint PRIMARY KEY,customer_id uuid,account_type text,currency_code text,status text);
       CREATE TABLE oxsteed_credit_cards(id uuid PRIMARY KEY,customer_id uuid,account_id bigint,status text,
         credential_hash text,credential_last4 text,expires_at timestamptz,pin_locked_until timestamptz,last_used_at timestamptz);
+      CREATE TABLE oxsteed_credit_holds(id uuid PRIMARY KEY,customer_id uuid,account_id bigint,amount_cents bigint,currency_code text,reference_type text,reference_id text,purpose text,metadata jsonb,status text,expires_at timestamptz);
+      CREATE TABLE credit_print_terminals(id text PRIMARY KEY,cashier_id uuid,participant_id uuid,merchant_name text,refund_allowed boolean,reserve_caps jsonb,pad_hash text,state text,revision integer);
+      CREATE TABLE credit_print_terminal_pad_digests(pad_hash text PRIMARY KEY,terminal_id text);
       CREATE TABLE fixture_spend(k text PRIMARY KEY);
       INSERT INTO users(id) VALUES ('${holder}'),('${agent}'),('${cashier}');
       INSERT INTO credit_stations VALUES ('${stationId}','Station','${agent}','active');

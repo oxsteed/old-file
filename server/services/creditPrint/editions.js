@@ -1,14 +1,13 @@
 'use strict';
 
-const { randomInt, createHash } = require('node:crypto');
-const { encrypt, decrypt } = require('../../utils/encryption');
+const { randomInt, createHash, timingSafeEqual } = require('node:crypto');
+const { seal, profile, portrait } = require('./privacy');
+const { retireExpiredForCard } = require('./retention');
 const { requireThat, uuid, signEdition } = require('./rules');
 const { hasCreditWalletCapability } = require('../creditWalletCapability');
 const credit = require('../oxsteedCreditService');
 const cards = require('../oxsteedCreditCardService');
 
-const context = rowId => ({ purpose:'identity', table:'credit_print_editions', column:'profile_cipher', rowId });
-const profile = e => JSON.parse(decrypt(e.profile_cipher, context(e.id)));
 const digest = str => createHash('sha256').update(str).digest('hex');
 
 async function event(db, edition, action, actor, sale = null, terminal = null) {
@@ -55,15 +54,6 @@ async function station(db,id,actor,holder) {
     WHERE id=$1 AND status='active' FOR SHARE`,[uuid(id)]);
   requireThat(row && row.owner_user_id !== holder && (!actor || row.owner_user_id===actor),'station',403);
 }
-async function portrait(value) {
-  requireThat(typeof value==='string' && value.length<=80000 &&
-    /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(value),'portrait',400);
-  const image = require('sharp')(Buffer.from(value.split(',')[1],'base64'), {limitInputPixels:2000000});
-  const meta = await image.metadata();
-  requireThat(meta.format==='jpeg' && meta.width>=120 && meta.height>=120,'portrait',400);
-  const bytes = await image.rotate().resize(240,300).jpeg({quality:82}).toBuffer();
-  return 'data:image/jpeg;base64,' + bytes.toString('base64');
-}
 function summary(e) {
   return { id:e.id, state:e.state, cardId:e.card_id, stationId:e.station_id, version:e.version,
     stationPrint:e.station_print, expiresAt:e.expires_at, printed:!!e.printed_at, last4:e.last4 };
@@ -86,14 +76,15 @@ async function request(db, actor, body) {
   const id=uuid(body.id);
   const card=await walletCard(db,body.cardId,actor);
   await station(db,body.stationId,null,actor);
+  await retireExpiredForCard(db,card.id);
   const {rows:[prior]}=await db.query(`SELECT * FROM credit_print_editions WHERE card_id=$1
     ORDER BY version DESC LIMIT 1 FOR UPDATE`,[card.id]);
   if (prior?.id===id) return summary(prior);
   requireThat(!prior || prior.state==='retired','retire_first');
-  const name=String(card.holder || body.firstName || '').trim().split(/\s+/)[0].slice(0,40);
+  const name=String(card.holder || '').trim().split(/\s+/)[0].slice(0,40);
   requireThat(name && !/[\p{C}]/u.test(name),'name',400);
   const photo=await portrait(body.photo);
-  const envelope=encrypt(JSON.stringify({name,photo}),context(id));
+  const envelope=seal(id,{name,photo});
   const {rows:[created]}=await db.query(`INSERT INTO credit_print_editions
     (id,card_id,identity_id,station_id,version,state,profile_cipher,station_print,expires_at)
     VALUES ($1,$2,$3,$4,$5,'review',$6,$7,least(now()+interval '1 year',$8::timestamptz))
@@ -103,6 +94,8 @@ async function request(db, actor, body) {
   return summary(created);
 }
 async function retire(db, actor, id, rejection=false) {
+  const {rows:[ref]}=await db.query(`SELECT c.id FROM oxsteed_credit_cards c JOIN credit_print_editions e ON e.card_id=c.id WHERE e.id=$1 FOR UPDATE OF c`,[uuid(id)]);
+  requireThat(ref,'card');
   const {rows:[e]}=await db.query(`SELECT e.*,c.customer_id FROM credit_print_editions e
     JOIN oxsteed_credit_cards c ON c.id=e.card_id WHERE e.id=$1 FOR UPDATE OF e`,[uuid(id)]);
   requireThat(e,'card');
@@ -112,7 +105,7 @@ async function retire(db, actor, id, rejection=false) {
   } else requireThat(e.customer_id===actor,'holder',403);
   if(e.state!=='retired') {
     await db.query(`UPDATE credit_print_editions SET state='retired',retired_at=now(),
-      profile_cipher=NULL,pin_hash=NULL WHERE id=$1`,[id]);
+      profile_cipher=NULL,pin_hash=NULL,pin_failures=0,locked_until=NULL WHERE id=$1`,[id]);
     await event(db,id,rejection?'rejected':'retired',actor);
   }
   return {state:'retired'};
@@ -139,7 +132,7 @@ async function manage(db,actor,body) {
   if(action==='print') {
     requireThat(mine!==e.station_print,'printer',403);
     const handover=String(randomInt(10000000,100000000));
-    const next=encrypt(JSON.stringify({name:data.name,photo:data.photo,handoverHash:digest(handover)}),context(id));
+    const next=seal(id,{name:data.name,photo:data.photo,handoverHash:digest(handover)});
     // A replacement print before pickup invalidates the earlier QR and
     // handover code, even if a printer retained the old sheet.
     const version=e.version+(e.printed_at?1:0);
@@ -149,13 +142,24 @@ async function manage(db,actor,body) {
       currency:card.wallet_currency,token:signEdition({...e,version}),handover};
   }
   requireThat(mine && action==='activate' && e.printed_at && body.received===true,'handover',403);
-  requireThat(typeof body.handover==='string' && digest(body.handover)===data.handoverHash,'handover',403);
   requireThat(typeof body.pin==='string' && /^[0-9]{6,8}$/.test(body.pin),'pin_format',400);
+  requireThat(!e.locked_until||new Date(e.locked_until).getTime()<=Date.now(),'locked',423);
+  const codeValid=typeof body.handover==='string'&&/^\d{8}$/.test(body.handover)&&typeof data.handoverHash==='string'
+    && timingSafeEqual(Buffer.from(digest(body.handover),'hex'),Buffer.from(data.handoverHash,'hex'));
+  if(!codeValid){
+    // Return a refusal instead of throwing: the locked edition row must
+    // commit this attempt, even when the submitted code is incorrect.
+    const attempts=(e.locked_until?0:Number(e.pin_failures||0))+1;
+    await db.query(`UPDATE credit_print_editions SET pin_failures=$2,
+      locked_until=CASE WHEN $2>=5 THEN clock_timestamp()+interval '30 minutes' END WHERE id=$1`,[id,attempts]);
+    await event(db,id,attempts>=5?'handover_locked':'handover_refused',actor);
+    return {handoverRefused:true};
+  }
   const pinHash=await cards.hashCardPinScrypt(body.pin,require('node:crypto').randomBytes(16).toString('hex'));
-  const clean=encrypt(JSON.stringify({name:data.name,photo:data.photo}),context(id));
+  const clean=seal(id,{name:data.name,photo:data.photo});
   await credit.assertCreditRailEnabled(db);
   await db.query(`UPDATE credit_print_editions SET state='active',activated_at=now(),
-    profile_cipher=$2,pin_hash=$3 WHERE id=$1`,[id,clean,pinHash]);
+    profile_cipher=$2,pin_hash=$3,pin_failures=0,locked_until=NULL WHERE id=$1`,[id,clean,pinHash]);
   await event(db,id,'activated',actor);
   return {state:'active'};
 }

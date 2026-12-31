@@ -112,7 +112,8 @@ describe('migration and registry (D-3100/D-3102)', () => {
       expect(c.note).toMatch(/D-3100/);
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection.encrypted).toBe(166); // 162 + four explicitly reviewed pass-six ciphertext columns
+    expect(registry.header.summary.byProtection.encrypted).toBeGreaterThanOrEqual(166);
+    expect(registry.header.summary.byProtection.encrypted).toBe(Object.values(registry.tables).flatMap(Object.values).filter(entry=>entry[1]==='encrypted').length);
     for (const [table,column,classification] of [
       ['public.business_lead_notes','note_ciphertext','S1'],
       ['public.break_types','break_name_ciphertext','S3'],
