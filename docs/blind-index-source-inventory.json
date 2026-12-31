@@ -1458,6 +1458,17 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearse-user-passkey-challenge-binding.native.test.cjs": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseInitialBlindIndexRootCensus.cjs": {
       "imports": [],
       "env": [],

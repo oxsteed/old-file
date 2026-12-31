@@ -1,6 +1,8 @@
 'use strict';
 const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userPasskeyChallengeBinding } = require('../security/userContactReadActivation');
+const { validGeneration, validRawChallenge, saveBoundAuthenticationChallenge, consumeBoundAuthenticationChallenge } = require('../security/userPasskeyChallengeBinding');
 
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -89,16 +91,17 @@ async function consumeChallenge(userId, purpose, challenge) {
   return result.rows[0]?.challenge || null;
 }
 
-async function getUser(userId) {
+async function getUser(userId, generation = null) {
   const { rows } = await db.query(
     `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, role, is_active,
             login_locked_until, totp_enabled, terms_accepted, email_verified,
             onboarding_completed, onboarding_status, profile_completed,
             tier_selected, w9_completed, contact_completed, membership_tier
-     FROM users WHERE id = $1 AND deleted_at IS NULL`,
-    [userId]
+     FROM users WHERE id = $1 AND deleted_at IS NULL${generation === null ? '' : ' AND is_active IS TRUE AND contact_credential_generation = $2'}`,
+    generation === null ? [userId] : [userId, generation]
   );
-  return contactRead.hydrate(rows[0], ['email', 'phone']) || null;
+  if (generation !== null && (rows.length !== 1 || rows[0].id !== userId)) return null;
+  return contactRead.hydrate(rows[0], ['email', 'phone'], { rowId: generation === null ? rows[0]?.id : userId }) || null;
 }
 
 async function listPasskeys(req, res, next) {
@@ -228,7 +231,7 @@ async function authenticationOptions(req, res, next) {
     if (!email) return validationError(res, { email: 'Email is required' });
     const lookup = contactRead.emailLookup(email, { legacyLower: true });
     const { rows: users } = await db.query(
-      `SELECT id, is_active${contactRead.encrypted ? ', ' + contactRead.project(['email']) : ''} FROM users
+      `SELECT id, is_active${userPasskeyChallengeBinding === true ? ', contact_credential_generation' : ''}${contactRead.encrypted ? ', ' + contactRead.project(['email']) : ''} FROM users
          WHERE ${lookup.where} AND deleted_at IS NULL
          LIMIT 1`,
       lookup.params
@@ -237,7 +240,7 @@ async function authenticationOptions(req, res, next) {
     // Return the same generic message whether the user is unknown, inactive,
     // or has no passkeys, to avoid account enumeration.
     const noPasskeyMsg = 'No passkey sign-in available for this email.';
-    if (!user || !user.is_active) return res.status(404).json({ error: noPasskeyMsg });
+    if (!user || !user.is_active || (userPasskeyChallengeBinding === true && (users.length !== 1 || !validGeneration(user.contact_credential_generation)))) return res.status(404).json({ error: noPasskeyMsg });
     const { rows } = await db.query(
       `SELECT credential_id, transports FROM user_passkeys WHERE user_id = $1 AND revoked_at IS NULL`,
       [user.id]
@@ -249,13 +252,20 @@ async function authenticationOptions(req, res, next) {
       userVerification: 'required',
       timeout: 60_000,
     });
-    await saveChallenge(user.id, 'authentication', options.challenge);
+    if (userPasskeyChallengeBinding === true) {
+      if (!(await saveBoundAuthenticationChallenge(db, user.id, user.contact_credential_generation, options.challenge, JWT_SECRET))) {
+        return res.status(404).json({ error: noPasskeyMsg });
+      }
+    } else {
+      await saveChallenge(user.id, 'authentication', options.challenge);
+    }
     // Security review F-16: this token is issued BEFORE any WebAuthn
     // assertion, so it must never work as a login. It carries a dedicated
     // type and audience; every API/admin/socket verifier admits only
     // `typ: 'access'` tokens, and only verifyAuthentication accepts this one.
     const token = jwt.sign(
-      { id: user.id, isPasskeyToken: true, typ: PASSKEY_LOGIN_TOKEN_TYPE },
+      { id: user.id, isPasskeyToken: true, typ: PASSKEY_LOGIN_TOKEN_TYPE,
+        ...(userPasskeyChallengeBinding === true ? { contactGeneration: user.contact_credential_generation, boundChallenge: options.challenge } : {}) },
       JWT_SECRET,
       { expiresIn: '5m', algorithm: 'HS256', audience: PASSKEY_LOGIN_AUDIENCE }
     );
@@ -287,7 +297,12 @@ async function verifyAuthentication(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Invalid or expired passkey session.' });
   if (!response || typeof response !== 'object' || typeof response.id !== 'string') return validationError(res, { response: 'WebAuthn response is required' });
   try {
-    const user = await getUser(token.id);
+    const generation = userPasskeyChallengeBinding === true ? token.contactGeneration : null;
+    const rawChallenge = userPasskeyChallengeBinding === true ? challengeFromResponse(response) : null;
+    if (userPasskeyChallengeBinding === true && (!validGeneration(generation) || !validRawChallenge(rawChallenge) || rawChallenge !== token.boundChallenge)) {
+      return res.status(401).json({ error: 'Invalid or expired passkey session.' });
+    }
+    const user = await getUser(token.id, generation);
     if (!user || !user.is_active) return res.status(401).json({ error: 'Invalid or expired passkey session.' });
     // Review P1-113: passkey sign-in carries the same per-login agreement and
     // typed-name signature as password sign-in (admins are exempt there too).
@@ -304,14 +319,19 @@ async function verifyAuthentication(req, res, next) {
       [user.id, response.id]
     );
     if (!rows[0]) return res.status(401).json({ error: 'Passkey is not registered for this account.' });
-    const { rows: challenges } = await db.query(
-      `SELECT challenge FROM user_passkey_challenges
-       WHERE user_id = $1 AND purpose = 'authentication' AND expires_at > NOW()
-         AND ($2::text IS NULL OR challenge = $2)
-       ORDER BY created_at DESC LIMIT 1`, [user.id, challengeFromResponse(response)]
-    );
-    if (!challenges[0]) return res.status(400).json({ error: 'Passkey authentication expired. Start again.' });
-    const consumedChallenge = await consumeChallenge(user.id, 'authentication', challenges[0].challenge);
+    let consumedChallenge;
+    if (userPasskeyChallengeBinding === true) {
+      consumedChallenge = await consumeBoundAuthenticationChallenge(db, user.id, generation, rawChallenge, JWT_SECRET);
+    } else {
+      const { rows: challenges } = await db.query(
+        `SELECT challenge FROM user_passkey_challenges
+         WHERE user_id = $1 AND purpose = 'authentication' AND expires_at > NOW()
+           AND ($2::text IS NULL OR challenge = $2)
+         ORDER BY created_at DESC LIMIT 1`, [user.id, challengeFromResponse(response)]
+      );
+      if (!challenges[0]) return res.status(400).json({ error: 'Passkey authentication expired. Start again.' });
+      consumedChallenge = await consumeChallenge(user.id, 'authentication', challenges[0].challenge);
+    }
     if (!consumedChallenge) return res.status(400).json({ error: 'Passkey authentication expired. Start again.' });
     const stored = rows[0];
     const verification = await verifyAuthenticationResponse({

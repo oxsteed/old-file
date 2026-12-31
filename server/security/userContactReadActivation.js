@@ -12,5 +12,7 @@
 // OTP/password recovery has a separate review and activation; no request or
 // environment override, no automatic promotion from the primary-session cohort.
 // Required/optional request identity hydration and authenticated/staff
-// verification resends are independently gated.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false });
+// verification resends are independently gated. User passkey authentication
+// challenge-generation binding is a separate disabled prerequisite, not
+// activation of a contact reader or the completed passkey flow.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false, userPasskeyChallengeBinding: false });
