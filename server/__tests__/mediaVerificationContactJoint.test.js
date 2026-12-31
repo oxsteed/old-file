@@ -10,8 +10,8 @@ const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const kek='41'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,version:'mediafixture'})),OXSTEED_BLIND_INDEX_KEY:'42'.repeat(32)};
 const id='10000000-0000-4000-8000-000000000001',requestId='20000000-0000-4000-8000-000000000001',email='fixture@example.invalid',notes='synthetic notes';
 let old;
-beforeAll(()=>{old=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));Object.assign(process.env,env);});
-afterAll(()=>{for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;});
+beforeAll(()=>{old=process.env;process.env={...old,...env};});
+afterAll(()=>{process.env=old;});
 beforeEach(()=>jest.clearAllMocks());
 test.each(['valid','bad-contact','bad-notes','deleted'])('reviewer projection authenticates current contact and scoped JSONB: %s',async mode=>{
  const c=userContactColumns(id,{email,phone:null},env);

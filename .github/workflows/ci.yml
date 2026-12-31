@@ -1434,6 +1434,7 @@ jobs:
           CREDIT_TEST_CAREERS_IP_PEPPER=$(openssl rand -hex 32)
           EOF
           chmod 600 "$env_file"
+          node scripts/append-media-fixture-keyring.cjs "$env_file"
           set -a
           # The generated file contains only CI-scoped identifiers and random hex.
           source "$env_file"

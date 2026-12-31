@@ -20,11 +20,14 @@ const rotatedEnv={...env,OXSTEED_DEK_KEYRING:JSON.stringify([
  ...generateExplicitKeyring({newKekHex:kek,version:'fixture2'}),
  ...JSON.parse(env.OXSTEED_DEK_KEYRING).map(x=>({...x,status:'retired'})),
 ])};
+let previousEnv;
 beforeEach(()=>{
- process.env.OXSTEED_KEK=env.OXSTEED_KEK;
- process.env.OXSTEED_DEK_KEYRING=env.OXSTEED_DEK_KEYRING;
+ // Jest implements process.env as a Proxy; strict codec deliberately
+ // refuses proxy inputs. Give these scoped fixtures a plain synthetic
+ // environment exactly like native Node, without changing production code.
+ previousEnv=process.env;process.env={...previousEnv,...env};
 });
-afterEach(()=>{ delete process.env.OXSTEED_KEK; delete process.env.OXSTEED_DEK_KEYRING; });
+afterEach(()=>{process.env=previousEnv;});
 const opts={active:true,env};
 const note='Synthetic sensitive verification evidence only. مثال';
 test('exact key path classified S3; scoped runtime activated, both maintenance paths hard off', async()=>{

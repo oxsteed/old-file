@@ -54,10 +54,22 @@ async function main() {
       const requested=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic verification evidence' } },'POST');
       assert.equal(requested.status,201);
       const requestId=requested.data.request.id;
+      assert.deepEqual(requested.data.request.details,{notes:'Synthetic verification evidence'});
+      const assertStoredNotes=async()=>{
+        const {rows:[receipt]}=await pool.query(`SELECT count(*)::int n FROM media_verification_requests
+         WHERE id=$1 AND requester_user_id=$2 AND entity_type=$3 AND entity_id=$4
+          AND details - 'notes' = '{}'::jsonb AND jsonb_typeof(details->'notes')='object'
+          AND (details->'notes') - '$encPath' = '{}'::jsonb
+          AND details->'notes'->>'$encPath' LIKE 'v2.jsonb-mediafixture.%'`,[requestId,owner,type,String(entityId)]);
+        assert.equal(receipt.n,1,'exact scoped request must retain typed encrypted notes, not plaintext');
+      };
+      await assertStoredNotes();
       assert.equal((await api(`/admin/media/verification-requests/${requestId}/review`,customer,{ status:'approved' },'POST')).status,403);
       assert.equal((await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'needs_changes',note:'Add synthetic ownership evidence' },'POST')).status,200);
       const resubmitted=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic revised ownership evidence' } },'POST');
       assert.equal(resubmitted.status,201);
+      assert.deepEqual(resubmitted.data.request.details,{notes:'Synthetic revised ownership evidence'});
+      await assertStoredNotes();
       assert.equal(resubmitted.data.request.id,requestId);
       const queued=await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST');
       assert.equal(queued.status,202);

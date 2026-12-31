@@ -55,8 +55,22 @@ test('strict Verify station queue masks bound contact while admin queue retains 
 });
 test('strict Media verification admin queue authenticates exact requester; preserves existing entity status and strips metadata',async()=>{
  const ctrl=require('../controllers/mediaVerificationAdminController');
- mockQuery.mockResolvedValueOnce({rows:[{id:11,requester_user_id:id,entity_type:'business',entity_id:'7',status:'pending',requester_name:null,details:{fixture:true},...joined('requester',id,a)}]});
- const r=res();await ctrl.listVerificationRequests({query:{status:'pending'}},r);expect(r.json).toHaveBeenCalledWith({requests:[{id:11,requester_user_id:id,entity_type:'business',entity_id:'7',status:'pending',requester_name:a.email,requester_email:a.email,details:{fixture:true}}]});expect(mockQuery.mock.calls[0][0]).not.toMatch(/u\.email\b/);expect(mockQuery.mock.calls[0][1]).toEqual(['pending']);
+ const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+ const {encodeBoundDetails}=require('../security/mediaVerificationDetails').testOnly;
+ const original=process.env,kek='63'.repeat(32);
+ const fixture={...original,OXSTEED_KEK:kek,
+  OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,oldEncryptionKeyHex:original.ENCRYPTION_KEY,version:'mediafixture'}))};
+ process.env=fixture;
+ try{
+  const requestId='10000000-0000-4000-8000-000000000003',scope={id:requestId,requester_user_id:id,entity_type:'business',entity_id:'7'};
+  const notes={notes:'Synthetic verification note'},details=encodeBoundDetails(notes,scope,fixture);
+  const current=userContactColumns(id,{email:a.email},fixture);
+  mockQuery.mockResolvedValueOnce({rows:[{...scope,status:'pending',requester_name:null,details,...joined('requester',id,current)}]});
+  const r=res();await ctrl.listVerificationRequests({query:{status:'pending'}},r);
+  expect(r.json).toHaveBeenCalledWith({requests:[{...scope,status:'pending',requester_name:a.email,requester_email:a.email,details:notes}]});
+  expect(mockQuery.mock.calls[0][0]).not.toMatch(/u\.email\b/);expect(mockQuery.mock.calls[0][1]).toEqual(['pending']);
+  expect(JSON.stringify(r.json.mock.calls)).not.toMatch(/\$enc|__uc_|v2\./);
+ }finally{process.env=original;}
 });
 test('strict Learn review detail actual scoped submitter AAD, corrupt contact never DTO',async()=>{
  const ctrl=require('../controllers/learnController'),r=res(),next=jest.fn();

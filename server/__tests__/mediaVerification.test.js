@@ -118,8 +118,8 @@ describe('OxSteed Media verification paths', () => {
     const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
     const fixture={OXSTEED_KEK:'61'.repeat(32)};
     fixture.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:fixture.OXSTEED_KEK,version:'mediafixture'}));
-    const old=Object.fromEntries(Object.keys(fixture).map(k=>[k,process.env[k]]));
-    Object.assign(process.env,fixture);
+    const old=process.env;
+    process.env={...old,...fixture};
     try{
       pool.connect.mockResolvedValue(client);
       client.query.mockResolvedValueOnce({})
@@ -142,7 +142,7 @@ describe('OxSteed Media verification paths', () => {
       expect(res.json).toHaveBeenCalledWith({request:expect.objectContaining({details:{notes:'Downtown location'},requester_user_id:uid})});
       expect(client.query).toHaveBeenCalledWith('COMMIT');
     }finally{
-      for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;
+      process.env=old;
     }
   });
 
