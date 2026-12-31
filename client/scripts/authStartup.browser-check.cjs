@@ -42,6 +42,7 @@ test('guest login and join render actual localized interactive forms before full
         await page.locator('#signature-name').fill('Fixture Person');
         assert.equal(await page.locator('.account-login-card form button[type=submit]').isEnabled(), true);
         compact(assets);
+        assert.equal(assets.filter(name => /^AccountExperience-[\w-]+\.css$/.test(name)).length, 1, 'one direct login critical CSS transfer');
         // Real link to join uses the same catalog and never hydrates unrelated
         // namespaces. Changing the language later still restores all resources.
         await page.locator('.auth-navbar a[href="/join"]').click();
@@ -71,6 +72,8 @@ test('guest login and join render actual localized interactive forms before full
         await signup.page.locator('#firstName').fill('Fixture');
         assert.equal(await signup.page.locator('#signup-title').innerText(), catalogs(language).signupUpgrade.title);
         compact(signup.assets);
+        assert.equal(signup.assets.filter(name => /^AccountExperience-[\w-]+\.css$/.test(name)).length, 1, 'one direct signup account CSS transfer');
+        assert.equal(signup.assets.filter(name => /^JoinPage-[\w-]+\.css$/.test(name)).length, 1, 'one direct signup route CSS transfer');
         assert.deepEqual(signup.errors, []);
       } finally { await signup.context.close(); }
     }
