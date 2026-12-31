@@ -60,7 +60,6 @@ jest.mock('../services/supportAccountSnapshot',()=>({}));
 jest.mock('../services/userFinancialContextService',()=>({}));
 jest.mock('../controllers/chatBookingRequestsController',()=>({}));
 jest.mock('../services/bookingRequestLifecycle',()=>({}));
-jest.mock('../services/chatAgreements',()=>({}));
 jest.mock('../growth/emit',()=>({emitDomainEvent:jest.fn(()=>{throw Error('growth forbidden')}),serviceEventProps:jest.fn(()=>{throw Error('growth forbidden')})}));
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
 const {mockQuery,resetMocks}=require('./setup');
@@ -75,7 +74,7 @@ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [customer,helper,agent,owner,stranger,personal,linked,thread,foreign]=[1,2,3,4,5,6,7,8,9].map(id);
 const ddl=`
  CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true);
- CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,is_hidden_by_admin bool DEFAULT false,deleted_at timestamptz);
+ CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,currency_code text,is_hidden_by_admin bool DEFAULT false,deleted_at timestamptz);
  CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false);
  CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz);
  CREATE TABLE team_roles(id int PRIMARY KEY,code text);
@@ -121,7 +120,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart and agreement share callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -139,7 +138,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -180,12 +179,18 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
    expect(start).toBeGreaterThanOrEqual(0);await q(cartSql.slice(start,end));
   }
   await q(migration('20261222234500_encryption_readback_public_tokens.sql').match(/ALTER TABLE public.shared_carts[\s\S]*?;/)[0]);
+  const agreements=migration('534_chat_pop_agreements_admin.sql');
+  await q(agreements.slice(agreements.indexOf('CREATE TABLE IF NOT EXISTS chat_agreements'),agreements.indexOf('-- Append-only acceptance / response evidence')));
+  await q(migration('20261202130100_proof_agreement_business_id_int.sql'));
+  await q(migration('545_chat_artifact_idempotency.sql').split('ALTER TABLE chat_proof_of_payments')[0]);
+  await q(migration('20261223034500_encryption_booking_chat_contact.sql').match(/ALTER TABLE public.chat_agreements[\s\S]*?;/)[0]);
+
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements TO caller_writer;
     GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
@@ -193,6 +198,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(name) ON shopping_carts TO caller_writer;
     GRANT UPDATE(quantity) ON shopping_cart_items TO caller_writer;
     GRANT UPDATE(view_count) ON shared_carts TO caller_writer;
+    GRANT UPDATE(message_id,updated_at) ON chat_agreements TO caller_writer;
     GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
@@ -935,6 +941,100 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await scheduledBody(133))[0].content_encrypted).toBeNull();
   if(oldGrowth===undefined)delete process.env.GROWTH_TRACKING_HARD_OFF;else process.env.GROWTH_TRACKING_HARD_OFF=oldGrowth;
 
+
+
+  // Actual text agreement share controller. Same domain row, original,
+  // authenticated shadow, marker link and durable intent commit together.
+  const agreementsController=require('../controllers/chatAgreementsController');
+  const agreementInsert=primary.insertMessage,agreementVerify=primary.verifyExistingPrimaryReplayShadow;
+  let agreementEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);
+   return agreementInsert(client,spec,t,values,{stage:true,env:agreementEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>agreementVerify(client,row,env));
+  async function agreementShare(request,conv=personal,user=helper,extra={},file=null){
+   const res=response();let err;
+   await agreementsController.shareAgreement({user:{id:user,first_name:'Synthetic',last_name:'Provider'},
+    body:{conversationId:conv,clientRequestId:request==null?null:id(request),title:'Synthetic terms',bodyText:'Fixture terms',preface:'Fixture preface',requiredBeforeSchedule:true,...extra},file,headers:{},get:()=>undefined},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  const agreementCounts=async()=>({...await count(),agreements:(await q('SELECT count(*)::int n FROM chat_agreements')).rows[0].n});
+  const agreementAt=writes.length;
+  const agreed=await agreementShare(141);
+  expect(agreed.status).toBe(201);
+  const {agreement:agreementCard,message:agreementMessage,marker}=agreed.body;
+  expect(agreementCard).toMatchObject({conversation_id:personal,title:'Synthetic terms',body_text:'Fixture terms',required_before_schedule:true,tokenOnFile:true});
+  expect(agreementCard).not.toHaveProperty('token');
+  const {rows:[agreementRow]}=await q('SELECT * FROM chat_agreements WHERE id=$1',[agreementCard.id]);
+  expect(agreementRow).toMatchObject({conversation_id:personal,helper_id:helper,shared_by:helper,message_id:agreementMessage.id});
+  expect(agreementRow.token).toMatch(/^v1\./);expect(marker).toContain('|none|shared|v1|');
+  const [agreementPrimary]=await scheduledBody(141);
+  expect(agreementPrimary).toMatchObject({id:agreementMessage.id,conversation_id:personal,sender_id:helper,content:'Fixture preface\n'+marker,encryption_version:2});
+  expect(primary.decrypt(agreementPrimary,env)).toBe(agreementPrimary.content);
+  const {rows:agreementIntents}=await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[agreementMessage.id]);
+  expect(agreementIntents).toEqual([{recipient_id:customer,payload:expect.objectContaining({body:agreementPrimary.content,messageId:agreementMessage.id})}]);
+  const agreementWrites=writes.slice(agreementAt);
+  expect(agreementWrites.filter(r=>/INSERT INTO chat_agreements|INSERT INTO messages|INSERT INTO message_content_envelopes|UPDATE chat_agreements|INSERT INTO message_notification_outbox/i.test(r.sql))).toHaveLength(5);
+  expect(new Set(agreementWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  const agreementBase=await agreementCounts(),agreementFanout=socket.broadcastToConversation.mock.calls.length;
+  expect((await agreementShare(141)).status).toBe(200);
+  expect((await agreementShare(141,personal,helper,{bodyText:'Different terms'})).status).toBe(409);
+  expect((await agreementShare(141,personal,helper,{preface:'Different marker preface'})).status).toBe(409);
+  expect((await agreementShare(141,foreign,helper)).status).toBe(409);
+  expect((await agreementShare(142,personal,customer)).status).toBe(403);
+  expect((await agreementShare(142,personal,stranger)).status).toBe(403);
+  expect((await agreementShare(142,personal,helper,{businessId:5})).status).toBe(403);
+  expect((await agreementShare(null)).status).toBe(400);
+  expect((await agreementShare(142,personal,helper,{attachmentKey:'synthetic'})).status).toBe(503);
+  expect((await agreementShare(142,personal,helper,{}, {mimetype:'application/pdf'})).status).toBe(503);
+  expect(await agreementCounts()).toEqual(agreementBase);
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(agreementFanout);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',agreementPrimary.id]);
+  expect((await agreementShare(141)).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[agreementPrimary.content_encrypted,agreementPrimary.id]);
+  agreementEnv={};
+  expect((await agreementShare(143)).status).toBe(503);
+  agreementEnv=env;
+  await q('ALTER TABLE chat_agreements ADD CONSTRAINT fixture_agreement_bind_deny CHECK(message_id IS NULL) NOT VALID');
+  expect((await agreementShare(143)).status).toBe(500);
+  await q('ALTER TABLE chat_agreements DROP CONSTRAINT fixture_agreement_bind_deny');
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_agreement_intent_deny CHECK(false) NOT VALID');
+  expect((await agreementShare(143)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_agreement_intent_deny');
+  expect(await agreementCounts()).toEqual(agreementBase);
+  const agreementLock=await ownerPool.connect();
+  try{
+   await agreementLock.query('BEGIN');
+   await agreementLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[helper]);
+   expect((await agreementShare(143)).status).toBe(500);
+  }finally{await agreementLock.query('ROLLBACK');agreementLock.release();}
+  expect(await agreementCounts()).toEqual(agreementBase);
+  const concurrentAgreement=await Promise.all([agreementShare(144),agreementShare(144)]);
+  expect(concurrentAgreement.map(r=>r.status).sort()).toEqual([200,201]);
+  expect((await agreementCounts()).agreements).toBe(agreementBase.agreements+1);
+  const businessAgreement=await agreementShare(146,linked,owner,{businessId:4});
+  expect(businessAgreement.status).toBe(201);
+  const {rows:[businessAgreementRow]}=await q('SELECT business_id,helper_id,shared_by FROM chat_agreements WHERE id=$1',[businessAgreement.body.agreement.id]);
+  expect(businessAgreementRow).toEqual({business_id:'4',helper_id:agent,shared_by:owner});
+  expect((await agreementShare(147,linked,stranger)).status).toBe(403);
+  expect((await agreementShare(147,linked,owner,{businessId:5})).status).toBe(403);
+  const businessIntentRecipients=(await q('SELECT recipient_id FROM message_notification_outbox WHERE message_id=$1 ORDER BY recipient_id',[businessAgreement.body.message.id])).rows.map(r=>r.recipient_id);
+  expect(businessIntentRecipients).toEqual([customer,agent].sort());
+  const assignedAgreement=await agreementShare(147,linked,agent);
+  expect(assignedAgreement.status).toBe(201);
+  await q("UPDATE business_members SET status='inactive' WHERE member_id=$1 AND business_id=4",[agent]);
+  expect((await agreementShare(147,linked,agent)).status).toBe(403);
+  const revokedAgreement=await agreementShare(148,linked,owner);
+  expect(revokedAgreement.status).toBe(201);
+  expect((await q('SELECT recipient_id FROM message_notification_outbox WHERE message_id=$1',[revokedAgreement.body.message.id])).rows).toEqual([{recipient_id:customer}]);
+  await q("UPDATE business_members SET status='active' WHERE member_id=$1 AND business_id=4",[agent]);
+
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  expect((await agreementShare(145)).status).toBe(201);
+  expect((await scheduledBody(145))[0].content_encrypted).toBeNull();
 
 
  }finally{

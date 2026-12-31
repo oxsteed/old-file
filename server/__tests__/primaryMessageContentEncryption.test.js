@@ -52,19 +52,33 @@ test('hard-OFF stage/read and independently blocked cutover, explicit messaging 
   expect(encryption.fullProjection('m',true)).not.toMatch(/\bm\.(content|content_tsv)\b/);
   expect(encryption.fullProjection('m',false)).toBe('m.*');
 });
-test('all 19 legacy writer sites use the reviewed single SQL helper and no direct body mutation remains elsewhere',()=>{
+test('all 19 original writer sites plus the stage-only cart transaction use the reviewed single SQL helper and no direct body mutation remains elsewhere',()=>{
   const root=path.join(__dirname,'..');
   let calls=0;
+  const callSites={};
   for(const folder of ['controllers','services','models','jobs','routes']){
     for(const name of fs.readdirSync(path.join(root,folder))){
       const absolute=path.join(root,folder,name);if(!name.endsWith('.js')||!fs.statSync(absolute).isFile())continue;
       const source=fs.readFileSync(absolute,'utf8');
       expect(source).not.toMatch(/INSERT\s+INTO\s+messages\b/i);
       expect(source).not.toMatch(/UPDATE\s+messages\s+SET\s+content\s*=/i);
-      calls+=(source.match(/primaryMessageEncryption\.insertMessage\(/g)||[]).length;
+      const count=(source.match(/primaryMessageEncryption\.insertMessage\(/g)||[]).length;
+      if(count)callSites[folder+'/'+name]=count;
+      calls+=count;
     }
   }
-  expect(calls).toBe(19);
+  expect(calls).toBe(20);
+  expect(callSites).toEqual({
+    'controllers/adminMessageController.js':1,'controllers/chatAgreementsController.js':1,
+    'controllers/chatBookingRequestsController.js':1,'controllers/chatController.js':2,
+    'controllers/chatOxsteedCreditPaymentController.js':1,'controllers/chatProofOfPaymentController.js':1,
+    'controllers/chatQuotesController.js':1,'controllers/foodController.js':1,
+    'controllers/msgMoneyController.js':1,'controllers/msgTrustController.js':1,
+    'controllers/sharedCartsController.js':2,'controllers/superAdminController.js':1,
+    'controllers/supportChatController.js':2,'models/messageModel.js':1,
+    'services/conversationSendPolicy.js':1,'services/msgNotifyService.js':1,
+    'services/scheduledMessageDelivery.js':1
+  });
 });
 test('source-off legacy query retains exact arity/return contract with no envelope query',async()=>{
   const db={query:jest.fn(async()=>({rows:[row]}))};

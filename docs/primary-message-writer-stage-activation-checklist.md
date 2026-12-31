@@ -390,3 +390,50 @@ ON without primary card; both legacy OFF Food/cart calls tested. No active
 SQL migrations, external communications or production flags changed; one
 final native fixture pass covers all earlier caller increments plus these
 two sources. Hosted fresh CI and actual remaining caller routes still needed.
+
+### Actual text agreement share (stage-only; first artifact variant)
+The authenticated conversation shareAgreement previously committed the
+agreement before the message/sidecar/intent transaction, then linked it in
+another transaction. Its (shared_by, client_request_id) replay also reused
+the persisted conversation even if a different conversation/business/body was
+requested. The stage-only text path now locks the retained sender/customer and
+canonical reply-eligible conversation, refuses caller business overrides,
+inserts the domain row, original artifact marker, authenticated envelope,
+exact message link, conversation timestamp and existing scoped notification
+intent together. Replays require exact current domain scope/title/terms/required
+flag, initial shared unsuperseded version, same sender/request/body/link and
+current-key authenticated envelope; no duplicate socket/intent. An older
+incomplete row or agreement subsequently accepted/declined/revised conflicts;
+it is not silently repaired. The existing explicit customer/helper notice
+audience is intersected with current canonical recipient permissions (no
+new broad business-recipient roster). Outside the stage branch, no behavior
+changed, including guest/standalone and attachment handling.
+
+The mandatory disposable PG16 integrated test uses real controller invocation,
+restricted LOGIN, actual agreement creation DDL/business ID and idempotency
+migrations, actual original INSERT, AEAD and outbox. It checks direct and
+business owner/assigned-rep success, unassigned/revoked/foreign actor/business
+denial, same-key changed terms/preface/cross-thread conflict, exact bearer hash
+not returned, corrupt shadow denial, concurrent 201/200 single row, key/link/
+intent/lifecycle rollback, actual same PID/XID on all five writes and literal-OFF
+legacy share. External sockets/providers/storage are refused/mocked in this
+fixture and no full HTTP mount is claimed. Business mirror and socket fanout
+remain postcommit, with separate revocation/lost-delivery/recovery risk.
+Membership/scope is observed under the conversation lock but concurrent
+permission mutation is not structurally fenced.
+
+**Activation blocker:** uploads and existing attachment references explicitly
+refuse in this staged path until upload ownership/unknown commit ACK and cleanup
+are proved. No object is deleted by the staged path. Respond/revise and
+all booking lifecycle primary artifacts still commit their domain mutation
+separately from the message; booking status helper can swallow a message failure
+and return success. They remain unproven, as do guest/token-only paths and
+attachments. Primary writer activation would not be safe while those are
+unresolved. Agreement terms still exist as ordinary plaintext domain fields;
+this is an artifact BODY proof only, not agreement-field encryption.
+
+The exact current helper inventory is 20 source call sites: the original 19
+plus the independent stage-only shared-cart transaction from the preceding
+candidate. The agreement share routes through the same single artifact insert
+site as legacy respond/revise. The static contract now pins all exact paths and
+counts, rather than just updating the total.
