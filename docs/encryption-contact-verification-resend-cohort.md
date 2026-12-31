@@ -54,3 +54,23 @@ cipher/index/classification census, production backup and owner-approved
 rollout remain required. All activation literals stay unchanged; no plaintext
 retirement, contact schema migration, actual provider call, or production
 write is part of this candidate.
+
+### Mounted proof candidate
+
+Two required hosted server-check suites now mount the actual auth and
+admin routers, with real signed test credentials, actual auth/strict
+limiting and staff permission guards, fully migrated CI-owned PostgreSQL,
+real Customer360 playbook steps and audit rows. They separately select
+strict-only or the unchanged literal-OFF reader. Synthetic provider
+acknowledgements only, no email/SMS transport. The strict fixture covers
+canonical encrypted recipient, poisoned retained plaintext, grant denial
+and positive current grant, admin-tier/impersonation/internal guards,
+committed contact or staff actor mutation after claim, provider failure and
+actual auth limiter exhaustion before controller. The legacy fixture
+verifies its existing customer/staff recipient and false-provider wire
+behavior. Newly seeded UUIDs only; no global destructive cleanup or real
+operation. Each suite refuses any destination except the exact pre-existing
+CI disposable statement database, and the aggregate statement result gate
+requires both suites to execute with no skipped or failed tests. This is
+source-only test preparation; actual mounted results remain pending
+protected hosted CI. No local full test/build was performed.
