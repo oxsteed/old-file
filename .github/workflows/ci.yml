@@ -626,6 +626,12 @@ jobs:
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node node_modules/jest/bin/jest.js __tests__/userContactRecoveryCohort.native.test.js --runInBand --forceExit)
 
+      - name: Native PostgreSQL Direct saved address gates and maintenance
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DIRECT_ADDRESS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/directSavedAddressEncryption.test.js
+
       - name: Native PostgreSQL primary message subject export
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
