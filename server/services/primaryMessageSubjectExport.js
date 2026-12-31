@@ -1,6 +1,12 @@
 'use strict';
 const AppError=require('../utils/appError');
 const primary=require('../security/primaryMessageContentEncryption');
+// Independent read-only cohort. Cannot be switched by environment, options,
+// caller input, or the broader primary search/receipt/gallery read decision.
+const READ_PRIMARY_SUBJECT_EXPORT=false;
+const PRIMARY_SUBJECT_EXPORT_APPROVED=false;
+if(READ_PRIMARY_SUBJECT_EXPORT&&(!PRIMARY_SUBJECT_EXPORT_APPROVED||!primary.STAGE_PRIMARY_MESSAGES))
+ throw new Error('primary_message_export_cutover_not_approved');
 const SUBJECT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CAP=10000, BYTE_CAP=16*1024*1024;
 function fail(code='primary_message_export_unavailable',status=503){
@@ -48,7 +54,7 @@ function exportSql(strict){
    COALESCE((SELECT jsonb_agg(to_jsonb(selected) ORDER BY created_at DESC NULLS LAST,id DESC)
    FROM selected),'[]'::jsonb) AS rows FROM scope CROSS JOIN budget`;
 }
-async function exportPrimaryMessages(db,subject,{strict=primary.READ_PRIMARY_MESSAGES,env=process.env}={}){
+async function readSubjectExport(db,subject,{strict,env=process.env}){
  if(typeof subject!=='string'||!SUBJECT.test(subject)||typeof strict!=='boolean')throw fail();
  let response;
  try{response=await db.query(exportSql(strict),[subject]);}catch(_){throw fail();}
@@ -68,4 +74,10 @@ async function exportPrimaryMessages(db,subject,{strict=primary.READ_PRIMARY_MES
    conversation_id:row.conversation_id,business_id:row.business_id,content:row.content,created_at:row.created_at};
  });}catch(_){throw fail();}
 }
-module.exports=Object.freeze({exportPrimaryMessages});
+async function exportPrimaryMessages(db,subject){
+ // The existing global switch still selects strict; enabling this narrower
+ // cohort never enables the global switch or unrelated receipts/search.
+ return readSubjectExport(db,subject,{strict:primary.READ_PRIMARY_MESSAGES||READ_PRIMARY_SUBJECT_EXPORT});
+}
+module.exports=Object.freeze({READ_PRIMARY_SUBJECT_EXPORT,PRIMARY_SUBJECT_EXPORT_APPROVED,exportPrimaryMessages,
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({readSubjectExport})}:{})});
