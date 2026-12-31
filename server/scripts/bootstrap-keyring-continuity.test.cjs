@@ -124,7 +124,7 @@ function payoutService(e,row){
   throw Error('unexpected synthetic query');
  }};
  class AppError extends Error{constructor(message,status,code){super(message);this.code=code;this.status=status;}}
- const deps={'crypto':crypto,'../security/creditPayoutPrivateFields':{},'../db':{},'../utils/logger':{warn(){}},
+ const deps={'crypto':crypto,'../security/creditPayoutPrivateFields':{},'../security/creditPayoutFingerprintInput':require('../security/creditPayoutFingerprintInput'),'../db':{},'../utils/logger':{warn(){}},
   '../middleware/errorHandler':{AppError},'../utils/transaction':{withTransaction:async(_,fn)=>fn(client)},
   '../utils/encryption':{encrypt:(v,c)=>keyring.encryptValue(v,c,e),decrypt:(v,c)=>keyring.decryptValue(v,c,e),
    hashTIN:v=>keyring.hashTinValue(v,e),tinHashCandidates:v=>keyring.tinHashCandidates(v,e),verifyTINHash:(v,s)=>keyring.verifyTinHash(v,s,e)},
