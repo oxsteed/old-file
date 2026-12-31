@@ -663,10 +663,11 @@ jobs:
           PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
           test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
-            PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" node --test \
+            PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" BUSINESS_MESSAGE_BODY_PGLITE_MODULE="$PGLITE_MODULE" node --test \
             server/scripts/business-launch-upload-lifecycle.test.cjs \
             server/scripts/creditAuditJsonbRetirementBlocker.test.cjs \
             server/scripts/customer360ProfileJsonbStage.test.cjs \
+            server/scripts/businessMessageBodyPreviewStage.test.cjs \
             server/staging/support-conversation-attachment-encryption/contract.test.cjs \
             server/staging/support-conversation-body-encryption/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
@@ -674,6 +675,7 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/consulting-document-retention/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin bash server/staging/consulting-document-retention/native-lock-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/customer360-profile-jsonb/native-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/business-message-body-encryption/native-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/business-launch-attachment-gateway-native-check.cjs
 
