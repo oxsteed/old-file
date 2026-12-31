@@ -2,6 +2,7 @@
 
 const { runtimeRole, usesManagedWorkerHandoff } = require('../utils/runtimeRole');
 const { isPracticeMode, assertStandardDatabaseTarget } = require('../practice/runtime');
+const { usesExternalRuntimeSchema } = require('../utils/externalSchemaMode');
 
 async function verifyUsingEnvironment(env) {
   assertStandardDatabaseTarget(env);
@@ -17,6 +18,7 @@ async function verifyUsingEnvironment(env) {
 
 async function prepareRuntimeSchema({ env = process.env, verify = verifyUsingEnvironment,
   migrate = () => require('../migrate').migrate() } = {}) {
+  const external = usesExternalRuntimeSchema(env);
   assertStandardDatabaseTarget(env);
   // A regular application process must never provision a fresh baseline.
   // The separate command owns that opt-in and independently verifies its
@@ -34,7 +36,7 @@ async function prepareRuntimeSchema({ env = process.env, verify = verifyUsingEnv
     throw Object.assign(Error('Unknown migration strategy'),{code:'FRESH_BASELINE_APPLICATION_STARTUP_REFUSED'});
   }
   // Staged replacements check the schema without loading the migration writer.
-  if (usesManagedWorkerHandoff(env) || runtimeRole(env) === 'web'
+  if (usesManagedWorkerHandoff(env) || runtimeRole(env) === 'web' || external
     || (isPracticeMode(env) && env.PRACTICE_MIGRATIONS_MANAGED === 'true')) return verify(env);
   return migrate();
 }
@@ -52,7 +54,7 @@ if (require.main === module) {
     const { classifyDatabaseError } = require('../utils/databaseConfig');
     const classified = classifyDatabaseError(error);
     console.error(JSON.stringify({ error: 'Runtime schema preparation refused',
-      code: error.code === 'WEB_SCHEMA_NOT_READY' ? error.code : 'SCHEMA_PREPARATION_FAILED',
+      code: ['WEB_SCHEMA_NOT_READY', 'EXTERNAL_RUNTIME_SCHEMA_REFUSED'].includes(error.code) ? error.code : 'SCHEMA_PREPARATION_FAILED',
       category: classified.category, hint: classified.hint,
       ...(error.counts ? { counts: error.counts } : {}) }));
     process.exitCode = 1;

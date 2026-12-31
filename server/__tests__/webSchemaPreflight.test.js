@@ -60,3 +60,35 @@ test('ordinary runtime cannot opt into a fresh baseline provisioner or unknown s
   }
   expect(verify).not.toHaveBeenCalled();expect(migrate).not.toHaveBeenCalled();
 });
+
+test('explicit external standard combined startup only verifies; a failed proof never falls back to migrations', async () => {
+  const verify = jest.fn().mockResolvedValue({ ok: true }), migrate = jest.fn();
+  const env = { OXSTEED_EXTERNAL_RUNTIME_SCHEMA: 'true', OXSTEED_RUNTIME_ROLE: 'combined' };
+  await expect(prepareRuntimeSchema({ env, verify, migrate })).resolves.toEqual({ok:true});
+  expect(verify).toHaveBeenCalledWith(env);
+  verify.mockRejectedValueOnce(Object.assign(Error('fixture pending schema'), {code:'WEB_SCHEMA_NOT_READY'}));
+  await expect(prepareRuntimeSchema({env,verify,migrate})).rejects.toMatchObject({code:'WEB_SCHEMA_NOT_READY'});
+  expect(migrate).not.toHaveBeenCalled();
+});
+test.each([
+  {MIGRATION_DATABASE_URL:'postgres://fixture:synthetic@db/catalog'},
+  {MIGRATION_DATABASE_URL:''},
+  {OXSTEED_APP_MODE:'practice'},
+  {PRACTICE_DEPLOYMENT:'true'},
+  {OXSTEED_MIGRATION_STRATEGY:'fresh-baseline'},
+  {OXSTEED_EXTERNAL_RUNTIME_SCHEMA:'TRUE'},
+])('external standard startup refuses conflicting or malformed configuration before connecting',async extra=>{
+  const verify=jest.fn(),migrate=jest.fn();
+  const env={OXSTEED_EXTERNAL_RUNTIME_SCHEMA:'true',...extra};
+  const {usesExternalRuntimeSchema}=require('../utils/externalSchemaMode');
+  expect(()=>usesExternalRuntimeSchema(env)).toThrow('Standard external runtime schema configuration refused');
+  await expect(prepareRuntimeSchema({env,verify,migrate})).rejects.toMatchObject({code:'EXTERNAL_RUNTIME_SCHEMA_REFUSED'});
+  expect(verify).not.toHaveBeenCalled();expect(migrate).not.toHaveBeenCalled();
+});
+test('explicit false and absent gate preserve existing combined and practice dispatch',async()=>{
+  const verify=jest.fn(),migrate=jest.fn();
+  await prepareRuntimeSchema({env:{OXSTEED_EXTERNAL_RUNTIME_SCHEMA:'false',OXSTEED_RUNTIME_ROLE:'combined'},verify,migrate});
+  expect(migrate).toHaveBeenCalledTimes(1);expect(verify).not.toHaveBeenCalled();
+  await prepareRuntimeSchema({env:{OXSTEED_APP_MODE:'practice',PRACTICE_MIGRATIONS_MANAGED:'true'},verify,migrate});
+  expect(verify).toHaveBeenCalledTimes(1);
+});
