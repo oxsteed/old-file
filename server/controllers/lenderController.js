@@ -6,6 +6,7 @@ const fundingService = require('../services/lender/fundingService');
 const dashboardService = require('../services/lender/dashboardService');
 const withdrawalService = require('../services/lender/withdrawalService');
 const inviteService = require('../services/lender/inviteService');
+const { presentLenderProfile } = require('../services/lender/profilePresentation');
 const { computeLenderInterestOnlyReturn } = require('../validation/lenderInterestOnlyReturn');
 const { createCardOrAchPaymentIntent } = require('../services/lender/stripeFunding');
 const AppError = require('../utils/appError');
@@ -217,7 +218,7 @@ async function completeBankLinkSession(req, res, next) {
       userId: req.user.id,
       sessionId: String(req.body?.sessionId || ''),
     });
-    res.json({ profile });
+    res.json({ profile: presentLenderProfile(profile) });
   } catch (err) { next(err); }
 }
 
@@ -231,7 +232,7 @@ async function linkBank(req, res, next) {
       label: req.body?.label,
       lastFour: req.body?.lastFour,
     });
-    res.json({ profile });
+    res.json({ profile: presentLenderProfile(profile) });
   } catch (err) { next(err); }
 }
 
@@ -264,7 +265,7 @@ async function signAgreement(req, res, next) {
       ip: req.ip || null,
       userAgent: req.get('User-Agent') || null,
     });
-    res.json({ profile: result.profile, replayed: result.replayed });
+    res.json({ profile: presentLenderProfile(result.profile), replayed: result.replayed });
   } catch (err) { next(err); }
 }
 

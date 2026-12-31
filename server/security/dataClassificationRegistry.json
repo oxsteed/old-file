@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1802,
-   "columns": 21651,
+   "tables": 1803,
+   "columns": 21653,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15592,
+    "O1": 15593,
     "S1": 343,
     "S3": 4515,
-    "S2": 1201
+    "S2": 1202
    },
    "byProtection": {
-    "plaintext-justified": 15592,
-    "encrypted": 155,
+    "plaintext-justified": 15593,
+    "encrypted": 156,
     "plaintext-debt": 5613,
     "hashed": 283,
     "never-stored": 8
@@ -68025,6 +68025,18 @@
     }
    ]
   },
+  "public.lender_bank_method_private": {
+   "payment_method_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-off v2 payout envelope binds exact lender UUID and authenticated provider customer, Financial Connections account and payment-method tuple; legacy retained"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact lender profile primary/foreign key required for authenticated binding and existing deletion cascade; no bank identifier"
+   ]
+  },
   "public.lender_commitments": {
    "amount_cents": [
     "O1",
@@ -68487,7 +68499,7 @@
    "stripe_bank_payment_method_id": [
     "S2",
     "plaintext-debt",
-    "phase2-payroll-payout: field-encrypt per spec section 6.4"
+    "phase2-payroll-payout: source-off private row-bound payment-method stage; retain legacy until complete owner proof and separate retirement"
    ],
    "stripe_customer_id": [
     "O1",
