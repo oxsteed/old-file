@@ -11,6 +11,7 @@
 // refused rather than guessed.
 
 const crypto = require('node:crypto');
+const {minorUnitDecimals}=require('../utils/currencyPrecision');
 const AppError = require('../utils/appError');
 
 const VARIANTS = {
@@ -28,10 +29,10 @@ function parseMinor(value, label) {
 }
 
 // Minor units (x100) to a signed 2-decimal OFX amount: "-1234.56".
-function formatAmount(minor) {
+function formatAmount(minor,digitsCount=2) {
   const negative = minor < 0n;
-  const digits = (negative ? -minor : minor).toString().padStart(3, '0');
-  return `${negative ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+  const digits = (negative ? -minor : minor).toString().padStart(digitsCount+1, '0');
+  return (negative?'-':'')+(digitsCount?digits.slice(0,-digitsCount)+'.'+digits.slice(-digitsCount):digits);
 }
 
 // OFX SGML datetime: YYYYMMDDHHMMSS in UTC. OFX treats a bare 14-digit stamp
@@ -79,6 +80,8 @@ function normalizeDocument(document) {
     product: String(document.product || 'unknown'),
   };
   const product = base.product;
+  base.digits=product==='restaurant'?2:minorUnitDecimals(currency);
+  const stableId=(value)=>{if(value==null||String(value)==='')fail('statement_ofx_invalid_transaction',409);return crypto.createHash('sha256').update(JSON.stringify([product,currency,document.accountIdentity||base.accountReference,String(value)])).digest('hex');};
   if (['oxsteed', 'restaurant', 'restaurant_settlement'].includes(product)) {
     const transactions = Array.isArray(document.transactions) ? document.transactions : [];
     return {
@@ -90,7 +93,7 @@ function normalizeDocument(document) {
         const amount = parseMinor(tx.creditCents ?? 0, 'amount')
           - parseMinor(tx.debitCents ?? 0, 'amount');
         return {
-          fitId: `${document.id || 'stmt'}:${String(tx.id)}:${index}`,
+          fitId: stableId(tx.id),
           date: tx.date,
           memo: cleanText(tx.description || tx.type || 'Statement entry'),
           amountCents: amount,
@@ -110,7 +113,7 @@ function normalizeDocument(document) {
           - parseMinor(move.settledPayoutsCents ?? 0, 'amount')
           - parseMinor(move.statusRemovalsCents ?? 0, 'amount');
         return {
-          fitId: `${document.id || 'stmt'}:${String(move.sourceHistoryId || move.sourceId || index)}:${index}`,
+          fitId: stableId(move.sourceHistoryId || move.sourceId),
           date: move.recordedAt,
           memo: cleanText(move.title ? `${move.title} (${move.jobId || ''})`.trim() : `Helper earnings movement ${move.sourceId || ''}`),
           amountCents: amount,
@@ -130,7 +133,7 @@ function normalizeDocument(document) {
           - parseMinor(move.collectedOrAdjustedCents ?? 0, 'amount')
           - parseMinor(move.cancelledCents ?? 0, 'amount');
         return {
-          fitId: `${document.id || 'stmt'}:${String(move.sourceHistoryId || move.sourceId || index)}:${index}`,
+          fitId: stableId(move.sourceHistoryId || move.sourceId),
           date: move.recordedAt,
           memo: cleanText(`Invoice movement ${move.sourceId || ''}`.trim()),
           amountCents: amount,
@@ -198,14 +201,14 @@ function buildOfx(document, { variant = 'ofx', fileUid = crypto.randomUUID(), dt
     lines.push('<STMTTRN>');
     lines.push(`<TRNTYPE>${tx.amountCents > 0n ? 'CREDIT' : 'DEBIT'}</TRNTYPE>`);
     lines.push(`<DTPOSTED>${dtPosted(tx.date)}</DTPOSTED>`);
-    lines.push(`<TRNAMT>${formatAmount(tx.amountCents)}</TRNAMT>`);
+    lines.push(`<TRNAMT>${formatAmount(tx.amountCents,normalized.digits)}</TRNAMT>`);
     lines.push(`<FITID>${escapeSgml(tx.fitId)}</FITID>`);
     lines.push(`<MEMO>${escapeSgml(tx.memo)}</MEMO>`);
     lines.push('</STMTTRN>');
   }
   lines.push('</BANKTRANLIST>');
   lines.push('<LEDGERBAL>');
-  lines.push(`<BALAMT>${formatAmount(normalized.closingCents)}</BALAMT>`);
+  lines.push(`<BALAMT>${formatAmount(normalized.closingCents,normalized.digits)}</BALAMT>`);
   lines.push(`<DTASOF>${ofxDateTime(normalized.generatedAt)}</DTASOF>`);
   lines.push('</LEDGERBAL>');
   lines.push(`<MKTGINFO>${escapeSgml(`${normalized.accountLabel} ${normalized.periodFrom} to ${normalized.periodTo}`)}</MKTGINFO>`);

@@ -490,13 +490,16 @@ if (url) {
   test('training archives retain assignments, attempts and version history', async () => {
     const m = await module(),
       a = await assign(m);
-    await call(training.startAssignment,{params:{assignmentId:a.id},user:staff});
+    const started = await call(training.startAssignment, { params: { assignmentId: a.id }, user: staff });
+    expect(started.error).toBeUndefined();
+    expect(started.data.assignment.current_attempt_id).toBeTruthy();
+    expect(started.data.assignment.started_version).toBe(1);
     const passed = await call(training.submitQuiz, {
       params: {
         assignmentId: a.id
       },
       body: {
-        answers: [1],moduleVersion:1
+        answers: [1], moduleVersion: started.data.assignment.started_version, attemptId: started.data.assignment.current_attempt_id
       },
       user: staff
     });
@@ -575,21 +578,33 @@ if (url) {
   test('quiz answer validation does not consume attempts and repeated starts remain idempotent', async () => {
     const m = await module(),
       a = await assign(m);
-    for (let i = 0; i < 2; i++) expect((await call(training.startAssignment, {
-      params: {
-        assignmentId: a.id
-      },
-      user: staff
-    })).data.assignment.status).toBe('in_progress');
-    for (const answers of [[true], [], [9], ['1']]) expect((await call(training.submitQuiz, {
-      params: {
-        assignmentId: a.id
-      },
-      body: {
-        answers
-      },
-      user: staff
-    })).status).toBe(400);
+    const starts = [];
+    for (let i = 0; i < 2; i++) {
+      const started = await call(training.startAssignment, {
+        params: { assignmentId: a.id }, user: staff
+      });
+      expect(started.error).toBeUndefined();
+      expect(started.data.assignment.status).toBe('in_progress');
+      starts.push(started.data.assignment);
+    }
+    const attemptId = starts[0].current_attempt_id;
+    const moduleVersion = starts[0].started_version;
+    expect(attemptId).toBeTruthy();
+    expect(starts[1].current_attempt_id).toBe(attemptId);
+    expect(starts[1].started_version).toBe(moduleVersion);
+    // Missing or unrelated identity is not the current attempt and cannot be scored.
+    for (const conflicting of [undefined, crypto.randomUUID()]) {
+      expect((await call(training.submitQuiz, {
+        params: { assignmentId: a.id },
+        body: { answers: [1], moduleVersion, attemptId: conflicting }, user: staff
+      })).status).toBe(409);
+    }
+    for (const answers of [[true], [], [9], ['1']]) {
+      expect((await call(training.submitQuiz, {
+        params: { assignmentId: a.id },
+        body: { answers, moduleVersion, attemptId }, user: staff
+      })).status).toBe(400);
+    }
     expect((await pool.query('SELECT attempts_used FROM restaurant_training_assignments WHERE id=$1', [a.id])).rows[0].attempts_used).toBe(0);
   });
   test('concurrent training edits retain distinct consistent versions', async () => {

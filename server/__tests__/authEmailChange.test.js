@@ -80,6 +80,7 @@ describe('email-change confirm flow (Dec 2 C9, A4/D-1100)', () => {
   beforeEach(() => {
     resetMocks();
     jest.clearAllMocks();
+    sendPasswordResetEmail.mockReset().mockResolvedValue({success:true,id:'synthetic-accepted'});
   });
 
   function mockUserRow(row) {
@@ -165,6 +166,7 @@ describe('email-change confirm flow (Dec 2 C9, A4/D-1100)', () => {
         return { rows: [{ id: 'user-1', email: 'old@example.invalid', password_hash: passwordHash, preferred_language: 'en' }] };
       }
       if (q.includes('SELECT id FROM users WHERE email')) return { rows: [] };
+      if (q.includes('SET pending_email = $1')) return {rows:[{id:'user-1'}]};
       return { rows: [], rowCount: 0 };
     });
     const res = response();
@@ -191,4 +193,64 @@ describe('email-change confirm flow (Dec 2 C9, A4/D-1100)', () => {
     expect(appJsx).toContain('ConfirmEmailChangePage');
     expect(appJsx).toMatch(/path="\/confirm-email-change"/);
   });
+});
+
+test('email-change retries issue both fresh links and reset both confirmations, with honest provider result', async () => {
+  resetMocks();
+  const passwordHash = await bcrypt.hash('SecurePass123!', 4);
+  let persisted={pending_email:'new@example.invalid',email_change_old_confirmed_at:new Date(),email_change_new_confirmed_at:null};
+  mockQuery.mockImplementation(async sql => {
+    if (sql.includes('SELECT id, email, password_hash')) return {rows:[{id:'user-1',email:'old@example.invalid',password_hash:passwordHash}]};
+    if (sql.includes('SET pending_email = $1')) {
+      expect(sql).toContain('email_change_old_confirmed_at = NULL');
+      expect(sql).toContain('email_change_new_confirmed_at = NULL');
+      expect(sql).not.toContain('THEN email_change_old_confirmed_at');
+      persisted={...persisted,email_change_old_confirmed_at:null,email_change_new_confirmed_at:null};
+      return {rows:[{id:'user-1'}]};
+    }
+    return {rows:[]};
+  });
+  sendPasswordResetEmail.mockReset().mockResolvedValueOnce({success:true}).mockResolvedValueOnce({success:false});
+  const input={user:{id:'user-1'},body:{newEmail:'new@example.invalid',password:'SecurePass123!'}};
+  const res=response(),next=jest.fn();
+  await changeEmail(input,res,next);
+  expect(next).not.toHaveBeenCalled();
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'email_change_delivery_failed',oldDelivered:true,newDelivered:false}));
+  expect(sendPasswordResetEmail).toHaveBeenCalledTimes(2);
+  expect(sendPasswordResetEmail.mock.calls.map(call=>call[0])).toEqual(['old@example.invalid','new@example.invalid']);
+  expect(persisted.email_change_old_confirmed_at).toBeNull();
+  expect(persisted.email_change_new_confirmed_at).toBeNull();
+  const first=mockQuery.mock.calls.find(([sql])=>sql.includes('SET pending_email = $1'))[1];
+  sendPasswordResetEmail.mockReset().mockResolvedValue({success:true});
+  const retry=response();
+  await changeEmail(input,retry,next);
+  expect(retry.json).toHaveBeenCalledWith(expect.objectContaining({pendingEmail:'new@example.invalid'}));
+  expect(sendPasswordResetEmail).toHaveBeenCalledTimes(2);
+  const second=mockQuery.mock.calls.filter(([sql])=>sql.includes('SET pending_email = $1')).at(-1)[1];
+  expect(second[1]).not.toBe(first[1]);expect(second[2]).not.toBe(first[2]);
+});
+
+test('email-change invalid provider response or failed persisted ceremony never claims both links sent',async()=>{
+  resetMocks();
+  const passwordHash=await bcrypt.hash('SecurePass123!',4);
+  const input={user:{id:'user-1'},body:{newEmail:'new@example.invalid',password:'SecurePass123!'}};
+  let exists=true;
+  mockQuery.mockImplementation(async sql=>{
+    if(sql.includes('SELECT id, email, password_hash'))return {rows:[{id:'user-1',email:'old@example.invalid',password_hash:passwordHash}]};
+    if(sql.includes('SET pending_email = $1'))return {rows:exists?[{id:'user-1'}]:[]};
+    return {rows:[]};
+  });
+  sendPasswordResetEmail.mockReset().mockResolvedValueOnce({}).mockResolvedValueOnce({success:true});
+  const next=jest.fn(),res=response();
+  await changeEmail(input,res,next);
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({oldDelivered:false,newDelivered:true}));
+  expect(next).not.toHaveBeenCalled();
+  exists=false;sendPasswordResetEmail.mockClear();
+  const missing=response();
+  await changeEmail(input,missing,next);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({statusCode:409,code:'email_change_state_conflict'}));
+  expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+  expect(missing.json).not.toHaveBeenCalled();
 });

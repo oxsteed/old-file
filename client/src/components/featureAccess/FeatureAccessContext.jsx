@@ -1,5 +1,5 @@
 import React, {
-  createContext, useCallback, useContext, useEffect, useMemo, useState,
+  createContext, useCallback, useContext, useEffect, useMemo, useState, useRef,
 } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { fetchMyFeatureAccess } from '../../api/accessControl';
@@ -18,11 +18,17 @@ export function FeatureAccessProvider({ children }) {
   });
   const [previewAs, setPreviewAsState] = useState(() => readPreviewAs());
 
+  const scope = JSON.stringify([initialized, user?.id, user?.role, previewAs]);
+  const scopeRef = useRef(scope); scopeRef.current = scope;
+  const sequence = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++sequence.current;
+    const current = () => scopeRef.current === scope && request === sequence.current;
     try {
       const data = await fetchMyFeatureAccess();
+      if (!current()) return;
       setState({
-        loading: false,
+        scope, loading: false,
         features: data?.features || {},
         routes: data?.routes || [],
         sectors: data?.sectors || {},
@@ -32,17 +38,14 @@ export function FeatureAccessProvider({ children }) {
       });
     } catch (error) {
       // Fail closed: gated paths stay unseen (home), never a teaser.
-      setState((prev) => ({
-        loading: false,
-        features: prev.features || {},
-        routes: prev.routes || [],
-        sectors: prev.sectors || {},
-        sectorRoutes: prev.sectorRoutes || [],
-        starter: prev.starter || null,
+      if (!current()) return;
+      setState({
+        scope, loading: false,
+        features: {}, routes: [], sectors: {}, sectorRoutes: [], starter: null,
         error,
-      }));
+      });
     }
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     if (initialized === false) return;
@@ -55,11 +58,11 @@ export function FeatureAccessProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({
-    ...state,
+    ...(state.scope === scope ? state : { loading: true, features: null, routes: [], sectors: null, sectorRoutes: [], starter: null }),
     refresh,
     previewAs: ['admin', 'super_admin'].includes(user?.role) ? previewAs : null,
     setPreviewAs,
-  }), [state, refresh, previewAs, setPreviewAs, user?.role]);
+  }), [state, scope, refresh, previewAs, setPreviewAs, user?.role]);
 
   return <FeatureAccessContext.Provider value={value}>{children}</FeatureAccessContext.Provider>;
 }

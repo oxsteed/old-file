@@ -367,7 +367,7 @@ async function closeWorkOrder(businessId, workOrderId, user, body) {
     if (!await canReadBusinessFinance(user, businessId)) fail(403, 'business_finance_read_required');
   }
   return withTransaction(pool, async db => {
-    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$3, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
+    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$3::varchar, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
     if (!wo) fail(404, 'not_found');
     if (actual != null) await db.query(`UPDATE property_maintenance_requests SET actual_cost=$2::numeric/100 WHERE id=$1 AND actual_cost IS NULL`, [wo.request_id, actual]);
     await event(db, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number, ...(actual != null ? { actual_cost_cents: actual } : {}) });
@@ -494,11 +494,12 @@ async function selectWindow(user, requestId, body) {
   const grantsConsent = body?.consent === 'granted';
   if (body?.consent !== undefined && !grantsConsent) invalid('consent');
   const out = await withTransaction(pool, async db => {
-    const { rows: [r] } = await db.query('SELECT id, title, business_id, property_id FROM property_maintenance_requests WHERE id::text=$1 AND requester_id=$2', [String(requestId), user]);
+    const { rows: [r] } = await db.query('SELECT id, title, business_id, property_id FROM property_maintenance_requests WHERE id::text=$1 AND requester_id=$2 FOR UPDATE', [String(requestId), user]);
     if (!r) fail(404, 'not_found');
     const { rows: [e] } = await db.query('SELECT * FROM property_entry_records WHERE request_id=$1 FOR UPDATE', [r.id]);
     const w = e?.offered_windows.find(x => new Date(x.start).getTime() === new Date(start).getTime());
-    if (!w) fail(409, 'window_not_offered');
+    if (!w || new Date(w.end) <= new Date()) fail(409, 'window_not_offered');
+    if (!body?.end || new Date(body.end).getTime() !== new Date(w.end).getTime()) fail(409, 'window_not_offered');
     if (e?.consent !== 'granted' && !grantsConsent) fail(409, 'entry_consent_required');
     await db.query(`UPDATE property_entry_records SET selected_start=$2, selected_end=$3, selected_by=$4, consent=CASE WHEN $5::varchar='granted' THEN 'granted'::varchar ELSE consent END, consent_method=CASE WHEN $5::varchar='granted' THEN COALESCE(consent_method,'portal') ELSE consent_method END,
       consent_recorded_at=CASE WHEN $5::varchar='granted' THEN COALESCE(consent_recorded_at,NOW()) ELSE consent_recorded_at END,

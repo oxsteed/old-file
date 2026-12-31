@@ -1,4 +1,4 @@
-import { collectPaged } from '../utils/collectPaged.mjs';
+import { collectPaged, newestCareerActivityFirst } from '../utils/collectPaged.mjs';
 import api from './axios';
 
 // Careers API client (server/routes/careers.js). Every call returns the
@@ -38,7 +38,8 @@ export const createCareerDispute = (payload) => api.post('/careers/me/profile/di
 export const getCareerGrowth = () => api.get('/careers/me/growth').then(data);
 export const getJobsForYou = () => api.get('/careers/me/jobs-for-you').then(data);
 export const getCareerWorkSummary = () => api.get('/careers/me/work-summary').then((r) => r.data?.summary || null);
-export const listMyCareerApplications = () => collectPaged(params => api.get('/careers/me/applications',{params}),r=>r.data?.applications,200);
+export const getPendingCareerOfferCount=()=>api.get('/careers/me/applications/offer-count').then(r=>r.data?.count);
+export const listMyCareerApplications = () => collectPaged(params => api.get('/careers/me/applications',{params}),r=>r.data?.applications,200,{keyset:true,sort:newestCareerActivityFirst});
 export const withdrawCareerApplication = (id) => api.post(`/careers/me/applications/${enc(id)}/withdraw`).then(data);
 export const getCareerEeo = (applicationId) => api.get(`/careers/me/applications/${enc(applicationId)}/eeo`).then(data);
 export const saveCareerEeo = (applicationId, payload) => api.put(`/careers/me/applications/${enc(applicationId)}/eeo`, payload).then(data);
@@ -144,7 +145,7 @@ export const updateCareerAlert = (id, payload) => api.patch(`/careers/me/alerts/
 export const deleteCareerAlert = (id) => api.delete(`/careers/me/alerts/${enc(id)}`).then(data);
 export const getCareerInbox = () => api.get('/careers/me/messages').then((r) => r.data?.threads || []);
 export const getMyCareerMessages = (applicationId, params = {}) => api.get(`/careers/me/applications/${enc(applicationId)}/messages`, { params }).then(data);
-export const sendMyCareerMessage = (applicationId, body) => api.post(`/careers/me/applications/${enc(applicationId)}/messages`, { body }).then((r) => r.data?.message);
+export const sendMyCareerMessage = (applicationId, body, requestId) => api.post(`/careers/me/applications/${enc(applicationId)}/messages`, { body,client_request_id:requestId }).then((r) => r.data?.message);
 export const reportMyCareerMessage = (applicationId, messageId, reason) => api.post(`/careers/me/applications/${enc(applicationId)}/messages/${enc(messageId)}/report`, { reason }).then(data);
 export const getMyInterviewProposals = (applicationId) => api.get(`/careers/me/applications/${enc(applicationId)}/proposals`).then((r) => r.data?.proposals || []);
 export const bookInterviewSlot = (applicationId, proposalId, startsAt) => api.post(`/careers/me/applications/${enc(applicationId)}/proposals/${enc(proposalId)}/book`, { starts_at: startsAt }).then((r) => r.data?.interview);

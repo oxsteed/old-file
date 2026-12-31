@@ -29,6 +29,8 @@ let outsider;
 let businessId;
 let jobId;
 let paymentId;
+const jobIds = [];
+const paymentIds = [];
 
 async function makeUser(role) {
   const s = suffix();
@@ -69,22 +71,30 @@ beforeAll(async () => {
   await addMember(rep.id, 'representative');
   const repReqMembership = await addMember(repRequester.id, 'representative');
   await addOverride(repReqMembership, 'refunds.request', 'allow');
+});
+
+// A job may now have only one unresolved refund request. Give every role
+// its own captured payment so authorization tests do not depend on earlier
+// requests, while retaining a separate regression for the duplicate guard.
+beforeEach(async () => {
   const { rows: [job] } = await pool.query(
     `INSERT INTO jobs (client_id, title, description, status) VALUES ($1, $2, $3, 'completed') RETURNING id`,
     [owner.id, `G20 Job ${suffix()}`, 'Test job for refund request.']);
   jobId = job.id;
+  jobIds.push(jobId);
   const { rows: [payment] } = await pool.query(
     `INSERT INTO payments (job_id, payer_id, payee_id, amount, platform_fee, currency, stripe_payment_intent_id, status)
      VALUES ($1, $2, $3, 100.00, 0, 'USD', $4, 'captured') RETURNING id`,
     [jobId, owner.id, manager.id, `pi_g20_${suffix()}`]);
   paymentId = payment.id;
+  paymentIds.push(paymentId);
 });
 
 afterAll(async () => {
   const clean = async (sql, params) => { try { await pool.query(sql, params); } catch (_) {} };
-  await clean(`DELETE FROM money_movement_approvals WHERE payload ->> 'jobId' = $1`, [String(jobId)]);
-  await clean(`DELETE FROM payments WHERE id = $1`, [paymentId]);
-  await clean(`DELETE FROM jobs WHERE id = $1`, [jobId]);
+  await clean(`DELETE FROM money_movement_approvals WHERE payload ->> 'jobId' = ANY($1::text[])`, [jobIds.map(String)]);
+  for (const id of paymentIds) await clean(`DELETE FROM payments WHERE id = $1`, [id]);
+  for (const id of jobIds) await clean(`DELETE FROM jobs WHERE id = $1`, [id]);
   await clean(`DELETE FROM membership_permission_overrides mpo USING business_members bm WHERE mpo.membership_id = bm.id AND bm.business_id = $1`, [businessId]);
   await clean(`DELETE FROM business_members WHERE business_id = $1`, [businessId]);
   await clean(`DELETE FROM businesses WHERE id = $1`, [businessId]);
@@ -165,8 +175,15 @@ describe('G-20 business refund requests', () => {
   });
 
   test('owner lists the queued requests for the job', async () => {
+    const { approval } = await requestBusinessRefund({
+      businessId, userId: owner.id, jobId, amountCents: 500, reason: 'Listed refund.', idempotencyKey: `g20-list-${suffix()}`,
+    });
+    await expect(requestBusinessRefund({
+      businessId, userId: manager.id, jobId, amountCents: 100, reason: 'Competing refund.', idempotencyKey: `g20-conflict-${suffix()}`,
+    })).rejects.toMatchObject({ status: 409, code: 'customer_refund_already_open' });
     const requests = await listBusinessRefundRequests({ businessId, userId: owner.id, jobId });
-    expect(requests.length).toBeGreaterThanOrEqual(4);
+    expect(requests).toHaveLength(1);
+    expect(String(requests[0].id)).toBe(String(approval.id));
     expect(requests.every((r) => r.status === 'pending')).toBe(true);
     expect(requests[0]).toHaveProperty('reason');
   });

@@ -1,3 +1,7 @@
+const { hydrateSupportAttachment } = require('../services/supportAttachmentRead');
+const { randomUUID: newDeliveryUUID } = require('node:crypto');
+const { encrypt: encryptSupportSubject, decrypt: decryptSupportSubject } = require('../utils/encryption');
+const supportSubjectContext = rowId => ({ purpose: 'messaging', table: 'support_channel_deliveries', column: 'outbound_subject_ciphertext', rowId });
 // Support Conversations Controller
 // Manages support tickets: creation, assignment, status updates, resolution
 
@@ -485,6 +489,7 @@ async function getConversation(req, res) {
       `SELECT
         scm.id, scm.conversation_id, scm.sender_id, scm.message_type, scm.channel, scm.content,
         scm.attachment_url, scm.attachment_name,
+        (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained,
         scm.is_agent, scm.is_ai, scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at, scm.created_at,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), ''),
@@ -537,6 +542,7 @@ async function getConversation(req, res) {
           `SELECT
              scm.id, scm.conversation_id, scm.sender_id, scm.message_type, scm.channel, scm.content,
              scm.attachment_url, scm.attachment_name,
+             (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained,
              scm.is_agent, scm.is_ai, scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at, scm.created_at,
              COALESCE(
                NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), ''),
@@ -549,7 +555,7 @@ async function getConversation(req, res) {
            LIMIT 500`,
           [historyIds]
         );
-        historyMessages = historyMessagesResult.rows || [];
+        historyMessages = await Promise.all((historyMessagesResult.rows || []).map(hydrateSupportAttachment));
       }
 
       const messagesByConversation = new Map();
@@ -573,7 +579,7 @@ async function getConversation(req, res) {
       success: true,
       data: {
         ...conversation,
-        messages: messages.rows,
+        messages: await Promise.all(messages.rows.map(hydrateSupportAttachment)),
         ...(!isCustomer && emailDelivery ? { emailDelivery } : {}),
         ...(customerHistory ? { customerHistory } : {}),
       }
@@ -740,6 +746,7 @@ async function getCustomer360(req, res) {
       ),
       queryOptional(
         `SELECT scm.id, scm.conversation_id, scm.attachment_url, scm.attachment_name,
+                (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained,
                 scm.created_at, sc.subject
          FROM support_conversation_messages scm
          JOIN support_conversations sc ON sc.id = scm.conversation_id
@@ -948,7 +955,7 @@ async function getCustomer360(req, res) {
         bookings,
         payments,
         orders: { marketplace: marketplaceOrders, food: foodOrdersWithEligibility },
-        attachments,
+        attachments: await Promise.all(attachments.map(hydrateSupportAttachment)),
         emailHistory,
         assignmentHistory,
         priorAgents,
@@ -1102,18 +1109,20 @@ async function getSupportChannelCapabilities(req, res) {
 
 async function updateChannelDelivery(deliveryId, messageId, result) {
   const status = result.status;
-  await query(
+  await withTransaction(pool, async client => {
+    await client.query(
     `UPDATE support_channel_deliveries
-     SET status = $1, provider_message_id = $2, error_code = $3,
-         error_message = $4, sent_at = CASE WHEN $1 = 'sent' THEN NOW() ELSE sent_at END,
+     SET status = $1::varchar, provider_message_id = $2, error_code = $3,
+         error_message = $4, sent_at = CASE WHEN $1::varchar = 'sent' THEN NOW() ELSE sent_at END,
          updated_at = NOW()
      WHERE id = $5`,
     [status, result.providerMessageId || null, result.errorCode || null, result.error || null, deliveryId]
   );
-  await query(
+  await client.query(
     `UPDATE support_conversation_messages SET status = $1, updated_at = NOW() WHERE id = $2`,
     [status === 'sent' ? 'sent' : 'failed', messageId]
   );
+  }, 'finalize_support_channel_delivery');
 }
 
 async function sendConversationChannelMessage(req, res) {
@@ -1155,6 +1164,7 @@ async function sendConversationChannelMessage(req, res) {
     if (contactRead.encrypted && !access.conversation.customer_id && !access.conversation.guest_verified_at) return sendError(res,409,'A verified customer destination is not available for this channel');
     if (!recipient) return sendError(res, 409, 'A verified customer destination is not available for this channel');
 
+    const outboundSubject = (subject || access.conversation.subject || 'OxSteed Support').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
     const created = await withTransaction(pool, async (client) => {
       const inserted = await client.query(
         `INSERT INTO support_conversation_messages
@@ -1177,11 +1187,12 @@ async function sendConversationChannelMessage(req, res) {
         );
         return { duplicate: true, message: existing.rows[0] || null, delivery: delivery.rows[0] || null };
       }
+      const deliveryUuid = newDeliveryUUID();
       await client.query(
         `INSERT INTO support_channel_deliveries
-           (conversation_id, message_id, channel, provider, recipient, status, idempotency_key)
-         VALUES ($1, $2, $3, $4, $5, 'sending', $6)`,
-        [conversationId, inserted.rows[0].id, channel, channel === 'email' ? 'resend' : 'twilio', recipient, requestId]
+           (conversation_id, message_id, channel, provider, recipient, status, idempotency_key, outbound_subject_ciphertext, id)
+         VALUES ($1, $2, $3, $4, $5, 'sending', $6, $7, $8)`,
+        [conversationId, inserted.rows[0].id, channel, channel === 'email' ? 'resend' : 'twilio', recipient, requestId, encryptSupportSubject(outboundSubject, supportSubjectContext(deliveryUuid)), deliveryUuid]
       );
       await client.query(
         `UPDATE support_conversations
@@ -1216,10 +1227,11 @@ async function sendConversationChannelMessage(req, res) {
       channel,
       recipient,
       content,
-      subject: subject || access.conversation.subject,
+      subject: outboundSubject,
       idempotencyKey: requestId,
     });
-    await updateChannelDelivery(deliveryIdResult.rows[0].id, created.message.id, deliveryResult);
+    try { await updateChannelDelivery(deliveryIdResult.rows[0].id, created.message.id, deliveryResult); }
+    catch { await updateChannelDelivery(deliveryIdResult.rows[0].id, created.message.id, deliveryResult); }
 
     await logAdminAction({
       adminId: req.user.id,
@@ -1288,19 +1300,32 @@ async function retryConversationChannelDelivery(req, res) {
     if (!access.conversation) return sendError(res, 404, 'Conversation not found');
     if (!access.allowed || access.isCustomer) return sendError(res, 403, 'Only support staff can retry channel delivery');
     const current = await query(
-      `SELECT id, message_id, channel, provider, recipient, status, idempotency_key
+      `SELECT id, message_id, channel, provider, recipient, status, idempotency_key, outbound_subject_ciphertext, error_code, created_at
        FROM support_channel_deliveries WHERE id = $1 AND conversation_id = $2`,
       [deliveryId, conversationId]
     );
     if (!current.rows.length) return sendError(res, 404, 'Channel delivery not found');
-    if (current.rows[0].status === 'sent') return res.json({ success: true, duplicate: true, data: current.rows[0] });
+    if (current.rows[0].status === 'sent') {
+      const { outbound_subject_ciphertext, ...safeDelivery } = current.rows[0];
+      return res.json({ success: true, duplicate: true, data: safeDelivery });
+    }
+    // A stale sending attempt may already have reached the provider. Only
+    // Resend within its idempotency retention, with the original subject,
+    // can repeat an ambiguous acknowledgement safely. Otherwise reconcile
+    // with the provider rather than risking a second customer message.
+    const previous = current.rows[0];
+    if (previous.error_code === 'delivery_timeout' && !(previous.channel === 'email'
+        && previous.outbound_subject_ciphertext && new Date(previous.created_at).getTime() > Date.now() - 23 * 3600_000)) {
+      return sendError(res, 409, 'Delivery outcome uncertain; reconcile with the provider before retrying');
+    }
     if (!['failed', 'not_configured'].includes(current.rows[0].status)) return sendError(res, 409, 'This channel delivery is already in progress');
+    const retrySubject = previous.outbound_subject_ciphertext ? decryptSupportSubject(previous.outbound_subject_ciphertext, supportSubjectContext(previous.id)) : access.conversation.subject;
     const claimed = await query(
       `UPDATE support_channel_deliveries
        SET status = 'sending', attempt_count = attempt_count + 1,
            error_code = NULL, error_message = NULL, updated_at = NOW()
        WHERE id = $1 AND status IN ('failed', 'not_configured')
-       RETURNING id, message_id, channel, recipient, idempotency_key`,
+       RETURNING id, message_id, channel, recipient, idempotency_key, outbound_subject_ciphertext`,
       [deliveryId]
     );
     if (!claimed.rows.length) return sendError(res, 409, 'This channel delivery changed before it could be retried');
@@ -1310,10 +1335,11 @@ async function retryConversationChannelDelivery(req, res) {
       channel: row.channel,
       recipient: row.recipient,
       content: message.rows[0]?.content,
-      subject: access.conversation.subject,
+      subject: retrySubject,
       idempotencyKey: row.idempotency_key,
     });
-    await updateChannelDelivery(row.id, row.message_id, result);
+    try { await updateChannelDelivery(row.id, row.message_id, result); }
+    catch { await updateChannelDelivery(row.id, row.message_id, result); }
     await logAdminAction({
       adminId: req.user.id,
       action: 'support_channel_delivery_retried',
@@ -1415,7 +1441,8 @@ async function updateAgentMessage(req, res) {
        WHERE id = $2
          AND conversation_id = $3
          AND is_agent = TRUE
-         AND message_type <> 'internal_note'
+         AND message_type NOT IN ('internal_note','outbound_channel')
+         AND redacted_at IS NULL
          AND created_at > NOW() - INTERVAL '15 minutes'
          AND (sender_id = $4 OR $5::boolean = TRUE)
        RETURNING id, content, attachment_url, attachment_name, message_type,
@@ -1503,7 +1530,7 @@ async function redactSupportMessage(req, res) {
     if (!result.rows.length) return sendError(res, 409, 'This message is already redacted or was not found');
 
     if (redactedAttachmentUrl) {
-      await enqueueStorageDeletion(redactedAttachmentUrl, 'message_redacted');
+      await enqueueStorageDeletion(redactedAttachmentUrl.startsWith('private://') ? redactedAttachmentUrl.slice('private://'.length) : redactedAttachmentUrl, 'message_redacted');
     }
 
     const message = result.rows[0];
@@ -1554,11 +1581,12 @@ async function markConversationRead(req, res) {
            status = 'read',
            updated_at = NOW()
        WHERE conversation_id = $1
-         AND sender_id <> $2
+         AND sender_id IS DISTINCT FROM $2
+         AND COALESCE(is_agent, FALSE) = $3
          AND COALESCE(message_type, 'text') <> 'internal_note'
          AND read_by_recipient = FALSE
        RETURNING id, read_at`,
-      [conversationId, req.user.id]
+      [conversationId, req.user.id, access.isCustomer]
     );
     const readAt = result.rows[0]?.read_at || null;
     const payload = {

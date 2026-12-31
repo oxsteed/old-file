@@ -116,33 +116,34 @@ function createService({db=require('../db'),storage=require('../utils/statementS
     await authorizeScope(db,userId,job.product,job.scope_id,job.currency_code,job.account_id);
     return job;
   }
-  async function request(userId,input,idempotencyKey) {
-    if (!/^[A-Za-z0-9._:-]{8,128}$/.test(String(idempotencyKey||''))) fail('statement_export_idempotency_required',400);
-    const parsed=parseRequest(input,userId);
-    const account=await authorizeScope(db,userId,parsed.product,parsed.scope_id,parsed.currency_code);
-    const requestHash=hash(JSON.stringify({...parsed,account_id:account}));
+  async function requestBatch(userId,items) {
+    const prepared=[];
+    for(const {input,idempotencyKey} of items){
+      if(!/^[A-Za-z0-9._:-]{8,128}$/.test(String(idempotencyKey||'')))fail('statement_export_idempotency_required',400);
+      const parsed=parseRequest(input,userId);
+      const account=await authorizeScope(db,userId,parsed.product,parsed.scope_id,parsed.currency_code);
+      prepared.push({parsed,account,idempotencyKey,requestHash:hash(JSON.stringify({...parsed,account_id:account}))});
+    }
     const client=await db.connect();
-    try {
+    try{
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(693001)');
-      const {rows:[existing]}=await client.query('SELECT * FROM statement_export_jobs WHERE requested_by=$1 AND idempotency_key=$2',[userId,idempotencyKey]);
-      if (existing) {
-        if (existing.request_hash!==requestHash) fail('statement_export_idempotency_conflict');
-        await client.query('COMMIT'); return shapeJob(existing);
+      const result=[];
+      for(const {parsed,account,idempotencyKey,requestHash} of prepared){
+        const {rows:[existing]}=await client.query('SELECT * FROM statement_export_jobs WHERE requested_by=$1 AND idempotency_key=$2',[userId,idempotencyKey]);
+        if(existing){if(existing.request_hash!==requestHash)fail('statement_export_idempotency_conflict');result.push(shapeJob(existing));continue;}
+        const {rows:[counts]}=await client.query(`SELECT count(*) FILTER (WHERE state IN ('pending','freezing','rendering'))::int AS total,
+          count(*) FILTER (WHERE requested_by=$1 AND state IN ('pending','freezing','rendering'))::int AS own FROM statement_export_jobs`,[userId]);
+        if(counts.total>=BUDGET.queue||counts.own>=BUDGET.perRequester)fail('statement_export_queue_full',429);
+        const {rows:[job]}=await client.query(`INSERT INTO statement_export_jobs (id,requested_by,product,account_id,scope_id,currency_code,period_from,period_to,format,language,idempotency_key,request_hash)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+          [crypto.randomUUID(),userId,parsed.product,account,parsed.scope_id,parsed.currency_code,parsed.period_from,parsed.period_to,parsed.format,parsed.language,idempotencyKey,requestHash]);
+        result.push(shapeJob(job));
       }
-      const {rows:[counts]}=await client.query(
-        `SELECT count(*) FILTER (WHERE state IN ('pending','freezing','rendering'))::int AS total,
-          count(*) FILTER (WHERE requested_by=$1 AND state IN ('pending','freezing','rendering'))::int AS own
-         FROM statement_export_jobs`,[userId]);
-      if (counts.total>=BUDGET.queue||counts.own>=BUDGET.perRequester) fail('statement_export_queue_full',429);
-      const {rows:[job]}=await client.query(
-        `INSERT INTO statement_export_jobs (id,requested_by,product,account_id,scope_id,currency_code,period_from,period_to,format,language,idempotency_key,request_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-        [crypto.randomUUID(),userId,parsed.product,account,parsed.scope_id,parsed.currency_code,parsed.period_from,
-          parsed.period_to,parsed.format,parsed.language,idempotencyKey,requestHash]);
-      await client.query('COMMIT'); return shapeJob(job);
-    } catch(error) {await client.query('ROLLBACK');throw error;} finally {client.release();}
+      await client.query('COMMIT');return result;
+    }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
   }
+  async function request(userId,input,idempotencyKey){return (await requestBatch(userId,[{input,idempotencyKey}]))[0];}
   async function status(id,userId) {return shapeJob(await requireJob(id,userId));}
   async function cancel(id,userId) {
     const job=await requireJob(id,userId);
@@ -477,11 +478,11 @@ function createService({db=require('../db'),storage=require('../utils/statementS
     controllers.forEach(controller=>controller.abort());
     if(running)await running;
   }
-  return {request,status,cancel,retry,manifest,download,claim,process:processExportJob,runOnce,start,stop,requireJob,deliverNotifications,purgeExpired};
+  return {request,requestBatch,status,cancel,retry,manifest,download,claim,process:processExportJob,runOnce,start,stop,requireJob,deliverNotifications,purgeExpired};
 }
 
 let defaultService;
 function configure(options) {if(defaultService)throw new Error('Statement export service already configured');defaultService=createService(options);return defaultService;}
 function service() {return defaultService||(defaultService=createService());}
 module.exports={createService,configure,BUDGET,EXPORT_TTL_DAYS,PURGE_GRACE_DAYS,effectiveState,parseRequest,authorizeScope,shapeJob,
-  ...Object.fromEntries(['request','status','cancel','retry','manifest','download','claim','process','runOnce','start','stop','purgeExpired'].map(name=>[name,(...args)=>service()[name](...args)]))};
+  ...Object.fromEntries(['request','requestBatch','status','cancel','retry','manifest','download','claim','process','runOnce','start','stop','purgeExpired'].map(name=>[name,(...args)=>service()[name](...args)]))};

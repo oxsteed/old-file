@@ -57,7 +57,8 @@ describe('guest chat session timeout job', () => {
   });
 
   test('posts a localized system_ai fallback, activates AI support and notifies the helper (P1-264)', async () => {
-    db.query.mockResolvedValue({ rows: [{ id: 'session-2', guest_name: 'Guest' }] });
+    db.query.mockImplementation(async sql => sql.includes('guest_inquiry_viewer_prefs')
+      ? {rows:[{level:'all',email_digest:false,muted:false}]} : { rows: [{ id: 'session-2', guest_name: 'Guest' }] });
     const client = {
       query: jest.fn(async (sql) => {
         if (sql.includes('FOR UPDATE')) {

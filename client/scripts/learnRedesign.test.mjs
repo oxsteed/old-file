@@ -53,8 +53,8 @@ async function renderWithUser(user) {
         import { renderToString } from 'react-dom/server';
         import { MemoryRouter } from 'react-router-dom';
         import LearnModePage from './src/pages/LearnModePage.jsx';
-        export const render = (entry) => renderToString(
-          <MemoryRouter initialEntries={[entry]}><LearnModePage /></MemoryRouter>
+        export const render = (entry, published = [{ id: "fix-leaky-faucet", title:"Fix a Leaky Faucet" }]) => renderToString(
+          <MemoryRouter initialEntries={[entry]}><LearnModePage initialPublishedCatalog={published} /></MemoryRouter>
         );`,
       resolveDir: fileURLToPath(new URL('..', import.meta.url)),
       loader: 'jsx',

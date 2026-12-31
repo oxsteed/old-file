@@ -35,7 +35,7 @@ describe('business lead pipeline route params', () => {
 
     const res = await request(buildApp())
       .put('/api/businesses/biz-1/leads/lead-9')
-      .send({ name: 'Updated', email: 'u@example.com', status: 'qualified' });
+      .send({ description: 'Updated', status: 'quoted' });
 
     expect(res.status).toBe(200);
     expect(mockQuery.mock.calls[0][1].slice(-2)).toEqual(['lead-9', 'biz-1']);

@@ -24,7 +24,7 @@ function displayName(item) {
  * from the server gallery endpoint, which scans the whole thread. Tapping
  * an item jumps to the message that contains it.
  */
-export default function ThreadGallery({ conversationId, onClose, onJumpToMessage }) {
+export default function ThreadGallery({ conversationId, onClose, onJumpToMessage, onSharedFiles }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState('media');
   const [gallery, setGallery] = useState({ media: [], links: [], files: [] });
@@ -71,6 +71,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
     <div className="msg-side-panel" role="region" aria-label={t('msgThread.galleryTitle')}>
       <div className="msg-side-panel-head">
         <h2>{t('msgThread.galleryTitle')}</h2>
+        {onSharedFiles && <button type="button" className="msg-side-panel-close" onClick={onSharedFiles} data-track="ui.37ab545742.6">{t('msgMedia.sharedFiles.title')}</button>}
         <button type="button" className="msg-side-panel-close" onClick={onClose} data-track="ui.37ab545742.1">
           {t('common.close')}
         </button>

@@ -351,11 +351,13 @@ async function bulkCreateProducts(req, res) {
 
 async function getProductStats(req, res) {
   try {
+    // Use the migrated product rating summary, weighted by actual review
+    // counts rather than giving a single-review product equal weight.
     const stats = await pool.query(
       `SELECT
         COUNT(*) as total_products,
         AVG(price_cents) as avg_price_cents,
-        AVG(rating) as avg_rating,
+        SUM(avg_rating * rating_count) / NULLIF(SUM(rating_count) FILTER (WHERE avg_rating IS NOT NULL), 0) as avg_rating,
         SUM(in_carts_count) as total_in_carts,
         COUNT(DISTINCT category) as total_categories
        FROM marketplace_products`

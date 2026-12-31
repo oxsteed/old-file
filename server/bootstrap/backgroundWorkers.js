@@ -89,6 +89,7 @@ const { startOxsteedCreditWorkerWatchdog } = require('../jobs/oxsteedCreditWorke
 const { startInvestFailCloseSweeperJob } = require('../jobs/investFailCloseSweeper'); // OxSteed Invest fail-close sweeper
 const { startRestaurantWalletWatchdog } = require('../jobs/restaurantWalletWatchdog');
 const { startMessageNotificationOutboxJob } = require('../jobs/messageNotificationOutbox');
+const { startGuestInquiryEmailRemindersJob } = require('../jobs/guestInquiryEmailReminders');
 const { startMarketplaceRefundReconciliationJob } = require('../jobs/marketplaceRefundReconciliation');
 const { startMarketplacePendingOrderExpiryJob } = require('../jobs/marketplacePendingOrderExpiry');
 const { startPaymentRefundReconciliationJob } = require('../jobs/paymentRefundReconciliation');
@@ -286,6 +287,7 @@ class BackgroundWorkers {
       startRestaurantWalletWatchdog();
       startInvestFailCloseSweeperJob();
       startMessageNotificationOutboxJob();
+      startGuestInquiryEmailRemindersJob();
       startJobEventOutboxJob();
       this.handles.push(startRestaurantScreenSync());
       this.handles.push(startCustomer360Alerts());

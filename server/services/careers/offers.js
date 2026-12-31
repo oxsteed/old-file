@@ -132,6 +132,9 @@ async function createOffer(db, { app, access, actor, body, settings }) {
     // Guests can receive an offer, but must create an account (with
     // identity verification) to accept it; the notice says so.
   }
+  const {rows:[active]}=await db.query(`SELECT id FROM career_offers WHERE application_id=$1
+    AND status IN ('pending','awaiting_approval','accepted') LIMIT 1`,[app.id]);
+  if(active)throw new AppError('This application already has a live offer',409,'offer_exists');
   const v = parseOffer(body, app, { settings });
   if (access?.kind !== 'platform' && v.teamRole) assertCanHireRole(access, v.teamRole);
   if (access?.kind !== 'platform' && v.locationId) assertLocationsInScope(access, [v.locationId]);
@@ -324,7 +327,10 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
   if (offer.status !== 'pending') throw new AppError('This offer is no longer open', 409, 'offer_not_pending');
   if (offer.expires_at && new Date(offer.expires_at) <= new Date()) {
     await db.query(`UPDATE career_offers SET status = 'expired', decided_at = NOW() WHERE id = $1`, [offer.id]);
-    throw new AppError('This offer has expired', 410, 'offer_expired');
+    await recordEvent(db,{applicationId:app.id,actorId:null,from:app.stage,to:app.stage,metadata:{offer_id:offer.id,expired:true}});
+    await notifyApplicant(db,app,{type:'career_offer_expired',params:{openingTitle:app.opening_title,employerName:app.employer_name},deliveryKey:`career_offer_expired:${offer.id}`});
+    await notifyHiringTeam(db,openingShape(app),{type:'career_offer_expired_team',params:{openingTitle:app.opening_title,employerName:app.employer_name},deliveryKey:`career_offer_expired_team:${offer.id}`});
+    return {expired:true};
   }
   if (app.stage !== 'offer') throw new AppError('This application is not at the offer stage', 409, 'invalid_transition');
 
@@ -404,10 +410,18 @@ async function loadApplicationForOffer(db, applicationId) {
 }
 
 async function sweepOffers(db) {
+  // Materialize each row-locking claim once: a volatile SKIP LOCKED subquery
+  // in an IN predicate can be rescanned and select more than the batch cap.
   const { rows: expired } = await db.query(
-    `UPDATE career_offers SET status = 'expired', decided_at = NOW()
-      WHERE id IN (SELECT id FROM career_offers WHERE status = 'pending' AND expires_at <= NOW() ORDER BY expires_at LIMIT $1)
-      RETURNING id, application_id`,
+    `WITH claimed AS MATERIALIZED (
+       SELECT id FROM career_offers
+       WHERE status = 'pending' AND expires_at <= NOW()
+       ORDER BY expires_at, id LIMIT $1 FOR UPDATE SKIP LOCKED
+     )
+     UPDATE career_offers AS offers SET status = 'expired', decided_at = NOW()
+       FROM claimed
+       WHERE offers.id = claimed.id AND offers.status = 'pending' AND offers.expires_at <= NOW()
+       RETURNING offers.id, offers.application_id`,
     [SWEEP_BATCH_LIMIT]
   );
   for (const o of expired) {
@@ -418,9 +432,17 @@ async function sweepOffers(db) {
     await notifyHiringTeam(db, openingShape(app), { type: 'career_offer_expired_team', params: { openingTitle: app.opening_title, employerName: app.employer_name }, actionUrl: hiringWorkspaceUrl({ businessId: app.business_id, employerType: app.employer_type, applicationId: app.id, offerId: o.id }), deliveryKey: `career_offer_expired_team:${o.id}` });
   }
   const { rows: warn } = await db.query(
-    `UPDATE career_offers SET expiry_warned_at = NOW()
-      WHERE id IN (SELECT id FROM career_offers WHERE status = 'pending' AND expiry_warned_at IS NULL AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL '24 hours' ORDER BY expires_at LIMIT $1)
-      RETURNING id, application_id, expires_at`,
+    `WITH claimed AS MATERIALIZED (
+       SELECT id FROM career_offers
+       WHERE status = 'pending' AND expiry_warned_at IS NULL
+         AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL '24 hours'
+       ORDER BY expires_at, id LIMIT $1 FOR UPDATE SKIP LOCKED
+     )
+     UPDATE career_offers AS offers SET expiry_warned_at = NOW()
+       FROM claimed
+       WHERE offers.id = claimed.id AND offers.status = 'pending' AND offers.expiry_warned_at IS NULL
+         AND offers.expires_at > NOW() AND offers.expires_at <= NOW() + INTERVAL '24 hours'
+       RETURNING offers.id, offers.application_id, offers.expires_at`,
     [SWEEP_BATCH_LIMIT]
   );
   for (const o of warn) {

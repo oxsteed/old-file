@@ -1558,16 +1558,17 @@ export default function Dashboard() {
                     {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && (
                     <>
                     <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
-                      <p className="text-xl font-bold text-fg-blue-muted">{life.community.tools_for_rent}</p>
+                      <p className="text-xl font-bold text-fg-blue-muted">{life.community.tools_for_rent ?? "—"}</p>
                       <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.toolsForRent')}</p>
                     </div>
                     <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
-                      <p className="text-xl font-bold text-fg-purple-muted">{life.community.products_for_sale}</p>
+                      <p className="text-xl font-bold text-fg-purple-muted">{life.community.products_for_sale ?? "—"}</p>
                       <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.productsForSale')}</p>
                     </div>
                     </>
                     )}
                   </div>
+                  {life.community.top_categories == null && <p role="status" className="text-xs text-fg-gray-muted">{t('common.sectionLoadFailed')}</p>}
                   {life.community.top_categories?.length > 0 && (
                     <div className="mt-4 flex items-center gap-2 flex-wrap">
                       <span className="text-xs text-fg-gray-muted">{t('dashboard.community.topServices')}</span>

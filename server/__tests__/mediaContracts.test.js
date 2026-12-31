@@ -195,7 +195,7 @@ describe('OxSteed Media launch contracts', () => {
       .mockResolvedValueOnce({ rows: [] }) // COMMIT
       .mockResolvedValueOnce({ rows: [] }); // owner lookup
     const likeRes = resMock();
-    await media.toggleLike({ params: { id: 'post-1' }, user: { id: 'user-1' } }, likeRes);
+    await media.toggleLike({ body:{liked:true}, params: { id: 'post-1' }, user: { id: 'user-1' } }, likeRes);
     expect(likeRes.json).toHaveBeenCalledWith({ liked: true, like_count: 9 });
 
     pool.query.mockReset()
@@ -206,7 +206,7 @@ describe('OxSteed Media launch contracts', () => {
       .mockResolvedValueOnce({ rows: [{ bookmark_count: 4 }] })
       .mockResolvedValueOnce({ rows: [] }); // COMMIT
     const bookmarkRes = resMock();
-    await media.toggleBookmark({ params: { id: 'post-1' }, user: { id: 'user-1' } }, bookmarkRes);
+    await media.toggleBookmark({ body:{bookmarked:true}, params: { id: 'post-1' }, user: { id: 'user-1' } }, bookmarkRes);
     expect(bookmarkRes.json).toHaveBeenCalledWith({ bookmarked: true, bookmark_count: 4 });
 
     pool.query.mockReset()
@@ -219,7 +219,7 @@ describe('OxSteed Media launch contracts', () => {
       .mockResolvedValueOnce({ rows: [{ repost_count: 3 }] });
     pool.query.mockResolvedValueOnce({ rows: [] }); // COMMIT
     const repostRes = resMock();
-    await media.toggleRepost({ params: { id: 'post-1' }, user: { id: 'user-1' } }, repostRes);
+    await media.toggleRepost({ body:{reposted:true}, params: { id: 'post-1' }, user: { id: 'user-1' } }, repostRes);
     expect(repostRes.json).toHaveBeenCalledWith({ reposted: true, repost_count: 3 });
   });
 
@@ -258,17 +258,16 @@ describe('OxSteed Media launch contracts', () => {
       .mockResolvedValueOnce({ rows: [{ id: 'post-2' }] }) // visiblePost
       .mockResolvedValueOnce({ rows: [] }) // BEGIN
       .mockResolvedValueOnce({ rows: [{ id: 'post-2' }] }) // locked public post
-      .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // insert conflict
       .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // remove existing action
       .mockResolvedValueOnce({ rows: [{ like_count: 0 }] })
       .mockResolvedValueOnce({ rows: [] }) // COMMIT
       .mockResolvedValueOnce({ rows: [] }); // owner lookup
     const res = resMock();
 
-    await media.toggleLike({ params: { id: 'post-2' }, user: { id: 'user-2' } }, res);
+    await media.toggleLike({ body:{liked:false}, params: { id: 'post-2' }, user: { id: 'user-2' } }, res);
 
     expect(res.json).toHaveBeenCalledWith({ liked: false, like_count: 0 });
-    expect(pool.query.mock.calls.some(([sql]) => /ON CONFLICT \(post_id, user_id\) DO NOTHING/.test(sql))).toBe(true);
+    expect(pool.query.mock.calls.some(([sql]) => /DELETE FROM media_likes/.test(sql))).toBe(true);
     expect(pool.query.mock.calls.some(([sql]) => /SELECT COUNT\(\*\)::int FROM media_likes/.test(sql))).toBe(true);
   });
 

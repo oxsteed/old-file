@@ -18,22 +18,24 @@ async function requireMenuManage(req, brandId) {
 exports.listRollouts = async (req, res, next) => {
   try {
     const brandId = brandIdParam(req);
-    await loadBrandRestaurants(req, brandId);
+    const accessible=await loadBrandRestaurants(req, brandId);
     const rows = await rollouts.listRollouts(pool, {
       brandId,
       limit: req.query?.limit,
       offset: req.query?.offset,
     });
-    res.json({ rollouts: rows });
+    const allowed=new Set(accessible.filter(r=>r.scope.mode!=='assigned').map(r=>Number(r.restaurant.id)));
+    res.json({ rollouts: rows.filter(row=>[row.sourceRestaurantId,...row.targetRestaurantIds].every(id=>allowed.has(Number(id)))) });
   } catch (error) { next(error); }
 };
 
 exports.getRollout = async (req, res, next) => {
   try {
     const brandId = brandIdParam(req);
-    await loadBrandRestaurants(req, brandId);
+    const accessible=await loadBrandRestaurants(req, brandId);
     const row = await rollouts.getRollout(pool, { rolloutId: req.params.rolloutId, brandId });
-    if (!row) throw new AppError('Rollout not found', 404, 'rollout_not_found');
+    const allowed=new Set(accessible.filter(r=>r.scope.mode!=='assigned').map(r=>Number(r.restaurant.id)));
+    if (!row||![row.source_restaurant_id,...row.target_restaurant_ids].every(id=>allowed.has(Number(id)))) throw new AppError('Rollout not found', 404, 'rollout_not_found');
     res.json({ rollout: rollouts.rolloutShape(row) });
   } catch (error) { next(error); }
 };
@@ -96,7 +98,13 @@ async function transition(req, res, next, action, fn) {
     const brandId = brandIdParam(req);
     const accessible = await requireMenuManage(req, brandId);
     const row = await withTransaction(pool, async (client) => {
-      const updated = await fn(client, { rolloutId: req.params.rolloutId, actorUserId: req.user.id });
+      const byId=new Map(accessible.map(entry=>[Number(entry.restaurant.id),entry]));
+      const authorize=async rollout=>{
+        const ids=[rollout.source_restaurant_id,...rollout.target_restaurant_ids,...rollout.pilot_restaurant_ids].map(Number);
+        if(ids.some(id=>!byId.has(id)||byId.get(id).scope.mode==='assigned'))throw new AppError('Menu management and all-store access to every rollout restaurant is required',403,'location_scope_forbidden');
+      };
+      const updated = await fn(client, { rolloutId: req.params.rolloutId, brandId, actorUserId: req.user.id,
+        expectedStage:req.body?.expectedStage,operationId:req.body?.operationId,authorize });
       await logBusinessAction(req, {
         business_id: accessible[0].restaurant.business_id,
         actor_role: accessible[0].restaurant.effective_role,

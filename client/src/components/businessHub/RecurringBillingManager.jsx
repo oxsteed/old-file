@@ -52,6 +52,7 @@ export function RecurringBillingManager({ businessId }) {
     catch { toast.error(tRecurring('deleteError')); }
   };
 
+  const generate=async item=>{try{await api.post(`${recurringBillingPath}/${item.id}/generate-invoice`,{billing_date:item.next_billing_date?.split('T')[0]});await load();}catch{toast.error(tRecurring('saveError'));}};
   const frequencies = ['weekly', 'biweekly', 'monthly', 'quarterly', 'annually'];
   const statusLabel = (status) => {
     if (status === 'active') return tRecurring('statusActive');
@@ -133,7 +134,8 @@ export function RecurringBillingManager({ businessId }) {
                   {item.client_name && ` · ${item.client_name}`}
                 </div>
               </div>
-              <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>${(item.amount_cents / 100).toFixed(2)}</div>
+              <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{item.currency_code? new Intl.NumberFormat(undefined,{style:'currency',currency:item.currency_code}).format(Number(item.amount_cents)/100):'—'}</div>
+              <button type="button" disabled={item.status!=='active'||!item.currency_code} onClick={()=>generate(item)} data-track="ui.27920a0f43.7">{tRecurring('generateInvoice')}</button>
               <button onClick={() => toggle(item)} title={item.status === 'active' ? tRecurring('pause') : tRecurring('resume')} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: item.status === 'active' ? '#f59e0b' : '#10b981' }} data-track="ui.27920a0f43.4">
                 {item.status === 'active' ? <Pause size={16} /> : <Play size={16} />}
               </button>

@@ -285,8 +285,8 @@ export const toolRentalsApi = {
     return response.data;
   },
 
-  postEscalationMessage: async (escalationId, message) => {
-    const response = await api.post(`/tool-rentals/escalations/${escalationId}/messages`, { message });
+  postEscalationMessage: async (escalationId, message, clientMessageId) => {
+    const response = await api.post(`/tool-rentals/escalations/${escalationId}/messages`, { message, clientMessageId });
     return response.data;
   },
 

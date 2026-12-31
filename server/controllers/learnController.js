@@ -36,16 +36,7 @@ const IOS_SUBMISSION_CATEGORIES = [
 const LearnGuidesData = require('../data/learnGuides.json');
 const GUIDES = Array.isArray(LearnGuidesData?.guides) ? LearnGuidesData.guides : [];
 
-const KNOWN_GUIDE_IDS = new Set(GUIDES.map((g) => String(g.id)));
-const GUIDE_CATEGORY = Object.fromEntries(GUIDES.map((g) => [String(g.id), String(g.category)]));
 const VALID_CATEGORIES = [...new Set(GUIDES.map((g) => String(g.category)))];
-
-// Invert: category → [guide_ids]
-const GUIDES_BY_CATEGORY = {};
-for (const [id, cat] of Object.entries(GUIDE_CATEGORY)) {
-  if (!GUIDES_BY_CATEGORY[cat]) GUIDES_BY_CATEGORY[cat] = [];
-  GUIDES_BY_CATEGORY[cat].push(id);
-}
 
 // ── Guide catalog ─────────────────────────────────────────────────────────────
 
@@ -72,8 +63,7 @@ function dbRowToGuide(row) {
  * GET /api/learn/guides
  * Public — no auth required.
  * Returns the Learn guide catalog so web + native stay in sync.
- * Reads published guides from learn_guides; falls back to the bundled
- * JSON catalog if the table is missing or empty (fail open).
+ * Reads the authoritative published guide catalog; empty and unavailable are distinct.
  *
  * D-1294 (17): ?lang=<es|fr|ht|ar> overlays the stored human translation
  * for each guide that has one (title, intro, steps, skills) and reports
@@ -92,7 +82,8 @@ exports.getGuides = async (req, res) => {
         WHERE status = 'published'
         ORDER BY featured DESC, created_at ASC`
     );
-    if (rows.length) {
+    if (!rows.length) return res.json({ guides: [] });
+    {
       const pending = await pendingVideoGuideIds(pool, rows.map((r) => r.id));
       const playlists = await getGuideVideos(
         rows.map((r) => r.id), req.user?.id || null
@@ -129,18 +120,10 @@ exports.getGuides = async (req, res) => {
         }),
       });
     }
-  } catch (_) {
-    // Table missing — fall through to the JSON catalog.
+  } catch (err) {
+    logger.error('Published guide catalog unavailable', { message: err.message });
+    return res.status(503).json({error:'Guide catalog unavailable',code:'guide_catalog_unavailable'});
   }
-  // D-2384 (805): the JSON fallback is English-only; say so per guide
-  // instead of omitting the fields the DB path always sends.
-  res.json({
-    guides: GUIDES.map((g) => ({
-      ...g,
-      contentLanguage: 'en',
-      translationAvailable: lang === 'en',
-    })),
-  });
 };
 
 // ── Public stats ──────────────────────────────────────────────────────────────
@@ -187,22 +170,16 @@ exports.getGuideStats = async (req, res, next) => {
 /**
  * POST /api/learn/views
  * Body: { guide_id }
- * Anonymous-friendly — records a guide view. Always returns 200 so the
- * client fire-and-forget call never surfaces an error to the user.
- * Unknown guide_ids are silently ignored.
+ * Anonymous-friendly — records a published guide view and reports whether recorded.
  */
 exports.recordView = async (req, res) => {
   const { guide_id } = req.body;
-  if (!guide_id || !KNOWN_GUIDE_IDS.has(String(guide_id))) {
-    return res.json({ success: true });
-  }
-  const userId = req.user?.id ?? null;
-  // Fire-and-forget — guide_view_events may not exist yet
-  pool.query(
-    `INSERT INTO guide_view_events (guide_id, user_id) VALUES ($1, $2)`,
-    [guide_id, userId],
-  ).catch(() => {});
-  res.json({ success: true });
+  if(typeof guide_id!=='string'||!guide_id) return res.json({success:false,recorded:false});
+  try {
+    const result=await pool.query(`INSERT INTO guide_view_events (guide_id,user_id)
+      SELECT id,$2 FROM learn_guides WHERE id=$1 AND status='published' RETURNING guide_id`,[guide_id,req.user?.id??null]);
+    return res.json({success:true,recorded:result.rows.length>0});
+  } catch(err){ return res.status(503).json({success:false,recorded:false}); }
 };
 
 // ── Completions ────────────────────────────────────────────────────────────────
@@ -237,18 +214,10 @@ exports.getCompletions = async (req, res, next) => {
 // authoring authority.
 
 async function programProgress(client, userId, program) {
-  const guideIds = GUIDES_BY_CATEGORY[program.category] || [];
-  const total = guideIds.length;
-  let completed = 0;
-  if (total) {
-    const { rows } = await client.query(
-      `SELECT COUNT(*)::int AS n FROM user_guide_completions
-        WHERE user_id = $1 AND guide_id = ANY($2)`,
-      [userId, guideIds],
-    );
-    completed = rows[0]?.n || 0;
-  }
-  return { total, completed };
+  const {rows:[row]}=await client.query(`SELECT COUNT(*)::int AS total,COUNT(c.guide_id)::int AS completed
+    FROM learn_guides g LEFT JOIN user_guide_completions c ON c.guide_id=g.id AND c.user_id=$1
+    WHERE g.status='published' AND g.category=$2`,[userId,program.category]);
+  return {total:row.total,completed:row.completed};
 }
 
 function publicProgram(row, progress) {
@@ -280,7 +249,7 @@ async function listPrograms(req, res, next) {
     }
     const programs = [];
     for (const row of rows) {
-      const progress = userId ? await programProgress(pool, userId, row) : { total: (GUIDES_BY_CATEGORY[row.category] || []).length, completed: 0 };
+      const progress = await programProgress(pool, userId, row);
       programs.push({
         ...publicProgram(row, progress),
         enrollmentStatus: enrollmentByProgram.get(String(row.id)) || null,
@@ -301,7 +270,9 @@ async function enrollInProgram(req, res, next) {
     );
     if (!programs.length) return next(new AppError('Program not found', 404, 'program_not_found'));
     const program = programs[0];
-    const { rows } = await pool.query(
+    const {enrollment,progress,rows}=await withTransaction(pool,async client=>{
+    await lockLearner(client,req.user.id);
+    const { rows } = await client.query(
       `INSERT INTO learn_enrollments (user_id, program_id)
        VALUES ($1, $2)
        ON CONFLICT (user_id, program_id) DO NOTHING
@@ -310,7 +281,7 @@ async function enrollInProgram(req, res, next) {
     );
     let enrollment = rows[0] || null;
     if (!enrollment) {
-      const existing = await pool.query(
+      const existing = await client.query(
         `SELECT * FROM learn_enrollments WHERE user_id = $1 AND program_id = $2`,
         [req.user.id, program.id],
       );
@@ -321,7 +292,7 @@ async function enrollInProgram(req, res, next) {
     // exit stamp; the exit history stays in learner_program_exits.
     // A completed enrollment is untouched: completion is one-way.
     if (enrollment && enrollment.status === 'exited') {
-      const { rows: reopened } = await pool.query(
+      const { rows: reopened } = await client.query(
         `UPDATE learn_enrollments
             SET status = 'enrolled', enrolled_at = NOW(), exited_at = NULL, updated_at = NOW()
           WHERE id = $1 RETURNING *`,
@@ -329,7 +300,13 @@ async function enrollInProgram(req, res, next) {
       );
       enrollment = reopened[0];
     }
-    const progress = await programProgress(pool, req.user.id, program);
+    const progress = await programProgress(client, req.user.id, program);
+    if(progress.total>0&&progress.completed===progress.total&&enrollment.status==='enrolled'){
+      const {rows:[completed]}=await client.query("UPDATE learn_enrollments SET status='completed',completed_at=NOW(),updated_at=NOW() WHERE id=$1 AND status='enrolled' RETURNING *",[enrollment.id]);
+      enrollment=completed||enrollment;
+    }
+    return {enrollment,progress,rows};
+    },'learn_enroll');
     // The workforce intent is consumed when the enrollment exists: the
     // handoff from signup to a program is complete.
     try {
@@ -397,31 +374,14 @@ exports.listMyEnrollments = listMyEnrollments;
 // Completes every enrolled (not yet completed) enrollment whose program
 // category matches the just-completed guide, once all guides in that
 // category are complete. Runs inside recordCompletion's transaction.
-async function maybeCompleteEnrollments(client, userId, guideId) {
-  const category = GUIDE_CATEGORY[guideId];
-  if (!category) return;
-  const guideIds = GUIDES_BY_CATEGORY[category] || [];
-  if (!guideIds.length) return;
-  try {
-    await client.query('SAVEPOINT sp_program_complete');
-    const { rows: done } = await client.query(
-      `SELECT guide_id FROM user_guide_completions
-        WHERE user_id = $1 AND guide_id = ANY($2)`,
-      [userId, guideIds],
-    );
-    if (done.length >= guideIds.length) {
-      await client.query(
-        `UPDATE learn_enrollments e
-            SET status = 'completed', completed_at = NOW(), updated_at = NOW()
-          WHERE e.user_id = $1 AND e.status = 'enrolled'
-            AND EXISTS (SELECT 1 FROM learn_programs p WHERE p.id = e.program_id AND p.category = $2)`,
-        [userId, category],
-      );
-    }
-    await client.query('RELEASE SAVEPOINT sp_program_complete');
-  } catch (_err) {
-    await client.query('ROLLBACK TO SAVEPOINT sp_program_complete').catch(() => {});
-  }
+async function lockLearner(client,userId){
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['learn-progress:'+userId]);
+}
+async function maybeCompleteEnrollments(client,userId,category){
+  const progress=await programProgress(client,userId,{category});
+  if(progress.total>0&&progress.completed===progress.total)await client.query(`UPDATE learn_enrollments e
+    SET status='completed',completed_at=NOW(),updated_at=NOW()
+    WHERE e.user_id=$1 AND e.status='enrolled' AND EXISTS(SELECT 1 FROM learn_programs p WHERE p.id=e.program_id AND p.category=$2)`,[userId,category]);
 }
 
 /**
@@ -437,32 +397,19 @@ exports.recordCompletion = async (req, res, next) => {
     return next(new AppError('guide_id is required', 400, 'validation_failed'));
   }
   // G16-A19/A27: completion validates against published learn_guides
-  // (admin/UGC guides included), JSON catalog only as fallback when the
-  // table is absent/empty. XP/difficulty/category derive from the guide
+  // (admin/UGC guides included). XP/difficulty/category derive from the guide
   // row, never the request body.
-  let guide = null;
-  try {
-    const { rows } = await pool.query(
-      `SELECT id, category, difficulty, xp FROM learn_guides WHERE id = $1 AND status = 'published'`,
-      [guide_id]);
-    if (rows[0]) guide = rows[0];
-    else {
-      const { rows: anyRows } = await pool.query(`SELECT 1 FROM learn_guides WHERE status = 'published' LIMIT 1`);
-      if (anyRows.length) return next(new AppError('Unknown guide_id', 400, 'unknown_guide'));
-    }
-  } catch (_) { /* table absent: JSON fallback below */ }
-  if (!guide) {
-    const jsonGuide = GUIDES.find((g) => String(g.id) === guide_id);
-    if (!jsonGuide) return next(new AppError('Unknown guide_id', 400, 'unknown_guide'));
-    guide = { id: guide_id, category: jsonGuide.category, difficulty: jsonGuide.difficulty, xp: jsonGuide.xp };
-  }
-  const difficulty = VALID_DIFFICULTIES.includes(guide.difficulty) ? guide.difficulty : 'Easy';
-  const xp = Number.isFinite(Number(guide.xp)) && Number(guide.xp) > 0
-    ? Math.round(Number(guide.xp)) : (XP_BY_DIFFICULTY[difficulty] ?? 10);
-
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await lockLearner(client,req.user.id);
+    const {rows:[guide]}=await client.query("SELECT id,category,difficulty,xp FROM learn_guides WHERE id=$1 AND status='published' FOR SHARE",[guide_id]);
+    if(!guide){
+      await client.query('ROLLBACK');
+      return next(new AppError('Unknown guide_id',400,'unknown_guide'));
+    }
+    const difficulty=VALID_DIFFICULTIES.includes(guide.difficulty)?guide.difficulty:'Easy';
+    const xp=Number.isFinite(Number(guide.xp))&&Number(guide.xp)>0?Math.round(Number(guide.xp)):XP_BY_DIFFICULTY[difficulty];
 
     // Group 16 Slice 8a (804): a lesson whose prerequisites are unmet
     // cannot be completed. An already-recorded completion stays
@@ -496,78 +443,25 @@ exports.recordCompletion = async (req, res, next) => {
 
     let badgeAwarded = null;
 
-    if (isNew) {
-      // Award XP to pulse score (learn_guide category).
-      // IMPORTANT: a failed statement aborts the ENTIRE Postgres transaction, so
-      // a bare `.catch(() => {})` does NOT "fail open" — the subsequent COMMIT is
-      // silently turned into a ROLLBACK and the completion above is discarded.
-      // Guard each optional write with a SAVEPOINT so a missing/failing table
-      // rolls back only that statement and the completion still commits.
-      try {
-        await client.query('SAVEPOINT sp_pulse');
-        await client.query(
-          `INSERT INTO pulse_score_events
-                 (user_id, event_type, source, source_id, xp_awarded, metadata)
-           VALUES ($1, 'learn_guide_completion', 'learn', $2, $3, $4)
-           ON CONFLICT DO NOTHING`,
-          [
-            req.user.id,
-            guide_id,
-            xp,
-            JSON.stringify({ guide_id, difficulty: difficulty || 'Easy' }),
-          ],
-        );
-        await client.query('RELEASE SAVEPOINT sp_pulse');
-      } catch (_xpErr) {
-        // Pulse table missing or insert failed — undo just this statement.
-        await client.query('ROLLBACK TO SAVEPOINT sp_pulse').catch(() => {});
-      }
-
-      // Check for category badge — all guides in the category now complete?
-      const category = guide.category || GUIDE_CATEGORY[guide_id];
-      let categoryGuides = category ? GUIDES_BY_CATEGORY[category] : null;
-      try {
-        await client.query('SAVEPOINT sp_cat_guides');
-        const { rows: catRows } = await client.query(
-          `SELECT id FROM learn_guides WHERE status = 'published' AND category = $1`, [category]);
-        await client.query('RELEASE SAVEPOINT sp_cat_guides');
-        if (catRows.length) categoryGuides = catRows.map((r) => String(r.id));
-      } catch (_) {
-        await client.query('ROLLBACK TO SAVEPOINT sp_cat_guides').catch(() => {});
-      }
-      if (categoryGuides) {
-        const { rows: completedRows } = await client.query(
-          `SELECT guide_id FROM user_guide_completions
-           WHERE user_id = $1 AND guide_id = ANY($2)`,
-          [req.user.id, categoryGuides],
-        );
-        if (completedRows.length === categoryGuides.length) {
-          // All guides in this category done — award badge (savepoint-guarded).
-          try {
-            await client.query('SAVEPOINT sp_badge');
-            await client.query(
-              `INSERT INTO skill_badges (user_id, category)
-               VALUES ($1, $2)
-               ON CONFLICT DO NOTHING`,
-              [req.user.id, category],
-            );
-            await client.query('RELEASE SAVEPOINT sp_badge');
-            badgeAwarded = category;
-          } catch (_badgeErr) {
-            await client.query('ROLLBACK TO SAVEPOINT sp_badge').catch(() => {});
-          }
-        }
-      }
-
-      // G-24: finishing the last guide in a program's category completes
-      // any open enrollment in that program (derived, never self-declared).
-      await maybeCompleteEnrollments(client, req.user.id, guide_id);
+    let xpAwarded=0;
+    // The completion and its XP must commit together. For already recorded
+    // legacy completions, don't synthesize an award from edited curriculum.
+    if(isNew){
+      const award=await client.query(`INSERT INTO pulse_score_events(user_id,event_type,source,source_id,xp_awarded,metadata)
+        VALUES($1,'learn_guide_completion','learn',$2,$3,$4)
+        ON CONFLICT DO NOTHING RETURNING xp_awarded`,[req.user.id,guide_id,xp,JSON.stringify({guide_id,difficulty})]);
+      xpAwarded=Number(award.rows[0]?.xp_awarded||0);
     }
-
+    const progress=await programProgress(client,req.user.id,guide);
+    if(progress.total>0&&progress.completed===progress.total){
+      const badge=await client.query('INSERT INTO skill_badges(user_id,category) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING category',[req.user.id,guide.category]);
+      badgeAwarded=badge.rows[0]?.category||null;
+    }
+    await maybeCompleteEnrollments(client,req.user.id,guide.category);
     await client.query('COMMIT');
     res.json({
       success: true,
-      xp_awarded: isNew ? xp : 0,
+      xp_awarded: xpAwarded,
       already_completed: !isNew,
       badge_awarded: badgeAwarded,
     });
@@ -1891,25 +1785,10 @@ exports.toggleVideoVote = async (req, res, next) => {
       'SELECT id FROM learn_guide_videos WHERE id = $1', [videoId]
     );
     if (!vrows.length) return next(new AppError('Video not found.', 404, 'video_not_found'));
-    const { rows: existing } = await pool.query(
-      'SELECT 1 FROM learn_guide_video_votes WHERE video_id = $1 AND user_id = $2',
-      [videoId, req.user.id]
-    );
-    let voted;
-    if (existing.length) {
-      await pool.query(
-        'DELETE FROM learn_guide_video_votes WHERE video_id = $1 AND user_id = $2',
-        [videoId, req.user.id]
-      );
-      voted = false;
-    } else {
-      await pool.query(
-        `INSERT INTO learn_guide_video_votes (video_id, user_id)
-         VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-        [videoId, req.user.id]
-      );
-      voted = true;
-    }
+    const voted=req.body?.voted;
+    if(typeof voted!=='boolean')return next(new AppError('Vote state is required',400,'validation_failed'));
+    if(voted)await pool.query('INSERT INTO learn_guide_video_votes(video_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[videoId,req.user.id]);
+    else await pool.query('DELETE FROM learn_guide_video_votes WHERE video_id=$1 AND user_id=$2',[videoId,req.user.id]);
     const { rows } = await pool.query(
       'SELECT COUNT(*)::int AS votes FROM learn_guide_video_votes WHERE video_id = $1',
       [videoId]

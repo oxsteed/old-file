@@ -91,7 +91,7 @@ function renderBootstrapFailure() {
       <section style="max-width:30rem">
         <h1 style="font-size:1.25rem;margin:0 0 .75rem">OxSteed is refreshing</h1>
         <p style="color:#9ca3af;margin:0 0 1.25rem">A new version is being loaded. Please try again.</p>
-        <button type="button" onclick="window.location.reload()" style="border:0;border-radius:.5rem;background:#f97316;color:white;padding:.65rem 1rem;font-weight:600;cursor:pointer">Try again</button>
+        <a href="" style="display:inline-block;text-decoration:none;border-radius:.5rem;background:#f97316;color:white;padding:.65rem 1rem;font-weight:600">Try again</a>
       </section>
     </main>`;
 }

@@ -12,12 +12,13 @@ const mocks = {
   '../../api/media': `const call = (name, args) => { window.calls.push({ name, args }); };
     export const getCommunities = async () => ({ communities: [] });
     export const getMediaVerification = async () => ({ publishers: [{ key: 'user:viewer', actor_type: 'user', actor_id: 'actor', display_name: 'Synthetic member', location: { city: 'Springfield', region: 'OH' }, eligibility: { photo: true, video: true } }], helper: { is_verified: true }, businesses: [], restaurants: [] });
-    export const getDrafts = async () => ({ drafts: window.draft ? [window.draft] : [] });
-    export const getDraft = async () => ({ draft: structuredClone(window.draft) });
+    export const getDrafts = async () => ({ drafts: [window.draft, window.otherDraft].filter(Boolean) });
+    export const getDraft = async id => ({ draft: structuredClone(id === window.otherDraft?.id ? window.otherDraft : window.draft) });
     export const searchMediaEntities = async () => ({ entities: [] });
     export const createPost = async data => { call('create', [data]); const now = new Date().toISOString();
       if (window.creationRequest && JSON.stringify(data) !== window.creationRequest) throw { response: { data: { code: 'media_request_conflict', error: 'Replay mismatch' } } };
       window.creationRequest = JSON.stringify(data);
+      if (window.deferCreate) { window.deferCreate = false; await new Promise(resolve => { window.releaseCreate = resolve; }); }
       window.draft = window.draft || { ...data, actor_type: 'user', actor_id: 'actor', display_name: 'Synthetic member', location_city: 'Springfield', location_region: 'OH', id: 'draft', assets: [], created_at: now, updated_at: now };
       if (window.failCreate) { window.failCreate = false; throw new Error('Lost create response'); }
       return { post: window.draft }; };
@@ -25,14 +26,22 @@ const mocks = {
       if (window.deferUpdate) { window.deferUpdate = false; await new Promise(resolve => { window.releaseUpdate = resolve; }); }
       window.draft = { ...window.draft, ...data, updated_at: new Date().toISOString() }; return { post: structuredClone(window.draft) }; };
     export const deletePost = async id => { call('delete', [id]); window.draft = null; };
-    const upload = async (id, file, progress, replace) => {
-      call('upload', [id, file.name, replace]); progress({ loaded: 1, total: 2 });
+    const upload = async (id, file, progress, options) => {
+      call('upload', [id, file.name, options?.replaceAssetId]); progress({ loaded: 1, total: 2 });
       if (window.failUpload) { window.failUpload = false; throw { response: { data: { error: 'Synthetic scanner outage', code: 'media_scan_unavailable' } } }; }
       const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
       const content_sha256 = [...new Uint8Array(hash)].map(n => n.toString(16).padStart(2, '0')).join('');
-      window.draft.assets = [{ id: 'attachment', asset_type: 'image', processing_status: 'ready', content_sha256, sort_order: 0 }];
+      const asset = { id: 'attachment-' + file.name, asset_type: 'image', processing_status: 'ready', content_sha256, sort_order: window.draft.assets.length };
+      const commit = () => { window.draft.assets = [...window.draft.assets.filter(item => item.id !== options?.replaceAssetId && item.id !== asset.id), asset]; };
+      if (window.deferUpload) {
+        window.deferUpload = false;
+        options.signal.addEventListener('abort', () => { window.observedAbort = true; }, {once:true});
+        // Simulate a server that already received the upload and commits even
+        // though the browser's connection was aborted.
+        await new Promise(resolve => { window.releaseUpload = () => { commit(); resolve(); }; });
+      } else commit();
       if (window.loseUploadResponse) { window.loseUploadResponse = false; throw new Error('Lost upload response'); }
-      return { asset: window.draft.assets[0] };
+      return { asset };
     };
     export const uploadPhoto = upload, uploadVideo = upload;
     export const linkAsset = async (...args) => call('link', args);
@@ -60,13 +69,14 @@ async function fixture() {
   const result = await build({
     stdin: { resolveDir: path.resolve(__dirname, '..'), loader: 'jsx', contents: `
       import React from 'react'; import { createRoot } from 'react-dom/client';
-      import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+      import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
       import Compose from './src/pages/media/MediaComposePage.jsx';
       import Card from './src/pages/media/MediaPostCard.jsx';
       import { MediaGuestGateProvider } from './src/pages/media/MediaGuestGate.jsx';
       window.calls = []; window.translate = (key, options = {}) => options.defaultValue || key;
       window.signedIn = location.pathname.includes('compose') || location.search.includes('actions');
       window.deferUpdate = location.search.includes('delayed');
+      if (location.search.includes('switch-draft')) window.otherDraft={id:'other-draft',actor_id:'actor',actor_type:'user',body:'Newer selected draft',links:[],assets:[],created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
       window.failCreate = location.search.includes('lost-create');
       window.loseUploadResponse = location.search.includes('lost-upload');
       window.failMetadata = location.search.includes('metadata');
@@ -84,7 +94,8 @@ async function fixture() {
           { id: 'removed', link_type: 'business', available: false, name_snapshot: 'Removed business' }
         ], ...(location.search.includes('warning') ? { content_warning: 'Synthetic warning', assets: [{ id: 'photo', asset_type: 'image', url: '/synthetic.jpg', alt_text: 'A synthetic accessible image' }, { id: 'video', asset_type: 'video', url: '/synthetic.mp4', caption_url: '/synthetic.vtt', caption_language: 'fr' }] } : {}) };
       const Destination = () => { const location = useLocation(); return <p data-destination>{location.pathname}</p>; };
-      createRoot(document.getElementById('root')).render(<BrowserRouter><Routes>
+      const Navigation = () => { window.fixtureNavigate = useNavigate(); return null; };
+      createRoot(document.getElementById('root')).render(<BrowserRouter><Navigation/><Routes>
         <Route path="/media/compose" element={<Compose />} />
         <Route path="/media/card" element={<MediaGuestGateProvider><Card post={post} /></MediaGuestGateProvider>} />
         <Route path="*" element={<Destination />} />
@@ -113,7 +124,7 @@ test('composer retains edits after upload failure and replaces failed restored a
       await page.goto(`${app.url}/media/compose${restored ? '?restored' : ''}`);
       if (restored) await page.waitForFunction(() => document.querySelector('textarea').value === 'Retained draft');
       await page.locator('textarea').fill('First draft');
-      await page.locator('input[type=file]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic') });
+      await page.locator('input[type=file][multiple]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic') });
       if (!restored) {
         await page.locator('.media-attachment-card.state-failed').filter({ hasText: 'Synthetic scanner outage' }).waitFor();
         await page.getByRole('button', { name: 'media.compose.retry', exact: true }).click();
@@ -198,7 +209,7 @@ test('lost upload response reconciles the committed digest without another uploa
     browser = await chromium.launch({ headless: true, channel: 'chrome' });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(`${app.url}/media/compose?lost-upload`);
-    await page.locator('input[type=file]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic') });
+    await page.locator('input[type=file][multiple]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic') });
     await page.locator('.media-attachment-card.state-ready').waitFor();
     assert.equal(await page.locator('.media-attachment-card.state-failed').count(), 0);
     assert.equal(await page.evaluate(() => window.calls.filter(call => call.name === 'upload').length), 1);
@@ -315,4 +326,120 @@ test('signed-in Media actions surface failures and suppress duplicate clicks', a
     assert.equal(await page.getByRole('status').filter({ hasText: 'Synthetic action outage' }).count(), 1);
     assert.equal(await page.locator('button[aria-label="media.post.like"]').count(), 1);
   } finally { if (browser) await browser.close(); await app.close(); }
+});
+
+test('cancel before draft creation or SHA-256 stops the upload, and same-file retry remains possible', async () => {
+  const app = await fixture(); let browser;
+  const file = {name:'cancel.jpg',mimeType:'image/jpeg',buffer:Buffer.from('synthetic-cancel')};
+  try {
+    browser = await chromium.launch({headless:true,channel:'chrome'});
+    for (const phase of ['create','digest','read']) {
+      const page = await browser.newPage();
+      await page.goto(`${app.url}/media/compose${phase==='create'?'':'?restored'}`);
+      await page.waitForFunction(()=>document.querySelector('.media-publisher-select')?.value==='user:viewer');
+      await page.evaluate(phase=>{
+        window.failUpload=false;
+        if (phase==='create') {window.deferCreate=true;return;}
+        if (phase==='read') {
+          const read=File.prototype.arrayBuffer;
+          File.prototype.arrayBuffer=function(){File.prototype.arrayBuffer=read;return new Promise(resolve=>{window.releaseRead=()=>read.call(this).then(resolve);});};
+        } else {
+          const digest=crypto.subtle.digest.bind(crypto.subtle);
+          crypto.subtle.digest=(...args)=>{crypto.subtle.digest=digest;return new Promise(resolve=>{window.releaseDigest=()=>digest(...args).then(resolve);});};
+        }
+      },phase);
+      await page.locator('input[type=file][multiple]').setInputFiles(file);
+      const release='release'+phase[0].toUpperCase()+phase.slice(1);
+      await page.waitForFunction(key=>Boolean(window[key]),release);
+      await page.getByRole('button',{name:'media.compose.cancelUpload',exact:true}).click();
+      await page.getByText('media.compose.uploadCancelled',{exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),0);
+      await page.evaluate(key=>window[key](),release);
+      // Late completion of the non-abortable phase cannot start network work.
+      await page.waitForTimeout(150);
+      assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),0);
+      await page.locator('.state-failed').filter({hasText:'cancel.jpg'}).getByRole('button',{name:'media.compose.retry',exact:true}).click();
+      await page.waitForFunction(()=>window.draft.assets.some(a=>a.id==='attachment-cancel.jpg'));
+      assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),1);
+      await page.close();
+    }
+  } finally { await browser?.close(); await app.close(); }
+});
+
+test('unmount aborts an active upload and returning reconciles a late server commit once', async () => {
+  const app=await fixture();let browser;
+  try {
+    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();
+    await page.goto(`${app.url}/media/compose?restored`);
+    await page.waitForFunction(()=>document.querySelector('textarea')?.value==='Retained draft');
+    await page.evaluate(()=>{window.failUpload=false;window.deferUpload=true;});
+    await page.locator('input[type=file][multiple]').setInputFiles({name:'late.jpg',mimeType:'image/jpeg',buffer:Buffer.from('synthetic-late')});
+    await page.waitForFunction(()=>Boolean(window.releaseUpload));
+    await page.evaluate(()=>window.fixtureNavigate('/media/other'));
+    await page.locator('[data-destination]').waitFor();
+    await page.waitForFunction(()=>window.observedAbort===true);
+    await page.evaluate(()=>window.fixtureNavigate('/media/compose'));
+    await page.waitForFunction(()=>document.querySelector('textarea')?.value==='Retained draft');
+    await page.evaluate(()=>window.releaseUpload());
+    await page.locator('.media-attachment-card.state-ready').waitFor({timeout:15000});
+    assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),1);
+    assert.equal(await page.locator('.media-attachment-card.state-ready').count(),1);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('oxsteed.media.compose.uploads:viewer:draft')),null);
+  } finally {await browser?.close();await app.close();}
+});
+
+test('replacement picker rejects multiple files, retains the old asset, and normal add is still multiple', async () => {
+  const app=await fixture();let browser;
+  try {
+    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();
+    await page.goto(`${app.url}/media/compose?restored`);await page.locator('.media-attachment-card.state-failed').waitFor();
+    await page.evaluate(()=>{window.failUpload=false;});
+    const replacement=page.locator('input[type=file][aria-label="media.compose.replaceAttachment"]');
+    assert.equal(await replacement.getAttribute('multiple'),null);
+    assert.notEqual(await page.locator('input[type=file][multiple]').getAttribute('multiple'),null);
+    const choose=page.locator('.media-attachment-card').getByRole('button',{name:'media.compose.replaceAttachment',exact:true});
+    // Browser file chooser rejects a multi-file assignment to this input;
+    // inject a malformed DOM event to verify the application guard as well.
+    await page.evaluate(()=>{HTMLInputElement.prototype.click=function(){};});
+    await choose.click();
+    await replacement.evaluate(input=>{
+      Object.defineProperty(input,'files',{configurable:true,value:[new File(['a'],'one.jpg',{type:'image/jpeg'}),new File(['b'],'two.jpg',{type:'image/jpeg'})]});
+      input.dispatchEvent(new Event('change',{bubbles:true}));delete input.files;
+    });
+    await page.getByRole('alert').filter({hasText:'media.compose.replaceOneFile'}).waitFor();
+    assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),0);
+    assert.equal(await page.evaluate(()=>window.draft.assets[0].id),'failed');
+    await choose.click();await replacement.setInputFiles({name:'replacement.jpg',mimeType:'image/jpeg',buffer:Buffer.from('replacement')});
+    await page.locator('.media-attachment-card.state-ready').waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.draft.assets.map(a=>a.id)),['attachment-replacement.jpg']);
+    assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload')[0].args[2]),'failed');
+    await page.locator('input[type=file][multiple]').setInputFiles([
+      {name:'add1.jpg',mimeType:'image/jpeg',buffer:Buffer.from('add1')},
+      {name:'add2.jpg',mimeType:'image/jpeg',buffer:Buffer.from('add2')},
+    ]);
+    await page.waitForFunction(()=>window.draft.assets.length===3);
+    assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),3);
+  } finally {await browser?.close();await app.close();}
+});
+
+test('cancelled draft creation cannot replace the newer selected private draft on late response', async () => {
+  const app=await fixture();let browser;
+  try {
+    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();
+    await page.goto(`${app.url}/media/compose?switch-draft`);
+    await page.waitForFunction(()=>document.querySelector('.media-publisher-select')?.value==='user:viewer');
+    await page.evaluate(()=>{window.deferCreate=true;window.failUpload=false;});
+    await page.locator('input[type=file][multiple]').setInputFiles({name:'cancel-before-switch.jpg',mimeType:'image/jpeg',buffer:Buffer.from('switch')});
+    await page.waitForFunction(()=>Boolean(window.releaseCreate));
+    await page.getByRole('button',{name:'media.compose.cancelUpload',exact:true}).click();
+    await page.getByText('media.compose.uploadCancelled',{exact:true}).waitFor();
+    await page.getByRole('button',{name:/Newer selected draft/}).click();
+    await page.getByRole('button',{name:'media.compose.switchDraftConfirmLabel',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('textarea')?.value==='Newer selected draft');
+    await page.evaluate(()=>window.releaseCreate());
+    await page.waitForFunction(()=>window.draft?.id==='draft');
+    assert.equal(await page.locator('textarea').inputValue(),'Newer selected draft');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxsteed.media.compose.draft:viewer')),'other-draft');
+    assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='upload').length),0);
+  } finally {await browser?.close();await app.close();}
 });

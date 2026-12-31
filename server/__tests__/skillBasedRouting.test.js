@@ -62,7 +62,9 @@ describe('skill-based routing business boundaries', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-7', business_id: '42', agent_id: null, status: 'waiting_for_agent' }] })
       .mockResolvedValueOnce({ rows: [{ id: 'agent-7' }] })
-      .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      .mockResolvedValueOnce({ rows: [{ max_concurrent_chats: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ count: 0 }] })
+      .mockResolvedValueOnce({ rows: [] });
     const req = requestFor('super_admin');
     const res = response();
 

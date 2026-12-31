@@ -11,17 +11,17 @@ import { userSessionsAPI } from '../../api/userSessions';
 // active sessions, revokes one session, and offers "log out everywhere"
 // (every session except the current one) through GET/DELETE
 // /api/users/me/sessions.
-function describeDevice(session) {
+function describeDevice(session, t) {
   const ua = String(session?.user_agent || '').trim();
   if (!ua) return null;
   const lower = ua.toLowerCase();
   const parts = [];
-  if (lower.includes('mobile') || lower.includes('android') || lower.includes('iphone')) {
-    parts.push('Mobile');
-  } else if (lower.includes('tablet') || lower.includes('ipad')) {
-    parts.push('Tablet');
+  if (lower.includes('tablet') || lower.includes('ipad') || (lower.includes('android') && !lower.includes('mobile'))) {
+    parts.push(t('sessions.deviceTablet'));
+  } else if (lower.includes('mobile') || lower.includes('android') || lower.includes('iphone')) {
+    parts.push(t('sessions.deviceMobile'));
   } else {
-    parts.push('Desktop');
+    parts.push(t('sessions.deviceDesktop'));
   }
   if (lower.includes('chrome') && !lower.includes('edg')) parts.push('Chrome');
   else if (lower.includes('safari') && !lower.includes('chrome')) parts.push('Safari');
@@ -31,7 +31,7 @@ function describeDevice(session) {
 }
 
 function SessionRow({ session, onRevoke, busy, t }) {
-  const deviceLabel = describeDevice(session) || t('sessions.unknownDevice');
+  const deviceLabel = describeDevice(session, t) || t('sessions.unknownDevice');
   const lastActive = session.last_used_at
     ? t('sessions.lastActive', { date: new Date(session.last_used_at).toLocaleString() })
     : null;
@@ -118,17 +118,9 @@ export default function SessionsSetup() {
 
   const confirmLogoutEverywhere = async () => {
     if (busy) return;
-    const others = sessions.filter((s) => !s.is_current);
-    if (others.length === 0) {
-      setLogoutAllOpen(false);
-      return;
-    }
     setBusy(true);
     try {
-      for (const session of others) {
-        // Sequential revokes: the endpoint is strict-rate-limited.
-        await userSessionsAPI.revokeSession(session.id);
-      }
+      await userSessionsAPI.revokeOthers();
       await fetchSessions();
       setLogoutAllOpen(false);
       toast.success(t('sessions.loggedOutEverywhere'));
@@ -140,7 +132,7 @@ export default function SessionsSetup() {
     }
   };
 
-  const otherCount = sessions.filter((s) => !s.is_current).length;
+  const currentKnown = sessions.some((s) => s.is_current);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-bg)] text-content">
@@ -199,7 +191,7 @@ export default function SessionsSetup() {
                   </div>
                 )}
 
-                {otherCount > 0 && (
+                {currentKnown && (
                   <button
                     type="button"
                     onClick={() => setLogoutAllOpen(true)}

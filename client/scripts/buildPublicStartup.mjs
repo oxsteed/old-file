@@ -40,7 +40,7 @@ export async function buildPublicStartup(client, outDir) {
     });
     execFileSync(process.execPath,[bundle,output],{cwd:client,env:{...process.env,NODE_ENV:'production'},stdio:'inherit'});
     const manifest=JSON.parse(fs.readFileSync(path.join(outDir,'.vite/manifest.json'),'utf8'));
-    const {html,loading,navigation,navLinks}=JSON.parse(fs.readFileSync(output,'utf8'));
+    const {html,loading,recovery,navigation,navLinks}=JSON.parse(fs.readFileSync(output,'utf8'));
     const styles={};
     for(const [route,key] of [['/','src/pages/HomePage.jsx'],['/login','src/pages/Login.jsx'],['/join','src/pages/JoinPage.jsx']]){
       const seen=new Set(),css=new Set(),visit=k=>{
@@ -59,7 +59,7 @@ export async function buildPublicStartup(client, outDir) {
       // remain ordinary same-origin stylesheets.
       if(!/url\s*\(|@import|<\/style/i.test(source))cssText[href]=source;
     }
-    fs.writeFileSync(output,JSON.stringify({html,styles,cssText,loading,navigation,navLinks}));
+    fs.writeFileSync(output,JSON.stringify({html,styles,cssText,loading,recovery,navigation,navLinks}));
     // These four authored build-time snippets are the only inline executable
     // scripts authorized by CSP. Never derive hashes from request HTML or
     // include user content/JSON-LD. Hash exact final HTML script bytes.

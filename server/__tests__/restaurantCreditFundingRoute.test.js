@@ -51,6 +51,7 @@ jest.mock('../services/restaurantCreditFundingService', () => ({
   determineFundingPath: jest.fn(),
   submitManualFundingProof: jest.fn(),
   listPendingFundingSubmissions: jest.fn(),
+  getFundingProofDownload: jest.fn(),
 }));
 
 const stepup = require('../services/stepupChallengeService');
@@ -278,5 +279,22 @@ describe('POST /admin/credit-funding/stepup-challenges', () => {
     const unknown = await request(app).post(challengeUrl).send({ submissionId: 999 });
     expect(unknown.status).toBe(404);
     expect(stepup.issueStepupChallenge).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('GET private funding proof — authorized fresh reviewer link',()=>{
+  const url='/api/food/admin/credit-funding/submissions/42/proof';
+  test.each([['x-no-admin','1'],['x-deny-grant','1'],['x-impersonated','1']])('denied by %s never signs',async(header,value)=>{
+    const res=await request(app).get(url).set(header,value);
+    expect(res.status).toBe(403);
+    expect(fundingService.getFundingProofDownload).not.toHaveBeenCalled();
+  });
+  test('reviewer read is no-store and exact submission scoped',async()=>{
+    fundingService.getFundingProofDownload.mockResolvedValue({url:'/api/storage/files/private/proof?exp=900&sig=fixture'});
+    const res=await request(app).get(url);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(fundingService.getFundingProofDownload).toHaveBeenCalledWith({submissionId:'42'});
   });
 });

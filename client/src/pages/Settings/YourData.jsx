@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Database } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
+import { deferAppUpdates } from '../../utils/appUpdateSafety';
 import { privacyDataAPI } from '../../api/privacyData';
 
 const K = 'yourData';
@@ -31,6 +33,10 @@ export default function YourData() {
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [authorization, setAuthorization] = useState(null);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { if (step !== 'start' || busy) return deferAppUpdates(); }, [step, busy]);
   const [message, setMessage] = useState({ kind: '', text: '' });
 
   useEffect(() => {
@@ -66,9 +72,18 @@ export default function YourData() {
     e.preventDefault();
     setBusy(true);
     setMessage({ kind: '', text: '' });
+    const epoch = currentAuthEpoch();
+    const current = () => mounted.current && isCurrentAuthEpoch(epoch);
     try {
-      const v = await privacyDataAPI.verifyExportCode(challenge.challengeToken, code.trim());
-      const r = await privacyDataAPI.downloadExport(v.data.exportToken);
+      let token = authorization?.epoch === epoch ? authorization.token : null;
+      if (!token) {
+        const v = await privacyDataAPI.verifyExportCode(challenge.challengeToken, code.trim());
+        if (!current()) return;
+        token = v.data.exportToken;
+        setAuthorization({ epoch, token });
+      }
+      const r = await privacyDataAPI.downloadExport(token);
+      if (!current()) return;
       const name = (r.headers?.['content-disposition'] || '').match(/filename="([^"]+)"/i)?.[1] || 'oxsteed-data-export.zip';
       const url = URL.createObjectURL(r.data);
       const a = document.createElement('a');
@@ -81,11 +96,14 @@ export default function YourData() {
       setStep('start');
       setCode('');
       setChallenge(null);
+      setAuthorization(null);
       setMessage({ kind: 'ok', text: copy('export.done') });
     } catch (err) {
+      if (!current()) return;
+      if (err?.response?.status === 403) { setAuthorization(null); setStep('start'); setCode(''); setChallenge(null); }
       await fail(err);
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   };
 
@@ -150,8 +168,8 @@ export default function YourData() {
                     {copy('export.code')}
                     <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="rounded-md border border-border bg-transparent px-3 py-2" />
                   </label>
-                  <button type="submit" disabled={busy || code.length !== 6} className="sp-btn sp-btn-primary">{copy('export.download')}</button>
-                  <button type="button" disabled={busy} onClick={() => { setStep('start'); setChallenge(null); setCode(''); }} className="sp-btn sp-btn-ghost">{copy('export.startOver')}</button>
+                  <button type="submit" disabled={busy || (!authorization && code.length !== 6)} className="sp-btn sp-btn-primary">{copy('export.download')}</button>
+                  <button type="button" disabled={busy} onClick={() => { setStep('start'); setChallenge(null); setCode(''); setAuthorization(null); }} className="sp-btn sp-btn-ghost">{copy('export.startOver')}</button>
                 </form>
               )}
               <p className="mt-4 text-sm text-muted">{copy('deleteHint')} <Link to="/settings" className="underline">{copy('deleteLink')}</Link></p>

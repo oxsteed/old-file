@@ -419,6 +419,7 @@ describe('Group 3 recipient and sponsor', () => {
     expect(replace.statusCode).toBe(200);
     expect(replace.payload.data.removedNotified).toBe(true);
     expect(replace.payload.data.removedChannel).toBe('email');
+    expect((await pool.query('SELECT id FROM booking_link_update_emails WHERE booking_id=$1 AND link_kind=$2',[replaced.id,'recipient'])).rows).toHaveLength(0);
 
     // Revocation: the named-only recipient is emailed, the account site
     // contact is notified in-app, and the response says so for both.
@@ -431,6 +432,7 @@ describe('Group 3 recipient and sponsor', () => {
     );
     expect(revoke.statusCode).toBe(200);
     expect(revoke.payload.data.removedNotified).toEqual({ recipient: true, siteContact: true });
+    expect((await pool.query('SELECT id FROM booking_link_update_emails WHERE booking_id=$1',[revoked.id])).rows).toHaveLength(0);
 
     // No channel at all: the removal is silent and the response says so
     // explicitly (notified:false, channel:'none'), never accidental.

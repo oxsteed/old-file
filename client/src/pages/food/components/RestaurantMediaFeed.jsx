@@ -35,6 +35,7 @@ import {
   postRestaurantMedia,
   uploadRestaurantMediaFile,
   getMyRestaurantMedia,
+  retryRestaurantMediaUpload,
   toggleRestaurantMediaLike,
   deleteRestaurantMedia,
   publishRestaurantMedia,
@@ -364,6 +365,13 @@ export default function RestaurantMediaFeed({
   // Own uploads still processing (quarantine/processing/failed). The public
   // list never includes them, so they surface here as dismissible notices.
   const [processingNotices, setProcessingNotices] = useState([]);
+  const [ownMediaRevision,setOwnMediaRevision]=useState(0);
+  const [retryingNotice,setRetryingNotice]=useState(null);
+  const scopeRef=useRef(null);
+  const scopeKey=JSON.stringify([restaurantId,user?.id||null]);
+  scopeRef.current=scopeKey;
+  const dismissedNotices=useRef(new Set());
+  const pendingIds=useRef(new Set());
   const containerRef = useRef(null);
   const signedIn = Boolean(user);
 
@@ -376,6 +384,7 @@ export default function RestaurantMediaFeed({
   // first activated, so mount == first activation.
   useEffect(() => {
     let cancelled = false;
+    setItems([]);
     setLoading(true);
     listRestaurantMedia(restaurantId, { page: 1, pageSize: PAGE_SIZE })
       .then(({ media, hasMore: more, viewerCanModerate, viewerIsOwner }) => {
@@ -392,27 +401,41 @@ export default function RestaurantMediaFeed({
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    // Surface the signed-in user's own non-ready uploads as processing
-    // notices. Older deployments may return 404, but real service failures
-    // are surfaced instead of being mistaken for an empty upload list.
-    if (signedIn) {
-      getMyRestaurantMedia(restaurantId).then((mine) => {
-        if (cancelled || !Array.isArray(mine) || mine.length === 0) return;
-        const pending = mine
-          .filter((m) => m && m.processing_status && m.processing_status !== 'ready')
-          .map((m) => ({ id: m.id, caption: m.caption || '' }));
-        if (pending.length > 0) {
-          setProcessingNotices((prev) => {
-            const seen = new Set(prev.map((n) => String(n.id)));
-            return [...prev, ...pending.filter((n) => !seen.has(String(n.id)))];
-          });
-        }
-      }).catch(() => {
-        if (!cancelled) toast.error(t('food.restaurant.media.errors.loadFailed'));
-      });
-    }
     return () => { cancelled = true; };
-  }, [restaurantId, t, signedIn]);
+  }, [restaurantId,t,signedIn,scopeKey]);
+
+  useEffect(()=>{
+    dismissedNotices.current=new Set();
+    pendingIds.current=new Set();
+    setProcessingNotices([]);
+    setPostOpen(false);
+    setRetryingNotice(null);
+  },[scopeKey]);
+  useEffect(()=>{
+    let stopped=false,timer,delay=5000;
+    if(!signedIn)return;
+    const run=async()=>{
+      try{
+        const mine=await getMyRestaurantMedia(restaurantId);
+        if(stopped||scopeRef.current!==scopeKey||!Array.isArray(mine))return;
+        const next=mine.filter(m=>m&&(m.csam_status==='flagged'||m.processing_status!=='ready'));
+        const pending=next.some(m=>m.csam_status!=='flagged'&&['processing','quarantine'].includes(m.processing_status));
+        setProcessingNotices(next.filter(m=>!dismissedNotices.current.has(String(m.id))));
+        const becameReady=mine.some(m=>m.processing_status==='ready'&&pendingIds.current.has(String(m.id)));
+        pendingIds.current=new Set(next.filter(m=>m.csam_status!=='flagged'&&['processing','quarantine'].includes(m.processing_status)).map(m=>String(m.id)));
+        if(becameReady){
+          const {media,hasMore:more}=await listRestaurantMedia(restaurantId,{page:1,pageSize:PAGE_SIZE});
+          if(!stopped&&scopeRef.current===scopeKey){setItems(media);setHasMore(more);setPage(1);}
+        }
+        delay=5000;
+        if(pending&&!stopped)timer=setTimeout(run,delay);
+      }catch{
+        if(!stopped){delay=Math.min(delay*2,60000);timer=setTimeout(run,delay);}
+      }
+    };
+    run();
+    return()=>{stopped=true;clearTimeout(timer);};
+  },[restaurantId,scopeKey,signedIn,ownMediaRevision]);
 
   const loadMore = useCallback(() => {
     if (loadingMore || !hasMore) return;
@@ -528,47 +551,54 @@ export default function RestaurantMediaFeed({
   }, [restaurantId, t]);
 
   const refreshFeed = useCallback(async () => {
+    setOwnMediaRevision(v=>v+1);
     try {
       const { media, hasMore: more } = await listRestaurantMedia(restaurantId, { page: 1, pageSize: PAGE_SIZE });
+      if(scopeRef.current!==scopeKey)return;
       setItems(media);
       setHasMore(more);
       setPage(1);
     } catch {
       toast.error(t('food.restaurant.media.errors.loadFailed'));
     }
-  }, [restaurantId, t]);
+  }, [restaurantId,t,scopeKey]);
 
   // Device upload (photo/video tabs of the modal). Photos land ready (201)
   // and prepend to the feed; videos are accepted into quarantine (202) and
   // never appear in the public list, so the uploader gets a dismissible
   // processing notice instead. Errors are shown inside the modal.
-  const handleUploadFile = useCallback(async ({ kind, file, caption, dishIds }, onProgress) => {
+  const handleUploadFile = useCallback(async ({ kind, file, caption,dishIds,uploadOperationId }, onProgress) => {
     const { status, item } = await uploadRestaurantMediaFile(
       restaurantId,
-      { kind, file, caption, dishIds },
+      { kind,file,caption,dishIds,uploadOperationId },
       { onProgress },
     );
     const normalized = item?.media || item?.item || item;
+    if(scopeRef.current!==scopeKey)return {status,item:normalized};
     setPostOpen(false);
+    setOwnMediaRevision(v=>v+1);
     if (status === 202) {
+      if(normalized?.processing_status==='ready'){await refreshFeed();return {status,item:normalized};}
+      if(normalized?.id&&['processing','quarantine'].includes(normalized.processing_status))pendingIds.current.add(String(normalized.id));
       setProcessingNotices((prev) => {
         const id = normalized?.id || `pending-${Date.now()}`;
         if (prev.some((n) => String(n.id) === String(id))) return prev;
-        return [{ id, caption: caption || '' }, ...prev];
+        return normalized?.id?[{...normalized,id,caption:caption||''},...prev]:prev;
       });
       return { status, item: normalized };
     }
     if (normalized && normalized.id) {
-      setItems((prev) => [normalized, ...prev]);
+      setItems((prev) => [normalized, ...prev.filter(p=>String(p.id)!==String(normalized.id))]);
       toast.success(t('food.restaurant.media.upload.postedPhoto'));
     } else {
       await refreshFeed();
       toast.success(t('food.restaurant.media.upload.postedPhoto'));
     }
     return { status, item: normalized };
-  }, [restaurantId, t, refreshFeed]);
+  }, [restaurantId,t,refreshFeed,scopeKey]);
 
   const dismissProcessingNotice = useCallback((id) => {
+    dismissedNotices.current.add(String(id));
     setProcessingNotices((prev) => prev.filter((n) => String(n.id) !== String(id)));
   }, []);
 
@@ -625,13 +655,17 @@ export default function RestaurantMediaFeed({
               <span style={{ fontSize: 20, lineHeight: 1.2 }} aria-hidden="true">⏳</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text, #0f172a)', marginBottom: 2 }}>
-                  {t('food.restaurant.media.upload.processingNotice.title')}
+                  {(notice.csam_status==='flagged'?t('food.restaurant.media.upload.processingNotice.blockedTitle'):notice.processing_status==='failed'?t('food.restaurant.media.upload.processingNotice.failedTitle'):t('food.restaurant.media.upload.processingNotice.title'))}
                 </p>
                 <p style={{ fontSize: 13, color: 'var(--color-text-muted, #64748b)', lineHeight: 1.45 }}>
-                  {t('food.restaurant.media.upload.processingNotice.body')}
-                  {' '}
-                  {t('food.restaurant.media.upload.processingNotice.failedHint')}
+                  {(notice.csam_status==='flagged'?t('food.restaurant.media.upload.processingNotice.blockedBody'):notice.processing_status==='failed'?t('food.restaurant.media.upload.processingNotice.failedBody'):t('food.restaurant.media.upload.processingNotice.body'))}
                 </p>
+                {notice.processing_status==='failed'&&notice.csam_status!=='flagged'&&<button type="button" data-track-private disabled={retryingNotice!==null} onClick={async()=>{
+                  setRetryingNotice(notice.id);
+                  try{await retryRestaurantMediaUpload(restaurantId,notice.id);if(scopeRef.current===scopeKey)setOwnMediaRevision(v=>v+1);}
+                  catch{if(scopeRef.current===scopeKey)toast.error(t('food.restaurant.media.upload.uploadFailed'));}
+                  finally{if(scopeRef.current===scopeKey)setRetryingNotice(null);}
+                }}>{t('common.retry')}</button>}
                 <button
                   onClick={refreshFeed}
                   className="rmf-action rmf-action--primary" data-track="ui.e39bedc6a2.10"
@@ -724,6 +758,7 @@ export default function RestaurantMediaFeed({
 
       {postOpen && (
         <RestaurantMediaUploadModal
+          uploadScope={scopeKey}
           liveDishes={liveDishes}
           onClose={() => setPostOpen(false)}
           onPostLink={handlePostLink}

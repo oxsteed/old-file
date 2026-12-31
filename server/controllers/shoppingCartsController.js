@@ -123,7 +123,7 @@ const getCart = async (req, res, next) => {
     const itemsQuery = `
       SELECT
         sci.id, sci.product_id, sci.quantity, sci.unit_price_cents, sci.notes, sci.sort_order,
-        mp.name as product_name, mp.category, mp.product_image_url, mp.price_cents, mp.source, mp.is_available, mp.sku
+        mp.name as product_name, mp.category, mp.product_image_url, mp.price_cents, mp.source, (mp.is_active AND mp.is_available) AS is_available, mp.sku
       FROM shopping_cart_items sci
       JOIN marketplace_products mp ON sci.product_id = mp.id
       WHERE sci.cart_id = $1
@@ -480,7 +480,7 @@ const createFromTemplate = async (req, res, next) => {
 
     // Get template
     const templateQuery = `
-      SELECT id FROM shopping_carts
+      SELECT id,currency FROM shopping_carts
       WHERE id = $1 AND helper_id = $2 AND is_template = TRUE
     `;
 
@@ -496,10 +496,18 @@ const createFromTemplate = async (req, res, next) => {
     try {
       await client.query('BEGIN');
 
+      const {rows:[template]}=await client.query('SELECT id,currency FROM shopping_carts WHERE id=$1 AND helper_id=$2 AND is_template=TRUE FOR UPDATE',[templateId,helperId]);
+      if(!template)throw new AppError('Template no longer available',404,'not_found');
+      const {rows:items}=await client.query(`SELECT sci.product_id,mp.price_cents,mp.currency,mp.is_active,mp.is_available,sci.unit_price_cents
+         FROM shopping_cart_items sci JOIN marketplace_products mp ON mp.id=sci.product_id WHERE sci.cart_id=$1 FOR SHARE OF sci,mp`,[templateId]);
+      for(const item of items){
+        if(!item.is_active||!item.is_available)throw new AppError('Remove unavailable products from the template before copying',409,'cart_item_unavailable');
+        assertCartItemPrice(template,item);
+      }
       // Create new cart
       const createCartQuery = `
-        INSERT INTO shopping_carts (helper_id, job_id, name, description, status)
-        VALUES ($1, $2, $3, $4, 'draft')
+        INSERT INTO shopping_carts (helper_id, job_id, name, description, status,currency)
+        VALUES ($1,$2,$3,$4,'draft',$5)
         RETURNING id
       `;
 
@@ -507,7 +515,7 @@ const createFromTemplate = async (req, res, next) => {
         helperId,
         jobId || null,
         name.trim(),
-        null,
+        null,template.currency,
       ]);
 
       const newCartId = newCart.rows[0].id;
@@ -515,9 +523,9 @@ const createFromTemplate = async (req, res, next) => {
       // Copy items from template
       const copyItemsQuery = `
         INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents, notes, sort_order)
-        SELECT $1, product_id, quantity, unit_price_cents, notes, sort_order
-        FROM shopping_cart_items
-        WHERE cart_id = $2
+        SELECT $1,sci.product_id,sci.quantity,mp.price_cents,sci.notes,sci.sort_order
+        FROM shopping_cart_items sci JOIN marketplace_products mp ON mp.id=sci.product_id
+        WHERE sci.cart_id=$2
       `;
 
       await client.query(copyItemsQuery, [newCartId, templateId]);

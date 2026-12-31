@@ -182,7 +182,7 @@ function MerchantSupportWorkspace({requestedRestaurant,caseId,authPending}) {
                   <div className="restaurant-support-case-meta"><span className="restaurant-support-status" data-case-status={supportCase.status}>{String(supportCase.status || "").replace(/_/g, " ")}</span><span className="text-sm text-fg-slate-muted">{supportCase.owner_type}</span></div>
                   <p className="mt-2 text-sm text-fg-slate">{supportCase.description}</p>
                 </div>
-                <section className="restaurant-support-panel">
+                <section data-mobile-composer="dock" className="restaurant-support-panel">
                   <h3 className="font-semibold">{t('restaurantSupport.respondTitle')}</h3>
                   <textarea aria-label={t('restaurantSupport.respondTitle')} value={reply} onChange={(event) => setReply(event.target.value)} rows={4} className="mt-2 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
                   <button type="button" disabled={busy || !reply.trim() || !detailReady} onClick={()=>runAction('/respond',{message:reply.trim()},'restaurantSupport.responded')} className="mt-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">

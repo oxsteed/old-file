@@ -1139,6 +1139,8 @@ exports.updateMobileProfile = async (req, res, next) => {
 exports.getFeed = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const sectionErrors = [];
+    const feedQuery = (section,sql,params) => pool.query(sql,params).then(r=>r.rows).catch(err=>{sectionErrors.push(section);return [];});
 
     const [
       myJobs,
@@ -1153,7 +1155,7 @@ exports.getFeed = async (req, res, next) => {
       businesses,
       unreadNotifications,
     ] = await Promise.all([
-      safeQuery(
+      feedQuery('my_jobs',
         `SELECT id, title, status, category_name, budget_min, budget_max, created_at
            FROM jobs
           WHERE client_id = $1
@@ -1161,12 +1163,13 @@ exports.getFeed = async (req, res, next) => {
           LIMIT 5`,
         [userId]
       ),
-      safeQuery(
-        `SELECT id, title, status, category_name, budget_min, budget_max, location_city, location_state, created_at
-           FROM jobs
-          WHERE status IN ('open', 'published', 'bidding')
-            AND (client_id IS NULL OR client_id <> $1)
-          ORDER BY created_at DESC
+      feedQuery('available_jobs',
+        `SELECT j.id, j.title, j.status, j.category_name, j.budget_min, j.budget_max, j.location_city, j.location_state, j.created_at
+           FROM jobs j JOIN users u ON u.id=j.client_id
+          WHERE j.status IN ('published','matched') AND j.deleted_at IS NULL
+            AND j.client_id <> $1 AND (j.expires_at IS NULL OR j.expires_at>NOW())
+            AND u.deleted_at IS NULL AND u.is_active AND u.email_verified AND u.onboarding_completed
+          ORDER BY j.created_at DESC
           LIMIT 8`,
         [userId]
       ),
@@ -1192,8 +1195,8 @@ exports.getFeed = async (req, res, next) => {
           LIMIT 5`,
         [userId]
       ),
-      safeQuery(
-        `SELECT id, status, scheduled_start_time, scheduled_end_time, title, job_id,
+      feedQuery('appointments',
+        `SELECT id, status, scheduled_start_time, scheduled_end_time, service_description AS title, job_id,
                 customer_id, helper_id, business_id
            FROM appointments
           WHERE (customer_id = $1 OR helper_id = $1)
@@ -1268,10 +1271,10 @@ exports.getFeed = async (req, res, next) => {
     ]);
 
     const openJobCount = firstNumber(
-      await safeQuery(
+      await feedQuery('open_jobs',
         `SELECT COUNT(*) AS count
            FROM jobs
-          WHERE client_id = $1 AND status IN ('open', 'published', 'bidding', 'assigned', 'in_progress')`,
+          WHERE client_id = $1 AND status IN ('published','matched','negotiating','accepted','in_progress') AND deleted_at IS NULL`,
         [userId],
         [{ count: 0 }]
       ),
@@ -1303,7 +1306,7 @@ exports.getFeed = async (req, res, next) => {
           role: req.user.role,
         },
         summary: {
-          open_jobs: openJobCount,
+          open_jobs: sectionErrors.includes('open_jobs') ? null : openJobCount,
           incoming_booking_requests: incomingBookingCount,
           unread_messages: unreadMessageCount,
           unread_notifications: firstNumber(unreadNotifications, 'unread'),
@@ -1320,6 +1323,7 @@ exports.getFeed = async (req, res, next) => {
           incoming: incomingBookings,
         },
         appointments,
+        section_errors: sectionErrors,
         planned_needs: plannedNeeds,
         conversations,
         orders: {
@@ -1455,17 +1459,19 @@ exports.offlineSync = async (req, res, next) => {
     for (const action of actions) {
       const type = normalizeString(action.type, 80);
       const payload = action.payload && typeof action.payload === 'object' ? action.payload : {};
-      const clientId = normalizeString(action.clientId || action.client_id, 120) || `offline-${Date.now()}-${results.length}`;
+      const clientId = normalizeString(action.clientId || action.client_id,120);
+      if(!clientId||!type){results.push({clientId,status:'failed',error:'Action ID and type required'});continue;}
       try {
         const { rows } = await pool.query(
           `INSERT INTO mobile_offline_actions (user_id, client_action_id, action_type, payload, status)
            VALUES ($1, $2, $3, $4::jsonb, 'queued')
            ON CONFLICT (user_id, client_action_id)
-           DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
+           DO UPDATE SET client_action_id=mobile_offline_actions.client_action_id
+           WHERE mobile_offline_actions.action_type=EXCLUDED.action_type AND mobile_offline_actions.payload=EXCLUDED.payload
            RETURNING id, client_action_id, action_type, status`,
           [req.user.id, clientId, type || 'unknown', JSON.stringify(payload)]
         );
-        results.push({ clientId, status: 'queued', serverId: rows[0].id });
+        results.push(rows[0]?{clientId,status:rows[0].status,serverId:rows[0].id}:{clientId,status:'failed',error:'Action ID conflict'});
       } catch (err) {
         results.push({ clientId, status: 'failed', error: err.message });
       }
@@ -1496,17 +1502,21 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
       throw new AppError('Business not found', 404, 'business_not_found');
     }
 
+    const permits=code=>req.permissions instanceof Set&&(req.permissions.has('*')||req.permissions.has(code));
+    const invoiceAllowed=permits('invoices.view'),calendarAll=permits('calendar.view_all'),calendarSelf=permits('calendar.view_self'),productsAllowed=permits('products.view');
+    const errors=[];
+    const section=async (name,allowed,sql,params)=>{if(!allowed)return null;try{return (await pool.query(sql,params)).rows;}catch(err){errors.push(name);return null;}};
     const [appointments, invoices, messages, products, healthRows] = await Promise.all([
-      safeQuery(
-        `SELECT id, title, status, scheduled_start_time, scheduled_end_time
-           FROM appointments
-          WHERE business_id = $1 AND scheduled_start_time >= NOW() - interval '1 day'
-          ORDER BY scheduled_start_time ASC
+      section('appointments',calendarAll||calendarSelf,
+        `SELECT a.id,s.name AS title,a.status,a.start_time AS scheduled_start_time,a.end_time AS scheduled_end_time
+           FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
+          WHERE a.business_id=$1 AND a.start_time>=NOW()-interval '1 day' AND ($2::boolean OR a.staff_id=$3)
+          ORDER BY a.start_time ASC
           LIMIT 10`,
-        [businessId]
+        [businessId,calendarAll,req.user.id]
       ),
-      safeQuery(
-        `SELECT id, invoice_number, client_name, client_email, status, total, amount_paid, due_at, created_at
+      section('invoices',invoiceAllowed,
+        `SELECT id, invoice_number, client_name, status, total, amount_paid, currency_code,due_date AS due_at, created_at
            FROM business_invoices
           WHERE business_id = $1
           ORDER BY created_at DESC
@@ -1529,7 +1539,7 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
           LIMIT 10`,
         [businessId, req.user.id]
       ),
-      safeQuery(
+      section('products',productsAllowed,
         `SELECT p.id, p.name, p.category, p.price_cents, p.is_active,
                 COALESCE(SUM(pi.stock_quantity), 0) AS total_stock
            FROM business_products p
@@ -1541,25 +1551,25 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
           LIMIT 10`,
         [businessId]
       ),
-      safeQuery(
-        `SELECT
+      section('invoice_totals',invoiceAllowed,
+        `SELECT currency_code,
            COUNT(*) FILTER (WHERE status IN ('sent', 'overdue', 'partial')) AS open_invoices,
            COALESCE(SUM(total) FILTER (WHERE status = 'paid'), 0) AS paid_revenue,
-           COALESCE(SUM(total - COALESCE(amount_paid, 0)) FILTER (WHERE status <> 'paid'), 0) AS outstanding
+           COALESCE(SUM(total - COALESCE(amount_paid, 0)) FILTER (WHERE status IN ('sent','overdue','partial')), 0) AS outstanding
           FROM business_invoices
-         WHERE business_id = $1`,
-        [businessId],
-        [{ open_invoices: 0, paid_revenue: 0, outstanding: 0 }]
+         WHERE business_id = $1 GROUP BY currency_code`,
+        [businessId]
       ),
     ]);
 
-    const health = healthRows[0] || {};
-    const profileCompleteness = [
+    const health = healthRows?.length===1?healthRows[0]:null;
+    const openInvoices=healthRows?healthRows.reduce((sum,r)=>sum+Number(r.open_invoices||0),0):null;
+    const profileCompleteness = products===null||invoices===null||appointments===null?null:[
       access.rows[0].business_name,
       access.rows[0].business_type,
-      products.length > 0,
-      invoices.length > 0,
-      appointments.length > 0,
+      products?.length > 0,
+      invoices?.length > 0,
+      appointments?.length > 0,
     ].filter(Boolean).length * 20;
 
     res.json({
@@ -1567,9 +1577,10 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
       data: {
         business: access.rows[0],
         overview: {
-          openInvoices: Number(health.open_invoices || 0),
-          paidRevenue: Number(health.paid_revenue || 0),
-          outstanding: Number(health.outstanding || 0),
+          openInvoices,
+          paidRevenue: health?Number(health.paid_revenue):null,
+          outstanding: health?Number(health.outstanding):null,
+          byCurrency:healthRows,sectionErrors:errors,sectionAccess:{appointments:calendarAll?'all':calendarSelf?'self':'restricted',invoices:invoiceAllowed?'all':'restricted',products:productsAllowed?'all':'restricted'},
           unreadMessages: messages.reduce((sum, msg) => sum + (Number(msg.unread_count) || 0), 0),
           profileCompleteness,
         },
@@ -1578,9 +1589,9 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
         messages,
         products,
         health: [
-          { label: 'Profile completeness', value: profileCompleteness, status: profileCompleteness >= 80 ? 'good' : 'needs_work' },
-          { label: 'Products listed', value: products.length, status: products.length ? 'good' : 'needs_work' },
-          { label: 'Open invoices', value: Number(health.open_invoices || 0), status: Number(health.open_invoices || 0) ? 'watch' : 'good' },
+          { label: 'Profile completeness', value: profileCompleteness, status: profileCompleteness===null?'unavailable':profileCompleteness>=80?'good':'needs_work' },
+          { label: 'Products listed', value: products?.length??null, status: products===null?'unavailable':products.length?'good':'needs_work' },
+          { label: 'Open invoices', value: openInvoices, status: openInvoices===null?'unavailable':openInvoices?'watch':'good' },
         ],
       },
     });

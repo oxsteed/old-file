@@ -172,3 +172,39 @@ test('fails closed when a scanner returns a malformed result', async () => {
   expect(res.status).toHaveBeenCalledWith(503);
   expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('scanning is temporarily unavailable'), code: 'attachment_scan_unavailable' });
 });
+
+test.each(['image/jpeg','video/mp4'])('empty %s is rejected before sniff, quota, scan and handler',async mimetype=>{
+ const req={file:{buffer:Buffer.alloc(0),mimetype,originalname:mimetype.startsWith('image')?'empty.jpg':'empty.mp4',size:0}};
+ const res=response(),next=jest.fn();
+ await validateFileUpload(req,res,next);
+ expect(res.status).toHaveBeenCalledWith(400);
+ expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'attachment_empty_file'}));
+ expect(next).not.toHaveBeenCalled();
+ expect(fileTypeFromBuffer).not.toHaveBeenCalled();
+ expect(mockQuery).not.toHaveBeenCalled();
+ expect(fileScanService.scanBuffer).not.toHaveBeenCalled();
+});
+
+test('an empty second part rejects the whole batch, but no-file forms still pass',async()=>{
+ const r=photoReq(),res=response(),next=jest.fn();
+ const file={buffer:Buffer.alloc(0),originalname:'second.jpg',mimetype:'image/jpeg'};
+ fileTypeFromBuffer.mockResolvedValueOnce({mime:'image/jpeg'});
+ await validateFileUpload({files:[r.file,file]},res,next);
+ expect(res.status).toHaveBeenCalledWith(400);
+ expect(fileScanService.scanBuffer).not.toHaveBeenCalled();
+ expect(mockQuery).not.toHaveBeenCalled();
+ expect(next).not.toHaveBeenCalled();
+ const noFileNext=jest.fn();
+ await validateFileUpload({},response(),noFileNext);
+ expect(noFileNext).toHaveBeenCalledTimes(1);
+});
+
+test.each([['empty.jpg','image/jpeg'],['empty.mp4','video/mp4']])('multipart %s is rejected by real shared upload middleware',async(filename,mimetype)=>{
+  const express=require('express'),request=require('supertest'),upload=require('../middleware/upload');
+  const app=express();let reached=false;
+  app.post('/upload',upload.single('file'),validateFileUpload,(_req,res)=>{reached=true;res.status(201).json({ok:true})});
+  const result=await request(app).post('/upload').attach('file',Buffer.alloc(0),{filename,contentType:mimetype}).expect(400);
+  expect(result.body.code).toBe('attachment_empty_file');
+  expect(reached).toBe(false);
+  expect(fileScanService.scanBuffer).not.toHaveBeenCalled();
+});

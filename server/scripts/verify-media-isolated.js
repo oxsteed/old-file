@@ -148,21 +148,36 @@ async function main() {
     assert.equal((await api(`/posts/${id}`, blocked)).status, 404, 'both directions of blocking hide public posts');
     assert.equal((await api('/assets/photo-uploads', helper, file(id, photo, 'photo.jpg', 'image/jpeg'), 'POST')).status, 409);
 
-    const likeOn = await api(`/posts/${id}/like`, customer, {}, 'POST');
-    assert.equal(likeOn.status, 200);
-    assert.equal(likeOn.data.liked, true);
-    assert.equal((await api(`/posts/${id}/like`, customer, {}, 'POST')).data.liked, false,
-      'like retries must toggle the same personal state without duplicating a row');
-    const bookmarkOn = await api(`/posts/${id}/bookmark`, customer, {}, 'POST');
+    // The personal-action API requires a specific desired boolean, not a
+    // toggle: retrying a lost response must preserve that same intention.
+    async function assertPersonalAction(action, field, countField, actor) {
+      const route = `/posts/${id}/${action}`;
+      const missing = await api(route, actor, {}, 'POST');
+      assert.equal(missing.status, 400, `${action} without an explicit state must be rejected`);
+      const on = await api(route, actor, { [field]: true }, 'POST');
+      assert.equal(on.status, 200);
+      assert.equal(on.data[field], true);
+      const replayOn = await api(route, actor, { [field]: true }, 'POST');
+      assert.equal(replayOn.status, 200);
+      assert.equal(replayOn.data[field], true);
+      assert.equal(replayOn.data[countField], on.data[countField], `${action} replay must not increment the count`);
+      const off = await api(route, actor, { [field]: false }, 'POST');
+      assert.equal(off.status, 200);
+      assert.equal(off.data[field], false);
+      assert.equal(Number(off.data[countField]), Number(on.data[countField]) - 1);
+      const replayOff = await api(route, actor, { [field]: false }, 'POST');
+      assert.equal(replayOff.status, 200);
+      assert.equal(replayOff.data[field], false);
+      assert.equal(replayOff.data[countField], off.data[countField], `${action} replay must not decrement the count`);
+    }
+    await assertPersonalAction('like', 'liked', 'like_count', customer);
+    await assertPersonalAction('bookmark', 'bookmarked', 'bookmark_count', customer);
+    const bookmarkOn = await api(`/posts/${id}/bookmark`, customer, { bookmarked: true }, 'POST');
     assert.equal(bookmarkOn.status, 200);
     assert.equal(bookmarkOn.data.bookmarked, true);
     const saved = await api('/posts/bookmarks', customer);
     assert(saved.data.posts.some(post => String(post.id) === String(id)), 'saved posts must return the bookmarked post');
-    const repostOn = await api(`/posts/${id}/repost`, helper, {}, 'POST');
-    assert.equal(repostOn.status, 200);
-    assert.equal(repostOn.data.reposted, true);
-    assert.equal((await api(`/posts/${id}/repost`, helper, {}, 'POST')).data.reposted, false,
-      'repost retries must toggle the same actor state without duplicate rows');
+    await assertPersonalAction('repost', 'reposted', 'repost_count', helper);
     const shareOn = await api(`/posts/${id}/share`, null, {}, 'POST');
     assert.equal(shareOn.status, 200);
     assert.equal(shareOn.data.shared, true);
@@ -237,7 +252,7 @@ async function main() {
     assert(playback.data.post.assets[0].renditions.length > 0);
     const asset = await fetch(playback.data.post.assets[0].url);
     assert.equal(asset.status, 200, 'ready rendition must be served');
-    assert.equal((await api(`/posts/${id}/like`, customer, {}, 'POST')).status, 200);
+    assert.equal((await api(`/posts/${id}/like`, customer, { liked: true }, 'POST')).status, 200);
     console.log(JSON.stringify({ ok: true, evidence: ['helper/business/restaurant drafts', 'ownership', 'guests',
       'two-way blocks', 'durable photo retries', 'personal action state', 'saved posts', 'reports',
       'owner edit/delete', 'entity verification request/resubmission/admin approval', 'unverified member replies',

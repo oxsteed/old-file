@@ -21,6 +21,7 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const {discardDiskUploads}=require('../utils/uploadTempCleanup');
 
 const DEFAULT_DAILY_QUOTA_BYTES = 1024 * 1024 * 1024; // 1 GiB
 
@@ -86,6 +87,10 @@ async function enforceUploadQuota(req, res, next) {
   try {
     const allowed = await reserveQuota(userKey, bytes, quotaBytes);
     if (!allowed) {
+      // Disk-backed video middleware has already finished writing the request.
+      // This early return skips the controller's finally; free its owned files
+      // before the 429 response, even if the connection was interrupted.
+      await discardDiskUploads(files);
       logger.warn('Upload daily quota exceeded', { userKey, bytes, quotaBytes });
       return res.status(429).json({
         error: 'Daily upload limit reached. Please try again tomorrow.',

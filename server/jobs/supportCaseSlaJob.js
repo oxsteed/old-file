@@ -40,16 +40,42 @@ function bumpPriority(priority) {
   return PRIORITY_ORDER[idx + 1];
 }
 
+// The persisted round timestamp identifies the exact breach cycle. Reopens
+// restart the claim deadline and clear the escalation stamp; old selected
+// rows must never notify or update that new cycle.
+const CASE_ELIGIBLE = `status = 'open'
+  AND agent_id IS NULL
+  AND case_number IS NOT NULL
+  AND sla_due_at IS NOT NULL
+  AND sla_due_at <= NOW()`;
+const FIRST_PENDING = `COALESCE(metadata->>'sla_first_notification_pending', 'false') = 'true'`;
+const ROUND_AT = `COALESCE(
+  (metadata->>'sla_last_reescalated_at')::timestamptz,
+  (metadata->>'sla_first_notified_at')::timestamptz,
+  sla_escalated_at
+)`;
+// Canonical UTC with microseconds avoids comparing connection-local TZ
+// renderings of the same round when pool connections differ.
+const utcToken = (expression) => `to_char((${expression}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const CASE_FIELDS = `id, case_number, priority, created_at, sla_due_at, sla_escalated_at, metadata,
+  ${utcToken('sla_due_at')} AS due_token, ${utcToken('sla_escalated_at')} AS escalation_token,
+  ${utcToken(ROUND_AT)} AS round_token`;
+const SAME_CYCLE = `id = $1
+  AND ${CASE_ELIGIBLE}
+  AND sla_escalated_at = $2::timestamptz
+  AND sla_due_at = $3::timestamptz`;
+const REPEAT_DUE = `NOT (${FIRST_PENDING})
+  AND ${ROUND_AT} <= NOW() - INTERVAL '${RE_ESCALATION_INTERVAL_HOURS} hours'`;
+const isoDate = (value) => value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+const sameCycleParams = (row) => [row.id, row.escalation_token, row.due_token];
+
 async function sweepSupportCaseSla(db) {
   const escalated = [];
   const reescalated = [];
+  const attemptedFirst = new Set();
 
-  // Resolve support staff once per sweep, lazily (only when a breach
-  // needs notifying). A resolution failure must never block the
-  // escalation itself; the breach is warn-logged and the re-escalation
-  // cadence below retries the notification. A successful resolution
-  // with zero staff is different: there is nobody to notify, so the
-  // round completes instead of retrying every sweep.
+  // Recipients are resolved lazily, once per sweep. Resolution itself can
+  // await the database, so eligibility is checked AFTER that await.
   let staffResolution;
   async function getStaffIds() {
     if (staffResolution === undefined) {
@@ -63,16 +89,35 @@ async function sweepSupportCaseSla(db) {
     return staffResolution;
   }
 
-  // Persistent admin notification per breach (item 21), via the shared
-  // staff fan-out: one in-app row (visible in the notification center),
-  // push, and email per staff member, deduped by a per-round
-  // idempotency key. Never throws; a failure is reported, never stamped.
-  async function notifyBreach(supportCase, roundKey, { reescalation }) {
+  async function freshRound(row, reescalation) {
+    const { rows } = await db.query(
+      `SELECT ${CASE_FIELDS} FROM support_conversations
+        WHERE ${SAME_CYCLE}
+          AND ${reescalation
+            ? `${REPEAT_DUE} AND ${ROUND_AT} = $4::timestamptz`
+            : FIRST_PENDING}`,
+      [...sameCycleParams(row), ...(reescalation ? [row.round_token] : [])],
+    );
+    return rows[0] || null;
+  }
+
+  async function notifyBreach(selected, { reescalation }) {
     const { ids: recipientIds, failed: resolutionFailed } = await getStaffIds();
-    if (resolutionFailed) return { notified: 0, failed: 0, skipped: true, resolutionFailed: true };
-    if (!recipientIds.length) return { notified: 0, failed: 0, skipped: false };
+    if (resolutionFailed) return null;
+    const supportCase = await freshRound(selected, reescalation);
+    if (!supportCase) return null;
+
+    // Existing repeat keys remain unchanged for old rounds. A newly
+    // escalated case stores its pending first round before any delivery,
+    // so a failed/partial fan-out retries exactly that same key.
+    const roundKey = reescalation
+      ? supportCase.metadata?.sla_last_reescalated_at
+        || supportCase.metadata?.sla_first_notified_at
+        || isoDate(supportCase.sla_escalated_at)
+      : isoDate(supportCase.sla_escalated_at);
+    if (!recipientIds.length) return supportCase;
     try {
-      return await notifySupportStaff({
+      const result = await notifySupportStaff({
         type: 'support_sla_breach',
         title: 'Support case SLA breached',
         body: reescalation
@@ -84,154 +129,149 @@ async function sweepSupportCaseSla(db) {
           escalationRound: roundKey,
           reescalation: Boolean(reescalation),
         },
-        action_url: '/admin/support/chat', // the case itself in the staff workspace, not the inbox list
-        // D-2747: first breach and re-escalation are distinct rounds
-        // with distinct keys; retries of the same round reuse the key
-        // and dedupe on delivery_key. (They used to share the
-        // escalated_at key, so the 4-hour re-alert was swallowed.)
+        action_url: '/admin/support/chat',
         idempotencyKeyPrefix: `support-case-sla:${supportCase.id}:${reescalation ? 're' : 'first'}:${roundKey}`,
         recipientIds,
         dbClient: db,
+        beforeDispatch: async (recipientId) => {
+          // Resolution may take time and the selected on-call staff can
+          // change. Check current recipient authority, then the exact round.
+          const allowed = await resolveSupportStaffIds(db);
+          if (!allowed.some((id) => String(id) === String(recipientId))) return false;
+          return Boolean(await freshRound(supportCase, reescalation));
+        },
       });
+      return result?.failed === 0 ? supportCase : null;
     } catch (err) {
-      logger.warn('Support case SLA breach notification failed', {
-        caseId: supportCase.id,
-        error: err.message,
-      });
-      return { notified: 0, failed: recipientIds.length };
+      logger.warn('Support case SLA breach notification failed', { caseId: supportCase.id, error: err.message });
+      return null;
     }
+  }
+
+  async function deliverFirst(row) {
+    attemptedFirst.add(String(row.id));
+    const delivered = await notifyBreach(row, { reescalation: false });
+    if (!delivered) return;
+    // Never stamp a claimed/terminal/reopened case after delivery. Start
+    // the cadence at confirmed first delivery (not a failed old attempt).
+    await db.query(
+      `UPDATE support_conversations
+          SET metadata = (COALESCE(metadata, '{}'::jsonb) - 'sla_first_notification_pending')
+              || jsonb_build_object('sla_first_notified_at', NOW()),
+              updated_at = NOW()
+        WHERE ${SAME_CYCLE} AND ${FIRST_PENDING}`,
+      sameCycleParams(delivered),
+    );
   }
 
   const { rows } = await db.query(
-    `SELECT id, case_number, priority, created_at, sla_due_at
-       FROM support_conversations
-      WHERE status = 'open'
-        AND agent_id IS NULL
-        AND sla_escalated_at IS NULL
-        AND case_number IS NOT NULL
-        AND sla_due_at IS NOT NULL
-        AND sla_due_at <= NOW()
-      ORDER BY sla_due_at ASC
-      LIMIT $1`,
-    [BATCH_SIZE]
+    `SELECT ${CASE_FIELDS} FROM support_conversations
+      WHERE ${CASE_ELIGIBLE} AND sla_escalated_at IS NULL
+      ORDER BY sla_due_at ASC LIMIT $1`,
+    [BATCH_SIZE],
   );
-
   for (const supportCase of rows) {
     const newPriority = bumpPriority(supportCase.priority);
-    const escalatedAt = new Date().toISOString();
-    const { rowCount } = await db.query(
+    const { rows: stamped } = await db.query(
       `UPDATE support_conversations
           SET sla_escalated_at = NOW(),
               priority = $2,
-              metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
+              metadata = (COALESCE(metadata, '{}'::jsonb)
+                - 'sla_last_reescalated_at' - 'sla_first_notified_at') || $3::jsonb,
               updated_at = NOW()
         WHERE id = $1
-          AND status = 'open'
-          AND agent_id IS NULL
-          AND sla_escalated_at IS NULL`,
-      [
-        supportCase.id,
-        newPriority,
-        JSON.stringify({
-          sla_breached_priority: supportCase.priority,
-          sla_escalation_count: 1,
-        }),
-      ]
+          AND ${CASE_ELIGIBLE}
+          AND sla_escalated_at IS NULL
+          AND sla_due_at = $4::timestamptz
+          AND priority IS NOT DISTINCT FROM $5
+        RETURNING ${CASE_FIELDS}`,
+      [supportCase.id, newPriority, JSON.stringify({
+        sla_breached_priority: supportCase.priority,
+        sla_escalation_count: 1,
+        sla_first_notification_pending: true,
+      }), supportCase.due_token, supportCase.priority],
     );
-    if (rowCount > 0) {
-      escalated.push({ ...supportCase, new_priority: newPriority });
-      logger.warn('Support case breached SLA and was escalated', {
-        caseId: supportCase.id,
-        caseNumber: supportCase.case_number,
-        oldPriority: supportCase.priority,
-        newPriority,
-      });
-      await notifyBreach({ ...supportCase, new_priority: newPriority }, escalatedAt, { reescalation: false });
-    }
+    const current = stamped[0];
+    if (!current) continue;
+    escalated.push({ ...current, priority: supportCase.priority, new_priority: current.priority });
+    logger.warn('Support case breached SLA and was escalated', {
+      caseId: current.id, caseNumber: current.case_number,
+      oldPriority: supportCase.priority, newPriority: current.priority,
+    });
+    await deliverFirst(current);
   }
 
-  // Re-escalation cadence (item 21): a case that is still open, still
-  // unclaimed, and still past due re-notifies every 4 hours. The round
-  // key is the last stamped round, so a retry after a failed notify
-  // reuses the same idempotency key instead of duplicating the alert.
-  const { rows: stale } = await db.query(
-    `SELECT id, case_number, priority, created_at, sla_due_at, sla_escalated_at, metadata
-       FROM support_conversations
-      WHERE status = 'open'
-        AND agent_id IS NULL
-        AND sla_escalated_at IS NOT NULL
-        AND case_number IS NOT NULL
-        AND sla_due_at IS NOT NULL
-        AND sla_due_at <= NOW()
-        AND COALESCE(
-          (metadata->>'sla_last_reescalated_at')::timestamptz,
-          sla_escalated_at
-        ) <= NOW() - INTERVAL '${RE_ESCALATION_INTERVAL_HOURS} hours'
-      ORDER BY sla_due_at ASC
-      LIMIT $1`,
-    [BATCH_SIZE]
+  // Only records created by the new pending marker are retried immediately;
+  // historical escalations without it retain their established 4h cadence.
+  const { rows: pendingFirst } = await db.query(
+    `SELECT ${CASE_FIELDS} FROM support_conversations
+      WHERE ${CASE_ELIGIBLE}
+        AND sla_escalated_at IS NOT NULL AND ${FIRST_PENDING}
+        AND NOT (id::text = ANY($1::text[]))
+      ORDER BY sla_due_at ASC LIMIT $2`,
+    [[...attemptedFirst], BATCH_SIZE],
   );
+  for (const row of pendingFirst) await deliverFirst(row);
 
+  const { rows: stale } = await db.query(
+    `SELECT ${CASE_FIELDS} FROM support_conversations
+      WHERE ${CASE_ELIGIBLE} AND sla_escalated_at IS NOT NULL AND ${REPEAT_DUE}
+      ORDER BY sla_due_at ASC LIMIT $1`,
+    [BATCH_SIZE],
+  );
   for (const supportCase of stale) {
-    const roundKey = supportCase.metadata?.sla_last_reescalated_at
-      || (supportCase.sla_escalated_at instanceof Date
-        ? supportCase.sla_escalated_at.toISOString()
-        : String(supportCase.sla_escalated_at));
-    const result = await notifyBreach(supportCase, roundKey, { reescalation: true });
-    // Money rule: never mark a round notified on a failed or unknown
-    // delivery. The stamp is written only when every recipient was
-    // notified (or there was nobody to notify), so a failed round stays
-    // eligible for the next sweep.
-    if (result.failed === 0 && !result.resolutionFailed) {
-      const stampedAt = new Date().toISOString();
-      const escalationCount = Number(supportCase.metadata?.sla_escalation_count || 1) + 1;
-      const { rowCount } = await db.query(
-        `UPDATE support_conversations
-            SET metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
-                updated_at = NOW()
-          WHERE id = $1
-            AND status = 'open'
-            AND agent_id IS NULL
-            AND sla_escalated_at IS NOT NULL
-            AND COALESCE(
-              (metadata->>'sla_last_reescalated_at')::timestamptz,
-              sla_escalated_at
-            ) <= NOW() - INTERVAL '${RE_ESCALATION_INTERVAL_HOURS} hours'`,
-        [
-          supportCase.id,
-          JSON.stringify({
-            sla_last_reescalated_at: stampedAt,
-            sla_escalation_count: escalationCount,
-          }),
-        ]
-      );
-      if (rowCount > 0) {
-        reescalated.push({ ...supportCase, new_priority: supportCase.priority });
-        logger.warn('Support case SLA re-escalated while unclaimed', {
-          caseId: supportCase.id,
-          caseNumber: supportCase.case_number,
-          escalationCount,
-        });
-      }
+    const delivered = await notifyBreach(supportCase, { reescalation: true });
+    if (!delivered) continue;
+    const escalationCount = Number(delivered.metadata?.sla_escalation_count || 1) + 1;
+    const stampedAt = new Date().toISOString();
+    const { rows: stamped } = await db.query(
+      `UPDATE support_conversations
+          SET metadata = COALESCE(metadata, '{}'::jsonb) || $5::jsonb,
+              updated_at = NOW()
+        WHERE ${SAME_CYCLE}
+          AND ${REPEAT_DUE}
+          AND ${ROUND_AT} = $4::timestamptz
+        RETURNING ${CASE_FIELDS}`,
+      [...sameCycleParams(delivered), delivered.round_token, JSON.stringify({
+        sla_last_reescalated_at: stampedAt,
+        sla_escalation_count: escalationCount,
+      })],
+    );
+    if (stamped[0]) {
+      reescalated.push({ ...stamped[0], new_priority: stamped[0].priority });
+      logger.warn('Support case SLA re-escalated while unclaimed', {
+        caseId: delivered.id, caseNumber: delivered.case_number, escalationCount,
+      });
     }
   }
 
-  // Notify admins once per sweep (socket broadcast; the persistent
-  // per-breach notification above is the durable leg, this is the live
-  // nudge for connected admins).
+  // Historical escalation counts reflect committed transitions, but live
+  // alerts must describe current work. Re-read all candidate cycles in a
+  // single query immediately before the synchronous socket dispatch.
   const breached = [...escalated, ...reescalated];
-  if (breached.length > 0) {
+  if (breached.length) {
     try {
       const socketService = require('../services/socketService');
-      socketService.broadcastToAdmins('support:case_sla_breach', {
-        count: breached.length,
-        cases: breached.map((c) => ({
-          case_id: c.id,
-          case_number: c.case_number,
-          old_priority: c.priority,
-          new_priority: c.new_priority,
-          sla_due_at: c.sla_due_at,
-        })),
+      const { rows: current } = await db.query(
+        `SELECT ${CASE_FIELDS} FROM support_conversations
+          WHERE ${CASE_ELIGIBLE} AND sla_escalated_at IS NOT NULL
+            AND id::text = ANY($1::text[])`,
+        [breached.map((row) => String(row.id))],
+      );
+      const byId = new Map(current.map((row) => [String(row.id), row]));
+      const live = breached.filter((row) => {
+        const now = byId.get(String(row.id));
+        return now && now.escalation_token === row.escalation_token && now.due_token === row.due_token;
+      });
+      if (live.length) socketService.broadcastToAdmins('support:case_sla_breach', {
+        count: live.length,
+        cases: live.map((row) => {
+          const now = byId.get(String(row.id));
+          return {
+            case_id: row.id, case_number: now.case_number,
+            old_priority: row.priority, new_priority: now.priority, sla_due_at: now.sla_due_at,
+          };
+        }),
       });
     } catch (notifyErr) {
       logger.warn('Support SLA breach broadcast failed', { error: notifyErr.message });

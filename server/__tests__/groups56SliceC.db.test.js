@@ -103,6 +103,7 @@ describeDb('Groups 5+6 slice C: G6-R3/R26/R27/R25/R22/R45/R21/R24/R29/R30/R31', 
     // A property-wide schedule (no unit) and a 2B schedule stay hidden
     // from the 2A contact; the 2A schedule is visible.
     const vendor = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'Sweep Co', trade: 'plumbing', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    await request(app).patch(`${B()}/vendors/${vendor}`).set(as(manager)).send({ status: 'approved' }).expect(200);
     await request(app).post(`${B()}/p/${pid}/schedules`).set(as(manager)).send({ kind: 'vendor', title: 'Wide visit', vendor_id: vendor, interval_days: 30, next_due_on: '2099-06-01' }).expect(201);
     const schedB = (await request(app).post(`${B()}/p/${pid}/schedules`).set(as(manager)).send({ kind: 'vendor', title: 'Visit 2B', vendor_id: vendor, interval_days: 30, next_due_on: '2099-06-01', unit_id: unitB }).expect(201)).body.id;
     const schedA = (await request(app).post(`${B()}/p/${pid}/schedules`).set(as(manager)).send({ kind: 'vendor', title: 'Visit 2A', vendor_id: vendor, interval_days: 30, next_due_on: '2099-06-01', unit_id: unitA }).expect(201)).body.id;
@@ -173,11 +174,15 @@ describeDb('Groups 5+6 slice C: G6-R3/R26/R27/R25/R22/R45/R21/R24/R29/R30/R31', 
     // Offer windows with no consent: the stored boolean stays false.
     await request(app).put(`${B()}/requests/${reqE}/entry`).set(as(manager)).send({ offered_windows: [window] }).expect(200);
     expect((await pool.query('SELECT permission_to_enter FROM property_maintenance_requests WHERE id=$1', [reqE])).rows[0].permission_to_enter).toBe(false);
-    // Picking the window without a grant is refused.
-    const noConsent = await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start }).expect(409);
+    // Exact offered end is required independently of consent. A stale
+    // reviewed end cannot authorize a changed visit.
+    const staleEnd = await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start, end: '2099-02-01T13:00:00.000Z', consent: 'granted' }).expect(409);
+    expect(staleEnd.body.code).toBe('window_not_offered');
+    // Picking the exact offered window without a grant is refused.
+    const noConsent = await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start, end: window.end }).expect(409);
     expect(noConsent.body.code).toBe('entry_consent_required');
     // An explicit grant selects the window and authorizes the visit.
-    const picked = (await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start, consent: 'granted' }).expect(200)).body;
+    const picked = (await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start,end:window.end, consent: 'granted' }).expect(200)).body;
     expect(picked).toMatchObject({ permission_to_enter: true });
     expect((await pool.query('SELECT permission_to_enter FROM property_maintenance_requests WHERE id=$1', [reqE])).rows[0].permission_to_enter).toBe(true);
     const entry = (await request(app).get(`${B()}/requests/${reqE}/entry`).set(as(manager)).expect(200)).body;
@@ -240,6 +245,7 @@ describeDb('Groups 5+6 slice C: G6-R3/R26/R27/R25/R22/R45/R21/R24/R29/R30/R31', 
 
   test('20c G6-R30: vendor sweeper books due occurrences and advances the schedule', async () => {
     const vendor = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'Sweep Co 2', trade: 'pest', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
+    await request(app).patch(`${B()}/vendors/${vendor}`).set(as(manager)).send({ status: 'approved' }).expect(200);
     const past = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
     const sched = (await request(app).post(`${B()}/p/${pid}/schedules`).set(as(manager)).send({ kind: 'vendor', title: 'Pest round', vendor_id: vendor, interval_days: 30, next_due_on: past }).expect(201)).body.id;
     const inactive = (await request(app).post(`${B()}/p/${pid}/schedules`).set(as(manager)).send({ kind: 'vendor', title: 'Paused round', vendor_id: vendor, interval_days: 30, next_due_on: past }).expect(201)).body.id;

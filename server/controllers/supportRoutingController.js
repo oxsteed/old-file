@@ -183,6 +183,8 @@ async function routeConversation({ ticketId, customerId, businessId, category, m
 
   if (routing.routedTo === 'agent' && routing.agentId) {
     const assigned = await withTransaction(pool, async (client) => {
+      const locked = await client.query("SELECT id FROM support_agents WHERE id=$1 AND status='active' AND is_available=true FOR UPDATE", [routing.agentId]);
+      if (!locked.rows.length) return false;
       const assignmentResult = await client.query(
         `UPDATE support_conversations
          SET agent_id = $1, status = 'in_progress', assigned_at = COALESCE(assigned_at, NOW()), updated_at = NOW()
@@ -828,17 +830,26 @@ exports.updateStatus = async (req, res) => {
       return sendError(res, 409, 'Closed conversations cannot change status');
     }
 
-    const query = `
-      UPDATE support_conversations
-      SET status = $1, updated_at = NOW()
-      WHERE id = $2
-      RETURNING *
-    `;
-
-    const result = await pool.query(query, [status, ticketId]);
-    if (result.rows.length === 0) {
-      return sendError(res, 404, 'Conversation not found');
-    }
+    const normalizedStatus = status === 'waiting_customer' ? 'waiting_for_customer' : status;
+    const result = await withTransaction(pool, async (client) => {
+      const updated = await client.query(
+        `UPDATE support_conversations SET status = $1::varchar, updated_at = NOW(),
+          resolved_at = CASE WHEN $1::varchar = 'resolved' THEN NOW() ELSE resolved_at END,
+          closed_at = CASE WHEN $1::varchar = 'closed' THEN NOW() ELSE closed_at END
+          WHERE id = $2 AND status = $3 AND agent_id IS NOT DISTINCT FROM $4
+          RETURNING *`, [normalizedStatus, ticketId, conversationResult.rows[0].status, conversationResult.rows[0].agent_id]);
+      if (!updated.rows.length) return null;
+      if (['resolved', 'closed'].includes(normalizedStatus)) {
+        await client.query(`UPDATE support_queue SET status = 'removed', removed_at = NOW(), reason_removed = $2
+          WHERE conversation_id = $1 AND status <> 'removed'`, [ticketId, normalizedStatus]);
+        await client.query(`UPDATE conversation_assignments SET status = 'completed',
+          released_at = COALESCE(released_at,NOW()),
+          duration_seconds = COALESCE(duration_seconds, EXTRACT(EPOCH FROM NOW()-claimed_at)::integer)
+          WHERE conversation_id = $1 AND status = 'active'`, [ticketId]);
+      }
+      return updated;
+    }, 'legacy_support_status');
+    if (!result) return sendError(res, 409, 'Conversation changed before status update');
 
     // Broadcast status change
     WebSocketService.broadcastToTicket(ticketId, 'ticket:status-changed', {
@@ -917,10 +928,32 @@ exports.assignToAgent = async (req, res) => {
       RETURNING *
     `;
 
-    const result = await pool.query(assignQuery, [agentId, ticketId]);
-    if (!result.rows.length) {
-      return sendError(res, 409, 'Agent reached capacity before assignment completed');
-    }
+    const result = await withTransaction(pool, async (client) => {
+      // All routing paths coordinate capacity using the selected agent lock.
+      const locked = await client.query(
+        `SELECT sa.id FROM support_agents sa JOIN users u ON u.id=sa.user_id
+           WHERE sa.id=$1 AND sa.status='active' AND sa.is_available=true AND u.is_active=true FOR UPDATE OF sa`, [agentId]);
+      if (!locked.rows.length) return null;
+      const conversation = await client.query(
+        `SELECT agent_id, business_id, status FROM support_conversations WHERE id=$1 FOR UPDATE`,[ticketId]);
+      const row = conversation.rows[0];
+      if (!row || row.business_id !== conversationResult.rows[0].business_id || isTerminalConversationStatus(row.status)) return null;
+      const updated = await client.query(assignQuery, [agentId, ticketId]);
+      if (!updated.rows.length) return null;
+      await client.query(`UPDATE conversation_assignments SET status='completed',
+        released_at=COALESCE(released_at,NOW()),
+        duration_seconds=COALESCE(duration_seconds, EXTRACT(EPOCH FROM NOW()-claimed_at)::integer)
+        WHERE conversation_id=$1 AND status='active' AND agent_id <> $2`, [ticketId, agentId]);
+      await client.query(`INSERT INTO conversation_assignments
+        (conversation_id, agent_id, business_id, assignment_type, claimed_at, status)
+        SELECT $1,$2,$3,'manual',NOW(),'active' WHERE NOT EXISTS
+          (SELECT 1 FROM conversation_assignments WHERE conversation_id=$1 AND agent_id=$2 AND status='active')`,
+        [ticketId, agentId, row.business_id]);
+      await client.query(`UPDATE support_queue SET status='assigned', routed_to_agent_id=$2, claimed_at=NOW()
+        WHERE conversation_id=$1 AND status IN ('waiting','assigned','routed')`, [ticketId, agentId]);
+      return updated;
+    }, 'support_manual_assignment');
+    if (!result) return sendError(res, 409, 'Agent reached capacity or conversation changed');
 
     // Notify agent via WebSocket
     WebSocketService.notifyAgent(agentId, 'ticket:assigned-to-you', {

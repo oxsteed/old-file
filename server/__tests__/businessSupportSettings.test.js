@@ -76,3 +76,12 @@ test('rejects invalid statistics windows before database reads', async () => {
   expect(res.status).toHaveBeenCalledWith(400);
   expect(mockQuery).not.toHaveBeenCalled();
 });
+
+test('failed optional break catalog does not hide healthy SLA and routing settings', async () => {
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: 11 }] })
+    .mockRejectedValueOnce(new Error('missing optional table'))
+    .mockResolvedValueOnce({ rows: [{ id: 22 }] });
+  const res = responseDouble();
+  await controller.getSupportSettings({user:{id:'manager-1',role:'manager'},params:{businessId:42}},res);
+  expect(res.json).toHaveBeenCalledWith({success:true,data:{slaTargets:[{id:11}],breakTypes:null,routingRules:[{id:22}],sectionErrors:{breakTypes:'unavailable'}}});
+});

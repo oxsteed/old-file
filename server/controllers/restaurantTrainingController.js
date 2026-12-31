@@ -381,11 +381,17 @@ exports.startAssignment = async(req,res,next)=>{
     const assignment=await require('../utils/transaction').withTransaction(pool,async client=>{
       const {rows:[current]}=await client.query(`SELECT a.*,m.current_version FROM restaurant_training_assignments a JOIN restaurant_training_modules m ON m.id=a.module_id WHERE a.id=$1 AND a.restaurant_id=$2 AND a.user_id=$3 AND m.is_active=TRUE AND m.archived_at IS NULL FOR UPDATE OF a,m`,[id,restaurantId,req.user.id]);
       if(!current)throw new AppError('Assignment not found',404,'assignment_not_found');
-      if(!['assigned','overdue','in_progress'].includes(current.status))throw new AppError('Assignment not available',409,'assignment_unavailable');
+      let resetExpired=false;
+      if(current.status==='completed'){
+        const {rows:[latestPass]}=await client.query('SELECT expires_at FROM restaurant_training_completions WHERE assignment_id=$1 AND passed=TRUE ORDER BY completed_at DESC,id DESC LIMIT 1',[id]);
+        resetExpired=Boolean(latestPass?.expires_at&&new Date(latestPass.expires_at)<=new Date());
+      }
+      if(!resetExpired&&!['assigned','overdue','in_progress'].includes(current.status))throw new AppError('Assignment not available',409,'assignment_unavailable');
       const version=current.status==='in_progress'&&current.started_version?current.started_version:current.current_version;
       const {rows:[snapshot]}=await client.query('SELECT * FROM restaurant_training_module_versions WHERE module_id=$1 AND version=$2',[current.module_id,version]);
       if(!snapshot)throw new AppError('Training version unavailable',409,'training_version_unavailable');
-      const {rows:[updated]}=await client.query("UPDATE restaurant_training_assignments SET status='in_progress',started_version=$2,updated_at=NOW() WHERE id=$1 RETURNING *",[id,version]);
+      const attemptId=current.status==='in_progress'&&current.current_attempt_id?current.current_attempt_id:require('crypto').randomUUID();
+      const {rows:[updated]}=await client.query("UPDATE restaurant_training_assignments SET status='in_progress',started_version=$2,current_attempt_id=$3,attempts_used=CASE WHEN $4 THEN 0 ELSE attempts_used END,updated_at=NOW() WHERE id=$1 RETURNING *",[id,version,attemptId,resetExpired]);
       return {...updated,module:sanitizeModule({...snapshot,id:current.module_id,current_version:version},false)};
     },'restaurant_training_start');res.json({assignment});
   }catch(error){next(error);}
@@ -425,22 +431,20 @@ exports.submitQuiz = async (req, res, next) => {
       );
       if (!assignment) throw new AppError('Assignment not found', 404, 'assignment_not_found');
 
-      let attemptsUsed = assignment.attempts_used || 0;
-      if (assignment.status === 'completed') {
-        // Completed only blocks a retake while the pass is still valid.
-        const { rows: [latestPass] } = await client.query(
-          `SELECT expires_at FROM restaurant_training_completions
-            WHERE assignment_id = $1 AND passed = TRUE
-            ORDER BY completed_at DESC, id DESC
-            LIMIT 1`,
-          [assignmentId]
-        );
-        if (latestPass && (latestPass.expires_at === null || new Date(latestPass.expires_at) > new Date())) {
-          throw new AppError('Already completed', 409, 'already_completed');
+      const attemptId=req.body.attemptId;
+      if(attemptId!==undefined && (typeof attemptId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)))throw new AppError('Invalid quiz attempt identity',400,'validation_failed');
+      if(attemptId){
+        const {rows:[prior]}=await client.query('SELECT * FROM restaurant_training_completions WHERE assignment_id=$1 AND client_attempt_id=$2',[assignmentId,attemptId]);
+        if(prior){
+          if(Number(prior.module_version)!==Number(req.body.moduleVersion)||JSON.stringify(prior.answers)!==JSON.stringify(answers))throw new AppError('Quiz attempt was already submitted with other answers',409,'training_attempt_conflict');
+          await client.query('COMMIT');
+          return res.json({completion:prior,passed:prior.passed,scorePct:prior.score_pct,attemptsUsed:prior.attempt_number,
+            attemptsRemaining:Math.max(0,assignment.max_attempts-prior.attempt_number),maxAttempts:assignment.max_attempts,replayed:true});
         }
-        // Expired pass: this submit is a recertification cycle.
-        attemptsUsed = 0;
       }
+      if(assignment.current_attempt_id&&attemptId!==assignment.current_attempt_id)throw new AppError('Start the current quiz attempt again',409,'training_attempt_conflict');
+      if(assignment.status!=='in_progress')throw new AppError('Start a new quiz attempt before submission',409,'training_attempt_required');
+      let attemptsUsed = assignment.attempts_used || 0;
       if (attemptsUsed >= assignment.max_attempts) {
         throw new AppError('No attempts remaining for this assignment', 409, 'attempts_exhausted', {
           attemptsUsed, maxAttempts: assignment.max_attempts,
@@ -468,15 +472,13 @@ exports.submitQuiz = async (req, res, next) => {
       const attemptNumber = attemptsUsed + 1;
       const { rows: [completion] } = await client.query(
         `INSERT INTO restaurant_training_completions
-           (assignment_id, score_pct, passed, answers, module_version, attempt_number, expires_at)
-         VALUES ($1, $2, $3, $4::jsonb, $5, $6,
-                 CASE WHEN $3 AND $7::int IS NOT NULL
-                      THEN NOW() + ($7::int * INTERVAL '1 day') ELSE NULL END)
+           (assignment_id,score_pct,passed,answers,module_version,attempt_number,expires_at,client_attempt_id)
+         VALUES ($1,$2,$3,$4::jsonb,$5,$6,CASE WHEN $3 AND $7::int IS NOT NULL THEN NOW()+($7::int*INTERVAL '1 day') ELSE NULL END,$8)
          RETURNING *`,
         [
           assignmentId, scorePct, passed,
           JSON.stringify(answers),
-          assignment.started_version, attemptNumber, assignment.valid_for_days,
+          assignment.started_version, attemptNumber, assignment.valid_for_days,attemptId||null,
         ]
       );
       await client.query(

@@ -122,7 +122,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
           payload.data.scope.id=unassigned;return route.fulfill({response,json:payload});
         }
       }
-      if(req.url().endsWith('/warehouse-custody/'+house))snapshotReads++;
+      if(req.url().endsWith('/warehouse-custody/'+house+'/configuration'))snapshotReads++;
       if(breakRead&&req.url().endsWith('/warehouse-custody/'+house+'/balances/search')){
         breakRead=false;
         await pendingRead;

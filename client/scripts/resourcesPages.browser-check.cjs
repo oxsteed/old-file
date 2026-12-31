@@ -35,6 +35,13 @@ async function openPage(page, fixture, route, heading, lang) {
 test('Resources pages share their local navigation and preserve the real shell, touch targets, and RTL/mobile layout', { timeout: 240000 }, async () => {
   const fixture = await startPwaFixture();
   fixture.state.user = null;
+  // The catalog is authoritative: a published guide must be returned by the
+  // synthetic API instead of relying on the retired bundled fallback.
+  fixture.state.readResponses['/api/learn/guides'] = { guides: [{
+    id: 'fix-leaky-faucet', title: 'Fix a Leaky Faucet', category: 'plumbing',
+    difficulty: 'Easy', minutes: 30, featured: true, contentLanguage: 'en',
+    translationAvailable: true,
+  }] };
   let browser;
   try {
     browser = await chromium.launch({ channel: 'chrome', headless: true, timeout: 20000 });

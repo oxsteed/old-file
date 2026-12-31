@@ -145,6 +145,8 @@ async function hasEffectiveCapability(userId, capability) {
 
 async function buildRecommendations(userId, userRole, capabilities = {}) {
   const recs = [];
+  const sourceErrors = capabilities.sourceErrors || [];
+  const sourceQuery = async (key,sql,params) => {try{return (await pool.query(sql,params)).rows;}catch(err){sourceErrors.push(key);logger.warn('[recommendations] source unavailable',{source:key,message:err.message});return [];}};
   const role = userRole || 'customer';
   // Progressive access grants can add helper workflows without mutating the
   // compatibility role stored on users.
@@ -196,10 +198,10 @@ async function buildRecommendations(userId, userRole, capabilities = {}) {
       [userId],
     ),
     // tools recently rented by this user
-    safeQuery(
+    sourceQuery('recent_rentals',
       `SELECT tb.id, tr.name, tr.category
-       FROM tool_bookings tb JOIN tool_rentals tr ON tr.id = tb.tool_id
-       WHERE tb.renter_id = $1 AND tb.created_at > NOW() - INTERVAL '90 days'
+       FROM tool_rentals_bookings tb JOIN tool_rentals tr ON tr.id = tb.tool_id
+       WHERE tb.customer_id = $1 AND tb.created_at > NOW() - INTERVAL '90 days'
        ORDER BY tb.created_at DESC LIMIT 5`,
       [userId],
     ),
@@ -225,8 +227,8 @@ async function buildRecommendations(userId, userRole, capabilities = {}) {
       [userId],
     ),
     // referral code (to surface earn-via-referral)
-    safeQuery(
-      `SELECT code FROM referral_codes WHERE user_id = $1 LIMIT 1`,
+    sourceQuery('referral_code',
+      `SELECT referral_code AS code FROM users WHERE id = $1 AND referral_code IS NOT NULL LIMIT 1`,
       [userId],
     ),
   ]);
@@ -511,12 +513,12 @@ async function buildRecommendations(userId, userRole, capabilities = {}) {
   if (referralInfo.length > 0) {
     const code = referralInfo[0].code;
     // Check if they've had any referral conversions recently
-    const recent = await safeQuery(
-      `SELECT COUNT(*) AS cnt FROM referral_conversions
-       WHERE referrer_id = $1 AND created_at > NOW() - INTERVAL '30 days'`,
+    const recent = await sourceQuery('referral_history',
+      `SELECT COUNT(*) AS cnt FROM users
+       WHERE referred_by = $1 AND created_at > NOW() - INTERVAL '30 days'`,
       [userId],
     );
-    const recentCount = parseInt(recent[0]?.cnt || 0);
+    const recentCount = recent[0]?.cnt == null ? null : parseInt(recent[0].cnt);
     if (recentCount === 0) {
       recs.push(rec(
         'activate_referral',
@@ -655,7 +657,8 @@ exports.getRecommendations = async (req, res) => {
     const userId   = req.user.id;
     const userRole = req.user.role;
     const helperOfferServices = await hasEffectiveCapability(userId, 'helper.offer_services');
-    const recs = await buildRecommendations(userId, userRole, { helperOfferServices });
+    const sourceErrors=[];
+    const recs = await buildRecommendations(userId, userRole, { helperOfferServices,sourceErrors });
     const dismissed = await safeQuery(
       `SELECT recommendation_id
        FROM recommendation_dismissals
@@ -667,6 +670,7 @@ exports.getRecommendations = async (req, res) => {
     const visibleRecs = recs.filter((item) => !dismissedIds.has(item.id));
     return res.json({
       recommendations: visibleRecs,
+      source_errors:sourceErrors,
       generated_at: new Date().toISOString(),
     });
   } catch (err) {

@@ -169,6 +169,12 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
               {message.created_at ? ` · ${formatDateTime(message.created_at)}` : ''}
             </p>
             <p className="mt-1 whitespace-pre-wrap text-sm text-fg-white">{message.content}</p>
+            {message.attachment_url && (
+              <a href={message.attachment_url} target="_blank" rel="noreferrer"
+                className="mt-2 inline-block underline text-sm text-fg-white" data-track-private>
+                {message.attachment_name || message.content}
+              </a>
+            )}
           </li>
         ))}
       </ol>
@@ -187,7 +193,7 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
           </Link>
         )}
       </div>: (
-        <form onSubmit={send} className="mt-6 space-y-3" data-track-private>
+        <form data-mobile-composer="dock" onSubmit={send} className="mt-6 space-y-3" data-track-private>
           <label htmlFor={replyId} className="block text-sm text-fg-white">{t('support.hub.replyLabel')}
             <textarea
               id={replyId}

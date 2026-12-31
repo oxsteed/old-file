@@ -14,7 +14,7 @@ test('message_users timeline query is direct-admin only, distinct support and ou
  expect(sql).toContain('m.deleted_at IS NULL');
  expect(sql).toContain('FROM support_conversation_messages');
  expect(sql).toContain('FROM customer_outbound_messages');
- expect(params).toEqual([target,null,false]);
+ expect(params).toEqual([target,null,false,null,null]);
 });
 const modulePath=process.env.PGLITE_MODULE;
 (modulePath?test:test.skip)('actual PostgreSQL UNION retains direct admin target but excludes business/job/ordinary/foreign/deleted bodies; grants and other channels unchanged',async()=>{
@@ -26,7 +26,8 @@ const modulePath=process.env.PGLITE_MODULE;
    CREATE TABLE messages(id uuid PRIMARY KEY,conversation_id uuid,sender_id uuid,content text,created_at timestamptz,deleted_at timestamptz);
    CREATE TABLE support_conversations(id uuid PRIMARY KEY,customer_id uuid,guest_name text,case_number bigint,status text);
    CREATE TABLE support_conversation_messages(id uuid PRIMARY KEY,conversation_id uuid,sender_id uuid,content text,created_at timestamptz,is_agent bool,message_type text);
-   CREATE TABLE customer_outbound_messages(id uuid PRIMARY KEY,customer_id uuid,admin_id uuid,channel text,subject text,body text,body_preview text,recipient_masked text,status text,created_at timestamptz);
+   CREATE TABLE customer_outbound_messages(id uuid PRIMARY KEY,customer_id uuid,admin_id uuid,channel text,subject text,body text,body_preview text,recipient_masked text,status text,created_at timestamptz,outbox_id uuid,erased_at timestamptz);
+   CREATE TABLE support_email_outbox(id uuid PRIMARY KEY,idempotency_key text,status text);
   `);
   for(const [id,role] of [[admin,'admin'],[target,'customer'],[other,'customer'],[ordinary,'customer']])
    await db.query("INSERT INTO users VALUES($1,$2,'Fixture','Person')",[id,role]);

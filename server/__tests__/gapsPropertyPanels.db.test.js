@@ -103,7 +103,7 @@ describeDb('Gaps: property panels (317/323/345)', () => {
     expect(seen.entry.occupant_notified_at).toBeTruthy();
     // A window that was never offered is refused; an offered one sticks.
     await request(app).post(`/api/me/property/entry/${reqId}/window`).set(as(tenant)).send({ start: new Date(Date.now() + 3 * 864e5).toISOString() }).expect(409);
-    expect((await request(app).post(`/api/me/property/entry/${reqId}/window`).set(as(tenant)).send({ start: otherStart }).expect(200)).body.selected).toMatchObject({ start: otherStart, end: otherEnd });
+    expect((await request(app).post(`/api/me/property/entry/${reqId}/window`).set(as(tenant)).send({ start: otherStart,end:otherEnd }).expect(200)).body.selected).toMatchObject({ start: otherStart, end: otherEnd });
     // No manager/coverage assignment on the property, so the window notice
     // falls back to the business owner.
     expect(sent('property_entry_window_selected')).toContain(owner);

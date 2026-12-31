@@ -303,7 +303,7 @@ exports.startPlaybook = handle(async (req, res) => {
   const b = req.body || {};
   const result = await playbooks.start({
     customerId: user.id, key: String(req.params.playbookKey), adminId: req.user.id,
-    clientRequestId: req.get("Idempotency-Key") || b.clientRequestId, confirm: b.confirm,
+    clientRequestId: req.get("Idempotency-Key") || b.clientRequestId, resumeRunId: b.resumeRunId || null, confirm: b.confirm,
     can: workspace.access(req), audit: playbookAudit(req),
   });
   res.status(result.replayed ? 200 : 201).json(result);

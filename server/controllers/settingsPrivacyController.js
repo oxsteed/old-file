@@ -19,7 +19,7 @@ const HELPER_ROLES = new Set(['helper', 'helper_pro', 'broker']);
  */
 async function patchPrivacySettings(req, res, next) {
   try {
-    if (!HELPER_ROLES.has(req.user.role)) {
+    if (!HELPER_ROLES.has(req.user.role) && !require('../middleware/requireAccess').isHelperActor(req)) {
       throw new AppError('Only helpers can update this setting', 403, 'forbidden');
     }
 

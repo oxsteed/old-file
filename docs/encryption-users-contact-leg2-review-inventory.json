@@ -204,6 +204,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/businessLeadPipelineController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "controllers/businessMembersController.js": {
     "status": "staged",
     "contactHint": true,
@@ -1169,6 +1174,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "jobs/guestInquiryEmailReminders.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "jobs/metricSnapshots.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2039,6 +2049,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/careers/marketplace/messaging.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "services/careers/marketplace/preferences.js": {
     "status": "not-contact-reader",
     "contactHint": true,
@@ -2284,6 +2299,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/customer360Privacy.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/customer360Queues.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2357,6 +2377,11 @@
   "services/franchiseInviteContactLookup.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/guestInquiryPrefs.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": false
   },
   "services/guestProfileChatVerification.js": {
@@ -2985,6 +3010,11 @@
     "wildcardHint": false
   },
   "services/supportChatNudges.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportEmailOutbox.js": {
     "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false

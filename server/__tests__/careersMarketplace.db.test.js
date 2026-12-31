@@ -517,6 +517,48 @@ ddescribe('careers marketplace (real database)', () => {
 
   // ── Interview scheduling ──────────────────────────────────────────────────
 
+  test('reading older history and a partial newest page acknowledges only returned hiring messages', async () => {
+    const {rows:[thread]}=await pool.query('SELECT id FROM career_message_threads WHERE application_id=$1',[ids.application]);
+    const {rows:inserted}=await pool.query(
+      `INSERT INTO career_messages(thread_id,sender_side,body)
+       SELECT $1,'employer','Synthetic read receipt '||n FROM generate_series(1,54) n RETURNING id`,[thread.id]);
+    const sorted=inserted.map(x=>String(x.id)).sort((a,b)=>BigInt(a)<BigInt(b)?-1:1);
+    const unread=async()=>Number((await pool.query('SELECT COUNT(*) FROM career_messages WHERE id=ANY($1::bigint[]) AND recipient_read_at IS NULL',[sorted])).rows[0].count);
+    try{
+      const route=`/api/careers/me/applications/${ids.application}/messages`;
+      expect(await unread()).toBe(54);
+      const older=await as(ids.worker).get(route+'?before='+sorted[3]+'&limit=3');
+      expect(older.status).toBe(200);
+      expect(await unread()).toBe(51);
+      const latest=await as(ids.worker).get(route+'?limit=50');
+      expect(latest.status).toBe(200);
+      expect(await unread()).toBe(1);
+      const final=await as(ids.worker).get(route+'?before='+sorted[4]+'&limit=1');
+      expect(final.status).toBe(200);
+      expect(await unread()).toBe(0);
+    }finally{await pool.query('DELETE FROM career_messages WHERE id=ANY($1::bigint[])',[sorted]);}
+  });
+
+  test('career message durable request retries and hidden reads are exact',async()=>{
+    const route=`${E}/applications/${ids.application}/messages`;
+    const client_request_id=crypto.randomUUID(),body='Synthetic revision receipt';
+    const first=await as(ids.manager).post(route,{body,client_request_id});
+    expect(first.status).toBe(201);
+    const retry=await as(ids.manager).post(route,{body,client_request_id});
+    expect(retry.body.message.id).toBe(first.body.message.id);
+    expect((await as(ids.manager).post(route,{body:'Different synthetic revision',client_request_id})).status).toBe(409);
+    const id=first.body.message.id;
+    const stored=async()=> (await pool.query('SELECT recipient_read_at FROM career_messages WHERE id=$1',[id])).rows[0];
+    expect((await stored()).recipient_read_at).toBeNull();
+    const readRoute=`/api/careers/me/applications/${ids.application}/messages`;
+    expect((await as(ids.worker).get(readRoute+'?markRead=false')).status).toBe(200);
+    expect((await stored()).recipient_read_at).toBeNull();
+    expect((await as(ids.worker).get(readRoute)).status).toBe(200);
+    expect((await stored()).recipient_read_at).not.toBeNull();
+    const count=await pool.query('SELECT COUNT(*)::int AS n FROM career_messages WHERE client_request_id=$1',[client_request_id]);
+    expect(count.rows[0].n).toBe(1);
+  });
+
   test('self-scheduling: availability, proposal, booking, confirm, ICS, reschedule, reminders', async () => {
     const av = await as(ids.manager).put(`${E}/availability?business_id=${ids.biz}`, {
       timezone: 'America/New_York',
@@ -870,6 +912,44 @@ ddescribe('careers marketplace (real database)', () => {
           AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL '24 hours'`
     );
     expect(left).toBe(warnableBefore + 205 - run.warned);
+  });
+
+  test('offer sweep skips locked expiry and warning claims, then notifies each exactly once', async()=>{
+    const {sweepOffers}=require('../services/careers/offers');
+    const suffix=crypto.randomUUID();
+    const {rows:apps}=await pool.query(`INSERT INTO career_applications(opening_id,applicant_email,first_name,last_name,stage)
+      SELECT $1,$2||g||'@example.invalid','Lock','Fixture','offer' FROM generate_series(1,4) g RETURNING id`,[ids.opening,suffix]);
+    const {rows:offers}=await pool.query(`INSERT INTO career_offers(application_id,title,status,expires_at)
+      SELECT id,'Lock fixture','pending',CASE WHEN ord<=2 THEN NOW()-interval '100 days' ELSE NOW()+interval '10 hours' END
+      FROM unnest($1::bigint[]) WITH ORDINALITY AS a(id,ord) RETURNING id,application_id`,[apps.map(a=>a.id)]);
+    const [expiredLocked,expiredOpen,warnLocked,warnOpen]=apps.map(a=>String(offers.find(o=>String(o.application_id)===String(a.id)).id));
+    const idsToCheck=[expiredLocked,expiredOpen,warnLocked,warnOpen];
+    const state=async()=>Object.fromEntries((await pool.query('SELECT id,status,expiry_warned_at FROM career_offers WHERE id=ANY($1::bigint[])',[idsToCheck])).rows.map(o=>[String(o.id),o]));
+    const sends=(key)=>emails().filter(([mail])=>mail.idempotencyKey===`careers:${key}`).length;
+    const lock=await pool.connect();
+    try{
+      await lock.query('BEGIN');
+      await lock.query('SELECT id FROM career_offers WHERE id=ANY($1::bigint[]) FOR UPDATE',[[expiredLocked,warnLocked]]);
+      await sweepOffers(pool);
+      const first=await state();
+      expect(first[expiredLocked].status).toBe('pending');
+      expect(first[expiredOpen].status).toBe('expired');
+      expect(first[warnLocked].expiry_warned_at).toBeNull();
+      expect(first[warnOpen].expiry_warned_at).not.toBeNull();
+      expect(sends(`career_offer_expired:${expiredLocked}`)).toBe(0);
+      expect(sends(`career_offer_expiring:${warnLocked}`)).toBe(0);
+      expect(sends(`career_offer_expired:${expiredOpen}`)).toBe(1);
+      expect(sends(`career_offer_expiring:${warnOpen}`)).toBe(1);
+      await lock.query('COMMIT');
+    }finally{
+      await lock.query('ROLLBACK').catch(()=>{});lock.release();
+    }
+    await sweepOffers(pool);
+    await sweepOffers(pool);
+    const last=await state();
+    expect(last[expiredLocked].status).toBe('expired');
+    expect(last[warnLocked].expiry_warned_at).not.toBeNull();
+    for(const key of [`career_offer_expired:${expiredLocked}`,`career_offer_expired:${expiredOpen}`,`career_offer_expiring:${warnLocked}`,`career_offer_expiring:${warnOpen}`])expect(sends(key)).toBe(1);
   });
 
   test('P2: runFacts recomputes the stalest profile first (joined max, not a correlated subquery)', async () => {

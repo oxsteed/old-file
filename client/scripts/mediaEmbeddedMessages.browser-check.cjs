@@ -10,7 +10,7 @@ const { startPwaFixture } = require('./pwa-fixture-server.cjs');
 
 test('embedded Media messaging retains thread and draft controls above navigation', { timeout: 300000 }, async () => {
   const fixture = await startPwaFixture();
-  const artifacts = '/opt/cursor/artifacts';
+  const artifacts = process.env.OXSTEED_TEST_ARTIFACTS_DIR || '/opt/cursor/artifacts';
   fs.mkdirSync(artifacts, { recursive: true });
   const screenshots = fs.mkdtempSync('/tmp/media-embedded-messages-');
   const artifactNames = {
@@ -21,7 +21,7 @@ test('embedded Media messaging retains thread and draft controls above navigatio
   };
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, headless: true } : { channel: 'chrome', headless: true });
     const conversation = '30000000-0000-4000-8000-000000000004';
     const other = '30000000-0000-4000-8000-000000000008';
     fixture.state.readResponses['/api/messages/conversations'] = { conversations: [{
@@ -37,6 +37,8 @@ test('embedded Media messaging retains thread and draft controls above navigatio
       { width: 412, height: 500, dark: false, language: 'en', keyboard: true },
       { width: 412, height: 500, dark: false, language: 'en', nofocus: true },
       { width: 320, height: 800, dark: true, language: 'ar' },
+      { width: 701, height: 520, dark: false, language: 'en', keyboard: true },
+      { width: 1023, height: 520, dark: false, language: 'en', keyboard: true },
       { width: 1320, height: 900, dark: false, language: 'en' },
     ]) {
       fixture.state.user = { ...fixture.state.user, preferred_language: scenario.language };
@@ -132,13 +134,22 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         });
         await page.locator('.media-keyboard-open').waitFor();
         assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'hidden');
-        const aboveNav = await composer.evaluate((el) => {
-          const nav = document.querySelector('.media-bottom-nav');
-          const r = el.getBoundingClientRect();
-          const navTop = nav?.getBoundingClientRect().top ?? innerHeight;
-          return r.bottom <= navTop + 2;
+        // A hidden nav may have a zero bounding rect (or retain its old
+        // layout slot). Do not measure against that nonvisible element:
+        // assert the actual visible keyboard edge and hit-tested controls.
+        const keyboardLayout = await composer.evaluate(el=>{
+          const bar=el.closest('[data-mobile-composer-active]'), box=bar.getBoundingClientRect();
+          const bottom=window.visualViewport.offsetTop+window.visualViewport.height;
+          const button=bar.querySelector('button[type="submit"]'),f=el.getBoundingClientRect(), send=button?.getBoundingClientRect();
+          const hit=(target,r)=>Boolean(r&&target?.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)));
+          return { gap:bottom-box.bottom, fieldBottom:f.bottom, sendBottom:send?.bottom, bottom, active:bar.className, fieldHit:hit(el,f),sendHit:hit(button,send) };
         });
-        assert.equal(aboveNav, true);
+        console.log('keyboard geometry',JSON.stringify({width:scenario.width,height:scenario.height,...keyboardLayout}));
+        assert.ok(Math.abs(keyboardLayout.gap)<=2,JSON.stringify(keyboardLayout));
+        assert.ok(keyboardLayout.fieldBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
+        assert.ok(keyboardLayout.sendBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
+        assert.equal(keyboardLayout.fieldHit,true,JSON.stringify(keyboardLayout));
+        assert.equal(keyboardLayout.sendHit,true,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
         await page.locator('.media-keyboard-open').waitFor({state:'detached'});

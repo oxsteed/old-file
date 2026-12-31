@@ -18,6 +18,8 @@ const {
   hashCaseAccessToken,
 } = require('../services/supportCaseService');
 
+const { hydrateSupportAttachment } = require('../services/supportAttachmentRead');
+
 const TERMINAL_STATUSES = ['resolved', 'closed'];
 
 function isUuid(value) {
@@ -68,13 +70,20 @@ async function loadOwnedCase(caseId, userId, client = db) {
 
 async function loadCaseMessages(caseId) {
   const { rows } = await db.query(
-    `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at
+    `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at, message_type, attachment_url, attachment_name,
+            (redacted_at IS NULL AND expires_at > statement_timestamp()) AS __attachment_retained
        FROM support_conversation_messages
-      WHERE conversation_id = $1 AND message_type = 'text'
+      WHERE conversation_id = $1 AND message_type IN ('text', 'attachment', 'image')
       ORDER BY created_at ASC`,
     [caseId],
   );
-  return rows;
+  // Both signed-in owners and token-authenticated guests reach this only
+  // after successful case ownership validation.
+  await db.query(`UPDATE support_conversation_messages SET read_by_recipient = TRUE,
+       read_at = COALESCE(read_at, NOW()), status = 'read'
+       WHERE conversation_id = $1 AND is_agent IS TRUE
+         AND message_type <> 'internal_note' AND read_by_recipient = FALSE AND id=ANY($2::uuid[])`, [caseId,rows.map(row=>row.id)]);
+  return Promise.all(rows.map(hydrateSupportAttachment));
 }
 
 async function appendCustomerMessage(client, { caseRow, userId, name, email, content, clientMessageId }) {

@@ -66,6 +66,7 @@ describe('conversation:join admission parity', () => {
           const j = jobs[params[0]];
           return { rows: j ? [j] : [] };
         }
+        if(text.includes('FROM msg_conversation_leaves'))return {rows:convs[params[0]]?.left?[{one:1}]:[]};
         if (text.includes('SELECT status FROM conversations WHERE id = $1')) {
           const c = convs[params[0]];
           return { rows: c ? [{ status: c.status }] : [] };
@@ -146,6 +147,11 @@ describe('conversation:join admission parity', () => {
     convs['conv-3'] = { status: 'blocked', admitted: false, job_id: 'job-1' };
     jobs['job-1'] = { id: 'job-1', client_id: 'user-1', assigned_helper_id: 'helper-1' };
     expect(await joinsRoom({ id: 'user-1' }, 'conv-3')).toBe(false);
+  });
+
+  test('departed team member cannot subscribe despite current business eligibility',async()=>{
+    convs['conv-left']={status:'active',admitted:true,left:true};
+    expect(await joinsRoom({id:'user-1'},'conv-left')).toBe(false);
   });
 
   test('stranger joins nothing', async () => {

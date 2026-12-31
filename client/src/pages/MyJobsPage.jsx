@@ -1,4 +1,4 @@
-import { collectPaged } from '../utils/collectPaged.mjs';
+import { collectPaged, newestCreatedFirst } from '../utils/collectPaged.mjs';
 import { useState, useEffect, useCallback } from 'react';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link, useNavigate } from 'react-router-dom';
@@ -129,7 +129,7 @@ export default function MyJobsPage() {
       if (section !== 'jobs') setBookingError(false);
     }
     try {
-      const jobsRead = section === 'bookings' ? null : collectPaged(params => api.get('/jobs/me/list',{params}), r => Array.isArray(r.data) ? r.data : r.data?.jobs);
+      const jobsRead = section === 'bookings' ? null : collectPaged(params => api.get('/jobs/me/list',{params}), r => Array.isArray(r.data) ? r.data : r.data?.jobs,50,{keyset:true,sort:newestCreatedFirst});
       const bookingsRead = section === 'jobs' ? null : api.get('/bookings/').then(r => { if(!Array.isArray(r.data?.data)) throw Error('Invalid bookings'); return r.data.data; });
       await Promise.allSettled([
         jobsRead?.then(jobsData => {
@@ -203,9 +203,9 @@ export default function MyJobsPage() {
     });
   }, [cancelModal, bookingRequests, scheduleUndo, fetchJobs, t, undoLabel]);
 
-  const handleCounterRespond = useCallback(async (bookingId, action) => {
+  const handleCounterRespond = useCallback(async (bookingId, action, revision) => {
     try {
-      await api.post(`/bookings/${bookingId}/counter-propose/respond`, { action });
+      await api.post(`/bookings/${bookingId}/counter-propose/respond`, { action, expected_counter_proposed_at:revision });
       toast.success(
         action === 'accept'
           ? t('myJobs.counterAccepted')
@@ -214,6 +214,7 @@ export default function MyJobsPage() {
       fetchJobs();
     } catch (err) {
       console.error('counter respond failed', err);
+      if(err.response?.data?.code==='proposal_changed')fetchJobs();
       toast.error(
         err.response?.data?.error
           || t('myJobs.errorCounterRespond'),
@@ -696,9 +697,13 @@ export default function MyJobsPage() {
                         ? 'bg-gray-500/15 text-fg-gray-muted'
                         : 'bg-surf-gray-700/15 text-fg-gray-muted';
 
-              const startDate = new Date(booking.start_time || booking.requested_date);
-              const endDate = new Date(booking.end_time || booking.requested_end_time);
-              const createdDate = new Date(booking.created_at);
+              const dateValue=String(booking.requestedDate || booking.requested_date || '').slice(0,10);
+              const bookedDate=/^\d{4}-\d{2}-\d{2}$/.test(dateValue)?new Date(`${dateValue}T12:00:00`):null;
+              const clock=value=>String(value||'').match(/^([01]\d|2[0-3]):[0-5]\d/)?.[0]||null;
+              const startClock=clock(booking.requestedStartTime||booking.requested_start_time);
+              const endClock=clock(booking.requestedEndTime||booking.requested_end_time);
+              const reviewedTime=Boolean(bookedDate && !Number.isNaN(bookedDate.getTime()) && startClock && endClock);
+              const createdDate = new Date(booking.createdAt||booking.created_at);
 
               return (
                 <div
@@ -713,7 +718,7 @@ export default function MyJobsPage() {
                         </span>
                       </div>
                       <h2 className="text-fg-white font-semibold text-base truncate">
-                        {booking.service_name || t('myJobs.serviceRequest')}
+                        {booking.serviceName || booking.service_name || t('myJobs.serviceRequest')}
                       </h2>
                       <p className="text-xs text-fg-gray-muted mt-0.5">
                         {t('myJobs.requestedOn')} {createdDate.toLocaleDateString()}
@@ -722,11 +727,7 @@ export default function MyJobsPage() {
                       {/* Booking Details */}
                       <div className="mt-3 space-y-1.5">
                         <p className="text-xs text-fg-gray-muted">
-                          📅 {startDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
-                          {' '}
-                          {startDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-                          {' – '}
-                          {endDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                          📅 {reviewedTime ? `${bookedDate.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})} ${startClock} – ${endClock}${booking.timezone?' ('+booking.timezone+')':''}` : '—'}
                         </p>
                         {booking.service_location && (
                           <p className="text-xs text-fg-gray-muted">
@@ -765,27 +766,27 @@ export default function MyJobsPage() {
                         >
                           {t('common.view')}
                         </Link>
-                        {(booking.status === 'counter_proposed'
-                          || booking.canCustomerRespond
-                          || booking.can_customer_respond) && (
+                        {(booking.canCustomerRespond || booking.can_customer_respond) && (
                           <>
                             <button
                               type="button"
-                              onClick={() => handleCounterRespond(booking.id, 'accept')}
+                              disabled={!reviewedTime || !booking.counter_proposed_at}
+                              onClick={() => handleCounterRespond(booking.id, 'accept',booking.counter_proposed_at)}
                               className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-fg-emerald-muted transition" data-track="ui.d96328887d.14"
                             >
                               {t('myJobs.acceptCounter')}
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleCounterRespond(booking.id, 'decline')}
+                              disabled={!reviewedTime || !booking.counter_proposed_at}
+                              onClick={() => handleCounterRespond(booking.id, 'decline',booking.counter_proposed_at)}
                               className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted transition" data-track="ui.d96328887d.15"
                             >
                               {t('myJobs.declineCounter')}
                             </button>
                           </>
                         )}
-                        {(booking.status === 'pending' || booking.status === 'accepted') && (
+                        {(['pending','counter_proposed','accepted'].includes(booking.status)) && (
                           <button
                             onClick={() => setCancelModal({ type: 'booking', id: booking.id, isOpen: true })}
                             className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted transition" data-track="ui.d96328887d.16"

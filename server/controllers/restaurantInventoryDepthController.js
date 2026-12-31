@@ -90,6 +90,20 @@ async function assertItemLocation(restaurant, userId, locationId, db) {
   if (locationId != null) return assertLocationAccess(restaurant, userId, locationId, db);
 }
 
+// A session can span stores: every line must be authorized before posting.
+async function assertCountScope(client, restaurant, userId, session) {
+  if(session.location_id) await assertItemLocation(restaurant,userId,session.location_id,client);
+  const {rows:lines}=await client.query('SELECT location_id FROM restaurant_inventory_count_lines WHERE session_id=$1 AND restaurant_id=$2',[session.id,session.restaurant_id]);
+  if(restaurant.locationScope?.mode==='assigned'&&!lines.length) throw new AppError('Count session not found',404,'count_session_not_found');
+  for(const line of lines) await assertItemLocation(restaurant,userId,line.location_id,client);
+}
+async function assertRecallScope(client,restaurant,userId,recallId,restaurantId) {
+  const {rows:lots}=await client.query(`SELECT i.location_id FROM restaurant_inventory_recall_lots rl
+    JOIN restaurant_inventory_items i ON i.id=rl.inventory_item_id AND i.restaurant_id=rl.restaurant_id
+    WHERE rl.recall_id=$1 AND rl.restaurant_id=$2`,[recallId,restaurantId]);
+  if(restaurant.locationScope?.mode==='assigned'&&!lots.length)throw new AppError('Recall not found',404,'recall_not_found');
+  for(const lot of lots)await assertItemLocation(restaurant,userId,lot.location_id,client);
+}
 // ── Count program ───────────────────────────────────────────────────────────
 
 exports.listCountDue = async (req, res, next) => {
@@ -128,8 +142,9 @@ exports.createCountSession = async (req, res, next) => {
     }
     const locationId = parsePositiveInt(req.body.locationId);
     const storageAreaId = parsePositiveInt(req.body.storageAreaId);
+    if(Array.isArray(req.body.itemIds)&&req.body.itemIds.length>500)throw new AppError('Split count into batches of at most 500 items',422,'count_scope_too_large');
     const itemIds = Array.isArray(req.body.itemIds)
-      ? [...new Set(req.body.itemIds.map((v) => parsePositiveInt(v)).filter(Boolean))].slice(0, 500)
+      ? [...new Set(req.body.itemIds.map((v) => parsePositiveInt(v)).filter(Boolean))]
       : null;
     if (itemIds && !itemIds.length) {
       throw new AppError('Validation failed', 400, 'validation_failed', { itemIds: 'At least one item is required' });
@@ -158,6 +173,7 @@ exports.createCountSession = async (req, res, next) => {
           [restaurantId, clientOperationId]
         );
         if (existing) {
+          await assertCountScope(client,restaurant,req.user.id,existing);
           if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Count session retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
@@ -176,9 +192,10 @@ exports.createCountSession = async (req, res, next) => {
       const { rows: items } = await client.query(
         `SELECT i.id, i.name, i.unit, i.location_id, i.quantity
            FROM restaurant_inventory_items i WHERE ${where}
-          ORDER BY i.name ASC LIMIT 500 FOR UPDATE OF i`,
+          ORDER BY i.name ASC,i.id ASC LIMIT 501 FOR UPDATE OF i`,
         params
       );
+      if(items.length>500||itemIds&&items.length!==itemIds.length)throw new AppError('Some selected items are unavailable or exceed the 500 item limit; revise count scope',422,'count_scope_incomplete');
       if (!items.length) {
         throw new AppError('No inventory items match this count scope', 422, 'count_scope_empty');
       }
@@ -276,7 +293,8 @@ exports.getCountSession = async (req, res, next) => {
 exports.countLine = async (req, res, next) => {
   try {
     const { restaurantId, restaurant } = await restaurantFor(req);
-    await requirePerm(req, restaurant, UPDATE);
+    const perms=await requirePerm(req, restaurant, UPDATE);
+    const canManage=hasAny(perms,MANAGE);
     const sessionId = parsePositiveInt(req.params.sessionId);
     const lineId = parsePositiveInt(req.params.lineId);
     const counted = qty(req.body.countedQuantity, 'countedQuantity');
@@ -303,20 +321,25 @@ exports.countLine = async (req, res, next) => {
         if (!line.payload_hash || line.payload_hash !== hash) {
           throw new AppError('Count retry payload does not match the recorded operation', 409, 'idempotency_conflict');
         }
-        return { line, replayed: true };
+        return { line:presentLine(line,session,canManage), replayed: true };
       }
       if (session.status !== 'in_progress') {
         throw new AppError('This count session is no longer open for counting', 409, 'count_session_closed');
       }
+      // Ledger state at physical-count entry, not session creation. Later
+      // movements remain in on-hand when this variance posts.
+      const {rows:[item]}=await client.query('SELECT quantity,location_id FROM restaurant_inventory_items WHERE id=$1 AND restaurant_id=$2 AND is_active=TRUE AND deleted_at IS NULL FOR UPDATE',[line.inventory_item_id,restaurantId]);
+      if(!item)throw new AppError('Counted item no longer active',409,'count_item_inactive');
+      await assertItemLocation(restaurant,req.user.id,item.location_id,client);
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_inventory_count_lines
-            SET counted_quantity = $1, status = 'counted', counted_by = $2,
+            SET expected_quantity = $6, counted_quantity = $1, status = 'counted', counted_by = $2,
                 counted_at = NOW(), client_operation_id = $3, payload_hash = $4,
                 updated_at = NOW()
           WHERE id = $5 RETURNING *`,
-        [counted, req.user.id, clientOperationId, clientOperationId ? hash : null, lineId]
+        [counted, req.user.id, clientOperationId, clientOperationId ? hash : null, lineId,item.quantity]
       );
-      return { line: updated, replayed: false };
+      return { line: presentLine(updated,session,canManage), replayed: false };
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -405,6 +428,10 @@ async function postCountSession(client, { restaurant, restaurantId, session, req
     if (!item || item.deleted_at || item.is_active === false) {
       throw new AppError(`Counted item ${line.item_name} is no longer active`, 409, 'count_item_inactive',
         { inventoryItemId: Number(line.inventory_item_id) });
+    }
+    await assertItemLocation(restaurant,req.user.id,item.location_id,client);
+    if(item.last_counted_at && line.counted_at && new Date(item.last_counted_at)>=new Date(line.counted_at)) {
+      throw new AppError('Another count posted since this line was counted; recount before posting',409,'count_post_conflict');
     }
     const current = Number(item.quantity) || 0;
     const variance = varianceForLine(line.expected_quantity, line.counted_quantity, session.tolerance_pct);
@@ -543,6 +570,7 @@ exports.approveCountSession = async (req, res, next) => {
         [sessionId, restaurantId]
       );
       if (!session) throw new AppError('Count session not found', 404, 'count_session_not_found');
+      await assertCountScope(client,restaurant,req.user.id,session);
       if (session.status === 'posted') return { session, posted: [], replayed: true };
       if (session.status !== 'submitted') {
         throw new AppError('Only a submitted count session can be approved', 409, 'count_session_not_submitted');
@@ -566,7 +594,11 @@ exports.cancelCountSession = async (req, res, next) => {
     const { restaurantId, restaurant } = await restaurantFor(req);
     await requirePerm(req, restaurant, MANAGE);
     const sessionId = parsePositiveInt(req.params.sessionId);
-    const { rows: [session] } = await pool.query(
+    const session=await withTransaction(pool,async client=>{
+      const {rows:[existing]}=await client.query('SELECT * FROM restaurant_inventory_count_sessions WHERE id=$1 AND restaurant_id=$2 FOR UPDATE',[sessionId,restaurantId]);
+      if(!existing)throw new AppError('Open count session not found',404,'count_session_not_found');
+      await assertCountScope(client,restaurant,req.user.id,existing);
+      const { rows: [session] } = await client.query(
       `UPDATE restaurant_inventory_count_sessions
           SET status = 'cancelled', cancelled_by = $1, cancelled_at = NOW(), updated_at = NOW()
         WHERE id = $2 AND restaurant_id = $3 AND status IN ('in_progress', 'submitted')
@@ -574,7 +606,9 @@ exports.cancelCountSession = async (req, res, next) => {
       [req.user.id, sessionId, restaurantId]
     );
     if (!session) throw new AppError('Open count session not found', 404, 'count_session_not_found');
-    await logInventoryAudit(pool, audit(restaurant, 'count_session_cancelled', 'count_session', sessionId, req, {}));
+    await logInventoryAudit(client, audit(restaurant, 'count_session_cancelled', 'count_session', sessionId, req, {}));
+      return session;
+    });
     res.json({ session });
   } catch (err) { next(err); }
 };
@@ -637,9 +671,8 @@ exports.writeOffExpired = async (req, res, next) => {
     const { restaurantId, restaurant } = await restaurantFor(req);
     await requirePerm(req, restaurant, MANAGE);
     const reason = text(req.body.reason, 120) || 'expired';
-    const lotIds = Array.isArray(req.body.lotIds)
-      ? [...new Set(req.body.lotIds.map((v) => parsePositiveInt(v)).filter(Boolean))].slice(0, 200)
-      : null;
+    if(req.body.lotIds!==undefined&&(!Array.isArray(req.body.lotIds)||!req.body.lotIds.length||req.body.lotIds.length>200||req.body.lotIds.some(v=>!parsePositiveInt(v))))throw new AppError('Select 1–200 valid expired lots',400,'validation_failed');
+    const lotIds = Array.isArray(req.body.lotIds) ? [...new Set(req.body.lotIds.map(v=>parsePositiveInt(v)))] : null;
     const result = await withTransaction(pool, async (client) => {
       const params = [restaurantId];
       let where = `l.restaurant_id = $1 AND l.quantity > 0 AND l.status <> 'written_off'
@@ -737,6 +770,7 @@ exports.createRecall = async (req, res, next) => {
           [restaurantId, clientOperationId]
         );
         if (existing) {
+          await assertRecallScope(client,restaurant,req.user.id,existing.id,restaurantId);
           if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Recall retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
@@ -764,18 +798,23 @@ exports.createRecall = async (req, res, next) => {
                    AND i.is_active = TRUE AND i.deleted_at IS NULL`;
       if (lotNumber) { params.push(lotNumber); where += ` AND LOWER(l.lot_number) = LOWER($${params.length})`; }
       if (itemId) { params.push(itemId); where += ` AND l.inventory_item_id = $${params.length}`; }
+      // Use lot receipt provenance, not an item's current supplier setting.
+      if(supplierId){params.push(supplierId);where+=` AND (receipt.supplier_id=$${params.length} OR receipt.supplier_id IS NULL)`;}
       const scope = scopeClause(restaurant.locationScope, 'i', params.length + 1);
       where += scope.sql; params.push(...scope.values);
       const { rows: lots } = await client.query(
-        `SELECT l.*, i.name AS item_name, i.location_id AS item_location_id
+        `SELECT l.*, i.name AS item_name, i.location_id AS item_location_id, receipt.supplier_id AS receipt_supplier_id
            FROM restaurant_inventory_lots l
            JOIN restaurant_inventory_items i
              ON i.id = l.inventory_item_id AND i.restaurant_id = l.restaurant_id
+           LEFT JOIN restaurant_inventory_receipts receipt ON receipt.id=l.receipt_id AND receipt.restaurant_id=l.restaurant_id
           WHERE ${where}
           ORDER BY l.inventory_item_id ASC, l.id ASC
-          LIMIT 500 FOR UPDATE OF l`,
+          LIMIT 501 FOR UPDATE OF l`,
         params
       );
+      if(lots.length>500)throw new AppError('Recall exceeds 500 matching lots; divide scope before declaring containment',422,'recall_scope_too_large');
+      if(supplierId&&lots.some(l=>!l.receipt_supplier_id))throw new AppError('Matching lots have unknown supplier provenance; review scope',409,'recall_supplier_unknown');
       if (!lots.length) {
         // Fail closed: a typo must not create a recall that contains nothing.
         throw new AppError('No lots match this recall scope', 422, 'recall_no_matching_lots');
@@ -836,6 +875,7 @@ exports.listRecalls = async (req, res, next) => {
   try {
     const { restaurantId, restaurant } = await restaurantFor(req);
     await requirePerm(req, restaurant, VIEW);
+    const assigned=restaurant.locationScope?.mode==='assigned';
     const { rows } = await pool.query(
       `SELECT r.*,
               COUNT(rl.id)::int AS lot_count,
@@ -843,9 +883,10 @@ exports.listRecalls = async (req, res, next) => {
               COALESCE(SUM(rl.quantity_at_hold) FILTER (WHERE rl.disposition = 'held'), 0) AS held_quantity
          FROM restaurant_inventory_recalls r
          LEFT JOIN restaurant_inventory_recall_lots rl ON rl.recall_id = r.id
-        WHERE r.restaurant_id = $1
+         LEFT JOIN restaurant_inventory_items i ON i.id=rl.inventory_item_id AND i.restaurant_id=r.restaurant_id
+        WHERE r.restaurant_id = $1 ${assigned?'AND i.location_id=ANY($2::bigint[])':''}
         GROUP BY r.id ORDER BY r.created_at DESC LIMIT 100`,
-      [restaurantId]
+      [restaurantId,...(assigned?[restaurant.locationScope.location_ids]:[])]
     );
     res.json({ recalls: rows });
   } catch (err) { next(err); }
@@ -921,9 +962,6 @@ exports.dispositionRecallLot = async (req, res, next) => {
         [recallId, lotId, restaurantId]
       );
       if (!recallLot) throw new AppError('Recall lot not found', 404, 'recall_lot_not_found');
-      if (recallLot.disposition !== 'held') {
-        return { recallLot, replayed: recallLot.disposition === action };
-      }
       const { rows: [item] } = await client.query(
         `SELECT * FROM restaurant_inventory_items
           WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
@@ -931,6 +969,10 @@ exports.dispositionRecallLot = async (req, res, next) => {
       );
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
       await assertItemLocation(restaurant, req.user.id, item.location_id, client);
+      if(recallLot.disposition!=='held'){
+        if(recallLot.disposition!==action)throw new AppError('Recall lot already had a different disposition',409,'recall_disposition_conflict');
+        return {recallLot,replayed:true};
+      }
       const { rows: [lot] } = await client.query(
         `SELECT * FROM restaurant_inventory_lots WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
         [lotId, restaurantId]
@@ -940,9 +982,11 @@ exports.dispositionRecallLot = async (req, res, next) => {
           throw new AppError('Expired stock cannot be released from a recall hold. Write it off instead.',
             409, 'inventory_lot_expired', { expiresAt: lot.expires_at });
         }
-        // Only a hold this recall placed (or one already quarantined when
-        // the recall landed, which the manager is now clearing) releases.
-        await client.query(
+        // Other live recalls retain quarantine; previously quarantined
+        // stock remains held for the independent disposition.
+        const {rows:[other]}=await client.query(`SELECT 1 FROM restaurant_inventory_recall_lots rl JOIN restaurant_inventory_recalls r ON r.id=rl.recall_id
+          WHERE rl.lot_id=$1 AND rl.recall_id<>$2 AND rl.disposition='held' AND r.status IN ('open','contained') LIMIT 1`,[lotId,recallId]);
+        if(!other&&!recallLot.was_quarantined) await client.query(
           `UPDATE restaurant_inventory_lots
               SET status = 'active', quarantine_reason = NULL, quarantined_at = NULL,
                   quarantined_by = NULL, updated_at = NOW()
@@ -1002,6 +1046,7 @@ exports.closeRecall = async (req, res, next) => {
         [recallId, restaurantId]
       );
       if (!recall) throw new AppError('Recall not found', 404, 'recall_not_found');
+      await assertRecallScope(client,restaurant,req.user.id,recallId,restaurantId);
       if (recall.status === 'closed') return { recall, replayed: true };
       const { rows: [{ held }] } = await client.query(
         `SELECT COUNT(*)::int AS held FROM restaurant_inventory_recall_lots

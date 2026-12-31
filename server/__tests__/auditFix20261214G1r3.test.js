@@ -258,7 +258,7 @@ describe('G1R3-B2 expired planned-need job sweep', () => {
     const result = await sweepExpiredPlannedNeedJobs(db, {
       cancelJob: async (opts) => { cancelled.push(opts); return { type: 'pre_acceptance', job: { id: opts.jobId } }; },
       finalize: async () => {},
-      notifyOwner: async (job) => { notified.push(job.id); },
+      notifyOwner: async (job) => { notified.push(job.id); return {success:true}; },
     });
     expect(result).toMatchObject({ expired: 2, held: 0, failed: 0 });
     expect(cancelled.map((c) => c.jobId)).toEqual(['job-1', 'job-2']);
@@ -374,4 +374,22 @@ describe('G1R3-B2 expired planned-need job sweep', () => {
     });
     expect(plain.postingExpired).toBe(false);
   });
+});
+
+test('OPS028 committed expiry owner notice retries independently of open posting selection', async()=>{
+  const {sweepExpiredPlannedNeedJobs}=require('../jobs/plannedNeedJobExpiryJob');
+  const job={id:'synthetic-posting',title:'Fixture',client_id:'synthetic-user',planned_need_id:'synthetic-need'};
+  let open=true,pending=false,attempts=0;
+  const db={query:async sql=>{
+    if(sql.includes('JOIN planned_needs'))return{rows:open?[job]:[]};
+    if(sql.includes('WHERE planned_expiry_notice_pending'))return{rows:pending?[job]:[]};
+    if(sql.includes('SET planned_expiry_notice_pending=FALSE')){pending=false;return {rows:[],rowCount:1};}
+    throw Error(sql);
+  }};
+  const deps={cancelJob:async()=>{open=false;pending=true;return{};},finalize:async()=>{},notifyOwner:async()=>({success:++attempts>1})};
+  expect(await sweepExpiredPlannedNeedJobs(db,deps)).toMatchObject({expired:1,notificationErrors:1});
+  expect(pending).toBe(true);
+  expect(await sweepExpiredPlannedNeedJobs(db,deps)).toMatchObject({expired:0,notificationErrors:0});
+  expect(pending).toBe(false);
+  expect(attempts).toBe(2);
 });

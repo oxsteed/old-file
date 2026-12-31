@@ -18,7 +18,7 @@ export function matchingHelpersPath(skills) {
 
 export function jobMediaType(url) {
   if (/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(url)) return 'audio';
-  if (/\.(mp4|mov|webm)(\?|$)/i.test(url)) return 'video';
+  if (/\.(mp4|mov|webm|m4v|3gp|3g2)(\?|$)/i.test(url)) return 'video';
   return 'image';
 }
 

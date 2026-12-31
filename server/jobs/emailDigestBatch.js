@@ -5,7 +5,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail, sendEmailBatch } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
-const { purgeStaleDigestQueueRows, purgeUserDigestQueueRows, recordDigestDeliveryAttempt } = require('../services/digestDelivery');
+const { purgeStaleDigestQueueRows, purgeUserDigestQueueRows, recordDigestDeliveryAttempt, SUPPORT_SLA_TYPES, revalidateSupportSlaDigestRows } = require('../services/digestDelivery');
 const { mapBounded } = require('../utils/boundedBatch');
 const crypto = require('crypto');
 const { maskEmail } = require('../utils/directQuote');
@@ -109,7 +109,7 @@ async function processEmailDigest(digestType = 'daily') {
         // digests are counted below, once the batch send succeeds.
         return item;
       });
-      const batch = prepared.filter(item => item && item.message);
+      const batch = await revalidatePreparedDigests(prepared.filter(item => item && item.message));
       if (batch.length) {
         const identity = crypto.createHash('sha256').update(JSON.stringify(batch.map(item=>item.queueIds))).digest('hex');
         const ids = batch.flatMap(item=>item.queueIds);
@@ -195,7 +195,8 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     }
 
     const notifications = [];
-    for (const row of notificationsResult.rows) {
+    const selected = await filterCurrentSlaRows(notificationsResult.rows);
+    for (const row of selected) {
       try {
         notifications.push(notificationEncryption.presentLinkedDigest(digestEncryption.present(row,userId),row,userId));
       } catch {
@@ -207,12 +208,10 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
       }
     }
 
+    if (!notifications.length) return true;
+
     // Build and deliver through the shared Resend path. The key is stable for
     // one user/frequency/window, so a scheduler retry cannot duplicate it.
-    const digestHtml = buildDigestEmailHtml(first_name, notifications, digestType, language);
-    const digestText = notifications.map((notification) =>
-      `${notification.title}\n${notification.body}\n${new Date(notification.created_at).toLocaleString(language)}`
-    ).join('\n\n');
     const frequencyText = digestType === 'daily' ? DIGEST_COPY[language].daily : DIGEST_COPY[language].weekly;
     const subject = interpolate(DIGEST_COPY[language].title, { frequency: frequencyText });
     const window = getDigestWindowKey(new Date(), digestType);
@@ -237,19 +236,20 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     const message = {
       to: email,
       subject,
-      text: digestText,
-      html: digestHtml,
       idempotencyKey: `email-digest:${digestType}:${userId}:${window}`,
       language,
       ...(unsubscribeUrl ? { unsubscribeUrl } : {}),
       ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
     };
+    const prepared = { message, notifications, firstName: first_name, digestType, language };
     if (prepareOnly) {
       const { idempotencyKey, ...batchMessage } = message;
-      return { message: batchMessage, queueIds: notifications.map(n=>n.id) };
+      return renderPreparedDigest({ ...prepared, message: batchMessage });
     }
-    const queueIds = notifications.map(n => n.id);
-    const delivery = await sendEmail(message);
+    const [current] = await revalidatePreparedDigests([renderPreparedDigest(prepared)]);
+    if (!current) return true;
+    const queueIds = current.queueIds;
+    const delivery = await sendEmail(current.message);
     if (!delivery?.success) {
       logger.warn('Email digest delivery failed', { userId, digestType, error: delivery?.error || 'provider unavailable' });
       // Item 28: count the failed attempt toward the dead-letter
@@ -261,7 +261,7 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     logger.info('Email digest compiled and ready to send', {
       userId,
       email: maskEmail(email),
-      notificationCount: notifications.length,
+      notificationCount: queueIds.length,
       digestType,
       language
     });
@@ -280,6 +280,48 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     logger.error('Error processing single user digest', { error, userId });
     return false;
   }
+}
+
+// A failed freshness query never authorizes an SLA email; leave its queue
+// row for retry, but don't suppress unrelated notifications in the digest.
+async function currentSlaIds(rows) {
+  const ids = rows.filter(row => SUPPORT_SLA_TYPES.has(row.type)).map(row => row.id);
+  if (!ids.length) return null;
+  try {
+    return await revalidateSupportSlaDigestRows(pool, ids);
+  } catch {
+    logger.warn('Could not revalidate queued support SLA notices; omitting for retry', { count: ids.length });
+    return new Set();
+  }
+}
+async function filterCurrentSlaRows(rows) {
+  const eligible = await currentSlaIds(rows);
+  return eligible === null ? rows : rows.filter(row => !SUPPORT_SLA_TYPES.has(row.type) || eligible.has(String(row.id)));
+}
+function renderPreparedDigest(prepared) {
+  const { notifications, firstName, digestType, language, message } = prepared;
+  return {
+    ...prepared,
+    queueIds: notifications.map(n => n.id),
+    message: {
+      ...message,
+      html: buildDigestEmailHtml(firstName, notifications, digestType, language),
+      text: notifications.map(n => `${n.title}\n${n.body}\n${new Date(n.created_at).toLocaleString(language)}`).join('\n\n'),
+    },
+  };
+}
+// Recheck after the potentially long per-user preparation / unsubscribe
+// token work, immediately before dispatch. Rebuild only affected digests,
+// retaining both content and sent-at IDs for all unaffected notices.
+async function revalidatePreparedDigests(prepared) {
+  const rows = prepared.flatMap(item => item.notifications);
+  const eligible = await currentSlaIds(rows);
+  if (eligible === null) return prepared;
+  return prepared.flatMap(item => {
+    const notifications = item.notifications.filter(row => !SUPPORT_SLA_TYPES.has(row.type) || eligible.has(String(row.id)));
+    if (!notifications.length) return [];
+    return [notifications.length === item.notifications.length ? item : renderPreparedDigest({ ...item, notifications })];
+  });
 }
 
 function buildDigestEmailHtml(firstName, notifications, digestType, language = FALLBACK_LANGUAGE) {

@@ -74,16 +74,11 @@ function createService({ db = require('../db'), jobs = jobService } = {}) {
     if (!Array.isArray(items) || items.length < 1 || items.length > BULK_MAX_ITEMS) {
       fail('statement_bulk_invalid_items');
     }
-    const bulkId = crypto.randomUUID();
-    const created = [];
-    for (let index = 0; index < items.length; index += 1) {
-      const input = parseBulkItem(items[index], userId);
-      // Derived per-item key keeps each job independently idempotent and
-      // replay-safe: re-POSTing the bulk request replays the same jobs.
-      const job = await jobs.request(userId, input, `${idempotencyKey}:bulk:${index}`);
-      created.push(job);
-    }
-    return { bulkId, jobs: created };
+    const bulkId=crypto.createHash('sha256').update(String(userId)+':'+String(idempotencyKey)).digest('hex');
+    const inputs=items.map((item,index)=>({input:parseBulkItem(item,userId),idempotencyKey:`${idempotencyKey}:bulk:${index}`}));
+    if(inputs.some(x=>x.idempotencyKey.length>128))fail('statement_export_idempotency_required');
+    const created=await jobs.requestBatch(userId,inputs);
+    return {bulkId,jobs:created};
   }
 
   // Streams a ZIP of already-complete jobs. Every job is re-authorized to the
@@ -191,7 +186,7 @@ function createService({ db = require('../db'), jobs = jobService } = {}) {
         && (!/^[1-9]\d*$/.test(scope) || !Number.isSafeInteger(Number(scope)))) {
       fail('statement_invalid_account');
     }
-    await jobService.authorizeScope(db, userId, product, scope, currency);
+    const accountId=await jobService.authorizeScope(db, userId, product, scope, currency);
     let document;
     if (product === 'oxsteed' || product === 'restaurant') {
       document = await creditStatements.getStatement(userId, {
@@ -208,7 +203,7 @@ function createService({ db = require('../db'), jobs = jobService } = {}) {
         currencyCode: currency, from: period.from, to: period.to,
       });
     }
-    return ofx.buildOfx(document, { variant: format });
+    return ofx.buildOfx({...document,accountIdentity:crypto.createHash("sha256").update(JSON.stringify([product,accountId,currency])).digest("hex")}, { variant: format });
   }
 
   return { requestBulk, packageJobs, exportHistory, accountingExport, parseBulkItem };

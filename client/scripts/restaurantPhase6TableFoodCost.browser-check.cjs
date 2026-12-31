@@ -61,7 +61,7 @@ const mockAxios = `export default {
     window.calls.push({ name: 'api:post', args: [url, body] });
     if (String(url).includes('/seating') && body && body.action === 'release' && !body.confirm) {
       const err = new Error('synthetic error');
-      err.response = { status: 409, data: { code: 'table_has_open_tickets', fields: { tableId: 11, openTicketIds: [101, 102], openTicketCount: 2, openTotalCents: 3700, currencyCode: 'USD' } } };
+      err.response = { status: 409, data: { code: 'table_has_open_tickets', fields: { tableId: 11, releaseRevision:'fixture-revision',openTicketIds: [101, 102], openTicketCount: 2, openTotalCents: 3700, currencyCode: 'USD' } } };
       throw err;
     }
     return { data: { seating: null } };
@@ -189,7 +189,7 @@ test('phase 6 hosting: table tab shows open tickets; release guard warns then co
     await page.locator('[data-testid="restaurant-release-warning"]').waitFor({ state: 'detached' });
     calls = await page.evaluate(() => window.calls);
     const confirmed = calls.find((c) => c.name === 'api:post' && c.args[1]?.confirm === true);
-    assert.deepEqual(confirmed.args[1], { action: 'release', confirm: true });
+    assert.deepEqual(confirmed.args[1], { action: 'release', confirm: true,releaseRevision:'fixture-revision' });
     assert.equal(pageErrors.length, 0, `page errors: ${pageErrors.join('; ')}`);
   } finally {
     await browser.close();

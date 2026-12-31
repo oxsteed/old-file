@@ -171,7 +171,7 @@ describe('Phase 6: table detail + seating-release guard', () => {
   test('table detail lists open tickets with covers and totals', async () => {
     mockQuery.mockImplementation(async (sql) => {
       if (sql.startsWith('SELECT * FROM restaurant_tables WHERE restaurant_id=$1 AND id=$2')) return { rows: [tableRow] };
-      if (sql.includes('FROM restaurant_table_seatings')) return { rows: [{ id: 21, table_id: 11, party_size: 3, reservation_guest_name: 'Ada', waitlist_guest_name: null }] };
+      if (sql.includes('FROM restaurant_table_seatings st')&&!sql.includes('FROM food_orders fo')) return { rows: [{ id: 21, table_id: 11, party_size: 3, reservation_guest_name: 'Ada', waitlist_guest_name: null }] };
       if (sql.includes('FROM food_orders fo')) {
         return { rows: [
           { id: 101, queue_number: 5, table_label: 'Table 4', covers: 2, status: 'accepted', pos_ticket_state: 'open', total_cents: 2500, currency_code: 'USD', item_count: 3 },
@@ -197,7 +197,7 @@ describe('Phase 6: table detail + seating-release guard', () => {
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('table_has_open_tickets');
     expect(response.body.fields).toEqual({
-      tableId: 11,
+      tableId: 11,releaseRevision:expect.stringMatching(/^[a-f0-9]{64}$/),
       openTicketIds: [101, 102],
       openTicketCount: 2,
       openTotalCents: 3700,
@@ -211,11 +211,14 @@ describe('Phase 6: table detail + seating-release guard', () => {
     mockSeatingQueries([
       { id: 101, queue_number: 5, total_cents: 2500, currency_code: 'USD' },
     ]);
-    const response = await request(hostingApp()).post('/3/tables/11/seating').send({ action: 'release', confirm: true });
+    const warning=await request(hostingApp()).post('/3/tables/11/seating').send({action:'release'});
+    expect(warning.status).toBe(409);
+    const stale=await request(hostingApp()).post('/3/tables/11/seating').send({action:'release',confirm:true,releaseRevision:'stale'});expect(stale.status).toBe(409);
+    const response = await request(hostingApp()).post('/3/tables/11/seating').send({ action:'release',confirm:true,releaseRevision:warning.body.fields.releaseRevision });
     expect(response.status).toBe(200);
     expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_table_seatings SET closed_at=NOW()'))).toBe(true);
     // Tickets are never touched by a release.
-    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('food_orders') && /UPDATE|DELETE/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /^(UPDATE|DELETE)\s+(FROM\s+)?food_orders/.test(sql.trim()))).toBe(false);
   });
 
   test('release with no open tickets proceeds without confirm', async () => {

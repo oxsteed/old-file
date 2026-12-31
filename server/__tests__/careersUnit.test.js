@@ -240,3 +240,8 @@ describe('job periods', () => {
     expect(previousQuarter(new Date('2026-10-01T04:00:00Z'))).toEqual({ periodStart: '2026-07-01', periodEnd: '2026-10-01' });
   });
 });
+
+test('Jobs for you treats per-shift minimum pay as an eight-hour equivalent',()=>{
+ const result=jobsForYou({compensation_max:25,compensation_period:'hourly'},{min_pay_cents:16000,min_pay_period:'per_shift'});
+ expect(result.parts.pay_fit).toBe(1);expect(result.reasons).toContain('pay_above_minimum');
+});

@@ -69,19 +69,26 @@ describe('learn guides catalog (DB-backed)', () => {
     expect(res.body.guides[0]).toHaveProperty('video_provider', null);
   });
 
-  test('getGuides falls back to the JSON catalog when the table is missing', async () => {
-    mockQuery.mockRejectedValueOnce(new Error('relation "learn_guides" does not exist'));
-    const res = await request(buildApp()).get('/api/learn/guides');
+  test('untranslated published guides retain honest English-only metadata', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [dbGuideRow()] });
+    const res = await request(buildApp()).get('/api/learn/guides?lang=fr');
     expect(res.status).toBe(200);
-    expect(res.body.guides.length).toBeGreaterThan(100);
-    expect(res.body.guides[0]).toHaveProperty('id');
+    expect(res.body.guides[0]).toMatchObject({
+      title: 'Fix a Leaky Faucet', contentLanguage: 'en', translationAvailable: false,
+    });
   });
 
-  test('getGuides falls back to the JSON catalog when the table is empty', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [] });
-    const res = await request(buildApp()).get('/api/learn/guides');
+  test('catalog failure never resurrects bundled guides', async()=>{
+    mockQuery.mockRejectedValueOnce(new Error('relation missing'));
+    const res=await request(buildApp()).get('/api/learn/guides');
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('guide_catalog_unavailable');
+  });
+  test('authoritative empty catalog stays empty',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[]});
+    const res=await request(buildApp()).get('/api/learn/guides');
     expect(res.status).toBe(200);
-    expect(res.body.guides.length).toBeGreaterThan(100);
+    expect(res.body.guides).toEqual([]);
   });
 
   test('admin CRUD round-trip', async () => {

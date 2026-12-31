@@ -119,11 +119,19 @@ exports.unmute = handle(async (req, res) => {
   res.json({ muted: false, business_id: businessId });
 });
 
+exports.pendingOfferCount=handle(async(req,res)=>{
+  const user=requireUser(req);
+  const {rows:[row]}=await pool.query(
+    `SELECT COUNT(*)::int AS count FROM career_offers of JOIN career_applications a ON a.id=of.application_id
+      WHERE a.user_id=$1 AND of.status='pending' AND (of.expires_at IS NULL OR of.expires_at>NOW())`,[user.id]);
+  res.json({count:row.count});
+});
+
 exports.listApplications = handle(async (req, res) => {
   const user = requireUser(req);
   const limit = Math.min(200, Math.max(1, parseInt(req.query.limit,10) || 200));
   const offset = Math.max(0, parseInt(req.query.offset,10) || 0);
-  res.json({ applications: await applications.listMine(pool, user.id,{limit,offset}) });
+  res.json({ applications: await applications.listMine(pool, user.id,{limit,offset,cursor:req.query.cursor}) });
 });
 
 exports.withdraw = handle(async (req, res) => {
@@ -176,6 +184,7 @@ exports.decideOffer = handle(async (req, res) => {
   const raw = String(req.body?.decision || req.body?.status || '');
   const decision = raw === 'accepted' ? 'accept' : raw === 'declined' ? 'decline' : raw;
   const result = await tx((c) => offers.decideOffer(c, { offerId: req.params.id, user, decision, startRun: onboarding.startRun }), 'career_offer_decide');
+  if(result.expired)throw new AppError('This offer has expired',410,'offer_expired');
   // Run the onboarding steps after commit; each step commits on its own
   // and the resume job picks up anything a crash interrupts.
   let run = null;

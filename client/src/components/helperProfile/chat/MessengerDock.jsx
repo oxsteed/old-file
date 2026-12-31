@@ -214,9 +214,9 @@ export default function MessengerDock({
           </div>
         </header>
 
-        <div className="messenger-dock__body" hidden={minimized}>{children}</div>
-
         {footer && !minimized ? <div className="messenger-dock__footer">{footer}</div> : null}
+
+        <div className="messenger-dock__body" hidden={minimized}>{children}</div>
       </section>
     </div>
   );

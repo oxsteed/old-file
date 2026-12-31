@@ -36,13 +36,15 @@ async function getQueueStatus(req, res) {
     const queueStats = await query(
       `SELECT
         COUNT(*) as total_waiting,
-        SUM(CASE WHEN priority = 'urgent' THEN 1 ELSE 0 END) as urgent_count,
-        SUM(CASE WHEN priority = 'high' THEN 1 ELSE 0 END) as high_count,
-        SUM(CASE WHEN priority = 'normal' THEN 1 ELSE 0 END) as normal_count,
-        SUM(CASE WHEN priority = 'low' THEN 1 ELSE 0 END) as low_count,
-        MIN(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - sq.queued_at))/60) as longest_wait_minutes
+        SUM(CASE WHEN sq.priority = 'urgent' THEN 1 ELSE 0 END) as urgent_count,
+        SUM(CASE WHEN sq.priority = 'high' THEN 1 ELSE 0 END) as high_count,
+        SUM(CASE WHEN sq.priority = 'normal' THEN 1 ELSE 0 END) as normal_count,
+        SUM(CASE WHEN sq.priority = 'low' THEN 1 ELSE 0 END) as low_count,
+        MAX(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - sq.queued_at))/60) as longest_wait_minutes
       FROM support_queue sq
-      WHERE sq.business_id = $1 AND sq.status = 'waiting'`,
+      JOIN support_conversations sc ON sc.id = sq.conversation_id AND sc.business_id = sq.business_id
+      WHERE sq.business_id = $1 AND sq.status = 'waiting' AND sc.agent_id IS NULL
+        AND sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')`,
       [businessId]
     );
 
@@ -61,12 +63,13 @@ async function getQueueStatus(req, res) {
     const queueItems = await query(
       `SELECT
         sq.id, sq.conversation_id, sq.priority,
-        sc.subject, sc.customer_id, u.name as customer_name,
+        sc.subject, sc.customer_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS customer_name,
         EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - sq.queued_at))/60 as wait_minutes
       FROM support_queue sq
-      JOIN support_conversations sc ON sq.conversation_id = sc.id
+      JOIN support_conversations sc ON sq.conversation_id = sc.id AND sc.business_id = sq.business_id
       LEFT JOIN users u ON sc.customer_id = u.id
-      WHERE sq.business_id = $1 AND sq.status = 'waiting'
+      WHERE sq.business_id = $1 AND sq.status = 'waiting' AND sc.agent_id IS NULL
+        AND sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')
       ORDER BY
         CASE sq.priority
           WHEN 'urgent' THEN 1
@@ -102,7 +105,7 @@ async function getNextAvailableAgent(req, res) {
 
     const agents = await query(
       `SELECT
-        sa.id, sa.user_id, u.name,
+        sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
         COUNT(ca.id) as active_chats
       FROM support_agents sa
       LEFT JOIN users u ON sa.user_id = u.id
@@ -110,7 +113,7 @@ async function getNextAvailableAgent(req, res) {
       WHERE sa.employer_id = $1
       AND sa.status = 'active'
       AND sa.is_available = true
-      GROUP BY sa.id, sa.user_id, u.name, sa.max_concurrent_chats
+      GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), sa.max_concurrent_chats
       HAVING COUNT(ca.id) < sa.max_concurrent_chats
       ORDER BY COUNT(ca.id) ASC, sa.id ASC
       LIMIT 1`,
@@ -171,7 +174,7 @@ async function routeNextConversation(req, res) {
 
     const agents = await query(
       `SELECT
-        sa.id, sa.user_id, u.name,
+        sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
         COUNT(ca.id) as active_chats
       FROM support_agents sa
       LEFT JOIN users u ON sa.user_id = u.id
@@ -179,7 +182,7 @@ async function routeNextConversation(req, res) {
       WHERE sa.employer_id = $1
       AND sa.status = 'active'
       AND sa.is_available = true
-      GROUP BY sa.id, sa.user_id, u.name, sa.max_concurrent_chats
+      GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), sa.max_concurrent_chats
       HAVING COUNT(ca.id) < sa.max_concurrent_chats
       ORDER BY COUNT(ca.id) ASC, sa.id ASC
       LIMIT 1`,
@@ -212,14 +215,14 @@ async function routeNextConversation(req, res) {
       // transaction; stale and concurrently claimed/resolved rows cannot
       // monopolize routing. The earlier read is only an empty-queue hint.
       const next = await client.query(
-        `SELECT sq.conversation_id FROM support_queue sq
+        `SELECT sq.id AS queue_id, sq.conversation_id FROM support_queue sq
           JOIN support_conversations sc ON sc.id = sq.conversation_id AND sc.business_id = sq.business_id
           WHERE sq.business_id = $1 AND sq.status = 'waiting' AND sc.agent_id IS NULL
             AND sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')
           ORDER BY CASE sq.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 WHEN 'low' THEN 4 END,
-            sq.queued_at, sq.id LIMIT 1 FOR UPDATE OF sc SKIP LOCKED`, [businessId]);
+            sq.queued_at, sq.id LIMIT 1 FOR UPDATE OF sc, sq SKIP LOCKED`, [businessId]);
       if (!next.rows.length) return null;
-      const { conversation_id } = next.rows[0];
+      const { queue_id, conversation_id } = next.rows[0];
       // Assignment, conversation ownership, and queue visibility must move
       // together. Otherwise a failed second write leaves the router and the
       // support UI disagreeing about who owns the conversation.
@@ -248,8 +251,8 @@ async function routeNextConversation(req, res) {
       const queueUpdate = await client.query(
         `UPDATE support_queue
          SET status = 'assigned', routed_to_agent_id = $1, claimed_at = CURRENT_TIMESTAMP
-         WHERE conversation_id = $2 AND business_id = $3`,
-        [agent.id, conversation_id, businessId]
+         WHERE id = $2 AND business_id = $3 AND status = 'waiting'`,
+        [agent.id, queue_id, businessId]
       );
       if (!queueUpdate.rowCount) {
         const error = new Error('QUEUE_ITEM_NOT_FOUND');
@@ -300,7 +303,7 @@ async function removeFromQueue(req, res) {
     const result = await query(
       `UPDATE support_queue
        SET status = 'removed', removed_at = CURRENT_TIMESTAMP, reason_removed = $1
-       WHERE conversation_id = $2 AND business_id = $3
+       WHERE conversation_id = $2 AND business_id = $3 AND status = 'waiting'
        RETURNING *`,
       [reason ? String(reason).trim() : 'unknown', conversationId, businessId]
     );
@@ -333,7 +336,7 @@ async function getQueueAnalytics(req, res) {
       `SELECT
         COUNT(*) as total_conversations_routed,
         AVG(EXTRACT(EPOCH FROM (claimed_at - queued_at))/60) as avg_wait_to_agent_minutes,
-        MIN(EXTRACT(EPOCH FROM (claimed_at - queued_at))/60) as min_wait_minutes,
+        MAX(EXTRACT(EPOCH FROM (claimed_at - queued_at))/60) as min_wait_minutes,
         MAX(EXTRACT(EPOCH FROM (claimed_at - queued_at))/60) as max_wait_minutes,
         SUM(CASE WHEN routing_strategy = 'round_robin' THEN 1 ELSE 0 END) as round_robin_count,
         SUM(CASE WHEN routing_strategy = 'skill_based' THEN 1 ELSE 0 END) as skill_based_count,

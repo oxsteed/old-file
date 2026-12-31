@@ -431,7 +431,7 @@ exports.convertToInvoice = async (req, res, next) => {
     await client.query('BEGIN');
     const currentPolicy=await quotePolicy.lockQuotePolicy(client,businessId);
     const quoteRow = await client.query(
-      'SELECT * FROM business_quotes WHERE id=$1 AND business_id=$2 FOR UPDATE',
+      `SELECT *, (valid_until IS NULL OR valid_until>=CURRENT_DATE) AS not_expired FROM business_quotes WHERE id=$1 AND business_id=$2 FOR UPDATE`,
       [quoteId, businessId]
     );
     if (!quoteRow.rows.length) {
@@ -449,6 +449,10 @@ exports.convertToInvoice = async (req, res, next) => {
     if (!quote.currency_code) {
       await client.query('ROLLBACK');
       return res.status(409).json({error:'Quote currency requires reconciliation',code:'quote_currency_unverified'});
+    }
+    if(quote.status==='sent'&&quote.not_expired===false){
+      await client.query('ROLLBACK');
+      return res.status(409).json({error:'Quote expired; issue a new quote before invoicing',code:'quote_expired'});
     }
     if (quote.status==='sent') await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy:currentPolicy});
     if (!['approved', 'sent'].includes(quote.status)) {

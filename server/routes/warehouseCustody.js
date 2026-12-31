@@ -25,6 +25,8 @@ module.exports = function warehouseCustody(pool, guard) {
   };
   router.get('/',handle(custody.list));
   router.get('/:custodyId',handle(custody.snapshot));
+  // Explicit legacy configuration panels only; initial balances use paged reads.
+  router.get('/:custodyId/configuration',handle(custody.configurationSnapshot));
   // A read-only POST keeps operator-entered search text out of URLs.
   router.post('/:custodyId/balances/search',handle(custody.balancePage));
   router.post('/:custodyId/containers/directory',handle(custody.containerDirectory));

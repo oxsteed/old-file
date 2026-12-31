@@ -99,18 +99,28 @@ function present(m, { viewerSide, employerName }) {
   };
 }
 
-async function listMessages(db, { app, side, before = null, limit = 50 }) {
+async function listMessages(db, { app, side, before = null, limit = 50, markRead = true, ids = null }) {
   const thread = await threadFor(db, app.id);
   if (!thread) return { thread: null, messages: [] };
-  const params = [thread.id, Math.min(Math.max(Number(limit) || 50, 1), 100)];
+  const params = [thread.id, Math.min(Math.max(parseInt(limit,10) || 50, 1), 100)];
   let cursor = '';
-  if (before && /^\d+$/.test(String(before))) { params.push(Number(before)); cursor = `AND id < $${params.length}`; }
+  if(before!=null&&!/^\d{1,19}$/.test(String(before)))throw new AppError('Invalid message cursor',400,'invalid_cursor');
+  if (before && /^\d+$/.test(String(before))) { params.push(String(before)); cursor = `AND id < $${params.length}`; }
+  if(ids!=null){
+    if(before||typeof ids!=='string')throw new AppError('Invalid message IDs',400,'invalid_cursor');
+    const values=ids.split(',');
+    if(values.length>100||values.some(v=>!/^\d{1,19}$/.test(v)))throw new AppError('Invalid message IDs',400,'invalid_cursor');
+    params.push(values);cursor=`AND id=ANY($${params.length}::bigint[])`;markRead=false;
+  }
   const { rows } = await db.query(
     `SELECT * FROM career_messages WHERE thread_id = $1 ${cursor} ORDER BY id DESC LIMIT $2`,
     params
   );
-  const readCol = side === 'candidate' ? 'candidate_last_read_at' : 'team_last_read_at';
-  await db.query(`UPDATE career_message_threads SET ${readCol} = NOW() WHERE id = $1`, [thread.id]);
+  if(markRead&&rows.length) await db.query(
+    `UPDATE career_messages SET recipient_read_at=NOW()
+      WHERE thread_id=$1 AND id=ANY($2::bigint[]) AND sender_side<>$3 AND recipient_read_at IS NULL`,
+    [thread.id,rows.map(m=>m.id),side]
+  );
   return {
     thread: { id: thread.id, application_id: app.id, last_message_at: thread.last_message_at },
     messages: rows.reverse().map((m) => present(m, { viewerSide: side, employerName: app.employer_name })),
@@ -122,9 +132,17 @@ async function listMessages(db, { app, side, before = null, limit = 50 }) {
  * (loadApplicationForEmployer) for both sides; the caller already proved
  * access. Returns the stored message.
  */
-async function sendMessage(db, { app, side, sender, body, templateId = null }) {
+async function sendMessage(db, { app, side, sender, body, templateId = null, requestId = null }) {
   const clean = cleanUserText(body, 4000);
   if (!clean.text) throw new AppError('Validation failed', 400, 'validation_failed', { body: 'Write a message' });
+  if(requestId!=null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))throw new AppError('Invalid request ID',400,'validation_failed');
+  if(requestId){
+    const {rows:[prior]}=await db.query(`SELECT m.* FROM career_messages m JOIN career_message_threads t ON t.id=m.thread_id WHERE t.application_id=$1 AND m.sender_user_id=$2 AND m.client_request_id=$3`,[app.id,sender.id,requestId]);
+    if(prior){
+      if(prior.sender_side!==side||prior.body!==clean.text||String(prior.template_id||'')!==String(templateId||''))throw new AppError('Message request already used',409,'idempotency_conflict');
+      return {message:present(prior,{viewerSide:side,employerName:app.employer_name}),notice:{app,side,senderId:sender.id,msg:prior,threadId:prior.thread_id}};
+    }
+  }
   await assertOpen(db, app, { side, senderId: sender.id });
   await assertSenderRate(db, sender.id);
   const existing = await threadFor(db, app.id);
@@ -139,27 +157,57 @@ async function sendMessage(db, { app, side, sender, body, templateId = null }) {
   }
   const thread = existing || await threadFor(db, app.id, { create: true });
   const { rows: [msg] } = await db.query(
-    `INSERT INTO career_messages (thread_id, sender_user_id, sender_side, body, contact_flags, template_id)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-    [thread.id, sender.id, side, clean.text, JSON.stringify(clean.flags), templateId]
+    `INSERT INTO career_messages (thread_id, sender_user_id, sender_side, body, contact_flags, template_id,client_request_id,notice_pending)
+     VALUES ($1, $2, $3, $4, $5, $6,$7,true) RETURNING *`,
+    [thread.id, sender.id, side, clean.text, JSON.stringify(clean.flags), templateId,requestId]
   );
-  const readCol = side === 'candidate' ? 'candidate_last_read_at' : 'team_last_read_at';
-  await db.query(`UPDATE career_message_threads SET last_message_at = NOW(), ${readCol} = NOW() WHERE id = $1`, [thread.id]);
+  await db.query('UPDATE career_message_threads SET last_message_at=NOW() WHERE id=$1',[thread.id]);
 
+  return {message:present(msg,{viewerSide:side,employerName:app.employer_name}),notice:{app,side,senderId:sender.id,msg,threadId:thread.id}};
+}
+
+// Called only after the enclosing message/audit transaction commits.
+async function currentHiringRecipients(db,app){
+  const recipients=await hiringTeamRecipients(db,{employer_type:app.employer_type,business_id:app.business_id,created_by:app.opening_created_by,location_ids:app.opening_location_ids});
+    const {assertCanManageOpening}=require('../access');
+    const {applicationInScope,openingView}=require('../applications');
+    const {rows:users}=await db.query('SELECT id,role FROM users WHERE id=ANY($1::uuid[]) AND is_active=TRUE AND deleted_at IS NULL',[recipients]);
+    const allowed=[];
+    for(const user of users){
+      try{
+        const access=await assertCanManageOpening(user,openingView(app),{db,write:false});
+        if(!applicationInScope(access,app))continue;
+        if(app.employer_type!=='platform'){
+          const businessId=access.agencyBusinessId||app.business_id;
+          // Recheck both expiry clocks and permission overrides without a
+          // process-local cache: notification fanout is a privacy boundary.
+          const {rows:[member]}=await db.query(`SELECT 'owner' AS role,NULL::bigint AS membership_id FROM businesses WHERE id=$1 AND user_id=$2 AND is_active AND deleted_at IS NULL
+            UNION ALL SELECT role,id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+            AND (access_valid_until IS NULL OR access_valid_until>NOW()) AND (expires_at IS NULL OR expires_at>NOW()) LIMIT 1`,[businessId,user.id]);
+          if(!member)continue;
+          if(member.role!=='owner'){
+            const {permissions}=await require('../../permissionsService').getEffectivePermissions({businessId,userId:user.id,role:member.role,membershipId:member.membership_id},{client:db,fresh:true});
+            if(!permissions.has('careers.manage_hiring'))continue;
+          }
+        }
+        allowed.push(user.id);
+      }catch{/* no current read admission */}
+    }
+    return allowed;
+}
+
+async function deliverMessageNotice(db,{app,side,senderId,msg,threadId}) {
   // Notify the other side; email only for the first unread message so a
   // burst of chat does not flood inboxes.
-  const otherReadCol = side === 'candidate' ? 'team_last_read_at' : 'candidate_last_read_at';
   const { rows: [{ unread }] } = await db.query(
     `SELECT COUNT(*)::int AS unread FROM career_messages m JOIN career_message_threads t ON t.id = m.thread_id
-      WHERE t.id = $1 AND m.sender_side = $2 AND m.created_at > COALESCE(t.${otherReadCol}, 'epoch'::timestamptz)`,
-    [thread.id, side]
+      WHERE t.id = $1 AND m.sender_side = $2 AND m.recipient_read_at IS NULL AND m.hidden_at IS NULL`,
+    [threadId, side]
   );
   const channels = unread <= 1 ? ['in_app', 'email', 'push'] : ['in_app', 'push'];
-  const recipients = side === 'candidate'
-    ? await hiringTeamRecipients(db, { employer_type: app.employer_type, business_id: app.business_id, created_by: app.opening_created_by, location_ids: app.opening_location_ids })
-    : [app.user_id];
+  const recipients=side==='candidate'?await currentHiringRecipients(db,app):[app.user_id];
   const label = `#${app.applicant_number || app.id}`;
-  for (const userId of recipients.filter((id) => id && id !== sender.id)) {
+  for (const userId of recipients.filter((id) => id && id !== senderId)) {
     await deliver(db, {
       userId,
       type: side === 'candidate' ? 'career_message_from_candidate' : 'career_message_from_employer',
@@ -171,8 +219,33 @@ async function sendMessage(db, { app, side, sender, body, templateId = null }) {
       channels,
     });
   }
-  broadcast(recipients.filter((id) => id && id !== sender.id), { threadId: thread.id, applicationId: app.id, messageId: msg.id });
-  return present(msg, { viewerSide: side, employerName: app.employer_name });
+  broadcast(recipients.filter((id) => id && id !== senderId), { threadId, applicationId: app.id, messageId: msg.id });
+
+}
+
+// Durable post-commit notice pending bit survives a crash between message
+// commit and delivery. A lease fences simultaneous inline/worker attempts;
+// existing notification delivery keys deduplicate provider/in-app effects.
+async function drainMessageNotices(db,{messageId=null,limit=50}={}){
+  const {rows}=await db.query(`UPDATE career_messages m
+    SET notice_claimed_at=date_trunc('milliseconds',NOW())
+    WHERE m.id IN (SELECT id FROM career_messages WHERE notice_pending
+      AND (notice_claimed_at IS NULL OR notice_claimed_at<NOW()-INTERVAL '5 minutes')
+      AND ($1::bigint IS NULL OR id=$1) ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)
+    RETURNING m.*`,[messageId,limit]);
+  for(const msg of rows){
+    try{
+      if(!msg.hidden_at&&msg.sender_user_id){
+        const {rows:[thread]}=await db.query('SELECT application_id FROM career_message_threads WHERE id=$1',[msg.thread_id]);
+        if(thread){
+          const app=await require('../applications').loadApplicationForEmployer(db,thread.application_id);
+          if(app)await deliverMessageNotice(db,{app,side:msg.sender_side,senderId:msg.sender_user_id,msg,threadId:msg.thread_id});
+        }
+      }
+      await db.query('UPDATE career_messages SET notice_pending=FALSE,notice_claimed_at=NULL WHERE id=$1 AND notice_claimed_at=$2',[msg.id,msg.notice_claimed_at]);
+    }catch(err){require('../../../utils/logger').warn('Career message notice retry pending',{messageId:msg.id,error:err.message});}
+  }
+  return rows.length;
 }
 
 async function reportMessage(db, { app, side, reporterId, messageId, reason }) {
@@ -199,7 +272,7 @@ async function candidateInbox(db, userId) {
             CASE WHEN o.employer_type = 'platform' THEN 'OxSteed' ELSE b.business_name END AS employer_name,
             t.last_message_at,
             (SELECT COUNT(*)::int FROM career_messages m WHERE m.thread_id = t.id AND m.sender_side = 'employer'
-               AND m.hidden_at IS NULL AND m.created_at > COALESCE(t.candidate_last_read_at, 'epoch'::timestamptz)) AS unread
+               AND m.hidden_at IS NULL AND m.recipient_read_at IS NULL) AS unread
        FROM career_message_threads t
        JOIN career_applications a ON a.id = t.application_id AND a.user_id = $1
        JOIN career_openings o ON o.id = a.opening_id
@@ -230,7 +303,7 @@ async function teamInbox(db, { access, businessId }) {
     `SELECT t.id AS thread_id, a.id AS application_id, a.applicant_number, o.id AS opening_id, o.title AS opening_title,
             t.last_message_at,
             (SELECT COUNT(*)::int FROM career_messages m WHERE m.thread_id = t.id AND m.sender_side = 'candidate'
-               AND m.created_at > COALESCE(t.team_last_read_at, 'epoch'::timestamptz)) AS unread
+               AND m.recipient_read_at IS NULL AND m.hidden_at IS NULL) AS unread
        FROM career_message_threads t
        JOIN career_applications a ON a.id = t.application_id
        JOIN career_openings o ON o.id = a.opening_id
@@ -312,6 +385,14 @@ async function listMessageReports(db) {
   return rows;
 }
 
+async function publishHiddenMessage(db,messageId){
+  const {rows:[row]}=await db.query('SELECT t.application_id,t.id AS thread_id FROM career_messages m JOIN career_message_threads t ON t.id=m.thread_id WHERE m.id=$1 AND m.hidden_at IS NOT NULL',[messageId]);
+  if(!row)return;
+  const app=await require('../applications').loadApplicationForEmployer(db,row.application_id);
+  const recipients=await currentHiringRecipients(db,app);
+  broadcast([...new Set([app.user_id,...recipients])],{threadId:row.thread_id,applicationId:row.application_id,messageId,hidden:true});
+}
+
 async function resolveMessageReport(db, { messageId, admin, outcome, reason }) {
   const id = requireId(messageId, 'Message not found');
   if (!['dismiss', 'hide'].includes(outcome)) throw new AppError('Validation failed', 400, 'validation_failed', { outcome: 'Choose dismiss or hide' });
@@ -333,6 +414,8 @@ module.exports = {
   SENDER_CAP_PER_10_MIN,
   listMessages,
   sendMessage,
+  deliverMessageNotice,
+  drainMessageNotices,
   reportMessage,
   candidateInbox,
   teamInbox,
@@ -342,4 +425,5 @@ module.exports = {
   fillTemplate,
   listMessageReports,
   resolveMessageReport,
+  publishHiddenMessage,
 };

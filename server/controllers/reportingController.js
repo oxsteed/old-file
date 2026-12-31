@@ -7,6 +7,7 @@ const pool = require('../db');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { sendValidationError, sendError } = require('../utils/apiError');
+const { withTransaction } = require('../utils/transaction');
 const { getClientRequestId } = require('../utils/idempotency');
 
 // ADM-004: evidence URLs are rendered as <a href> in the admin report detail
@@ -392,8 +393,9 @@ async function updateReportStatus(req, res) {
       return sendValidationError(res, { status: 'Invalid status' });
     }
 
+    await withTransaction(pool, async client => {
     // Get report first
-    const reportResult = await pool.query('SELECT reported_user_id FROM job_user_reports WHERE id = $1', [reportId]);
+    const reportResult = await client.query('SELECT reported_user_id FROM job_user_reports WHERE id = $1 FOR UPDATE', [reportId]);
     if (!reportResult.rows.length) {
       throw new AppError('Report not found', 404, 'REPORT_NOT_FOUND');
     }
@@ -401,20 +403,22 @@ async function updateReportStatus(req, res) {
     const reportedUserId = reportResult.rows[0].reported_user_id;
 
     // Update report
-    await pool.query(
+    await client.query(
       `UPDATE job_user_reports
-      SET status = $1, admin_notes = $2, reviewed_by = $3, updated_at = CURRENT_TIMESTAMP,
-          resolved_at = CASE WHEN $1 IN ('resolved', 'dismissed') THEN CURRENT_TIMESTAMP ELSE resolved_at END
+      SET status = $1::varchar, admin_notes = $2, reviewed_by = $3, updated_at = CURRENT_TIMESTAMP,
+          resolved_at = CASE WHEN $1::varchar IN ('resolved', 'dismissed') THEN CURRENT_TIMESTAMP ELSE resolved_at END
       WHERE id = $4`,
       [status, adminNotes || null, adminId, reportId]
     );
 
     // Log admin action
-    await pool.query(
+    await client.query(
       `INSERT INTO enforcement_audit_log (admin_id, action, target_user_id, report_id, reason_for_action, created_at)
       VALUES ($1, 'reviewed_report', $2, $3, $4, CURRENT_TIMESTAMP)`,
       [adminId, reportedUserId, reportId, adminNotes || null]
     );
+
+    });
 
     logger.info('Report status updated', {
       reportId,

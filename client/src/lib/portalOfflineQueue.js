@@ -39,10 +39,10 @@ export async function queuePunchEvent(state, { businessId, action, payload }) {
 // Local projection of queued punches so the employee can keep moving
 // clock-in -> break -> clock-out through a dead zone. Server state
 // stays labeled separately; this only decides which action to offer.
-export function pendingPunchProjection(state) {
-  let clockedIn = false;
-  let onBreak = false;
-  let since = null;
+export function pendingPunchProjection(state, confirmedOpen = null) {
+  let clockedIn = Boolean(confirmedOpen);
+  let onBreak = Boolean(confirmedOpen?.breaks?.some(b => b && !b.ended_at));
+  let since = confirmedOpen?.clock_in_at || null;
   for (const event of state?.pending || []) {
     if (event.action === 'clock_in') { clockedIn = true; onBreak = false; since = event.client_ts; }
     else if (event.action === 'clock_out') { clockedIn = false; onBreak = false; since = null; }

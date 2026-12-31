@@ -326,7 +326,7 @@ ddescribe('Group 9 Slice C: driver plan stops (461-465)', () => {
     const customerId = await makeUser('customer');
     const job = await makeJob(customerId, { driverId, pickupEndMinutes: 30, deliveryEndMinutes: 240 });
     const sent = [];
-    const send = jest.fn(async (notification) => { sent.push(notification); });
+    const send = jest.fn(async (notification) => { sent.push(notification); return {success:true}; });
     // The sweep scans every active assigned job, so earlier tests' jobs
     // may warn too: assert on this job's notifications only.
     const forJob = () => sent.filter((notification) => notification.data.deliveryJobId === job.id);
@@ -363,13 +363,29 @@ ddescribe('Group 9 Slice C: driver plan stops (461-465)', () => {
     expect(after.rows[0].status).toBe('assigned');
   });
 
+  test('OPS013/015 failed warning remains pending and reassignment warns only current driver without address', async()=>{
+    const driverId=await makeUser('helper',{defaultMode:'helper'});
+    const replacementId=await makeUser('helper',{defaultMode:'helper'});
+    const customerId=await makeUser('customer');
+    const job=await makeJob(customerId,{driverId,pickupEndMinutes:30,deliveryEndMinutes:240});
+    await sweepDeliveryWindowWarnings(pool,{send:async n=>({success:n.data.deliveryJobId!==job.id})});
+    const {rows:[pending]}=await pool.query("SELECT window_closing_notice_sent_at FROM delivery_job_stops WHERE delivery_job_id=$1 AND stop_type='pickup'",[job.id]);
+    expect(pending.window_closing_notice_sent_at).toBeNull();
+    const notices=[];
+    await sweepDeliveryWindowWarnings(pool,{send:async n=>{notices.push(n);return {success:true};}});
+    expect(notices.filter(n=>n.data.deliveryJobId===job.id).map(n=>n.userId)).toEqual([driverId]);
+    await pool.query('UPDATE delivery_jobs SET helper_user_id=$2 WHERE id=$1',[job.id,replacementId]);
+    const reassigned=[];
+    await sweepDeliveryWindowWarnings(pool,{send:async n=>{reassigned.push(n);return {success:true};}});
+    expect(reassigned.filter(n=>n.data.deliveryJobId===job.id).map(n=>n.userId)).toEqual([replacementId]);
+  });
   test('463: delivered jobs and unassigned jobs get no warning; the detail read surfaces warnings', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const customerId = await makeUser('customer');
     const delivered = await makeJob(customerId, { driverId, status: 'delivered', pickupEndMinutes: 10 });
     const unassigned = await makeJob(customerId, { driverId: null, pickupEndMinutes: 10 });
     const sent = [];
-    const send = jest.fn(async (notification) => { sent.push(notification); });
+    const send = jest.fn(async (notification) => { sent.push(notification); return {success:true}; });
     const result = await sweepDeliveryWindowWarnings(pool, { send });
     const warnedIds = sent.map((notification) => notification.data.deliveryJobId);
     expect(warnedIds).not.toContain(delivered.id);

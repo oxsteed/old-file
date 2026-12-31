@@ -526,9 +526,9 @@ describeDatabase('clinic service (real DB)', () => {
     expect(apptReminder.status).toBe('done');
 
     // A cancelled appointment takes its reminder down with it.
-    const appt2 = await svc.bookAppointment(clinic.id, users.receptionist.id, {
-      patientId: patient.id, date: daysFromNow(2), time: '10:00',
-    });
+    const appointmentInput={operationId:randomUUID(),patientId:patient.id,date:daysFromNow(2),time:'10:00'};
+    const appt2 = await svc.bookAppointment(clinic.id, users.receptionist.id, appointmentInput);
+    expect(await svc.bookAppointment(clinic.id,users.receptionist.id,appointmentInput)).toMatchObject({id:appt2.id,replayed:true});
     await svc.setAppointmentStatus(clinic.id, users.receptionist.id, appt2.id, 'cancelled');
     mine = await reminders.listPatientReminders(clinic.id, users.receptionist.id, patient.id);
     expect(mine.find((r) => r.appointmentId === appt2.id).status).toBe('cancelled');
@@ -539,6 +539,8 @@ describeDatabase('clinic service (real DB)', () => {
     const appt3 = await svc.bookAppointment(clinic.id, users.receptionist.id, {
       patientId: patient.id, date: daysFromNow(3), time: '11:00',
     });
+    await expect(svc.setAppointmentStatus(clinic.id, users.receptionist.id, appt3.id, 'no_show')).rejects.toMatchObject({status:409});
+    await pool.query('UPDATE clinic_appointments SET appointment_date=$2 WHERE id=$1',[appt3.id,daysFromNow(-1)]);
     await svc.setAppointmentStatus(clinic.id, users.receptionist.id, appt3.id, 'no_show');
     mine = await reminders.listPatientReminders(clinic.id, users.receptionist.id, patient.id);
     expect(mine.find((r) => r.appointmentId === appt3.id).status).toBe('cancelled');
@@ -596,9 +598,12 @@ describeDatabase('clinic service (real DB)', () => {
       quantity: 5,
     })).rejects.toMatchObject({ status: 403 });
 
-    const lotSoon = await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, {
-      quantity: 50, batchNumber: 'B-SOON', expiresOn: daysFromNow(10),
-    });
+    const receiptInput={operationId:randomUUID(),quantity:50,batchNumber:'B-SOON',expiresOn:daysFromNow(10)};
+    const lotSoon = await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, receiptInput);
+    expect(await pharmacy.receiveStock(clinic.id,users.pharmacist.id,med.id,receiptInput)).toMatchObject({id:lotSoon.id,replayed:true});
+    expect(await svc.lookupMutationReceipt(clinic.id,users.pharmacist.id,{kind:'receive',operationId:receiptInput.operationId})).toEqual({recorded:true,kind:'receive',operationId:receiptInput.operationId,status:'completed'});
+    expect(await svc.lookupMutationReceipt(clinic.id,users.owner.id,{kind:'receive',operationId:receiptInput.operationId})).toEqual({recorded:false});
+    await expect(pharmacy.receiveStock(clinic.id,users.pharmacist.id,med.id,{...receiptInput,quantity:51})).rejects.toMatchObject({status:409});
     const lotLater = await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, {
       quantity: 100, batchNumber: 'B-LATER', expiresOn: daysFromNow(200),
     });
@@ -617,9 +622,9 @@ describeDatabase('clinic service (real DB)', () => {
       patientId: patient.id, chiefComplaint: 'Pain',
     });
     await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
-    const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
-      medicationId: med.id, quantity: 60, dosage: '1 tablet', frequency: '3x daily',
-    });
+    const rxInput={operationId:randomUUID(), medicationId:med.id, quantity:60,dosage:'1 tablet',frequency:'3x daily'};
+    const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, rxInput);
+    expect(await pharmacy.prescribe(clinic.id,users.clinician.id,visit.id,rxInput)).toMatchObject({id:rx.id,replayed:true});
     expect(rx.status).toBe('pending');
     expect(rx.instructions.dosage).toBe('1 tablet');
 

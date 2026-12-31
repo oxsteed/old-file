@@ -28,7 +28,8 @@ const { getLaunchVisibility } = require('../middleware/launchGate');
 const supportChatThreads = require('../services/supportChatThreads');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
-const { sendNotification } = require('../services/notificationService');
+const { deliverGuestInquiry } = require('../services/guestInquiryDelivery');
+const { getGuestViewerPrefs, notificationAllowed } = require('../services/guestInquiryPrefs');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { prepareConversationSend } = require('../services/conversationSendPolicy');
 const { messageRecipientsSql } = require('../services/businessMemberScope');
@@ -1150,29 +1151,30 @@ exports.profileChatMessage = async (req, res, next) => {
     }
 
     // ── Live mode (verified guest): persist on guest_profile_chat_* + notify provider ──
-    if (mayEnterLive && verifiedGuestSession) {
+    if (verifiedGuestSession && (mayEnterLive || (!providerOnline && allowLiveChat && ['helper','business'].includes(destination)))) {
       const lastMsg = msgHistory[msgHistory.length - 1];
       const content = String(lastMsg.content || '').trim().slice(0, 2000);
       if (!content) throw new AppError('Empty message', 400, 'validation_failed', { content: 'Message cannot be empty' });
 
-      const insertedGuestMessage = await guestMessageEncryption.insertGuestMessage(pool, 'guestKeyed', [verifiedGuestSession.id, verifiedGuestSession.guest_name, content, clientMessageId]);
-      let guestMessageId = insertedGuestMessage.rows[0]?.id || null;
-      const replayed = !guestMessageId && Boolean(clientMessageId);
-      if (replayed) {
-        const existingGuestMessage = await pool.query(
-          `SELECT id FROM guest_profile_chat_messages
-           WHERE session_id = $1 AND client_message_id = $2
-           LIMIT 1`,
-          [verifiedGuestSession.id, clientMessageId]
-        );
-        guestMessageId = existingGuestMessage.rows[0]?.id || null;
-        if (!guestMessageId) {
-          throw new AppError('Guest message retry could not be resolved', 409, 'idempotency_conflict');
+      const result=await withTransaction(pool,async client=>{
+        const {token,sessionId}=guestProfileVerify.extractGuestAuth(req);
+        const current=await guestProfileVerify.loadVerifiedGuestSession(token,sessionId,{client,lock:true});
+        if(!current||String(current.id)!==String(verifiedGuestSession.id))throw new AppError('Guest session expired',403,'guest_session_expired');
+        const {rows:[session]}=await client.query('SELECT id,claimed_user_id,session_status,guest_token_expires_at FROM guest_profile_chat_inbound WHERE id=$1 FOR UPDATE',[verifiedGuestSession.id]);
+        if (!session || session.claimed_user_id || new Date(session.guest_token_expires_at)<=new Date()) throw new AppError('Guest session expired',403,'guest_session_expired');
+        const {rows}=clientMessageId?await client.query(`SELECT ${guestMessageEncryption.projection(['id','sender_type','message'],guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)} FROM guest_profile_chat_messages WHERE session_id=$1 AND client_message_id=$2`,[session.id,clientMessageId]):{rows:[]};
+        const previous=guestMessageEncryption.presentRows(rows,['id','sender_type','message'],session.id,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
+        if(previous) {
+          if(previous.sender_type!=='guest'||previous.message!==content)throw new AppError('Message request already used',409,'idempotency_conflict');
+          return {id:rows[0].id||previous.id,replayed:true};
         }
-      }
-      if (!replayed) {
-        await inboundEncryption.seedFirstBody(pool,verifiedGuestSession.id,content);
-      }
+        if(['resolved','abandoned'].includes(session.session_status))throw new AppError('Inquiry closed',409,'conversation_closed');
+        const inserted=await guestMessageEncryption.insertGuestMessage(client,'guestKeyed',[session.id,verifiedGuestSession.guest_name,content,clientMessageId],{transactional:true});
+        if(!inserted.rows[0])throw new AppError('Message conflict',409,'idempotency_conflict');
+        await inboundEncryption.seedFirstBody(client,session.id,content,{transaction:(_db,operation)=>operation(client)});
+        return {id:inserted.rows[0].id,replayed:false};
+      },'profile_guest_send');
+      const guestMessageId=result.id,replayed=result.replayed;
 
       const socketPayload = {
         conversationId: null,
@@ -1192,23 +1194,25 @@ exports.profileChatMessage = async (req, res, next) => {
       const providerTargets = new Set([resolvedHelperId, ...activeRepIds]);
       const socketTargets = new Set([resolvedHelperId, ...onlineRepIds]);
       if (!replayed) {
-        socketTargets.forEach((targetId) => {
-          socketService.broadcastToUser(targetId, 'profile_chat:new_message', socketPayload);
-        });
-        await Promise.allSettled([...providerTargets].map((targetId) => sendNotification({
-          userId: targetId,
-          type: 'new_message',
-          title: `New message from ${verifiedGuestSession.guest_name || 'a guest'}`,
-          body: content,
-          data: {
-            guestSessionId: String(verifiedGuestSession.id),
-            guestMessageId: String(guestMessageId),
-            businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+        await Promise.allSettled([...providerTargets].map((targetId) => deliverGuestInquiry({
+          sessionId: verifiedGuestSession.id, messageId: guestMessageId, body: content,
+          emit: socketTargets.has(targetId) ? notificationAllowed => socketService.broadcastToUser(
+            targetId, 'profile_chat:new_message', { ...socketPayload, notificationAllowed }) : null,
+          notification: {
+            userId: targetId,
+            type: 'new_message',
+            title: `New message from ${verifiedGuestSession.guest_name || 'a guest'}`,
+            body: content,
+            data: {
+              guestSessionId: String(verifiedGuestSession.id),
+              guestMessageId: String(guestMessageId),
+              businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+            },
+            action_url: resolvedBusinessId
+              ? `/business/${resolvedBusinessId}/workspace/messages`
+              : '/helper/messages',
+            idempotencyKey: `guest-profile-message:${verifiedGuestSession.id}:${guestMessageId}:${targetId}`,
           },
-          action_url: resolvedBusinessId
-            ? `/business/${resolvedBusinessId}/workspace/messages`
-            : '/helper/messages',
-          idempotencyKey: `guest-profile-message:${verifiedGuestSession.id}:${guestMessageId}:${targetId}`,
         })));
       }
       // Also emit into guest_session_* so multi-tab guests / parity listeners update.
@@ -1229,8 +1233,8 @@ exports.profileChatMessage = async (req, res, next) => {
       return res.json({
         type: 'live',
         guestSessionId: verifiedGuestSession.id,
-        helperOnline: true,
-        providerOnline: true,
+        helperOnline,
+        providerOnline,
         aiFailed: false,
         suggestedAction: null,
         mode: 'guest_live',
@@ -1289,9 +1293,7 @@ exports.profileChatMessage = async (req, res, next) => {
       const content = String(last?.content || '').trim().slice(0, 1500);
       if (!content) return null;
       // When history came from Redis it already contains previous turns but not the latest message
-      const alreadyPresent = storedHistory.length > 0 &&
-        storedHistory[storedHistory.length - 1].role === 'user' &&
-        storedHistory[storedHistory.length - 1].content === content;
+      const alreadyPresent = !storedHistory.length && history.at(-1)?.role==='user' && history.at(-1)?.content===content;
       return alreadyPresent ? null : { role: 'user', content };
     })();
 
@@ -1351,6 +1353,7 @@ exports.profileChatMessage = async (req, res, next) => {
     // Persist the new exchange to thread memory (user message + AI reply)
     const messagesToStore = [];
     if (newUserMsg) messagesToStore.push(newUserMsg);
+    else if(!storedHistory.length && history.at(-1)?.role==='user')messagesToStore.push(history.at(-1));
     messagesToStore.push({ role: 'assistant', content: replyUserFacing });
     await threadMemory.appendToThread(threadId, messagesToStore);
 
@@ -1510,69 +1513,27 @@ exports.guestProfileChatSession = async (req, res, next) => {
         logger.warn('[GuestProfileChat] rep notify list failed', { error: e.message });
       }
     }
-    notifyTargets.forEach((uid) => {
-      socketService.broadcastToUser(uid, 'profile_chat:new_message', guestPayload);
-    });
-    await Promise.allSettled([...notifyTargets].map((uid) => sendNotification({
-      userId: uid,
-      type: 'new_message',
-      title: `New guest message from ${guestName}`,
-      body: message,
-      data: {
-        guestInquiryId: String(row.id),
-        businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+    await Promise.allSettled([...notifyTargets].map((uid) => deliverGuestInquiry({
+      sessionId: row.id, body: message,
+      emit: notificationAllowed => socketService.broadcastToUser(uid, 'profile_chat:new_message',
+        { ...guestPayload, notificationAllowed }),
+      notification: {
+        userId: uid,
+        type: 'new_message',
+        title: `New guest message from ${guestName}`,
+        body: message,
+        data: {
+          guestInquiryId: String(row.id),
+          businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+        },
+        action_url: resolvedBusinessId
+          ? `/business/${resolvedBusinessId}/workspace/messages`
+          : '/helper/messages',
+        idempotencyKey: `guest-profile-inquiry:${row.id}:${uid}`,
       },
-      action_url: resolvedBusinessId
-        ? `/business/${resolvedBusinessId}/workspace/messages`
-        : '/helper/messages',
-      idempotencyKey: `guest-profile-inquiry:${row.id}:${uid}`,
     })));
-
-    // Email fallback when Resend is configured (helpers are not notified otherwise if offline)
-    try {
-      const helperUser = await pool.query(
-        `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, first_name FROM users WHERE id = $1 AND deleted_at IS NULL`,
-        [resolvedHelperId]
-      );
-      const helperEmail = contactRead.hydrate(helperUser.rows[0], ['email'])?.email;
-      if (helperEmail) {
-        const { sendEmailOrThrow } = require('../utils/email');
-        const siteUrl = process.env.APP_URL || process.env.CLIENT_URL || 'https://oxsteed.com';
-        const inboxUrl = `${String(siteUrl).replace(/\/$/, '')}/helper/messages`;
-        const bizNote = resolvedBusinessId
-          ? `\nBusiness context ID: ${resolvedBusinessId}\n`
-          : '\n';
-        const text = [
-          `Hi ${helperUser.rows[0]?.first_name || 'there'},`,
-          '',
-          `You have a new guest inquiry on your OxSteed profile from ${guestName} (${guestEmail}).${bizNote}`,
-          'Message:',
-          message,
-          '',
-          `Reply to the visitor at: ${guestEmail}`,
-          `Open your inbox: ${inboxUrl}`,
-          '',
-          '- OxSteed',
-        ].join('\n');
-        const safeName = String(guestName).replace(/</g, '&lt;');
-        const safeMsg = String(message)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/\n/g, '<br/>');
-        await sendEmailOrThrow({
-          to: helperEmail,
-          subject: `New guest message from ${guestName}`,
-          text,
-          html: `<p>Hi ${helperUser.rows[0]?.first_name || 'there'},</p>
-<p><strong>${safeName}</strong> (${guestEmail}) sent you a message from your public profile:</p>
-<p style="white-space:pre-wrap;border-left:3px solid #ea580c;padding-left:12px;margin:16px 0;">${safeMsg}</p>
-<p><a href="mailto:${guestEmail.replace(/"/g, '&quot;')}">Reply via email</a> · <a href="${inboxUrl.replace(/"/g, '&quot;')}">Open inbox</a></p>`,
-        });
-      }
-    } catch (mailErr) {
-      logger.warn('[GuestProfileChat] Email notify failed', { error: mailErr.message });
-    }
+    // The shared notification service handles account email preferences,
+    // mute/level, and the per-inquiry digest. No raw provider email bypass.
 
     // Generate guest token so they can return to check for replies
     const jwt = require('jsonwebtoken');
@@ -1646,6 +1607,8 @@ exports.guestProfileChatSession = async (req, res, next) => {
  * dead-end once the visitor creates an OxSteed account.
  */
 exports.claimGuestProfileChatSessions = async (req, res, next) => {
+  const copiedKeys=[];
+  let committed=false;
   try {
     const userId = req.user.id;
     const stagePrimary=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
@@ -1757,7 +1720,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
           if(rows.length!==1)throw new AppError('Conversation unavailable',409,'conversation_scope_changed');
         }
 
-        const fields = ['sender_type','sender_name','message','created_at'];
+        const fields = ['sender_type','sender_name','message','created_at','attachments'];
         const { rows } = await client.query(
           `SELECT ${guestMessageEncryption.projection(fields,strict)}
              FROM guest_profile_chat_messages
@@ -1797,8 +1760,23 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
             : `Helper reply from guest inquiry:`;
           const content = `${prefix}\n${String(msg.message || '').trim()}`.slice(0, 10000);
           if (!content.trim()) continue;
-          const { rows: insertedMessages } = await primaryMessageEncryption.insertMessage(client, 'claimedTextId', true,
-            [conversationId, senderId, content]
+          const storage=require('../utils/storage');
+          const attachments=[];
+          for(const file of msg.attachments||[]){
+            if(!file?.key){attachments.push(file);continue;}
+            const key=storage.normalizeStorageKey(file.key);
+            if(!key||!key.startsWith(`guest-chat-attachments/s-${session.id}/`))throw new AppError('Attachment unavailable',503,'attachment_unavailable');
+            const stream=await storage.getObjectStream(key);
+            if(!stream)throw new AppError('Attachment unavailable',503,'attachment_unavailable');
+            let size=0;const bytes=[];
+            for await(const chunk of stream){size+=chunk.length;if(size>100*1024*1024)throw new AppError('Attachment too large',413,'attachment_too_large');bytes.push(chunk);}
+            const newKey=await storage.uploadFile(Buffer.concat(bytes),`chat-attachments/c-${conversationId}`,file.filename||'attachment',file.type||'application/octet-stream');
+            if(!newKey)throw new AppError('Attachment unavailable',503,'attachment_unavailable');
+            copiedKeys.push(newKey);
+            attachments.push({...file,key:newKey,url:await storage.getSignedDownloadUrl(newKey),size});
+          }
+          const { rows: insertedMessages } = await primaryMessageEncryption.insertMessage(client, 'claimedFullId', true,
+            [conversationId, senderId, content,JSON.stringify(attachments),msg.created_at||session.created_at]
           );
           lastMessageId = insertedMessages[0]?.id || lastMessageId;
         }
@@ -1835,6 +1813,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       return { claimed:results,userName,userEmail };
     }, 'claim_guest_profile_chat_sessions');
 
+    committed=true;
     for (const item of claimed) {
       socketService.revokeGuestSessionSockets?.(item.inquiryId);
       if (!item.conversationId) continue;
@@ -1872,6 +1851,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       claimed,
     });
   } catch (err) {
+    if(!committed)for(const key of copiedKeys)await require('../utils/storage').deleteFile(key).catch(()=>{});
     next(err);
   }
 };
@@ -2027,7 +2007,7 @@ async function broadcastVerifiedLegacySession(sessionId) {
   );
   if (!session) return;
   const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
-  const fields = ['message','created_at'];
+  const fields = ['id','message','created_at'];
   const { rows } = await pool.query(
     `SELECT ${guestMessageEncryption.projection(fields,strict)} FROM guest_profile_chat_messages
       WHERE session_id = $1 AND sender_type = 'guest'
@@ -2056,7 +2036,7 @@ async function broadcastVerifiedLegacySession(sessionId) {
       guestInquiry: true,
       guestSessionId: sessionId,
       message: {
-        id: null,
+        id: firstMessage.id ?? null,
         content: firstMessage.message,
         sender_type: 'guest',
         sender_name: session.guest_name,
@@ -2066,22 +2046,24 @@ async function broadcastVerifiedLegacySession(sessionId) {
       guestName: session.guest_name,
       guestEmail: session.guest_email,
     };
-    providerTargets.forEach((targetId) => {
-      socketService.broadcastToUser(targetId, 'profile_chat:new_message', socketPayload);
-    });
-    await Promise.allSettled([...providerTargets].map((targetId) => sendNotification({
-      userId: targetId,
-      type: 'new_message',
-      title: `New message from ${session.guest_name || 'a guest'}`,
-      body: firstMessage.message,
-      data: {
-        guestSessionId: String(sessionId),
-        businessId: session.business_id ? String(session.business_id) : null,
+    await Promise.allSettled([...providerTargets].map((targetId) => deliverGuestInquiry({
+      sessionId, messageId: firstMessage.id ?? null, body: firstMessage.message,
+      emit: notificationAllowed => socketService.broadcastToUser(targetId, 'profile_chat:new_message',
+        { ...socketPayload, notificationAllowed }),
+      notification: {
+        userId: targetId,
+        type: 'new_message',
+        title: `New message from ${session.guest_name || 'a guest'}`,
+        body: firstMessage.message,
+        data: {
+          guestSessionId: String(sessionId),
+          businessId: session.business_id ? String(session.business_id) : null,
+        },
+        action_url: session.business_id
+          ? `/business/${session.business_id}/workspace/messages`
+          : '/helper/messages',
+        idempotencyKey: `guest-profile-verify:${sessionId}:${targetId}`,
       },
-      action_url: session.business_id
-        ? `/business/${session.business_id}/workspace/messages`
-        : '/helper/messages',
-      idempotencyKey: `guest-profile-verify:${sessionId}:${targetId}`,
     })));
   } else {
     socketService.broadcastNewGuestSession({
@@ -2200,7 +2182,9 @@ async function ensureGuestBookingMirror({ guest, booking, marker, clientRequestI
       return;
     }
     try {
-      socketService.broadcastToUser(booking.helper_id, 'profile_chat:new_message', {
+      const viewerPrefs = await getGuestViewerPrefs(pool, booking.helper_id, guest.id);
+      if (viewerPrefs) socketService.broadcastToUser(booking.helper_id, 'profile_chat:new_message', {
+        notificationAllowed: notificationAllowed(viewerPrefs, summary),
         conversationId:null, guestInquiry:true, guestSessionId:guest.id,
         message:{id:rows[0].id,content:summary,sender_type:'guest',sender_name:guestName || 'Guest'},
         senderName:guestName,guestName,guestEmail,bookingId:booking.id,

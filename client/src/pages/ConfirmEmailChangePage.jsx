@@ -19,7 +19,8 @@ export default function ConfirmEmailChangePage() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('idle'); // idle | confirming | confirmed | changed | error
   const [detail, setDetail] = useState(null);
-  const attemptedRef = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  const pendingAttempt = useRef(null);
 
   const token = searchParams.get('token') || '';
   const type = searchParams.get('type') || '';
@@ -32,26 +33,32 @@ export default function ConfirmEmailChangePage() {
       setDetail({ message: t('confirmEmailChange.errorInvalidLink') });
       return;
     }
-    if (attemptedRef.current) return;
-    attemptedRef.current = true;
+    let active = true;
+    let timer;
     setStatus('confirming');
-    api.post('/auth/confirm-email-change', { token, type })
+    const key = JSON.stringify([user.id, token, type, attempt]);
+    if (pendingAttempt.current?.key !== key) pendingAttempt.current = { key, promise: api.post('/auth/confirm-email-change', { token, type }) };
+    pendingAttempt.current.promise
       .then(({ data }) => {
+        if (!active) return;
         if (data?.emailChanged) {
           setStatus('changed');
           setDetail(data);
           toast.success(t('confirmEmailChange.successToast'));
-          setTimeout(() => navigate('/settings'), 4000);
+          timer = setTimeout(() => navigate('/settings'), 4000);
         } else {
           setStatus('confirmed');
           setDetail(data);
         }
       })
       .catch((err) => {
+        if (!active) return;
         setStatus('error');
         setDetail({ message: err.response?.data?.error || t('confirmEmailChange.errorInvalidLink') });
       });
-  }, [initialized, user, token, type, navigate, t]);
+    return () => { active = false; clearTimeout(timer); };
+    // Identity and token changes start a new attempt; translation changes do not resend.
+  }, [initialized, user?.id, token, type, attempt, navigate]);
 
   if (initialized && !user) {
     return <Navigate to={`/login?next=${encodeURIComponent(returnUrl)}`} replace />;
@@ -110,6 +117,7 @@ export default function ConfirmEmailChangePage() {
               <Link to="/settings" className="text-fg-orange-muted font-semibold hover:underline">
                 {t('confirmEmailChange.goToSettings')}
               </Link>
+              <button type="button" className="ml-3 underline" onClick={() => setAttempt(n => n + 1)}>{t('sessions.retry')}</button>
             </p>
           )}
         </div>

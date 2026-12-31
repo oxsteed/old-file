@@ -23,9 +23,9 @@ export default {
  async get(url){
  const u=parse(url);window.reads.push({path:u.pathname,query:Object.fromEntries(u.searchParams),actor:actor()});
  if(u.pathname==='/job-kits')return response({kits:[]});
- if(u.pathname==='/user-skills/me')return response({skills:[{id:1,skill_id:1,skill_name:'Woodworking'}]});
+ if(u.pathname==='/user-skills/me')return window.skillsFail?reject():response({skills:[{id:1,skill_id:1,skill_name:'Woodworking'}]});
  if(u.pathname==='/marketplace/products/categories')return window.categoryFail?reject():response({categories:['tools','hand-tools','measuring','hardware']});
- if(u.pathname==='/marketplace/products/recommended')return response({data:[{...products[0],name:actor()===uuid(1)?'Fixture A recommendation':'Fixture B recommendation'}]});
+ if(u.pathname==='/marketplace/products/recommended'){const a=actor();if(window.recommendationDelay)await wait(650);return window.recommendationFail?reject():response({data:[{...products[0],name:a===uuid(1)?'Fixture A recommendation':'Fixture B recommendation'}]});}
  if(u.pathname.endsWith('/browse')||u.pathname.endsWith('/search')){
   if(window.browseDelay)await wait(600);
   if(window.browseFail)return reject();
@@ -98,7 +98,7 @@ async function fixture(){
   res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.fixtureUser={id:"00000000-0000-4000-8000-000000000001",role:"customer"};window.fixtureHelper=false;window.categoryFail='+url.searchParams.has('categoryFail')+';window.browseFail='+url.searchParams.has('browseFail')+';window.browseDelay='+url.searchParams.has('browseDelay')+';window.reads=[];window.writes=[];window.toasts=[];localStorage.setItem("oxs:lastCart",JSON.stringify({id:"00000000-0000-4000-8000-000000000090",name:"Other account private cart"}));</script><script src="/catalog.js?lang='+lang+'"></script><script src="/app.js"></script></body></html>');
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],unexpected=[];
+ const browser=await chromium.launch(process.env.HOME_TEST_CHROME?{executablePath:process.env.HOME_TEST_CHROME,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],unexpected=[];
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
  await page.route('**/*',r=>r.request().url().startsWith(origin+'/')||r.request().url().startsWith('data:')?r.continue():(unexpected.push(r.request().url()),r.abort()));
  return{page,browser,server,origin,errors,unexpected};
@@ -235,6 +235,33 @@ test('product explorer fails honestly, never submits an incompatible or stale ca
   await page.locator('.ox-products-sort select').selectOption('price_asc');
   await page.waitForFunction(()=>window.reads.some(r=>r.query.sortBy==='price_asc'&&r.query.currency==='USD'));
   assert.equal(await page.getByRole('heading',{name:'Fixture KWD measure',exact:true}).count(),0);
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
+ }finally{await f.browser.close();f.server.closeAllConnections();await new Promise(r=>f.server.close(r));}
+});
+
+
+test('MP51 skill and recommendation failures recover independently without removing general cards or leaking another actor',{timeout:90000},async()=>{
+ const f=await fixture(),{page,origin}=f;
+ try{
+  await page.goto(origin+'/products');await page.getByRole('heading',{name:'Fixture Drill',exact:true}).waitFor();
+  await page.evaluate(()=>{window.skillsFail=true;window.recommendationFail=true;window.changeFixtureActor(window.fixtureUuid(1),true);});
+  const skills=page.locator('.ox-products-skill-panel');
+  await skills.getByRole('alert').waitFor();
+  await page.getByRole('heading',{name:'Fixture Drill',exact:true}).waitFor();
+  assert.equal(await page.locator('.pcard').count(),4);
+  await page.evaluate(()=>{window.skillsFail=false;});
+  await skills.getByRole('button',{name:'Retry',exact:true}).click();
+  const recommendations=page.locator('.ox-products-results').getByRole('alert').filter({hasText:'Products could not load. Try again.'});
+  await recommendations.waitFor();
+  assert.equal(await page.locator('.pcard').count(),4);
+  assert.equal(await page.getByRole('heading',{name:'Fixture Drill',exact:true}).count(),1);
+  await page.evaluate(()=>{window.recommendationFail=false;});
+  await recommendations.getByRole('button',{name:'Retry',exact:true}).click();
+  await page.getByRole('heading',{name:'Fixture A recommendation',exact:true}).waitFor();
+  await page.evaluate(()=>{window.recommendationDelay=true;window.changeFixtureActor(window.fixtureUuid(2),true);});
+  await page.getByRole('heading',{name:'Fixture Drill',exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Fixture A recommendation',exact:true}).count(),0);
+  await page.getByRole('heading',{name:'Fixture B recommendation',exact:true}).waitFor();
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
  }finally{await f.browser.close();f.server.closeAllConnections();await new Promise(r=>f.server.close(r));}
 });

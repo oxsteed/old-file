@@ -23,7 +23,8 @@ const dueSql = `SELECT css.id, css.session_id, css.duration_minutes, css.meeting
               AND css.reminder_1h_sent_at IS NULL)
         OR (${sessionStartSql} > clock_timestamp() + interval '1 hour'
               AND ${sessionStartSql} <= clock_timestamp() + interval '24 hours'
-              AND css.reminder_24h_sent_at IS NULL))`;
+              AND css.reminder_24h_sent_at IS NULL))
+      AND (css.reminder_retry_after IS NULL OR css.reminder_retry_after<=clock_timestamp() OR css.reminder_attempt_revision IS DISTINCT FROM css.reminder_schedule_revision OR css.reminder_attempt_lead IS DISTINCT FROM CASE WHEN ${sessionStartSql} <= clock_timestamp()+interval '1 hour' THEN '1h' ELSE '24h' END)`;
 
 const { withTransaction } = require('../utils/transaction');
 const { DEFAULT_TIMEZONE, isValidIanaZone } = require('../utils/consultingTimezone');
@@ -81,7 +82,7 @@ async function processConsultingSessionReminders() {
           // Mark reminder as sent
           const stamp = session.lead === '1h' ? 'reminder_1h_sent_at' : 'reminder_24h_sent_at';
           await client.query(
-            `UPDATE consulting_sessions_scheduled SET ${stamp} = NOW(), reminder_sent_at = NOW()
+            `UPDATE consulting_sessions_scheduled SET ${stamp} = NOW(), reminder_sent_at = NOW(), reminder_retry_after=NULL
               WHERE id = $1 AND reminder_schedule_revision = $2`,
             [session.id, session.reminder_schedule_revision]
           );
@@ -90,6 +91,7 @@ async function processConsultingSessionReminders() {
           if (delivered) sent++;
         } catch (sessionErr) {
           failed++;
+          await db.query("UPDATE consulting_sessions_scheduled SET reminder_attempt_revision=$2, reminder_attempt_lead=$3, reminder_retry_after=NOW()+interval '30 minutes' WHERE id=$1 AND reminder_schedule_revision=$2",[candidate.id,candidate.reminder_schedule_revision,candidate.lead]).catch(err=>logger.warn('Consulting reminder retry fence failed',{error:err.message}));
           logger.error('Failed to send consulting session reminder', {
             session_id: candidate.session_id,
             error: sessionErr.message,

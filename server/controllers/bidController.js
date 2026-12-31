@@ -6,6 +6,7 @@ const money = require('../validation/money');
 const { sendNotification } = require('../services/notificationService');
 const jobStatusPolicy = require('../services/jobStatusPolicy');
 const { bidJobSnapshot } = require('../services/jobEditService');
+const { serializeBid } = require('../services/bidSerializer');
 const { BID_CREATED_EVENT, BID_UPDATED_EVENT, BID_WITHDRAWN_EVENT } = require('../realtime/socketEvents');
 
 // PWA silent updates (D-445): live bid events to the job room. Best-effort
@@ -166,7 +167,7 @@ exports.createBid = async (req, res, next) => {
       // Job status intentionally NOT changed here - jobs remain 'published'
       // until the customer accepts a bid via assignHelper().
       await require('../growth/emit').emitDomainEvent(client,'job.bid_placed',{job_id:String(job_id)},{userId:req.user.id,req});
-      return bidResult.rows[0];
+      return serializeBid(bidResult.rows[0]);
     });
 
     res.status(201).json(result);
@@ -329,7 +330,13 @@ exports.getMyBids = async (req, res, next) => {
       where += ` AND b.status = $${params.length}`;
     }
 
-    params.push(limit, offset);
+    const cursor=req.query.cursor;
+    const keyed=cursor!==undefined;
+    if(keyed&&cursor!==''){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(cursor)))throw new AppError('Invalid cursor',400,'invalid_cursor');
+      params.push(cursor);where+=` AND b.id < $${params.length}`;
+    }
+    params.push(limit, keyed?0:offset);
     const limitIdx  = params.length - 1;
     const offsetIdx = params.length;
 
@@ -339,7 +346,7 @@ exports.getMyBids = async (req, res, next) => {
          FROM bids b
          JOIN jobs j ON b.job_id = j.id
          ${where}
-         ORDER BY b.created_at DESC, b.id DESC
+         ORDER BY ${keyed?'b.id DESC':'b.created_at DESC, b.id DESC'}
          LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       params
     );
@@ -355,7 +362,7 @@ exports.getMyBids = async (req, res, next) => {
       countParams
     );
     res.set('X-Total-Count', String(countRows[0].count));
-    res.json(result.rows);
+    res.json(result.rows.map(serializeBid));
   } catch (err) {
     next(err);
   }
@@ -426,8 +433,8 @@ async function reviseBid(req, { requireReconfirm }) {
     // Reconfirming binds the bid to the terms the helper actually reviewed: if
     // the job changed again after they loaded it, make them look again.
     const seenRevision = req.body?.job_revision;
-    if (stale && seenRevision !== undefined && seenRevision !== null && seenRevision !== ''
-        && Number(seenRevision) !== Number(job.revision)) {
+    if (stale && (seenRevision === undefined || seenRevision === null || seenRevision === ''
+        || Number(seenRevision) !== Number(job.revision))) {
       throw new AppError('The job changed again. Review the latest details first.', 409, 'job_changed',
         { job_revision: 'version_conflict' });
     }
@@ -454,7 +461,7 @@ async function reviseBid(req, { requireReconfirm }) {
     if (!rows.length) {
       throw new AppError('Bid state changed during update - status is no longer pending', 409, 'state_conflict');
     }
-    return { bid: rows[0], reconfirmed: stale, job };
+    return { bid: serializeBid(rows[0]), reconfirmed: stale, job };
   }, requireReconfirm ? 'reconfirm_bid' : 'update_bid');
 }
 
@@ -546,7 +553,7 @@ exports.withdrawBid = async (req, res, next) => {
         throw new AppError('Bid state changed during withdrawal - status is no longer pending', 409, 'state_conflict');
       }
 
-      return rows[0];
+      return serializeBid(rows[0]);
     }, 'withdraw_bid');
 
     logger.info('Bid withdrawn', { bidId, userId, jobId: bid.job_id });

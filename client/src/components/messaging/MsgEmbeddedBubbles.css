@@ -22,10 +22,10 @@
   box-shadow: none;
 }
 
-html .messages-page.workspace:not(.messages-page--inbox) .messages-bubble.theirs {
+html .messages-page.workspace:not(.messages-page--inbox):not(.msg-a11y-high-contrast) .messages-bubble.theirs {
   border-end-start-radius: 4px;
-  background: color-mix(in srgb, var(--messenger-text) 8%, var(--messenger-surface)) !important;
-  color: var(--messenger-text) !important;
+  background: var(--msg-incoming-bubble-bg, color-mix(in srgb, var(--messenger-text) 8%, var(--messenger-surface))) !important;
+  color: var(--msg-incoming-bubble-ink, var(--messenger-text)) !important;
 }
 
 .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap .messages-bubble-meta {

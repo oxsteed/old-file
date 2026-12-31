@@ -58,19 +58,19 @@ module.exports=({q,id,db,service,actor,isolated,other,staff,unassigned,variantId
     const scopes=await service.list(restricted,scopedActor);
     assert.ok(scopes.some(s=>s.id===isolated));
     assert.ok(!(await service.list(restricted,{...actor,userId:unassigned})).length);
-    const before=(await service.snapshot(restricted,scopedActor,isolated));
+    const before=(await service.configurationSnapshot(restricted,scopedActor,isolated));
     const post=command=>service.post(restricted,scopedActor,isolated,{...command,requestId:id()});
     // Actual locked owner authorization, cold bin trigger, active variant
     // verification, receipt/putaway movement guard and automatic outbox.
     await post(zone('ROLE-TEST'));
-    const z=(await service.snapshot(restricted,scopedActor,isolated)).zones.find(v=>v.code==='ROLE-TEST');
+    const z=(await service.configurationSnapshot(restricted,scopedActor,isolated)).zones.find(v=>v.code==='ROLE-TEST');
     await post(bin(z.id,'IN','receiving'));
-    const receiving=(await service.snapshot(restricted,scopedActor,isolated)).bins.find(v=>v.zone_id===z.id);
+    const receiving=(await service.configurationSnapshot(restricted,scopedActor,isolated)).bins.find(v=>v.zone_id===z.id);
     const product=(await q('SELECT product_id FROM business_product_variants WHERE id=$1',[variantId]))[0].product_id;
     const v=id();
     await q("INSERT INTO business_product_variants(id,product_id,variant_name,sku) VALUES($1,$2,'Role test','SYNTHETIC-ROLE')",[v,product]);
     await post(profile({variantId:v,barcode:'ROLE-ITEM'}));
-    const registered=(await service.snapshot(restricted,scopedActor,isolated)).skus.find(s=>s.variant_id===v);
+    const registered=(await service.configurationSnapshot(restricted,scopedActor,isolated)).skus.find(s=>s.variant_id===v);
     assert.match(registered.sku,/^V-[0-9A-F-]{36}$/);
     const received=await post(receipt({reference:'ROLE-RCV',lpn:'ROLE-LPN',toBin:receiving.id,
       lines:[line({skuId:registered.id,quantity:'3',uom:'EA'})]}));
@@ -80,7 +80,7 @@ module.exports=({q,id,db,service,actor,isolated,other,staff,unassigned,variantId
       fromBin:current.container.bin.id,toBin:current.route.stock[0],reason:'passed'});
     assert.equal((await service.scanContainer(restricted,scopedActor,isolated,{code:'ROLE-LPN',bucket:null})).container.lines[0].available,'3');
     assert.equal((await q('SELECT count(*)::int AS n FROM wms_outbox WHERE event_id=ANY($1::uuid[])',[[received.operationId,moved.operationId]]))[0].n,2);
-    assert.equal((await service.snapshot(restricted,scopedActor,isolated)).balances.length,before.balances.length+1);
+    assert.equal((await service.configurationSnapshot(restricted,scopedActor,isolated)).balances.length,before.balances.length+1);
     // A separate provisioner assigns the reviewer/configurator. The runtime
     // role can exercise those existing grants but cannot manufacture them.
     await q('INSERT INTO wms_assignments(custody_id,user_id,can_review,can_configure) VALUES($1,$2,true,true)',[isolated,staff]);
@@ -107,11 +107,11 @@ module.exports=({q,id,db,service,actor,isolated,other,staff,unassigned,variantId
     const asnReceipt=await post(receipt({reference:'ROLE-ASN-RCV',lpn:'ROLE-ASN-LPN',toBin:receiving.id,asnId:asn,
       lines:[line({skuId:registered.id,quantity:'1',uom:'EA'})]}));
     await review({kind:'reconcile',asnId:asn,lastReceipt:asnReceipt.operationId,outcome:'exact'});
-    assert.equal((await service.snapshot(restricted,reviewer,isolated)).asns.find(a=>a.id===asn).outcome,'exact');
+    assert.equal((await service.configurationSnapshot(restricted,reviewer,isolated)).asns.find(a=>a.id===asn).outcome,'exact');
     const policy={kind:'policy',version:'1',directed:false,stockZone:null,requireLot:false,minimumDays:null,coldChain:false,fastPick:false};
     await assert.rejects(post(policy),{status:403});
     await review(policy);
-    assert.equal((await service.snapshot(restricted,reviewer,isolated)).scope.policy_version,2);
+    assert.equal((await service.configurationSnapshot(restricted,reviewer,isolated)).scope.policy_version,2);
 
     for(const sql of [
       'UPDATE wms_assignments SET can_review=true WHERE false',

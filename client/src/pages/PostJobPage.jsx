@@ -962,7 +962,7 @@ function PostJobWizard() {
         if(data!==null && (!data || typeof data!=='object' || !data.id || !data.payload || typeof data.payload!=='object' || Array.isArray(data.payload)))throw Error('Invalid draft response');
         const untouched = draftEdits.current === draftInitialRevision.current;
         if(active && activeSession() && data && !isolatedEntry && untouched && (!local || Date.parse(data.updated_at)>local.savedAt)) {
-          setForm(f=>({...f,...data.payload,budgetCurrency:data.payload?.budgetCurrency||null,termsAccepted:false,submitting:false,submitted:false,submittedJob:null,geocoding:false,draftSaving:false,mediaFiles:f.mediaFiles,mediaPreviews:f.mediaPreviews,mediaTab:f.mediaFiles.length?'photos':(data.payload?.mediaTab||f.mediaTab),step:Math.min(4,Math.max(1,data.wizard_step||1)),draftId:data.id}));
+          setForm(f=>({...f,...data.payload,budgetCurrency:data.payload?.budgetCurrency||null,termsAccepted:false,submitting:false,submitted:false,submittedJob:null,geocoding:false,draftSaving:false,mediaFiles:f.mediaFiles,mediaPreviews:f.mediaPreviews,mediaTab:f.mediaFiles.length?'photos':(data.payload?.mediaTab||f.mediaTab),step:Math.min(4,Math.max(1,data.wizard_step||1)),draftId:data.id,draftRevision:data.draft_revision||null}));
           setHasLocalDraft(true);
           if(local)setDraftRecovery('serverUpdated');
         }
@@ -1004,8 +1004,8 @@ function PostJobWizard() {
     const { submitting, submitted, submittedJob, geocoding, draftSaving, mediaPreviews, mediaFiles, termsAccepted, ...payload } = snapshot;
     set({ draftSaving: true });
     try {
-      await api.put('/jobs/draft', { wizard_step: snapshot.step, payload });
-      if (activeSession()) setDraftWriteError(false);
+      const {data}=await api.put('/jobs/draft', { wizard_step: snapshot.step, payload });
+      if (activeSession()) {setDraftWriteError(false);set({draftId:data?.draft_id||null,draftRevision:data?.draft_revision||null});}
       return activeSession();
     } catch {
       if (activeSession()) setDraftWriteError(true);
@@ -1338,6 +1338,9 @@ function PostJobWizard() {
       const prefName = form.preferredHelperName || directHelperName;
       if (prefName) fd.append('preferred_helper_name', prefName);
 
+      if (!isolatedEntry && !existingOtherDraft && form.draftId && form.draftRevision) {
+        fd.append('draft_id',form.draftId);fd.append('draft_revision',form.draftRevision);
+      }
       const intent = { fd, key: crypto.randomUUID() };
       pendingPublish.current = intent;
       await publishIntent(intent);

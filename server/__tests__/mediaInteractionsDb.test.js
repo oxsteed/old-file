@@ -191,12 +191,12 @@ describeDatabase('media core interactions matrix', () => {
     const author = await poster();
     const liker = await poster();
     const root = await createPostAs(author, 'Matrix like target');
-    let r = await call(media.toggleLike, mockReq({ userId: liker, params: { id: root.id } }));
+    let r = await call(media.toggleLike, mockReq({ body:{liked:true}, userId: liker, params: { id: root.id } }));
     expect(r.status).toBe(200);
     expect(r.payload.liked).toBe(true);
     expect(r.payload.like_count).toBe(1);
 
-    r = await call(media.toggleLike, mockReq({ userId: liker, params: { id: root.id } }));
+    r = await call(media.toggleLike, mockReq({ body:{liked:false}, userId: liker, params: { id: root.id } }));
     expect(r.payload.liked).toBe(false);
     expect(r.payload.like_count).toBe(0);
     expect(await tableCount('media_likes', root.id)).toBe(0);
@@ -206,13 +206,13 @@ describeDatabase('media core interactions matrix', () => {
     const author = await poster();
     const saver = await poster();
     const root = await createPostAs(author, 'Matrix bookmark target');
-    let r = await call(media.toggleBookmark, mockReq({ userId: saver, params: { id: root.id } }));
+    let r = await call(media.toggleBookmark, mockReq({ body:{bookmarked:true}, userId: saver, params: { id: root.id } }));
     expect(r.payload.bookmarked).toBe(true);
 
     const saved = await call(media.getBookmarks, mockReq({ userId: saver }));
     expect(saved.payload.posts.map((p) => p.id)).toContain(root.id);
 
-    r = await call(media.toggleBookmark, mockReq({ userId: saver, params: { id: root.id } }));
+    r = await call(media.toggleBookmark, mockReq({ body:{bookmarked:false}, userId: saver, params: { id: root.id } }));
     expect(r.payload.bookmarked).toBe(false);
     const savedAfter = await call(media.getBookmarks, mockReq({ userId: saver }));
     expect(savedAfter.payload.posts.map((p) => p.id)).not.toContain(root.id);
@@ -222,9 +222,9 @@ describeDatabase('media core interactions matrix', () => {
     const author = await poster();
     const fan = await poster();
     const root = await createPostAs(author, 'Matrix repost target');
-    await call(media.toggleLike, mockReq({ userId: fan, params: { id: root.id } }));
-    await call(media.toggleBookmark, mockReq({ userId: fan, params: { id: root.id } }));
-    const r = await call(media.toggleRepost, mockReq({ userId: fan, params: { id: root.id } }));
+    await call(media.toggleLike, mockReq({ body:{liked:true}, userId: fan, params: { id: root.id } }));
+    await call(media.toggleBookmark, mockReq({ body:{bookmarked:true}, userId: fan, params: { id: root.id } }));
+    const r = await call(media.toggleRepost, mockReq({ body:{reposted:true}, userId: fan, params: { id: root.id } }));
     expect(r.payload.reposted).toBe(true);
 
     const { payload } = await call(media.getPost, mockReq({ params: { id: root.id } }));
@@ -318,9 +318,9 @@ describeDatabase('media core interactions matrix', () => {
     const author = await poster();
     const fan = await poster();
     const root = await createPostAs(author, 'Matrix viewer state');
-    await call(media.toggleLike, mockReq({ userId: fan, params: { id: root.id } }));
-    await call(media.toggleBookmark, mockReq({ userId: fan, params: { id: root.id } }));
-    await call(media.toggleRepost, mockReq({ userId: fan, params: { id: root.id } }));
+    await call(media.toggleLike, mockReq({ body:{liked:true}, userId: fan, params: { id: root.id } }));
+    await call(media.toggleBookmark, mockReq({ body:{bookmarked:true}, userId: fan, params: { id: root.id } }));
+    await call(media.toggleRepost, mockReq({ body:{reposted:true}, userId: fan, params: { id: root.id } }));
 
     const asFan = await call(media.getPost, mockReq({ userId: fan, params: { id: root.id } }));
     expect(asFan.payload.post.liked).toBe(true);
@@ -591,8 +591,8 @@ describeDatabase('media core interactions matrix', () => {
     const likerB = await poster();
     const root = await createPostAs(author, 'Matrix reload target');
     await createPostAs(replier, 'Matrix reload reply', { parent_id: root.id });
-    await call(media.toggleLike, mockReq({ userId: likerA, params: { id: root.id } }));
-    await call(media.toggleLike, mockReq({ userId: likerB, params: { id: root.id } }));
+    await call(media.toggleLike, mockReq({ body:{liked:true}, userId: likerA, params: { id: root.id } }));
+    await call(media.toggleLike, mockReq({ body:{liked:true}, userId: likerB, params: { id: root.id } }));
     await call(media.recordView, mockReq({ userId: dave, params: { id: root.id } }));
 
     // Fresh read as the post owner.

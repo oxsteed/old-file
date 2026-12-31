@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import Footer from '../components/Footer';
+import { isSignupPasswordValid } from '../utils/signupValidation';
 import AuthBrandPanel from '../components/AuthBrandPanel';
 
 export default function ResetPasswordPage() {
@@ -17,10 +18,16 @@ export default function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
   const { t } = useTranslation();
 
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => navigate('/login'), 3000);
+    return () => clearTimeout(timer);
+  }, [success, navigate]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (password.length < 8) {
-      toast.error(t('resetPassword.errorMinLength'));
+    if (!isSignupPasswordValid(password)) {
+      toast.error(t('signupUpgrade.passwordError'));
       return;
     }
     if (password !== confirmPassword) {
@@ -32,9 +39,8 @@ export default function ResetPasswordPage() {
       await api.post('/auth/reset-password', { token, password });
       setSuccess(true);
       toast.success(t('resetPassword.successToast'));
-      setTimeout(() => navigate('/login'), 3000);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('errors.resetLinkInvalid'));
+      toast.error(err.response?.data?.fields?.password ? t('signupUpgrade.passwordError') : t('errors.resetLinkInvalid'));
     } finally {
       setLoading(false);
     }
@@ -66,7 +72,7 @@ export default function ResetPasswordPage() {
               </label>
               <div className="relative">
                 <input
-                  id="password"
+                  id="password" autoComplete="new-password"
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
@@ -77,6 +83,8 @@ export default function ResetPasswordPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={t(showPassword ? 'login.hidePassword' : 'login.showPassword')}
+                  aria-pressed={showPassword}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)] transition"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}

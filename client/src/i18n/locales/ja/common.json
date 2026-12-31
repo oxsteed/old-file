@@ -4101,5 +4101,14 @@
     "review": "このリクエストは自動確認できません。プライバシーサポートにお問い合わせください。",
     "reauth": "パスワードまたは認証コードを確認できませんでした。認証情報を確認して再試行してください。",
     "failed": "確認結果を確定できませんでした。ログインして再試行するか、プライバシーサポートにお問い合わせください。"
+  },
+  "messagingV2": {
+    "quickThanks": "ありがとう",
+    "quickTalkTomorrow": "明日話そう",
+    "messageTo": "{{name}}にメッセージ…",
+    "pinConversation": "会話をピン留め",
+    "unpinConversation": "会話のピン留めを解除",
+    "sharePartsList": "部品リストを共有",
+    "attachPhotoVideo": "写真または動画を添付"
   }
 }

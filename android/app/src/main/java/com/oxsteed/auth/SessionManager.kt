@@ -44,18 +44,27 @@ class SessionManager(
 
     private var accessToken: String? = null
     private val refreshMutex = Mutex()
+    private var generation = 0L
+    private fun requireGeneration(expected: Long) {
+        if (generation != expected) throw ApiException(409, "Authentication session changed")
+    }
 
     val pushAvailable: Boolean get() = push.available
 
-    suspend fun restore() {
+    suspend fun restore() = refreshMutex.withLock {
+        if (_state.value is SessionState.SignedIn) return@withLock
+        val expected = generation
         val refresh = tokenStore.loadRefreshToken()
         if (refresh == null) {
             _state.value = SessionState.SignedOut
-            return
+            return@withLock
         }
         try {
-            adopt(api.refresh(refresh))
+            val renewed = api.refresh(refresh)
+            requireGeneration(expected)
+            adopt(renewed)
         } catch (e: Exception) {
+            if (generation != expected) return@withLock
             if (e is ApiException && e.isUnauthorized) {
                 // Expired/revoked: the session is really gone.
                 tokenStore.clear()
@@ -70,19 +79,26 @@ class SessionManager(
     }
 
     suspend fun login(email: String, password: String, agreementName: String, rememberMe: Boolean): LoginResult {
+        val expected = ++generation
         val result = api.login(email, password, agreementName, rememberMe)
+        requireGeneration(expected)
         if (result is LoginResult.SignedIn) adopt(result.session)
         return result
     }
 
     suspend fun loginWith2fa(mfaToken: String, code: String, isBackupCode: Boolean) {
-        adopt(api.loginWith2fa(mfaToken, code, isBackupCode))
+        val expected = ++generation
+        val result = api.loginWith2fa(mfaToken, code, isBackupCode)
+        requireGeneration(expected)
+        adopt(result)
     }
 
     suspend fun passkeyOptions(email: String): Pair<String, String> = api.passkeyOptions(email)
 
     suspend fun passkeyVerify(token: String, responseJson: String, agreementName: String): LoginResult {
+        val expected = ++generation
         val result = api.passkeyVerify(token, responseJson, agreementName)
+        requireGeneration(expected)
         if (result is LoginResult.SignedIn) adopt(result.session)
         return result
     }
@@ -92,28 +108,32 @@ class SessionManager(
 
     /** Switch persona via the server; throws ApiException on refusal. */
     suspend fun switchPersona(persona: Persona) {
+        val expected = generation
         val token = accessToken ?: throw ApiException(401, null)
         val (user, rotated) = try {
             api.switchMode(token, persona.mode)
         } catch (e: ApiException) {
             if (!e.isUnauthorized) throw e
+            requireGeneration(expected)
             api.switchMode(refreshAccessToken(), persona.mode)
         }
+        requireGeneration(expected)
         if (rotated != null) adopt(rotated) else _state.value = SessionState.SignedIn(user)
     }
 
     suspend fun logout() {
         val access = accessToken
         val refresh = tokenStore.loadRefreshToken()
+        generation++
+        accessToken = null
+        _state.value = SessionState.SignedOut
+        try { tokenStore.clear() } catch (_: Exception) { /* stay locally signed out; remote revoke below */ }
         try {
             if (access != null) push.currentToken()?.let { api.unregisterPushToken(access, it) }
         } catch (_: Exception) { /* local logout proceeds regardless */ }
         try {
             api.logout(access, refresh)
         } catch (_: Exception) { /* local logout proceeds regardless */ }
-        tokenStore.clear()
-        accessToken = null
-        _state.value = SessionState.SignedOut
     }
 
     private fun requireAccount(accountId: String) {
@@ -130,37 +150,46 @@ class SessionManager(
     }
 
     private suspend fun <T> withAccountAccessToken(accountId: String, block: suspend (String) -> T): T {
+        val expected = generation
         requireAccount(accountId)
         val token = accessToken ?: throw ApiException(401, null)
         val result = try {
             block(token)
         } catch (e: ApiException) {
             if (!e.isUnauthorized) throw e
+            requireGeneration(expected)
             requireAccount(accountId)
             val refreshed = refreshAccessToken(accountId)
             requireAccount(accountId)
             block(refreshed)
         }
+        requireGeneration(expected)
         requireAccount(accountId)
         return result
     }
 
     /** Run an authenticated call, refreshing once on 401. */
     override suspend fun <T> withAccessToken(block: suspend (String) -> T): T {
+        val expected = generation
         val token = accessToken ?: throw ApiException(401, null)
-        return try {
+        val result = try {
             block(token)
         } catch (e: ApiException) {
             if (!e.isUnauthorized) throw e
+            requireGeneration(expected)
             block(refreshAccessToken())
         }
+        requireGeneration(expected)
+        return result
     }
 
     private suspend fun refreshAccessToken(expectedAccount: String? = null): String = refreshMutex.withLock {
         if (expectedAccount != null) requireAccount(expectedAccount)
+        val expected = generation
         val refresh = tokenStore.loadRefreshToken() ?: throw ApiException(401, null)
         try {
             val session = api.refresh(refresh)
+            requireGeneration(expected)
             if (expectedAccount != null) {
                 requireAccount(expectedAccount)
                 if (session.user.id != expectedAccount) throw ApiException(409, "Authentication account changed")
@@ -168,7 +197,7 @@ class SessionManager(
             adopt(session)
             session.accessToken
         } catch (e: Exception) {
-            if (e is ApiException && e.isUnauthorized && (expectedAccount == null || (_state.value as? SessionState.SignedIn)?.user?.id == expectedAccount)) {
+            if (generation == expected && e is ApiException && e.isUnauthorized && (expectedAccount == null || (_state.value as? SessionState.SignedIn)?.user?.id == expectedAccount)) {
                 tokenStore.clear()
                 accessToken = null
                 _state.value = SessionState.SignedOut
@@ -179,8 +208,8 @@ class SessionManager(
     }
 
     private suspend fun adopt(session: Session) {
-        accessToken = session.accessToken
         tokenStore.saveRefreshToken(session.refreshToken)
+        accessToken = session.accessToken
         _state.value = SessionState.SignedIn(session.user)
         registerPush(session.accessToken)
     }

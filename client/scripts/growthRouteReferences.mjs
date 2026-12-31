@@ -32,12 +32,14 @@ export function lazyRoutePageImports(appText, components, readRegistry) {
       const text = readRegistry(registry);
       // The registry may contain leading comments, but every executable
       // member must be an identifier and a literal relative page import.
+      // The logistics operator routes intentionally resolve a few existing
+      // admin logistics screens; accept only that exact scoped directory.
       const body = /^(?:\/\/[^\n]*\n)*export const routes = Object\.freeze\(\{\n([\s\S]*)\n\}\);\n?$/.exec(text)?.[1];
       if (body == null) throw new Error('Invalid deferred route registry: '+registry);
       const entries = new Map();
       for (const line of body.split('\n')) {
-        const entry = /^  (\w+): \(\) => import\('(\.\.\/pages\/[\w/]+)'\),$/.exec(line);
-        if (!entry || entries.has(entry[1])) throw new Error('Invalid deferred route entry: '+registry);
+        const entry = /^  (\w+): \(\) => import\('(\.\.\/(?:pages\/[\w/]+|admin\/pages\/logistics\/[\w]+))'\),$/.exec(line);
+        if (!entry || entries.has(entry[1]) || (entry[2].startsWith('../admin/') && registry !== './utils/deferredLogisticsRoutes')) throw new Error('Invalid deferred route entry: '+registry);
         entries.set(entry[1], entry[2]);
       }
       registries.set(registry, entries);

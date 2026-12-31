@@ -18,6 +18,7 @@ const db = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { blindIndex } = require('../utils/blindIndex');
 const { normalizeHaitiPhone } = require('../utils/haitiPhone');
+const { beginReceipt,finishReceipt }=require('./clinicMutationReceipt');
 
 const CLINIC_ROLES = Object.freeze([
   'owner', 'admin', 'clinician', 'nurse', 'receptionist',
@@ -1074,20 +1075,22 @@ async function findPatientByCode(clinicId,actorUserId,code) {
   });
 }
 
-async function listPatients(clinicId,actorUserId,{limit=50,offset=0}={}) {
+async function listPatients(clinicId,actorUserId,{limit=50,offset=0,after=null}={}) {
+  if(after) assertUuid(after,'after');
   assertUuid(clinicId,'clinicId');
   const safeLimit=Math.trunc(Math.min(Math.max(Number(limit)||50,1),200));
   const safeOffset=Math.trunc(Math.max(Number(offset)||0,0));
   return withClinicTransaction(clinicId,actorUserId,FRONT_DESK_ROLES,async(client,actor)=>{
     // Select a bounded page of IDs, then lock the page in stable id order.
     const {rows}=await client.query(
-      `SELECT id,clinic_id,patient_code,identity_encrypted,created_at,sex,date_of_birth,age_years FROM clinic_patients
+      `SELECT id,clinic_id,patient_code,identity_encrypted,created_at,(created_at AT TIME ZONE 'UTC')::text AS created_order,sex,date_of_birth,age_years FROM clinic_patients
         WHERE id IN(SELECT id FROM clinic_patients WHERE clinic_id=$1 AND deleted_at IS NULL AND merged_into_patient_id IS NULL
+          AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM clinic_patients anchor WHERE anchor.clinic_id=$1 AND anchor.id=$4 AND (clinic_patients.created_at<anchor.created_at OR (clinic_patients.created_at=anchor.created_at AND clinic_patients.id>anchor.id))))
           ORDER BY created_at DESC,id LIMIT $2 OFFSET $3)
           AND clinic_id=$1 AND deleted_at IS NULL AND merged_into_patient_id IS NULL
-        ORDER BY id FOR SHARE`,[clinicId,safeLimit,safeOffset]);
+        ORDER BY id FOR SHARE`,[clinicId,safeLimit,after?0:safeOffset,after]);
     await auditPatients(client,clinicId,actorUserId,actor,rows,'patient_roster_read');
-    rows.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)||a.id.localeCompare(b.id));
+    rows.sort((a,b)=>b.created_order.localeCompare(a.created_order)||a.id.localeCompare(b.id));
     return rows.map(r=>patientMatch(r,true));
   });
 }
@@ -1588,6 +1591,8 @@ async function bookAppointment(clinicId, actorUserId, input) {
   try {
     await client.query('BEGIN');
     const actor=await requireMembership(clinicId,actorUserId,FRONT_DESK_ROLES,client);
+    const receipt=await beginReceipt(client,clinicId,actorUserId,'appointment',input?.operationId,[input.patientId,date,time,input.reason||null],ClinicError);
+    if(receipt?.replayed){await client.query('COMMIT');return receipt;}
     const today = await clinicLocalDate(client, clinicId);
     if (date < today) {
       throw new ClinicError(400, 'Cannot book an appointment in the past');
@@ -1617,7 +1622,7 @@ async function bookAppointment(clinicId, actorUserId, input) {
       [clinicId, input.patientId, appointmentId, date, today, actorUserId]
     );
     if(reasonEncrypted) await writeAccess(client,clinicId,patient.id,actorUserId,actor.role,'appointment_reason_recorded');
-    const result=appointmentView({...rows[0],patient_code:patient.patient_code},CLINICAL_WRITE_ROLES.includes(actor.role));
+    const result=await finishReceipt(client,clinicId,receipt,appointmentView({...rows[0],patient_code:patient.patient_code},CLINICAL_WRITE_ROLES.includes(actor.role)));
     await client.query('COMMIT');
     return result;
   } catch (err) {
@@ -1677,6 +1682,7 @@ async function setAppointmentStatus(clinicId, actorUserId, appointmentId, nextSt
           SET status = $1, updated_at = NOW()
         WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
           AND deleted_at IS NULL AND patient_id = $4
+          AND ($1 <> 'no_show' OR EXISTS (SELECT 1 FROM clinics c WHERE c.id=$3 AND (appointment_date < (NOW() AT TIME ZONE c.timezone)::date OR (appointment_date = (NOW() AT TIME ZONE c.timezone)::date AND appointment_time IS NOT NULL AND appointment_time < (NOW() AT TIME ZONE c.timezone)::time))))
         RETURNING *`,
       [nextStatus, appointmentId, clinicId, patient.id]
     );
@@ -1781,6 +1787,17 @@ async function arriveAppointment(clinicId, actorUserId, appointmentId) {
   }
 }
 
+async function lookupMutationReceipt(clinicId,actorUserId,input) {
+  assertUuid(clinicId,'clinicId');
+  const operationId=assertUuid(input?.operationId,'operationId').toLowerCase();
+  const kind=input?.kind;
+  const roles=kind==='receive'?['owner','admin','pharmacist','nurse']:kind==='prescription'?CLINICAL_WRITE_ROLES:kind==='appointment'?FRONT_DESK_ROLES:null;
+  if(!roles)throw new ClinicError(400,'Unknown receipt kind');
+  return withClinicTransaction(clinicId,actorUserId,roles,async client=>{
+    const {rows}=await client.query('SELECT operation_id FROM clinic_mutation_receipts WHERE clinic_id=$1 AND operation_id=$2 AND actor_id=$3 AND kind=$4 AND result_id IS NOT NULL',[clinicId,operationId,actorUserId,kind]);
+    return rows.length?{recorded:true,operationId,kind,status:'completed'}:{recorded:false};
+  });
+}
 module.exports = {
   ClinicError,
   CLINIC_ROLES,
@@ -1811,6 +1828,7 @@ module.exports = {
   recordEncounter,
   listPatientVisits,
   bookAppointment,
+  lookupMutationReceipt,
   listAppointments,
   listOverdueAppointments,
   setAppointmentStatus,

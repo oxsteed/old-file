@@ -13,6 +13,7 @@ const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const multer = require('multer');
+const {registerDiskUploadCleanup}=require('../utils/uploadTempCleanup');
 const sharp = require('sharp');
 const { fileTypeFromBuffer } = require('file-type');
 const fileScanService = require('../services/fileScanService');
@@ -68,6 +69,8 @@ function mediaPhotoUploadHandler(req, res, next) {
 function mediaVideoUploadHandler(req, res, next) {
   mediaVideoUpload(req, res, (err) => {
     if (err) return next(mapUploadError(err, 'video'));
+    registerDiskUploadCleanup(req,res);
+    if(req.aborted||res.destroyed)return;
     return next();
   });
 }

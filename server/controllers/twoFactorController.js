@@ -62,7 +62,7 @@ async function setup2FA(req, res, next) {
     if (!password || typeof password !== 'string') {
       throw new AppError('Current password is required to set up two-factor authentication.', 400, 'validation_failed', { password: 'Current password is required' });
     }
-    const { rows } = await pool.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, totp_enabled, password_hash FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [userId]);
+    const { rows } = await pool.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, totp_enabled, totp_secret, password_hash FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [userId]);
     if (!rows[0]) {
       throw new AppError('User not found', 404, 'not_found');
     }
@@ -78,10 +78,11 @@ async function setup2FA(req, res, next) {
     const otpauthUrl = authenticator.keyuri(recipient.email, APP_NAME, secretKey);
 
     // Store secret temporarily (not yet verified)
-    await pool.query(
-      'UPDATE users SET totp_secret = $1, totp_enabled = false WHERE id = $2',
-      [encrypt(secretKey, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }), userId]
+    const claimed = await pool.query(
+      'UPDATE users SET totp_secret = $1, totp_enabled = false WHERE id = $2 AND totp_enabled IS NOT TRUE AND totp_secret IS NOT DISTINCT FROM $3',
+      [encrypt(secretKey, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }), userId, rows[0].totp_secret]
     );
+    if (!claimed.rowCount) throw new AppError('Enrollment changed; restart setup.', 409, 'invalid_state');
 
     const qrCodeUrl = await QRCode.toDataURL(otpauthUrl);
 
@@ -139,10 +140,11 @@ async function verifySetup(req, res, next) {
     const backupCodes = generateBackupCodes();
     const hashedCodes = await Promise.all(backupCodes.map(c => hashCode(c)));
 
-    await pool.query(
-      'UPDATE users SET totp_enabled = true, totp_verified_at = NOW(), backup_codes = $1 WHERE id = $2',
-      [hashedCodes, userId]
+    const enabled = await pool.query(
+      'UPDATE users SET totp_enabled = true, totp_verified_at = NOW(), backup_codes = $1 WHERE id = $2 AND totp_enabled IS NOT TRUE AND totp_secret = $3',
+      [hashedCodes, userId, rows[0].totp_secret]
     );
+    if (!enabled.rowCount) throw new AppError('Enrollment changed; restart setup.', 409, 'invalid_state');
 
     await log2FAAction(userId, 'setup_completed', req, true);
 

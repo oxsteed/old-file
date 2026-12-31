@@ -130,6 +130,7 @@ async function addMember(req, res) {
     const result = await query(
       `INSERT INTO team_members (team_id, agent_id, role, is_active)
        VALUES ($1, $2, $3, true)
+       ON CONFLICT (team_id, agent_id) DO UPDATE SET role = EXCLUDED.role, is_active = TRUE, left_at = NULL
        RETURNING *`,
       [teamId, agentId, role ? String(role).toLowerCase() : 'member']
     );
@@ -184,6 +185,7 @@ async function addSkill(req, res) {
     const result = await query(
       `INSERT INTO team_skills (team_id, skill_name, min_proficiency_level, is_primary)
        VALUES ($1, $2, $3, $4)
+       ON CONFLICT (team_id, skill_name) DO UPDATE SET min_proficiency_level = EXCLUDED.min_proficiency_level, is_primary = EXCLUDED.is_primary
        RETURNING *`,
       [teamId, String(skillName).trim(), minProficiencyLevel ? String(minProficiencyLevel).toLowerCase() : 'intermediate', isPrimary === true]
     );

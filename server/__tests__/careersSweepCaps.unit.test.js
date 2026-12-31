@@ -91,20 +91,25 @@ describe('P1: offer expiry sweep cap', () => {
       { id: 3, application_id: 12 },
     ];
     const db = fakeDb([
-      ['UPDATE career_offers SET status', async () => ({ rows: expiredOffers })],
+      ['UPDATE career_offers AS offers SET status', async () => ({ rows: expiredOffers })],
       ['FROM career_applications a JOIN career_openings', async () => ({ rows: [] })], // no app: skip notify
-      ['UPDATE career_offers SET expiry_warned_at', async () => ({ rows: [] })],
+      ['UPDATE career_offers AS offers SET expiry_warned_at', async () => ({ rows: [] })],
       ['UPDATE career_invitations SET status', async () => ({ rowCount: 0 })],
     ]);
     const result = await offers.sweepOffers(db);
     expect(result).toEqual({ expired: 3, warned: 0, invitationsExpired: 0 });
 
-    const expire = db.seen.find((q) => q.sql.includes('UPDATE career_offers SET status'));
-    expect(expire.sql).toMatch(/LIMIT \$1/);
+    const expire = db.seen.find((q) => q.sql.includes('UPDATE career_offers AS offers SET status'));
+    expect(expire.sql).toMatch(/WITH claimed AS MATERIALIZED \(/);
+    expect(expire.sql).toMatch(/ORDER BY expires_at, id LIMIT \$1 FOR UPDATE SKIP LOCKED/);
+    expect(expire.sql).toMatch(/FROM claimed\s+WHERE offers\.id = claimed\.id AND offers\.status = 'pending' AND offers\.expires_at <= NOW\(\)/);
     expect(expire.params).toEqual([offers.SWEEP_BATCH_LIMIT]);
     expect(offers.SWEEP_BATCH_LIMIT).toBe(200);
-    const warn = db.seen.find((q) => q.sql.includes('UPDATE career_offers SET expiry_warned_at'));
-    expect(warn.sql).toMatch(/LIMIT \$1/);
+    const warn = db.seen.find((q) => q.sql.includes('UPDATE career_offers AS offers SET expiry_warned_at'));
+    expect(warn.sql).toMatch(/WITH claimed AS MATERIALIZED \(/);
+    expect(warn.sql).toMatch(/ORDER BY expires_at, id LIMIT \$1 FOR UPDATE SKIP LOCKED/);
+    expect(warn.sql).toMatch(/FROM claimed\s+WHERE offers\.id = claimed\.id AND offers\.status = 'pending' AND offers\.expiry_warned_at IS NULL/);
+    expect(warn.sql).toMatch(/AND offers\.expires_at > NOW\(\) AND offers\.expires_at <= NOW\(\) \+ INTERVAL '24 hours'/);
     expect(warn.params).toEqual([offers.SWEEP_BATCH_LIMIT]);
     // The three claimed offers each had their application looked up once.
     expect(db.seen.filter((q) => q.sql.includes('FROM career_applications a JOIN career_openings'))).toHaveLength(3);

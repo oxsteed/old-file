@@ -1,3 +1,4 @@
+const { createHash,randomUUID }=require('node:crypto');
 const { DISPUTE_VIEW_FROM, disputeViewSelect, partyPredicate, businessPartyPredicate, isDisputeParty, presentDisputeRow, evidenceDeadlineFor } = require('../utils/disputeView');
 const { isBusinessDisputeParty } = require('../services/businessDisputeAccess');
 const db                    = require('../db');
@@ -626,8 +627,8 @@ exports.submitEvidence = async (req, res, next) => {
     const { rows: disputeRows } = await db.query(
       `SELECT d.*, j.client_id, j.assigned_helper_id
          FROM disputes d LEFT JOIN jobs j ON j.id = d.job_id
-        WHERE d.id = $1 AND d.status IN ($2, $3)`,
-      [disputeId, DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW]
+        WHERE d.id = $1`,
+      [disputeId]
     );
 
     if (!disputeRows.length) {
@@ -653,6 +654,16 @@ exports.submitEvidence = async (req, res, next) => {
 
     const submitterRole = isAdmin ? 'admin'
       : String(dispute.assigned_helper_id) === String(userId) ? 'helper' : 'client';
+    const fingerprint=createHash('sha256').update(JSON.stringify({
+      text:evidenceText,files:files.map(f=>({name:f.originalname,type:f.mimetype,hash:createHash('sha256').update(f.buffer).digest('hex')}))
+    })).digest('hex');
+    const assertReplay = rows => {
+      if(rows.some(row=>row.visibility!==visibility)) throw new AppError('Evidence already filed with different sharing. Change visibility on the existing item.',409,'evidence_visibility_conflict');
+      // Historical rows have no byte digest: only exact text-only replays can be verified.
+      if(rows.some(row=>row.submission_fingerprint ? row.submission_fingerprint!==fingerprint
+        : files.length>0 || rows.length!==1 || row.type!=='text' || row.content!==evidenceText))
+        throw new AppError('Evidence request already used for different content',409,'idempotency_conflict');
+    };
     if (clientRequestId) {
       const { rows: existingRows } = await db.query(
         `SELECT * FROM dispute_evidence
@@ -661,6 +672,7 @@ exports.submitEvidence = async (req, res, next) => {
         [disputeId, userId, clientRequestId]
       );
       if (existingRows.length) {
+        assertReplay(existingRows);
         return res.status(200).json({
           message: 'Evidence submitted successfully.',
           disputeId,
@@ -670,6 +682,7 @@ exports.submitEvidence = async (req, res, next) => {
       }
     }
 
+    if (![DISPUTE_STATUSES.OPEN,DISPUTE_STATUSES.UNDER_REVIEW].includes(dispute.status)) throw new AppError('Dispute not accepting evidence',409,'dispute_closed');
     assertEvidenceWindowOpen(dispute, isAdmin);
 
     const parts = [];
@@ -686,7 +699,7 @@ exports.submitEvidence = async (req, res, next) => {
     for (const [index, file] of files.entries()) {
       const extension = String(file.originalname || '').match(/\.[A-Za-z0-9]{1,10}$/)?.[0].toLowerCase() || '';
       const storageKey = clientRequestId
-        ? `disputes/${disputeId}/${clientRequestId}/file-${index}${extension}`
+        ? `disputes/${disputeId}/${userId}/${randomUUID()}/file-${index}${extension}`
         : null;
       const storedKey = await uploadFile(
         storageKey || file.buffer,
@@ -697,7 +710,7 @@ exports.submitEvidence = async (req, res, next) => {
       if (!storedKey) {
         throw new AppError('Evidence storage is temporarily unavailable', 503, 'storage_unavailable');
       }
-      uploadedKeys.push({ key: storedKey, deterministic: Boolean(clientRequestId) });
+      uploadedKeys.push({ key: storedKey, deterministic: false });
       parts.push({
         type: evidenceTypeForFile(file),
         content: null,
@@ -714,7 +727,7 @@ exports.submitEvidence = async (req, res, next) => {
         'SELECT id, status, opened_at, created_at, reopened_at FROM disputes WHERE id = $1 FOR UPDATE',
         [disputeId]
       );
-      if (!lockedRows.length || ![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(lockedRows[0].status)) {
+      if (!lockedRows.length) {
         throw new AppError('Dispute not found or not accepting evidence', 404, 'not_found');
       }
 
@@ -725,16 +738,20 @@ exports.submitEvidence = async (req, res, next) => {
             ORDER BY created_at ASC, id ASC`,
           [disputeId, userId, clientRequestId]
         );
-        if (replayRows.length) return { rows: replayRows, replayed: true };
+        if (replayRows.length) {
+          assertReplay(replayRows);
+          return { rows: replayRows, replayed: true };
+        }
       }
+      if (![DISPUTE_STATUSES.OPEN,DISPUTE_STATUSES.UNDER_REVIEW].includes(lockedRows[0].status)) throw new AppError('Dispute not accepting evidence',409,'dispute_closed');
       assertEvidenceWindowOpen(lockedRows[0], isAdmin);
 
       const insertedRows = [];
       for (const part of parts) {
         const query = clientRequestId
           ? `INSERT INTO dispute_evidence
-               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, client_request_id, submission_part, visibility, shared_at, shared_by)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, client_request_id, submission_part, visibility, shared_at, shared_by, submission_fingerprint)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
              ON CONFLICT (dispute_id, submitted_by, client_request_id, submission_part)
              WHERE client_request_id IS NOT NULL DO NOTHING
              RETURNING *`
@@ -743,7 +760,7 @@ exports.submitEvidence = async (req, res, next) => {
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
              RETURNING *`;
         const values = clientRequestId
-          ? [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, clientRequestId, part.part, visibility, sharedAt, sharedBy]
+          ? [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, clientRequestId, part.part, visibility, sharedAt, sharedBy, fingerprint]
           : [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, visibility, sharedAt, sharedBy];
         const { rows } = await client.query(query, values);
         insertedRows.push(...rows);
@@ -751,6 +768,8 @@ exports.submitEvidence = async (req, res, next) => {
       return { rows: insertedRows, replayed: false };
     }, 'submit_dispute_evidence');
 
+    if(result.replayed) for(const uploaded of uploadedKeys) await deleteFile(uploaded.key).catch(()=>{});
+    uploadedKeys.length=0; // committed rows own their files; response errors must not delete them
     const evidenceRows = result.rows.length
       ? result.rows
       : (await db.query(
@@ -879,6 +898,16 @@ exports.sendDisputeMessage = async (req, res, next) => {
     }
 
     const result = await withTransaction(db, async (client) => {
+      const { rows: locked } = await client.query('SELECT status FROM disputes WHERE id = $1 FOR UPDATE', [disputeId]);
+      if (!locked.length || ![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(locked[0].status)) {
+        if (locked.length && clientMessageId) {
+          const {rows:[previous]} = await client.query(
+            'SELECT * FROM dispute_messages WHERE dispute_id=$1 AND client_message_id=$2 AND sender_id=$3',
+            [disputeId,clientMessageId,userId]);
+          if(previous?.message===message.trim()) return {disputeMessage:previous,replayed:true,closedReplay:true};
+        }
+        throw new AppError('This dispute is closed to new replies', 409, 'dispute_closed');
+      }
       const senderRole = isAdmin ? 'admin'
         : String(dispute.assigned_helper_id) === String(userId) ? 'helper' : 'client';
       const { rows } = await client.query(
@@ -901,8 +930,13 @@ exports.sendDisputeMessage = async (req, res, next) => {
       if (!replayRows[0]) {
         throw new AppError('Dispute message retry could not be recovered', 409, 'message_retry_failed');
       }
+      if (String(replayRows[0].sender_id) !== String(userId) || replayRows[0].message !== message.trim()) {
+        throw new AppError('Message ID already used for a different reply. Review the original and send the new text separately.', 409, 'message_idempotency_conflict');
+      }
       return { disputeMessage: replayRows[0], replayed: true };
     }, 'send_dispute_message');
+
+    if(result.closedReplay)return res.status(200).json({message:'Message already saved.',disputeMessage:result.disputeMessage,idempotent:true});
 
     // Notify the other participants after commit. The persisted message ID
     // keeps retries from duplicating deliveries without suppressing later
@@ -942,7 +976,7 @@ exports.sendDisputeMessage = async (req, res, next) => {
 
     res.status(result.replayed ? 200 : 201).json({
       message: 'Message sent successfully.',
-      disputeMessage: result.disputeMessage
+      disputeMessage: realtimeMessage
     });
   } catch (err) {
     next(err);

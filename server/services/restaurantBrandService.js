@@ -471,7 +471,7 @@ async function syncPublication(client, { publication, sourceItem, priceCents, is
 async function publishBrandMenu(client, {
   brandId, sourceRestaurantId, sourceMenuItemIds = null, targetRestaurantIds,
   targetLocationIds = null, priceCents = null, isAvailable = null,
-  idempotencyKey, actorUserId = null,
+  idempotencyKey, actorUserId = null, expectedSourceRevision = null,
 }) {
   const request = normalizePublishRequest({
     sourceRestaurantId, sourceMenuItemIds, targetRestaurantIds, targetLocationIds,
@@ -484,6 +484,8 @@ async function publishBrandMenu(client, {
   const sourceItems = await resolveSourceItems(client, {
     sourceRestaurantId: request.sourceRestaurantId, sourceMenuItemIds: request.sourceMenuItemIds,
   });
+  const sourceRevision = require('crypto').createHash('sha256').update(JSON.stringify(sourceItems)).digest('hex');
+  if(expectedSourceRevision && sourceRevision!==expectedSourceRevision)throw new AppError('Source menu changed after pilot; start a new reviewed rollout',409,'rollout_source_changed');
   const storesByRestaurant = await resolveTargetStores(client, {
     targetRestaurantIds: request.targetRestaurantIds, targetLocationIds: request.targetLocationIds,
   });
@@ -559,6 +561,7 @@ async function publishBrandMenu(client, {
   }
   const result = {
     batchId: batch.id,
+    sourceRevision,
     sourceRestaurantId: request.sourceRestaurantId,
     itemCount: sourceItems.length,
     targetStoreCount: fanout.length ? new Set(fanout.map((f) => `${f.targetRestaurantId}:${f.store.id}`)).size : 0,

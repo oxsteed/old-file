@@ -132,9 +132,9 @@ ddescribe('control-state slice 1 invites (real database)', () => {
           age_confirmed, terms_accepted_at, terms_version, role, default_mode, country,
           otp_code, otp_expires_at, expires_at)
        VALUES ($1, $2, 'x', 'Reg', 'Fixture', '5550100', '90210',
-               TRUE, NOW(), '2026-03-20', 'customer', 'customer', 'US',
+               TRUE, NOW(), $4, 'customer', 'customer', 'US',
                $3, NOW() + interval '15 minutes', NOW() + interval '30 minutes')`,
-      [token, email, hashOtp('123456')],
+      [token, email, hashOtp('123456'), require('../constants/termsConfig').TERMS_CONFIG.terms_of_service.version],
     );
     // Before verification: no account, no grant.
     expect(await grantCount(

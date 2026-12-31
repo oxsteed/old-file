@@ -1,4 +1,5 @@
 'use strict';
+const {reviewedBid,reviewBid}=require('./helpers/reviewedBid');
 
 /**
  * G-1 (Emile decision, 2026-11-19): OxSteed Credit is the default payout
@@ -315,7 +316,7 @@ describeDb('G-1 Credit-default payout (real Postgres)', () => {
 
     // No explicit rail: the payout method is resolved by the server.
     const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bidRes.body.id, payment_method: 'oxsteed' });
+      .send({ ...reviewedBid(bidRes.body),bid_id: bidRes.body.id, payment_method: 'oxsteed' });
     expect(res.status).toBe(200);
     expect(res.body.job.status).toBe('accepted');
 
@@ -417,7 +418,7 @@ describeDb('G-1 Credit-default payout (real Postgres)', () => {
       .send({ job_id: job.id, amount: 150, message: 'I can fix this sink this week.' });
     expect(bidRes.status).toBe(201);
     const res = await request(app).post('/api/jobs/assign').set('x-test-actor', owner2)
-      .send({ bid_id: bidRes.body.id, payment_method: 'oxsteed' });
+      .send({ ...reviewedBid(bidRes.body),bid_id: bidRes.body.id, payment_method: 'oxsteed' });
     expect(res.status).toBe(200);
     expect(res.body.job.status).toBe('accepted');
     const { rows: [after] } = await pool.query(
@@ -442,7 +443,7 @@ describeDb('G-1 Credit-default payout (real Postgres)', () => {
     const job = await makeJob();
     const bid = await makeBid(job, helperReady);
     const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bid.id, payment_method: 'oxsteed' });
+      .send({ ...reviewedBid(bid),bid_id: bid.id, payment_method: 'oxsteed' });
     expect(res.status).toBe(200);
     const { rows: [after] } = await pool.query('SELECT payment_rail, metadata FROM jobs WHERE id = $1', [job.id]);
     expect(after.payment_rail).toBe('stripe');
@@ -465,7 +466,7 @@ describeDb('G-1 Credit-default payout (real Postgres)', () => {
     const job = await makeJob();
     const bid = await makeBid(job, helper);
     const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bid.id, payment_method: 'oxsteed', payment_rail: 'stripe' });
+      .send({ ...reviewedBid(bid),bid_id: bid.id, payment_method: 'oxsteed', payment_rail: 'stripe' });
     expect(res.status).toBe(200);
     const { rows: [after] } = await pool.query('SELECT payment_rail, metadata FROM jobs WHERE id = $1', [job.id]);
     expect(after.payment_rail).toBe('stripe');

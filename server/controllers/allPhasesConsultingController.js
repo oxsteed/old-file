@@ -68,16 +68,29 @@ exports.updateConsultant = async (req, res) => {
 
 // PHASE 1: Consultant Availability
 exports.setConsultantAvailability = async (req, res) => {
-  const { consultant_id, schedule } = req.body;
+  const { consultant_id, schedule } = req.body || {};
+  const validTime = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value);
+  const seconds = value => value.split(':').reduce((total, part, i) => total + Number(part) * [3600, 60, 1][i], 0);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(consultant_id)) ||
+      !Array.isArray(schedule) || schedule.length > 7 ||
+      schedule.some(slot => !slot || !Number.isInteger(slot.day_of_week) || slot.day_of_week < 0 || slot.day_of_week > 6 ||
+        !validTime(slot.start_time) || !validTime(slot.end_time) || seconds(slot.end_time) <= seconds(slot.start_time)) ||
+      new Set(schedule.map(slot => slot.day_of_week)).size !== schedule.length) {
+    return res.status(400).json({ error: 'Invalid consultant availability schedule' });
+  }
   try {
-    await db.query('DELETE FROM consultant_availability WHERE consultant_id = $1', [consultant_id]);
-    for (const slot of schedule) {
-      await db.query(
-        `INSERT INTO consultant_availability (consultant_id, day_of_week, start_time, end_time, timezone)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [consultant_id, slot.day_of_week, slot.start_time, slot.end_time, slot.timezone || 'UTC']
-      );
-    }
+    const saved = await require('../utils/transaction').withTransaction(db, async client => {
+      const { rows } = await client.query('SELECT u.id FROM users u JOIN consultants c ON c.user_id = u.id WHERE u.id = $1 AND u.deleted_at IS NULL FOR UPDATE OF u', [consultant_id]);
+      if (!rows.length) return false;
+      await client.query('DELETE FROM consultant_availability WHERE consultant_id = $1', [consultant_id]);
+      for (const slot of schedule) {
+        await client.query(
+          `INSERT INTO consultant_availability (consultant_id, day_of_week, start_time, end_time)
+           VALUES ($1, $2, $3, $4)`, [consultant_id, slot.day_of_week, slot.start_time, slot.end_time]);
+      }
+      return true;
+    }, 'replace_consultant_availability');
+    if (!saved) return res.status(404).json({ error: 'Consultant not found' });
     res.json({ message: 'Availability updated' });
   } catch (err) {
     logger.error('Error setting availability', { error: err.message });

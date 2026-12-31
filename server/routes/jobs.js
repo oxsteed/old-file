@@ -16,7 +16,7 @@ const checkRestrictions = require('../middleware/checkRestrictions');
 const { errorHandler } = require('../middleware/errorHandler');
 
 const {
-  createJob, getJobs, getJob, getPublicJob, updateJob, patchJob, getJobRevisions,
+  createJob, retryJobMatching, getJobs, getJob, getPublicJob, updateJob, patchJob, getJobRevisions,
   cancelJob, assignHelper, startJob, markJobArrived, markJobNoShow, requestJobChanges,
   completeJob, closeJob, getMyJobs, confirmJobAttendance, confirmJobAttendanceByCustomer, confirmJobNoShow,
 } = require('../controllers/jobController');
@@ -59,6 +59,7 @@ router.get('/:id/appointment', authenticate, async (req, res, next) => {
 // Review P2-7-F08: server-side terms gate (was client-side only).
 router.post('/',       authenticate, requireEmailVerified, requireTermsAcceptance, checkRestrictions('job_posting'), upload.array('media', 10), validateFileUpload, createJob);
 router.post('/assign', authenticate, rejectImpersonated, assignHelper);
+router.post('/:id/retry-matching',authenticate,rejectImpersonated,jobEditLimiter,checkRestrictions('job_posting'),retryJobMatching);
 
 // ── Public ────────────────────────────────────────────────────────────────────
 router.get('/',            generalLimiter, getJobs);

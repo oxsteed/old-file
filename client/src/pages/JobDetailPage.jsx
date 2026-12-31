@@ -349,6 +349,7 @@ function JobDetailContent() {
     }
   }
   // Bid acceptance scheduling modal
+  const acceptingJobVersion = useRef(null);
   const [acceptingBid, setAcceptingBid] = useState(null); // bid object being accepted
   const [helperPolicies, setHelperPolicies] = useState(null); // cancellation policies for helper
   const [loadingPolicies, setLoadingPolicies] = useState(false);
@@ -462,7 +463,8 @@ function JobDetailContent() {
 
   // Opens the BidAcceptanceModal (payment method selection step) before calling assignHelper.
   async function handleAcceptClick(bid) {
-    if (!bidPrice(bid)) return;
+    if (!bidPrice(bid) || !bid.updated_at) {toast.error(t('jobDetail.retryBids'));loadBids();return;}
+    acceptingJobVersion.current = job?.version ?? null;
     setLoadingPolicies(true);
     try {
       // Fetch helper's cancellation policies (path must NOT include /api/ prefix)
@@ -487,13 +489,19 @@ function JobDetailContent() {
     setHelperPolicies(null);
     setActionLoading(true);
     try {
-      await assignHelper(bidId, paymentMethod, scheduledStart, scheduledEnd, job?.version ?? null);
+      const reviewed = bidPrice(acceptingBid);
+      if (!reviewed || !acceptingBid.updated_at) throw new Error('Bid review unavailable; reload the bid');
+      await assignHelper(bidId, paymentMethod, scheduledStart, scheduledEnd, acceptingJobVersion.current, {
+        expected_bid_amount_cents: reviewed.amount, expected_bid_currency: reviewed.currency,
+        expected_bid_updated_at: acceptingBid.updated_at,
+      });
       fetchJob(id);
       loadBids();
       toast.success(t('jobDetail.helperAssigned'));
     } catch (err) {
       const errorMsg = getErrorMessage(err);
       toast.error(errorMsg);
+      if (err.response?.data?.code==='bid_changed') {fetchJob(id);loadBids();}
       if (err.code === 'AUTH_EXPIRED' || err.code === 'NO_TOKEN') {
         setTimeout(() => navigate('/login'), 2000);
       }
@@ -1229,7 +1237,8 @@ function JobDetailContent() {
             <h2 id={`${fieldId}-media`} className="jdp-section-title">{t('jobDetail.photosMedia', { count: mediaUrls.length })}</h2>
             <div className="jdp-media-grid">{mediaUrls.map((url, i) => jobMediaType(url) === 'audio' ?
               <audio key={i} src={url} controls aria-label={t('jobDetail.jobMedia', { number: i + 1 })} /> : jobMediaType(url) === 'video' ?
-              <video key={i} src={url} controls playsInline aria-label={t('jobDetail.jobMedia', { number: i + 1 })} /> :
+              <div key={i} className="jdp-video-media"><video src={url} controls playsInline aria-label={t('jobDetail.jobMedia', { number: i + 1 })} />
+                <a className="jdp-btn-ghost" href={url} download target="_blank" rel="noopener noreferrer" data-track-private>{t('msgMedia.download', { name: t('jobDetail.jobMedia', { number: i + 1 }) })}</a></div> :
               <button key={i} type="button" className="jdp-media-thumb" onClick={() => setMediaIndex(imageUrls.indexOf(url))} aria-label={t('jobDetail.viewImage', { number: i + 1 })} data-track="ui.573dfef74b.14">
                 <img src={url} alt={t('jobDetail.jobMedia', { number: i + 1 })} loading="lazy" /></button>)}</div>
           </section>}

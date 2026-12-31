@@ -19,7 +19,7 @@ const { deliverDueScheduledMessages } = require('../services/scheduledMessageDel
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile, getObjectStream } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
-const { bookingSiteContactClause } = require('../services/chatThreadAccess');
+const { conversationParticipantSql, bookingSiteContactClause, assertGuestInquiryAccess: lockGuestInquiryAccess } = require('../services/chatThreadAccess');
 const { AppError } = require('../middleware/errorHandler');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
@@ -862,44 +862,6 @@ const getMessages = async (req, res, next) => {
     );
     firstUnreadId = unreadResult.rows[0]?.id || null;
 
-    if (shouldMarkRead && !primaryMessageEncryption.READ_PRIMARY_MESSAGES) {
-      // Mark only the page being returned: a truncated fetch must not
-      // mark unseen messages read (Mobile/PWA audit MED19).
-      const readResult = await pool.query(
-        `UPDATE messages
-         SET is_read = TRUE, read_at = NOW()
-         WHERE id IN (
-           SELECT id FROM messages
-           WHERE conversation_id = $1 AND deleted_at IS NULL
-           ${cursor.replaceAll('m.', '')}
-           ${orderClause.replaceAll('m.', '')}
-           LIMIT $3 OFFSET $4
-         ) AND sender_id != $2 AND is_read = FALSE
-         RETURNING id`,
-        pageParams
-      );
-
-      // Notify the sender that their messages were seen
-      if (readResult.rows.length > 0) {
-        socketService.broadcastToConversation(conversationId, 'messages:read', {
-          conversationId,
-          readBy: userId,
-          readAt: new Date().toISOString(),
-        });
-      }
-    }
-
-    // Slice B (D-1465): delivery is separate from read. Any fetch by the
-    // recipient means their client received the messages, so stamp
-    // delivered_at for inbound messages that lack it, even on background
-    // refetches that must not mark messages read.
-    if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) await pool.query(
-      `UPDATE messages
-       SET delivered_at = NOW()
-       WHERE conversation_id = $1 AND sender_id != $2 AND delivered_at IS NULL AND deleted_at IS NULL`,
-      [conversationId, userId]
-    );
-
     const result = await pool.query(
       `SELECT ${primaryMessageEncryption.fullProjection('m')}, u.first_name || ' ' || u.last_name AS sender_name,
               rm.id AS reply_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('rm','reply') : 'rm.content AS reply_content'},
@@ -963,7 +925,7 @@ const getMessages = async (req, res, next) => {
     // Strict mode authenticates the complete visible page before any
     // receipt mutation. Never acknowledge an unavailable/corrupt body or
     // another page. Existing legacy receipt behavior stays unchanged.
-    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && rows.length) {
+    if (rows.length) {
       const ids = rows.map(row => row.id);
       if (shouldMarkRead) {
         const acknowledged = await pool.query(
@@ -976,7 +938,7 @@ const getMessages = async (req, res, next) => {
           if(receipt){row.is_read=true;row.read_at=receipt.read_at;}
         }
         if(acknowledged.rows.length)socketService.broadcastToConversation(conversationId,'messages:read',{
-          conversationId,readBy:userId,readAt:new Date().toISOString(),
+          conversationId,readBy:userId,readAt:new Date().toISOString(),messageIds:acknowledged.rows.map(row=>row.id),
         });
       }
       const delivered=await pool.query(
@@ -1386,6 +1348,11 @@ const sendMessage = async (req, res, next) => {
       if (!conv.business_id) addRecipient(conv.helper_id);
       for (const repId of repIds) addRecipient(repId);
 
+      const {rows:leavers}=await client.query('SELECT user_id FROM msg_conversation_leaves WHERE conversation_id=$1',[conversationId]);
+      const departed=new Set(leavers.map(r=>String(r.user_id)));
+      for(const id of notificationRecipients)if(departed.has(String(id)))notificationRecipients.delete(id);
+      repIds=repIds.filter(id=>!departed.has(String(id)));
+
       await enqueueMessageNotifications({
         dbClient: client,
         messageId: msgResult.rows[0].id,
@@ -1523,8 +1490,10 @@ const sendMessage = async (req, res, next) => {
     // update even when they're not currently in the conversation thread.
 
     const recipients = new Set([customer_id, ...(business_id ? repIds : [helper_id])]);
+    const {rows:departedRows}=await pool.query('SELECT user_id FROM msg_conversation_leaves WHERE conversation_id=$1',[conversationId]);
+    const departedIds=new Set(departedRows.map(r=>String(r.user_id)));
     for (const recipient of recipients) {
-      if (recipient && String(recipient) !== String(userId)) {
+      if (recipient && String(recipient) !== String(userId) && !departedIds.has(String(recipient))) {
         socketService.broadcastToUser(recipient, 'message:new', { conversationId, message: fullMessagePayload });
       }
     }
@@ -1555,6 +1524,19 @@ const sendMessage = async (req, res, next) => {
 };
 
 // Delete a message (only the sender can delete)
+async function syncBusinessMirrorMutation(client,{conversationId,messageId,content,deleted=false,userId}){
+  const body=require('../security/businessMessageBodyEncryption');
+  const {rows}=await client.query(`SELECT bm.id,bm.conversation_id,bc.business_id FROM business_messages bm JOIN business_conversations bc ON bc.id=bm.conversation_id WHERE bc.legacy_conversation_id=$1 AND bm.legacy_message_id=$2 AND bm.deleted_at IS NULL FOR UPDATE OF bm`,[conversationId,messageId]);
+  for(const row of rows){
+    if(deleted)await client.query('UPDATE business_messages SET deleted_at=NOW(),updated_at=NOW() WHERE id=$1',[row.id]);
+    else{
+      await client.query('UPDATE business_messages SET content=$2,is_edited=TRUE,edited_at=NOW(),edited_by_id=$3,updated_at=NOW() WHERE id=$1',[row.id,content,userId]);
+      await body.captureIfStaged(client,{id:row.id,conversationId:row.conversation_id,businessId:row.business_id});
+    }
+  }
+  return rows;
+}
+
 const deleteMessage = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -1591,10 +1573,11 @@ const deleteMessage = async (req, res) => {
     const authenticatedBody = primaryMessageEncryption.READ_PRIMARY_MESSAGES
       ? primaryMessageEncryption.present(message,conversationId).content : message.content;
     // Soft delete the message (set deleted_at timestamp) - safeguard sender_id
-    const delResult = await pool.query(
-      'UPDATE messages SET deleted_at = NOW() WHERE id = $1 AND sender_id = $2 RETURNING id',
-      [messageId, userId]
-    );
+    const delResult = await withTransaction(pool,async client=>{
+      const result=await client.query('UPDATE messages SET deleted_at=NOW() WHERE id=$1 AND sender_id=$2 AND deleted_at IS NULL RETURNING id',[messageId,userId]);
+      if(result.rows.length)result.mirrors=await syncBusinessMirrorMutation(client,{conversationId,messageId,deleted:true,userId});
+      return result;
+    },'delete_message_mirror');
 
     if (delResult.rows.length === 0) {
       return res.status(403).json({ error: 'Message ownership changed during deletion' });
@@ -1635,6 +1618,7 @@ const deleteMessage = async (req, res) => {
       messageId,
     });
 
+    for(const row of delResult.mirrors||[])socketService.broadcastToBusinessInbox(row.business_id,'business_inbox:message',{conversation_id:row.conversation_id,message_id:row.id});
     res.json({ success: true });
   } catch (error) {
     logger.error('Error deleting message', { err: error.message });
@@ -1689,9 +1673,14 @@ const editMessage = async (req, res) => {
 
     // Slice B (D-1467): archive the previous text before replacing it, in
     // the same transaction as the update, so an edit never loses history.
-    const updatedMessage = await withTransaction(pool, client => primaryMessageEncryption.editWithHistory(client, {
-      messageId, conversationId, userId, content, previousContent: message.content,
-    }), 'edit_message_with_history');
+    const {updatedMessage,mirrors}=await withTransaction(pool, async client => {
+      const {rows:[conv]}=await client.query(`SELECT c.* FROM conversations c WHERE c.id=$1 AND ${conversationParticipantSql('$2',{action:'reply'})} FOR UPDATE OF c`,[conversationId,userId]);
+      if (!conv) throw new AppError('Access denied',403,'access_denied');
+      const {content:masked}=await require('../services/conversationSendPolicy').prepareConversationSend(client,{conv,conversationId,userId,rawContent});
+      const updatedMessage=await primaryMessageEncryption.editWithHistory(client,{messageId,conversationId,userId,content:masked,previousContent:message.content});
+      const mirrors=await syncBusinessMirrorMutation(client,{conversationId,messageId,content:masked,userId});
+      return {updatedMessage,mirrors};
+    }, 'edit_message_with_history');
 
     // Broadcast edit event to the conversation room
     socketService.broadcastToConversation(conversationId, 'message:updated', {
@@ -1699,6 +1688,7 @@ const editMessage = async (req, res) => {
       message: updatedMessage,
     });
 
+    for(const row of mirrors)socketService.broadcastToBusinessInbox(row.business_id,'business_inbox:message',{conversation_id:row.conversation_id,message_id:row.id});
     res.json(updatedMessage);
   } catch (error) {
     logger.error('Error editing message', { err: error.message });
@@ -2145,7 +2135,7 @@ async function assertGuestInquiryAccess(userId, inquiryId, action = 'view') {
   return r;
 }
 
-async function markGuestInquiryReadCursor(inquiryId, readerId) {
+async function markGuestInquiryReadCursor(inquiryId, readerId, throughId = null) {
   await pool.query(
     `INSERT INTO guest_profile_chat_read_cursors
        (session_id, reader_id, last_read_message_id, last_read_at)
@@ -2153,7 +2143,7 @@ async function markGuestInquiryReadCursor(inquiryId, readerId) {
             COALESCE((
               SELECT MAX(gm.id)
                 FROM guest_profile_chat_messages gm
-               WHERE gm.session_id = g.id AND gm.sender_type = 'guest'
+               WHERE gm.session_id = g.id AND gm.sender_type = 'guest' AND ($3::bigint IS NULL OR gm.id <= $3::bigint)
             ), 0),
             NOW()
        FROM guest_profile_chat_inbound g
@@ -2164,7 +2154,7 @@ async function markGuestInquiryReadCursor(inquiryId, readerId) {
              EXCLUDED.last_read_message_id
            ),
            last_read_at = EXCLUDED.last_read_at`,
-    [inquiryId, readerId],
+    [inquiryId, readerId, throughId],
   );
   try {
     socketService.broadcastToUser(readerId, 'messages:read', {
@@ -2190,7 +2180,9 @@ const getGuestInquiryMessages = async (req, res) => {
     if (!inquiryId) return res.status(400).json({ error: 'Invalid inquiry id' });
 
     await assertGuestInquiryAccess(userId, inquiryId);
-    await markGuestInquiryReadCursor(inquiryId, userId);
+    const before = req.query?.before || null;
+    if (before && !/^\d+$/.test(String(before))) return res.status(400).json({error:'Invalid history cursor'});
+    const limit = Math.min(500, Math.max(1, Number.parseInt(req.query?.limit,10) || 500));
 
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
     const fields = guestMessageEncryption.ATTACHMENT_FIELDS;
@@ -2199,10 +2191,11 @@ const getGuestInquiryMessages = async (req, res) => {
     const result = await pool.query(
       `SELECT ${guestMessageEncryption.projection(fields,strict)}
        FROM guest_profile_chat_messages
-       WHERE session_id = $1
+       WHERE session_id = $1 AND ($2::bigint IS NULL OR (created_at,id) <
+         (SELECT created_at,id FROM guest_profile_chat_messages WHERE session_id=$1 AND id=$2::bigint))
        ORDER BY created_at DESC, id DESC
-       LIMIT 500`,
-      [inquiryId]
+       LIMIT $3`,
+      [inquiryId,before,limit]
     );
 
     const rows = guestMessageEncryption.presentRows(
@@ -2213,6 +2206,7 @@ const getGuestInquiryMessages = async (req, res) => {
     );
     // A strict child read cannot use a plaintext seed. The independent
     // inbound gate permits an authenticated original only; empty stays empty.
+    if (before && !rows.length) return res.json([]);
     if (strict && !inboundEncryption.READ_GUEST_INBOUND_BODY && !rows.length) {
       const {rows:[seed]} = await pool.query(
         "SELECT (NULLIF(message,'') IS NOT NULL) AS has_legacy_body FROM guest_profile_chat_inbound WHERE id=$1",
@@ -2253,6 +2247,10 @@ const getGuestInquiryMessages = async (req, res) => {
         attachments: await refreshGuestAttachmentUrls(m.attachments, inquiryId),
         created_at: m.created_at,
       })));
+    if (!before && req.query?.markRead !== 'false' && rows.length) {
+      const highest = rows.filter(row => row.sender_type === 'guest').reduce((max,row) => BigInt(row.id)>BigInt(max)?String(row.id):max,'0');
+      if (highest !== '0') await markGuestInquiryReadCursor(inquiryId,userId,highest);
+    }
     res.json(messages);
   } catch (error) {
     if (error.status === 404) return res.status(404).json({ error: 'Not found' });
@@ -2269,7 +2267,9 @@ const markGuestInquiryRead = async (req, res) => {
     const inquiryId = String(req.params.id || '').replace(/^guest-/i, '');
     if (!inquiryId) return res.status(400).json({ error: 'Invalid inquiry id' });
     await assertGuestInquiryAccess(userId, inquiryId);
-    await markGuestInquiryReadCursor(inquiryId, userId);
+    const through = req.body?.throughId || null;
+    if (through && !/^\d+$/.test(String(through))) return res.status(400).json({error:'Invalid read cursor'});
+    await markGuestInquiryReadCursor(inquiryId, userId, through);
     return res.json({ success: true });
   } catch (error) {
     if (error.status === 404 || error.status === 403) {
@@ -2365,55 +2365,46 @@ const replyGuestInquiryMessage = async (req, res) => {
       return res.status(400).json({ error: 'clientMessageId must be a valid UUID', code: 'validation_failed' });
     }
 
-    const session = await assertGuestInquiryAccess(userId, inquiryId, 'reply');
+    await assertGuestInquiryAccess(userId, inquiryId, 'reply');
 
     const senderName =
       String(req.user.first_name || '').trim() ||
       String(req.user.email || '').split('@')[0] ||
       'Helper';
 
-    const { rows } = await guestMessageEncryption.insertGuestMessage(pool, 'helperAttachments', [inquiryId, senderName, message, JSON.stringify(attachments), clientMessageId]);
-    let msg = rows[0];
-    const replayed = !msg && Boolean(clientMessageId);
-    if (replayed) {
-      const existing = await pool.query(
-        `SELECT ${guestMessageEncryption.projection(guestMessageEncryption.ATTACHMENT_FIELDS,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)}
-         FROM guest_profile_chat_messages
-         WHERE session_id = $1 AND client_message_id = $2
-         LIMIT 1`,
-        [inquiryId, clientMessageId]
-      );
-      msg = guestMessageEncryption.presentRows(existing.rows,guestMessageEncryption.ATTACHMENT_FIELDS,
-        inquiryId,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
-      if (!msg) return res.status(409).json({ error: 'Message retry could not be resolved', code: 'idempotency_conflict' });
-    }
-
-    if (!replayed) {
-      await pool.query(
-        `UPDATE guest_profile_chat_inbound
-         SET last_helper_message_at = CURRENT_TIMESTAMP,
-             helper_messages_count = COALESCE(helper_messages_count, 0) + 1,
-             last_activity_at = CURRENT_TIMESTAMP,
-             session_status = CASE
-               WHEN session_status IN (
-                 'waiting_for_helper',
-                 'ai_fallback_pending',
-                 'ai_support_active',
-                 'helper_takeover_requested'
-               ) THEN 'helper_assigned'
-               ELSE session_status
-             END
-         WHERE id = $1`,
-        [inquiryId]
-      ).catch(async () => {
-        await pool.query(
-          `UPDATE guest_profile_chat_inbound
-           SET last_activity_at = CURRENT_TIMESTAMP
-           WHERE id = $1`,
-          [inquiryId]
-        ).catch(() => {});
-      });
-    }
+    const result = await withTransaction(pool, async client => {
+      const session=await lockGuestInquiryAccess(userId,inquiryId,'reply',{client,lock:true});
+      if(!session)return {forbidden:true};
+      const closed=session.claimed_user_id || ['resolved','abandoned'].includes(session.session_status);
+      let msg=null,replayed=false;
+      if(!closed){
+        const {rows}=await guestMessageEncryption.insertGuestMessage(client,'helperAttachments',[inquiryId,senderName,message,JSON.stringify(attachments),clientMessageId],{transactional:true});
+        msg=rows[0];replayed=!msg&&Boolean(clientMessageId);
+      }else if(clientMessageId)replayed=true;
+      else return {closed:true};
+      if (replayed) {
+        const existing = await client.query(
+          `SELECT ${guestMessageEncryption.projection(guestMessageEncryption.ATTACHMENT_FIELDS,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)}
+           FROM guest_profile_chat_messages WHERE session_id=$1 AND client_message_id=$2 LIMIT 1`,[inquiryId,clientMessageId]);
+        msg = guestMessageEncryption.presentRows(existing.rows,guestMessageEncryption.ATTACHMENT_FIELDS,inquiryId,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
+        if(!msg&&closed)return {closed:true};
+        if (!msg || msg.sender_type !== 'helper' || msg.message !== message
+          || JSON.stringify(normalizeMessageAttachments(msg.attachments,{attachmentFolder:guestChatAttachmentFolder(inquiryId)})) !== JSON.stringify(attachments)) return {conflict:true};
+      }
+      if(closed)return {msg,replayed,session};
+      await client.query(`UPDATE guest_profile_chat_inbound g SET
+        last_helper_message_at=(SELECT MAX(created_at) FROM guest_profile_chat_messages WHERE session_id=g.id AND sender_type='helper'),
+        helper_messages_count=(SELECT COUNT(*) FROM guest_profile_chat_messages WHERE session_id=g.id AND sender_type='helper'),
+        last_activity_at=CURRENT_TIMESTAMP,
+        helper_response_deadline=CASE WHEN session_status='waiting_for_helper' THEN NULL ELSE helper_response_deadline END,
+        session_status=CASE WHEN session_status IN ('waiting_for_helper','ai_fallback_pending','ai_support_active','helper_takeover_requested') THEN 'helper_assigned' ELSE session_status END
+        WHERE id=$1`,[inquiryId]);
+      return {msg,replayed,session};
+    },'guest_inquiry_reply');
+    if(result.forbidden)return res.status(403).json({error:'Forbidden'});
+    if(result.closed)return res.status(409).json({error:'Inquiry closed',code:'conversation_closed'});
+    if (result.conflict) return res.status(409).json({error:'Message ID already used for another reply; review the original and retry the new text separately',code:'idempotency_conflict'});
+    const {msg,replayed,session}=result;
 
     const createdAt = msg.created_at instanceof Date ? msg.created_at.toISOString() : msg.created_at;
     const responseAttachments = await refreshGuestAttachmentUrls(msg.attachments, inquiryId);
@@ -2565,6 +2556,7 @@ const listAllStarredMessages = async (req, res) => {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN users u ON u.id = m.sender_id
        WHERE s.user_id = $1
+         AND NOT EXISTS (SELECT 1 FROM msg_conversation_leaves l WHERE l.conversation_id=c.id AND l.user_id=$1)
          AND (c.customer_id = $1
               OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })}
               OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$1', action: 'view' })})

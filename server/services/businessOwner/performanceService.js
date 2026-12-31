@@ -145,14 +145,22 @@ async function computeCosts(db, businessId, month) {
          AND NOT EXISTS (SELECT 1 FROM business_invoices i WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.stripe_payment_intent_id IS NOT NULL AND i.stripe_payment_intent_id=a.stripe_payment_intent_id)
          AND NOT EXISTS (SELECT 1 FROM business_quotes q JOIN business_invoices i ON i.id=q.invoice_id WHERE q.business_id=$1 AND q.appointment_id=a.id AND i.status NOT IN ('draft','void','cancelled'))
     ) x GROUP BY currency_code ORDER BY currency_code`, [businessId, month]);
-  const mixed = revenueByCurrency.length > 1;
+  const {rows:[biz]}=await db.query('SELECT currency_code FROM businesses WHERE id=$1',[businessId]);
+  const {rows:expenseByCurrency}=await db.query(`SELECT statement_currency_code AS currency_code,SUM(amount_cents)::bigint AS expense_cents FROM business_expenses
+    WHERE business_id=$1 AND COALESCE(approval_status,'approved')='approved' AND expense_date >= $2::date AND expense_date < ($2::date+interval '1 month')
+    GROUP BY statement_currency_code`,[businessId,month]);
+  const codes=new Set([...revenueByCurrency,...expenseByCurrency].map(x=>x.currency_code));
+  if(Number(r.labor_cents)>0)codes.add(biz?.currency_code||null);
+  const mixed=codes.size>1 || codes.has(null) || [...codes].some(c=>c!==biz?.currency_code);
+  const expenseMixed=expenseByCurrency.length>1||expenseByCurrency.some(x=>!x.currency_code||x.currency_code!==biz?.currency_code);
   const revenue = Number(r.revenue_cents), costs = Number(r.expense_cents) + Number(r.labor_cents);
   return {
     ...r,
     revenue_cents: mixed ? null : r.revenue_cents,
     revenue_by_currency: revenueByCurrency,
-    mixed_currency: mixed,
-    labor_hours: Number(r.labor_hours), total_cost_cents: costs,
+    mixed_currency: mixed, expense_by_currency: expenseByCurrency,currency_code:mixed?null:biz?.currency_code||null,
+    expense_cents:expenseMixed?null:r.expense_cents, expenses_by_category:expenseMixed?{}:r.expenses_by_category,
+    labor_hours: Number(r.labor_hours), total_cost_cents: mixed?null:costs,
     margin_cents: mixed ? null : revenue - costs,
     margin_rate: mixed || revenue <= 0 ? null : (revenue - costs) / revenue,
   };
@@ -179,8 +187,8 @@ async function takeSnapshot(businessId, actorId, body) {
     // month has no honest single number to freeze. Fail closed.
     if (c.mixed_currency) fail(409, 'mixed_currency_snapshot');
     const { rows: [v] } = await db.query('SELECT COALESCE(MAX(version),0)+1 AS v FROM business_cost_snapshots WHERE business_id=$1 AND period_month=$2', [businessId, month]);
-    const { rows: [row] } = await db.query(`INSERT INTO business_cost_snapshots(business_id, period_month, version, revenue_cents, expense_cents, labor_cents, labor_hours, expenses_by_category, note, created_by)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`, [businessId, month, v.v, c.revenue_cents, c.expense_cents, c.labor_cents, c.labor_hours, c.expenses_by_category, note, actorId]);
+    const { rows: [row] } = await db.query(`INSERT INTO business_cost_snapshots(business_id, period_month, version, revenue_cents, expense_cents, labor_cents, labor_hours, expenses_by_category, note, created_by,currency_code)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`, [businessId, month, v.v, c.revenue_cents, c.expense_cents, c.labor_cents, c.labor_hours, c.expenses_by_category, note, actorId,c.currency_code]);
     return row;
   }, 'business_cost_snapshot');
 }

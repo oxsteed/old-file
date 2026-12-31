@@ -57,18 +57,23 @@ function assertAliasWritable(conv) {
     throw new AppError('Conversation is blocked',409,'conversation_blocked');
 }
 
-function normalizeAttachments(value) {
+function normalizeAttachments(value,conversationId) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 10).map((item) => {
     if (!item || typeof item !== 'object') return null;
     const url = typeof item.url === 'string' ? item.url.trim() : '';
     if (!url) return null;
+    const key=typeof item.key==='string'?require('../utils/storage').normalizeStorageKey(item.key):null;
+    if(item.key&&(!key||!key.startsWith(`chat-attachments/c-${conversationId}/`)))throw new AppError('Attachment key was not issued for this conversation',400,'attachment_key_not_issued_here');
     return {
       url: url.slice(0, 2048),
       type: typeof item.type === 'string' ? item.type.slice(0, 120) : null,
       filename: typeof item.filename === 'string' ? item.filename.slice(0, 255)
         : typeof item.name === 'string' ? item.name.slice(0, 255) : null,
-      key: typeof item.key === 'string' ? item.key.slice(0, 1024) : null,
+      key: key?.slice(0,1024)||null,
+      size: Number.isFinite(Number(item.size)) && Number(item.size)>0 ? Math.trunc(Number(item.size)) : null,
+      caption: typeof item.caption==='string' ? item.caption.trim().slice(0,500)||null : null,
+      ...(typeof item.altText==='string' && item.altText.trim() ? {altText:item.altText.trim().slice(0,200)} : {}),
     };
   }).filter(Boolean);
 }
@@ -171,6 +176,9 @@ async function createScheduled(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
+    const clientRequestId = req.body?.clientRequestId || null;
+    if (clientRequestId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientRequestId)) badRequest('Invalid schedule request ID');
+    let replayed=false;
     const created = await withTransaction(pool, async client => {
       const conv = await requireConversationParticipant(conversationId, req.user.id, { action: 'reply', dbClient: client, lock: 'update' });
       assertAliasWritable(conv);
@@ -185,9 +193,28 @@ async function createScheduled(req, res, next) {
         badRequest('Scheduled messages are not available for this conversation');
       }
       const rawContent = typeof req.body.content === 'string' ? req.body.content.trim() : '';
-      const attachments = normalizeAttachments(req.body.attachments);
+      const attachments = normalizeAttachments(req.body.attachments,scheduledConversationId);
       const metadata = sanitizeMessageMetadata(req.body.metadata);
       const scheduledFor = parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor);
+      const content = sanitizeMessage(rawContent);
+      if (clientRequestId) {
+        const {rows:[existing]} = await client.query(
+          `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
+           WHERE conversation_id=$1 AND sender_id=$2 AND client_request_id=$3`,[scheduledConversationId,req.user.id,clientRequestId]);
+        if (existing) {
+          const row=scheduledMessageEncryption.present(existing,scheduledConversationId,req.user.id);
+          const canonical = value => JSON.stringify(value,(_,v)=>v && typeof v==='object' && !Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+          if (row.content!==content || canonical(row.attachments||[])!==canonical(attachments)
+            || canonical(row.metadata||{})!==canonical(metadata) || !scheduledFor || new Date(row.scheduled_for).getTime()!==scheduledFor.getTime()) {
+            throw new AppError('Schedule request ID already used for different content or time',409,'idempotency_conflict');
+          }
+          replayed=true;
+          return row;
+        }
+      }
+      const {rows:pause}=await client.query('SELECT 1 FROM msg_conversation_pauses WHERE conversation_id=$1 AND resumed_at IS NULL AND expires_at>NOW()',[scheduledConversationId]);
+      if(pause.length)throw new AppError('Conversation paused',409,'conversation_paused');
+      if(await require('../services/conversationSendPolicy').hasConversationBlock(client,scheduledConversationId,req.user.id))throw new AppError('Access denied',403,'blocked_by_user');
       const fields = {};
       if (!rawContent && attachments.length === 0 && metadata.kind !== 'location') {
         fields.content = 'Message content or attachment is required';
@@ -200,14 +227,14 @@ async function createScheduled(req, res, next) {
         fields.scheduled_for = 'Send time must be within 30 days';
       }
       if (Object.keys(fields).length) badRequest('Validation failed', fields);
-      const content = sanitizeMessage(rawContent);
       const { rows } = await scheduledMessageEncryption.insertSchedule(client,
         [scheduledConversationId, req.user.id, content, JSON.stringify(attachments),
           JSON.stringify(metadata), scheduledFor.toISOString()],{transactional:true},
       );
+      if (clientRequestId) await client.query('UPDATE scheduled_messages SET client_request_id=$2 WHERE id=$1',[rows[0].id,clientRequestId]);
       return rows[0];
     }, 'create_scheduled_message');
-    res.status(201).json(created);
+    res.status(replayed?200:201).json(created);
   } catch (err) { next(err); }
 }
 
@@ -297,7 +324,7 @@ async function cancelScheduled(req, res, next) {
       if(!scheduledConversationId)return null;
       if(initial.is_business){
         const {rows:owned}=await client.query(
-          "SELECT id FROM scheduled_messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND status='pending' FOR UPDATE",
+          "SELECT id FROM scheduled_messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND status IN ('pending','failed') FOR UPDATE",
           [scheduledId,scheduledConversationId,req.user.id]);
         if(!owned.length)return null;
         const current=await requireConversationParticipant(conversationId,req.user.id,{action:'view',dbClient:client,lock:'update'});
@@ -306,7 +333,7 @@ async function cancelScheduled(req, res, next) {
       }
       const {rows}=await client.query(
         `UPDATE scheduled_messages SET status = 'cancelled', updated_at = NOW()
-          WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
+          WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status IN ('pending','failed')
           RETURNING ${scheduledMessageEncryption.READ_SCHEDULED_MESSAGES ? scheduledMessageEncryption.metadataProjection() : '*'}`,
         [scheduledId,scheduledConversationId,req.user.id]);
       return rows.length?{rows,scheduledConversationId}:null;
@@ -403,6 +430,7 @@ async function updateLocation(req, res, next) {
       throw new AppError('Only the sender can update a shared location', 403, 'access_denied');
     }
     const metadata = message.metadata || {};
+    if(req.body.stop===true && metadata.kind==='location' && metadata.location?.live===false)return res.json({id:message.id,metadata});
     if (metadata.kind !== 'location' || !metadata.location || metadata.location.live !== true) {
       return res.status(409).json({ error: 'Message is not a live location share' });
     }
@@ -414,10 +442,13 @@ async function updateLocation(req, res, next) {
         location: { ...metadata.location, live: false },
       };
       const updated = await pool.query(
-        `UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING ${primaryMessageEncryption.fullProjection()}`,
-        [JSON.stringify(nextMetadata), messageId],
+        `UPDATE messages SET metadata = $1::jsonb WHERE id = $2 AND conversation_id=$3 AND sender_id=$4 AND deleted_at IS NULL AND metadata#>>'{location,live}'='true' RETURNING ${primaryMessageEncryption.fullProjection()}`,
+        [JSON.stringify(nextMetadata), messageId,conversationId,req.user.id],
       );
-      return res.json(primaryMessageEncryption.present(updated.rows[0],conversationId));
+      if(!updated.rows[0])return res.status(409).json({error:'Location is no longer live'});
+      const canonical=primaryMessageEncryption.present(updated.rows[0],conversationId);
+      require('../services/socketService').broadcastToConversation(conversationId,'message:updated',{conversationId,message:canonical});
+      return res.json(canonical);
     }
     if (!liveUntil || liveUntil.getTime() <= Date.now()) {
       return res.status(409).json({ error: 'Live location share has expired' });
@@ -433,10 +464,13 @@ async function updateLocation(req, res, next) {
       location: { ...metadata.location, latitude, longitude },
     };
     const updated = await pool.query(
-      `UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING ${primaryMessageEncryption.fullProjection()}`,
-      [JSON.stringify(nextMetadata), messageId],
+      `UPDATE messages SET metadata = $1::jsonb WHERE id = $2 AND conversation_id=$3 AND sender_id=$4 AND deleted_at IS NULL AND metadata#>>'{location,live}'='true' AND (metadata#>>'{location,liveUntil}')::timestamptz>NOW() RETURNING ${primaryMessageEncryption.fullProjection()}`,
+      [JSON.stringify(nextMetadata), messageId,conversationId,req.user.id],
     );
-    res.json(primaryMessageEncryption.present(updated.rows[0],conversationId));
+    if(!updated.rows[0])return res.status(409).json({error:'Location is no longer live'});
+    const canonical=primaryMessageEncryption.present(updated.rows[0],conversationId);
+    require('../services/socketService').broadcastToConversation(conversationId,'message:updated',{conversationId,message:canonical});
+    res.json(canonical);
   } catch (err) { next(err); }
 }
 

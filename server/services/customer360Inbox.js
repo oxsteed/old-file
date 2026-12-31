@@ -37,8 +37,16 @@ const smsEnabled = () => String(process.env.CUSTOMER360_INBOX_SMS_ENABLED || "fa
 
 /** One page of the merged timeline, newest first. `can` = { support, internal, messages }. */
 async function list(customerId, can, { before } = {}) {
-  const cursor = before ? new Date(before) : null;
-  if (before && Number.isNaN(cursor.getTime())) throw new AppError("Invalid cursor", 400, "invalid_cursor");
+  let cursor = null;
+  if (before) {
+    try {
+      const decoded = JSON.parse(Buffer.from(String(before), 'base64url').toString('utf8'));
+      if (!Array.isArray(decoded) || decoded.length !== 3 || !/^\d{4}-\d{2}-\d{2}/.test(decoded[0])
+        || Number.isNaN(Date.parse(decoded[0])) || !['support','message','email','sms'].includes(decoded[1])
+        || !UUID.test(decoded[2])) throw new Error('invalid cursor');
+      cursor=decoded;
+    } catch { throw new AppError("Invalid cursor", 400, "invalid_cursor"); }
+  }
   const parts = [];
   if (can.support) {
     parts.push(`SELECT 'support'::text AS channel, m.id::text AS id, m.created_at AS at, m.is_agent AS outbound,
@@ -48,7 +56,7 @@ async function list(customerId, can, { before } = {}) {
         t.id::text AS thread_id, t.case_number::text AS thread_label, t.status::text AS thread_status, NULL::text AS status${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ", NULL::json AS _body_primary" : ""}
       FROM support_conversation_messages m JOIN support_conversations t ON t.id = m.conversation_id
       LEFT JOIN users s ON s.id = m.sender_id
-     WHERE t.customer_id = $1 AND ($3 OR m.message_type <> 'internal_note') AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
+     WHERE t.customer_id = $1 AND ($3 OR m.message_type <> 'internal_note')`);
   }
   if (can.messages) {
     parts.push(`SELECT 'message'::text AS channel, m.id::text AS id, m.created_at AS at, m.sender_id <> $1 AS outbound, false AS internal,
@@ -58,18 +66,18 @@ async function list(customerId, can, { before } = {}) {
       FROM conversations c JOIN users a ON a.id = c.customer_id AND a.role IN ('admin', 'super_admin')
       JOIN messages m ON m.conversation_id = c.id AND m.deleted_at IS NULL
       LEFT JOIN users s ON s.id = m.sender_id
-     WHERE c.helper_id = $1 AND c.job_id IS NULL AND c.business_id IS NULL AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
+     WHERE c.helper_id = $1 AND c.job_id IS NULL AND c.business_id IS NULL`);
     parts.push(`SELECT o.channel::text AS channel, o.id::text AS id, o.created_at AS at, true AS outbound, false AS internal,
         COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), 'OxSteed') AS author, o.subject::text AS subject,
-        COALESCE(o.body, o.body_preview) AS body, NULL::text AS thread_id, o.recipient_masked::text AS thread_label, NULL::text AS thread_status, o.status::text AS status${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ', NULL::json AS _body_primary' : ''}
-      FROM customer_outbound_messages o LEFT JOIN users s ON s.id = o.admin_id
-     WHERE o.customer_id = $1 AND ($2::timestamptz IS NULL OR o.created_at < $2)`);
+        COALESCE(o.body, o.body_preview) AS body, NULL::text AS thread_id, o.recipient_masked::text AS thread_label, NULL::text AS thread_status, CASE WHEN o.erased_at IS NOT NULL THEN 'not_sent' WHEN e.status='sent' THEN 'sent' WHEN e.status='failed' THEN 'not_sent' WHEN e.status IN ('pending','sending') THEN 'queued' ELSE o.status::text END AS status${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ', NULL::json AS _body_primary' : ''}
+      FROM customer_outbound_messages o LEFT JOIN users s ON s.id = o.admin_id LEFT JOIN support_email_outbox e ON e.id = o.outbox_id OR e.idempotency_key = 'customer360:' || o.id::text
+     WHERE o.customer_id = $1`);
   }
   if (!parts.length) return { items: [], nextBefore: null };
   const { rows } = await db.query(
-    `SELECT * FROM (${parts.join(" UNION ALL ")}) x WHERE $3::boolean IS NOT NULL ORDER BY at DESC, id DESC LIMIT ${PAGE + 1}`,
-    [customerId, cursor, !!can.internal]);
-  const items = rows.slice(0, PAGE).map(row => {
+    `SELECT x.*, at::text AS cursor_at FROM (${parts.join(" UNION ALL ")}) x WHERE $3::boolean IS NOT NULL AND ($2::timestamptz IS NULL OR (at, channel, id) < ($2::timestamptz, $4::text, $5::text)) ORDER BY at DESC, channel DESC, id DESC LIMIT ${PAGE + 1}`,
+    [customerId, cursor?.[0] || null, !!can.internal, cursor?.[1] || null, cursor?.[2] || null]);
+  const items = rows.slice(0, PAGE).map(({cursor_at,...row}) => {
     if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return row;
     const bound = row._body_primary;
     if (row.channel === 'message') {
@@ -85,18 +93,19 @@ async function list(customerId, can, { before } = {}) {
     // Support/email/SMS remain their own independent encryption families.
     return primaryMessageEncryption.stripInternal(row);
   });
-  return { items, nextBefore: rows.length > PAGE ? items[items.length - 1].at : null };
+  const last = rows[PAGE-1];
+  return { items, nextBefore: rows.length > PAGE ? Buffer.from(JSON.stringify([last.cursor_at,last.channel,last.id])).toString('base64url') : null };
 }
 
 async function openTickets(customerId) {
   const { rows } = await db.query(
     `SELECT id::text, case_number::text AS ticket_number, subject, status, agent_id AS assigned_to FROM support_conversations
-      WHERE customer_id = $1 AND status NOT IN ('resolved', 'closed') ORDER BY created_at DESC LIMIT 20`, [customerId]);
+      WHERE customer_id = $1 AND status NOT IN ('resolved', 'closed', 'merged', 'pending_verification') ORDER BY created_at DESC LIMIT 20`, [customerId]);
   return rows;
 }
 
-async function recipient(customerId,{includeEmail=true}={}) {
-  const { rows: [u] } = await db.query(
+async function recipient(customerId,{includeEmail=true,client=db}={}) {
+  const { rows: [u] } = await client.query(
     `SELECT u.id, ${contactRead.encrypted && !includeEmail ? "" : contactRead.project(["email"],"u")+", "}u.email_verified, u.first_name, u.preferred_language, u.role, u.deleted_at,
             u.phone_number, u.phone_e164, u.phone_verified
        FROM users u WHERE u.id = $1`, [customerId]);
@@ -134,14 +143,18 @@ async function send({ customerId, adminId, channel, templateKey, language, subje
   const subj = String(subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
   if (channel === "email" && !subj) throw new AppError("Subject is required", 400, "invalid_subject");
 
+  const hash = crypto.createHash("sha256").update(text).digest("hex");
+  function validatedReplay(existing) {
+    if (!existing || existing.erased_at || existing.customer_id !== customerId || existing.channel !== channel
+      || existing.language !== language || existing.template_key !== (templateKey || null)
+      || existing.body_hash !== hash || (channel === 'email' && existing.subject !== subj))
+      throw new AppError("Idempotency key reused", 409, "idempotency_conflict");
+    return {message:existing,replayed:true};
+  }
   const { rows: [existing] } = await db.query(
     `SELECT * FROM customer_outbound_messages WHERE admin_id = $1 AND client_message_id = $2`, [adminId, clientMessageId]);
-  if (existing) {
-    if (existing.customer_id !== customerId || existing.channel !== channel) throw new AppError("Idempotency key reused", 409, "idempotency_conflict");
-    return { message: existing, replayed: true };
-  }
+  if (existing) return validatedReplay(existing);
   const u = await recipient(customerId,{includeEmail:channel==="email"});
-  const hash = crypto.createHash("sha256").update(text).digest("hex");
   const preview = text.length > 20 ? `${text.slice(0, 20)}…` : text;
   let status = "queued", reason = null, outboxId = null, to = null;
   if (channel === "email") {
@@ -157,6 +170,10 @@ async function send({ customerId, adminId, channel, templateKey, language, subje
   let row;
   try {
     await client.query("BEGIN");
+    const lock = await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR SHARE',[customerId]);
+    if (!lock.rows.length) throw new AppError("Customer cannot be messaged",404,"customer_not_messageable");
+    if (channel === 'email' && (await recipient(customerId,{client})).email !== u.email)
+      throw new AppError('Customer contact changed; confirm the message again',409,'recipient_changed');
     ({ rows: [row] } = await client.query(
       `INSERT INTO customer_outbound_messages (customer_id, admin_id, channel, template_key, language, subject, body, body_hash,
          body_preview, recipient_masked, status, client_message_id)
@@ -167,7 +184,7 @@ async function send({ customerId, adminId, channel, templateKey, language, subje
     if (!row) {
       await client.query("ROLLBACK");
       const { rows: [again] } = await db.query(`SELECT * FROM customer_outbound_messages WHERE admin_id = $1 AND client_message_id = $2`, [adminId, clientMessageId]);
-      return { message: again, replayed: true };
+      return validatedReplay(again);
     }
     await audit(client, row);
     await events.append(client, {
@@ -175,6 +192,16 @@ async function send({ customerId, adminId, channel, templateKey, language, subje
       entityType: "outbound_message", entityId: row.id, changes: { channel, template: templateKey || null, language },
       dedupeKey: `outbound:${row.id}`,
     });
+    if (channel === "email") {
+      const escaped = text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const queued = await outbox.enqueueSupportEmail({
+        kind: "customer360", to: u.email, subject: subj, text,
+        html: `<div dir="${language === "ar" ? "rtl" : "ltr"}" lang="${language}" style="white-space:pre-wrap">${escaped}</div>`,
+        idempotencyKey: `customer360:${row.id}`,
+      }, client);
+      if (!queued.id) throw new Error('Outbox transaction did not create a delivery');
+      ({rows:[row]} = await client.query('UPDATE customer_outbound_messages SET outbox_id=$2 WHERE id=$1 RETURNING *', [row.id,queued.id]));
+    }
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -183,23 +210,13 @@ async function send({ customerId, adminId, channel, templateKey, language, subje
     client.release();
   }
 
-  // Delivery happens after the record and audit are committed.
+  // The email is already durably queued in the same transaction.
+  if (channel === 'email') return {message:row,replayed:false};
   try {
-    if (channel === "email") {
-      const escaped = text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-      const queued = await outbox.enqueueSupportEmail({
-        kind: "customer360", to: u.email, subject: subj, text,
-        html: `<div dir="${language === "ar" ? "rtl" : "ltr"}" lang="${language}" style="white-space:pre-wrap">${escaped}</div>`,
-        idempotencyKey: `customer360:${row.id}`,
-      });
-      outboxId = queued.id || null;
-      status = "queued";
-    } else {
       const sms = require("./smsNotificationService");
       const ok = await sms.sendSMSIfOptedIn(customerId, text, "support_replies");
       status = ok ? "sent" : "not_sent";
       reason = ok ? null : "opted_out_or_rate_limited";
-    }
   } catch (err) {
     status = "not_sent";
     reason = "delivery_error";

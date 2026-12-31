@@ -714,6 +714,10 @@ jobs:
           sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
             env NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             "$(command -v node)" --test "$PWD/server/scripts/primary-message-missing-only.native.test.cjs"
+          # Exact maker/checker payment identity and denomination with synthetic provider only.
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env NODE_ENV=test JOB_REFUND_BINDING_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            "$(command -v node)" --test "$PWD/server/scripts/jobRefundApprovalBinding.native.test.cjs"
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
           PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")
@@ -723,6 +727,8 @@ jobs:
           npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
           PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
           test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules PGLITE_MODULE="$PGLITE_MODULE" \
+            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/scheduledMessageStrictRoute.test.js __tests__/scheduledMessageDeliverySafety.test.js __tests__/messageEditHistoryEncryption.test.js)
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageWriterFence.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageErasureV2.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearseScheduledAliasScope.cjs
@@ -915,6 +921,18 @@ jobs:
           DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           NODE_ENV: test
         run: npm run migrate
+
+      - name: Workflow audit native PostgreSQL scheduling, data and public regressions
+        working-directory: server
+        env:
+          NODE_ENV: test
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+        run: |
+          node --test scripts/runPass6ScheduleNative.test.cjs scripts/runPass6DataPublicNative.test.cjs
+          node scripts/runPass6ScheduleNative.cjs
+          node scripts/runPass6DataPublicNative.cjs
+          node --test scripts/runIndependentWorkflowNative.test.cjs
+          node scripts/runIndependentWorkflowNative.cjs
 
       - name: Restaurant POS late-cash and integrity PostgreSQL regression
         working-directory: server
@@ -1596,7 +1614,12 @@ jobs:
           NODE_ENV: test
         run: |
           node --test ../scripts/migration-rehearsal.test.cjs
-          REHEARSAL_DATABASE_URL="$DATABASE_URL" node ../scripts/migration-rehearsal.cjs --from 785
+          # This exact 1,654 -> 1,684 upgrade also proves unchanged old markers and checksum replay.
+          if [ "$(find migrations -maxdepth 1 -name '*.sql' | wc -l | tr -d ' ')" = "1684" ]; then
+            node ../scripts/pr1665-upgrade-rehearsal.cjs --prove-disposable-native
+          else
+            REHEARSAL_DATABASE_URL="$DATABASE_URL" node ../scripts/migration-rehearsal.cjs --from 785
+          fi
           node scripts/verify-pricing-scope-publication-fence.cjs
 
       - name: Rehearse card security and concurrent recovery

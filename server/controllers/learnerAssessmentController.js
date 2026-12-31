@@ -142,6 +142,7 @@ async function updateRubric(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT id FROM learner_assessment_rubrics WHERE id=$1 FOR UPDATE',[rubricId]);
     const rubric = await assessment.loadRubricById(client, rubricId);
     if (!rubric) {
       await client.query('ROLLBACK');
@@ -300,11 +301,15 @@ async function requestAssessment(req, res, next) {
         assessmentId: String(open.id),
       });
     }
-    const { rows } = await pool.query(
-      `INSERT INTO learner_skill_assessments (learner_id, assessor_id, match_id, skill_name, rubric_id)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [req.user.id, assessorId, match.id, skillName, rubric.id],
-    );
+    const rows=await require('../utils/transaction').withTransaction(pool,async client=>{
+      const {rows:[locked]}=await client.query('SELECT id FROM learner_assessment_rubrics WHERE id=$1 AND skill_name=$2 FOR SHARE',[rubric.id,skillName]);
+      if(!locked)throw new AppError('Assessment rubric changed',409,'rubric_required');
+      const currentMatch=await mentoring.loadActiveMatch(client,req.user.id,assessorId,true);
+      const currentConsent=await mentoring.loadActiveConsent(client,req.user.id,assessorId,true);
+      if(!currentMatch||String(currentMatch.id)!==String(match.id)||!currentConsent?.scope?.includes('submissions'))throw new AppError('Match or consent changed',409,'consent_required');
+      return (await client.query(`INSERT INTO learner_skill_assessments (learner_id,assessor_id,match_id,skill_name,rubric_id)
+        VALUES($1,$2,$3,$4,$5) RETURNING id`,[req.user.id,assessorId,match.id,skillName,rubric.id])).rows;
+    },'request_assessment');
     const created = await assessment.loadAssessment(pool, rows[0].id);
     // G16-A1: the assessor learns a learner asked for an assessment,
     // best-effort; a failed send never fails the request.
@@ -332,6 +337,7 @@ async function requestAssessment(req, res, next) {
         });
       }
     }
+    if(err instanceof AppError)return next(err);
     logger.error('Error requesting skill assessment', { error: err });
     return next(new AppError('Failed to request a skill assessment', 500, 'skill_assessment_failed'));
   }
@@ -497,7 +503,7 @@ async function recordDecision(req, res, next) {
         code: 'assessment_not_decidable',
       });
     }
-    const match = await mentoring.loadActiveMatch(client, row.learner_id, row.assessor_id);
+    const match = await mentoring.loadActiveMatch(client, row.learner_id, row.assessor_id,true);
     if (!match || String(match.id) !== String(row.match_id)) {
       await client.query('ROLLBACK');
       return res.status(409).json({
@@ -507,7 +513,7 @@ async function recordDecision(req, res, next) {
     }
     // G16-A21: consent revocation is fail-closed on the decision write
     // that mints a verified skill, not only on the evidence read.
-    const consent = await mentoring.loadActiveConsent(client, row.learner_id, row.assessor_id);
+    const consent = await mentoring.loadActiveConsent(client, row.learner_id, row.assessor_id,true);
     if (!consent || !(consent.scope || []).includes('submissions')) {
       await client.query('ROLLBACK');
       return res.status(409).json({

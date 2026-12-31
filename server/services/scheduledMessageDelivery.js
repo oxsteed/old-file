@@ -21,6 +21,9 @@ const { conversationParticipantSql } = require('./chatThreadAccess');
 const { withTransaction } = require('../utils/transaction');
 const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
 const contactMasking = require('../services/contactMaskingService');
+const { ensureBusinessConversation,mirrorMessage }=require('./businessConversationSync');
+const { userContactRead:contactRead }=require('../security/userContactRead');
+const { hasConversationBlock } = require('./conversationSendPolicy');
 const socketService = require('../services/socketService');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
 
@@ -35,20 +38,24 @@ async function markFailed(client, id, reason) {
   );
 }
 
-function scheduledRecipients(conv,senderId) {
-  return new Set([conv.customer_id,conv.helper_id]
-    .filter(recipient=>recipient&&String(recipient)!==String(senderId)));
+async function scheduledRecipients(dbClient,conv,senderId,conversationId) {
+  const recipients = new Set([conv.customer_id,conv.helper_id]
+    .filter(recipient=>recipient&&String(recipient)!==String(senderId)).map(String));
+  const {rows:leavers}=await dbClient.query('SELECT user_id FROM msg_conversation_leaves WHERE conversation_id=$1',[conversationId]);
+  for(const row of leavers)recipients.delete(String(row.user_id));
+  return recipients;
 }
 
 async function deliverOne(client, row) {
   const stagePrimary=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
   const convResult = await client.query(
-    `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at,
+    `SELECT c.customer_id, c.helper_id, c.business_id, c.job_id, c.status, c.archived_at,
             b.business_name
        FROM conversations c
        LEFT JOIN businesses b ON b.id = c.business_id AND b.is_active = TRUE
        JOIN users sender ON sender.id = $2 AND sender.is_active = TRUE AND sender.deleted_at IS NULL
-      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action: 'reply' })}`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action: 'reply' })}
+        AND NOT EXISTS(SELECT 1 FROM msg_conversation_leaves l WHERE l.conversation_id=c.id AND l.user_id=$2) FOR UPDATE OF c`,
     [row.conversation_id, row.sender_id],
   );
   if (convResult.rows.length === 0) {
@@ -65,6 +72,15 @@ async function deliverOne(client, row) {
     return { failed: true, reason: 'conversation_blocked' };
   }
 
+  if (await hasConversationBlock(client, row.conversation_id, row.sender_id)) {
+    await markFailed(client,row.id,'blocked_by_user');
+    return {failed:true,reason:'blocked_by_user'};
+  }
+  const pause = await client.query("SELECT 1 FROM msg_conversation_pauses WHERE conversation_id=$1 AND resumed_at IS NULL AND expires_at>NOW()",[row.conversation_id]);
+  if (pause.rows.length) {
+    await markFailed(client,row.id,'conversation_paused');
+    return {failed:true,reason:'conversation_paused'};
+  }
   const counterpartId = String(row.sender_id) === String(conv.customer_id)
     ? conv.helper_id
     : conv.customer_id;
@@ -126,6 +142,20 @@ async function deliverOne(client, row) {
     if(stagePrimary) await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,message);
   }
 
+  let businessConversationId=null;
+  if(conv.business_id&&!(stagePrimary&&replayed)){
+    const {rows:[raw]}=await client.query(`SELECT id,first_name,last_name,${contactRead.project(['email'])} FROM users WHERE id=$1`,[conv.customer_id]);
+    const customer=contactRead.hydrate(raw,['email']);
+    businessConversationId=await ensureBusinessConversation({businessId:conv.business_id,legacyConversationId:row.conversation_id,
+      customerId:conv.customer_id,customerName:[customer?.first_name,customer?.last_name].filter(Boolean).join(' '),customerEmail:customer?.email||`${conv.customer_id}@user.local`},client);
+    if(!businessConversationId)throw Error('Business thread unavailable');
+    const customerSender=String(row.sender_id)===String(conv.customer_id);
+    const mirror=await mirrorMessage({businessConversationId,legacyConversationId:row.conversation_id,legacyMessageId:message.id,clientMessageId:row.client_message_id,
+      senderId:row.sender_id,senderType:customerSender?'customer':'team_member',senderName:[row.sender_first_name,row.sender_last_name].filter(Boolean).join(' '),
+      senderEmail:customerSender?customer?.email:null,content,messageType:'text',attachments},client);
+    if(!mirror)throw Error('Business message mirror unavailable');
+  }
+
   await client.query(
     'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
     [row.conversation_id],
@@ -145,7 +175,7 @@ async function deliverOne(client, row) {
     // authorized recipient intent inside the same claimed-row savepoint.
     // Any SQL/crypto failure rolls the body, envelope and sent status back.
     await enqueueMessageNotifications({dbClient:client,messageId:message.id,
-      conversationId:row.conversation_id,recipientIds:scheduledRecipients(conv,row.sender_id),
+      conversationId:row.conversation_id,recipientIds:await scheduledRecipients(client,conv,row.sender_id,row.conversation_id),
       senderId:row.sender_id,senderName,body:message.content,actionUrl:'/messages/'+row.conversation_id});
   }
   return {
@@ -153,6 +183,7 @@ async function deliverOne(client, row) {
     stagePrimary,replayed,
     message: { ...message, sender_name: senderName },
     conv,
+    businessConversationId,
     senderName,
   };
 }
@@ -164,7 +195,7 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
     const targetConversationId=resolveConversationId?await resolveConversationId(client):conversationId;
     if(resolveConversationId&&!targetConversationId)throw new Error('Scheduled conversation scope unavailable');
     const params = [boundedLimit];
-    let where = `status = 'pending' AND scheduled_for <= NOW()`;
+    let where = `status = 'pending' AND scheduled_for <= NOW() AND (next_attempt_at IS NULL OR next_attempt_at<=NOW())`;
     if (targetConversationId) {
       params.push(targetConversationId);
       where += ` AND conversation_id = $${params.length}`;
@@ -196,7 +227,13 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
         // back and no fan-out is returned. Only recovered row failures retry.
         await client.query('ROLLBACK TO SAVEPOINT scheduled_delivery_row');
         await client.query('RELEASE SAVEPOINT scheduled_delivery_row');
-        logger.warn('Scheduled message delivery attempt failed, will retry', {
+        if(err.code==='scheduled_message_replay_conflict') await markFailed(client,row.id,err.code);
+        else await client.query(`UPDATE scheduled_messages SET attempt_count=attempt_count+1,
+          next_attempt_at=NOW()+INTERVAL '1 minute'*(attempt_count+1),
+          status=CASE WHEN attempt_count>=4 THEN 'failed' ELSE 'pending' END,
+          failure_reason=CASE WHEN attempt_count>=4 THEN 'delivery_attempts_exhausted' ELSE NULL END
+          WHERE id=$1`,[row.id]);
+        logger.warn('Scheduled message delivery attempt failed', {
           scheduledMessageId: row.id,
           error: err.message,
         });
@@ -211,7 +248,7 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
 
   // Broadcasts and notifications happen after commit, mirroring sendMessage.
   for (const item of delivered.delivered) {
-    const { message, conv, senderName, stagePrimary, replayed } = item;
+    const { message, conv, senderName, businessConversationId, stagePrimary, replayed } = item;
     // An existing message may previously have been published; absence of
     // an old intent is not proof it was never sent. Never recreate intent
     // or fanout on a staged replay. Legacy OFF behavior is unchanged.
@@ -228,7 +265,8 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
         conversationId: message.conversation_id,
         message: fullMessage,
       });
-      const recipients = scheduledRecipients(conv,message.sender_id);
+      if(businessConversationId)socketService.broadcastToBusinessInbox(conv.business_id,'business_inbox:message',{business_id:conv.business_id,conversation_id:businessConversationId,message_id:message.id,created_at:message.created_at});
+      const recipients = await scheduledRecipients(db,conv,message.sender_id,message.conversation_id);
       for (const recipientId of recipients) {
         socketService.broadcastToUser(recipientId, 'message:new', {
           conversationId: message.conversation_id,

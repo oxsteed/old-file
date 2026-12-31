@@ -404,7 +404,7 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
 
         // Dec 1 audit batch (A8): a blocked or archived thread admits no
         // new socket members; existing members keep no live feed into it.
-        if (admitted && status !== 'blocked' && status !== 'archived') {
+        if (admitted && status !== 'blocked' && status !== 'archived' && !(await pool.query('SELECT 1 FROM msg_conversation_leaves WHERE conversation_id=$1 AND user_id=$2',[conversationId,userId])).rows.length) {
           socket.join(`conv_${conversationId}`);
           logger.debug('Socket joined conversation room', { userId, conversationId });
         }

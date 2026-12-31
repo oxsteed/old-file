@@ -205,7 +205,7 @@ async function updateAgentStatus(req, res) {
     }
 
     const agentResult = await query(
-      'SELECT employer_id, user_id FROM support_agents WHERE id = $1 AND ($2 IS NULL OR business_id = $2)',
+      'SELECT employer_id, user_id FROM support_agents WHERE id = $1 AND ($2::integer IS NULL OR business_id = $2::integer)',
       [agentId, req.params.businessId || null]
     );
     if (!agentResult.rows.length) return sendError(res, 404, 'Agent not found');
@@ -215,7 +215,7 @@ async function updateAgentStatus(req, res) {
 
     const result = await query(
       `UPDATE support_agents SET status = $1, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2 AND ($3 IS NULL OR business_id = $3) RETURNING *`,
+      WHERE id = $2 AND ($3::integer IS NULL OR business_id = $3::integer) RETURNING *`,
       [status, agentId, req.params.businessId || null]
     );
 
@@ -241,7 +241,7 @@ async function setAgentAvailability(req, res) {
     }
 
     const agentResult = await query(
-      'SELECT * FROM support_agents WHERE id = $1 AND ($2 IS NULL OR business_id = $2)',
+      'SELECT * FROM support_agents WHERE id = $1 AND ($2::integer IS NULL OR business_id = $2::integer)',
       [agentId, req.params.businessId || null]
     );
     if (!agentResult.rows.length) return sendError(res, 404, 'Agent not found');
@@ -254,7 +254,7 @@ async function setAgentAvailability(req, res) {
     const updatedAgent = await withTransaction(pool, async (client) => {
       const result = await client.query(
         `UPDATE support_agents SET is_available = $1, updated_at = CURRENT_TIMESTAMP
-        WHERE id = $2 AND ($3 IS NULL OR business_id = $3) RETURNING *`,
+        WHERE id = $2 AND ($3::integer IS NULL OR business_id = $3::integer) RETURNING *`,
         [isAvailable, agentId, req.params.businessId || null]
       );
       if (!result.rows.length) return null;

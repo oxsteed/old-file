@@ -19,7 +19,9 @@ const profile=actor=>({profile:{headline:'Fixture '+actor+' profile',desired_rol
 export default {
  async get(url,options){
  const actor=window.fixtureUser.id;window.requests.push({method:'GET',url,actor});
+ const count=window.empty||window.withdrawn?0:(window.offerCount??1);
  if(window.modes[url]==='fail')throw Error('fixture failure');if(window.modes[url]==='delay')await new Promise(r=>window.pending[url]=r);
+ if(url==='/careers/me/applications/offer-count')return response({count});
  if(url==='/careers/me/applications')return response({applications:window.empty?[]:[app(actor)]});
  if(url==='/careers/me/invitations')return response({invitations:window.empty?[]:[{id:61,business_id:555,employer_name:'Fixture invitation',opening_title:'Fixture invited role',opening_id:13,status:window.declined?'declined':'sent',reason_code:'skills_match',expires_at:'2099-01-01'}]});
  if(url==='/careers/me/tracker')return response({saved:window.archived||window.empty?[]:[saved],archived:window.archived?[saved]:[],applied:window.empty?[]:[{id:71,unread_messages:1,open_proposals:0}]});
@@ -28,7 +30,10 @@ export default {
  if(url==='/careers/me/jobs-for-you')return response({openings:[],needs_postal_code:false});
  if(url==='/careers/me/work-summary')return response({summary:null});
  if(url==='/careers/me/applications/71/eeo')return response({offered:false});
- if(url==='/careers/me/applications/71/messages')return response({messages:[{id:2,body:'Fixture message',side:'employer',sender_label:'Fixture employer',created_at:'2026-11-01'}]});
+ if(url==='/careers/me/applications/71/messages'){
+  const rows=Array.from({length:51+(window.newMessages||0)},(_,i)=>({id:i+1,body:i===50?'Fixture message':'Fixture history '+(i+1),side:'employer',sender_label:'Fixture employer',created_at:'2026-11-01'}));
+  return response({messages: rows.filter(m=>!options?.params?.before||m.id<Number(options.params.before)).slice(-50)});
+ }
  if(url==='/careers/me/applications/71/proposals')return response({proposals:[]});
  if(url==='/careers/me/growth')return response({credentials:[],expiring:[],in_demand_near_you:[]});
  if(url==='/careers/me/profile/structured')return response({work:[{id:5,title:'Fixture role',employer_name:'Fixture business',start_month:'2025-01',is_current:true}],education:[],licenses:[]});
@@ -49,7 +54,8 @@ export default {
 };`;
 const translation=`const t=(key,o={})=>{const lookup=k=>k.split('.').reduce((v,k)=>v?.[k],window.catalog); const value=lookup(key)??(o.count!==undefined?lookup(key+'_'+new Intl.PluralRules(document.documentElement.lang).select(o.count))??lookup(key+'_other'):undefined);return typeof value==='string'?value.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>o[k]??''):(o.defaultValue??key);};export const useTranslation=()=>({t,i18n:{language:document.documentElement.lang,resolvedLanguage:document.documentElement.lang,exists:()=>true,dir:()=>document.documentElement.dir}});export default {t};export const initReactI18next={type:'3rdParty',init(){}};`;
 const mocks={'react-i18next':translation,'../context/AuthContext':'export const useAuth=()=>({user:window.fixtureUser});','./axios':api,'../../../api/axios':api,
-'../components/PageShell':'export default function PageShell({children}){return <main>{children}</main>;}','../components/PageMeta':'export default function PageMeta(){return null;}','../../../hooks/useSocket':'export const useSocket=()=>({socket:null});'};
+'../components/PageShell':'export default function PageShell({children}){return <main>{children}</main>;}','../components/PageMeta':'export default function PageMeta(){return null;}','../../../hooks/useSocket':`const socket={on:(evt,fn)=>{window.socketFns[evt]=fn},off:(evt,fn)=>{if(window.socketFns[evt]===fn)delete window.socketFns[evt]}};export const useSocket=()=>({socket});`,
+'../hooks/useLiveRefresh':'export default function useLiveRefresh(cb){window.liveRefresh=cb;}'};
 async function fixture(){
  const bundle=await build({stdin:{contents:entry,loader:'jsx',resolveDir:root},bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}'},plugins:[{name:'fixture',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fix'}:undefined);b.onLoad({filter:/.*/,namespace:'fix'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));}}]});
  const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text,css=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text;
@@ -61,7 +67,7 @@ async function fixture(){
   if(u.pathname==='/style.css'){res.setHeader('Content-Type','text/css');return res.end(theme+'*{box-sizing:border-box}body{margin:0;font-family:var(--font-body)}'+css);}
   if(u.pathname==='/catalog.js'){const lang=u.searchParams.get('lang')||'en';const all=JSON.parse(fs.readFileSync(path.join(root,'src/locales',lang+'.json'),'utf8'));res.setHeader('Content-Type','text/javascript');return res.end('window.catalog='+JSON.stringify({careers:all.careers,common:all.common})+';');}
   const lang=u.searchParams.get('lang')||'en',dark=u.searchParams.has('dark'),dir=lang==='ar'?'rtl':'ltr';
-  res.setHeader('Content-Type','text/html;charset=utf-8');res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.catalog={};window.fixtureUser={id:"A",role:"customer"};window.requests=[];window.pending={};window.modes={};window.empty='+u.searchParams.has('empty')+';'+(u.searchParams.has('fail')?'window.modes['+JSON.stringify(u.searchParams.get('fail'))+']="fail";':'')+'</script>'+(u.searchParams.has('visual')?'<script src="/catalog.js?lang='+lang+'"></script>':'')+'<script src="/app.js"></script></body></html>');
+  res.setHeader('Content-Type','text/html;charset=utf-8');res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.catalog={};window.socketFns={};window.fixtureUser={id:"A",role:"customer"};window.requests=[];window.pending={};window.modes={};window.empty='+u.searchParams.has('empty')+';'+(u.searchParams.has('fail')?'window.modes['+JSON.stringify(u.searchParams.get('fail'))+']="fail";':'')+'</script>'+(u.searchParams.has('visual')?'<script src="/catalog.js?lang='+lang+'"></script>':'')+'<script src="/app.js"></script></body></html>');
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],unexpected=[];
@@ -72,9 +78,28 @@ test('My Careers actual entry route: single current reads, tab controls, exact s
  const f=await fixture(),{page,origin}=f,goto=q=>page.goto(origin+'/careers/me'+q),toggle=id=>page.getByRole('tab',{name:new RegExp('careers.my.tabs.'+id)}).click(),writes=()=>page.evaluate(()=>window.requests.filter(r=>r.method!=='GET'));
  try{
   await goto('');await page.getByText('Fixture A job',{exact:true}).waitFor();
-  const initial=await page.evaluate(()=>window.requests);for(const url of ['applications','tracker','invitations','alerts','profile','jobs-for-you'])assert.equal(initial.filter(r=>r.url==='/careers/me/'+url).length,1);
+  const initial=await page.evaluate(()=>window.requests);for(const url of ['applications','applications/offer-count','tracker','invitations','alerts','profile','jobs-for-you'])assert.equal(initial.filter(r=>r.url==='/careers/me/'+url).length,1);
+  // The authoritative total is independent of the application page. A slow
+  // previous response must not overwrite a newer live refresh.
+  const badge=page.locator('#mc-panel-applications .ox-careers-badge');
+  await page.evaluate(()=>{window.offerCount=7;window.liveRefresh()});
+  await page.waitForFunction(()=>document.querySelector('#mc-panel-applications .ox-careers-badge')?.textContent==='7');
+  await page.evaluate(()=>{window.offerCount=8;window.modes['/careers/me/applications/offer-count']='delay';window.liveRefresh()});
+  await page.waitForFunction(()=>typeof window.pending['/careers/me/applications/offer-count']==='function');
+  await page.evaluate(()=>{window.offerCount=9;delete window.modes['/careers/me/applications/offer-count'];window.liveRefresh()});
+  await page.waitForFunction(()=>document.querySelector('#mc-panel-applications .ox-careers-badge')?.textContent==='9');
+  await page.evaluate(async()=>{window.pending['/careers/me/applications/offer-count']();await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame)});
+  assert.equal(await badge.textContent(),'9');
   await page.getByRole('tab').first().focus();await page.keyboard.press('ArrowRight');await page.waitForURL('**/*tab=saved');await page.locator('#mc-panel-saved[aria-selected=true]').waitFor();await page.locator('#mc-panel-saved').focus();await page.keyboard.press('ArrowLeft');await page.waitForURL('**/*tab=applications');
   await page.getByRole('button',{name:'careers.mk.messages.open (1)'}).click();await page.getByText('Fixture message',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'careers.mk.messages.loadEarlier'}).click();
+  await page.getByText('Fixture history 1',{exact:true}).waitFor();
+  for(let n=1;n<=2;n++){
+    await page.evaluate(n=>{window.newMessages=n;window.socketFns['careers:message']({applicationId:71});},n);
+    await page.getByText('Fixture history '+(51+n),{exact:true}).waitFor();
+    assert.equal(await page.getByText('Fixture history 1',{exact:true}).count(),1);
+  }
+  assert.equal(await page.locator('[data-career-message-id]').count(),53);
   await page.getByRole('button',{name:'careers.withdraw',exact:true}).click();await page.getByRole('dialog').waitFor();assert.equal((await writes()).length,0);
   await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});assert.equal((await writes()).length,0);assert.equal(await page.evaluate(()=>document.activeElement.textContent),'careers.withdraw');
   await page.getByRole('button',{name:'careers.withdraw',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'careers.withdraw',exact:true}).click();await page.getByText('careers.stage.withdrawn',{exact:true}).first().waitFor();assert.equal((await writes())[0].url,'/careers/me/applications/71/withdraw');assert.equal(await page.locator('#mc-panel-applications .ox-careers-badge').count(),0);

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { conversationMessageLimiter, userChatLimiter, messageTriageLimiter, userUploadLimiter, strictLimiter } = require('../middleware/rateLimiter');
+const { conversationMessageLimiter, userChatLimiter, messageTriageLimiter, userUploadLimiter, strictLimiter, reportLimiter } = require('../middleware/rateLimiter');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const pool = require('../db');
@@ -69,9 +69,16 @@ router.use(authenticate);
 // Slice I (items 83-85): server-persisted display prefs and per-conversation
 // translate prefs.
 router.get('/display-prefs', getDisplayPrefs);
-router.put('/display-prefs', userChatLimiter, putDisplayPrefs);
+router.put('/display-prefs', rejectImpersonated, userChatLimiter, putDisplayPrefs);
 router.get('/conversations/:conversationId/translate-prefs', getTranslatePrefs);
-router.put('/conversations/:conversationId/translate-prefs', userChatLimiter, putTranslatePrefs);
+router.put('/conversations/:conversationId/translate-prefs', rejectImpersonated, userChatLimiter, putTranslatePrefs);
+router.patch('/conversations/:conversationId/translate-prefs', rejectImpersonated, userChatLimiter, putTranslatePrefs);
+
+const guestInquiryPrefs = require('../controllers/guestInquiryPrefsController');
+router.get('/guest-inquiries/:id/translate-prefs', guestInquiryPrefs.getTranslatePrefs);
+router.patch('/guest-inquiries/:id/translate-prefs', rejectImpersonated, userChatLimiter, guestInquiryPrefs.patchTranslatePrefs);
+router.get('/guest-inquiries/:id/notification-prefs', guestInquiryPrefs.getNotificationPrefs);
+router.patch('/guest-inquiries/:id/notification-prefs', rejectImpersonated, userChatLimiter, guestInquiryPrefs.patchNotificationPrefs);
 
 // GET /api/messages/guest-inquiries - profile visitors without accounts (helper inbox)
 router.get('/guest-inquiries', getGuestInquiries);
@@ -84,6 +91,7 @@ router.get('/guest-inquiries/:id/messages', getGuestInquiryMessages);
 router.post('/guest-inquiries/:id/mark-read', userChatLimiter, markGuestInquiryRead);
 router.post('/guest-inquiries/:id/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadGuestInquiryAttachment);
 router.post('/guest-inquiries/:id/messages', userChatLimiter, conversationMessageLimiter, replyGuestInquiryMessage);
+router.post('/guest-inquiries/:id/report', rejectImpersonated, reportLimiter, require('../controllers/guestInquiryReportController').reportGuestInquiry);
 
 // GET /api/messages/conversations - Get all conversations
 router.get('/conversations', getConversations);
@@ -151,12 +159,12 @@ router.delete('/conversations/:conversationId/star-conversation', messageTriageL
 // ── Slice B thread reading (items 15, 16, 19, 20) ────────────────────────
 // Stars are per-user; edit history and the gallery are readable by any
 // participant of the conversation (same access check as getMessages).
-router.post('/conversations/:conversationId/:messageId/star', userChatLimiter, starMessage);
-router.delete('/conversations/:conversationId/:messageId/star', userChatLimiter, unstarMessage);
-router.get('/conversations/:conversationId/stars', listStarredMessages);
+router.post('/conversations/:conversationId/:messageId/star', userChatLimiter, rejectConversationLeaver, starMessage);
+router.delete('/conversations/:conversationId/:messageId/star', userChatLimiter, rejectConversationLeaver, unstarMessage);
+router.get('/conversations/:conversationId/stars', rejectConversationLeaver, listStarredMessages);
 router.get('/stars', listAllStarredMessages);
-router.get('/conversations/:conversationId/:messageId/edit-history', getEditHistory);
-router.get('/conversations/:conversationId/gallery', getThreadGallery);
+router.get('/conversations/:conversationId/:messageId/edit-history', rejectConversationLeaver, getEditHistory);
+router.get('/conversations/:conversationId/gallery', rejectConversationLeaver, getThreadGallery);
 
 // POST /api/messages/conversations/:conversationId - Send a message
 // Apply both user-level (global) and conversation-level rate limits
@@ -229,8 +237,8 @@ router.patch('/conversations/:conversationId/:messageId/location', userChatLimit
 // Slice D (item 36): per-conversation shared files list + download-all zip.
 // Registered before any :messageId-style route so "attachments" is not
 // captured as a message id (the download-all path is a fixed segment).
-router.get('/conversations/:conversationId/attachments', listConversationAttachments);
-router.get('/conversations/:conversationId/attachments/download-all', downloadConversationAttachments);
+router.get('/conversations/:conversationId/attachments', rejectConversationLeaver, listConversationAttachments);
+router.get('/conversations/:conversationId/attachments/download-all', rejectConversationLeaver, downloadConversationAttachments);
 
 // ── User blocking (Guideline 1.2) ────────────────────────────────────────────
 
@@ -380,10 +388,10 @@ async function submitContentReport(req, res) {
          (reporter_id, reported_user_id, content_type, content_id,
           target_type, target_id, reason, description, client_request_id)
        VALUES (
-         $1, $2, $3, $4, $5,
+         $1, $2, $3, $4::varchar, $5,
          CASE
            WHEN $4::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-             THEN $4::uuid
+             THEN ($4::varchar)::uuid
            ELSE NULL
          END,
          $6, $7, $8

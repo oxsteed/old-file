@@ -50,8 +50,9 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
   const helper1 = crypto.randomUUID();
   const helper2 = crypto.randomUUID();
   const helper3 = crypto.randomUUID();
+  const helper4 = crypto.randomUUID();
   const admin = crypto.randomUUID();
-  const userIds = [customer, helper1, helper2, helper3, admin];
+  const userIds = [customer, helper1, helper2, helper3,helper4, admin];
   const partnerIds = [];
   const jobIds = [];
   let savedUsPolicy; let savedCreditFlag; let savedIssuanceCap;
@@ -117,11 +118,11 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
 
   // Drive the real assignHelper controller on the Stripe rail: the
   // legacy collateral hold is placed inside its transaction.
-  async function hire(bidId) {
+  async function hire(bidId, reviewed = null) {
     let status = null; let body = null; let error = null;
     const req = {
       user: { id: customer, role: 'customer' },
-      body: { bid_id: bidId, payment_rail: 'stripe', payment_method: 'oxsteed' },
+      body: { ...(reviewed||await require('./helpers/reviewedBid').reviewBid(pool,bidId)),bid_id: bidId, payment_rail: 'stripe', payment_method: 'oxsteed' },
       headers: {},
       get: () => undefined,
     };
@@ -198,6 +199,7 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
     await makeUser(helper1, 'helper', { helper: true });
     await makeUser(helper2, 'helper', { helper: true });
     await makeUser(helper3, 'helper', { helper: true });
+    await makeUser(helper4, 'helper', { helper: true });
     await enrollHelperParticipant(helper1);
     await enrollHelperParticipant(helper2);
     await enrollHelperParticipant(helper3);
@@ -243,6 +245,9 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
     const job = await makeJob();
     const bid1 = await makeBid(job.id, helper1, 15000);
     const bid2 = await makeBid(job.id, helper2, 16000);
+    const refused = await makeBid(job.id, helper3, 19000);
+    await pool.query("UPDATE bids SET status='rejected' WHERE id=$1",[refused.id]);
+    const originallyReviewed = await require('./helpers/reviewedBid').reviewBid(pool,bid2.id);
 
     const first = await hire(bid1.id);
     expect(first.error).toBeNull();
@@ -251,6 +256,28 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
     expect(hired.hold?.status).toBe('active');
     expect(Number(hired.hold.amount_cents)).toBe(15000);
     expect(hired.reserved).toBe(15000);
+    // The exact hire marker, not per-row revision time, identifies this
+    // alternative. A pre-existing rejected bid must not be resurrected.
+    const {rows:[marked]}=await pool.query('SELECT auto_rejected_hire_id FROM bids WHERE id=$1',[bid2.id]);
+    const {rows:[winner]}=await pool.query('SELECT hire_provenance_id FROM bids WHERE id=$1',[bid1.id]);
+    expect(winner.hire_provenance_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(marked.auto_rejected_hire_id).toBe(winner.hire_provenance_id);
+    expect(first.body.bid).not.toHaveProperty('hire_provenance_id');
+    expect(first.body.bid).not.toHaveProperty('auto_rejected_hire_id');
+    let helperRead,readError;
+    await require('../controllers/bidController').getMyBids(
+      {user:{id:helper2,role:'helper'},query:{status:'rejected'}},
+      {set(){return this;},json(body){helperRead=body;return this;}},
+      err=>{readError=err;});
+    expect(readError).toBeUndefined();
+    const rejectedView=helperRead.find(row=>row.id===bid2.id);
+    expect(rejectedView.status).toBe('rejected');
+    expect(rejectedView).not.toHaveProperty('hire_provenance_id');
+    expect(rejectedView).not.toHaveProperty('auto_rejected_hire_id');
+    // Even a coincidentally equal timestamp on a non-provenance rejection
+    // must not revive it for a new hire.
+    const {rows:[coincident]}=await pool.query(`INSERT INTO bids(job_id,helper_id,amount,amount_cents,currency_code,status,updated_at)
+      SELECT job_id,$2,170,17000,'USD','rejected',updated_at FROM bids WHERE id=$1 RETURNING id`,[bid1.id,helper4]);
 
     await handback.handBack(helper1, job.id, { reasonCode: 'schedule_conflict' });
     const reopened = await collateralState(job.id);
@@ -261,8 +288,14 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
       'SELECT status FROM oxsteed_credit_holds WHERE id = $1', [hired.holdId]);
     expect(oldHold.status).toBe('released');
     const { rows: [revived] } = await pool.query(
-      'SELECT status FROM bids WHERE id = $1', [bid2.id]);
-    expect(revived.status).toBe('pending');
+      'SELECT status,auto_rejected_hire_id FROM bids WHERE id = $1', [bid2.id]);
+    expect(revived).toEqual({status:'pending',auto_rejected_hire_id:null});
+    const {rows:[stillRefused]}=await pool.query('SELECT status,auto_rejected_hire_id FROM bids WHERE id=$1',[refused.id]);
+    expect(stillRefused).toEqual({status:'rejected',auto_rejected_hire_id:null});
+    expect((await pool.query('SELECT status FROM bids WHERE id=$1',[coincident.id])).rows[0].status).toBe('rejected');
+    const stale = await hire(bid2.id, originallyReviewed);
+    expect(stale.error?.code).toBe('bid_changed');
+    expect((await collateralState(job.id)).reserved).toBe(0);
 
     // The designed replacement flow: a different helper at a
     // different price. Pre-fix this hire died on the collateral

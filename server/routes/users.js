@@ -8,7 +8,7 @@ const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { errorHandler } = require('../middleware/errorHandler');
 const { getMe, updateProfile } = require('../controllers/authController');
-const { listMySessions, revokeMySession } = require('../controllers/adminSelfSettingsController');
+const { listMySessions, revokeMySession, revokeMyOtherSessions } = require('../controllers/adminSelfSettingsController');
 const { authenticatedLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const pool = require('../db');
 
@@ -17,6 +17,7 @@ router.patch('/me', authenticate, rejectImpersonated, updateProfile);
 // Session management is available to every signed-in account; the controller
 // scopes both operations to req.user and preserves the current-session guard.
 router.get('/me/sessions', authenticatedLimiter, authenticate, listMySessions);
+router.delete('/me/sessions/others', strictLimiter, authenticate, revokeMyOtherSessions);
 router.delete('/me/sessions/:sessionId', strictLimiter, authenticate, revokeMySession);
 
 router.get('/helpers/search', async (req, res, next) => {
@@ -45,7 +46,7 @@ router.get('/helpers/search', async (req, res, next) => {
          SELECT hs.skill_name
            FROM helper_skills hs
           WHERE hs.user_id = u.id
-          ORDER BY hs.skill_id NULLS LAST, hs.id
+          ORDER BY hs.category_id, hs.id
           LIMIT 1
        ) primary_skill ON TRUE
        LEFT JOIN LATERAL (
@@ -53,12 +54,12 @@ router.get('/helpers/search', async (req, res, next) => {
            FROM helper_skills hs
           WHERE hs.user_id = u.id
             AND LOWER(hs.skill_name) LIKE $1
-          ORDER BY hs.skill_id NULLS LAST, hs.id
+          ORDER BY hs.category_id, hs.id
           LIMIT 1
        ) skill_match ON TRUE
        WHERE u.deleted_at IS NULL
          AND u.is_active = TRUE
-         AND u.role = ANY($2::text[])
+         AND u.role::text = ANY($2::text[])
          AND u.email_verified = TRUE
          AND u.onboarding_completed = TRUE
          AND COALESCE(hp.is_listed, TRUE) = TRUE
@@ -74,7 +75,7 @@ router.get('/helpers/search', async (req, res, next) => {
          COALESCE(hp.search_rank_boost, 0) DESC,
          COALESCE(hp.avg_rating, 0) DESC,
          COALESCE(hp.total_reviews, 0) DESC,
-         u.created_at DESC
+         u.created_at DESC, u.id DESC
        LIMIT $3`,
       [searchLike, ['helper', 'helper_pro', 'broker'], limit]
     );
@@ -104,7 +105,7 @@ router.get('/:id/profile', async (req, res, next) => {
          hp.bio_short AS bio,
          hp.service_city AS city,
          hp.service_state AS state,
-         hp.jobs_completed,
+         COALESCE(hp.completed_jobs_count, 0) AS jobs_completed,
          COALESCE(
            json_agg(DISTINCT hs.skill_name) FILTER (WHERE hs.skill_name IS NOT NULL),
            '[]'
@@ -117,10 +118,10 @@ router.get('/:id/profile', async (req, res, next) => {
          AND u.is_active = TRUE
          AND u.email_verified = TRUE
          AND u.onboarding_completed = TRUE
-         AND u.role = ANY($2::text[])
+         AND u.role::text = ANY($2::text[])
          AND COALESCE(hp.is_listed, TRUE) = TRUE
          AND COALESCE(hp.is_hidden_by_admin, FALSE) = FALSE
-       GROUP BY u.id, hp.bio_short, hp.service_city, hp.service_state, hp.service_zip, hp.jobs_completed`,
+       GROUP BY u.id, hp.bio_short, hp.service_city, hp.service_state, hp.service_zip, hp.completed_jobs_count`,
       [req.params.id, ['helper', 'helper_pro', 'broker']]
     );
     if (!rows.length) return res.status(404).json({ error: 'Profile not found' });

@@ -273,11 +273,14 @@ ddescribe('Group 9 Slice B: driver accept work (456-460)', () => {
     await expect(claimAction(actionReq({ jobId: job.id, user: helperUser(driverId) })))
       .rejects.toMatchObject({ code: 'delivery_offer_expired' });
 
+    const failed=await sweepExpiredDeliveryOffers(pool,{send:async()=>({success:false})});
+    expect(failed.failed).toBeGreaterThan(0);
+    expect((await pool.query('SELECT offer_expiry_notice_sent_at FROM delivery_jobs WHERE id=$1',[job.id])).rows[0].offer_expiry_notice_sent_at).toBeNull();
     const sent = [];
     const first = await sweepExpiredDeliveryOffers(pool, {
       send: async (notification) => { sent.push(notification); return { success: true }; },
     });
-    expect(first.expired).toBeGreaterThanOrEqual(1);
+    expect(first.notified).toBeGreaterThanOrEqual(1);
     const mine = sent.filter((n) => n.userId === customerId);
     expect(mine).toHaveLength(1);
     expect(mine[0].type).toBe('delivery_offer_expired');

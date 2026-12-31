@@ -44,3 +44,22 @@ test('background-check invitations require HTTPS URLs', () => {
   expect(() => checks.requireInvitation({ invitationId: 'invite-1', invitationUrl: 'https://candidate.checkr.com/invite/1' })).toThrow();
 });
 
+
+test('a durable reservation prevents another external invitation after an uncertain result',async()=>{
+ let claimed=false;
+ const db={async query(sql){
+   if(sql.includes('FROM career_offers'))return {rows:[{id:9}]};
+   if(sql.includes('FROM career_background_checks'))return {rows:[]};
+   if(sql.includes('INSERT INTO career_background_check_attempts')){
+      if(claimed)return {rows:[]};claimed=true;return {rows:[{offer_id:9}]};
+   }
+   if(sql.includes('FROM career_background_check_attempts'))return {rows:[{offer_id:9}]};
+   throw Error('unexpected '+sql);
+ }};
+ const attemptId='00000000-0000-4000-8000-000000000101';
+ const inviteImpl=jest.fn().mockRejectedValue(new Error('synthetic network acknowledgement lost'));
+ await checks.reserveCheckAttempt(db,{app,settings,attemptId});
+ await expect(checks.requestCheck(db,{app,actor,settings,attemptId,inviteImpl})).rejects.toMatchObject({code:'background_check_reconciliation_required'});
+ await expect(checks.reserveCheckAttempt(db,{app,settings,attemptId:'another'})).rejects.toMatchObject({code:'background_check_reconciliation_required'});
+ expect(inviteImpl).toHaveBeenCalledTimes(1);
+});

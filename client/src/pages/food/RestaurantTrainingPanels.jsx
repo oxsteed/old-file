@@ -1107,7 +1107,7 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
     const answerArr = questions.map((_, i) => (Number.isInteger(answers[i]) ? answers[i] : -1));
     setBusy(true);
     try {
-      const data = await submitTrainingQuizOffline(restaurantId, assignment.id, { answers: answerArr, moduleVersion:module.current_version });
+      const data = await submitTrainingQuizOffline(restaurantId, assignment.id, { answers: answerArr, moduleVersion:module.current_version,attemptId:assignment.current_attempt_id });
       if (data && data.queued) {
         setTaking((prev) => ({ ...prev, step: 'result', result: { queued: true } }));
       } else {

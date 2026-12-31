@@ -50,6 +50,11 @@ function ApplicationCard({ app, onChanged, open, onToggle, trackerRow, tracker }
   const { t, i18n } = useTranslation();
   const [error, setError] = useState(null);
   const active = ACTIVE_STAGES.includes(app.stage);
+  // The paged applications read is authoritative even when the older
+  // application's compact tracker entry is outside its 200-row summary.
+  const interviewRow=trackerRow||{id:app.id,next_interview:(app.interviews||[])
+    .filter(i=>i.status==='scheduled'&&new Date(i.scheduled_at).getTime()>Date.now()-7200000)
+    .sort((a,b)=>new Date(a.scheduled_at)-new Date(b.scheduled_at))[0]||null};
   return (
     <article className="ox-careers-panel">
       <div className="ox-careers-row">
@@ -91,8 +96,7 @@ function ApplicationCard({ app, onChanged, open, onToggle, trackerRow, tracker }
         </button>
       </div>
       {open === `${app.id}:messages` ? <MessageThread applicationId={app.id} side="candidate" /> : null}
-      {open === `${app.id}:interviews` ? trackerRow ? <CandidateInterviews application={trackerRow} onChanged={onChanged} /> :
-        tracker.loading ? <Loading /> : tracker.error ? <LoadError error={tracker.error} onRetry={tracker.reload} /> : <Notice>{t('careers.mk.interviews.none')}</Notice> : null}
+      {open === `${app.id}:interviews` ? <CandidateInterviews application={interviewRow} onChanged={onChanged} /> : null}
       {app.timeline?.length ? (
         <details className="ox-careers-section">
           <summary>{t('careers.timeline')}</summary>

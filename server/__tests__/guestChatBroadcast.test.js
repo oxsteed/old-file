@@ -211,7 +211,8 @@ describe('guest-chat broadcast gate (this session must be verified)', () => {
       }] })
       .mockResolvedValueOnce({ rows: [{ id: 'msg-3' }] }) // message insert
       .mockResolvedValueOnce({ rows: [] }) // activity update
-      .mockResolvedValueOnce({ rows: [{ '1': 1 }] }); // verification check: verified
+      .mockResolvedValueOnce({ rows: [{ '1': 1 }] }) // verification check: verified
+      .mockResolvedValueOnce({rows:[{level:'all',email_digest:false,muted:false}]});
 
     const req = {
       params: { sessionId: 'session-1' },

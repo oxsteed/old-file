@@ -13,6 +13,7 @@ const { cancelJobTransaction, finalizeJobCancellation } = require('../services/j
 const { sendNotification, sendBulkNotification } = require('../services/notificationService');
 const { applyJobEdit, listJobRevisions, lockJob } = require('../services/jobEditService');
 const { serializeJob, serializeJobs, jobEtag, parseIfMatch, viewerRole } = require('../services/jobSerializer');
+const { serializeBid } = require('../services/bidSerializer');
 const { canCrewMessageJob } = require('../services/jobCrewMessaging');
 const jobStatusPolicy = require('../services/jobStatusPolicy');
 const jobSchema = require('../validation/jobSchema');
@@ -254,7 +255,7 @@ exports.createJob = async (req, res, next) => {
            VALUES (
               $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
               $11,$12,$13,$14,$15,$16,$17,$18,
-              $19,$20,
+              $19::double precision,$20::double precision,
               ${hasGeo ? `ST_SetSRID(ST_MakePoint($20::float,$19::float),4326)::geography` : 'NULL'},
               $21,$22,$23,$24,$25,
               $26,$27,$28,$29,$30,$31,$32,
@@ -324,12 +325,13 @@ exports.createJob = async (req, res, next) => {
       return res.status(201).json({
         ...safeJob, replayed: true,
         match_count: replay.matchCount ?? null,
+        match_status: replay.matchCount==null?'unknown':(replay.notifyCount==null||replay.notifyCount<Math.min(20,replay.matchCount)?'notification_failed':'complete'),
         notify_count: replay.notifyCount ?? null,
       });
     }
 
     // ── Synchronous match scoring ───────────────────────────────────────────────────────────────────────
-    let matchResult = { total: 0, notified: 0 };
+    let matchResult = { total: null, notified: null, status: 'failed' };
     try {
       matchResult = await scoreAndMatch(rows[0]);
     } catch (matchErr) {
@@ -345,9 +347,9 @@ exports.createJob = async (req, res, next) => {
 
     // ── Clear the user's draft ──────────────────────────────────────────────────────────────────────────
     try {
-      await pool.query(
-        `DELETE FROM job_drafts WHERE client_id = $1`,
-        [req.user.id]
+      if (req.body.draft_id && req.body.draft_revision) await pool.query(
+        `DELETE FROM job_drafts WHERE client_id = $1 AND id::text = $2 AND updated_at::text = $3`,
+        [req.user.id, req.body.draft_id, req.body.draft_revision]
       );
     } catch (_) { /* non-fatal */ }
 
@@ -367,8 +369,9 @@ exports.createJob = async (req, res, next) => {
 
     return res.status(201).json({
       ...safeJob,
-      match_count:  matchResult.total    || 0,
-      notify_count: matchResult.notified || 0,
+      match_count:  matchResult.total ?? null,
+      match_status: matchResult.status || 'complete',
+      notify_count: matchResult.notified ?? null,
     });
   } catch (err) {
     let preserveUploads = false;
@@ -1041,7 +1044,7 @@ exports.assignHelper = async (req, res, next) => {
       }
       const bidLookup = await client.query(
         `SELECT id, job_id, helper_id, status, eta_hours, amount, amount_cents,
-                job_revision, needs_reconfirm, expires_at
+                job_revision, needs_reconfirm, expires_at, currency_code, updated_at
            FROM bids WHERE id = $1 AND job_id = $2 FOR UPDATE`,
         [bid_id, lockedJob.id]
       );
@@ -1084,6 +1087,19 @@ exports.assignHelper = async (req, res, next) => {
       }
       if (bid.status === 'pending' && bid.expires_at && new Date(bid.expires_at).getTime() < Date.now()) {
         throw new AppError('This bid has expired.', 409, 'bid_expired');
+      }
+
+      // Acceptance is consent to the reviewed price and revision, regardless
+      // of client version. A caller that omitted them must reload and review.
+      const expectedAmount=req.body.expected_bid_amount_cents;
+      const expectedCurrency=req.body.expected_bid_currency;
+      const expectedUpdated=req.body.expected_bid_updated_at;
+      const currency=bid.currency_code||lockedJob.settlement_currency||lockedJob.currency_code;
+      if (expectedAmount==null || expectedCurrency==null || !expectedUpdated
+          || !Number.isSafeInteger(Number(expectedAmount)) || Number(expectedAmount)<=0
+          || Number(expectedAmount)!==Number(bid.amount_cents) || expectedCurrency!==currency
+          || !bid.updated_at || new Date(expectedUpdated).getTime()!==new Date(bid.updated_at).getTime()) {
+        throw new AppError('The bid changed or has not been reviewed. Reload the bid and review the latest amount and terms before accepting.',409,'bid_changed');
       }
 
       // Progressive access (WP-026): a helper whose access was suspended or
@@ -1135,7 +1151,7 @@ exports.assignHelper = async (req, res, next) => {
 
       // 2. Accept the bid atomically - only succeeds if it is still pending
       const acceptResult = await client.query(
-        `UPDATE bids SET status = 'accepted', updated_at = NOW()
+        `UPDATE bids SET status = 'accepted', updated_at = NOW(), hire_provenance_id = gen_random_uuid()
          WHERE id = $1 AND status = 'pending'
          RETURNING *`,
         [bid_id]
@@ -1145,7 +1161,7 @@ exports.assignHelper = async (req, res, next) => {
         throw new AppError('Bid is no longer pending. It may have been withdrawn or already accepted.', 409, 'bid_no_longer_pending');
       }
 
-      const acceptedBid = acceptResult.rows[0];
+      const acceptedBid = serializeBid(acceptResult.rows[0]);
 
       // 2a. Validate and set payment method + cancellation policy
       // Fetch helper's cancellation policies
@@ -1228,7 +1244,7 @@ exports.assignHelper = async (req, res, next) => {
 
       // 3. Reject all other pending bids for this job
       const { rows: rejectedBids } = await client.query(
-        `UPDATE bids SET status = 'rejected', updated_at = NOW()
+        `UPDATE bids SET status = 'rejected', updated_at = NOW(), auto_rejected_hire_id = (SELECT hire_provenance_id FROM bids WHERE id = $2)
          WHERE job_id = $1 AND id != $2 AND status = 'pending'
          RETURNING id, helper_id`,
         [bid.job_id, bid_id]
@@ -2653,6 +2669,17 @@ exports.closeJob = async (req, res, next) => {
 };
 
 // Get jobs posted by current user (paginated, filterable by status)
+exports.retryJobMatching = async (req,res,next)=>{
+  try{
+    const {rows:[job]}=await pool.query("SELECT * FROM jobs WHERE id=$1 AND client_id=$2 AND deleted_at IS NULL AND status IN ('published','matched')",[req.params.id,req.user.id]);
+    if(!job)throw new AppError('Job not found or not open for matching',404,'job_not_found');
+    const outcome=await scoreAndMatch(job);
+    await jobCreateReplay.recordJobMatchRecovery(pool,req.user.id,job.id,outcome);
+    if(outcome.status==='failed')return res.status(503).json({match_status:'failed',match_count:null,notify_count:null});
+    return res.json({match_status:outcome.status,match_count:outcome.total,notify_count:outcome.notified});
+  }catch(err){next(err);}
+};
+
 exports.getMyJobs = async (req, res, next) => {
   try {
     const { status, include_deleted } = req.query;
@@ -2683,7 +2710,13 @@ exports.getMyJobs = async (req, res, next) => {
       params.push(status);
       where += ` AND status = $${params.length}`;
     }
-    params.push(limit, offset);
+    const cursor=req.query.cursor;
+    const keyed=cursor!==undefined;
+    if(keyed&&cursor!==''){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(cursor)))throw new AppError('Invalid cursor',400,'invalid_cursor');
+      params.push(cursor);where+=` AND id < $${params.length}`;
+    }
+    params.push(limit, keyed?0:offset);
 
     const { rows } = await pool.query(`
       SELECT
@@ -2708,7 +2741,7 @@ exports.getMyJobs = async (req, res, next) => {
         expires_at, created_at, updated_at
       FROM jobs
       ${where}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY ${keyed?'id DESC':'created_at DESC, id DESC'}
       LIMIT $${params.length - 1} OFFSET $${params.length}
     `, params);
 

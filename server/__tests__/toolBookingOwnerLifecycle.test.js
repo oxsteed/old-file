@@ -72,19 +72,38 @@ describe('return reschedule revision guards (TR31–TR34)', () => {
   });
   test.each(['approveReturnReschedule','declineReturnReschedule'])('old revision cannot %s', async name => {
     mockQuery.mockResolvedValueOnce({rows:[booking()]});
+    if (name === 'approveReturnReschedule') {
+      mockQuery.mockResolvedValueOnce({rows:[]}) // BEGIN
+        .mockResolvedValueOnce({rows:[]}) // tool advisory lock
+        .mockResolvedValueOnce({rows:[booking()]}) // owner-scoped locked read
+        .mockResolvedValueOnce({rows:[]}); // ROLLBACK
+    }
     const next=jest.fn();
     await controller[name](req('owner-1',{proposalId:'old',reason:'fixture'}), response(),next);
     expect(next).toHaveBeenCalledWith(expect.objectContaining({code:'return_proposal_changed'}));
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(mockQuery).toHaveBeenCalledTimes(name === 'approveReturnReschedule' ? 5 : 1);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('UPDATE tool_rentals_bookings'))).toBe(false);
+    if (name === 'approveReturnReschedule') {
+      expect(mockQuery.mock.calls[2][0]).toContain('pg_advisory_xact_lock');
+      expect(mockQuery.mock.calls[3][0]).toContain('FOR UPDATE');
+      expect(mockQuery.mock.calls[4][0]).toBe('ROLLBACK');
+    }
   });
   test('approval rechecks live state, exact proposal and time window in the write', async () => {
-    mockQuery.mockResolvedValueOnce({rows:[booking()]})
-      .mockResolvedValueOnce({rows:[]})
+    mockQuery.mockResolvedValueOnce({rows:[booking()]}) // preflight
+      .mockResolvedValueOnce({rows:[]}) // BEGIN
+      .mockResolvedValueOnce({rows:[]}) // advisory lock
+      .mockResolvedValueOnce({rows:[booking()]}) // locked owner booking
+      .mockResolvedValueOnce({rows:[]}) // maintenance overlap
       .mockResolvedValueOnce({rows:[{overlap_count:'0'}]})
-      .mockResolvedValueOnce({rows:[]});
+      .mockResolvedValueOnce({rows:[]}) // guarded update loses
+      .mockResolvedValueOnce({rows:[]}); // ROLLBACK
     const next=jest.fn();
     await controller.approveReturnReschedule(req('owner-1',{proposalId}),response(),next);
-    const [sql,params]=mockQuery.mock.calls.at(-1);
+    const [sql,params]=mockQuery.mock.calls.find(([q])=>q.includes('UPDATE tool_rentals_bookings b'));
+    expect(mockQuery.mock.calls[2][0]).toContain('pg_advisory_xact_lock');
+    expect(mockQuery.mock.calls[3][0]).toContain('FOR UPDATE');
+    expect(mockQuery.mock.calls.at(-1)[0]).toBe('ROLLBACK');
     expect(sql).toContain("b.status = 'payment_confirmed'");
     expect(sql).toContain("b.return_reschedule_proposal_id = $2");
     expect(sql).toContain('FOR SHARE');

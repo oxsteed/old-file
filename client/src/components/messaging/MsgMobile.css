@@ -455,3 +455,26 @@
     animation: none;
   }
 }
+
+/* V2 closed thread shows the compact quick reply row before the composer.
+   It is auxiliary content: the keyboard keeps only the active controls,
+   and the existing mobile viewport anchor remains the bottom edge. */
+.msg-mobile-quick-disclosure {
+  display:flex;align-items:center;gap:8px;width:100%;min-height:40px;
+  padding:5px 12px;border:0;background:transparent;color:var(--messenger-text);
+  font-size:.72rem;font-weight:750;text-transform:uppercase;letter-spacing:.06em;text-align:start;
+}
+.msg-mobile-quick-disclosure span {flex:1;}
+.msg-mobile-quick-disclosure:focus-visible {outline:2px solid currentColor;outline-offset:-2px;}
+.msg-mobile-quick-tray[hidden] { display:none; }
+.msg-mobile-quick-replies-v2 {
+  display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:0 10px 8px;scrollbar-width:thin;
+}
+.msg-mobile-quick-replies-v2 .messages-quick-reply {
+  flex:1 0 auto;min-height:38px;max-width:none;white-space:nowrap;
+}
+html.msg-keyboard-open .msg-mobile-quick-disclosure,
+html.msg-keyboard-open .msg-mobile-quick-tray {display:none;}
+@media(max-height:480px) {
+  .msg-mobile-quick-disclosure,.msg-mobile-quick-tray {display:none;}
+}

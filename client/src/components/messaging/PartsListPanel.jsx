@@ -1,5 +1,5 @@
 import ChatActionDialog from './ChatActionDialog';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState,useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Plus, Search, ShoppingCart, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -222,6 +222,7 @@ export default function PartsListPanel({
     }
   };
 
+  const shareOperation=useRef(null);
   const share = async () => {
     if (!draft?.cartId || sharing) return;
     setSharing(true);
@@ -233,8 +234,9 @@ export default function PartsListPanel({
         true,
         undefined,
         conversationId,
-        createMessageRequestId(),
+        (shareOperation.current?.cartId===draft.cartId&&shareOperation.current?.conversationId===conversationId?shareOperation.current:(shareOperation.current={cartId:draft.cartId,conversationId,id:createMessageRequestId()})).id,
       );
+      shareOperation.current=null;
       onShared?.(data);
       onClose?.();
     } catch {

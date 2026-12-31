@@ -179,6 +179,9 @@ async function syncFeeds() {
      SELECT q.id, a.customer_id, a.kind, 'anomaly', a.id::text, a.kind, a.first_detected_at + (q.sla_minutes * interval '1 minute'), a.first_detected_at
        FROM customer360_queues q JOIN customer_anomalies a ON a.status IN ('open', 'acknowledged')
       WHERE q.feed = 'anomalies' AND q.active
+       AND NOT EXISTS (SELECT 1 FROM customer360_queue_items i WHERE i.queue_id=q.id
+         AND i.source='anomaly' AND i.source_ref=a.id::text AND i.status='resolved'
+         AND i.resolved_at >= a.last_detected_at)
      ON CONFLICT (queue_id, source, source_ref) WHERE status <> 'resolved' AND source_ref IS NOT NULL DO NOTHING`);
   const addedLinks = await db.query(
     `INSERT INTO customer360_queue_items (queue_id, customer_id, topic, source, source_ref, reason, due_at, created_at)
@@ -186,6 +189,9 @@ async function syncFeeds() {
             COALESCE(r.proposed_at, r.updated_at) + (q.sla_minutes * interval '1 minute'), COALESCE(r.proposed_at, r.updated_at)
        FROM customer360_queues q JOIN customer_link_reviews r ON r.status = 'awaiting_second_review'
       WHERE q.feed = 'link_reviews' AND q.active
+       AND NOT EXISTS (SELECT 1 FROM customer360_queue_items i WHERE i.queue_id=q.id
+         AND i.source='link_review' AND i.source_ref=r.id::text AND i.status='resolved'
+         AND i.resolved_at >= COALESCE(r.proposed_at,r.updated_at))
      ON CONFLICT (queue_id, source, source_ref) WHERE status <> 'resolved' AND source_ref IS NOT NULL DO NOTHING`);
   const closed = await db.query(
     `UPDATE customer360_queue_items i SET status = 'resolved', resolved_at = NOW(), resolution = 'source_closed',

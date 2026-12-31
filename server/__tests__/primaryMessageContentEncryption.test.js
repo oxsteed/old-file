@@ -88,7 +88,7 @@ test('source-off legacy query retains exact arity/return contract with no envelo
 });
 
 const modulePath=process.env.PGLITE_MODULE;
-(modulePath?test:test.skip)('actual PostgreSQL schema, all 13 writer contracts, strict projection, rollback, edit/erasure/cascade and key rotation',async()=>{
+(modulePath?test:test.skip)('actual PostgreSQL schema, all 14 writer contracts, strict projection, rollback, edit/erasure/cascade and key rotation',async()=>{
  const {PGlite}=require(modulePath),db=new PGlite();
  try{
   await db.exec('CREATE TABLE users(id uuid PRIMARY KEY,pseudonymized_at timestamptz,deleted_at timestamptz); CREATE TABLE jobs(id uuid PRIMARY KEY);');
@@ -111,11 +111,14 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.exec(file('20261227041200_message_notification_outbox_envelopes.sql'));
   await db.query('INSERT INTO users(id) VALUES($1),($2)',[sender,recipient]);
   await db.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3),($4,$2,$3)',[conversation,sender,recipient,otherConversation]);
+  const claimedAttachments=[{name:'synthetic historical attachment',url:'/synthetic-opaque-reference'}];
+  const claimedCreatedAt='2020-01-02T03:04:05.678Z';
   const input=(spec)=>({
     systemKeyedIdTime:[conversation,sender,'system fixture',crypto.randomUUID()],
     artifact:[conversation,sender,row.content,clientKey],
     guestKeyedFull:[conversation,sender,'guest marker',crypto.randomUUID()],
     claimedTextId:[conversation,sender,'claimed fixture'],
+    claimedFullId:[conversation,sender,'claimed historical fixture',JSON.stringify(claimedAttachments),claimedCreatedAt],
     foodKeyed:[conversation,sender,'food marker',crypto.randomUUID()],
     messageFull:[conversation,sender,'','attachment','[]','{}',crypto.randomUUID(),null],
     systemNoReturn:[conversation,sender,'system no return'],
@@ -126,7 +129,7 @@ const modulePath=process.env.PGLITE_MODULE;
     awayFull:[conversation,sender,'away'],
     scheduledFull:[conversation,sender,'schedule','text','[]','{}',crypto.randomUUID()],
   }[spec]);
-  const keys=['systemKeyedIdTime','artifact','guestKeyedFull','claimedTextId','foodKeyed','messageFull','systemNoReturn','cartKeyedId',
+  const keys=['systemKeyedIdTime','artifact','guestKeyedFull','claimedTextId','claimedFullId','foodKeyed','messageFull','systemNoReturn','cartKeyedId',
     'supportKeyedId','supportKeyedBody','modelFull','awayFull','scheduledFull'];
   let artifactId;
   for(const spec of keys){
@@ -134,10 +137,18 @@ const modulePath=process.env.PGLITE_MODULE;
     if(spec==='systemNoReturn')expect(result.rows).toEqual([]);
     else expect(result.rows).toHaveLength(1);
     if(spec==='artifact')artifactId=result.rows[0].id;
+    if(spec==='claimedFullId'){
+      expect(Object.keys(result.rows[0])).toEqual(['id']);
+      const claimed=(await db.query('SELECT attachments,created_at FROM messages WHERE id=$1',[result.rows[0].id])).rows[0];
+      expect(claimed.attachments).toEqual(claimedAttachments);
+      expect(new Date(claimed.created_at).toISOString()).toBe(claimedCreatedAt);
+      const projectedClaim=(await db.query(`SELECT ${encryption.fullProjection('m',true)} FROM messages m WHERE m.id=$1`,[result.rows[0].id])).rows[0];
+      expect(encryption.present(projectedClaim,conversation,true,env).content).toBe('claimed historical fixture');
+    }
     expect(JSON.stringify(result.rows)).not.toContain('content_encrypted');
   }
-  expect((await db.query('SELECT count(*)::int AS n FROM messages')).rows[0].n).toBe(13);
-  expect((await db.query('SELECT count(*)::int AS n FROM message_content_envelopes')).rows[0].n).toBe(13);
+  expect((await db.query('SELECT count(*)::int AS n FROM messages')).rows[0].n).toBe(14);
+  expect((await db.query('SELECT count(*)::int AS n FROM message_content_envelopes')).rows[0].n).toBe(14);
   expect((await db.transaction(client=>encryption.insertMessage(client,'artifact',true,input('artifact'),{stage:true,env}))).rows).toEqual([]);
   const strict=await db.query(`SELECT ${encryption.fullProjection('m',true)} FROM messages m WHERE m.id=$1`,[artifactId]);
   expect(encryption.present(strict.rows[0],conversation,true,env).content).toBe(row.content);
@@ -153,7 +164,7 @@ const modulePath=process.env.PGLITE_MODULE;
   expect(wildcard.content).toBe(row.content);expect(wildcard.content_tsv).toBeTruthy();expect(wildcard.content_encrypted).toBeUndefined();
   // Invalid keyring causes original INSERT and shadow to roll back.
   await expect(db.transaction(client=>encryption.insertMessage(client,'claimedTextId',true,[conversation,sender,'bad key'],{stage:true,env:{}}))).rejects.toThrow();
-  expect((await db.query('SELECT count(*)::int AS n FROM messages')).rows[0].n).toBe(13);
+  expect((await db.query('SELECT count(*)::int AS n FROM messages')).rows[0].n).toBe(14);
   const edit=await db.transaction(client=>encryption.editWithHistory(client,{messageId:artifactId,conversationId:conversation,userId:sender,
     content:'new body',previousContent:'stale fixture'}, {stage:true,read:true,env}));
   expect(edit.content).toBe('new body');
@@ -173,11 +184,11 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.query("UPDATE messages SET content='legacy rollback' WHERE id=$1",[artifactId]);
   expect((await db.query('SELECT * FROM message_content_envelopes WHERE message_id=$1',[artifactId])).rows).toEqual([]);
   const run={db,transaction:(database,fn)=>database.transaction(fn),env};
-  expect(await encryption.ownerRun({...run,mode:'verify'})).toMatchObject({verified:12,missing:1});
+  expect(await encryption.ownerRun({...run,mode:'verify'})).toMatchObject({verified:13,missing:1});
   expect(await encryption.ownerRun({...run,mode:'backfill'})).toMatchObject({staged:1});
-  expect(await encryption.ownerRun({...run,env:rotated,mode:'verify'})).toMatchObject({activeKeyMismatch:13});
-  expect(await encryption.ownerRun({...run,env:rotated,mode:'rotate'})).toMatchObject({rotated:13});
-  expect(await encryption.ownerRun({...run,env:rotated,mode:'verify'})).toMatchObject({verified:13});
+  expect(await encryption.ownerRun({...run,env:rotated,mode:'verify'})).toMatchObject({activeKeyMismatch:14});
+  expect(await encryption.ownerRun({...run,env:rotated,mode:'rotate'})).toMatchObject({rotated:14});
+  expect(await encryption.ownerRun({...run,env:rotated,mode:'verify'})).toMatchObject({verified:14});
   // Same client key is allowed in another conversation (existing scope).
   const other=await db.transaction(client=>encryption.insertMessage(client,'artifact',true,[otherConversation,recipient,'other',clientKey],{stage:true,env:rotated}));
   expect(other.rows).toHaveLength(1);
@@ -185,7 +196,7 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.transaction(client=>encryption.eraseBodiesForUser(client,sender));
   expect((await db.query('SELECT count(*)::int AS n FROM message_content_envelopes')).rows[0].n).toBe(1);
   expect((await db.query('SELECT count(*)::int AS n FROM message_edit_history WHERE message_id=$1',[artifactId])).rows[0].n).toBe(0);
-  expect((await db.query("SELECT count(*)::int AS n FROM messages WHERE sender_id=$1 AND content='[erased]' AND deleted_at IS NOT NULL",[sender])).rows[0].n).toBe(13);
+  expect((await db.query("SELECT count(*)::int AS n FROM messages WHERE sender_id=$1 AND content='[erased]' AND deleted_at IS NOT NULL",[sender])).rows[0].n).toBe(14);
   expect((await db.query('SELECT content FROM messages WHERE id=$1',[other.rows[0].id])).rows[0].content).toBe('other');
   await db.query('DELETE FROM messages WHERE id=$1',[other.rows[0].id]);
   expect((await db.query('SELECT count(*)::int AS n FROM message_content_envelopes')).rows[0].n).toBe(0);

@@ -257,23 +257,24 @@ async function handBack(userId, jobId, body = {}) {
         [payment.id]);
     }
 
-    // The hire stamps the accepted bid and auto-rejects the others with the
-    // same transaction NOW(), so that timestamp identifies them.
+    // Explicit provenance identifies precisely the alternatives rejected
+    // by this hire, independent of the monotonic per-row bid revision.
     const { rows: [bid] } = await db.query(
-      `SELECT id, updated_at AS hired_at FROM bids
+      `SELECT id FROM bids
         WHERE job_id = $1 AND helper_id = $2 AND status = 'accepted' FOR UPDATE`, [job.id, userId]);
     let reopened = 0;
     if (bid) {
-      // Fix round 10: compare the hire timestamp in SQL, before
-      // the withdraw update rewrites it. Round-tripping
-      // updated_at through a JS Date truncates microseconds, so
-      // the equality never matched a real hire and the bids this
-      // hire auto-rejected stayed rejected instead of reviving
-      // for the replacement hire.
+      // Old accepted rows predate explicit provenance; retain only the
+      // former exact SQL timestamp proof for unmarked historical rows.
+      // Never use that fallback for a new hire, even if it rejected none.
       const r = await db.query(
-        `UPDATE bids SET status = 'pending', updated_at = NOW()
-          WHERE job_id = $1 AND helper_id <> $2 AND status = 'rejected'
-            AND updated_at = (SELECT updated_at FROM bids WHERE id = $3)`,
+        `UPDATE bids AS alternative SET status = 'pending', updated_at = NOW(), auto_rejected_hire_id = NULL
+          WHERE alternative.job_id = $1 AND alternative.helper_id <> $2 AND alternative.status = 'rejected'
+            AND EXISTS (SELECT 1 FROM bids winner WHERE winner.id = $3 AND (
+              (winner.hire_provenance_id IS NOT NULL
+                AND alternative.auto_rejected_hire_id = winner.hire_provenance_id)
+              OR (winner.hire_provenance_id IS NULL AND alternative.auto_rejected_hire_id IS NULL
+                AND winner.updated_at = alternative.updated_at)))`,
         [job.id, userId, bid.id]);
       reopened = r.rowCount;
       await db.query("UPDATE bids SET status = 'withdrawn', updated_at = NOW() WHERE id = $1", [bid.id]);

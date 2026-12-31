@@ -35,6 +35,10 @@ test('mounted POS replay preserves concurrent sales; manager must attest exact c
             window.calls.push(key);
             return new Promise((resolve,reject)=>window.holds[key]={resolve,reject});
           }
+          if(url.endsWith('/cash-corrections/hold')){
+            if(!window.managerAllowed)throw {response:{status:403}};
+            return {data:{hold:{...body,held:true,managerId:'manager'}}};
+          }
           if(url.endsWith('/cash-corrections/preview'))return {data:{corrected:false,
             review:{...body,countedCents:300,expectedCents:100,overageCents:200,priorCorrectionsCents:0,remainingOverageCents:200}}};
           if(url.endsWith('/cash-corrections')){
@@ -113,6 +117,26 @@ test('mounted POS replay preserves concurrent sales; manager must attest exact c
     assert.equal(await a.evaluate(()=>window.correctionCalls.every(c=>c.countReviewed===true&&c.cashTenderVerified===true)),true);
     await a.getByRole('button',{name:'food.pos.cashCorrection.history',exact:true}).click();
     await a.locator('summary').filter({hasText:'food.pos.cashCorrection.recorded'}).waitFor();
+    // PO5: permanent closed-drawer refusal holds queue until manager-authorized
+    // quarantine, then an independent sale proceeds while the first stays visible.
+    assert.equal(await a.evaluate(()=>window.queue('D')),true);
+    assert.equal(await a.evaluate(()=>window.queue('E')),true);
+    await a.evaluate(()=>{void window.sync.retryCash();});
+    await a.waitForFunction(()=>!!window.holds['pos-payment:D']);
+    await a.evaluate(()=>window.holds['pos-payment:D'].reject({message:'closed',response:{status:409,data:{code:'open_pos_shift_required'}}}));
+    await a.waitForFunction(()=>window.sync.cashEntries[0]?.permanentRefusal==='open_pos_shift_required');
+    assert.equal(await a.evaluate(()=>window.sync.holdCashForReview(window.sync.cashEntries[0])),false);
+    assert.equal(await a.evaluate(()=>window.sync.cashEntries[0]?.hold),undefined);
+    assert.equal(await a.evaluate(()=>{window.managerAllowed=true;return window.sync.holdCashForReview(window.sync.cashEntries[0]);}),true);
+    await a.waitForFunction(()=>window.sync.cashEntries[0]?.hold?.held===true);
+    await a.evaluate(()=>{void window.sync.retryCash();});
+    await a.waitForFunction(()=>!!window.holds['pos-payment:E']);
+    await a.evaluate(()=>window.holds['pos-payment:E'].resolve({data:{}}));
+    await a.waitForFunction(()=>window.sync.offlineCashCount===1&&window.sync.cashEntries[0].paymentPayload.idempotencyKey==='pos-payment:D');
+    await a.evaluate(()=>{void window.sync.retryHeldCash(window.sync.cashEntries[0]);});
+    await a.waitForFunction(()=>window.calls.filter(k=>k==='pos-payment:D').length===2);
+    await a.evaluate(()=>window.holds['pos-payment:D'].resolve({data:{}}));
+    await a.waitForFunction(()=>window.sync.offlineCashCount===0);
     assert.deepEqual(errors,[]);
   } finally {
     await browser?.close();await new Promise(r=>server.close(r));

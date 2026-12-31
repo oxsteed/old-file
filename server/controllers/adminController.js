@@ -171,12 +171,45 @@ exports.reviewReport = async (req, res, next) => {
       return res.status(404).json({ error: 'Report not found.' });
     }
     const report = reportRows[0];
-    if (!['pending', 'open'].includes(String(report.status || '').toLowerCase())) {
+    const reportStatus = String(report.status || '').toLowerCase();
+    const closingEscalatedGuest = report.target_type === 'guest_inquiry'
+      && reportStatus === 'escalated' && action === 'dismiss';
+    if (closingEscalatedGuest) {
+      // Escalated guest cases can only be closed by a super-admin who
+      // investigated this precise inquiry after escalation. A logged reason
+      // for closure remains on the durable moderation row and audit action.
+      if (req.isSuper !== true || req.user.role !== 'super_admin') {
+        await dbClient.query('ROLLBACK');
+        return res.status(403).json({ error: 'Only a super administrator may close an escalated guest report.', code: 'guest_report_super_admin_required' });
+      }
+      if (typeof action_taken !== 'string' || action_taken.trim().length < 10 || action_taken.trim().length > 2000) {
+        await dbClient.query('ROLLBACK');
+        return res.status(400).json({ error: 'A closure reason of 10–2000 characters is required.', code: 'guest_report_closure_reason_required' });
+      }
+      const { rows: [investigation] } = await dbClient.query(
+        `SELECT 1 FROM admin_conversation_access_log l JOIN content_reports r ON r.id=$3
+          WHERE l.admin_id=$1 AND l.guest_session_id=$2
+            AND l.created_at >= r.reviewed_at LIMIT 1`, [adminId, report.target_id, reportId]
+      );
+      if (!investigation) {
+        await dbClient.query('ROLLBACK');
+        return res.status(409).json({ error: 'Open the guest conversation with an audited investigation reason before closing this report.', code: 'guest_report_investigation_required' });
+      }
+    }
+    if (!closingEscalatedGuest && !['pending', 'open'].includes(reportStatus)) {
       await dbClient.query('ROLLBACK');
       return res.status(409).json({
         error: 'This report has already been reviewed.',
         code: 'report_already_reviewed',
       });
+    }
+
+    // Guest conversations are not user accounts. Reporting one never
+    // authorizes a warning, content deletion, or a block. Escalation hands
+    // it to the existing audited guest inquiry investigation workflow.
+    if (report.target_type === 'guest_inquiry' && !['dismiss', 'escalate'].includes(action)) {
+      await dbClient.query('ROLLBACK');
+      return res.status(400).json({ error: 'Guest conversation reports may be dismissed or escalated for investigation.', code: 'unsupported_guest_report_action' });
     }
 
     if (action === 'remove_content' && !['job', 'review'].includes(report.target_type)) {
@@ -197,7 +230,7 @@ exports.reviewReport = async (req, res, next) => {
     `, [
       action === 'escalate' ? 'escalated' : action === 'dismiss' ? 'dismissed' : 'reviewed',
       adminId,
-      action_taken || action,
+      closingEscalatedGuest ? action_taken.trim() : action_taken || action,
       reportId
     ]);
 

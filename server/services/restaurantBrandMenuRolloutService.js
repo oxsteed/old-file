@@ -53,9 +53,9 @@ function rolloutShape(row) {
       ? 'rolled_out'
       : row.status === 'cancelled'
         ? 'cancelled'
-        : stages.some((stage) => stage.stage === 'pilot')
-          ? 'pilot_published'
-          : 'created',
+        : stages.some((stage) => stage.stage === 'pilot' && stage.failed === 0 && stage.sourceRevision)
+          ? (stages.at(-1)?.stage==='full' && stages.at(-1)?.failed>0?'full_failed':'pilot_published')
+          : (stages.length?'pilot_failed':'created'),
     createdBy: row.created_by,
     updatedBy: row.updated_by,
     createdAt: row.created_at,
@@ -168,76 +168,57 @@ async function listRollouts(client, { brandId, limit = 50, offset = 0 } = {}) {
 // stage 2 publishes to every remaining target and closes the
 // rollout. Re-advancing a closed rollout 409s; each stage's publish
 // is idempotent on its own key, so a retried advance replays.
-async function advanceRollout(client, { rolloutId, actorUserId = null }) {
-  const id = normalizeId(rolloutId, 'rollout');
-  const { rows: [existing] } = await client.query(
-    'SELECT * FROM restaurant_brand_menu_rollouts WHERE id = $1 FOR UPDATE',
-    [id]
-  );
-  if (!existing) throw new AppError('Rollout not found', 404, 'rollout_not_found');
-  if (existing.status === 'cancelled') throw new AppError('A cancelled rollout cannot advance', 409, 'rollout_cancelled');
-  if (existing.status === 'rolled_out') throw new AppError('This rollout already reached every target', 409, 'rollout_complete');
-  const stages = Array.isArray(existing.stage_results) ? existing.stage_results : [];
-  const pilotDone = stages.some((stage) => stage.stage === 'pilot');
-  const stage = pilotDone ? 'full' : 'pilot';
-  const pilotIds = (existing.pilot_restaurant_ids || []).map((entry) => Number(entry));
-  const targetIds = (existing.target_restaurant_ids || []).map((entry) => Number(entry));
-  const stageTargets = stage === 'pilot' ? pilotIds : targetIds.filter((entry) => !pilotIds.includes(entry));
-  if (!stageTargets.length) {
-    throw new AppError('There are no remaining target restaurants for this stage', 409, 'rollout_no_targets');
+async function advanceRollout(client,{rolloutId,brandId,actorUserId=null,expectedStage,operationId,authorize}) {
+  const id=normalizeId(rolloutId,'rollout'),brand=normalizeId(brandId,'brand');
+  if(!['pilot','full'].includes(expectedStage)||typeof operationId!=='string'||operationId.length<8||operationId.length>120)
+    throw new AppError('Review the rollout stage before advancing',400,'rollout_stage_required');
+  const {rows:[existing]}=await client.query('SELECT * FROM restaurant_brand_menu_rollouts WHERE id=$1 AND brand_id=$2 FOR UPDATE',[id,brand]);
+  if(!existing)throw new AppError('Rollout not found',404,'rollout_not_found');
+  await authorize(existing);
+  const stages=Array.isArray(existing.stage_results)?existing.stage_results:[];
+  const replay=stages.find(stage=>stage.operationId===operationId);
+  if(replay){
+    if(replay.stage!==expectedStage)throw new AppError('Operation already bound to another stage',409,'rollout_stage_changed');
+    return existing;
   }
-  const published = await brandService.publishBrandMenu(client, {
-    brandId: Number(existing.brand_id),
-    sourceRestaurantId: Number(existing.source_restaurant_id),
-    sourceMenuItemIds: existing.source_menu_item_ids,
-    targetRestaurantIds: stageTargets,
-    priceCents: existing.price_cents,
-    isAvailable: existing.is_available,
-    idempotencyKey: `${existing.idempotency_key}:${stage}`,
-    actorUserId,
+  if(existing.status!=='pilot')throw new AppError('Rollout is not open',409,'rollout_not_open');
+  const successfulPilot=stages.find(stage=>stage.stage==='pilot'&&stage.failed===0&&stage.sourceRevision);
+  const stage=successfulPilot?'full':'pilot';
+  if(stage!==expectedStage)throw new AppError('Rollout stage changed; refresh before advancing',409,'rollout_stage_changed');
+  const pilotIds=existing.pilot_restaurant_ids.map(Number),targetIds=existing.target_restaurant_ids.map(Number);
+  const remaining=targetIds.filter(id=>!pilotIds.includes(id));
+  const stageTargets=stage==='pilot'?pilotIds:remaining;
+  if(!stageTargets.length)throw new AppError('There are no targets for this stage',409,'rollout_no_targets');
+  // Every new deliberately reviewed attempt is independent, but retries of
+  // the same operation replay exactly one recorded stage.
+  const publishKey='rollout:'+require('crypto').createHash('sha256').update(JSON.stringify([id,stage,operationId])).digest('hex');
+  const published=await brandService.publishBrandMenu(client,{
+    brandId:brand,sourceRestaurantId:Number(existing.source_restaurant_id),
+    sourceMenuItemIds:existing.source_menu_item_ids,targetRestaurantIds:stageTargets,
+    priceCents:existing.price_cents,isAvailable:existing.is_available,idempotencyKey:publishKey,actorUserId,
+    expectedSourceRevision:successfulPilot?.sourceRevision||null,
   });
-  const stageResult = {
-    stage,
-    restaurantIds: stageTargets,
-    publishedAt: new Date().toISOString(),
-    itemCount: published.itemCount,
-    targetStoreCount: published.targetStoreCount,
-    synced: published.synced,
-    failed: published.failed,
-    idempotentReplay: !!published.idempotentReplay,
-  };
-  const nextStatus = stage === 'full' ? 'rolled_out' : 'pilot';
-  const { rows: [updated] } = await client.query(
-    `UPDATE restaurant_brand_menu_rollouts
-        SET stage_results = stage_results || $2::jsonb,
-            status = $3, updated_by = $4, updated_at = NOW()
-      WHERE id = $1
-      RETURNING *`,
-    [id, JSON.stringify(stageResult), nextStatus, actorUserId || null]
-  );
+  const success=published.failed===0&&published.synced>0&&published.sourceRevision;
+  const stageResult={stage,operationId,sourceRevision:published.sourceRevision,restaurantIds:stageTargets,publishedAt:new Date().toISOString(),
+    itemCount:published.itemCount,targetStoreCount:published.targetStoreCount,synced:published.synced,
+    failed:published.failed,failures:published.failures||[],idempotentReplay:!!published.idempotentReplay};
+  const nextStatus=success&&(stage==='full'||remaining.length===0)?'rolled_out':'pilot';
+  const {rows:[updated]}=await client.query(`UPDATE restaurant_brand_menu_rollouts
+    SET stage_results=stage_results||$2::jsonb,status=$3,updated_by=$4,updated_at=NOW()
+    WHERE id=$1 AND brand_id=$5 RETURNING *`,[id,JSON.stringify(stageResult),nextStatus,actorUserId,brand]);
   return updated;
 }
 
-async function cancelRollout(client, { rolloutId, actorUserId = null }) {
-  const id = normalizeId(rolloutId, 'rollout');
-  const { rows: [updated] } = await client.query(
-    `UPDATE restaurant_brand_menu_rollouts
-        SET status = 'cancelled', updated_by = $2, updated_at = NOW()
-      WHERE id = $1 AND status = 'pilot'
-      RETURNING *`,
-    [id, actorUserId || null]
-  );
-  if (!updated) {
-    const { rows: [existing] } = await client.query(
-      'SELECT id FROM restaurant_brand_menu_rollouts WHERE id = $1',
-      [id]
-    );
-    if (!existing) throw new AppError('Rollout not found', 404, 'rollout_not_found');
-    throw new AppError('Only an open rollout can be cancelled', 409, 'rollout_not_open');
-  }
+async function cancelRollout(client,{rolloutId,brandId,actorUserId=null,authorize}) {
+  const id=normalizeId(rolloutId,'rollout'),brand=normalizeId(brandId,'brand');
+  const {rows:[existing]}=await client.query('SELECT * FROM restaurant_brand_menu_rollouts WHERE id=$1 AND brand_id=$2 FOR UPDATE',[id,brand]);
+  if(!existing)throw new AppError('Rollout not found',404,'rollout_not_found');
+  await authorize(existing);
+  if(existing.status!=='pilot')throw new AppError('Only an open rollout can be cancelled',409,'rollout_not_open');
+  const {rows:[updated]}=await client.query(`UPDATE restaurant_brand_menu_rollouts SET status='cancelled',updated_by=$2,updated_at=NOW()
+    WHERE id=$1 AND brand_id=$3 AND status='pilot' RETURNING *`,[id,actorUserId,brand]);
   return updated;
 }
-
 module.exports = {
   createRollout,
   getRollout,

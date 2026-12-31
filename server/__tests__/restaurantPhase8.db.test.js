@@ -452,7 +452,7 @@ describeDb('Phase 8 multi-location', () => {
 
   // ── Track D: staged rollouts + borrowing ───────────────────────
 
-  test('staged rollout publishes to the pilot first, then to the rest', async () => {
+  test('all-target pilot completes; retries replay it and cross-brand requests reject', async () => {
     const rollout = await rollouts.createRollout(client, {
       brandId,
       sourceRestaurantId: restaurantA,
@@ -462,9 +462,9 @@ describeDb('Phase 8 multi-location', () => {
       actorUserId: ownerId,
     });
     expect(rolloutShapeStage(rollout)).toBe('created');
-    const afterPilot = await rollouts.advanceRollout(client, { rolloutId: Number(rollout.id), actorUserId: ownerId });
+    const afterPilot = await rollouts.advanceRollout(client, { rolloutId: Number(rollout.id), brandId, actorUserId: ownerId, expectedStage:'pilot',operationId:'pilot-op-1',authorize:async()=>{} });
     const pilotStage = rollouts.rolloutShape(afterPilot);
-    expect(pilotStage.stage).toBe('pilot_published');
+    expect(pilotStage.stage).toBe('rolled_out');
     expect(pilotStage.stageResults).toHaveLength(1);
     expect(pilotStage.stageResults[0].stage).toBe('pilot');
     expect(pilotStage.stageResults[0].synced).toBe(2);
@@ -476,24 +476,12 @@ describeDb('Phase 8 multi-location', () => {
       [[restaurantA, restaurantB]]
     );
     expect(copies).toEqual([{ restaurant_id: restaurantB, n: 2 }]);
-    // A second open rollout for the same brand is rejected.
-    await expect(rollouts.createRollout(client, {
-      brandId,
-      sourceRestaurantId: restaurantA,
-      pilotRestaurantIds: [restaurantB],
-      targetRestaurantIds: [restaurantB],
-      idempotencyKey: `${TAG}-rollout-2`,
-      actorUserId: ownerId,
-    })).rejects.toMatchObject({ code: 'rollout_already_open' });
-    // No remaining targets: the full stage has nothing to publish,
-    // so advancing again fails closed instead of closing silently.
-    await expect(rollouts.advanceRollout(client, { rolloutId: Number(rollout.id), actorUserId: ownerId }))
-      .rejects.toMatchObject({ code: 'rollout_no_targets' });
-    const cancelled = await rollouts.cancelRollout(client, { rolloutId: Number(rollout.id), actorUserId: ownerId });
-    expect(rollouts.rolloutShape(cancelled).status).toBe('cancelled');
-    // A cancelled rollout cannot advance.
-    await expect(rollouts.advanceRollout(client, { rolloutId: Number(rollout.id), actorUserId: ownerId }))
-      .rejects.toMatchObject({ code: 'rollout_cancelled' });
+    const replay=await rollouts.advanceRollout(client,{rolloutId:Number(rollout.id),brandId,actorUserId:ownerId,expectedStage:'pilot',operationId:'pilot-op-1',authorize:async()=>{}});
+    expect(replay.stage_results).toHaveLength(1);
+    await expect(rollouts.advanceRollout(client,{rolloutId:Number(rollout.id),brandId:Number(brandId)+999,actorUserId:ownerId,expectedStage:'pilot',operationId:'pilot-op-1',authorize:async()=>{}})).rejects.toMatchObject({code:'rollout_not_found'});
+    const next=await rollouts.createRollout(client,{brandId,sourceRestaurantId:restaurantA,pilotRestaurantIds:[restaurantB],targetRestaurantIds:[restaurantB],idempotencyKey:`${TAG}-rollout-2`,actorUserId:ownerId});
+    const cancelled=await rollouts.cancelRollout(client,{rolloutId:Number(next.id),brandId,actorUserId:ownerId,authorize:async()=>{}});
+    expect(cancelled.status).toBe('cancelled');
   });
 
   function rolloutShapeStage(row) {

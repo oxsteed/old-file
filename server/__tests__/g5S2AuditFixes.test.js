@@ -216,7 +216,8 @@ describe('G5R-B5/B6 finance honesty (D-2159)', () => {
     const calls = routeQueries(mockQuery, [[/./, { rows: [{ count: '0', category: 'materials', total_cents: 0 }] }]]);
     const res = mockRes();
     await expensesCtrl.listExpenses({ params: { businessId: BIZ }, query: {} }, res, jest.fn());
-    const summary = calls.find(c => /GROUP BY category/.test(c.sql));
+    const summary = calls.find(c => /GROUP BY statement_currency_code,\s*category/.test(c.sql));
+    expect(summary).toBeDefined();
     expect(summary.sql).toMatch(/approval_status/);
     expect(summary.sql).toMatch(/'approved'/);
   });

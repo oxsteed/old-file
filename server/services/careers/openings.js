@@ -642,6 +642,9 @@ async function closeRemainingApplications(db, opening, actorId) {
         WHERE application_id = $1 AND status IN ('pending','awaiting_approval')`,
       [app.id]
     );
+    await db.query(`UPDATE career_background_checks SET status='cancelled',updated_at=NOW()
+      WHERE application_id=$1 AND status IN ('invited','consented','pending')`,[app.id]);
+    await require('./applications').cancelApplicationInterviews(db,{...app,opening_title:opening.title,employer_name:emp?.name||''},actorId);
     await stampDecision(db, app.id, { decidedBy: actorId });
     await notifyApplicant(db, app, {
       type: 'career_application_closed',

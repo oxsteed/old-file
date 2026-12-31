@@ -107,17 +107,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
-    private val deepLinkState = mutableStateOf<String?>(null)
+    private data class LinkEvent(val url: String, val sequence: Long)
+    private var linkSequence = 0L
+    private val deepLinkState = mutableStateOf<LinkEvent?>(null)
+    private fun acceptLink(intent: Intent?) { deepLinkState.value = linkFrom(intent)?.let { LinkEvent(it, ++linkSequence) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PushRegistrars.ensureChannels(this)
         val session = SessionManager(applicationContext)
-        deepLinkState.value = linkFrom(intent)
+        acceptLink(intent)
         setContent {
             OxSteedTheme {
                 val deepLink by deepLinkState
-                OxSteedApp(session, deepLink)
+                OxSteedApp(session, deepLink?.url, deepLink?.sequence ?: 0L) { sequence ->
+                    if (deepLinkState.value?.sequence == sequence) deepLinkState.value = null
+                }
             }
         }
     }
@@ -125,7 +130,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        deepLinkState.value = linkFrom(intent)
+        acceptLink(intent)
     }
 
     private fun linkFrom(intent: Intent?): String? =
@@ -139,7 +144,7 @@ class MainActivity : ComponentActivity() {
 data class Tab(val route: String, val labelRes: Int, val icon: ImageVector)
 
 @Composable
-fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
+fun OxSteedApp(session: SessionManager, deepLink: String? = null, linkSequence: Long = 0L, onLinkConsumed: (Long) -> Unit = {}) {
     val state by session.state.collectAsState()
     val scope = rememberCoroutineScope()
     var versionGate by remember { mutableStateOf(AppVersionGate(false, null)) }
@@ -154,11 +159,12 @@ fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.update_required))
-            versionGate.updateUrl?.let { url ->
-                Button(onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-                }) { Text(stringResource(R.string.update_now)) }
-            }
+            val url = versionGate.updateUrl?.takeIf { android.net.Uri.parse(it).scheme == "https" }
+                ?: "https://play.google.com/store/apps/details?id=" + context.packageName
+            Button(onClick = {
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (_: Exception) { /* Retry remains available. */ }
+            }) { Text(stringResource(R.string.update_now)) }
+            Button(onClick = { scope.launch { val checked = checkAppVersion(); if (checked.updateRequired) versionGate = checked } }) { Text(stringResource(R.string.retry)) }
         }
         return
     }
@@ -182,7 +188,8 @@ fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
         }
         SessionState.SignedOut -> AuthScreen(session) { /* state flow drives UI */ }
         is SessionState.SignedIn -> key(current.user.id) {
-            SignedInShell(session, current.user, deepLink) {
+            SignedInShell(session, current.user, deepLink, linkSequence, onLinkConsumed) {
+                onLinkConsumed(linkSequence)
                 scope.launch { session.logout() }
             }
         }
@@ -195,6 +202,8 @@ private fun SignedInShell(
     session: SessionManager,
     user: AuthUser,
     deepLink: String?,
+    linkSequence: Long,
+    onLinkConsumed: (Long) -> Unit,
     onSignOut: () -> Unit,
 ) {
     val nav = rememberNavController()
@@ -268,9 +277,11 @@ private fun SignedInShell(
 
     // Deep links and push payloads land on the exact surface; an unknown
     // destination stays put instead of opening an unproven screen.
-    LaunchedEffect(deepLink) {
-        val route = DeepLinkRouter.routeFor(deepLink) ?: return@LaunchedEffect
-        nav.navigate(route) { launchSingleTop = true }
+    LaunchedEffect(deepLink, linkSequence) {
+        if (deepLink == null) return@LaunchedEffect
+        val route = DeepLinkRouter.routeFor(deepLink)
+        onLinkConsumed(linkSequence)
+        if (route != null) nav.navigate(route) { launchSingleTop = true }
     }
 
     // Persona-adaptive tabs: earners and server-proven operators get

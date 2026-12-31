@@ -40,14 +40,18 @@ function presentCallback(row) {
 async function requestCallback(req, res) {
   try {
     const userId = req.user?.id || null;
-    const phone = String(req.body?.phone || '').trim();
+    const submittedPhone = String(req.body?.phone || '').trim();
+    const requestId = req.body?.clientRequestId || null;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const timezone = String(req.body?.timezone || '').trim();
     const requestedWindow = String(req.body?.requested_window || req.body?.requestedWindow || '').trim();
     // In-app first; phone only when the user asks for it explicitly.
     const channel = String(req.body?.channel || 'in_app').trim().toLowerCase() === 'phone' ? 'phone' : 'in_app';
 
+    const phone = channel === 'phone' ? submittedPhone : null;
     const fields = {};
-    if (!phone || phone.length < 7 || phone.length > 40) fields.phone = 'A phone number (7-40 characters) is required.';
+    if (requestId && !uuid.test(requestId)) fields.clientRequestId = 'Invalid request ID';
+    if (channel === 'phone' && (!phone || phone.length < 7 || phone.length > 40)) fields.phone = 'A phone number (7-40 characters) is required.';
     if (!timezone || timezone.length > 80 || !validTimezone(timezone)) fields.timezone = 'A valid timezone is required.';
     if (!requestedWindow || requestedWindow.length < 3 || requestedWindow.length > 120) {
       fields.requested_window = 'A requested window (3-120 characters) is required.';
@@ -57,11 +61,17 @@ async function requestCallback(req, res) {
     }
 
     const { rows } = await db.query(
-      `INSERT INTO support_callback_requests (user_id, phone, timezone, requested_window, channel)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [userId, phone, timezone, requestedWindow, channel]
+      `INSERT INTO support_callback_requests (user_id, phone, timezone, requested_window, channel, id)
+       VALUES ($1, $2, $3, $4, $5, COALESCE($6::uuid,gen_random_uuid())) ON CONFLICT (id) DO NOTHING RETURNING *`,
+      [userId, phone, timezone, requestedWindow, channel, requestId]
     );
     const callback = rows[0];
+    if (!callback) {
+      const { rows: [prior] } = await db.query('SELECT * FROM support_callback_requests WHERE id=$1 AND user_id=$2', [requestId,userId]);
+      if (!prior || prior.phone !== phone || prior.timezone !== timezone || prior.requested_window !== requestedWindow || prior.channel !== channel)
+        return res.status(409).json({error:'Callback request ID already used'});
+      return res.status(200).json({ callback: presentCallback(prior), replayed: true });
+    }
 
     // The queue is the surface, but a request nobody is told about is a
     // dead letter: tell support staff (best effort, never fails the
@@ -92,13 +102,15 @@ async function requestCallback(req, res) {
 // GET /api/support/callbacks/my
 async function listMyCallbacks(req, res) {
   try {
+    const before = req.query?.before || null;
+    if (before && !/^[0-9a-f-]{36}$/i.test(before)) return res.status(400).json({error:'Invalid cursor'});
     const { rows } = await db.query(
-      `SELECT * FROM support_callback_requests
-        WHERE user_id = $1
-        ORDER BY created_at DESC LIMIT 50`,
-      [req.user.id]
-    );
-    return res.json({ callbacks: rows.map(presentCallback) });
+      `SELECT * FROM support_callback_requests c
+        WHERE user_id = $1 AND ($2::uuid IS NULL OR (c.created_at, c.id) <
+          (SELECT created_at,id FROM support_callback_requests WHERE id=$2 AND user_id=$1))
+        ORDER BY created_at DESC, id DESC LIMIT 51`, [req.user.id,before]);
+    const page = rows.slice(0,50);
+    return res.json({ callbacks: page.map(presentCallback), nextBefore: rows.length > 50 ? page[49].id : null });
   } catch (err) {
     logger.error('List my callbacks error', { err });
     return res.status(500).json({ error: 'Failed to fetch callback requests.' });
@@ -187,10 +199,10 @@ async function updateCallback(req, res) {
       // An agent who picks the request up owns it: resolve the agent row
       // for the acting admin when none is supplied. Fails closed: if the
       // admin has no agent row, the request stays unassigned.
-      let resolvedAgentId = agentId;
-      if (!resolvedAgentId) {
+      let resolvedAgentId = status === 'contacted' ? agentId : null;
+      if (status === 'contacted' && !resolvedAgentId) {
         const { rows: agentRows } = await client.query(
-          'SELECT id FROM support_agents WHERE user_id = $1 LIMIT 1',
+          'SELECT sa.id FROM support_agents sa JOIN support_employers se ON se.id=sa.employer_id WHERE sa.user_id=$1 AND se.kind=\'platform\' AND sa.status=\'active\' ORDER BY sa.id LIMIT 1',
           [req.user.id]
         );
         resolvedAgentId = agentRows[0]?.id || null;

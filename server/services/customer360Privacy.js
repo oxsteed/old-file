@@ -173,11 +173,18 @@ async function exportData(conn, userId) {
 
 /** Customer 360 part of erasure. Runs inside the caller's transaction. */
 async function erase(conn, userId) {
+  await conn.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);
   const n = async (sql) => (await conn.query(sql, [userId])).rowCount;
   const summary = {
     customer_identity_signals: await n(`DELETE FROM customer_identity_signals WHERE user_id = $1`),
     customer_health_scores: await n(`DELETE FROM customer_health_scores WHERE customer_id = $1`),
     customer_lifecycle: await n(`DELETE FROM customer_lifecycle WHERE customer_id = $1`),
+    customer360_support_outbox: await n(
+      `UPDATE support_email_outbox e SET recipient='[erased]', subject='[erased]', payload='{}'::jsonb,
+         status=CASE WHEN e.status='sent' THEN 'sent' ELSE 'failed' END, locked_at=NULL, lease_token=NULL,
+         last_error='Customer erased; do not retry', updated_at=NOW()
+       FROM customer_outbound_messages o
+       WHERE o.customer_id=$1 AND (e.id=o.outbox_id OR e.idempotency_key='customer360:'||o.id::text)`),
     customer_outbound_messages: await n(
       `UPDATE customer_outbound_messages SET subject = NULL, body = NULL, body_preview = '[erased]', recipient_masked = '[erased]', erased_at = NOW()
         WHERE customer_id = $1 AND erased_at IS NULL`),

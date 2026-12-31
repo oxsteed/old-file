@@ -4101,5 +4101,14 @@
     "review": "Non è possibile verificare automaticamente questa richiesta. Contatta il supporto privacy per una revisione.",
     "reauth": "Impossibile verificare la password o il codice di autenticazione. Controlla le credenziali e riprova.",
     "failed": "Impossibile confermare la verifica. Accedi e riprova oppure contatta il supporto privacy."
+  },
+  "messagingV2": {
+    "quickThanks": "Grazie",
+    "quickTalkTomorrow": "Parliamo domani",
+    "messageTo": "Scrivi a {{name}}…",
+    "pinConversation": "Fissa conversazione",
+    "unpinConversation": "Rimuovi conversazione fissata",
+    "sharePartsList": "Condividi elenco ricambi",
+    "attachPhotoVideo": "Allega foto o video"
   }
 }

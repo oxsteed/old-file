@@ -26,9 +26,20 @@ if (url) {
 jest.unmock('pg');
 jest.unmock('../db');
 jest.mock('../services/socketService', () => ({ broadcastToAdmins: jest.fn() }));
+jest.mock('../services/websocketService', () => ({ broadcastToAdmins: jest.fn() }));
+jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn() }));
+jest.mock('../services/supportNotificationService', () => {
+  const actual = jest.requireActual('../services/supportNotificationService');
+  return { ...actual, resolveSupportStaffIds: jest.fn(actual.resolveSupportStaffIds), notifySupportStaff: jest.fn(actual.notifySupportStaff) };
+});
 const db = require('../db');
 const { sweepSupportCaseSla, bumpPriority } = require('../jobs/supportCaseSlaJob');
 const { broadcastToAdmins } = require('../services/socketService');
+const staff = require('../services/supportNotificationService');
+const notification = require('../services/notificationService');
+const websocket = require('../services/websocketService');
+const { runSupportSlaMonitor } = require('../services/supportSlaMonitor');
+const realStaff = jest.requireActual('../services/supportNotificationService');
 
 const describeDb = url ? describe : describe.skip;
 
@@ -41,12 +52,26 @@ describeDb('support case SLA sweeper', () => {
       priority TEXT NOT NULL DEFAULT 'normal',
       status TEXT NOT NULL DEFAULT 'open',
       agent_id INTEGER,
+      business_id INTEGER,
+      subject TEXT,
+      assigned_at TIMESTAMPTZ,
+      reopened_at TIMESTAMPTZ,
+      resolved_at TIMESTAMPTZ,
+      first_response_at TIMESTAMPTZ,
+      sla_first_response_target TIMESTAMPTZ,
+      sla_resolution_target TIMESTAMPTZ,
+      sla_first_response_breached BOOLEAN DEFAULT FALSE,
+      sla_resolution_breached BOOLEAN DEFAULT FALSE,
       sla_due_at TIMESTAMPTZ,
       sla_escalated_at TIMESTAMPTZ,
       metadata JSONB,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
+    await db.query(`CREATE TABLE ${schema}.support_agents (id INTEGER PRIMARY KEY, user_id UUID)`);
+    await db.query(`INSERT INTO support_agents VALUES
+      (42, '10000000-0000-4000-8000-000000000042'),
+      (43, '10000000-0000-4000-8000-000000000043')`);
     // Minimal staff tables so the sweep's shared staff resolution runs
     // its real SQL (no rows: zero staff, so the round stamps without a
     // sendNotification fan-out that would need the notifications table).
@@ -76,6 +101,10 @@ describeDb('support case SLA sweeper', () => {
   beforeEach(async () => {
     await db.query('DELETE FROM support_conversations');
     broadcastToAdmins.mockClear();
+    websocket.broadcastToAdmins.mockClear();
+    staff.resolveSupportStaffIds.mockReset().mockImplementation(realStaff.resolveSupportStaffIds);
+    staff.notifySupportStaff.mockReset().mockImplementation(realStaff.notifySupportStaff);
+    notification.sendNotification.mockReset().mockResolvedValue({ success: true });
   });
 
   async function supportCase(overrides = {}) {
@@ -171,6 +200,244 @@ describeDb('support case SLA sweeper', () => {
       expect((await state(id)).sla_escalated_at).toBeNull();
     }
     expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  function fakeStaff() {
+    staff.resolveSupportStaffIds.mockResolvedValue(['10000000-0000-4000-8000-000000000042']);
+    staff.notifySupportStaff.mockResolvedValue({ notified: 1, failed: 0, recipients: 1 });
+  }
+
+  test.each([false, true])('no claim-SLA alert after resolution during staff lookup (repeat=%s)', async (repeat) => {
+    const t = await supportCase({ sla_escalated_at: repeat ? new Date(Date.now() - 5 * 3600000).toISOString() : null });
+    fakeStaff();
+    staff.resolveSupportStaffIds.mockImplementationOnce(async () => {
+      await db.query("UPDATE support_conversations SET status='resolved', resolved_at=NOW() WHERE id=$1", [t.id]);
+      return ['10000000-0000-4000-8000-000000000042'];
+    });
+    const result = await sweepSupportCaseSla(db);
+    expect(result).toEqual({ escalated: repeat ? 0 : 1, reescalated: 0 });
+    expect(staff.notifySupportStaff).not.toHaveBeenCalled();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+    expect((await state(t.id)).metadata?.sla_last_reescalated_at).toBeUndefined();
+  });
+
+  test('old 4h re-alert skips already claimed, resolved, closed or merged cases', async () => {
+    const stale = new Date(Date.now() - 5 * 3600000).toISOString();
+    for (const overrides of [{ agent_id: 42 }, { status: 'resolved' }, { status: 'closed' }, { status: 'merged' }]) {
+      await supportCase({ ...overrides, sla_escalated_at: stale });
+    }
+    fakeStaff();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(staff.notifySupportStaff).not.toHaveBeenCalled();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  test('4h case claim during staff resolution suppresses stale unclaimed reminder', async () => {
+    const t = await supportCase({ sla_escalated_at: new Date(Date.now() - 5 * 3600000).toISOString() });
+    fakeStaff();
+    staff.resolveSupportStaffIds.mockImplementationOnce(async () => {
+      await db.query("UPDATE support_conversations SET agent_id=42,assigned_at=NOW() WHERE id=$1", [t.id]);
+      return ['10000000-0000-4000-8000-000000000042'];
+    });
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(staff.notifySupportStaff).not.toHaveBeenCalled();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+    expect((await state(t.id)).metadata?.sla_last_reescalated_at).toBeUndefined();
+  });
+
+  test('claim or revised deadline after selection prevents old first escalation', async () => {
+    const claimed = await supportCase();
+    const postponed = await supportCase();
+    const wrapped = { query: async (sql, params) => {
+      const result = await db.query(sql, params);
+      if (/SELECT[\s\S]*sla_escalated_at IS NULL[\s\S]*LIMIT/.test(sql)) {
+        await db.query('UPDATE support_conversations SET agent_id=42 WHERE id=$1', [claimed.id]);
+        await db.query("UPDATE support_conversations SET sla_due_at=NOW()+INTERVAL '4 hours' WHERE id=$1", [postponed.id]);
+      }
+      return result;
+    } };
+    fakeStaff();
+    expect(await sweepSupportCaseSla(wrapped)).toEqual({ escalated: 0, reescalated: 0 });
+    expect((await state(claimed.id)).sla_escalated_at).toBeNull();
+    expect((await state(postponed.id)).sla_escalated_at).toBeNull();
+    expect(staff.notifySupportStaff).not.toHaveBeenCalled();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  test('first notify failure retries the exact first round and never re-alerts immediately', async () => {
+    const t = await supportCase();
+    fakeStaff();
+    staff.notifySupportStaff.mockResolvedValueOnce({ notified: 0, failed: 1, recipients: 1 });
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 1, reescalated: 0 });
+    const key = staff.notifySupportStaff.mock.calls[0][0].idempotencyKeyPrefix;
+    expect((await state(t.id)).metadata.sla_first_notification_pending).toBe(true);
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(staff.notifySupportStaff.mock.calls[1][0].idempotencyKeyPrefix).toBe(key);
+    expect((await state(t.id)).metadata.sla_first_notification_pending).toBeUndefined();
+    expect((await state(t.id)).metadata.sla_first_notified_at).toBeTruthy();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(staff.notifySupportStaff).toHaveBeenCalledTimes(2);
+  });
+
+  test('failed repeat fan-out preserves exact round key until confirmed delivery', async () => {
+    const t = await supportCase({ sla_escalated_at: new Date(Date.now() - 5 * 3600000).toISOString() });
+    fakeStaff();
+    staff.notifySupportStaff.mockResolvedValueOnce({ notified: 0, failed: 1, recipients: 1 });
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect((await state(t.id)).metadata?.sla_last_reescalated_at).toBeUndefined();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 1 });
+    expect(staff.notifySupportStaff.mock.calls[0][0].idempotencyKeyPrefix).toBe(staff.notifySupportStaff.mock.calls[1][0].idempotencyKeyPrefix);
+    expect((await state(t.id)).metadata.sla_last_reescalated_at).toBeTruthy();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(staff.notifySupportStaff).toHaveBeenCalledTimes(2);
+  });
+
+  test('reopened claim cycle resets previous re-alert metadata instead of immediate repeat', async () => {
+    const t = await supportCase();
+    await db.query("UPDATE support_conversations SET reopened_at=NOW(), metadata=$2::jsonb WHERE id=$1", [
+      t.id, JSON.stringify({ sla_last_reescalated_at: new Date(Date.now() - 10 * 3600000).toISOString(), sla_escalation_count: 3 }),
+    ]);
+    fakeStaff();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 1, reescalated: 0 });
+    expect((await state(t.id)).metadata.sla_last_reescalated_at).toBeUndefined();
+    expect((await state(t.id)).metadata.sla_escalation_count).toBe(1);
+    expect(staff.notifySupportStaff).toHaveBeenCalledTimes(1);
+  });
+
+  test('re-alert resolving during dispatch cannot stamp old round or send stale socket event', async () => {
+    const t = await supportCase({ sla_escalated_at: new Date(Date.now() - 5 * 3600000).toISOString() });
+    fakeStaff();
+    staff.notifySupportStaff.mockImplementationOnce(async () => {
+      await db.query("UPDATE support_conversations SET status='closed' WHERE id=$1", [t.id]);
+      return { notified: 1, failed: 0, recipients: 1 };
+    });
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(staff.notifySupportStaff).toHaveBeenCalledTimes(1);
+    expect((await state(t.id)).metadata?.sla_last_reescalated_at).toBeUndefined();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  async function generalConversation(overrides = {}) {
+    const t = await supportCase({ agent_id: 42, ...overrides });
+    await db.query(`UPDATE support_conversations
+      SET assigned_at=NOW(), sla_first_response_target=NOW()-INTERVAL '1 hour',
+          sla_resolution_target=NOW()-INTERVAL '1 hour' WHERE id=$1`, [t.id]);
+    return t;
+  }
+
+  async function monitorWithAfterSelection(change) {
+    const connect = db.connect.bind(db);
+    const spy = jest.spyOn(db, 'connect').mockImplementationOnce(async () => {
+      const client = await connect();
+      return {
+        query: async (sql, params) => {
+          const result = await client.query(sql, params);
+          if (/FROM support_conversations sc/.test(sql) && /LIMIT 100/.test(sql)) await change(client);
+          return result;
+        },
+        release: client.release.bind(client),
+      };
+    });
+    try { return await runSupportSlaMonitor(); }
+    finally { spy.mockRestore(); }
+  }
+
+  test.each(['resolved', 'closed', 'merged'])('general SLA skips %s after selection without marking historical flags', async status => {
+    const t = await generalConversation();
+    expect(await monitorWithAfterSelection(client => client.query(
+      "UPDATE support_conversations SET status=$2,resolved_at=NOW() WHERE id=$1", [t.id,status],
+    ))).toEqual({ locked: true, updated: 0 });
+    expect(websocket.broadcastToAdmins).not.toHaveBeenCalled();
+    expect(notification.sendNotification).not.toHaveBeenCalled();
+    expect((await state(t.id)).sla_first_response_breached).toBe(false);
+    expect((await state(t.id)).sla_resolution_breached).toBe(false);
+  });
+
+  test('general monitor recalculates breach kind and assignee after selection', async () => {
+    const t = await generalConversation();
+    expect(await monitorWithAfterSelection(client => client.query(
+      "UPDATE support_conversations SET agent_id=43, assigned_at=NOW(), sla_first_response_target=NOW()+INTERVAL '1 hour' WHERE id=$1", [t.id],
+    ))).toEqual({ locked: true, updated: 1 });
+    expect(notification.sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: '10000000-0000-4000-8000-000000000043',
+      idempotencyKey: expect.stringMatching(/:fr0:res1:/),
+    }));
+    expect(websocket.broadcastToAdmins).toHaveBeenCalledWith('support:sla-breached', expect.objectContaining({ agentId: 43, firstResponseBreach: false, resolutionBreach: true }));
+    expect((await state(t.id)).sla_first_response_breached).toBe(false);
+    expect((await state(t.id)).sla_resolution_breached).toBe(true);
+  });
+
+  test('general old-recipient delivery cannot acknowledge reassigned conversation; new agent gets distinct key', async () => {
+    const t = await generalConversation();
+    notification.sendNotification.mockImplementationOnce(async () => {
+      await db.query("UPDATE support_conversations SET agent_id=43, assigned_at=NOW() WHERE id=$1", [t.id]);
+      return { success: true };
+    });
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
+    expect((await state(t.id)).sla_first_response_breached).toBe(false);
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 1 });
+    const [first, next] = notification.sendNotification.mock.calls.map(call => call[0]);
+    expect(first.userId).toBe('10000000-0000-4000-8000-000000000042');
+    expect(next.userId).toBe('10000000-0000-4000-8000-000000000043');
+    expect(next.idempotencyKey).not.toBe(first.idempotencyKey);
+    expect((await state(t.id)).sla_first_response_breached).toBe(true);
+  });
+
+  test('general target change or terminal transition during delivery prevents stale acknowledgement', async () => {
+    const t = await generalConversation();
+    notification.sendNotification.mockImplementationOnce(async () => {
+      await db.query("UPDATE support_conversations SET status='resolved', resolved_at=NOW(), sla_resolution_target=NOW()+INTERVAL '1 hour' WHERE id=$1", [t.id]);
+      return { success: true };
+    });
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
+    expect((await state(t.id)).sla_first_response_breached).toBe(false);
+    expect((await state(t.id)).sla_resolution_breached).toBe(false);
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
+    expect(notification.sendNotification).toHaveBeenCalledTimes(1);
+  });
+
+  test('general active late response remains a historical breach after response arrived', async () => {
+    const t = await generalConversation();
+    await db.query("UPDATE support_conversations SET first_response_at=NOW(), sla_resolution_target=NOW()+INTERVAL '1 hour' WHERE id=$1", [t.id]);
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 1 });
+    expect((await state(t.id)).sla_first_response_breached).toBe(true);
+    expect((await state(t.id)).sla_resolution_breached).toBe(false);
+  });
+
+  test('case live channel guard suppresses after claim between delivery legs', async () => {
+    const t = await supportCase({ sla_escalated_at: new Date(Date.now() - 5 * 3600000).toISOString() });
+    fakeStaff();
+    staff.notifySupportStaff.mockImplementationOnce(async ({ beforeDispatch }) => {
+      expect(await beforeDispatch('10000000-0000-4000-8000-000000000042')).toBe(true);
+      await db.query("UPDATE support_conversations SET agent_id=42, assigned_at=NOW() WHERE id=$1", [t.id]);
+      expect(await beforeDispatch('10000000-0000-4000-8000-000000000042')).toBe(false);
+      return { notified: 0, failed: 1 };
+    });
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect((await state(t.id)).metadata?.sla_last_reescalated_at).toBeUndefined();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  test('general live channel guard suppresses after reassignment between delivery legs', async () => {
+    const t = await generalConversation();
+    notification.sendNotification.mockImplementationOnce(async ({ beforeDispatch }) => {
+      expect(await beforeDispatch()).toBe(true);
+      await db.query("UPDATE support_conversations SET agent_id=43, assigned_at=NOW() WHERE id=$1", [t.id]);
+      expect(await beforeDispatch()).toBe(false);
+      return { success: false, suppressed: true };
+    });
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
+    expect((await state(t.id)).sla_first_response_breached).toBe(false);
+    expect((await state(t.id)).sla_resolution_breached).toBe(false);
+  });
+
+  test('general monitor does not dispatch the old cycle after terminal reopen', async () => {
+    const t = await generalConversation();
+    expect(await monitorWithAfterSelection(client => client.query(
+      "UPDATE support_conversations SET reopened_at=NOW(), agent_id=NULL, assigned_at=NULL WHERE id=$1", [t.id],
+    ))).toEqual({ locked: true, updated: 0 });
+    expect(notification.sendNotification).not.toHaveBeenCalled();
+    expect(websocket.broadcastToAdmins).not.toHaveBeenCalled();
   });
 
   test('bumpPriority ladder', () => {

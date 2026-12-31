@@ -69,6 +69,7 @@ function paymentHappyPath({ amountCents = 5000 } = {}) {
     [], // no existing attempt
     [PAYMENT],
     [], // no open dispute
+    [], // no other pending attempt
     [{ ...ATTEMPT_ROW, amount_cents: amountCents }],
   ]);
 }

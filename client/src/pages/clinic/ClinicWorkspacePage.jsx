@@ -23,6 +23,7 @@ import {
   createReminder,
   dispense,
   getPatientAccessLog,
+  lookupMutationReceipt,
   lookupPaymentOperation,
   lookupDispenseOperation,
   listDueReminders,
@@ -134,6 +135,12 @@ function panelStatus(panel, t) {
 // what happens next (queue), then the roster (patients), then the chart
 // where clinical decisions live. The queue never shows names; names open
 // only on the chart of a patient a staff member selected.
+function canMarkAppointmentNoShow(appointment,zone){
+  const local=new Intl.DateTimeFormat('en-CA',{timeZone:zone||'America/Port-au-Prince',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const value=key=>local.find(p=>p.type===key)?.value;
+  const today=`${value('year')}-${value('month')}-${value('day')}`;
+  return appointment.appointmentDate<today || (appointment.appointmentDate===today && appointment.appointmentTime && appointment.appointmentTime<`${value('hour')}:${value('minute')}`);
+}
 export default function ClinicWorkspacePage() {
   const { clinicId } = useParams();
   return <ClinicWorkspace key={clinicId} clinicId={clinicId} />;
@@ -206,9 +213,8 @@ function ClinicWorkspace({ clinicId }) {
   const [apptResults, setApptResults] = useState(null);
 
   const [medications, setMedications] = useState(null);
-
-  const [pendingRx, setPendingRx] = useState(null);
   const [pharmacyError, setPharmacyError] = useState(null);
+
   const [pharmacyBusy, setPharmacyBusy] = useState(false);
   const [medForm, setMedForm] = useState({ name: '', genericName: '', strength: '', form: 'tablet', unitLabel: '', reorderThreshold: '' });
   const [receiveFor, setReceiveFor] = useState(null);
@@ -279,6 +285,10 @@ function ClinicWorkspace({ clinicId }) {
   const visitLabOrdersPanel = useScopedPanel(visitScope && canLab ? visitScope : null, () => listVisitLabOrders(clinicId, activeVisit.id));
   const accessLogPanel = useScopedPanel(patientScope && canManageStaff ? patientScope : null, () => getPatientAccessLog(clinicId, chartPatient.id));
   const expiryPanel = useScopedPanel(clinic && tab === 'pharmacy' ? clinicId : null, () => listExpiring(clinicId, 30));
+  const pharmacyScope = clinic && tab === 'pharmacy' ? clinicId : null;
+  const pendingRxPanel = useScopedPanel(pharmacyScope, () => listPendingPrescriptions(clinicId));
+  const medicationPanel = useScopedPanel(pharmacyScope, () => listMedications(clinicId));
+  const pendingRx = pendingRxPanel.rows;
   const expiring = expiryPanel.rows;
   const visitRx = visitRxPanel.rows;
   const visitLabOrders = visitLabOrdersPanel.rows;
@@ -349,8 +359,8 @@ function ClinicWorkspace({ clinicId }) {
     if (!patients) return;
     setLoadingMorePatients(true);
     try {
-      const rows = await listPatients(clinicId, { limit: 100, offset: patients.length });
-      setPatients([...patients, ...(rows || [])]);
+      const rows = await listPatients(clinicId, { limit: 100, after: patients.at(-1)?.id });
+      setPatients(old => [...old, ...(rows || []).filter(r=>!old.some(p=>p.id===r.id))]);
       setPatientsHasMore((rows || []).length === 100);
     } catch {
       setPatientError(t('clinic.loadError'));
@@ -359,10 +369,15 @@ function ClinicWorkspace({ clinicId }) {
     }
   };
 
+  const apptRequest = useRef(0);
+  const appointmentDateRef = useRef(apptDate);
+  appointmentDateRef.current = apptDate;
   const refreshAppointments = useCallback(() => {
+    const request = ++apptRequest.current;
+    setAppointments(null);
     listAppointments(clinicId, apptDate)
-      .then((rows) => { setAppointments(rows || []); setApptError(null); })
-      .catch(() => setApptError(t('clinic.loadError')));
+      .then((rows) => { if (request === apptRequest.current && appointmentDateRef.current === apptDate) { setAppointments(rows || []); setApptError(null); } })
+      .catch(() => { if (request === apptRequest.current && appointmentDateRef.current === apptDate) setApptError(t('clinic.loadError')); });
   }, [clinicId, apptDate, t]);
 
   useEffect(() => { if (clinic && tab === 'appointments') refreshAppointments(); },
@@ -398,12 +413,13 @@ function ClinicWorkspace({ clinicId }) {
     setApptBusy(true);
     setApptError(null);
     try {
-      await bookAppointment(clinicId, {
+      const payload = {
         patientId: apptPatient.id,
         date: apptForm.date || apptDate,
         time: apptForm.time || undefined,
         reason: apptForm.reason || undefined,
-      });
+      };
+      await withClinicPendingOperation({clinicId,kind:'appointment',intent:[apptPatient.id,payload],send:async operationId=>{const result=await bookAppointment(clinicId,{...payload,operationId});return {'appointment':result,replayed:result.replayed};},accept:()=>{}});
       setApptForm({ date: '', time: '', reason: '' });
       setApptPatient(null);
       setApptQuery('');
@@ -449,20 +465,13 @@ function ClinicWorkspace({ clinicId }) {
 
   const refreshPharmacy = useCallback(() => {
     expiryPanel.retry();
-    Promise.all([
-      listMedications(clinicId),
+    pendingRxPanel.retry();
+    medicationPanel.retry();
+  }, [expiryPanel.retry, pendingRxPanel.retry, medicationPanel.retry]);
 
-      listPendingPrescriptions(clinicId),
-    ]).then(([meds, pending]) => {
-      setMedications(meds || []);
-
-      setPendingRx(pending || []);
-      setPharmacyError(null);
-    }).catch(() => setPharmacyError(t('clinic.loadError')));
-  }, [clinicId, t]);
-
-  useEffect(() => { if (clinic && tab === 'pharmacy') refreshPharmacy(); },
-    [clinic, tab, refreshPharmacy]);
+  useEffect(() => {
+    if (pharmacyScope && medicationPanel.status === 'ready') setMedications(medicationPanel.rows);
+  }, [pharmacyScope, medicationPanel.status, medicationPanel.rows]);
 
   useEffect(() => {
     if (clinic && tab === 'chart') {
@@ -499,13 +508,14 @@ function ClinicWorkspace({ clinicId }) {
     setPharmacyBusy(true);
     setPharmacyError(null);
     try {
-      await receiveStock(clinicId, receiveFor, {
+      const payload = {
         quantity: Number(receiveForm.quantity),
         batchNumber: receiveForm.batchNumber || undefined,
         expiresOn: receiveForm.expiresOn || undefined,
         unitCost: receiveForm.unitCost === '' ? undefined : Number(receiveForm.unitCost),
         costCurrency: receiveForm.costCurrency,
-      });
+      };
+      await withClinicPendingOperation({clinicId,kind:'receive',intent:[receiveFor,payload],send:async operationId=>{const result=await receiveStock(clinicId, receiveFor,{...payload,operationId});return {'receive':result,replayed:result.replayed};},accept:()=>{}});
       setReceiveFor(null);
       setReceiveForm({ quantity: '', batchNumber: '', expiresOn: '', unitCost: '', costCurrency: 'HTG' });
       refreshPharmacy();
@@ -576,7 +586,6 @@ function ClinicWorkspace({ clinicId }) {
         send:operationId=>dispense(clinicId,{prescriptionId:rx.id,quantity,operationId}),
         accept:({prescription})=>{
           if(!prescription || prescription.id!==rx.id)throw new ClinicPendingOperationError();
-          setPendingRx(rows=>(rows||[]).flatMap(r=>r.id!==rx.id?[r]:['pending','partially_dispensed'].includes(prescription.status)?[prescription]:[]));
           visitRefresh(visitRxPanel, visitScope);
           setDispenseQty(old=>({...old,[rx.id]:''}));
         }});
@@ -594,14 +603,15 @@ function ClinicWorkspace({ clinicId }) {
     setSavingEncounter(true);
     setChartError(null);
     try {
-      await prescribe(clinicId, activeVisit.id, {
+      const payload = {
         medicationId: rxForm.medicationId,
         quantity: Number(rxForm.quantity),
         dosage: rxForm.dosage || undefined,
         frequency: rxForm.frequency || undefined,
         duration: rxForm.duration || undefined,
         notes: rxForm.notes || undefined,
-      });
+      };
+      await withClinicPendingOperation({clinicId,kind:'prescription',intent:[activeVisit.id,payload],send:async operationId=>{const result=await prescribe(clinicId, activeVisit.id,{...payload,operationId});return {'prescription':result,replayed:result.replayed};},accept:()=>{}});
       setRxForm({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
       visitRefresh(visitRxPanel, visitScope);
     } catch (err) {
@@ -611,9 +621,20 @@ function ClinicWorkspace({ clinicId }) {
     }
   };
 
+  const [invoicesHasMore,setInvoicesHasMore] = useState(false);
+  const [invoicesLoadingMore,setInvoicesLoadingMore] = useState(false);
+  const loadMoreInvoices = async () => {
+    if (invoicesLoadingMore || !invoices?.length) return;
+    setInvoicesLoadingMore(true);
+    try {
+      const rows=await listInvoices(clinicId,{limit:50,after:invoices.at(-1).id});
+      setInvoices(old=>[...old,...rows.filter(r=>!old.some(i=>i.id===r.id))]);
+      setInvoicesHasMore(rows.length===50);
+    } catch (_) { setBillingError(t('clinic.loadError')); } finally { setInvoicesLoadingMore(false); }
+  };
   const refreshBilling = useCallback(() => {
     listInvoices(clinicId, { limit: 50 })
-      .then((rows) => { setInvoices(rows || []); setBillingError(null); })
+      .then((rows) => { setInvoices(rows || []); setInvoicesHasMore((rows || []).length===50); setBillingError(null); })
       .catch(() => setBillingError(t('clinic.loadError')));
     getBillingSettings(clinicId)
       .then((settings) => {
@@ -628,10 +649,14 @@ function ClinicWorkspace({ clinicId }) {
   useEffect(() => { if (clinic && tab === 'billing') refreshBilling(); },
     [clinic, tab, refreshBilling]);
 
+  const invoiceRequest = useRef(0);
   const openInvoice = async (invoiceId) => {
+    const request = ++invoiceRequest.current;
+    setInvoiceDetail(null);
     setBillingError(null);
     try {
       const detail = await getInvoice(clinicId, invoiceId);
+      if (request !== invoiceRequest.current) return;
       setInvoiceDetail(detail);
       setDiscountForm({
         percent: detail.discountPercent || '',
@@ -648,7 +673,7 @@ function ClinicWorkspace({ clinicId }) {
 
   const refreshDetail = async (invoiceId) => {
     await openInvoice(invoiceId);
-    listInvoices(clinicId, { limit: 50 }).then((rows) => setInvoices(rows || [])).catch(() => {});
+    listInvoices(clinicId, { limit: 50 }).then((rows) => {setInvoices(rows || []); setInvoicesHasMore((rows||[]).length===50);}).catch(() => {});
     if (canMoney) getReconciliation(clinicId).then(setRecon).catch(() => {});
   };
 
@@ -804,16 +829,18 @@ function ClinicWorkspace({ clinicId }) {
   };
 
   const resolvePendingOperation=async(kind)=>{
-    const payment=kind==='payment',setBusy=payment?setBillingBusy:setPharmacyBusy;
-    const setError=payment?setBillingError:setPharmacyError;
+    const payment=kind==='payment',setBusy=payment?setBillingBusy:kind==='appointment'?setApptBusy:kind==='prescription'?setSavingEncounter:setPharmacyBusy;
+    const setError=payment?setBillingError:kind==='appointment'?setApptError:kind==='prescription'?setChartError:setPharmacyError;
     setBusy(true);setError(null);setPendingResolution(null);
     try{
       const found=await reconcileClinicPendingOperation({clinicId,kind,
-        lookup:operationId=>payment?lookupPaymentOperation(clinicId,operationId):lookupDispenseOperation(clinicId,operationId)});
+        lookup:operationId=>payment?lookupPaymentOperation(clinicId,operationId):kind==='dispense'?lookupDispenseOperation(clinicId,operationId):lookupMutationReceipt(clinicId,kind,operationId)});
       if(!found){setError(t('clinic.safety.pendingOperation'));return;}
       setPendingResolution({kind,message:t('clinic.safety.pendingOperationResolved')});
       if(payment){await refreshBilling();if(invoiceDetail)await refreshDetail(invoiceDetail.id);}
-      else refreshPharmacy();
+      else if(kind==='appointment'){setApptForm({date:'',time:'',reason:''});setApptPatient(null);refreshAppointments();}
+      else if(kind==='prescription'){setRxForm({medicationId:'',quantity:'',dosage:'',frequency:'',duration:'',notes:''});visitRefresh(visitRxPanel,visitScope);}
+      else {if(kind==='receive'){setReceiveFor(null);setReceiveForm({quantity:'',batchNumber:'',expiresOn:'',unitCost:'',costCurrency:'HTG'});}refreshPharmacy();}
     }catch(_){setError(t('clinic.safety.pendingOperation'));}
     finally{setBusy(false);}
   };
@@ -2315,6 +2342,8 @@ function ClinicWorkspace({ clinicId }) {
                         ) : null}
                         {(canClinical || canPharmacy) ? <div className="clinic-panel">
                           <h3>{t('clinic.chart.prescriptions')}</h3>
+            {canClinical&&hasClinicPendingOperation(clinicId,'prescription')?<button type="button" className="clinic-btn" disabled={savingEncounter} onClick={()=>resolvePendingOperation('prescription')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
+            {pendingResolution?.kind==='prescription'?<p role="status">{pendingResolution.message}</p>:null}
                           {visitRxPanel.status !== "ready" ? panelStatus(visitRxPanel, t) : visitRx.length === 0 ? (
                             <p className="clinic-empty">{t('clinic.chart.prescriptionsEmpty')}</p>
                           ) : (
@@ -2677,7 +2706,7 @@ function ClinicWorkspace({ clinicId }) {
                           <button type="button" className="clinic-btn clinic-btn--primary" disabled={apptBusy} onClick={() => doArrive(a)}>
                             {t('clinic.appointments.arrive')}
                           </button>
-                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy} onClick={() => doApptStatus(a, 'no_show')}>
+                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy || !canMarkAppointmentNoShow(a,clinic.timezone)} onClick={() => doApptStatus(a, 'no_show')}>
                             {t('clinic.queue.noShow')}
                           </button>
                           <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy} onClick={() => doApptStatus(a, 'cancelled')}>
@@ -2732,13 +2761,15 @@ function ClinicWorkspace({ clinicId }) {
               )}
             </div> : null}
             {apptError ? <p className="clinic-alert" role="alert">{apptError}</p> : null}
+            {canFrontDesk&&hasClinicPendingOperation(clinicId,'appointment')?<button type="button" className="clinic-btn" disabled={apptBusy} onClick={()=>resolvePendingOperation('appointment')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
+            {pendingResolution?.kind==='appointment'?<p role="status">{pendingResolution.message}</p>:null}
             <div className="clinic-actions">
               <label>
                 <span>{t('clinic.appointments.date')}</span>
                 <input
                   type="date"
                   value={apptDate}
-                  onChange={(e) => setApptDate(e.target.value)}
+                  onChange={(e) => { ++apptRequest.current; setAppointments(null); setApptDate(e.target.value); }}
                 />
               </label>
             </div>
@@ -2837,7 +2868,7 @@ function ClinicWorkspace({ clinicId }) {
                         <button type="button" className="clinic-btn clinic-btn--primary" disabled={apptBusy} onClick={() => doArrive(a)}>
                           {t('clinic.appointments.arrive')}
                         </button>
-                        <button type="button" className="clinic-btn" disabled={apptBusy} onClick={() => doApptStatus(a, 'no_show')}>
+                        <button type="button" className="clinic-btn" disabled={apptBusy || !canMarkAppointmentNoShow(a,clinic.timezone)} onClick={() => doApptStatus(a, 'no_show')}>
                           {t('clinic.queue.noShow')}
                         </button>
                         <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy} onClick={() => doApptStatus(a, 'cancelled')}>
@@ -2858,6 +2889,9 @@ function ClinicWorkspace({ clinicId }) {
         {tab === 'pharmacy' && (
           <section aria-label={t('clinic.tabs.pharmacy')}>
             {pharmacyError ? <p className="clinic-alert" role="alert">{pharmacyError}</p> : null}
+            {canPharmacy&&hasClinicPendingOperation(clinicId,'receive')?<button type="button" className="clinic-btn" disabled={pharmacyBusy} onClick={()=>resolvePendingOperation('receive')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
+            {pendingResolution?.kind==='receive'?<p role="status">{pendingResolution.message}</p>:null}
+            {medicationPanel.status !== 'ready' ? panelStatus(medicationPanel, t) : null}
             {canPharmacy&&hasClinicPendingOperation(clinicId,'dispense')?<button type="button" className="clinic-btn" disabled={pharmacyBusy} onClick={()=>resolvePendingOperation('dispense')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
             {pendingResolution?.kind==='dispense'?<p role="status">{pendingResolution.message}</p>:null}
             {expiryPanel.status !== "ready" ? panelStatus(expiryPanel, t) : expiring.length > 0 ? (
@@ -2884,9 +2918,7 @@ function ClinicWorkspace({ clinicId }) {
 
             <div className="clinic-panel">
               <h3>{t('clinic.pharmacy.pendingTitle')}</h3>
-              {pendingRx === null ? (
-                <p className="clinic-muted">{t('clinic.loading')}</p>
-              ) : pendingRx.length === 0 ? (
+              {pendingRxPanel.status !== 'ready' ? panelStatus(pendingRxPanel, t) : pendingRx.length === 0 ? (
                 <p className="clinic-empty">{t('clinic.pharmacy.pendingEmpty')}</p>
               ) : (
                 <ul className="clinic-rows">
@@ -3296,12 +3328,13 @@ function ClinicWorkspace({ clinicId }) {
                       ))}
                     </ul>
                   )}
+                  {invoicesHasMore && <button type="button" className="clinic-btn" disabled={invoicesLoadingMore} onClick={loadMoreInvoices}>{t('clinic.patients.loadMore')}</button>}
                 </div>
               </>
             ) : (
               <div className="clinic-panel">
                 <div className="clinic-actions">
-                  <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => setInvoiceDetail(null)}>
+                  <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => { ++invoiceRequest.current; setInvoiceDetail(null); }}>
                     {t('clinic.billing.back')}
                   </button>
                   <button type="button" className="clinic-btn" onClick={() => window.print()}>

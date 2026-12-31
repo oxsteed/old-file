@@ -63,7 +63,7 @@ test('route next selects a fresh eligible conversation under lock and skips stal
     .mockResolvedValueOnce({ rows: [{ id: 'agent' }] })
     .mockResolvedValueOnce({ rows: [{ id: 'agent', max_concurrent_chats: 3 }] })
     .mockResolvedValueOnce({ rows: [{ count: 0 }] })
-    .mockResolvedValueOnce({ rows: [{ conversation_id: 'eligible' }] })
+    .mockResolvedValueOnce({ rows: [{ queue_id: 'q-next', conversation_id: 'eligible' }] })
     .mockResolvedValueOnce({ rows: [{ id: 'eligible' }], rowCount: 1 })
     .mockResolvedValueOnce({ rows: [{ id: 'assignment', conversation_id: 'eligible' }] })
     .mockResolvedValueOnce({ rows: [{ id: 'q-next' }], rowCount: 1 });
@@ -77,7 +77,7 @@ test('route next selects a fresh eligible conversation under lock and skips stal
 });
 
 test('route next refuses to assign once the chosen agent starts a break', async () => {
-  mockQuery.mockResolvedValueOnce({ rows: [{ conversation_id: 'eligible' }] })
+  mockQuery.mockResolvedValueOnce({ rows: [{ queue_id: 'q-next', conversation_id: 'eligible' }] })
     .mockResolvedValueOnce({ rows: [{ id: 'employer' }] })
     .mockResolvedValueOnce({ rows: [{ id: 'agent' }] })
     .mockResolvedValueOnce({ rows: [] });

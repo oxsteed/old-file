@@ -175,10 +175,11 @@ describe('statementExportService validation (stubbed jobs)', () => {
   });
 
   test('bulk items derive independent idempotency keys per job', async () => {
-    const jobs = { request: jest.fn(async (_u, _input, key) => ({ key })) };
+    const jobs = { requestBatch: jest.fn(async (_u,items)=>items.map(i=>({key:i.idempotencyKey}))) };
     const item = { product: 'restaurant', restaurantId: 1, currencyCode: 'USD', from: '2026-08-01', to: '2026-08-31', format: 'pdf' };
     const result = await createService({ db: fakeDb, jobs }).requestBulk(user, [item, item], 'bulk-key-ok');
     expect(result.jobs.map((j) => j.key)).toEqual(['bulk-key-ok:bulk:0', 'bulk-key-ok:bulk:1']);
+    expect(jobs.requestBatch).toHaveBeenCalledTimes(1);
   });
 
   test('accounting export validates before touching the database', async () => {

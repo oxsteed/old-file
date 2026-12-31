@@ -100,6 +100,7 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
       // sweep treats as benign. The live-payment block below applies
       // exactly as for a customer cancel.
       const isPostingExpiry = kind === 'system_posting_expiry';
+      let postingNeedId=null;
       if (isPostingExpiry) {
         const expiresMs = job.expires_at ? Date.parse(job.expires_at) : NaN;
         if (!['published', 'matched', 'negotiating'].includes(job.status)
@@ -117,6 +118,7 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
         if (!needs.length) {
           throw new AppError('Job posting is no longer expirable', 409, 'state_conflict');
         }
+        postingNeedId=needs[0].id;
         const { rows: acceptedBids } = await client.query(
           `SELECT id FROM bids WHERE job_id = $1 AND status = 'accepted'`,
           [jobId]
@@ -173,13 +175,13 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
         const { rows: updated } = isPostingExpiry
           ? await client.query(
             `UPDATE jobs SET status = 'cancelled', cancelled_at = now(),
-                    cancellation_reason = $2, updated_at = now()
+                    cancellation_reason = $2, planned_expiry_notice_pending=TRUE, planned_expiry_notice_need_id=$3, updated_at = now()
               WHERE id = $1
                 AND status IN ('published','matched','negotiating')
                 AND expires_at IS NOT NULL AND expires_at <= NOW()
                 AND assigned_helper_id IS NULL AND deleted_at IS NULL
               RETURNING *`,
-            [jobId, reason || 'posting_expired']
+            [jobId, reason || 'posting_expired',postingNeedId]
           )
           : await client.query(
             `UPDATE jobs SET status = 'cancelled', deleted_at = now(), updated_at = now()

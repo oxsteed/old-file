@@ -17,7 +17,7 @@ const oxsteedCreditPartnerCtrl = require('../controllers/oxsteedCreditPartnerCon
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter } = require('../middleware/rateLimiter');
-const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, foodGuestTrackingLimiter, generalLimiter } = require('../middleware/rateLimiter');
+const { creditExportLimiter, creditPurchaseLimiter, paymentsLimiter, restaurantCreditMutationLimiter, profileChatLimiter, foodCheckoutCompleteLimiter, foodGuestTrackingLimiter, generalLimiter, userUploadLimiter } = require('../middleware/rateLimiter');
 const checkRestrictions = require('../middleware/checkRestrictions');
 // Kitchen-display device auth for the order status route: a paired kitchen
 // token authorizes Ready/Handoff transitions without a staff session (see
@@ -35,6 +35,7 @@ function noStoreCreditResponse(_req, res, next) {
 // Public customer discovery + the in-store "now serving" queue board.
 router.get('/markets', ctrl.listMarkets);
 router.get('/restaurants', ctrl.listRestaurants);
+router.get('/restaurants/:restaurantId/storefront-images/:purpose/:token', generalLimiter, scopeExempt('public-storefront'), ctrl.getStorefrontImage);
 router.get('/restaurants/:restaurantId', scopeExempt('public-storefront'), ctrl.getRestaurant);
 router.get('/restaurants/:restaurantId/queue-board', scopeExempt('public-storefront'), ctrl.getQueueBoard);
 router.get('/restaurants/:restaurantId/promotions', scopeExempt('public-storefront'), ctrl.listRestaurantPromotions);
@@ -144,10 +145,11 @@ router.get('/merchant/credit-approval', authenticate, noStoreCreditResponse, wal
 // Approval funding step: Stripe where available, OxSteed manual instructions
 // elsewhere. Approval isn't complete until the reserve is funded.
 router.get('/merchant/credit-approval/funding-path', authenticate, noStoreCreditResponse, fundingCtrl.getFundingPath);
-router.post('/merchant/credit-approval/funding-proof', authenticate, restaurantCreditMutationLimiter, fundingCtrl.submitFundingProof);
+router.post('/merchant/credit-approval/funding-proof', authenticate, rejectImpersonated, restaurantCreditMutationLimiter, noStoreCreditResponse, require('../middleware/upload').single('proof'), require('../middleware/validateFileUpload'), fundingCtrl.submitFundingProof);
 
 // Admin: manual funding verification queue + OxSteed funding instructions CRUD.
-router.get('/admin/credit-funding/submissions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingSubmissions);
+router.get('/admin/credit-funding/submissions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), noStoreCreditResponse, fundingCtrl.listFundingSubmissions);
+router.get('/admin/credit-funding/submissions/:id/proof', requireAdmin, rejectImpersonated, requirePermission('view_financials'), noStoreCreditResponse, fundingCtrl.getFundingProofDownload);
 router.post('/admin/credit-funding/submissions/:id/verify', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.verifyFundingSubmission);
 router.post('/admin/credit-funding/stepup-challenges', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), strictLimiter, fundingCtrl.issueVerifyStepupChallenge);
 router.get('/admin/funding-instructions', requireAdmin, rejectImpersonated, requirePermission('view_financials'), fundingCtrl.listFundingInstructions);
@@ -162,6 +164,7 @@ router.post('/admin/wallets/disputes/:disputeId/resolve', requireAdmin, rejectIm
 
 // Merchant onboarding and menu setup.
 router.post('/restaurants', authenticate, ctrl.createRestaurant);
+router.post('/restaurants/:restaurantId/storefront-images/:purpose', authenticate, rejectImpersonated, userUploadLimiter, requireRestaurantAccess(), ctrl.authorizeStorefrontImage, require('../middleware/upload').single('file'), require('../middleware/validateFileUpload'), ctrl.uploadStorefrontImage);
 router.patch('/restaurants/:restaurantId', authenticate, requireRestaurantAccess(), ctrl.updateRestaurant);
 router.get('/restaurants/:restaurantId/setup-progress', authenticate, requireRestaurantAccess(), ctrl.getRestaurantSetupProgress);
 router.post('/restaurants/:restaurantId/promotions', authenticate, requireRestaurantAccess(), ctrl.createRestaurantPromotion);

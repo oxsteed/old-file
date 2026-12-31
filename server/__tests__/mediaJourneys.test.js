@@ -191,7 +191,7 @@ describe('Media user journeys', () => {
     });
     const res = response();
 
-    await media.toggleLike({ params: { id: 'post-1' }, user: { id: 'liker-7' } }, res);
+    await media.toggleLike({ body:{liked:true}, params: { id: 'post-1' }, user: { id: 'liker-7' } }, res);
 
     expect(res.json).toHaveBeenCalledWith({ liked: true, like_count: 2 });
     expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({

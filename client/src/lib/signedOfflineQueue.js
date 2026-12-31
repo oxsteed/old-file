@@ -26,10 +26,13 @@ function readState(storage, key) {
 
 function writeState(storage, key, state) {
   try {
-    storage.setItem(key, JSON.stringify(state));
+    const serialized = JSON.stringify(state);
+    storage.setItem(key, serialized);
+    return storage.getItem(key) === serialized;
   } catch {
     // Private mode / quota: queue stays in memory for this session via
     // the caller's state; persistence failure must not crash the job.
+    return false;
   }
 }
 
@@ -78,8 +81,7 @@ export function loadQueueState({ keyPrefix, scopeId, userId, storage = globalThi
 }
 
 export function saveQueueState({ keyPrefix, scopeId, userId, storage = globalThis.localStorage }, state) {
-  if (storage) writeState(storage, `${keyPrefix}.${scopeId}.${userId || 'anon'}`, state);
-  return state;
+  return Boolean(storage && writeState(storage, `${keyPrefix}.${scopeId}.${userId || 'anon'}`, state));
 }
 
 // Create (once) the device keypair. Registration with the server is a

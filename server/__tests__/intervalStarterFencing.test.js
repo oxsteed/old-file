@@ -137,12 +137,12 @@ describe('item 29: overlapping ticks are skipped', () => {
 
       gate.resolve({ rows: [] });
       await flush();
-      // First pass finished: phase 1 select (call 1) + phase 2 + phase 3 selects.
-      expect(db.query).toHaveBeenCalledTimes(3);
+      // First pass finished: three status phases plus durable no-show notification retry scan.
+      expect(db.query).toHaveBeenCalledTimes(4);
 
       jest.advanceTimersByTime(15 * 60 * 1000);
       await flush();
-      expect(db.query).toHaveBeenCalledTimes(6);
+      expect(db.query).toHaveBeenCalledTimes(8);
       expect(withFencedJobLock).toHaveBeenCalledTimes(2);
     } finally {
       handle.stop();

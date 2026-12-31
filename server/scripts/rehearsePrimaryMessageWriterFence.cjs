@@ -42,7 +42,8 @@ async function main(){
   await db.exec(file('352_main_app_long_term_contract_fields.sql').match(/ALTER TABLE messages[\s\S]*?;/)[0]);
   const fts=file('20261207150000_msg_search_tsvector_saved_searches.sql');await db.exec(fts.slice(fts.indexOf('ALTER TABLE messages'),fts.indexOf('-- ── Saved searches')));
   for(const n of ['20261227034000_primary_message_content_envelopes.sql','20261227040000_message_edit_history_envelopes.sql',
-    '20261207142001_msg_slice_c_scheduled_messages.sql','20261227040400_scheduled_message_content_envelopes.sql'])await db.exec(file(n));
+    '20261207142001_msg_slice_c_scheduled_messages.sql','20261227040400_scheduled_message_content_envelopes.sql',
+    '20261231171040_independent_msg_schedule_retry.sql','285_user_blocks_and_reports.sql','20261207145000_msg_trust_safety.sql'])await db.exec(file(n));
   await db.exec('CREATE TABLE notifications(id bigserial PRIMARY KEY);CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);');
   for(const n of ['555_message_notification_outbox.sql','592_outbox_lease_fencing.sql','20261227041200_message_notification_outbox_envelopes.sql'])await db.exec(file(n));
   await db.query('INSERT INTO users VALUES($1),($2)',[sender,recipient]);
@@ -59,7 +60,8 @@ async function main(){
    CREATE TABLE membership_permission_overrides(membership_id bigint,permission_id bigint,effect text,expires_at timestamptz);`);
 
   await db.exec(`CREATE ROLE message_writer LOGIN; GRANT SELECT,INSERT,UPDATE,DELETE ON messages,message_content_envelopes TO message_writer;
-    GRANT SELECT ON conversations,users TO message_writer;
+    GRANT SELECT ON conversations,users,user_blocks,msg_conversation_blocks,msg_conversation_pauses,msg_conversation_leaves TO message_writer;
+    GRANT UPDATE(id) ON conversations TO message_writer;
     GRANT UPDATE(id) ON users TO message_writer;
     GRANT SELECT ON businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides TO message_writer;
     GRANT SELECT,UPDATE ON scheduled_messages TO message_writer;
@@ -191,7 +193,7 @@ async function main(){
     // primary write, savepoint preserves pending schedule and zero fanout.
     const scheduled=id(778),clientMessageId=id(779);
     await db.query("INSERT INTO scheduled_messages(id,conversation_id,sender_id,content,scheduled_for,client_message_id) VALUES($1,$2,$3,'due fixture',NOW()-interval '1 min',$4)",[scheduled,conv,sender,clientMessageId]);
-    let forbiddenCalls=0;
+    let forbiddenCalls=0,attemptedPrimaryWrites=0;
     const noFanout=()=>{forbiddenCalls++;throw Error('provider/fanout forbidden')};
     for(const [name,exports] of [
      ['../services/contactMaskingService',{evaluate:async()=>({mask:false}),hasContactDetails:()=>false,maskContactDetails:deny}],
@@ -199,14 +201,16 @@ async function main(){
      ['../services/messageNotificationService',{enqueueMessageNotifications:noFanout}]
     ])require.cache[require.resolve(name)]={id:require.resolve(name),filename:require.resolve(name),loaded:true,exports};
     const worker=require('../services/scheduledMessageDelivery'),insert=primary.insertMessage;
-    primary.insertMessage=(c,s,t,v)=>insert(c,s,t,v,{stage:true,env});
+    primary.insertMessage=(c,s,t,v)=>{attemptedPrimaryWrites++;return insert(c,s,t,v,{stage:true,env});};
     await db.query('BEGIN');
     try{
      await db.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[sender]);
      assert.deepEqual(await worker.deliverDueScheduledMessages(pool,{conversationId:conv}),{delivered:0,failed:1});
-     assert.equal((await w.query('SELECT status FROM scheduled_messages WHERE id=$1',[scheduled])).rows[0].status,'pending');
+     const {rows:[retry]}=await w.query('SELECT status,attempt_count,next_attempt_at>NOW() AS retry_delayed FROM scheduled_messages WHERE id=$1',[scheduled]);
+     assert.deepEqual(retry,{status:'pending',attempt_count:1,retry_delayed:true});
      assert.equal(await count(w,'SELECT count(*)::int n FROM messages WHERE client_message_id=$1',[clientMessageId]),0);
      assert.equal(forbiddenCalls,0);
+     assert.equal(attemptedPrimaryWrites,1,'Actual scheduled worker must reach the staged primary writer');
     }finally{await db.query('ROLLBACK');primary.insertMessage=insert;}
     await db.query('DELETE FROM scheduled_messages WHERE id=$1',[scheduled]);
    }

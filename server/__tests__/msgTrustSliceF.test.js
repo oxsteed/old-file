@@ -15,6 +15,7 @@ const socketService = require('../services/socketService');
 
 socketService.broadcastToConversation = jest.fn();
 socketService.broadcastToUser = jest.fn();
+socketService.evictConversationMember=jest.fn();
 
 const CUSTOMER = { id: '11111111-1111-4111-8111-111111111111', first_name: 'Customer', last_name: 'One' };
 const HELPER = { id: '22222222-2222-4222-8222-222222222222', first_name: 'Helper', last_name: 'Two' };
@@ -230,6 +231,7 @@ describe('item 56: leave a team conversation', () => {
     const res = await request(buildApp()).post(`/leave/${CONV}`);
     expect(res.status).toBe(200);
     expect(res.body.left).toBe(true);
+    expect(socketService.evictConversationMember).toHaveBeenCalledWith(CONV,CUSTOMER.id);
   });
 
   test('one-to-one conversations cannot be left', async () => {

@@ -219,8 +219,14 @@ test('additive migration and explicit registration; writer coverage gate enumera
   const file=path.join(dir,entry.name);
   if(entry.isDirectory()){walk(file);continue;}
   if(!/\.(js|cjs)$/.test(entry.name))continue;
-  // Only the named, disposable in-memory SQL fixture writes synthetic rows directly.
+  // These named synthetic fixtures are guarded against live databases.
   if(path.relative(root,file)==='scripts/property-vendor-license-sql-check.cjs')continue;
+  if(path.relative(root,file)==='scripts/pass6ScheduleNative.cjs'){
+   const fixture=fs.readFileSync(file,'utf8');
+   expect(fixture).toContain("nativeUrl(process.env.PASS6_SCHEDULE_DATABASE_URL)");
+   expect(fixture).toContain("process.env.NODE_ENV='test'");
+   continue;
+  }
   const source=fs.readFileSync(file,'utf8'), matches=[...source.matchAll(/\b(INSERT\s+INTO|UPDATE)\s+(?:public\.)?"?property_vendors"?\b/gi)];
   if(matches.length)found.push([path.relative(root,file),matches.length]);
  }}

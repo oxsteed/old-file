@@ -87,6 +87,7 @@ function mockDiditVerified() {
 
 function mockUploadInsert() {
   return [
+    ['SELECT id FROM storage_deletion_queue',()=>({rows:[{id:1}]})],
     ['INSERT INTO restaurant_media\n', () => ({
       rows: [{
         id: MEDIA_UUID, media_type: 'video_upload',
@@ -151,11 +152,11 @@ describe('POST video-uploads', () => {
   test('202 with quarantine status; row starts quarantined with both jobs enqueued', async () => {
     mockUploadDb();
     captureInserts();
-    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockResolvedValue('restaurant-media/videos/abc.mp4');
+    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockImplementation(async key=>key);
 
     const app = buildApp({ user: { id: 'uploader-1' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('caption', '  fresh pasta  ')
       .field('dish_ids', JSON.stringify([7, 7, 9]))
       .attach('file', tinyMp4Buffer(), { filename: 'clip.mp4', contentType: 'video/mp4' });
@@ -173,7 +174,7 @@ describe('POST video-uploads', () => {
     expect(mediaInsert.sql).toContain(`'quarantine'`);
     expect(mediaInsert.sql).toContain(`'pending'`);
     expect(mediaInsert.sql).toContain('quarantined_at');
-    expect(mediaInsert.params).toEqual([42, 'uploader-1', 'restaurant-media/videos/abc.mp4', 'fresh pasta']);
+    expect(mediaInsert.params).toEqual([42,'uploader-1',expect.stringMatching(/^restaurant-media\/videos\//),'fresh pasta',expect.stringMatching(/^[a-f0-9]{64}$/),expect.stringMatching(/^[a-f0-9]{64}$/)]);
 
     const jobInsert = capturedInserts.find((c) => c.sql.includes('INSERT INTO restaurant_media_processing_jobs'));
     expect(jobInsert.sql).toContain(`'csam_check'`);
@@ -187,15 +188,41 @@ describe('POST video-uploads', () => {
     uploadSpy.mockRestore();
   });
 
+  test('lost COMMIT acknowledgement does not delete video and retry never duplicates jobs', async()=>{
+    const file=tinyMp4Buffer(),uploadOperationId='43d2164e-1a12-41be-96a4-7bf13cf52f14',user={id:'video-replay-user'};
+    const digest=require('../services/restaurantMediaUploadIntent').intent({user,body:{uploadOperationId}},42,'video',file,'Replay',[]);
+    let committed=false,jobWrites=0,mediaWrites=0;
+    mockQuery.mockImplementation(async(sql)=>{
+      sql=String(sql);
+      if(sql.includes('didit_status'))return {rows:[{didit_status:'verified',didit_verified_at:new Date().toISOString()}]};
+      if(sql.includes('discovery_status'))return {rows:[RESTAURANT_ROW]};
+      if(sql.includes('upload_operation_digest')&&sql.includes('SELECT *'))return {rows:committed?[{id:MEDIA_UUID,media_type:'video_upload',status:'visible',processing_status:'quarantine',csam_status:'pending',upload_payload_digest:digest.fingerprint}]:[]};
+      if(sql.includes('SELECT id FROM storage_deletion_queue'))return {rows:[{id:1}]};
+      if(sql.includes('INSERT INTO restaurant_media_processing_jobs'))jobWrites++;
+      if(sql.includes('INSERT INTO restaurant_media\n')){mediaWrites++;return {rows:[{id:MEDIA_UUID,media_type:'video_upload',processing_status:'quarantine'}]};}
+      if(sql==='COMMIT'&&!committed){committed=true;throw Error('lost acknowledgement');}
+      return {rows:[]};
+    });
+    const upload=jest.spyOn(storage,'uploadFile').mockImplementation(async key=>key);
+    const remove=jest.spyOn(storage,'deleteFile').mockResolvedValue();
+    const app=buildApp({user});
+    const submit=(caption='Replay')=>request(app).post('/api/restaurants/42/media/video-uploads').field('uploadOperationId',uploadOperationId).field('caption',caption).attach('file',file,{filename:'clip.mp4',contentType:'video/mp4'});
+    expect((await submit()).status).toBe(500);
+    expect((await submit()).status).toBe(202);
+    expect((await submit('Different')).status).toBe(409);
+    expect(mediaWrites).toBe(1);expect(jobWrites).toBe(1);
+    expect(upload).toHaveBeenCalledTimes(1);expect(remove).not.toHaveBeenCalled();
+  });
+
   test('upload without a fresh Didit record is refused before any scan or storage', async () => {
     routeQueries([
       ['didit_status', () => ({ rows: [{ didit_status: 'pending', didit_verified_at: null }], rowCount: 1 })],
       ...mockRestaurantFound(),
     ]);
-    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockResolvedValue('restaurant-media/videos/abc.mp4');
+    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockImplementation(async key=>key);
     const app = buildApp({ user: { id: 'uploader-unverified' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(), { filename: 'clip.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('media_video_didit_required');
@@ -204,13 +231,19 @@ describe('POST video-uploads', () => {
     uploadSpy.mockRestore();
   });
 
+  test('missing upload operation is refused before storage',async()=>{
+    mockUploadDb();const upload=jest.spyOn(storage,'uploadFile');
+    const res=await request(buildApp({user:{id:'missing-upload-op'}})).post('/api/restaurants/42/media/video-uploads').attach('file',tinyMp4Buffer(),{filename:'clip.mp4',contentType:'video/mp4'});
+    expect(res.status).toBe(400);expect(res.body.code).toBe('media_upload_operation_invalid');expect(upload).not.toHaveBeenCalled();
+  });
+
   test('storage returning no key fails before any media row is created', async () => {
     mockUploadDb();
     const uploadSpy = jest.spyOn(storage, 'uploadFile').mockResolvedValue(null);
 
     const app = buildApp({ user: { id: 'uploader-no-storage' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(), { filename: 'clip.mp4', contentType: 'video/mp4' });
 
     expect(res.status).toBe(503);
@@ -223,7 +256,7 @@ describe('POST video-uploads', () => {
     mockUploadDb();
     const app = buildApp({ user: { id: 'uploader-dish' } });
     const tooMany = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('dish_ids', JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]))
       .attach('file', tinyMp4Buffer(), { filename: 'c.mp4', contentType: 'video/mp4' });
     expect(tooMany.status).toBe(400);
@@ -235,7 +268,7 @@ describe('POST video-uploads', () => {
       ['FROM food_menu_items', () => ({ rows: [{ id: 7 }], rowCount: 1 })],
     ]);
     const notFound = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('dish_ids', JSON.stringify([7, 999]))
       .attach('file', tinyMp4Buffer(), { filename: 'c.mp4', contentType: 'video/mp4' });
     expect(notFound.status).toBe(400);
@@ -246,7 +279,7 @@ describe('POST video-uploads', () => {
     mockUploadDb();
     const app = buildApp({ user: { id: 'uploader-cap' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('caption', 'x'.repeat(281))
       .attach('file', tinyMp4Buffer(), { filename: 'c.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(400);
@@ -258,7 +291,7 @@ describe('POST video-uploads', () => {
     fileTypeMock.fileTypeFromBuffer.mockResolvedValue({ mime: 'application/x-sh', ext: 'sh' });
     const app = buildApp({ user: { id: 'uploader-spoof1' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(), { filename: 'evil.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('media_file_type_not_allowed');
@@ -269,7 +302,7 @@ describe('POST video-uploads', () => {
     fileTypeMock.fileTypeFromBuffer.mockResolvedValue({ mime: 'video/webm', ext: 'webm' });
     const app = buildApp({ user: { id: 'uploader-spoof2' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(), { filename: 'clip.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('media_file_spoofed');
@@ -280,7 +313,7 @@ describe('POST video-uploads', () => {
     const uploadSpy = jest.spyOn(storage, 'uploadFile');
     const app = buildApp({ user: { id: 'uploader-big' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(2048), { filename: 'big.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(413);
     expect(res.body.code).toBe('media_file_too_large');
@@ -294,7 +327,7 @@ describe('POST video-uploads', () => {
     const uploadSpy = jest.spyOn(storage, 'uploadFile');
     const app = buildApp({ user: { id: 'uploader-scan1' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(), { filename: 'c.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(503);
     expect(res.body.code).toBe('media_scan_unavailable');
@@ -308,7 +341,7 @@ describe('POST video-uploads', () => {
     const uploadSpy = jest.spyOn(storage, 'uploadFile');
     const app = buildApp({ user: { id: 'uploader-scan2' } });
     const res = await request(app)
-      .post('/api/restaurants/42/media/video-uploads')
+      .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', tinyMp4Buffer(), { filename: 'c.mp4', contentType: 'video/mp4' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('media_scan_rejected');
@@ -318,13 +351,13 @@ describe('POST video-uploads', () => {
 
   test('3/day rate limit: 4th upload => 429', async () => {
     mockUploadDb();
-    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockResolvedValue('restaurant-media/videos/x.mp4');
+    const uploadSpy = jest.spyOn(storage, 'uploadFile').mockImplementation(async key=>key);
     const app = buildApp({ user: { id: 'uploader-limited' } });
     const codes = [];
     for (let i = 0; i < 4; i += 1) {
       // eslint-disable-next-line no-await-in-loop
       const res = await request(app)
-        .post('/api/restaurants/42/media/video-uploads')
+        .post('/api/restaurants/42/media/video-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
         .attach('file', tinyMp4Buffer(), { filename: `c${i}.mp4`, contentType: 'video/mp4' });
       codes.push(res.status);
     }

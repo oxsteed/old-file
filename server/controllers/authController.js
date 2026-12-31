@@ -1773,7 +1773,9 @@ async function startRegistration(req, res) {
          age_confirmed = $12, role = $13, referral_ref = $14, default_mode = $15,
          email_blind_index = $19, phone_blind_index = $20,
          signup_intent = $16, signup_return_to = $17, referral_link_code = $18, updated_at = NOW(),
-         expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL
+         expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL,
+         terms_accepted_at = NULL, terms_version = NULL, terms_acceptance_ip = NULL, terms_acceptance_ua = NULL,
+         otp_delivery_claim = NULL, otp_delivery_claimed_at = NULL
        RETURNING id, expires_at${keys ? ", token, address_line1, zip_code" : ""}`,
       [
         storedToken, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
@@ -1806,6 +1808,28 @@ async function startRegistration(req, res) {
   }
 }
 
+// Reserve issuance separately from the currently delivered challenge. A provider
+// failure never replaces the last usable code, and stale sends cannot publish
+// over a fresh draft or a replacement reservation.
+async function deliverRegistrationOtp(req, token, pending, otp, otpHash, otpExpires, claim) {
+  const candidates = bearerTokenCandidates(token);
+  try {
+    const delivery = await sendOTPEmail(pending.email, otp, resolveRequestLanguage(req));
+    if (!delivery || delivery.success === false) return false;
+    const result = await pool.query(
+      `UPDATE pending_registrations SET otp_code=$2, otp_expires_at=$3, otp_last_sent_at=NOW(),
+         otp_delivery_claim=NULL, otp_delivery_claimed_at=NULL
+       WHERE token=ANY($1::text[]) AND otp_delivery_claim=$4 AND expires_at>NOW() RETURNING id`,
+      [candidates, otpHash, otpExpires, claim]
+    );
+    return result.rows.length > 0;
+  } finally {
+    await pool.query(
+      'UPDATE pending_registrations SET otp_delivery_claim=NULL, otp_delivery_claimed_at=NULL WHERE token=ANY($1::text[]) AND otp_delivery_claim=$2',
+      [candidates, claim]
+    );
+  }
+}
 async function acceptTerms(req, res) {
   try {
     const { token, email } = req.body;
@@ -1835,30 +1859,31 @@ async function acceptTerms(req, res) {
     const userAgent = req.headers['user-agent'] || '';
     const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = hashOtp(otp);
+    const claim = crypto.randomUUID();
     const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
     const { rows: claimedTerms } = await pool.query(
       `UPDATE pending_registrations
           SET terms_accepted_at = NOW(), terms_version = $2, terms_acceptance_ip = $3,
-              terms_acceptance_ua = $4, otp_code = $5, otp_expires_at = $6,
-              signup_device_fingerprint = $7,
+              terms_acceptance_ua = $4, otp_delivery_claim = $5, otp_delivery_claimed_at = NOW(),
+              signup_device_fingerprint = $6,
               otp_attempts = COALESCE(otp_attempts, 0)
         WHERE token = ANY($1::text[])
+          AND expires_at > NOW()
+          AND (otp_delivery_claim IS NULL OR otp_delivery_claimed_at < NOW() - interval '5 minutes')
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
-               OR otp_last_sent_at <= NOW() - ($8::int * interval '1 millisecond'))
+               OR otp_last_sent_at <= NOW() - ($7::int * interval '1 millisecond'))
         RETURNING otp_locked_until`,
-      [bearerTokenCandidates(token), termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
+      [bearerTokenCandidates(token), termsVersion, ip, userAgent, claim, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
     );
     if (!claimedTerms.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
         retryAfterMs: OTP_RESEND_COOLDOWN_MS, ...registrationMetadata(pending) });
     }
-    const delivery = await sendOTPEmail(pending.email, otp, resolveRequestLanguage(req));
-    if (!delivery || delivery.success === false) {
+    if (!(await deliverRegistrationOtp(req, token, pending, otp, otpHash, otpExpires, claim))) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
     }
     const sentAt = new Date();
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
     res.json({ message: 'Terms accepted, OTP sent', ...registrationMetadata(pending, sentAt, otpExpires) });
   } catch (err) {
     logger.error('Accept terms error', { err });
@@ -1889,6 +1914,9 @@ async function verifyRegistrationOTP(req, res) {
     }
     if (pending.otp_locked_until && new Date(pending.otp_locked_until) > new Date()) {
       return registrationLockResponse(res, pending.otp_locked_until, 'Too many attempts. Try again later.');
+    }
+    if (!pending.terms_accepted_at || pending.terms_version !== (TERMS_CONFIG?.terms_of_service?.version || '2026-03-20')) {
+      return res.status(409).json({ error: 'Current terms acceptance required', code: 'terms_required' });
     }
     const hashedOTP = hashOtp(otp);
     if (pending.otp_code !== hashedOTP || !pending.otp_expires_at || new Date(pending.otp_expires_at) <= new Date()) {
@@ -2135,6 +2163,9 @@ async function resendRegistrationOTP(req, res) {
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
+    if (!pending.terms_accepted_at || pending.terms_version !== TERMS_CONFIG.terms_of_service.version) {
+      return res.status(409).json({ error: 'Current terms acceptance required', code: 'terms_required' });
+    }
     // H10: an active OTP lockout survives re-requests; requesting a new code
     // must not clear it (previously otp_attempts was reset to 0 here).
     if (pending.otp_locked_until && new Date(pending.otp_locked_until) > new Date()) {
@@ -2149,16 +2180,19 @@ async function resendRegistrationOTP(req, res) {
     }
     const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = hashOtp(otp);
+    const claim = crypto.randomUUID();
     const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
     const { rows: claimedResend } = await pool.query(
       `UPDATE pending_registrations
-          SET otp_code = $2, otp_expires_at = $3
+          SET otp_delivery_claim = $2, otp_delivery_claimed_at = NOW()
         WHERE token = ANY($1::text[])
+          AND expires_at > NOW() AND terms_accepted_at IS NOT NULL AND terms_version = $3
+          AND (otp_delivery_claim IS NULL OR otp_delivery_claimed_at < NOW() - interval '5 minutes')
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
         RETURNING id`,
-      [bearerTokenCandidates(token), otpHash, otpExpires, OTP_RESEND_COOLDOWN_MS]
+      [bearerTokenCandidates(token), claim, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', OTP_RESEND_COOLDOWN_MS]
     );
     if (!claimedResend.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
@@ -2167,12 +2201,10 @@ async function resendRegistrationOTP(req, res) {
     // P3-3-F16: the resend cooldown must only start after the new code was
     // actually delivered. Writing otp_last_sent_at before the send meant a
     // provider outage still blocked the retry for 60s.
-    const delivery = await sendOTPEmail(pending.email, otp, resolveRequestLanguage(req));
-    if (!delivery || delivery.success === false) {
+    if (!(await deliverRegistrationOtp(req, token, pending, otp, otpHash, otpExpires, claim))) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
     }
     const sentAt = new Date();
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
     res.json({ message: 'OTP resent', ...registrationMetadata(pending, sentAt, otpExpires) });
   } catch (err) {
     logger.error('Resend OTP error', { err });
@@ -2877,9 +2909,10 @@ async function changeEmail(req, res, next) {
     const { token: oldEmailToken, stored: oldTokenHash } = issueBearerToken();
     const { token: newEmailToken, stored: newTokenHash } = issueBearerToken();
 
-    // Store pending email change (not applied yet). A fresh request resets
-    // both per-side confirmations (Dec 2 audit batch, A4/D-1100).
-    await pool.query(
+    // Each issuance creates BOTH fresh tokens and a new 24-hour ceremony.
+    // Never carry a previous side's confirmation across issuance, even for
+    // the same pending address: that would extend prior authority.
+    const { rows: pendingRows } = await pool.query(
       `UPDATE users
        SET pending_email = $1,
            email_change_old_token = $2,
@@ -2887,35 +2920,41 @@ async function changeEmail(req, res, next) {
            email_change_requested_at = NOW(),
            email_change_old_confirmed_at = NULL,
            email_change_new_confirmed_at = NULL
-       WHERE id = $4`,
+       WHERE id = $4 RETURNING id`,
       [newEmailLower, oldTokenHash, newTokenHash, req.user.id]
     );
+    if (pendingRows.length !== 1 || pendingRows[0].id !== req.user.id) return next(new AppError('Email change unavailable', 409, 'email_change_state_conflict'));
 
-    // Send verification email to OLD email (prevent hijacking)
+    // Send both new links. The provider result is explicit acceptance, not
+    // evidence that a user has confirmed or that an inbox received mail.
     const preferredLanguage = userRows[0].preferred_language || 'en';
+    let oldDelivered = false;
+    let newDelivered = false;
     try {
-      await sendPasswordResetEmail(oldEmail, {
+      const delivery = await sendPasswordResetEmail(oldEmail, {
         type: 'email_change_confirmation',
         token: oldEmailToken,
         newEmail: newEmailLower,
         actionUrl: absoluteUrl(`/confirm-email-change?token=${oldEmailToken}&type=old`)
       }, preferredLanguage);
-    } catch (emailErr) {
-      logger.warn('Failed to send email change confirmation to old email', { userId: req.user.id, error: emailErr.message });
+      oldDelivered = delivery?.success === true;
+    } catch (_) {
+      logger.warn('Failed to send email change confirmation to old email', { userId: req.user.id, code: 'email_change_delivery_failed' });
     }
 
-    // Send verification email to NEW email
     try {
-      await sendPasswordResetEmail(newEmailLower, {
+      const delivery = await sendPasswordResetEmail(newEmailLower, {
         type: 'email_change_confirmation',
         token: newEmailToken,
         oldEmail: oldEmail,
         actionUrl: absoluteUrl(`/confirm-email-change?token=${newEmailToken}&type=new`)
       }, preferredLanguage);
-    } catch (emailErr) {
-      logger.warn('Failed to send email change confirmation to new email', { userId: req.user.id, error: emailErr.message });
+      newDelivered = delivery?.success === true;
+    } catch (_) {
+      logger.warn('Failed to send email change confirmation to new email', { userId: req.user.id, code: 'email_change_delivery_failed' });
     }
 
+    if (!oldDelivered || !newDelivered) return res.status(503).json({ error: 'Unable to send both verification emails. Submit the same address to issue two new links; both must be confirmed again.', code: 'email_change_delivery_failed', oldDelivered, newDelivered });
     res.json({
       message: 'Verification emails sent to both addresses. Confirm email change in both to proceed.',
       pendingEmail: newEmailLower,

@@ -11,6 +11,17 @@
 jest.unmock('pg');
 jest.mock('../db', () => ({ query: (...args) => require('./setup').mockQuery(...args) }));
 const { Client } = require('pg');
+const fs=require('node:fs');
+const path=require('node:path');
+// Use the actual migrated constraints, not simplified shadow tables. The
+// fixture's other referenced relations are all temporary, so this remains
+// isolated even when CI starts from an empty disposable database.
+const recallMigration=fs.readFileSync(path.join(__dirname,'../migrations/20261218170000_inventory_depth.sql'),'utf8');
+function recallTempTable(table){
+  const statement=recallMigration.match(new RegExp('CREATE TABLE IF NOT EXISTS '+table+' \\([\\s\\S]*?\\n\\);'));
+  if(!statement)throw Error('Required recall migration table missing: '+table);
+  return statement[0].replace('CREATE TABLE IF NOT EXISTS','CREATE TEMP TABLE');
+}
 const { mockQuery } = require('./setup');
 
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
@@ -250,6 +261,9 @@ if (rawUrl) {
         previous_available BOOLEAN, next_available BOOLEAN, reason TEXT,
         created_by UUID, created_at TIMESTAMPTZ DEFAULT NOW());
     `);
+    for(const table of ['restaurant_inventory_recalls','restaurant_inventory_recall_lots']){
+      await db.query(recallTempTable(table));
+    }
     let pending = Promise.resolve();
     mockQuery.mockImplementation((sql, params) => {
       const result = pending.then(() => db.query(sql, params));
@@ -871,6 +885,21 @@ if (rawUrl) {
       params: { itemId: item.id, lotId: expiredLot.id }, body: {},
     });
     expect(refused.error).toMatchObject({ code: 'inventory_lot_expired' });
+  });
+
+  test('manual release refuses an active recall hold using the migrated schema',async()=>{
+    const item=await seedItem({quantity:10});
+    const lot=await seedLot(item.id,10,{status:'quarantined'});
+    const {rows:[recall]}=await db.query("INSERT INTO restaurant_inventory_recalls(restaurant_id,title,status) VALUES(3,'Synthetic recall','contained') RETURNING id");
+    await db.query("INSERT INTO restaurant_inventory_recall_lots(restaurant_id,recall_id,lot_id,inventory_item_id,item_name,quantity_at_hold) VALUES(3,$1,$2,$3,$4,10)",[recall.id,lot.id,item.id,item.name]);
+    const blocked=await call(inventory.releaseQuarantineLot,{params:{itemId:item.id,lotId:lot.id},body:{reason:'clear'}});
+    expect(blocked.error).toMatchObject({code:'recall_lot_held'});
+    const {rows:[stored]}=await db.query('SELECT status FROM restaurant_inventory_lots WHERE id=$1',[lot.id]);
+    expect(stored.status).toBe('quarantined');
+    await db.query("UPDATE restaurant_inventory_recall_lots SET disposition='released' WHERE recall_id=$1",[recall.id]);
+    const cleared=await call(inventory.releaseQuarantineLot,{params:{itemId:item.id,lotId:lot.id},body:{reason:'clear'}});
+    expect(cleared.error).toBeNull();
+    expect(cleared.payload.lot.status).toBe('active');
   });
 
   test('canonical idempotency: same payload replays, changed fields conflict', async () => {

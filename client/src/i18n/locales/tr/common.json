@@ -4101,5 +4101,14 @@
     "review": "Bu talep otomatik olarak doğrulanamıyor. İnceleme için gizlilik destek birimiyle iletişime geçin.",
     "reauth": "Parolanız veya kimlik doğrulama kodunuz doğrulanamadı. Bilgilerinizi kontrol edip tekrar deneyin.",
     "failed": "Doğrulama onaylanamadı. Oturum açıp tekrar deneyin veya gizlilik destek birimiyle iletişime geçin."
+  },
+  "messagingV2": {
+    "quickThanks": "Teşekkürler",
+    "quickTalkTomorrow": "Yarın konuşalım",
+    "messageTo": "{{name}} kişisine mesaj…",
+    "pinConversation": "Sohbeti sabitle",
+    "unpinConversation": "Sohbetin sabitlemesini kaldır",
+    "sharePartsList": "Parça listesini paylaş",
+    "attachPhotoVideo": "Fotoğraf veya video ekle"
   }
 }

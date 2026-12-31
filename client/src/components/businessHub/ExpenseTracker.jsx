@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Edit2, TrendingDown, DollarSign } from 'lucide-react';
@@ -11,6 +11,7 @@ const CAT_COLORS = { materials:'#f97316', labor:'#8b5cf6', vehicle:'#06b6d4', so
 
 export function ExpenseTracker({ businessId }) {
   const { t } = useTranslation();
+  const createKey=useRef(null);
   const [expenses, setExpenses] = useState([]);
   const [summary, setSummary] = useState([]);
   const [total, setTotal] = useState(0);
@@ -52,13 +53,13 @@ export function ExpenseTracker({ businessId }) {
       // back pending; say so instead of a plain saved toast.
       const res = editing
         ? await api.put(`/businesses/${businessId}/expenses/${editing.id}`, payload)
-        : await api.post(`/businesses/${businessId}/expenses`, payload);
+        : await api.post(`/businesses/${businessId}/expenses`, payload,{headers:{'Idempotency-Key':createKey.current ||= crypto.randomUUID()}});
       if (res.data?.approval_status === 'pending') {
         toast.success(t('businessHub.expenseTracker.savedPendingApproval'));
       } else {
         toast.success(t(editing ? 'businessHub.expenseTracker.updated' : 'businessHub.expenseTracker.added'));
       }
-      setShowForm(false); setEditing(null);
+      createKey.current=null;setShowForm(false); setEditing(null);
       setForm({ category: 'materials', description: '', amount_cents: '', expense_date: new Date().toISOString().split('T')[0], notes: '' });
       load();
     } catch { toast.error(t('businessHub.expenseTracker.saveFailed')); }
@@ -78,7 +79,8 @@ export function ExpenseTracker({ businessId }) {
 
   // D-2159 (G5R-B6): the summary is approved-only server-side; the total
   // card sums that, not the listed rows of every approval status.
-  const totalAmount = summary.reduce((s, e) => s + (Number(e.total_cents) || 0), 0);
+  const currencies = [...new Set(summary.map(s=>s.currency_code))];
+  const fmt=(cents,code)=>code?new Intl.NumberFormat(undefined,{style:'currency',currency:code}).format(Number(cents)/100):'—';
 
   return (
     <div style={{ padding: '1.5rem' }}>
@@ -87,7 +89,7 @@ export function ExpenseTracker({ businessId }) {
           <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600 }}>{t('businessHub.expenseTracker.title')}</h3>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--muted-text)', fontSize: '0.875rem' }}>{t('businessHub.expenseTracker.description')}</p>
         </div>
-        <button onClick={() => { setEditing(null); setShowForm(true); }} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1.2rem', cursor: 'pointer', fontWeight: 600 }} data-track="ui.11e6afec73.1">
+        <button onClick={() => { createKey.current=null;setEditing(null); setShowForm(true); }} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1.2rem', cursor: 'pointer', fontWeight: 600 }} data-track="ui.11e6afec73.1">
           <Plus size={16} /> {t('businessHub.expenseTracker.addExpense')}
         </button>
       </div>
@@ -97,12 +99,12 @@ export function ExpenseTracker({ businessId }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--muted-text)', fontSize: '0.75rem', marginBottom: '0.25rem' }}><TrendingDown size={14} /> {t('businessHub.expenseTracker.total')}</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#ef4444' }}>${(totalAmount / 100).toFixed(2)}</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#ef4444' }}>{currencies.map(code=>fmt(summary.filter(s=>s.currency_code===code).reduce((sum,s)=>sum+Number(s.total_cents),0),code)).join(' · ')||'—'}</div>
         </div>
         {summary.map(s => (
-          <div key={s.category} style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1rem' }}>
+          <div key={s.category+String(s.currency_code)} style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.75rem', padding: '1rem' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginBottom: '0.25rem', textTransform: 'capitalize' }}>{t(`businessHub.expenseTracker.categories.${s.category}`, { defaultValue: s.category })}</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: CAT_COLORS[s.category] || '#94a3b8' }}>${(s.total_cents / 100).toFixed(2)}</div>
+            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: CAT_COLORS[s.category] || '#94a3b8' }}>{fmt(s.total_cents,s.currency_code)}</div>
           </div>
         ))}
       </div>
@@ -183,7 +185,7 @@ export function ExpenseTracker({ businessId }) {
                 <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{exp.description || exp.category}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{t(`businessHub.expenseTracker.categories.${exp.category}`, { defaultValue: exp.category })} · {exp.expense_date?.split('T')[0]}{exp.approval_status === 'pending' ? ` · ${t('businessHub.expenseTracker.approvalPending')}` : exp.approval_status === 'rejected' ? ` · ${t('businessHub.expenseTracker.approvalRejected')}` : ''}</div>
               </div>
-              <div style={{ fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap' }}>${(exp.amount_cents / 100).toFixed(2)}</div>
+              <div style={{ fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap' }}>{fmt(exp.amount_cents,exp.currency_code)}</div>
               <button onClick={() => startEdit(exp)} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted-text)' }} data-track="ui.11e6afec73.4"><Edit2 size={14} /></button>
               <button onClick={() => remove(exp.id)} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444' }} data-track="ui.11e6afec73.5"><Trash2 size={14} /></button>
             </div>

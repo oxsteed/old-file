@@ -113,15 +113,23 @@ exports.deleteReply = async (req, res, next) => {
 exports.sendReviewRequest = async (req, res, next) => {
   const { businessId } = req.params;
   const { customer_id, appointment_id, channel = 'email' } = req.body;
-  if (!customer_id) return res.status(400).json({ error: 'customer_id is required' });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(customer_id || '') || !uuid.test(appointment_id || '') || !['email','sms','in_app'].includes(channel)) {
+    return res.status(400).json({ error: 'Valid customer, appointment and channel required' });
+  }
   try {
     const row = await pool.query(
-      `INSERT INTO business_review_requests (business_id, customer_id, appointment_id, channel)
-       VALUES ($1,$2,$3,$4)
-       ON CONFLICT (business_id, customer_id, appointment_id) DO NOTHING RETURNING *`,
+      `INSERT INTO business_review_requests (business_id, customer_id, appointment_id, channel, status)
+       SELECT business_id,customer_id,id,$4,'pending' FROM business_appointments
+       WHERE business_id=$1 AND customer_id=$2 AND id=$3 AND status='completed'
+       ON CONFLICT (business_id,customer_id,appointment_id) WHERE customer_id IS NOT NULL AND appointment_id IS NOT NULL DO NOTHING RETURNING *`,
       [businessId, customer_id, appointment_id, channel]
     );
-    res.status(201).json(row.rows[0] || { message: 'Already sent' });
+    if (row.rows[0]) return res.status(201).json(row.rows[0]);
+    const existing=await pool.query('SELECT * FROM business_review_requests WHERE business_id=$1 AND customer_id=$2 AND appointment_id=$3',[businessId,customer_id,appointment_id]);
+    if(!existing.rows[0])return res.status(404).json({error:'Completed appointment not found for this customer'});
+    if(existing.rows[0].channel!==channel)return res.status(409).json({error:'Existing invitation uses a different channel'});
+    res.json({...existing.rows[0],replayed:true});
   } catch (err) { next(err); }
 };
 
@@ -129,11 +137,10 @@ exports.listReviewRequests = async (req, res, next) => {
   const { businessId } = req.params;
   try {
     const rows = await pool.query(
-      `SELECT rr.*,
-              COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS customer_name
-       FROM business_review_requests rr
-       LEFT JOIN users u ON rr.customer_id = u.id
-       WHERE rr.business_id = $1 ORDER BY rr.sent_at DESC LIMIT 100`,
+      `SELECT rr.id,rr.business_id,rr.customer_id,rr.appointment_id,rr.channel,rr.status,rr.sent_at,rr.created_at,
+              COALESCE(rr.client_name, CONCAT_WS(' ', u.first_name,u.last_name)) AS customer_name
+       FROM business_review_requests rr LEFT JOIN users u ON rr.customer_id=u.id
+       WHERE rr.business_id=$1 ORDER BY rr.created_at DESC,rr.id DESC LIMIT 100`,
       [businessId]
     );
     res.json(rows.rows);

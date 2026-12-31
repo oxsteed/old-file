@@ -312,11 +312,10 @@ describe('video votes ("most helpful")', () => {
   test('votes on a community video', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'v1' }] })  // video exists
-      .mockResolvedValueOnce({ rows: [] })              // no existing vote
       .mockResolvedValueOnce({ rows: [] })              // INSERT vote
       .mockResolvedValueOnce({ rows: [{ votes: 1 }] }); // count
 
-    const res = await request(buildApp()).post('/api/learn/videos/v1/vote');
+    const res = await request(buildApp()).post('/api/learn/videos/v1/vote').send({voted:true});
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ voted: true, votes: 1 });
@@ -325,11 +324,10 @@ describe('video votes ("most helpful")', () => {
   test('toggles an existing vote off', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'v1' }] })
-      .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }) // existing vote
       .mockResolvedValueOnce({ rows: [] })                  // DELETE
       .mockResolvedValueOnce({ rows: [{ votes: 0 }] });
 
-    const res = await request(buildApp()).post('/api/learn/videos/v1/vote');
+    const res = await request(buildApp()).post('/api/learn/videos/v1/vote').send({voted:false});
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ voted: false, votes: 0 });

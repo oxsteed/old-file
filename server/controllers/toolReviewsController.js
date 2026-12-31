@@ -77,6 +77,8 @@ const submitReview = async (req, res) => {
     }
 
     await client.query('BEGIN');
+    // Serialize every rating/aggregate writer for this tool.
+    await client.query('SELECT id FROM tool_rentals WHERE id=$1 FOR UPDATE',[toolIdNum]);
 
     // Insert review
     const review = await client.query(

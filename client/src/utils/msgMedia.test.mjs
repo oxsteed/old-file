@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   MSG_MEDIA_IMAGE_WARN_BYTES,
   MSG_MEDIA_MAX_BYTES,
+  MSG_MEDIA_ALLOWED,
+  MSG_MEDIA_FILE_PICKER_ACCEPT,
+  MSG_MEDIA_VISUAL_PICKER_ACCEPT,
   attachmentKind,
   attachmentTypeLabel,
   captionCheck,
@@ -16,6 +19,24 @@ import {
   uploadErrorLocaleKey,
 } from './msgMedia.js';
 import { compressionTargetSize } from './msgMediaImage.js';
+
+test('shared message pickers expose supported video formats without widening the transport allowlist',()=>{
+  const file=MSG_MEDIA_FILE_PICKER_ACCEPT.split(','),visual=MSG_MEDIA_VISUAL_PICKER_ACCEPT.split(',');
+  for(const ext of ['.mp4','.webm','.mov','.m4v','.3gp','.3g2']){
+    assert.ok(file.includes(ext)&&visual.includes(ext));
+    for(const mime of MSG_MEDIA_ALLOWED[ext])assert.ok(file.includes(mime)&&visual.includes(mime));
+  }
+  for(const accept of [file,visual]){
+    assert.ok(!accept.includes('video/*'));
+    for(const ext of accept.filter(spec=>spec.startsWith('.')))assert.ok(MSG_MEDIA_ALLOWED[ext]);
+  }
+  assert.ok(file.includes('.pdf'));
+  assert.ok(visual.includes('.png'));
+  assert.ok(!visual.includes('.doc'));
+  assert.equal(clientAttachmentCheck({name:'sample.mov',type:'video/quicktime',size:1024}).ok,true);
+  assert.equal(clientAttachmentCheck({name:'sample.avi',type:'video/x-msvideo',size:1024}).ok,false);
+  assert.equal(clientAttachmentCheck({name:'sample.mp4',type:'video/mp4',size:MSG_MEDIA_MAX_BYTES+1}).ok,false);
+});
 
 test('formatFileSize renders bytes, KB, MB and GB without trailing .0', () => {
   assert.equal(formatFileSize(0), '0 B');

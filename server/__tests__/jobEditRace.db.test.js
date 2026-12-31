@@ -1,4 +1,5 @@
 'use strict';
+const {reviewedBid,reviewBid}=require('./helpers/reviewedBid');
 
 const { seedHelperPayoutReadiness } = require('./helpers/helperPayoutReadiness');
 
@@ -149,7 +150,7 @@ describeDb('job edit foundation on real Postgres', () => {
       VALUES($1,$2,'Existing visit','2030-08-12T09:00:00Z','2030-08-12T10:00:00Z','confirmed',$1) RETURNING id`,[customer,helpers[0]]);
     try {
       const result=await request(app).post('/api/jobs/assign').set('x-test-actor',customer)
-        .send({bid_id:bid.id,payment_method:'off_platform',scheduled_start:'2030-08-12T13:00:00Z',scheduled_end:'2030-08-12T14:00:00Z'});
+        .send({...reviewedBid(bid),bid_id:bid.id,payment_method:'off_platform',scheduled_start:'2030-08-12T13:00:00Z',scheduled_end:'2030-08-12T14:00:00Z'});
       expect(result.status).toBe(409);expect(result.body.code).toBe('helper_daily_capacity');
       expect((await pool.query('SELECT status,assigned_helper_id FROM jobs WHERE id=$1',[job.id])).rows[0]).toMatchObject({status:'published',assigned_helper_id:null});
       expect((await pool.query('SELECT status FROM bids WHERE id=$1',[bid.id])).rows[0].status).toBe('pending');
@@ -202,6 +203,19 @@ describeDb('job edit foundation on real Postgres', () => {
     expect(events.map((e) => e.event_type)).toEqual(['job.material_change', 'job.updated']);
   });
 
+  test('reviewed bid mutation rejects stale hire, missing terms reject, new review succeeds', async()=>{
+    const {job,bid}=await makeJob();
+    const old=reviewedBid(bid);
+    const missing=await request(app).post('/api/jobs/assign').set('x-test-actor',customer).send({bid_id:bid.id,payment_method:'off_platform'});
+    expect(missing.body.code).toBe('bid_changed');
+    const firstEdit=await pool.query("UPDATE bids SET message='changed message' WHERE id=$1 RETURNING *",[bid.id]);
+    expect(new Date(firstEdit.rows[0].updated_at).getTime()).toBeGreaterThan(new Date(bid.updated_at).getTime());
+    const stale=await request(app).post('/api/jobs/assign').set('x-test-actor',customer).send({...old,bid_id:bid.id,payment_method:'off_platform'});
+    expect(stale.status).toBe(409);expect(stale.body.code).toBe('bid_changed');
+    expect((await pool.query('SELECT assigned_helper_id FROM jobs WHERE id=$1',[job.id])).rows[0].assigned_helper_id).toBeNull();
+    const fresh=await request(app).post('/api/jobs/assign').set('x-test-actor',customer).send({...reviewedBid(firstEdit.rows[0]),bid_id:bid.id,payment_method:'off_platform'});
+    expect(fresh.status).toBe(200);
+  });
   test('edit vs accept race: never both succeed; the stale bid is never accepted', async () => {
     for (let i = 0; i < 8; i += 1) {
       const { job, bid } = await makeJob();
@@ -209,7 +223,7 @@ describeDb('job edit foundation on real Postgres', () => {
         request(app).patch(`/api/jobs/${job.id}`).set('x-test-actor', customer)
           .set('If-Match', `W/"job-${job.id}-v${job.version}"`).send({ budget_min_cents: 9000, budget_max_cents: 9000 }),
         request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-          .send({ bid_id: bid.id, payment_method: 'off_platform' }),
+          .send({ ...reviewedBid(bid),bid_id: bid.id, payment_method: 'off_platform' }),
       ]);
       const outcomes = [edit.status, accept.status];
       expect(outcomes.filter((s) => s === 200).length).toBe(1);
@@ -270,13 +284,13 @@ describeDb('job edit foundation on real Postgres', () => {
     expect(revs.status).toBe(200);
     expect(revs.body.revisions[0].changes.title).toBeTruthy();
     const blocked = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bidId, payment_method: 'off_platform' });
+      .send({ ...await reviewBid(pool,bidId),bid_id: bidId, payment_method: 'off_platform' });
     expect(blocked.status).toBe(409);
     expect(blocked.body.code).toBe('bid_needs_reconfirm');
-    const reconfirmed = await request(app).post(`/api/bids/${bidId}/reconfirm`).set('x-test-actor', helpers[1]).set('x-test-role', 'helper').send({});
+    const reconfirmed = await request(app).post(`/api/bids/${bidId}/reconfirm`).set('x-test-actor', helpers[1]).set('x-test-role', 'helper').send({job_revision:revs.body.revisions[0].revision});
     expect(reconfirmed.status).toBe(200);
     const hired = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bidId, payment_method: 'off_platform' });
+      .send({ ...await reviewBid(pool,bidId),bid_id: bidId, payment_method: 'off_platform' });
     expect(hired.status).toBe(200);
   }, 30000);
 
@@ -312,7 +326,7 @@ describeDb('job edit foundation on real Postgres', () => {
   test('approved change order reprices an accepted job in one transaction (real SQL)', async () => {
     const { job, bid } = await makeJob();
     const hired = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bid.id, payment_method: 'off_platform' });
+      .send({ ...reviewedBid(bid),bid_id: bid.id, payment_method: 'off_platform' });
     expect(hired.status).toBe(200);
     const { withTransaction } = require('../utils/transaction');
     const { applyApprovedChangeOrder } = require('../services/jobChangeOrderFinance');
@@ -335,7 +349,7 @@ describeDb('job edit foundation on real Postgres', () => {
     // Same helper, same default calendar slot as the previous test's hire: the
     // appointment insert conflicts, and the hire must still commit.
     const hired = await request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bid.id, payment_method: 'off_platform' });
+      .send({ ...reviewedBid(bid),bid_id: bid.id, payment_method: 'off_platform' });
     expect(hired.status).toBe(200);
     const { rows: [persisted] } = await pool.query('SELECT status, assigned_helper_id FROM jobs WHERE id = $1', [job.id]);
     expect(persisted).toMatchObject({ status: 'accepted', assigned_helper_id: helpers[0] });

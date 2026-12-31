@@ -315,11 +315,15 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
     }
   };
 
-  const advanceRollout = async (rolloutId) => {
+  const advanceRollout = async (rolloutId,expectedStage) => {
     if (sectionErrors.rollouts || !rollouts.some(r=>String(r.id)===String(rolloutId)) || !begin()) return;
     try {
-      await advanceMenuRollout(brandId, rolloutId);
-      toast.success(t('restaurants.ops.brandHq.rollouts.advanced'));
+      const payload={rolloutId,expectedStage};
+      const result=await advanceMenuRollout(brandId,rolloutId,{expectedStage,operationId:replayKey('advanceRollout',payload)});
+      if(!current())return;
+      delete replayKeys.current[JSON.stringify(['advanceRollout',payload])];
+      if(result?.stageResults?.at(-1)?.failed>0)toast.error(t('restaurants.ops.brandHq.rollouts.advanceError'));
+      else toast.success(t('restaurants.ops.brandHq.rollouts.advanced'));
       if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.rollouts.advanceError')));
@@ -728,17 +732,17 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
           <ul className="fd-card-meta fd-stack-sm">
             {rollouts.map((rollout) => (
               <li key={rollout.id}>
-                {t('restaurants.ops.brandHq.rollouts.stage', { stage: rollout.stage })} · {rollout.pilotRestaurantIds.length} {t('restaurants.ops.brandHq.rollouts.pilotCount')} · {rollout.targetRestaurantIds.length} {t('restaurants.ops.brandHq.rollouts.targetCount')}
-                {rollout.stage === 'created' && (
+                {t('restaurants.ops.brandHq.rollouts.stage', { stage: rollout.stage })}{rollout.stageResults?.at(-1)?.failed>0&&<span role="alert"> · {t('restaurants.ops.brandHq.rollouts.advanceError')} ({rollout.stageResults.at(-1).failed})</span>} · {rollout.pilotRestaurantIds.length} {t('restaurants.ops.brandHq.rollouts.pilotCount')} · {rollout.targetRestaurantIds.length} {t('restaurants.ops.brandHq.rollouts.targetCount')}
+                {['created','pilot_failed'].includes(rollout.stage) && (
                   <>
                     {' '}
-                    <button type="button" className="fd-btn fd-btn-sm" disabled={publishing} onClick={() => advanceRollout(rollout.id)} data-track="ui.eb078cc8b5.13">{t('restaurants.ops.brandHq.rollouts.advancePilot')}</button>
+                    <button type="button" className="fd-btn fd-btn-sm" disabled={publishing} onClick={() => advanceRollout(rollout.id,'pilot')} data-track="ui.eb078cc8b5.13">{t('restaurants.ops.brandHq.rollouts.advancePilot')}</button>
                   </>
                 )}
-                {rollout.stage === 'pilot_published' && (
+                {['pilot_published','full_failed'].includes(rollout.stage) && (
                   <>
                     {' '}
-                    <button type="button" className="fd-btn fd-btn-sm" disabled={publishing} onClick={() => advanceRollout(rollout.id)} data-track="ui.eb078cc8b5.14">{t('restaurants.ops.brandHq.rollouts.advanceAll')}</button>
+                    <button type="button" className="fd-btn fd-btn-sm" disabled={publishing} onClick={() => advanceRollout(rollout.id,'full')} data-track="ui.eb078cc8b5.14">{t('restaurants.ops.brandHq.rollouts.advanceAll')}</button>
                   </>
                 )}
                 {rollout.status !== 'cancelled' && rollout.stage !== 'rolled_out' && (

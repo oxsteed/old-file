@@ -87,7 +87,7 @@ window.request=async(name,args)=>{
    {id:7,module_id:8,module_title:'Synthetic lesson',status:'assigned',attempts_used:0,max_attempts:3,is_mine:true},
    {id:9,module_id:9,module_title:'Coworker only lesson',status:'assigned',is_mine:false}
  ];
- if (name==='startTrainingAssignment') return {id:7,module_id:8,module:{id:8,title:'Synthetic lesson',
+ if (name==='startTrainingAssignment') return {id:7,module_id:8,current_attempt_id:'00000000-0000-4000-8000-000000000007',module:{id:8,title:'Synthetic lesson',
    content:'Wash hands.',current_version:2,questions:[{id:1,question:'Question?',options:['Option A','Option B']}]}};
  if (name==='submitTrainingQuizOffline') return {queued:true};
  if (name==='listStaffDocumentPage') return {documents:[{id:1,title:'Own certificate',doc_type:'certificate_food_handler',
@@ -180,7 +180,7 @@ test('personal workforce preserves currency and scope, and training uses its own
     await page.getByRole('button',{name:'Submit quiz',exact:true}).click();
     await page.getByText('Saved offline. Will sync when back online.',{exact:true}).waitFor();
     const submission = await page.evaluate(() => window.calls.find((call) => call.name==='submitTrainingQuizOffline'));
-    assert.deepEqual(submission.args,[2,7,{answers:[0],moduleVersion:2}]);
+    assert.deepEqual(submission.args,[2,7,{answers:[0],moduleVersion:2,attemptId:'00000000-0000-4000-8000-000000000007'}]);
     await page.getByRole('button',{name:'Done',exact:true}).click();
     await page.getByText('Synthetic lesson',{exact:true}).waitFor();
     await page.screenshot({path:path.join(captures,'training-mobile.png'),fullPage:true});

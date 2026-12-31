@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { deferAppUpdates } from '../../utils/appUpdateSafety';
 import { twoFactorAPI } from '../../api/twoFactor';
 import toast from 'react-hot-toast';
 import { Shield, ShieldCheck, ShieldOff, ArrowLeft, Copy, RefreshCw } from 'lucide-react';
@@ -12,6 +13,8 @@ export default function TwoFactorSetup({ adminSetup = false }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [statusError, setStatusError] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [setupData, setSetupData] = useState(null);
   const [setupPassword, setSetupPassword] = useState('');
   const [setupPasswordError, setSetupPasswordError] = useState('');
@@ -21,13 +24,16 @@ export default function TwoFactorSetup({ adminSetup = false }) {
   const [step, setStep] = useState('status');
 
   useEffect(() => { fetchStatus(); }, [adminSetup]);
+  useEffect(() => { if (busy || step === 'setup' || step === 'backupCodes') return deferAppUpdates(); }, [busy, step]);
 
   const fetchStatus = async () => {
+    setLoading(true); setStatusError(false);
     try {
       const { data } = await twoFactorAPI.getStatus();
       setStatus(data);
       setStep(data.enabled ? 'enabled' : 'status');
     } catch (err) {
+      setStatusError(true);
       toast.error(t('twoFactor.failedLoad'));
     } finally {
       setLoading(false);
@@ -35,11 +41,13 @@ export default function TwoFactorSetup({ adminSetup = false }) {
   };
 
   const handleSetup = async () => {
+    if (busy) return;
     if (!setupPassword) {
       setSetupPasswordError(t('twoFactor.setupPasswordRequired'));
       return;
     }
     try {
+      setBusy(true);
       const { data } = await twoFactorAPI.setup(setupPassword);
       setSetupPassword('');
       setSetupPasswordError('');
@@ -48,7 +56,7 @@ export default function TwoFactorSetup({ adminSetup = false }) {
       setStep('setup');
     } catch (err) {
       toast.error(err.response?.data?.error || t('twoFactor.setupFailed'));
-    }
+    } finally { setBusy(false); }
   };
 
   const handleVerify = async (e) => {
@@ -124,7 +132,8 @@ export default function TwoFactorSetup({ adminSetup = false }) {
             </div>
           </div>
 
-          {step === 'status' && (
+          {statusError && <div role="alert">{t('twoFactor.failedLoad')} <button type="button" onClick={fetchStatus} data-track-private>{t('sessions.retry')}</button></div>}
+          {!statusError && step === 'status' && (
             <div className="space-y-6">
               <div className="flex items-center gap-3 rounded-xl bg-surface-2/50 p-4">
                 <ShieldOff className="text-muted" size={24} />
@@ -152,7 +161,7 @@ export default function TwoFactorSetup({ adminSetup = false }) {
                   <p className="mt-1 text-xs ox-text-error" role="alert">{setupPasswordError}</p>
                 )}
               </div>
-              <button onClick={handleSetup} className="w-full rounded-xl bg-action px-4 py-3 font-semibold text-on-action transition hover:bg-action-hover" data-track="ui.079fe581f9.1">
+              <button onClick={handleSetup} disabled={busy} className="w-full rounded-xl bg-action px-4 py-3 font-semibold text-on-action transition hover:bg-action-hover" data-track="ui.079fe581f9.1">
                 {t('twoFactor.enableBtn')}
               </button>
             </div>

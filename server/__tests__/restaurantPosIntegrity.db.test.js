@@ -71,6 +71,10 @@ const { errorHandler } = require('../middleware/errorHandler');
 const pool = require('../db');
 const appFlow = require('../controllers/restaurantAppFlowController');
 const food = require('../controllers/foodController');
+const hosting=require('../controllers/restaurantHostingController');
+const sharedCart=require('../controllers/sharedCartsController');
+const stock=require('../services/restaurantPersona/teamService');
+const {buildCartApprovalSnapshot,cartApprovalRevision}=require('../services/cartApprovalRevision');
 afterAll(async () => { if (CAN_RUN_DB) await pool.end(); });
 
 jest.setTimeout(60000);
@@ -87,6 +91,11 @@ function staffApp(userId) {
   app.post('/api/restaurants/:restaurantId/pos/sync/cash-corrections/preview',appFlow.previewOfflineCashCorrection);
   app.post('/api/restaurants/:restaurantId/pos/sync/cash-corrections',appFlow.confirmOfflineCashCorrection);
   app.get('/api/restaurants/:restaurantId/pos/sync/cash-corrections',appFlow.listOfflineCashCorrections);
+  app.post('/api/restaurants/:restaurantId/pos/sync/cash-corrections/hold',appFlow.holdOfflineCashForReview);
+  app.get('/api/restaurants/:restaurantId/tables/:tableId',hosting.getTableDetail);
+  app.post('/api/shared/by-id/:sharedCartId/approve',sharedCart.approveCart);
+  app.get('/api/shared/by-id/:sharedCartId',sharedCart.viewSharedCart);
+  app.delete('/api/shared/:sharedCartId',sharedCart.revokeShare);
   app.get('/api/restaurants/:restaurantId/pos/shifts',appFlow.listShifts);
   app.post('/api/restaurants/:restaurantId/pos/orders/:orderId/hold', appFlow.holdPosOrder);
   app.post('/api/restaurants/:restaurantId/pos/orders/:orderId/reopen', appFlow.reopenPosOrder);
@@ -310,6 +319,72 @@ ddescribe('POS integrity (franchise F-03/F-04/F-12/F-13/F-16/F-17/F-31)', () => 
     });
   });
 
+  test('CT41/42 approval note replay and revocation preserve original history',async()=>{
+    const {rows:[cart]}=await pool.query("INSERT INTO shopping_carts(helper_id,name,currency) VALUES($1,'Synthetic cart','USD') RETURNING id,name,description,currency",[F.owner]);
+    const {rows:[product]}=await pool.query("INSERT INTO marketplace_products(name,price_cents,currency,is_active,is_available) VALUES('Synthetic bolt',100,'USD',TRUE,TRUE) RETURNING id,name",[ ]);
+    const {rows:[line]}=await pool.query("INSERT INTO shopping_cart_items(cart_id,product_id,quantity,unit_price_cents) VALUES($1,$2,1,100) RETURNING *",[cart.id,product.id]);
+    const {rows:[share]}=await pool.query("INSERT INTO shared_carts(cart_id,share_token,shared_by,customer_id) VALUES($1,$2,$3,$4) RETURNING id",[cart.id,crypto.randomBytes(24).toString('hex'),F.owner,F.employee]);
+    const rev=cartApprovalRevision(buildCartApprovalSnapshot(cart,[{...line,product_name:product.name,is_active:true,is_available:true}]),share.id,F.employee);
+    const path=`/api/shared/by-id/${share.id}`;
+    const customer=staffApp(F.employee);
+    const first=await request(customer).post(path+'/approve').send({reviewRevision:rev,notes:'Original note'});
+    expect(first.status).toBe(200);
+    const same=await request(customer).post(path+'/approve').send({reviewRevision:rev,notes:'Original note'});
+    expect(same.status).toBe(200);expect(same.body.replayed).toBe(true);
+    const changed=await request(customer).post(path+'/approve').send({reviewRevision:rev,notes:'Changed note'});
+    expect(changed.status).toBe(409);expect(changed.body.code).toBe('shared_cart_approval_note_conflict');
+    expect((await request(staffApp(F.owner)).delete('/api/shared/'+share.id)).status).toBe(200);
+    expect((await request(customer).get(path)).status).toBe(404);
+    expect((await request(customer).post(path+'/approve').send({reviewRevision:rev,notes:'Original note'})).status).toBe(404);
+    const {rows}=await pool.query('SELECT customer_notes,review_revision FROM cart_approvals WHERE shared_cart_id=$1',[share.id]);
+    expect(rows).toEqual([{customer_notes:'Original note',review_revision:rev}]);
+    expect((await pool.query("SELECT COUNT(*)::int AS n FROM shared_cart_views WHERE shared_cart_id=$1 AND action='approve'",[share.id])).rows[0].n).toBe(1);
+  });
+
+  test('RH51 empty and seated table detail includes ordered open tickets and totals',async()=>{
+    const {rows:[table]}=await pool.query("INSERT INTO restaurant_tables(restaurant_id,location_id,name,capacity) VALUES($1,$2,'Test table',6) RETURNING id",[F.restaurantId,F.locationId]);
+    const path=`/api/restaurants/${F.restaurantId}/tables/${table.id}`;
+    const owner=staffApp(F.owner);
+    const empty=await request(owner).get(path);expect(empty.status).toBe(200);expect(empty.body.tickets).toEqual([]);
+    await pool.query("INSERT INTO restaurant_table_seatings(restaurant_id,table_id,party_size) VALUES($1,$2,4)",[F.restaurantId,table.id]);
+    for(const cents of [500,700]){
+      await pool.query("INSERT INTO food_orders(restaurant_id,business_id,location_id,table_id,covers,queue_number,order_source,fulfillment_type,status,payment_status,subtotal_cents,total_cents) VALUES($1,$2,$3,$4,2,$5,'counter','dine_in','received','unpaid',$6,$6)",[F.restaurantId,F.businessId,F.locationId,table.id,queue++,cents]);
+    }
+    const detail=await request(owner).get(path);expect(detail.status).toBe(200);expect(detail.body.seatings).toHaveLength(1);
+    expect(detail.body.tickets.map(t=>t.total_cents)).toEqual([500,700]);
+    expect(detail.body.totals).toMatchObject({open_ticket_count:2,total_cents:1200,covers:4});
+  });
+
+  test('RO61 acknowledgement and resolution persist without resolver on acknowledgement',async()=>{
+    const ctx={restaurantId:Number(F.restaurantId),restaurant:{id:F.restaurantId,business_id:F.businessId,effective_role:'owner'},userId:F.owner,role:'owner',scope:{mode:'all'}};
+    const {rows:[notice]}=await pool.query("INSERT INTO restaurant_stock_notices(restaurant_id,location_id,kind) VALUES($1,$2,'low_stock') RETURNING id",[F.restaurantId,F.locationId]);
+    const ack=await stock.updateStockNotice(ctx,notice.id,{status:'acknowledged'});
+    expect(ack).toMatchObject({status:'acknowledged',resolved_by:null,resolved_at:null});
+    const resolved=await stock.updateStockNotice(ctx,notice.id,{status:'resolved',resolution:'Restocked'});
+    expect(resolved).toMatchObject({status:'resolved',resolved_by:F.owner,resolution:'Restocked'});expect(resolved.resolved_at).not.toBeNull();
+    expect((await stock.stockNotices(ctx)).notices.find(n=>n.id===notice.id)).toMatchObject({status:'resolved',resolved_by:F.owner});
+  });
+
+  test('RO62 claimed printer outcomes persist, second claimant and late ack fail',async()=>{
+    const addDevice=async()=> (await pool.query("INSERT INTO restaurant_app_devices(restaurant_id,location_id,app_key,device_name,status) VALUES($1,$2,'kitchen','Synthetic fixture','paired') RETURNING *",[F.restaurantId,F.locationId])).rows[0];
+    const a=await addDevice(),b=await addDevice();
+    const call=async(device,job,status,errorMessage)=> {
+      const app=express();app.use(express.json());app.use((req,_res,next)=>{req.restaurantDevice=device;next();});
+      app.patch('/:restaurantId/:jobId',appFlow.updatePrinterJob);app.use(errorHandler);
+      return request(app).patch(`/${F.restaurantId}/${job}`).send({status,errorMessage});
+    };
+    for(const status of ['printed','failed']){
+      const {rows:[job]}=await pool.query("INSERT INTO restaurant_printer_jobs(restaurant_id,location_id,status,claimed_by_device_id) VALUES($1,$2,'sent',$3) RETURNING id",[F.restaurantId,F.locationId,a.id]);
+      expect((await call(b,job.id,status)).status).toBe(409);
+      const done=await call(a,job.id,status,status==='failed'?'Synthetic printer error':undefined);
+      expect(done.status).toBe(200);
+      expect(done.body.job.status).toBe(status);
+      if(status==='printed')expect(done.body.job.printed_at).not.toBeNull();
+      else expect(done.body.job).toMatchObject({printed_at:null,error_message:'Synthetic printer error'});
+      expect((await call(a,job.id,status)).status).toBe(409);
+    }
+  });
+
   test('PO5 concurrent closed-drawer corrections consume one overage, never change closeout or fire kitchen', async () => {
     const {rows:[store]}=await pool.query('SELECT id FROM restaurant_locations WHERE restaurant_id=$1 ORDER BY id LIMIT 1',[F.restaurantId]);
     const closeMetadata={currencyCode:'USD',closingCashCents:2000,expectedCashCents:1000,cashOverShortCents:1000};
@@ -336,6 +411,11 @@ ddescribe('POS integrity (franchise F-03/F-04/F-12/F-13/F-16/F-17/F-31)', () => 
     expect((await request(manager).post(otherRoot+'/preview').send(a)).status).toBe(409);
     expect((await request(staffApp(F.employee)).get(root)).status).toBe(403);
     expect((await request(manager).post(root+'/preview').send({...a,clientOrderId:b.clientOrderId,paymentKey:b.paymentKey})).status).toBe(409);
+    expect((await request(staffApp(F.employee)).post(root+'/hold').send(a)).status).toBe(403);
+    expect((await request(manager).post(otherRoot+'/hold').send(a)).status).toBe(409);
+    const held=await request(manager).post(root+'/hold').send(a);
+    expect(held.status).toBe(200);expect(held.body.hold).toMatchObject({held:true,orderId:a.orderId,managerId:F.owner});
+    expect((await pool.query('SELECT payment_status FROM food_orders WHERE id=$1',[a.orderId])).rows[0].payment_status).toBe('unpaid');
     const previewA=await request(manager).post(root+'/preview').send(a);
     const previewB=await request(manager).post(root+'/preview').send(b);
     expect(previewA.status).toBe(200);expect(previewB.status).toBe(200);

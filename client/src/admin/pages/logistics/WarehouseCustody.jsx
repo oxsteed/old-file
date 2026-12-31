@@ -123,7 +123,7 @@ function Desk({custodyId,locked,setLocked}){
   const [operationsRevision,setOperationsRevision]=useState(0);
   const [floorRevision,setFloorRevision]=useState(0);
   const load=useCallback(async()=>{
-    const data=(await axios.get(api+'/'+custodyId)).data?.data;
+    const data=(await axios.get(api+'/'+custodyId+'/configuration')).data?.data;
     if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements','policies','asns','counts'].every(k=>Array.isArray(data[k]))) {
       throw Error('Invalid custody snapshot');
     }

@@ -46,6 +46,7 @@
 .jdp-req-detail { font-size: .8rem; color: var(--color-text-muted); margin-block-start: .2rem; }
 .jdp-media-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: .75rem; align-items: start; }
 .jdp-media-thumb { border: 1px solid var(--color-border); background: var(--color-surface-2); border-radius: 10px; padding: .35rem; min-height: 44px; overflow: hidden; }
+.jdp-video-media { min-width: 0; display: grid; gap: .35rem; }
 .jdp-media-thumb img { display: block; width: 100%; height: auto; max-height: 240px; object-fit: contain; }
 .jdp-media-grid :is(audio, video) { width: 100%; min-width: 0; max-height: 240px; border-radius: 10px; }
 .jdp-bid-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

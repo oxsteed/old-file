@@ -371,7 +371,7 @@ export default function RestaurantPOSPage() {
     reportFailedOperation,
     queueOfflineCashCheckout,
     cashEntries,
-    retryCash,
+    retryCash,holdCashForReview,retryHeldCash,
     verifyCashReceipt,
     cashReceipt,reviewCashCorrection,confirmCashCorrection,cashCorrectionReview,cashCorrectionResult,cashCorrectionBusy,cashCorrectionError,cancelCashCorrection,
   } = usePosSync(restaurantId, canManage || canUsePos);
@@ -895,6 +895,12 @@ export default function RestaurantPOSPage() {
                 <ul>{cashEntries.map(entry => <li key={entry.operationId}>
                   {entry.paymentPayload?.idempotencyKey || entry.operationId} · {localTime(entry.createdAt)} · {entry.lastError || t('food.pos.offlineCashReplayWaiting', {ns:'common'})}
                   {entry.orderId && <span> · {t('food.pos.offlineCashOrder', {orderId:entry.orderId})}</span>}
+                  {entry.hold?.held && <><span> · {t('food.pos.offlineCashHeld')}</span><button type="button" disabled={!browserOnline||!navigator.locks?.request} data-track-private onClick={()=>retryHeldCash(entry)}>{t('common.retry')}</button></>}
+                  {canManage && !entry.hold?.held && entry.permanentRefusal==='open_pos_shift_required' &&
+                    <button type="button" disabled={!browserOnline||!navigator.locks?.request}
+                      data-track-private onClick={async()=>{if(await holdCashForReview(entry))retryCash();}}>{t('food.pos.offlineCashHold')}</button>}
+                  <button type="button" data-track-private onClick={()=>verifyCashReceipt(entry)} disabled={!browserOnline||!navigator.locks?.request}>{t('food.pos.offlineCashVerifyReceipt')}</button>
+                  {canManage && entry.orderId && <button type="button" data-track-private onClick={()=>reviewCashCorrection(entry)} disabled={!browserOnline||!navigator.locks?.request}>{t('food.pos.cashCorrection.review')}</button>}
                 </li>)}</ul>
                 <p>{!navigator.locks?.request ? t('food.pos.offlineCashBrowserUnsupported') : t('food.pos.offlineCashReviewHelp')}</p>
                 <button type="button" onClick={retryCash} disabled={!browserOnline || !navigator.locks?.request} data-track-private>{t('common.retry')}</button>

@@ -49,7 +49,7 @@ module.exports=async function check({db,service,id}) {
     await apply('floor-flows.sql');
     const replay=await service.post(pool,{userId,country},custody,{...legacy,policyVersion:'1'});
     assert.deepEqual(replay,{operationId:operation,replay:true});
-    const state=await service.snapshot(pool,{userId,country},custody);
+    const state=await service.configurationSnapshot(pool,{userId,country},custody);
     assert.equal(state.balances.length,1);
     assert.equal(state.balances[0].on_hand,'7');
     assert.equal(state.balances[0].bin_id,dock);

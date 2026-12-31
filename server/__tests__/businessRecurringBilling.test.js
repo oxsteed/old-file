@@ -61,7 +61,7 @@ describe('business recurring billing backend wiring', () => {
       'active',
       'Keep active',
       'rb-1',
-      'biz-1',
+      'biz-1', false,true,
     ]);
   });
 
@@ -95,7 +95,7 @@ describe('business recurring billing backend wiring', () => {
       });
 
     expect(res.status).toBe(200);
-    expect(mockQuery.mock.calls[0][1].slice(-2)).toEqual(['rb-2', 'biz-1']);
+    expect(mockQuery.mock.calls[0][1].slice(-4)).toEqual(['rb-2', 'biz-1',false,false]);
   });
 
   test('toggles status through the dedicated toggle endpoint', async () => {
@@ -122,7 +122,7 @@ describe('business recurring billing backend wiring', () => {
     const billingRow = {
       id: 'rb-1',
       business_id: 'biz-1',
-      amount_cents: 12000,
+      amount_cents: 12000,currency_code:'EUR',billing_anchor_day:1,
       frequency: 'monthly',
       next_billing_date: '2026-10-01',
       client_name: 'Acme',
@@ -138,7 +138,6 @@ describe('business recurring billing backend wiring', () => {
     function queueFreshGeneration(periodStart = '2026-09-01') {
       mockQuery.mockResolvedValueOnce({ rows: [] }); // advisory lock
       mockQuery.mockResolvedValueOnce({ rows: [billingRow] }); // billing FOR UPDATE
-      mockQuery.mockResolvedValueOnce({ rows: [{ period_start: periodStart }] });
       mockQuery.mockResolvedValueOnce({ rows: [] }); // latest invoice: none billed
       mockQuery.mockResolvedValueOnce({ rows: [] }); // legacy same-day: none
       mockQuery.mockResolvedValueOnce({ rows: [{ invoice_seq: 42, user_id: 'user-1' }] });
@@ -167,13 +166,13 @@ describe('business recurring billing backend wiring', () => {
       expect(insertCall[0]).toContain('billing_period_start');
       expect(insertCall[1][10]).toBe('rb-1');
       expect(String(insertCall[1][11])).toContain('2026-09-01');
+      expect(insertCall[1].slice(-2)).toEqual(['EUR','2026-10-01']);
     });
 
     test('replays the existing invoice when the period was already billed', async () => {
-      const existing = { id: 7, invoice_number: 'INV-2026-0042', recurring_billing_id: 'rb-1', same_period: true, later_period_billed: false };
+      const existing = { id: 7, invoice_number: 'INV-2026-0042', recurring_billing_id: 'rb-1', recurring_due_date:'2026-10-01',billing_period_start:'2026-09-01' };
       mockQuery.mockResolvedValueOnce({ rows: [] }); // advisory lock
       mockQuery.mockResolvedValueOnce({ rows: [billingRow] }); // billing FOR UPDATE
-      mockQuery.mockResolvedValueOnce({ rows: [{ period_start: '2026-09-01' }] });
       mockQuery.mockResolvedValueOnce({ rows: [existing] }); // latest invoice: same period
 
       const res = await request(buildGenerateApp()).post(
@@ -188,15 +187,14 @@ describe('business recurring billing backend wiring', () => {
     });
 
     test('returns 409 instead of billing backwards when a later period was already billed', async () => {
-      const latest = { id: 9, invoice_number: 'INV-2026-0043', recurring_billing_id: 'rb-1', same_period: false, later_period_billed: true };
+      const latest = { id: 9, invoice_number: 'INV-2026-0043', recurring_billing_id: 'rb-1', recurring_due_date:'2026-11-01',billing_period_start:'2026-10-01' };
       mockQuery.mockResolvedValueOnce({ rows: [] }); // advisory lock
       mockQuery.mockResolvedValueOnce({ rows: [billingRow] }); // billing FOR UPDATE
-      mockQuery.mockResolvedValueOnce({ rows: [{ period_start: '2026-09-01' }] });
       mockQuery.mockResolvedValueOnce({ rows: [latest] }); // latest invoice: later period
 
       const res = await request(buildGenerateApp()).post(
         '/api/businesses/biz-1/recurring-billing/rb-1/generate-invoice'
-      );
+      ).send({billing_date:'2026-10-01'});
       expect(res.status).toBe(409);
       expect(res.body.code).toBe('billing_period_already_billed');
       const insertCall = mockQuery.mock.calls.find((c) =>
@@ -205,22 +203,14 @@ describe('business recurring billing backend wiring', () => {
       expect(insertCall).toBeUndefined();
     });
 
-    test('returns the conflicting invoice as replay when the unique backstop fires', async () => {
-      const conflict = { id: 7, invoice_number: 'INV-2026-0042', recurring_billing_id: 'rb-1' };
-      mockQuery.mockResolvedValueOnce({ rows: [] }); // advisory lock
-      mockQuery.mockResolvedValueOnce({ rows: [billingRow] }); // billing FOR UPDATE
-      mockQuery.mockResolvedValueOnce({ rows: [{ period_start: '2026-09-01' }] });
-      mockQuery.mockResolvedValueOnce({ rows: [] }); // latest invoice: none
-      mockQuery.mockResolvedValueOnce({ rows: [] }); // legacy same-day: none
-      mockQuery.mockResolvedValueOnce({ rows: [{ invoice_seq: 42, user_id: 'user-1' }] });
-      mockQuery.mockRejectedValueOnce(Object.assign(new Error('duplicate key'), { code: '23505' })); // INSERT
-      mockQuery.mockResolvedValueOnce({ rows: [conflict] }); // conflict re-select
-
-      const res = await request(buildGenerateApp()).post(
-        '/api/businesses/biz-1/recurring-billing/rb-1/generate-invoice'
-      );
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ id: 7, invoice_number: 'INV-2026-0042' });
+    test('unique violation is not retried inside an aborted transaction',async()=>{
+      mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[billingRow]})
+       .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]})
+       .mockResolvedValueOnce({rows:[{invoice_seq:42,user_id:'user-1'}]})
+       .mockRejectedValueOnce(Object.assign(new Error('duplicate key'),{code:'23505'}));
+      const result=await request(buildGenerateApp()).post('/api/businesses/biz-1/recurring-billing/rb-1/generate-invoice').send({billing_date:'2026-10-01'});
+      expect(result.status).toBeGreaterThanOrEqual(400);
+      expect(mockQuery.mock.calls.some(([sql])=>sql.includes('SET next_billing_date='))).toBe(false);
     });
 
     // P3-9-F04 (fail closed): cancelled or paused plans must never mint an

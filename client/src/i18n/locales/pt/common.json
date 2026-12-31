@@ -4101,5 +4101,14 @@
     "review": "Não é possível verificar este pedido automaticamente. Contacte o apoio de privacidade para revisão.",
     "reauth": "Não foi possível verificar a palavra-passe ou o código de autenticação. Verifique as credenciais e tente novamente.",
     "failed": "Não foi possível confirmar a verificação. Inicie sessão e tente novamente ou contacte o apoio de privacidade."
+  },
+  "messagingV2": {
+    "quickThanks": "Obrigado",
+    "quickTalkTomorrow": "Falamos amanhã",
+    "messageTo": "Mensagem para {{name}}…",
+    "pinConversation": "Fixar conversa",
+    "unpinConversation": "Desafixar conversa",
+    "sharePartsList": "Compartilhar lista de peças",
+    "attachPhotoVideo": "Anexar foto ou vídeo"
   }
 }

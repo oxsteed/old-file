@@ -75,6 +75,7 @@ async function notifySupportStaff({
   // not once per entity. Otherwise the helper resolves them itself.
   recipientIds = null,
   dbClient = db,
+  beforeDispatch = null,
 }) {
   const resolvedIds = recipientIds == null
     ? await resolveSupportStaffIds(dbClient)
@@ -87,6 +88,7 @@ async function notifySupportStaff({
     data,
     action_url,
     idempotencyKey: `${idempotencyKeyPrefix}:${userId}`,
+    ...(beforeDispatch ? { beforeDispatch: () => beforeDispatch(userId) } : {}),
   })));
   const notified = results.filter(
     (result) => result.status === 'fulfilled' && result.value?.success !== false,

@@ -44,7 +44,7 @@ async function activateAiFallback(client, sessionId) {
   return { helperId: ctx?.helper_id || null, messageId: msg?.id || null, createdAt: msg?.created_at || null, text };
 }
 
-function announceFallback(sessionId, fallback) {
+async function announceFallback(sessionId, fallback) {
   try {
     const { broadcastGuestChatMessage } = require('../services/socketService');
     broadcastGuestChatMessage(sessionId, {
@@ -58,8 +58,8 @@ function announceFallback(sessionId, fallback) {
     logger.warn('Guest chat fallback broadcast failed', { sessionId, error: err.message });
   }
   if (!fallback.helperId) return;
-  const { sendNotification } = require('../services/notificationService');
-  void sendNotification({
+  const { deliverGuestInquiry } = require('../services/guestInquiryDelivery');
+  await deliverGuestInquiry({ sessionId, body: '', notification: {
     userId: fallback.helperId,
     type: 'new_message',
     title: 'A guest is waiting for your reply',
@@ -67,7 +67,7 @@ function announceFallback(sessionId, fallback) {
     data: { guestSessionId: String(sessionId) },
     action_url: '/helper/messages',
     idempotencyKey: `guest-chat-fallback:${sessionId}`,
-  }).catch((err) => logger.warn('Guest chat fallback notification failed', { sessionId, error: err.message }));
+  } }).catch((err) => logger.warn('Guest chat fallback notification failed', { sessionId, error: err.message }));
 }
 
 /**
@@ -145,7 +145,7 @@ async function runGuestChatSessionTimeoutPass() {
             return activateAiFallback(client, session.id);
           }, 'guest_chat_session_timeout');
 
-          if (fallback) announceFallback(session.id, fallback);
+          if (fallback) await announceFallback(session.id, fallback);
           succeeded++;
         } catch (err) {
           failed++;

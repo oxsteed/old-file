@@ -479,6 +479,9 @@ exports.releaseQuarantineLot = async (req, res, next) => {
           409, 'inventory_lot_expired', { expiresAt: lot.expires_at }
         );
       }
+      const {rows:[held]}=await client.query(`SELECT 1 FROM restaurant_inventory_recall_lots rl JOIN restaurant_inventory_recalls r ON r.id=rl.recall_id
+        WHERE rl.lot_id=$1 AND rl.restaurant_id=$2 AND rl.disposition='held' AND r.status IN ('open','contained') LIMIT 1`,[lotId,restaurantId]);
+      if(held)throw new AppError('Lot remains subject to an active recall',409,'recall_lot_held');
       const { rows: [reserved] } = await client.query(
         `SELECT COALESCE(SUM(quantity), 0) AS quantity
            FROM restaurant_inventory_order_reservations

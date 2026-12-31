@@ -41689,6 +41689,9 @@
       "distinctDevices": "Vifaa",
       "failedAttempts": "Imeshindwa",
       "sharedIp": "Inashirikiwa na akaunti nyingine {count}",
+      "deviceMobile": "Simu",
+      "deviceTablet": "Kompyuta kibao",
+      "deviceDesktop": "Kompyuta",
       "unknownDevice": "Kifaa kisichojulikana",
       "failed": "Kuingia kumeshindwa"
     },
@@ -45605,6 +45608,7 @@
       "browseFiles": "au vinjari kifaa chako",
       "chooseFiles": "Chagua faili",
       "maxAttachments": "Chapisho linaweza kuwa na hadi viambatisho {{count}}.",
+      "replaceOneFile": "Chagua faili moja tu ili kubadilisha kiambatisho hiki.",
       "fileTypeError": "Chagua faili ya picha au video inayotumika.",
       "safetyNote": "Vipakizi hubaki vya faragha wakati ukaguzi wa programu hasidi na usalama unaendelea.",
       "assetTypes": {
@@ -57210,6 +57214,11 @@
     "refundReferenceShown": "Rejareo ya marejesho: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "Nyamazisha arifa",
+    "desktopAlerts": "Arifa za kompyuta",
+    "allActivity": "Shughuli zote",
+    "emailDigestTitle": "Muhtasari wa barua pepe",
+    "emailDigestHour": "Kwa ujumbe ambao haujasomwa baada ya saa 1",
     "notifications": "Arifa",
     "conversationNotifications": "Arifa za mazungumzo",
     "inboxSettings": "Mipangilio ya arifa za kikasha",
@@ -58360,6 +58369,17 @@
     "headline": "Imani hupatikana, si kudaiwa."
   },
   "msgA11y": {
+    "thisChat": "Gumzo hili",
+    "allChats": "Mazungumzo yote",
+    "guestConversation": "Mazungumzo ya mgeni",
+    "regularConversation": "Mazungumzo ya kawaida",
+    "displayAccessibility": "Onyesho na ufikivu",
+    "autoTranslate": "Tafsiri kiotomatiki",
+    "translateOff": "Imezimwa",
+    "translateIncoming": "Ujumbe unaoingia pekee",
+    "translateEntire": "Gumzo zima",
+    "translateTo": "Tafsiri hadi",
+    "displaySync": "Mipangilio ya onyesho inasawazishwa kwenye vifaa vyako",
     "settingsTitle": "Mipangilio ya ujumbe",
     "settingsButton": "Mipangilio ya ujumbe",
     "displayTitle": "Mwonekano",
@@ -60290,6 +60310,9 @@
   "adminCreditFundingDetail": "Uthibitisho wa ufadhili wa mikono husubiri hapa. Kuidhinisha huweka msimamizi wa pili kwenye foleni katika Idhini za Fedha kabla akiba haijawekwa.",
   "adminCreditFundingEmpty": "Hakuna mawasilisho ya ufadhili wa mikono yanayosubiri.",
   "adminCreditFundingEyebrow": "Ufadhili wa akiba",
+  "adminCreditFundingOpenProof": "Fungua uthibitisho wa malipo",
+  "adminCreditFundingProofUnavailable": "Uthibitisho haupatikani. Omba mgahawa uwasilishe faili asili tena.",
+  "adminCreditFundingProofOpenFailed": "Imeshindikana kufungua uthibitisho wa malipo. Jaribu tena.",
   "adminCreditFundingLoadFailed": "Imeshindwa kupakia mawasilisho ya ufadhili.",
   "adminCreditFundingQueueApprove": "Weka uthibitishaji kwenye foleni",
   "adminCreditFundingQueued": "Uthibitishaji umewekwa kwenye foleni. Msimamizi tofauti lazima aidhinishe katika Idhini za Fedha.",
@@ -60412,5 +60435,28 @@
     "review": "Ombi hili haliwezi kuthibitishwa kiotomatiki. Wasiliana na huduma ya faragha kwa ukaguzi.",
     "reauth": "Nenosiri au msimbo wako wa uthibitishaji haukuweza kuthibitishwa. Angalia taarifa zako na ujaribu tena.",
     "failed": "Uthibitishaji haukuweza kukamilika. Ingia na ujaribu tena, au wasiliana na huduma ya faragha."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Tayari kuna ripoti inayosubiri kushughulikiwa kwa mazungumzo haya.",
+    "title": "Vitendo vya mazungumzo",
+    "workTools": "Zana za kazi",
+    "findInChat": "Tafuta kwenye gumzo",
+    "conversation": "Mazungumzo",
+    "safetyTrust": "Usalama na uaminifu",
+    "providerView": "Mwonekano wa mtoa huduma",
+    "customerView": "Mwonekano wa mteja",
+    "draftPriceList": "Andaa orodha ya bei",
+    "priceListHint": "Ongeza bei zako kabla ya kutuma",
+    "searchInChat": "Tafuta kwenye gumzo",
+    "details": "Maelezo ya mazungumzo",
+    "safetyPanel": "Sitisha, vichujio na usaidizi",
+    "media": "Media, viungo na faili",
+    "shareAgreement": "Shiriki makubaliano",
+    "proposeTime": "Pendekeza muda",
+    "guestConversation": "Mazungumzo ya mgeni",
+    "guestDetails": "Maelezo ya mgeni",
+    "safetyAndSupport": "Usalama na usaidizi",
+    "reportGuestConversation": "Ripoti mazungumzo ya mgeni",
+    "askForDetails": "Omba maelezo"
   }
 }

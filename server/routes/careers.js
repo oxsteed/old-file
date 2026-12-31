@@ -69,6 +69,7 @@ me.post('/profile/disputes', worker.createDispute);
 me.get('/growth', worker.growth);
 me.get('/jobs-for-you', pub.jobsForYou);
 me.get('/work-summary', pub.workSummary);
+me.get('/applications/offer-count', worker.pendingOfferCount);
 me.get('/applications', worker.listApplications);
 me.post('/applications/:id(\\d+)/withdraw', worker.withdraw);
 me.get('/applications/:applicationId(\\d+)/eeo', worker.getEeo);

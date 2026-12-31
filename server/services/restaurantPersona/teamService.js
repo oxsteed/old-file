@@ -215,8 +215,8 @@ async function updateStockNotice(c, id, body) {
   const { rows: [n] } = await pool.query('SELECT * FROM restaurant_stock_notices WHERE id=$1 AND restaurant_id=$2', [posInt(id, 'id'), c.restaurantId]);
   if (!n) fail(404, 'not_found');
   await location(c, n.location_id);
-  const { rows: [out] } = await pool.query(`UPDATE restaurant_stock_notices SET status=$2, resolution=COALESCE($3, resolution), resolved_by=CASE WHEN $2='resolved' THEN $4::uuid ELSE resolved_by END, resolved_at=CASE WHEN $2='resolved' THEN NOW() ELSE resolved_at END WHERE id=$1 RETURNING *`,
-    [n.id, st, str(body.resolution, 1000, { required: false }), c.userId]);
+  const { rows: [out] } = await pool.query(`UPDATE restaurant_stock_notices SET status=$2::varchar, resolution=COALESCE($3, resolution), resolved_by=CASE WHEN $2::varchar='resolved' THEN $4::uuid ELSE resolved_by END, resolved_at=CASE WHEN $2::varchar='resolved' THEN NOW() ELSE resolved_at END WHERE id=$1 AND restaurant_id=$5 AND location_id=$6 RETURNING *`,
+    [n.id, st, str(body.resolution, 1000, { required: false }), c.userId, c.restaurantId, n.location_id]);
   return out;
 }
 // 416 package label

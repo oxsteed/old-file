@@ -22,6 +22,7 @@ const { userContactRead: contactRead } = require('../security/userContactRead');
 
 const crypto = require('crypto');
 const pool = require('../db');
+const {withTransaction}=require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendValidationError, sendError } = require('../utils/apiError');
 const { sendNotification } = require('../services/notificationService');
@@ -1054,9 +1055,17 @@ exports.replaceContact = async (req, res) => {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     // D-2860: hash at rest; plaintext shown once in this response.
     const { token, stored: storedToken } = issueBearerToken();
-    let updated;
-    if (kind === 'recipient') {
-      const { rows } = await pool.query(
+    let updated,removedEmails;
+    await withTransaction(pool,async client=>{
+      const {rows:[current]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR UPDATE',[booking.id]);
+      const oldToken=kind==='recipient'?booking.recipient_token:booking.status_token;
+      const currentToken=kind==='recipient'?current?.recipient_token:current?.status_token;
+      const currentUser=kind==='recipient'?current?.recipient_user_id:current?.site_contact_user_id;
+      if(!current||currentToken!==oldToken||String(currentUser)!==String(oldUserId)){
+        const err=new Error('Contact changed; refresh before retrying');err.status=409;throw err;
+      }
+      if (kind === 'recipient') {
+      const { rows } = await client.query(
         `UPDATE booking_requests
             SET recipient_user_id = $2, recipient_name = $3, recipient_phone = $4,
                 recipient_token = $5, recipient_consent_status = 'pending',
@@ -1068,7 +1077,7 @@ exports.replaceContact = async (req, res) => {
       );
       updated = rows[0];
     } else {
-      const { rows } = await pool.query(
+      const { rows } = await client.query(
         `UPDATE booking_requests
             SET site_contact_user_id = $2, site_contact_name = $3, site_contact_phone = $4,
                 status_token = $5, status_token_expires_at = $6, status_token_revoked_at = NULL,
@@ -1078,15 +1087,18 @@ exports.replaceContact = async (req, res) => {
       );
       updated = rows[0];
     }
-    await recipientSvc.revokeLinkDeliveries(booking.id, kind).catch((err) =>
-      logger.warn('Failed to revoke replaced-kind deliveries', { bookingId: booking.id, error: err.message }));
+      await recipientSvc.revokeLinkDeliveries(booking.id,kind,client);
+      ({rows:removedEmails}=await client.query(`DELETE FROM booking_link_update_emails
+        WHERE booking_id=$1 AND link_kind=$2 RETURNING email,email_encrypted,booking_id`,[booking.id,kind]));
+      await client.query('DELETE FROM booking_visit_reminders WHERE booking_id=$1 AND party_role=$2',[booking.id,kind]);
+    },'booking_contact_change');
     await logBookingAudit(booking.id, `${kind}_replaced`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
     // R50 (D-588): a removed named-only party gets the notice on their
     // registered update email, the same channel as guest-access removal.
     const removedChannel = oldUserId
       ? 'account'
-      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind);
+      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind,removedEmails);
     // Deliver the fresh link to the new account party, if there is one.
     if (userId) {
       const isRecipient = kind === 'recipient';
@@ -1123,7 +1135,7 @@ exports.replaceContact = async (req, res) => {
     });
   } catch (err) {
     logger.error('Error replacing booking contact', { error: err.message });
-    sendError(res, 500, 'Failed to replace contact');
+    sendError(res,err.status||500,err.status?err.message:'Failed to replace contact');
   }
 };
 
@@ -1145,9 +1157,17 @@ exports.removeGuestAccess = async (req, res) => {
     // D-588 (item 120, R50): when the removed party has a registered
     // update email, the removal notice is emailed there; the response
     // says which channel carried the notice, or 'none' when there is none.
-    let updated;
-    if (kind === 'recipient') {
-      const { rows } = await pool.query(
+    let updated,removedEmails;
+    await withTransaction(pool,async client=>{
+      const {rows:[current]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR UPDATE',[booking.id]);
+      const oldToken=kind==='recipient'?booking.recipient_token:booking.status_token;
+      const currentToken=kind==='recipient'?current?.recipient_token:current?.status_token;
+      const currentUser=kind==='recipient'?current?.recipient_user_id:current?.site_contact_user_id;
+      if(!current||currentToken!==oldToken||String(currentUser)!==String(oldUserId)){
+        const err=new Error('Contact changed; refresh before retrying');err.status=409;throw err;
+      }
+      if (kind === 'recipient') {
+      const { rows } = await client.query(
         `UPDATE booking_requests
             SET recipient_user_id = NULL, recipient_name = NULL, recipient_phone = NULL,
                 recipient_token = NULL, recipient_consent_status = 'pending',
@@ -1161,7 +1181,7 @@ exports.removeGuestAccess = async (req, res) => {
       // G3-6 (item 147): removing the site contact clears the status
       // token too, exactly like the recipient leg — otherwise the
       // removed contact's link keeps working until expiry.
-      const { rows } = await pool.query(
+      const { rows } = await client.query(
         `UPDATE booking_requests
             SET site_contact_user_id = NULL, site_contact_name = NULL, site_contact_phone = NULL,
                 status_token = NULL, status_token_expires_at = NULL,
@@ -1172,13 +1192,16 @@ exports.removeGuestAccess = async (req, res) => {
       );
       updated = rows[0];
     }
-    await recipientSvc.revokeLinkDeliveries(booking.id, kind).catch((err) =>
-      logger.warn('Failed to revoke removed-kind deliveries', { bookingId: booking.id, error: err.message }));
+      await recipientSvc.revokeLinkDeliveries(booking.id,kind,client);
+      ({rows:removedEmails}=await client.query(`DELETE FROM booking_link_update_emails
+        WHERE booking_id=$1 AND link_kind=$2 RETURNING email,email_encrypted,booking_id`,[booking.id,kind]));
+      await client.query('DELETE FROM booking_visit_reminders WHERE booking_id=$1 AND party_role=$2',[booking.id,kind]);
+    },'booking_contact_change');
     await logBookingAudit(booking.id, `${kind}_access_removed`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
     const channel = oldUserId
       ? 'account'
-      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind);
+      : await recipientSvc.notifyRemovedPartyByEmail(booking, kind,removedEmails);
     return res.json({
       success: true,
       data: {
@@ -1191,7 +1214,7 @@ exports.removeGuestAccess = async (req, res) => {
     });
   } catch (err) {
     logger.error('Error removing guest access', { error: err.message });
-    sendError(res, 500, 'Failed to remove guest access');
+    sendError(res,err.status||500,err.status?err.message:'Failed to remove guest access');
   }
 };
 
@@ -1428,14 +1451,22 @@ async function doRegisterUpdateEmail(booking, party, rawEmail) {
   // D-2862: ciphertext + blind index only; plaintext email is never
   // written. Dedupe rides the blind-index unique index.
   const cols = encryptBookingUpdateEmail(booking.id, email);
-  await pool.query(
-    `INSERT INTO booking_link_update_emails
-       (booking_id, link_kind, email_encrypted, email_blind_index)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (booking_id, link_kind, email_blind_index)
-       WHERE email_blind_index IS NOT NULL DO NOTHING`,
-    [booking.id, party.role, cols.email_encrypted, cols.email_blind_index]
-  );
+  await withTransaction(pool,async client=>{
+    const {rows:[current]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR UPDATE',[booking.id]);
+    const isRecipient=party.role==='recipient';
+    const oldToken=isRecipient?booking.recipient_token:booking.status_token;
+    const currentToken=isRecipient?current?.recipient_token:current?.status_token;
+    const oldUser=isRecipient?booking.recipient_user_id:booking.site_contact_user_id;
+    const currentUser=isRecipient?current?.recipient_user_id:current?.site_contact_user_id;
+    if(!current||currentToken!==oldToken||String(oldUser)!==String(currentUser)||current.status_token_revoked_at)
+      throw Object.assign(new Error('Contact access changed'),{status:409});
+    await client.query(
+      `INSERT INTO booking_link_update_emails
+        (booking_id,link_kind,email_encrypted,email_blind_index) VALUES ($1,$2,$3,$4)
+        ON CONFLICT (booking_id,link_kind,email_blind_index)
+        WHERE email_blind_index IS NOT NULL DO NOTHING`,
+      [booking.id,party.role,cols.email_encrypted,cols.email_blind_index]);
+  },'booking_update_email_register');
   return email;
 }
 

@@ -296,7 +296,7 @@ test('offline first English switch keeps Haitian Creole preference through the h
 test('rare route preload registries stay off the guest shell and denied private deep links', {timeout:120000}, async () => {
   const fs = require('node:fs'), path = require('node:path');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/.vite/manifest.json'),'utf8'));
-  const names = ['Media','Career','Discovery','Logistics'];
+  const names = ['Media','Career','Discovery','Logistics','Capital'];
   const keys = Object.fromEntries(names.map(name => [name, 'src/utils/deferred'+name+'Routes.js']));
   const groupAssets = Object.fromEntries(names.map(name => [name,'/'+manifest[keys[name]].file]));
   const staticClosure = new Set();
@@ -307,6 +307,7 @@ test('rare route preload registries stay off the guest shell and denied private 
     assert.ok(manifest[keys[name]].dynamicImports?.length, name+' has actual dynamic page import entries');
   }
   const fixture=await startPwaFixture();
+  const baseUser={...fixture.state.user};
   fixture.state.user=null;
   const browser=await chromium.launch(chromeOptions);
   try {
@@ -315,6 +316,8 @@ test('rare route preload registries stay off the guest shell and denied private 
       ['/franchise/my-locations', null, null, '/login'],
       ['/media/messages', null, null, '/login'],
       ['/logistics/orders', null, null, '/login'],
+      ['/invest/opportunities/fixture', null, null, '/login'],
+      ['/lender/dashboard', null, null, '/login'],
       ['/blog',catalogs.en.blog.title,'Discovery','/blog'],
       ['/careers/salaries',catalogs.en.careers.mk.salaries.insightTitle,'Career','/careers/salaries'],
       ['/media',catalogs.en.media.landing.discoverTitle,'Media','/media'],
@@ -334,5 +337,26 @@ test('rare route preload registries stay off the guest shell and denied private 
         assert.deepEqual(errors,[]);
       } finally { await context.close(); }
     }
+    // Actual permitted synthetic account, not only a static manifest proof:
+    // selecting Invest downloads its small registry and exact directory page.
+    fixture.state.user=baseUser;
+    fixture.state.readResponses['/api/me/access']={
+      accountId:String(baseUser.id),flags:{accessProjection:true},
+      access:{personal:['customer'],organizations:[],invest:{investEnabled:true,investCommitmentsEnabled:false}},
+    };
+    fixture.state.readResponses['/api/invest/opportunities']={items:[]};
+    const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+    const page=await context.newPage(),assets=new Set(),errors=[];
+    page.on('request',req=>assets.add(new URL(req.url()).pathname));
+    page.on('pageerror',err=>errors.push(err.message));
+    await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+    try {
+      await page.goto(fixture.origin+'/invest?lang=en');
+      await page.getByRole('heading',{name:catalogs.en.invest.directory.title,exact:true}).waitFor();
+      assert.equal(assets.has(groupAssets.Capital),true);
+      for(const name of names.filter(name=>name!=='Capital')) assert.equal(assets.has(groupAssets[name]),false,name);
+      assert.ok([...assets].some(asset=>/\/InvestDirectoryPage-[^/]+\.js$/.test(asset)));
+      assert.deepEqual(errors,[]);
+    } finally { await context.close(); }
   } finally { await browser.close(); await fixture.close(); }
 });

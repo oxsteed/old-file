@@ -80,7 +80,7 @@ test('scoped staging and canonical export on '+(native?'independent native conne
   const {site,owner,operator,foreign} = await setup({pool,concurrent:native});
   const staff = {userId:operator,country:'HT'};
   const post = data=>floor.post(pool,staff,site,{requestId:id(),...data});
-  const sku = (await floor.snapshot(pool,staff,site)).skus[0];
+  const sku = (await floor.configurationSnapshot(pool,staff,site)).skus[0];
   const old = (await q("SELECT event_id FROM wms_integration_sources WHERE kind='receive' LIMIT 1"))[0].event_id;
   const erp = connection('erp'), shop = connection('shopify'), edi = connection('x12'), other = connection('erp');
   const ingress = limited(pool,'wms_inbound_test'), egress = limited(pool,'wms_export_test');
@@ -200,12 +200,12 @@ test('scoped staging and canonical export on '+(native?'independent native conne
     await assert.rejects(pub.pending(other.connectionId,'erp'),{status:401});
     await assert.rejects(pub.prepared(shop.connectionId,'shopify'),{status:401});
     await assert.rejects(pub.prepare(erp.connectionId,old),{code:'23514'});
-    const bin = (await floor.snapshot(pool,staff,site)).bins.find(b=>b.code==='IN');
+    const bin = (await floor.configurationSnapshot(pool,staff,site)).bins.find(b=>b.code==='IN');
     const extra = id();
     await q("INSERT INTO business_product_variants(id,product_id,variant_name) SELECT $1,product_id,'Orange' FROM business_product_variants LIMIT 1",[extra]);
     await post({kind:'sku',sku:null,barcode:'0009',variantId:extra,baseUom:'EA',lengthMm:'1',widthMm:'1',
       heightMm:'1',weightG:'1',trackLot:false,trackExpiry:false,trackSerial:false,conversions:[]});
-    const newSku = (await floor.snapshot(pool,staff,site)).skus.find(s=>s.barcode==='0009');
+    const newSku = (await floor.configurationSnapshot(pool,staff,site)).skus.find(s=>s.barcode==='0009');
     await post({kind:'receive',reference:'NEW',lpn:'NEW',container:'pallet',policyVersion:'1',toBin:bin.id,
       lines:[sku.id,newSku.id].map(skuId=>({skuId,quantity:'2',uom:'EA',lot:null,serial:null,expiry:null}))});
     const [source] = (await pending(erp)).sources;
@@ -281,7 +281,7 @@ test('scoped staging and canonical export on '+(native?'independent native conne
 
   await t.test('adjustment projection preserves signed units and never posts a second adjustment',async()=>{
     await q('UPDATE wms_assignments SET can_adjust=true WHERE custody_id=$1 AND user_id=$2',[site,operator]);
-    const b = (await floor.snapshot(pool,staff,site)).balances.find(r=>r.bucket==='stock' && r.on_hand==='1');
+    const b = (await floor.configurationSnapshot(pool,staff,site)).balances.find(r=>r.bucket==='stock' && r.on_hand==='1');
     await post({kind:'adjust',lineId:b.line_id,positionEvent:b.position_event,delta:'-1',reason:'damage'});
     const before = await count('wms_movements');
     const pub = out(erp);

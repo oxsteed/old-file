@@ -1,3 +1,4 @@
+import { MOBILE_VIEWPORT_EVENT } from '../../../utils/mobileViewport.js';
 import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { X, Search, MessageCircle, Building2, LogIn, Trash2, Check, XCircle, Maximize2, Calendar, FileText, ShieldAlert } from 'lucide-react';
@@ -1123,26 +1124,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             timestamp: new Date().toISOString(),
           });
         }
-        if (isProviderChatDestination(session.destination) && isGuest) {
-          const verified = readGuestVerifiedSession(helperId, businessId);
-          if (data.helperOnline && verified) {
-            events.push({
-              id:        `evt-${Date.now()}-note`,
-              itemType:  'system',
-              eventType: 'message_queued',
-              content:   t('helperProfile.messenger.guestLiveWaiting', { name: helperName }),
-              timestamp: new Date().toISOString(),
-            } as TimelineEvent);
-          } else if (!data.helperOnline) {
-            events.push({
-              id:        `evt-${Date.now()}-offline`,
-              itemType:  'system',
-              eventType: 'message_queued',
-              content:   aiAvailable ? t('helperProfile.messenger.guestOfflineAi', { name: helperName }) : t('helperProfile.messenger.guestOfflinePlain', { name: helperName }),
-              timestamp: new Date().toISOString(),
-            } as TimelineEvent);
-          }
-        } else if (data.helperOnline && !user && isProviderChatDestination(session.destination)) {
+        // AI response is not a provider delivery receipt. Only the live
+        // durable response above can claim a message was left for the provider.
+        if (data.helperOnline && !user && !isGuest && isProviderChatDestination(session.destination)) {
           events.push({
             id:        `evt-${Date.now()}-note`,
             itemType:  'system',
@@ -1284,28 +1268,18 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
   useEffect(() => {
     if (!isDockMode) return undefined;
-    const viewport = window.visualViewport;
     const sync = () => {
-      const inset = viewport
-        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
-        : 0;
-      document.documentElement.style.setProperty('--dock-keyboard-inset', `${inset}px`);
-      const shortViewport = Boolean(viewport && viewport.height < window.innerHeight * 0.72);
-      setDockKeyboardOpen(inset > 48 || shortViewport);
-      const chromeHeight = viewport?.height || window.innerHeight;
+      const root = document.documentElement;
+      setDockKeyboardOpen(root.classList.contains('pwa-keyboard-open'));
+      const chromeHeight = Number.parseFloat(root.style.getPropertyValue('--pwa-viewport-height')) || window.innerHeight;
       const sheetDockChrome = window.matchMedia(
         `(max-width: ${MESSENGER_MOBILE_BREAKPOINT - 1}px)`,
       ).matches;
       setDockShortChrome(sheetDockChrome && chromeHeight <= 580);
     };
     sync();
-    viewport?.addEventListener('resize', sync);
-    viewport?.addEventListener('scroll', sync);
-    return () => {
-      viewport?.removeEventListener('resize', sync);
-      viewport?.removeEventListener('scroll', sync);
-      document.documentElement.style.removeProperty('--dock-keyboard-inset');
-    };
+    document.addEventListener(MOBILE_VIEWPORT_EVENT, sync);
+    return () => document.removeEventListener(MOBILE_VIEWPORT_EVENT, sync);
   }, [isDockMode]);
 
   useEffect(() => {

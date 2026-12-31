@@ -19,7 +19,7 @@ const fixtures = `
 window.list={customers:[{key:'u-a',clientId:'1',name:'Anne Client',lastAt:'2026-11-01T10:00:00Z',via:['crm','order']},{key:'c-9',clientId:'9',name:'Walk-in Wally with a very long name that must wrap nicely',lastAt:null,via:['crm']}],nextCursor:null,access:{customers:'all',appointments:'all',invoices:true,orders:true}};
 window.detail={customer:{key:'u-a',name:'Anne Client',via:['crm','order'],client:{id:'1',status:'active',email:'anne@biz.example',phone:'+509 555 0100',notes:'Prefers mornings',lifetimeValueCents:12000}},
   sections:{appointments:{state:'ready',total:1,noShows:1,items:[{id:'x',at:'2026-10-30T10:00:00Z',status:'no_show',service:'Tasting'}]},
-    orders:{state:'ready',total:2,paidCents:3500,partialStores:true,items:[{id:'1',at:'2026-10-29T10:00:00Z',status:'completed',totalCents:2500,currency:'USD',restaurant:'Lakay Grill'}]},
+    orders:{state:'ready',total:2,paidCents:null,paidByCurrency:[{currency:'USD',amount:'3500'},{currency:'EUR',amount:'1200'}],partialStores:true,items:[{id:'1',at:'2026-10-29T10:00:00Z',status:'completed',totalCents:2500,currency:'USD',restaurant:'Lakay Grill'}]},
     invoices:{state:'restricted'}},access:{}};`;
 async function bundle() {
   const mocks = {
@@ -74,6 +74,7 @@ test("business customer 360 list, profile and localized layouts", async () => {
     const panel = page.locator('[data-panel="business-customer360"]');
     await panel.getByText("Prefers mornings").waitFor();
     await panel.getByText(en.partialStores).waitFor();
+    assert.match(await panel.innerText(),/\$35.00/);assert.match(await panel.innerText(),/€12.00/);
     await panel.getByText(en.restricted).waitFor();
     await panel.getByText(en.noShows.replace("{{count}}", "1")).waitFor();
     assert.ok(await panel.getByText(en.appointmentStatus.no_show, { exact: false }).count());

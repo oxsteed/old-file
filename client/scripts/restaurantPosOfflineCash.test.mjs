@@ -56,3 +56,17 @@ test('POS hook dispatches durable acknowledgement path', async () => {
   assert.match(source, /await flushDurableCashQueue\(cashQueue\(restaurantId\), CASH_OUTBOX_KEY\(restaurantId\), replayCashEntry\)/);
   assert.doesNotMatch(source, /writeCashOutbox|setCashOutboxCount/);
 });
+
+test('PO5 manager hold preserves sale, skips only related order, later independent order progresses',async()=>{
+ const a={operationId:'a',orderId:'10'},related={operationId:'a2',orderId:'10'},b={operationId:'b',orderId:'12'};
+ const calls=[];
+ const refused=await replayCashOutboxEntries([a,related,b],async e=>{calls.push(e.operationId);throw {response:{status:409,data:{code:'open_pos_shift_required'}},message:'closed'};});
+ assert.deepEqual(calls,['a']);assert.equal(refused[0].permanentRefusal,'open_pos_shift_required');
+ calls.length=0;
+ const hold={...refused[0],hold:{held:true,managerId:'manager'}};
+ const remaining=await replayCashOutboxEntries([hold,related,b],async e=>calls.push(e.operationId));
+ assert.deepEqual(calls,['b']);assert.deepEqual(remaining,[hold,related]);
+ calls.length=0;
+ const uncertain=await replayCashOutboxEntries([a,b],async e=>{calls.push(e.operationId);throw Error('network');});
+ assert.deepEqual(calls,['a']);assert.equal(uncertain[0].permanentRefusal,undefined);
+});

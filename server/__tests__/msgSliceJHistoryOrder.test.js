@@ -93,9 +93,10 @@ describe('getMessages order parameter', () => {
   });
 });
 
-test('earlier history uses a conversation-scoped keyset anchor for both page and read receipt', async () => {
+test('earlier history uses a conversation-scoped keyset anchor and acknowledges only returned message IDs', async () => {
   const id = '3c4981a0-2084-4da3-ad4b-370c1d705121';
-  mockGetMessages([messageRow('older', '2026-12-07T08:00:00.000Z')]);
+  const returnedId='3c4981a0-2084-4da3-ad4b-370c1d705120';
+  mockGetMessages([messageRow(returnedId, '2026-12-07T08:00:00.000Z')]);
   const res = await request(buildApp()).get(`/api/messages/conversations/conv-1?limit=50&order=desc&mark_read=true&beforeMessageId=${id}`);
   expect(res.status).toBe(200);
   const main = mockQuery.mock.calls.find(args => /FROM messages m/.test(args[0]));
@@ -103,8 +104,10 @@ test('earlier history uses a conversation-scoped keyset anchor for both page and
   expect(main[0]).toContain('(m.created_at, m.id) <');
   expect(main[1]).toEqual(['conv-1','customer-1',50,0,id]);
   const receipt = mockQuery.mock.calls.find(args=> /UPDATE messages\s+SET is_read/.test(args[0]));
-  expect(receipt[0]).toContain('anchor.conversation_id = $1');
-  expect(receipt[1]).toEqual(main[1]);
+  expect(receipt[0]).toContain('conversation_id=$1');
+  expect(receipt[0]).toContain('id=ANY($3::uuid[])');
+  expect(receipt[1]).toEqual(['conv-1','customer-1',[returnedId]]);
+  expect(mockQuery.mock.calls.indexOf(receipt)).toBeGreaterThan(mockQuery.mock.calls.indexOf(main));
   const invalid = await request(buildApp()).get('/api/messages/conversations/conv-1?order=desc&beforeMessageId=bad');
   expect(invalid.status).toBe(400);
 });

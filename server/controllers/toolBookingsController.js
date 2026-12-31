@@ -317,7 +317,7 @@ const createBooking = async (req, res, next) => {
     // Serialize bookings per tool before checking availability. The previous
     // check ran before BEGIN, allowing concurrent requests to both pass.
     await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tool-rental:${toolId}`]);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tool-rental:${listedTool.id}`]);
     const currentTool=await client.query('SELECT equipment_version,is_available,moderation_hold,pickup_only,delivery_available FROM tool_rentals WHERE id=$1 FOR SHARE',[toolId]);
     if(!currentTool.rows[0]||currentTool.rows[0].is_available===false||currentTool.rows[0].moderation_hold)throw new AppError('Tool unavailable',409,'state_conflict');
     // G11-A14 (D-626): re-check the owner's email/active gates under the
@@ -679,7 +679,10 @@ const updateBookingStatus = async (req, res, next) => {
               completed_at = CASE WHEN $4 = 'completed' THEN NOW() ELSE completed_at END,
               return_condition_note = CASE WHEN $4 = 'returned' THEN $3 ELSE return_condition_note END,
               return_reschedule_status = CASE WHEN $4 IN ('returned','cancelled') AND return_reschedule_status = 'proposed' THEN 'none' ELSE return_reschedule_status END
-        WHERE id = $2 AND status = $5 RETURNING *`,
+        WHERE id = $2 AND status = $5
+          AND ($4 <> 'cancelled' OR (checkout_acknowledged_at IS NULL
+               AND (status <> 'payment_confirmed' OR start_date > (NOW() AT TIME ZONE 'UTC')::date)))
+        RETURNING *`,
       [status, bookingId, returnNote, status, booking.status]
     );
 
@@ -994,11 +997,17 @@ const acknowledgeCheckout = async (req, res, next) => {
           SET checkout_acknowledged_at = NOW(),
               checkout_acknowledged_by = $2,
               checkout_report_id = $3
-        WHERE id = $1 AND checkout_acknowledged_at IS NULL
+        WHERE id = $1 AND checkout_acknowledged_at IS NULL AND status='payment_confirmed'
+          AND (NOW() AT TIME ZONE 'UTC')::date BETWEEN start_date-1 AND end_date+1
         RETURNING *`,
       [bookingId, userId, reportQuery.rows[0].id]
     );
-    res.json(rows[0] || booking);
+    if(!rows[0]){
+      const {rows:[current]}=await db.query('SELECT * FROM tool_rentals_bookings WHERE id=$1',[bookingId]);
+      if(current?.checkout_acknowledged_at&&current.status==='payment_confirmed')return res.json(current);
+      throw new AppError('Booking changed before pickup could be confirmed',409,'state_conflict');
+    }
+    res.json(rows[0]);
   } catch (err) {
     next(err);
   }
@@ -1119,9 +1128,14 @@ const proposeReturnReschedule = async (req, res, next) => {
 };
 
 const approveReturnReschedule = async (req, res, next) => {
+  const client=await db.connect();
   try {
-    const { bookingId } = req.params;
-    const booking = await loadBookingForReturnReschedule(bookingId, req.user.id, { ownerOnly: true });
+    const { bookingId }=req.params;
+    const pre=await loadBookingForReturnReschedule(bookingId,req.user.id,{ownerOnly:true});
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`tool-rental:${pre.tool_id}`]);
+    const {rows:[booking]}=await client.query('SELECT * FROM tool_rentals_bookings WHERE id=$1 AND owner_id=$2 FOR UPDATE',[bookingId,req.user.id]);
+    if(!booking||String(booking.tool_id)!==String(pre.tool_id))throw new AppError('Booking changed',409,'state_conflict');
     // G11-B7 (D-608): a reschedule can only be decided while the
     // booking is live at payment_confirmed. Without this, an owner
     // could approve a reschedule on a cancelled or completed booking
@@ -1153,7 +1167,7 @@ const approveReturnReschedule = async (req, res, next) => {
     const proposedEndRaw = proposedEnd instanceof Date
       ? proposedEnd.toISOString().slice(0, 10) : String(proposedEnd).slice(0, 10);
     if (proposedEndRaw > currentEndRaw) {
-      const maintenance = await db.query(
+      const maintenance = await client.query(
         `SELECT 1 WHERE ${maintenanceOverlapSql('$1', '$2::date + 1', '$3::date')}`,
         [booking.tool_id, currentEndRaw, proposedEndRaw],
       );
@@ -1163,7 +1177,7 @@ const approveReturnReschedule = async (req, res, next) => {
     }
     // The new return date must not double-book the tool: any other live
     // booking overlapping the extended range blocks approval.
-    const overlap = await db.query(
+    const overlap = await client.query(
       `SELECT COUNT(*) AS overlap_count FROM tool_rentals_bookings
         WHERE tool_id = $1 AND id <> $2
           AND status IN ('pending', 'invoice_sent', 'payment_confirmed')
@@ -1174,7 +1188,7 @@ const approveReturnReschedule = async (req, res, next) => {
     if (parseInt(overlap.rows[0].overlap_count, 10) > 0) {
       throw new AppError('The new return date overlaps another booking for this tool', 409, 'conflict');
     }
-    const { rows } = await db.query(
+    const { rows } = await client.query(
       `WITH live_tool AS (
           SELECT id, return_window_start, return_window_end FROM tool_rentals
           WHERE id = $3 FOR SHARE
@@ -1195,6 +1209,7 @@ const approveReturnReschedule = async (req, res, next) => {
       [bookingId, proposalId, booking.tool_id, req.user.id]
     );
     if (!rows[0]) throw new AppError('The booking, proposal, or return window changed; refresh and try again', 409, 'return_proposal_changed');
+    await client.query('COMMIT');
     // G11-B2 (D-609): the renter proposed, so the renter is told.
     await notifyRental({
       userId: booking.customer_id,
@@ -1204,8 +1219,8 @@ const approveReturnReschedule = async (req, res, next) => {
     });
     res.json(rows[0]);
   } catch (err) {
-    next(err);
-  }
+    await client.query('ROLLBACK').catch(()=>{});next(err);
+  } finally {client.release();}
 };
 
 const declineReturnReschedule = async (req, res, next) => {

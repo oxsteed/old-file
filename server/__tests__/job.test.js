@@ -419,11 +419,12 @@ describe('POST /api/jobs', () => {
 
 // ── POST /api/jobs/assign ─────────────────────────────────────────────────────
 describe('POST /api/jobs/assign', () => {
+  const reviewed={expected_bid_amount_cents:25000,expected_bid_currency:'USD',expected_bid_updated_at:'2026-12-01T10:00:00.000Z'};
   const JOB = {
     id: '10', client_id: 1, status: 'published', version: 4, revision: 2, title: 'Fix my fence',
     location_city: 'Austin', location_state: 'TX', scheduled_start_at: null, deleted_at: null,
   };
-  const PENDING_BID = { id: 20, job_id: '10', helper_id: 2, status: 'pending', eta_hours: 2, amount: '250.00', amount_cents: 25000, job_revision: 2, needs_reconfirm: false, expires_at: new Date(Date.now() + 3600e3) };
+  const PENDING_BID = { id: 20, job_id: '10', helper_id: 2, status: 'pending', eta_hours: 2, amount: '250.00', amount_cents: 25000, currency_code:'USD',updated_at:'2026-12-01T10:00:00.000Z',job_revision: 2, needs_reconfirm: false, expires_at: new Date(Date.now() + 3600e3) };
   // Domain 6 enforce contract (ACCESS_HELPER_ENFORCEMENT=enforce):
   // assignHelper calls assertHelperCanBeHired, which calls
   // accessService.can(helperId, 'helper.offer_services') -> loadFacts
@@ -480,7 +481,7 @@ describe('POST /api/jobs/assign', () => {
     const calls = routeQueries(mockQuery, assignRoutes());
 
     const res = await auth(
-      request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform' })
+      request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' })
     );
 
     expect(res.status).toBe(200);
@@ -501,7 +502,7 @@ describe('POST /api/jobs/assign', () => {
 
   test('accepts from negotiating status', async () => {
     routeQueries(mockQuery, assignRoutes({ job: { ...JOB, status: 'negotiating' } }));
-    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform' }));
+    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' }));
     expect(res.status).toBe(200);
   });
 
@@ -510,23 +511,41 @@ describe('POST /api/jobs/assign', () => {
   // passes on identity + terms; the payout defaults to OxSteed Credit.
   test('assigns to a helper missing payout_setup (payout defaults to Credit)', async () => {
     routeQueries(mockQuery, assignRoutes({ evidence: INCOMPLETE_HELPER_EVIDENCE }));
-    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform' }));
+    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' }));
     expect(res.status).toBe(200);
     expect(res.body.job.status).toBe('accepted');
     expect(res.body.job.assigned_helper_id).toBe(2);
     expect(res.body.bid.status).toBe('accepted');
   });
 
+  test('missing reviewed fields reject before assignment; owner can reload and retry',async()=>{
+    const calls=routeQueries(mockQuery,assignRoutes());
+    const res=await auth(request(buildApp()).post('/api/jobs/assign').send({bid_id:20,payment_method:'off_platform'}));
+    expect(res.status).toBe(409);expect(res.body.code).toBe('bid_changed');
+    expect(calls.some(c=>/UPDATE bids SET status = 'accepted'/.test(c.sql))).toBe(false);
+  });
+  test('changed bid revision rejects even unchanged amount and currency',async()=>{
+    const calls=routeQueries(mockQuery,assignRoutes({bid:{...PENDING_BID,updated_at:'2026-12-01T10:00:00.001Z'}}));
+    const res=await auth(request(buildApp()).post('/api/jobs/assign').send({...reviewed,bid_id:20,payment_method:'off_platform'}));
+    expect(res.status).toBe(409);expect(res.body.code).toBe('bid_changed');
+    expect(calls.some(c=>/UPDATE bids SET status = 'accepted'/.test(c.sql))).toBe(false);
+  });
+  test('rejects hire when the displayed bid amount changed before acceptance',async()=>{
+    const calls=routeQueries(mockQuery,assignRoutes({bid:{...PENDING_BID,amount:300,amount_cents:30000,currency_code:'USD'}}));
+    const res=await auth(request(buildApp()).post('/api/jobs/assign').send({bid_id:20,payment_method:'off_platform',...reviewed}));
+    expect(res.status).toBe(409);expect(res.body.code).toBe('bid_changed');
+    expect(calls.some(c=>/UPDATE bids SET status = 'accepted'/.test(c.sql))).toBe(false);
+  });
   test('refuses a bid that must be reconfirmed after a material edit', async () => {
     routeQueries(mockQuery, assignRoutes({ job: { ...JOB, revision: 3 }, bid: { ...PENDING_BID, job_revision: 2, needs_reconfirm: true } }));
-    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform' }));
+    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' }));
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('bid_needs_reconfirm');
   });
 
   test('refuses an expired bid', async () => {
     routeQueries(mockQuery, assignRoutes({ bid: { ...PENDING_BID, expires_at: new Date(Date.now() - 1000) } }));
-    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform' }));
+    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' }));
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('bid_expired');
   });
@@ -535,7 +554,7 @@ describe('POST /api/jobs/assign', () => {
     routeQueries(mockQuery, assignRoutes());
     const res = await auth(request(buildApp()).post('/api/jobs/assign')
       .set('If-Match', 'W/"job-10-v3"')
-      .send({ bid_id: 20, payment_method: 'off_platform' }));
+      .send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' }));
     expect(res.status).toBe(412);
     expect(res.body.code).toBe('precondition_failed');
     expect(res.headers.etag).toBe('W/"job-10-v4"');
@@ -543,14 +562,14 @@ describe('POST /api/jobs/assign', () => {
 
   test('race guard: expected_job_version mismatch is a 409', async () => {
     routeQueries(mockQuery, assignRoutes());
-    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform', expected_job_version: 2 }));
+    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform', expected_job_version: 2 }));
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('version_conflict');
   });
 
   test('non-owners cannot accept bids', async () => {
     routeQueries(mockQuery, assignRoutes({ job: { ...JOB, client_id: 99 } }));
-    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ bid_id: 20, payment_method: 'off_platform' }));
+    const res = await auth(request(buildApp()).post('/api/jobs/assign').send({ ...reviewed,bid_id: 20, payment_method: 'off_platform' }));
     expect(res.status).toBe(403);
   });
 

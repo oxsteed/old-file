@@ -309,28 +309,32 @@ function AISupportWidget({ storageScope, signedIn, initialRequest, variant = 'pa
   const [callbackDone, setCallbackDone] = useState(false);
   const [callbackError, setCallbackError] = useState(null);
 
+  const callbackRequestRef = useRef(null);
+  const callbackLock = useRef(false);
   const handleSubmitCallback = async (e) => {
     e.preventDefault();
-    if (callbackPhone.trim().length < 7 || callbackWindow.trim().length < 3) {
-      setCallbackError(t('supportWidget.callbackInvalid'));
+    if (callbackLock.current) return;
+    if ((callbackChannel === 'phone' && callbackPhone.trim().length < 7) || callbackWindow.trim().length < 3) {
+      setCallbackError(callbackChannel === 'phone' ? t('supportWidget.callbackInvalid') : t('supportWidget.callbackWindowPh'));
       return;
     }
+    callbackLock.current=true;
     setCallbackSubmitting(true);
     setCallbackError(null);
+    const payload = { phone: callbackChannel === 'phone' ? callbackPhone.trim() : null,
+      timezone: callbackTimezone, requested_window: callbackWindow.trim(), channel: callbackChannel };
+    const signature = JSON.stringify([storageScope,payload]);
+    if (callbackRequestRef.current?.signature !== signature) callbackRequestRef.current = {signature, id:createMessageRequestId()};
     try {
-      await api.post('/support/callbacks', {
-        phone: callbackPhone.trim(),
-        timezone: callbackTimezone,
-        requested_window: callbackWindow.trim(),
-        channel: callbackChannel,
-      });
+      await api.post('/support/callbacks', {...payload, clientRequestId: callbackRequestRef.current.id});
+      callbackRequestRef.current=null;
       setCallbackDone(true);
       setCallbackPhone('');
       setCallbackWindow('');
     } catch (err) {
       setCallbackError(t('supportWidget.callbackFailed')); // D-3152 translated only
     } finally {
-      setCallbackSubmitting(false);
+      callbackLock.current=false;setCallbackSubmitting(false);
     }
   };
   const [escalation,   setEscalation]   = useState(() => readEscalation(storageScope));
@@ -946,7 +950,7 @@ function markProactiveDismissed() {
 
       {/* ── Chat panel ── */}
       {(isPage || open) && (
-        <div
+        <div data-mobile-composer="support-panel"
           className={isPage
             ? 'flex justify-center w-full h-dvh bg-surf-gray-950'
             : (isMediaPage ? 'media-support-panel ' : '') + (isFullScreen
@@ -1426,16 +1430,16 @@ function markProactiveDismissed() {
                         <p className="text-xs font-semibold text-fg-green-muted">{t('supportWidget.callbackDone')}</p>
                       ) : (
                         <>
-                          <input
-                            type="tel"
+                          {callbackChannel === 'phone' && <input
+                            required type="tel"
                             value={callbackPhone}
                             onChange={e => setCallbackPhone(e.target.value)}
                             placeholder={t('supportWidget.callbackPhonePh')}
                             maxLength={40}
                             className="w-full px-3 py-2 bg-surf-gray-900 border border-line-gray-700 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
-                          />
+                          />}
                           <input
-                            type="text"
+                            type="text" required minLength={3}
                             value={callbackWindow}
                             onChange={e => setCallbackWindow(e.target.value)}
                             placeholder={t('supportWidget.callbackWindowPh')}
@@ -1489,6 +1493,30 @@ function markProactiveDismissed() {
                 <div className="px-4 flex-shrink-0">
                   <WritingAssistant value={input} onChange={setInput} surface="support" disabled={loading} />
                 </div>
+                {/* Footer */}
+                <div className="px-4 pb-3 text-center flex-shrink-0">
+                  <p className="text-[10px] text-fg-gray">
+                    {t('supportWidget.footerNotice')}{' '}
+                    <button
+                      onClick={() => handleEscalate()}
+                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
+                    >
+                      {t('supportWidget.contactHuman')}
+                    </button>
+                    {' · '}
+                    <button
+                      onClick={() => { setCallbackOpen(v => !v); setCallbackDone(false); setCallbackError(null); }}
+                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
+                    >
+                      {t('supportWidget.requestCallback')}
+                    </button>
+                    {' '}{t('supportWidget.emailSupport')}{' '}
+                    <a href="mailto:support@oxsteed.com" className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition">
+                      support@oxsteed.com
+                    </a>
+                  </p>
+                </div>
+
                 {/* Input composer */}
                 <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-line-gray-800 flex-shrink-0">
                   <input
@@ -1563,29 +1591,6 @@ function markProactiveDismissed() {
                   </button>
                 </form>
 
-                {/* Footer */}
-                <div className="px-4 pb-3 text-center flex-shrink-0">
-                  <p className="text-[10px] text-fg-gray">
-                    {t('supportWidget.footerNotice')}{' '}
-                    <button
-                      onClick={() => handleEscalate()}
-                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
-                    >
-                      {t('supportWidget.contactHuman')}
-                    </button>
-                    {' · '}
-                    <button
-                      onClick={() => { setCallbackOpen(v => !v); setCallbackDone(false); setCallbackError(null); }}
-                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
-                    >
-                      {t('supportWidget.requestCallback')}
-                    </button>
-                    {' '}{t('supportWidget.emailSupport')}{' '}
-                    <a href="mailto:support@oxsteed.com" className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition">
-                      support@oxsteed.com
-                    </a>
-                  </p>
-                </div>
               </>
             )}
           </div>

@@ -36,12 +36,12 @@ describe('D-2384 translation coverage', () => {
     expect(coverage).toBeLessThan(perGuide);
     expect(routes.slice(coverage, coverage + 200)).toContain("requirePermission('moderate_content')");
   });
-  test('coverage counts published guides only; JSON fallback states English-only', () => {
+  test('coverage counts published guides only; untranslated published guides state English-only', () => {
     const controller = read('server/controllers/learnController.js');
     expect(controller).toContain('adminGuideTranslationCoverage');
     expect(controller).toContain("g.status = 'published'");
-    expect(controller).toContain("contentLanguage: 'en'");
-    expect(controller).toContain("translationAvailable: lang === 'en'");
+    expect(controller).toContain("contentLanguage: t ? lang : 'en'");
+    expect(controller).toContain("translationAvailable: lang === 'en' || !!t");
     expect(read('client/src/admin/pages/LearnMentorsAdmin.jsx')).toContain('translationCoverageUnavailable');
   });
   test('new strings exist in all five locales', () => {

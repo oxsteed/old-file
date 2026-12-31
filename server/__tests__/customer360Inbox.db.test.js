@@ -12,6 +12,8 @@ if (database) process.env.DATABASE_URL = database;
 const describeDatabase = database ? describe : describe.skip;
 const crypto = require('crypto');
 const mockSms = jest.fn();
+const mockEmail = jest.fn(async()=>({success:true}));
+jest.mock('../utils/email',()=>({...jest.requireActual('../utils/email'),sendEmail:(...args)=>mockEmail(...args)}));
 jest.mock('../services/smsNotificationService', () => ({ sendSMSIfOptedIn: (...a) => mockSms(...a) }));
 const templates = require('../services/customer360InboxTemplates');
 const inbox = require('../services/customer360Inbox');
@@ -123,6 +125,40 @@ describeDatabase('customer360 unified inbox', () => {
     } finally {
       delete process.env.CUSTOMER360_INBOX_SMS_ENABLED;
     }
+  });
+
+  test('SUP019–022,026,029: concurrent keys scoped, exact cursor, atomic outbox, actual status and erasure', async () => {
+    const a=await user(), b=await user(), key=crypto.randomUUID();
+    const base={adminId:admin,channel:'email',language:'en',subject:'Synthetic',body:'Synthetic body',confirm:true,clientMessageId:key,audit:audit('fixture_send')};
+    const raced=await Promise.allSettled([inbox.send({...base,customerId:a}),inbox.send({...base,customerId:b})]);
+    expect(raced.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+    expect(raced.find(x=>x.status==='rejected').reason.code).toBe('idempotency_conflict');
+    const row=raced.find(x=>x.status==='fulfilled').value.message;
+    expect(row.outbox_id).toBeTruthy();
+    await expect(inbox.send({...base,customerId:row.customer_id,body:'Changed'})).rejects.toMatchObject({code:'idempotency_conflict'});
+    // Process the durable outbox through the real worker using a fake provider.
+    await require('../services/supportEmailOutbox').processSupportEmailOutbox();
+    expect(mockEmail.mock.calls.filter(([p])=>p.idempotencyKey===`customer360:${row.id}`)).toHaveLength(1);
+    expect((await inbox.list(row.customer_id,{messages:true})).items.find(x=>x.id===row.id).status).toBe('sent');
+    const [ticket]=(await pool.query("INSERT INTO support_conversations(customer_id,subject,status) VALUES($1,'fixture','open') RETURNING id",[row.customer_id])).rows;
+    await pool.query("INSERT INTO support_conversation_messages(conversation_id,sender_id,content,message_type,created_at) SELECT $1,$2,'tie','text',NOW()+interval '1 hour' FROM generate_series(1,51)",[ticket.id,admin]);
+    const page=await inbox.list(row.customer_id,{support:true,messages:true});
+    const next=await inbox.list(row.customer_id,{support:true,messages:true},{before:page.nextBefore});
+    expect(new Set([...page.items,...next.items].map(x=>x.id)).size).toBe(52);
+    const target=(await pool.query("INSERT INTO support_conversations(customer_id,subject,status) VALUES($1,'target','open') RETURNING id",[row.customer_id])).rows[0];
+    await pool.query("UPDATE support_conversations SET status='merged',merged_into_conversation_id=$2 WHERE id=$1",[ticket.id,target.id]);
+    expect((await inbox.openTickets(row.customer_id)).map(x=>x.id)).not.toContain(ticket.id);
+    await pool.query("UPDATE support_email_outbox SET status='pending' WHERE id=$1",[row.outbox_id]);
+    const c=await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await require('../services/customer360Privacy').erase(c,row.customer_id);
+      await c.query('COMMIT');
+    } finally { c.release(); }
+    await require('../services/supportEmailOutbox').processSupportEmailOutbox();
+    expect(mockEmail.mock.calls.filter(([p])=>p.idempotencyKey===`customer360:${row.id}`)).toHaveLength(1);
+    expect((await pool.query("SELECT status,recipient,payload,last_error FROM support_email_outbox WHERE id=$1",[row.outbox_id])).rows[0])
+      .toMatchObject({status:'failed',recipient:'[erased]',payload:{},last_error:'Customer erased; do not retry'});
   });
 
   test('deleted customers and staff cannot be messaged', async () => {

@@ -118,3 +118,15 @@ test('deduplicates recipients and excludes the sender before sending', async () 
   }));
   expect(mockQuery).not.toHaveBeenCalled();
 });
+
+test('SLA fanout binds its live guard to each recipient and does not count suppression as delivered', async () => {
+  const guard = jest.fn(async (id) => id === 'admin-1');
+  sendNotification.mockImplementationOnce(async ({ beforeDispatch }) => ({ success: await beforeDispatch() }))
+    .mockImplementationOnce(async ({ beforeDispatch }) => ({ success: await beforeDispatch(), suppressed: true }));
+  const result = await notifySupportStaff({
+    type: 'support_sla_breach', title: 'SLA', body: 'Synthetic',
+    idempotencyKeyPrefix: 'sla-test', recipientIds: ['admin-1', 'admin-2'], beforeDispatch: guard,
+  });
+  expect(guard.mock.calls).toEqual([['admin-1'], ['admin-2']]);
+  expect(result).toEqual({ notified: 1, failed: 1, recipients: 2 });
+});

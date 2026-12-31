@@ -205,7 +205,7 @@ describe('G18-A4 evidence deadline is enforced server-side', () => {
   });
 
   test('idempotent replay after the deadline succeeds and does not re-notify', async () => {
-    const replay = { id: 'ev-1', dispute_id: '41', submitted_by: CLIENT_ID, client_request_id: REQUEST_ID };
+    const replay = { id: 'ev-1', dispute_id: '41', submitted_by: CLIENT_ID, client_request_id: REQUEST_ID, visibility:'admin_only', type:'text', content:evidenceReq().body.content };
     mockEvidenceDb({
       dispute: baseDispute({ opened_at: daysAgo(30), created_at: daysAgo(30) }),
       replay,

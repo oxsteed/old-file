@@ -76,10 +76,16 @@ async function getThread(threadId) {
 async function appendToThread(threadId, newMessages) {
   if (!redis || !isValidThreadId(threadId) || !newMessages.length) return;
   try {
-    const existing = await getThread(threadId);
-    const updated  = [...existing, ...newMessages].slice(-MAX_MESSAGES);
-    // SETEX resets the TTL (sliding window - active sessions stay alive)
-    await redis.setex(threadKey(threadId), THREAD_TTL, JSON.stringify(updated));
+    // One atomic append/trim/expiration; concurrent replies cannot erase each other.
+    await redis.eval(`
+      local raw=redis.call('GET',KEYS[1])
+      local rows=raw and cjson.decode(raw) or {}
+      local fresh=cjson.decode(ARGV[1])
+      for _,row in ipairs(fresh) do table.insert(rows,row) end
+      while #rows>tonumber(ARGV[2]) do table.remove(rows,1) end
+      redis.call('SETEX',KEYS[1],ARGV[3],cjson.encode(rows))
+      return 1
+    `,1,threadKey(threadId),JSON.stringify(newMessages),String(MAX_MESSAGES),String(THREAD_TTL));
   } catch (err) {
     logger.warn('[ThreadMemory] Append failed', { threadId, message: err.message });
   }

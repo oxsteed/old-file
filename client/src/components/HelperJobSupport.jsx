@@ -57,7 +57,7 @@ export default function HelperJobSupport({ jobId }) {
 
   return <section className="jdp-secondary-action" aria-labelledby={`helper-job-support-${jobId}`}>
     <h3 id={`helper-job-support-${jobId}`}>{c('title')}</h3>
-    <form onSubmit={submit} data-track-private>
+    <form data-mobile-composer="dock" onSubmit={submit} data-track-private>
       <label>{c('kind')} <select value={kind} onChange={(e) => { setKind(e.target.value); setRequestId(newKey()); }}>
         {KINDS.map((k) => <option key={k} value={k}>{c(`kinds.${k}`)}</option>)}
       </select></label>

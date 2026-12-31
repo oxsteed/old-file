@@ -84,10 +84,19 @@ test('admin restaurant payouts, payroll, top-ups and wallet credit: scoped money
     await page.keyboard.press('Escape');await topupDialog.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>window.writes.length),0);
     await layout('topups');await page.getByRole('button',{name:'Approved',exact:true}).click();await page.getByText('Topup read unavailable').waitFor();
     assert.equal(await page.getByText('No applications here').count(),0);assert.equal(await page.getByRole('button',{name:'Reject',exact:true}).count(),0);
-    await show('credit',{'/admin/super/restaurant-credit/overview':{data:overview},'/admin/super/restaurant-credit/wallets/101':{data:{wallet:walletA,holds:[],ledger:[],payments:[],loadRequests:[],transfers:[]},delay:350},'/admin/super/restaurant-credit/wallets/102':{error:'Wallet 102 unavailable'},'/admin/super/oxsteed-credit/restaurant-conversion-policies':{data:{policies:[]}},'/food/admin/credit-funding/submissions':{data:{submissions:[{id:'f1',restaurantId:'5',restaurantName:'Funding Fixture Kuwait',amountCents:1005,currencyCode:'KWD'}]}}});
+    await show('credit',{'/admin/super/restaurant-credit/overview':{data:overview},'/admin/super/restaurant-credit/wallets/101':{data:{wallet:walletA,holds:[],ledger:[],payments:[],loadRequests:[],transfers:[]},delay:350},'/admin/super/restaurant-credit/wallets/102':{error:'Wallet 102 unavailable'},'/admin/super/oxsteed-credit/restaurant-conversion-policies':{data:{policies:[]}},'/food/admin/credit-funding/submissions':{data:{submissions:[{id:'f1',restaurantId:'5',restaurantName:'Funding Fixture Kuwait',amountCents:1005,currencyCode:'KWD',proofStatus:'available'},{id:'f2',restaurantId:'5',restaurantName:'Legacy synthetic proof',amountCents:200,currencyCode:'KWD',proofStatus:'legacy_unverified'}]}},'/food/admin/credit-funding/submissions/f1/proof':{data:{url:'/fixture-private-proof?sig=synthetic'}}});
     await page.getByRole('button',{name:'Fixture Customer A'}).waitFor();
     await page.getByText('Funding Fixture Kuwait',{exact:true}).waitFor();
     assert.ok((await page.getByText('Funding Fixture Kuwait',{exact:true}).locator('..').innerText()).includes(fmt(1005,'KWD')));
+    await page.getByText(catalogs.en.translation.adminCreditFundingProofUnavailable,{exact:true}).waitFor();
+    const popupPromise=page.waitForEvent('popup');
+    await page.getByRole('button',{name:catalogs.en.translation.adminCreditFundingOpenProof,exact:true}).click();
+    const proofTab=await popupPromise;
+    await proofTab.waitForURL('**/fixture-private-proof?sig=synthetic');
+    assert.equal(await proofTab.evaluate(()=>window.opener===null),true);
+    await proofTab.close();
+    assert.ok(await page.evaluate(()=>window.reads.some(r=>r.url==='/food/admin/credit-funding/submissions/f1/proof')));
+
     assert.ok((await page.locator('.admin-credit-metrics').innerText()).includes('Multiple'));
     const nativeTable=page.locator('table').filter({hasText:'JPY'});assert.ok((await nativeTable.innerText()).includes(fmt(1234,'JPY')));assert.ok((await nativeTable.innerText()).includes(fmt(1005,'KWD')));
     await page.getByRole('button',{name:'Fixture Customer A'}).click();await page.getByRole('button',{name:'Fixture Customer B'}).click();await page.getByText('Wallet 102 unavailable').waitFor();await page.waitForTimeout(400);

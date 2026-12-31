@@ -44,6 +44,7 @@ const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
 const multer = require('multer');
+const {registerDiskUploadCleanup}=require('../utils/uploadTempCleanup');
 const rateLimit = require('express-rate-limit');
 const { fileTypeFromBuffer } = require('file-type');
 const pool = require('../db');
@@ -52,6 +53,7 @@ const AppError = require('../utils/appError');
 // Same owner CASE as the former local isRestaurantOwner.
 const { isRestaurantOwner } = require('../services/scopeModel');
 const storage = require('../utils/storage');
+const mediaUploadIntent=require('../services/restaurantMediaUploadIntent');
 const fileScanService = require('../services/fileScanService');
 const auditService = require('../services/auditService');
 // Dec 2 audit batch (A8): restaurant video uploads need the same fresh
@@ -112,6 +114,8 @@ function videoUploadHandler(req, res, next) {
       }
       return next(new AppError('Upload failed.', 400, 'media_upload_failed'));
     }
+    registerDiskUploadCleanup(req,res);
+    if(req.aborted||res.destroyed)return;
     next();
   });
 }
@@ -343,24 +347,23 @@ async function postVideoUpload(req, res, next) {
 
     // 3) Store the original, then insert + enqueue atomically. The row starts
     //    quarantined and is invisible to the public feed until both gates pass.
-    storedKey = await storage.uploadFile(
-      fileBuffer, 'restaurant-media/videos',
-      `original${safeExt(req.file.originalname)}`, detected.mime
-    );
-    if (!storedKey) throw new AppError('Video storage is unavailable', 503, 'media_storage_unavailable');
-
-    const client = await pool.connect();
-    try {
+    const operation=mediaUploadIntent.intent(req,restaurantId,'video',fileBuffer,caption,dishIds);
+    const filename=`original${safeExt(req.file.originalname)}`;
+    storedKey=await mediaUploadIntent.reserve('restaurant-media/videos',filename,fileBuffer);
+    const client=await pool.connect();
+    try{
       await client.query('BEGIN');
-      const { rows: [media] } = await client.query(
-        `INSERT INTO restaurant_media
-           (restaurant_id, user_id, media_type, provider, video_url,
-            storage_key, caption, processing_status, quarantined_at, csam_status)
-         VALUES ($1, $2, 'video_upload', 'upload', NULL,
-                 $3, $4, 'quarantine', NOW(), 'pending')
-         RETURNING id, media_type, processing_status, csam_status, created_at`,
-        [restaurantId, req.user.id, storedKey, caption]
-      );
+      const prior=await mediaUploadIntent.lookup(client,restaurantId,req.user.id,operation);
+      if(prior){
+        await client.query('COMMIT');
+        return res.status(202).json({id:prior.id,media_type:prior.media_type,processing_status:prior.processing_status,csam_status:prior.csam_status});
+      }
+      await mediaUploadIntent.put(client,storedKey,fileBuffer,detected.mime,filename);
+      const {rows:[media]}=await client.query(`INSERT INTO restaurant_media
+        (restaurant_id,user_id,media_type,provider,video_url,storage_key,caption,processing_status,quarantined_at,csam_status,upload_operation_digest,upload_payload_digest)
+        VALUES($1,$2,'video_upload','upload',NULL,$3,$4,'quarantine',NOW(),'pending',$5,$6)
+        RETURNING id,media_type,processing_status,csam_status,created_at`,
+        [restaurantId,req.user.id,storedKey,caption,operation.operationId,operation.fingerprint]);
       for (const d of dishRows) {
         await client.query(
           `INSERT INTO restaurant_media_items
@@ -389,17 +392,13 @@ async function postVideoUpload(req, res, next) {
         processing_status: media.processing_status,
       });
     } catch (err) {
-      await client.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(()=>{});
       throw err;
     } finally {
       client.release();
     }
   } catch (err) {
-    // Never leave an orphan object when the DB write failed after storage.
-    if (storedKey) {
-      try { await storage.deleteFile(storedKey); } catch { /* best effort */ }
-      storedKey = null;
-    }
+    // Durable staged cleanup, never delete on uncertain COMMIT.
     next(err instanceof AppError ? err : new AppError(err.message, 500, 'media_upload_failed'));
   } finally {
     await cleanupTempFile(tempPath);
@@ -452,6 +451,7 @@ async function retryVideoProcessing(req, res, next) {
           WHERE id = $1 FOR UPDATE`,
         [media.id]
       );
+      if(!locked||locked.csam_status==='flagged')throw new AppError('Video is blocked',409,'media_csam_blocked');
       const { rows: failedJobs } = await client.query(
         `SELECT job_type FROM restaurant_media_processing_jobs
           WHERE media_id = $1 AND status = 'failed'`,

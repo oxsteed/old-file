@@ -93,6 +93,8 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
     [waitOffset, setWaitOffset] = useState(0),
     [waitStatus, setWaitStatus] = useState("");
   // Phase 6 (gap 13): table-detail view and the seating-release guard.
+  const detailGeneration=useRef(0);
+  const [ticketSearch,setTicketSearch]=useState(''),[ticketOffset,setTicketOffset]=useState(0);
   const [tableDetail, setTableDetail] = useState(null),
     [tableDetailLoading, setTableDetailLoading] = useState(false),
     [releaseWarning, setReleaseWarning] = useState(null);
@@ -116,15 +118,15 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
     setWaitEdit(null);
     setTable(blankTable);
     setTableId("");
-    setPartyTable({});
-  }, [locationId, timeZone]);
+    setPartyTable({});setTicketSearch('');setTicketOffset(0);detailGeneration.current++;setTableDetail(null);setReleaseWarning(null);setTableDetailLoading(false);
+  }, [restaurant.id,locationId, timeZone]);
   const load = useCallback(async () => {
     const version = ++generation.current;
     if (!locationId || !timeZone || !from) return;
     setLoadState((current) => (current === "ready" ? current : "loading"));
     const params = { locationId: Number(locationId) };
     const [tables, reservations, wait] = await Promise.all([
-      listRestaurantTables(restaurant.id, params),
+      listRestaurantTables(restaurant.id, {...params,ticketSearch,ticketOffset}),
       listRestaurantReservations(restaurant.id, {
         ...params,
         limit: 25,
@@ -150,7 +152,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
     setData({
       tables: tables.tables || [],
       seatings: tables.seatings || [],
-      tickets: tables.tickets || [],
+      tickets: tables.tickets || [],ticketMore:tables.ticketMore===true,
       reservations: reservations.reservations || [],
       reservationMore: reservations.hasMore,
       entries: wait.entries || [],
@@ -164,7 +166,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
     waitStatus,
     from,
     to,
-    timeZone,
+    timeZone,ticketSearch,ticketOffset,
   ]);
   useEffect(() => {
     // One inline error state with retry, not a toast per module:
@@ -292,16 +294,17 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
   // Phase 6 (gap 13): open a table's tab: its seating plus every open
   // ticket, with covers and totals.
   const openTableDetail = async (item) => {
-    setTableDetailLoading(true);
+    const version=++detailGeneration.current;
+    setTableDetailLoading(true);setTableDetail(null);
     setReleaseWarning(null);
     try {
-      setTableDetail(await getRestaurantTableDetail(restaurant.id, item.id));
+      const detail=await getRestaurantTableDetail(restaurant.id,item.id);if(version===detailGeneration.current)setTableDetail(detail);
     } catch (error) {
       toast.error(
         apiErrorMessage(error, t("restaurants.ops.shared.loadError")),
       );
     } finally {
-      setTableDetailLoading(false);
+      if(version===detailGeneration.current)setTableDetailLoading(false);
     }
   };
   // Phase 6 (gap 13): releasing a table with open tickets is refused by
@@ -313,7 +316,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
     try {
       await api.post(`/restaurants/${restaurant.id}/tables/${item.id}/seating`, {
         action: "release",
-        ...(confirm ? { confirm: true } : {}),
+        ...(confirm ? { confirm: true,releaseRevision:releaseWarning?.releaseRevision } : {}),
       });
       setReleaseWarning(null);
       if (tableDetail?.table?.id === item.id) setTableDetail(null);
@@ -326,7 +329,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
       ) {
         const fields = data.fields || {};
         setReleaseWarning({
-          tableId: item.id,
+          tableId: item.id,releaseRevision:fields.releaseRevision,
           tableName: item.name,
           openTicketIds: fields.openTicketIds || [],
           openTicketCount: fields.openTicketCount || 0,
@@ -696,6 +699,11 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
           {data.tables.length === 0 && (
             <p className="fd-card-meta">{t("restaurants.ops.hosting.emptyTables")}</p>
           )}
+          <div className="fd-row">
+            <label>{shared("ticket")} <input data-track-private value={ticketSearch} onChange={e=>{setTicketSearch(e.target.value);setTicketOffset(0);}} /></label>
+            <button data-track-private type="button" disabled={ticketOffset===0} onClick={()=>setTicketOffset(Math.max(0,ticketOffset-100))}>{t('common.previous')}</button>
+            <button data-track-private type="button" disabled={!data.ticketMore} onClick={()=>setTicketOffset(ticketOffset+100)}>{t('common.next')}</button>
+          </div>
           {data.tables.map((item) => {
             const seating = data.seatings.find(
               (row) => String(row.table_id) === String(item.id),

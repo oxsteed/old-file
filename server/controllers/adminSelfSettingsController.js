@@ -235,6 +235,28 @@ async function revokeMySession(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function revokeMyOtherSessions(req, res, next) {
+  try {
+    const current = currentRefreshHash(req);
+    if (!current) throw new AppError('Current session could not be identified. Sign in again.', 409, 'current_session_unknown');
+    const count = await withTransaction(db, async client => {
+      const { rows } = await client.query(
+        'SELECT id, refresh_token, access_token_hash FROM sessions WHERE user_id=$1 AND is_valid=true AND is_revoked=false AND (expires_at IS NULL OR expires_at>NOW()) FOR UPDATE',
+        [req.user.id]);
+      if (!rows.some(row => row.refresh_token === current)) throw new AppError('Current session could not be identified. Sign in again.', 409, 'current_session_unknown');
+      const others = rows.filter(row => row.refresh_token !== current);
+      // Do not falsely promise to preserve this session if an old row lacks an access identifier.
+      if (others.some(row => !row.access_token_hash)) throw new AppError('An older session requires individual revocation.', 409, 'legacy_session_requires_revoke');
+      for (const row of others) await tokenRevocationService.revokeAccessTokenId(row.access_token_hash);
+      if (others.length) await client.query(
+        'UPDATE sessions SET is_valid=false, is_revoked=true, revoked_at=NOW() WHERE user_id=$1 AND id=ANY($2::bigint[])',
+        [req.user.id, others.map(row => row.id)]);
+      return others.length;
+    }, 'revoke_other_sessions');
+    res.json({ revoked: count });
+  } catch (err) { next(err); }
+}
+
 // ── Notification preferences ─────────────────────────────────────────────
 
 async function getMyNotificationPrefs(req, res, next) {
@@ -560,6 +582,7 @@ module.exports = {
   updateMyProfile,
   listMySessions,
   revokeMySession,
+  revokeMyOtherSessions,
   getMyNotificationPrefs,
   updateMyNotificationPrefs,
   listMyApiKeys,

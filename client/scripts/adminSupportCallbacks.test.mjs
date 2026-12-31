@@ -30,8 +30,10 @@ test('my-callbacks page is routed lazy and reads the my endpoint', () => {
   assert.match(app, /<Route path="\/support\/callbacks" element=\{<Guarded><ProtectedRoute>/);
 
   const page = read('client/src/pages/MyCallbacksPage.jsx');
-  assert.match(page, /api\.get\('\/support\/callbacks\/my'\)/);
+  assert.match(page, /api\.get\('\/support\/callbacks\/my',/);
   assert.match(page, /dark:/);
+  assert.match(page, /nextBefore/);
+  assert.match(page, /before \? \{before\}/);
   assert.doesNotMatch(page, /defaultValue/);
 
   const supportRoutes = read('server/routes/support.js');

@@ -65,6 +65,7 @@ describe('dispute evidence and detail contracts', () => {
       content: 'The helper left before completing the agreed work.',
       client_request_id: REQUEST_ID,
       submission_part: 'text',
+      visibility: 'admin_only',
     };
 
     const openDispute = { id: DISPUTE_ID, opened_by: USER_ID, status: 'open', opened_at: new Date().toISOString(), created_at: new Date().toISOString(), reopened_at: null };
@@ -97,6 +98,16 @@ describe('dispute evidence and detail contracts', () => {
     expect(second.body).toEqual(expect.objectContaining({ idempotent: true }));
     expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO dispute_evidence/.test(sql))).toHaveLength(1);
     expect(mockQuery.mock.calls.find(([sql]) => /INSERT INTO dispute_evidence/.test(sql))[1]).toContain(REQUEST_ID);
+  });
+
+  test.each(['shared','admin_only'])('changed evidence visibility conflicts rather than silently reusing %s',async visibility=>{
+    const open={id:DISPUTE_ID,opened_by:USER_ID,status:'open'};
+    mockQuery.mockResolvedValueOnce({rows:[open]}).mockResolvedValueOnce({rows:[{id:'existing',visibility}]});
+    const res=await request(buildApp()).post(`/api/disputes/${DISPUTE_ID}/evidence`).set('Idempotency-Key',REQUEST_ID)
+      .send({content:'Evidence',visibility:visibility==='shared'?'admin_only':'shared'});
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('evidence_visibility_conflict');
+    expect(mockQuery.mock.calls.some(([sql])=>/INSERT INTO dispute_evidence/.test(sql))).toBe(false);
   });
 
   test('missing upload storage key fails before inserting private evidence', async () => {

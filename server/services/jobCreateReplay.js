@@ -88,11 +88,19 @@ async function recordCreationMatchCounts(db, request, jobId, counts) {
   await db.query(
     `UPDATE job_creation_requests SET match_count = $4, notify_count = $5
       WHERE client_id = $1 AND client_request_id = $2 AND job_id = $3`,
-    [request.clientId, request.key, jobId, counts.total || 0, counts.notified || 0]
+    [request.clientId, request.key, jobId, counts.total ?? null, counts.notified ?? null]
+  );
+}
+
+async function recordJobMatchRecovery(db, clientId, jobId, counts) {
+  await db.query(
+    `UPDATE job_creation_requests SET match_count = $3, notify_count = $4
+      WHERE client_id = $1 AND job_id = $2`,
+    [clientId, jobId, counts.total ?? null, counts.notified ?? null]
   );
 }
 
 module.exports = {
   getCreationRequest, lockCreationRequest, readCreationRequest, findCreationReplay,
-  recordCreationRequest, recordCreationMatchCounts,
+  recordCreationRequest, recordCreationMatchCounts, recordJobMatchRecovery,
 };

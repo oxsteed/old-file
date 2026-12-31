@@ -656,9 +656,26 @@
 }
 
 .msg-thread-hero--no-job.is-collapsed {
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
+.msg-thread-hero--no-job .msg-thread-hero__head {align-items:center;}
+.msg-thread-hero--no-job .msg-thread-hero__kicker {display:flex;align-items:center;gap:8px;font-size:.8rem;text-transform:none;letter-spacing:0;white-space:normal;}
+.msg-thread-hero--no-job .msg-thread-hero__kicker svg {flex:none;}
+.msg-thread-hero--no-job.is-collapsed {flex-shrink:0;}
+.msg-thread-hero--no-job .msg-thread-hero__kicker > span {min-width:0;overflow-wrap:anywhere;}
+@media(max-width:400px) {
+  .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed {margin-inline:8px;padding:6px 8px;}
+  .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed .msg-thread-hero__head {gap:4px;}
+  .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed .msg-thread-hero__kicker {gap:5px;font-size:.75rem;line-height:1.25;}
+  .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed .msg-thread-hero__kicker > span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+  .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed .msg-thread-hero__toggle {min-width:32px;min-height:32px;flex:none;}
+}
+
+.msg-thread-hero--no-job .msg-thread-hero__toggle {margin:0;min-height:32px;width:32px;}
+html:not(.dark) .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed {background:#edf3f8;border:1px solid #dce6ef;border-radius:12px;color:#2e455e;}
+html:not(.dark) .messages-thread--actions-v2 .msg-thread-hero--no-job.is-collapsed .msg-thread-hero__toggle {background:transparent;border:0;color:#4d657d;}
+
 
 .msg-thread-hero--no-job.is-collapsed .msg-thread-hero__actions {
   margin-top: 8px;

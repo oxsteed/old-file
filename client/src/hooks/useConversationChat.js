@@ -520,10 +520,13 @@ export function useConversationChat(
       clearOtherTyping();
     };
 
-    const onMessagesRead = ({ conversationId: cid, readBy, readAt }) => {
+    const onMessagesRead = ({ conversationId: cid, readBy, readAt, messageIds }) => {
       if (String(cid) !== String(conversationId)) return;
       if (String(readBy) === String(user?.id)) return;
-      setLastReadAt(previous => !previous || Date.parse(readAt) > Date.parse(previous) ? readAt : previous);
+      if (!Array.isArray(messageIds)) { fetchMessages({markRead:false}); return; }
+      const seen = new Set(messageIds.map(String));
+      setMessages(previous => previous.map(msg => seen.has(String(msg.id)) && String(msg.sender_id)===String(user?.id)
+        ? {...msg,is_read:true,read_at:readAt} : msg));
     };
 
     const onMessageDeleted = ({ conversationId: cid, messageId }) => {

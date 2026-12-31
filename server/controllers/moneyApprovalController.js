@@ -140,11 +140,11 @@ async function approve(req, res, next) {
         targetId: String(approval.id),
         description: `Dual-approved ${approval.movement_type} of ${approval.amount_cents} ${approval.currency_code} (requested by ${approval.requested_by})`,
         before: { status: 'pending' },
-        after: { status: 'executed', decided_by: approverId },
+        after: { status: approval.status, decided_by: approverId },
         req,
       });
     } catch (e) {
-      logger.error('money_movement_approved audit write failed AFTER execution', {
+      logger.error('money_movement_approved audit write failed AFTER decision', {
         approvalId: approval.id,
         approverId,
         error: e.message,

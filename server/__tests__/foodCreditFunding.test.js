@@ -111,29 +111,38 @@ describe('submitManualFundingProof', () => {
   test('creates a pending submission', async () => {
     const submissionRow = {
       id: 1, restaurant_id: RESTAURANT_ID, amount_cents: 5000, currency_code: 'HTG',
-      proof_url: 'https://example.com/proof.jpg', reference: 'MC123',
+      proof_url: null, proof_submitted_by: OPERATOR_ID, reference: 'MC123',
       note: null, status: 'pending', verified_at: null,
       rejection_reason: null, created_at: new Date().toISOString(),
     };
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ restaurant_id: RESTAURANT_ID, funding_status: 'pending' }] })
-      .mockResolvedValueOnce({ rows: [submissionRow] })
-      .mockResolvedValueOnce({ rows: [] }); // funding_method update
+    mockQuery.mockImplementation(async sql=>{
+      if(String(sql).includes('SELECT * FROM restaurant_credit_approvals')) return {rows:[{restaurant_id:RESTAURANT_ID,funding_status:'pending'}]};
+      if(String(sql).includes('INSERT INTO restaurant_credit_funding_submissions')) return {rows:[submissionRow]};
+      return {rows:[]};
+    });
     const result = await fundingService.submitManualFundingProof({
       restaurantId: RESTAURANT_ID,
       operatorUserId: OPERATOR_ID,
       amountCents: 5000,
       currencyCode: 'HTG',
-      proofUrl: 'https://example.com/proof.jpg',
       reference: 'MC123',
       idempotencyKey: 'test-key-1',
     });
     expect(result.status).toBe('pending');
     expect(result.amountCents).toBe(5000);
+    expect(result.proofStatus).toBe('none');
+  });
+
+  test('refuses external or arbitrary legacy proof URLs before storing anything',async ()=>{
+    await expect(fundingService.submitManualFundingProof({
+      restaurantId:RESTAURANT_ID,operatorUserId:OPERATOR_ID,amountCents:5000,currencyCode:'HTG',
+      reference:'MC123',proofUrl:'https://example.invalid/proof.jpg',idempotencyKey:'url-injection'
+    })).rejects.toMatchObject({code:'credit_funding_proof_reupload_required'});
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 
   test('rejects when no pending funding approval', async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [] });
+    mockQuery.mockResolvedValue({ rows: [] });
     await expect(fundingService.submitManualFundingProof({
       restaurantId: RESTAURANT_ID,
       operatorUserId: OPERATOR_ID,

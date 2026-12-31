@@ -1,4 +1,5 @@
 'use strict';
+const {reviewedBid,reviewBid}=require('./helpers/reviewedBid');
 
 const { seedHelperPayoutReadiness } = require('./helpers/helperPayoutReadiness');
 
@@ -187,7 +188,7 @@ describeDb('payment layers on real Postgres', () => {
   test('flags off: acceptance is unchanged and records the legacy rail', async () => {
     const job = await makeJob();
     const bid = await makeBid(job);
-    const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ bid_id: bid.id, payment_method: 'off_platform' });
+    const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ ...reviewedBid(bid),bid_id: bid.id, payment_method: 'off_platform' });
     expect(res.status).toBe(200);
     const { rows: [after] } = await pool.query('SELECT payment_rail, settlement_currency FROM jobs WHERE id = $1', [job.id]);
     expect(after.payment_rail).toBe('offline');
@@ -200,7 +201,7 @@ describeDb('payment layers on real Postgres', () => {
     const options = await request(app).get(`/api/payment-layers/jobs/${job.id}/options`).query({ bid_id: bid.id }).set('x-test-actor', customer);
     expect(options.status).toBe(200);
     expect(options.body.rails.every((r) => !r.available && r.reason === 'country_tax_review_pending')).toBe(true);
-    const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ bid_id: bid.id, payment_rail: 'offline', offline_ack: true });
+    const res = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ ...reviewedBid(bid),bid_id: bid.id, payment_rail: 'offline', offline_ack: true });
     expect(res.status).toBe(409);
   });
 
@@ -210,10 +211,10 @@ describeDb('payment layers on real Postgres', () => {
     railPolicy.clearPolicyCache();
     const job = await makeJob({ country: 'CA', currency: 'CAD' });
     const bid = await makeBid(job, 15000);
-    const noAck = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ bid_id: bid.id, payment_rail: 'offline' });
+    const noAck = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ ...reviewedBid(bid),bid_id: bid.id, payment_rail: 'offline' });
     expect(noAck.status).toBe(422);
     expect(noAck.body.code).toBe('offline_ack_required');
-    const ok = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ bid_id: bid.id, payment_rail: 'offline', offline_ack: true });
+    const ok = await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ ...reviewedBid(bid),bid_id: bid.id, payment_rail: 'offline', offline_ack: true });
     expect(ok.status).toBe(200);
     const { rows: [after] } = await pool.query('SELECT payment_rail, settlement_currency, offline_ack_at FROM jobs WHERE id = $1', [job.id]);
     expect(after).toMatchObject({ payment_rail: 'offline', settlement_currency: 'CAD' });
@@ -228,7 +229,7 @@ describeDb('payment layers on real Postgres', () => {
     // use the US path for the consent flow.
     const us = await makeJob();
     const usBid = await makeBid(us);
-    expect((await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ bid_id: usBid.id, payment_rail: 'offline', offline_ack: true })).status).toBe(200);
+    expect((await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ ...reviewedBid(usBid),bid_id: usBid.id, payment_rail: 'offline', offline_ack: true })).status).toBe(200);
     const asked = await request(app).post(`/api/payment-layers/jobs/${us.id}/rail-switch`).set('x-test-actor', helper).set('x-test-role', 'helper').send({ to_rail: 'stripe' });
     expect(asked.status).toBe(201);
     const requestId = asked.body.request.id;
@@ -245,7 +246,7 @@ describeDb('payment layers on real Postgres', () => {
     process.env.FEATURE_PAYMENT_RAILS = 'true';
     const job = await makeJob();
     const bid = await makeBid(job);
-    expect((await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ bid_id: bid.id, payment_rail: 'offline', offline_ack: true })).status).toBe(200);
+    expect((await request(app).post('/api/jobs/assign').set('x-test-actor', customer).send({ ...reviewedBid(bid),bid_id: bid.id, payment_rail: 'offline', offline_ack: true })).status).toBe(200);
     const missing = await request(app).post(`/api/payment-layers/jobs/${job.id}/offline-payment/confirm`).set('x-test-actor', helper).set('x-test-role', 'helper').send({});
     expect(missing.status).toBe(400);
     const res = await request(app).post(`/api/payment-layers/jobs/${job.id}/offline-payment/confirm`).set('x-test-actor', helper).set('x-test-role', 'helper').send({ acknowledge_not_covered: true });

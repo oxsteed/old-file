@@ -2,6 +2,8 @@
 // Manages shift scheduling, clock in/out, breaks, and shift tracking
 
 const db = require('../db');
+const { encrypt, decrypt } = require('../utils/encryption');
+const breakReplayContext = breakId => ({ purpose: 'jsonb', table: 'support_shift_break_completions', column: 'result_ciphertext', rowId: breakId });
 const { query } = db;
 const { withTransaction } = require('../utils/transaction');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -150,6 +152,7 @@ async function shiftAction(req, res, name, action) {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hasOpenBreak = (shift) => Boolean(shift?.break_start && !shift.break_end);
 
 async function setPunchAvailability(client, agent, available, status, reason) {
@@ -165,7 +168,10 @@ async function setPunchAvailability(client, agent, available, status, reason) {
 
 async function clockIn(req, res) {
   return shiftAction(req, res, 'clockIn', async (client, agent, locked, active) => {
+    const requestedShift = req.body?.shiftId;
+    if (requestedShift && !UUID.test(requestedShift)) return { error: 'Invalid shift ID' };
     if (active) {
+      if (requestedShift && requestedShift !== active.id) return { error: 'An active shift already exists', code: 409 };
       const available = !hasOpenBreak(active);
       if (locked.is_available !== available) {
         await setPunchAvailability(client, agent, available, available ? 'available' : 'break', 'Clock-in recovery');
@@ -177,9 +183,12 @@ async function clockIn(req, res) {
     const { rows } = await client.query(
       `SELECT id FROM agent_shifts WHERE agent_id = $1 AND business_id = $2
         AND shift_date = $3 AND actual_clock_in IS NULL AND status = 'scheduled'
-        ORDER BY scheduled_start NULLS LAST, id LIMIT 1 FOR UPDATE`,
-      [agent.id, agent.business_id, locked.local_date],
+        AND ($4::uuid IS NULL OR id = $4::uuid)
+        ORDER BY scheduled_start NULLS LAST, id LIMIT 2 FOR UPDATE`,
+      [agent.id, agent.business_id, locked.local_date, requestedShift || null],
     );
+    if (requestedShift && !rows.length) return { error: 'Selected scheduled shift is unavailable', code: 409 };
+    if (rows.length > 1) return { error: 'Select a scheduled shift', code: 409 };
     const shift = rows.length
       ? await client.query(
         `UPDATE agent_shifts SET actual_clock_in = statement_timestamp()::timestamp, status = 'clocked_in',
@@ -194,14 +203,16 @@ async function clockIn(req, res) {
 }
 
 async function clockOut(req, res) {
+  const shiftId = req.body?.shiftId;
+  if (!UUID.test(shiftId || '')) return sendValidationError(res, { shiftId: 'Valid shift ID required' });
   return shiftAction(req, res, 'clockOut', async (client, agent, _locked, active) => {
-    if (!active) {
+    if (!active || active.id !== shiftId) {
       // A lost-response replay returns the completed punch without changing
       // its timestamps or adding another availability event.
       const { rows } = await client.query(
         `SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2
-          AND actual_clock_out IS NOT NULL ORDER BY actual_clock_out DESC, id DESC LIMIT 1`,
-        [agent.id, agent.business_id],
+          AND id = $3 AND actual_clock_out IS NOT NULL LIMIT 1`,
+        [agent.id, agent.business_id, shiftId],
       );
       return rows.length ? { shift: rows[0] } : { error: 'No active shift found' };
     }
@@ -236,7 +247,7 @@ async function startBreak(req, res) {
     // The last interval is represented by break_start/end; the completed
     // duration accumulates, and each new interval clears its old end.
     const { rows } = await client.query(
-      `UPDATE agent_shifts SET break_start = statement_timestamp()::timestamp, break_end = NULL,
+      `UPDATE agent_shifts SET break_start = statement_timestamp()::timestamp, break_end = NULL, break_id = gen_random_uuid(),
           status = 'on_break', updated_at = statement_timestamp()::timestamp WHERE id = $1 RETURNING *`,
       [active.id],
     );
@@ -246,7 +257,15 @@ async function startBreak(req, res) {
 }
 
 async function endBreak(req, res) {
+  const { shiftId, breakId } = req.body || {};
+  if (!UUID.test(shiftId || '') || !UUID.test(breakId || '')) return sendValidationError(res, { shiftId: 'Valid shift ID required', breakId: 'Valid break ID required' });
   return shiftAction(req, res, 'endBreak', async (client, agent, _locked, active) => {
+    if (active?.id !== shiftId || active?.break_id !== breakId) {
+      const completed = await client.query(
+        `SELECT c.result_ciphertext FROM support_shift_break_completions c JOIN agent_shifts s ON s.id=c.shift_id
+          WHERE c.break_id=$1 AND s.id=$2 AND s.agent_id=$3 AND s.business_id=$4`, [breakId, shiftId, agent.id, agent.business_id]);
+      return completed.rows.length ? { shift: JSON.parse(decrypt(completed.rows[0].result_ciphertext, breakReplayContext(breakId))) } : { error: 'Break no longer active', code: 409 };
+    }
     if (!active?.break_start) return { error: 'No active break' };
     if (active.break_end) return { shift: active };
     const { rows } = await client.query(
@@ -257,6 +276,9 @@ async function endBreak(req, res) {
         WHERE id = $1 AND break_end IS NULL RETURNING *`,
       [active.id],
     );
+    await client.query(
+      'INSERT INTO support_shift_break_completions (break_id, shift_id, result_ciphertext) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+      [breakId, shiftId, encrypt(JSON.stringify(rows[0]), breakReplayContext(breakId))]);
     await setPunchAvailability(client, agent, true, 'available', 'Break ended');
     return { shift: rows[0] };
   });
@@ -311,8 +333,8 @@ async function setShiftTemplate(req, res) {
       `INSERT INTO shift_templates
        (business_id, agent_id, day_of_week, start_time, end_time)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (agent_id, day_of_week) DO UPDATE SET
-        start_time = $4, end_time = $5
+       ON CONFLICT (business_id, agent_id, day_of_week) DO UPDATE SET
+        start_time = $4, end_time = $5, updated_at = NOW()
        RETURNING *`,
       [businessId, agentId, dayOfWeek, startTime, endTime]
     );

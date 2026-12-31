@@ -242,12 +242,12 @@ function serializeConsent(row) {
 
 // D-995: only a granted, unexpired consent counts as active. An
 // expired grant is the same as no consent for every read below.
-async function loadActiveConsent(client, learnerId, mentorId) {
+async function loadActiveConsent(client, learnerId, mentorId, lock=false) {
   const { rows } = await client.query(
     `SELECT * FROM learner_mentor_consents
       WHERE learner_id = $1 AND mentor_id = $2 AND status = 'granted'
         AND (expires_at IS NULL OR expires_at > NOW())
-      ORDER BY granted_at DESC LIMIT 1`,
+      ORDER BY granted_at DESC LIMIT 1 ${lock?"FOR SHARE":""}`,
     [learnerId, mentorId],
   );
   return rows[0] || null;
@@ -424,9 +424,9 @@ async function loadMatch(client, matchId) {
   return rows[0] || null;
 }
 
-async function loadActiveMatch(client, learnerId, mentorId) {
+async function loadActiveMatch(client, learnerId, mentorId, lock=false) {
   const { rows } = await client.query(
-    `${matchSelect()} WHERE m.learner_id = $1 AND m.mentor_id = $2 AND m.status = 'active'`,
+    `${matchSelect()} WHERE m.learner_id = $1 AND m.mentor_id = $2 AND m.status = 'active' ${lock?'FOR SHARE OF m':''}`,
     [learnerId, mentorId],
   );
   return rows[0] || null;

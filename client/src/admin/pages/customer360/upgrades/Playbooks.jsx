@@ -46,6 +46,7 @@ export default function Playbooks({ api, copy, when, viewerKey, onArea }) {
     await adminApi.post(`${api}/playbooks/${key}/run`, { confirm: true, clientRequestId: id }, { headers: { "Idempotency-Key": id } });
     setConfirming(null);
   }, copy("playbooks.started"));
+  const resume = (run) => act(() => adminApi.post(`${api}/playbooks/${run.playbook_key}/run`, {confirm:true,resumeRunId:run.id}), copy("playbooks.started"));
   const complete = (run, step) => act(() => adminApi.post(`${api}/playbook-runs/${run.id}/steps/${step.key}/complete`, { note: notes[`${run.id}:${step.key}`] || null }), copy("playbooks.stepSaved"));
   const cancel = (run) => act(() => adminApi.post(`${api}/playbook-runs/${run.id}/cancel`, {}), copy("playbooks.cancelled"));
   const openKeys = new Set((data?.runs || []).filter((r) => r.status === "open").map((r) => r.playbook_key));
@@ -93,8 +94,8 @@ export default function Playbooks({ api, copy, when, viewerKey, onArea }) {
                   <ol>
                     {run.steps.map((s) => (
                       <li key={s.key} data-step={s.key} data-step-status={s.status}>
-                        <span>{copy(`playbooks.steps.${s.key}`)} · {copy(`playbooks.statuses.${s.status}`)}</span>
-                        {s.result?.reason && <span className="c360w-meta"> · {copy(`playbooks.reasons.${s.result.reason}`)}</span>}
+                        <span>{copy(`playbooks.steps.${s.key}`)} · {copy(s.status === 'running' ? 'loading' : `playbooks.statuses.${s.status}`)}</span>
+                        {s.result?.reason && <span className="c360w-meta"> · {copy(s.result.reason === 'delivery_outcome_uncertain' ? 'actionFailed' : `playbooks.reasons.${s.result.reason}`)}</span>}
                         {s.note && <p className="c360u-message"><bdi>{s.note}</bdi></p>}
                         {run.status === "open" && s.status === "pending" && (s.kind === "manual" || s.kind === "money_handoff") && (
                           <div className="c360u-reply">
@@ -113,6 +114,12 @@ export default function Playbooks({ api, copy, when, viewerKey, onArea }) {
                       </li>
                     ))}
                   </ol>
+                  {run.status === 'open' && run.steps.some(s=>['pending','running'].includes(s.status)&&['check','safe_action'].includes(s.kind)) && (
+                    confirming?.runId === run.id ? <div><p role="alert">{copy("playbooks.confirm")}</p>
+                      <button type="button" disabled={busy} onClick={()=>{setConfirming(null);resume(run);}}>{copy("playbooks.runNow")}</button>
+                      <button type="button" disabled={busy} onClick={()=>setConfirming(null)}>{copy("playbooks.back")}</button>
+                    </div> : <button type="button" disabled={busy} onClick={()=>setConfirming({runId:run.id})}>{copy("playbooks.run")}</button>
+                  )}
                   {run.status === "open" && <button type="button" disabled={busy} onClick={() => cancel(run)}>{copy("playbooks.cancel")}</button>}
                 </li>
               ))}

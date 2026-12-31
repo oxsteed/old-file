@@ -126,7 +126,13 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       agent_id UUID, status TEXT)`);
     await db.query(`CREATE TABLE ${schema}.support_conversation_messages (
       id UUID PRIMARY KEY, conversation_id TEXT, sender_id UUID,
-      body TEXT, attachment_url TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+      sender_name TEXT, message_type VARCHAR(20) DEFAULT 'text', channel VARCHAR(20) DEFAULT 'web_chat',
+      content TEXT NOT NULL, attachment_url TEXT, attachment_name VARCHAR(255),
+      is_agent BOOLEAN DEFAULT FALSE, is_ai BOOLEAN DEFAULT FALSE, ai_model VARCHAR(50),
+      status VARCHAR(20) DEFAULT 'sent', read_by_recipient BOOLEAN DEFAULT FALSE, read_at TIMESTAMP,
+      edited_at TIMESTAMPTZ, edit_count INTEGER DEFAULT 0, original_content TEXT, redacted_at TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL '180 days'),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMP DEFAULT now())`);
     await db.query(`CREATE TABLE ${schema}.support_agents (
       id TEXT PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
       hire_date DATE, status TEXT, role TEXT, department TEXT,
@@ -143,7 +149,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       avg_first_response_seconds NUMERIC, avg_resolution_seconds NUMERIC,
       sla_first_response_met_count INT, sla_first_response_violated_count INT)`);
     await db.query(`CREATE TABLE ${schema}.helper_profiles (
-      user_id UUID PRIMARY KEY, bio TEXT, hourly_rate_cents INT,
+      user_id UUID PRIMARY KEY, bio_long TEXT, bio_short TEXT, hourly_rate_min NUMERIC,
       profile_photo_url TEXT, cover_photo_url TEXT, cover_image_url TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     await db.query(`CREATE TABLE ${schema}.helper_services (
@@ -181,7 +187,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
        VALUES ('conv-1', 42, $1, $1, 'open')`,
       [USER_ID]);
     await db.query(
-      `INSERT INTO support_conversation_messages (id, conversation_id, sender_id, body)
+      `INSERT INTO support_conversation_messages (id, conversation_id, sender_id, content)
        VALUES (gen_random_uuid(), 'conv-1', $1, 'hello')`,
       [USER_ID]);
     await db.query(
@@ -192,7 +198,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       `INSERT INTO agent_daily_performance (agent_id, performance_date, conversations_handled, conversations_resolved, avg_csat_score, avg_first_response_seconds, avg_resolution_seconds, sla_first_response_met_count, sla_first_response_violated_count)
        VALUES ('agent-7', CURRENT_DATE, 5, 4, 4.5, 60, 3600, 5, 0)`);
     await db.query(
-      `INSERT INTO helper_profiles (user_id, bio, hourly_rate_cents, profile_photo_url)
+      `INSERT INTO helper_profiles (user_id, bio_long, hourly_rate_min, profile_photo_url)
        VALUES ($1, 'Experienced helper with more than twenty characters of bio.', 5000, $2),
               ($3, null, null, null)`,
       [USER_ID, PHOTO_URL, PHOTO_USER_ID]);
@@ -254,6 +260,8 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
     const rows = res.json.mock.calls[0][0].data;
     expect(rows).toHaveLength(1);
     expect(rows[0].avatar_url).toBe(PHOTO_URL);
+    expect(rows[0].content).toBe('hello');
+    expect(rows[0]).not.toHaveProperty('original_content');
   });
 
   test('support agent list and get return avatar_url', async () => {

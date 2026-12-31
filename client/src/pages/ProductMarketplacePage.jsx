@@ -105,29 +105,36 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
   const skillRead=useQuery({queryKey:['productExploreSkills',actor],enabled:!!actor&&isHelper,queryFn:async()=>listArray((await api.get('/user-skills/me')).data,'skills').filter(s=>s.skill_id!=null),staleTime:5*60*1000,retry:false});
   const skills=actor&&isHelper&&!skillRead.isError?skillRead.data||[]:[];
   const canRecommend=!!actor&&isHelper&&!activeCount;
-  const pendingSkills=canRecommend&&skillRead.isPending;
-  const recommended=canRecommend&&skills.length>0;
   const shortSearch=trimmed.length===1,searchPending=draftSearch.trim()!==trimmed;
-  const enabled=!filterError&&!shortSearch&&!pendingSkills&&!searchPending;
+  const enabled=!filterError&&!shortSearch&&!searchPending;
   const browseSort=sortBy==='best_match'?'in_carts':sortBy;
   const priceOptions={currency:currency||undefined,minPriceMinor:priceMin,maxPriceMinor:priceMax};
+  // Browse is independent of optional skills/recommendations. Keep its
+  // actor-scoped pages alive while personalized data is loading or fails.
   const result=useInfiniteQuery({
-    queryKey:['productsExplore',actor||'guest',isHelper,trimmed,category,currency,priceMin,priceMax,skillId,sortBy,recommended],
+    queryKey:['productsExplore',actor||'guest',isHelper,trimmed,category,currency,priceMin,priceMax,skillId,sortBy],
     initialPageParam:1,enabled,staleTime:60*1000,retry:false,
     queryFn:async({pageParam})=>{
-      if(recommended){
-        const products=listArray((await marketplaceApi.getRecommendedProducts(PAGE_SIZE)).data,'data');
-        if(products.some(p=>!validId(p.id)||typeof p.name!=='string'||!p.name.trim()))throw Error('Unexpected recommendations');
-        return {products,pagination:{page:1,limit:PAGE_SIZE,total:products.length,hasMore:false}};
-      }
       const skillIds=skillId?[Number(skillId)]:[];
       const response=trimmed.length>=2?await marketplaceApi.searchProducts(trimmed,skillIds,null,null,pageParam,PAGE_SIZE,sortBy,category,priceOptions):await marketplaceApi.browseProducts({...priceOptions,category,skillIds,sortBy:browseSort,page:pageParam,limit:PAGE_SIZE});
       return normalizePage(response.data,pageParam);
     },
     getNextPageParam:last=>last.pagination.hasMore?last.pagination.page+1:undefined,
   });
-  const products=enabled?Array.from(new Map((result.data?.pages.flatMap(p=>p.products)||[]).map(p=>[p.id,p])).values()):[];
-  const total=enabled?result.data?.pages[0]?.pagination.total:null;
+  const recommendationSkills=[...new Set(skills.map(skill=>String(skill.skill_id)))].sort();
+  const recommendationEnabled=enabled&&canRecommend&&recommendationSkills.length>0;
+  const recommendationRead=useQuery({
+    queryKey:['productExploreRecommendations',actor,recommendationSkills],
+    enabled:recommendationEnabled,staleTime:60*1000,retry:false,
+    queryFn:async()=>{
+      const products=listArray((await marketplaceApi.getRecommendedProducts(PAGE_SIZE)).data,'data');
+      if(products.some(p=>!validId(p.id)||typeof p.name!=='string'||!p.name.trim()))throw Error('Unexpected recommendations');
+      return products;
+    },
+  });
+  const recommended=recommendationEnabled&&recommendationRead.isSuccess&&recommendationRead.data.length>0;
+  const products=enabled?Array.from(new Map((recommended?recommendationRead.data:result.data?.pages.flatMap(p=>p.products)||[]).map(p=>[p.id,p])).values()):[];
+  const total=enabled?(recommended?products.length:result.data?.pages[0]?.pagination.total):null;
   const cartRead=useQuery({queryKey:['productExploreOwnedCarts',actor],enabled:!!actor,retry:false,staleTime:15*1000,queryFn:async()=>{
     const carts=listArray((await cartApi.getCarts()).data,'carts');
     if(carts.some(c=>String(c.helper_id)!==String(actor)))throw Error('Unexpected cart owner');
@@ -266,7 +273,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
         <aside className="ox-explore-panel ox-products-sidebar" aria-label={t('marketplace.filters')}><h2 className="ox-explore-section-title">{t('marketplace.filters')}</h2><FilterPanel {...filterProps}/></aside>
         <section className="ox-products-results" aria-label={t('marketplace.browseProducts')}>
           <div className="ox-explore-panel ox-products-result-header">
-            <div><h2 className="ox-explore-section-title">{t(recommended?'marketplace.recommendedForYou':'marketplace.browseProducts')}</h2><p className="ox-products-muted" aria-live="polite">{pendingSkills||searchPending||result.isPending&&enabled?t('common.loading'):total!=null?t(recommended?'productExplore.recommendedCount':'productExplore.resultCount',{count:total}):t('productExplore.resultsUnavailable')}</p></div>
+            <div><h2 className="ox-explore-section-title">{t(recommended?'marketplace.recommendedForYou':'marketplace.browseProducts')}</h2><p className="ox-products-muted" aria-live="polite">{searchPending||(!recommended&&result.isPending&&enabled)?t('common.loading'):total!=null?t(recommended?'productExplore.recommendedCount':'productExplore.resultCount',{count:total}):t('productExplore.resultsUnavailable')}</p></div>
             <div className="ox-products-result-actions">
               <button type="button" className="ox-explore-action ox-explore-action--secondary ox-products-mobile-filter" onClick={()=>setFiltersOpen(true)} data-track="ui.038c715468.14"><SlidersHorizontal size={17}/>{t('marketplace.filters')}{activeCount? ` (${activeCount})`:''}</button>
               <label className="ox-products-sort"><span>{t('marketplace.sortBy')}</span><select value={sortBy} className="ox-explore-control" onChange={e=>change(isPriceSort(e.target.value)&&!currency?{sortBy:e.target.value,currency:'USD'}:{sortBy:e.target.value})}>{Object.entries(SORT_OPTIONS).map(([k,v])=><option key={k} value={k}>{t(k==='best_match'&&!trimmed?(recommended?'marketplace.recommendedForYou':'productExplore.defaultBrowseOrder'):v)}</option>)}</select></label>
@@ -281,11 +288,13 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
             <button type="button" className="ox-explore-action ox-explore-action--tertiary" onClick={clearAll} data-track="ui.038c715468.28">{t('marketplace.clearAll')}</button>
           </div>}
           <DiyKitPicker signedIn={!!actor}/>
+          {recommendationEnabled&&recommendationRead.isError&&<div className="ox-explore-panel ox-products-inline-state" role="alert"><p>{t('marketplace.recommendedForYou')}: {t('marketplace.loadError')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>recommendationRead.refetch()} data-track="ui.038c715468.33">{t('common.retry')}</button></div>}
+          {recommendationEnabled&&recommendationRead.isPending&&<p role="status" className="ox-products-muted">{t('marketplace.recommendedForYou')}: {t('common.loading')}</p>}
           {actionError&&!cartDialog&&<div className="ox-explore-panel ox-products-error" role="alert">{actionError}{uncertain&&cartHint&&<Link className="ox-explore-action ox-explore-action--secondary" to={`/cart/${cartHint}`}>{t('marketplace.myCart')}</Link>}</div>}
-          {!enabled&&!pendingSkills&&!searchPending?<div className="ox-explore-state" role="status">{filterError||t('productExplore.searchTooShort')}</div>:pendingSkills||searchPending||result.isPending?<div className="ox-products-grid" aria-busy="true" aria-label={t('common.loading')}>{Array.from({length:PAGE_SIZE},(_,i)=><CardSkeleton key={i}/>)}</div>:result.isError&&!products.length?<div className="ox-explore-state" role="alert"><p>{t('marketplace.loadError')}</p><button type="button" className="ox-explore-action ox-explore-action--primary" onClick={()=>result.refetch()} data-track="ui.038c715468.18">{t('common.retry')}</button></div>:!products.length?<div className="ox-explore-state"><Package size={42}/><h3 className="ox-explore-section-title">{t('marketplace.noProducts')}</h3><p>{t(activeCount?'marketplace.tryDifferentFilters':'marketplace.noProductsYet')}</p>{!!activeCount&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={clearAll} data-track="ui.038c715468.29">{t('marketplace.clearAll')}</button>}</div>:<>
-            {result.isError&&<div className="ox-explore-panel ox-products-inline-state" role="alert"><p>{t('productExplore.refreshFailed')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>result.isFetchNextPageError?result.fetchNextPage():result.refetch()} data-track="ui.038c715468.17">{t('common.retry')}</button></div>}
+          {!enabled&&!searchPending?<div className="ox-explore-state" role="status">{filterError||t('productExplore.searchTooShort')}</div>:searchPending||(!recommended&&result.isPending)?<div className="ox-products-grid" aria-busy="true" aria-label={t('common.loading')}>{Array.from({length:PAGE_SIZE},(_,i)=><CardSkeleton key={i}/>)}</div>:!recommended&&result.isError&&!products.length?<div className="ox-explore-state" role="alert"><p>{t('marketplace.loadError')}</p><button type="button" className="ox-explore-action ox-explore-action--primary" onClick={()=>result.refetch()} data-track="ui.038c715468.18">{t('common.retry')}</button></div>:!products.length?<div className="ox-explore-state"><Package size={42}/><h3 className="ox-explore-section-title">{t('marketplace.noProducts')}</h3><p>{t(activeCount?'marketplace.tryDifferentFilters':'marketplace.noProductsYet')}</p>{!!activeCount&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={clearAll} data-track="ui.038c715468.29">{t('marketplace.clearAll')}</button>}</div>:<>
+            {!recommended&&result.isError&&<div className="ox-explore-panel ox-products-inline-state" role="alert"><p>{t('productExplore.refreshFailed')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>result.isFetchNextPageError?result.fetchNextPage():result.refetch()} data-track="ui.038c715468.17">{t('common.retry')}</button></div>}
             <div className="ox-products-grid" role="list">{products.map(p=><div role="listitem" key={p.id}><ProductCard product={p} isRecommended={recommended} signedIn={!!actor} disabled={busy||!!uncertain} onAddToCart={addToCart} onViewDetails={()=>openDetail(p)}/></div>)}</div>
-            {result.hasNextPage&&<div className="ox-products-more"><button type="button" className="ox-explore-action ox-explore-action--secondary" disabled={result.isFetchingNextPage} onClick={()=>result.fetchNextPage()} data-track="ui.038c715468.30">{result.isFetchingNextPage?<><Loader size={18} className="animate-spin"/>{t('common.loading')}</>:t('productExplore.loadMore')}</button></div>}
+            {!recommended&&result.hasNextPage&&<div className="ox-products-more"><button type="button" className="ox-explore-action ox-explore-action--secondary" disabled={result.isFetchingNextPage} onClick={()=>result.fetchNextPage()} data-track="ui.038c715468.30">{result.isFetchingNextPage?<><Loader size={18} className="animate-spin"/>{t('common.loading')}</>:t('productExplore.loadMore')}</button></div>}
           </>}
         </section>
       </div>

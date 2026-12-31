@@ -96,7 +96,7 @@ exports.listReviewQueue = async (req, res, next) => {
       pool.query(
         `SELECT id, reference, status, lane_id, customs_filed_at, exception_reason, created_at
          FROM shipment_records
-         WHERE status IN ('customs_hold','customs_review','exception')
+         WHERE status IN ('customs_hold','exception')
          ORDER BY created_at DESC LIMIT 100`
       ),
       pool.query(

@@ -170,6 +170,7 @@ describe('profile chat delivery', () => {
       if(sql.includes('FROM booking_requests'))return {rows:[booking]};
       if(sql.includes('FROM appointments'))return {rows:[{id:44}]};
       if(sql.includes('FROM guest_profile_chat_messages'))return {rows:stored?[stored]:[]};
+      if(sql.includes('guest_inquiry_viewer_prefs'))return {rows:[{level:'all',email_digest:false,muted:false}]};
       if(sql.includes('INSERT INTO guest_profile_chat_messages')){
         if(fail)throw new Error('synthetic mirror failure');
         stored={id:'mirror-1',message:params[2],client_message_id:params[3]};
@@ -317,10 +318,10 @@ describe('profile chat delivery', () => {
   test('replays a public guest inquiry without sending duplicate notifications', async () => {
     const requestId = '22222222-2222-4222-8222-222222222222';
     mockQuery
-      // First request: contact gate, inquiry insert, helper lookup, helper name.
+      // First request: contact gate, inquiry insert, scoped viewer prefs, helper name.
       .mockResolvedValueOnce({ rows: [{ allow_guest_contact: true }] })
       .mockResolvedValueOnce({ rows: [{ id: 'guest-inquiry-1', created_at: '2026-09-22T12:00:00.000Z' }] })
-      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{level:'all',email_digest:false,muted:false}] })
       .mockResolvedValueOnce({ rows: [{ first_name: 'Helper', last_name: 'One' }] })
       // Retry: contact gate, conflict, original inquiry.
       .mockResolvedValueOnce({ rows: [{ allow_guest_contact: true }] })
@@ -376,7 +377,8 @@ describe('A10 (Dec 1 batch): verify broadcasts stored legacy messages', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ guest_verified_at: null }] }) // was unverified
       .mockResolvedValueOnce({ rows: [{ guest_name: 'Guest', guest_email: 'g@example.com', helper_id: 'helper-1', business_id: null }] })
-      .mockResolvedValueOnce({ rows: [{ message: 'Hello?', created_at: '2026-12-02T12:00:00.000Z' }] });
+      .mockResolvedValueOnce({ rows: [{ message: 'Hello?', created_at: '2026-12-02T12:00:00.000Z' }] })
+      .mockResolvedValueOnce({rows:[{level:'all', email_digest:false,muted:false}]});
 
     const res = await request(buildApp()).post('/api/chat/sessions/guest/verify').send(verifyBody);
 

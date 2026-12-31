@@ -97,11 +97,21 @@ const PLAYBOOKS = Object.freeze({
               if (!current) return { rows: [] };
               return client.query(
                 `UPDATE support_email_outbox o SET status = 'pending', attempts = 0, next_attempt_at = NOW(), locked_at = NULL, updated_at = NOW()
-                   WHERE lower(o.recipient) = lower($1) AND o.status = 'failed' RETURNING o.id`, [current.email]);
+                   WHERE lower(o.recipient) = lower($1) AND o.status = 'failed'
+                   AND last_error IS DISTINCT FROM 'Delivery outcome uncertain; manual reconciliation required'
+                   AND last_error IS DISTINCT FROM 'Customer erased; do not retry'
+                   AND (o.kind <> 'customer360' OR EXISTS (SELECT 1 FROM customer_outbound_messages m
+                     WHERE m.customer_id=$2 AND m.erased_at IS NULL AND (m.outbox_id=o.id OR o.idempotency_key='customer360:'||m.id::text)))
+                   RETURNING o.id`, [current.email, customerId]);
             }, {operation:'customer360_retry_support_emails'})
           : await db.query(
               `UPDATE support_email_outbox o SET status = 'pending', attempts = 0, next_attempt_at = NOW(), locked_at = NULL, updated_at = NOW()
-                 FROM users u WHERE u.id = $1 AND lower(u.email) = lower(o.recipient) AND o.status = 'failed' RETURNING o.id`, [customerId]);
+                 FROM users u WHERE u.id = $1 AND lower(u.email) = lower(o.recipient) AND u.deleted_at IS NULL AND o.status = 'failed'
+                 AND last_error IS DISTINCT FROM 'Delivery outcome uncertain; manual reconciliation required'
+                 AND last_error IS DISTINCT FROM 'Customer erased; do not retry'
+                 AND (o.kind <> 'customer360' OR EXISTS (SELECT 1 FROM customer_outbound_messages m
+                   WHERE m.customer_id=$1 AND m.erased_at IS NULL AND (m.outbox_id=o.id OR o.idempotency_key='customer360:'||m.id::text)))
+                 RETURNING o.id`, [customerId]);
         return rows.length ? { result: { requeued: rows.length } } : { status: "skipped", result: { reason: "nothing_failed" } };
       } },
       { key: "confirm_delivery", kind: "manual" },
@@ -155,29 +165,39 @@ async function closeIfFinished(runId) {
   await db.query(
     `UPDATE customer_playbook_runs r SET status = 'completed', closed_at = NOW(), updated_at = NOW()
       WHERE r.id = $1 AND r.status = 'open'
-        AND NOT EXISTS (SELECT 1 FROM customer_playbook_run_steps s WHERE s.run_id = r.id AND s.status = 'pending')`, [runId]);
+        AND NOT EXISTS (SELECT 1 FROM customer_playbook_run_steps s WHERE s.run_id = r.id AND s.status IN ('pending','running'))`, [runId]);
 }
 
 /**
  * Start a run and execute its automatic steps. `can(definition)` answers grant
  * checks; `audit(action, details)` writes the admin audit row (throwOnError).
  */
-async function start({ customerId, key, adminId, clientRequestId, confirm, can, audit }) {
+async function start({ customerId, key, adminId, clientRequestId, resumeRunId = null, confirm, can, audit }) {
   const pb = PLAYBOOKS[key];
   if (!pb) throw new AppError("Unknown playbook", 404, "playbook_not_found");
   if (confirm !== true) throw new AppError("Running a playbook requires an explicit confirmation", 400, "confirmation_required");
-  if (!/^[0-9a-f-]{36}$/i.test(String(clientRequestId || ""))) throw new AppError("clientRequestId must be a UUID", 400, "invalid_client_request_id");
+  if (!resumeRunId && !/^[0-9a-f-]{36}$/i.test(String(clientRequestId || ""))) throw new AppError("clientRequestId must be a UUID", 400, "invalid_client_request_id");
   const client = await db.connect();
-  let runId;
+  let runId, replayed = false;
   try {
     await client.query("BEGIN");
+    if (resumeRunId) {
+      if (!/^\d{1,18}$/.test(String(resumeRunId))) throw new AppError("Invalid run id",400,"invalid_run_id");
+      const {rows:[existing]}=await client.query(
+        'SELECT id::text, playbook_version, playbook_key FROM customer_playbook_runs WHERE id=$1 AND customer_id=$2',
+        [resumeRunId,customerId]);
+      if (!existing || existing.playbook_key !== key || existing.playbook_version !== pb.version)
+        throw new AppError("Playbook run not found",404,"playbook_run_not_found");
+      runId=existing.id; replayed=true;
+    } else {
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))", [`playbook:${adminId}:${clientRequestId}`]);
     const { rows: [prior] } = await client.query(
-      `SELECT id::text, customer_id FROM customer_playbook_runs WHERE started_by = $1 AND client_request_id = $2`, [adminId, clientRequestId]);
+      `SELECT id::text, customer_id, playbook_key, playbook_version FROM customer_playbook_runs WHERE started_by = $1 AND client_request_id = $2`, [adminId, clientRequestId]);
     if (prior) {
-      await client.query("ROLLBACK");
-      if (prior.customer_id !== customerId) throw new AppError("Request id reused", 409, "idempotency_conflict");
-      return { run: await getRun(customerId, prior.id), replayed: true };
-    }
+      if (prior.customer_id !== customerId || prior.playbook_key !== key || prior.playbook_version !== pb.version)
+        throw new AppError("Request id reused", 409, "idempotency_conflict");
+      runId=prior.id; replayed=true;
+    } else {
     let row;
     try {
       await client.query("SAVEPOINT open_run");
@@ -197,6 +217,8 @@ async function start({ customerId, key, adminId, clientRequestId, confirm, can, 
       customerId, source: "customer360", type: "playbook.started", actorType: "admin", actorId: adminId,
       entityType: "playbook_run", entityId: runId, changes: { playbook: key, version: pb.version }, dedupeKey: `playbook:${runId}:started`,
     });
+    }
+    }
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
@@ -209,12 +231,37 @@ async function start({ customerId, key, adminId, clientRequestId, confirm, can, 
   let stopped = null;
   for (const s of pb.steps) {
     if (s.kind !== "check" && s.kind !== "safe_action") continue;
+    const permitted = !s.grant || await can({grant:s.grant});
+    const claim = await withTransaction(db, async (conn) => {
+      const {rows:[run]}=await conn.query('SELECT status FROM customer_playbook_runs WHERE id=$1 FOR UPDATE',[runId]);
+      if (run?.status !== 'open') return {halt:true};
+      const {rows:[step]}=await conn.query(
+        'SELECT status,result, started_at < NOW()-interval \'15 minutes\' AS expired FROM customer_playbook_run_steps WHERE run_id=$1 AND step_key=$2 FOR UPDATE',
+        [runId,s.key]);
+      if (step.status === 'running') {
+        if (!step.expired) return {halt:true};
+        // Never blindly repeat an external verification send of unknown
+        // outcome. For SQL-only checks/actions a retry is safe; their
+        // underlying transitions are idempotent.
+        if (s.key === 'resend_verification') {
+          await conn.query(`UPDATE customer_playbook_run_steps SET status='failed',
+             result='{"reason":"delivery_outcome_uncertain"}'::jsonb, completed_at=NOW()
+             WHERE run_id=$1 AND step_key=$2`,[runId,s.key]);
+          return {skip:true};
+        }
+      } else if (step.status !== 'pending') return {skip:true, stop:step.result?.stop};
+      const {rows:[claimed]}=await conn.query(`UPDATE customer_playbook_run_steps SET status='running', started_at=NOW(), actor_id=$3
+          WHERE run_id=$1 AND step_key=$2 RETURNING started_at::text AS token`, [runId,s.key,adminId]);
+      return {claimed:true,token:claimed.token};
+    }, 'claim_customer360_playbook_step');
+    if (claim.halt) return {run:await getRun(customerId,runId),replayed};
+    if (claim.skip) { if (claim.stop) stopped=claim.stop; continue; }
     let status = "done";
     let result = {};
     if (stopped && s.kind === "safe_action") {
       status = "skipped";
       result = { reason: stopped };
-    } else if (s.grant && !(await can({ grant: s.grant }))) {
+    } else if (!permitted) {
       status = "skipped";
       result = { reason: "no_access", grant: s.grant };
     } else {
@@ -222,15 +269,16 @@ async function start({ customerId, key, adminId, clientRequestId, confirm, can, 
         const out = (await s.run({ customerId, adminId })) || {};
         result = out.result || {};
         if (out.status) status = out.status;
-        if (out.stop) stopped = out.stop;
+        if (out.stop) { stopped = out.stop; result = {...result, stop:out.stop}; }
       } catch (err) {
         status = "failed";
         result = { reason: "error", code: err.code || null };
       }
     }
-    await db.query(
+    const finalized=await db.query(
       `UPDATE customer_playbook_run_steps SET status = $3, result = $4::jsonb, actor_id = $5, completed_at = NOW()
-        WHERE run_id = $1 AND step_key = $2 AND status = 'pending'`, [runId, s.key, status, JSON.stringify(result), adminId]);
+        WHERE run_id = $1 AND step_key = $2 AND status = 'running' AND started_at=$6::timestamptz`, [runId, s.key, status, JSON.stringify(result), adminId,claim.token]);
+    if (!finalized.rowCount) return {run:await getRun(customerId,runId),replayed};
     if (s.kind === "safe_action" && status !== "skipped") {
       await audit(`customer360_playbook_${s.key}`, { after: { runId, status, result } });
       await events.append(null, {
@@ -245,7 +293,7 @@ async function start({ customerId, key, adminId, clientRequestId, confirm, can, 
                      WHERE run_id = $1 AND status = 'pending' AND kind = 'manual'`, [runId, JSON.stringify({ reason: stopped })]);
   }
   await closeIfFinished(runId);
-  return { run: await getRun(customerId, runId), replayed: false };
+  return { run: await getRun(customerId, runId), replayed };
 }
 
 /** Mark a manual step done, or a money hand-off handed off (never executed). */

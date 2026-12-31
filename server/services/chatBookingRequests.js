@@ -124,10 +124,20 @@ function canProviderRespond(row) {
  * Customer / verified guest may accept or decline a provider-proposed time.
  * Status: counter_proposed (propose different time, or provider-originated schedule).
  */
+function isLegacyCounter(row) {
+  return toChatStatus(row?.status)==='pending' && row?.counter_status==='pending' && Boolean(row.counter_date);
+}
+function counterProposalRevision(row) {
+  if (!row || (toChatStatus(row.status)!=='counter_proposed' && !isLegacyCounter(row))) return null;
+  // Provider-originated and historical rows may predate counter_proposed_at.
+  // A change to their row invalidates the review until the customer reloads.
+  const value=row.counter_proposed_at || row.updated_at || row.updatedAt || row.created_at || row.createdAt;
+  return value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+}
 function canCustomerRespond(row) {
   if (!row) return { ok: false, reason: 'not_found' };
   const status = toChatStatus(row.status);
-  if (status === 'counter_proposed') return { ok: true };
+  if (status === 'counter_proposed' || isLegacyCounter(row)) return { ok: true };
   if (status === 'pending') return { ok: false, reason: 'awaiting_provider' };
   if (status === 'accepted') return { ok: false, reason: 'already_accepted' };
   if (status === 'declined') return { ok: false, reason: 'already_declined' };
@@ -150,10 +160,11 @@ function formatTimePart(value) {
 
 function toPublicBookingRequestCard(row) {
   if (!row) return null;
-  const date = normalizeDate(row.requested_date || row.requestedDate);
-  const start = formatTimePart(row.requested_start_time || row.requestedStartTime);
-  const end = formatTimePart(row.requested_end_time || row.requestedEndTime);
-  const status = toChatStatus(row.status);
+  const legacy=isLegacyCounter(row);
+  const date = normalizeDate(legacy?row.counter_date:row.requested_date || row.requestedDate);
+  const start = formatTimePart(legacy?row.counter_start_time:row.requested_start_time || row.requestedStartTime);
+  const end = formatTimePart(legacy?row.counter_end_time:row.requested_end_time || row.requestedEndTime);
+  const status = legacy?'counter_proposed':toChatStatus(row.status);
   return {
     id: String(row.id),
     status,
@@ -175,6 +186,7 @@ function toPublicBookingRequestCard(row) {
     helper_response_reason: row.helper_response_reason || null,
     expires_at: row.expires_at || null,
     accepted_at: row.accepted_at || null,
+    counter_proposed_at:counterProposalRevision(row),
     declined_at: row.declined_at || null,
     created_at: row.created_at || null,
     can_respond: canProviderRespond(row).ok,
@@ -220,6 +232,8 @@ module.exports = {
   toChatStatus,
   canProviderRespond,
   canCustomerRespond,
+  counterProposalRevision,
+  isLegacyCounter,
   toPublicBookingRequestCard,
   buildStatusMessage,
   normalizeClock,

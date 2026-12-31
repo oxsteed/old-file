@@ -3897,7 +3897,7 @@ const EMPTY_SUBMISSION = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function LearnModePage() {
+export default function LearnModePage({initialPublishedCatalog=null}={}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const accessProjection = useAccessProjection(user);
@@ -3913,7 +3913,7 @@ export default function LearnModePage() {
   const [workspaceTab, setWorkspaceTab] = useState('start'); // My learning tab: start|training|mentoring|assess|record|opps|growth|transition|cohorts|close
   const [completions, setCompletions]     = useState({});
   const [completing, setCompleting]       = useState(null);
-  const [remoteCatalog, setRemoteCatalog] = useState(null); // { guides: [...] } from /api/learn/guides
+  const [remoteCatalog, setRemoteCatalog] = useState(initialPublishedCatalog); // { guides: [...] } from /api/learn/guides
   const [productLinks,  setProductLinks]  = useState([]);   // admin-managed link overrides
   const [inHouseMatches, setInHouseMatches] = useState({}); // tool name -> in-house product match (expanded guide)
   // D-3020: secondary reads fail named by section. A failed read keeps
@@ -4067,16 +4067,16 @@ export default function LearnModePage() {
   useEffect(() => { loadGuideStats(); }, [loadGuideStats]);
 
   // Fetch canonical guide catalog so web + native stay in sync.
-  // We merge it into the local GUIDES dataset to preserve web-only fields
-  // like tips, gradients, and deep links. A failed catalog read keeps the
-  // local or stale catalog visible under a named warning, never as proof
-  // that the local copy is current.
+  // Only published remote IDs are eligible; local presentation fields enrich
+  // those records without resurrecting withdrawn bundled guides.
   const loadCatalog = useCallback(async () => {
     try {
       const { data } = await api.get('/learn/guides');
-      if (Array.isArray(data.guides) && data.guides.length) setRemoteCatalog(data.guides);
+      if (!Array.isArray(data.guides)) throw new Error("Invalid catalog");
+      setRemoteCatalog(data.guides);
       clearSectionError('catalog');
     } catch {
+      setRemoteCatalog(null);
       markSectionError('catalog');
     }
   }, [clearSectionError, markSectionError]);
@@ -6189,7 +6189,7 @@ export default function LearnModePage() {
 
   const activeGuides = useMemo(() => {
     const remote = Array.isArray(remoteCatalog) ? remoteCatalog : [];
-    if (!remote.length) return GUIDES;
+    if (!remote.length) return [];
 
     const byId = new Map(remote.map((g) => [g.id, g]));
     const baseIds = new Set(GUIDES.map((g) => g.id));
@@ -6203,7 +6203,7 @@ export default function LearnModePage() {
       }));
     };
 
-    const merged = GUIDES.map((g) => {
+    const merged = GUIDES.filter(g=>byId.has(g.id)).map((g) => {
       const r = byId.get(g.id);
       if (!r) return g;
       return {
@@ -6729,7 +6729,7 @@ export default function LearnModePage() {
     if (!user || video.pinned || votingVideoId) return;
     setVotingVideoId(video.id);
     try {
-      const { data } = await api.post(`/learn/videos/${encodeURIComponent(video.id)}/vote`);
+      const { data } = await api.post(`/learn/videos/${encodeURIComponent(video.id)}/vote`, {voted: !video.viewerVoted});
       patchGuideVideos(guideId, (v) => (v.id === video.id
         ? { ...v, votes: data.votes, viewerVoted: data.voted }
         : v));

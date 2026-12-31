@@ -165,6 +165,24 @@ function isFoodWalletProofKey(key) {
 function isFranchiseDocumentKey(key){return key.startsWith('franchise-documents/')||key.startsWith('private/encrypted-franchise-application-documents/');}
 
 async function stillReferenced(key, client = db) {
+  // Storefront images use stable HTTP references while their underlying
+  // restaurant-bound objects remain private. Keep drafts and disabled QR
+  // settings too; they may be published or enabled later.
+  const storefront = /^restaurant-storefront-images\/(\d+)\/(menu|qr)\/([a-f0-9]{32}\.(?:jpe?g|png|webp|gif))$/.exec(key);
+  if (storefront) {
+    const [, restaurantId, purpose, name] = storefront;
+    const url = `/api/food/restaurants/${restaurantId}/storefront-images/${purpose}/new-${name}`;
+    const query = purpose === 'menu'
+      ? 'SELECT 1 FROM food_menu_items WHERE restaurant_id=$1 AND image_url=$2 LIMIT 1'
+      : "SELECT 1 FROM food_restaurants WHERE id=$1 AND (CASE WHEN settings ? 'externalPaymentQrUrl' THEN settings->>'externalPaymentQrUrl' ELSE settings->>'external_payment_qr_url' END)=$2 LIMIT 1";
+    const { rows } = await client.query(query, [restaurantId, url]);
+    if (rows.length) return true;
+  }
+  if((storage.logicalPracticeObjectKey?.(key)||key).startsWith('restaurant-media/')){
+    const {rows}=await client.query(`SELECT 1 FROM restaurant_media WHERE storage_key=$1 OR thumbnail_key=$1 OR renditions::jsonb @> jsonb_build_array(jsonb_build_object('storage_key',$1::text))
+      UNION ALL SELECT 1 FROM media_post_assets WHERE storage_key=$1 OR thumbnail_key=$1 OR renditions::jsonb @> jsonb_build_array(jsonb_build_object('storage_key',$1::text)) LIMIT 1`,[key]);
+    if(rows.length)return true;
+  }
   if (isBusinessLaunchPrivateKey(key)) {
     // A source reservation can only be collected after the exact private
     // attachment is absent or tombstoned; never delete a committed live row.
@@ -276,7 +294,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isBusinessLaunchPrivateKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
+      if (row.reason==='restaurant-media-upload-staged' || row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isBusinessLaunchPrivateKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
@@ -327,6 +345,7 @@ const ORPHAN_SWEEP_PREFIXES = [
   'public-uploads/helper-cover',
   'public-uploads/helper-covers',
   'partner-products',
+  'restaurant-storefront-images',
 ];
 
 // Only the reserved opaque shadow namespace is eligible, and only after

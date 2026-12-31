@@ -3,7 +3,7 @@
 // Shown when a logged-in user has email_verified=false.
 
 import { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import api from '../api/axios';
@@ -81,10 +81,7 @@ export default function VerifyEmailPage() {
   };
 
   // Navigate to dashboard if already verified
-  if (user?.email_verified) {
-    navigate('/dashboard', { replace: true });
-    return null;
-  }
+  if (user?.email_verified) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="min-h-screen bg-surf-gray-950 text-fg-white flex flex-col">

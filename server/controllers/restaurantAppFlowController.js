@@ -4506,6 +4506,21 @@ exports.confirmOfflineCashCorrection=async(req,res,next)=>{
     res.set('Cache-Control','no-store').status(result.replayed?200:201).json(result);
   }catch(error){next(error);}
 };
+exports.holdOfflineCashForReview=async(req,res,next)=>{
+  try {
+    const ctx=await lateCashContext(req);
+    const hold=await withTransaction(pool,async client=>{
+      const result=await require('../services/restaurantLateCashCorrection').reviewHold(client,ctx,req.body);
+      await logBusinessAction(req,{business_id:ctx.restaurant.business_id,actor_role:ctx.restaurant.effective_role,
+        action:'restaurant.pos.offline_cash_held',target_type:'food_order',target_id:result.orderId,
+        metadata:{locationId:result.locationId,shiftId:result.shiftId,amountCents:result.amountCents,currencyCode:result.currencyCode,
+          originalActorId:result.originalActorId,reasonCode:'closed_drawer_pending_reconciliation'},
+        client,throwOnError:true});
+      return result;
+    },'pos_late_cash_hold');
+    res.set('Cache-Control','no-store').json({hold});
+  }catch(error){next(error);}
+};
 exports.listOfflineCashCorrections=async(req,res,next)=>{
   try{
     const ctx=await lateCashContext(req);
@@ -9441,9 +9456,9 @@ exports.updatePrinterJob = async (req, res, next) => {
     }
     const { rows: [job] } = await pool.query(
       `UPDATE restaurant_printer_jobs
-          SET status = $1,
+          SET status = $1::varchar,
               error_message = $2,
-              printed_at = CASE WHEN $1 = 'printed' THEN NOW() ELSE printed_at END,
+              printed_at = CASE WHEN $1::varchar = 'printed' THEN NOW() ELSE printed_at END,
               updated_at = NOW()
         WHERE id = $3 AND restaurant_id = $4
           AND (
@@ -9948,6 +9963,8 @@ exports.updateCrewTask = async (req, res, next) => {
               shift_id = $7,
               updated_at = NOW()
         WHERE restaurant_id = $8 AND id = $9 AND status = $10
+          AND assigned_to IS NOT DISTINCT FROM $${locationScope.mode==='assigned'?12:11}::uuid
+          AND shift_id IS NOT DISTINCT FROM $${locationScope.mode==='assigned'?13:12}::bigint
           ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($11::bigint[])' : ''}
         RETURNING *`,
       [
@@ -9962,6 +9979,7 @@ exports.updateCrewTask = async (req, res, next) => {
         taskId,
           existing.status,
           ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : []),
+        existing.assigned_to,existing.shift_id,
         ]
       );
       if (!updated) throw new AppError('Crew task changed before this update was applied', 409, 'crew_task_conflict');
@@ -10059,6 +10077,7 @@ exports.reviewCrewTask = async (req, res, next) => {
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_crew_tasks
           SET status = $1,
+              completed_at=CASE WHEN $2=TRUE THEN COALESCE(completed_at,NOW()) ELSE NULL END,
               approved_by = CASE WHEN $2 = TRUE THEN $3::uuid ELSE NULL END,
               approved_at = CASE WHEN $2 = TRUE THEN NOW() ELSE NULL END,
               completion_note = COALESCE($4, completion_note),
@@ -10162,7 +10181,7 @@ async function presentCrewProof(proof) {
     ...proof,
     file_url: signedUrl,
     download_url: signedUrl,
-    download_expires_in_seconds: 3600,
+    download_expires_in_seconds: 900,
   };
 }
 

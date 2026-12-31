@@ -859,7 +859,7 @@ async function setDeviceStatus({ deviceId, actorUserId, status, allowOperations 
         const assignmentStatus = status === 'revoked' ? 'revoked' : 'paused';
         await client.query(
           `UPDATE delivery_tracking_assignments
-              SET status = $2,
+              SET status = $2::varchar,
                   ended_at = CASE WHEN $2 = 'revoked' THEN NOW() ELSE ended_at END,
                   ended_reason = CASE WHEN $2 = 'revoked' THEN 'device_revoked' ELSE ended_reason END,
                   updated_at = NOW()

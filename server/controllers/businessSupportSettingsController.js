@@ -1,7 +1,16 @@
 // Business Support Settings Controller
 // Manages business-level support configuration: SLA targets, queue settings, integrations
 
-const { query } = require('../db');
+const db = require('../db');
+const { query } = db;
+const { withTransaction } = require('../utils/transaction');
+const { randomUUID } = require('node:crypto');
+const { encrypt, decrypt } = require('../utils/encryption');
+const breakNameContext = rowId => ({ purpose: 'identity', table: 'break_types', column: 'break_name_ciphertext', rowId });
+function readBreakType(row) {
+  const { break_name_ciphertext, ...metadata } = row;
+  return { ...metadata, break_name: decrypt(break_name_ciphertext, breakNameContext(row.id)) };
+}
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
@@ -72,9 +81,12 @@ async function getSupportSettings(req, res) {
 
     // Get break types
     const breakTypes = await query(
-      'SELECT * FROM break_types WHERE business_id = $1 ORDER BY break_name',
+      'SELECT * FROM break_types WHERE business_id = $1 ORDER BY id',
       [businessId]
-    );
+    ).then(({ rows }) => ({ rows: rows.map(readBreakType).sort((a,b) => a.break_name.localeCompare(b.break_name)) })).catch(error => {
+      logger.warn('Optional support break settings unavailable', { businessId, error: error.message });
+      return { rows: null };
+    });
 
     // Get routing rules
     const routingRules = await query(
@@ -87,6 +99,7 @@ async function getSupportSettings(req, res) {
       data: {
         slaTargets: slaTargets.rows,
         breakTypes: breakTypes.rows,
+        ...(breakTypes.rows === null ? { sectionErrors: { breakTypes: 'unavailable' } } : {}),
         routingRules: routingRules.rows
       }
     });
@@ -164,17 +177,25 @@ async function createBreakType(req, res) {
     const can = await canManageBusiness(req, businessId);
     if (!can) return sendError(res, 403, 'Access denied');
 
-    const result = await query(
-      `INSERT INTO break_types
-       (business_id, break_name, duration_minutes, max_per_shift, active)
-       VALUES ($1, $2, $3, $4, true)
-       RETURNING *`,
-      [businessId, normalizedName, duration, maximumPerShift]
-    );
-
-    logger.info('Break type created', { businessId, breakName: normalizedName });
-
-    res.json({ success: true, data: result.rows[0] });
+    const result = await withTransaction(db, async client => {
+      // Serialize tenant-specific free-text uniqueness without exposing a
+      // plaintext label or an unkeyed/dictionary-guessable fingerprint.
+      await client.query('SELECT id FROM businesses WHERE id = $1 FOR UPDATE', [businessId]);
+      const existing = await client.query('SELECT id, break_name_ciphertext FROM break_types WHERE business_id = $1', [businessId]);
+      if (existing.rows.some(row => readBreakType(row).break_name === normalizedName)) return null;
+      const id = randomUUID();
+      const inserted = await client.query(
+        `INSERT INTO break_types
+           (id, business_id, break_name_ciphertext, duration_minutes, max_per_shift, active)
+         VALUES ($1, $2, $3, $4, $5, true)
+         RETURNING *`,
+        [id, businessId, encrypt(normalizedName, breakNameContext(id)), duration, maximumPerShift]
+      );
+      return readBreakType(inserted.rows[0]);
+    }, 'create_support_break_type');
+    if (!result) return sendError(res, 409, 'Break type already exists');
+    logger.info('Break type created', { businessId });
+    res.json({ success: true, data: result });
   } catch (err) {
     logger.error('createBreakType error', { error: err.message });
     sendError(res, 500, 'Failed to create break type');

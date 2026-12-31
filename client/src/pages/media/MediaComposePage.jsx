@@ -50,6 +50,44 @@ function normalizeComposerDestination(value) {
 }
 
 const UPLOAD_STALL_MS = 60_000;
+const UPLOAD_RECONCILE_TTL_MS = 10 * 60_000;
+const UPLOAD_RECONCILE_POLL_MS = 2_000;
+const MEDIA_FILE_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime';
+
+function cancelledUpload() { return Object.assign(new Error('Upload cancelled'), { uploadAbortReason: 'cancelled' }); }
+
+// Reading/hashing a browser File and sharing a draft-creation promise cannot
+// be forcibly interrupted. Race the wait instead, and never start the next
+// phase once this upload's intent has been cancelled.
+function waitForUpload(promise, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => { signal.removeEventListener('abort', abort); reject(cancelledUpload()); };
+    signal.addEventListener('abort', abort, { once: true });
+    Promise.resolve(promise).then(value => {
+      signal.removeEventListener('abort', abort);
+      if (signal.aborted) reject(cancelledUpload()); else resolve(value);
+    }, error => { signal.removeEventListener('abort', abort); reject(error); });
+    if (signal.aborted) abort();
+  });
+}
+function readUploadReconciliations(key) {
+  try {
+    const rows = JSON.parse(window.sessionStorage.getItem(key) || '[]');
+    return Array.isArray(rows) ? rows.filter(row => row?.localId && Date.now() - row.startedAt < UPLOAD_RECONCILE_TTL_MS) : [];
+  } catch { return []; }
+}
+function putUploadReconciliation(key, row, localId = row?.localId) {
+  try {
+    const rows = readUploadReconciliations(key).filter(item => item.localId !== localId);
+    if (row) rows.push(row);
+    if (rows.length) window.sessionStorage.setItem(key, JSON.stringify(rows)); else window.sessionStorage.removeItem(key);
+  } catch { /* The authoritative private draft can still be reloaded. */ }
+}
+function hasDurableUpload(assets, marker) {
+  return Boolean(marker.fileDigest && assets.some(asset => asset.content_sha256 === marker.fileDigest)
+    && (!marker.targetAssetId || !assets.some(asset => asset.id === marker.targetAssetId && asset.content_sha256 !== marker.fileDigest)));
+}
+
 
 function assetState(asset) {
   if (asset.processing_status === 'blocked' || asset.csam_status === 'flagged') return 'blocked';
@@ -76,8 +114,12 @@ function publisherVerificationHref(publisher) {
 }
 
 export default function MediaComposePage() {
-  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  return <MediaComposeEditor key={user?.id || 'anonymous'} user={user} />;
+}
+
+function MediaComposeEditor({ user }) {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   // Dec 2 audit batch (B15, P2-11): destructive guards go through the app's
   // confirmDestructive dialog, not a native browser confirm.
@@ -111,12 +153,13 @@ export default function MediaComposePage() {
   const [linkQuery, setLinkQuery] = useState('');
   const [entitySuggestions, setEntitySuggestions] = useState([]);
   const [searchingEntities, setSearchingEntities] = useState(false);
-  const [replaceAssetId, setReplaceAssetId] = useState(null);
+  const replaceAssetIdRef = useRef(null);
   const [dragActive, setDragActive] = useState(false);
   const [loadedDraft, setLoadedDraft] = useState(null);
   const [processingNotice, setProcessingNotice] = useState('');
   const [processingStatus, setProcessingStatus] = useState('');
   const fileInputRef = useRef(null);
+  const replaceInputRef = useRef(null);
   const bodyRef = useRef(null);
   const publishersRef = useRef([]);
   const creatingRef = useRef(null);
@@ -126,13 +169,24 @@ export default function MediaComposePage() {
   const saveQueueRef = useRef(Promise.resolve());
   const sessionRef = useRef(0);
   const mountedRef = useRef(true);
-  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; sessionRef.current += 1; }; }, []);
+
   const [transitioning, setTransitioning] = useState(false);
   const uploadBusyRef = useRef(false);
   // P1-286: one AbortController per in-flight upload, plus a stall watchdog,
   // so a hung XHR can be cancelled (or self-aborts) instead of wedging the
   // composer with Publish disabled.
   const uploadControllersRef = useRef(new Map());
+  const [reconcileRevision, setReconcileRevision] = useState(0);
+  const reconciliationKey = useCallback(id => `oxsteed.media.compose.uploads:${user?.id || 'anonymous'}:${id}`, [user?.id]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      sessionRef.current += 1;
+      for (const controller of uploadControllersRef.current.values()) controller.abort();
+      uploadControllersRef.current.clear();
+    };
+  }, []);
   const assetRevisionRef = useRef(0);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const metadataRef = useRef(new Map());
@@ -192,7 +246,9 @@ export default function MediaComposePage() {
   }, [draftStorageKey]);
 
   const refreshDrafts = useCallback(async (append = false, cursor = null) => {
+    const session = sessionRef.current;
     const data = await getDrafts({ limit: 12, ...(cursor ? { cursor } : {}) });
+    if (!mountedRef.current || session !== sessionRef.current) return data.drafts || [];
     setDrafts(current => append ? [...current, ...(data.drafts || []).filter(draft => !current.some(item => item.id === draft.id))] : (data.drafts || []));
     setDraftCursor(data.has_more ? data.next_cursor : null);
     return data.drafts || [];
@@ -212,13 +268,22 @@ export default function MediaComposePage() {
         && (!pending.business_id || String(option.entity_id) === String(pending.business_id))
         && (!pending.restaurant_id || String(option.entity_id) === String(pending.restaurant_id)));
       setPublisherKey(current => current || (pending ? pendingPublisher?.key || 'unavailable:pending' : options[0]?.key) || '');
-      setPublisherStatus('ready');
       setDrafts(draftData.drafts || []);
       setDraftCursor(draftData.has_more ? draftData.next_cursor : null);
       const storedId = window.localStorage.getItem(draftStorageKey);
       const stored = (draftData.drafts || []).find(item => item.id === storedId);
-      if (stored) applyDraft(stored);
-      else if (storedId) getDraft(storedId).then(data => { if (!cancelled) applyDraft(data.draft); }).catch(() => { if (!cancelled) window.localStorage.removeItem(draftStorageKey); });
+      if (stored) { applyDraft(stored); setPublisherStatus('ready'); }
+      else if (storedId) {
+        const session = sessionRef.current;
+        const current = () => !cancelled && mountedRef.current && session === sessionRef.current;
+        getDraft(storedId).then(data => { if (current()) { applyDraft(data.draft); setPublisherStatus('ready'); } }).catch(err => {
+          if (!current()) return;
+          if (err.response?.status === 404) {
+            if (window.localStorage.getItem(draftStorageKey) === storedId) window.localStorage.removeItem(draftStorageKey);
+            setPublisherStatus('ready');
+          } else setPublisherStatus('error');
+        });
+      } else setPublisherStatus('ready');
     }).catch(() => { if (!cancelled) setPublisherStatus('error'); });
     return () => { cancelled = true; };
   }, [applyDraft, draftStorageKey]);
@@ -341,20 +406,29 @@ export default function MediaComposePage() {
     // and reload, replay must match the server's creation hash.
     window.localStorage.setItem(requestStorageKey, JSON.stringify(creationPayloadRef.current));
     setSaveState(navigator.onLine ? 'saving' : 'offline');
-    creatingRef.current = createPost(creationPayloadRef.current).then(async data => {
+    const session = sessionRef.current;
+    const request = creationPayloadRef.current;
+    const current = () => mountedRef.current && session === sessionRef.current && creationPayloadRef.current === request;
+    const creating = createPost(request).then(async data => {
       const id = data.post.id;
+      if (!current()) return id;
       draftIdRef.current = id;
       setDraftId(id); setLoadedDraft(data.post); setAssets(data.post.assets || []);
-      window.localStorage.setItem(draftStorageKey, id);
+      if (!dirtyRef.current) setSaveState('saved');
+      // A different tab may have started a newer request meanwhile.
+      if (readPendingCreation(requestStorageKey)?.client_request_id === request.client_request_id) {
+        window.localStorage.setItem(draftStorageKey, id);
+        window.localStorage.removeItem(requestStorageKey);
+      }
       creationPayloadRef.current = null;
       recoveredCreation.current = null;
-      window.localStorage.removeItem(requestStorageKey);
       return id;
     }).catch(err => {
-      setSaveState(navigator.onLine ? 'error' : 'offline');
+      if (current()) setSaveState(navigator.onLine ? 'error' : 'offline');
       throw err;
-    }).finally(() => { creatingRef.current = null; });
-    return creatingRef.current;
+    }).finally(() => { if (creatingRef.current === creating) creatingRef.current = null; });
+    creatingRef.current = creating;
+    return creating;
   }, [communityId, destination, draftStorageKey, requestStorageKey, payload, publisherPayload, publisherStatus, selectedPublisher, t]);
 
   const saveDraft = useCallback(({ createIfNeeded = true } = {}) => {
@@ -404,76 +478,126 @@ export default function MediaComposePage() {
 
   const change = setter => value => { setter(value); setDirty(true); setSaveState(navigator.onLine ? 'idle' : 'offline'); };
 
+  // A cancelled/disconnected upload can have committed server-side. Keep a
+  // short-lived, per-user/per-draft fingerprint (no file bytes or names) and
+  // reconcile it on return without issuing another upload.
+  useEffect(() => {
+    if (!draftId) return undefined;
+    const key = reconciliationKey(draftId);
+    if (!readUploadReconciliations(key).length) return undefined;
+    const session = sessionRef.current;
+    let stopped = false;
+    let timer;
+    let attempts = 0;
+    const poll = async () => {
+      if (stopped || ++attempts > 10) return;
+      if (!uploadBusyRef.current) {
+        const revision = assetRevisionRef.current;
+        try {
+          const data = await getDraft(draftId);
+          if (stopped || !mountedRef.current || draftIdRef.current !== draftId || session !== sessionRef.current) return;
+          const durable = data.draft?.assets || [];
+          const resolved = uploadBusyRef.current || revision !== assetRevisionRef.current ? [] :
+            readUploadReconciliations(key).filter(marker => hasDurableUpload(durable, marker));
+          if (resolved.length) {
+            setAssets(durable.map(asset => metadataRef.current.has(asset.id) ? { ...asset, alt_text: metadataRef.current.get(asset.id) } : asset));
+            setUploads(current => current.filter(item => !resolved.some(marker => marker.localId === item.id)));
+            for (const marker of resolved) putUploadReconciliation(key, null, marker.localId);
+          }
+        } catch { /* Uncertain result remains private; user can retry/reopen. */ }
+      }
+      if (!stopped && readUploadReconciliations(key).length) timer = window.setTimeout(poll, Math.min(8_000, UPLOAD_RECONCILE_POLL_MS * 2 ** attempts));
+    };
+    timer = window.setTimeout(poll, UPLOAD_RECONCILE_POLL_MS);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [draftId, reconciliationKey, reconcileRevision]);
+
   const uploadFiles = async (files, targetAssetId = null, retryId = null) => {
     if (uploadBusyRef.current || transitioning || submitting) return;
-    const allowed = Array.from(files || []).filter(file => file.type.startsWith('image/') || file.type.startsWith('video/'));
+    const selected = Array.from(files || []);
+    if (!selected.length) return;
+    if (targetAssetId && selected.length !== 1) { setError(t('media.compose.replaceOneFile')); return; }
+    const allowed = selected.filter(file => file.type.startsWith('image/') || file.type.startsWith('video/'));
     if (!allowed.length) { setError(t('media.compose.fileTypeError')); return; }
+    if (targetAssetId && !assets.some(asset => asset.id === targetAssetId && assetState(asset) !== 'blocked')) return;
     const available = Math.max(0, 4 - assets.length + (targetAssetId ? 1 : 0));
     if (allowed.length > available) { setError(t('media.compose.maxAttachments', { count: 4 })); return; }
+    const session = sessionRef.current;
+    const currentScope = () => mountedRef.current && session === sessionRef.current;
+    setError(''); setErrorCode('');
     uploadBusyRef.current = true; assetRevisionRef.current += 1; setAttachmentBusy(true);
     try { for (let index = 0; index < allowed.length; index += 1) {
+      if (!currentScope()) return;
       const file = allowed[index];
-      const localId = retryId || `${file.name}-${file.lastModified}-${index}`;
+      const localId = retryId || newRequestId();
+      const controller = new AbortController();
+      uploadControllersRef.current.set(localId, controller);
+      const currentIntent = () => currentScope() && !controller.signal.aborted;
+      const checkIntent = () => { if (!currentIntent()) throw cancelledUpload(); };
       setUploads(current => [...current.filter(item => item.id !== localId), { id: localId, name: file.name, type: file.type, progress: 0, state: 'uploading', file, replaceAssetId: targetAssetId }]);
-      let id;
-      let fileDigest;
+      let id, fileDigest, markerKey;
+      let networkStarted = false;
+      let stalled = false;
+      let watchdog;
       try {
-        id = await ensureDraft();
-        if (!mountedRef.current) return;
+        checkIntent();
+        id = await waitForUpload(ensureDraft(), controller.signal);
+        checkIntent();
         if (globalThis.crypto?.subtle) {
-          const digest = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+          const bytes = await waitForUpload(file.arrayBuffer(), controller.signal);
+          checkIntent();
+          const digest = await waitForUpload(globalThis.crypto.subtle.digest('SHA-256', bytes), controller.signal);
+          checkIntent();
           fileDigest = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
         }
-        const controller = new AbortController();
-        let stalled = false;
-        let watchdog;
         const armWatchdog = () => {
           window.clearTimeout(watchdog);
           watchdog = window.setTimeout(() => { stalled = true; controller.abort(); }, UPLOAD_STALL_MS);
         };
-        uploadControllersRef.current.set(localId, controller);
-        armWatchdog();
         const progress = event => {
+          if (!currentIntent()) return;
           armWatchdog();
           setUploads(current => current.map(item => item.id === localId ? { ...item, progress: event.total ? Math.round(event.loaded / event.total * 100) : item.progress } : item));
         };
-        const options = { ...(targetAssetId && index === 0 ? { replaceAssetId: targetAssetId } : {}), signal: controller.signal };
-        let result;
-        try {
-          result = file.type.startsWith('video/') ? await uploadVideo(id, file, progress, options) : await uploadPhoto(id, file, progress, options);
-        } catch (uploadErr) {
-          if (controller.signal.aborted) uploadErr.uploadAbortReason = stalled ? 'stalled' : 'cancelled';
-          throw uploadErr;
-        } finally {
-          window.clearTimeout(watchdog);
-          uploadControllersRef.current.delete(localId);
-        }
-        setAssets(current => [...current.filter(asset => asset.id !== result.asset.id && !(targetAssetId && index === 0 && asset.id === targetAssetId)), result.asset].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+        const options = { ...(targetAssetId ? { replaceAssetId: targetAssetId } : {}), signal: controller.signal };
+        checkIntent();
+        markerKey = reconciliationKey(id);
+        putUploadReconciliation(markerKey, { localId, fileDigest, targetAssetId, startedAt: Date.now() });
+        networkStarted = true;
+        armWatchdog();
+        const result = await waitForUpload(file.type.startsWith('video/') ? uploadVideo(id, file, progress, options) : uploadPhoto(id, file, progress, options), controller.signal);
+        checkIntent();
+        putUploadReconciliation(markerKey, null, localId);
+        setAssets(current => [...current.filter(asset => asset.id !== result.asset.id && !(targetAssetId && asset.id === targetAssetId)), result.asset].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
         setUploads(current => current.filter(item => item.id !== localId));
         setSaveState(dirtyRef.current ? 'idle' : 'saved');
       } catch (err) {
-        const failure = err.uploadAbortReason === 'stalled'
-          ? t('media.compose.uploadStalled')
-          : err.uploadAbortReason === 'cancelled'
-            ? t('media.compose.uploadCancelled')
-            : err.response?.data?.code === 'media_video_unavailable'
-              ? t('media.compose.videoUnavailable')
-              : err.response?.data?.error || t('media.compose.uploadFailed');
+        if (!currentScope()) return;
+        const failure = stalled ? t('media.compose.uploadStalled')
+          : controller.signal.aborted || err.uploadAbortReason === 'cancelled' ? t('media.compose.uploadCancelled')
+          : err.response?.data?.code === 'media_video_unavailable' ? t('media.compose.videoUnavailable')
+          : err.response?.data?.error || t('media.compose.uploadFailed');
         setUploads(current => current.map(item => item.id === localId ? { ...item, state: 'failed', error: failure } : item));
-        if (id) try {
-          const data = await getDraft(id);
-          const durable = data.draft?.assets || [];
-          setAssets(durable.map(asset => metadataRef.current.has(asset.id) ? { ...asset, alt_text: metadataRef.current.get(asset.id) } : asset));
-          if (fileDigest && durable.some(asset => asset.content_sha256 === fileDigest)
-              && (!targetAssetId || !durable.some(asset => asset.id === targetAssetId && asset.content_sha256 !== fileDigest))) {
-            setUploads(current => current.filter(item => item.id !== localId));
-            setSaveState(dirtyRef.current ? 'idle' : 'saved');
-          }
-        } catch { /* persistence is unknown; keep the explicit retry state */ }
+        if (networkStarted && id) {
+          // Do not assume abort rolled back the server. A failed/late read leaves
+          // the marker intact for bounded polling (or the next mounted editor).
+          setReconcileRevision(value => value + 1);
+
+        }
+      } finally {
+        window.clearTimeout(watchdog);
+        if (uploadControllersRef.current.get(localId) === controller) uploadControllersRef.current.delete(localId);
       }
-    } } finally { uploadBusyRef.current = false; assetRevisionRef.current += 1; setAttachmentBusy(false); }
-    setReplaceAssetId(null);
+    } } finally {
+      if (currentScope()) {
+        uploadBusyRef.current = false; assetRevisionRef.current += 1; setAttachmentBusy(false);
+        if (draftIdRef.current && readUploadReconciliations(reconciliationKey(draftIdRef.current)).length) setReconcileRevision(value => value + 1);
+      }
+    }
+    if (!currentScope()) return;
+    replaceAssetIdRef.current = null;
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (replaceInputRef.current) replaceInputRef.current.value = '';
     await refreshDrafts().catch(() => {});
   };
 
@@ -552,7 +676,7 @@ export default function MediaComposePage() {
   };
 
   const resetDraft = () => {
-    sessionRef.current += 1; draftIdRef.current = ''; dirtyRef.current = false;
+    sessionRef.current += 1; draftIdRef.current = ''; dirtyRef.current = false; creatingRef.current = null;
     metadataRef.current.clear();
     setBody(''); setLinks([]); setAssets([]); setUploads([]); setCommunityId(''); setDestination('main');
     setContentWarning(''); setContentWarningEnabled(false); setDraftId(''); setLoadedDraft(null); setDirty(false); setError(''); setSaveState('idle');
@@ -607,6 +731,7 @@ export default function MediaComposePage() {
       await saveQueueRef.current;
       const data = await getDraft(id);
       sessionRef.current += 1;
+      creatingRef.current = null;
       metadataRef.current.clear();
       creationPayloadRef.current = null;
       window.localStorage.removeItem(requestStorageKey);
@@ -668,7 +793,7 @@ export default function MediaComposePage() {
           {draftCursor && <button type="button" className="media-drafts-more" onClick={() => refreshDrafts(true, draftCursor)} data-track="ui.404e9b230a.4">{t('media.compose.loadOlder')}</button>}
         </aside>
 
-        <form className="media-compose-card" onSubmit={submit} noValidate data-track="ui.404e9b230a.5">
+        <form data-mobile-composer="media-editor" className="media-compose-card" onSubmit={submit} noValidate data-track="ui.404e9b230a.5">
           <fieldset className="media-compose-fields" disabled={submitting || transitioning} aria-label={t('media.compose.title')}>
           <section className="media-publisher-row">
             <span className="media-publisher-avatar">{selectedPublisher?.avatar_url ? <img src={selectedPublisher.avatar_url} alt="" /> : <CircleUserRound size={27} />}</span>
@@ -687,15 +812,15 @@ export default function MediaComposePage() {
           <section className="media-compose-editor">
             <label htmlFor="media-compose-body" className="sr-only">{t('media.compose.placeholder')}</label>
             <textarea id="media-compose-body" ref={bodyRef} value={body} onChange={event => change(setBody)(event.target.value)} placeholder={t('media.compose.placeholder')} maxLength={2000} rows={5} />
-            <div className="media-editor-toolbar"><div className="media-emoji-control"><button type="button" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(value => !value)} data-track="ui.404e9b230a.6"><Smile size={19} /><span className="sr-only">{t('media.compose.emoji')}</span></button>{emojiOpen && <div className="media-emoji-picker" role="group" aria-label={t('media.compose.emoji')}>{EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => { setBody(value => `${value}${emoji}`.slice(0, 2000)); setDirty(true); setEmojiOpen(false); bodyRef.current?.focus(); }} data-track="ui.404e9b230a.7">{emoji}</button>)}</div>}</div><button type="button" onClick={() => { setReplaceAssetId(null); fileInputRef.current?.click(); }} data-track="ui.404e9b230a.8"><Paperclip size={19} /><span className="sr-only">{t('media.compose.addAttachment')}</span></button><span>{body.length}/2000</span></div>
+            <div className="media-editor-toolbar"><div className="media-emoji-control"><button type="button" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(value => !value)} data-track="ui.404e9b230a.6"><Smile size={19} /><span className="sr-only">{t('media.compose.emoji')}</span></button>{emojiOpen && <div className="media-emoji-picker" role="group" aria-label={t('media.compose.emoji')}>{EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => { setBody(value => `${value}${emoji}`.slice(0, 2000)); setDirty(true); setEmojiOpen(false); bodyRef.current?.focus(); }} data-track="ui.404e9b230a.7">{emoji}</button>)}</div>}</div><button type="button" onClick={() => { replaceAssetIdRef.current = null; fileInputRef.current?.click(); }} data-track="ui.404e9b230a.8"><Paperclip size={19} /><span className="sr-only">{t('media.compose.addAttachment')}</span></button><span>{body.length}/2000</span></div>
           </section>
 
           <section className="media-compose-section">
             <div className="media-compose-section-heading"><div><h2>{t('media.compose.photosVideos')}</h2><p>{t('media.compose.uploadHint')}</p></div><span>{attachmentCount}/4</span></div>
-            <div className={`media-drop-zone ${dragActive ? 'active' : ''}`} onDragOver={event => { event.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)} onDrop={event => { event.preventDefault(); setDragActive(false); void uploadFiles(event.dataTransfer.files); }}><Upload size={27} /><strong>{t('media.compose.dropFiles')}</strong><span>{t('media.compose.browseFiles')}</span><button type="button" onClick={() => { setReplaceAssetId(null); fileInputRef.current?.click(); }} data-track="ui.404e9b230a.9">{t('media.compose.chooseFiles')}</button><input ref={fileInputRef} className="sr-only" type="file" aria-label={t('media.compose.chooseFiles')} multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" onChange={event => void uploadFiles(event.target.files, replaceAssetId)} /></div>
+            <div className={`media-drop-zone ${dragActive ? 'active' : ''}`} onDragOver={event => { event.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)} onDrop={event => { event.preventDefault(); setDragActive(false); void uploadFiles(event.dataTransfer.files); }}><Upload size={27} /><strong>{t('media.compose.dropFiles')}</strong><span>{t('media.compose.browseFiles')}</span><button type="button" onClick={() => { replaceAssetIdRef.current = null; fileInputRef.current?.click(); }} data-track="ui.404e9b230a.9">{t('media.compose.chooseFiles')}</button><input ref={fileInputRef} className="sr-only" type="file" aria-label={t('media.compose.chooseFiles')} multiple accept={MEDIA_FILE_ACCEPT} onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ''; void uploadFiles(files); }} /><input ref={replaceInputRef} hidden type="file" aria-label={t('media.compose.replaceAttachment')} accept={MEDIA_FILE_ACCEPT} onChange={event => { const files = Array.from(event.target.files || []); const target = replaceAssetIdRef.current; event.target.value = ''; replaceAssetIdRef.current = null; if (target) void uploadFiles(files, target); }} /></div>
             <p className="media-safety-note"><ShieldCheck size={15} />{t('media.compose.safetyNote')}</p>
             {(assets.length > 0 || uploads.length > 0) && <div className="media-attachment-list" aria-live="polite">
-              {assets.map((asset, index) => { const Icon = attachmentIcon(asset); const state = assetState(asset); return <article key={asset.id} className={`media-attachment-card state-${state}`}><div className="media-attachment-preview">{asset.asset_type === 'image' && (asset.thumbnail_url || asset.url) ? <img src={asset.thumbnail_url || asset.url} alt="" /> : <Icon size={24} />}</div><div className="media-attachment-details"><strong>{asset.asset_type === 'video_link' ? asset.provider : t(`media.compose.assetTypes.${asset.asset_type}`)}</strong><span className="media-asset-state">{state === 'ready' && <Check size={14} />}{state === 'blocked' && <AlertTriangle size={14} />}{['scanning', 'processing'].includes(state) && <Loader2 className="media-spin" size={14} />}{t(`media.compose.assetStates.${state}`)}</span>{asset.asset_type === 'image' && <label>{t('media.compose.altText')}<input value={asset.alt_text || ''} maxLength={1000} onChange={event => { const value = event.target.value; metadataRef.current.set(asset.id, value); setAssets(current => current.map(item => item.id === asset.id ? { ...item, alt_text: value } : item)); setDirty(true); setSaveState('idle'); }} onBlur={event => void updateAltText(asset, event.target.value)} placeholder={t('media.compose.altTextPlaceholder')} /></label>}{asset.asset_type === 'video' && <label className="media-caption-upload">{t('media.compose.captionTrack')}<input type="file" accept="text/vtt,.vtt" onChange={event => void attachCaption(asset, event.target.files?.[0])} /><small>{asset.caption_storage_key ? t('media.compose.captionAttached') : t('media.compose.captionHint')}</small></label>}</div><div className="media-attachment-actions"><button type="button" disabled={index === 0} onClick={() => moveAsset(asset.id, -1)} aria-label={t('media.compose.moveEarlier')} data-track="ui.404e9b230a.10"><ArrowUp size={16} /></button><button type="button" disabled={index === assets.length - 1} onClick={() => moveAsset(asset.id, 1)} aria-label={t('media.compose.moveLater')} data-track="ui.404e9b230a.11"><ArrowDown size={16} /></button><button type="button" disabled={state === 'blocked'} onClick={() => { setReplaceAssetId(asset.id); fileInputRef.current?.click(); }} aria-label={t('media.compose.replaceAttachment')} data-track="ui.404e9b230a.12"><RefreshCw size={16} /></button><button type="button" disabled={state === 'blocked'} onClick={() => removeAsset(asset)} aria-label={t('media.compose.remove')} data-track="ui.404e9b230a.13"><Trash2 size={16} /></button></div></article>; })}
+              {assets.map((asset, index) => { const Icon = attachmentIcon(asset); const state = assetState(asset); return <article key={asset.id} className={`media-attachment-card state-${state}`}><div className="media-attachment-preview">{asset.asset_type === 'image' && (asset.thumbnail_url || asset.url) ? <img src={asset.thumbnail_url || asset.url} alt="" /> : <Icon size={24} />}</div><div className="media-attachment-details"><strong>{asset.asset_type === 'video_link' ? asset.provider : t(`media.compose.assetTypes.${asset.asset_type}`)}</strong><span className="media-asset-state">{state === 'ready' && <Check size={14} />}{state === 'blocked' && <AlertTriangle size={14} />}{['scanning', 'processing'].includes(state) && <Loader2 className="media-spin" size={14} />}{t(`media.compose.assetStates.${state}`)}</span>{asset.asset_type === 'image' && <label>{t('media.compose.altText')}<input value={asset.alt_text || ''} maxLength={1000} onChange={event => { const value = event.target.value; metadataRef.current.set(asset.id, value); setAssets(current => current.map(item => item.id === asset.id ? { ...item, alt_text: value } : item)); setDirty(true); setSaveState('idle'); }} onBlur={event => void updateAltText(asset, event.target.value)} placeholder={t('media.compose.altTextPlaceholder')} /></label>}{asset.asset_type === 'video' && <label className="media-caption-upload">{t('media.compose.captionTrack')}<input type="file" accept="text/vtt,.vtt" onChange={event => void attachCaption(asset, event.target.files?.[0])} /><small>{asset.caption_storage_key ? t('media.compose.captionAttached') : t('media.compose.captionHint')}</small></label>}</div><div className="media-attachment-actions"><button type="button" disabled={index === 0} onClick={() => moveAsset(asset.id, -1)} aria-label={t('media.compose.moveEarlier')} data-track="ui.404e9b230a.10"><ArrowUp size={16} /></button><button type="button" disabled={index === assets.length - 1} onClick={() => moveAsset(asset.id, 1)} aria-label={t('media.compose.moveLater')} data-track="ui.404e9b230a.11"><ArrowDown size={16} /></button><button type="button" disabled={state === 'blocked'} onClick={() => { replaceAssetIdRef.current = asset.id; replaceInputRef.current?.click(); }} aria-label={t('media.compose.replaceAttachment')} data-track="ui.404e9b230a.12"><RefreshCw size={16} /></button><button type="button" disabled={state === 'blocked'} onClick={() => removeAsset(asset)} aria-label={t('media.compose.remove')} data-track="ui.404e9b230a.13"><Trash2 size={16} /></button></div></article>; })}
               {uploads.map(upload => <article key={upload.id} className={`media-attachment-card state-${upload.state}`}><div className="media-attachment-preview"><Loader2 className={upload.state === 'uploading' ? 'media-spin' : ''} size={24} /></div><div className="media-attachment-details"><strong>{upload.name}</strong><span>{upload.state === 'uploading' ? `${upload.progress}%` : upload.error}</span><progress max="100" value={upload.progress} /></div>{upload.state === 'uploading' && <button type="button" onClick={() => uploadControllersRef.current.get(upload.id)?.abort()} data-track="ui.404e9b230a.14">{t('media.compose.cancelUpload')}</button>}{upload.state === 'failed' && <button type="button" onClick={() => void uploadFiles([upload.file], upload.replaceAssetId, upload.id)} data-track="ui.404e9b230a.15">{t('media.compose.retry')}</button>}{upload.state === 'failed' && <button type="button" aria-label={t('media.compose.remove')} onClick={() => setUploads(current => current.filter(item => item.id !== upload.id))} data-track="ui.404e9b230a.16"><Trash2 size={16} /></button>}</article>)}
             </div>}
             <div className="media-external-video"><Link2 size={18} /><label><span>{t('media.compose.videoLabel')}</span><input type="url" value={externalUrl} onChange={event => setExternalUrl(event.target.value)} placeholder={t('media.compose.videoPlaceholder')} /></label><button type="button" onClick={addExternalVideo} disabled={!externalUrl.trim() || attachmentCount >= 4} data-track="ui.404e9b230a.17">{t('media.compose.attach')}</button></div>

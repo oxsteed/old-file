@@ -65,7 +65,17 @@ describe('read-back token home additions (D-2820)', () => {
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5600); // 5599 + explicitly reviewed private verified DOB debt
     // 258 after D-2860..D-2862, +1 le_documents.reference_hash (D-2902).
     expect(classifyColumn('public.background_checks','checkr_candidate_id_blind_index','text').protection).toBe('hashed');
-    expect(registry.header.summary.byProtection.hashed).toBe(283); // +2 for booking request and cart approval review digests; no plaintext debt added
+    expect(registry.header.summary.byProtection.hashed).toBe(291); // 283 + eight reviewed workflow/upload intent digests; no plaintext debt added
+    for (const [table,column,classification] of [
+      ['public.dispute_evidence','submission_fingerprint','S1'],
+      ['public.clinic_mutation_receipts','request_hash','S3'],
+      ['public.shared_carts','conversation_operation_digest','S3'],
+      ['public.shared_carts','conversation_payload_digest','S3'],
+      ['public.restaurant_media','upload_operation_digest','S3'],
+      ['public.restaurant_media','upload_payload_digest','S3'],
+      ['public.restaurant_credit_funding_submissions','proof_content_hash','S1'],
+    ]) expect(registry.tables[table][column].slice(0,2)).toEqual([classification,'hashed']);
+    expect(registry.tables['public.business_expenses'].create_request_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.booking_requests'].client_request_fingerprint.slice(0,2)).toEqual(['S3','hashed']);
     expect(registry.tables['public.cart_approvals'].review_revision.slice(0,2)).toEqual(['S3','hashed']);
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);

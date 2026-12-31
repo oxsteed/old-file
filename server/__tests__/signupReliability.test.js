@@ -14,7 +14,7 @@ const valid = { email: 'synthetic@example.test', password: 'Synthetic1', firstNa
   state: 'oh', zip: '45502', ageConfirmed: true, defaultMode: 'customer' };
 function response() { const res = { statusCode: 200, cookie: jest.fn() }; res.status = jest.fn(code => { res.statusCode = code; return res; }); res.json = jest.fn(body => { res.body = body; return res; }); return res; }
 async function call(method, body) { const res = response(); await controller[method]({ body, headers: {}, ip: '127.0.0.1' }, res); return res; }
-function pending(extra = {}) { return { id: 1, email: valid.email, expires_at: future(1800000), otp_expires_at: future(900000), otp_attempts: 0,
+function pending(extra = {}) { return { id: 1, email: valid.email, expires_at: future(1800000), otp_expires_at: future(900000), otp_attempts: 0, terms_accepted_at: future(-1000), terms_version: require('../constants/termsConfig').TERMS_CONFIG.terms_of_service.version,
   // Pentest fix: authController now HMACs OTPs with OTP_HMAC_SECRET (falling
   // back to JWT_SECRET), so the mock must store the HMAC, not unsalted SHA-256.
   otp_code: crypto.createHmac('sha256', process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET).update('123456').digest('hex'), ...extra }; }
@@ -155,7 +155,7 @@ describe('verification metadata and recovery', () => {
     expect(res.statusCode).toBe(404); expect(res.body.code).toBe('registration_expired');
   });
   test.each(['acceptTerms', 'resendRegistrationOTP'])('%s supplies authoritative cooldown timestamps', async method => {
-    mockQuery.mockResolvedValueOnce({ rows: [pending()] }).mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    mockQuery.mockResolvedValueOnce({ rows: [pending()] }).mockResolvedValueOnce({ rows: [{ id: 1 }] }).mockResolvedValueOnce({ rows: [{ id: 1 }] });
     const before = Date.now(); const res = await call(method, { token: 'synthetic' });
     expect(res.statusCode).toBe(200); expect(Date.parse(res.body.resendAvailableAt)).toBeGreaterThanOrEqual(before + 60000);
     expect(Date.parse(res.body.otpExpiresAt)).toBeGreaterThan(before + 800000); expect(res.body.registrationExpiresAt).toBeTruthy();
@@ -173,10 +173,10 @@ describe('verification metadata and recovery', () => {
     const res = await call('resendRegistrationOTP', { token: 'synthetic' });
     expect(res.statusCode).toBe(503);
     expect(res.body.code).toBe('otp_send_failed');
-    // The OTP row may be rotated, but the cooldown timestamp must not be
-    // written: a provider outage must not block the retry for 60s.
+    // A failed delivery must not replace the last delivered OTP or stamp cooldown.
     const cooldownWrite = mockQuery.mock.calls.find(([sql]) => /SET\s+otp_last_sent_at\s*=/.test(sql));
     expect(cooldownWrite).toBeUndefined();
+    expect(mockQuery.mock.calls.some(([sql])=>/SET\s+otp_code\s*=/.test(sql))).toBe(false);
   });
   test.each(['acceptTerms', 'resendRegistrationOTP', 'verifyRegistrationOTP'])('%s preserves active lockouts', async method => {
     const lock = future(3600000); mockQuery.mockResolvedValueOnce({ rows: [pending({ otp_locked_until: lock })] });
@@ -194,4 +194,35 @@ describe('verification metadata and recovery', () => {
     const res = await call('verifyRegistrationOTP', { token: 'synthetic', otp: '000000' });
     expect(res.statusCode).toBe(429); expect(res.body.code).toBe('otp_locked'); expect(res.body.lockoutUntil).toBe(lock);
   });
+});
+
+test('registration requires current terms acceptance before resend or verification', async () => {
+  for (const method of ['resendRegistrationOTP','verifyRegistrationOTP']) {
+    mockQuery.mockResolvedValueOnce({ rows: [pending({ terms_accepted_at: null, terms_version: null })] });
+    const result = await call(method, {token:'synthetic',otp:'123456'});
+    expect(result.statusCode).toBe(409);
+    expect(result.body.code).toBe('terms_required');
+  }
+  expect(sendOTPEmail).not.toHaveBeenCalled();
+});
+test('overlapping registration issuance reserves only one provider delivery', async () => {
+  let claimed = false, finish;
+  const delayed = new Promise(resolve => { finish=resolve; });
+  sendOTPEmail.mockImplementationOnce(()=>delayed);
+  mockQuery.mockImplementation(async sql => {
+    if (sql.startsWith('SELECT')) return {rows:[pending()]};
+    if (sql.includes('SET otp_delivery_claim =')) {
+      if (claimed) return {rows:[]};
+      claimed=true; return {rows:[{id:1}]};
+    }
+    if (sql.includes('SET otp_code=')) return {rows:[{id:1}]};
+    return {rows:[]};
+  });
+  const first = call('resendRegistrationOTP',{token:'synthetic'});
+  await new Promise(resolve=>setImmediate(resolve));
+  const second = await call('resendRegistrationOTP',{token:'synthetic'});
+  expect(second.statusCode).toBe(429);
+  finish({success:true});
+  expect((await first).statusCode).toBe(200);
+  expect(sendOTPEmail).toHaveBeenCalledTimes(1);
 });

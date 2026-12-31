@@ -124,6 +124,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Ref mirror so socket handlers can check list membership without
   // re-subscribing on every render.
   const conversationsRef = useRef([]);
+  const muteRequestsRef = useRef(new Set());
   // Last known socket state: a false->true transition means a reconnect.
   const wasConnectedRef = useRef(connected);
 
@@ -173,7 +174,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [showQuoteHistory, setShowQuoteHistory] = useState(false);
   // Slice I (item 83): server-persisted display prefs; the workspace root
   // carries the pref classes and the settings panel lives in the toolbar.
-  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs, loadError: displayPrefsError, retry: retryDisplayPrefs } = useMessageDisplayPrefs();
+  const { prefs: displayPrefs, loading: displayPrefsLoading, savePrefs: saveDisplayPrefs, loadError: displayPrefsError, retry: retryDisplayPrefs } = useMessageDisplayPrefs();
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
   const [messageToasts, setMessageToasts] = useState([]);
   const [businessFilter, setBusinessFilter] = useState('all');
@@ -339,30 +340,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     try { localStorage.setItem('oxs:msg-context-collapsed', contextPanelCollapsed ? 'on' : 'off'); } catch { /* ignore */ }
   }, [contextPanelCollapsed]);
 
-  // D-3206 keyboard-safe composer: publish the visual-viewport keyboard
-  // inset so the sticky composer and details sheet stay above the
-  // on-screen keyboard instead of being clipped by it.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return undefined;
-    const update = () => {
-      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      document.documentElement.style.setProperty('--msg-keyboard-inset', `${inset}px`);
-      document.documentElement.style.setProperty('--msg-visual-height', `${viewport.height}px`);
-      document.documentElement.classList.toggle('msg-keyboard-open', inset > 48);
-    };
-    update();
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
-    return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
-      document.documentElement.style.removeProperty('--msg-keyboard-inset');
-      document.documentElement.style.removeProperty('--msg-visual-height');
-      document.documentElement.classList.remove('msg-keyboard-open');
-    };
-  }, []);
-
+  // The app-wide observeMobileViewport publishes --msg-visual-height and
+  // --msg-keyboard-inset; this workspace must not install a competing observer.
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
   }, [compactListMode]);
@@ -393,6 +372,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     onOpenListSearch: () => setSearchOpen(true),
   });
   const userId = user?.id || null;
+  const muteScopeRef = useRef(null);
+  muteScopeRef.current = JSON.stringify([userId, businessId]);
   const inboxMoney = useMoneyContext(
     userId && !businessId && !selectedGuestId ? conversationId : null, userId,
   );
@@ -634,7 +615,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // The personal room, conversation room and profile channel can all
   // deliver the same durable row. Deduplicate before badges AND sound.
   const recentDeliveries = useRef(new Set());
-  const applyInboundMessage = useCallback(({ conversationId: id, message }) => {
+  const applyInboundMessage = useCallback(({ conversationId: id, message, notificationAllowed }) => {
     if (!id) {
       void fetchConversations();
       return;
@@ -654,7 +635,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       : message?.sender_type === 'helper';
     const isOpen = targetId === String(selectedId) && document.visibilityState === 'visible';
     const muted = Boolean(target?.is_muted);
-    const inboundUnread = !isOwn && !isOpen && !muted;
+    const inboundUnread = !isOwn && !isOpen;
+    const canNotify = !muted && notificationAllowed !== false && message?.notificationAllowed !== false;
     const updated = applyIncomingConversationUpdate(conversationsRef.current, targetId, {
       lastMessage: message?.content ?? message?.last_message ?? message?.message,
       lastMessageAt: message?.created_at,
@@ -674,6 +656,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         next.add(targetId);
         return next;
       });
+      if (!canNotify) return;
       // Slice H (items 75, 80): toast with preview + Reply shortcut when
       // the user is elsewhere on the page, plus the alert sound.
       playMessageAlertSound();
@@ -691,7 +674,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         }];
         return next.slice(-3);
       });
-    } else if (!isOwn && !muted) {
+    } else if (!isOwn && canNotify) {
       playMessageAlertSound();
     }
   }, [fetchConversations, selectedId, userId, businessId]);
@@ -709,7 +692,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       }
       const guestId = payload?.guestInquiryId ?? payload?.guestSessionId;
       if (payload?.guestInquiry && guestId != null) {
-        applyInboundMessage({ conversationId: `guest-${guestId}`, message: payload?.message });
+        applyInboundMessage({ conversationId: `guest-${guestId}`, message: payload?.message, notificationAllowed: payload?.notificationAllowed });
         return;
       }
       if (payload?.conversationId) applyInboundMessage(payload);
@@ -1077,21 +1060,30 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     }
   };
 
-  const toggleMute = async (conv) => {
+  const setConversationMute = async (conv, next) => {
     const id = String(conv.id);
-    const next = !conv.is_muted;
-    patchConversation(id, { is_muted: next });
+    const scope = muteScopeRef.current;
+    const lock = JSON.stringify([scope, id]);
+    if (muteRequestsRef.current.has(lock)) throw new Error('Mute update already pending');
+    muteRequestsRef.current.add(lock);
     try {
       const { data } = next
         ? await api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`)
         : await api.delete(`/messages/conversations/${encodeURIComponent(id)}/mute`);
-      // D-2464: the server response names the resulting state; the
-      // toast follows it, never the optimistic guess.
-      const confirmed = typeof data?.muted === 'boolean' ? data.muted : next;
-      patchConversation(id, { is_muted: confirmed });
+      if (typeof data?.muted !== 'boolean' || data.muted !== next || scope !== muteScopeRef.current) throw new Error('Mute state unconfirmed');
+      patchConversation(id, { is_muted: data.muted });
+      return data.muted;
+    } finally {
+      muteRequestsRef.current.delete(lock);
+    }
+  };
+
+  const toggleMute = async (conv) => {
+    const next = !conv.is_muted;
+    try {
+      const confirmed = await setConversationMute(conv, next);
       toast.success(t(confirmed ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
     } catch (err) {
-      patchConversation(id, { is_muted: !next });
       toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed'));
     }
   };
@@ -1266,6 +1258,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             open={showWorkspaceSettings}
             onClose={() => setShowWorkspaceSettings(false)}
             showInboxNotifications
+            displayPrefsLoading={displayPrefsLoading}
             displayPrefs={displayPrefs}
             onDisplayPrefsChange={saveDisplayPrefs}
             displayPrefsError={displayPrefsError}
@@ -1737,6 +1730,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
                 isStarred={Boolean(selectedConversation?.is_starred)}
                 onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
+                displayPrefs={displayPrefs}
+                displayPrefsLoading={displayPrefsLoading}
+                onDisplayPrefsChange={saveDisplayPrefs}
+                displayPrefsError={displayPrefsError}
+                onRetryDisplayPrefs={retryDisplayPrefs}
+                isMuted={Boolean(selectedConversation?.is_muted)}
+                onMuteChange={businessId || !selectedConversation ? null : (next) => setConversationMute(selectedConversation, next)}
               />
             ) : conversationId ? (
               <ConversationThread
@@ -1751,6 +1751,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 onArchive={canManageThreads ? () => archiveConversation(conversationId) : null}
                 onRestore={canManageThreads ? () => restoreArchived(conversationId) : null}
                 businessId={businessId}
+                displayPrefsLoading={displayPrefsLoading}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
                 displayPrefsError={displayPrefsError}
@@ -1759,7 +1760,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 detailsExceptionCount={detailsOpen ? 0 : detailsExceptionCount(selectedConversation, { userId, newInbound })}
                 checklistInDetails={checklistInDetails}
                 isMuted={Boolean(selectedConversation?.is_muted)}
-                onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
+                onMuteChange={businessId || !selectedConversation ? null : (next) => setConversationMute(selectedConversation, next)}
                 conversationPinned={Boolean(selectedConversation?.is_pinned)}
                 onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
                 conversationStarred={Boolean(selectedConversation?.is_starred)}

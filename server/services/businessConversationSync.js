@@ -40,7 +40,7 @@ const { withTransaction } = require('../utils/transaction');
  * @param {string|null} args.createdById      Who created the row (defaults to business owner)
  * @returns {Promise<string|null>}            business_conversations.id (UUID) or null on failure
  */
-async function ensureBusinessConversation(args) {
+async function ensureBusinessConversation(args, dbClient = null) {
   const {
     businessId,
     legacyConversationId = null,
@@ -58,7 +58,7 @@ async function ensureBusinessConversation(args) {
   try {
     const lockScope = `customer:${businessId}:${customerId || String(customerEmail).trim().toLowerCase()}`;
 
-    return await withTransaction(pool, async (client) => {
+    const write = async (client) => {
       // The lookup and insert must share one connection. Otherwise two app
       // replicas can both observe no row and create duplicate Business Hub
       // threads for the same customer or legacy conversation.
@@ -135,8 +135,10 @@ async function ensureBusinessConversation(args) {
         ]
       );
       return inserted.rows[0] ? inserted.rows[0].id : null;
-    }, 'ensure_business_conversation');
+    };
+    return dbClient ? await write(dbClient) : await withTransaction(pool,write,'ensure_business_conversation');
   } catch (err) {
+    if(dbClient)throw err;
     logger.warn('ensureBusinessConversation failed', {
       err: err && err.message,
       businessId,
@@ -162,7 +164,7 @@ async function ensureBusinessConversation(args) {
  * @param {string|null} [args.clientMessageId]
  * @returns {Promise<string|null>}
  */
-async function mirrorMessage(args) {
+async function mirrorMessage(args, dbClient = null) {
   const {
     businessConversationId,
     senderId = null,
@@ -206,11 +208,11 @@ async function mirrorMessage(args) {
         `INSERT INTO business_messages
            (conversation_id, sender_id, sender_name, sender_email, sender_type,
             content, message_type, legacy_message_id, client_message_id)
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+         SELECT $1, $2, $3, $4, $5::varchar, $6, $7, $8, $9
           WHERE EXISTS (
             SELECT 1 FROM business_conversations
              WHERE id = $1 AND status NOT IN ('archived', 'spam')
-               AND ($10::uuid IS NULL OR (legacy_conversation_id = $10 AND customer_id = $2 AND conversation_type = 'customer'))
+               AND ($10::uuid IS NULL OR (legacy_conversation_id = $10 AND conversation_type = 'customer' AND ($5::varchar='team_member' OR customer_id = $2)))
           )
          ON CONFLICT (conversation_id, client_message_id)
          WHERE client_message_id IS NOT NULL DO NOTHING
@@ -256,7 +258,7 @@ async function mirrorMessage(args) {
       return { messageId, replayed };
     };
 
-    const writeResult = legacyMessageId || businessBody.STAGE_BUSINESS_MESSAGE_BODY
+    const writeResult = dbClient ? await writeMessage(dbClient) : legacyMessageId || businessBody.STAGE_BUSINESS_MESSAGE_BODY
       ? await withTransaction(pool, writeMessage, 'mirror_business_message')
       : await writeMessage(pool);
     const { messageId, replayed } = writeResult;
@@ -264,12 +266,13 @@ async function mirrorMessage(args) {
 
     if (replayed) return messageId;
 
-    await pool.query(
+    await (dbClient||pool).query(
       `UPDATE business_conversations
          SET last_message_at = NOW(), updated_at = NOW()
        WHERE id = $1`,
       [businessConversationId]
-    ).catch(() => {});
+    );
+    if(dbClient)return messageId;
 
     // Broadcast to the business inbox so all online team members see it in real time.
     try {
@@ -291,6 +294,7 @@ async function mirrorMessage(args) {
     }
     return messageId;
   } catch (err) {
+    if(dbClient)throw err;
     logger.warn('mirrorMessage failed', {
       err: err && err.message,
       businessConversationId,

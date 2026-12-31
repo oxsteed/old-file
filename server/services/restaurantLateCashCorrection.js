@@ -180,6 +180,19 @@ async function correct(client,context,input) {
   if(settled?.order?.payment_status!=='paid')throw new Error('Correction did not exactly settle the order');
   return {corrected:true,replayed:false,correction:publicCorrection(row)};
 }
+async function reviewHold(client,{restaurantId,locationScope,managerId},input) {
+  const sale=parseSale(input);
+  const {rows:[order]}=await client.query('SELECT * FROM food_orders WHERE id=$1 AND restaurant_id=$2 FOR UPDATE',[sale.orderId,restaurantId]);
+  if(!order)throw missing();
+  assertScopedLocation(locationScope,Number(order.location_id));
+  const {rows:[shift]}=await client.query('SELECT * FROM restaurant_pos_shifts WHERE id=$1 AND restaurant_id=$2 FOR UPDATE',[sale.shiftId,restaurantId]);
+  if(!shift||shift.status!=='closed'||!shift.closed_at)throw missing();
+  assertScopedLocation(locationScope,Number(shift.location_id));
+  orderEvidence(order,shift,sale);
+  // The manager is not authorizing a payment or adjustment. The original
+  // record remains pending; only unrelated queue work may continue.
+  return {...sale,locationId:String(shift.location_id),managerId:actor(managerId),held:true};
+}
 async function list(client,{restaurantId,locationScope},limit,offset) {
   const params=[restaurantId,limit,offset];
   const scope=locationScope.mode==='assigned'?` AND location_id = ANY($${params.push(locationScope.location_ids)}::bigint[])`:'';
@@ -202,4 +215,4 @@ function validateOpenReplayShift(shift,order,sale) {
   if(!shift||String(shift.id)!==sale.shiftId||String(shift.location_id)!==String(order.location_id)||
     actor(shift.staff_user_id)!==sale.originalActorId||currency(shift.metadata?.currencyCode)!==sale.currencyCode)throw missing();
 }
-module.exports={preview,correct,list,REASON,parseSale,validateOpenReplayOrder,validateOpenReplayShift,_test:{parseSale,closedCount,orderEvidence,reviewEvidence}};
+module.exports={preview,correct,list,reviewHold,REASON,parseSale,validateOpenReplayOrder,validateOpenReplayShift,_test:{parseSale,closedCount,orderEvidence,reviewEvidence}};

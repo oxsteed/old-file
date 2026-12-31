@@ -75,9 +75,10 @@ export const flagRestaurantMedia = (restaurantId, mediaId, { reason, note }) =>
 //   file, caption, dishIds (JSON array).
 // Uses raw XMLHttpRequest because fetch cannot report upload progress;
 // onProgress receives a 0..1 fraction. Resolves { status, outcome, item }.
-export const uploadRestaurantMediaFile = (restaurantId, { kind, file, caption, dishIds }, { onProgress } = {}) => {
+export const uploadRestaurantMediaFile = (restaurantId, { kind, file, caption, dishIds, uploadOperationId }, { onProgress } = {}) => {
   const form = new FormData();
   form.append('file', file, file?.name);
+  if(uploadOperationId)form.append('uploadOperationId',uploadOperationId);
   if (caption) form.append('caption', caption);
   form.append('dishIds', JSON.stringify(Array.isArray(dishIds) ? dishIds : []));
   const endpoint = UPLOAD_ENDPOINTS[kind] || UPLOAD_ENDPOINTS.photo;

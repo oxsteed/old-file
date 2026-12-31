@@ -26,10 +26,10 @@ beforeEach(() => resetMocks());
 describe('tax document routes', () => {
   test('GET /api/tax/summary returns annual income, expense, and 1099 requirement data', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ gross_cents: '75000', job_count: '3' }] })
-      .mockResolvedValueOnce({ rows: [{ revenue_cents: '25000', invoice_count: '2' }] })
-      .mockResolvedValueOnce({ rows: [{ total_expense_cents: '10000', expense_count: '4' }] })
-      .mockResolvedValueOnce({ rows: [{ category: 'tools', total_cents: '10000', count: '4' }] });
+      .mockResolvedValueOnce({ rows: [{ currency_code: 'USD', gross_cents: '75000', job_count: '3' }] })
+      .mockResolvedValueOnce({ rows: [{ currency_code: 'USD', revenue_cents: '25000', invoice_count: '2' }] })
+      .mockResolvedValueOnce({ rows: [{ currency_code: 'USD', total_expense_cents: '10000', expense_count: '4' }] })
+      .mockResolvedValueOnce({ rows: [{ currency_code: 'USD', category: 'tools', total_cents: '10000', count: '4' }] });
 
     const res = await request(buildApp()).get('/api/tax/summary').query({ year: 2026 });
 
@@ -79,6 +79,7 @@ describe('tax document routes', () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{
         payer_name: 'Jamie Customer',
+        currency_code: 'USD',
         payer_email: 'jamie@example.com',
         business_name: 'Jamie Homes',
         total_paid_cents: '65000',

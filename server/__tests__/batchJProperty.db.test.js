@@ -58,7 +58,12 @@ describeDb('Batch J: property case, transfer, escalation', () => {
     unit2 = (await request(app).post(`${B()}/p/${pid2}/units`).set(as(manager)).send({ unit_label: '1', occupancy_status: 'occupied' }).expect(201)).body.id;
     await request(app).post(`${B()}/p/${pid2}/assignments`).set(as(manager)).send({ role: 'building_staff', user_id: other }).expect(201);
     vendor2 = (await request(app).post(`${B()}/vendors`).set(as(manager)).send({ name: 'Carry Co', trade: 'plumbing', email: 'carry@example.invalid', insurance_expires_on: '2099-01-01' }).expect(201)).body.id;
-    await request(app).post(`${B()}/p/${pid2}/schedules`).set(as(manager)).send({ kind: 'vendor', title: 'Pest visit', vendor_id: vendor2, interval_days: 30, next_due_on: '2099-01-01' }).expect(201);
+    const vendorSchedule = { kind: 'vendor', title: 'Pest visit', vendor_id: vendor2, interval_days: 30, next_due_on: '2099-01-01' };
+    // New vendors intentionally start pending (even if a caller asks for
+    // approval); the schedule must refuse them until explicit approval.
+    await request(app).post(`${B()}/p/${pid2}/schedules`).set(as(manager)).send(vendorSchedule).expect(404);
+    await request(app).patch(`${B()}/vendors/${vendor2}`).set(as(manager)).send({ status: 'approved' }).expect(200);
+    await request(app).post(`${B()}/p/${pid2}/schedules`).set(as(manager)).send(vendorSchedule).expect(201);
     reqTransfer = await pool.query(`INSERT INTO property_maintenance_requests(business_id,owner_id,requester_id,status,urgency,issue_category,title,description,property_label,unit_label,property_id,unit_id) VALUES($1,$2,$3,'reported','normal','plumbing','Maple tap','d','Maple House','1',$4,$5) RETURNING id`, [bizA, owner, tenant, pid2, unit2]).then(r => r.rows[0].id);
     reqA = await mkReq({ title: 'Follow-up tap' });
     reqB = await mkReq({ title: 'Relink me' });

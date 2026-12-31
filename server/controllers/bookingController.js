@@ -192,41 +192,14 @@ function bookingViewForUser(booking, userId) {
   // Group 3 (D-43): the recipient sees masked phones, never raw numbers.
   if (rest.recipientPhone) rest.recipientPhone = recipientSvc.maskPhone(rest.recipientPhone);
   if (rest.siteContactPhone) rest.siteContactPhone = recipientSvc.maskPhone(rest.siteContactPhone);
-  return rest;
+  return {...rest,canCustomerRespond:false};
 }
 
 /**
  * If pending and past expires_at, mark expired (single-row).
  */
 async function expireIfStale(bookingRow) {
-  if (!bookingRow || bookingRow.status !== 'pending') return bookingRow;
-  const exp = new Date(bookingRow.expires_at);
-  if (exp > new Date()) return bookingRow;
-
-  if (bookingRow.auto_post_on_expiry && bookingRow.customer_id) {
-    try {
-      const posted = await autoPostExpiredBooking(bookingRow.id);
-      if (posted?.booking) return posted.booking;
-    } catch (err) {
-      logger.warn('Failed to auto-post stale booking during read', {
-        bookingId: bookingRow.id,
-        error: err.message,
-      });
-    }
-  }
-
-  const r = await pool.query(
-    `UPDATE booking_requests
-     SET status = 'expired', updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 AND status = 'pending'
-     RETURNING *`,
-    [bookingRow.id]
-  );
-  if (r.rows.length) {
-    await logBookingAudit(bookingRow.id, 'expired', null, 'system', 'pending', 'expired');
-    return r.rows[0];
-  }
-  return bookingRow;
+  return bookingLifecycle.expireIfStale(bookingRow);
 }
 
 /**
@@ -1192,8 +1165,11 @@ exports.respondToRecipientInvite = async (req, res) => {
               recipient_user_id = COALESCE($4, recipient_user_id),
               updated_at = CURRENT_TIMESTAMP
         WHERE id = $1 AND recipient_consent_status = 'pending'
+          AND recipient_token IS NOT DISTINCT FROM $5::text
+          AND recipient_user_id IS NOT DISTINCT FROM $6::uuid
+          AND status_token_revoked_at IS NULL AND (status_token_expires_at IS NULL OR status_token_expires_at>NOW())
         RETURNING *`,
-      [booking.id, decision, method, linkAccount ? actorId : null]
+      [booking.id, decision, method, linkAccount ? actorId : null,booking.recipient_token||null,booking.recipient_user_id||null]
     );
     if (!updated.rows.length) {
       return sendError(res, 409, 'The recipient has already responded', 'recipient_already_responded');
@@ -1256,8 +1232,10 @@ exports.respondAsRecipient = async (req, res) => {
               recipient_consent_method = 'account',
               updated_at = CURRENT_TIMESTAMP
         WHERE id = $1 AND recipient_consent_status = 'pending'
+          AND recipient_user_id=$3 AND recipient_token IS NOT DISTINCT FROM $4::text
+          AND status_token_revoked_at IS NULL AND (status_token_expires_at IS NULL OR status_token_expires_at>NOW())
         RETURNING *`,
-      [booking.id, decision]
+      [booking.id, decision,req.user.id,booking.recipient_token||null]
     );
     if (!updated.rows.length) {
       return sendError(res, 409, 'The recipient has already responded', 'recipient_already_responded');
@@ -1313,17 +1291,19 @@ exports.revokeStatusLink = async (req, res) => {
     if (!booking.status_token && !booking.recipient_token) {
       return sendError(res, 400, 'This booking has no status link to revoke', 'no_status_link');
     }
-    const updated = await pool.query(
-      `UPDATE booking_requests
-          SET status_token_revoked_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 AND status_token_revoked_at IS NULL
-        RETURNING *`,
-      [booking.id]
-    );
-    // D-2860: alternate deliveries die with the revoked role links.
-    await recipientSvc.revokeLinkDeliveries(booking.id).catch((err) =>
-      logger.warn('Failed to revoke booking link deliveries', { bookingId: booking.id, error: err.message }));
+    const result=await withTransaction(pool,async client=>{
+      const updated=await client.query(`UPDATE booking_requests
+        SET status_token_revoked_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
+        WHERE id=$1 AND status_token_revoked_at IS NULL AND recipient_consent_status='pending'
+          AND recipient_token IS NOT DISTINCT FROM $2::text AND status_token IS NOT DISTINCT FROM $3::text
+        RETURNING *`,[booking.id,booking.recipient_token||null,booking.status_token||null]);
+      if(!updated.rows[0])return null;
+      await recipientSvc.revokeLinkDeliveries(booking.id,null,client);
+      const {rows:removed}=await client.query(`DELETE FROM booking_link_update_emails WHERE booking_id=$1
+        RETURNING link_kind,email,email_encrypted,booking_id`,[booking.id]);
+      return {updated:updated.rows[0],removed};
+    },'booking_revoke_status_link');
+    if(!result)return sendError(res,409,'The invite changed; refresh before revoking','link_changed');
     await logBookingAudit(bookingId, 'status_link_revoked', req.user.id, 'customer', booking.status, booking.status);
     // Group 3 (item 120): the removed account parties get a confirmation
     // that their access ended. R50 (D-588): a removed named-only party
@@ -1338,7 +1318,7 @@ exports.revokeStatusLink = async (req, res) => {
         actionUrl: '/my-bookings',
         idempotencyKey: `booking-contact-removed:${booking.id}:recipient`,
       });
-    } else if (await recipientSvc.notifyRemovedPartyByEmail(booking, 'recipient') === 'email') {
+    } else if (await recipientSvc.notifyRemovedPartyByEmail(booking,'recipient',result.removed.filter(r=>r.link_kind==='recipient')) === 'email') {
       removedNotified.recipient = true;
     }
     if (booking.site_contact_user_id) {
@@ -1350,10 +1330,10 @@ exports.revokeStatusLink = async (req, res) => {
         actionUrl: '/my-bookings',
         idempotencyKey: `booking-contact-removed:${booking.id}:site-contact`,
       });
-    } else if (await recipientSvc.notifyRemovedPartyByEmail(booking, 'site_contact') === 'email') {
+    } else if (await recipientSvc.notifyRemovedPartyByEmail(booking,'site_contact',result.removed.filter(r=>r.link_kind==='site_contact')) === 'email') {
       removedNotified.siteContact = true;
     }
-    const view = bookingViewForUser(updated.rows[0], req.user.id);
+    const view = bookingViewForUser(result.updated, req.user.id);
     view.removedNotified = removedNotified;
     return res.json({ success: true, data: view });
   } catch (err) {
@@ -1623,12 +1603,12 @@ exports.cancelBookingRequest = async (req, res) => {
       return sendError(res, 403, 'Only the customer or the recipient can cancel this booking request');
     }
 
-    if (booking.status === 'pending') {
+    if (['pending','counter_proposed'].includes(booking.status)) {
       const updatedResult = await withTransaction(pool, async (client) => {
         const updated = await client.query(
           `UPDATE booking_requests
-           SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-           WHERE id = $1 AND status IN ('pending', 'expired')
+           SET status = 'cancelled',counter_status=CASE WHEN counter_status='pending' THEN NULL ELSE counter_status END, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND status IN ('pending','counter_proposed')
            RETURNING *`,
           [bookingId]
         );
@@ -1640,7 +1620,8 @@ exports.cancelBookingRequest = async (req, res) => {
       if (!updatedResult.rows.length) {
         return sendError(res, 400, 'Booking is no longer pending');
       }
-      await logBookingAudit(bookingId, 'cancelled', customerId, 'customer', 'pending', 'cancelled');
+      await bookingLifecycle.cancelLinkedAppointment(updatedResult.rows[0],booking.helper_id);
+      await logBookingAudit(bookingId, 'cancelled', customerId, 'customer', booking.status, 'cancelled');
       bookingDeposits.settleTerminalBookingSoon(bookingId, 'customer_cancelled');
       await notifyHelperOfBookingCancellation(booking.helper_id, updatedResult.rows[0]);
       return res.json({ success: true, data: transformBooking(updatedResult.rows[0]) });
@@ -2857,14 +2838,14 @@ exports.respondToCounterPropose = async (req, res) => {
           booking,
           actorId: customerId,
           actorType: 'customer',
-          appointmentSource: 'calendar_customer_accept',
+          appointmentSource: 'calendar_customer_accept', expectedCounterProposedAt:req.body?.expected_counter_proposed_at,
         });
       } else {
         result = await bookingLifecycle.customerDeclineBookingRequest({
           booking,
           actorId: customerId,
           actorType: 'customer',
-          reason: req.body?.reason || null,
+          reason: req.body?.reason || null, expectedCounterProposedAt:req.body?.expected_counter_proposed_at,
         });
       }
     } catch (e) {
@@ -3309,7 +3290,7 @@ exports.expirePendingBookingRequests = async () => {
     const autoCandidates = await pool.query(
       `SELECT id
          FROM booking_requests
-        WHERE status = 'pending'
+        WHERE status IN ('pending','counter_proposed')
           AND expires_at < NOW()
           AND auto_post_on_expiry = TRUE
           AND customer_id IS NOT NULL
@@ -3348,16 +3329,21 @@ exports.expirePendingBookingRequests = async () => {
       }
     }
 
-    const r = await pool.query(
+    const r=await withTransaction(pool,async client=>{
+      const result=await client.query(
       `UPDATE booking_requests
-       SET status = 'expired', updated_at = CURRENT_TIMESTAMP
-       WHERE status = 'pending' AND expires_at < NOW()
+       SET status = 'expired',counter_status=CASE WHEN counter_status='pending' THEN NULL ELSE counter_status END, updated_at = CURRENT_TIMESTAMP
+       WHERE status IN ('pending','counter_proposed') AND expires_at < NOW()
          AND (COALESCE(auto_post_on_expiry, FALSE) = FALSE OR customer_id IS NULL)
-       RETURNING id, customer_id, helper_id, service_name, requested_date`
-    );
+       RETURNING *`
+      );
+      for(const row of result.rows)await bookingLifecycle.cancelLinkedAppointment(row,row.helper_id,client);
+      return result;
+    },'expire_pending_bookings');
     if (r.rowCount > 0 || postedCount > 0) {
       logger.info('Expired pending booking requests', { count: r.rowCount, autoPosted: postedCount });
       for (const row of r.rows) {
+        bookingDeposits.settleTerminalBookingSoon(row.id,'expired');
         await logBookingAudit(row.id, 'expired', null, 'system', 'pending', 'expired');
         broadcastToUser(row.customer_id, 'booking:updated', {
           bookingId: row.id,

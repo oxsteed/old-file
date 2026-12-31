@@ -760,7 +760,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
         </>
       ) : canRespond ? (
         <div className="booking-actions">
-          <button
+          {status==='pending' && <button
             type="button"
             className="btn-confirm"
             onClick={onConfirm}
@@ -771,7 +771,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
             {acting === 'confirm'
               ? t('calendar.confirmingBooking')
               : t('calendar.confirm')}
-          </button>
+          </button>}
           <button
             type="button"
             className="btn-decline"

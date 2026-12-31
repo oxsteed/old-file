@@ -21,7 +21,12 @@ jest.mock('../services/contactMaskingService',()=>({
 }));
 jest.mock('../services/socketService',()=>({broadcastToConversation:jest.fn(),broadcastToUser:jest.fn()}));
 jest.mock('../services/messageNotificationService',()=>({enqueueMessageNotifications:jest.fn(async()=>[])}));
-const fs=require('fs'),path=require('path'),express=require('express'),request=require('supertest');
+const fs=require('fs'),path=require('path');
+// Resolve actual HTTP fixture dependencies with Node's package-local
+// resolution (superagent has its own MIME version); no HTTP mocks.
+const nativeRequire=process.getBuiltinModule('module').createRequire;
+const express=nativeRequire(require.resolve('express/package.json'))('express');
+const request=nativeRequire(require.resolve('supertest/package.json'))('supertest');
 const db=require('../db'),scheduled=require('../security/scheduledMessageContentEncryption'),primary=require('../security/primaryMessageContentEncryption');
 const composer=require('../controllers/messageComposerController'),{deliverDueScheduledMessages}=require('../services/scheduledMessageDelivery');
 const sockets=require('../services/socketService'),{enqueueMessageNotifications}=require('../services/messageNotificationService');
@@ -86,6 +91,11 @@ const mod=process.env.PGLITE_MODULE;
    '20261227040400_scheduled_message_content_envelopes.sql','555_message_notification_outbox.sql','592_outbox_lease_fencing.sql','20261227041200_message_notification_outbox_envelopes.sql'])await pg.exec(file(n));
   await pg.exec('ALTER TABLE conversations ADD COLUMN business_id bigint,ADD COLUMN archived_at timestamptz;');
   await pg.exec(file('219_business_messaging.sql'));await pg.exec(file('233_business_conversation_legacy_link.sql'));
+  await pg.exec(file('20261207145000_msg_trust_safety.sql'));
+  await pg.exec(file('285_user_blocks_and_reports.sql'));
+  await pg.exec(file('176_booking_requests.sql'));await pg.exec(file('537_chat_booking_requests.sql'));
+  await pg.exec(file('20261119090600_pr804_trackd_booking_recipient_site_contact.sql'));
+  await pg.exec(file('20261231171040_independent_msg_schedule_retry.sql'));
   await pg.exec(file('352_main_app_long_term_contract_fields.sql').match(/ALTER TABLE messages[\s\S]*?;/)[0]);
   for(const user of [sender,recipient,other])await pg.query("INSERT INTO users(id,first_name,last_name) VALUES($1,'Fixture','User')",[user]);
   await pg.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3)',[conv,recipient,sender]);
@@ -135,7 +145,8 @@ const mod=process.env.PGLITE_MODULE;
   expect(message.content).toBe('masked synthetic content');
   const projection=(await pg.query(`SELECT ${primary.fullProjection('m')} FROM messages m WHERE id=$1`,[message.id])).rows[0];
   expect(primary.present(projection,conv).content).toBe('masked synthetic content');
-  expect((await pg.query('SELECT status FROM scheduled_messages WHERE id=$1',[corrupt.id])).rows[0].status).toBe('pending');
+  expect((await pg.query('SELECT status,attempt_count,next_attempt_at>NOW() AS delayed FROM scheduled_messages WHERE id=$1',[corrupt.id])).rows[0]).toEqual({status:'pending',attempt_count:1,delayed:true});
+  expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:0,failed:0});
   expect(enqueueMessageNotifications).toHaveBeenCalledTimes(1);
   expect(enqueueMessageNotifications.mock.calls[0][0].body).toBe('masked synthetic content');
   expect(JSON.stringify(sockets.broadcastToConversation.mock.calls)).not.toContain('_body_');
@@ -152,6 +163,18 @@ const mod=process.env.PGLITE_MODULE;
   expect(enqueueMessageNotifications).toHaveBeenCalledTimes(1);
   expect((await request(a).delete(base+'/'+unready.id)).status).toBe(200);
 
+  // A departed recipient is excluded from the transactional staged
+  // notification intent and direct post-commit fanout.
+  const departed=await create('authorized sender but recipient left');
+  await pg.query('INSERT INTO msg_conversation_leaves(conversation_id,user_id) VALUES($1,$2)',[conv,recipient]);
+  await pg.query("UPDATE scheduled_messages SET scheduled_for=NOW()-INTERVAL '1 minute' WHERE id=$1",[departed.id]);
+  const directBefore=sockets.broadcastToUser.mock.calls.length;
+  expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:1,failed:0});
+  expect(enqueueMessageNotifications).toHaveBeenCalledTimes(2);
+  expect([...enqueueMessageNotifications.mock.calls[1][0].recipientIds]).toEqual([]);
+  expect(sockets.broadcastToUser).toHaveBeenCalledTimes(directBefore);
+  await pg.query('DELETE FROM msg_conversation_leaves WHERE conversation_id=$1 AND user_id=$2',[conv,recipient]);
+
   // Known subject erasure completes after worker message commit and
   // before the post-commit sender check: no broadcast; the already
   // durable intent is redacted/suppressed by the actual subject trigger.
@@ -159,8 +182,8 @@ const mod=process.env.PGLITE_MODULE;
   await pg.query("UPDATE scheduled_messages SET scheduled_for=NOW()-INTERVAL '1 minute' WHERE id=$1",[final.id]);
   eraseBeforeFanout=true;
   expect(await deliverDueScheduledMessages(db,{conversationId:conv})).toEqual({delivered:1,failed:0});
-  expect(enqueueMessageNotifications).toHaveBeenCalledTimes(2);
-  expect(sockets.broadcastToConversation).toHaveBeenCalledTimes(1);
+  expect(enqueueMessageNotifications).toHaveBeenCalledTimes(3);
+  expect(sockets.broadcastToConversation).toHaveBeenCalledTimes(2);
   const {rows:[intent]}=await pg.query(`SELECT o.status,o.payload FROM message_notification_outbox o JOIN messages m ON m.id=o.message_id WHERE m.client_message_id=$1`,[final.client_message_id]);
   expect(intent.status).toBe('sent');expect(intent.payload).not.toHaveProperty('body');expect(intent.payload).not.toHaveProperty('senderName');
   expect((await pg.query('SELECT status,content FROM scheduled_messages WHERE id=$1',[final.id])).rows[0]).toEqual({status:'sent',content:'[erased]'});

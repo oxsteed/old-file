@@ -36,6 +36,17 @@ function DisputePartyAvatar({ name, avatar, className = '' }) {
 }
 
 export default function DisputeDetail() {
+  const { id:disputeId } = useParams();
+  const { user } = useAuth();
+  return <DisputeDetailCase key={JSON.stringify([disputeId, user?.id])} />;
+}
+
+function mergeMessages(previous, incoming) {
+  return [...new Map([...previous, ...incoming].filter(row => row?.id != null).map(row => [String(row.id), row])).values()]
+    .sort((a,b) => Date.parse(a.created_at || '') - Date.parse(b.created_at || ''));
+}
+
+function DisputeDetailCase() {
   const { id: disputeId }          = useParams();
   const { t, i18n }              = useTranslation();
   const { user }                 = useAuth();
@@ -62,16 +73,26 @@ export default function DisputeDetail() {
   const pendingMessageIdRef      = useRef(null);
   const pendingEvidenceRequestRef = useRef(null);
 
+  const mounted = useRef(true);
+  const historyVersion = useRef(0);
+  const sendLock = useRef(false);
+  const evidenceLock = useRef(false);
+  const latestEvidence=useRef(null);
+  latestEvidence.current={evText,evFiles,shareOnSubmit};
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const fetchDispute = async () => {
+    const version = ++historyVersion.current;
     try {
       const { data } = await api.get(`/disputes/${disputeId}`);
+      if (!mounted.current || version !== historyVersion.current) return;
+      if (String(data?.dispute?.id) !== String(disputeId)) throw new Error("dispute_scope_mismatch");
       setDispute(data.dispute);
       setEvidence(Array.isArray(data.evidence) ? data.evidence : []);
-      setMessages(Array.isArray(data.messages) ? data.messages : []);
+      setMessages(prev => mergeMessages(Array.isArray(data.messages) ? data.messages : [], prev));
     } catch (err) {
-      setError(t('disputes.detail.notFound'));
+      if (mounted.current && version === historyVersion.current) setError(t('disputes.detail.notFound'));
     } finally {
-      setLoading(false);
+      if (mounted.current && version === historyVersion.current) setLoading(false);
     }
   };
 
@@ -80,14 +101,15 @@ export default function DisputeDetail() {
   // Real-time messages
   useEffect(() => {
     if (!socket) return;
-    socket.on('dispute:message', ({ disputeId: dId, message: msg }) => {
-      if (dId === disputeId) {
+    const onMessage = ({ disputeId: dId, message: msg }) => {
+      if (String(dId) === String(disputeId)) {
         setMessages(prev => prev.some(item => String(item.id) === String(msg?.id))
           ? prev
           : [...prev, msg]);
       }
-    });
-    return () => socket.off('dispute:message');
+    };
+    socket.on('dispute:message', onMessage);
+    return () => socket.off('dispute:message', onMessage);
   }, [socket, disputeId]);
 
   // Scroll to bottom on new messages
@@ -97,31 +119,40 @@ export default function DisputeDetail() {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!message.trim()) return;
+    if (!message.trim() || sendLock.current || String(dispute?.id) !== String(disputeId)) return;
+    sendLock.current = true;
+    const submitted = message.trim();
     setSending(true);
     setMessageSendError(null);
     const clientMessageId = pendingMessageIdRef.current || createMessageRequestId();
     pendingMessageIdRef.current = clientMessageId;
     try {
-      await api.post(`/disputes/${disputeId}/messages`, {
-        message: message.trim(),
+      const { data } = await api.post(`/disputes/${disputeId}/messages`, {
+        message: submitted,
         clientMessageId,
       });
-      setMessage('');
+      if (!mounted.current) return;
+      if (!data?.disputeMessage?.id) throw new Error('message_not_confirmed');
+      setMessages(prev => mergeMessages(prev, [data.disputeMessage]));
+      setMessage(current => current.trim() === submitted ? '' : current);
       pendingMessageIdRef.current = null;
     } catch (err) {
-      setMessageSendError(err.response?.data?.error || t('disputes.detail.failedSend'));
+      if (err.response?.data?.code === 'message_idempotency_conflict') {pendingMessageIdRef.current = null;fetchDispute();}
+      setMessageSendError(t(err.response?.data?.code === 'message_idempotency_conflict' ? 'messages.retrySavedConflict' : err.response?.data?.code === 'dispute_closed' ? 'messages.replyClosedDraftKept' : 'disputes.detail.failedSend'));
     } finally {
+      sendLock.current = false;
       setSending(false);
     }
   };
 
   const handleSubmitEvidence = async (e) => {
     e.preventDefault();
+    if (evidenceLock.current || String(dispute?.id) !== String(disputeId)) return;
     if (!evText.trim() && !evFiles.length) {
       setError(t('disputes.detail.evidenceRequired'));
       return;
     }
+    evidenceLock.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -144,27 +175,31 @@ export default function DisputeDetail() {
       // submitter may share a specific item with the other party.
       if (shareOnSubmit) form.append('visibility', 'shared');
 
-      await api.post(`/disputes/${disputeId}/evidence`, form, {
+      const {data}=await api.post(`/disputes/${disputeId}/evidence`, form, {
         headers: {
           'Content-Type': 'multipart/form-data',
           'Idempotency-Key': clientRequestId,
         }
       });
-      setEvText('');
-      setEvFiles([]);
-      setShareOnSubmit(false);
+      if (!mounted.current) return;
+      if(!Array.isArray(data?.evidence)||!data.evidence.length||data.evidence.some(row=>row?.id==null))throw Error("evidence_not_confirmed");
+      const latest=latestEvidence.current;
+      if(latest.evText===evText && latest.evFiles===evFiles && latest.shareOnSubmit===shareOnSubmit){setEvText('');setEvFiles([]);setShareOnSubmit(false);}
       pendingEvidenceRequestRef.current = null;
       fetchDispute();
     } catch (err) {
       // G18-A4: the server enforces the evidence deadline; surface that
       // refusal in the reader's language and refresh into the closed state.
-      if (err.response?.data?.code === 'evidence_deadline_passed') {
+      if (err.response?.data?.code === 'evidence_visibility_conflict') {
+        setError(t('messages.evidenceVisibilityConflict'));fetchDispute();
+      } else if (err.response?.data?.code === 'evidence_deadline_passed') {
         setError(t('disputes.detail.evidenceDeadlinePassed'));
         fetchDispute();
       } else {
-        setError(err.response?.data?.error || t('disputes.detail.failedEvidence'));
+        setError(t('disputes.detail.failedEvidence'));
       }
     } finally {
+      evidenceLock.current = false;
       setSubmitting(false);
     }
   };
@@ -187,7 +222,7 @@ export default function DisputeDetail() {
       setAppealReason('');
       fetchDispute();
     } catch (err) {
-      setAppealError(err.response?.data?.error || t('disputes.detail.appealFailed'));
+      setAppealError(t('disputes.detail.appealFailed'));
     } finally {
       setAppealing(false);
     }
@@ -203,7 +238,7 @@ export default function DisputeDetail() {
       await api.post(`/disputes/${disputeId}/evidence/${item.id}/visibility`, { visibility: next });
       fetchDispute();
     } catch (err) {
-      setError(err.response?.data?.error || t('disputes.detail.failedEvidence'));
+      setError(t('disputes.detail.failedEvidence'));
     } finally {
       setTogglingVisibility(null);
     }

@@ -279,6 +279,8 @@ exports.sendNotification = async ({
   emailChannel = true,
   inAppChannel = true,
   pushChannel = true,
+  // Optional live eligibility gate, intentionally limited to SLA alerts.
+  beforeDispatch = null,
 }) => {
   // D-2740/D-2741: one destination contract at the send boundary.
   // Absolute OxSteed URLs reduce to their in-app path (the bell used
@@ -292,6 +294,29 @@ exports.sendNotification = async ({
     logger.warn('[Notification] dropping unusable action_url', { type, userId });
   }
   const action_url = destination ? destination.path : null;
+  let notifId = null;
+  let notificationRow = null;
+  let pushDelivered = false;
+  let emailDelivered = false;
+  let emailQueued = false;
+  let guardFailed = false;
+  const dispatchGuard = typeof beforeDispatch === 'function'
+    && ['support_sla_breach', 'support_conversation_sla_breach'].includes(type)
+    ? async () => {
+      try {
+        return (await beforeDispatch()) === true;
+      } catch (err) {
+        guardFailed = true;
+        logger.warn('[Notification] SLA eligibility check failed', { type, userId, error: err.message });
+        return false;
+      }
+    } : null;
+  const suppressed = () => ({
+    success: false, suppressed: true,
+    reason: guardFailed ? 'dispatch_guard_error' : 'stale_sla_alert',
+    notificationId: notifId,
+    delivered: { inApp: notificationRow != null, push: pushDelivered, email: emailDelivered, emailQueued },
+  });
   try {
     // ── Promo frequency governor: at most 2 promotional pushes per user
     // per rolling 7 days. Transactional notifications (bids, orders,
@@ -398,9 +423,8 @@ exports.sendNotification = async ({
 
     // ── 1. Save to DB (in-app) ────────────────────────────────
     const inAppEnabled = inAppChannel && prefAllows(prefs, 'in_app', type);
-    let notifId = null;
-    let notificationRow = null;
     if (inAppEnabled) {
+      if (dispatchGuard && !await dispatchGuard()) return suppressed();
       const { rows } = await notificationEncryption.insertNotification(db, [userId, type, finalTitle, finalBody, JSON.stringify(data), action_url, deliveryKey, promotional]);
       notificationRow = rows[0] || null;
       if (!notificationRow && deliveryKey) {
@@ -417,9 +441,12 @@ exports.sendNotification = async ({
         throw new Error('Notification row could not be resolved');
       }
       notifId = notificationRow.id;
+      pushDelivered = !!notificationRow.is_push_sent;
+      emailDelivered = !!notificationRow.is_email_sent;
 
       // ── 2. Real-time via Socket.IO ──────────────────────────
       if (rows[0]) {
+        if (dispatchGuard && !await dispatchGuard()) return suppressed();
         broadcastToUser(userId, 'notification:new', {
           id: notifId, type, title: finalTitle, body: finalBody, data, action_url,
           created_at: new Date().toISOString()
@@ -437,7 +464,7 @@ exports.sendNotification = async ({
     // Tracks delivery across channels in this call. notificationRow is the
     // INSERT..RETURNING snapshot and never sees the UPDATEs below, so checking
     // it alone let Expo, Web Push and native push all fire for one event.
-    let pushDelivered = !!notificationRow?.is_push_sent;
+    pushDelivered = !!notificationRow?.is_push_sent;
     // N2: the row flag only exists when in-app is enabled. When it is
     // not set, consult the push ledger so a retry does not re-fire push
     // for a user with in-app off. Only when a push leg could actually
@@ -447,6 +474,7 @@ exports.sendNotification = async ({
       pushDelivered = await wasPushDelivered(deliveryKey);
     }
     if (token && pushEnabled && !pushDelivered && Expo.isExpoPushToken(token)) {
+      if (dispatchGuard && !await dispatchGuard()) return suppressed();
       const expoOk = await sendPushNotification(token, finalTitle, finalBody, data, notifId);
       if (expoOk) pushDelivered = true;
       if (expoOk) await recordPushDelivered(deliveryKey, userId, type);
@@ -464,6 +492,7 @@ exports.sendNotification = async ({
       && prefs.push_notifications !== false
       && !inQuietHours;
     if (pushEnabled && webPushEnabled && !pushDelivered && webPushService.isConfigured()) {
+      if (dispatchGuard && !await dispatchGuard()) return suppressed();
       try {
         const result = await webPushService.sendToUser(userId, {
           id: notifId,
@@ -472,7 +501,7 @@ exports.sendNotification = async ({
           body: finalBody,
           data,
           action_url,
-        });
+        }, ...(dispatchGuard ? [{ beforeDispatch: dispatchGuard }] : []));
         if (result.sent > 0) pushDelivered = true;
         if (result.sent > 0) await recordPushDelivered(deliveryKey, userId, type);
         if (result.sent > 0 && notifId) {
@@ -481,6 +510,7 @@ exports.sendNotification = async ({
             [notifId]
           );
         }
+        if (result.suppressed) return suppressed();
       } catch (err) {
         logger.warn('[Notification] Web push fan-out failed', {
           userId, type, error: err.message
@@ -490,6 +520,7 @@ exports.sendNotification = async ({
 
     // ── 3c. Native Mobile Push (APNs / FCM) ───────────────────
     if (pushEnabled && !inQuietHours && !pushDelivered && mobilePushService.isConfigured()) {
+      if (dispatchGuard && !await dispatchGuard()) return suppressed();
       try {
         const result = await mobilePushService.sendToUser(userId, {
           notifId,
@@ -498,7 +529,7 @@ exports.sendNotification = async ({
           body: finalBody,
           data,
           action_url,
-        });
+        }, ...(dispatchGuard ? [{ beforeDispatch: dispatchGuard }] : []));
         if (result.sent > 0) pushDelivered = true;
         if (result.sent > 0) await recordPushDelivered(deliveryKey, userId, type);
         if (result.sent > 0 && notifId) {
@@ -507,6 +538,7 @@ exports.sendNotification = async ({
             [notifId]
           );
         }
+        if (result.suppressed) return suppressed();
       } catch (err) {
         logger.warn('[Notification] Mobile push fan-out failed', {
           userId, type, error: err.message
@@ -756,8 +788,7 @@ exports.sendNotification = async ({
     const isTransactionalEmail = transactionalEmailTypes.has(type);
     const emailFrequency = String(prefs.email_frequency || 'real-time');
     let sendRealtimeEmail = emailAllowed;
-    let emailDelivered = !!notificationRow?.is_email_sent;
-    let emailQueued = false;
+    emailDelivered = !!notificationRow?.is_email_sent;
     if (emailAllowed && !isTransactionalEmail) {
       if (emailFrequency === 'off') {
         logger.debug('[Notification] realtime email suppressed: frequency=off', { userId, type });
@@ -768,6 +799,7 @@ exports.sendNotification = async ({
         // delivery key is required so a retry cannot queue it twice; without
         // one, fall back to realtime email rather than dropping it.
         if (deliveryKey) {
+          if (dispatchGuard && !await dispatchGuard()) return suppressed();
           try {
             await digestEncryption.insertSnapshot(db,
               [userId, emailFrequency, type, finalTitle || type, finalBody || '', deliveryKey]
@@ -783,6 +815,7 @@ exports.sendNotification = async ({
           }
         }
       } else if ((emailFrequency === 'daily' || emailFrequency === 'weekly') && notifId) {
+        if (dispatchGuard && !await dispatchGuard()) return suppressed();
         try {
           await db.query(
             `INSERT INTO email_digest_queue (user_id, notification_id, digest_type)
@@ -803,6 +836,7 @@ exports.sendNotification = async ({
       }
     }
     if (sendRealtimeEmail && !notificationRow?.is_email_sent) {
+      if (dispatchGuard && !await dispatchGuard()) return suppressed();
       // Banned users get the notification email but with no account link
       const safeActionUrl = isBanned ? null : action_url;
       const delivery = await sendEmailNotification({
@@ -817,7 +851,9 @@ exports.sendNotification = async ({
         language,
         fallbackTranslations: emailTranslations,
         idempotencyKey: deliveryKey,
+        ...(dispatchGuard ? { beforeDispatch: dispatchGuard } : {}),
       });
+      if (delivery?.suppressed) return suppressed();
       emailDelivered = delivery?.success === true;
       if (type === 'oxsteed_credit_card_security' && delivery?.success !== true) {
         throw new Error('Card security email delivery unavailable');
@@ -851,6 +887,7 @@ exports.sendNotification = async ({
     // actual reach in `delivered` so callers can count real delivery.
     // inApp is true when a row was inserted or an existing deduped row was
     // resolved; push/email are true only on a provider acknowledgement.
+    if (dispatchGuard && !await dispatchGuard()) return suppressed();
     return { success: true, notificationId: notifId,
       delivered: { inApp: notificationRow != null, push: pushDelivered, email: emailDelivered, emailQueued } };
   } catch (err) {
@@ -941,6 +978,7 @@ async function sendEmailNotification({
   language = 'en',
   fallbackTranslations = null,
   idempotencyKey = null,
+  beforeDispatch = null,
 }) {
   // P3-3-F13: keep template rendering separate from provider delivery so a
   // render failure is identifiable (and retryable) instead of being lumped
@@ -987,6 +1025,7 @@ async function sendEmailNotification({
   }
 
   try {
+    if (beforeDispatch && !await beforeDispatch()) return { success: false, suppressed: true };
     return await sendEmail({
       to,
       subject: title,

@@ -30,9 +30,10 @@ export function AuxiliaryThreadBubble({
   locale,
   senderLabel = null,
   badge = null,
+  messageId = undefined,
 }) {
   return (
-    <div className={`messages-bubble-wrap ${mine ? 'mine' : 'theirs'}`}>
+    <div data-career-message-id={messageId} className={`messages-bubble-wrap ${mine ? 'mine' : 'theirs'}`}>
       {senderLabel && !mine ? (
         <p className="messages-aux-sender">
           {senderLabel}
@@ -60,6 +61,7 @@ export function AuxiliaryThreadPanel({
   children,
   footer = undefined,
   scrollMinHeight = undefined,
+  scrollRef = undefined,
 }) {
   return (
     <section
@@ -84,6 +86,7 @@ export function AuxiliaryThreadPanel({
         </button>
       ) : null}
       <div
+        ref={scrollRef}
         className="messages-thread-scroll messages-aux-thread-scroll"
         style={scrollMinHeight ? { minHeight: scrollMinHeight } : undefined}
       >

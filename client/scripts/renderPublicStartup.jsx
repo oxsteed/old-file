@@ -21,12 +21,13 @@ import fs from 'node:fs';
 const noAction=()=>{throw new Error('Static startup preview is not interactive')};
 const catalog=(language,namespace)=>JSON.parse(fs.readFileSync(namespace==='translation'?`src/locales/${language}.json`:`src/i18n/locales/${language}/common.json`,'utf8'));
 (async()=>{
- const previews={},loading={},navigation={},navLinks={};
+ const previews={},loading={},recovery={},navigation={},navLinks={};
  for(const {code:language} of LANGUAGES){
  const instance=i18next.createInstance();
  const resources=Object.fromEntries([...new Set(['en',language])].map(code=>[code,{translation:catalog(code,'translation'),common:catalog(code,'common')}]));
  loading[language]=resources[language].common?.actions?.loading||resources.en.common?.actions?.loading||'Loading';
  await instance.init({lng:language,fallbackLng:'en',resources,ns:['translation','common'],defaultNS:'translation',fallbackNS:['common'],interpolation:{escapeValue:false}});
+ recovery[language]={title:instance.t('errorBoundary.title'),message:instance.t('errorBoundary.message'),retry:instance.t('errorBoundary.tryAgain')};
  for(const [route, Component] of [['/',HomePage],['/login',Login],['/join',JoinPage]]){
  const render=()=>renderToStaticMarkup(<HelmetProvider><QueryClientProvider client={new QueryClient()}><I18nextProvider i18n={instance}><MemoryRouter initialEntries={[route]}><LanguageContext.Provider value={{language,preferredLanguage:language,availableLanguages:LANGUAGES,setLanguage:noAction,setPreferredLanguage:noAction}}><ThemeContext.Provider value={{isDark:false,toggleTheme:noAction}}><AuthContext.Provider value={{user:null,loading:false,initialized:true,hasHelperAccess:false,login:noAction,setUser:noAction}}><CookieConsentContext.Provider value={{openSettings:noAction,showBanner:false,showSettings:false,preferences:null}}><Component staticPreview/></CookieConsentContext.Provider></AuthContext.Provider></ThemeContext.Provider></LanguageContext.Provider></MemoryRouter></I18nextProvider></QueryClientProvider></HelmetProvider>);
  globalThis.__oxPreviewMobile=false;
@@ -77,5 +78,5 @@ const catalog=(language,namespace)=>JSON.parse(fs.readFileSync(namespace==='tran
  (previews[route]||={})[language]=staticHtml;
  }
  }
- fs.writeFileSync(process.argv[2],JSON.stringify({html:previews,loading,navigation,navLinks}));
+ fs.writeFileSync(process.argv[2],JSON.stringify({html:previews,loading,recovery,navigation,navLinks}));
 })().catch(e=>{console.error(e);process.exitCode=1});

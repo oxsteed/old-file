@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown, ChevronUp, Wrench } from 'lucide-react';
+import { ArrowRight, Briefcase, ChevronDown, ChevronUp, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import BookingTimeline from './BookingTimeline';
 import {
@@ -27,9 +27,9 @@ const NO_JOB_HERO_COLLAPSED_KEY = 'oxs:msg-nojob-hero-collapsed';
 
 function readNoJobHeroCollapsed() {
   try {
-    return window.localStorage.getItem(NO_JOB_HERO_COLLAPSED_KEY) === '1';
+    return window.localStorage.getItem(NO_JOB_HERO_COLLAPSED_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -215,7 +215,7 @@ export default function ThreadHero({
     return (
       <section className={`msg-thread-hero msg-thread-hero--no-job${noJobCollapsed ? ' is-collapsed' : ''}`} aria-label={t('msgMoney.hero.noJobTitle')}>
         <div className="msg-thread-hero__head">
-          <p className="msg-thread-hero__kicker">{t('msgMoney.hero.noJobTitle')}</p>
+          <p className="msg-thread-hero__kicker"><Briefcase size={17} aria-hidden="true" /><span title={t('msgMoney.hero.noJobTitle')}>{t('msgMoney.hero.noJobTitle')}</span></p>
           <button
             type="button"
             className="msg-thread-hero__toggle"
@@ -231,7 +231,7 @@ export default function ThreadHero({
         {!noJobCollapsed ? (
           <p className="msg-thread-hero__line">{t('msgMoney.hero.noJobBody')}</p>
         ) : null}
-        {noJob.canSendQuote ? (
+        {!noJobCollapsed && noJob.canSendQuote ? (
           <div className="msg-thread-hero__actions">
             <button
               type="button"

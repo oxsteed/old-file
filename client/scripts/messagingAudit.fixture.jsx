@@ -6,6 +6,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from '../src/locales/en.json';
 import ar from '../src/locales/ar.json';
+import fr from '../src/locales/fr.json';
 import { buildQuoteMarker } from '../src/components/helperProfile/chat/messengerQuotes';
 import routes from 'mounted-message-routes';
 
@@ -207,6 +208,6 @@ function App() {
   window.go = useNavigate();
   return <Routes>{routes.map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}</Routes>;
 }
-i18n.use(initReactI18next).init({ resources: { en: { translation: en }, ar: { translation: ar } },
+i18n.use(initReactI18next).init({ resources: { en: { translation: en }, ar: { translation: ar }, fr: { translation: fr } },
   lng: document.documentElement.lang, fallbackLng: 'en', interpolation: { escapeValue: false } })
   .then(() => createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>));

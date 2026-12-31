@@ -503,8 +503,8 @@ html .messages-page.workspace.messages-page--inbox :is(.messages-thread, .messag
 /* Own-bubble colors live in SharedMessengerShell.css (the one rule). */
 html .messages-page.workspace.messages-page--inbox .messages-bubble.theirs {
   border-end-start-radius: 4px;
-  background: color-mix(in srgb, var(--messenger-text) 8%, var(--messenger-surface)) !important;
-  color: var(--messenger-text) !important;
+  background: var(--msg-incoming-bubble-bg, color-mix(in srgb, var(--messenger-text) 8%, var(--messenger-surface))) !important;
+  color: var(--msg-incoming-bubble-ink, var(--messenger-text)) !important;
 }
 .messages-page.workspace.messages-page--inbox.msg-a11y-high-contrast .messages-bubble.mine {
   background: #1d4ed8;
@@ -767,4 +767,13 @@ html.dark .messages-page--inbox .messages-bubble.mine { box-shadow: inset 0 0 0 
   .ox-page:has(.ox-persona-mobile-bar) .messages-page--inbox .msg-details-pane.is-open {
     bottom: max(60px, var(--msg-keyboard-inset, 0px));
   }
+}
+
+/* V2 closed conversation header: compact identity and one actions door.
+   Preserve existing keyboard/composer geometry and the archived/payment gates. */
+@media (max-width: 640px) {
+  .messages-page--inbox .messages-thread--actions-v2 .messages-thread-person .msg-notify-avatar-wrap { display: inline-flex; flex: none; }
+  .messages-page--inbox .messages-thread--actions-v2 .messages-thread-person .inbox-online { display: inline-flex; }
+  .messages-page--inbox .messages-thread--actions-v2 .messages-thread-person { gap: 8px; }
+  .messages-page--inbox .messages-thread--actions-v2 .messages-thread-actions .messages-thread-action-icon[aria-haspopup="dialog"] { min-width: 40px; min-height: 40px; border-radius: 50%; }
 }

@@ -1,10 +1,11 @@
 import { isImeComposing } from '../../utils/keyboardInput.js';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronUp, Image, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Image, Loader2, Paperclip, Send, Smile, X, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
+import { MSG_MEDIA_FILE_PICKER_ACCEPT, clientAttachmentCheck, uploadErrorLocaleKey } from '../../utils/msgMedia';
 import VoiceRecorder from './VoiceRecorder';
 import { voiceNoteFileName } from './msgComposerUtils';
 import { triggerHaptic } from './mobileHaptics';
@@ -37,6 +38,7 @@ export default function MobileComposerSheet({
   starters = [],
   showStarters = false,
   quickReplies = [],
+  quickReplyLabels = {},
   // v2 slice 4: same persona job actions as the desktop composer.
   jobActions = [],
   onJobAction = null,
@@ -49,6 +51,9 @@ export default function MobileComposerSheet({
   const [uploading, setUploading] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [quickRepliesOpen, setQuickRepliesOpen] = useState(true);
+  const quickRepliesId = useId();
+  const showQuickTray = quickReplies.length > 0 && !disabled;
   const [voiceState, setVoiceState] = useState('idle');
   const voiceBusy = voiceState !== 'idle';
   const fileInputRef = useRef(null);
@@ -61,6 +66,8 @@ export default function MobileComposerSheet({
     setPendingAttachment(null);
     setUploading(false);
     setVoiceState('idle');
+    setQuickRepliesOpen(true);
+    setExpanded(false);
     return () => {
       uploadControllerRef.current?.abort();
       uploadControllerRef.current = null;
@@ -125,6 +132,8 @@ export default function MobileComposerSheet({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const check=clientAttachmentCheck(file);
+    if(!check.ok){toast.error(t(uploadErrorLocaleKey(check)));return;}
     if (!conversationId) {
       toast.error(t('messages.attachNeedsConversation'));
       return;
@@ -189,20 +198,35 @@ export default function MobileComposerSheet({
 
   return (
     <div className={`msg-mobile-sheet${expanded ? ' msg-mobile-sheet--expanded' : ''}`} aria-label={t('msgMobile.composerSheet')}>
-      <div className="msg-mobile-sheet-header">
-        <div className="msg-mobile-sheet-handle" aria-hidden="true" />
+      {showQuickTray ? (
         <button
           type="button"
-          className="msg-mobile-sheet-expand"
-          onClick={() => setExpanded((value) => !value)}
-          aria-expanded={expanded}
-          aria-label={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
-          title={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
-          data-track="ui.4aa71a6c2b.13"
+          className="msg-mobile-quick-disclosure"
+          onClick={() => { const next = !quickRepliesOpen; setQuickRepliesOpen(next); setExpanded(next); }}
+          aria-expanded={quickRepliesOpen}
+          aria-controls={quickRepliesId}
+          data-track-private
         >
-          {expanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
+          <Zap size={17} aria-hidden="true" />
+          <span>{t('messages.quickReplies.title')}</span>
+          {quickRepliesOpen ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
         </button>
-      </div>
+      ) : (
+        <div className="msg-mobile-sheet-header">
+          <div className="msg-mobile-sheet-handle" aria-hidden="true" />
+          <button
+            type="button"
+            className="msg-mobile-sheet-expand"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+            aria-label={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
+            title={expanded ? t('msgMobile.collapseComposer') : t('msgMobile.expandComposer')}
+            data-track="ui.4aa71a6c2b.13"
+          >
+            {expanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
+          </button>
+        </div>
+      )}
       {showStarters && starters.length > 0 && (
         <div className="messages-starters" aria-label={t('messages.starters.title')}>
           <p>{t('messages.starters.title')}</p>
@@ -220,6 +244,7 @@ export default function MobileComposerSheet({
         </div>
       )}
 
+      <div id={quickRepliesId} className="msg-mobile-quick-tray" hidden={showQuickTray && !quickRepliesOpen}>
       {expanded && jobActions.length > 0 && !disabled && (
         <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
           {jobActions.map((action, index) => (
@@ -235,20 +260,21 @@ export default function MobileComposerSheet({
         </div>
       )}
 
-      {expanded && quickReplies.length > 0 && !disabled && (
-        <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
-          {quickReplies.map((reply, index) => (
+      {quickRepliesOpen && showQuickTray && (
+        <div className="messages-quick-replies msg-mobile-quick-replies-v2" role="group" aria-label={t('messages.quickReplies.title')}>
+          {quickReplies.filter(reply => !expanded || !jobActions.some(action => action.label === reply)).map((reply, index) => (
             <button
               key={`${index}-${reply}`}
               type="button"
               className="messages-quick-reply"
               onClick={() => insertQuickReply(reply)}
             data-track="ui.4aa71a6c2b.2">
-              {reply}
+              {quickReplyLabels[reply] || reply}
             </button>
           ))}
         </div>
       )}
+      </div>
 
       {pendingAttachment && (
         <div className="messages-pending-attachment">
@@ -281,7 +307,7 @@ export default function MobileComposerSheet({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx"
+        accept={MSG_MEDIA_FILE_PICKER_ACCEPT}
         className="hidden"
         onChange={handleFileChange}
         aria-hidden="true"

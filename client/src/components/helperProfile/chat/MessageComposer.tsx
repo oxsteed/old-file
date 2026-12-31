@@ -1,6 +1,7 @@
 import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Send, Paperclip, Image, X, Loader2, Plus } from 'lucide-react';
+import { MSG_MEDIA_FILE_PICKER_ACCEPT, clientAttachmentCheck, uploadErrorLocaleKey } from '../../../utils/msgMedia';
 import VoiceRecorder from '../../messaging/VoiceRecorder.jsx';
 import { voiceNoteFileName } from '../../messaging/msgComposerUtils.js';
 import { useTranslation } from 'react-i18next';
@@ -137,6 +138,8 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    const check=clientAttachmentCheck(file);
+    if(!check.ok){toast.error(t(uploadErrorLocaleKey(check)));return;}
     void uploadFile(file);
   };
 
@@ -216,7 +219,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx,.mp4,.webm,.mov,.m4v,.3gp,.3g2"
+        accept={MSG_MEDIA_FILE_PICKER_ACCEPT}
         className="hidden"
         onChange={handleFileChange}
         aria-hidden="true"

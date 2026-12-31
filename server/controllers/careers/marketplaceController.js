@@ -180,16 +180,17 @@ exports.myInbox = handle(async (req, res) => res.json({ threads: await messaging
 exports.myMessages = handle(async (req, res) => {
   const result = await tx(async (c) => {
     const { app } = await ownApplication(c, req, req.params.id);
-    return messaging.listMessages(c, { app, side: 'candidate', before: req.query.before });
+    return messaging.listMessages(c, { app, side: 'candidate', before: req.query.before,limit:req.query.limit,markRead:req.query.markRead!=='false',ids:req.query.ids });
   }, 'career_messages_read');
   res.json(result);
 });
 exports.sendMyMessage = handle(async (req, res) => {
   const message = await tx(async (c) => {
     const { user, app } = await ownApplication(c, req, req.params.id, { lock: true });
-    return messaging.sendMessage(c, { app, side: 'candidate', sender: user, body: req.body?.body });
+    return messaging.sendMessage(c, { app, side: 'candidate', sender: user, body: req.body?.body,requestId:req.body?.client_request_id });
   }, 'career_message_send');
-  created(res, { message });
+  await messaging.drainMessageNotices(pool,{messageId:message.message.id}).catch(()=>{});
+  created(res, { message:message.message });
 });
 exports.reportMyMessage = handle(async (req, res) => {
   const result = await tx(async (c) => {
@@ -378,7 +379,7 @@ exports.teamRoom = handle(async (req, res) => {
 exports.teamMessages = handle(async (req, res) => {
   const result = await tx(async (c) => {
     const { app } = await applicationWithAccess(c, req, req.params.id, { write: false });
-    return messaging.listMessages(c, { app, side: 'employer', before: req.query.before });
+    return messaging.listMessages(c, { app, side: 'employer', before: req.query.before,limit:req.query.limit,markRead:req.query.markRead!=='false',ids:req.query.ids });
   }, 'career_messages_read');
   res.json(result);
 });
@@ -395,11 +396,12 @@ exports.sendTeamMessage = handle(async (req, res) => {
       templateId = tpl.id;
       body = body || messaging.fillTemplate(tpl.body, app);
     }
-    const m = await messaging.sendMessage(c, { app, side: 'employer', sender: user, body, templateId });
-    await audit(req, access, { action: 'careers.message.sent', targetType: 'career_application', targetId: app.id, businessId: app.business_id, after: { message_id: m.id, template_id: templateId }, client: c });
+    const m = await messaging.sendMessage(c, { app, side: 'employer', sender: user, body, templateId,requestId:req.body?.client_request_id });
+    await audit(req, access, { action: 'careers.message.sent', targetType: 'career_application', targetId: app.id, businessId: app.business_id, after: { message_id: m.message.id, template_id: templateId }, client: c });
     return m;
   }, 'career_message_send');
-  created(res, { message });
+  await messaging.drainMessageNotices(pool,{messageId:message.message.id}).catch(()=>{});
+  created(res, { message:message.message });
 });
 exports.reportTeamMessage = handle(async (req, res) => {
   const user = requireUser(req);
@@ -415,7 +417,7 @@ exports.teamInbox = handle(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT t.id AS thread_id, a.id AS application_id, o.title AS opening_title, t.last_message_at,
               (SELECT COUNT(*)::int FROM career_messages m WHERE m.thread_id = t.id AND m.sender_side = 'candidate'
-                 AND m.created_at > COALESCE(t.team_last_read_at, 'epoch'::timestamptz)) AS unread
+                 AND m.recipient_read_at IS NULL AND m.hidden_at IS NULL) AS unread
          FROM career_message_threads t JOIN career_applications a ON a.id = t.application_id
          JOIN career_openings o ON o.id = a.opening_id WHERE o.employer_type = 'platform'
         ORDER BY t.last_message_at DESC NULLS LAST LIMIT 200`
@@ -679,6 +681,7 @@ exports.resolveMessageReport = handle(async (req, res) => {
     await adminAudit(req, c, { action: 'careers.message_report.resolved', targetType: 'career_message', targetId: req.params.messageId, after: { outcome: r.outcome } });
     return r;
   }, 'career_message_report_resolve');
+  if(result.outcome==='hide')await messaging.publishHiddenMessage(pool,result.message_id).catch(()=>{});
   res.json(result);
 });
 exports.contentQueue = handle(async (_req, res) => res.json(await employers.moderationQueue(pool)));

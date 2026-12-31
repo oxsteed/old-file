@@ -25,6 +25,10 @@ function breachRow(overrides = {}) {
     agent_user_id: 'user-agent-1',
     subject: 'Payment question',
     priority: 'high',
+    assignment_token: '2026-12-01 00:00:00+00',
+    reopen_token: null,
+    first_target_token: '2026-12-01 01:00:00+00',
+    resolution_target_token: null,
     first_response_breach: true,
     resolution_breach: false,
     ...overrides,
@@ -38,6 +42,7 @@ function updateCalls() {
 test('marks each newly breached SLA once and alerts the assigned agent', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ locked: true }] })
+    .mockResolvedValueOnce({ rows: [breachRow()] })
     .mockResolvedValueOnce({ rows: [breachRow()] })
     .mockResolvedValueOnce({ rows: [], rowCount: 1 });
 
@@ -55,7 +60,7 @@ test('marks each newly breached SLA once and alerts the assigned agent', async (
     userId: 'user-agent-1',
     type: 'support_conversation_sla_breach',
     action_url: '/admin/support/chat',
-    idempotencyKey: 'support-sla-breach:conversation-1:fr1:res0',
+    idempotencyKey: expect.stringMatching(/^support-sla-breach:conversation-1:fr1:res0:[a-f0-9]{32}$/),
   }));
   expect(updateCalls()).toHaveLength(1);
   expect(updateCalls()[0][1][0]).toBe('conversation-1');
@@ -71,6 +76,8 @@ test('a failed notify leaves the breach unmarked and does not block later rows',
       breachRow(),
       breachRow({ id: 'conversation-2', subject: 'Refund question' }),
     ] })
+    .mockResolvedValueOnce({ rows: [breachRow()] })
+    .mockResolvedValueOnce({ rows: [breachRow({ id: 'conversation-2', subject: 'Refund question' })] })
     .mockResolvedValueOnce({ rows: [], rowCount: 1 });
 
   await expect(runSupportSlaMonitor()).resolves.toEqual({ locked: true, updated: 1 });
@@ -87,6 +94,7 @@ test('a notification that reports success:false leaves the breach unmarked', asy
   notificationService.sendNotification.mockResolvedValueOnce({ success: false });
   mockQuery
     .mockResolvedValueOnce({ rows: [{ locked: true }] })
+    .mockResolvedValueOnce({ rows: [breachRow()] })
     .mockResolvedValueOnce({ rows: [breachRow()] });
 
   await expect(runSupportSlaMonitor()).resolves.toEqual({ locked: true, updated: 0 });

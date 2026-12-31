@@ -407,7 +407,7 @@ describeDatabase('media discovery and integrations', () => {
       // The test harness mocks socketService; attach the media broadcast fn.
       socketService.broadcastToMediaPost = jest.fn();
       try {
-        await request(app).post(`/media/posts/${posts.p1}/like`).set(as('dave')).expect(200);
+        await request(app).post(`/media/posts/${posts.p1}/like`).set(as('dave')).send({liked:true}).expect(200);
         expect(socketService.broadcastToMediaPost).toHaveBeenCalled();
         const call = socketService.broadcastToMediaPost.mock.calls
           .find(([postId]) => String(postId) === String(posts.p1));
@@ -419,7 +419,7 @@ describeDatabase('media discovery and integrations', () => {
         expect(Number(rows[0].like_count)).toBe(1);
       } finally {
         delete socketService.broadcastToMediaPost;
-        await request(app).post(`/media/posts/${posts.p1}/like`).set(as('dave')).catch(() => {});
+        await request(app).post(`/media/posts/${posts.p1}/like`).set(as('dave')).send({liked:true}).catch(() => {});
       }
     });
   });

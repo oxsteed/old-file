@@ -17,6 +17,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const {withTransaction}=require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
 const { broadcastToUser } = require('./socketService');
@@ -217,7 +218,7 @@ async function notifyAccountParty(args) {
 async function emailTokenParties(booking, kind, { subject, text }) {
   try {
     const { rows } = await pool.query(
-      `SELECT link_kind, email, email_encrypted, booking_id
+      `SELECT id,link_kind, email, email_encrypted, booking_id
          FROM booking_link_update_emails WHERE booking_id = $1`,
       [booking.id]
     );
@@ -228,15 +229,16 @@ async function emailTokenParties(booking, kind, { subject, text }) {
       try {
         if (await isMuted(booking.id, { partyRef: row.link_kind })) continue;
       } catch (err) {
-        logger.warn('Recipient mute check failed; emailing anyway', { error: err.message });
+        logger.warn('Recipient mute check failed; skipping email', { error: err.message });
+        continue;
       }
       try {
-        await sendEmail({
-          // D-2862: decrypt at send time; legacy plaintext dual-reads.
-          to: decryptBookingUpdateEmail(row),
-          subject,
-          text: `${text}\n\nService: ${booking.service_name || ''}\nDate: ${booking.requested_date || ''}\n`,
-        });
+        await withTransaction(pool,async client=>{
+          const {rows:[current]}=await client.query('SELECT * FROM booking_link_update_emails WHERE id=$1 FOR SHARE',[row.id]);
+          if(!current)return;
+          await sendEmail({to:decryptBookingUpdateEmail(current),subject,
+            text:`${text}\n\nService: ${booking.service_name || ''}\nDate: ${booking.requested_date || ''}\n`});
+        },'booking_recipient_update_email');
       } catch (err) {
         logger.warn('Failed to email token party', { bookingId: booking.id, kind, error: err.message });
       }
@@ -497,40 +499,31 @@ async function sendVisitReminders() {
         sent += 1;
       }
     }
-    // Token parties share the same once-per-role record: the email goes
-    // out only when the role's reminder row is newly inserted above, or
-    // when no account party exists for that role.
+    // An account notification must not mark registered emails delivered.
+    // Each registered address has its own reminder date.
     const { rows: emailRows } = await pool.query(
-      `SELECT link_kind, email, email_encrypted, booking_id
-         FROM booking_link_update_emails WHERE booking_id = $1`,
-      [booking.id]
-    );
-    for (const emailRow of emailRows) {
-      // G3-24 + G3-12: the row is the once-per-role record shared with
-      // the account leg, so an already-reminded role is skipped; a muted
-      // token party is skipped without a row (opting back in re-enables
-      // the reminder); a failed send leaves no row and retries next sweep.
-      const already = await pool.query(
-        `SELECT 1 FROM booking_visit_reminders WHERE booking_id = $1 AND party_role = $2`,
-        [booking.id, emailRow.link_kind]
-      );
-      if (already.rows.length) continue;
-      if (await isMuted(booking.id, { partyRef: emailRow.link_kind })) continue;
-      try {
-        await sendEmail({
-          to: decryptBookingUpdateEmail(emailRow),
-          subject: 'Reminder: your visit is tomorrow',
-          text: `Reminder: the visit for ${booking.service_name} is tomorrow, ${booking.requested_date}.\n`,
-        });
-        await pool.query(
-          `INSERT INTO booking_visit_reminders (booking_id, party_role)
-           VALUES ($1, $2) ON CONFLICT (booking_id, party_role) DO NOTHING`,
-          [booking.id, emailRow.link_kind]
-        );
-        sent += 1;
-      } catch (err) {
-        logger.warn('Failed to email visit reminder', { bookingId: booking.id, error: err.message });
-      }
+      `SELECT id,link_kind,email,email_encrypted,booking_id FROM booking_link_update_emails
+        WHERE booking_id=$1 AND reminder_date IS DISTINCT FROM $2::date`,
+      [booking.id,booking.requested_date]);
+    for(const emailRow of emailRows){
+      if(await isMuted(booking.id,{partyRef:emailRow.link_kind}))continue;
+      try{
+        const delivered=await withTransaction(pool,async client=>{
+          const {rows:[current]}=await client.query(`SELECT e.* FROM booking_link_update_emails e
+            JOIN booking_requests b ON b.id=e.booking_id
+            WHERE e.id=$1 AND e.reminder_date IS DISTINCT FROM b.requested_date
+              AND b.requested_date=$2::date AND b.status IN ('pending','accepted') FOR UPDATE OF e`,
+            [emailRow.id,booking.requested_date]);
+          if(!current)return false;
+          const delivery=await sendEmail({to:decryptBookingUpdateEmail(current),
+            subject:'Reminder: your visit is tomorrow',
+            text:`Reminder: the visit for ${booking.service_name} is tomorrow, ${booking.requested_date}.\n`});
+          if(delivery?.success===false||delivery?.sent===false)return false;
+          await client.query('UPDATE booking_link_update_emails SET reminder_date=$2::date WHERE id=$1',[emailRow.id,booking.requested_date]);
+          return true;
+        },'booking_recipient_email_reminder');
+        if(delivered)sent++;
+      }catch(err){logger.warn('Failed to email visit reminder',{bookingId:booking.id,error:err.message});}
     }
   }
   return { sent, checked: bookings.length };
@@ -547,8 +540,8 @@ async function sendVisitReminders() {
  * provider returns a failure object, which the caller treats the same
  * way as the inline D-588 code did: the attempt is the record.)
  */
-async function notifyRemovedPartyByEmail(booking, kind) {
-  const { rows } = await pool.query(
+async function notifyRemovedPartyByEmail(booking, kind, removedRows=null) {
+  const { rows } = removedRows?{rows:removedRows}:await pool.query(
     `SELECT email, email_encrypted, booking_id FROM booking_link_update_emails
       WHERE booking_id = $1 AND link_kind = $2`,
     [booking.id, kind]

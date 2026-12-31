@@ -35,6 +35,7 @@ beforeEach(() => resetMocks());
 
 describe('learn api', () => {
   test('GET /learn/guides exposes the shared guide catalog', async () => {
+    mockQuery.mockResolvedValueOnce({rows:[{id:'published-fixture',category:'helper',title:'Published'}]});
     const res = await request(buildApp()).get('/api/learn/guides');
 
     expect(res.status).toBe(200);
@@ -44,7 +45,7 @@ describe('learn api', () => {
   });
 
   test('POST /learn/views records known guide views and ignores unknown ids', async () => {
-    mockQuery.mockResolvedValue({ rows: [], rowCount: 1 });
+    mockQuery.mockResolvedValueOnce({rows:[{guide_id:"unclog-drain"}]}).mockResolvedValueOnce({rows:[]});
 
     const known = await request(buildApp())
       .post('/api/learn/views')
@@ -56,7 +57,9 @@ describe('learn api', () => {
 
     expect(known.status).toBe(200);
     expect(unknown.status).toBe(200);
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(known.body.recorded).toBe(true);
+    expect(unknown.body.recorded).toBe(false);
+    expect(mockQuery).toHaveBeenCalledTimes(2);
     expect(mockQuery.mock.calls[0][0]).toContain('INSERT INTO guide_view_events');
     expect(mockQuery.mock.calls[0][1]).toEqual(['unclog-drain', 'user-123']);
   });

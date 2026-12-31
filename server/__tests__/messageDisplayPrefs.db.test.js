@@ -43,6 +43,24 @@ if (CAN_RUN_DB) {
 
 const pool = require('../db');
 const prefsCtrl = require('../controllers/messageDisplayPrefsController');
+const guestPrefs = require('../controllers/guestInquiryPrefsController');
+const { processGuestInquiryEmailReminders } = require('../jobs/guestInquiryEmailReminders');
+const express = require('express');
+const request = require('supertest');
+
+function prefsApp(user) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, res, next) => { req.user = user; next(); });
+  app.get('/conversations/:conversationId/translate-prefs', prefsCtrl.getTranslatePrefs);
+  app.patch('/conversations/:conversationId/translate-prefs', prefsCtrl.putTranslatePrefs);
+  app.put('/conversations/:conversationId/translate-prefs', prefsCtrl.putTranslatePrefs);
+  app.get('/guest-inquiries/:id/translate-prefs', guestPrefs.getTranslatePrefs);
+  app.patch('/guest-inquiries/:id/translate-prefs', guestPrefs.patchTranslatePrefs);
+  app.get('/guest-inquiries/:id/notification-prefs', guestPrefs.getNotificationPrefs);
+  app.patch('/guest-inquiries/:id/notification-prefs', guestPrefs.patchNotificationPrefs);
+  return app;
+}
 
 jest.setTimeout(60000);
 
@@ -65,6 +83,8 @@ async function call(handler, req) {
 
 const userIds = [];
 const conversationIds = [];
+const inquiryIds = [];
+const businessIds = [];
 
 async function makeUser(role = 'customer') {
   const id = crypto.randomUUID();
@@ -93,6 +113,8 @@ ddescribe('Slice I prefs (DB)', () => {
     const clean = async (sql, params) => {
       try { await pool.query(sql, params); } catch { /* disposable DB; see NOTE in notificationsPrefsToggles.db.test.js */ }
     };
+    if (inquiryIds.length) await clean('DELETE FROM guest_profile_chat_inbound WHERE id = ANY($1::uuid[])', [inquiryIds]);
+    if (businessIds.length) await clean('DELETE FROM businesses WHERE id = ANY($1::int[])', [businessIds]);
     if (userIds.length) {
       await clean('DELETE FROM conversation_translate_prefs WHERE user_id = ANY($1::uuid[])', [userIds]);
       await clean('DELETE FROM message_display_prefs WHERE user_id = ANY($1::uuid[])', [userIds]);
@@ -160,7 +182,7 @@ ddescribe('Slice I prefs (DB)', () => {
     );
     expect(put.err).toBeNull();
     expect(put.res.statusCode).toBe(200);
-    expect(put.res.payload.prefs).toEqual({ targetLanguage: 'ar', translateAll: true });
+    expect(put.res.payload.prefs).toEqual({ targetLanguage: 'ar', translateAll: true, mode: null });
 
     const got = await call(
       prefsCtrl.getTranslatePrefs,
@@ -168,7 +190,7 @@ ddescribe('Slice I prefs (DB)', () => {
     );
     // Helper has no row of their own: defaults, not the customer's prefs.
     expect(got.res.statusCode).toBe(200);
-    expect(got.res.payload.prefs).toEqual({ targetLanguage: 'auto', translateAll: false });
+    expect(got.res.payload.prefs).toEqual({ targetLanguage: 'auto', translateAll: false, mode: null });
 
     const denied = await call(
       prefsCtrl.getTranslatePrefs,
@@ -180,6 +202,161 @@ ddescribe('Slice I prefs (DB)', () => {
       mockReq({ params: { conversationId: convId }, user: { id: stranger.id }, body: { targetLanguage: 'es', translateAll: false } })
     );
     expect(deniedPut.res.statusCode).toBe(403);
+  });
+
+  test('regular HTTP translation modes preserve legacy truth table and isolated partial writes', async () => {
+    const customer = await makeUser('customer');
+    const helper = await makeUser('helper');
+    const conv = await makeConversation(customer.id, helper.id);
+    const path = `/conversations/${conv}/translate-prefs`;
+    const actor = prefsApp(customer);
+    const prefs = async () => (await request(actor).get(path)).body.prefs;
+    expect(await prefs()).toEqual({ targetLanguage: 'auto', translateAll: false, mode: null });
+    await request(actor).put(path).send({ translateAll: true, targetLanguage: 'fr' }).expect(200);
+    expect(await prefs()).toEqual({ targetLanguage: 'fr', translateAll: true, mode: null });
+    for (const mode of ['off','incoming','all']) {
+      await request(actor).patch(path).send({ mode }).expect(200);
+      await request(actor).put(path).send({ translateAll: mode !== 'all' }).expect(200);
+      expect(await prefs()).toEqual({ targetLanguage: 'fr', translateAll: mode === 'all', mode });
+    }
+    await request(actor).patch(path).send({ targetLanguage: 'ht' }).expect(200);
+    expect(await prefs()).toEqual({ targetLanguage: 'ht', translateAll: true, mode: 'all' });
+    expect((await request(prefsApp(helper)).get(path)).body.prefs.mode).toBeNull();
+    await request(actor).patch(path).send({ mode: 'bogus' }).expect(400);
+    // Old server rollback can still read and write the existing boolean;
+    // explicit mode remains authoritative after a new deployment returns.
+    await pool.query('UPDATE conversation_translate_prefs SET translate_all=FALSE WHERE user_id=$1 AND conversation_id=$2',[customer.id,conv]);
+    expect((await prefs()).translateAll).toBe(true);
+  });
+
+  async function makeInquiry(helper, businessId = null) {
+    const { rows } = await pool.query(
+      `INSERT INTO guest_profile_chat_inbound(helper_id,business_id,guest_name,guest_email,message,helper_response_deadline)
+       VALUES($1,$2,'Synthetic guest',$3,'Synthetic inquiry',NOW()+INTERVAL '1 day') RETURNING id`,
+      [helper.id,businessId,`guest-${crypto.randomUUID()}@example.test`]);
+    inquiryIds.push(rows[0].id);
+    return rows[0].id;
+  }
+
+  test('guest HTTP routes are per viewer, namespace separated and deny cross-tenant/revoked/claimed access', async () => {
+    const helper = await makeUser('helper');
+    const owner = await makeUser('helper');
+    const member = await makeUser('helper');
+    const stranger = await makeUser('helper');
+    const {rows:[biz]} = await pool.query("INSERT INTO businesses(user_id,business_name,is_active) VALUES($1,'Fixture',TRUE) RETURNING id",[owner.id]);
+    businessIds.push(biz.id);
+    const {rows:[membership]} = await pool.query(
+       "INSERT INTO business_members(business_id,owner_id,member_id,role,invite_email,status,accepted_at) VALUES($1,$2,$3,'representative',$4,'active',NOW()) RETURNING id",
+      [biz.id,owner.id,member.id,member.email]);
+    const inquiry = await makeInquiry(member,biz.id);
+    const personal = await makeInquiry(helper);
+    const base = `/guest-inquiries/${inquiry}`;
+    const ownerApp = prefsApp(owner);
+    const memberApp = prefsApp(member);
+    const strangerApp = prefsApp(stranger);
+    await request(ownerApp).patch(base+'/translate-prefs').send({ mode:'incoming',targetLanguage:'ht' }).expect(200);
+    await request(ownerApp).patch(base+'/notification-prefs').send({ level:'mentions',email_digest:true }).expect(200);
+    await request(ownerApp).patch(base+'/notification-prefs').send({ level:'none' }).expect(200);
+    expect((await request(ownerApp).get(base+'/notification-prefs')).body).toEqual({ level:'none',email_digest:true,muted:false });
+    await pool.query('INSERT INTO conversation_mutes(user_id,conversation_key) VALUES($1,$2)',[owner.id,'guest-'+inquiry]);
+    expect((await request(ownerApp).get(base+'/notification-prefs')).body.muted).toBe(true);
+    expect((await request(ownerApp).get(base+'/translate-prefs')).body.prefs).toEqual({ mode:'incoming',targetLanguage:'ht',translateAll:false });
+    expect((await request(memberApp).get(base+'/translate-prefs').expect(200)).body.prefs.mode).toBeNull();
+    expect((await request(memberApp).get(base+'/notification-prefs').expect(200)).body).toEqual({ level:'all',email_digest:false,muted:false });
+    await request(strangerApp).get(base+'/translate-prefs').expect(403);
+    await request(strangerApp).patch(base+'/notification-prefs').send({ email_digest:false }).expect(403);
+    await request(prefsApp(helper)).get(base+'/notification-prefs').expect(403);
+    await request(ownerApp).get(`/guest-inquiries/${personal}/notification-prefs`).expect(403);
+    await request(ownerApp).get(`/conversations/${inquiry}/translate-prefs`).expect(403);
+    await pool.query("UPDATE business_members SET status='revoked' WHERE id=$1",[membership.id]);
+    await request(memberApp).get(base+'/notification-prefs').expect(403);
+    await pool.query('UPDATE guest_profile_chat_inbound SET claimed_user_id=$2 WHERE id=$1',[inquiry,stranger.id]);
+    await request(ownerApp).get(base+'/translate-prefs').expect(403);
+    await request(ownerApp).patch(base+'/notification-prefs').send({ email_digest:false }).expect(403);
+  });
+
+  test('digest worker delivers only a due unread authorized message, never its private content', async () => {
+    const helper = await makeUser('helper');
+    const other = await makeUser('helper');
+    const inquiry = await makeInquiry(helper);
+    const second = await makeInquiry(helper);
+    await request(prefsApp(helper)).patch(`/guest-inquiries/${inquiry}/notification-prefs`).send({ email_digest:true }).expect(200);
+    await request(prefsApp(helper)).patch(`/guest-inquiries/${second}/notification-prefs`).send({ email_digest:true }).expect(200);
+    const {rows:[a]} = await pool.query("INSERT INTO guest_profile_chat_messages(session_id,sender_type,message) VALUES($1,'guest','synthetic private message') RETURNING id",[inquiry]);
+    const {rows:[a2]} = await pool.query("INSERT INTO guest_profile_chat_messages(session_id,sender_type,message) VALUES($1,'guest','another private fixture') RETURNING id",[inquiry]);
+    const {rows:[b]} = await pool.query("INSERT INTO guest_profile_chat_messages(session_id,sender_type,message) VALUES($1,'guest','read') RETURNING id",[second]);
+    await pool.query('INSERT INTO guest_profile_chat_read_cursors(session_id,reader_id,last_read_message_id) VALUES($1,$2,$3)',[second,helper.id,b.id]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('CREATE TEMP TABLE guest_inquiry_email_reminders (LIKE public.guest_inquiry_email_reminders INCLUDING ALL) ON COMMIT DROP');
+      for(const [key,uid,sid,mid,due] of [
+        ['due',helper.id,inquiry,a.id,true], ['due2',helper.id,inquiry,a2.id,false], ['read',helper.id,second,b.id,true],
+        ['foreign',other.id,inquiry,a.id,true], ['not-due',helper.id,inquiry,a.id,false],
+      ]) {
+        const age=key==='due2'?'30 minutes':due?'61 minutes':'0 minutes';
+        await client.query(`INSERT INTO guest_inquiry_email_reminders(event_key,user_id,session_id,message_id,created_at,next_attempt_at)
+          VALUES($1,$2,$3,$4,NOW()-$5::interval,NOW()-$5::interval+INTERVAL '1 hour')`,[key,uid,sid,mid,age]);
+      }
+      const send=jest.fn().mockResolvedValueOnce({success:false,delivered:{email:false,emailQueued:false}})
+        .mockResolvedValueOnce({success:true,delivered:{email:true,emailQueued:false}});
+      expect(await processGuestInquiryEmailReminders({dbClient:client,send})).toBe(4);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0]).toMatchObject({userId:helper.id,emailChannel:true,inAppChannel:false,pushChannel:false});
+      expect(JSON.stringify(send.mock.calls[0][0])).not.toContain('synthetic private message');
+      const batchKey=send.mock.calls[0][0].idempotencyKey;
+      const {rows:retryRows}=await client.query("SELECT event_key,status,digest_batch_id FROM guest_inquiry_email_reminders WHERE event_key IN ('due','due2') ORDER BY event_key");
+      expect(retryRows.map(r=>r.status)).toEqual(['batch_pending','batch_pending']);
+      expect(retryRows[0].digest_batch_id).toBe(retryRows[1].digest_batch_id);
+      await client.query("UPDATE guest_inquiry_email_reminders SET next_attempt_at=NOW()-interval '1 second' WHERE status='batch_pending'");
+      expect(await processGuestInquiryEmailReminders({dbClient:client,send})).toBe(2);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1][0].idempotencyKey).toBe(batchKey);
+      const {rows} = await client.query('SELECT event_key,status FROM guest_inquiry_email_reminders ORDER BY event_key');
+      expect(rows).toEqual([{event_key:'due',status:'sent'},{event_key:'due2',status:'sent'},{event_key:'foreign',status:'suppressed'},{event_key:'not-due',status:'pending'},{event_key:'read',status:'suppressed'}]);
+    } finally { await client.query('ROLLBACK');client.release(); }
+  });
+
+  test('guest digest reports global opt-out and queued delivery honestly', async () => {
+    const helper=await makeUser('helper');
+    const first=await makeInquiry(helper),second=await makeInquiry(helper);
+    for(const inquiry of [first,second]) await request(prefsApp(helper)).patch(`/guest-inquiries/${inquiry}/notification-prefs`).send({email_digest:true}).expect(200);
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query('CREATE TEMP TABLE guest_inquiry_email_reminders (LIKE public.guest_inquiry_email_reminders INCLUDING ALL) ON COMMIT DROP');
+      for (const [key,inquiry] of [['optout',first],['queued',second]]) await client.query("INSERT INTO guest_inquiry_email_reminders(event_key,user_id,session_id,created_at,next_attempt_at) VALUES($1,$2,$3,NOW()-interval '61 minutes',NOW()-interval '1 minute')",[key,helper.id,inquiry]);
+      const send=jest.fn(async input=>({success:true,delivered:{email:false,emailQueued:String(input.data.guestSessionId)===String(second)}}));
+      expect(await processGuestInquiryEmailReminders({dbClient:client,send})).toBe(2);
+      expect(send).toHaveBeenCalledTimes(2);
+      const {rows}=await client.query('SELECT event_key,status FROM guest_inquiry_email_reminders ORDER BY event_key');
+      expect(rows).toEqual([{event_key:'optout',status:'suppressed'},{event_key:'queued',status:'queued'}]);
+    }finally{await client.query('ROLLBACK');client.release();}
+  });
+
+  test('guest digest defers current DND without consuming attempts, then suppresses newly read messages',async()=>{
+    const helper=await makeUser('helper'),inquiry=await makeInquiry(helper);
+    await request(prefsApp(helper)).patch(`/guest-inquiries/${inquiry}/notification-prefs`).send({email_digest:true}).expect(200);
+    const {rows:[message]}=await pool.query("INSERT INTO guest_profile_chat_messages(session_id,sender_type,message) VALUES($1,'guest','private fixture') RETURNING id",[inquiry]);
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query('CREATE TEMP TABLE guest_inquiry_email_reminders (LIKE public.guest_inquiry_email_reminders INCLUDING ALL) ON COMMIT DROP');
+      await client.query(`INSERT INTO msg_notify_dnd_schedule(user_id,enabled,start_time,end_time,timezone)
+        VALUES($1,TRUE,(NOW() AT TIME ZONE 'UTC')::time-interval '1 hour',(NOW() AT TIME ZONE 'UTC')::time+interval '1 hour','UTC')`,[helper.id]);
+      await client.query("INSERT INTO guest_inquiry_email_reminders(event_key,user_id,session_id,message_id,created_at,next_attempt_at) VALUES('dnd',$1,$2,$3,NOW()-interval '61 minutes',NOW()-interval '1 minute')",[helper.id,inquiry,message.id]);
+      const send=jest.fn();
+      expect(await processGuestInquiryEmailReminders({dbClient:client,send})).toBe(1);
+      expect(send).not.toHaveBeenCalled();
+      const {rows:[deferred]}=await client.query("SELECT status,attempts,next_attempt_at>NOW() AS deferred FROM guest_inquiry_email_reminders");
+      expect(deferred).toEqual({status:'batch_pending',attempts:0,deferred:true});
+      await client.query('UPDATE msg_notify_dnd_schedule SET enabled=FALSE WHERE user_id=$1',[helper.id]);
+      await client.query('INSERT INTO guest_profile_chat_read_cursors(session_id,reader_id,last_read_message_id) VALUES($1,$2,$3)',[inquiry,helper.id,message.id]);
+      await client.query("UPDATE guest_inquiry_email_reminders SET next_attempt_at=NOW()-interval '1 minute'");
+      expect(await processGuestInquiryEmailReminders({dbClient:client,send})).toBe(1);
+      expect(send).not.toHaveBeenCalled();
+      expect((await client.query('SELECT status FROM guest_inquiry_email_reminders')).rows[0].status).toBe('suppressed');
+    }finally{await client.query('ROLLBACK');client.release();}
   });
 
   test('translate prefs: invalid language is rejected by the CHECK constraint', async () => {
