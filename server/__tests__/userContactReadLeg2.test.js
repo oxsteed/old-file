@@ -9,7 +9,7 @@ const strict = createUserContactReader({ encrypted: true, env });
 const makeRow = (contact = {}) => ({ ...userContactColumns(generateUserId(), { email: 'contact@example.test', phone: '+1 555 0100', ...contact }, env), deleted_at: null });
 
 test('aggregate gate stays off and primary session cohort is immutable', () => {
-  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: false, adminProfileReads: false, adminDiditStalledReads: false });
+  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: true, adminProfileReads: true, adminDiditStalledReads: true });
   process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS = 'true';
   expect(userContactRead.encrypted).toBe(false);
   expect(authUserProjection()).toBe('*');
@@ -17,9 +17,9 @@ test('aggregate gate stays off and primary session cohort is immutable', () => {
   expect(verificationResendContactRead.encrypted).toBe(true);
   expect(recoveryContactRead.encrypted).toBe(true);
   expect(sharedAuthContactRead.encrypted).toBe(false);
-  expect(adminAuthContactRead.encrypted).toBe(false);
-  expect(adminProfileContactRead.encrypted).toBe(false);
-  expect(adminDiditStalledContactRead.encrypted).toBe(false);
+  expect(adminAuthContactRead.encrypted).toBe(true);
+  expect(adminProfileContactRead.encrypted).toBe(true);
+  expect(adminDiditStalledContactRead.encrypted).toBe(true);
   expect(primarySessionUserProjection()).toContain('email_encrypted, email_blind_index');
   expect(primarySessionUserProjection()).not.toBe('*');
   delete process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS;

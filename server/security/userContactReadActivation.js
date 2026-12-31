@@ -21,4 +21,4 @@
 // include the MFA/admin continuation.
 // Independent admin actor and self-profile gates. Self-profile requires strict actor admission;
 // neither activates cross-entity search, shared authentication or audit collection.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: false, adminProfileReads: false, adminDiditStalledReads: false });
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: true, adminProfileReads: true, adminDiditStalledReads: true });

@@ -39,9 +39,14 @@ const accessSource=fs.readFileSync(path.join(__dirname,'../utils/accessToken.js'
 const isAccessTokenPayload=directFixture
  ? vm.runInNewContext(accessSource.slice(accessSource.indexOf('const ACCESS_TOKEN_TYPE'),accessSource.indexOf('class AccessTokenTypeError'))+'\nisAccessTokenPayload;')
  : require('../utils/accessToken').isAccessTokenPayload;
-assert.equal(userContactRead.encrypted,false);assert.equal(adminAuthContactRead.encrypted,false);assert.equal(adminProfileContactRead.encrypted,false);assert.equal(adminDiditStalledContactRead.encrypted,false);
+assert.equal(userContactRead.encrypted,false);assert.equal(adminAuthContactRead.encrypted,true);assert.equal(adminProfileContactRead.encrypted,true);assert.equal(adminDiditStalledContactRead.encrypted,true);
 const env={ENCRYPTION_KEY:'11'.repeat(32),OXSTEED_KEK:'22'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'33'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.ENCRYPTION_KEY,version:'auditfixture'}));
+// The native CI command runs under env -i. Refuse an existing key environment;
+// install only synthetic fixture keys in this isolated test process so the
+// source-default readers, not a simulated boolean, authenticate the pair.
+for(const name of Object.keys(env))assert.equal(process.env[name],undefined);
+Object.assign(process.env,env);
 const strict=createUserContactReader({encrypted:true,env}),legacy=createUserContactReader({encrypted:false,env});
 const ids={super:crypto.randomUUID(),admin:crypto.randomUUID(),deleted:crypto.randomUUID(),customer:crypto.randomUUID()};
 const secret=crypto.randomBytes(32),logger={error(){},warn(){}},queries=[];
@@ -55,7 +60,7 @@ function verifyToken(t){
  if(!directFixture)return jwt.verify(t,secret,{algorithms:['HS256']});
  const parts=t.split('.');assert.equal(parts.length,2);assert.equal(parts[1],digest(parts[0]));return JSON.parse(Buffer.from(parts[0],'base64url').toString());
 }
-let root,data,socket,port,bin,real,started=false,legacyActorApp,strictActorApp,strictProfileApp,profileOnlyApp,diditOnlyApp,strictDiditApp,revoked=false,revocationOutage=false,practice=false,forcedRows=null,identitySnapshots=[],lockStarted=null,forcedProfileRows=null,wrongReturnedGeneration=false,revokeDiditGrantAfterList=null;
+let root,data,socket,port,bin,real,started=false,legacyActorApp,strictActorApp,strictProfileApp,profileOnlyApp,diditOnlyApp,strictDiditApp,activatedApp,revoked=false,revocationOutage=false,practice=false,forcedRows=null,identitySnapshots=[],lockStarted=null,forcedProfileRows=null,wrongReturnedGeneration=false,revokeDiditGrantAfterList=null;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 function load(relative,dependencies){const exports={},module={exports};const source=fs.readFileSync(path.join(__dirname,relative),'utf8');vm.runInNewContext(source,{exports,module,require(name){assert(Object.hasOwn(dependencies,name),'unexpected module dependency: '+name);return dependencies[name];},Buffer,Date,Promise,decodeURIComponent},{filename:relative});return module.exports;}
 async function recordedQuery(target,q,args){
@@ -69,7 +74,7 @@ async function recordedQuery(target,q,args){
  return result;
 }
 const db={query:(q,args)=>recordedQuery(real,q,args),async connect(){const client=await real.connect();return {query:(q,args)=>recordedQuery(client,q,args),release:()=>client.release()};}};
-function app(actorReader=legacy,profileReader=legacy,diditReader=legacy){
+function app(actorReader=adminAuthContactRead,profileReader=adminProfileContactRead,diditReader=adminDiditStalledContactRead){
  const auth=load('../middleware/adminAuth.js',{'../security/userContactRead':{adminAuthContactRead:actorReader},'../services/authService':{verifyToken},crypto,'../db':db,'../utils/logger':logger,'../services/tokenRevocationService':{isRevoked:async()=>{if(revocationOutage)throw Object.assign(Error('fixture outage'),{code:'token_revocation_unavailable'});return revoked;}},'../utils/accessToken':{isAccessTokenPayload},'../practice/runtime':{isPracticeMode:()=>require('../practice/runtime').isPracticeMode({OXSTEED_APP_MODE:practice?'practice':'standard'})}});
  const ctrl=load('../controllers/adminSearchController.js',{'../security/primaryMessageContentEncryption':{},'../security/userContactRead':{userContactRead:legacy},'../db':db,'../utils/encryption':{},'../utils/logger':logger,'../middleware/adminAuth':auth});
  const routes=fs.readFileSync(path.join(__dirname,'../routes/admin.js'),'utf8');
@@ -129,8 +134,9 @@ before(async()=>{
  CREATE TABLE identity_verifications(didit_session_id text,created_at timestamptz);
  CREATE TABLE admin_permission_grants(id uuid PRIMARY KEY,grantee_id uuid,permissions jsonb,expires_at timestamptz,revoked_at timestamptz,region_id uuid);
  CREATE TABLE delegation_grants(id uuid PRIMARY KEY,grantor_admin_id uuid,grantee_admin_id uuid,scopes text[],status text,expires_at timestamptz)`);
- diditOnlyApp=app(legacy,legacy,strict);strictDiditApp=app(strict,legacy,strict);
- legacyActorApp=app(legacy);strictActorApp=app(strict);strictProfileApp=app(strict,strict);profileOnlyApp=app(legacy,strict);
+ diditOnlyApp=app(legacy,legacy,strict);strictDiditApp=app(adminAuthContactRead,legacy,adminDiditStalledContactRead);
+ activatedApp=app();
+ legacyActorApp=app(legacy,legacy,legacy);strictActorApp=app(adminAuthContactRead,legacy,legacy);strictProfileApp=app(adminAuthContactRead,adminProfileContactRead,legacy);profileOnlyApp=app(legacy,strict,legacy);
 });
 after(async()=>{if(real)await real.end();if(started)run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);if(root)fs.rmSync(root,{recursive:true,force:true});});
 beforeEach(async()=>{
@@ -424,4 +430,18 @@ test('strict Didit queue refuses corrupt target email instead of fallback and pr
  const get=app=>request(app).get('/api/admin/didit-stalled').set('Authorization','Bearer '+token(ids.super));
  const denied=await get(strictDiditApp);assert.equal(denied.status,503);assert.equal(denied.body.code,'user_contact_read_unavailable');
  const prior=await get(legacyActorApp);assert.equal(prior.status,200);assert.equal(prior.body.verifications[0].email,'legacy-customer@fixture.test');
+});
+
+test('actual selected source readers together: canonical actor/profile and Didit queue, explicit rollback reader keeps old shape',async()=>{
+  const path='/api/admin/settings/me',header='Bearer '+token(ids.super);
+  const current=await request(activatedApp).get(path).set('Authorization',header);
+  assert.equal(current.status,200);assert.equal(current.body.email,'super@fixture.test');assert.equal(lastIdentity(true).user.email,'super@fixture.test');
+  assert(!JSON.stringify(current.body).includes('email_encrypted'));
+  const rollback=await request(legacyActorApp).get(path).set('Authorization',header);
+  assert.equal(rollback.status,200);assert.equal(rollback.body.email,'legacy-super@fixture.test');
+  await real.query("UPDATE users SET didit_status='pending',didit_session_id='session-'||id::text,updated_at=NOW()-INTERVAL '80 hours' WHERE id=$1",[ids.customer]);
+  const queue=await request(activatedApp).get('/api/admin/didit-stalled').set('Authorization',header);
+  assert.equal(queue.status,200);assert.equal(queue.headers['cache-control'],'private, no-store');assert.equal(queue.body.verifications[0].email,'customer@fixture.test');
+  const old=await request(legacyActorApp).get('/api/admin/didit-stalled').set('Authorization',header);
+  assert.equal(old.status,200);assert.equal(old.body.verifications[0].email,'legacy-customer@fixture.test');
 });
