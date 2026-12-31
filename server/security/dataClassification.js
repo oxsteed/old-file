@@ -27,6 +27,7 @@ const { inventoryFromMigrations } = require('./schemaInventory');
 
 /** Columns already field-encrypted through utils/encryption (Phase 1 v2). */
 const ENCRYPTED_COLUMNS = new Set([
+  'public.business_lead_notes.note_ciphertext',
   'public.users.totp_secret',
   'public.users.didit_session_payload_ciphertext',
   'public.verification_event_ledger.detail_ciphertext',
@@ -110,6 +111,13 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.career_messages.recipient_read_at': ['O1','plaintext-justified','Recipient-side read receipt timestamp for an already access-scoped conversation; no message content or credential.'],
+  'public.goals.tier': ['O1','plaintext-justified','Closed goal horizon enum short/mid/long; no user content.'],
+  'public.business_review_requests.channel': ['O1','plaintext-justified','Closed invitation delivery channel enum; no user content.'],
+  'public.break_types.break_name_ciphertext': ['S3', 'encrypted', 'Tenant-configured free-text break label, row-bound authenticated v2 ciphertext; authorized settings readers only'],
+  'public.support_shift_break_completions.result_ciphertext': ['S3', 'encrypted', 'Original completed shift retry snapshot including staff notes; authenticated ciphertext bound to break UUID'],
+  'public.support_channel_deliveries.outbound_subject_ciphertext': ['S3', 'encrypted', 'Original customer-support email subject preserved for safe provider replay; authenticated ciphertext bound to delivery UUID'],
+
   // Public reference taxonomy and fixed operational enums only. See
   // docs/encryption-public-reference-classification-2026-12-31.md.
   'public.categories.category_group': ['O1', 'plaintext-justified', 'Static service taxonomy group seeded by 036; no member-specific category, runtime writer or private owner data.'],

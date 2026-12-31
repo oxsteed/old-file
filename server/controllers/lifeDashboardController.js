@@ -1027,32 +1027,36 @@ exports.bulkUpsertHomeTasks = async (req, res) => {
 
 /**
  * Bulk-upsert Life goals from iOS offline queue.
- * Matches on (user_id, title) — inserts if missing, updates is_completed if found.
+ * Matches on (user_id, title) — inserts if missing, preserves completed goals across late offline retries. Explicit uncompletion uses updateGoal.
  * POST /api/life/goals/bulk-upsert
  * Body: { goals: [{ title, tier, is_completed }] }
  */
 exports.bulkUpsertGoals = async (req, res) => {
   const userId = req.user.id;
   const items  = Array.isArray(req.body?.goals) ? req.body.goals : [];
+  if (items.length > 100 || items.some(g=>typeof g?.title!=='string'||!g.title.trim()||g.title.trim().length>120|| (g.tier!=null&&!['short','mid','long'].includes(g.tier))|| (g.is_completed!=null&&typeof g.is_completed!=='boolean'))) return res.status(400).json({error:'Invalid goal batch'});
   if (items.length === 0) return res.json({ ok: true, upserted: 0 });
 
   try {
+    const count = await require('../utils/transaction').withTransaction(db, async client=>{
     let count = 0;
-    for (const g of items.slice(0, 100)) {
-      const title = String(g.title || '').trim().substring(0, 300);
+    for (const g of items) {
+      const title = String(g.title || '').trim().substring(0, 120);
       const tier  = ['short', 'mid', 'long'].includes(g.tier) ? g.tier : 'short';
       if (!title) continue;
 
-      await db.query(`
+      await client.query(`
         INSERT INTO goals (user_id, title, tier, is_completed)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (user_id, title) DO UPDATE
           SET tier         = EXCLUDED.tier,
-              is_completed = EXCLUDED.is_completed,
+              is_completed = goals.is_completed OR EXCLUDED.is_completed,
               updated_at   = NOW()
       `, [userId, title, tier, g.is_completed ?? false]);
       count++;
     }
+    return count;
+    });
     res.json({ ok: true, upserted: count });
   } catch (err) {
     logger.error('bulkUpsertGoals error', { message: err.message });
@@ -1752,7 +1756,7 @@ exports.getDashboardSummary = async (req, res) => {
       // Activity: recent jobs, bids, reviews
       db.query(`
         SELECT
-          (SELECT COUNT(*) FROM jobs WHERE client_id = $1 AND status IN ('open', 'published', 'in_progress')) AS active_jobs_posted,
+          (SELECT COUNT(*) FROM jobs WHERE client_id = $1 AND status IN ('published','matched','negotiating','accepted','in_progress') AND deleted_at IS NULL) AS active_jobs_posted,
           (SELECT COUNT(*) FROM bids WHERE helper_id = $1 AND status = 'pending') AS active_bids,
           (SELECT COUNT(*) FROM jobs WHERE assigned_helper_id = $1 AND status = 'completed') AS jobs_completed,
           (SELECT ROUND(AVG(rating), 1) FROM reviews WHERE reviewee_id = $1) AS avg_rating,
@@ -1778,7 +1782,8 @@ exports.getDashboardSummary = async (req, res) => {
     const goals     = goalsRes.status    === 'fulfilled' ? goalsRes.value.rows[0]    : {};
     const home      = homeRes.status     === 'fulfilled' ? homeRes.value.rows[0]     : {};
     const checklist = checklistRes.status === 'fulfilled' ? checklistRes.value.rows[0] : {};
-    const activity  = activityRes.status === 'fulfilled' ? activityRes.value.rows[0] : {};
+    if (activityRes.status !== 'fulfilled') return res.status(503).json({error:'Activity metrics unavailable',section:'activity'});
+    const activity = activityRes.value.rows[0];
     const planned   = plannedRes.status  === 'fulfilled' ? plannedRes.value.rows[0]  : {};
 
     // ── Life Pulse Score (0-100) ──────────────────────────────────────
@@ -1990,39 +1995,37 @@ exports.getCommunityStats = async (req, res) => {
       // Tool rentals available
       const { rows: toolRows } = await db.query(`
         SELECT COUNT(*) AS tools_for_rent
-        FROM tool_rentals
-        WHERE status = 'available'
-          AND deleted_at IS NULL
-      `).catch(() => ({ rows: [{ tools_for_rent: 0 }] }));
+        FROM tool_rentals t JOIN users u ON u.id=t.user_id
+        WHERE t.is_available = TRUE AND NOT t.moderation_hold AND u.is_active AND u.deleted_at IS NULL AND u.email_verified AND u.onboarding_completed
+      `).catch(err => {logger.warn('Community tools unavailable',{message:err.message});return {rows:[{tools_for_rent:null}]};});
 
       // Marketplace products for sale
       const { rows: productRows } = await db.query(`
         SELECT COUNT(*) AS products_for_sale
         FROM marketplace_products
-        WHERE is_active = true
-          AND deleted_at IS NULL
-      `).catch(() => ({ rows: [{ products_for_sale: 0 }] }));
+        WHERE is_active = true AND is_available = true
+      `).catch(err => {logger.warn('Community products unavailable',{message:err.message});return {rows:[{products_for_sale:null}]};});
 
       // Top service categories (based on active helper profiles)
       const { rows: topCategories } = await db.query(`
-        SELECT hp.category AS category_name, COUNT(*) AS helper_count
-        FROM helper_profiles hp
+        SELECT hs.category AS category_name, COUNT(DISTINCT hp.user_id) AS helper_count
+        FROM helper_profiles hp JOIN helper_services hs ON hs.user_id=hp.user_id AND hs.is_active
         JOIN users u ON u.id = hp.user_id
         WHERE u.is_active = true
           AND u.onboarding_completed = true
-          AND hp.category IS NOT NULL
-        GROUP BY hp.category
+          AND hs.category IS NOT NULL AND hp.is_listed = TRUE AND u.deleted_at IS NULL
+        GROUP BY hs.category
         ORDER BY helper_count DESC
         LIMIT 5
-      `).catch(() => ({ rows: [] }));
+      `).catch(err => {logger.warn('Community categories unavailable',{message:err.message});return {rows:null};});
 
       return res.json({
         view: 'customer',
         new_helpers_this_week: parseInt(newHelperRows[0]?.new_helpers_this_week || 0),
         active_helpers: parseInt(helperRows[0]?.active_helpers || 0),
-        tools_for_rent: parseInt(toolRows[0]?.tools_for_rent || 0),
-        products_for_sale: parseInt(productRows[0]?.products_for_sale || 0),
-        top_categories: topCategories.map(r => ({ category_name: r.category_name, job_count: r.helper_count })),
+        tools_for_rent: toolRows[0]?.tools_for_rent == null ? null : parseInt(toolRows[0].tools_for_rent),
+        products_for_sale: productRows[0]?.products_for_sale == null ? null : parseInt(productRows[0].products_for_sale),
+        top_categories: topCategories == null ? null : topCategories.map(r => ({ category_name: r.category_name, job_count: r.helper_count })),
       });
     }
 

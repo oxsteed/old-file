@@ -100,6 +100,20 @@
       html[data-ox-preview-active] #ox-preview-status {
         display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
       }
+      #ox-preview-recovery { display:none; }
+      html[data-ox-startup-recovery] #ox-public-preview,
+      html[data-ox-startup-recovery] #ox-preview-status { display:none; }
+      html[data-ox-startup-recovery] #ox-preview-recovery {
+        display:grid; position:fixed; inset:0; place-items:center; overflow:auto; padding:1.5rem; text-align:center;
+        background:var(--color-bg, #f8fafc); color:var(--color-text, #0f172a);
+      }
+      html[data-theme="dark"][data-ox-startup-recovery] #ox-preview-recovery { background:#0a0f1a; color:#f1f5f9; }
+      #ox-preview-recovery div { max-width:30rem; }
+      #ox-preview-recovery h1 { font-size:1.5rem; margin:0 0 1rem; }
+      #ox-preview-recovery p { margin:0 0 1.25rem; }
+      #ox-preview-retry { border:0; border-radius:.5rem; background:#c2410c; color:#fff; padding:.8rem 1.2rem; min-height:44px; font:inherit; font-weight:600; cursor:pointer; }
+      #ox-preview-retry:focus-visible { outline:3px solid #9a3412; outline-offset:4px; }
+      html[data-theme="dark"] #ox-preview-retry:focus-visible { outline-color:#fdba74; }
       .ox-preview-narrow-nav, .ox-preview-theme-dark { display:none !important; }
       html[data-theme="dark"] #ox-public-preview .ox-preview-theme-light { display:none !important; }
       html[data-theme="dark"] #ox-public-preview .ox-preview-theme-dark { display:inline-flex !important; }
@@ -134,7 +148,12 @@
           const root = document.documentElement;
           const preview = document.getElementById('ox-public-preview');
           if (!preview) return;
+          const recovery = document.getElementById('ox-preview-recovery');
+          let timer;
           const remove = () => {
+            clearTimeout(timer);
+            root.removeAttribute('data-ox-startup-recovery');
+            recovery?.remove();
             preview.remove();
             document.getElementById('ox-preview-status')?.remove();
             document.getElementById('ox-preview-css')?.remove();
@@ -150,7 +169,17 @@
             delete window.__oxFinishPreview;
             window.dispatchEvent(new Event('oxsteed:preview-finished'));
           };
-          setTimeout(() => window.__oxFinishPreview?.(), 12000);
+          // The document itself owns recovery, so an unavailable entry chunk
+          // cannot strand a guest at the brand splash. Keep the real app
+          // pending; a delayed entry can still commit and remove this UI.
+          recovery?.querySelector('button')?.addEventListener('click', () => window.location.reload());
+          timer = setTimeout(() => {
+            if (!window.__oxFinishPreview) return;
+            if (!recovery) { window.__oxFinishPreview(); return; }
+            recovery.hidden = false;
+            root.setAttribute('data-ox-startup-recovery', '');
+            if (document.activeElement === document.body || document.activeElement === root) recovery.querySelector('h1')?.focus();
+          }, 12000);
         } catch (_) { /* ordinary app bootstrap remains authoritative */ }
       })();
     </script>

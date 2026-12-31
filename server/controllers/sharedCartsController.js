@@ -673,10 +673,17 @@ const approveCart = async (req, res) => {
         throw new AppError('Cart changed. Review the updated items before approving.', 409, 'shared_cart_review_required');
       }
       const existing = await client.query(
-        `SELECT id, status, approved_at FROM cart_approvals
+        `SELECT id, status, approved_at, customer_notes FROM cart_approvals
          WHERE shared_cart_id = $1 AND customer_id = $2 AND review_revision = $3 AND status = 'approved'
          LIMIT 1`, [current.row.id, customerId, revision]);
-      if (existing.rows.length) return { row: existing.rows[0], replayed: true };
+      if (existing.rows.length) {
+        // Exact review digest is not enough: a changed instruction must not
+        // be silently acknowledged as if it replaced the original approval.
+        if ((existing.rows[0].customer_notes?.trim() || null) !== (notes?.trim() || null)) {
+          throw new AppError('This cart was already approved with different instructions. Your new note was not saved. Contact the cart owner to amend the approval.', 409, 'shared_cart_approval_note_conflict');
+        }
+        return { row: existing.rows[0], replayed: true };
+      }
       const approval = await client.query(
         `INSERT INTO cart_approvals (cart_id, shared_cart_id, customer_id, status, customer_notes, approved_at, review_revision)
          VALUES ($1, $2, $3, 'approved', $4, CURRENT_TIMESTAMP, $5)
@@ -777,11 +784,17 @@ const revokeShare = async (req, res) => {
       return sendError(res, 404, 'Shared cart not found or you do not own it');
     }
 
-    // Delete shared cart
-    await pool.query('DELETE FROM shared_carts WHERE id = $1', [sharedCartId]);
+    // Revocation closes the capability immediately without deleting prior
+    // approvals/views. Cart/account deletion retains its existing policy.
+    await pool.query(
+      `UPDATE shared_carts sc SET expires_at = LEAST(COALESCE(sc.expires_at, NOW()), NOW()),
+         updated_at = CURRENT_TIMESTAMP
+        FROM shopping_carts c WHERE sc.id = $1 AND c.id = sc.cart_id AND c.helper_id = $2`,
+      [sharedCartId, helperId]
+    );
 
     logger.info('Share link revoked', { sharedCartId });
-    sendSuccess(res, { message: 'Share link revoked' });
+    sendSuccess(res, { message: 'Share link revoked; existing approval history retained' });
   } catch (err) {
     logger.error('Error revoking share link', err);
     sendError(res, 500, 'Failed to revoke share link');

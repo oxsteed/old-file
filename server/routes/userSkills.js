@@ -61,11 +61,17 @@ router.get('/lookup', async (req, res) => {
 router.get('/me', authenticate, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, skill_id, skill_name, category, hourly_rate, description,
-              years_exp, is_available, created_at, updated_at
-         FROM user_skills
-        WHERE user_id = $1
-        ORDER BY created_at DESC`,
+      `SELECT us.id, sl.id AS skill_id, us.skill_name, us.category, us.hourly_rate, us.description,
+              us.years_exp, us.is_available, us.created_at, us.updated_at
+         FROM user_skills us
+         LEFT JOIN LATERAL (
+           SELECT id FROM skills_lookup
+           WHERE is_active = true AND LOWER(TRIM(name)) = LOWER(TRIM(us.skill_name))
+           ORDER BY (name = us.skill_name) DESC, id
+           LIMIT 1
+         ) sl ON TRUE
+        WHERE us.user_id = $1
+        ORDER BY us.created_at DESC, us.id DESC`,
       [req.user.id]
     );
     res.json({ skills: result.rows });

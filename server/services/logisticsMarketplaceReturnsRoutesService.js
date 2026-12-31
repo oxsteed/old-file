@@ -154,7 +154,7 @@ async function transitionReturnCase(id, actorUserId, { status, disposition = nul
   const nextDisposition = disposition != null ? disposition : row.disposition;
   validateReturnTransition(row.status, status, { isOperator, disposition: nextDisposition });
   const res = await pool.query(
-    `UPDATE logistics_return_cases SET status = $2, disposition = $3, handled_by = $4,
+    `UPDATE logistics_return_cases SET status = $2::varchar, disposition = $3, handled_by = $4,
        custody_scanned_at = CASE WHEN $2 = 'in_custody' THEN NOW() ELSE custody_scanned_at END,
        inspected_at = CASE WHEN $2 = 'inspected' THEN NOW() ELSE inspected_at END,
        restocked_at = CASE WHEN $2 = 'restocked' THEN NOW() ELSE restocked_at END,

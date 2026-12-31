@@ -15,7 +15,7 @@ const pool = new Pool({ host: socket, port: 5432, user: 'synthetic', database: '
 const rolePool = user => new Pool({ host: socket, port: 5432, user, database: 'postgres', max: 2 });
 const operatorPool = rolePool('proof_operator'), clientPool = rolePool('proof_client');
 let fixture, actor, staff, reader, bins, skuId, trackedId, ordinary, tracked;
-const snapshot = () => floor.snapshot(operatorPool, staff, fixture.site);
+const snapshot = () => floor.configurationSnapshot(operatorPool, staff, fixture.site);
 const post = command => floor.post(operatorPool, staff, fixture.site, { requestId: randomUUID(), ...command });
 const balance = async lpn => (await snapshot()).balances.find(row => row.lpn === lpn);
 const lookup = (sku = skuId, who = actor, site = fixture.site) =>

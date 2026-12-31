@@ -233,8 +233,8 @@ exports.getMyReports = async (req, res, next) => {
       `SELECT
          r.*,
          COALESCE(pr.rating, br.rating, fr.rating, jr.rating) AS rating,
-         pr.title AS product_title,
-         pr.comment AS product_comment,
+         p.name AS product_title,
+         pr.review_text AS product_comment,
          pr.helper_id,
          br.testimonial AS business_testimonial,
          br.business_id,
@@ -246,6 +246,7 @@ exports.getMyReports = async (req, res, next) => {
          u_rev.first_name || ' ' || u_rev.last_name AS reviewer_name
        FROM review_reports r
        LEFT JOIN product_reviews pr ON r.review_type = 'product' AND r.review_id = pr.id
+       LEFT JOIN marketplace_products p ON pr.product_id = p.id
        LEFT JOIN business_reviews br ON r.review_type = 'business' AND r.business_review_id = br.id
        LEFT JOIN food_reviews fr ON r.review_type = 'food' AND r.food_review_id = fr.id
        LEFT JOIN reviews jr ON r.review_type = 'job' AND r.job_review_id = jr.id
@@ -282,7 +283,7 @@ exports.listReports = async (req, res, next) => {
       `SELECT
          r.*,
          COALESCE(pr.rating, br.rating, fr.rating, jr.rating) AS rating,
-         pr.title AS product_title, pr.comment AS product_comment,
+         p.name AS product_title, pr.review_text AS product_comment,
          pr.helper_id, pr.product_id,
          br.testimonial AS business_testimonial, br.business_id,
          fr.body AS food_body, fr.restaurant_id,
@@ -334,7 +335,7 @@ exports.getReportDetail = async (req, res, next) => {
       `SELECT
          r.*,
          COALESCE(pr.rating, br.rating, fr.rating, jr.rating) AS rating,
-         pr.title AS product_title, pr.comment AS product_comment,
+         p.name AS product_title, pr.review_text AS product_comment,
          pr.helper_id, pr.product_id,
          br.testimonial AS business_testimonial, br.business_id,
          fr.body AS food_body, fr.restaurant_id,
@@ -377,10 +378,10 @@ exports.getReportDetail = async (req, res, next) => {
        JOIN users u ON m.performed_by = u.id
        WHERE m.review_type = $1
          AND (
-           (m.review_id = $2 AND $1 = 'product')
-           OR (m.business_review_id = $2 AND $1 = 'business')
-           OR (m.food_review_id = $2 AND $1 = 'food')
-           OR (m.job_review_id = $2 AND $1 = 'job')
+           (m.review_id::text = $2::text AND $1 = 'product')
+           OR (m.business_review_id::text = $2::text AND $1 = 'business')
+           OR (m.food_review_id::text = $2::text AND $1 = 'food')
+           OR (m.job_review_id::text = $2::text AND $1 = 'job')
          )
        ORDER BY m.created_at DESC`,
       [report.review_type, report[detailCfg.idColumn]]

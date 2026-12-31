@@ -29,6 +29,27 @@ function normalizeSkills(requiredSkills) {
   return [...new Set(skills)];
 }
 
+// Aggregate independently: each active chat must not multiply the matching
+// skill count, and non-requested skills must not improve the rank.
+const eligibleSkillAgentSql = `SELECT sa.id, sa.user_id,
+        NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
+        skills.matching_skills, skills.avg_proficiency, workload.active_chats
+      FROM support_agents sa
+      LEFT JOIN users u ON sa.user_id = u.id
+      CROSS JOIN LATERAL (
+        SELECT COUNT(DISTINCT ag.skill_name) AS matching_skills,
+          AVG(CASE ag.proficiency_level WHEN 'expert' THEN 3 WHEN 'intermediate' THEN 2 ELSE 1 END)::float AS avg_proficiency
+        FROM agent_skills ag
+        WHERE ag.agent_id = sa.id AND ag.skill_name = ANY($2::text[])
+      ) skills
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*) AS active_chats FROM conversation_assignments ca WHERE ca.agent_id = sa.id AND ca.status = 'active'
+      ) workload
+      WHERE sa.employer_id = ANY($1::uuid[]) AND sa.status = 'active' AND sa.is_available = true
+        AND skills.matching_skills > 0 AND workload.active_chats < sa.max_concurrent_chats
+      ORDER BY skills.matching_skills DESC, skills.avg_proficiency DESC, workload.active_chats ASC, sa.id ASC
+      LIMIT 1`;
+
 async function findAgentBySkills(req, res) {
   try {
     const { businessId } = req.params;
@@ -40,22 +61,7 @@ async function findAgentBySkills(req, res) {
     }
 
     const result = await query(
-      `SELECT
-        sa.id, sa.user_id, u.name,
-        COUNT(ag.skill_name) FILTER (WHERE ag.skill_name = ANY($2::text[])) as matching_skills,
-        AVG(CAST(CASE ag.proficiency_level WHEN 'expert' THEN 3 WHEN 'intermediate' THEN 2 ELSE 1 END AS FLOAT)) as avg_proficiency,
-        COUNT(ca.id) as active_chats
-      FROM support_agents sa
-      LEFT JOIN users u ON sa.user_id = u.id
-      LEFT JOIN agent_skills ag ON sa.id = ag.agent_id
-      LEFT JOIN conversation_assignments ca ON sa.id = ca.agent_id AND ca.status = 'active'
-      WHERE sa.employer_id = ANY($1::uuid[])
-      AND sa.status = 'active'
-      AND sa.is_available = true
-      GROUP BY sa.id, sa.user_id, u.name, sa.max_concurrent_chats
-      HAVING COUNT(ag.skill_name) FILTER (WHERE ag.skill_name = ANY($2::text[])) > 0
-      ORDER BY COUNT(ag.skill_name) FILTER (WHERE ag.skill_name = ANY($2::text[])) DESC, AVG(CAST(CASE ag.proficiency_level WHEN 'expert' THEN 3 WHEN 'intermediate' THEN 2 ELSE 1 END AS FLOAT)) DESC, COUNT(ca.id) ASC
-      LIMIT 1`,
+      eligibleSkillAgentSql,
       [await supportEmployerService.employerIdsForConversationBusiness(businessId), requiredSkills]
     );
 
@@ -132,19 +138,7 @@ async function routeBySkills(req, res) {
     );
 
     const agent = await query(
-      `SELECT
-        sa.id, sa.user_id, u.name,
-        COUNT(ag.skill_name) FILTER (WHERE ag.skill_name = ANY($2::text[])) as matching_skills
-      FROM support_agents sa
-      LEFT JOIN users u ON sa.user_id = u.id
-      LEFT JOIN agent_skills ag ON sa.id = ag.agent_id
-      WHERE sa.employer_id = ANY($1::uuid[])
-      AND sa.status = 'active'
-      AND sa.is_available = true
-      GROUP BY sa.id, sa.user_id, u.name
-      HAVING COUNT(ag.skill_name) FILTER (WHERE ag.skill_name = ANY($2::text[])) > 0
-      ORDER BY COUNT(ag.skill_name) FILTER (WHERE ag.skill_name = ANY($2::text[])) DESC, sa.id ASC
-      LIMIT 1`,
+      eligibleSkillAgentSql,
       [employerIds, requiredSkills]
     );
 
@@ -158,9 +152,28 @@ async function routeBySkills(req, res) {
       // Keep skill routing consistent across the assignment, conversation,
       // and queue tables. A partial update would make future routing and the
       // operator view disagree about the active agent.
+      const locked = await client.query(
+        `SELECT max_concurrent_chats FROM support_agents WHERE id = $1
+          AND employer_id = ANY($2::uuid[]) AND status = 'active'
+          AND is_available = true FOR UPDATE`, [agentId, employerIds]);
+      if (!locked.rows.length) return null;
+      const capacity = await client.query(
+        "SELECT COUNT(*)::int AS count FROM conversation_assignments WHERE agent_id = $1 AND status = 'active'", [agentId]);
+      if (capacity.rows[0].count >= locked.rows[0].max_concurrent_chats) return null;
+      const waiting = await client.query(
+        `SELECT sq.id FROM support_queue sq
+          JOIN support_conversations sc ON sc.id = sq.conversation_id AND sc.business_id = sq.business_id
+          WHERE sq.conversation_id = $1 AND sq.business_id = $2 AND sq.status = 'waiting'
+            AND sc.agent_id IS NULL AND sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')
+          ORDER BY sq.queued_at, sq.id LIMIT 1 FOR UPDATE OF sc, sq SKIP LOCKED`, [conversationId, businessId]);
+      if (!waiting.rows.length) {
+        const error = new Error('QUEUE_ITEM_NOT_FOUND');
+        error.code = 'QUEUE_ITEM_NOT_FOUND';
+        throw error;
+      }
       const claimed = await client.query(
         `UPDATE support_conversations
-         SET agent_id = $1, status = $2
+         SET agent_id = $1, status = $2, assigned_at = CURRENT_TIMESTAMP
          WHERE id = $3 AND business_id = $4 AND agent_id IS NULL
            AND status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')
          RETURNING id`,
@@ -182,9 +195,9 @@ async function routeBySkills(req, res) {
 
       const queueUpdate = await client.query(
         `UPDATE support_queue
-         SET routed_to_agent_id = $1, routing_strategy = 'skill_based', claimed_at = CURRENT_TIMESTAMP
-         WHERE conversation_id = $2`,
-        [agentId, conversationId]
+         SET status = 'assigned', routed_to_agent_id = $1, routing_strategy = 'skill_based', claimed_at = CURRENT_TIMESTAMP
+         WHERE id = $2 AND business_id = $3 AND status = 'waiting'`,
+        [agentId, waiting.rows[0].id, businessId]
       );
       if (!queueUpdate.rowCount) {
         const error = new Error('QUEUE_ITEM_NOT_FOUND');
@@ -195,6 +208,7 @@ async function routeBySkills(req, res) {
       return created.rows[0];
     });
 
+    if (!assignment) return res.json({ success: true, data: null, message: 'No eligible agent or waiting case' });
     logger.info('Routed by skills', { conversationId, agentId });
 
     res.json({ success: true, data: { assignment, agent: agent.rows[0] } });
@@ -219,14 +233,14 @@ async function getAgentSkillMatrix(req, res) {
 
     const result = await query(
       `SELECT
-        sa.id, sa.user_id, u.name,
+        sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
         JSON_AGG(JSON_BUILD_OBJECT('skill', ag.skill_name, 'proficiency', ag.proficiency_level, 'years', ag.years_of_experience)) as skills
       FROM support_agents sa
       LEFT JOIN users u ON sa.user_id = u.id
       LEFT JOIN agent_skills ag ON sa.id = ag.agent_id
       WHERE sa.employer_id = $1 AND sa.status = 'active'
-      GROUP BY sa.id, sa.user_id, u.name
-      ORDER BY u.name`,
+      GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')
+      ORDER BY NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')`,
       [employerId]
     );
 

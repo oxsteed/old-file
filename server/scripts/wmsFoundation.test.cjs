@@ -40,7 +40,7 @@ app.use((err,req,res,next)=>{
 const scope = (key=merchant) => root+'/'+key;
 const http = (body,key=merchant,who=staff) => request(app).post(scope(key)+'/commands').set('x-fixture',who).send(body);
 const write = (body,key=merchant,who=staff) => http({requestId:id(),...body},key,who);
-const snapshot = (key=merchant,who=staff) => service.snapshot(db,{...actor,userId:who},key);
+const snapshot = (key=merchant,who=staff) => service.configurationSnapshot(db,{...actor,userId:who},key);
 const internal = body => service.internalMovement(db,actor,merchant,{requestId:id(),...body});
 const q = async (sql,args=[]) => (await db.query(sql,args)).rows;
 const zone = code => ({kind:'zone',code});

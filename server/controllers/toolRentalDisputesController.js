@@ -4,6 +4,7 @@
 // resolutions are recorded; the money settles off-platform, never through a
 // platform transfer. Every action is party-checked on the server.
 const db = require('../db');
+const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { uploadFile, getPublicUrl, deleteFile } = require('../utils/storage');
 const { parseDateOnlyUTC } = require('../utils/dateOnly');
@@ -605,9 +606,6 @@ const postEscalationMessage = async (req, res) => {
   try {
     const escalation = await loadEscalationForParty(req, res);
     if (!escalation) return;
-    if (escalation.status === 'resolved') {
-      return fail(res, 409, 'state_conflict', 'This escalation is resolved');
-    }
     const body = cleanText(req.body?.message, MAX_TEXT, { required: true });
     if (body === null) return fail(res, 400, 'validation_failed', 'A message is required');
     if (body === undefined) return fail(res, 400, 'validation_failed', 'Message is too long');
@@ -616,11 +614,24 @@ const postEscalationMessage = async (req, res) => {
       [escalation.booking_id],
     );
     const role = String(bookingRows[0].owner_id) === String(req.user.id) ? 'owner' : 'renter';
-    const { rows } = await db.query(
-      `INSERT INTO tool_rental_escalation_messages (escalation_id, author_id, author_role, body)
-       VALUES ($1, $2, $3, $4) RETURNING id, author_id, author_role, body, created_at`,
-      [escalation.id, req.user.id, role, body],
-    );
+    const key = req.body?.clientMessageId || null;
+    if (key && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) return fail(res,400,'validation_failed','Invalid message ID');
+    const result = await withTransaction(db, async client => {
+      const { rows:[locked] } = await client.query('SELECT status FROM tool_rental_escalations WHERE id=$1 FOR UPDATE',[escalation.id]);
+      if (!locked) return {closed:true};
+      if (key) {
+        const {rows:[previous]} = await client.query('SELECT id,author_id,author_role,body,created_at FROM tool_rental_escalation_messages WHERE escalation_id=$1 AND author_id=$2 AND client_message_id=$3',[escalation.id,req.user.id,key]);
+        if (previous) return previous.body === body ? {message:previous,replayed:true} : {conflict:true};
+      }
+      if (locked.status==='resolved') return {closed:true};
+      const {rows} = await client.query(`INSERT INTO tool_rental_escalation_messages (escalation_id, author_id, author_role, body, client_message_id)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id,author_id,author_role,body,created_at`, [escalation.id,req.user.id,role,body,key]);
+      return {message:rows[0]};
+    },'rental_escalation_reply');
+    if (result.closed) return fail(res,409,'state_conflict','This escalation is resolved');
+    if (result.conflict) return fail(res,409,'idempotency_conflict','Message ID already used for another reply');
+    if (result.replayed) return res.status(200).json({message:result.message,idempotent:true});
+    const rows = [result.message];
     // G11-B2 (D-609): the counterparty is told a reply landed.
     await notifyEscalationReplied({
       escalation,

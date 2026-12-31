@@ -61,7 +61,12 @@ function decoratePublicStartup(html,route,req,res,data=loadPreview(),policy={saf
     else linked.push(`<link rel="stylesheet" crossorigin="anonymous" href="${href}">`);
   }
   const links=linked.join('')+(inline.length?`<style id="ox-preview-css">${inline.join('\n')}</style>`:'');
-  const preview=`<div id="ox-public-preview" lang="${language}" dir="${['ar','ur'].includes(language)?'rtl':'ltr'}" aria-hidden="true" inert>${content}</div><span id="ox-preview-status" role="status" aria-live="polite">${escapeHtml(data.loading?.[language]||data.loading?.en)}</span>`;
+  const direction=['ar','ur'].includes(language)?'rtl':'ltr';
+  const recovery=data.recovery?.[language]||data.recovery?.en;
+  // Recovery belongs to the document, not the unavailable JS entry. It is
+  // outside the inert preview and hidden until the trusted bootstrap timeout.
+  const recoveryMarkup=recovery?`<section id="ox-preview-recovery" lang="${language}" dir="${direction}" aria-labelledby="ox-preview-recovery-title" hidden><div><h1 id="ox-preview-recovery-title" tabindex="-1">${escapeHtml(recovery.title)}</h1><p role="alert">${escapeHtml(recovery.message)}</p><button id="ox-preview-retry" type="button">${escapeHtml(recovery.retry)}</button></div></section>`:'';
+  const preview=`<div id="ox-public-preview" lang="${language}" dir="${direction}" aria-hidden="true" inert>${content}</div><span id="ox-preview-status" lang="${language}" dir="${direction}" role="status" aria-live="polite">${escapeHtml(data.loading?.[language]||data.loading?.en)}</span>${recoveryMarkup}`;
   return html.replace('</head>',links+'</head>').replace('<div id="root">',preview+'<div id="root">');
 }
 module.exports={decoratePublicStartup,previewEligible,hasSessionEvidence,selectLanguage,loadPreview};

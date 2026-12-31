@@ -163,3 +163,51 @@ test('strict document CSP executes four trusted startup scripts but blocks untru
   await ctx.close();
  }finally{await browser.close();await fixture.close()}
 });
+
+
+test('PU51/PU52 unavailable and delayed app entries preserve localized status and a real keyboard retry',{timeout:180000},async()=>{
+ const fixture=await startPwaFixture({publicStartupPreview:true,enforceCsp:true});fixture.state.user=null;
+ const browser=await chromium.launch(process.env.HOME_TEST_CHROME?{executablePath:process.env.HOME_TEST_CHROME,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});
+ try{
+  const cases=[['/', 'fr',320,'abort'],['/login','ar',390,'abort'],['/join','en',1280,'abort'],['/','es',390,'delay'],['/login','ht',390,'delay'],['/join','ar',390,'delay']];
+  // Stress three simultaneous cold documents without changing actual timeout.
+  for (let offset=0;offset<cases.length;offset+=3) await Promise.all(cases.slice(offset,offset+3).map(async([route,language,width,mode])=>{
+   const context=await browser.newContext({viewport:{width,height:844},locale:language,serviceWorkers:'block'});
+   let blocked=true, release;const held=new Promise(r=>release=r);
+   await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+   await context.route(/\/assets\/main-[\w-]+\.js$/,async r=>{
+    if(!blocked)return r.continue();
+    if(mode==='abort')return r.abort();
+    await held;return r.continue();
+   });
+   try{
+    const page=await context.newPage();
+    await page.goto(fixture.origin+route+'?lang='+language,{waitUntil:'commit'});
+    const status=page.locator('#ox-preview-status');await status.waitFor();
+    assert.equal(await status.getAttribute('lang'),language);
+    assert.equal(await status.getAttribute('dir'),language==='ar'?'rtl':'ltr');
+    assert.ok((await status.textContent()).trim());
+    const recovery=page.locator('#ox-preview-recovery');await recovery.waitFor({timeout:25000});
+    assert.equal(await recovery.getAttribute('lang'),language);
+    assert.equal(await recovery.getAttribute('dir'),language==='ar'?'rtl':'ltr');
+    assert.equal(await page.locator('#oxsteed-splash:visible').count(),0);
+    assert.equal(await page.locator('#ox-public-preview:visible').count(),0);
+    assert.equal(await page.locator('#root').evaluate(el=>getComputedStyle(el).visibility),'hidden');
+    const retry=recovery.getByRole('button');assert.equal(await retry.isEnabled(),true);
+    assert.ok((await retry.innerText()).trim());
+    blocked=false;
+    if(mode==='abort'){
+      await page.keyboard.press('Tab');
+      assert.ok(await retry.evaluate(el=>document.activeElement===el));
+      await page.keyboard.press('Enter');
+    } else release();
+    const live=page.locator('#root '+variants.find(v=>v.route===route).selector);await live.waitFor({timeout:30000});
+    assert.equal(await recovery.count(),0);
+    assert.equal(await page.locator('#ox-public-preview').count(),0);
+    assert.equal(await page.getByRole('heading',{level:1}).count(),1);
+    if(route==='/login')await page.locator('#email').fill('fixture@example.invalid');
+    if(route==='/join')await page.locator('#firstName').fill('Fixture');
+   } finally {release();await context.close()}
+  }));
+ }finally{await browser.close();await fixture.close()}
+});

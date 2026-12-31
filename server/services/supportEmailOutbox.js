@@ -58,11 +58,17 @@ async function claimSupportEmails(limit = 25) {
   const boundedLimit = Math.max(1, Math.min(Number(limit) || 25, 100));
   const leaseToken = crypto.randomUUID();
   const result = await db.query(
-    `WITH candidates AS (
+    `WITH exhausted AS (
+       UPDATE support_email_outbox SET status = 'failed', locked_at = NULL, lease_token = NULL,
+         last_error = 'Delivery outcome uncertain; manual reconciliation required', updated_at = NOW()
+       WHERE status = 'sending' AND (attempts >= $4 OR created_at <= NOW() - INTERVAL '23 hours')
+         AND locked_at < NOW() - ($2::integer * INTERVAL '1 minute')
+     ), candidates AS (
        SELECT id
        FROM support_email_outbox
-       WHERE (status = 'pending' AND next_attempt_at <= NOW())
-          OR (status = 'sending' AND locked_at < NOW() - ($2::integer * INTERVAL '1 minute'))
+       WHERE attempts < $4 AND ((status = 'pending' AND next_attempt_at <= NOW())
+          OR (status = 'sending' AND created_at > NOW() - INTERVAL '23 hours'
+              AND locked_at < NOW() - ($2::integer * INTERVAL '1 minute')))
        ORDER BY created_at
        FOR UPDATE SKIP LOCKED
        LIMIT $1
@@ -73,7 +79,7 @@ async function claimSupportEmails(limit = 25) {
      FROM candidates
      WHERE outbox.id = candidates.id
      RETURNING outbox.id, outbox.payload, outbox.attempts, outbox.lease_token`,
-    [boundedLimit, STALE_LOCK_MINUTES, leaseToken]
+    [boundedLimit, STALE_LOCK_MINUTES, leaseToken, MAX_ATTEMPTS]
   );
   return result.rows;
 }
@@ -85,12 +91,12 @@ async function finishSupportEmail(id, attempts, result, leaseToken) {
   const retryMinutes = Math.min(60, 2 ** Math.max(0, attempts - 1));
   const updateResult = await db.query(
     `UPDATE support_email_outbox
-     SET status = $1,
-         sent_at = CASE WHEN $1 = 'sent' THEN NOW() ELSE sent_at END,
+     SET status = $1::varchar,
+         sent_at = CASE WHEN $1::varchar = 'sent' THEN NOW() ELSE sent_at END,
          locked_at = NULL,
          lease_token = NULL,
          last_error = $2,
-         next_attempt_at = CASE WHEN $1 = 'pending' THEN NOW() + ($3::integer * INTERVAL '1 minute') ELSE next_attempt_at END,
+         next_attempt_at = CASE WHEN $1::varchar = 'pending' THEN NOW() + ($3::integer * INTERVAL '1 minute') ELSE next_attempt_at END,
          updated_at = NOW()
      WHERE id = $4
        AND status = 'sending'
@@ -107,19 +113,27 @@ async function processSupportEmailOutbox() {
   let retried = 0;
   let failed = 0;
   for (const row of rows) {
+    let result;
     try {
       const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-      const result = await sendEmail(payload);
-      const status = await finishSupportEmail(row.id, Number(row.attempts || 0), result, row.lease_token);
+      result = await sendEmail(payload);
+    } catch (error) {
+      result = { success: false, error: error.message };
+    }
+    try {
+      let status;
+      // If persistence fails after provider acceptance, retry the exact
+      // completion against this lease, never rewrite it as a send failure.
+      try { status = await finishSupportEmail(row.id, Number(row.attempts || 0), result, row.lease_token); }
+      catch { status = await finishSupportEmail(row.id, Number(row.attempts || 0), result, row.lease_token); }
       if (status === 'stale') continue;
       if (status === 'sent') sent += 1;
       else if (status === 'pending') retried += 1;
       else failed += 1;
     } catch (error) {
-      const status = await finishSupportEmail(row.id, Number(row.attempts || 0), { success: false, error: error.message }, row.lease_token);
-      if (status === 'stale') continue;
-      if (status === 'pending') retried += 1;
-      else failed += 1;
+      // Lease remains reclaimable using the original provider idempotency
+      // key; a broken row must not block subsequent emails in the batch.
+      logger.error('Support email finalization deferred', { id: row.id, error: error.message });
     }
   }
   return { claimed: rows.length, sent, retried, failed };
@@ -131,6 +145,7 @@ async function retryFailedSupportEmails(conversationId) {
      SET status = 'pending', attempts = 0, next_attempt_at = NOW(),
          locked_at = NULL, last_error = NULL, updated_at = NOW()
      WHERE conversation_id = $1 AND status = 'failed'
+       AND last_error IS DISTINCT FROM 'Delivery outcome uncertain; manual reconciliation required'
      RETURNING id`,
     [conversationId]
   );

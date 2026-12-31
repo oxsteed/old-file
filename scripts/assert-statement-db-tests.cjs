@@ -5,6 +5,8 @@ const path = require('node:path');
 
 const REQUIRED = [
   'inactiveAuthRecovery.db.test.js',
+  'supportRoutingPass6.db.test.js', 'auditPass6NativeBookings.db.test.js',
+  'guestInquiryAuditPass6.test.js', 'messagingRetryAuditPass6.test.js',
   'statementJobService.test.js', 'statementJobReclaim.test.js',
   'statementAdmin.db.test.js', 'statementInvestigation.test.js', 'adminGrantLookup.test.js',
   'statementIssuance.test.js', 'statementSettlementIssuance.test.js',

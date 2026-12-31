@@ -197,7 +197,22 @@ async function list(pool, actor) {
   return (await pool.query(scopes+' ORDER BY w.code,cl.owner_kind,b.business_name,c.id', [actor.userId,actor.country])).rows;
 }
 
+// The custody overview is bounded regardless of inventory cardinality.
 async function snapshot(pool, actor, id) {
+  return withTransaction(pool, async db => {
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope = await authorize(db, actor, uuid(id), false);
+    const { rows: [totals] } = await db.query(`SELECT
+      (SELECT count(*)::text FROM wms_custody_items WHERE custody_id=$1) AS items,
+      (SELECT count(*)::text FROM wms_line_balances WHERE custody_id=$1) AS lines,
+      (SELECT count(DISTINCT lpn_id)::text FROM wms_line_balances WHERE custody_id=$1) AS containers,
+      (SELECT count(*)::text FROM wms_bins WHERE custody_id=$1) AS bins,
+      (SELECT count(*)::text FROM wms_zones WHERE custody_id=$1) AS zones`, [scope.id]);
+    return { scope, totals };
+  }, 'warehouse_overview');
+}
+
+async function configurationSnapshot(pool, actor, id) {
   return withTransaction(pool, async db => {
     await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const scope = await authorize(db,actor,uuid(id),false);
@@ -464,7 +479,7 @@ async function outboundBoard(pool,actor,id,input){
 }
 
 module.exports = {
-  inboundWindows, outboundBoard, list, snapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
+  inboundWindows, outboundBoard, list, snapshot, configurationSnapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

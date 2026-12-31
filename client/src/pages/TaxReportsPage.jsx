@@ -24,12 +24,7 @@ function TaxReport({scope,signedIn}){
  },[year]);
  const read=useCreditRead(JSON.stringify([scope,year]),query,signedIn);
  const value=read.data;
- const currency=currencyCode(value?.currency_code??value?.currency);
- // The legacy reporting API returns fixed hundredths but does not attach
- // a currency or normalize different ledgers. Never label it USD or compute
- // new totals/filing conclusions in the browser.
- const fmt=amount=>formatMajorExact(hundredthsToMajor(amount),currency,locale);
- const cards=value?[
+ const cardsFor=value=>value?[
   [t('taxReports.helperEarnings'),value.helper_earnings?.gross_cents],
   [t('taxReports.businessRevenue'),value.business_revenue?.revenue_cents],
   [t('taxReports.expenses'),value.total_expense_cents],
@@ -41,11 +36,14 @@ function TaxReport({scope,signedIn}){
    {read.status==='loading'&&<div className="credit-experience-loading" role="status">{t('taxReports.loading')}</div>}
    {['error','not_found'].includes(read.status)&&<SectionLoadError onRetry={read.refresh}/>}
    {read.status==='ready'&&value&&<>
-    <section className="credit-experience-card credit-records-stack" aria-label={t('taxReports.summary')}><div className="credit-records-section-head"><h2 className="credit-experience-section-title">{t('taxReports.summary')} · {value.year}</h2>{currency&&<strong>{currency}</strong>}</div>
-     {!currency&&<p className="credit-experience-muted">{t('creditRecords.taxCurrencyUnknown')}</p>}
-     <div className="credit-records-metrics">{cards.map(([label,amount])=><article key={label} className="credit-experience-card credit-records-metric"><span className="credit-experience-muted">{label}</span><strong>{fmt(amount)}</strong></article>)}</div>
-    </section>
-    {Array.isArray(value.expense_by_category)&&value.expense_by_category.length>0&&<section className="credit-experience-card credit-records-stack"><h2 className="credit-experience-section-title">{t('creditRecords.expenseBreakdown')}</h2>{value.expense_by_category.map((row,index)=><div className="credit-records-section-head" key={row.category??index}><span>{row.category??'—'}</span><strong>{fmt(row.total_cents)}</strong></div>)}</section>}
+    {(Array.isArray(value.currencies)&&value.currencies.length?value.currencies:[value]).map((ledger,index)=>{
+      const code=currencyCode(ledger.currency_code??ledger.currency);
+      const money=amount=>formatMajorExact(hundredthsToMajor(amount),code,locale);
+      return <section key={code??index} className="credit-experience-card credit-records-stack" aria-label={t('taxReports.summary')}><div className="credit-records-section-head"><h2 className="credit-experience-section-title">{t('taxReports.summary')} · {value.year}</h2>{code&&<strong>{code}</strong>}</div>
+      {!code&&<p className="credit-experience-muted">{t('creditRecords.taxCurrencyUnknown')}</p>}
+      <div className="credit-records-metrics">{cardsFor(ledger).map(([label,amount])=><article key={label} className="credit-experience-card credit-records-metric"><span className="credit-experience-muted">{label}</span><strong>{money(amount)}</strong></article>)}</div>
+      {ledger.expense_by_category?.length>0&&<div><h2>{t('creditRecords.expenseBreakdown')}</h2>{ledger.expense_by_category.map((row,i)=><div className="credit-records-section-head" key={row.category??i}><span>{row.category??'—'}</span><strong>{money(row.total_cents)}</strong></div>)}</div>}</section>;
+    })}
     <section className="credit-experience-card credit-records-stack"><h2 className="credit-experience-section-title">{t('creditRecords.reportNotice')}</h2><p>{t('creditRecords.reportedFormFlag')}: {value.form_1099_required===true?t('common.yes'):value.form_1099_required===false?t('common.no'):'—'}</p><p className="credit-experience-muted">{value.disclaimer||t('taxReports.disclaimer')}</p></section>
    </>}
   </main>

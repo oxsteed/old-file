@@ -219,7 +219,7 @@ describe('communication edge idempotency', () => {
 
   test('replays a dispute message without inserting a second row', async () => {
     const clientMessageId = '00000000-0000-4000-8000-000000000321';
-    const dispute = { id: 7, opened_by: '00000000-0000-4000-8000-000000000123' };
+    const dispute = { id: 7, status:'open',opened_by: '00000000-0000-4000-8000-000000000123' };
     const inserted = {
       id: '00000000-0000-4000-8000-000000000654',
       dispute_id: 7,
@@ -232,8 +232,10 @@ describe('communication edge idempotency', () => {
 
     mockQuery
       .mockResolvedValueOnce({ rows: [dispute] })
+      .mockResolvedValueOnce({ rows: [dispute] })
       .mockResolvedValueOnce({ rows: [inserted] })
       .mockResolvedValueOnce({ rows: [{ first_name: 'Test', last_name: 'Customer' }] })
+      .mockResolvedValueOnce({ rows: [dispute] })
       .mockResolvedValueOnce({ rows: [dispute] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [inserted] })
@@ -249,10 +251,10 @@ describe('communication edge idempotency', () => {
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(200);
-    expect(second.body.disputeMessage).toEqual(inserted);
+    expect(second.body.disputeMessage).toEqual({...inserted,sender_name:'Test Customer'});
     expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO dispute_messages/.test(sql))).toHaveLength(2);
-    expect(mockQuery.mock.calls[1][0]).toContain('sender_role');
-    expect(mockQuery.mock.calls[1][0]).toContain('client_message_id');
+    expect(mockQuery.mock.calls[2][0]).toContain('sender_role');
+    expect(mockQuery.mock.calls[2][0]).toContain('client_message_id');
   });
 
   test('refuses restaurant contact when the restaurant has no reachable recipient', async () => {
@@ -311,11 +313,14 @@ describe('communication edge idempotency', () => {
 
     mockQuery
       .mockResolvedValueOnce({ rows: [session] })
+      .mockResolvedValueOnce({ rows: [session] })
       .mockResolvedValueOnce({ rows: [inserted] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [session] })
+      .mockResolvedValueOnce({ rows: [session] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [inserted] });
+      .mockResolvedValueOnce({ rows: [inserted] })
+      .mockResolvedValueOnce({rows:[]});
 
     const app = buildGuestInquiryReplyApp();
     const body = { message: inserted.message, clientMessageId };
@@ -327,6 +332,6 @@ describe('communication edge idempotency', () => {
     expect(second.body).toEqual(expect.objectContaining({ id: inserted.id, idempotent: true }));
     expect(socketService.broadcastGuestChatMessage).toHaveBeenCalledTimes(1);
     expect(socketService.broadcastToUser).toHaveBeenCalledTimes(1);
-    expect(mockQuery.mock.calls.filter(([sql]) => /UPDATE guest_profile_chat_inbound/.test(sql))).toHaveLength(1);
+    expect(mockQuery.mock.calls.filter(([sql]) => /UPDATE guest_profile_chat_inbound/.test(sql))).toHaveLength(2); // exact retry reconciles stale counters without increment
   });
 });

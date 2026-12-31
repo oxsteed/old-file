@@ -56,8 +56,13 @@ export default {
     if (url === '/clinic/c1/patients') return { data: [structuredClone(window.__patient)] };
     if (url === '/clinic/c1/medications') return { data: structuredClone(window.__meds) };
     if (url === '/clinic/c1/visits/v2/prescriptions') return { data: structuredClone(window.__rx) };
-    if (url === '/clinic/c1/pharmacy/pending') return { data: structuredClone(window.__rx.filter((r) => r.status === 'pending' || r.status === 'partially_dispensed')) };
-    if (url === '/clinic/c1/pharmacy/expiring') { if(window.__failExpiry) throw Error('synthetic expiry read failure'); return { data: [] }; }
+    if (url === '/clinic/c1/pharmacy/pending') {
+      const rows=structuredClone(window.__rx.filter((r) => r.status === 'pending' || r.status === 'partially_dispensed'));
+      if(window.__failPending) throw Error('synthetic pending failure');
+      if(window.__holdPending){window.__holdPending=false;await new Promise(resolve=>{window.__releasePending=resolve;});}
+      return {data:rows};
+    }
+    if (url === '/clinic/c1/pharmacy/expiring') { window.__expiryReads=(window.__expiryReads||0)+1; if(window.__failExpiry) throw Error('synthetic expiry read failure'); return { data: [] }; }
     if (url.endsWith('/access-log')) { if(window.__failAccess) throw Error('synthetic access read failure'); return { data: [] }; }
     if (url === '/clinic/c1/billing/reconciliation') return {data:{tenders:[],invoices:[],unverifiedOutstanding:[]}};
     if (['/clinic/c1/lab/tests','/clinic/c1/appointments','/clinic/c1/appointments/overdue','/clinic/c1/reminders/due','/clinic/c1/invoices'].includes(url) || url.endsWith('/reminders')) return {data:[]};
@@ -227,10 +232,11 @@ export default {
 
     // CL3: a failed prescription read is not rendered as empty; independent
     // expiry panel failure preserves pending prescriptions and offers retry.
-    await page.evaluate(()=>{window.__failExpiry=true;});
+    const expiryBefore=await page.evaluate(()=>{window.__failExpiry=true;return window.__expiryReads||0;});
     await page.getByRole('button',{name:tr.tabs.pharmacy,exact:true}).click();
     const retry = page.getByRole('button',{name:en.common.retry,exact:true});
     await retry.waitFor();
+    assert.equal(await page.evaluate(()=>window.__expiryReads),expiryBefore+1);
     await page.getByText(tr.pharmacy.pendingEmpty,{exact:true}).waitFor();
     await page.evaluate(() => { window.__failExpiry = false; });
     // Expiry refetch can re-render the alert; re-resolve Retry until it clears.
@@ -243,6 +249,24 @@ export default {
     }
     assert.equal(await page.getByRole('button', { name: en.common.retry, exact: true }).count(), 0);
 
+
+    assert.equal(await page.evaluate(()=>window.__expiryReads),expiryBefore+2);
+    await page.getByRole('button',{name:tr.tabs.queue,exact:true}).click();
+    await page.evaluate(()=>{window.__failPending=true;});
+    await page.getByRole('button',{name:tr.tabs.pharmacy,exact:true}).click();
+    await page.getByRole('button',{name:en.common.retry,exact:true}).waitFor();
+    assert.equal(await page.getByText(tr.pharmacy.pendingEmpty,{exact:true}).count(),0);
+    await page.getByRole('button',{name:tr.tabs.queue,exact:true}).click();
+    await page.evaluate(()=>{window.__failPending=false;window.__holdPending=true;window.__rx=[];});
+    await page.getByRole('button',{name:tr.tabs.pharmacy,exact:true}).click();
+    await page.waitForFunction(()=>typeof window.__releasePending==='function');
+    await page.getByRole('button',{name:tr.tabs.queue,exact:true}).click();
+    await page.evaluate(()=>{window.__rx=[{id:'late-pending',status:'pending',patientCode:'P-LATE',medicationName:'Synthetic pending',strength:'500mg',instructions:{},quantityRemaining:1,quantityPrescribed:1}];});
+    await page.getByRole('button',{name:tr.tabs.pharmacy,exact:true}).click();
+    await page.getByText('Synthetic pending',{exact:false}).waitFor();
+    await page.evaluate(()=>window.__releasePending());
+    await page.waitForTimeout(100);
+    assert.equal(await page.getByText('Synthetic pending',{exact:false}).count(),1);
 
     // Creole: the same workspace renders Haitian Creole labels.
     await page.evaluate(() => window.creole());

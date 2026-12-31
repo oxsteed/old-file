@@ -240,11 +240,12 @@ exports.updateClaim = async (req, res, next) => {
     const { status, approved_amount_usd, resolution_notes } = req.body;
     const result = await pool.query(
       `UPDATE logistics_claims
-       SET status=$1, approved_amount_usd=$2, resolution_notes=$3,
-           resolved_by=$4, resolved_at=CASE WHEN $1 IN ('approved','rejected','resolved') THEN NOW() ELSE resolved_at END
-       WHERE id=$5 RETURNING *`,
+       SET status=$1::claim_status, approved_amount_usd=$2, resolution_notes=$3,
+           resolved_by=$4, resolved_at=CASE WHEN $1::claim_status IN ('approved','rejected','resolved') THEN NOW() ELSE resolved_at END
+       WHERE id=$5 AND status NOT IN ('approved','rejected','resolved') RETURNING *`,
       [status, approved_amount_usd, resolution_notes, req.user.id, req.params.id]
     );
+    if (!result.rows[0]) return res.status(409).json({error:'Claim missing or already decided'});
     logLogisticsAction('claim', req.params.id, `claim_${status}`, { actorUserId: req.user.id });
     res.json({ success: true, data: result.rows[0] });
   } catch (err) { next(err); }

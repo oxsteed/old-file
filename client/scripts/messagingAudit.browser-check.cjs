@@ -22,23 +22,27 @@ before(async () => {
       b.onLoad({ filter: /locales\/(en|ar)\.json$/ }, args => {
         const all = JSON.parse(readFileSync(args.path, 'utf8'));
         const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
-          /^(msg|messages|helperProfile|common|partsList)/.test(key)));
+          /^(msg|messages|helperProfile|common|partsList|disputes|toolRentals)/.test(key)));
         return { loader: 'json', contents: JSON.stringify(selected) };
       });
-      b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
+      b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useAuth|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
         args => ({ path: path.basename(args.path).split('.')[0], namespace: 'fixtures' }));
       b.onLoad({ filter: /.*/, namespace: 'fixtures' }, ({ path: id }) => ({
         loader: 'jsx', resolveDir: src, contents: ({
           'mounted-message-routes': modules.map(m => `import ${m} from './pages/${m}';`).join('\n')
             + `
                import MessagingWorkspace from './components/messaging/MessagingWorkspace';
+               import DisputeDetail from './pages/disputes/DisputeDetail';
+               import RentalDisputesPanel from './components/RentalDisputesPanel';
+               function RentalFixture(){return <RentalDisputesPanel booking={{id:4,status:'returned'}} isOwner currentUserId={window.user.id}/>;}
                import { useParams } from 'react-router-dom';
                function MerchantMessages() {
                  const { businessId: bizId } = useParams();
                  const workspaceScopeKey = JSON.stringify([window.user.id, bizId]);
                  return ${workspace};
                }`
-            + "export default [['/business/:businessId/workspace/messages', MerchantMessages]," + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
+            + "export default [['/disputes/:id', DisputeDetail],['/rental-fixture',RentalFixture],['/business/:businessId/workspace/messages', MerchantMessages]," + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
+          useAuth: 'export function useAuth(){return {user:window.user}}',
           AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
           useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
           axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
@@ -946,4 +950,192 @@ test('a local delete survives an in-flight history snapshot without socket echo'
   await p.evaluate(()=>window.releaseDeleteSnapshot());
   await p.waitForTimeout(150);
   assert.equal(await p.locator('#msg-local-delete').count(),0);
+});
+
+test('GI61/GI62 guest late history merges live and confirmed replies, changed retry preserves draft',async t=>{
+  const p=await open(t,'/helper/messages/one',1160,650);
+  const id='00000000-0000-4000-8000-000000000621';
+  await p.evaluate(id=>{
+    const get=api.get,post=api.post;
+    window.guestRequests=[];
+    api.get=async(url,opts)=>{
+      if(url===`/messages/guest-inquiries/${id}/messages`){
+        await new Promise(resolve=>window.releaseGuestHistory=resolve);
+        return {data:[{id:1,sender_type:'guest',message:'Original history',created_at:'2026-01-01T00:00:00Z'}]};
+      }
+      return get(url,opts);
+    };
+    api.post=async(url,body)=>{
+      if(url===`/messages/guest-inquiries/${id}/messages`){
+        guestRequests.push(body);
+        if(guestRequests.length===1)return {data:{id:3,sender_type:'helper',message:body.message,created_at:'2026-01-01T00:00:03Z'}};
+        if(guestRequests.length===2)throw Error('lost response');
+        if(guestRequests.length===3)throw Object.assign(Error('conflict'),{response:{data:{code:'idempotency_conflict',error:'Original reply already saved'}}});
+        return {data:{id:4,sender_type:'helper',message:body.message,created_at:'2026-01-01T00:00:04Z'}};
+      }
+      return post(url,body);
+    };
+    go('/helper/messages/guest/'+id);
+  },id);
+  await p.waitForFunction(()=>typeof window.releaseGuestHistory==='function');
+  await p.evaluate(id=>receive('profile_chat:new_message',{guestSessionId:id,message:{id:2,sender_type:'guest',content:'Live arrival',created_at:'2026-01-01T00:00:02Z'}}),id);
+  const input=p.locator('.messages-guest-composer-input');
+  await input.fill('Confirmed reply');
+  await p.locator('.messages-guest-composer-send').click();
+  await p.getByText('Confirmed reply',{exact:true}).waitFor();
+  await p.evaluate(()=>releaseGuestHistory());
+  await p.getByText('Original history',{exact:true}).first().waitFor();
+  assert.equal(await p.getByText('Live arrival',{exact:true}).count(),1);
+  assert.equal(await p.getByText('Confirmed reply',{exact:true}).count(),1);
+  await input.fill('Uncertain reply');await p.locator('.messages-guest-composer-send').click();
+  await p.waitForFunction(()=>guestRequests.length===2);
+  await p.locator('.messages-guest-composer-send').waitFor();
+  await input.fill('Edited reply');await p.locator('.messages-guest-composer-send').click();
+  await p.getByText('An earlier attempt was already saved with different details. Review it, then submit your current draft separately.',{exact:true}).waitFor();
+  assert.equal(await p.getByText('Original reply already saved',{exact:true}).count(),0);
+  assert.equal(await input.inputValue(),'Edited reply');
+  const requests=await p.evaluate(()=>guestRequests);
+  assert.equal(requests[1].clientMessageId,requests[2].clientMessageId);
+});
+
+test('DS61–DS67 mounted dispute transitions reset scope and merge old history, live and POST acknowledgments',async t=>{
+  const p=await open(t,'/helper/messages/one',1160,850);
+  await p.evaluate(()=>{
+    const get=api.get,post=api.post;
+    window.disputePosts=[];
+    function snapshot(id,messages=[]){return {data:{dispute:{id,job_title:'Case '+id,reason:'other',description:'Synthetic case',status:'open',opened_by:user.id,client_id:user.id,created_at:'2026-01-01',evidence_deadline:'2030-01-01'},messages,evidence:[]}};}
+    api.get=async(url,opts)=>{
+      if(/^\/disputes\/[AB]$/.test(url)){
+        const id=url.slice(-1);
+        if(id==='B'&&!window.caseBLoaded){await new Promise(resolve=>window.releaseCaseB=resolve);window.caseBLoaded=true;}
+        return snapshot(id);
+      }
+      return get(url,opts);
+    };
+    api.post=async(url,body)=>{
+      if(url==='/disputes/B/evidence'){
+        await new Promise(resolve=>window.releaseEvidence=resolve);return {data:{evidence:[{id:'e1'}]}};
+      }
+      if(url.endsWith('/messages')&&url.startsWith('/disputes/')){
+        disputePosts.push({url,body});
+        return {data:{disputeMessage:{id:'reply-1',sender_id:user.id,sender_role:'client',message:body.message,created_at:'2026-01-01'}}};
+      }
+      return post(url,body);
+    };
+    go('/disputes/A');
+  });
+  await p.getByRole('heading',{name:'Case A'}).waitFor();
+  await p.locator('#dispute-message-input').fill('Draft A');
+  await p.locator('textarea').first().fill('Evidence A');
+  await p.locator('input[type=checkbox]').last().check();
+  await p.evaluate(()=>go('/disputes/B'));
+  await p.waitForFunction(()=>typeof window.releaseCaseB==='function');
+  assert.equal(await p.locator('#dispute-message-input').count(),0);
+  await p.evaluate(()=>{receive('dispute:message',{disputeId:'B',message:{id:'live-B',sender_id:'other',sender_role:'helper',message:'Live on B',created_at:'2026-01-01'}});releaseCaseB();});
+  await p.getByRole('heading',{name:'Case B'}).waitFor();
+  assert.equal(await p.locator('#dispute-message-input').inputValue(),'');
+  assert.equal(await p.locator('input[type=checkbox]').last().isChecked(),false);
+  await p.getByText('Live on B',{exact:true}).waitFor();
+  await p.locator('#dispute-message-input').fill('Reply B');
+  await p.locator('#dispute-message-input').locator('xpath=ancestor::form').locator('button[type=submit]').click();
+  await p.getByText('Reply B',{exact:true}).waitFor();
+  const posts=await p.evaluate(()=>disputePosts);
+  assert.equal(posts.length,1);assert.equal(posts[0].url,'/disputes/B/messages');
+  await p.evaluate(()=>receive('dispute:message',{disputeId:'B',message:{id:'reply-1',message:'Reply B',sender_id:user.id,sender_role:'client',created_at:'2026-01-01'}}));
+  assert.equal(await p.getByText('Reply B',{exact:true}).count(),1);
+  const evidence=p.locator('textarea').first();
+  await evidence.fill('First evidence');
+  await evidence.locator('xpath=ancestor::form').locator('button[type=submit]').click();
+  await p.waitForFunction(()=>typeof window.releaseEvidence==='function');
+  await evidence.fill('Next evidence');
+  await p.locator('input[type=file]').setInputFiles({name:'next.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic')});
+  await p.locator('input[type=checkbox]').last().check();
+  await p.evaluate(()=>releaseEvidence());
+  await p.waitForTimeout(200);
+  assert.equal(await evidence.inputValue(),'Next evidence');
+  assert.equal(await p.locator('input[type=checkbox]').last().isChecked(),true);
+  await p.getByText('next.txt',{exact:true}).waitFor();
+});
+
+test('SM61–SM63 mounted schedule loses acknowledgment, keeps next draft, and ignores stale tray read',async t=>{
+  const p=await open(t,'/messages/one',1160,850);
+  await p.evaluate(()=>{
+    const get=api.get,post=api.post;
+    window.schedulePosts=[];window.scheduleRows=[];window.holdScheduleRead=true;
+    api.get=async(url,opts)=>{
+      if(url.endsWith('/scheduled')){
+        if(window.holdScheduleRead){window.holdScheduleRead=false;await new Promise(resolve=>window.releaseScheduleRead=resolve);return {data:[]};}
+        return {data:structuredClone(scheduleRows)};
+      }
+      return get(url,opts);
+    };
+    api.post=async(url,body)=>{
+      if(url.endsWith('/scheduled')){
+        schedulePosts.push(body);
+        if(schedulePosts.length===1){
+          scheduleRows=[{id:'schedule-1',content:body.content,scheduled_for:body.scheduled_for,status:'pending'}];
+          throw Error('lost acknowledgement');
+        }
+        await new Promise(resolve=>window.releaseScheduleSave=resolve);
+        return {data:scheduleRows[0]};
+      }
+      return post(url,body);
+    };
+    go('/messages/two');
+  });
+  await p.waitForFunction(()=>typeof window.releaseScheduleRead==='function');
+  const input=p.locator('.messages-composer textarea[aria-multiline=true]:visible').first();
+  await input.fill('Scheduled first');
+  const button=p.locator('button[data-track="ui.ed6bf3c432.16"]');
+  if(!(await button.isVisible()))await p.locator('.messages-composer button[aria-expanded]').first().click();
+  await button.click();
+  const save=p.locator('.msg-composer-popover .msg-composer-primary-button');
+  await save.click();
+  await p.waitForFunction(()=>schedulePosts.length===1);
+  await save.click();
+  await p.waitForFunction(()=>typeof window.releaseScheduleSave==='function');
+  await input.fill('Next draft');
+  await p.evaluate(()=>releaseScheduleSave());
+  await p.locator('.msg-scheduled-item').filter({hasText:'Scheduled first'}).waitFor();
+  assert.equal(await input.inputValue(),'Next draft');
+  await p.evaluate(()=>releaseScheduleRead());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('.msg-scheduled-item').filter({hasText:'Scheduled first'}).count(),1);
+  const posts=await p.evaluate(()=>schedulePosts);
+  assert.equal(posts.length,2);assert.equal(posts[0].clientRequestId,posts[1].clientRequestId);
+});
+
+test('RD61/RD62 mounted rental reply is single-flight and keeps newer text',async t=>{
+  const p=await open(t,'/helper/messages/one',1160,850);
+  await p.evaluate(()=>{
+    const get=api.get,post=api.post;
+    window.rentalPosts=[];window.rentalRows=[];
+    api.get=async(url,opts)=>{
+      if(url.includes('/tool-rentals/bookings/4/escalations'))return {data:{escalations:[{id:'esc',status:'open',category:'damage',messages:rentalRows}]}};
+      if(url.includes('/tool-rentals/bookings/4/damage-claims'))return {data:{claims:[]}};
+      if(url.includes('/tool-rentals/operations/bookings/4'))return {data:{reports:[]}};
+      return get(url,opts);
+    };
+    api.post=async(url,body)=>{
+      if(url==='/tool-rentals/escalations/esc/messages'){
+        rentalPosts.push(body);
+        await new Promise(resolve=>window.releaseRentalReply=resolve);
+        const message={id:'rental-1',author_role:'owner',body:body.message,created_at:'2026-01-01'};
+        rentalRows.push(message);return {data:{message}};
+      }
+      return post(url,body);
+    };
+    go('/rental-fixture');
+  });
+  const input=p.locator('#esc-reply-esc');
+  await input.fill('First rental reply');
+  const form=input.locator('xpath=ancestor::form');
+  await form.evaluate(el=>{el.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));el.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});
+  await p.waitForFunction(()=>typeof window.releaseRentalReply==='function');
+  assert.equal(await p.evaluate(()=>rentalPosts.length),1);
+  await input.fill('Next rental reply');
+  await p.evaluate(()=>releaseRentalReply());
+  await p.getByText('First rental reply',{exact:true}).waitFor();
+  assert.equal(await input.inputValue(),'Next rental reply');
+  assert.ok(await p.evaluate(()=>rentalPosts[0].clientMessageId));
 });

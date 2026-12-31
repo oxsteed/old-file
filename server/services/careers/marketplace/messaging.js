@@ -102,15 +102,19 @@ function present(m, { viewerSide, employerName }) {
 async function listMessages(db, { app, side, before = null, limit = 50 }) {
   const thread = await threadFor(db, app.id);
   if (!thread) return { thread: null, messages: [] };
-  const params = [thread.id, Math.min(Math.max(Number(limit) || 50, 1), 100)];
+  const params = [thread.id, Math.min(Math.max(parseInt(limit,10) || 50, 1), 100)];
   let cursor = '';
-  if (before && /^\d+$/.test(String(before))) { params.push(Number(before)); cursor = `AND id < $${params.length}`; }
+  if(before!=null&&!/^\d{1,19}$/.test(String(before)))throw new AppError('Invalid message cursor',400,'invalid_cursor');
+  if (before && /^\d+$/.test(String(before))) { params.push(String(before)); cursor = `AND id < $${params.length}`; }
   const { rows } = await db.query(
     `SELECT * FROM career_messages WHERE thread_id = $1 ${cursor} ORDER BY id DESC LIMIT $2`,
     params
   );
-  const readCol = side === 'candidate' ? 'candidate_last_read_at' : 'team_last_read_at';
-  await db.query(`UPDATE career_message_threads SET ${readCol} = NOW() WHERE id = $1`, [thread.id]);
+  if(rows.length) await db.query(
+    `UPDATE career_messages SET recipient_read_at=NOW()
+      WHERE thread_id=$1 AND id=ANY($2::bigint[]) AND sender_side<>$3 AND recipient_read_at IS NULL`,
+    [thread.id,rows.map(m=>m.id),side]
+  );
   return {
     thread: { id: thread.id, application_id: app.id, last_message_at: thread.last_message_at },
     messages: rows.reverse().map((m) => present(m, { viewerSide: side, employerName: app.employer_name })),
@@ -143,15 +147,13 @@ async function sendMessage(db, { app, side, sender, body, templateId = null }) {
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     [thread.id, sender.id, side, clean.text, JSON.stringify(clean.flags), templateId]
   );
-  const readCol = side === 'candidate' ? 'candidate_last_read_at' : 'team_last_read_at';
-  await db.query(`UPDATE career_message_threads SET last_message_at = NOW(), ${readCol} = NOW() WHERE id = $1`, [thread.id]);
+  await db.query('UPDATE career_message_threads SET last_message_at=NOW() WHERE id=$1',[thread.id]);
 
   // Notify the other side; email only for the first unread message so a
   // burst of chat does not flood inboxes.
-  const otherReadCol = side === 'candidate' ? 'team_last_read_at' : 'candidate_last_read_at';
   const { rows: [{ unread }] } = await db.query(
     `SELECT COUNT(*)::int AS unread FROM career_messages m JOIN career_message_threads t ON t.id = m.thread_id
-      WHERE t.id = $1 AND m.sender_side = $2 AND m.created_at > COALESCE(t.${otherReadCol}, 'epoch'::timestamptz)`,
+      WHERE t.id = $1 AND m.sender_side = $2 AND m.recipient_read_at IS NULL AND m.hidden_at IS NULL`,
     [thread.id, side]
   );
   const channels = unread <= 1 ? ['in_app', 'email', 'push'] : ['in_app', 'push'];
@@ -199,7 +201,7 @@ async function candidateInbox(db, userId) {
             CASE WHEN o.employer_type = 'platform' THEN 'OxSteed' ELSE b.business_name END AS employer_name,
             t.last_message_at,
             (SELECT COUNT(*)::int FROM career_messages m WHERE m.thread_id = t.id AND m.sender_side = 'employer'
-               AND m.hidden_at IS NULL AND m.created_at > COALESCE(t.candidate_last_read_at, 'epoch'::timestamptz)) AS unread
+               AND m.hidden_at IS NULL AND m.recipient_read_at IS NULL) AS unread
        FROM career_message_threads t
        JOIN career_applications a ON a.id = t.application_id AND a.user_id = $1
        JOIN career_openings o ON o.id = a.opening_id
@@ -230,7 +232,7 @@ async function teamInbox(db, { access, businessId }) {
     `SELECT t.id AS thread_id, a.id AS application_id, a.applicant_number, o.id AS opening_id, o.title AS opening_title,
             t.last_message_at,
             (SELECT COUNT(*)::int FROM career_messages m WHERE m.thread_id = t.id AND m.sender_side = 'candidate'
-               AND m.created_at > COALESCE(t.team_last_read_at, 'epoch'::timestamptz)) AS unread
+               AND m.recipient_read_at IS NULL AND m.hidden_at IS NULL) AS unread
        FROM career_message_threads t
        JOIN career_applications a ON a.id = t.application_id
        JOIN career_openings o ON o.id = a.opening_id

@@ -123,6 +123,22 @@ export function usePosSync(restaurantId, enabled) {
     }
   }, [restaurantId, pollStatus, replayCashEntry]);
 
+  const retryHeldCash=useCallback(async entry=>{
+    if(flushingCash.current||!navigator.onLine||!entry?.hold?.held)return;
+    flushingCash.current=true;
+    setCashCorrectionError(false);
+    try{
+      await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId),async()=>{
+        const queue=cashQueue(restaurantId);
+        const current=queue.list().find(candidate=>candidate.operationId===entry.operationId);
+        if(!current?.hold?.held)return;
+        await replayCashEntry(current);
+        queue.remove(current);
+      },()=>{throw Error('Cash queue busy');});
+    }catch{setCashCorrectionError(true);}
+    finally{setCashEntries(readCashOutbox(restaurantId));flushingCash.current=false;pollStatus();}
+  },[restaurantId,replayCashEntry,pollStatus]);
+
   const verifyCashReceipt = useCallback(async entry => {
     if (flushingCash.current || !navigator.onLine) return;
     flushingCash.current = true;
@@ -131,7 +147,7 @@ export function usePosSync(restaurantId, enabled) {
       await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId), async () => {
         const queue = cashQueue(restaurantId);
         // An unresolved earlier sale retains FIFO precedence.
-        if (queue.list()[0]?.operationId !== entry.operationId) return;
+        if (!queue.list().some(candidate=>candidate.operationId===entry.operationId)) return;
         const {data} = await api.post(`/restaurants/${restaurantId}/pos/sync/cash-receipt`, {
           paymentKey: entry.paymentPayload?.idempotencyKey,
           clientOrderId: entry.clientOrderId || entry.orderPayload?.client_order_id,
@@ -151,6 +167,25 @@ export function usePosSync(restaurantId, enabled) {
     }
   }, [restaurantId,pollStatus]);
 
+  const holdCashForReview=useCallback(async entry=>{
+    if(flushingCash.current||!navigator.onLine||entry?.permanentRefusal!=='open_pos_shift_required')return false;
+    flushingCash.current=true;
+    setCashCorrectionError(false);
+    try{
+      await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId),async()=>{
+        const queue=cashQueue(restaurantId);
+        const current=queue.list().find(candidate=>candidate.operationId===entry.operationId);
+        const identity=cashCorrectionIdentity(current);
+        if(!identity||current.permanentRefusal!=='open_pos_shift_required')throw Error('No definitive refusal');
+        const {data}=await api.post(`/restaurants/${restaurantId}/pos/sync/cash-corrections/hold`,identity);
+        if(data?.hold?.held!==true||!data.hold.managerId||!matchesCashCorrection(data.hold,identity))throw Error('Hold not authorized');
+        queue.put({...current,hold:data.hold});
+      },()=>{throw Error('Cash queue busy');});
+      return true;
+    }catch{setCashCorrectionError(true);return false;}
+    finally{setCashEntries(readCashOutbox(restaurantId));flushingCash.current=false;}
+  },[restaurantId]);
+
   const reviewCashCorrection=useCallback(async entry=>{
     const identity=cashCorrectionIdentity(entry);
     if(!identity||flushingCash.current||!navigator.onLine)return;
@@ -159,7 +194,7 @@ export function usePosSync(restaurantId, enabled) {
     try{
       await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId),async()=>{
         const queue=cashQueue(restaurantId);
-        if(queue.list()[0]?.operationId!==entry.operationId)throw new Error('Cash queue changed');
+        if(!queue.list().some(candidate=>candidate.operationId===entry.operationId))throw new Error('Cash queue changed');
         const {data}=await api.post(`/restaurants/${restaurantId}/pos/sync/cash-corrections/preview`,identity);
         if(data?.corrected===true&&data.correction?.correctionId&&matchesCashCorrection(data.correction,identity)){
           // Durable correction proof, never labelled a receipt.
@@ -178,7 +213,7 @@ export function usePosSync(restaurantId, enabled) {
     setCashCorrectionBusy(true);setCashCorrectionError(false);flushingCash.current=true;
     try{
       await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId),async()=>{
-        const queue=cashQueue(restaurantId);const entry=queue.list()[0];
+        const queue=cashQueue(restaurantId);const entry=queue.list().find(candidate=>candidate.operationId===pending.operationId);
         if(entry?.operationId!==pending.operationId||!matchesCashCorrection(pending.review,cashCorrectionIdentity(entry)))throw new Error('Cash queue changed');
         const {review,identity}=pending;
         const {data}=await api.post(`/restaurants/${restaurantId}/pos/sync/cash-corrections`,{
@@ -284,7 +319,7 @@ export function usePosSync(restaurantId, enabled) {
     outboxCount: outboxCount + cashOutboxCount,
     offlineCashCount: cashOutboxCount,
     cashEntries,
-    retryCash: flushCashOutbox,
+    retryCash: flushCashOutbox,holdCashForReview,retryHeldCash,
     verifyCashReceipt,
     cashReceipt,
     reviewCashCorrection,confirmCashCorrection,cashCorrectionReview,cashCorrectionResult,cashCorrectionBusy,cashCorrectionError,

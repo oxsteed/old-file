@@ -398,7 +398,11 @@ async function refreshClaimedApplication(db, user, app) {
 // ── Worker views ─────────────────────────────────────────────────────────────
 
 // C-07: account holders see applications by user_id only, never by email.
-async function listMine(db, userId, {limit=200,offset=0}={}) {
+async function listMine(db, userId, {limit=200,offset=0,cursor}={}) {
+  const keyed=cursor!==undefined;
+  if(keyed && cursor!=='' && !/^\d{1,19}$/.test(String(cursor)))throw new AppError('Invalid cursor',400,'invalid_cursor');
+  const params=[userId,limit,keyed?0:offset];
+  if(keyed&&cursor!=='')params.push(cursor);
   const { rows } = await db.query(
     `SELECT a.id, a.opening_id, a.stage, a.created_at, a.updated_at, a.rejection_reason_code,
             a.rejection_requirement, a.rejection_fact_type, a.is_guest, a.applicant_number,
@@ -425,11 +429,11 @@ async function listMine(db, userId, {limit=200,offset=0}={}) {
        LEFT JOIN career_offers of ON of.application_id = a.id
        ${compensation.mode.join('of')}
        LEFT JOIN career_interviews i ON i.application_id = a.id AND i.cancelled_at IS NULL
-      WHERE a.user_id = $1
+      WHERE a.user_id = $1 ${params.length===4?'AND a.id<$4':''}
       GROUP BY a.id, o.id, b.business_name
-      ORDER BY GREATEST(a.updated_at, MAX(of.created_at) FILTER (WHERE of.status <> 'awaiting_approval')) DESC NULLS LAST, a.id DESC
+      ORDER BY ${keyed?'a.id DESC':"GREATEST(a.updated_at, MAX(of.created_at) FILTER (WHERE of.status <> 'awaiting_approval')) DESC NULLS LAST, a.id DESC"}
       LIMIT $2 OFFSET $3`,
-    [userId,limit,offset]
+    params
   );
   if (!compensation.mode.strictRead) return rows;
   return rows.map(row=>({...row,offers:row.offers.map(offer=>{

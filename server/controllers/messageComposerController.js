@@ -171,6 +171,9 @@ async function createScheduled(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
+    const clientRequestId = req.body?.clientRequestId || null;
+    if (clientRequestId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientRequestId)) badRequest('Invalid schedule request ID');
+    let replayed=false;
     const created = await withTransaction(pool, async client => {
       const conv = await requireConversationParticipant(conversationId, req.user.id, { action: 'reply', dbClient: client, lock: 'update' });
       assertAliasWritable(conv);
@@ -188,6 +191,22 @@ async function createScheduled(req, res, next) {
       const attachments = normalizeAttachments(req.body.attachments);
       const metadata = sanitizeMessageMetadata(req.body.metadata);
       const scheduledFor = parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor);
+      const content = sanitizeMessage(rawContent);
+      if (clientRequestId) {
+        const {rows:[existing]} = await client.query(
+          `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
+           WHERE conversation_id=$1 AND sender_id=$2 AND client_request_id=$3`,[scheduledConversationId,req.user.id,clientRequestId]);
+        if (existing) {
+          const row=scheduledMessageEncryption.present(existing,scheduledConversationId,req.user.id);
+          const canonical = value => JSON.stringify(value,(_,v)=>v && typeof v==='object' && !Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+          if (row.content!==content || canonical(row.attachments||[])!==canonical(attachments)
+            || canonical(row.metadata||{})!==canonical(metadata) || !scheduledFor || new Date(row.scheduled_for).getTime()!==scheduledFor.getTime()) {
+            throw new AppError('Schedule request ID already used for different content or time',409,'idempotency_conflict');
+          }
+          replayed=true;
+          return row;
+        }
+      }
       const fields = {};
       if (!rawContent && attachments.length === 0 && metadata.kind !== 'location') {
         fields.content = 'Message content or attachment is required';
@@ -200,14 +219,14 @@ async function createScheduled(req, res, next) {
         fields.scheduled_for = 'Send time must be within 30 days';
       }
       if (Object.keys(fields).length) badRequest('Validation failed', fields);
-      const content = sanitizeMessage(rawContent);
       const { rows } = await scheduledMessageEncryption.insertSchedule(client,
         [scheduledConversationId, req.user.id, content, JSON.stringify(attachments),
           JSON.stringify(metadata), scheduledFor.toISOString()],{transactional:true},
       );
+      if (clientRequestId) await client.query('UPDATE scheduled_messages SET client_request_id=$2 WHERE id=$1',[rows[0].id,clientRequestId]);
       return rows[0];
     }, 'create_scheduled_message');
-    res.status(201).json(created);
+    res.status(replayed?200:201).json(created);
   } catch (err) { next(err); }
 }
 

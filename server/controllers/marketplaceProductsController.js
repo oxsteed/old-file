@@ -58,11 +58,11 @@ function appendPriceScope(sql, params, scope) {
 
 // Calculate offsets against the effective capped page size, not the raw
 // requested limit, and reject values that cannot be represented safely.
-function productPagination(page, limit) {
+function productPagination(page, limit, cap = 100) {
   const pageNumber = Number(page);
   const requestedLimit = Number(limit);
   if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || !Number.isSafeInteger(requestedLimit) || requestedLimit < 1) return null;
-  const safeLimit = Math.min(requestedLimit, 100);
+  const safeLimit = Math.min(requestedLimit, cap);
   const offset = (pageNumber - 1) * safeLimit;
   if (!Number.isSafeInteger(offset)) return null;
   return { pageNumber, safeLimit, offset };
@@ -599,21 +599,22 @@ const getProductReviews = async (req, res) => {
   try {
     const { productId } = req.params;
     const { page = 1, limit = 10 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-    const safeLimit = Math.min(parseInt(limit), 50);
+    const pagination = productPagination(page, limit, 50);
+    if (!pagination) return sendError(res, 400, 'Invalid page or limit', 'validation_failed');
+    const { pageNumber, safeLimit, offset } = pagination;
 
     const query = `
       SELECT
         pr.id, pr.rating, pr.review_text, pr.helpful_count,
         pr.is_verified_purchase, pr.created_at,
         u.first_name, u.last_name,
-        json_build_object('id', hp.id, 'avg_rating', hp.avg_rating, 'jobs_completed', hp.jobs_completed)
+        json_build_object('id', hp.id, 'avg_rating', hp.avg_rating, 'jobs_completed', hp.completed_jobs_count)
           as helper_info
       FROM product_reviews pr
       JOIN users u ON pr.helper_id = u.id
       LEFT JOIN helper_profiles hp ON u.id = hp.user_id
       WHERE pr.product_id = $1
-      ORDER BY pr.helpful_count DESC, pr.created_at DESC
+      ORDER BY pr.helpful_count DESC, pr.created_at DESC, pr.id DESC
       LIMIT $2 OFFSET $3
     `;
 
@@ -628,7 +629,7 @@ const getProductReviews = async (req, res) => {
     sendSuccess(res, {
       data: result.rows,
       pagination: {
-        page: parseInt(page),
+        page: pageNumber,
         limit: safeLimit,
         total,
         hasMore: offset + safeLimit < total,
@@ -703,17 +704,29 @@ const getRecommendedProducts = async (req, res) => {
     const userId = req.user.id;
 
     const query = `
-      SELECT DISTINCT
+      WITH user_skill_ids AS (
+        SELECT DISTINCT matched.id
+        FROM user_skills us
+        JOIN LATERAL (
+          SELECT sl.id
+          FROM skills_lookup sl
+          WHERE sl.is_active = TRUE
+            AND LOWER(TRIM(sl.name)) = LOWER(TRIM(us.skill_name))
+          ORDER BY (sl.name = us.skill_name) DESC, sl.id
+          LIMIT 1
+        ) matched ON TRUE
+        WHERE us.user_id = $1
+      )
+      SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
         mp.avg_rating, mp.rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
       FROM marketplace_products mp
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
-      JOIN user_skills us ON mps.skill_id = us.skill_id
+      JOIN user_skill_ids us ON mps.skill_id = us.id
       WHERE mp.is_active = TRUE
         AND mp.is_available = TRUE
-        AND us.user_id = $1
       GROUP BY mp.id
       ORDER BY matching_skills DESC, mp.avg_rating DESC NULLS LAST, mp.in_carts_count DESC
       LIMIT $2

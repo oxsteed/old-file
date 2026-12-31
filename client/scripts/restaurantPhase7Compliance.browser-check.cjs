@@ -58,6 +58,8 @@ export const AuthProvider = ({ children }) => children;
 const mockAxios = `export default {
   post: async (url, body) => {
     window.calls.push({ name: 'api:post', args: [url, body] });
+    if (String(url).endsWith('/offline-punch/devices')) return {data:{device:{}}};
+    if (String(url).endsWith('/offline-punch/sync')) return new Promise(resolve=>{window.releasePunchSync=()=>resolve({data:{results:body.events.map(e=>({event_id:e.event_id,result:'applied'}))}});});
     if (String(url).includes('/clock-out/')) {
       return { data: { break_attestation_required: true, meal_break_premium_hours: 1, break_attestation_disputed: false } };
     }
@@ -246,4 +248,44 @@ test('phase 7 time clock: long shift prompts for a meal-break attestation; waive
     await browser.close();
     server.close();
   }
+});
+
+test('TC41-45 mounted time clock preserves pending shift and scoped queues', {timeout:180000},async()=>{
+ const {browser,page,pageErrors,server}=await serveBundle(`import React from 'react'; import {createRoot} from 'react-dom/client';
+ import {BrowserRouter} from 'react-router-dom'; import i18n from 'i18next'; import {initReactI18next} from 'react-i18next';
+ import RestaurantTimeClockCard from './src/pages/food/RestaurantTimeClockCard.jsx';
+ i18n.use(initReactI18next).init({lng:'en',resources:window.catalogs,interpolation:{escapeValue:false}});
+ const root=createRoot(document.getElementById('root')); window.render=props=>root.render(<BrowserRouter><RestaurantTimeClockCard {...props}/></BrowserRouter>);`);
+ try{
+  await page.evaluate(restaurant=>{
+   window.fx={openEntry:{id:7,user_id:9,clock_in_at:new Date(Date.now()-3600000).toISOString(),breaks:[]}};
+   window.calls=[];window.online=false;Object.defineProperty(navigator,'onLine',{get:()=>window.online,configurable:true});
+   window.render({restaurant:{...restaurant,business_id:21}});
+  },restaurant);
+  const start=page.getByRole('button',{name:'Start break',exact:true});
+  const end=page.getByRole('button',{name:'End break',exact:true});
+  const out=page.getByRole('button',{name:'Clock out',exact:true});
+  const actions=async(id)=>page.evaluate(id=>JSON.parse(localStorage.getItem(`oxsteed.portalPunchOffline.v1.${id}.9`)||'{}').pending?.map(e=>e.action)||[],id);
+  await start.waitFor();await start.click();await end.waitFor();
+  assert.deepEqual(await actions(21),['break_start']);
+  await end.click();await start.waitFor();assert.deepEqual(await actions(21),['break_start','break_end']);
+  await page.evaluate(()=>{window.online=true;window.dispatchEvent(new Event('online'));});
+  await page.waitForFunction(()=>!!window.releasePunchSync);
+  await page.evaluate(()=>{window.online=false;});
+  await out.click();await out.waitFor({state:'detached'});
+  assert.deepEqual(await actions(21),['break_start','break_end','clock_out']);
+  await page.evaluate(()=>window.releasePunchSync());
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('oxsteed.portalPunchOffline.v1.21.9')).pending.length===1);
+  assert.deepEqual(await actions(21),['clock_out']);
+  await page.evaluate(restaurant=>window.render({restaurant:{...restaurant,business_id:22}}),restaurant);
+  await out.waitFor();await page.evaluate(()=>{window.realSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.includes('portalPunchOffline.v1.22'))throw new DOMException('Quota','QuotaExceededError');return window.realSet.call(this,k,v);};});
+  await out.click();
+  await page.getByText('The punch is only in memory and may be lost if you leave.',{exact:false}).first().waitFor();
+  assert.deepEqual(await actions(22),[]);
+  await page.evaluate(()=>{Storage.prototype.setItem=window.realSet;});
+  await page.getByRole('alert').filter({hasText:'Retry saving'}).getByRole('button',{name:'Retry',exact:true}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('oxsteed.portalPunchOffline.v1.22.9')).pending.length===1);
+  assert.deepEqual(await actions(22),['clock_out']);assert.deepEqual(await actions(21),['clock_out']);
+  assert.deepEqual(pageErrors,[]);
+ }finally{await browser.close();server.close();}
 });

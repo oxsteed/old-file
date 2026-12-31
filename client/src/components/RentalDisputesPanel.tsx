@@ -1,9 +1,10 @@
+import { createMessageRequestId } from '../lib/messageRequestId';
 // Group 11 Slice 2e: disputes on a tool-rental booking (586, 589, 590).
 // Damage claims (record-only money, D-257), the rental-specific escalation
 // thread, and the deposit-resolution acknowledgment. All actions are
 // party-checked on the server; the panel only shows the actions the
 // current side may take.
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -84,7 +85,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
       toast.success(t('toolRentals.damageClaimFiled') || 'Damage claim filed');
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.damageClaimFailed') || 'Could not file the damage claim');
+      toast.error(t('toolRentals.damageClaimFailed'));
     }
   };
 
@@ -99,7 +100,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
       toast.success(t('toolRentals.damageClaimResolved') || 'Damage claim resolved');
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.damageClaimFailed') || 'Could not resolve the damage claim');
+      toast.error(t('toolRentals.damageClaimFailed'));
     }
   };
 
@@ -111,7 +112,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
         : (t('toolRentals.resolutionDisputed') || 'Resolution disputed; the claim is open again'));
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.damageClaimFailed') || 'Could not record the acknowledgment');
+      toast.error(t('toolRentals.damageClaimFailed'));
     }
   };
 
@@ -123,7 +124,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
         : (t('toolRentals.resolutionDisputed') || 'Resolution disputed'));
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.depositResolveFailed') || 'Could not record the acknowledgment');
+      toast.error(t('toolRentals.depositResolveFailed'));
     }
   };
 
@@ -138,19 +139,32 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
       toast.success(t('toolRentals.escalationOpened') || 'Escalation opened');
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.escalationFailed') || 'Could not open the escalation');
+      toast.error(t('toolRentals.escalationFailed'));
     }
   };
 
+  const replyLocks = useRef(new Set());
+  const replyIds = useRef(new Map());
+  const [replySending, setReplySending] = useState({});
   const handleEscReply = async (esc) => {
     const message = (escReply[esc.id] || '').trim();
-    if (!message) return;
+    if (!message || replyLocks.current.has(esc.id)) return;
+    replyLocks.current.add(esc.id);
+    setReplySending(prev => ({...prev,[esc.id]:true}));
+    const key = replyIds.current.get(esc.id) || createMessageRequestId();
+    replyIds.current.set(esc.id, key);
     try {
-      await toolRentalsApi.postEscalationMessage(esc.id, message);
-      setEscReply((prev) => ({ ...prev, [esc.id]: '' }));
+      const result = await toolRentalsApi.postEscalationMessage(esc.id, message, key);
+      if (!result?.message?.id) throw new Error('reply_not_confirmed');
+      replyIds.current.delete(esc.id);
+      setEscReply((prev) => prev[esc.id]?.trim() === message ? ({ ...prev, [esc.id]: '' }) : prev);
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.escalationFailed') || 'Could not send the message');
+      if (err?.response?.data?.code === 'idempotency_conflict') replyIds.current.delete(esc.id);
+      toast.error(t(err?.response?.data?.code === 'idempotency_conflict' ? 'messages.retrySavedConflict' : err?.response?.data?.code === 'state_conflict' ? 'messages.replyClosedDraftKept' : 'toolRentals.escalationFailed'));
+    } finally {
+      replyLocks.current.delete(esc.id);
+      setReplySending(prev => ({...prev,[esc.id]:false}));
     }
   };
 
@@ -164,7 +178,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
         : (t('toolRentals.resolutionDisputed') || 'Resolution disputed; the escalation is open again'));
       refresh();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.escalationFailed') || 'Could not record the acknowledgment');
+      toast.error(t('toolRentals.escalationFailed'));
     }
   };
 
@@ -225,6 +239,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
               })}
               {esc.status !== 'resolved' ? (
                 <AuxiliaryThreadComposer
+                  canSubmit={() => !replySending[esc.id] && Boolean((escReply[esc.id] || "").trim())}
                   inputId={`esc-reply-${esc.id}`}
                   value={escReply[esc.id] || ''}
                   onChange={(e) => setEscReply((prev) => ({ ...prev, [esc.id]: e.target.value }))}

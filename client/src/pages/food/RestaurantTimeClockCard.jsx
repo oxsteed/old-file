@@ -60,7 +60,12 @@ function toLocalInput(value) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function RestaurantTimeClockCard({ restaurant, afterSummary = null }) {
+export default function RestaurantTimeClockCard(props) {
+  const { user } = useAuth();
+  const scopeKey = `${props.restaurant?.business_id || ''}:${user?.id || ''}`;
+  return <ScopedTimeClockCard key={scopeKey} {...props} />;
+}
+function ScopedTimeClockCard({ restaurant, afterSummary = null }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const businessId = restaurant?.business_id;
@@ -110,6 +115,11 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
   const [correctionForm, setCorrectionForm] = useState({ clock_in_at: '', clock_out_at: '', reason: '' });
   const [offlineState, setOfflineState] = useState(null);
   const offlineRef = useRef(null);
+  const [unsavedPunch, setUnsavedPunch] = useState(false);
+  const activeScope = useRef(true);
+  const syncingRef = useRef(false);
+  const queueingRef = useRef(false);
+  useEffect(() => { activeScope.current = true; return () => { activeScope.current = false; }; }, []);
   const [serverConflicts, setServerConflicts] = useState([]);
   const [syncing, setSyncing] = useState(false);
   const [breakWarn, setBreakWarn] = useState(false);
@@ -139,6 +149,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
       api.get(`${base}/time-off/balances`, { params: { mine: '1' } }),
       api.get(`${base}/offline-punch/conflicts`),
     ]);
+    if (!activeScope.current) return;
     if (mine.status === 'fulfilled') {
       setEntries(Array.isArray(mine.value.data?.entries) ? mine.value.data.entries : []);
       setOpen(mine.value.data?.open_entry || null);
@@ -261,10 +272,9 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
   const persistOffline = useCallback((next) => {
     offlineRef.current = next;
     setOfflineState(next);
-    if (businessId && user?.id) {
-      savePunchQueueState({ businessId, userId: user.id }, next);
-    }
-    return next;
+    const saved = Boolean(businessId && user?.id && savePunchQueueState({ businessId, userId: user.id }, next));
+    setUnsavedPunch(!saved && Boolean(next.pending?.length));
+    return saved;
   }, [businessId, user?.id]);
 
   useEffect(() => {
@@ -275,19 +285,47 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
   }, [businessId, user?.id, persistOffline]);
 
   const queueOffline = useCallback(async (action, payload) => {
+    if (queueingRef.current || !activeScope.current || !businessId || !user?.id) return false;
+    queueingRef.current = true;
+    try {
     const current = offlineRef.current
       || loadPunchQueueState({ businessId, userId: user?.id });
-    const { state } = await queuePunchEvent(current, {
+    const projected = pendingPunchProjection(current, open);
+    if ((action === 'clock_in' && projected.clockedIn)
+      || (action === 'clock_out' && !projected.clockedIn)
+      || (action === 'break_start' && (!projected.clockedIn || projected.onBreak))
+      || (action === 'break_end' && (!projected.clockedIn || !projected.onBreak))) return false;
+    const { state, event } = await queuePunchEvent(current, {
       businessId, action, payload,
     });
-    persistOffline(state);
-    toast.success(t('food.timeClock.offlineQueuedToast'));
-  }, [businessId, user?.id, persistOffline, t]);
+    if (!activeScope.current) {
+      // Preserve the signed event only in its originating business/account.
+      return savePunchQueueState({businessId,userId:user.id},state);
+    }
+    const latest = offlineRef.current || current;
+    const next = latest === current ? state : {
+      ...state,device:latest.device?.device_id===state.device.device_id?latest.device:state.device,
+      conflicts:latest.conflicts,pending:[...latest.pending,event],
+    };
+    const saved = persistOffline(next);
+    if (saved) toast.success(t('food.timeClock.offlineQueuedToast'));
+    else toast.error(t('food.timeClock.offlineUnsaved'));
+    return true; // the in-memory action still changes the local projection
+    } finally { queueingRef.current = false; }
+  }, [businessId, user?.id, persistOffline, t, open]);
+
+  useEffect(()=>{
+    if(!unsavedPunch)return undefined;
+    const warn=event=>{event.preventDefault();event.returnValue='';};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[unsavedPunch]);
 
   const syncOffline = useCallback(async () => {
     const current = offlineRef.current;
-    if (!current?.pending?.length || syncing) return;
+    if (!current?.pending?.length || syncingRef.current || !activeScope.current) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    syncingRef.current = true;
     setSyncing(true);
     try {
       let state = await ensureDevice(current);
@@ -295,12 +333,18 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
         deviceId: state.device.device_id,
         publicKeyJwk: state.device.public_jwk,
       });
-      state = markDeviceRegistered(state, reg.data?.device);
+      if (!activeScope.current) return;
+      state = markDeviceRegistered(offlineRef.current || state, reg.data?.device);
       persistOffline(state);
       const { data } = await api.post(`${base}/offline-punch/sync`, {
         deviceId: state.device.device_id, events: state.pending,
       });
-      persistOffline(applySyncResults(state, data?.results || [], data?.device));
+      if (!activeScope.current) return;
+      // Fold only acknowledged event IDs into the latest chain; events added
+      // while the registration/sync requests were pending must survive.
+      const submitted = new Set(state.pending.map(event => event.event_id));
+      const results = (data?.results || []).filter(result => submitted.has(result.event_id));
+      persistOffline(applySyncResults(offlineRef.current || state, results, data?.device));
       if ((data?.results || []).some((r) => r.result === 'applied')) {
         toast.success(t('food.timeClock.offlineAppliedToast'));
       }
@@ -314,9 +358,10 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
         toast.error(apiErrorMessage(err, t('food.timeClock.actionError')));
       }
     } finally {
-      setSyncing(false);
+      syncingRef.current = false;
+      if (activeScope.current) setSyncing(false);
     }
-  }, [base, syncing, persistOffline, load, t]);
+  }, [base, persistOffline, load, t]);
 
   useEffect(() => {
     const onOnline = () => { syncOffline(); };
@@ -329,7 +374,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offlineState?.pending?.length]);
 
-  const projection = pendingPunchProjection(offlineState);
+  const projection = pendingPunchProjection(offlineState, open);
   const pendingCount = offlineState?.pending?.length || 0;
   const localConflictCount = offlineState?.conflicts?.length || 0;
 
@@ -353,7 +398,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
   const [attestRequired, setAttestRequired] = useState(false);
   const [attestWaiver, setAttestWaiver] = useState(false);
   const [attestWaiverReason, setAttestWaiverReason] = useState('');
-  const effectiveOnBreak = onBreak || (!open && projection.onBreak);
+  const effectiveOnBreak = projection.onBreak;
   const openHours = open?.clock_in_at
     ? (Date.now() - new Date(open.clock_in_at).getTime()) / 3600000
     : (projection.since
@@ -361,7 +406,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
 
   const punchBreak = async (action) => {
     const payload = open?.id != null ? { entry_id: open.id } : {};
-    if (!open || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    if (!open || pendingCount > 0 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
       // No server punch yet (queued clock-in): queue behind it so
       // chain order stays the apply order.
       await queueOffline(action === 'start' ? 'break_start' : 'break_end', payload);
@@ -391,7 +436,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
       ...(effectiveOnBreak && breakReason.trim()
         ? { break_clock_out_reason: breakReason.trim() } : {}),
     };
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (pendingCount > 0 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
       await queueOffline('clock_out', offlinePayload);
       setAttestPrompt(false);
       setBreakWarn(false);
@@ -481,7 +526,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
   // requires it, and busy is set before geolocation so a double-tap
   // cannot start a second punch while the prompt is open.
   const clockIn = async () => {
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const offline = pendingCount > 0 || (typeof navigator !== 'undefined' && navigator.onLine === false);
     if (!offline && pinRequired === true && !staffPin.trim()) {
       toast.error(t('food.timeClock.pinRequiredError'));
       return;
@@ -658,9 +703,13 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
                 ? t('food.timeClock.offlineQueuedClockIn', { time: fmtTime(projection.since) })
                 : t('food.timeClock.clockedOut'))}
           </p>
+          {unsavedPunch && <p role="alert">{t('food.timeClock.offlineUnsaved')}{' '}
+            <button type="button" data-track-private onClick={() => { if (persistOffline(offlineRef.current)) toast.success(t('food.timeClock.offlineQueuedToast')); }}
+              className="fd-btn fd-btn-sm fd-btn-secondary">{t('common.retry')}</button>
+          </p>}
           {pendingCount > 0 && (
             <p className="fd-card-meta" role="status">
-              {t('food.timeClock.offlineQueued', {
+              {t(unsavedPunch ? 'food.timeClock.offlineUnsaved' : 'food.timeClock.offlineQueued', {
                 count: pendingCount,
                 time: fmtTime(oldestPendingAt(offlineState)),
               })}{' '}
@@ -697,7 +746,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
               })}
             </p>
           )}
-          {!open && !projection.clockedIn && pinRequired === true && (
+          {!projection.clockedIn && pinRequired === true && (
             <div className="fd-field tc-pin-field">
               <label htmlFor="tc-staff-pin">{t('food.timeClock.staffPinRequired')}</label>
               <input
@@ -713,7 +762,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
               <p className="fd-card-meta">{t('food.timeClock.staffPinWhy')}</p>
             </div>
           )}
-          {!open && !projection.clockedIn && pinRequired === undefined && showPin && (
+          {!projection.clockedIn && pinRequired === undefined && showPin && (
             <div className="fd-field tc-pin-field">
               <label htmlFor="tc-staff-pin">{t('food.timeClock.staffPin')}</label>
               <input
@@ -728,11 +777,11 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
               />
             </div>
           )}
-          {!open && !projection.clockedIn && locationRequired && (
+          {!projection.clockedIn && locationRequired && (
             <p className="fd-card-meta">{t('food.timeClock.locationWhy')}</p>
           )}
           <div className="fd-row tc-clock-actions">
-            {!open && !projection.clockedIn && (
+            {!projection.clockedIn && (
               <button
                 type="button"
                 className="fd-btn"
@@ -744,7 +793,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
                 <Clock size={20} aria-hidden="true" />{busy ? t('food.timeClock.working') : t('food.timeClock.clockIn')}
               </button>
             )}
-            {!open && projection.clockedIn && !projection.onBreak && (
+            {projection.clockedIn && !projection.onBreak && (
               <button
                 type="button"
                 className="fd-btn fd-btn-secondary"
@@ -755,7 +804,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
                 {t('food.timeClock.startBreak')}
               </button>
             )}
-            {!open && projection.clockedIn && projection.onBreak && (
+            {projection.clockedIn && projection.onBreak && (
               <button
                 type="button"
                 className="fd-btn fd-btn-secondary"
@@ -766,40 +815,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
                 {t('food.timeClock.endBreak')}
               </button>
             )}
-            {!open && projection.clockedIn && (
-              <button
-                type="button"
-                className="fd-btn"
-                disabled={busy || breakWarn || attestPrompt}
-                onClick={onClockOutClick}
-                data-track="restaurant_time_clock_out"
-              >
-                {busy ? t('food.timeClock.working') : t('food.timeClock.clockOut')}
-              </button>
-            )}
-            {open && !onBreak && (
-              <button
-                type="button"
-                className="fd-btn fd-btn-secondary"
-                disabled={busy}
-                onClick={() => punchBreak('start')}
-                data-track="restaurant_time_break_start"
-              >
-                {t('food.timeClock.startBreak')}
-              </button>
-            )}
-            {open && onBreak && (
-              <button
-                type="button"
-                className="fd-btn fd-btn-secondary"
-                disabled={busy || breakWarn || attestPrompt}
-                onClick={() => punchBreak('end')}
-                data-track="restaurant_time_break_end"
-              >
-                {t('food.timeClock.endBreak')}
-              </button>
-            )}
-            {open && (
+            {projection.clockedIn && (
               <button
                 type="button"
                 className="fd-btn"
@@ -811,7 +827,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
               </button>
             )}
           </div>
-          {(open || projection.clockedIn) && effectiveOnBreak && breakWarn && (
+          {projection.clockedIn && effectiveOnBreak && breakWarn && (
             <div className="fd-card" role="group" aria-label={t('food.timeClock.breakClockOutTitle')}>
               <p><strong>{t('food.timeClock.breakClockOutTitle')}</strong></p>
               <p className="fd-card-meta">{t('food.timeClock.breakClockOutBody')}</p>
@@ -847,7 +863,7 @@ export default function RestaurantTimeClockCard({ restaurant, afterSummary = nul
               </div>
             </div>
           )}
-          {(open || projection.clockedIn) && attestPrompt && (
+          {projection.clockedIn && attestPrompt && (
             <div className="fd-card" role="group" aria-label={t('food.timeClock.attestationQuestion')}>
               <p><strong>{t('food.timeClock.attestationQuestion')}</strong></p>
               <div className="fd-row" style={{ gap: 8, flexWrap: 'wrap' }}>

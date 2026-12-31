@@ -1,3 +1,4 @@
+import {createMessageRequestId} from '../../lib/messageRequestId';
 import { isImeComposing } from '../../utils/keyboardInput.js';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -137,7 +138,13 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   }, []);
 
   // Scheduled tray (msg 26): the sender's pending scheduled messages.
+  const scheduleReadVersion=useRef(0);
+  const scheduleLock=useRef(false);
+  const pendingScheduleRef=useRef(null);
+  const latestScheduleDraft=useRef(null);
+  latestScheduleDraft.current={value,pendingAttachments,altTexts,captions};
   const loadScheduled = useCallback(async () => {
+    const version=++scheduleReadVersion.current;
     if (!conversationId) {
       setScheduled([]);
       return;
@@ -150,12 +157,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         return;
       }
       const { data } = await api.get(`/messages/conversations/${scheduledId}/scheduled`);
-      if (conversationIdRef.current !== requestedConversationId) return;
+      if (conversationIdRef.current !== requestedConversationId || version!==scheduleReadVersion.current) return;
       setScheduled(Array.isArray(data) ? data : []);
       setScheduledError(false);
     } catch {
       // D-3142: stale scheduled tray stays under a named warning.
-      if (conversationIdRef.current === requestedConversationId) setScheduledError(true);
+      if (conversationIdRef.current === requestedConversationId && version===scheduleReadVersion.current) setScheduledError(true);
     }
   }, [conversationId]);
 
@@ -564,6 +571,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   };
 
   const saveScheduled = async () => {
+    if(scheduleLock.current) return;
     const when = fromLocalInputValue(scheduleTime);
     if (!scheduleText.trim() && pendingAttachments.length === 0 && !editingScheduledId) {
       toast.error(t('msgComposer.scheduleNeedsText'));
@@ -573,6 +581,13 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       toast.error(t('msgComposer.scheduleNeedsFuture'));
       return;
     }
+    scheduleLock.current=true;
+    const submitted = latestScheduleDraft.current;
+    const requestedConversation=conversationIdRef.current;
+    const target=scheduledConversationRef.current;
+    const identity=pendingScheduleRef.current;
+    const key=identity?.target===target?identity.key:createMessageRequestId();
+    if (!editingScheduledId) pendingScheduleRef.current={target,key};
     setScheduleSaving(true);
     try {
       if (editingScheduledId) {
@@ -582,7 +597,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         );
         toast.success(t('msgComposer.scheduleUpdated'));
       } else {
-        await api.post(`/messages/conversations/${scheduledConversationRef.current}/scheduled`, {
+        const {data:created}=await api.post(`/messages/conversations/${scheduledConversationRef.current}/scheduled`, {
+          clientRequestId:key,
           content: scheduleText.trim(),
           attachments: withCaptions(withAltText(pendingAttachments)),
           metadata: buildSendMetadata({
@@ -591,18 +607,25 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           }),
           scheduled_for: when.toISOString(),
         });
-        onChange({ target: { value: '' } });
-        setPendingAttachments([]);
-        setAltTexts({});
-        setCaptions({});
+        if(!created?.id)throw Error('schedule_not_confirmed');
+        pendingScheduleRef.current=null;
+        if(conversationIdRef.current!==requestedConversation)return;
+        const current=latestScheduleDraft.current;
+        if(current.value===submitted.value) onChange({ target: { value: '' } });
+        if(current.pendingAttachments===submitted.pendingAttachments && current.altTexts===submitted.altTexts && current.captions===submitted.captions){
+          setPendingAttachments([]);setAltTexts({});setCaptions({});
+        }
         toast.success(t('msgComposer.scheduleCreated'));
       }
+      if(conversationIdRef.current!==requestedConversation)return;
       setPopover(null);
       setEditingScheduledId(null);
       loadScheduled();
     } catch (err) {
-      toast.error(t('msgComposer.scheduleFailed'));
+      if(err?.response?.data?.code==='idempotency_conflict') {pendingScheduleRef.current=null;void loadScheduled();}
+      toast.error(t(err?.response?.data?.code === 'idempotency_conflict' ? 'messages.retrySavedConflict' : 'msgComposer.scheduleFailed'));
     } finally {
+      scheduleLock.current=false;
       setScheduleSaving(false);
     }
   };

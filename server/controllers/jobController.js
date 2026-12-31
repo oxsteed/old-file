@@ -324,12 +324,13 @@ exports.createJob = async (req, res, next) => {
       return res.status(201).json({
         ...safeJob, replayed: true,
         match_count: replay.matchCount ?? null,
+        match_status: replay.matchCount==null?'unknown':'complete',
         notify_count: replay.notifyCount ?? null,
       });
     }
 
     // ── Synchronous match scoring ───────────────────────────────────────────────────────────────────────
-    let matchResult = { total: 0, notified: 0 };
+    let matchResult = { total: null, notified: null, status: 'failed' };
     try {
       matchResult = await scoreAndMatch(rows[0]);
     } catch (matchErr) {
@@ -367,8 +368,9 @@ exports.createJob = async (req, res, next) => {
 
     return res.status(201).json({
       ...safeJob,
-      match_count:  matchResult.total    || 0,
-      notify_count: matchResult.notified || 0,
+      match_count:  matchResult.total ?? null,
+      match_status: matchResult.status || 'complete',
+      notify_count: matchResult.notified ?? null,
     });
   } catch (err) {
     let preserveUploads = false;
@@ -2653,6 +2655,16 @@ exports.closeJob = async (req, res, next) => {
 };
 
 // Get jobs posted by current user (paginated, filterable by status)
+exports.retryJobMatching = async (req,res,next)=>{
+  try{
+    const {rows:[job]}=await pool.query("SELECT * FROM jobs WHERE id=$1 AND client_id=$2 AND deleted_at IS NULL AND status IN ('published','matched')",[req.params.id,req.user.id]);
+    if(!job)throw new AppError('Job not found or not open for matching',404,'job_not_found');
+    const outcome=await scoreAndMatch(job);
+    if(outcome.status==='failed')return res.status(503).json({match_status:'failed',match_count:null,notify_count:null});
+    return res.json({match_status:outcome.status,match_count:outcome.total,notify_count:outcome.notified});
+  }catch(err){next(err);}
+};
+
 exports.getMyJobs = async (req, res, next) => {
   try {
     const { status, include_deleted } = req.query;
@@ -2683,7 +2695,13 @@ exports.getMyJobs = async (req, res, next) => {
       params.push(status);
       where += ` AND status = $${params.length}`;
     }
-    params.push(limit, offset);
+    const cursor=req.query.cursor;
+    const keyed=cursor!==undefined;
+    if(keyed&&cursor!==''){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(cursor)))throw new AppError('Invalid cursor',400,'invalid_cursor');
+      params.push(cursor);where+=` AND id < $${params.length}`;
+    }
+    params.push(limit, keyed?0:offset);
 
     const { rows } = await pool.query(`
       SELECT
@@ -2708,7 +2726,7 @@ exports.getMyJobs = async (req, res, next) => {
         expires_at, created_at, updated_at
       FROM jobs
       ${where}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY ${keyed?'id DESC':'created_at DESC, id DESC'}
       LIMIT $${params.length - 1} OFFSET $${params.length}
     `, params);
 

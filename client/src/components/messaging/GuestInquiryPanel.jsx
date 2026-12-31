@@ -33,7 +33,7 @@ import {
   isDisplayableQuote,
   resolveGuestQuoteStatusLabel,
 } from './guestThreadHelpers.js';
-import { scrollContainerToBottom } from './threadScroll.js';
+import { scrollContainerToBottom, findScrollContainer } from './threadScroll.js';
 import './MsgThread.css';
 import './MsgComposer.css';
 import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIntakeMarkers } from '../helperProfile/chat/messengerIntakes.js';
@@ -184,16 +184,27 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     };
   }, [inquiryUuid, user, retryNonce]);
 
+  const [hasOlderGuestMessages,setHasOlderGuestMessages] = useState(false);
+  const [loadingOlderGuestMessages,setLoadingOlderGuestMessages] = useState(false);
+  const loadOlderGuestRef=useRef(false);
+  const olderScrollRef=useRef(null);
+  const mergeHistory=(prev,data)=>data.reduce((items,row)=>appendGuestMessage(items,row),prev).sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
+  const sendReplyLock=useRef(false);
   const loadMessages = useCallback(async () => {
     if (!inquiryUuid || !user) return;
     setLoadingMessages(true);
     setMessagesLoadError(false);
     try {
-      const { data } = await api.get(`/messages/guest-inquiries/${inquiryUuid}/messages`);
-      setMessages(Array.isArray(data) ? data : []);
-      notifyMessagesRead(`guest-${inquiryUuid}`);
+      const { data } = await api.get(`/messages/guest-inquiries/${inquiryUuid}/messages`,{params:{markRead:false}});
+      if (!Array.isArray(data)) throw new Error('history_unconfirmed');
+      setMessages(prev => mergeHistory(prev,data));
+      setHasOlderGuestMessages(data.length === 500);
+      const through=data.filter(row=>row.sender_type==='guest' && /^\d+$/.test(String(row.id))).reduce((max,row)=>BigInt(row.id)>BigInt(max)?String(row.id):max,'0');
+      if(through!=='0' && document.visibilityState==='visible' && document.hasFocus()){
+        await api.post(`/messages/guest-inquiries/${inquiryUuid}/mark-read`,{throughId:through});
+        notifyMessagesRead(`guest-${inquiryUuid}`);
+      }
     } catch {
-      setMessages([]);
       setMessagesLoadError(true);
     } finally {
       setLoadingMessages(false);
@@ -207,6 +218,8 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   useEffect(() => {
     // Container-scoped: scrollIntoView here dragged the whole page down on
     // every send and uncovered the site footer (live check 2026-12-24).
+    const previous=olderScrollRef.current;
+    if(previous){olderScrollRef.current=null;previous.node.scrollTop=previous.top+previous.node.scrollHeight-previous.height;return;}
     scrollContainerToBottom(bottomRef.current, 'smooth');
   }, [messages.length]);
 
@@ -262,8 +275,8 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
           || undefined,
         created_at: incoming?.message?.created_at || new Date().toISOString(),
       }));
-      if (senderType === 'guest' && document.visibilityState === 'visible' && document.hasFocus()) {
-        api.post(`/messages/guest-inquiries/${inquiryUuid}/mark-read`)
+      if (senderType === 'guest' && /^\d+$/.test(id) && document.visibilityState === 'visible' && document.hasFocus()) {
+        api.post(`/messages/guest-inquiries/${inquiryUuid}/mark-read`,{throughId:id})
           .then(() => notifyMessagesRead(`guest-${inquiryUuid}`))
           .catch(() => {});
       }
@@ -309,10 +322,24 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     }));
   };
 
+  const loadOlderGuestMessages = async () => {
+    const oldest=messages.find(row=>/^\d+$/.test(String(row.id)));
+    if (!oldest || loadOlderGuestRef.current) return;
+    loadOlderGuestRef.current=true;setLoadingOlderGuestMessages(true);
+    try {
+      const {data}=await api.get(`/messages/guest-inquiries/${inquiryUuid}/messages`,{params:{before:oldest.id,limit:500,markRead:false}});
+      if (!Array.isArray(data)) throw new Error('history_unconfirmed');
+      const node=findScrollContainer(bottomRef.current);
+      if(node && data.length)olderScrollRef.current={node,top:node.scrollTop,height:node.scrollHeight};
+      setMessages(prev=>mergeHistory(prev,data));
+      setHasOlderGuestMessages(data.length===500);
+    } catch {setMessagesLoadError(true);} finally {loadOlderGuestRef.current=false;setLoadingOlderGuestMessages(false);}
+  };
   const sendReply = async (event) => {
     event?.preventDefault?.();
     const text = draft.trim();
-    if ((!text && !pendingAttachment) || !inquiryUuid || sending || uploading) return;
+    if ((!text && !pendingAttachment) || !inquiryUuid || sending || uploading || sendReplyLock.current) return;
+    sendReplyLock.current=true;
     const clientMessageId = pendingMessageIdRef.current || createMessageRequestId();
     pendingMessageIdRef.current = clientMessageId;
     setSending(true);
@@ -323,15 +350,18 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
         clientMessageId,
         attachments: pendingAttachment ? [pendingAttachment] : [],
       });
+      if(data?.id==null)throw Error("reply_not_confirmed");
       setMessages((prev) => appendGuestMessage(prev, data));
-      setDraft('');
-      setPendingAttachment(null);
+      setDraft(current=>current.trim()===text?'':current);
+      setPendingAttachment(current=>current===pendingAttachment?null:current);
       pendingMessageIdRef.current = null;
     } catch (err) {
+      if (err?.response?.data?.code==='idempotency_conflict') {pendingMessageIdRef.current=null;void loadMessages();}
       setSendError(
-        t('messages.guestInquirySendError'),
+        t(err?.response?.data?.code === 'idempotency_conflict' ? 'messages.retrySavedConflict' : 'messages.guestInquirySendError'),
       );
     } finally {
+      sendReplyLock.current=false;
       setSending(false);
     }
   };
@@ -607,6 +637,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
           <div className="messages-guest-scroll">
 
           <div className="messages-guest-thread" role="log" aria-live="polite">
+            {hasOlderGuestMessages && <button type="button" disabled={loadingOlderGuestMessages} onClick={loadOlderGuestMessages}>{t('messages.loadMoreMessages')}</button>}
             {loadingMessages && threadMessages.length === 0 && !messagesLoadError ? (
               <div className="messages-guest-thread-status">
                 <Loader2 size={16} className="animate-spin" aria-hidden />

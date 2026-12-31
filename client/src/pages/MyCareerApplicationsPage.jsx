@@ -1,3 +1,4 @@
+import useLiveRefresh from '../hooks/useLiveRefresh';
 import { useMemo } from 'react';
 import { currentAuthEpoch } from '../api/authSessionEpoch';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -8,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import WorkProfileBanner from '../components/careers/WorkProfileBanner';
 import {
   getCareerProfile, getCareerTracker, getJobsForYou, listCareerAlerts,
-  listMyCareerApplications, listMyCareerInvitations,
+  listMyCareerApplications, listMyCareerInvitations,getPendingCareerOfferCount,
 } from '../api/careers';
 import { CurrentCareerReads, Tabs, useLoad, Loading, LoadError } from '../components/careers/ui';
 import ApplicationsTab from '../components/careers/worker/ApplicationsTab';
@@ -51,6 +52,8 @@ function CareerWorkspace({ user }) {
   // The applications load no longer swallows errors: the stat cards must
   // not show a zero they cannot prove when the load fails (D-1732).
   const apps = useLoad(() => listMyCareerApplications().then(requireArray), []);
+  const offerCount=useLoad(async()=>{const n=await getPendingCareerOfferCount();if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid offer count');return n;},[]);
+  useLiveRefresh(()=>{void offerCount.reload();void apps.reload();},{notificationTypes:['career_offer_*']});
   const invitations = useLoad(() => listMyCareerInvitations().then((r) => requireArray(r.invitations)), []);
   const tracker = useLoad(() => getCareerTracker().then(r => { requireArray(r.saved); requireArray(r.archived); requireArray(r.applied); return r; }), []);
   const alerts = useLoad(() => listCareerAlerts().then(requireArray), []);
@@ -66,7 +69,7 @@ function CareerWorkspace({ user }) {
     (inv) => ['sent', 'viewed'].includes(inv.status) && new Date(inv.expires_at) > new Date(),
   ).length;
   const badges = {
-    applications: pendingOffers || null,
+    applications: (offerCount.data ?? pendingOffers) || null,
     saved: tracker.data?.saved?.length || null,
     invitations: pendingInvitations || null,
     jobs: jobs.data?.openings?.length || null,
@@ -114,7 +117,7 @@ function CareerWorkspace({ user }) {
         {tab === 'applications' ? (
           <div className="ox-careers-dashboard">
             <div className="ox-careers-dashboard-main">
-              <ApplicationsTab apps={apps} tracker={tracker} onCompleteProfile={() => setTab('profile')} />
+              <ApplicationsTab apps={{...apps,reload:async()=>{const result=await apps.reload();void offerCount.reload();return result;}}} tracker={tracker} onCompleteProfile={() => setTab('profile')} />
               <RecommendedRoles jobs={jobs} placeName={profile.data?.profile?.place_name} onEditProfile={() => setTab('profile')} />
             </div>
             <aside className="ox-careers-dashboard-rail">

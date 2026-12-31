@@ -367,7 +367,7 @@ async function closeWorkOrder(businessId, workOrderId, user, body) {
     if (!await canReadBusinessFinance(user, businessId)) fail(403, 'business_finance_read_required');
   }
   return withTransaction(pool, async db => {
-    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$3, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
+    const { rows: [wo] } = await db.query(`UPDATE property_work_orders SET status=$3::varchar, completed_at=CASE WHEN $3='completed' THEN NOW() END WHERE id::text=$1 AND business_id=$2 AND status='issued' RETURNING *`, [String(workOrderId), businessId, status]);
     if (!wo) fail(404, 'not_found');
     if (actual != null) await db.query(`UPDATE property_maintenance_requests SET actual_cost=$2::numeric/100 WHERE id=$1 AND actual_cost IS NULL`, [wo.request_id, actual]);
     await event(db, wo.request_id, user, `work_order_${status}`, null, { work_order: wo.number, ...(actual != null ? { actual_cost_cents: actual } : {}) });

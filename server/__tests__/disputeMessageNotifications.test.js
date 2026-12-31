@@ -7,16 +7,17 @@ const { sendNotification } = require('../services/notificationService');
 const { broadcastToUser } = require('../services/socketService');
 const { sendDisputeMessage } = require('../controllers/disputeController');
 const KEY = '00000000-0000-4000-8000-000000000001';
-function route({ replay = false, fail = false } = {}) {
+function route({ replay = false, fail = false, status='open', saved='Private evidence text' } = {}) {
   mockQuery.mockImplementation(async (sql) => {
     // G18R2-A1: the admin fixture holds the manage_disputes grant.
     if (/admin_permission_grants/.test(sql)) return { rows: [{ id: 'g1', region_id: null }] };
     if (/SELECT d\.\*/.test(sql)) return { rows: [{ id: 7, opened_by: 'customer', against_user: 'helper', client_id: 'customer', assigned_helper_id: 'helper' }] };
+    if (/SELECT status FROM disputes/.test(sql)) return {rows:[{status}]};
     if (/INSERT INTO dispute_messages/.test(sql)) {
       if (fail) throw new Error('synthetic insertion failure');
       return { rows: replay ? [] : [{ id: 42 }] };
     }
-    if (/SELECT \* FROM dispute_messages/.test(sql)) return { rows: [{ id: 42 }] };
+    if (/SELECT \* FROM dispute_messages/.test(sql)) return { rows: replay?[{ id: 42, sender_id:'customer',message:saved }]:[] };
     return { rows: [] };
   });
 }
@@ -77,4 +78,22 @@ test('failed insertion emits no realtime event', async () => {
   route({ fail: true });
   expect((await send()).next).toHaveBeenCalled();
   expect(broadcastToUser).not.toHaveBeenCalled();
+});
+
+test('changed reply conflicts, and stale resolved case cannot insert',async()=>{
+  route({replay:true,saved:'Original content'});
+  expect((await send()).next).toHaveBeenCalledWith(expect.objectContaining({code:'message_idempotency_conflict'}));
+  route({status:'resolved'});
+  expect((await send()).next).toHaveBeenCalledWith(expect.objectContaining({code:'dispute_closed'}));
+  expect(sendNotification).not.toHaveBeenCalled();
+});
+
+test('closed dispute exact saved reply recovers without delivery; changed reply denied',async()=>{
+  route({status:'resolved',replay:true});
+  const replayed=await send();
+  expect(replayed.next).not.toHaveBeenCalled();
+  expect(replayed.res.status).toHaveBeenCalledWith(200);
+  route({status:'resolved',replay:true,saved:'Original'});
+  expect((await send()).next).toHaveBeenCalledWith(expect.objectContaining({code:'dispute_closed'}));
+  expect(sendNotification).not.toHaveBeenCalled();expect(broadcastToUser).not.toHaveBeenCalled();
 });

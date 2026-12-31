@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1807,
-   "columns": 21664,
+   "tables": 1810,
+   "columns": 21689,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15611,
-    "S1": 342,
-    "S3": 4508,
+    "O1": 15632,
+    "S1": 343,
+    "S3": 4511,
     "S2": 1203
    },
    "byProtection": {
-    "plaintext-justified": 15611,
-    "encrypted": 162,
+    "plaintext-justified": 15632,
+    "encrypted": 166,
     "plaintext-debt": 5600,
     "hashed": 283,
     "never-stored": 8
@@ -10697,6 +10697,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "break_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "break_start": [
     "O1",
     "plaintext-justified",
@@ -14690,6 +14695,48 @@
     "Aggregate counter needed for limits and reporting; not user content."
    ]
   },
+  "public.break_types": {
+   "active": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "break_name_ciphertext": [
+    "S3",
+    "encrypted",
+    "Tenant-configured free-text break label, row-bound authenticated v2 ciphertext; authorized settings readers only"
+   ],
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "duration_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "max_per_shift": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "requires_approval": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ]
+  },
   "public.budget_categories": {
    "category": [
     "S3",
@@ -15681,6 +15728,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "no_show_notice_pending": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
    ],
    "paid_at": [
     "O1",
@@ -18438,6 +18490,33 @@
    ]
   },
   "public.business_launch_requests": {},
+  "public.business_lead_notes": {
+   "author_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lead_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "note_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ]
+  },
   "public.business_leads": {
    "assigned_to_id": [
     "O1",
@@ -20382,6 +20461,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "channel": [
+    "O1",
+    "plaintext-justified",
+    "Closed invitation delivery channel enum; no user content."
+   ],
    "client_email": [
     "S2",
     "plaintext-debt",
@@ -20396,6 +20480,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "id": [
     "O1",
@@ -26528,6 +26617,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "recipient_read_at": [
+    "O1",
+    "plaintext-justified",
+    "Recipient-side read receipt timestamp for an already access-scoped conversation; no message content or credential."
    ],
    "sender_side": [
     "S3",
@@ -54317,6 +54411,11 @@
     "O1",
     "plaintext-justified",
     "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "tier": [
+    "O1",
+    "plaintext-justified",
+    "Closed goal horizon enum short/mid/long; no user content."
    ],
    "title": [
     "S3",
@@ -104494,6 +104593,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "client_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "content": [
     "S2",
     "plaintext-debt",
@@ -109852,6 +109956,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "outbound_subject_ciphertext": [
+    "S3",
+    "encrypted",
+    "Original customer-support email subject preserved for safe provider replay; authenticated ciphertext bound to delivery UUID"
+   ],
    "provider": [
     "S3",
     "plaintext-debt",
@@ -111031,6 +111140,23 @@
     "Aggregate counter needed for limits and reporting; not user content."
    ]
   },
+  "public.support_shift_break_completions": {
+   "break_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "result_ciphertext": [
+    "S3",
+    "encrypted",
+    "Original completed shift retry snapshot including staff notes; authenticated ciphertext bound to break UUID"
+   ],
+   "shift_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.support_shift_definitions": {
    "business_id": [
     "O1",
@@ -111855,6 +111981,11 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "client_message_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "created_at": [
     "O1",

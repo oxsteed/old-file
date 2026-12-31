@@ -39,7 +39,7 @@ module.exports=async function check({pool,fixture}){
     assert.equal((await operator.list(staff.pool,owner)).length,0);
     assert.ok((await portal.list(merchant.pool,owner)).some(s=>s.id===fixture.site));
     assert.equal((await portal.list(merchant.pool,actor)).length,0);
-    const state=await operator.snapshot(staff.pool,actor,fixture.site);
+    const state=await operator.configurationSnapshot(staff.pool,actor,fixture.site);
     assert.ok(state.scope);
     assert.ok((await portal.search(merchant.pool,owner,fixture.site,{section:'inventory',after:null})).records.length);
     await operator.post(staff.pool,actor,fixture.site,{kind:'zone',requestId:randomUUID(),code:'LOGIN-PROOF'});

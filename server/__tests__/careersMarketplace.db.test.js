@@ -517,6 +517,28 @@ ddescribe('careers marketplace (real database)', () => {
 
   // ── Interview scheduling ──────────────────────────────────────────────────
 
+  test('reading older history and a partial newest page acknowledges only returned hiring messages', async () => {
+    const {rows:[thread]}=await pool.query('SELECT id FROM career_message_threads WHERE application_id=$1',[ids.application]);
+    const {rows:inserted}=await pool.query(
+      `INSERT INTO career_messages(thread_id,sender_side,body)
+       SELECT $1,'employer','Synthetic read receipt '||n FROM generate_series(1,54) n RETURNING id`,[thread.id]);
+    const sorted=inserted.map(x=>String(x.id)).sort((a,b)=>BigInt(a)<BigInt(b)?-1:1);
+    const unread=async()=>Number((await pool.query('SELECT COUNT(*) FROM career_messages WHERE id=ANY($1::bigint[]) AND recipient_read_at IS NULL',[sorted])).rows[0].count);
+    try{
+      const route=`/api/careers/me/applications/${ids.application}/messages`;
+      expect(await unread()).toBe(54);
+      const older=await as(ids.worker).get(route+'?before='+sorted[3]+'&limit=3');
+      expect(older.status).toBe(200);
+      expect(await unread()).toBe(51);
+      const latest=await as(ids.worker).get(route+'?limit=50');
+      expect(latest.status).toBe(200);
+      expect(await unread()).toBe(1);
+      const final=await as(ids.worker).get(route+'?before='+sorted[4]+'&limit=1');
+      expect(final.status).toBe(200);
+      expect(await unread()).toBe(0);
+    }finally{await pool.query('DELETE FROM career_messages WHERE id=ANY($1::bigint[])',[sorted]);}
+  });
+
   test('self-scheduling: availability, proposal, booking, confirm, ICS, reschedule, reminders', async () => {
     const av = await as(ids.manager).put(`${E}/availability?business_id=${ids.biz}`, {
       timezone: 'America/New_York',

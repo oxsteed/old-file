@@ -88,13 +88,13 @@ module.exports=async function checks({pool,advance,concurrent=false}){
   assert.equal((await q('SELECT * FROM wms_unbilled')).length,0);
 
   await post({kind:'zone',code:'Z'});
-  const zoneId=(await floor.snapshot(pool,staff,site)).zones[0].id;
+  const zoneId=(await floor.configurationSnapshot(pool,staff,site)).zones[0].id;
   for(const [code,bucket] of [['IN','receiving'],['S','stock'],['OUT','staging']]){
     await post({kind:'bin',zoneId,code,bucket,aisle:'A',rack:'R',level:'1',coldChain:false,fastPick:false});
   }
   await post({kind:'sku',sku:null,barcode:'0008',variantId:variant,baseUom:'EA',lengthMm:'1',widthMm:'1',
     heightMm:'1',weightG:'1',trackLot:false,trackExpiry:false,trackSerial:false,conversions:[]});
-  const snap=await floor.snapshot(pool,staff,site);
+  const snap=await floor.configurationSnapshot(pool,staff,site);
   const skuId=snap.skus[0].id,bins=Object.fromEntries(snap.bins.map(b=>[b.code,b.id]));
   await post({kind:'asn',code:'ARRIVAL',lines:[{skuId,expected:'4',extra:'0',lot:null,expiry:null}]});
   const asnId=(await rows('inbound'))[0].id;
@@ -143,13 +143,13 @@ module.exports=async function checks({pool,advance,concurrent=false}){
     await q("INSERT INTO business_product_variants(id,product_id,variant_name) VALUES ($1,$2,'Bulk')",[variant2,product]);
     await post({kind:'sku',sku:null,barcode:'0099',variantId:variant2,baseUom:'KG',lengthMm:'1',widthMm:'1',
       heightMm:'1',weightG:'1',trackLot:false,trackExpiry:false,trackSerial:false,conversions:[]});
-    const bulk=(await floor.snapshot(pool,staff,site)).skus.find(s=>s.barcode==='0099');
+    const bulk=(await floor.configurationSnapshot(pool,staff,site)).skus.find(s=>s.barcode==='0099');
     mixed=[{skuId:bulk.id,quantity:'9',uom:'KG',lot:null,serial:null,expiry:null}];
   }
   for(const lpn of ['PAL1','PAL2']){
     await post({kind:'receive',reference:lpn,lpn,container:'pallet',policyVersion:'1',toBin:bins.IN,
       lines:[{skuId,quantity:'2',uom:'EA',lot:null,serial:null,expiry:null},...(lpn==='PAL2'?mixed:[])]});
-    const b=(await floor.snapshot(pool,staff,site)).balances.find(r=>r.lpn===lpn);
+    const b=(await floor.configurationSnapshot(pool,staff,site)).balances.find(r=>r.lpn===lpn);
     await post({kind:'putaway',lpnId:b.lpn_id,positionEvent:b.position_event,fromBin:bins.IN,toBin:bins.S,reason:'passed'});
   }
   const received=await rows('inventory');

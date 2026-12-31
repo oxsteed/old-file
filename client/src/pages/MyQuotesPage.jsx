@@ -1,5 +1,7 @@
-import { collectPaged } from '../utils/collectPaged.mjs';
-import React, { useEffect, useMemo, useState } from 'react';
+import { collectPaged, newestCreatedFirst } from '../utils/collectPaged.mjs';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { useAuth } from '../hooks/useAuth';
+import {currentAuthEpoch} from '../api/authSessionEpoch';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -64,6 +66,10 @@ function fmtDate(value, locale) {
 }
 
 export default function MyQuotesPage() {
+  const {user}=useAuth();
+  return user?.id?<ScopedQuotes key={`${user.id}:${currentAuthEpoch()}`}/>:null;
+}
+function ScopedQuotes() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const [requests, setRequests] = useState([]);
@@ -72,28 +78,24 @@ export default function MyQuotesPage() {
   const [selected, setSelected] = useState([]);
   const [comparing, setComparing] = useState(false);
 
-  // C-10: quotes answered while the page is open appear without a reload.
-  useLiveRefresh(async () => {
-    const requests = await collectPaged(params => api.get('/quote-requests/my',{params}),r=>r.data?.requests);
-    setRequests(requests);
-  }, { notificationTypes: ['quote_*', 'quote'] });
-
-  const load = React.useCallback(() => {
-    setLoading(true);
-    setFailed(false);
-    return collectPaged(params => api.get('/quote-requests/my',{params}),r=>r.data?.requests)
-      .then((rows) => {
-        setRequests(rows);
-      })
-      .catch(() => {
-        setFailed(true);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const generation=useRef(0);
+  const load = React.useCallback(async ({silent=false}={}) => {
+    const current=++generation.current;
+    if(!silent)setLoading(true);
+    try {
+      const rows=await collectPaged(params=>api.get('/quote-requests/my',{params}),r=>r.data?.requests,50,{keyset:true,sort:newestCreatedFirst});
+      if(current!==generation.current)return;
+      setRequests(rows);
+      setFailed(false);
+      setSelected(prev=>prev.filter(id=>rows.some(r=>r.id===id)));
+    }catch{
+      if(current===generation.current)setFailed(true);
+    }finally{
+      if(current===generation.current)setLoading(false);
+    }
+  },[]);
+  useLiveRefresh(()=>load({silent:true}),{notificationTypes:['quote_*','quote']});
+  useEffect(()=>{load();return()=>{generation.current++;};},[load]);
 
   const toggleSelect = (id) => {
     setSelected((prev) => {
@@ -149,7 +151,7 @@ export default function MyQuotesPage() {
                   {t('myQuotes.clearComparison')}
                 </button>
               )}
-              <span className="text-xs text-muted">
+              <span id="mq-compare-limit" className="text-xs text-muted">
                 {t('myQuotes.selectHint')}
               </span>
             </div>
@@ -212,7 +214,9 @@ export default function MyQuotesPage() {
                       type="checkbox"
                       checked={selected.includes(r.id)}
                       onChange={() => toggleSelect(r.id)}
-                      aria-label={t('myQuotes.selectForComparison')}
+                      aria-label={t('myQuotes.selectForComparisonNamed',{name:r.service_category||t('myQuotes.untitledRequest'),id:r.id})}
+                      aria-describedby="mq-compare-limit"
+                      disabled={!selected.includes(r.id)&&selected.length>=3}
                       className="mt-1"
                     />
                     <div className="min-w-0 flex-1">

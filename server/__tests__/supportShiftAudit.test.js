@@ -3,9 +3,11 @@
 const { mockQuery, resetMocks } = require('./setup');
 const shifts = require('../controllers/agentShiftsController');
 
+const shiftId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const breakId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const req = { params: { businessId: '42', agentId: 'a' }, user: { id: 'u' }, body: {} };
 const agent = { id: 'a', business_id: 42, user_id: 'u' };
-const shift = { id: 's', actual_clock_in: '2026-12-29T23:45:00Z' };
+const shift = { id: shiftId, break_id: breakId, actual_clock_in: '2026-12-29T23:45:00Z' };
 function setup(active, available = true) {
   mockQuery.mockResolvedValueOnce({ rows: [agent] })
     .mockResolvedValueOnce({ rows: [{ id: 'a', is_available: available, local_date: '2026-12-29' }] })
@@ -13,7 +15,7 @@ function setup(active, available = true) {
 }
 const invoke = async (handler) => {
   const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
-  await handler(req, res);
+  await handler({ ...req, body: handler === shifts.clockOut || handler === shifts.endBreak ? { shiftId, breakId } : {} }, res);
   return res;
 };
 beforeEach(resetMocks);

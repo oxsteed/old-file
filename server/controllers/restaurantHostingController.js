@@ -458,7 +458,7 @@ exports.getTableDetail = async (req, res, next) => {
            LEFT JOIN restaurant_reservations r ON r.id = st.reservation_id
            LEFT JOIN restaurant_waitlist_entries w ON w.id = st.waitlist_id
           WHERE st.restaurant_id=$1 AND st.table_id=$2 AND st.closed_at IS NULL
-          ORDER BY st.created_at ASC`,
+          ORDER BY st.seated_at ASC, st.id ASC`,
         [restaurant.id, tableId],
       ),
       pool.query(
@@ -470,7 +470,7 @@ exports.getTableDetail = async (req, res, next) => {
            FROM food_orders fo
           WHERE fo.restaurant_id=$1 AND fo.table_id=$2
             AND fo.status NOT IN ('completed','cancelled','refunded')
-          ORDER BY fo.created_at ASC`,
+          ORDER BY fo.created_at ASC, fo.id ASC`,
         [restaurant.id, tableId],
       ),
     ]);

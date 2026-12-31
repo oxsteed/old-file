@@ -212,7 +212,7 @@ test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQ
     const post=data=>floor.post(pool,staff.actor,site,{requestId:id(),...data});
     await post({kind:'sku',sku:null,barcode:'0001',variantId:variant,baseUom:'EA',lengthMm:'1',widthMm:'1',
       heightMm:'1',weightG:'1',trackLot:false,trackExpiry:false,trackSerial:false,conversions:[]});
-    const skuId=(await floor.snapshot(pool,staff.actor,site)).skus[0].id;
+    const skuId=(await floor.configurationSnapshot(pool,staff.actor,site)).skus[0].id;
     const asn=await post({kind:'asn',code:'ASN1',lines:[{skuId,expected:'3',extra:'0',lot:null,expiry:null}]});
     const window=await portal.requestWindow(pool,{userId:owner,country:'US'},site,{requestId:id(),asnId:asn.operationId,
       startsAt:day+'T12:00:00.000Z',endsAt:day+'T13:00:00.000Z'});

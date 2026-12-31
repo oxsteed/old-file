@@ -22,13 +22,13 @@ const TOP_N_NOTIFY       = 20;   // notify this many via push (future)
 /**
  * scoreAndMatch(job)
  * @param {Object} job - full job row from DB (must include location_point, requirements, category_id, urgency)
- * @returns {number} count of matches generated
+ * @returns {{total:number|null,notified:number|null,status:string}} matching outcome
  */
 async function scoreAndMatch(job) {
   try {
-    if (!job.location_point && !job.location_lat) {
+    if (!job.location_point && (job.location_lat == null || job.location_lng == null)) {
       // No location - cannot geo-match; skip silently
-      return 0;
+      return {total:0,notified:0,status:'skipped_no_location'};
     }
 
   // ── 1. Fetch eligible helper pool within radius ─────────────────────────
@@ -49,15 +49,13 @@ async function scoreAndMatch(job) {
         hp.service_lng,
         hp.service_radius_miles,
         -- Distance in miles from job location
-        ROUND(
-          ST_Distance(
+        ST_Distance(
             ST_SetSRID(
               ST_MakePoint(hp.service_lng::float, hp.service_lat::float),
               4326
             )::geography,
             $1::geography
-          ) / 1609.34, 2
-        ) AS distance_miles,
+          ) / 1609.34 AS distance_miles,
         -- Does helper have a skill in this category?
         EXISTS (
           SELECT 1 FROM helper_skills hs
@@ -66,8 +64,9 @@ async function scoreAndMatch(job) {
         ) AS has_category_skill
      FROM helper_profiles hp
      JOIN users u ON u.id = hp.user_id
-     WHERE u.deleted_at IS NULL
-       AND u.role IN ('helper_free','helper_pro','helper')
+     WHERE u.deleted_at IS NULL AND u.is_active AND u.email_verified AND u.onboarding_completed
+       AND COALESCE(hp.is_listed,TRUE) AND NOT COALESCE(hp.is_hidden_by_admin,FALSE)
+       AND u.role::text IN ('helper','helper_pro','broker')
        -- Within our search radius
        AND hp.service_lat IS NOT NULL
        AND hp.service_lng IS NOT NULL
@@ -87,7 +86,7 @@ async function scoreAndMatch(job) {
     ]
   );
 
-  if (!helpers.length) return 0;
+  if (!helpers.length) return {total:0,notified:0,status:'complete'};
 
   // ── 1b. Franchise territory lookup ────────────────────────────────────────
   // If a launched franchise covers the job's city/region, boost its owner's
@@ -129,7 +128,8 @@ async function scoreAndMatch(job) {
     const breakdown = {};
 
     // Distance (30 pts)
-    const dist = parseFloat(h.distance_miles) || MAX_RADIUS_MILES;
+    const miles = Number(h.distance_miles);
+    const dist = Number.isFinite(miles) && h.distance_miles != null ? miles : MAX_RADIUS_MILES;
     let distScore = 0;
     if      (dist <  5) distScore = 30;
     else if (dist < 10) distScore = 20;
@@ -195,7 +195,7 @@ async function scoreAndMatch(job) {
   const top = scored.slice(0, TOP_N_STORED);
 
   // ── 4. Bulk-insert into job_matches ──────────────────────────────────────
-  if (!top.length) return 0;
+  if (!top.length) return {total:0,notified:0,status:'complete'};
 
   // Guard: cap array size before building dynamic SQL to prevent PG parameter
   // limit overflow (65535 max; each row uses 4 params). TOP_N_STORED=50 is
@@ -243,13 +243,13 @@ async function scoreAndMatch(job) {
     }).catch(err => logger.warn('Failed to send job match push notifications', { error: err.message }));
   }
 
-    return { total: safeTop.length, notified: notifyCount };
+    return { total: safeTop.length, notified: notifyCount, status:'complete' };
   } catch (err) {
     logger.error('Job matching failed', {
       jobId: job?.id,
       error: err.message,
     });
-    return { total: 0, notified: 0 };
+    return { total: null, notified: null, status:'failed' };
   }
 }
 

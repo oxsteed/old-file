@@ -101,11 +101,11 @@ before(async()=>{
   await q(`INSERT INTO wms_policies(custody_id,version,strategy,cold_chain,fast_pick)
     SELECT id,1,'FIFO',false,false FROM wms_custodies`);
   await ok({kind:'zone',code:'Z'});
-  const zone=(await service.snapshot(db,actor,home)).zones[0].id;
+  const zone=(await service.configurationSnapshot(db,actor,home)).zones[0].id;
   for(const [code,bucket] of [['IN','receiving'],['STOCK','stock'],['QA','quarantine'],['OUT','staging']])
     await ok(loc(zone,code,bucket));
   for(const args of [['BULK','0001'],['TRACE','0002',true],['MOBILE','0030'],['RACE','0090']])await ok(sku(...args));
-  const snap=await service.snapshot(db,actor,home);
+  const snap=await service.configurationSnapshot(db,actor,home);
   bins=Object.fromEntries(snap.bins.map(b=>[b.code,b.id]));
   items=Object.fromEntries(snap.skus.map(s=>[s.sku,s.id]));
   await receive('FIRST','BULK','5','F','2099-02-01');
@@ -370,10 +370,10 @@ test('cold-chain policy also binds orders, rejects warm lanes and preserves quan
   await q('UPDATE warehouses SET is_cold_storage=true WHERE id=1');
   await q(`INSERT INTO wms_policies(custody_id,version,strategy,cold_chain,fast_pick,min_c,max_c,minimum_days)
     VALUES ($1,4,'FIFO',true,false,2,6,5)`,[home]);
-  const zone=(await service.snapshot(db,actor,home)).zones[0].id;
+  const zone=(await service.configurationSnapshot(db,actor,home)).zones[0].id;
   for(const [code,bucket] of [['CIN','receiving'],['COLD','stock'],['COUT','staging']])
     await ok({...loc(zone,code,bucket),coldChain:true,minC:'0',maxC:'8'});
-  const cold=Object.fromEntries((await service.snapshot(db,actor,home)).bins.map(b=>[b.code,b.id]));
+  const cold=Object.fromEntries((await service.configurationSnapshot(db,actor,home)).bins.map(b=>[b.code,b.id]));
   await ok(create(line('AMBIENT','1','0001','F')));
   await post(wave('C1','AMBIENT')).expect(409);
   const amount='9007199254740993';

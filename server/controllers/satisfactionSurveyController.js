@@ -114,7 +114,7 @@ async function getSurveys(req, res) {
     const { agentId, days = 30, limit = 50 } = req.query;
 
     let sql = `
-      SELECT ss.*, u.name as agent_name
+      SELECT ss.*, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS agent_name
       FROM satisfaction_surveys ss
       LEFT JOIN support_agents sa ON ss.agent_id = sa.id
       LEFT JOIN users u ON sa.user_id = u.id
@@ -175,7 +175,7 @@ async function getAgentRatings(req, res) {
 
     const result = await query(
       `SELECT
-        sa.id, sa.user_id, u.name,
+        sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
         COUNT(ss.id) as total_surveys,
         ROUND(AVG(ss.rating), 2) as avg_rating,
         ROUND(AVG(ss.nps_score), 1) as avg_nps,
@@ -185,7 +185,7 @@ async function getAgentRatings(req, res) {
       LEFT JOIN users u ON sa.user_id = u.id
       LEFT JOIN satisfaction_surveys ss ON sa.id = ss.agent_id AND ss.responded_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2
       WHERE sa.employer_id = $1
-      GROUP BY sa.id, sa.user_id, u.name
+      GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')
       HAVING COUNT(ss.id) > 0
       ORDER BY ROUND(AVG(ss.rating), 2) DESC`,
       [employerId, parseInt(days, 10)]
@@ -207,8 +207,8 @@ async function getNegativeFeedback(req, res) {
     const result = await query(
       `SELECT
         ss.id, ss.conversation_id, ss.rating, ss.nps_score, ss.comment,
-        sa.user_id, u.name as agent_name,
-        c.name as customer_name,
+        sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS agent_name,
+        NULLIF(BTRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '') AS customer_name,
         sc.subject, sc.created_at
       FROM satisfaction_surveys ss
       JOIN support_conversations sc ON ss.conversation_id = sc.id

@@ -265,8 +265,8 @@ const adminUpdateReportStatus = async (req, res, next) => {
 
     const result = await db.query(
       `UPDATE user_reports
-       SET status = $1, platform_action = $2, updated_at = CURRENT_TIMESTAMP,
-           resolved_at = CASE WHEN $1 IN ('resolved', 'dismissed', 'closed') THEN CURRENT_TIMESTAMP ELSE resolved_at END
+       SET status = $1::varchar, platform_action = $2, updated_at = CURRENT_TIMESTAMP,
+           resolved_at = CASE WHEN $1::varchar IN ('resolved', 'dismissed', 'closed') THEN CURRENT_TIMESTAMP ELSE resolved_at END
        WHERE id = $3
        RETURNING *`,
       [status, platformAction || null, reportId]

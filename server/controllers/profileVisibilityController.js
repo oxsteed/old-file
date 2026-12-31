@@ -1363,7 +1363,7 @@ exports.getRestoreChecklist = async (req, res) => {
     const items = [];
     if (profileType === 'helper') {
       const { rows: [r] } = await db.query(
-        `SELECT u.profile_photo_url AS avatar_url, u.phone_verified, hp.bio, hp.hourly_rate_cents,
+        `SELECT hp.profile_photo_url AS avatar_url, u.phone_verified, COALESCE(hp.bio_long, hp.bio_short) AS bio, hp.hourly_rate_min AS hourly_rate_cents,
                 (SELECT COUNT(*)::int FROM helper_services WHERE user_id = u.id) AS service_count
            FROM users u JOIN helper_profiles hp ON hp.user_id = u.id
           WHERE u.id = $1::uuid LIMIT 1`, [profileId]);
@@ -1377,7 +1377,7 @@ exports.getRestoreChecklist = async (req, res) => {
       );
     } else if (profileType === 'business') {
       const { rows: [r] } = await db.query(
-        `SELECT name, logo_url, description, phone FROM businesses WHERE id = $1::bigint LIMIT 1`, [profileId]);
+        `SELECT business_name AS name, logo_url, description, phone FROM businesses WHERE id = $1::bigint LIMIT 1`, [profileId]);
       if (!r) return res.status(404).json({ error: 'Profile not found.' });
       items.push(
         { key: 'name', label: 'Business name', present: !!r.name },
@@ -1387,7 +1387,7 @@ exports.getRestoreChecklist = async (req, res) => {
       );
     } else {
       const { rows: [r] } = await db.query(
-        `SELECT name, logo_url, description FROM food_restaurants WHERE id = $1::bigint LIMIT 1`, [profileId]);
+        `SELECT display_name AS name, logo_url, description FROM food_restaurants WHERE id = $1::bigint LIMIT 1`, [profileId]);
       if (!r) return res.status(404).json({ error: 'Profile not found.' });
       items.push(
         { key: 'name', label: 'Restaurant name', present: !!r.name },

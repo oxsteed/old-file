@@ -11,6 +11,7 @@ router.get   ('/:businessId/leads',                       requireAuth, requireBu
 router.get   ('/:businessId/leads/:leadId',               requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('leads.view'),     ctrl.getLead);
 router.post  ('/:businessId/leads',                       requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('leads.create'),     ctrl.createLead);
 router.put   ('/:businessId/leads/:leadId',               requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('leads.edit'),     ctrl.updateLead);
+router.post  ('/:businessId/leads/:leadId/notes', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('leads.edit'), ctrl.addNote);
 router.delete('/:businessId/leads/:leadId',               requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('leads.edit'),     ctrl.deleteLead);
 router.post  ('/:businessId/leads/:leadId/quotes',        requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission(['quotes.create']),     ctrl.createLeadQuote);
 

@@ -1139,6 +1139,8 @@ exports.updateMobileProfile = async (req, res, next) => {
 exports.getFeed = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const sectionErrors = [];
+    const feedQuery = (section,sql,params) => pool.query(sql,params).then(r=>r.rows).catch(err=>{sectionErrors.push(section);return [];});
 
     const [
       myJobs,
@@ -1153,7 +1155,7 @@ exports.getFeed = async (req, res, next) => {
       businesses,
       unreadNotifications,
     ] = await Promise.all([
-      safeQuery(
+      feedQuery('my_jobs',
         `SELECT id, title, status, category_name, budget_min, budget_max, created_at
            FROM jobs
           WHERE client_id = $1
@@ -1161,12 +1163,13 @@ exports.getFeed = async (req, res, next) => {
           LIMIT 5`,
         [userId]
       ),
-      safeQuery(
-        `SELECT id, title, status, category_name, budget_min, budget_max, location_city, location_state, created_at
-           FROM jobs
-          WHERE status IN ('open', 'published', 'bidding')
-            AND (client_id IS NULL OR client_id <> $1)
-          ORDER BY created_at DESC
+      feedQuery('available_jobs',
+        `SELECT j.id, j.title, j.status, j.category_name, j.budget_min, j.budget_max, j.location_city, j.location_state, j.created_at
+           FROM jobs j JOIN users u ON u.id=j.client_id
+          WHERE j.status IN ('published','matched') AND j.deleted_at IS NULL
+            AND j.client_id <> $1 AND (j.expires_at IS NULL OR j.expires_at>NOW())
+            AND u.deleted_at IS NULL AND u.is_active AND u.email_verified AND u.onboarding_completed
+          ORDER BY j.created_at DESC
           LIMIT 8`,
         [userId]
       ),
@@ -1192,8 +1195,8 @@ exports.getFeed = async (req, res, next) => {
           LIMIT 5`,
         [userId]
       ),
-      safeQuery(
-        `SELECT id, status, scheduled_start_time, scheduled_end_time, title, job_id,
+      feedQuery('appointments',
+        `SELECT id, status, scheduled_start_time, scheduled_end_time, service_description AS title, job_id,
                 customer_id, helper_id, business_id
            FROM appointments
           WHERE (customer_id = $1 OR helper_id = $1)
@@ -1268,10 +1271,10 @@ exports.getFeed = async (req, res, next) => {
     ]);
 
     const openJobCount = firstNumber(
-      await safeQuery(
+      await feedQuery('open_jobs',
         `SELECT COUNT(*) AS count
            FROM jobs
-          WHERE client_id = $1 AND status IN ('open', 'published', 'bidding', 'assigned', 'in_progress')`,
+          WHERE client_id = $1 AND status IN ('published','matched','negotiating','accepted','in_progress') AND deleted_at IS NULL`,
         [userId],
         [{ count: 0 }]
       ),
@@ -1303,7 +1306,7 @@ exports.getFeed = async (req, res, next) => {
           role: req.user.role,
         },
         summary: {
-          open_jobs: openJobCount,
+          open_jobs: sectionErrors.includes('open_jobs') ? null : openJobCount,
           incoming_booking_requests: incomingBookingCount,
           unread_messages: unreadMessageCount,
           unread_notifications: firstNumber(unreadNotifications, 'unread'),
@@ -1320,6 +1323,7 @@ exports.getFeed = async (req, res, next) => {
           incoming: incomingBookings,
         },
         appointments,
+        section_errors: sectionErrors,
         planned_needs: plannedNeeds,
         conversations,
         orders: {

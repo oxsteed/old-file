@@ -661,6 +661,9 @@ exports.submitEvidence = async (req, res, next) => {
         [disputeId, userId, clientRequestId]
       );
       if (existingRows.length) {
+        if (existingRows.some(row => row.visibility !== visibility)) {
+          throw new AppError('Evidence already filed with different sharing. Change visibility on the existing item.', 409, 'evidence_visibility_conflict');
+        }
         return res.status(200).json({
           message: 'Evidence submitted successfully.',
           disputeId,
@@ -725,7 +728,10 @@ exports.submitEvidence = async (req, res, next) => {
             ORDER BY created_at ASC, id ASC`,
           [disputeId, userId, clientRequestId]
         );
-        if (replayRows.length) return { rows: replayRows, replayed: true };
+        if (replayRows.length) {
+          if (replayRows.some(row => row.visibility !== visibility)) throw new AppError('Evidence already filed with different sharing. Change visibility on the existing item.', 409, 'evidence_visibility_conflict');
+          return { rows: replayRows, replayed: true };
+        }
       }
       assertEvidenceWindowOpen(lockedRows[0], isAdmin);
 
@@ -879,6 +885,16 @@ exports.sendDisputeMessage = async (req, res, next) => {
     }
 
     const result = await withTransaction(db, async (client) => {
+      const { rows: locked } = await client.query('SELECT status FROM disputes WHERE id = $1 FOR UPDATE', [disputeId]);
+      if (!locked.length || ![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(locked[0].status)) {
+        if (locked.length && clientMessageId) {
+          const {rows:[previous]} = await client.query(
+            'SELECT * FROM dispute_messages WHERE dispute_id=$1 AND client_message_id=$2 AND sender_id=$3',
+            [disputeId,clientMessageId,userId]);
+          if(previous?.message===message.trim()) return {disputeMessage:previous,replayed:true,closedReplay:true};
+        }
+        throw new AppError('This dispute is closed to new replies', 409, 'dispute_closed');
+      }
       const senderRole = isAdmin ? 'admin'
         : String(dispute.assigned_helper_id) === String(userId) ? 'helper' : 'client';
       const { rows } = await client.query(
@@ -901,8 +917,13 @@ exports.sendDisputeMessage = async (req, res, next) => {
       if (!replayRows[0]) {
         throw new AppError('Dispute message retry could not be recovered', 409, 'message_retry_failed');
       }
+      if (String(replayRows[0].sender_id) !== String(userId) || replayRows[0].message !== message.trim()) {
+        throw new AppError('Message ID already used for a different reply. Review the original and send the new text separately.', 409, 'message_idempotency_conflict');
+      }
       return { disputeMessage: replayRows[0], replayed: true };
     }, 'send_dispute_message');
+
+    if(result.closedReplay)return res.status(200).json({message:'Message already saved.',disputeMessage:result.disputeMessage,idempotent:true});
 
     // Notify the other participants after commit. The persisted message ID
     // keeps retries from duplicating deliveries without suppressing later
@@ -942,7 +963,7 @@ exports.sendDisputeMessage = async (req, res, next) => {
 
     res.status(result.replayed ? 200 : 201).json({
       message: 'Message sent successfully.',
-      disputeMessage: result.disputeMessage
+      disputeMessage: realtimeMessage
     });
   } catch (err) {
     next(err);

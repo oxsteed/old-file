@@ -45,7 +45,7 @@ async function getAgentLeaderboard(req, res) {
 
     const result = await query(
       `SELECT
-        sa.id, sa.user_id, u.name, u.profile_photo_url AS avatar_url,
+        sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name, u.profile_photo_url AS avatar_url,
         SUM(adp.conversations_handled) as total_conversations,
         SUM(adp.conversations_resolved) as total_resolved,
         ROUND(AVG(adp.avg_csat_score), 2) as avg_csat,
@@ -57,7 +57,7 @@ async function getAgentLeaderboard(req, res) {
       LEFT JOIN agent_daily_performance adp ON sa.id = adp.agent_id
       WHERE sa.employer_id = $1
       AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
-      GROUP BY sa.id, sa.user_id, u.name, u.profile_photo_url
+      GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.profile_photo_url
       ORDER BY ${orderClause}`,
       [employerId, reportDays]
     );
@@ -244,7 +244,7 @@ async function getAgentUtilization(req, res) {
 
     const result = await query(
       `SELECT
-        sa.id, sa.user_id, u.name,
+        sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
         ROUND(100.0 * SUM(adp.total_chat_minutes) / NULLIF(SUM(adp.total_worked_minutes), 0), 2) as utilization_percent,
         SUM(adp.conversations_handled) as conversations_handled,
         SUM(adp.total_worked_minutes) as total_worked_minutes,
@@ -253,7 +253,7 @@ async function getAgentUtilization(req, res) {
       LEFT JOIN users u ON sa.user_id = u.id
       LEFT JOIN agent_daily_performance adp ON sa.id = adp.agent_id
       WHERE sa.employer_id = $1 AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
-      GROUP BY sa.id, sa.user_id, u.name
+      GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')
       ORDER BY ROUND(100.0 * SUM(adp.total_chat_minutes) / NULLIF(SUM(adp.total_worked_minutes), 0), 2) DESC`,
       [employerId, reportDays]
     );

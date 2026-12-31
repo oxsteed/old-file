@@ -110,7 +110,7 @@ async function tracker(db, userId) {
             (SELECT COUNT(*)::int FROM career_interview_proposals p WHERE p.application_id = a.id AND p.status = 'open' AND p.expires_at > NOW()) AS open_proposals,
             (SELECT COUNT(*)::int FROM career_messages m JOIN career_message_threads t ON t.id = m.thread_id
               WHERE t.application_id = a.id AND m.sender_side = 'employer' AND m.hidden_at IS NULL
-                AND m.created_at > COALESCE(t.candidate_last_read_at, 'epoch'::timestamptz)) AS unread_messages
+                AND m.recipient_read_at IS NULL) AS unread_messages
        FROM career_applications a
        JOIN career_openings o ON o.id = a.opening_id
        LEFT JOIN businesses b ON b.id = o.business_id

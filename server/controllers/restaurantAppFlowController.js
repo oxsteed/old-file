@@ -4506,6 +4506,21 @@ exports.confirmOfflineCashCorrection=async(req,res,next)=>{
     res.set('Cache-Control','no-store').status(result.replayed?200:201).json(result);
   }catch(error){next(error);}
 };
+exports.holdOfflineCashForReview=async(req,res,next)=>{
+  try {
+    const ctx=await lateCashContext(req);
+    const hold=await withTransaction(pool,async client=>{
+      const result=await require('../services/restaurantLateCashCorrection').reviewHold(client,ctx,req.body);
+      await logBusinessAction(req,{business_id:ctx.restaurant.business_id,actor_role:ctx.restaurant.effective_role,
+        action:'restaurant.pos.offline_cash_held',target_type:'food_order',target_id:result.orderId,
+        metadata:{locationId:result.locationId,shiftId:result.shiftId,amountCents:result.amountCents,currencyCode:result.currencyCode,
+          originalActorId:result.originalActorId,reasonCode:'closed_drawer_pending_reconciliation'},
+        client,throwOnError:true});
+      return result;
+    },'pos_late_cash_hold');
+    res.set('Cache-Control','no-store').json({hold});
+  }catch(error){next(error);}
+};
 exports.listOfflineCashCorrections=async(req,res,next)=>{
   try{
     const ctx=await lateCashContext(req);
@@ -9441,9 +9456,9 @@ exports.updatePrinterJob = async (req, res, next) => {
     }
     const { rows: [job] } = await pool.query(
       `UPDATE restaurant_printer_jobs
-          SET status = $1,
+          SET status = $1::varchar,
               error_message = $2,
-              printed_at = CASE WHEN $1 = 'printed' THEN NOW() ELSE printed_at END,
+              printed_at = CASE WHEN $1::varchar = 'printed' THEN NOW() ELSE printed_at END,
               updated_at = NOW()
         WHERE id = $3 AND restaurant_id = $4
           AND (

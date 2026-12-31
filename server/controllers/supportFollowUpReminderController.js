@@ -147,9 +147,9 @@ async function updateReminder(req, res) {
 
     const { rows } = await db.query(
       `UPDATE support_follow_up_reminders
-       SET status = $1,
-           completed_at = CASE WHEN $1 = 'completed' THEN COALESCE(completed_at, NOW()) ELSE NULL END,
-           completed_by = CASE WHEN $1 = 'completed' THEN $2 ELSE NULL END,
+       SET status = $1::varchar,
+           completed_at = CASE WHEN $1::varchar = 'completed' THEN COALESCE(completed_at, NOW()) ELSE NULL END,
+           completed_by = CASE WHEN $1::varchar = 'completed' THEN COALESCE(completed_by, $2::uuid) ELSE NULL END,
            updated_at = NOW()
        WHERE id = $3
        RETURNING id, conversation_id, created_by, assigned_to, due_at, note, status, notified_at, completed_at, completed_by, created_at, updated_at`,

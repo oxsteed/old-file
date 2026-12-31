@@ -180,7 +180,7 @@ exports.myInbox = handle(async (req, res) => res.json({ threads: await messaging
 exports.myMessages = handle(async (req, res) => {
   const result = await tx(async (c) => {
     const { app } = await ownApplication(c, req, req.params.id);
-    return messaging.listMessages(c, { app, side: 'candidate', before: req.query.before });
+    return messaging.listMessages(c, { app, side: 'candidate', before: req.query.before,limit:req.query.limit });
   }, 'career_messages_read');
   res.json(result);
 });
@@ -378,7 +378,7 @@ exports.teamRoom = handle(async (req, res) => {
 exports.teamMessages = handle(async (req, res) => {
   const result = await tx(async (c) => {
     const { app } = await applicationWithAccess(c, req, req.params.id, { write: false });
-    return messaging.listMessages(c, { app, side: 'employer', before: req.query.before });
+    return messaging.listMessages(c, { app, side: 'employer', before: req.query.before,limit:req.query.limit });
   }, 'career_messages_read');
   res.json(result);
 });
@@ -415,7 +415,7 @@ exports.teamInbox = handle(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT t.id AS thread_id, a.id AS application_id, o.title AS opening_title, t.last_message_at,
               (SELECT COUNT(*)::int FROM career_messages m WHERE m.thread_id = t.id AND m.sender_side = 'candidate'
-                 AND m.created_at > COALESCE(t.team_last_read_at, 'epoch'::timestamptz)) AS unread
+                 AND m.recipient_read_at IS NULL AND m.hidden_at IS NULL) AS unread
          FROM career_message_threads t JOIN career_applications a ON a.id = t.application_id
          JOIN career_openings o ON o.id = a.opening_id WHERE o.employer_type = 'platform'
         ORDER BY t.last_message_at DESC NULLS LAST LIMIT 200`

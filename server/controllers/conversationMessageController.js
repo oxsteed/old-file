@@ -58,7 +58,7 @@ async function getMessages(req, res) {
     if (!(await loadAuthorizedConversation(req, conversationId))) return sendError(res, 403, 'Access denied');
 
     const result = await query(
-      `SELECT scm.*, u.name, u.profile_photo_url AS avatar_url
+      `SELECT scm.*, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name, u.profile_photo_url AS avatar_url
        FROM support_conversation_messages scm
        LEFT JOIN users u ON scm.sender_id = u.id
        WHERE scm.conversation_id = $1

@@ -206,9 +206,8 @@ function ClinicWorkspace({ clinicId }) {
   const [apptResults, setApptResults] = useState(null);
 
   const [medications, setMedications] = useState(null);
-
-  const [pendingRx, setPendingRx] = useState(null);
   const [pharmacyError, setPharmacyError] = useState(null);
+
   const [pharmacyBusy, setPharmacyBusy] = useState(false);
   const [medForm, setMedForm] = useState({ name: '', genericName: '', strength: '', form: 'tablet', unitLabel: '', reorderThreshold: '' });
   const [receiveFor, setReceiveFor] = useState(null);
@@ -279,6 +278,10 @@ function ClinicWorkspace({ clinicId }) {
   const visitLabOrdersPanel = useScopedPanel(visitScope && canLab ? visitScope : null, () => listVisitLabOrders(clinicId, activeVisit.id));
   const accessLogPanel = useScopedPanel(patientScope && canManageStaff ? patientScope : null, () => getPatientAccessLog(clinicId, chartPatient.id));
   const expiryPanel = useScopedPanel(clinic && tab === 'pharmacy' ? clinicId : null, () => listExpiring(clinicId, 30));
+  const pharmacyScope = clinic && tab === 'pharmacy' ? clinicId : null;
+  const pendingRxPanel = useScopedPanel(pharmacyScope, () => listPendingPrescriptions(clinicId));
+  const medicationPanel = useScopedPanel(pharmacyScope, () => listMedications(clinicId));
+  const pendingRx = pendingRxPanel.rows;
   const expiring = expiryPanel.rows;
   const visitRx = visitRxPanel.rows;
   const visitLabOrders = visitLabOrdersPanel.rows;
@@ -449,20 +452,13 @@ function ClinicWorkspace({ clinicId }) {
 
   const refreshPharmacy = useCallback(() => {
     expiryPanel.retry();
-    Promise.all([
-      listMedications(clinicId),
+    pendingRxPanel.retry();
+    medicationPanel.retry();
+  }, [expiryPanel.retry, pendingRxPanel.retry, medicationPanel.retry]);
 
-      listPendingPrescriptions(clinicId),
-    ]).then(([meds, pending]) => {
-      setMedications(meds || []);
-
-      setPendingRx(pending || []);
-      setPharmacyError(null);
-    }).catch(() => setPharmacyError(t('clinic.loadError')));
-  }, [clinicId, t]);
-
-  useEffect(() => { if (clinic && tab === 'pharmacy') refreshPharmacy(); },
-    [clinic, tab, refreshPharmacy]);
+  useEffect(() => {
+    if (pharmacyScope && medicationPanel.status === 'ready') setMedications(medicationPanel.rows);
+  }, [pharmacyScope, medicationPanel.status, medicationPanel.rows]);
 
   useEffect(() => {
     if (clinic && tab === 'chart') {
@@ -576,7 +572,6 @@ function ClinicWorkspace({ clinicId }) {
         send:operationId=>dispense(clinicId,{prescriptionId:rx.id,quantity,operationId}),
         accept:({prescription})=>{
           if(!prescription || prescription.id!==rx.id)throw new ClinicPendingOperationError();
-          setPendingRx(rows=>(rows||[]).flatMap(r=>r.id!==rx.id?[r]:['pending','partially_dispensed'].includes(prescription.status)?[prescription]:[]));
           visitRefresh(visitRxPanel, visitScope);
           setDispenseQty(old=>({...old,[rx.id]:''}));
         }});
@@ -2858,6 +2853,7 @@ function ClinicWorkspace({ clinicId }) {
         {tab === 'pharmacy' && (
           <section aria-label={t('clinic.tabs.pharmacy')}>
             {pharmacyError ? <p className="clinic-alert" role="alert">{pharmacyError}</p> : null}
+            {medicationPanel.status !== 'ready' ? panelStatus(medicationPanel, t) : null}
             {canPharmacy&&hasClinicPendingOperation(clinicId,'dispense')?<button type="button" className="clinic-btn" disabled={pharmacyBusy} onClick={()=>resolvePendingOperation('dispense')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
             {pendingResolution?.kind==='dispense'?<p role="status">{pendingResolution.message}</p>:null}
             {expiryPanel.status !== "ready" ? panelStatus(expiryPanel, t) : expiring.length > 0 ? (
@@ -2884,9 +2880,7 @@ function ClinicWorkspace({ clinicId }) {
 
             <div className="clinic-panel">
               <h3>{t('clinic.pharmacy.pendingTitle')}</h3>
-              {pendingRx === null ? (
-                <p className="clinic-muted">{t('clinic.loading')}</p>
-              ) : pendingRx.length === 0 ? (
+              {pendingRxPanel.status !== 'ready' ? panelStatus(pendingRxPanel, t) : pendingRx.length === 0 ? (
                 <p className="clinic-empty">{t('clinic.pharmacy.pendingEmpty')}</p>
               ) : (
                 <ul className="clinic-rows">

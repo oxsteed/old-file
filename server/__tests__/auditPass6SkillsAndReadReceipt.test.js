@@ -1,0 +1,50 @@
+'use strict';
+const fs=require('fs');
+const path=require('path');
+const {mockQuery,resetMocks}=require('./setup');
+const express=require('express');
+const request=require('supertest');
+jest.mock('../middleware/auth',()=>({authenticate:(req,res,next)=>{req.user={id:'fixture-user'};next();},requireAuth:(req,res,next)=>next()}));
+const modules=process.env.PGLITE_MODULE;
+(modules?test:test.skip)('actual embedded PostgreSQL skills routes and exact hiring read receipts',async()=>{
+ const {PGlite}=require(modules),db=new PGlite();
+ try{
+  await db.exec(`
+    CREATE TABLE users(id text PRIMARY KEY,first_name text,last_name text,created_at timestamptz,role text,deleted_at timestamptz,is_active bool,email_verified bool,onboarding_completed bool);
+    INSERT INTO users VALUES('fixture-user','Fixture','Helper',now(),'helper',null,true,true,true);
+    CREATE TABLE user_skills(id serial PRIMARY KEY,user_id text,skill_name text,category text,hourly_rate numeric,description text,years_exp smallint,is_available bool,created_at timestamptz default now(),updated_at timestamptz default now(),UNIQUE(user_id,skill_name));
+    CREATE TABLE skills_lookup(id serial PRIMARY KEY,name text UNIQUE,category text,is_active bool);
+    INSERT INTO skills_lookup(name,category,is_active) VALUES('Tiling','Trades',true);
+    CREATE TABLE helper_profiles(user_id text PRIMARY KEY,bio_short text,service_city text,service_state text,service_zip text,avg_rating numeric,is_identity_verified bool,is_listed bool,is_hidden_by_admin bool,profile_headline text,search_rank_boost numeric,total_reviews int,completed_jobs_count int);
+    INSERT INTO helper_profiles VALUES('fixture-user','Fixture service','Columbus','OH','43001',4.5,true,true,false,'Trades',0,5,17);
+    CREATE TABLE helper_skills(id serial PRIMARY KEY,user_id text,category_id integer,skill_name text);
+    INSERT INTO helper_skills(user_id,category_id,skill_name) VALUES('fixture-user',2,'Painting'),('fixture-user',1,'Tiling');
+    CREATE TABLE career_message_threads(id bigserial PRIMARY KEY,application_id bigint,last_message_at timestamptz,candidate_last_read_at timestamptz,team_last_read_at timestamptz);
+    CREATE TABLE career_messages(id bigserial PRIMARY KEY,thread_id bigint,sender_side text,body text,created_at timestamptz DEFAULT now(),hidden_at timestamptz,contact_flags jsonb DEFAULT '{}');
+    INSERT INTO career_message_threads(id,application_id,candidate_last_read_at) VALUES(1,7,now()-interval '1 day');
+    INSERT INTO career_messages(thread_id,sender_side,body,created_at) VALUES(1,'employer','Prior read',now()-interval '2 days');
+    INSERT INTO career_messages(thread_id,sender_side,body) SELECT 1,'employer','Fixture '||n FROM generate_series(1,54) n;
+  `);
+  await db.exec(fs.readFileSync(path.resolve(__dirname,'../migrations/20261231165700_career_message_read_receipts.sql'),'utf8'));
+  resetMocks();mockQuery.mockImplementation((sql,params)=>db.query(sql,params));
+  const app=express();app.use(express.json());app.use('/skills',require('../routes/userSkills'));app.use('/users',require('../routes/users'));
+  for(const name of ['Tiling','Custom fixture skill'])expect((await request(app).post('/skills').send({skill_name:name})).status).toBe(201);
+  const skills=(await request(app).get('/skills/me')).body.skills;
+  expect(skills.find(s=>s.skill_name==='Tiling').skill_id).toBe(1);
+  expect(skills.find(s=>s.skill_name==='Custom fixture skill').skill_id).toBeNull();
+  const search=await request(app).get('/users/helpers/search?q=tiling');
+  expect(search.status).toBe(200);expect(search.body.helpers[0].primarySkill).toBe('Tiling');
+  expect((await request(app).get('/users/helpers/search?q=missing')).body.helpers).toEqual([]);
+  expect((await request(app).get('/users/helpers/search')).body.helpers).toEqual([]);
+  const profile=await request(app).get('/users/fixture-user/profile');
+  expect(profile.status).toBe(200);expect(profile.body.jobs_completed).toBe(17);
+  expect((await request(app).get('/users/missing/profile')).status).toBe(404);
+  const messaging=require('../services/careers/marketplace/messaging');
+  const list=(before,limit)=>messaging.listMessages(db,{app:{id:7,employer_name:'Fixture'},side:'candidate',before,limit});
+  const count=async()=>Number((await db.query('SELECT COUNT(*) FROM career_messages WHERE recipient_read_at IS NULL')).rows[0].count);
+  expect(await count()).toBe(54);
+  await list('5',3);expect(await count()).toBe(51);
+  await list(null,50);expect(await count()).toBe(1);
+  await list('6',1);expect(await count()).toBe(0);
+ }finally{await db.close();}
+},30000);

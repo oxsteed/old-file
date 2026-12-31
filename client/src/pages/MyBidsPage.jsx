@@ -1,4 +1,4 @@
-import { collectPaged } from '../utils/collectPaged.mjs';
+import { collectPaged, newestCreatedFirst } from '../utils/collectPaged.mjs';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +80,7 @@ export default function MyBidsPage() {
       setError(false);
     }
     try {
-      const data = await collectPaged(params => api.get('/bids/me',{params}), res=>Array.isArray(res.data) ? res.data : res.data?.bids);
+      const data = await collectPaged(params => api.get('/bids/me',{params}), res=>Array.isArray(res.data) ? res.data : res.data?.bids,50,{keyset:true,sort:newestCreatedFirst});
       setBids(data);
     } catch (err) {
       console.error('MyBidsPage: failed to load bids', err);

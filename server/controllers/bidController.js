@@ -329,7 +329,13 @@ exports.getMyBids = async (req, res, next) => {
       where += ` AND b.status = $${params.length}`;
     }
 
-    params.push(limit, offset);
+    const cursor=req.query.cursor;
+    const keyed=cursor!==undefined;
+    if(keyed&&cursor!==''){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(cursor)))throw new AppError('Invalid cursor',400,'invalid_cursor');
+      params.push(cursor);where+=` AND b.id < $${params.length}`;
+    }
+    params.push(limit, keyed?0:offset);
     const limitIdx  = params.length - 1;
     const offsetIdx = params.length;
 
@@ -339,7 +345,7 @@ exports.getMyBids = async (req, res, next) => {
          FROM bids b
          JOIN jobs j ON b.job_id = j.id
          ${where}
-         ORDER BY b.created_at DESC, b.id DESC
+         ORDER BY ${keyed?'b.id DESC':'b.created_at DESC, b.id DESC'}
          LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       params
     );

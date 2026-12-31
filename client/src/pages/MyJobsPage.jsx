@@ -1,4 +1,4 @@
-import { collectPaged } from '../utils/collectPaged.mjs';
+import { collectPaged, newestCreatedFirst } from '../utils/collectPaged.mjs';
 import { useState, useEffect, useCallback } from 'react';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link, useNavigate } from 'react-router-dom';
@@ -129,7 +129,7 @@ export default function MyJobsPage() {
       if (section !== 'jobs') setBookingError(false);
     }
     try {
-      const jobsRead = section === 'bookings' ? null : collectPaged(params => api.get('/jobs/me/list',{params}), r => Array.isArray(r.data) ? r.data : r.data?.jobs);
+      const jobsRead = section === 'bookings' ? null : collectPaged(params => api.get('/jobs/me/list',{params}), r => Array.isArray(r.data) ? r.data : r.data?.jobs,50,{keyset:true,sort:newestCreatedFirst});
       const bookingsRead = section === 'jobs' ? null : api.get('/bookings/').then(r => { if(!Array.isArray(r.data?.data)) throw Error('Invalid bookings'); return r.data.data; });
       await Promise.allSettled([
         jobsRead?.then(jobsData => {

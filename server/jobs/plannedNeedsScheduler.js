@@ -51,7 +51,7 @@ async function tryPublishPlannedNeed(need) {
     const { rows: lockRows } = await client.query(
       `SELECT pn.*, COALESCE(pn.is_paused, FALSE) AS is_paused,
               (pn.due_date-pn.lead_time_days) <= CURRENT_DATE AS lead_eligible,
-              u.location_city,u.location_state,u.location_zip,
+              u.city AS location_city,u.state AS location_state,u.zip_code AS location_zip,
               COALESCE(ph.is_active,FALSE) AND ph.deleted_at IS NULL AS helper_is_active
        FROM planned_needs pn
        JOIN users u ON u.id=pn.user_id
@@ -71,6 +71,10 @@ async function tryPublishPlannedNeed(need) {
 
     // Candidate selection is only a hint; never publish its stale content.
     need = locked;
+    if (!String(need.location_city || '').trim()) {
+      await client.query('ROLLBACK');
+      return { published: false, reason: 'missing customer location' };
+    }
     const categoryName = categoryToJobName(need.category);
     const cost = parseFloat(need.estimated_cost || 0);
     const budgetMin = cost > 0 ? Math.round(cost * 0.8 * 100) / 100 : null;
@@ -98,7 +102,7 @@ async function tryPublishPlannedNeed(need) {
               $11,
               $12, CASE WHEN $12::uuid IS NOT NULL THEN NOW() ELSE NULL END,
               CASE WHEN $12::uuid IS NOT NULL THEN NOW() + INTERVAL '72 hours' ELSE NULL END,
-              jsonb_build_object('source','planned_need','planned_need_id',$11))
+              jsonb_build_object('source','planned_need','planned_need_id',$11::integer))
       RETURNING id
     `, [
       need.user_id, need.title, description, categoryName,
@@ -185,6 +189,7 @@ async function tryPublishPlannedNeed(need) {
 async function runPlannedNeedsScheduler(database) {
   const dbClient = database || db;
   logger.info('Planned needs scheduler started');
+  const summary = { published: 0, skipped: 0, publicationFailures: 0, holdExpiryFailures: 0 };
 
   try {
     // ── Pass 1: activating_soon ───────────────────────────────────────
@@ -302,8 +307,7 @@ async function runPlannedNeedsScheduler(database) {
         pn.id, pn.user_id, pn.title, pn.description, pn.category,
         pn.estimated_cost, pn.due_date, pn.lead_time_days,
         pn.preferred_helper_id,
-        u.location_city, u.location_state, u.location_zip,
-        u.location_lat, u.location_lng,
+        u.city AS location_city, u.state AS location_state, u.zip_code AS location_zip,
         ph.first_name AS helper_first_name,
         ph.is_active  AS helper_is_active
       FROM planned_needs pn
@@ -317,9 +321,18 @@ async function runPlannedNeedsScheduler(database) {
     logger.info('Planned needs ready for auto-publish', { count: toPublish.length });
 
     for (const need of toPublish) {
-      await tryPublishPlannedNeed(need);
+      const result = await tryPublishPlannedNeed(need);
+      if (result.published) summary.published++;
+      else if (['missing customer location','not eligible under lock'].includes(result.reason)) summary.skipped++;
+      else summary.publicationFailures++;
+
     }
 
+  } catch (err) {
+    summary.publicationFailures++;
+    logger.error('Planned needs publication phase failed', { error: err.message });
+  }
+  try {
     // ── Pass 3: 72-hour preferred-helper expiry ─────────────────────
     // Now we check hold_expires_at on the jobs table directly
     const { rows: expiredJobs } = await dbClient.query(`
@@ -352,6 +365,7 @@ async function runPlannedNeedsScheduler(database) {
           });
         }
       } catch (innerErr) {
+        summary.holdExpiryFailures++;
         logger.error('Failed to expire job hold', {jobId:row.job_id,error:innerErr.message});
       }
     }
@@ -365,8 +379,11 @@ async function runPlannedNeedsScheduler(database) {
     `);
     logger.info('Planned needs scheduler completed');
   } catch (err) {
-    logger.error('Planned needs scheduler error', { error: err.message });
+    summary.holdExpiryFailures++;
+    logger.error('Planned needs hold expiry phase failed', { error: err.message });
   }
+  logger.info('Planned needs scheduler result', summary);
+  return summary;
 }
 
 async function expirePreferredHold(row) {

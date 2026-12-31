@@ -380,10 +380,10 @@ async function submitContentReport(req, res) {
          (reporter_id, reported_user_id, content_type, content_id,
           target_type, target_id, reason, description, client_request_id)
        VALUES (
-         $1, $2, $3, $4, $5,
+         $1, $2, $3, $4::varchar, $5,
          CASE
            WHEN $4::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-             THEN $4::uuid
+             THEN ($4::varchar)::uuid
            ELSE NULL
          END,
          $6, $7, $8

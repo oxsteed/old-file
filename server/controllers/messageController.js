@@ -19,7 +19,7 @@ const { deliverDueScheduledMessages } = require('../services/scheduledMessageDel
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile, getObjectStream } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
-const { bookingSiteContactClause } = require('../services/chatThreadAccess');
+const { bookingSiteContactClause, assertGuestInquiryAccess: lockGuestInquiryAccess } = require('../services/chatThreadAccess');
 const { AppError } = require('../middleware/errorHandler');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
@@ -2139,7 +2139,7 @@ async function assertGuestInquiryAccess(userId, inquiryId, action = 'view') {
   return r;
 }
 
-async function markGuestInquiryReadCursor(inquiryId, readerId) {
+async function markGuestInquiryReadCursor(inquiryId, readerId, throughId = null) {
   await pool.query(
     `INSERT INTO guest_profile_chat_read_cursors
        (session_id, reader_id, last_read_message_id, last_read_at)
@@ -2147,7 +2147,7 @@ async function markGuestInquiryReadCursor(inquiryId, readerId) {
             COALESCE((
               SELECT MAX(gm.id)
                 FROM guest_profile_chat_messages gm
-               WHERE gm.session_id = g.id AND gm.sender_type = 'guest'
+               WHERE gm.session_id = g.id AND gm.sender_type = 'guest' AND ($3::bigint IS NULL OR gm.id <= $3::bigint)
             ), 0),
             NOW()
        FROM guest_profile_chat_inbound g
@@ -2158,7 +2158,7 @@ async function markGuestInquiryReadCursor(inquiryId, readerId) {
              EXCLUDED.last_read_message_id
            ),
            last_read_at = EXCLUDED.last_read_at`,
-    [inquiryId, readerId],
+    [inquiryId, readerId, throughId],
   );
   try {
     socketService.broadcastToUser(readerId, 'messages:read', {
@@ -2184,7 +2184,9 @@ const getGuestInquiryMessages = async (req, res) => {
     if (!inquiryId) return res.status(400).json({ error: 'Invalid inquiry id' });
 
     await assertGuestInquiryAccess(userId, inquiryId);
-    await markGuestInquiryReadCursor(inquiryId, userId);
+    const before = req.query?.before || null;
+    if (before && !/^\d+$/.test(String(before))) return res.status(400).json({error:'Invalid history cursor'});
+    const limit = Math.min(500, Math.max(1, Number.parseInt(req.query?.limit,10) || 500));
 
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
     const fields = guestMessageEncryption.ATTACHMENT_FIELDS;
@@ -2193,10 +2195,11 @@ const getGuestInquiryMessages = async (req, res) => {
     const result = await pool.query(
       `SELECT ${guestMessageEncryption.projection(fields,strict)}
        FROM guest_profile_chat_messages
-       WHERE session_id = $1
+       WHERE session_id = $1 AND ($2::bigint IS NULL OR (created_at,id) <
+         (SELECT created_at,id FROM guest_profile_chat_messages WHERE session_id=$1 AND id=$2::bigint))
        ORDER BY created_at DESC, id DESC
-       LIMIT 500`,
-      [inquiryId]
+       LIMIT $3`,
+      [inquiryId,before,limit]
     );
 
     const rows = guestMessageEncryption.presentRows(
@@ -2207,6 +2210,7 @@ const getGuestInquiryMessages = async (req, res) => {
     );
     // A strict child read cannot use a plaintext seed. The independent
     // inbound gate permits an authenticated original only; empty stays empty.
+    if (before && !rows.length) return res.json([]);
     if (strict && !inboundEncryption.READ_GUEST_INBOUND_BODY && !rows.length) {
       const {rows:[seed]} = await pool.query(
         "SELECT (NULLIF(message,'') IS NOT NULL) AS has_legacy_body FROM guest_profile_chat_inbound WHERE id=$1",
@@ -2247,6 +2251,10 @@ const getGuestInquiryMessages = async (req, res) => {
         attachments: await refreshGuestAttachmentUrls(m.attachments, inquiryId),
         created_at: m.created_at,
       })));
+    if (!before && req.query?.markRead !== 'false' && rows.length) {
+      const highest = rows.filter(row => row.sender_type === 'guest').reduce((max,row) => BigInt(row.id)>BigInt(max)?String(row.id):max,'0');
+      if (highest !== '0') await markGuestInquiryReadCursor(inquiryId,userId,highest);
+    }
     res.json(messages);
   } catch (error) {
     if (error.status === 404) return res.status(404).json({ error: 'Not found' });
@@ -2263,7 +2271,9 @@ const markGuestInquiryRead = async (req, res) => {
     const inquiryId = String(req.params.id || '').replace(/^guest-/i, '');
     if (!inquiryId) return res.status(400).json({ error: 'Invalid inquiry id' });
     await assertGuestInquiryAccess(userId, inquiryId);
-    await markGuestInquiryReadCursor(inquiryId, userId);
+    const through = req.body?.throughId || null;
+    if (through && !/^\d+$/.test(String(through))) return res.status(400).json({error:'Invalid read cursor'});
+    await markGuestInquiryReadCursor(inquiryId, userId, through);
     return res.json({ success: true });
   } catch (error) {
     if (error.status === 404 || error.status === 403) {
@@ -2359,55 +2369,39 @@ const replyGuestInquiryMessage = async (req, res) => {
       return res.status(400).json({ error: 'clientMessageId must be a valid UUID', code: 'validation_failed' });
     }
 
-    const session = await assertGuestInquiryAccess(userId, inquiryId, 'reply');
+    await assertGuestInquiryAccess(userId, inquiryId, 'reply');
 
     const senderName =
       String(req.user.first_name || '').trim() ||
       String(req.user.email || '').split('@')[0] ||
       'Helper';
 
-    const { rows } = await guestMessageEncryption.insertGuestMessage(pool, 'helperAttachments', [inquiryId, senderName, message, JSON.stringify(attachments), clientMessageId]);
-    let msg = rows[0];
-    const replayed = !msg && Boolean(clientMessageId);
-    if (replayed) {
-      const existing = await pool.query(
-        `SELECT ${guestMessageEncryption.projection(guestMessageEncryption.ATTACHMENT_FIELDS,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)}
-         FROM guest_profile_chat_messages
-         WHERE session_id = $1 AND client_message_id = $2
-         LIMIT 1`,
-        [inquiryId, clientMessageId]
-      );
-      msg = guestMessageEncryption.presentRows(existing.rows,guestMessageEncryption.ATTACHMENT_FIELDS,
-        inquiryId,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
-      if (!msg) return res.status(409).json({ error: 'Message retry could not be resolved', code: 'idempotency_conflict' });
-    }
-
-    if (!replayed) {
-      await pool.query(
-        `UPDATE guest_profile_chat_inbound
-         SET last_helper_message_at = CURRENT_TIMESTAMP,
-             helper_messages_count = COALESCE(helper_messages_count, 0) + 1,
-             last_activity_at = CURRENT_TIMESTAMP,
-             session_status = CASE
-               WHEN session_status IN (
-                 'waiting_for_helper',
-                 'ai_fallback_pending',
-                 'ai_support_active',
-                 'helper_takeover_requested'
-               ) THEN 'helper_assigned'
-               ELSE session_status
-             END
-         WHERE id = $1`,
-        [inquiryId]
-      ).catch(async () => {
-        await pool.query(
-          `UPDATE guest_profile_chat_inbound
-           SET last_activity_at = CURRENT_TIMESTAMP
-           WHERE id = $1`,
-          [inquiryId]
-        ).catch(() => {});
-      });
-    }
+    const result = await withTransaction(pool, async client => {
+      const session=await lockGuestInquiryAccess(userId,inquiryId,'reply',{client,lock:true});
+      if(!session)return {forbidden:true};
+      const { rows } = await guestMessageEncryption.insertGuestMessage(client, 'helperAttachments', [inquiryId, senderName, message, JSON.stringify(attachments), clientMessageId],{transactional:true});
+      let msg = rows[0];
+      const replayed = !msg && Boolean(clientMessageId);
+      if (replayed) {
+        const existing = await client.query(
+          `SELECT ${guestMessageEncryption.projection(guestMessageEncryption.ATTACHMENT_FIELDS,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)}
+           FROM guest_profile_chat_messages WHERE session_id=$1 AND client_message_id=$2 LIMIT 1`,[inquiryId,clientMessageId]);
+        msg = guestMessageEncryption.presentRows(existing.rows,guestMessageEncryption.ATTACHMENT_FIELDS,inquiryId,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
+        if (!msg || msg.sender_type !== 'helper' || msg.message !== message
+          || JSON.stringify(normalizeMessageAttachments(msg.attachments,{attachmentFolder:guestChatAttachmentFolder(inquiryId)})) !== JSON.stringify(attachments)) return {conflict:true};
+      }
+      await client.query(`UPDATE guest_profile_chat_inbound g SET
+        last_helper_message_at=(SELECT MAX(created_at) FROM guest_profile_chat_messages WHERE session_id=g.id AND sender_type='helper'),
+        helper_messages_count=(SELECT COUNT(*) FROM guest_profile_chat_messages WHERE session_id=g.id AND sender_type='helper'),
+        last_activity_at=CURRENT_TIMESTAMP,
+        helper_response_deadline=CASE WHEN session_status='waiting_for_helper' THEN NULL ELSE helper_response_deadline END,
+        session_status=CASE WHEN session_status IN ('waiting_for_helper','ai_fallback_pending','ai_support_active','helper_takeover_requested') THEN 'helper_assigned' ELSE session_status END
+        WHERE id=$1`,[inquiryId]);
+      return {msg,replayed,session};
+    },'guest_inquiry_reply');
+    if(result.forbidden)return res.status(403).json({error:'Forbidden'});
+    if (result.conflict) return res.status(409).json({error:'Message ID already used for another reply; review the original and retry the new text separately',code:'idempotency_conflict'});
+    const {msg,replayed,session}=result;
 
     const createdAt = msg.created_at instanceof Date ? msg.created_at.toISOString() : msg.created_at;
     const responseAttachments = await refreshGuestAttachmentUrls(msg.attachments, inquiryId);

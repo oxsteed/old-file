@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, useRef, useLayoutEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,7 +23,10 @@ import '../../messaging/SharedMessengerShell.css';
  * "employer" (the hiring team, optionally with saved templates). New
  * messages arrive over the /chat socket as ids only and are re-read here.
  */
-export default function MessageThread({ applicationId, side = 'candidate', ctx = null }) {
+export default function MessageThread(props) {
+  return <ScopedMessageThread key={JSON.stringify([props.applicationId,props.side,props.ctx?.businessId])} {...props}/>;
+}
+function ScopedMessageThread({ applicationId, side = 'candidate', ctx = null }) {
   const { t, i18n } = useTranslation();
   const errorText = useCareerErrors();
   const { socket } = useSocket();
@@ -38,10 +41,30 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
   const [hasMore, setHasMore] = useState(false);
   const [olderLoading, setOlderLoading] = useState(false);
 
+  const initialized=useRef(false);
+  const scrollRef=useRef(null),anchor=useRef(null);
+  const order=(a,b)=>String(a.id).localeCompare(String(b.id),'en',{numeric:true});
+  const merge=(prev,fresh)=>[...new Map([...prev,...fresh].map(m=>[String(m.id),m])).values()].sort(order);
+  const rememberAnchor=()=>{
+    const scroll=scrollRef.current;
+    if(!scroll)return;
+    const first=[...scroll.querySelectorAll('[data-career-message-id]')].find(el=>el.getBoundingClientRect().bottom>=scroll.getBoundingClientRect().top);
+    if(first)anchor.current={id:first.dataset.careerMessageId,top:first.getBoundingClientRect().top};
+  };
+  useLayoutEffect(()=>{
+    const scroll=scrollRef.current,prior=anchor.current;
+    if(scroll&&prior){
+      const row=[...scroll.querySelectorAll('[data-career-message-id]')].find(el=>el.dataset.careerMessageId===prior.id);
+      if(row)scroll.scrollTop+=row.getBoundingClientRect().top-prior.top;
+    }
+    anchor.current=null;
+  },[allMessages]);
   useEffect(() => {
-    const rows = thread.data?.messages || [];
-    setAllMessages(rows);
-    setHasMore(rows.length >= 50);
+    if(!thread.data)return;
+    const rows = thread.data.messages || [];
+    rememberAnchor();
+    setAllMessages(prev=>merge(prev,rows));
+    if(!initialized.current){initialized.current=true;setHasMore(rows.length>=50);}
   }, [thread.data]);
 
   useEffect(() => {
@@ -61,11 +84,8 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
         ? await getTeamCareerMessages(applicationId, { before: oldest.id, limit: 50 })
         : await getMyCareerMessages(applicationId, { before: oldest.id, limit: 50 });
       const older = data?.messages || [];
-      setAllMessages((prev) => {
-        const ids = new Set(prev.map((m) => m.id));
-        const prepend = older.filter((m) => !ids.has(m.id));
-        return prepend.length ? [...prepend, ...prev] : prev;
-      });
+      rememberAnchor();
+      setAllMessages(prev=>merge(prev,older));
       setHasMore(older.length >= 50);
     } catch (err) {
       toast.error(errorText(err));
@@ -104,6 +124,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
   const titleId = `careers-thread-title-${applicationId}`;
   return (
     <AuxiliaryThreadPanel
+      scrollRef={scrollRef}
       className="ox-careers-section ox-careers-panel"
       titleId={titleId}
       title={t('careers.mk.messages.thread')}
@@ -139,7 +160,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
         </>
       )}
     >
-      {thread.loading && !thread.data ? <Loading /> : null}
+      {thread.loading && !messages.length ? <Loading /> : null}
       <LoadError error={thread.error} onRetry={thread.reload} />
       {!thread.loading && !messages.length && !thread.error ? <Empty>{t('careers.mk.messages.empty')}</Empty> : null}
       {messages.map((m) => {
@@ -152,7 +173,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
         return (
           <Fragment key={m.id}>
             {showDay ? <AuxiliaryThreadDaySeparator label={dayLabel(m.created_at)} /> : null}
-            <AuxiliaryThreadBubble mine={Boolean(m.mine)} time={m.created_at} locale={i18n.language} senderLabel={m.mine ? null : senderLabel}>
+            <AuxiliaryThreadBubble messageId={m.id} mine={Boolean(m.mine)} time={m.created_at} locale={i18n.language} senderLabel={m.mine ? null : senderLabel}>
               {m.hidden ? <p className="ox-careers-subtle">{t('careers.mk.messages.hidden')}</p> : <p>{m.body}</p>}
               {m.contact_warning ? <Notice tone="warn">{t('careers.mk.messages.contactWarning')}</Notice> : null}
               {!m.mine && !m.hidden ? (
