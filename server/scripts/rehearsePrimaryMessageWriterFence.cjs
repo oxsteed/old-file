@@ -46,10 +46,42 @@ async function main(){
   await db.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3),($4,$2,$3)',[conv,sender,recipient,otherConv]);
   // Existing incomplete historic row predates the proposed fence.
   await db.query('INSERT INTO messages(id,conversation_id,sender_id,content) VALUES($1,$2,$3,$4)',[historic,otherConv,recipient,'historic fixture']);
-  await db.exec(fence());
+  // Minimal canonical scope tables used by the actual scheduled worker.
+  await db.exec(`ALTER TABLE users ADD COLUMN first_name text,ADD COLUMN last_name text,ADD COLUMN is_active bool DEFAULT true;
+   ALTER TABLE conversations ADD COLUMN business_id integer,ADD COLUMN archived_at timestamptz;
+   CREATE TABLE businesses(id integer PRIMARY KEY,user_id uuid,is_active bool,business_name text);
+   CREATE TABLE business_members(id bigint PRIMARY KEY,business_id int,member_id uuid,role text,status text,access_valid_until timestamptz,expires_at timestamptz);
+   CREATE TABLE team_roles(id bigint PRIMARY KEY,code text);CREATE TABLE team_permissions(id bigint PRIMARY KEY,code text);
+   CREATE TABLE team_role_permissions(role_id bigint,permission_id bigint,allow bool);
+   CREATE TABLE membership_permission_overrides(membership_id bigint,permission_id bigint,effect text,expires_at timestamptz);`);
+
   await db.exec(`CREATE ROLE message_writer LOGIN; GRANT SELECT,INSERT,UPDATE,DELETE ON messages,message_content_envelopes TO message_writer;
     GRANT SELECT ON conversations,users TO message_writer;
+    GRANT UPDATE(id) ON users TO message_writer;
+    GRANT SELECT ON businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides TO message_writer;
+    GRANT SELECT,UPDATE ON scheduled_messages TO message_writer;
     GRANT SELECT,INSERT,UPDATE,DELETE ON message_edit_history,message_edit_history_envelopes TO message_writer;`);
+  if(hasNative){
+   // Reproduce the previous gap on the actual original tables before the
+   // staged fence. FK KEY SHARE does not conflict with non-key lifecycle
+   // UPDATE, and the historical writer can commit after the erasure sweep.
+   const legacy=await db.restricted();let late;
+   try{
+    await db.query('BEGIN');
+    try{
+     await db.query('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[sender]);
+     await primary.eraseBodiesForUser(adapt(db),sender);
+     late=(await tx(adapt(legacy),c=>primary.insertMessage(c,'claimedTextId',true,[conv,sender,'old late fixture']))).rows[0].id;
+     await db.query('COMMIT');
+    }catch(e){await db.query('ROLLBACK');throw e;}
+    const {rows:[leak]}=await db.query('SELECT m.deleted_at,u.pseudonymized_at FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id=$1',[late]);
+    assert(leak.pseudonymized_at&&leak.deleted_at===null);
+    await db.query('DELETE FROM messages WHERE id=$1',[late]);
+    // Restore only the disposable fixture for new-fence tests.
+    await db.query('UPDATE users SET pseudonymized_at=NULL,deleted_at=NULL WHERE id=$1',[sender]);
+   }finally{await legacy.close();}
+  }
+  await db.exec(fence());
   if(hasNative)login=await db.restricted();else{await db.exec('SET ROLE message_writer');login=db;}
   const w=adapt(login);
   const bad=async fn=>assert.rejects(tx(w,fn),{code:'23514'});
@@ -119,6 +151,62 @@ async function main(){
    await w.query('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[artifact,borrowed]);
    assert.throws(()=>primary.decrypt({...edited,content_encrypted:borrowed},env));
    await w.query('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[artifact,edited.content_encrypted]);
+   // Current sender share-lock must defeat the exact concurrent non-key
+   // pseudonymization update, both create and edit. A separate role holds
+   // the message transaction while the owner attempts privacy update.
+   if(hasNative){
+    for(const operation of [
+     c=>primary.insertMessage(c,'claimedTextId',true,[conv,sender,'concurrent fixture'],{stage:true,env}),
+     c=>primary.editWithHistory(c,{messageId:artifact,conversationId:conv,userId:sender,content:'concurrent edit',previousContent:edited.content},{stage:true,historyStage:true,env})
+    ]){
+     await w.query('BEGIN');
+     try{
+      await operation(w);
+      await db.query('BEGIN');
+      try{
+       await db.query("SET LOCAL lock_timeout='150ms'");
+       await assert.rejects(db.query('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[sender]),{code:'55P03'});
+      }finally{await db.query('ROLLBACK');}
+     }finally{await w.query('ROLLBACK');}
+     // Reverse order: privacy owns user row first; staged writer cannot
+     // read or insert/edit a body until that transaction is resolved.
+     await db.query('BEGIN');
+     try{
+      await db.query('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[sender]);
+      await w.query('BEGIN');
+      try{
+       await w.query("SET LOCAL lock_timeout='150ms'");
+       await assert.rejects(operation(w),{code:'55P03'});
+      }finally{await w.query('ROLLBACK');}
+     }finally{await db.query('ROLLBACK');}
+    }
+   }
+   if(hasNative){
+    // Actual scheduled worker under simulated stage-on primary writer.
+    // A partial lifecycle change locks user, but does not lock/redact the
+    // schedule yet. Worker obtains its due-row claim, NOWAIT refuses the
+    // primary write, savepoint preserves pending schedule and zero fanout.
+    const scheduled=id(778),clientMessageId=id(779);
+    await db.query("INSERT INTO scheduled_messages(id,conversation_id,sender_id,content,scheduled_for,client_message_id) VALUES($1,$2,$3,'due fixture',NOW()-interval '1 min',$4)",[scheduled,conv,sender,clientMessageId]);
+    let forbiddenCalls=0;
+    const noFanout=()=>{forbiddenCalls++;throw Error('provider/fanout forbidden')};
+    for(const [name,exports] of [
+     ['../services/contactMaskingService',{evaluate:async()=>({mask:false}),hasContactDetails:()=>false,maskContactDetails:deny}],
+     ['../services/socketService',{broadcastToConversation:noFanout,broadcastToUser:noFanout}],
+     ['../services/messageNotificationService',{enqueueMessageNotifications:noFanout}]
+    ])require.cache[require.resolve(name)]={id:require.resolve(name),filename:require.resolve(name),loaded:true,exports};
+    const worker=require('../services/scheduledMessageDelivery'),insert=primary.insertMessage;
+    primary.insertMessage=(c,s,t,v)=>insert(c,s,t,v,{stage:true,env});
+    await db.query('BEGIN');
+    try{
+     await db.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[sender]);
+     assert.deepEqual(await worker.deliverDueScheduledMessages(pool,{conversationId:conv}),{delivered:0,failed:1});
+     assert.equal((await w.query('SELECT status FROM scheduled_messages WHERE id=$1',[scheduled])).rows[0].status,'pending');
+     assert.equal(await count(w,'SELECT count(*)::int n FROM messages WHERE client_message_id=$1',[clientMessageId]),0);
+     assert.equal(forbiddenCalls,0);
+    }finally{await db.query('ROLLBACK');primary.insertMessage=insert;}
+    await db.query('DELETE FROM scheduled_messages WHERE id=$1',[scheduled]);
+   }
    // Fresh body and failed shadow in one transaction cannot commit partial.
    await assert.rejects(tx(w,c=>primary.insertMessage(c,'claimedTextId',true,[conv,sender,'bad key'],{stage:true,env:{}})));
    assert.equal(await count(w,'SELECT count(*)::int n FROM message_content_envelopes'),14);
@@ -137,6 +225,26 @@ async function main(){
   assert.equal(await count(db,"SELECT count(*)::int n FROM messages WHERE sender_id=$1 AND (content IS DISTINCT FROM '[erased]' OR deleted_at IS NULL)",[sender]),0);
   assert.equal(await count(db,'SELECT count(*)::int n FROM message_edit_history'),0);
   assert.equal(await count(db,'SELECT count(*)::int n FROM messages WHERE id=$1',[historic]),1);
+  // An already erased sender cannot recreate body through the staged
+  // writer or a direct structurally valid v2 sidecar bypass. Ordinary
+  // deletion without pseudonymization remains retained by existing policy.
+  const deniedBody='late erased synthetic';
+  const beforeDenied=await count(db,'SELECT count(*)::int n FROM messages');
+  await assert.rejects(tx(adapt(db),c=>primary.insertMessage(c,'claimedTextId',true,[conv,sender,deniedBody],{stage:true,env})),{code:'primary_message_sender_not_retained'});
+  const direct=id(777),row={id:direct,conversation_id:conv,sender_id:sender,message_type:'text',client_message_id:null,content:deniedBody};
+  await assert.rejects(tx(adapt(db),async c=>{
+   await c.query('INSERT INTO messages(id,conversation_id,sender_id,content) VALUES($1,$2,$3,$4)',[direct,conv,sender,deniedBody]);
+   await c.query('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[direct,primary.seal(row,env)]);
+  }),{code:'23514'});
+  assert.equal(await count(db,'SELECT count(*)::int n FROM messages'),beforeDenied);
+  await db.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[recipient]);
+  await tx(adapt(db),async c=>{
+   const result=await primary.insertMessage(c,'claimedTextId',true,[otherConv,recipient,'ordinary deleted account retained fixture'],{stage:true,env});
+   await c.query('DELETE FROM messages WHERE id=$1',[result.rows[0].id]);
+  });
+  await db.query('UPDATE users SET deleted_at=NULL,pseudonymized_at=NOW() WHERE id=$1',[recipient]);
+  await assert.rejects(tx(adapt(db),c=>primary.insertMessage(c,'claimedTextId',true,[otherConv,recipient,'partial pseudo'],{stage:true,env})),{code:'primary_message_sender_not_retained'});
+  await db.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[recipient]);
   // Activation blocker: the current owner backfill/census does not yet
   // distinguish proven erased markers from ordinary retained body debt.
   // Existing runner tries to reseal marker; fence correctly refuses.

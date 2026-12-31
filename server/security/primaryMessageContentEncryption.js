@@ -171,6 +171,20 @@ async function writeShadow(client,row,env){
     &&parts(rows[0].content_encrypted)[1]===keyId(env));
 }
 
+// Stage-only privacy lock. The FK's KEY SHARE does not conflict with a
+// non-key user pseudonymization UPDATE. Pin the current sender before any
+// staged body/sidecar write, in the same user -> message order as erasure.
+// NOWAIT prevents lock cycles with callers already holding a schedule or
+// conversation row; a concurrent lifecycle mutation makes this attempt
+// fail/roll back instead of waiting while holding those earlier locks.
+// Ordinary deleted-but-not-pseudonymized accounts retain the existing
+// policy; the actual caller's admission rules remain authoritative.
+async function pinRetainedSender(client,userId){
+  const {rows}=await client.query(
+    'SELECT id FROM users WHERE id=$1 AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[userId]);
+  assert(rows.length===1&&sameId(rows[0].id,userId),'primary_message_sender_not_retained');
+}
+
 // Every existing original INSERT passes through this single allowlisted
 // helper. Staged pool callers have a short message-only transaction;
 // existing transactional callers keep their actual outer locks/updates.
@@ -181,6 +195,7 @@ async function insertMessage(db,specName,transactional,values,{stage=STAGE_PRIMA
   if(!stage)return db.query(sql,values);
   body(values[2]);
   const inside=async client=>{
+    await pinRetainedSender(client,values[1]);
     const result=await client.query(sql+(spec.noReturn?' RETURNING id':''),values);
     if(result.rows.length===0){assert(!spec.noReturn);return result;}
     assert(result.rows.length===1&&UUID.test(result.rows[0].id));
@@ -251,6 +266,7 @@ async function editWithHistory(client,{messageId,conversationId,userId,content,p
   let previous=previousContent, parent=null;
   if(stage||historyStage){
     body(content);
+    await pinRetainedSender(client,userId);
     // Lock the actual current authorized row before recording its prior
     // body and modifying it. Strict mode authenticates previous content;
     // legacy staging can archive exact retained text before backfill.
