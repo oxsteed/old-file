@@ -63,6 +63,12 @@ Confirm the exact internal hostnames first: the host part of the live
    gitignored):
    `scripts/provision-internal-tls.sh init ~/internal-tls <pg-host> <redis-host>`
    then `scripts/provision-internal-tls.sh check ~/internal-tls <pg-host> <redis-host>`.
+   Use the exact URL authority host (not a URI, wildcard, or host:port).
+   Literal IPv4 and IPv6 addresses receive IP SANs; DNS/service names receive
+   DNS SANs. Bracketed IPv6 URI authorities are normalized before issuing
+   and checking. If a private IP may change, prefer a stable private DNS
+   service name and verify that exact topology before cutover; no runtime
+   TLS flag is enabled by certificate preparation alone.
    Custody: `ca.key` stays offline with Emile (same custody class as the
    encryption backup key). Only `ca.crt`, `postgres.crt/.key`,
    `redis.crt/.key` go to Coolify.

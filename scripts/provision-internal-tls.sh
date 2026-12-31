@@ -8,7 +8,8 @@
 #   scripts/provision-internal-tls.sh check  <out-dir> <postgres-host> <redis-host>
 #
 # init   creates ca.crt/ca.key (5 years) and postgres.crt/.key,
-#        redis.crt/.key (825 days) with SANs for the given service names.
+#        redis.crt/.key (825 days) with exact DNS or IP SANs for the
+#        given service hosts (bracketed IPv6 URI authorities accepted).
 #        Refuses to overwrite an existing CA.
 # rotate re-issues only the leaf certificates from the existing CA
 #        (previous leaves kept as *.crt.prev / *.key.prev). CA rotation
@@ -35,12 +36,50 @@ mode="${1:-}"; out="${2:-}"; pg_host="${3:-}"; redis_host="${4:-}"
 [ -n "$mode" ] && [ -n "$out" ] && [ -n "$pg_host" ] && [ -n "$redis_host" ] \
   || die "usage: $0 <init|rotate|check> <out-dir> <postgres-host> <redis-host> [extra-san ...]"
 shift 4
-extra_sans=("$@")
+# Validate every input before creating directories or signing keys. An IP
+# authority needs an iPAddress SAN, not a DNS SAN containing digits. Avoid
+# accidental SAN-list/subject injection and never issue a wildcard identity.
+normalize_host() {
+  node -e '
+    const net = require("node:net");
+    const raw = process.argv[1];
+    let host = raw;
+    if (raw.startsWith("[") || raw.endsWith("]")) {
+      if (!raw.startsWith("[") || !raw.endsWith("]")) process.exit(1);
+      host = raw.slice(1, -1);
+      if (net.isIP(host) !== 6) process.exit(1);
+    }
+    if (host.includes("%")) process.exit(1);
+    if (!net.isIP(host)) {
+      // Keep conventional private Docker/service names (including
+      // underscores), but not URL syntax, numeric shorthand or DNS wildcards.
+      if (host.length > 253 || /^(?:[0-9.]+|0x[0-9a-f]+)$/i.test(host)
+          || !host.split(".").every(label => /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/i.test(label))) process.exit(1);
+    }
+    process.stdout.write(host);
+  ' -- "$1"
+}
+
+pg_host="$(normalize_host "$pg_host")" || die "invalid PostgreSQL host identity"
+redis_host="$(normalize_host "$redis_host")" || die "invalid Redis host identity"
+extra_sans=()
+for raw_san in "$@"; do
+  normalized="$(normalize_host "$raw_san")" || die "invalid additional SAN identity"
+  extra_sans+=("$normalized")
+done
+
+san_entry() {
+  node -e '
+    const host = process.argv[1];
+    process.stdout.write((require("node:net").isIP(host) ? "IP:" : "DNS:") + host);
+  ' -- "$1"
+}
 
 san_list() {
-  local host="$1" list="DNS:${host}" san
+  local host="$1" list san
+  list="$(san_entry "$host")"
   for san in "${extra_sans[@]:-}"; do
-    [ -n "$san" ] && list="${list},DNS:${san}"
+    [ -n "$san" ] && list="${list},$(san_entry "$san")"
   done
   printf '%s' "$list"
 }
