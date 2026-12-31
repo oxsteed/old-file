@@ -167,6 +167,8 @@ test('receipt and shift summary distinguish canonical external refunds from plat
  assert.ok((await partial.innerText()).includes(copy.externalRefunds));
  assert.ok((await partial.innerText()).includes(copy.platformDisputeCredit));
  assert.ok((await partial.innerText()).includes(copy.merchantNet));
+ assert.ok((await partial.innerText()).includes(copy.dispute_resolved_customer));
+ assert.ok((await full.innerText()).includes(copy.dispute_resolved_merchant));
  assert.equal(await partial.locator('summary').count(),0);
  assert.equal(await full.locator('summary').count(),0);
  assert.equal(await invalid.locator('summary').count(),0);

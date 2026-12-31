@@ -156,6 +156,8 @@ describeNative('Printed Credit real journal and reservations',()=>{
     const {rows:[row]}=await pool.query("SELECT status,transaction_id FROM oxsteed_credit_disputes WHERE id=$1",[dispute.dispute.id]);expect(row).toMatchObject({status:'open',transaction_id:paid.transactionId});
     expect(await purchases(s)).toHaveLength(1);
     const partial=(await tx(sales.lookup,f.holder,{id:s.id})).found;
+    const padReceipt=()=>tx(async db=>sales.padReview(db,await rules.padFor(db,f.padToken),s.id));
+    expect(await padReceipt()).toMatchObject({state:'partially_refunded',totalRefundMinor:125,merchantNetMinor:375});
     expect(partial).toMatchObject({state:'partially_refunded',totalRefundMinor:125,externalRefundMinor:125,merchantNetMinor:375,disputeStatus:'open',reconciliationRequired:false});
     // Closeout reads canonical ledger movements, not sale.refunded_at alone.
     const report=await tx(sales.closeout,f.cashier,{terminal:f.terminal,from:new Date(Date.now()-3600000),to:new Date(Date.now()+3600000)});
@@ -166,6 +168,7 @@ describeNative('Printed Credit real journal and reservations',()=>{
     await disputeSvc.resolveDisputeWithCompensation({disputeId:dispute.dispute.id,adminId:admin,decision:'in_review',reason:'Synthetic review'});
     await disputeSvc.resolveDisputeWithCompensation({disputeId:dispute.dispute.id,adminId:admin,decision:'resolved_customer',reason:'Synthetic adjudication',compensationCents:50});
     const final=(await tx(sales.lookup,f.holder,{id:s.id})).found;
+    expect(await padReceipt()).toMatchObject({state:'refunded',totalRefundMinor:500,externalRefundMinor:500,merchantNetMinor:0});
     expect(final).toMatchObject({state:'refunded',totalRefundMinor:500,externalRefundMinor:500,merchantNetMinor:0,disputeCreditMinor:50,disputeStatus:'resolved_customer',reconciliationRequired:false});
     // Revoked terminal can no longer spend; holder's exact committed receipt remains recoverable.
     await pool.query("UPDATE credit_print_terminals SET state='revoked',revoked_at=NOW(),pad_hash=NULL WHERE id=$1",[f.terminal]);

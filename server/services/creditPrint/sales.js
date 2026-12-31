@@ -175,7 +175,7 @@ async function padReadiness(db,t) {
   const binding=await merchant(db,t,null);
   // A current pairing/merchant agreement is not approval of a future sale.
   return {terminal:t.id,paired:true,currencyCode:binding.currency,
-    reservationConfigured:Boolean(t.reserve && Object.keys(t.reserve).length)};
+    reservationConfigured:Boolean(t.reserve?.[binding.currency])};
 }
 async function padReview(db,t,id) {
   const s=await sale(db,id,false);
@@ -187,7 +187,14 @@ async function padReview(db,t,id) {
     canSpend(edition);
   }
   requireThat(s.state!=='photo','stage');
-  return receipt(s).state==='reserved' ? reservations.signed(s) : canonicalReceipt(db,s);
+  const status=receipt(s);
+  if(status.state==='reserved')return reservations.signed(s);
+  if(status.state==='confirm'){
+    // Advice only. Reserve still checks the rolling limit under its lock.
+    const cap=t.reserve?.[s.currency_code];
+    return {...status,reserveAvailable:Boolean(cap && status.amountMinor<=cap.ticket)};
+  }
+  return canonicalReceipt(db,s);
 }
 // Returning a refusal instead of throwing commits the attempt counter.
 // No payment side effects precede this check.
@@ -270,7 +277,9 @@ async function refund(db,actor,input) {
   sameSale(s,input,t);
   requireThat(t.refund===true && s.purchase_id,'refund',403);
   await merchant(db,t,s.customer_id);
-  if(s.refund_id) return canonicalReceipt(db,s);
+  const before=await canonicalReceipt(db,s);
+  requireThat(!before.reconciliationRequired && before.state!=='reconciliation_required','journal');
+  if(s.refund_id) return before;
   requireThat(typeof input.reason==='string' && input.reason.trim().length>=3,'reason',400);
   const {transaction:tx}=await credit.refundCreditInTransaction(db,{
     purchaseTransactionId:s.purchase_id,amountCents:Number(s.amount_minor),

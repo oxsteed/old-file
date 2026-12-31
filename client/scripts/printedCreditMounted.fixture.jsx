@@ -92,8 +92,8 @@ if(f.initial==='sales')f.data.sales=[{id:id(4),editionId:id(3),merchant:'Synthet
 if(params.get('scenario')==='adjustments') {
  const base={editionId:id(3),merchant:'Synthetic merchant',terminal:'counter',amountMinor:15025,currencyCode:'HTG',last4:'4321',createdAt:new Date().toISOString(),mine:false};
  f.data.sales=[
-  {...base,id:id(4),transactionId:'fixture-partial',state:'partially_refunded',totalRefundMinor:5025,externalRefundMinor:5025,merchantNetMinor:10000,disputeCreditMinor:500,disputeStatus:'resolved',adjustmentCount:2,reconciliationRequired:false},
-  {...base,id:id(5),transactionId:'fixture-full',state:'refunded',totalRefundMinor:15025,externalRefundMinor:15025,merchantNetMinor:0,disputeCreditMinor:0,adjustmentCount:1,reconciliationRequired:false},
+  {...base,id:id(4),transactionId:'fixture-partial',state:'partially_refunded',totalRefundMinor:5025,externalRefundMinor:5025,merchantNetMinor:10000,disputeCreditMinor:500,disputeStatus:'resolved_customer',adjustmentCount:2,reconciliationRequired:false},
+  {...base,id:id(5),transactionId:'fixture-full',state:'refunded',totalRefundMinor:15025,externalRefundMinor:15025,merchantNetMinor:0,disputeCreditMinor:0,disputeStatus:'resolved_merchant',adjustmentCount:1,reconciliationRequired:false},
   {...base,id:id(6),transactionId:'fixture-invalid',state:'reconciliation_required',reconciliationRequired:true},
  ];
 }

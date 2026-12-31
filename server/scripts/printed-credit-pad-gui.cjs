@@ -2,28 +2,15 @@
 // Private, dedicated customer hardware only. Not an internet-facing web app.
 // The terminal credential lives in this process, never the browser.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
-const {terms,verifyReservation}=require('./printed-credit-pad.cjs');
-const UUID=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-const STATES=new Set(['confirm','reserved','paid','refunded','cancelled','expired','mismatch']);
-const FINAL=new Set(['paid','refunded','cancelled','expired','mismatch']);
+const {terms,verifyReservation,UUID,validTerms,same,receipt,POSTED,FINAL}=require('./printed-credit-pad.cjs');
 const SENSITIVE=new Set(['pin','token','photo','ticket']);
 const MAX_QUEUE=100;
 const fail=(code)=>{const e=new Error(code);e.code=code;throw e;};
 const ensure=(ok,code='unknown')=>{if(!ok)fail(code);};
-function validTerms(s){
- return s&&UUID.test(s.id)&&UUID.test(s.editionId)&&typeof s.merchant==='string'&&s.merchant.length>0&&s.merchant.length<=80&&!/[\p{C}]/u.test(s.merchant)&&
- Number.isSafeInteger(s.amountMinor)&&s.amountMinor>0&&s.amountMinor<=2147483647&&['USD','HTG'].includes(s.currencyCode);
-}
-const same=(a,b)=>['id','editionId','merchant','amountMinor','currencyCode'].every(k=>a[k]===b[k]);
-function receipt(s,terminal){
- ensure(validTerms(s)&&s.terminal===terminal&&STATES.has(s.state),'invalid_receipt');
- if(s.state==='paid'||s.state==='refunded')ensure(s.transactionId&&Number.isFinite(Date.parse(s.paidAt)),'invalid_receipt');
- if(s.state==='refunded')ensure(s.refundId,'invalid_receipt');
- return s;
-}
 function publicReceipt(s){
  if(!s)return null;
  return {id:s.id,merchant:s.merchant,amountMinor:s.amountMinor,currencyCode:s.currencyCode,state:s.state,
+ ...(s.state==='partially_refunded'||s.state==='refunded'?{totalRefundMinor:s.totalRefundMinor}:{}),
  last4:typeof s.last4==='string'&&/^\d{4}$/.test(s.last4)?s.last4:null,expiresAt:s.expiresAt||null};
 }
 function createRemote({origin,terminal,secret,fetchImpl=fetch}){
@@ -100,7 +87,7 @@ function createPad({terminal,call,queue,verifyKey=null}){
   try{return await next;}finally{if(serial.get(id)===next)serial.delete(id);}
  }
  function confirmReceipt(s,expected){
-  receipt(s,terminal);if(expected)ensure(same(s,expected),'changed');return s;
+  return receipt(s,terminal,expected);
  }
  function saveTicket(r,expected){
   ensure(verifyKey&&r.state==='reserved'&&same(r,expected),'reservation');
@@ -110,6 +97,7 @@ function createPad({terminal,call,queue,verifyKey=null}){
  async function resolve(id,{capture=false}={}){
   const pending=queue.get(id);
   const r=confirmReceipt(await call('review',{id}),pending);
+  ensure(r.id===id,'invalid_receipt');
   if(FINAL.has(r.state)){if(pending)queue.remove(id);return r;}
   if(pending?.kind==='reserve'&&r.state==='reserved'){
    // A lost response to reserve may have committed already. Review returns
@@ -117,7 +105,7 @@ function createPad({terminal,call,queue,verifyKey=null}){
    saveTicket(r,pending);
    if(capture){
     const s=confirmReceipt(await call('capture',{...terms(r),ticket:r.ticket}),pending);
-    ensure(['paid','refunded'].includes(s.state),'unknown');queue.remove(id);return s;
+    ensure(POSTED.has(s.state),'unknown');queue.remove(id);return s;
    }
   }
   return r;
@@ -128,17 +116,17 @@ function createPad({terminal,call,queue,verifyKey=null}){
  }
  async function approve({reviewed,operation,pin}){
   ensure(reviewed?.state==='confirm'&&validTerms(reviewed)&&['pay','reserve'].includes(operation)&&/^\d{6,8}$/.test(pin),'invalid_input');
-  if(operation==='reserve')ensure(verifyKey,'reservation');
+  if(operation==='reserve')ensure(verifyKey&&reviewed.reserveAvailable===true,'reservation');
   return exclusive(reviewed.id,async()=>{
-   let existing=queue.get(reviewed.id);
-   if(existing){
-    ensure(same(existing,reviewed)&&existing.kind===operation,'changed');
-    const current=await resolve(reviewed.id);
-    if(current.state!=='confirm')return current;
-   }else{
-    const current=confirmReceipt(await call('review',{id:reviewed.id}),reviewed);
-    if(current.state!=='confirm')return current;
-   }
+   const existing=queue.get(reviewed.id);
+   if(existing)ensure(same(existing,reviewed)&&existing.kind===operation,'changed');
+   const current=existing ? await resolve(reviewed.id)
+    : confirmReceipt(await call('review',{id:reviewed.id}),reviewed);
+   if(current.state!=='confirm')return current;
+   // A lost response leaves a pending intent. Wait for a final status
+   // instead of accepting another PIN while the first call may still commit.
+   ensure(!existing,'unknown');
+   if(operation==='reserve')ensure(current.reserveAvailable===true,'reservation');
    // Persist only terms and authorization mode before an uncertain response.
    // PIN exists only in this stack frame and the HTTPS request.
    queue.put({...terms(reviewed),kind:operation});
@@ -149,7 +137,7 @@ function createPad({terminal,call,queue,verifyKey=null}){
     throw e;
    }finally{pin='';}
    if(r.state==='reserved'&&operation==='reserve'){saveTicket(r,reviewed);return r;}
-   ensure(['paid','refunded'].includes(r.state),'unknown');queue.remove(reviewed.id);return r;
+   ensure(POSTED.has(r.state),'unknown');queue.remove(reviewed.id);return r;
   });
  }
  async function sync(){
@@ -223,13 +211,13 @@ function createLocalServer({pad,language='en',port=8765,nonce=crypto.randomBytes
     activeId=input.id;
     const s=await pad.review(input.id);const g=crypto.randomBytes(24).toString('base64url');
     grant={token:g,reviewed:s};activeState=s.state;
-    return send(res,200,{sale:publicReceipt(s),grant:g,reserveAvailable:pad.reserveAvailable,unresolved:pad.pendingFor(s.id)&&s.state!=='reserved'});
+    return send(res,200,{sale:publicReceipt(s),grant:g,reserveAvailable:pad.reserveAvailable&&s.reserveAvailable===true,unresolved:pad.pendingFor(s.id)&&s.state!=='reserved'});
    }
    ensure(grant&&input.grant===grant.token&&input.id===grant.reviewed.id&&input.confirmed===true,'invalid_input');
    const reviewed=grant.reviewed;grant=null;
    const s=await pad.approve({reviewed,operation:input.operation,pin:input.pin});
    activeState=s.state;
-   return send(res,200,{sale:publicReceipt(s),reserveAvailable:pad.reserveAvailable,unresolved:pad.pendingFor(s.id)&&s.state!=='reserved'});
+   return send(res,200,{sale:publicReceipt(s),reserveAvailable:pad.reserveAvailable&&s.reserveAvailable===true,unresolved:pad.pendingFor(s.id)&&s.state!=='reserved'});
   }catch(err){if(route==='/local/review'&&activeId&&!activeState&&!pad.pendingFor(activeId))activeId=null;return send(res,409,{code:['pin_refused','locked','busy','reference','invalid_input','queue_full','changed','reservation'].includes(err.code)?err.code:'unknown'});}
   finally{if(input)delete input.pin;busy=false;}
  });

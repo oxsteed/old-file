@@ -24,7 +24,7 @@ jest.mock('../services/oxsteedCreditCardService',()=>({
 }));
 // Synthetic ledger boundary; the native suite verifies exact transactional merchant outbox rows.
 jest.mock('../services/creditPrint/merchantNotices',()=>({enqueueMerchantNotice:async()=>{}}));
-jest.mock('../services/creditPrint/receipts',()=>({enrichReceipt:async(_db,_row,receipt)=>receipt,closeoutAdjustments:async()=>({totals:[],reconciliationRequiredCount:0})}));
+jest.mock('../services/creditPrint/receipts',()=>({enrichReceipt:async(db,_row,receipt)=>db.missingJournal?{...receipt,state:'reconciliation_required',reconciliationRequired:true}:receipt,closeoutAdjustments:async()=>({totals:[],reconciliationRequiredCount:0})}));
 jest.mock('../services/creditSpendAdapter',()=>({
   spendWithCreditInTransaction:async(db,args)=>({purchase:db.post(args)})
 }));
@@ -190,4 +190,20 @@ scenario('invalid amounts and wrong participant do not post',async db=>{
   db.sale.participant_id=id(9);
   await refuses(()=>sales.approve(db,buyer,input),'terminal');
   check(db.posts.length===0);
+});
+
+scenario('pad setup and authorization reflect the configured currency and per-sale cap',async db=>{
+  const wrong={...terminal,reserve:{USD:{ticket:1000,day:5000}}};
+  check(!(await sales.padReadiness(db,wrong)).reservationConfigured);
+  check(!(await sales.padReview(db,wrong,input.id)).reserveAvailable);
+  check((await sales.padReview(db,terminal,input.id)).reserveAvailable);
+  db.sale.amount_minor=1001;
+  check(!(await sales.padReview(db,terminal,input.id)).reserveAvailable);
+  check(!db.holds && !db.posts.length);
+});
+scenario('a receipt missing its canonical journal cannot authorize a terminal refund',async db=>{
+  const paid=await sales.approve(db,buyer,input);
+  db.missingJournal=true;
+  await refuses(()=>sales.refund(db,cashier,{...paid,reason:'Return'}),'journal');
+  check(!db.refunds && db.posts.length===1);
 });

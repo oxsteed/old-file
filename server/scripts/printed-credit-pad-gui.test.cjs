@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {createPad,createQueue,createLocalServer,createRemote}=require('./printed-credit-pad-gui.cjs');
 const TERM='fixture-pad',ID='11111111-1111-4111-8111-111111111111',ED='22222222-2222-4222-8222-222222222222';
 const {publicKey,privateKey}=crypto.generateKeyPairSync('ed25519');
-const exact={id:ID,editionId:ED,merchant:'Fixture merchant',amountMinor:1250,currencyCode:'HTG',terminal:TERM,last4:'1234',state:'confirm'};
+const exact={id:ID,editionId:ED,merchant:'Fixture merchant',amountMinor:1250,currencyCode:'HTG',terminal:TERM,last4:'1234',state:'confirm',reserveAvailable:true};
 const signed=(s={...exact,state:'reserved'})=>{
  const p={iss:'oxsteed-credit',purpose:'reserved-checkout-v1',sale:s.id,ref:s.editionId,terminal:TERM,merchant:s.merchant,amount:s.amountMinor,currency:s.currencyCode,exp:new Date(Date.now()+300000).toISOString()};
  const b=Buffer.from(JSON.stringify(p)).toString('base64url');return {...s,ticket:b+'.'+crypto.sign(null,Buffer.from(b),privateKey).toString('base64url')};
@@ -107,4 +107,47 @@ test('remote readiness validates exact terminal and uses only paired token and e
  }});
  assert.deepEqual(await call('readiness',{}),{paired:true,currencyCode:'HTG',reservationConfigured:false});
  terminal='wrong';await assert.rejects(call('readiness',{}),{code:'configuration'});
+});
+
+// Simulate the durable queue boundary for receipt transitions on any OS.
+// POSIX permission, restart and fsync tests above exercise the disk adapter.
+function pendingIntent(){
+ let pending={...exact,kind:'pay'};
+ return {get:()=>pending,remove:()=>{pending=null;},list:()=>pending?[ID]:[],
+  put:()=>assert.fail('A pending payment must never be resubmitted')};
+}
+test('partial and full external refunds recover an interrupted payment without a second debit',async()=>{
+ for(const total of [325,1250]){
+  const queue=pendingIntent(),actions=[];
+  const adjusted={...paid(),state:total===1250?'refunded':'partially_refunded',reconciliationRequired:false,
+   totalRefundMinor:total,externalRefundMinor:total,merchantNetMinor:1250-total,refundId:null};
+  const pad=createPad({terminal:TERM,queue,call:async action=>{actions.push(action);return adjusted;}});
+  await pad.sync();
+  assert.deepEqual(actions,['review']);assert.equal(pad.pending(),0);
+  const shown=require('./printed-credit-pad-gui.cjs').publicReceipt(await pad.review(ID));
+  assert.equal(shown.state,adjusted.state);assert.equal(shown.totalRefundMinor,total);
+  assert.equal(shown.transactionId,undefined);
+ }
+});
+test('inconsistent journal evidence stays pending and review never resubmits a PIN',async()=>{
+ const queue=pendingIntent(),actions=[];
+ let state=exact;
+ const pad=createPad({terminal:TERM,queue,call:async action=>{actions.push(action);return state;}});
+ await assert.rejects(pad.approve({reviewed:exact,operation:'pay',pin:'654321'}),{code:'unknown'});
+ const full={...paid(),state:'refunded',totalRefundMinor:1250,merchantNetMinor:0,externalRefundMinor:1250,reconciliationRequired:false};
+ for(const change of [{merchantNetMinor:1},{externalRefundMinor:0},{state:'partially_refunded'},
+  {state:'reconciliation_required',reconciliationRequired:true},{reconciliationRequired:true},{paidAt:null},{transactionId:null},{id:ED}]){
+  state={...full,...change};await pad.sync();assert.equal(pad.pending(),1);
+ }
+ state={...full,refundId:'terminal-refund',externalRefundMinor:0};
+ await pad.sync();assert.equal(pad.pending(),0);
+ assert.ok(actions.every(action=>action==='review'));
+});
+test('a terminal policy change during review blocks reserve before PIN submission',async()=>{
+ const calls=[],queue=pendingIntent();queue.remove();
+ const pad=createPad({terminal:TERM,queue,verifyKey:publicKey,call:async action=>{
+  calls.push(action);return {...exact,reserveAvailable:false};
+ }});
+ await assert.rejects(pad.approve({reviewed:exact,operation:'reserve',pin:'123456'}),{code:'reservation'});
+ assert.deepEqual(calls,['review']);assert.equal(pad.pending(),0);
 });

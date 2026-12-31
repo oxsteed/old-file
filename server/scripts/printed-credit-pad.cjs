@@ -16,7 +16,42 @@ const copy={
 };
 const t=copy[process.env.PAD_LANGUAGE] || copy.en;
 const check=ok=>{ if(!ok) throw Error('Unavailable'); };
-const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const UUID=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const POSTED=new Set(['paid','partially_refunded','refunded']);
+const FINAL=new Set([...POSTED,'cancelled','expired','mismatch']);
+const STATES=new Set([...FINAL,'confirm','reserved','reconciliation_required']);
+function validTerms(s){
+ return s&&UUID.test(s.id)&&UUID.test(s.editionId)&&typeof s.merchant==='string'&&s.merchant.length>0&&s.merchant.length<=80&&!/[\p{C}]/u.test(s.merchant)&&
+ Number.isSafeInteger(s.amountMinor)&&s.amountMinor>0&&s.amountMinor<=2147483647&&['USD','HTG'].includes(s.currencyCode);
+}
+const same=(a,b)=>['id','editionId','merchant','amountMinor','currencyCode'].every(k=>a[k]===b[k]);
+function receipt(s,terminal,expected) {
+  const invalid=()=>{throw Object.assign(Error('invalid_receipt'),{code:'invalid_receipt'});};
+  if(!validTerms(s)||s.terminal!==terminal||!STATES.has(s.state)) invalid();
+  if(expected&&!same(s,expected))throw Object.assign(Error('changed'),{code:'changed'});
+  if(s.state==='reconciliation_required')return s;
+  if(s.reconciliationRequired) invalid();
+  if(!POSTED.has(s.state)){
+    if(s.transactionId||s.refundId||s.paidAt) invalid();
+    return s;
+  }
+  if(typeof s.transactionId!=='string'||!s.transactionId||!Number.isFinite(Date.parse(s.paidAt)))invalid();
+  const total=s.totalRefundMinor;
+  if(s.state==='paid'){
+    if(s.refundId||(total!==undefined&&total!==0))invalid();
+    return s;
+  }
+  // A canonical external refund has no terminal refund ID. Verify its
+  // exact journal totals before acknowledging and removing a queued intent.
+  if(s.reconciliationRequired!==false||!Number.isSafeInteger(total)||total<=0||
+    total>s.amountMinor||s.merchantNetMinor!==s.amountMinor-total||
+    (s.state==='refunded')!==(total===s.amountMinor))invalid();
+  if(s.refundId){
+    if(s.state!=='refunded'||s.externalRefundMinor!==0)invalid();
+  }else if(s.externalRefundMinor!==total)invalid();
+  return s;
+}
+
 function hiddenPin() {
   return new Promise((resolve,reject)=>{
     let digits='';
@@ -71,8 +106,8 @@ async function main() {
     });
     check(response.ok);
     const s=await response.json();
-    check(s.id===data.id && s.terminal===terminal && uuid.test(s.id));
-    return s;
+    check(s.id===data.id);
+    return receipt(s,terminal,action==='review'?null:data);
   }
   const queue=process.env.PAD_QUEUE;
   let key;
@@ -84,25 +119,29 @@ async function main() {
     key=crypto.createPublicKey(fs.readFileSync(process.env.PAD_VERIFY_PUBLIC_KEY));
   }
   const show=s=>{
-    check(s.state==='paid'||s.state==='refunded');
-    console.log(s.state==='paid'?t[4]:t[7],s.id,s.currencyCode,(s.amountMinor/100).toFixed(2));
+    check(POSTED.has(s.state));
+    const paid=s.state==='paid';
+    const partial={"en":"Partial refund","fr":"Remboursement partiel","ht":"Ranbousman an pati","es":"Reembolso parcial","ar":"استرداد جزئي"};
+    const label=s.state==='partially_refunded'?(partial[process.env.PAD_LANGUAGE]||partial.en):paid?t[4]:t[7];
+    console.log(label,s.id,s.currencyCode,((paid?s.amountMinor:s.totalRefundMinor)/100).toFixed(2));
   };
   if(mode==='sync') {
     for(const file of fs.readdirSync(queue)) {
-      if(!file.endsWith('.json')||!uuid.test(file.slice(0,-5))) continue;
+      if(!file.endsWith('.json')||!UUID.test(file.slice(0,-5))) continue;
       const location=path.join(queue,file);
       try {
         check(fs.lstatSync(location).isFile());
         const s=JSON.parse(fs.readFileSync(location,'utf8'));
         check(s.id===file.slice(0,-5));
-        const existing=await call('review',{id:s.id});
-        if(existing.state==='paid'||existing.state==='refunded') show(existing);
+        const existing=receipt(await call('review',{id:s.id}),terminal,s);
+        if(POSTED.has(existing.state)) show(existing);
         else if(['cancelled','expired','mismatch'].includes(existing.state)) {
           console.error(t[6],s.id,existing.state);
           process.exitCode=1;
         } else {
+          check(existing.state==='reserved' && (s.kind===undefined || s.kind==='reserve'));
           verifyReservation(s,terminal,key);
-          show(await call('capture',s));
+          show(await call('capture',{...terms(s),ticket:s.ticket}));
         }
         fs.unlinkSync(location);
       } catch { console.error(t[6],file.slice(0,-5)); process.exitCode=1; }
@@ -114,11 +153,12 @@ async function main() {
   let s;
   try {
     const id=(await rl.question(t[0]+' ')).trim();
-    check(uuid.test(id));
+    check(UUID.test(id));
     s=await call('review',{id});
-    if(['paid','refunded'].includes(s.state)) return show(s);
+    if(POSTED.has(s.state)) return show(s);
     if(mode==='status') { console.log(s.state==='reserved'?t[5]:t[6],id);return; }
     check(s.state==='confirm' || (s.state==='reserved' && mode==='reserve'));
+    if(mode==='reserve'&&s.state==='confirm')check(s.reserveAvailable===true);
     check(typeof s.merchant==='string' && !/[\p{C}]/u.test(s.merchant));
     console.log(t[1],s.merchant,s.currencyCode,(s.amountMinor/100).toFixed(2),'••••',s.last4);
     if(mode==='reserve') console.log(t[5]);
@@ -128,7 +168,7 @@ async function main() {
     const pin=await hiddenPin();
     s=await call(mode==='reserve'?'reserve':'approve',{...terms(s),pin});
   }
-  if(s.state==='paid'||s.state==='refunded') return show(s);
+  if(POSTED.has(s.state)) return show(s);
   check(mode==='reserve' && s.state==='reserved');
   verifyReservation(s,terminal,key);
   const target=path.join(queue,s.id+'.json');
@@ -138,4 +178,4 @@ async function main() {
   console.log(t[5],s.id,s.expiresAt);
 }
 if(require.main===module) main().catch(()=>{console.error(t[6]);process.exitCode=1;});
-module.exports={terms,verifyReservation};
+module.exports={terms,verifyReservation,UUID,validTerms,same,receipt,POSTED,FINAL};

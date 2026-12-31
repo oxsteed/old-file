@@ -140,9 +140,9 @@ function Receipt({item:s,t,run,lang,devices,showCode=false}) {
   const reconcile=s.reconciliationRequired===true||s.state==='reconciliation_required';
   const status=reconcile?'reconciliation_required':s.state;
   const canRefund=!!s.transactionId&&!reconcile&&!s.mine && status==='paid' && !(Number(s.totalRefundMinor)>0) && devices.some(d=>d.id===s.terminal && d.refund);
-  const canDispute=!!s.transactionId&&!reconcile&&s.mine&&['paid','partially_refunded'].includes(status);
+  const canDispute=!!s.transactionId&&!reconcile&&s.mine&&!s.disputeStatus&&['paid','partially_refunded'].includes(status);
   const adjustments=s.transactionId&&s.totalRefundMinor!==undefined&&!reconcile;
-  const disputeStatus=['open','in_review','resolved','rejected'].includes(s.disputeStatus)?t['dispute_'+s.disputeStatus]:null;
+  const disputeStatus=['open','in_review','resolved','rejected','resolved_customer','resolved_merchant'].includes(s.disputeStatus)?t['dispute_'+s.disputeStatus]:null;
 
   return <article className="pc-receipt">
     <div className="pc-slip">
@@ -161,12 +161,12 @@ function Receipt({item:s,t,run,lang,devices,showCode=false}) {
         {disputeStatus&&<p>{t.disputeStatus} · {disputeStatus}</p>}
       </div>}
     </div>
-    {s.state==='confirm' && <p>{t.private}</p>}
-    {showCode && !s.mine && s.state==='confirm' && <SaleCode id={s.id} label={t.pad}/>}
-    {s.state==='confirm' && s.mine && <form onSubmit={e=>{
+    {status==='confirm' && <p>{t.private}</p>}
+    {showCode && !s.mine && status==='confirm' && <SaleCode id={s.id} label={t.pad}/>}
+    {status==='confirm' && s.mine && <form onSubmit={e=>{
       e.preventDefault();const {pin}=fields(e);e.currentTarget.reset();run('approve',{...terms(s),pin});
     }}><Pin t={t}/><button>{t.pay} · {money(s,lang)}</button></form>}
-    {['photo','confirm','reserved'].includes(s.state) &&
+    {['photo','confirm','reserved'].includes(status) &&
       <button onClick={()=>run('decision',{...terms(s),action:'cancel'})}>{t.cancel}</button>}
     {s.transactionId && <button onClick={e=>{
       const slip=e.currentTarget.parentElement.querySelector('.pc-slip');
@@ -327,7 +327,7 @@ function Desk({initial,cards,actor,lang}) {
         (uncertain && ['scan','approve','refund'].includes(action)?t.unknown:t.error));
       // A lost HTTP response may have created the edition. Refresh before
       // offering further attempts; reuse its durable opaque ID if absent.
-      if(submitted&&['request','scan','approve','refund'].includes(action))await load({preserveMessage:true});
+      if(submitted&&['request','scan','approve','refund','dispute'].includes(action))await load({preserveMessage:true});
     } finally { lock.current=false;if(active.current) setBusy(false); }
   }
   if(hidden) return null;

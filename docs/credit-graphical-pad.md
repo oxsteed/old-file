@@ -31,6 +31,12 @@ Use the **Private device setup** panel before a customer interaction to verify c
 
 The queue stores private sale identifiers and amount/currency/merchant terms and, for reservations, the signed ticket; each file is mode 0600 with atomic replacement. Protect this directory and any backups. Failed or unverifiable pending items remain queued; no new debit is attempted without matching canonical receipt and verified authorization.
 
+## Receipt recovery
+
+Both pad clients compare the terminal, sale, edition, merchant, currency and amount with the pending intent. A paid receipt requires a posted transaction reference and time. An external return may have no counter-issued refund ID. The pad checks the canonical refund total and merchant net, then shows a partial or complete return. A reconciliation warning leaves the intent pending. Check that sale with support before retrying. The graphical pad refuses a second PIN while an earlier authorization remains unresolved.
+
+A reservation also needs a configured limit for the settlement currency. The pad checks the ticket amount again on review. The server enforces the rolling limit when it places the hold.
+
 ## Isolated verification
 
 - `node --test server/scripts/printed-credit-pad-gui.test.cjs`: 5 tests passed, using real Ed25519 signatures and synthetic payment adapter, including lost reservation response, restart, reconnection, duplicate synchronization, uncertain online approval, invalid ticket, loopback origin protection and HTTPS headers.

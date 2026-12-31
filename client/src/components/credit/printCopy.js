@@ -87,7 +87,9 @@ const catalogs = {
     "dispute_open": "Open",
     "dispute_in_review": "In review",
     "dispute_resolved": "Resolved",
-    "dispute_rejected": "Rejected"
+    "dispute_rejected": "Rejected",
+    "dispute_resolved_customer": "Resolved in favor of the customer",
+    "dispute_resolved_merchant": "Resolved in favor of the merchant"
   },
   "ht": {
     "title": "Kat Kredi enprime",
@@ -176,7 +178,9 @@ const catalogs = {
     "dispute_open": "Louvri",
     "dispute_in_review": "Ap revize",
     "dispute_resolved": "Rezoud",
-    "dispute_rejected": "Refize"
+    "dispute_rejected": "Refize",
+    "dispute_resolved_customer": "Desizyon an favè kliyan an",
+    "dispute_resolved_merchant": "Desizyon an favè machann nan"
   },
   "fr": {
     "title": "Carte Crédit imprimée",
@@ -265,7 +269,9 @@ const catalogs = {
     "dispute_open": "Ouvert",
     "dispute_in_review": "En cours d’examen",
     "dispute_resolved": "Résolu",
-    "dispute_rejected": "Rejeté"
+    "dispute_rejected": "Rejeté",
+    "dispute_resolved_customer": "Décision en faveur du client",
+    "dispute_resolved_merchant": "Décision en faveur du commerçant"
   },
   "es": {
     "title": "Tarjeta de Crédito impresa",
@@ -354,7 +360,9 @@ const catalogs = {
     "dispute_open": "Abierta",
     "dispute_in_review": "En revisión",
     "dispute_resolved": "Resuelta",
-    "dispute_rejected": "Rechazada"
+    "dispute_rejected": "Rechazada",
+    "dispute_resolved_customer": "Resuelta a favor del cliente",
+    "dispute_resolved_merchant": "Resuelta a favor del comercio"
   },
   "ar": {
     "title": "بطاقة الرصيد المطبوعة",
@@ -443,7 +451,9 @@ const catalogs = {
     "dispute_open": "مفتوح",
     "dispute_in_review": "قيد المراجعة",
     "dispute_resolved": "تم الحل",
-    "dispute_rejected": "مرفوض"
+    "dispute_rejected": "مرفوض",
+    "dispute_resolved_customer": "تم الحسم لصالح العميل",
+    "dispute_resolved_merchant": "تم الحسم لصالح التاجر"
   }
 };
 export const printCopy = language => catalogs[language?.split('-')[0]] || catalogs.en;

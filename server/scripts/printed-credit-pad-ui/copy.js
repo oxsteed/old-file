@@ -15,4 +15,30 @@ const setupCopy={
  es:['Configuración privada del dispositivo','Sin pagos ni PIN reales. Introduce solo el código de prueba mostrado. El emparejamiento no autoriza una venta.','Comprobar conexión y cola privada','Introduce el código de prueba 102938 (no tu PIN)','Comprobar entrada','Código de prueba correcto.','Código incorrecto. Borra y vuelve a intentarlo.','Emparejamiento y comercio actuales verificados','Sin conexión; reconecta y vuelve a intentar','Emparejamiento sin verificar; revisa la configuración privada','Lectura y escritura de cola privada correctas','Falló la comprobación; conserva registros pendientes y consulta al administrador','Registros pendientes','Reserva configurada y clave pública cargada (aún debe verificarse la firma)','Reserva sin configurar o clave local ausente'],
  ar:['إعداد الجهاز الخاص','لا مدفوعات ولا أرقام PIN حقيقية. أدخل رمز الاختبار المعروض فقط. الاقتران لا يعني الموافقة على البيع.','فحص الاتصال وقائمة الانتظار الخاصة','أدخل رمز الاختبار 102938 (وليس رقم PIN)','فحص الإدخال','رمز الاختبار مطابق.','رمز الاختبار غير مطابق. امسح وأعد المحاولة.','تم التحقق من الاقتران والتاجر الحاليين','غير متصل؛ أعد الاتصال ثم حاول مجددًا','الاقتران غير مؤكد؛ راجع الإعداد الخاص','نجح فحص القراءة والكتابة لقائمة الانتظار الخاصة','فشل فحص القائمة؛ احتفظ بالسجلات المعلقة واتصل بالمسؤول','سجلات معلقة','الحجز مُعد والمفتاح العام محمّل (يلزم التحقق من التوقيع)','الحجز غير مُعد أو المفتاح المحلي مفقود']
 };
-for(const [lang,values] of Object.entries(setupCopy))window.PAD_COPY[lang].setup=values;
+const adjustments={
+  "en": [
+    "Partial refund",
+    "This receipt needs review. Check the same sale with support before taking another payment."
+  ],
+  "fr": [
+    "Remboursement partiel",
+    "Ce reçu doit être vérifié. Contactez l’assistance avec cette référence avant tout autre paiement."
+  ],
+  "ht": [
+    "Ranbousman an pati",
+    "Fòk yo verifye resi sa a. Kontakte sipò ak referans sa a anvan yon lòt peman."
+  ],
+  "es": [
+    "Reembolso parcial",
+    "Este recibo requiere revisión. Consulta esta referencia con soporte antes de otro pago."
+  ],
+  "ar": [
+    "استرداد جزئي",
+    "يحتاج هذا الإيصال إلى مراجعة. راجع مرجع البيع مع الدعم قبل أي دفعة أخرى."
+  ]
+};
+for(const [lang,values] of Object.entries(setupCopy)){
+ const copy=window.PAD_COPY[lang];
+ copy.setup=values;
+ [copy.partially_refunded,copy.reconciliation_required]=adjustments[lang];
+}

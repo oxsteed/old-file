@@ -57,10 +57,13 @@
   $('reserve').closest('label').hidden=!result.reserveAvailable;
   clearSetup();$('lookup').hidden=true;$('terms').hidden=false;
   $('merchant').textContent=sale.merchant;
-  $('amount').textContent=new Intl.NumberFormat(document.documentElement.lang,{style:'currency',currency:sale.currencyCode,currencyDisplay:'code'}).format(sale.amountMinor/100);
+  const money=new Intl.NumberFormat(document.documentElement.lang,{style:'currency',currency:sale.currencyCode,currencyDisplay:'code'});
+  $('amount').textContent=money.format(sale.amountMinor/100);
   $('card').textContent=sale.last4?'•••• '+sale.last4:'';
-  $('status').textContent=t[sale.state]||t.unknown;
-  $('actions').hidden=sale.state!=='confirm'||!grant;
+  $('status').textContent=sale.state==='partially_refunded'
+    ? t.partially_refunded+' · '+money.format(sale.totalRefundMinor/100) : t[sale.state]||t.unknown;
+  if(uncertain && sale.state==='confirm')$('status').textContent=t.unknown;
+  $('actions').hidden=sale.state!=='confirm'||!grant||uncertain;
   $('consent').checked=false;$('pay').checked=true;clearPin();
  }
  async function refresh(id,path='review'){
