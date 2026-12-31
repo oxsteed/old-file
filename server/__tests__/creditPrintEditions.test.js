@@ -22,11 +22,11 @@ function fixture(stationPrint=true) {
     holder_role:'customer',wallet_currency:'HTG'};
   return {row,events:[],async query(sql,p) {
     if(sql.startsWith('SELECT c.id FROM oxsteed_credit_cards') || sql.startsWith('SELECT c.id,c.customer_id') || sql.startsWith('SELECT c.*')) return {rows:[card]};
-    if(sql.includes('SELECT owner_user_id')) return {rows:[{owner_user_id:station}]};
+    if(sql.includes('SELECT s.owner_user_id')) return {rows:[{owner_user_id:station}]};
     if(sql.startsWith('SELECT * FROM credit_print_editions')) return {rows:row.state==='retired'?[]:[{...row}]};
     if(sql.startsWith('SELECT e.*,c.customer_id')) return {rows:[{...row,customer_id:holder}]};
     if(sql.startsWith('INSERT INTO credit_print_events')) this.events.push(p[4]);
-    else if(sql.includes("SET state='ready'")) row.state='ready';
+    else if(sql.includes("SET state='ready'")) Object.assign(row,{state:'ready',reviewed_by:p[1]});
     else if(sql.includes('SET printed_at=')) Object.assign(row,{printed_at:new Date(),profile_cipher:p[1],version:p[2]});
     else if(sql.includes("SET state='active'")) Object.assign(row,{state:'active',profile_cipher:p[1],pin_hash:p[2],pin_failures:0,locked_until:null});
     else if(sql.includes('SET pin_failures=')) Object.assign(row,{pin_failures:p[1],locked_until:p[1]>=5?new Date(Date.now()+1800000):null});

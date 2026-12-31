@@ -61,7 +61,8 @@ jest.mock('../services/creditSpendAdapter',()=>({
       CREATE TABLE user_restrictions(user_id uuid,is_active boolean,expires_at timestamptz,restriction_type text);
       CREATE TABLE businesses(id uuid PRIMARY KEY,user_id uuid,is_active boolean DEFAULT true,deleted_at timestamptz);
       CREATE TABLE business_members(id uuid DEFAULT gen_random_uuid(),business_id uuid,member_id uuid,status text,access_valid_until timestamptz);
-      CREATE TABLE credit_stations(id uuid PRIMARY KEY,name text,owner_user_id uuid,status text);
+      CREATE TABLE credit_stations(id uuid PRIMARY KEY,name text,owner_user_id uuid,status text,
+        training_completed_at timestamptz,identity_verified_at timestamptz);
       CREATE TABLE credit_participants(id uuid PRIMARY KEY,business_id uuid,user_id uuid,participant_type text,status text);
       CREATE TABLE verify_identities(id uuid PRIMARY KEY,user_id uuid,display_name text,entity_type text,status text,tier int);
       CREATE TABLE oxsteed_credit_accounts(id bigint PRIMARY KEY,customer_id uuid,account_type text,currency_code text,status text);
@@ -72,7 +73,7 @@ jest.mock('../services/creditSpendAdapter',()=>({
       CREATE TABLE credit_print_terminal_pad_digests(pad_hash text PRIMARY KEY,terminal_id text);
       CREATE TABLE fixture_spend(k text PRIMARY KEY);
       INSERT INTO users(id) VALUES ('${holder}'),('${agent}'),('${cashier}');
-      INSERT INTO credit_stations VALUES ('${stationId}','Station','${agent}','active');
+      INSERT INTO credit_stations VALUES ('${stationId}','Station','${agent}','active',NULL,now());
       INSERT INTO credit_participants VALUES ('${participantId}',NULL,'${cashier}','qr_merchant','active');
       INSERT INTO verify_identities VALUES ('${uid(8)}','${holder}','Sample','person','active',1);
       INSERT INTO oxsteed_credit_accounts VALUES (12,'${holder}','customer_wallet','HTG','active');
@@ -83,11 +84,27 @@ jest.mock('../services/creditSpendAdapter',()=>({
     }
     const jpeg=await require('sharp')({create:{width:180,height:200,channels:3,background:'#345678'}}).jpeg().toBuffer();
     const photo='data:image/jpeg;base64,'+jpeg.toString('base64');
-    await tx(editions.request,holder,{id,cardId,stationId,photo,consent:true,stationPrint:true});
+    const apply=()=>tx(editions.request,holder,{id,cardId,stationId,photo,consent:true,stationPrint:true});
+    expect((await tx(editions.list,holder)).stations).toHaveLength(0);
+    await expect(apply()).rejects.toMatchObject({code:'credit_print_station'});
+    await db.query('UPDATE credit_stations SET training_completed_at=now() WHERE id=$1',[stationId]);
+    await apply();
+    await db.query('UPDATE credit_stations SET identity_verified_at=NULL WHERE id=$1',[stationId]);
+    expect((await tx(editions.list,agent)).jobs).toHaveLength(0);
+    await expect(tx(editions.manage,agent,{id,action:'review'})).rejects.toMatchObject({code:'credit_print_station'});
+    await db.query('UPDATE credit_stations SET identity_verified_at=now() WHERE id=$1',[stationId]);
     expect((await tx(editions.list,agent)).jobs[0].id).toBe(id);
     await tx(editions.manage,agent,{id,action:'approve',inPerson:true});
     const paper=await tx(editions.manage,agent,{id,action:'print'});
-    await tx(editions.manage,holder,{id,action:'activate',received:true,handover:paper.handover,pin:'194682'});
+    const activate=()=>tx(editions.manage,holder,{id,action:'activate',received:true,handover:paper.handover,pin:'194682'});
+    await db.query('UPDATE users SET is_restricted=true WHERE id=$1',[agent]);
+    await expect(activate()).rejects.toMatchObject({code:'credit_print_station'});
+    await db.query('UPDATE users SET is_restricted=false WHERE id=$1',[agent]);
+    await db.query('UPDATE credit_stations SET owner_user_id=$1 WHERE id=$2',[cashier,stationId]);
+    await expect(activate()).rejects.toMatchObject({code:'credit_print_station'});
+    await expect(tx(editions.manage,cashier,{id,action:'print'})).rejects.toMatchObject({code:'credit_print_station'});
+    await db.query('UPDATE credit_stations SET owner_user_id=$1 WHERE id=$2',[agent,stationId]);
+    await activate();
     const scan={id:uid(9),token:paper.token,terminal:'ht',amountMinor:1500,currencyCode:'HTG'};
     const start=await tx(sales.scan,cashier,scan);
     expect(start.state).toBe('photo');

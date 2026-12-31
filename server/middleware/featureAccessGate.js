@@ -142,7 +142,11 @@ async function enforce(req, res, next, key, params) {
       const { enabled, padFor } = require('../services/creditPrint/rules');
       if (enabled()) {
         try {
-          subject = { id: (await padFor(require('../db'),req.get('X-Oxsteed-Print-Pad'),{withLock:false})).cashierId };
+          const terminal = await padFor(require('../db'),req.get('X-Oxsteed-Print-Pad'),{withLock:false});
+          subject = { id: terminal.cashierId };
+          // Used only to isolate status polling from payment requests.
+          // The transaction still revalidates pairing under the registry lock.
+          req.verifiedCreditPadId = terminal.id;
         } catch {
           return res.status(403).json({ code: 'credit_print_terminal' });
         }

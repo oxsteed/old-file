@@ -23,6 +23,7 @@ function createRemote({origin,terminal,secret,fetchImpl=fetch}){
   catch{fail('offline');}
   if(!response.ok){
    let error;try{error=(await response.json()).code;}catch{}
+   if(response.status===409&&error==='credit_print_reserve_limit')fail('reservation');
    if(error==='credit_print_pin_refused')fail('pin_refused');
    if(response.status===423&&error==='credit_print_locked')fail('locked');
    fail('unknown');
@@ -133,7 +134,8 @@ function createPad({terminal,call,queue,verifyKey=null}){
    let r;
    try{r=confirmReceipt(await call(operation==='reserve'?'reserve':'approve',{...terms(reviewed),pin}),reviewed);}
    catch(e){
-    if(e.code==='pin_refused'||e.code==='locked')queue.remove(reviewed.id);
+    // A server-side cap refusal, like a refused PIN, precedes any hold.
+    if(e.code==='pin_refused'||e.code==='locked'||(operation==='reserve'&&e.code==='reservation'))queue.remove(reviewed.id);
     throw e;
    }finally{pin='';}
    if(r.state==='reserved'&&operation==='reserve'){saveTicket(r,reviewed);return r;}

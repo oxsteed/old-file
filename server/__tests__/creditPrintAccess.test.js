@@ -9,7 +9,7 @@ jest.mock('../services/creditPrint/rules',()=>({
   enabled:()=>true,
   padFor:async(_db,token)=>{
     if(token!=='fixture') throw Error('Refuse');
-    return {cashierId:'cashier'};
+    return {id:'paired-counter',cashierId:'cashier'};
   }
 }));
 jest.mock('../services/access/featureRegistry',()=>({
@@ -22,6 +22,7 @@ async function call(path,headers={},method='POST') {
   const result={status(n){this.code=n;return this;},json(){return this.code;}};
   const status=await gate(req,result,()=>200);
   expect(req.user).toBe(undefined);
+  expect(req.verifiedCreditPadId).toBe(status===200?'paired-counter':undefined);
   return status;
 }
 test('only paired, sessionless pad requests use the assigned cashier for the wallet gate',async()=>{

@@ -4,8 +4,7 @@ const {requireThat,uuid,enabled}=require('./rules');
 const editions=require('./editions');
 const {hasCreditWalletCapability}=require('../creditWalletCapability');
 const {resolveAccess}=require('../access/featureRegistry');
-const APPROVED="s.status='active' AND s.training_completed_at IS NOT NULL AND s.identity_verified_at IS NOT NULL";
-const ACTIVE="u.is_active IS TRUE AND u.deleted_at IS NULL AND NOT coalesce(u.is_banned,false) AND NOT coalesce(u.is_restricted,false) AND NOT (coalesce(u.is_suspended,false) AND (u.suspended_until IS NULL OR u.suspended_until>now()))";
+const {APPROVED,ACTIVE}=require('./stationPolicy');
 const ensure=()=>requireThat(enabled(),'disabled',404);
 const hash=value=>crypto.createHash('sha256').update(value,'ascii').digest();
 const nonce=value=>{

@@ -3,6 +3,7 @@
 const { randomInt, createHash, timingSafeEqual } = require('node:crypto');
 const { seal, profile, portrait } = require('./privacy');
 const { retireExpiredForCard } = require('./retention');
+const { APPROVED, ACTIVE } = require('./stationPolicy');
 const { requireThat, uuid, signEdition } = require('./rules');
 const { hasCreditWalletCapability } = require('../creditWalletCapability');
 const credit = require('../oxsteedCreditService');
@@ -50,8 +51,9 @@ async function current(db, id) {
   return {card,edition};
 }
 async function station(db,id,actor,holder) {
-  const {rows:[row]} = await db.query(`SELECT owner_user_id FROM credit_stations
-    WHERE id=$1 AND status='active' FOR SHARE`,[uuid(id)]);
+  const {rows:[row]} = await db.query(`SELECT s.owner_user_id FROM credit_stations s
+    JOIN users u ON u.id=s.owner_user_id
+    WHERE s.id=$1 AND ${APPROVED} AND ${ACTIVE} FOR SHARE OF s,u`,[uuid(id)]);
   requireThat(row && row.owner_user_id !== holder && (!actor || row.owner_user_id===actor),'station',403);
 }
 function summary(e) {
@@ -63,12 +65,14 @@ async function list(db, actor) {
       e.expires_at,e.printed_at,c.credential_last4 AS last4,c.customer_id=$1 AS mine
     FROM credit_print_editions e JOIN oxsteed_credit_cards c ON c.id=e.card_id
     JOIN credit_stations s ON s.id=e.station_id
+    JOIN users u ON u.id=s.owner_user_id
     WHERE e.state<>'retired' AND (c.customer_id=$1 OR
-      (s.owner_user_id=$1 AND s.status='active' AND e.expires_at>now() AND
+      (s.owner_user_id=$1 AND ${APPROVED} AND ${ACTIVE} AND e.expires_at>now() AND
        (e.state='review' OR (e.state='ready' AND e.station_print))))
     ORDER BY e.consent_at DESC LIMIT 200`,[actor]);
-  const {rows:stations} = await db.query(`SELECT id,name FROM credit_stations
-    WHERE status='active' AND owner_user_id<>$1 ORDER BY name,id LIMIT 500`,[actor]);
+  const {rows:stations} = await db.query(`SELECT s.id,s.name FROM credit_stations s
+    JOIN users u ON u.id=s.owner_user_id
+    WHERE ${APPROVED} AND ${ACTIVE} AND s.owner_user_id<>$1 ORDER BY s.name,s.id LIMIT 500`,[actor]);
   return {mine:rows.filter(e=>e.mine).map(summary), jobs:rows.filter(e=>!e.mine).map(summary), stations};
 }
 async function request(db, actor, body) {
@@ -115,7 +119,14 @@ async function manage(db,actor,body) {
   if(action==='retire'||action==='reject') return retire(db,actor,id,action==='reject');
   const {card,edition:e}=await current(db,id);
   const mine=card.customer_id===actor;
+  // Recheck even at home before generating a sheet or activating it.
+  // A change of operator after review requires a fresh review. The holder
+  // can always revoke an old edition, including after a Station closes.
   if(!mine) await station(db,e.station_id,actor,card.customer_id);
+  if(e.state==='ready') {
+    requireThat(e.reviewed_by && (mine || actor===e.reviewed_by),'station',403);
+    if(mine) await station(db,e.station_id,e.reviewed_by,card.customer_id);
+  }
   const data=profile(e);
   if(action==='review' || action==='approve') {
     requireThat(!mine && e.state==='review','stage');

@@ -143,6 +143,16 @@ test('inconsistent journal evidence stays pending and review never resubmits a P
  await pad.sync();assert.equal(pad.pending(),0);
  assert.ok(actions.every(action=>action==='review'));
 });
+test('a definitive reserve cap refusal leaves no uncertain authorization',async()=>{
+ let pending=null;
+ const queue={get:()=>pending,put:s=>{pending=s;},remove:()=>{pending=null;},list:()=>pending?[ID]:[]};
+ const call=createRemote({origin:'https://example.invalid',terminal:TERM,secret:'z'.repeat(43),
+  fetchImpl:async url=>url.pathname.endsWith('/review')?{ok:true,json:async()=>exact}:
+    {ok:false,status:409,json:async()=>({code:'credit_print_reserve_limit'})}});
+ const pad=createPad({terminal:TERM,queue,call,verifyKey:publicKey});
+ await assert.rejects(pad.approve({reviewed:exact,operation:'reserve',pin:'123456'}),{code:'reservation'});
+ assert.equal(pad.pending(),0);
+});
 test('a terminal policy change during review blocks reserve before PIN submission',async()=>{
  const calls=[],queue=pendingIntent();queue.remove();
  const pad=createPad({terminal:TERM,queue,verifyKey:publicKey,call:async action=>{

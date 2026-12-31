@@ -89,7 +89,8 @@ const catalogs = {
     "dispute_resolved": "Resolved",
     "dispute_rejected": "Rejected",
     "dispute_resolved_customer": "Resolved in favor of the customer",
-    "dispute_resolved_merchant": "Resolved in favor of the merchant"
+    "dispute_resolved_merchant": "Resolved in favor of the merchant",
+    "verifiedName": "Your first name comes from your verified OxSteed ID."
   },
   "ht": {
     "title": "Kat Kredi enprime",
@@ -180,7 +181,8 @@ const catalogs = {
     "dispute_resolved": "Rezoud",
     "dispute_rejected": "Refize",
     "dispute_resolved_customer": "Desizyon an favè kliyan an",
-    "dispute_resolved_merchant": "Desizyon an favè machann nan"
+    "dispute_resolved_merchant": "Desizyon an favè machann nan",
+    "verifiedName": "N ap itilize prenon ki sou idantite OxSteed ou ki verifye a."
   },
   "fr": {
     "title": "Carte Crédit imprimée",
@@ -271,7 +273,8 @@ const catalogs = {
     "dispute_resolved": "Résolu",
     "dispute_rejected": "Rejeté",
     "dispute_resolved_customer": "Décision en faveur du client",
-    "dispute_resolved_merchant": "Décision en faveur du commerçant"
+    "dispute_resolved_merchant": "Décision en faveur du commerçant",
+    "verifiedName": "Votre prénom provient de votre identité OxSteed vérifiée."
   },
   "es": {
     "title": "Tarjeta de Crédito impresa",
@@ -362,7 +365,8 @@ const catalogs = {
     "dispute_resolved": "Resuelta",
     "dispute_rejected": "Rechazada",
     "dispute_resolved_customer": "Resuelta a favor del cliente",
-    "dispute_resolved_merchant": "Resuelta a favor del comercio"
+    "dispute_resolved_merchant": "Resuelta a favor del comercio",
+    "verifiedName": "Usaremos el nombre de tu identidad verificada de OxSteed."
   },
   "ar": {
     "title": "بطاقة الرصيد المطبوعة",
@@ -453,7 +457,8 @@ const catalogs = {
     "dispute_resolved": "تم الحل",
     "dispute_rejected": "مرفوض",
     "dispute_resolved_customer": "تم الحسم لصالح العميل",
-    "dispute_resolved_merchant": "تم الحسم لصالح التاجر"
+    "dispute_resolved_merchant": "تم الحسم لصالح التاجر",
+    "verifiedName": "سنستخدم الاسم الأول من هويتك الموثقة في OxSteed."
   }
 };
 export const printCopy = language => catalogs[language?.split('-')[0]] || catalogs.en;

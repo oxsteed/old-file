@@ -117,7 +117,8 @@ test('late private print response after close never resurfaces; issuance retry k
  assert.equal(await page.getByText('12345678',{exact:true}).count(),0);
  const issue=await open(t,{lang:'en',actor:'holder',initial:'holder'});
  await issue.page.locator('select[name=stationId]').selectOption({label:'Synthetic Station'});
- await issue.page.locator('input[name=firstName]').fill('Synthetic');
+ await issue.page.getByText(issue.copy.verifiedName,{exact:true}).waitFor();
+ assert.equal(await issue.page.locator('input[name=firstName]').count(),0);
  const png=Buffer.from(await issue.page.evaluate(()=>Uint8Array.from(atob(fixture.photo.split(',')[1]),x=>x.charCodeAt(0)).reduce((a,b)=>{a.push(b);return a},[])));
  await issue.page.locator('input[name=photo]').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:png});
  await issue.page.locator('input[name=consent]').check();

@@ -5,7 +5,8 @@ const { withTransaction } = require('../utils/transaction');
 const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
-const { strictLimiter, creditMutationLimiter, authenticatedReadLimiter } = require('../middleware/rateLimiter');
+const rateLimit = require('express-rate-limit');
+const { strictLimiter, creditMutationLimiter, authenticatedReadLimiter, createStoreOption } = require('../middleware/rateLimiter');
 const { enabled, requireThat, padFor } = require('../services/creditPrint/rules');
 const editions = require('../services/creditPrint/editions');
 const sales = require('../services/creditPrint/sales');
@@ -32,13 +33,24 @@ async function pad(req,db) {
   requireThat(!req.user && !req.headers.cookie && !req.headers.authorization,'terminal',403);
   return padFor(db,req.get('X-Oxsteed-Print-Pad'));
 }
-// Read-only diagnostic: the same paired terminal and live merchant checks,
- // with no sale reference, payment, reservation or PIN accepted.
-router.post('/pad/readiness',creditMutationLimiter,run(async(db,_,body,req)=>{
+// Status recovery uses POST to keep sale references out of URLs. It must
+// not exhaust the payment mutation budget during reconnect or queue sync.
+// Only the verified gate can supply this key. The application-wide IP
+// budget and the transaction's pad authentication still apply.
+const pairedReads=rateLimit({
+  ...createStoreOption('rl:credit_print_pad_read:'),
+  windowMs:15*60*1000,max:1800,standardHeaders:true,legacyHeaders:false,
+  keyGenerator:req=>'terminal:'+req.verifiedCreditPadId,
+  message:{code:'credit_print_rate_limited'}
+});
+const padReadLimiter=(req,res,next)=>req.verifiedCreditPadId
+  ? pairedReads(req,res,next) : creditMutationLimiter(req,res,next);
+// No sale reference, payment, reservation or PIN accepted by readiness.
+router.post('/pad/readiness',padReadLimiter,run(async(db,_,body,req)=>{
   requireThat(Object.keys(body).length===0,'terminal',400);
   return sales.padReadiness(db,await pad(req,db));
 }));
-router.post('/pad/review',creditMutationLimiter,run(async(db,_,body,req)=>sales.padReview(db,await pad(req,db),body.id)));
+router.post('/pad/review',padReadLimiter,run(async(db,_,body,req)=>sales.padReview(db,await pad(req,db),body.id)));
 router.post('/pad/approve',creditMutationLimiter,run(async(db,_,body,req)=>sales.approve(db,null,body,await pad(req,db))));
 
 router.post('/pad/reserve',creditMutationLimiter,run(async(db,_,body,req)=>sales.approve(db,null,body,await pad(req,db),'reserve')));

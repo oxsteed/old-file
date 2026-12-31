@@ -197,7 +197,7 @@ function Issuance({t,data,tab,cards,run,view}) {
         <option key={c.id} value={c.id}>{c.currencyCode} · •••• {c.credentialLast4}</option>)}</select></label>
       <label>{t.station}<select name="stationId" required><option value="">—</option>
         {data.stations.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      <label>{t.name}<input name="firstName" maxLength={40} required/></label>
+      <p>{t.verifiedName}</p>
       <label>{t.photoFile}<input name="photo" type="file" required accept="image/jpeg,image/png,image/webp"/></label>
       <label><input type="checkbox" name="consent" required/> {t.consent}</label>
       <label><input type="checkbox" name="stationPrint" defaultChecked/> {t.printThere}</label>

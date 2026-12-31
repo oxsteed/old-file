@@ -70,7 +70,8 @@
   if(busy||!reference.test(id))return notice('reference');
   const n=++epoch;busy=true;update();clearPin();grant=null;$('notice').textContent=t.scanning;
   try{const r=await call(path,{id});if(n!==epoch)return;render(r);$('notice').textContent='';}
-  catch(e){if(n!==epoch)return;notice(e.code);uncertain=Boolean(sale);$('actions').hidden=true;}
+  catch(e){if(n!==epoch)return;notice(e.code);uncertain=Boolean(sale);$('actions').hidden=true;
+   if(sale)$('status').textContent=t.unknown;}
   finally{if(n===epoch){busy=false;update();}}
  }
  $('lookup-form').addEventListener('submit',e=>{e.preventDefault();refresh($('reference').value.trim().toLowerCase());});
