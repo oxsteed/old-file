@@ -27,7 +27,9 @@ function scope(row,reservation){
 }
 function ctx(row,reservation,shadow){
  need(typeof shadow==='string'&&SHADOW.test(shadow));
- return {purpose:'uploads',table:'consulting_deliverable_documents',column:'encrypted_object_v2',rowId:JSON.stringify([FORMAT,...scope(row,reservation),shadow])};
+ const versioned=reservation.shadow_intent_id!==undefined||reservation.shadow_version!==undefined;
+ if(versioned)need(typeof reservation.shadow_intent_id==='string'&&UUID.test(reservation.shadow_intent_id)&&reservation.shadow_version===1);
+ return {purpose:'uploads',table:'consulting_deliverable_documents',column:'encrypted_object_v2',rowId:JSON.stringify([FORMAT,...scope(row,reservation),shadow,...(versioned?['durable-shadow',reservation.shadow_intent_id,reservation.shadow_version]:[])])};
 }
 const branded=new WeakSet();
 function keys(env){
@@ -92,7 +94,7 @@ async function stageObject({row,reservation,shadow,provider,k,timeoutMs=5000}){
   const stored=await readBounded(provider,shadow,ENC_MAX,timeoutMs);
   need(stored.equals(cipher));const checked=open(stored,stableRow,stableReservation,shadow,k);
   need(checked.bytes.equals(source)&&checked.keyId===k.activeKeyId&&JSON.stringify(ctx(row,reservation,shadow))===JSON.stringify(immutable)&&row.deleted_at===null);
-  return Object.freeze({syntheticOnly:true,format:FORMAT,shadow,documentId:stableRow.id,objectSha256:crypto.createHash('sha256').update(stored).digest('hex'),keyId:checked.keyId,activationReady:false,retirementAuthorized:false});
+  return Object.freeze({syntheticOnly:true,format:FORMAT,shadow,documentId:stableRow.id,objectBytes:stored.length,aadSha256:crypto.createHash('sha256').update(JSON.stringify(immutable)).digest('hex'),...(stableReservation.shadow_intent_id?{shadowIntentId:stableReservation.shadow_intent_id,shadowVersion:stableReservation.shadow_version}:{}),objectSha256:crypto.createHash('sha256').update(stored).digest('hex'),keyId:checked.keyId,activationReady:false,retirementAuthorized:false});
  }catch{throw failure();}
 }
 function eligible(load,actorId,documentId){
@@ -108,7 +110,9 @@ function eligible(load,actorId,documentId){
   else if(participant?.user_id===actor.id&&participant.session_id===session.id&&participant.removed_at===null)
    allowed=row.visibility==='shared'||(row.visibility==='limited'&&share?.user_id===actor.id&&share.document_id===row.id);
   need(allowed&&receipt?.syntheticOnly===true&&receipt.format===FORMAT&&receipt.documentId===row.id&&receipt.activationReady===false&&receipt.retirementAuthorized===false&&HASH.test(receipt.objectSha256));
-  ctx(row,reservation,receipt.shadow);return true;
+  const context=ctx(row,reservation,receipt.shadow);
+  if(reservation.shadow_intent_id!==undefined){need(receipt.shadowIntentId===reservation.shadow_intent_id&&receipt.shadowVersion===reservation.shadow_version&&Number.isSafeInteger(receipt.objectBytes)&&receipt.objectBytes>0&&receipt.objectBytes<=ENC_MAX&&receipt.aadSha256===crypto.createHash('sha256').update(JSON.stringify(context)).digest('hex'));}
+  return true;
  }catch{return false;}
 }
 // A fresh authoritative loader must bind current authenticated user. This
@@ -120,13 +124,13 @@ async function readContent({actorId,documentId,loadCurrent,provider,k,timeoutMs=
   const loaded=await loadCurrent(documentId,actorId);need(eligible(loaded,actorId,documentId));
   const initial=structuredClone(loaded),context=JSON.stringify(ctx(initial.row,initial.reservation,initial.receipt.shadow));
   const stored=await readBounded(provider,initial.receipt.shadow,ENC_MAX,timeoutMs);
-  need(crypto.createHash('sha256').update(stored).digest('hex')===initial.receipt.objectSha256);
+  need(crypto.createHash('sha256').update(stored).digest('hex')===initial.receipt.objectSha256&&(initial.reservation.shadow_intent_id===undefined||stored.length===initial.receipt.objectBytes));
   const recovered=open(stored,initial.row,initial.reservation,initial.receipt.shadow,k);
   need(recovered.keyId===initial.receipt.keyId);
-  const final=await loadCurrent(documentId,actorId);need(eligible(final,actorId,documentId)&&final.receipt.objectSha256===initial.receipt.objectSha256&&final.receipt.keyId===initial.receipt.keyId&&
+  const final=await loadCurrent(documentId,actorId);need(eligible(final,actorId,documentId)&&final.receipt.objectSha256===initial.receipt.objectSha256&&final.receipt.keyId===initial.receipt.keyId&&final.receipt.objectBytes===initial.receipt.objectBytes&&final.receipt.aadSha256===initial.receipt.aadSha256&&
    JSON.stringify(ctx(final.row,final.reservation,final.receipt.shadow))===context);
   return {body:Readable.from([recovered.bytes]),contentType:initial.row.content_type,contentLength:recovered.bytes.length,filename:initial.row.original_name,cacheControl:'private, no-store'};
  }catch{throw failure();}
 }
 module.exports=Object.freeze({gate,stageObject:refuse,readContent:refuse,deleteProviderObject:refuse,
- ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({keys,scope,seal,open,stageObject,readContent,MAX,ENC_MAX})}:{})});
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({keys,scope,ctx,seal,open,stageObject,readContent,MAX,ENC_MAX})}:{})});

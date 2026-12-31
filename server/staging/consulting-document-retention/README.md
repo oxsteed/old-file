@@ -121,3 +121,44 @@ write/readback and exact binary roundtrip, cross-row/context and wrong key,
 uncommitted/mismatched/tombstoned source, collision, corrupt readback,
 lost acknowledgement, missing object, stale share/actor/expiry after read,
 and oversize/delayed provider operations. All activation gates remain off.
+
+## Durable shadow commit/readback fixture
+
+The staged `shadow-schema.sql` adds an owner-only intent table independent
+of document cascade, with unique original committed reservation, document,
+shadow key and nonce plus fixed version 1. Before any provider put, the
+fixture reserves exact source metadata and AAD hash under locks on the
+current reservation, actor, session and canonical document. A separate
+native backend verifies durable intent visibility (same DB/cluster, distinct
+PID). A caller's open transaction cannot masquerade as committed intent.
+
+The encrypted-byte context additionally binds the exact durable shadow
+nonce and version. The trusted fixture adapter generates the AAD hash,
+ciphertext hash, size and key ID from actual conditional put and independent
+authenticated ciphertext readback; it accepts no caller proof values.
+SQL commit rechecks current scope, source tuple, shadow identity and AAD
+and transitions exactly once. Independent committed-state readback must
+match the entire fixture receipt. A lost provider acknowledgement or corrupt
+readback leaves durable uncommitted intent and preserves possible objects.
+A lost metadata-commit acknowledgement fails the original call; no automatic
+retry or destructive compensation. A later separately authorized read
+uses the exact stored receipt and authenticates the ciphertext again.
+
+The native gateway loader obtains current document, original reservation,
+actor, session, active participant/share and database clock, and committed
+shadow receipt from the local fixture DB. The byte reader rechecks after
+full authentication; no fallback to originals or bearer URLs. A tombstone,
+expired/changed source or reassignment before commit denies; revoked
+download actor during provider read denies. SQL ACLs deny restricted login;
+no runtime grants, no actual provider/tenant authority. In particular SQL
+cannot validate AES-GCM, and the only trusted verifier exists in the synthetic
+adapter. A real independently installed identity/role, storage conditional
+write proof, durable ownership/retention policy and old-writer drain remain
+mandatory, including storage metadata versioning and post-read revocation
+boundaries. No delete authority or source retirement is implemented.
+
+Protected CI command (isolated socket-only PG16):
+```sh
+CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+  node --test server/staging/consulting-document-retention/durable.native.test.cjs
+```
