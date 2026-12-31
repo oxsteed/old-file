@@ -342,13 +342,19 @@ export default function ConversationThread({
     const viewport = window.visualViewport;
     let wasKeyboardOpen = false;
     let settleTimer = null;
+    let lastViewportHeight = viewport?.height ?? window.innerHeight;
     const onViewportResize = () => {
       const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       const keyboardOpen = inset > 150;
-      if (keyboardOpen && !wasKeyboardOpen && document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet')) {
-        settleTimer = window.setTimeout(() => scrollToLatest('auto'), 250);
+      const viewportHeight = viewport?.height ?? window.innerHeight;
+      const heightShrunk = viewportHeight < lastViewportHeight - 40;
+      if ((keyboardOpen && !wasKeyboardOpen) || heightShrunk) {
+        if (document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet') || heightShrunk) {
+          settleTimer = window.setTimeout(() => scrollToLatest('auto'), heightShrunk ? 80 : 250);
+        }
       }
       wasKeyboardOpen = keyboardOpen;
+      lastViewportHeight = viewportHeight;
     };
     viewport?.addEventListener('resize', onViewportResize);
     return () => {
@@ -1122,7 +1128,7 @@ export default function ConversationThread({
                 the customer hiring, or the helper working a lead.
                 Business-workspace threads carry no badge: the counterpart is
                 a business customer, neither hiring nor a lead. */}
-            {!isBusinessConversation && (!inbox || !helperBusiness) && (
+            {inbox && !isBusinessConversation && !helperBusiness && (
               <span className="msg-thread-context-badge">
                 {role === 'helper' ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
               </span>
@@ -1684,6 +1690,7 @@ export default function ConversationThread({
                 </div>
               ) : (
                 <>
+                  <div className="messages-bubble-stack">
                   <div className={`messages-bubble ${isMe ? 'mine' : 'theirs'}${msg._failed ? ' failed' : ''}${msg._pending ? ' pending' : ''}`}>
                     {(() => {
                       const quoteParsed = parseQuoteMarker(msg.content);
@@ -1832,6 +1839,7 @@ export default function ConversationThread({
                       onReactionsUpdate={(reactions) => applyReactions(msg.id, reactions)}
                     />
                   )}
+                  </div>
                   <div className="messages-bubble-meta">
                     {msg._pending && <span>{t('messages.sending')}</span>}
                     {msg._failed && (
@@ -2302,6 +2310,7 @@ export default function ConversationThread({
           hasBooking={Boolean(customerHero?.booking)}
           ref={composerRef}
           conversationId={conversationId}
+          scheduledConversationId={artifactConversationId}
           value={newMessage}
           onChange={handleInputChange}
           onBlur={handleBlur}

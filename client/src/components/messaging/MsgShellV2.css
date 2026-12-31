@@ -510,7 +510,7 @@ body:has(.messages-page.workspace) .support-contact-fab {
 .messages-page.workspace .messages-jump-latest {
   inset-inline-end: 16px;
   right: auto;
-  bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(148px + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
   max-width: calc(100% - 32px);
   background: var(--color-surface, #fff);
   color: var(--color-text, #0f172a);
@@ -897,20 +897,4 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 .messages-bubble-wrap:focus-within .msg-reactions-add { opacity: 1; }
 @media (hover: none) {
   .messages-page.workspace .msg-reactions-add { opacity: 1; }
-  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap {
-    position: relative;
-  }
-  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap > .msg-reactions-add,
-  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap .msg-reactions {
-    position: absolute;
-    inset-block-end: 2px;
-    inset-inline-end: -2px;
-    z-index: 2;
-    margin-block-start: 0;
-  }
-  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap.theirs > .msg-reactions-add,
-  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap.theirs .msg-reactions {
-    inset-inline-end: auto;
-    inset-inline-start: -2px;
-  }
 }

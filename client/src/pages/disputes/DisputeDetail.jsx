@@ -18,7 +18,7 @@ import { dayKeyOf, describeDay } from '../../components/messaging/msgThreadHelpe
 import '../../components/messaging/SharedMessengerShell.css';
 
 export default function DisputeDetail() {
-  const { disputeId }            = useParams();
+  const { id: disputeId }          = useParams();
   const { t, i18n }              = useTranslation();
   const { user }                 = useAuth();
   const { socket }               = useSocket();
