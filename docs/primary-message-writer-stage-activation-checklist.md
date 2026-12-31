@@ -852,3 +852,51 @@ stopped only the isolated test process before native resources were created.
 Integrated native and static tests passed; hosted full CI remains required.
 Representative coverage now 12 of 20 direct helper sites, two partial
 (opening support and old cart), six wholly unproven. All activation gates OFF.
+
+### Actual trust pause/resume/leave status messages (stage only)
+
+The three real trust controller actions previously wrote the domain row on
+the pool, then independently attempted an optional system message. Stage takes
+the exact current conversation lock, retained active actor/customer/helper
+locks and active business/current membership (where relevant), then rechecks
+the same canonical participant-only **view** permission used by trust actions.
+A view-only assigned member may still leave; no general composer permission
+or booking site-contact admission is added. Mixed old trust writers must drain:
+only these staged actions serialize pause/resume/leave on the parent.
+Current archive, missing party, prior leave, impersonation, and ambiguous
+multiple open pause records deny the affected staged path instead of creating
+a new event. Expiry uses the database wall clock. Canonical membership
+override evaluation is fresh but independent role-definition/override
+editors do not share all these locks; their concurrent mutation is not a
+structural authorization fence.
+
+For a new pause, resume of one exact active pause, or first unique team
+leave, the real SQL RETURNING trigger row is checked for its exact
+conversation/actor and expected transition; resume is bound to the precise
+locked pause ID. The fixed code-owned system body and authenticated original
+are inserted on that same transaction **inside a savepoint**. A key,
+original or sidecar failure rolls back that optional artifact only, preserving
+the valid safety action and suppressing broadcast. A successful artifact is
+broadcast only after commit; there is no durable notification intent by the
+existing design. A concurrent duplicate pause returns the real already-paused
+409, duplicate resume returns no-active-pause 409, repeated leave returns
+already=true without repeating a message. No automatic retry/repair of an
+uncertain missing artifact and no historical message-ID association is
+invented: these domain tables have no persistent exact message link or client
+request ID. An old action replay after a later legitimate state transition
+cannot be distinguished from a new intentional action. No claim of complete
+domain-event delivery or retroactive socket room revocation.
+
+Restricted disposable native PG16 actual controller fixtures cover direct pause
+and opposite party resume, assigned view-only team leave, foreign/archived/
+impersonated/prior-leaver, wrong membership/expiry/deny, retained-party refusal,
+ambiguous current pauses, concurrent serialization, exact original and
+current-key AEAD, same PID/XID for domain+original+envelope, postcommit socket
+and zero new durable intents. Injected key/original/sidecar failure preserves
+the domain action but no plaintext-only artifact/fanout; corrupt trigger
+identity aborts the domain transaction. Literal-OFF historical path remains
+unchanged, including ordinary archive pause and plaintext-only message.
+No schema changes, full mounted HTTP, providers or actual live data.
+Representative coverage now 13 of 20 sites, two partial (support opening and
+old cart), five wholly unproven (Credit artifact, tip artifact, two admin
+system writers and unlocated messageModel importer). All gates remain OFF.

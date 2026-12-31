@@ -128,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -146,7 +146,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -239,6 +239,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const blockMig=migration('20261207145000_msg_trust_safety.sql');
   const blockStart=blockMig.indexOf('CREATE TABLE IF NOT EXISTS msg_conversation_blocks (');
   await q(blockMig.slice(blockStart,blockMig.indexOf(');',blockStart)+2));
+  for(const name of ['msg_conversation_pauses','msg_conversation_leaves']){
+   const start=blockMig.indexOf('CREATE TABLE IF NOT EXISTS '+name+' (');
+   await q(blockMig.slice(start,blockMig.indexOf(');',start)+2));
+  }
 
 
 
@@ -248,6 +252,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
     GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests,admin_permission_grants,delegation_grants,msg_notify_dnd_schedule,msg_notify_away_settings,msg_notify_away_reply_log,msg_conversation_blocks TO caller_writer;
+    GRANT SELECT,INSERT ON msg_conversation_pauses,msg_conversation_leaves TO caller_writer;
+    GRANT UPDATE(resumed_at,resumed_by) ON msg_conversation_pauses TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
     GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log,chat_proof_of_payments,msg_notify_dnd_schedule,msg_notify_away_settings,msg_notify_away_reply_log TO caller_writer;
@@ -1928,7 +1934,118 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const legacyAway=await notifySettings.maybeSendAwayAutoReply({conversationId:personal,senderId:customer,customerId:customer,helperId:helper});
   expect(legacyAway.message.content).toBe('Fixture legacy reply');
   expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[legacyAway.message.id])).rows[0].n).toBe(0);
-
+  const trust=require('../controllers/msgTrustController');
+  const trustDirect=id(301),trustTeam=id(302),trustArchived=id(303),trustForeign=id(304),trustFail=id(305);
+  await q(`INSERT INTO conversations(id,customer_id,helper_id,business_id,status)
+    VALUES($1,$6,$7,NULL,'active'),($2,$6,$8,4,'active'),($3,$6,$7,NULL,'archived'),
+    ($4,$9,$7,NULL,'active'),($5,$6,$7,NULL,'active')`,
+    [trustDirect,trustTeam,trustArchived,trustForeign,trustFail,customer,helper,agent,stranger]);
+  const trustCall=async(action,user,conv,extra={})=>{
+   const res=response();await trust[action]({user:{id:user},params:{conversationId:conv},...extra},res);return res;
+  };
+  const trustCounts=async()=>({...await count(),pauses:(await q('SELECT count(*)::int AS n FROM msg_conversation_pauses')).rows[0].n,
+    leaves:(await q('SELECT count(*)::int AS n FROM msg_conversation_leaves')).rows[0].n});
+  const trustBroadcast=()=>socket.broadcastToConversation.mock.calls.length;
+  let trustEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+    expect(spec).toBe('systemNoReturn');expect(t).toBe(true);
+    return actualInsert(client,spec,t,values,{stage:true,env:trustEnv});
+  });
+  const verifyTrust=async(action,user,conv,marker,status,bump)=>{
+   const before=await trustCounts(),at=writes.length,signals=trustBroadcast(),committed=commits.length;
+   let observedAfterCommit=false;
+   socket.broadcastToConversation.mockImplementationOnce(()=>{
+    observedAfterCommit=commits.length===committed+1;
+   });
+   expect((await trustCall(action,user,conv)).statusCode).toBe(status);
+   expect(observedAfterCommit).toBe(true);
+   expect(await trustCounts()).toEqual({...before,messages:before.messages+1,envelopes:before.envelopes+1,...bump(before)});
+   const observed=writes.slice(at);
+   expect(observed).toHaveLength(3);
+   expect(new Set(observed.map(x=>x.role+':'+x.pid+':'+x.xid)).size).toBe(1);
+   expect(observed[0].sql).toMatch(/msg_conversation_(pauses|leaves)/);
+   expect(commits.length).toBe(committed+1);
+   expect(trustBroadcast()).toBe(signals+1);
+   const {rows:[row]}=await q(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id
+      WHERE m.conversation_id=$1 AND m.sender_id=$2 AND m.content LIKE $3`,[conv,user,marker+'%']);
+   expect(row).toMatchObject({conversation_id:conv,sender_id:user,message_type:'system',client_message_id:null,encryption_version:2});
+   expect(primary.decrypt(row,env)).toBe(row.content);
+   expect(()=>primary.decrypt({...row,conversation_id:trustForeign},env)).toThrow();
+  };
+  await verifyTrust('pauseConversation',customer,trustDirect,'This conversation was paused',201,b=>({pauses:b.pauses+1}));
+  const alreadyPaused=await trustCounts(),pastSignals=trustBroadcast();
+  expect((await trustCall('pauseConversation',helper,trustDirect)).statusCode).toBe(409);
+  expect((await trustCall('resumeConversation',stranger,trustDirect)).statusCode).toBe(403);
+  expect((await trustCall('pauseConversation',customer,trustForeign)).statusCode).toBe(403);
+  expect((await trustCall('pauseConversation',customer,trustArchived)).statusCode).toBe(403);
+  expect((await trustCall('leaveConversation',customer,trustDirect)).statusCode).toBe(400);
+  expect((await trustCall('resumeConversation',customer,trustDirect,{impersonatedBy:owner})).statusCode).toBe(403);
+  expect(await trustCounts()).toEqual(alreadyPaused);expect(trustBroadcast()).toBe(pastSignals);
+  await verifyTrust('resumeConversation',helper,trustDirect,'This conversation was resumed',200,()=>({}));
+  expect((await trustCall('resumeConversation',customer,trustDirect)).statusCode).toBe(409);
+  // View-only assigned operator retains the existing safety leave policy,
+  // unlike an unassigned membership or denied/expired grant.
+  expect((await trustCall('leaveConversation',stranger,trustTeam)).statusCode).toBe(403);
+  await q("UPDATE business_members SET expires_at=clock_timestamp()-interval '1 minute' WHERE member_id=$1",[agent]);
+  expect((await trustCall('leaveConversation',agent,trustTeam)).statusCode).toBe(403);
+  await q('UPDATE business_members SET expires_at=NULL WHERE member_id=$1',[agent]);
+  await q("INSERT INTO membership_permission_overrides VALUES(1,1,'deny',null)");
+  expect((await trustCall('leaveConversation',agent,trustTeam)).statusCode).toBe(403);
+  await q('DELETE FROM membership_permission_overrides WHERE membership_id=1 AND permission_id=1');
+  await q('UPDATE team_role_permissions SET allow=false WHERE permission_id=3');
+  await verifyTrust('leaveConversation',agent,trustTeam,'A team member left',200,b=>({leaves:b.leaves+1}));
+  await q('UPDATE team_role_permissions SET allow=true WHERE permission_id=3');
+  const leftOnce=await trustCounts(),leftSignals=trustBroadcast();
+  expect((await trustCall('leaveConversation',agent,trustTeam)).body.already).toBe(true);
+  expect((await trustCall('pauseConversation',agent,trustTeam)).statusCode).toBe(403);
+  expect(await trustCounts()).toEqual(leftOnce);expect(trustBroadcast()).toBe(leftSignals);
+  const concurrentTrust=await Promise.all([trustCall('pauseConversation',customer,trustDirect),trustCall('pauseConversation',helper,trustDirect)]);
+  expect(concurrentTrust.map(r=>r.statusCode).sort()).toEqual([201,409]);
+  expect((await q('SELECT count(*)::int AS n FROM msg_conversation_pauses WHERE conversation_id=$1 AND resumed_at IS NULL',[trustDirect])).rows[0].n).toBe(1);
+  expect((await trustCall('resumeConversation',helper,trustDirect)).statusCode).toBe(200);
+  // Domain action stays durable even if optional system insert or its AEAD
+  // fails; no plaintext-only message and no fanout/recovery duplicate.
+  const failedBefore=await trustCounts(),failedSignals=trustBroadcast();
+  trustEnv={};expect((await trustCall('pauseConversation',customer,trustFail)).statusCode).toBe(201);trustEnv=env;
+  expect(await trustCounts()).toEqual({...failedBefore,pauses:failedBefore.pauses+1});
+  expect((await trustCall('pauseConversation',customer,trustFail)).statusCode).toBe(409);
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_trust_shadow_fail CHECK(false) NOT VALID');
+  expect((await trustCall('resumeConversation',helper,trustFail)).statusCode).toBe(200);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_trust_shadow_fail');
+  expect(await trustCounts()).toEqual({...failedBefore,pauses:failedBefore.pauses+1});
+  expect(trustBroadcast()).toBe(failedSignals);
+  expect((await trustCall('resumeConversation',helper,trustFail)).statusCode).toBe(409);
+  await q('ALTER TABLE messages ADD CONSTRAINT fixture_trust_original_fail CHECK(false) NOT VALID');
+  expect((await trustCall('pauseConversation',customer,trustFail)).statusCode).toBe(201);
+  await q('ALTER TABLE messages DROP CONSTRAINT fixture_trust_original_fail');
+  expect(trustBroadcast()).toBe(failedSignals);
+  expect((await trustCounts()).messages).toBe(failedBefore.messages);
+  expect((await trustCall('resumeConversation',helper,trustFail)).statusCode).toBe(200);
+  // Exact trigger-row identity is checked before any optional message.
+  const triggerBefore=await trustCounts(),triggerSignals=trustBroadcast();
+  await q(`CREATE FUNCTION fixture_wrong_trust_trigger() RETURNS trigger LANGUAGE plpgsql AS $$
+   BEGIN NEW.conversation_id := '${trustForeign}'::uuid; RETURN NEW; END;$$;
+   CREATE TRIGGER fixture_wrong_trust_trigger BEFORE INSERT ON msg_conversation_pauses
+   FOR EACH ROW EXECUTE FUNCTION fixture_wrong_trust_trigger()`);
+  expect((await trustCall('pauseConversation',customer,trustFail)).statusCode).toBe(500);
+  await q('DROP TRIGGER fixture_wrong_trust_trigger ON msg_conversation_pauses; DROP FUNCTION fixture_wrong_trust_trigger()');
+  expect(await trustCounts()).toEqual(triggerBefore);expect(trustBroadcast()).toBe(triggerSignals);
+  // Contention/erasure and ambiguous preexisting old rows never emit events.
+  await q('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[helper]);
+  expect((await trustCall('pauseConversation',customer,trustFail)).statusCode).toBe(403);
+  await q('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[helper]);
+  await q(`INSERT INTO msg_conversation_pauses(conversation_id,paused_by,expires_at)
+   VALUES($1,$2,NOW()+interval '1 hour'),($1,$2,NOW()+interval '2 hours')`,[trustFail,customer]);
+  const ambiguous=await trustCounts();
+  expect((await trustCall('resumeConversation',customer,trustFail)).statusCode).toBe(409);
+  expect(await trustCounts()).toEqual(ambiguous);
+  primarySpy.mockRestore();primarySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+  // OFF keeps existing permissive archive trust and body-only optional
+  // message behavior. No fixture flag becomes a production gate.
+  const legacyTrust=await trustCounts();
+  expect((await trustCall('pauseConversation',customer,trustArchived)).statusCode).toBe(201);
+  expect(await trustCounts()).toEqual({...legacyTrust,pauses:legacyTrust.pauses+1,messages:legacyTrust.messages+1});
 
  }finally{
   if(primarySpy)primarySpy.mockRestore();
