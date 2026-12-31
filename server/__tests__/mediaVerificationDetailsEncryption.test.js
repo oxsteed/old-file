@@ -160,7 +160,7 @@ describe('actual compatibility controller serialization',()=>{
    resetMocks();
    mockQuery.mockResolvedValueOnce({rows:[]}) // BEGIN
     .mockResolvedValueOnce({rows:[{id:'7',is_verified:false}]})
-    .mockResolvedValueOnce({rows:[{...scope,id,status:'submitted',details:testOnly.encodeBoundDetails({notes:note},{...scope,entity_type:'restaurant'},env)}]})
+    .mockResolvedValueOnce({rows:[{...scope,id,entity_type:'restaurant',status:'submitted',details:testOnly.encodeBoundDetails({notes:note},{...scope,entity_type:'restaurant'},env)}]})
     .mockResolvedValueOnce({rows:[]});
    const out=mockRes();
    await createRequest({user:{id:USER},body:{entity_type:'restaurant',entity_id:'7'}},out);
