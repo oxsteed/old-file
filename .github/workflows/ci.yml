@@ -162,6 +162,11 @@ jobs:
         with:
           chrome-version: stable
 
+      - name: Printed Credit private graphical pad and reconnect acceptance
+        run: |
+          node --test server/scripts/printed-credit-pad-gui.test.cjs
+          node --test client/scripts/printedCreditPad.browser-check.cjs client/scripts/creditPrintAssisted.browser-check.cjs client/scripts/creditPrintTerminalAdmin.browser-check.cjs client/scripts/printedCreditMounted.browser-check.cjs
+
       - name: PWA startup JavaScript budget
         working-directory: client
         run: node scripts/measurePwaStartup.mjs
@@ -440,6 +445,20 @@ jobs:
           node --test scripts/mailAssisted.test.cjs
           PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE mail_station_test TEMPLATE credit_statement_test'
           npx jest --runInBand --runTestsByPath __tests__/oxsteedMailStationNative.db.test.js
+
+      - name: Native operational Hub ledger, commerce and procurement acceptance
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          HUB_CI_TEMPLATE_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test
+        run: node scripts/hub-native-ci.cjs
+
+      - name: Native Printed Credit ledger and terminal authorization
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          CREDIT_PRINT_CI_TEMPLATE_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test
+        run: node scripts/credit-print-ci-native.cjs
 
       - name: Server regression and security tests
         working-directory: server
@@ -739,6 +758,10 @@ jobs:
           npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
           PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
           test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          # Printed Credit disposable SQL fixtures: no network or financial providers.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CREDIT_PRINT_PGLITE_MODULE="$PGLITE_MODULE" node --test server/scripts/creditPrintAssisted.test.cjs
+          (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules CREDIT_PRINT_PGLITE_MODULE="$PGLITE_MODULE" \
+            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/creditPrintDatabase.test.js __tests__/creditPrintTerminalRegistry.test.js __tests__/creditPrintPrivacyRetention.test.js __tests__/creditPrintMerchantNotices.test.js)
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules PGLITE_MODULE="$PGLITE_MODULE" \
             node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/scheduledMessageStrictRoute.test.js __tests__/scheduledMessageDeliverySafety.test.js __tests__/messageEditHistoryEncryption.test.js)
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageWriterFence.cjs
@@ -854,6 +877,8 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-gate
           bash scripts/test-wms-foundation.sh --dock-operations
           bash scripts/test-wms-foundation.sh --dock-yard
+          env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-dock-operational.sh
+          env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-quality-disposition.sh
           bash scripts/test-wms-foundation.sh --dock-driver-request
           bash scripts/test-wms-foundation.sh --dock-scorecard
           bash server/scripts/test-wms-audit-trigger-fences.sh
@@ -865,6 +890,14 @@ jobs:
             scripts/pricing-schema-first-orchestrator.test.cjs \
             scripts/pricing-schema-first-host-evidence.test.cjs \
             server/scripts/pricingScopeSchemaBridge.test.cjs
+
+      - name: Isolated Hub journey and mounted Station browser acceptance (source only)
+        run: |
+          set -euo pipefail
+          # Both dependencies were installed from the committed lockfiles above.
+          # Strip service DB URLs, provider credentials, and trial activation flags.
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test npm --prefix server run test:hub
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test node --test client/scripts/hubTrial.browser.cjs
 
       - name: Staffed Station native evidence (source only)
         run: |

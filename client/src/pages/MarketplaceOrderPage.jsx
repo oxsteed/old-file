@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { formatMoney } from '../shared/money.js';
@@ -36,7 +37,19 @@ const RETURN_STATUSES = [
 // edit actions live here; the fetch is buyer-scoped on the server.
 // Group 1, item 35: the customer can open a return request here. A return
 // request records the request only; it never issues a refund.
+const hubOrderCopy={
+ en:['Hub Station order record','The original HTG order amount is shown here. Use Hub Orders for current payment holds, Station collection, and returns.','Open Hub Orders','Hub order actions are currently unavailable.'],
+ fr:['Reçu de commande en station Hub','Le montant initial en HTG est affiché ici. Consultez les commandes Hub pour les réservations de fonds, les retraits et les retours.','Ouvrir les commandes Hub','Les actions de commande Hub sont actuellement indisponibles.'],
+ ht:['Dosye kòmann estasyon Hub','Montan kòmann orijinal la an HTG parèt isit la. Gade Kòmann Hub pou rezèvasyon lajan, retrè nan estasyon ak retou.','Louvri Kòmann Hub','Aksyon kòmann Hub pa disponib kounye a.'],
+ es:['Registro de pedido de estación Hub','Aquí figura el importe original en HTG. Consulta Pedidos Hub para las retenciones, la recogida y las devoluciones.','Abrir Pedidos Hub','Las acciones de pedidos Hub no están disponibles ahora.'],
+ ar:['سجل طلب محطة Hub','يُعرض هنا مبلغ الطلب الأصلي بعملة HTG. راجع طلبات Hub لحجز الأموال والاستلام من المحطة والإرجاع.','افتح طلبات Hub','إجراءات طلبات Hub غير متاحة حاليًا.'],
+};
+const hubDeskAvailable=import.meta.env.VITE_HUB_OPERATIONS==='true'&&import.meta.env.VITE_HUB_COMMERCE==='true'&&import.meta.env.VITE_HUB_TRIAL!=='true';
 export default function MarketplaceOrderPage() {
+  const { user }=useAuth(),{orderId}=useParams();
+  return <MarketplaceOrderContent key={JSON.stringify([user?.id||null,orderId])}/>;
+}
+function MarketplaceOrderContent() {
   const { t, i18n } = useTranslation();
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
@@ -120,8 +133,10 @@ export default function MarketplaceOrderPage() {
     }
   }
 
-  const currency = payment?.currency || 'USD';
-  const money = (cents, cur) => fmtCents(cents, cur || currency, i18n.language);
+  const isHubOrder=Boolean(order?.hub_marketplace_order_id);
+  const hubText=hubOrderCopy[(i18n.resolvedLanguage||i18n.language||'en').split('-')[0]]||hubOrderCopy.en;
+  const currency = isHubOrder ? (order.currency_code==='HTG'?'HTG':null) : payment?.currency || 'USD';
+  const money = (cents, cur) => isHubOrder&&!currency?'—':fmtCents(cents, cur || currency, i18n.language);
   const date = (value) => fmtDate(value, i18n.language);
   const statusLabel = (status) => (ORDER_STATUSES.includes(status)
     ? t(`lifePages.order.statuses.${status}`)
@@ -208,7 +223,7 @@ export default function MarketplaceOrderPage() {
         setDelays(Array.isArray(r.data?.data?.delays) ? r.data.data.delays : []);
         setPayment(r.data?.data?.payment || null);
         setCashback(r.data?.data?.cashback || null);
-        loadReturns();
+        if(!r.data?.data?.order?.hub_marketplace_order_id)loadReturns();
       })
       .catch((err) => {
         if (cancelled) return;
@@ -241,10 +256,14 @@ export default function MarketplaceOrderPage() {
             <div>
               <h1 className="text-3xl font-bold tracking-tight">{t('lifePages.order.title', { id: order.id })}</h1>
               <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
-                {date(order.created_at)} · {t('lifePages.order.statusLabel', { status: statusLabel(order.status) })}
+                {date(order.created_at)} · {isHubOrder?hubText[0]:t('lifePages.order.statusLabel', { status: statusLabel(order.status) })}
               </p>
             </div>
 
+            {isHubOrder&&<section className="rounded-xl border border-border p-5" data-track-private aria-label={hubText[0]}>
+              <h2 className="text-lg font-semibold mb-3">{hubText[0]}</h2><p>{hubText[1]}</p>
+              {hubDeskAvailable?<Link to="/products?hubOrders=1" className="text-fg-orange-muted underline" data-track-private>{hubText[2]}</Link>:<p role="status">{hubText[3]}</p>}
+            </section>}
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.items')}</h2>
               {items.length === 0 ? (
@@ -257,7 +276,7 @@ export default function MarketplaceOrderPage() {
                         <div className="text-sm truncate">{it.product_name}</div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
                           {t('lifePages.order.quantity', { count: it.quantity })} · {money(it.unit_price_cents)} {t('lifePages.order.each')}
-                          {' · '}{t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}
+                          {!isHubOrder&&<> {' · '}{t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}</>}
                         </div>
                       </div>
                       <div className="text-sm font-semibold whitespace-nowrap">{money(it.total_price_cents)}</div>
@@ -291,6 +310,7 @@ export default function MarketplaceOrderPage() {
               </div>
             </section>
 
+            {!isHubOrder&&<>
             {/* Slice 6f (D-840): fulfillment state, derived from the
                 stored per-line fulfilled quantities. The summary says
                 none, partial, or full; the per-line counts above say
@@ -583,6 +603,7 @@ export default function MarketplaceOrderPage() {
                 </p>
               )}
             </section>
+            </>}
           </>
         ) : null}
       </main>

@@ -16,7 +16,7 @@ function createDockRestrictedPools(writeRoutine,readRoutine,probeName) {
       routines AS (SELECT p.oid,p.proowner,p.prorettype FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='public' AND (left(p.proname,5)='dock_' OR left(p.proname,4)='wms_')),
       current_db AS (SELECT oid FROM pg_database WHERE datname=current_database()),
-      domain_data AS MATERIALIZED (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      domain_data AS MATERIALIZED (SELECT c.oid,(c.relname IN ('geography_columns','geometry_columns','spatial_ref_sys') AND EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.refclassid='pg_extension'::regclass AND d.deptype='e' AND e.extname='postgis')) AS extension_read_only FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')),
       domain_sequences AS MATERIALIZED (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname='public' AND c.relkind='S')
@@ -36,8 +36,9 @@ function createDockRestrictedPools(writeRoutine,readRoutine,probeName) {
           AND has_function_privilege(r.oid,p.oid,'EXECUTE')) AS other_domain_routine,
         has_schema_privilege(r.oid,'public','CREATE') OR has_database_privilege(r.oid,current_database(),'CREATE') AS can_create,
         EXISTS (SELECT 1 FROM domain_data c WHERE
-          has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR
-          has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')) AS direct_data,
+          (NOT c.extension_read_only AND has_any_column_privilege(r.oid,c.oid,'SELECT')) OR
+          has_table_privilege(r.oid,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR
+          has_any_column_privilege(r.oid,c.oid,'INSERT,UPDATE,REFERENCES')) AS direct_data,
         EXISTS (SELECT 1 FROM domain_sequences c WHERE has_sequence_privilege(r.oid,c.oid,'USAGE,SELECT,UPDATE')) AS direct_sequence
       FROM role_info r`,[writeRoutine,readRoutine]);
     const row=rows[0];

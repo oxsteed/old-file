@@ -4,6 +4,10 @@ const { sendError, sendSuccess } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { isPageHidden } = require('../services/pageVisibility');
 const { normalizeCurrencyCode, isValidCurrencyCode } = require('../utils/currencyPrecision');
+const {hubOperationsEnabled}=require('../services/hubOperationsGate');
+function hubProductVisibility(){return hubOperationsEnabled()&&process.env.OXSTEED_HUB_COMMERCE_ENABLED==='true'?
+  "(mp.source IS DISTINCT FROM 'hub_wms' OR EXISTS (SELECT 1 FROM hub_marketplace_catalog hc WHERE hc.marketplace_product_id=mp.id AND hc.available>0))":"mp.source IS DISTINCT FROM 'hub_wms'";}
+
 
 const MAX_PRODUCT_PRICE_MINOR = 2147483647; // PostgreSQL marketplace_products.price_cents INTEGER.
 
@@ -104,7 +108,7 @@ const browseProducts = async (req, res) => {
       FROM marketplace_products mp
       LEFT JOIN marketplace_product_skills mps ON mp.id = mps.product_id
       LEFT JOIN skills_lookup sl ON mps.skill_id = sl.id
-      WHERE mp.is_active = TRUE AND mp.is_available = TRUE
+      WHERE mp.is_active = TRUE AND mp.is_available = TRUE AND ${hubProductVisibility()}
     `;
 
     const params = [];
@@ -133,7 +137,7 @@ const browseProducts = async (req, res) => {
       SELECT COUNT(DISTINCT mp.id) as total
       FROM marketplace_products mp
       LEFT JOIN marketplace_product_skills mps ON mp.id = mps.product_id
-      WHERE mp.is_active = TRUE AND mp.is_available = TRUE
+      WHERE mp.is_active = TRUE AND mp.is_available = TRUE AND ${hubProductVisibility()}
     `;
     const countParams = [];
     let countParamCount = 1;
@@ -225,7 +229,7 @@ const getProductDetail = async (req, res) => {
       LEFT JOIN skills_lookup sl ON mps.skill_id = sl.id
       WHERE mp.id = $1
         AND mp.is_active = TRUE
-        AND mp.is_available = TRUE
+        AND mp.is_available = TRUE AND ${hubProductVisibility()}
       GROUP BY mp.id
     `;
 
@@ -280,12 +284,12 @@ const getBySkill = async (req, res) => {
     const query = `
       SELECT DISTINCT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
-        mp.product_image_url, mp.is_available,COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        mp.product_image_url, mp.is_available,mp.source,COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
         (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count,
         mp.in_carts_count, mps.relevance_score
       FROM marketplace_products mp
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
-      WHERE mps.skill_id = $1 AND mp.is_active = TRUE AND mp.is_available = TRUE
+      WHERE mps.skill_id = $1 AND mp.is_active = TRUE AND mp.is_available = TRUE AND ${hubProductVisibility()}
       ORDER BY ${orderBy}
       LIMIT $2
     `;
@@ -340,7 +344,7 @@ const getSearchSuggestions = async (req, res) => {
   try {
     const q = String(req.query.q || '').trim();
     const params = [];
-    const conditions = ['mp.is_active = TRUE', 'mp.is_available = TRUE'];
+    const conditions = ["mp.is_active = TRUE", "mp.is_available = TRUE", hubProductVisibility()];
 
     if (q) {
       params.push(`%${q}%`);
@@ -394,7 +398,7 @@ const searchProducts = async (req, res) => {
     let query = `
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
-        mp.product_image_url, mp.is_available,
+        mp.product_image_url, mp.is_available,mp.source,
         COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
         (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         ts_rank(to_tsvector('english', mp.name || ' ' || COALESCE(mp.description, '')),
@@ -408,7 +412,7 @@ const searchProducts = async (req, res) => {
       LEFT JOIN marketplace_product_skills mps ON mp.id = mps.product_id
       LEFT JOIN skills_lookup sl ON mps.skill_id = sl.id
       WHERE mp.is_active = TRUE
-        AND mp.is_available = TRUE
+        AND mp.is_available = TRUE AND ${hubProductVisibility()}
         AND to_tsvector('english', mp.name || ' ' || COALESCE(mp.description, ''))
             @@ plainto_tsquery('english', $1)
     `;
@@ -436,7 +440,7 @@ const searchProducts = async (req, res) => {
       FROM marketplace_products mp
       LEFT JOIN marketplace_product_skills mps ON mp.id = mps.product_id
       WHERE mp.is_active = TRUE
-        AND mp.is_available = TRUE
+        AND mp.is_available = TRUE AND ${hubProductVisibility()}
         AND to_tsvector('english', mp.name || ' ' || COALESCE(mp.description, ''))
             @@ plainto_tsquery('english', $1)
     `;
@@ -536,14 +540,14 @@ const getRelatedProducts = async (req, res) => {
     const query = `
       SELECT DISTINCT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
-        mp.product_image_url, mp.is_available,
+        mp.product_image_url, mp.is_available,mp.source,
         COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
         (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
       FROM marketplace_products mp
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
       WHERE mp.is_active = TRUE
-        AND mp.is_available = TRUE
+        AND mp.is_available = TRUE AND ${hubProductVisibility()}
         AND mp.id != $1
         AND mps.skill_id = ANY($2::int[])
       GROUP BY mp.id
@@ -575,7 +579,7 @@ const getFrequentlyBoughtWith = async (req, res) => {
     const query = `
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
-        mp.product_image_url, mp.is_available,
+        mp.product_image_url, mp.is_available,mp.source,
         COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
         (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         fbt.frequency, fbt.co_purchase_count
@@ -583,7 +587,7 @@ const getFrequentlyBoughtWith = async (req, res) => {
       JOIN marketplace_products mp ON fbt.related_product_id = mp.id
       WHERE fbt.product_id = $1
         AND mp.is_active = TRUE
-        AND mp.is_available = TRUE
+        AND mp.is_available = TRUE AND ${hubProductVisibility()}
       ORDER BY fbt.frequency DESC, fbt.co_purchase_count DESC
       LIMIT $2
     `;
@@ -729,7 +733,7 @@ const getRecommendedProducts = async (req, res) => {
       )
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
-        mp.product_image_url, mp.is_available,
+        mp.product_image_url, mp.is_available,mp.source,
         COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
         (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
@@ -737,7 +741,7 @@ const getRecommendedProducts = async (req, res) => {
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
       JOIN user_skill_ids us ON mps.skill_id = us.id
       WHERE mp.is_active = TRUE
-        AND mp.is_available = TRUE
+        AND mp.is_available = TRUE AND ${hubProductVisibility()}
       GROUP BY mp.id
       ORDER BY matching_skills DESC, avg_rating DESC NULLS LAST, mp.in_carts_count DESC
       LIMIT $2
@@ -799,7 +803,7 @@ const MATCH_TOOLS_SQL = `
             plainto_tsquery('english', $1)) as relevance
   FROM marketplace_products mp
   WHERE mp.is_active = TRUE
-    AND mp.is_available = TRUE
+    AND mp.is_available = TRUE AND ${hubProductVisibility()}
     AND to_tsvector('english', mp.name || ' ' || COALESCE(mp.description, ''))
         @@ plainto_tsquery('english', $1)
   ORDER BY relevance DESC

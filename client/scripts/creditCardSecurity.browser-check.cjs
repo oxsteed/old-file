@@ -24,10 +24,15 @@ async function fixture() {
     export const getCreditCardHistory = async () => ({events:[{id:'1',action:'credit.card.lost',actor:'you',createdAt:'2026-10-05T12:00:00Z'}],pagination:{nextOffset:null}});
     export const markCreditCardFound = async () => { record('found'); return {}; };
     export const requestCreditCardReplacement = async () => ({replacementPending:true});
+    export const openOxsteedCreditDispute = async () => { throw Error('Printed feature disabled in card recovery fixture'); };
   `;
   const mocks = {
     'react-i18next': `export const useTranslation=()=>({t:(key,options={})=>{const value=key.split('.').reduce((o,p)=>o?.[p],window.catalog);return typeof value==='string'?value:options.defaultValue||key;},i18n:{resolvedLanguage:window.language}});`,
     '../../api/oxsteedCredit': api,
+    // Printed Credit is independently mounted and verified by printedCreditMounted.
+    // Exercise the real disabled widget here, without a real auth/HTTP transport.
+    '../../hooks/useAuth': 'export const useAuth=()=>({user:{id:"fixture-card-user"}});',
+    '../../api/axios': 'export default {get:async(path)=>{if(path!=="/oxsteed-credit/printed/")throw Error("Unexpected fixture request");throw Object.assign(Error("Printed Credit disabled"),{response:{status:404}})}};',
     '../../components/Navbar': 'export default ()=>null;',
     '../../components/Footer': 'export default ()=>null;',
     '../../components/PageMeta': 'export default ()=>null;',
@@ -61,7 +66,7 @@ async function fixture() {
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
-  try { browser=await chromium.launch({headless:true,channel:'chrome'}); }
+  try { browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})}); }
   catch(error) {await new Promise(resolve=>server.close(resolve));throw error;}
   return {browser,base:`http://127.0.0.1:${server.address().port}`,close:async()=>{await browser.close();await new Promise(resolve=>server.close(resolve));}};
 }

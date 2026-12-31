@@ -732,6 +732,7 @@ function createFingerprint(senderUserId, input, category, recipientFeeKeys) {
   if(input.businessMailItemId!=null)canonical.businessMailItemId=input.businessMailItemId;
   if(input.mailBoxCode!=null&&input.mailProduct==='letter')Object.assign(canonical,{mailProduct:'letter',sealedAttested:true});
   if(input.mailBoxCode!=null&&input.mailDeliveryMode&&input.mailDeliveryMode!=='station')canonical.mailDeliveryMode=input.mailDeliveryMode;
+  if(input.hubOrderId!=null)Object.assign(canonical,{hubOrderId:input.hubOrderId,hubReturn:input.hubReturn===true,hubExpectedMinor:input.hubExpectedMinor});
   return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
@@ -746,6 +747,7 @@ async function createShipment({ senderUserId, ...input }) {
     // Ignore forged recipient and destination fields. Resolve internally after idempotency check.
     input.recipientName = 'OxSteed Box'; input.recipientPhone = null; input.recipientUserId = null; input.destStationId = null;
   }
+  if((input.hubOrderId!=null)!==(/^hub-(ship|return):/.test(String(input.idempotencyKey||''))))fail('Hub shipment reference required','hub_commerce_shipment',400);
   const paymentMode = input.paymentMode || 'credit_escrow';
   if (paymentMode === 'cash' || input.cashOnDelivery) {
     fail('Drivers never carry cash. Pay in Credit or prepaid.', 'parcel_cash_refused');
@@ -806,6 +808,7 @@ async function createShipment({ senderUserId, ...input }) {
       [senderUserId, input.idempotencyKey]);
     if(input.businessMailItemId!=null)await require('./oxsteedMailBusinessService').assertApprovedItem(client,{itemId:input.businessMailItemId,senderUserId,input,alreadyCreated:Boolean(existing.rows[0])});
     if (existing.rows[0]) {
+      if(input.hubOrderId!=null)await require('./hubCommerceService').assertParcelInTransaction(client,{senderUserId,input,existing:existing.rows[0]});
       if (existing.rows[0].idempotency_fingerprint
         && existing.rows[0].idempotency_fingerprint !== fingerprint) {
         fail('Idempotency key was already used for a different parcel',
@@ -857,6 +860,7 @@ async function createShipment({ senderUserId, ...input }) {
     if(addressed)applyMailQuote(q,input,booking,approvals,cfg);
     if (addressed && input.mailQuoteHash !== mailQuoteHash(q,mailbox,input))
       fail('OxSteed Mail quote changed; confirm a new quote','mail_quote_changed',409);
+    if(input.hubOrderId!=null)await require('./hubCommerceService').assertParcelInTransaction(client,{senderUserId,input,quote:q});
     const recipientFeeMinor = paymentMode === 'recipient_credit'
       ? recipientFeeTotal(q, recipientFeeKeys) : 0;
     if (paymentMode === 'recipient_credit' && recipientFeeMinor <= 0) {
@@ -897,6 +901,10 @@ async function createShipment({ senderUserId, ...input }) {
         input.idempotencyKey, fingerprint, JSON.stringify(recipientFeeKeys),
         recipientFeeMinor, senderPaidMinor, mailbox?.id || null,booking?.route.id||null,mailDelivery.encryptForShipment(booking,id)]);
     const shipment = rows[0];
+    if(input.hubOrderId!=null){
+      await client.query(input.hubReturn===true?'UPDATE logistics_shipments SET hub_marketplace_return_order_id=$2 WHERE id=$1':'UPDATE logistics_shipments SET hub_marketplace_order_id=$2 WHERE id=$1',[shipment.id,input.hubOrderId]);
+      await require('./hubCommerceService').linkParcelInTransaction(client,{orderId:input.hubOrderId,shipmentId:shipment.id,reverse:input.hubReturn===true});
+    }
     if (senderPaidMinor > 0) {
       await move(client, shipment, {
         fromUserId: senderUserId, amountMinor: senderPaidMinor,
@@ -1255,6 +1263,7 @@ async function intake({ shipmentId, userId, isAdmin = false, note,
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    if(shipment.hub_marketplace_order_id)await require('./hubCommerceService').assertHubIntakeInTransaction(client,shipment);
     const roles = partyRoles(shipment, userId, isAdmin);
     if (!roles.includes('origin_station') && !roles.includes('admin')) {
       fail('Only the origin station can intake this parcel', 'parcel_forbidden', 403);
@@ -1942,6 +1951,7 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
         Number(shipment.recipient_fee_minor), shipment.recipient_user_id,
         'recipient-hold');
     }
+    if(shipment.hub_marketplace_order_id)await require('./hubCommerceService').confirmHubCollectionInTransaction(client,shipment,userId);
     await releaseEscrow(client, cfg, shipment);
     const updated = await setStatus(client, shipment, 'delivered', {
       delivered_at: new Date(), escrow_state: 'released',

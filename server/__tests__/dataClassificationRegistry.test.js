@@ -76,6 +76,18 @@ describe('checked-in registry', () => {
     expect(registry.debtBaseline.some((key) => key.startsWith('public.job_creation_requests.'))).toBe(false);
   });
 
+  test('printed credit stores identity data encrypted and terminal/PIN credentials hashed with no new plaintext debt', () => {
+    const editions=registry.tables['public.credit_print_editions'];
+    const terminals=registry.tables['public.credit_print_terminals'];
+    expect(editions.profile_cipher.slice(0,2)).toEqual(['S2','encrypted']);
+    expect(editions.pin_hash.slice(0,2)).toEqual(['S1','hashed']);
+    expect(terminals.pad_hash.slice(0,2)).toEqual(['S1','hashed']);
+    expect(registry.tables['public.credit_print_terminal_pad_digests'].pad_hash.slice(0,2)).toEqual(['S1','hashed']);
+    expect(terminals.reserve_caps.slice(0,2)).toEqual(['O1','plaintext-justified']);
+    expect(terminals.reserve_caps[3]).toEqual({jsonb:true,keyPathStatus:'classified-closed-currency-limit-keys'});
+    expect(registry.debtBaseline.filter(key=>key.startsWith('public.credit_print_'))).toEqual([]);
+  });
+
   test('every JSONB column is inventoried with pending key-path status', () => {
     let jsonb = 0;
     for (const columns of Object.values(registry.tables)) {

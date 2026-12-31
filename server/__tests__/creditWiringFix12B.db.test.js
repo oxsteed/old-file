@@ -582,9 +582,9 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
   });
 
   test('kiosk redeem: planting, cross-device independence, crafted key, legacy rows', async () => {
-    const redeem = (deviceId, amountCents, idempotencyKey) => cardService.redeemCardAtPartner({
+    const redeem = (deviceId, amountCents, idempotencyKey, currencyCode=CUR) => cardService.redeemCardAtPartner({
       credential: CARD_CREDENTIAL, pin: CARD_PIN, partnerId: kioskPartnerId,
-      deviceId, amountCents, currencyCode: CUR, idempotencyKey,
+      deviceId, amountCents, currencyCode, idempotencyKey,
       referenceType: 'credit_kiosk_redemption', referenceId: String(deviceId),
       actorType: 'kiosk', metadata: { kioskDeviceId: deviceId, restaurantId },
     });
@@ -601,6 +601,8 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
     const retry = await redeem(device1Id, 400, sharedKey);
     expect(retry.replayed).toBe(true);
     expect(retry.transaction.id).toBe(first.transaction.id);
+    // Same amount + device + key is not an identical payment in another currency.
+    await expect(redeem(device1Id,400,sharedKey,CUR==='USD'?'HTG':'USD')).rejects.toMatchObject({code:'credit_idempotency_conflict'});
     expect(await walletBalance(payerId)).toBe(before - 400);
     // Same raw key on another device executes independently.
     const otherDevice = await redeem(device2Id, 400, sharedKey);

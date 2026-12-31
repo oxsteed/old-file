@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import PrintedCredit from '../components/credit/PrintedCredit';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { currentAuthEpoch } from '../api/authSessionEpoch';
@@ -494,6 +495,7 @@ function CashbackStationsBody({user}) {
   return (
     <main className={`ox-page cashback-stations-page credit-customer-experience credit-qr-surface${assisted ? ' assisted' : ''}`}>
       <h1>{t('cashback.title')}</h1>
+      {!confirm.token && <PrintedCredit initial="station"/>}
       <p>{t('cashback.stationSubtitle')}</p>
       <label>
         <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />

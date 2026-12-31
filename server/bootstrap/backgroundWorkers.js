@@ -68,6 +68,8 @@ const { releaseExpiredInventoryReservations } = require('../services/restaurantI
 const { cancelAbandonedPayNowOrders } = require('../services/foodAbandonedOrderSweeper');
 const { cleanupExpiredWalletOperations } = require('../services/foodWalletOperationsService');
 const { startOxsteedCreditHoldExpiryJob } = require('../jobs/oxsteedCreditHoldExpiry');
+const { startCreditPrintRetentionJob } = require('../jobs/creditPrintRetention');
+const { startCreditPrintMerchantNoticesJob } = require('../jobs/creditPrintMerchantNotices');
 const { startDirectSlotHoldExpiryJob } = require('../jobs/directSlotHoldExpiry');
 const { startJobEventOutboxJob } = require('../jobs/jobEventOutbox');
 const { startJobRevisionMaintenanceJob } = require('../jobs/jobRevisionMaintenance');
@@ -94,6 +96,9 @@ const { startMarketplaceRefundReconciliationJob } = require('../jobs/marketplace
 const { startMarketplacePendingOrderExpiryJob } = require('../jobs/marketplacePendingOrderExpiry');
 const { startPaymentRefundReconciliationJob } = require('../jobs/paymentRefundReconciliation');
 const { startExternalRefundReconciliationJob } = require('../jobs/externalRefundReconciliation');
+const {startHubRentalRefundReconciliationJob}=require('../jobs/hubRentalRefundReconciliation');
+const {startHubReservationExpiryJob}=require('../jobs/hubReservationExpiry');
+const {startHubRentalDepositRefundsJob}=require('../jobs/hubRentalDepositRefunds');
 const { startLogisticsRefundProposalExpiryJob } = require('../jobs/logisticsRefundProposalExpiry');
 const { startPayoutSettlementReconciliationJob } = require('../jobs/payoutSettlementReconciliation');
 const { startRestaurantPayoutReconciliationJob } = require('../jobs/restaurantPayoutReconciliation');
@@ -269,6 +274,8 @@ class BackgroundWorkers {
       startRecurringJobScheduler();
       startCustomerReengagementJob();
       startOxsteedCreditHoldExpiryJob();
+      this.handles.push(startCreditPrintRetentionJob());
+      this.handles.push(startCreditPrintMerchantNoticesJob());
       startDirectSlotHoldExpiryJob();
       startOxsteedCreditEntitlementExpiryJob();
       startOxsteedCreditReconciliationJob();
@@ -302,6 +309,9 @@ class BackgroundWorkers {
       startPaymentRefundReconciliationJob();
       startExternalRefundReconciliationJob();
       startLogisticsRefundProposalExpiryJob();
+      this.handles.push(startHubRentalRefundReconciliationJob());
+      this.handles.push(startHubReservationExpiryJob());
+      this.handles.push(startHubRentalDepositRefundsJob());
       startPayoutSettlementReconciliationJob();
       startRestaurantPayoutReconciliationJob();
       startWebhookRetryJob();

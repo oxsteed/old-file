@@ -54,7 +54,7 @@ describe('booking links (D-2860)', () => {
     expect(registry.tables['public.oxsteed_credit_cards'].pin_salt.slice(0,2)).toEqual(['O1','plaintext-justified']);
     expect(registry.debtBaseline).not.toContain('public.oxsteed_credit_cards.pin_salt');
     expect(registry.tables['public.lender_bank_method_private'].payment_method_encrypted.slice(0,2)).toEqual(['S2','encrypted']);
-    expect(registry.header.summary.byProtection.hashed).toBeGreaterThanOrEqual(291); // historical reviewed protection floor
+    expect(registry.header.summary.byProtection.hashed).toBeGreaterThanOrEqual(291);
     expect(registry.header.summary.byProtection.hashed).toBe(Object.values(registry.tables).flatMap(Object.values).filter(entry=>entry[1]==='hashed').length);
     for (const [table,column,classification] of [
       ['public.dispute_evidence','submission_fingerprint','S1'],
@@ -71,7 +71,7 @@ describe('booking links (D-2860)', () => {
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.header.summary.byProtection.encrypted).toBeGreaterThanOrEqual(166); // historical reviewed protection floor
+    expect(registry.header.summary.byProtection.encrypted).toBeGreaterThanOrEqual(166);
     expect(registry.header.summary.byProtection.encrypted).toBe(Object.values(registry.tables).flatMap(Object.values).filter(entry=>entry[1]==='encrypted').length);
     for (const [table,column,classification] of [
       ['public.business_lead_notes','note_ciphertext','S1'],

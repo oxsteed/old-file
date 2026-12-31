@@ -40,6 +40,8 @@ async function mount(app,staff,clientViewer=null,includeChunkMetadata=false) {
     plugins:[{name:'synthetic',setup(b){
       const mocks={
         AuthContext:'export const useAuth=()=>({user:window.viewer});',
+        // Both legacy and nested auth hooks share the same synthetic viewer.
+        useAuth:'export const useAuth=()=>({user:window.viewer});export default useAuth;',
         PageShell:'export default ({children})=>children;',
         SessionRecoveryPanel:'export default ()=>null;',
         PageLoadingState:'export default ()=>null;',
@@ -80,7 +82,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
   const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});
   let browser;
   try {
-    browser=await chromium.launch({channel:'chrome',headless:true});
+    browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),headless:true});
     const origin='http://127.0.0.1:'+server.address().port;
     const page=await browser.newPage({viewport:{width:1366,height:940}});
     page.setDefaultTimeout(18000);

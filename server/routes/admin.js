@@ -798,6 +798,7 @@ router.delete('/super/regions/:regionId',   requireSuperAdmin, rejectImpersonate
 // OxSteed Credit is a separate globally scoped stored-value rail. Keep
 // issuance and oversight behind the existing Super Admin authentication gate.
 router.use('/super/oxsteed-credit', noStoreCreditResponse);
+router.use('/super/oxsteed-credit/printed-terminals',require('./creditPrintTerminalAdmin'));
 router.post('/super/oxsteed-credit/cards/issue-virtual', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.adminIssueVirtualCard);
 router.post('/super/oxsteed-credit/cards/issue-physical', requireAdmin, rejectImpersonated, requirePermission('manage_financials'), creditAdminMutationLimiter, oxsteedCreditCardCtrl.adminIssuePhysicalCard);
 router.get('/super/oxsteed-credit/cards', requireAdmin, rejectImpersonated, requirePermission('view_financials'), oxsteedCreditCardCtrl.listAdminCards);

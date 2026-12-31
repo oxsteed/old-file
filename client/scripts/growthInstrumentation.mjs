@@ -83,7 +83,9 @@ while (queue.length) {
   ))
     if (match[1].startsWith('.'))
       queue.push(path.resolve(path.dirname(file), match[1]));
-  const privateFile = privatePath.test(relative);
+  // Hub workflow modules contain private custody, order, payment and
+  // pickup controls even when their JSX is factored into child components.
+  const privateFile = privatePath.test(relative) || relative.startsWith(path.join('src','pages','logistics','hub') + path.sep);
   const prefix = `ui.${crypto.createHash('sha256').update(relative).digest('hex').slice(0, 10)}.`;
   let sequence = Math.max(
     0,
