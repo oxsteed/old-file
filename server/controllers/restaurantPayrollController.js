@@ -1117,6 +1117,7 @@ exports.finalizePayRun = async (req, res, next) => {
         `SELECT ${payRunLineProjection()} FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id${payrollWageActivation.strictRead?' FOR SHARE':''}`,
         [payRunId]
       );
+      await assertPayRunWageIntegrity(client,payRunId);
       const lines=hydratePayRunLines(storedLines);
       // Money fails closed: a finalized run with unknown wage rates would
       // undercount pay. Set the rates first, then finalize.
