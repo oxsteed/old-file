@@ -214,13 +214,10 @@ export default function ConversationThread({
     const ref = longPressRef.current;
     cancelLongPress();
     if (!ref || ref.id !== id || !ref.ready) return;
-    // Open after the lifting touchend's compatibility click so it cannot
-    // activate a menu item under the finger.
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        openMessageMenu(id, x, y, { touch: true });
-      });
-    });
+    // Open after compatibility clicks from the lifting touchend (often >2 frames).
+    window.setTimeout(() => {
+      openMessageMenu(id, x, y, { touch: true });
+    }, 300);
   }, [cancelLongPress, openMessageMenu]);
   const [scamDismissed, setScamDismissed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);

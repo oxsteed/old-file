@@ -400,7 +400,7 @@ test('per-message actions live in one context menu, never a text row under the b
   assert.match(thread, /messages-bubble-menu-btn/);
   assert.match(thread, /onContextMenu=/);
   assert.match(thread, /startLongPress\(msg\.id/);
-  assert.match(thread, /requestAnimationFrame/);
+  assert.match(thread, /setTimeout\(\(\) => \{\s*openMessageMenu/);
   assert.match(thread, /onTouchMove=/);
 
   // The menu offers only model-approved actions and renders through a

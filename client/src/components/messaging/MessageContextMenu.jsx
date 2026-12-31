@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Ban, Copy, Flag, History, Pencil, Reply, Star, Trash2 } from 'lucide-react';
@@ -62,7 +62,19 @@ export default function MessageContextMenu({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, touchOpened]);
 
+  const [touchItemsEnabled, setTouchItemsEnabled] = useState(!touchOpened);
+  useLayoutEffect(() => {
+    if (!touchOpened) {
+      setTouchItemsEnabled(true);
+      return undefined;
+    }
+    setTouchItemsEnabled(false);
+    const timer = window.setTimeout(() => setTouchItemsEnabled(true), 400);
+    return () => window.clearTimeout(timer);
+  }, [touchOpened, anchor.x, anchor.y]);
+
   const run = (fn) => () => {
+    if (touchOpened && !touchItemsEnabled) return;
     fn();
     onClose();
   };
@@ -100,7 +112,7 @@ export default function MessageContextMenu({
   const menuWidth = 232;
   const estimatedHeight = (actionItems.length + 1) * 41 + 12;
   const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-  const left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
+  let left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
   const touchLike = touchOpened || coarsePointer;
   const clampTop = (value) => Math.max(8, Math.min(value, window.innerHeight - estimatedHeight - 8));
   const overlapsFinger = (menuTop) => menuTop + estimatedHeight > anchor.y - 10 && menuTop < anchor.y + 24;
@@ -114,9 +126,15 @@ export default function MessageContextMenu({
     else if (belowClear && !aboveClear) top = below;
     else if (aboveClear && belowClear) top = above;
     else {
-      top = anchor.y < window.innerHeight * 0.45
+      const farTop = anchor.y < window.innerHeight * 0.45
         ? clampTop(window.innerHeight - estimatedHeight - 8)
         : 8;
+      top = farTop;
+      if (overlapsFinger(farTop) && anchor.x + menuWidth + 24 < window.innerWidth) {
+        left = Math.max(8, anchor.x + 24);
+      } else if (overlapsFinger(farTop) && anchor.x - menuWidth - 24 > 8) {
+        left = Math.max(8, anchor.x - menuWidth - 24);
+      }
     }
   } else {
     top = clampTop(Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
@@ -146,6 +164,7 @@ export default function MessageContextMenu({
         role="menuitem"
         className={`messages-context-menu-item${action.danger ? ' messages-context-menu-item--danger' : ''}`}
         onClick={action.onClick}
+        disabled={touchOpened && !touchItemsEnabled}
         data-track-private
       >
         {action.icon}
