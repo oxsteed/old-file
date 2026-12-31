@@ -1444,6 +1444,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/careerJobAlertNotificationPrivate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/contactFields.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
