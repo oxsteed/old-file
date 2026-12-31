@@ -13,6 +13,7 @@
 
 const pool = require('../db');
 const AppError = require('../utils/appError');
+const driverPayoutDestination = require('../security/driverPayoutDestinationPrivate');
 const { assertCreditRailEnabled } = require('./oxsteedCreditService');
 
 // G9-B8 (D-745): a Stripe transfer id is the only reference that counts
@@ -381,6 +382,7 @@ async function recordExternalEvidence(client, payoutId, recorderUserId, input) {
     fail('External payment evidence is already awaiting attestation for this payout', 'driver_payout_evidence_pending', 409);
   }
   await assertEvidenceReferenceUnused(client, payoutId, reference);
+  const destinationKeys = driverPayoutDestination.prepareWriter();
   try {
     const { rows: [evidence] } = await client.query(
       `INSERT INTO delivery_driver_payout_external_evidence
@@ -389,6 +391,7 @@ async function recordExternalEvidence(client, payoutId, recorderUserId, input) {
        RETURNING *`,
       [payoutId, method, destination, reference, note, amountCents, recorderUserId]
     );
+    await driverPayoutDestination.afterEvidenceInsert(client, evidence, destinationKeys);
     return evidence;
   } catch (error) {
     if (error && error.code === '23505') {

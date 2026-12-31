@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1805,
-   "columns": 21660,
+   "tables": 1806,
+   "columns": 21662,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15610,
+    "O1": 15611,
     "S1": 342,
     "S3": 4506,
-    "S2": 1202
+    "S2": 1203
    },
    "byProtection": {
-    "plaintext-justified": 15610,
-    "encrypted": 160,
+    "plaintext-justified": 15611,
+    "encrypted": 161,
     "plaintext-debt": 5599,
     "hashed": 283,
     "never-stored": 8
@@ -42457,6 +42457,18 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.delivery_driver_payout_destination_private": {
+   "destination_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit wrapped payout-DEK, exact external evidence and destination tuple binding; no source retirement or payment authority"
+   ],
+   "evidence_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.delivery_driver_payout_external_evidence": {
