@@ -112,6 +112,13 @@ const ENCRYPTED_COLUMNS = new Set([
  */
 const OVERRIDES = {
   'public.conversation_translate_prefs.translate_mode': ['O1','plaintext-justified','Closed display mode enum, not chat text or identity; needed to honor authenticated viewer settings.'],
+  'public.oxsteed_mail_boxes.id': ['O1','plaintext-justified','Opaque random portable public parcel address; not a pickup code or authorization credential.'],
+  'public.oxsteed_mail_boxes.user_id': ['O1','plaintext-justified','Private authenticated mailbox owner foreign key; never returned to sender.'],
+  'public.oxsteed_mail_boxes.station_id': ['O1','plaintext-justified','Current chosen public Station ID, only used in authorized address and quote resolution.'],
+  'public.oxsteed_mail_boxes.revision': ['O1','plaintext-justified','Monotonic public-address routing revision, no personal content.'],
+  'public.oxsteed_mail_boxes.created_at': ['O1','plaintext-justified','Operational address creation time.'],
+  'public.oxsteed_mail_boxes.updated_at': ['O1','plaintext-justified','Operational routing change time.'],
+  'public.logistics_shipments.mail_box_id': ['O1','plaintext-justified','Private mailbox route lineage foreign key; raw mailbox ID excluded from shipment projections.'],
   'public.guest_inquiry_email_reminders.digest_batch_id': ['O1','plaintext-justified','Opaque stable per-recipient/inquiry digest delivery identity, no message content or bearer credential.'],
   'public.guest_inquiry_email_reminders.id': ['O1','plaintext-justified','Opaque random row identifier.'],
   'public.guest_inquiry_email_reminders.user_id': ['O1','plaintext-justified','Authenticated provider recipient foreign key.'],

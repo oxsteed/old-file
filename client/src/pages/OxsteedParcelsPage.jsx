@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import SectionLoadError from '../components/SectionLoadError';
+import OxsteedMailBox from './OxsteedMailBox';
 import { useAuth } from '../context/AuthContext';
 import { Package, MapPin, Search, Truck, ShieldCheck } from 'lucide-react';
 import { stationReference, printStationReference, authorizedParcelRows, activeStationRows } from './parcelStationReference';
@@ -21,12 +22,12 @@ import '../styles/DriverParcelExperience.css';
 const CURRENCIES = ['USD', 'HTG', 'EUR'];
 const CATEGORIES = ['general', 'documents', 'clothing', 'electronics',
   'food_nonperishable', 'merchant_stock', 'other'];
-export default function OxsteedParcelsPage() {
+export default function OxsteedParcelsPage({mailEntry=false}) {
   const { user } = useAuth();
-  return <ParcelWorkspace key={user?.id || 'none'} viewerId={user?.id} />;
+  return <ParcelWorkspace key={`${user?.id||'none'}:${mailEntry}`} viewerId={user?.id} mailEntry={mailEntry} />;
 }
 
-function ParcelWorkspace({ viewerId }) {
+function ParcelWorkspace({ viewerId,mailEntry }) {
   const { t, i18n } = useTranslation();
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
@@ -71,7 +72,11 @@ function ParcelWorkspace({ viewerId }) {
   const [bond, setBond] = useState({ amount: '', currency: 'USD' });
   const idempotencyRef = useRef(null);
   const bondIdempotencyRef = useRef(null);
+  const [mailFilter,setMailFilter]=useState(mailEntry?'mail':'all');
+  const mailFilterRef=useRef(mailEntry?'mail':'all');
+  const [nextMailCursor,setNextMailCursor]=useState(null);
   const [form, setForm] = useState({
+    mailMode:mailEntry, mailBoxCode:'',
     recipientName: '', recipientPhone: '', originStationId: '',
     destStationId: '', weightKg: '1', declaredValue: '0',
     serviceType: 'station_station', paymentMode: 'credit_escrow',
@@ -91,15 +96,16 @@ function ParcelWorkspace({ viewerId }) {
     } catch { if (mounted.current && readRevision.current.stations === revision) markSectionError('stations'); }
     finally { if (mounted.current && readRevision.current.stations === revision) setStationsLoading(false); }
   }, []);
-  const loadMine = useCallback(async () => {
+  const loadMine = useCallback(async ({filter=mailFilterRef.current,cursor=null,append=false}={}) => {
     const revision = (readRevision.current.mine || 0) + 1;
     readRevision.current.mine = revision;
     setMineLoading(true);
     try {
-      const res = await api.get('/parcels/shipments/mine');
+      const res = await api.get('/parcels/shipments/mine', {params:filter==='all'?{}:{mailRole:filter,...(cursor?{cursor}:{})}});
       if (!mounted.current || readRevision.current.mine !== revision) return;
       const shipments = authorizedParcelRows(res.data, viewerId);
-      setMine(shipments); setMineLoaded(true); clearSectionError('mine');
+      setMine(previous=>append?[...previous,...shipments.filter(s=>!previous.some(p=>p.id===s.id))]:shipments);
+      setNextMailCursor(typeof res.data?.nextMailCursor==='string'?res.data.nextMailCursor:null);setMineLoaded(true); clearSectionError('mine');
       // A code remains visible only while this account still has the
       // recipient role on that parcel and it is not terminal.
       const allowed = new Set(shipments.filter(s => (s.roles || []).includes('recipient') && !['delivered','returned','cancelled','lost'].includes(s.status)).map(s => String(s.id)));
@@ -188,25 +194,30 @@ function ParcelWorkspace({ viewerId }) {
       if (!mounted.current) return null;
       if (kind === 'mutation') { setNotice(t('oxsteedParcels.success')); if (spoken) speak(spoken); await load(); }
       return out;
-    } catch {
-      if (mounted.current) setError(t('oxsteedParcels.error'));
+    } catch (err) {
+      if (mounted.current) {
+        if (form.mailMode && ['mail_quote_changed','mail_box_changed','mail_box_unavailable','mail_station_unavailable','mail_disabled','parcel_disabled','parcel_service_disabled'].includes(err?.response?.data?.code)) {
+          setQuote(null);idempotencyRef.current=null;setError(t('oxsteedMail.quoteChanged'));
+        } else setError(t('oxsteedParcels.error'));
+      }
       return null;
     } finally { busyRef.current = false; if (mounted.current) { setBusy(false); setBusyKind(''); } }
   };
   const payload = () => ({
-    recipientName: form.recipientName,
-    recipientPhone: form.recipientPhone || null,
+    ...(form.mailMode?{mailBoxCode:form.mailBoxCode.trim()}:{}),
+    recipientName: form.mailMode?'':form.recipientName,
+    recipientPhone: form.mailMode?null:form.recipientPhone || null,
     originStationId: form.originStationId || null,
-    destStationId: form.destStationId || null,
+    destStationId: form.mailMode?null:form.destStationId || null,
     weightGrams: Math.max(1, Math.round(Number(form.weightKg || 0) * 1000)),
     declaredValueMinor: Math.max(0, Math.round(Number(form.declaredValue || 0) * 100)),
-    serviceType: form.serviceType,
+    serviceType: form.mailMode?'station_station':form.serviceType,
     paymentMode: form.paymentMode,
     contentsCategory: form.contentsCategory,
     urgency: form.urgency,
     prohibitedAttested: form.attested,
-    recipientUserId: form.recipientUserId || null,
-    partnerReference: form.partnerReference || null,
+    recipientUserId: form.mailMode?null:form.recipientUserId || null,
+    partnerReference: form.mailMode?null:form.partnerReference || null,
     recipientFeeKeys: form.paymentMode === 'recipient_credit' ? [
       ...(form.feeHandlingDest ? ['handling_dest'] : []),
       ...(form.feeInsurance ? ['insurance'] : []),
@@ -221,25 +232,27 @@ function ParcelWorkspace({ viewerId }) {
     setCreated(null);
     setForm((f) => ({
       ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value,
+      ...(key==='mailMode'&&e.target.checked?{paymentMode:'credit_escrow',serviceType:'station_station',contentsCategory:'general',originStationId:''}:{}),
     }));
   };
 
   const quoteCurrent = quote && quote.draftRevision === draftRevision.current && quote.currency === form.currency;
-  const canSend = Boolean(quoteCurrent && quote.distanceKnown === true && quote.totalMinor != null && Number.isFinite(Number(quote.totalMinor)) && form.attested && form.originStationId && form.destStationId && form.recipientName.trim() && form.recipientUserId.trim() && !stationsLoading && !sectionErrors.stations);
+  const canSend = Boolean(quoteCurrent && quote.distanceKnown === true && quote.totalMinor != null && Number.isFinite(Number(quote.totalMinor)) && form.attested && form.originStationId && (form.mailMode?Boolean(quote.mailBox&&form.mailBoxCode.trim()):Boolean(form.destStationId && form.recipientName.trim() && form.recipientUserId.trim())) && !stationsLoading && !sectionErrors.stations);
   const mineActionDisabled = busy || mineLoading || sectionErrors.mine;
   const deskQuery = deskCode.trim().toUpperCase();
   const showDesk = deskCode || mine.some(s => s.roles?.includes('dest_station'));
   const referenceAvailable = mineLoaded && stationsLoaded && !mineLoading && !stationsLoading && !sectionErrors.mine && !sectionErrors.stations;
   const references = new Map(mine.map(s => [s.id, referenceAvailable ? stationReference(s, stations) : null]));
+  const filteredMine=mailFilter==='all'?mine:mine.filter(s=>s.mail_box_shipment&&(mailFilter==='mail'||(mailFilter==='station'?s.roles?.some(r=>r==='origin_station'||r==='dest_station'):s.roles?.includes(mailFilter))));
   const records = deskQuery ? mine.filter(s => s.roles?.includes('dest_station')
-    && references.get(s.id)?.code === deskQuery) : mine;
+    && references.get(s.id)?.code === deskQuery) : filteredMine;
   const driverActionDisabled = busy || offerLoading || !['registered','required'].includes(offerState);
   const bondTargetValid = bond.amount.trim() !== '' && Number.isFinite(Number(bond.amount)) && Number(bond.amount) >= 0 && CURRENCIES.includes(bond.currency);
   const statusTone = status => status === 'delivered' ? 'ok' : ['cancelled','lost','exception','returned'].includes(status) ? 'error' : ['created','dropped_off','at_dest_station'].includes(status) ? 'pending' : 'info';
   return (
     <main dir={i18n.dir()} className={`logistics-experience dpx-page dpx-parcels oxsteed-verify-page${assisted ? ' assisted' : ''}`}>
-      <header className="dpx-parcels-hero"><div><p className="logistics-kicker">OxSteed Logistics</p><h1 className="logistics-heading">{t('oxsteedParcels.title')}</h1><p className="logistics-muted">{t('oxsteedParcels.subtitle')}</p></div><div className="dpx-parcel-trust"><ShieldCheck size={22} aria-hidden="true" /><p>{t('oxsteedParcels.noCash')}</p><p>{t('oxsteedParcels.recipientCodeOnly')}</p></div></header>
-      <nav className="logistics-toolbar dpx-parcel-nav" aria-label={t('oxsteedParcels.title')}><a href="#parcel-send"><Package size={18} aria-hidden="true" /> {t('oxsteedParcels.sendTitle')}</a><a href="#parcel-track"><Search size={18} aria-hidden="true" /> {t('oxsteedParcels.trackTitle')}</a><a href="#parcel-mine"><MapPin size={18} aria-hidden="true" /> {t('oxsteedParcels.mineTitle')}</a><a href="#parcel-driver"><Truck size={18} aria-hidden="true" /> {t('oxsteedParcels.driverTitle')}</a></nav>
+      <header className="dpx-parcels-hero"><div><p className="logistics-kicker">OxSteed Logistics</p><h1 className="logistics-heading">{t(mailEntry?'oxsteedMail.title':'oxsteedParcels.title')}</h1><p className="logistics-muted">{t('oxsteedParcels.subtitle')}</p></div><div className="dpx-parcel-trust"><ShieldCheck size={22} aria-hidden="true" /><p>{t('oxsteedParcels.noCash')}</p><p>{t('oxsteedParcels.recipientCodeOnly')}</p></div></header>
+      <nav className="logistics-toolbar dpx-parcel-nav" aria-label={t('oxsteedParcels.title')}><a href="#mail-box">{t('oxsteedMail.title')}</a><a href="#parcel-send"><Package size={18} aria-hidden="true" /> {t('oxsteedParcels.sendTitle')}</a><a href="#parcel-track"><Search size={18} aria-hidden="true" /> {t('oxsteedParcels.trackTitle')}</a><a href="#parcel-mine"><MapPin size={18} aria-hidden="true" /> {t('oxsteedParcels.mineTitle')}</a><a href="#parcel-driver"><Truck size={18} aria-hidden="true" /> {t('oxsteedParcels.driverTitle')}</a></nav>
       <label className="dpx-check">
         <input type="checkbox" checked={assisted}
           onChange={(e) => setAssisted(e.target.checked)} />
@@ -249,29 +262,32 @@ function ParcelWorkspace({ viewerId }) {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
+      <OxsteedMailBox />
       <div className="dpx-parcel-layout"><section className="verify-card logistics-panel dpx-parcel-send" id="parcel-send">
         <h2 className="logistics-section">{t('oxsteedParcels.sendTitle')}</h2>
         {sectionErrors.stations && <SectionLoadError onRetry={loadStations} />}
         {stationsLoading && <p role="status">{t('common.loading')}</p>}
         <fieldset className="verify-form dpx-parcel-form" disabled={busy && busyKind !== 'quote'}>
+          <label className="dpx-check dpx-span-two"><input type="checkbox" checked={form.mailMode} onChange={set('mailMode')}/> {t('oxsteedMail.sendToBox')}</label>
+          {form.mailMode?<label data-track-private>{t('oxsteedMail.address')}<input aria-label={t('oxsteedMail.address')} autoComplete="off" dir="ltr" maxLength={36} value={form.mailBoxCode} onChange={set('mailBoxCode')}/></label>:<>
           <label>{t('oxsteedParcels.recipientName')}
             <input autoComplete="name" value={form.recipientName} onChange={set('recipientName')} /></label>
           <label>{t('oxsteedParcels.recipientPhone')}
             <input type="tel" autoComplete="tel" value={form.recipientPhone} onChange={set('recipientPhone')} /></label>
           <label>{t('oxsteedParcels.recipientAccountId')}
-            <input value={form.recipientUserId} onChange={set('recipientUserId')} /></label>
+            <input value={form.recipientUserId} onChange={set('recipientUserId')} /></label></>}
           <label>{t('oxsteedParcels.originStation')}
             <select aria-label={t('oxsteedParcels.originStation')} value={form.originStationId} onChange={set('originStationId')}>
               <option value="">{t('oxsteedParcels.chooseStation')}</option>
-              {stations.map((s) => (
+              {stations.filter(s=>!form.mailMode||s.country_code==='HT').map((s) => (
                 <option key={s.id} value={s.id}>{s.name} ({s.country_code})</option>))}
             </select></label>
-          <label>{t('oxsteedParcels.destStation')}
+          {!form.mailMode&&<label>{t('oxsteedParcels.destStation')}
             <select aria-label={t('oxsteedParcels.destStation')} value={form.destStationId} onChange={set('destStationId')}>
               <option value="">{t('oxsteedParcels.chooseStation')}</option>
               {stations.map((s) => (
                 <option key={s.id} value={s.id}>{s.name} ({s.country_code})</option>))}
-            </select></label>
+            </select></label>}
           <label>{t('oxsteedParcels.weightKg')}
             <input type="number" min="0.1" step="0.1"
               value={form.weightKg} onChange={set('weightKg')} /></label>
@@ -284,10 +300,10 @@ function ParcelWorkspace({ viewerId }) {
               value={form.declaredValue} onChange={set('declaredValue')} /></label>
           <label>{t('oxsteedParcels.contentsCategory')}
             <select value={form.contentsCategory} onChange={set('contentsCategory')}>
-              {CATEGORIES.map((c) => (
+              {CATEGORIES.filter(c=>!form.mailMode||c!=='documents').map((c) => (
                 <option key={c} value={c}>{t(`oxsteedParcels.category_${c}`)}</option>))}
             </select></label>
-          <label>{t('oxsteedParcels.serviceType')}
+          {!form.mailMode&&<label>{t('oxsteedParcels.serviceType')}
             <select value={form.serviceType} onChange={set('serviceType')}>
               <option value="station_station">{t('oxsteedParcels.serviceStation')}</option>
               <option value="last_mile">{t('oxsteedParcels.serviceLastMile')}</option>
@@ -295,12 +311,12 @@ function ParcelWorkspace({ viewerId }) {
               <option value="merchant">{t('oxsteedParcels.serviceMerchant')}</option>
               <option value="document">{t('oxsteedParcels.serviceDocument')}</option>
               <option value="cold_chain">{t('oxsteedParcels.serviceColdChain')}</option>
-            </select></label>
+            </select></label>}
           <label>{t('oxsteedParcels.paymentMode')}
             <select value={form.paymentMode} onChange={set('paymentMode')}>
               <option value="credit_escrow">{t('oxsteedParcels.payEscrow')}</option>
               <option value="recipient_credit">{t('oxsteedParcels.payRecipient')}</option>
-              <option value="prepaid_partner">{t('oxsteedParcels.payPrepaid')}</option>
+              {!form.mailMode&&<option value="prepaid_partner">{t('oxsteedParcels.payPrepaid')}</option>}
             </select></label>
           {form.paymentMode === 'recipient_credit' && (
             <fieldset className="dpx-span-two dpx-inner-fieldset">
@@ -343,6 +359,7 @@ function ParcelWorkspace({ viewerId }) {
         {!canSend && <p className="dpx-quote-hint">{t('oxsteedParcels.quoteRequired')}</p>}
         {quoteCurrent && (
           <div className="dpx-quote-summary">
+            {quote.mailBox&&<p><strong>{t('oxsteedMail.pickupStation')}:</strong> {quote.mailBox.station.name} ({quote.mailBox.station.country_code})</p>}
             {!quote.distanceKnown && <p>{t('oxsteedParcels.distanceUnknown')}</p>}
             <ul className="verify-list">
               <li><span>{t('oxsteedParcels.breakdownTransport')}</span>
@@ -368,7 +385,7 @@ function ParcelWorkspace({ viewerId }) {
               idempotencyRef.current = `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
             }
             const res = await api.post('/parcels/shipments', {
-              ...payload(), idempotencyKey: idempotencyRef.current,
+              ...payload(), ...(form.mailMode?{mailBoxRevision:quote.mailBox.revision,mailQuoteHash:quote.mailBox.quoteHash}:{}), idempotencyKey: idempotencyRef.current,
             });
             if (!mounted.current) return;
             idempotencyRef.current = null;
@@ -412,6 +429,9 @@ function ParcelWorkspace({ viewerId }) {
 
       <section className="verify-card logistics-panel" id="parcel-mine">
         <h2 className="logistics-section">{t('oxsteedParcels.mineTitle')}</h2>
+        <label>{t('oxsteedMail.mailbox')}<select aria-label={t('oxsteedMail.mailbox')} value={mailFilter} onChange={e=>{const filter=e.target.value;setDeskCode('');mailFilterRef.current=filter;setMailFilter(filter);setNextMailCursor(null);loadMine({filter});}}>
+          <option value="all">{t('oxsteedMail.all')}</option><option value="mail">{t('oxsteedMail.title')}</option><option value="recipient">{t('oxsteedMail.inbound')}</option><option value="sender">{t('oxsteedMail.outbound')}</option><option value="station">{t('oxsteedMail.stationDesk')}</option>
+        </select></label>
         {showDesk && (
           <div className="verify-form dpx-station-lookup" data-track-private>
             <label>{t('oxsteedParcels.deskLookup')}
@@ -434,11 +454,11 @@ function ParcelWorkspace({ viewerId }) {
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
         {sectionErrors.mine && <SectionLoadError onRetry={loadMine} />}
         {mineLoading && <p role="status">{t('common.loading')}</p>}
-        {!mineLoading && mineLoaded && mine.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
+        {!mineLoading && mineLoaded && records.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
         <ul className="verify-list">
           {records.map((s) => (
             <li key={s.id} className="dpx-parcel-record">
-              <div className="dpx-parcel-record-summary"><strong><bdi>{s.tracking_code}</bdi></strong> <span className="logistics-status" data-tone={statusTone(s.status)}>{t(`oxsteedParcels.status_${s.status}`)}</span>
+              <div className="dpx-parcel-record-summary"><strong><bdi>{s.tracking_code}</bdi></strong> {s.mail_box_shipment&&<span>{t('oxsteedMail.title')}</span>} <span className="logistics-status" data-tone={statusTone(s.status)}>{t(`oxsteedParcels.status_${s.status}`)}</span>
                 {s.total_minor != null && (<>{' '}· {money(s.total_minor, s.currency)}</>)}
                 {s.sender_reweigh_due_minor > 0 && (
                   <> · {t('oxsteedParcels.reweighDue', {
@@ -453,6 +473,7 @@ function ParcelWorkspace({ viewerId }) {
                   <> · {t('oxsteedParcels.storageDue', {
                     fee: money(s.storage_fee_due_minor, s.currency) })}</>)}
               </div>
+              {s.mail_box_shipment&&s.dest_station_name&&<p>{t('oxsteedMail.pickupStation')}: <bdi>{s.dest_station_name}</bdi></p>}
               {references.get(s.id) && (
                 <div className="dpx-station-reference" data-track-private>
                   <span>{t('oxsteedParcels.destStation')} · <bdi>{references.get(s.id).location}</bdi></span>
@@ -571,6 +592,7 @@ function ParcelWorkspace({ viewerId }) {
             </li>
           ))}
         </ul>
+      {nextMailCursor&&!deskQuery&&<button type="button" disabled={mineLoading||Boolean(sectionErrors.mine)} onClick={()=>loadMine({cursor:nextMailCursor,append:true})}>{t('common.loadMore')}</button>}
       </section>
 
       <section className="verify-card logistics-panel" id="parcel-driver">

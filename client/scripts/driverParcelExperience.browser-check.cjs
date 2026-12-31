@@ -30,6 +30,7 @@ test('driver own-data read failures and parcel current estimate, role/code contr
  const parcelApi=`
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
  const get=async(url)=>{
+  if(url==='/parcels/mail/box')return {data:{enabled:false,box:null,stations:[]}};
   if(location.search.includes('desk')){
    if(url==='/parcels/stations'){
     if(window.failStationDirectory)throw Error('unavailable');

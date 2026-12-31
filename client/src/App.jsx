@@ -1090,6 +1090,7 @@ export default function App() {
                     <Route path="/verify" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedVerifyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/verify/products" element={<Guarded><RouteErrorBoundary><VerifyProductsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/parcels" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedParcelsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/parcels/mail" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedParcelsPage mailEntry /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cashback-stations" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/station-confirm" element={<Guarded><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/oxsteed-credit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

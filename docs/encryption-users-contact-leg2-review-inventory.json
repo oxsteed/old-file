@@ -2719,6 +2719,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/oxsteedMailService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "services/oxsteedVerifyService.js": {
     "status": "staged",
     "contactHint": true,

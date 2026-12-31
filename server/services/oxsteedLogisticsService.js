@@ -51,11 +51,13 @@ const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
+const mail = require('./oxsteedMailService');
 const { minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const DEFAULTS = Object.freeze({
   enabled: true,
   station_parcels_enabled: true,
+  mail_boxes_enabled: false,
   last_mile_enabled: true,
   diaspora_enabled: true,
   merchant_enabled: true,
@@ -262,7 +264,8 @@ function storageAccruedMinor(cfg, shipment, now = new Date()) {
   if (!shipment.arrived_dest_at) return 0;
   const arrived = new Date(shipment.arrived_dest_at).getTime();
   const days = Math.floor((now.getTime() - arrived) / 86400000);
-  const billable = Math.max(0, days - cfg.storage_free_days);
+  const freeDays=shipment.mail_box_id&&Number.isSafeInteger(shipment.price_breakdown?.storageFreeDays)?shipment.price_breakdown.storageFreeDays:cfg.storage_free_days;
+  const billable = Math.max(0, days - freeDays);
   // Posted fee snapshot from the quote; config changes never
   // retroactively reprice storage already promised.
   const snapshot = shipment.price_breakdown
@@ -286,7 +289,8 @@ function storageHoldExpired(cfg, shipment, now = new Date()) {
   if (!shipment.arrived_dest_at || TERMINAL.includes(shipment.status)) return false;
   const days = Math.floor(
     (now.getTime() - new Date(shipment.arrived_dest_at).getTime()) / 86400000);
-  return days > cfg.storage_hold_days;
+  const holdDays=shipment.mail_box_id&&Number.isSafeInteger(shipment.price_breakdown?.storageHoldDays)?shipment.price_breakdown.storageHoldDays:cfg.storage_hold_days;
+  return days > holdDays;
 }
 function requiredBondMinor(cfg, declaredValueMinor, currency, rateMicros) {
   // No FX snapshot (legacy row): require bond for the full declared
@@ -523,17 +527,34 @@ async function listStations({ countryCode = null } = {}) {
     [countryCode ? String(countryCode).toUpperCase() : null]);
   return { stations: rows };
 }
-async function quote(input) {
+function mailQuoteHash(q, box, input) {
+  const terms={originStationId:input.originStationId,weightGrams:input.weightGrams,declaredValueMinor:input.declaredValueMinor||0,
+    contentsCategory:normalizeCategory(input.contentsCategory||'general'),urgency:input.urgency||'standard',
+    paymentMode:input.paymentMode||'credit_escrow',recipientFeeKeys:[...new Set(input.recipientFeeKeys||[])].sort(),
+    fragile:Boolean(input.fragile),insurance:input.insurance!==false};
+  return crypto.createHash('sha256').update(JSON.stringify({q,terms,boxId:box.id,revision:box.revision,station:box.station_id})).digest('hex');
+}
+async function quote(input, senderUserId = null) {
   const cfg = await getConfig(pool, { bookingService: input.serviceType || 'station_station' });
-  const origin = await stationRow(pool, input.originStationId || null);
-  const dest = await stationRow(pool, input.destStationId || null);
+  let mailbox = null;
+  let origin, dest;
+  if (input.mailBoxCode != null) {
+    mail.requireDomestic(input);
+    mailbox = await mail.resolve(pool,{code:input.mailBoxCode,senderUserId});
+    origin = await mail.getStation(pool,input.originStationId);
+    dest = mailbox.station;
+  } else {
+    origin = await stationRow(pool, input.originStationId || null);
+    dest = await stationRow(pool, input.destStationId || null);
+  }
   const currency = String(input.currency || 'USD').toUpperCase();
   assertSupportedCurrency(currency);
-  return computeQuote(cfg, {
+  const q = computeQuote(cfg, {
     ...input, currency,
     distanceKm: haversineKm(origin, dest),
     fxRateMicros: await fxRateMicros(pool, currency),
   });
+  return mailbox ? {...q, mailBox:{station:mail.stationView(dest),revision:mailbox.revision,quoteHash:mailQuoteHash(q,mailbox,input)}} : q;
 }
 
 async function custody(client, shipmentId, eventType, actorUserId, actorRole, stationId, note) {
@@ -597,12 +618,13 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
   if (!row) return null;
   const {
     pickup_code_hash, idempotency_key, idempotency_fingerprint,
-    pending_handoff_by, ...rest
+    pending_handoff_by, mail_box_id, mail_cursor_created, ...rest
   } = row;
   const privileged = !roles
     || roles.some((r) => ['admin', 'sender', 'recipient'].includes(r));
   const presented = {
     ...rest,
+    mail_box_shipment: Boolean(mail_box_id),
     total_minor: Number(row.total_minor),
     declared_value_minor: Number(row.declared_value_minor),
     insurance_minor: Number(row.insurance_minor),
@@ -623,14 +645,22 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
       && viewerUserId && pending_handoff_by === viewerUserId),
     driver_never_cash: true,
   };
-  if (privileged) return presented;
+  if (privileged) {
+    if (mail_box_id && roles?.includes('sender') && !roles.includes('admin')) {
+      delete presented.recipient_user_id;
+      delete presented.recipient_phone;
+      delete presented.origin_owner_id;
+      delete presented.dest_owner_id;
+    }
+    return presented;
+  }
   const stage = custodianStage(row, roles);
   const current = stage.origin || stage.driver || stage.dest;
   const keep = new Set(['id', 'tracking_code', 'status', 'service_type',
     'currency', 'weight_grams', 'actual_weight_grams', 'origin_station_id',
-    'dest_station_id', 'pending_handoff', 'pending_handoff_by_me',
+    'dest_station_id', 'origin_station_name', 'dest_station_name', 'pending_handoff', 'pending_handoff_by_me',
     'arrived_dest_at', 'delivered_at', 'created_at', 'updated_at',
-    'escrow_state', 'driver_never_cash']);
+    'escrow_state', 'driver_never_cash', 'mail_box_shipment']);
   if (current) {
     for (const k of ['contents_category', 'fragile', 'cold_chain',
       'exception_from_status']) keep.add(k);
@@ -673,11 +703,21 @@ function createFingerprint(senderUserId, input, category, recipientFeeKeys) {
     coldChain: Boolean(input.coldChain),
     landmarkNote: input.landmarkNote || null,
   };
+  if (input.mailBoxCode != null) Object.assign(canonical,{mailBoxCode:input.mailBoxCode,mailBoxRevision:input.mailBoxRevision,mailQuoteHash:input.mailQuoteHash});
   return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
 async function createShipment({ senderUserId, ...input }) {
   if (!senderUserId) fail('Sign in to send a parcel', 'parcel_auth_required', 401);
+  const addressed = input.mailBoxCode != null;
+  if (addressed) {
+    mail.requireDomestic(input);
+    input.mailBoxCode = mail.codeFor(mail.idFor(input.mailBoxCode));
+    if (!Number.isInteger(input.mailBoxRevision) || input.mailBoxRevision < 1 || !/^[a-f0-9]{64}$/.test(String(input.mailQuoteHash||'')))
+      fail('Obtain a fresh OxSteed Mail quote','mail_quote_required',409);
+    // Ignore forged recipient and destination fields. Resolve internally after idempotency check.
+    input.recipientName = 'OxSteed Box'; input.recipientPhone = null; input.recipientUserId = null; input.destStationId = null;
+  }
   const paymentMode = input.paymentMode || 'credit_escrow';
   if (paymentMode === 'cash' || input.cashOnDelivery) {
     fail('Drivers never carry cash. Pay in Credit or prepaid.', 'parcel_cash_refused');
@@ -694,7 +734,7 @@ async function createShipment({ senderUserId, ...input }) {
   // The pickup code is issued only to the authenticated recipient,
   // so every parcel names a recipient account; the sender can never
   // be their own recipient and collect with their own code.
-  if (!isUuid(input.recipientUserId || '')) {
+  if (!addressed && !isUuid(input.recipientUserId || '')) {
     fail('The recipient OxSteed account is required so only they can receive the pickup code',
       'parcel_recipient_account_required');
   }
@@ -746,11 +786,19 @@ async function createShipment({ senderUserId, ...input }) {
         replayed: true, pickupCodeRecipientOnly: true,
       };
     }
-    const recipient = await client.query(
-      'SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
-    if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
-    const origin = await stationRow(client, input.originStationId || null);
-    const dest = await stationRow(client, input.destStationId || null);
+    let mailbox = null, origin, dest;
+    if (addressed) {
+      mailbox = await mail.resolve(client,{code:input.mailBoxCode,senderUserId,lock:true});
+      if (mailbox.revision !== input.mailBoxRevision) fail('Recipient changed Station; obtain a new quote','mail_box_changed',409);
+      input.recipientUserId=mailbox.user_id;
+      origin=await mail.getStation(client,input.originStationId,{lock:true});
+      dest=mailbox.station;
+    } else {
+      const recipient = await client.query('SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
+      if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
+      origin=await stationRow(client,input.originStationId||null);
+      dest=await stationRow(client,input.destStationId||null);
+    }
     if (!origin || !dest) {
       fail('Choose a drop-off station and a pickup station', 'parcel_station_required');
     }
@@ -773,6 +821,8 @@ async function createShipment({ senderUserId, ...input }) {
       insurance: input.insurance !== false,
       fxRateMicros: await fxRateMicros(client, currency),
     });
+    if (addressed && input.mailQuoteHash !== mailQuoteHash(q,mailbox,input))
+      fail('OxSteed Mail quote changed; confirm a new quote','mail_quote_changed',409);
     const recipientFeeMinor = paymentMode === 'recipient_credit'
       ? recipientFeeTotal(q, recipientFeeKeys) : 0;
     if (paymentMode === 'recipient_credit' && recipientFeeMinor <= 0) {
@@ -796,8 +846,8 @@ async function createShipment({ senderUserId, ...input }) {
           partner_reference, escrow_state, pickup_code_hash,
           prohibited_attested, fragile, cold_chain, landmark_note, idempotency_key,
           idempotency_fingerprint, recipient_fee_keys, recipient_fee_minor,
-          sender_paid_minor)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28,$29)
+          sender_paid_minor, mail_box_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26, $27::jsonb,$28,$29,$30)
        RETURNING *`,
       [id, newTrackingCode(), senderUserId, input.recipientUserId,
         String(input.recipientName).trim(),
@@ -811,7 +861,7 @@ async function createShipment({ senderUserId, ...input }) {
         Boolean(input.coldChain) || input.serviceType === 'cold_chain',
         input.landmarkNote ? String(input.landmarkNote).slice(0, 500) : null,
         input.idempotencyKey, fingerprint, JSON.stringify(recipientFeeKeys),
-        recipientFeeMinor, senderPaidMinor]);
+        recipientFeeMinor, senderPaidMinor, mailbox?.id || null]);
     const shipment = rows[0];
     if (senderPaidMinor > 0) {
       await move(client, shipment, {
@@ -835,7 +885,8 @@ async function loadShipment(client, id, { forUpdate = false } = {}) {
   if (!isUuid(id || '')) fail('Shipment not found', 'parcel_not_found', 404);
   const { rows } = await client.query(
     `SELECT s.*,
-            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
+            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
+            os.name AS origin_station_name, ds.name AS dest_station_name
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
@@ -891,23 +942,47 @@ async function getShipment({ shipmentId, userId, isAdmin = false }) {
       note: ['exception', 'returned'].includes(e.event_type) ? e.note : null,
     })),
     escrow: privileged
-      ? entries.rows.map((e) => ({ ...e, amount_minor: Number(e.amount_minor) }))
+      ? entries.rows.map((e) => ({ ...e, payee_user_id: shipment.mail_box_id && roles.includes('sender') && !roles.includes('admin') && e.payee_user_id === shipment.recipient_user_id ? null : e.payee_user_id, amount_minor: Number(e.amount_minor) }))
       : [],
   };
 }
-async function listMine({ userId }) {
+async function listMine({ userId, mailRole=null, cursor=null }) {
   const cfg = await getConfig();
+  const allowed=['mail','sender','recipient','station'];
+  if(mailRole!=null&&!allowed.includes(mailRole)) fail('Mail filter is invalid','mail_filter_invalid');
+  let before=null;
+  if(cursor!=null){
+    if(!mailRole||typeof cursor!=='string'||cursor.length>220)fail('Mail cursor is invalid','mail_cursor_invalid');
+    try{
+      before=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));
+      if(!Array.isArray(before)||before.length!==2||typeof before[0]!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(before[0])||!Number.isFinite(Date.parse(before[0]))||new Date(before[0]).toISOString().slice(0,19)!==before[0].slice(0,19)||!isUuid(before[1]))throw Error();
+    }catch{fail('Mail cursor is invalid','mail_cursor_invalid');}
+  }
+  const rolesSql={
+    mail:"",
+    sender:" AND s.sender_user_id=$1",
+    recipient:" AND s.recipient_user_id=$1",
+    station:" AND (os.owner_user_id=$1 OR ds.owner_user_id=$1)",
+  };
+  const params=[userId];
+  let condition=mailRole?" AND s.mail_box_id IS NOT NULL"+rolesSql[mailRole]:"";
+  if(before){params.push(...before);condition+=" AND (s.created_at,s.id)<($2::timestamptz,$3::uuid)";}
   const { rows } = await pool.query(
-    `SELECT s.*, os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
+    `SELECT s.*, os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
+            os.name AS origin_station_name, ds.name AS dest_station_name,to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS mail_cursor_created
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
-      WHERE s.sender_user_id = $1 OR s.recipient_user_id = $1
-         OR s.driver_user_id = $1 OR os.owner_user_id = $1 OR ds.owner_user_id = $1
-      ORDER BY s.created_at DESC LIMIT 100`, [userId]);
+      WHERE (s.sender_user_id = $1 OR s.recipient_user_id = $1
+         OR s.driver_user_id = $1 OR os.owner_user_id = $1 OR ds.owner_user_id = $1)
+         ${condition}
+      ORDER BY s.created_at DESC,s.id DESC LIMIT ${mailRole?101:100}`, params);
+  const visible=rows.slice(0,100);
+  const last=visible[visible.length-1];
+  const nextMailCursor=mailRole&&rows.length>100?Buffer.from(JSON.stringify([last.mail_cursor_created,last.id])).toString('base64url'):null;
   return {
-    userId,
-    shipments: rows.map((r) => ({
+    userId, nextMailCursor,
+    shipments: visible.map((r) => ({
       ...presentShipment(r, cfg, partyRoles(r, userId, false), userId),
       roles: partyRoles(r, userId, false),
     })),
@@ -1406,7 +1481,8 @@ async function driverOffers({ userId }) {
     .catch(() => ({ rows: [] }));
   const { rows } = await pool.query(
     `SELECT s.*, os.name AS origin_station_name, ds.name AS dest_station_name,
-            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
+            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
+            os.name AS origin_station_name, ds.name AS dest_station_name
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id

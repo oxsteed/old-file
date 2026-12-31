@@ -39,6 +39,7 @@ export const CLIENT_PAGE_EXTRAS = [
   // personal identity center only; it does not advertise the tenant
   // verification API, which stays admin managed.
   { id: 'page:parcels', path: '/parcels', labelKey: 'commandPalette.pages.parcels', keywordsKey: 'commandPalette.keywords.parcels' },
+  { id: 'page:oxsteed-mail', path: '/parcels/mail', labelKey: 'oxsteedMail.title', keywordsKey: 'oxsteedMail.address' },
   { id: 'page:verify-identity', path: '/verify', labelKey: 'commandPalette.pages.verifyIdentity', keywordsKey: 'commandPalette.keywords.verifyIdentity' },
   // Local Economy remainder (D-2901): Discover/palette projection after
   // graduation, with the invite-only safeguard intact. `featureKey`

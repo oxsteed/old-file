@@ -136,3 +136,7 @@
 .dpx-parcels .dpx-station-lookup { grid-template-columns: minmax(0, 1fr); margin-block-end: 16px; }
 .dpx-parcels .dpx-station-lookup input { max-width: 24rem; }
 .dpx-reference-frame { position: fixed; inset: 0; width: 0; height: 0; border: 0; pointer-events: none; }
+
+/* A portable address remains selectable and wraps on narrow handsets. */
+.dpx-mail-address { min-width: 0; }
+.dpx-mail-address bdi { overflow-wrap: anywhere; word-break: break-word; }

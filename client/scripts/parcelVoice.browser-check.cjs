@@ -11,12 +11,12 @@ const {build}=req('esbuild'),{chromium}=req('playwright-core');
 const read=file=>{const p=path.join(root,file);return fs.existsSync(p)?fs.readFileSync(p,'utf8'):
  execFileSync('git',['show','HEAD:'+file],{cwd:root,maxBuffer:16*1024*1024}).toString();};
 const langData=Object.fromEntries(['ht','fr','en','es','ar'].map(l=>{
- const {oxsteedParcels,common}=JSON.parse(read('client/src/locales/'+l+'.json'));return [l,{translation:{oxsteedParcels,common}}];
+ const {oxsteedParcels,oxsteedMail,common}=JSON.parse(read('client/src/locales/'+l+'.json'));return [l,{translation:{oxsteedParcels,oxsteedMail,common}}];
 }));
 const fixture={
  '../api/axios':`
  export default {
- async get(url){ if(url==='/parcels/stations')return {data:{stations:[{id:'a',name:'Mache A',country_code:'HT'},{id:'b',name:'Mache B',country_code:'HT'}]}};
+ async get(url){ if(url==='/parcels/mail/box')return {data:{enabled:false,box:null,stations:[]}}; if(url==='/parcels/stations')return {data:{stations:[{id:'a',name:'Mache A',country_code:'HT'},{id:'b',name:'Mache B',country_code:'HT'}]}};
  if(url==='/parcels/shipments/mine')return {data:{userId:'fixture',shipments:[]}};
  if(url==='/parcels/driver/offers')throw {response:{status:403,data:{code:'parcel_driver_required'}}};
  throw Error('unexpected fixture read');},
@@ -32,7 +32,7 @@ test('Parcel assisted speech uses actual Creole voice, never French substitution
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-parcel-voice-'));
  let browser,server;
  try{
-  for(const name of ['OxsteedParcelsPage.jsx','parcelStationReference.js','creditVoice.js']){
+  for(const name of ['OxsteedParcelsPage.jsx','OxsteedMailBox.jsx','parcelStationReference.js','creditVoice.js']){
    const p=path.join(temp,'src/pages',name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,read('client/src/pages/'+name));
   }
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');

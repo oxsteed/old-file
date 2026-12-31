@@ -385,7 +385,8 @@ test('logistics sections: parcels and delivery reads fail named (D-3050..D-3051)
     assert.match(parcels, new RegExp(`markSectionError\\('${section}'\\)`), section);
     assert.match(parcels, new RegExp(`sectionErrors\\.${section}`), section);
   }
-  assert.match(parcels, /mineLoaded && mine\.length === 0 && !sectionErrors\.mine/);
+  // Mail uses server-scoped tabs and records filtered from the loaded response; a filtered empty list still requires a successful current read.
+  assert.match(parcels, /!mineLoading && mineLoaded && records\.length === 0 && !sectionErrors\.mine/);
   assert.doesNotMatch(parcels, /setOffers\(\[\]\)/);
   assert.doesNotMatch(parcels, /setDriverBond\(null\)/);
   // Delivery: participant-only reads settle independently; a preview

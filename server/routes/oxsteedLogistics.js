@@ -9,6 +9,7 @@ const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
 const logistics = require('../services/oxsteedLogisticsService');
+const mail = require('../services/oxsteedMailService');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const uid = (req) => req.user && req.user.id;
@@ -22,17 +23,21 @@ router.get('/track/:trackingCode', strictLimiter, wrap(async (req, res) =>
 router.use(authenticate);
 router.use(authenticatedLimiter);
 
+router.get('/mail/box',rejectImpersonated,wrap(async(req,res)=>res.json(await mail.getMine(uid(req)))));
+router.put('/mail/box',rejectImpersonated,strictLimiter,wrap(async(req,res)=>res.json(await mail.saveMine({
+  userId:uid(req),stationId:req.body?.stationId,revision:req.body?.revision
+}))));
 router.get('/stations', wrap(async (req, res) =>
   res.json(await logistics.listStations({ countryCode: req.query.country }))));
-router.post('/quote', wrap(async (req, res) =>
-  res.json({ quote: await logistics.quote(req.body || {}) })));
+router.post('/quote', (req,res,next)=>req.body?.mailBoxCode!=null?rejectImpersonated(req,res,()=>strictLimiter(req,res,next)):next(), wrap(async (req, res) =>
+  res.json({ quote: await logistics.quote(req.body || {}, uid(req)) })));
 router.post('/shipments', rejectImpersonated, wrap(async (req, res) =>
   res.status(201).json(await logistics.createShipment({
     ...(req.body || {}), senderUserId: uid(req),
     idempotencyKey: (req.body && req.body.idempotencyKey) || req.get('Idempotency-Key'),
   }))));
 router.get('/shipments/mine', wrap(async (req, res) =>
-  res.json(await logistics.listMine({ userId: uid(req) }))));
+  res.json(await logistics.listMine({ userId: uid(req), mailRole:req.query.mailRole??null, cursor:req.query.cursor??null }))));
 router.get('/shipments/:id', wrap(async (req, res) =>
   res.json(await logistics.getShipment({
     shipmentId: req.params.id, userId: uid(req), isAdmin: isAdmin(req),
