@@ -54,7 +54,7 @@ async function requestBusinessRefund({ businessId, userId, jobId, amountCents, f
     throw new AppError('Send an explicit amount_cents or fullRefund: true.', 400, 'refund_amount_required');
   }
   const { rows } = await db.query(
-    `SELECT id, amount, refunded_amount,currency, stripe_payment_intent_id
+    `SELECT id, job_id, amount, refunded_amount,currency, stripe_payment_intent_id, stripe_account_id
        FROM payments
       WHERE job_id = $1
         AND stripe_payment_intent_id IS NOT NULL
@@ -87,6 +87,7 @@ async function requestBusinessRefund({ businessId, userId, jobId, amountCents, f
       jobId: job.id,
       businessId: business.id,
       paymentId: payment.id,
+      paymentIdentity: require('./paymentRefundService').paymentIdentitySnapshot(payment),
       amountCents: explicitAmount,
       fullRefund: fullRefund === true,
       reason: cleanReason,

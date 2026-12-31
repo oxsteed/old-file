@@ -1,4 +1,6 @@
 const pool = require('../db');
+const AppError = require('../utils/appError');
+const { usesExternalRuntimeSchema } = require('../utils/externalSchemaMode');
 
 async function hasBusinessReviewsTable() {
   const { rows } = await pool.query(
@@ -8,6 +10,28 @@ async function hasBusinessReviewsTable() {
 }
 
 async function ensureReviewReplyColumns() {
+  if (usesExternalRuntimeSchema()) {
+    // In external-schema mode the runtime cannot repair schema drift. Check
+    // canonical physical types; a missing/mismatched column is a deployment
+    // fault, not absence of reviews. Never dispatch owner-only ALTER TABLE.
+    const { rows } = await pool.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='public' AND c.relname='business_reviews' AND c.relkind='r'
+          AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+            WHERE a.attrelid=c.oid AND a.attname='response' AND NOT a.attisdropped
+              AND a.atttypid='pg_catalog.text'::regtype AND NOT a.attnotnull)
+          AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+            WHERE a.attrelid=c.oid AND a.attname='owner_reply_at' AND NOT a.attisdropped
+              AND a.atttypid='pg_catalog.timestamptz'::regtype AND NOT a.attnotnull)
+      ) AS ready
+    `);
+    if (rows[0]?.ready !== true) {
+      throw new AppError('Business review schema is not ready', 503, 'business_review_schema_not_ready');
+    }
+    return true;
+  }
   if (!await hasBusinessReviewsTable()) return false;
 
   // Owner replies live in the canonical `response` column (migration 078,
@@ -39,14 +63,14 @@ exports.listReviews = async (req, res, next) => {
               u.profile_photo_url AS reviewer_avatar,
               l.assigned_to_id,
               TRIM(CONCAT(a.first_name,' ',a.last_name)) AS assigned_to_name
-       FROM business_reviews r
+       FROM public.business_reviews r
        LEFT JOIN users u ON r.customer_id = u.id
        LEFT JOIN business_leads l ON l.id = r.lead_id
        LEFT JOIN users a ON a.id = l.assigned_to_id
        ${where} ORDER BY r.created_at DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,
       [...params, parseInt(limit), parseInt(offset)]
     );
-    const total = await pool.query(`SELECT COUNT(*), AVG(r.rating)::numeric(3,2) AS avg_rating FROM business_reviews r ${where}`, params);
+    const total = await pool.query(`SELECT COUNT(*), AVG(r.rating)::numeric(3,2) AS avg_rating FROM public.business_reviews r ${where}`, params);
     res.json({ reviews: rows.rows, total: parseInt(total.rows[0].count), avg_rating: parseFloat(total.rows[0].avg_rating) || 0 });
   } catch (err) { next(err); }
 };
@@ -61,7 +85,7 @@ exports.replyToReview = async (req, res, next) => {
     }
 
     const row = await pool.query(
-      `UPDATE business_reviews SET response=$1, owner_reply_at=NOW()
+      `UPDATE public.business_reviews SET response=$1, owner_reply_at=NOW()
        WHERE id=$2 AND business_id=$3 RETURNING *`,
       [reply.trim(), reviewId, businessId]
     );
@@ -78,7 +102,7 @@ exports.deleteReply = async (req, res, next) => {
     }
 
     const row = await pool.query(
-      'UPDATE business_reviews SET response=NULL, owner_reply_at=NULL WHERE id=$1 AND business_id=$2 RETURNING *',
+      'UPDATE public.business_reviews SET response=NULL, owner_reply_at=NULL WHERE id=$1 AND business_id=$2 RETURNING *',
       [reviewId, businessId]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Review not found' });

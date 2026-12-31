@@ -599,6 +599,14 @@ jobs:
           bash server/scripts/test-station-config-integrity.sh
           bash server/scripts/test-parcel-config-integrity.sh
 
+      - name: Native PostgreSQL external runtime restricted LOGIN admission (source only)
+        run: |
+          set -euo pipefail
+          # Mandatory native proof; no shared service DB, credentials or fallback fixture.
+          test -x /usr/lib/postgresql/16/bin/initdb
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            bash scripts/verify-external-runtime-role-native.sh
+
       - name: Native PostgreSQL guest messaging intake transaction races
         working-directory: server
         run: |
@@ -621,10 +629,30 @@ jobs:
             node --test server/scripts/rehearse-shared-auth-contact.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-recovery-contact-cohort.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_ADMIN_ACTOR_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/rehearse-admin-actor-contact.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PASSKEY_BINDING_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-user-passkey-challenge-binding.native.test.cjs
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node node_modules/jest/bin/jest.js __tests__/userContactRecoveryCohort.native.test.js --runInBand --forceExit)
+
+      - name: Native PostgreSQL Direct saved address gates and maintenance
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DIRECT_ADDRESS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/directSavedAddressEncryption.test.js
+
+      - name: Native PostgreSQL customer saved-location scope and census
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test SAVED_LOCATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/savedLocationNative.test.js
+
+      - name: Native PostgreSQL user home address scope and census
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test HOME_ADDRESS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/userHomeAddressEncryption.test.js
 
       - name: Native PostgreSQL primary message subject export
         run: |
@@ -646,6 +674,8 @@ jobs:
             node server/scripts/career-job-alert-notification-private-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/business-client-address-full-scope.native.test.cjs server/scripts/business-client-address-route.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test MARKETPLACE_SHIPPING_READER_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/marketplaceShippingReaderParity.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test USER_STREET_GRAPH_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
@@ -676,6 +706,18 @@ jobs:
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/identityVerifiedNamePrivate.native.test.cjs
+          # Real restricted socket-only PG16 send-caller transactions; stage injected only in fixture.
+          (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PRIMARY_MESSAGE_CALLER_PG_BIN=/usr/lib/postgresql/16/bin \
+            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/primaryMessageCallerTransaction.db.test.js)
+          # Both actual owner hard-OFF refusal and synthetic-only exact
+          # module native transaction run under kernel-denied external egress.
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            "$(command -v node)" --test "$PWD/server/scripts/primary-message-missing-only.native.test.cjs"
+          # Exact maker/checker payment identity and denomination with synthetic provider only.
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env NODE_ENV=test JOB_REFUND_BINDING_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            "$(command -v node)" --test "$PWD/server/scripts/jobRefundApprovalBinding.native.test.cjs"
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
           PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")
@@ -685,6 +727,8 @@ jobs:
           npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
           PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
           test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules PGLITE_MODULE="$PGLITE_MODULE" \
+            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/scheduledMessageStrictRoute.test.js __tests__/messageEditHistoryEncryption.test.js)
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageWriterFence.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageErasureV2.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearseScheduledAliasScope.cjs
@@ -710,6 +754,46 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/business-message-body-encryption/native-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/business-launch-attachment-gateway-native-check.cjs
+
+      - name: Native protected work agreement document fixtures (source only)
+        run: |
+          set -euo pipefail
+          # Required in the protected CI job. Reuse installed PostgreSQL 16,
+          # start only private socket fixtures under disposable roots, and
+          # deny external IPv4/IPv6 via the existing kernel isolation runner.
+          test -x /usr/lib/postgresql/16/bin/initdb
+          test -x /usr/lib/postgresql/16/bin/postgres
+          test -x /usr/lib/postgresql/16/bin/pg_ctl
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" --test \
+            "$PWD/server/staging/work-agreement-document/conditional-shadow-storage.test.cjs" \
+            "$PWD/server/staging/work-agreement-document/bytes.native.test.cjs" \
+            "$PWD/server/staging/work-agreement-document/reservation.native.test.cjs"
+
+      - name: Native protected typed JSONB private labels and owner notes (source only)
+        run: |
+          set -euo pipefail
+          # Mandatory disposable PostgreSQL 16 fixtures; the isolation runner
+          # strips inherited environment and proves kernel IPv4/IPv6 denial.
+          test -x /usr/lib/postgresql/16/bin/initdb
+          test -x /usr/lib/postgresql/16/bin/postgres
+          test -x /usr/lib/postgresql/16/bin/pg_ctl
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" \
+            "$PWD/server/scripts/restaurant-staff-session-metadata-private-native-check.cjs"
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" \
+            "$PWD/server/scripts/media-verification-owner-details-native-check.cjs"
+
+      - name: Native Customer360 in-place private profile readiness (source only)
+        run: |
+          set -euo pipefail
+          test -x /usr/lib/postgresql/16/bin/initdb
+          test -x /usr/lib/postgresql/16/bin/postgres
+          test -x /usr/lib/postgresql/16/bin/pg_ctl
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" \
+            "$PWD/server/scripts/customer360-profile-inplace-native-check.cjs"
 
       - name: Native Station counter reconciliation evidence (source-only)
         run: |
@@ -1416,6 +1500,7 @@ jobs:
           CREDIT_TEST_CAREERS_IP_PEPPER=$(openssl rand -hex 32)
           EOF
           chmod 600 "$env_file"
+          node scripts/append-media-fixture-keyring.cjs "$env_file"
           set -a
           # The generated file contains only CI-scoped identifiers and random hex.
           source "$env_file"
@@ -1529,7 +1614,12 @@ jobs:
           NODE_ENV: test
         run: |
           node --test ../scripts/migration-rehearsal.test.cjs
-          REHEARSAL_DATABASE_URL="$DATABASE_URL" node ../scripts/migration-rehearsal.cjs --from 785
+          # This exact 1,654 -> 1,684 upgrade also proves unchanged old markers and checksum replay.
+          if [ "$(find migrations -maxdepth 1 -name '*.sql' | wc -l | tr -d ' ')" = "1684" ]; then
+            node ../scripts/pr1665-upgrade-rehearsal.cjs --prove-disposable-native
+          else
+            REHEARSAL_DATABASE_URL="$DATABASE_URL" node ../scripts/migration-rehearsal.cjs --from 785
+          fi
           node scripts/verify-pricing-scope-publication-fence.cjs
 
       - name: Rehearse card security and concurrent recovery

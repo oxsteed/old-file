@@ -15,6 +15,7 @@ if (PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && !PRIMARY_MESSAGE_ERASURE_DISPOSITI
 if (READ_PRIMARY_MESSAGES && (!STAGE_PRIMARY_MESSAGES || !PRIMARY_MESSAGE_CUTOVER_APPROVED))
   throw new Error('primary_message_read_cutover_not_approved');
 
+const ownerGates = require('./messageOwnerMaintenanceGates');
 const keyring = require('../utils/encryptionKeyring');
 const editHistoryEncryption = require('./messageEditHistoryEncryption');
 const scheduledMessageEncryption = require('./scheduledMessageContentEncryption');
@@ -173,6 +174,43 @@ async function writeShadow(client,row,env){
     &&parts(rows[0].content_encrypted)[1]===keyId(env));
 }
 
+// A staged same-key replay may only adopt an exact existing authenticated
+// copy; never manufacture a missing historical envelope or notify twice.
+// The caller has already pinned the sender and locks the original row.
+async function verifyExistingPrimaryReplayShadow(client,row,env=process.env) {
+  const {rows}=await client.query(
+    'SELECT message_id,content_encrypted,encryption_version FROM message_content_envelopes WHERE message_id=$1',[row.id]);
+  assert(rows.length===1&&sameId(rows[0].message_id,row.id)
+    &&decrypt({...row,...rows[0]},env)===row.content
+    &&parts(rows[0].content_encrypted)[1]===keyId(env),'primary_message_replay_unverified');
+}
+
+// Stage-only privacy lock. The FK's KEY SHARE does not conflict with a
+// non-key user pseudonymization UPDATE. Pin the current sender before any
+// staged body/sidecar write, in the same user -> message order as erasure.
+// NOWAIT prevents lock cycles with callers already holding a schedule or
+// conversation row; a concurrent lifecycle mutation makes this attempt
+// fail/roll back instead of waiting while holding those earlier locks.
+// Ordinary deleted-but-not-pseudonymized accounts retain the existing
+// policy; the actual caller's admission rules remain authoritative.
+// Only errors from this exact stage-only lock are branded. Other SQL
+// lock failures and the legacy writer retain their existing handling.
+const senderContention = new WeakSet();
+function isPrimaryMessageSenderContention(error) {
+  return error != null && typeof error === 'object' && senderContention.has(error);
+}
+async function pinRetainedSender(client,userId){
+  let rows;
+  try {
+    ({rows}=await client.query(
+      'SELECT id FROM users WHERE id=$1 AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[userId]));
+  } catch (error) {
+    if(error && typeof error === 'object' && error.code==='55P03') senderContention.add(error);
+    throw error;
+  }
+  assert(rows.length===1&&sameId(rows[0].id,userId),'primary_message_sender_not_retained');
+}
+
 // Every existing original INSERT passes through this single allowlisted
 // helper. Staged pool callers have a short message-only transaction;
 // existing transactional callers keep their actual outer locks/updates.
@@ -183,6 +221,7 @@ async function insertMessage(db,specName,transactional,values,{stage=STAGE_PRIMA
   if(!stage)return db.query(sql,values);
   body(values[2]);
   const inside=async client=>{
+    await pinRetainedSender(client,values[1]);
     const result=await client.query(sql+(spec.noReturn?' RETURNING id':''),values);
     if(result.rows.length===0){assert(!spec.noReturn);return result;}
     assert(result.rows.length===1&&UUID.test(result.rows[0].id));
@@ -253,6 +292,10 @@ async function editWithHistory(client,{messageId,conversationId,userId,content,p
   let previous=previousContent, parent=null;
   {
     body(content);
+    // The current-row/history consistency lock applies even when both
+    // encryption stages are OFF. Only the independently staged privacy
+    // writer adds the retained-sender NOWAIT lock.
+    if(stage||historyStage)await pinRetainedSender(client,userId);
     // Lock the actual current authorized row before recording its prior
     // body and modifying it. Strict mode authenticates previous content;
     // legacy staging can archive exact retained text before backfill.
@@ -418,6 +461,7 @@ async function ownerRunV2({db,transaction,afterId=null,limit=50,mode='backfill',
   return result;
 }
 async function ownerRun(options){
+  assert(ownerGates.primaryOwnerMaintenanceEnabled(PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED),'primary_message_encryption_owner_maintenance_disabled');
   return PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2?ownerRunV2(options):ownerRunV1(options);
 }
 
@@ -546,11 +590,12 @@ async function censusPrimaryMessageBodies(pool,options){
   return censusPrimaryMessageBodiesInternal(pool,options,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2);
 }
 async function ownerBatch(options){
+  assert(ownerGates.primaryOwnerMaintenanceEnabled(PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED),'primary_message_encryption_owner_maintenance_disabled');
   assert(STAGE_PRIMARY_MESSAGES,'primary_message_encryption_stage_disabled');
   return ownerRun(options);
 }
 
 module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
-  insertMessage,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
+  insertMessage,isPrimaryMessageSenderContention,verifyExistingPrimaryReplayShadow,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
   hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED,
- ...(process.env.NODE_ENV==='test'?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};
+ ...(process.env.NODE_ENV==='test'&&ownerGates.exposeErasureV2Fixture===true?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};

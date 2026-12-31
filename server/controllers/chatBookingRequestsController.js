@@ -8,6 +8,7 @@ const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
 const {
   assertConversationParticipant,
+  conversationParticipantSql,
   assertBusinessAccess,
   resolveGuestFromRequest,
 } = require('../services/chatThreadAccess');
@@ -26,7 +27,7 @@ const bookingLifecycle = require('../services/bookingRequestLifecycle');
 const bookingDeposits = require('../services/bookingDepositService');
 const { checkScheduleAgreementGate } = require('../services/chatAgreements');
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
-const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+const { enqueueConversationMessageNotifications, resolveConversationRecipients } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent, serviceEventProps } = require('../growth/emit');
 const { publicHelperStandingPredicate } = require('./helpersController');
@@ -90,13 +91,15 @@ async function canViewBooking(req, booking) {
   return false;
 }
 
+function insertBookingArtifact(client,conversationId,senderId,content,clientMessageId){
+  return primaryMessageEncryption.insertMessage(client,'artifact',true,[conversationId,senderId,content,clientMessageId||null]);
+}
+
 async function postConversationMessage({ conversationId, senderId, content, senderName, businessId = null, clientMessageId, recipientIds = null }) {
   const { messageRow, replayed } = await withTransaction(pool, async (client) => {
     let messageRow;
     let replayed = false;
-    const { rows } = await primaryMessageEncryption.insertMessage(client, 'artifact', true,
-    [conversationId, senderId, content, clientMessageId || null],
-    );
+    const { rows } = await insertBookingArtifact(client,conversationId,senderId,content,clientMessageId);
     messageRow = rows[0];
     replayed = !messageRow && Boolean(clientMessageId);
     if (!messageRow && clientMessageId) {
@@ -657,6 +660,180 @@ exports.proposeBookingTime = async (req, res, next) => {
   }
 };
 
+// Keep the original booking creation SQL/event contract for both lanes.
+async function insertChatBooking(client,{bookingId,customerId,helperId,businessId,serviceName,date,start,end,description,expiresAt,hours,conversationId,source,serviceId,timezone,initialStatus,clientRequestId,userId,req}) {
+  const inserted = await client.query(
+  `INSERT INTO booking_requests (
+   id, customer_id, helper_id, business_id, service_name, requested_date,
+   requested_start_time, requested_end_time, service_location,
+   description, expires_at, confirmation_hours,
+   conversation_id, guest_session_id, source, service_id, timezone, status,
+   client_request_id, counter_proposed_at
+ ) VALUES (
+   $1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $10, $11,
+   $12, NULL, $13, $14, $15, $16, $17, CASE WHEN $16='counter_proposed' THEN clock_timestamp() ELSE NULL END
+ )
+ ON CONFLICT (conversation_id, client_request_id)
+ WHERE conversation_id IS NOT NULL AND client_request_id IS NOT NULL DO NOTHING
+ RETURNING *`,
+  [
+    bookingId,
+    customerId,
+    helperId,
+    businessId || null,
+    serviceName,
+    date,
+    start.length === 5 ? `${start}:00` : start,
+    end.length === 5 ? `${end}:00` : end,
+    description,
+    expiresAt,
+    hours,
+    conversationId,
+    source,
+    serviceId != null ? String(serviceId) : null,
+    timezone,
+    initialStatus,
+    clientRequestId,
+  ],
+  );
+  if (inserted.rows.length) {
+    await emitDomainEvent(client, 'booking.requested', serviceEventProps({ service_id: serviceId }), {
+      userId: customerId || userId,
+      req,
+    });
+  }
+  return inserted;
+}
+
+// A pending request is not a confirmed appointment/payment. The staged
+// conversation creation path commits that existing domain row and its
+// authenticated artifact/intent together; no lifecycle settlement here.
+async function stageChatBookingRequest(req,res,{conversationId,clientRequestId}) {
+  const body=req.body;
+  const userId=req.user.id;
+  if(!clientRequestId)return bad(res,400,'Booking request ID is required','validation_failed');
+  const date=normalizeDate(body.requestedDate||body.date),start=normalizeClock(body.requestedStartTime||body.start),end=normalizeClock(body.requestedEndTime||body.end);
+  if(!date||!start||!end||start>=end)return bad(res,400,'Valid requested date, start and end are required','validation_failed');
+  const serviceName=String(body.serviceName||body.service_name||'Service request').trim().slice(0,200);
+  const rawServiceId=body.serviceId??body.service_id??null;
+  const serviceId=rawServiceId==null?null:String(rawServiceId);
+  if(serviceId!=null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(serviceId))return bad(res,400,'Invalid service ID','validation_failed');
+  const timezone=String(body.timezone||'').trim().slice(0,80)||null;
+  const description=String(body.description||'').trim().slice(0,2000)||null;
+  const source=String(body.source||'messenger_inbox_schedule').trim().slice(0,64);
+  const hours=24;
+  const denied=()=>Object.assign(new Error('Booking access denied'),{status:403,statusCode:403,code:'forbidden'});
+  const conflict=()=>Object.assign(new Error('Booking request conflicts with an existing record'),{status:409,statusCode:409,code:'booking_request_conflict'});
+  let result;
+  try {result=await withTransaction(pool,async client=>{
+    const {rows:[actor]}=await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+    if(!actor)throw denied();
+    const {rows:[conv]}=await client.query(
+      `SELECT c.id,c.customer_id,c.helper_id,c.business_id,c.status,c.archived_at FROM conversations c
+        WHERE c.id=$1 AND ${conversationParticipantSql('$2',{action:'reply'})} FOR UPDATE OF c`,[conversationId,userId]);
+    if(!conv||!conv.customer_id)throw denied();
+    if(conv.archived_at||['archived','blocked'].includes(conv.status))throw conflict();
+    const customerId=conv.customer_id,businessId=conv.business_id;
+    const isProvider=String(userId)!==String(customerId);
+    if(isProvider&&!businessId&&String(userId)!==String(conv.helper_id))throw denied();
+    const requestedBusiness=body.businessId??body.business_id??null;
+    if(requestedBusiness!=null&&String(requestedBusiness)!==String(businessId))throw denied();
+    let helperId=conv.helper_id;
+    if(businessId){
+      const {rows:[business]}=await client.query('SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE FOR SHARE NOWAIT',[businessId]);
+      if(!business)throw denied();
+      helperId=helperId||business.user_id;
+      if(String(helperId)!==String(business.user_id)){
+        const {rows:[member]}=await client.query(
+          `SELECT bm.member_id FROM business_members bm WHERE bm.business_id=$1 AND bm.member_id=$2
+            AND bm.status='active' AND (bm.access_valid_until IS NULL OR bm.access_valid_until>NOW())
+            AND (bm.expires_at IS NULL OR bm.expires_at>NOW()) FOR SHARE NOWAIT`,[businessId,helperId]);
+        if(!member)throw denied();
+      }
+    }
+    const requestedHelper=body.helperId||body.helper_id||null;
+    if(!helperId||String(helperId)===String(customerId)||(requestedHelper!=null&&String(requestedHelper)!==String(helperId)))throw denied();
+    const {rows:[customer]}=await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[customerId]);
+    if(!customer)throw denied();
+    const {rows:[helper]}=await client.query(
+      `SELECT id,role,is_active,(${publicHelperStandingPredicate('users')}) AS helper_capability_granted FROM users
+        WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT`,[helperId]);
+    if(!helper||!helper.is_active)throw denied();
+    if(!businessId&&!HELPER_ROLES.includes(helper.role)&&!helper.helper_capability_granted&&req.accessCapabilities?.['helper.offer_services']!==true)
+      return {error:[400,'User is not accepting bookings','INVALID_HELPER']};
+    if(!isProvider&&!businessId){
+      const {rows:[pref]}=await client.query('SELECT COALESCE(allow_booking,TRUE) AS allow_booking FROM helper_profiles WHERE user_id=$1 FOR SHARE NOWAIT',[helperId]);
+      if(pref&&pref.allow_booking===false)return {error:[403,'This helper is not taking bookings right now','booking_disabled']};
+    }
+    if(serviceId!=null){
+      const {rows:[service]}=businessId
+        ?await client.query('SELECT id FROM business_services WHERE id::text=$1 AND business_id=$2 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE NOWAIT',[serviceId,businessId])
+        :await client.query('SELECT id FROM helper_services WHERE id::text=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE NOWAIT',[serviceId,helperId]);
+      if(!service)throw denied();
+    }
+    const agreementGate=await checkScheduleAgreementGate(client,{conversationId,guestSessionId:null});
+    if(agreementGate.blocked)return {error:[409,'Accept the required agreement before scheduling','agreement_required',{agreements:agreementGate.agreements}]};
+    const initialStatus=isProvider?'counter_proposed':'pending';
+    // Existing personal and business availability guard, on this same
+    // transaction. No appointment reservation or new payment authority.
+    const slotCheck=await bookingLifecycle.validateBookingSlot({helperId:businessId?null:helperId,businessId:businessId||null,date,start,end},client);
+    if(!slotCheck.ok)return {error:[409,slotCheck.message||'Requested time is not available',slotCheck.code,{reason:slotCheck.reason}]};
+    const readPrior=async()=>(await client.query('SELECT * FROM booking_requests WHERE conversation_id=$1 AND client_request_id=$2 FOR UPDATE',[conversationId,clientRequestId])).rows[0];
+    let booking=await readPrior(), replayed=Boolean(booking);
+    if(!booking){
+      const bookingId=crypto.randomUUID(),expiresAt=new Date(Date.now()+hours*60*60*1000);
+      const {rows}=await insertChatBooking(client,{bookingId,customerId,helperId,businessId,serviceName,date,start,end,description,expiresAt,hours,conversationId,source,serviceId,timezone,initialStatus,clientRequestId,userId,req});
+      booking=rows[0];
+      if(!booking){booking=await readPrior();replayed=true;}
+    }
+    if(!booking||String(booking.customer_id)!==String(customerId)||String(booking.helper_id)!==String(helperId)||
+      String(booking.business_id)!==String(businessId)||String(booking.conversation_id)!==String(conversationId)||
+      booking.guest_session_id!=null||booking.appointment_id!=null||booking.status!==initialStatus||
+      (replayed&&!(new Date(booking.expires_at)>new Date()))||
+      booking.service_name!==serviceName||booking.service_id!==serviceId||booking.description!==description||
+      booking.timezone!==timezone||booking.source!==source||booking.confirmation_hours!==hours||
+      normalizeDate(booking.requested_date)!==date||normalizeClock(booking.requested_start_time)!==start||
+      normalizeClock(booking.requested_end_time)!==end||booking.service_location!=null)throw conflict();
+    const content=buildStatusMessage({booking,event:initialStatus==='counter_proposed'?'counter_proposed':'requested'});
+    const actorName=[req.user.first_name,req.user.last_name].filter(Boolean).join(' ')||(isProvider?'Provider':'Customer');
+    if(replayed){
+      const {rows:[prior]}=await client.query('SELECT * FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE',[conversationId,clientRequestId]);
+      if(!prior||String(prior.sender_id)!==String(userId)||prior.message_type!=='text'||prior.content!==content||
+        prior.deleted_at!=null||prior.reply_to_message_id!=null||(prior.attachments!=null&&(!Array.isArray(prior.attachments)||prior.attachments.length)))throw conflict();
+      try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,prior);}catch{throw conflict();}
+      return {booking,replayed,actorName};
+    }
+    const {rows:[message]}=await insertBookingArtifact(client,conversationId,userId,content,clientRequestId);
+    if(!message)throw conflict();
+    await client.query('UPDATE conversations SET last_message_at=NOW(),updated_at=NOW() WHERE id=$1',[conversationId]);
+    const {recipientIds:permitted}=await resolveConversationRecipients({dbClient:client,conversationId,senderId:userId});
+    const recipientIds=[customerId,helperId].filter(id=>permitted.includes(id));
+    await enqueueConversationMessageNotifications({dbClient:client,conversationId,messageId:message.id,senderId:userId,senderName:actorName,body:content,actionUrl:`/messages/${conversationId}`,recipientIds});
+    return {booking,message:{...message,sender_name:actorName},replayed,actorName};
+  },'chat_booking_stage_create');}
+  catch(error){
+    // The actual customer-wide partial request index also protects requests
+    // sent in other conversations. Do not adopt its foreign row.
+    if(error?.code==='23505'&&error.constraint==='idx_booking_requests_customer_client_request')throw conflict();
+    throw error;
+  }
+  if(result.error)return bad(res,...result.error);
+  const {booking,message,replayed,actorName}=result;
+  if(!replayed){
+    socketService.broadcastToConversation(conversationId,'message:new',{conversationId,message});
+    socketService.broadcastToConversation(conversationId,'profile_chat:new_message',{conversationId,message,senderName:actorName});
+    try{await mirrorLegacyMessage?.({legacyConversationId:conversationId,businessId:booking.business_id,message,senderName:actorName});}
+    catch(err){logger.warn('[chatBookingRequests] business mirror failed',{error:err.message});}
+    await bookingLifecycle.emitBookingEvent({booking,event:'requested',actorId:userId});
+    try{
+      socketService.broadcastToUser(booking.helper_id,'booking:requested',{booking});
+      if(String(booking.customer_id)!==String(userId))socketService.broadcastToUser(booking.customer_id,'booking:requested',{booking});
+    }catch{/* ignore */}
+  }
+  const card=toPublicBookingRequestCard(booking);
+  return res.status(replayed?200:201).json({success:true,booking:card,marker:card.marker,idempotent:replayed});
+}
+
 exports.createChatBookingRequest = async (req, res, next) => {
   try {
     const userId = req.user?.id;
@@ -671,6 +848,8 @@ exports.createChatBookingRequest = async (req, res, next) => {
     if (!conversationId) {
       return bad(res, 400, 'conversationId is required', 'validation_failed');
     }
+
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES)return await stageChatBookingRequest(req,res,{conversationId,clientRequestId});
 
     const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
@@ -801,47 +980,7 @@ exports.createChatBookingRequest = async (req, res, next) => {
       const bookingId = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
       const { rows } = await withTransaction(pool, async (client) => {
-        const inserted = await client.query(
-        `INSERT INTO booking_requests (
-         id, customer_id, helper_id, business_id, service_name, requested_date,
-         requested_start_time, requested_end_time, service_location,
-         description, expires_at, confirmation_hours,
-         conversation_id, guest_session_id, source, service_id, timezone, status,
-         client_request_id, counter_proposed_at
-       ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $10, $11,
-         $12, NULL, $13, $14, $15, $16, $17, CASE WHEN $16='counter_proposed' THEN clock_timestamp() ELSE NULL END
-       )
-       ON CONFLICT (conversation_id, client_request_id)
-       WHERE conversation_id IS NOT NULL AND client_request_id IS NOT NULL DO NOTHING
-       RETURNING *`,
-        [
-          bookingId,
-          customerId,
-          helperId,
-          businessId || null,
-          serviceName,
-          date,
-          start.length === 5 ? `${start}:00` : start,
-          end.length === 5 ? `${end}:00` : end,
-          description,
-          expiresAt,
-          hours,
-          conversationId,
-          source,
-          serviceId != null ? String(serviceId) : null,
-          timezone,
-          initialStatus,
-          clientRequestId,
-        ],
-        );
-        if (inserted.rows.length) {
-          await emitDomainEvent(client, 'booking.requested', serviceEventProps({ service_id: serviceId }), {
-            userId: customerId || userId,
-            req,
-          });
-        }
-        return inserted;
+        return insertChatBooking(client,{bookingId,customerId,helperId,businessId,serviceName,date,start,end,description,expiresAt,hours,conversationId,source,serviceId,timezone,initialStatus,clientRequestId,userId,req});
       }, 'chat_booking_requested_growth');
       booking = rows[0] || null;
       if (!booking && clientRequestId) {

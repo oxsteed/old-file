@@ -1,4 +1,6 @@
 'use strict';
+// Explicit isolated legacy owner algorithm fixture; no production override.
+jest.mock('../security/messageOwnerMaintenanceGates',()=>Object.freeze({primaryOwnerMaintenanceEnabled:()=>true,editHistoryOwnerMaintenanceEnabled:()=>true}));
 const fs=require('fs'),path=require('path'),crypto=require('node:crypto');
 const history=require('../security/messageEditHistoryEncryption');
 const primary=require('../security/primaryMessageContentEncryption');
@@ -181,5 +183,28 @@ const modulePath=process.env.PGLITE_MODULE;
   expect((await db.query('SELECT count(*)::int AS n FROM message_edit_history_envelopes')).rows[0].n).toBe(1);
   await db.query('DELETE FROM messages WHERE id=$1',[independent]);
   expect((await db.query('SELECT count(*)::int AS n FROM message_edit_history_envelopes')).rows[0].n).toBe(0);
+
+  // Merged contract: external workflow fixes retain the real locked prior
+  // even on ordinary legacy edits; independent encryption lanes add the
+  // current retained-sender NOWAIT pin only when a stage is enabled.
+  const scopeSender=uuid(91),scopeRecipient=uuid(92),scopeConv=uuid(93);
+  await db.query('INSERT INTO users(id) VALUES($1),($2)',[scopeSender,scopeRecipient]);
+  await db.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3)',[scopeConv,scopeSender,scopeRecipient]);
+  for(const [stage,historyStage] of [[false,false],[true,false],[false,true]]){
+   const actualId=await create(scopeConv,scopeSender,'locked synthetic original');
+   const sqls=[];
+   await tx(client=>primary.editWithHistory({query:(sql,params)=>{sqls.push(sql);return client.query(sql,params);}},
+    {messageId:actualId,conversationId:scopeConv,userId:scopeSender,content:'locked synthetic replacement',previousContent:'stale caller body'},
+    {stage,read:false,historyStage,env}));
+   const pin=sqls.findIndex(sql=>sql.includes('SELECT id FROM users')&&sql.includes('FOR SHARE NOWAIT'));
+   const rowLock=sqls.findIndex(sql=>sql.includes('FOR UPDATE OF m'));
+   const archive=sqls.findIndex(sql=>sql.includes('INSERT INTO message_edit_history'));
+   expect(rowLock).toBeGreaterThanOrEqual(0);expect(archive).toBeGreaterThan(rowLock);
+   if(stage||historyStage){expect(pin).toBeGreaterThanOrEqual(0);expect(pin).toBeLessThan(rowLock);}
+   else expect(pin).toBe(-1);
+   const {rows:[prior]}=await db.query('SELECT previous_content FROM message_edit_history WHERE message_id=$1',[actualId]);
+   expect(prior.previous_content).toBe('locked synthetic original');
+   expect((await db.query('SELECT content FROM messages WHERE id=$1',[actualId])).rows[0].content).toBe('locked synthetic replacement');
+  }
  }finally{await db.close();}
 },45000);

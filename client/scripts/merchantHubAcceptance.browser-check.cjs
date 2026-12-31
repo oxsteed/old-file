@@ -50,6 +50,7 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
   const stores=[{id:11,name:'Fixture Store Alpha',display_name:'Fixture Store Alpha',status:'active',timezone:'UTC',is_primary:true,health:{openFindings:0},sales:[{netCollectedCents:0,currencyCode:'JPY',orderCount:0}]},{id:12,name:'Fixture Store Beta',status:'active',timezone:'UTC',is_primary:false,health:{openFindings:2},sales:[{netCollectedCents:12345,currencyCode:'KWD',orderCount:1}]}];
   const brands=[{id:101,name:'Fixture Brand One'},{id:102,name:'Fixture Brand Two'}];
   const reads=[],writes=[];let failHQ=false,failLocations=false,failAccess=false,failOps=false,failBrand=false,holdBrand=false,releaseBrand,scopedBrand=false,mappingMode='missing',assignedMapping=false;
+  let accessAssignments=[{membership_id:301,location_id:11,status:'active',role_override:null}];
   const policy={reportingCurrency:'KWD',rateSource:'stored',rateDateMode:'period_end'};
   let browser;
   try{
@@ -94,8 +95,8 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
       if(p.endsWith('/hq/menu/preview')&&method==='POST')return ok({revision:'fixture-revision',changes:[]});
       if(p.endsWith('/hq/menu/publish')&&method==='POST')return ok({published:true});
       if(p.match(/^\/food\/restaurants\/\d+\/locations$/))return failLocations?bad():ok({locations:stores.map(s=>({...s,address_country:'US',address_city:'Fixture City',operating_hours:{}}))});
-      if(p.endsWith('/location-access'))return failAccess?bad():ok({locations:stores,members:[{membership_id:301,member_id:'17',email:'fixture@example.test',role:'employee'}],assignments:[{membership_id:301,location_id:11,status:'active',role_override:null}]});
-      if(p.endsWith('/location-access/301')&&method==='PUT')return ok({assignments:[]});
+      if(p.endsWith('/location-access'))return failAccess?bad():ok({locations:stores,members:[{membership_id:301,member_id:'17',email:'fixture@example.test',role:'employee'}],assignments:accessAssignments});
+      if(p.endsWith('/location-access/301')&&method==='PUT'){const body=req.postDataJSON();accessAssignments=body.locationIds.map(location_id=>({membership_id:301,location_id,status:'active',role_override:body.roleOverride}));return ok({assignments:accessAssignments});}
       if(p.endsWith('/operations/stores'))return ok({stores,brandAccess:true});
       if(p.endsWith('/checklists'))return failOps?bad():ok({checklists:[{id:81,name:'Fixture checklist',is_active:true,checklist_type:'opening',tasks:[{id:1,label:'Fixture task',is_active:true}]}]});
       if(p.endsWith('/checklist-runs'))return ok({runs:[]});
@@ -182,9 +183,28 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
     scopedBrand=false;
     await open('locations');await page.getByText('Fixture Store Alpha',{exact:true}).first().waitFor();await viewportCheck('locations-desktop',1280,true);
     failLocations=true;await open('locations');await page.getByRole('alert').waitFor();assert.equal(await page.locator('#fd-loc-name').count(),0);failLocations=false;
-    await open('access');await page.locator('#fd-location-access-member').waitFor();await viewportCheck('access-desktop',1280,true);await page.getByText('Fixture Store Beta',{exact:true}).click();await page.getByRole('button',{name:'Save store access'}).click();
-    await page.waitForFunction(()=>document.querySelector('#fd-location-access-member')!==null);
-    const access=writes.find(w=>w.p.endsWith('/location-access/301'));assert.deepEqual(access.payload,{locationIds:[11,12],roleOverride:null});
+    await open('access');await page.locator('#fd-location-access-member').waitFor();await viewportCheck('access-desktop',1280,true);
+    const storeAlpha=page.getByRole('checkbox',{name:'Fixture Store Alpha',exact:true});
+    const storeBeta=page.getByRole('checkbox',{name:'Fixture Store Beta',exact:true});
+    // Initial assignment is only Alpha; verify the real form selection.
+    await page.waitForFunction(()=>[...document.querySelectorAll('label')].some(l=>l.textContent.trim()==='Fixture Store Alpha'&&l.querySelector('input[type=checkbox]')?.checked));
+    assert.equal(await storeBeta.isChecked(),false);
+    await storeBeta.check();assert.equal(await storeBeta.isChecked(),true);
+    const accessPath='/restaurants/1/location-access/301';
+    const accessWritesBefore=writes.filter(w=>w.p===accessPath&&w.method==='PUT').length;
+    // The select already exists before save. Observe the exact scoped PUT
+    // and post-success reload, not mere render presence, before asserting.
+    const [accessResponse,accessReload]=await Promise.all([
+      page.waitForResponse(response=>response.request().method()==='PUT'&&new URL(response.url()).origin===origin&&new URL(response.url()).pathname==='/api'+accessPath),
+      page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).origin===origin&&new URL(response.url()).pathname==='/api/restaurants/1/location-access'),
+      page.getByRole('button',{name:'Save store access'}).click(),
+    ]);
+    assert.equal(accessResponse.status(),200);assert.equal(accessReload.status(),200);
+    const accessWrites=writes.filter(w=>w.p===accessPath&&w.method==='PUT');
+    assert.equal(accessWrites.length,accessWritesBefore+1);
+    assert.deepEqual(accessWrites.at(-1).payload,{locationIds:[11,12],roleOverride:null});
+    await page.waitForFunction(()=>['Fixture Store Alpha','Fixture Store Beta'].every(name=>[...document.querySelectorAll('label')].some(l=>l.textContent.trim()===name&&l.querySelector('input[type=checkbox]')?.checked)));
+    assert.equal(await storeAlpha.isChecked(),true);assert.equal(await storeBeta.isChecked(),true);
     failAccess=true;await open('access');await page.getByRole('alert').waitFor();assert.equal(await page.getByRole('button',{name:'Save store access'}).count(),0);failAccess=false;
     await page.evaluate(()=>window.render('access',1,'employee'));await page.locator('#fd-location-access-member').waitFor();assert.equal(await page.getByRole('button',{name:'Save store access'}).count(),0);
     await open('checklists');await page.getByText('Fixture checklist',{exact:true}).waitFor();await viewportCheck('checklists-desktop',1280,true);assert.ok(reads.filter(r=>r.p.endsWith('/checklist-runs')).every(r=>r.params.locationId==='11'||r.params.locationId==='12'));await page.locator('select').first().selectOption('12');await page.getByText('Fixture checklist',{exact:true}).waitFor();await page.getByRole('button',{name:'Start',exact:true}).click();await page.getByRole('dialog').waitFor();assert.equal(writes.find(w=>w.p.endsWith('/checklists/81/runs')).payload.locationId,12);assert.ok(writes.find(w=>w.p.endsWith('/checklists/81/runs')).payload.idempotencyKey);

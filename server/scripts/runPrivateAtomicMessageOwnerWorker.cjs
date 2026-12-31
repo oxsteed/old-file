@@ -14,6 +14,9 @@ async function main(){
  process.stdout.write=suppressed;process.stderr.write=suppressed;
  try{
   if(process.getuid()!==0||process.env.NODE_ENV==='test'||process.stdin.isTTY||process.stdout.isTTY||process.argv.length!==2)throw Object.assign(Error('Private worker refused'),{code:'atomic_owner_worker_protocol_refused'});
+  const gates=require('../security/messageOwnerMaintenanceGates');
+  if(!gates.PRIMARY_MESSAGE_OWNER_MAINTENANCE_APPROVED||!gates.MESSAGE_EDIT_HISTORY_OWNER_MAINTENANCE_APPROVED)
+    throw Object.assign(Error('Private atomic owner operation refused'),{code:'atomic_message_owner_refused'});
   const request=await channel.readRequest();
   const {runLiveAtomicMessageShadowBackfill}=require('./atomicMessageShadowBackfill.cjs');
   // Do not expose callback injection or a fixture branch.

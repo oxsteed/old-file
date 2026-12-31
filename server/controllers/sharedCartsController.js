@@ -2,11 +2,14 @@ const primaryMessageEncryption = require('../security/primaryMessageContentEncry
 const { userContactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { sendError, sendSuccess, AppError } = require('../utils/apiError');
 const { assertCartItemPrice } = require('../services/marketplaceCartItemPrice');
 const { buildCartApprovalSnapshot, cartApprovalRevision } = require('../services/cartApprovalRevision');
 const logger = require('../utils/logger');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
+const { conversationParticipantSql } = require('../services/chatThreadAccess');
+const { prepareConversationSend } = require('../services/conversationSendPolicy');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent } = require('../growth/emit');
@@ -14,6 +17,8 @@ const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerT
 
 // F-18: shared-cart quantities are whole units in a sane range.
 const MAX_SHARED_CART_QUANTITY = 999;
+const SHARED_CART_CARD_BODY = 'I have put together a parts list for this job. Open the card below to review it.';
+const VALID_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidQuantity(value) {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
   return Number.isSafeInteger(n) && n >= 1 && n <= MAX_SHARED_CART_QUANTITY;
@@ -71,7 +76,7 @@ async function postSharedCartMessage({
     total_cents: Number(totalCents),
     currency: currency || 'USD',
   };
-  const content = 'I have put together a parts list for this job. Open the card below to review it.';
+  const content = SHARED_CART_CARD_BODY;
 
   const client = await pool.connect();
   try {
@@ -112,6 +117,105 @@ async function postSharedCartMessage({
     throw err;
   } finally {
     client.release();
+  }
+}
+
+// Stage-only conversation share: cart capability, exact card identity
+// and durable intent must commit together. A lost-response replay cannot
+// reproduce the shown-once token; give recovery metadata only on exact
+// verified existing card and share, never mint another token.
+async function shareCartToConversation(req,res,{cartId,customerId,canModify,expiresInDays,conversationId,clientMessageId}){
+  const helperId=req.user.id;
+  if(!VALID_UUID.test(String(clientMessageId||''))||!VALID_UUID.test(String(conversationId||''))||!VALID_UUID.test(String(cartId||'')))
+    return sendError(res,400,'Conversation cart sharing requires valid cart, conversation and request IDs','shared_cart_request_required');
+  try{
+    const result=await withTransaction(pool,async client=>{
+      const {rows:[actor]}=await client.query(
+        'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[helperId]);
+      if(!actor)throw new AppError('Cart sharing unavailable',403,'shared_cart_access_denied');
+      const {rows:[conv]}=await client.query(
+        `SELECT c.id,c.customer_id,c.helper_id,c.business_id,c.job_id,c.status,c.archived_at
+          FROM conversations c WHERE c.id=$1 AND ${conversationParticipantSql('$2',{action:'reply'})} FOR UPDATE OF c`,
+        [conversationId,helperId]);
+      if(!conv||!conv.customer_id||String(conv.customer_id)===String(helperId)
+        ||(customerId!=null&&String(customerId)!==String(conv.customer_id)))
+        throw new AppError('Cart recipient does not match this conversation',403,'shared_cart_scope_mismatch');
+      const {rows:[recipient]}=await client.query(
+        'SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[conv.customer_id]);
+      if(!recipient)throw new AppError('Cart recipient unavailable',403,'shared_cart_scope_mismatch');
+      const {rows:[cart]}=await client.query(
+        'SELECT id,helper_id,job_id,name,currency FROM shopping_carts WHERE id=$1 AND helper_id=$2 FOR UPDATE',[cartId,helperId]);
+      if(!cart)throw new AppError('Cart not found or you do not own this cart',404,'shared_cart_not_found');
+      if(cart.job_id&&String(cart.job_id)!==String(conv.job_id))
+        throw new AppError('Cart belongs to another job',409,'shared_cart_scope_mismatch');
+      const {content}=await prepareConversationSend(client,{conv,conversationId,userId:helperId,rawContent:SHARED_CART_CARD_BODY});
+      const {rows:[prior]}=await client.query(
+        'SELECT id,conversation_id,sender_id,message_type,client_message_id,content,attachments,reply_to_message_id,deleted_at FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE',
+        [conversationId,clientMessageId]);
+      if(prior){
+        const conflict=()=>new AppError('This message request is already in use',409,'shared_cart_request_conflict');
+        const card=Array.isArray(prior.attachments)&&prior.attachments.length===1?prior.attachments[0]:null;
+        if(String(prior.sender_id)!==String(helperId)||prior.deleted_at!=null
+          ||prior.message_type!=='text'||prior.content!==content||prior.reply_to_message_id!=null
+          ||!card||card.type!=='shared_cart'||!VALID_UUID.test(String(card.shared_cart_id||''))
+          ||!isDeepStrictEqual(Object.keys(card).sort(),['cart_name','currency','item_count','shared_cart_id','total_cents','type'])
+          ||typeof card.cart_name!=='string'||typeof card.currency!=='string'
+          ||!Number.isSafeInteger(card.item_count)||card.item_count<0
+          ||!Number.isSafeInteger(card.total_cents)||card.total_cents<0)
+          throw conflict();
+        try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,prior);}
+        catch{throw conflict();}
+        const {rows:[share]}=await client.query(
+          `SELECT id FROM shared_carts WHERE id=$1 AND cart_id=$2 AND shared_by=$3
+            AND customer_id=$4 AND (expires_at IS NULL OR expires_at>NOW()) FOR SHARE`,
+          [card.shared_cart_id,cartId,helperId,conv.customer_id]);
+        if(!share)throw conflict();
+        return {conflict:true,sharedCartId:share.id,messageId:prior.id};
+      }
+      // Parent FOR UPDATE blocks new FK-bound item insert; actual item row
+      // locks keep the existing displayed amount snapshot stable. No price,
+      // currency conversion, quote, payment or approval state is changed.
+      const {rows:[totals]}=await client.query(
+        `WITH locked AS (SELECT id,quantity,unit_price_cents FROM shopping_cart_items WHERE cart_id=$1 FOR SHARE)
+         SELECT COUNT(id) AS item_count,COALESCE(SUM(quantity*unit_price_cents),0) AS total_cents FROM locked`,[cartId]);
+      const itemCount=Number(totals.item_count),totalCents=Number(totals.total_cents);
+      if(!Number.isSafeInteger(itemCount)||itemCount<0||!Number.isSafeInteger(totalCents)||totalCents<0)
+        throw new AppError('Cart total unavailable',409,'shared_cart_total_unavailable');
+      const {token:shareToken,stored}=issueBearerToken();
+      const expiresAt=expiresInDays?new Date(Date.now()+expiresInDays*24*60*60*1000):null;
+      const {rows:[share]}=await client.query(
+        `INSERT INTO shared_carts(cart_id,share_token,shared_by,customer_id,can_modify,expires_at)
+         VALUES($1,$2,$3,$4,$5,$6) RETURNING id,created_at,expires_at,can_modify`,
+        [cartId,stored,helperId,conv.customer_id,canModify,expiresAt]);
+      if(!share)throw new AppError('Cart share unavailable',503,'shared_cart_unavailable');
+      await emitDomainEvent(client,'marketplace.cart_shared',{entity_id:String(share.id)},{userId:helperId,req});
+      const displayName=cart.name||'Parts list';
+      const card={type:'shared_cart',shared_cart_id:share.id,cart_name:displayName,
+        item_count:itemCount,total_cents:totalCents,currency:cart.currency||'USD'};
+      const {rows:[message]}=await primaryMessageEncryption.insertMessage(client,'cartKeyedId',true,
+        [conversationId,helperId,content,JSON.stringify([card]),clientMessageId]);
+      if(!message)throw new AppError('This message request is already in use',409,'shared_cart_request_conflict');
+      const {rows:[writtenCard]}=await client.query('SELECT attachments FROM messages WHERE id=$1',[message.id]);
+      if(!writtenCard||!isDeepStrictEqual(writtenCard.attachments,[card]))
+        throw new AppError('Cart card could not be verified',503,'shared_cart_unavailable');
+      await client.query('UPDATE conversations SET last_message_at=NOW(),updated_at=NOW() WHERE id=$1',[conversationId]);
+      await enqueueConversationMessageNotifications({dbClient:client,conversationId,messageId:message.id,
+        senderId:helperId,senderName:[req.user.first_name,req.user.last_name].filter(Boolean).join(' ')||'Helper',
+        body:displayName+': '+totals.item_count+' items',actionUrl:'/messages/'+conversationId});
+      return {share,shareToken,messageId:message.id};
+    },'share_cart_with_primary_message');
+    if(result.conflict)return sendError(res,409,'This cart card already exists. Open the conversation; the original link cannot be shown again.',
+      'shared_cart_already_posted',{sharedCartId:result.sharedCartId,messageId:result.messageId,tokenReissue:false});
+    return sendSuccess(res,{sharedCartId:result.share.id,shareToken:result.shareToken,
+      shareUrl:(process.env.CLIENT_URL||'http://localhost:5173')+'/shared-cart/'+result.shareToken,
+      expiresAt:result.share.expires_at,canModify:result.share.can_modify,messageId:result.messageId},201);
+  }catch(err){
+    if(err instanceof AppError)return sendError(res,err.statusCode||err.status,err.message,err.code);
+    if(err.code==='55P03')return sendError(res,503,'Cart temporarily unavailable. Please try again.','shared_cart_busy');
+    // The encryption helper's AppError class is distinct in some modules.
+    if(err.status===503)return sendError(res,503,'Cart temporarily unavailable. Please try again.','shared_cart_unavailable');
+    logger.error('Error sharing cart transaction', {code:err.code||'shared_cart_error'});
+    return sendError(res,500,'Failed to share cart');
   }
 }
 
@@ -202,6 +306,9 @@ const shareCart = async (req, res) => {
     if (!cartId) {
       return sendError(res, 400, 'Cart ID is required');
     }
+
+    if(conversationId&&primaryMessageEncryption.STAGE_PRIMARY_MESSAGES)
+      return shareCartToConversation(req,res,{cartId,customerId,canModify,expiresInDays,conversationId,clientMessageId});
 
     // Verify cart ownership
     const cartCheck = await pool.query(

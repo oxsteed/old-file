@@ -155,8 +155,8 @@ async function getCenter(req, res) {
 
     return res.json({
       helper: member,
-      businesses: businessResult.rows.map(readCenterRequest),
-      restaurants: restaurantResult.rows.map(readCenterRequest),
+      businesses: businessResult.rows.map(row=>readCenterRequest(row,{requester_user_id:userId,entity_type:'business',entity_id:row.id})),
+      restaurants: restaurantResult.rows.map(row=>readCenterRequest(row,{requester_user_id:userId,entity_type:'restaurant',entity_id:row.id})),
       publishers,
     });
   } catch (err) {
@@ -223,7 +223,7 @@ async function createRequest(req, res) {
                 reviewed_by = NULL, reviewed_at = NULL, submitted_at = NOW(), updated_at = NOW()
           WHERE id = $1 AND requester_user_id = $2 AND entity_type = $3
           RETURNING *`,
-        [existing.rows[0].id, req.user.id, entityType, JSON.stringify(writeDetails(details, existing.rows[0].id))]
+        [existing.rows[0].id, req.user.id, entityType, JSON.stringify(writeDetails(details, existing.rows[0].id, existing.rows[0]))]
       );
       request = updated.rows[0];
     } else {
@@ -233,7 +233,7 @@ async function createRequest(req, res) {
           (requester_user_id, entity_type, entity_id, details, id)
          VALUES ($1, $2, $3, $4::jsonb, $5)
          RETURNING *`,
-        [req.user.id, entityType, entityId, JSON.stringify(writeDetails(details, requestId)), requestId]
+        [req.user.id, entityType, entityId, JSON.stringify(writeDetails(details, requestId, {requester_user_id:req.user.id,entity_type:entityType,entity_id:entity.id})), requestId]
       );
       request = inserted.rows[0];
     }

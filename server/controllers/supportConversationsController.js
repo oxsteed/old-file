@@ -489,6 +489,7 @@ async function getConversation(req, res) {
       `SELECT
         scm.id, scm.conversation_id, scm.sender_id, scm.message_type, scm.channel, scm.content,
         scm.attachment_url, scm.attachment_name,
+        (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained,
         scm.is_agent, scm.is_ai, scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at, scm.created_at,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), ''),
@@ -541,6 +542,7 @@ async function getConversation(req, res) {
           `SELECT
              scm.id, scm.conversation_id, scm.sender_id, scm.message_type, scm.channel, scm.content,
              scm.attachment_url, scm.attachment_name,
+             (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained,
              scm.is_agent, scm.is_ai, scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at, scm.created_at,
              COALESCE(
                NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), ''),
@@ -744,6 +746,7 @@ async function getCustomer360(req, res) {
       ),
       queryOptional(
         `SELECT scm.id, scm.conversation_id, scm.attachment_url, scm.attachment_name,
+                (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained,
                 scm.created_at, sc.subject
          FROM support_conversation_messages scm
          JOIN support_conversations sc ON sc.id = scm.conversation_id

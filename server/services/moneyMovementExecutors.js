@@ -85,9 +85,10 @@ function registerMoneyMovementExecutors() {
       requestedAmountCents: payload.amountCents,
       fullRefund: payload.fullRefund === true,
       reason: payload.reason,
+      reverseApplicationFee: payload.reverseApplicationFee===true,
       actorUserId: payload.makerAdminId,
       requestId: payload.requestId,
-      skipDualApproval: true,movementApprovalId:approval.id,expectedApprovedCents:Number(approval.amount_cents),
+      skipDualApproval: true,approvalExecution:{approval,payload,approverId},expectedApprovedCents:Number(approval.amount_cents),
     });
     const refundCents = Number(result.attempt?.amount_cents);
     if(result.attempt?.status!=='succeeded')return {refundId:result.attempt?.stripe_refund_id||null,refundAttemptStatus:result.attempt?.status,refundAttemptId:result.attempt?.id,refundCents,paymentId:payload.paymentId,requestId:payload.requestId};
@@ -198,45 +199,11 @@ function registerMoneyMovementExecutors() {
   });
 
   // ── dispute_refund: dispute resolutions that refund the customer
-  registerMoneyMovementExecutor('dispute_refund', async ({ payload, approverId }) => {
-    const disputeAdminController = require('../controllers/disputeAdminController');
-    const outcome = await disputeAdminController.executeDisputeResolution({
-      disputeId: payload.disputeId,
-      resolution: payload.resolution,
-      refundCents: payload.refundCents,
-      notes: payload.notes,
-      resolutionSummary: payload.resolutionSummary || null,
-      adminId: payload.makerAdminId,
-      paymentId: payload.paymentId,
-      skipDualApproval: true,
-    });
-    if (outcome.dualApproval || outcome.reconciliationPending) {
-      throw new Error('Dispute refund executor did not complete the resolution.');
-    }
-    try {
-      await logAdminAction({
-        adminId: approverId,
-        action: 'dispute_refund_dual_approved',
-        targetType: 'dispute',
-        targetId: String(payload.disputeId),
-        description:
-          `Dual-approved dispute ${payload.disputeId} resolution (${payload.resolution}) ` +
-          `with ${payload.refundCents}c refund (requested by ${payload.makerAdminId}, approved by ${approverId})`,
-        before: { status: 'pending_approval' },
-        after: { status: 'resolved', resolution: payload.resolution, approved_by: approverId },
-      });
-    } catch (e) {
-      logger.error('dispute_refund executor audit write failed', {
-        disputeId: payload.disputeId,
-        approverId,
-        error: e.message,
-      });
-    }
-    return {
-      disputeId: payload.disputeId,
-      resolution: payload.resolution,
-      refundCents: payload.refundCents,
-    };
+  registerMoneyMovementExecutor('dispute_refund', async () => {
+    // The generic refund worker can settle a payment, but cannot complete a
+    // dispute resolution and its job transition. Do not initiate provider
+    // movement until a dedicated approved-state continuation is verified.
+    throw new AppError('Dispute refund approval is temporarily unavailable pending reconciliation support. Keep the dispute open and contact finance support.',409,'dispute_refund_reconciliation_unavailable');
   });
 
   // ── restaurant_payout: restaurant wallet-earnings payouts

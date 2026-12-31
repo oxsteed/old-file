@@ -23,6 +23,8 @@ services:
       APP_URL: http://127.0.0.1:5000
       CLIENT_URL: http://127.0.0.1:5000
       MEDIA_TEST_MODE: "true"
+      OXSTEED_KEK: ${MEDIA_TEST_KEK:?Disposable Media KEK required}
+      OXSTEED_DEK_KEYRING: ${MEDIA_TEST_DEK_KEYRING:?Disposable Media keyring required}
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
       CLAMAV_TIMEOUT_MS: 15000

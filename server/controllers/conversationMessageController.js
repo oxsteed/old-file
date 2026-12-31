@@ -42,7 +42,7 @@ async function loadAuthorizedMessage(req, messageId) {
   );
   if (!canAccess) return null;
   const result = await query(
-    `SELECT scm.*, sc.business_id, sc.customer_id, sc.agent_id, sc.status AS conversation_status
+    `SELECT scm.*, (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained, sc.business_id, sc.customer_id, sc.agent_id, sc.status AS conversation_status
      FROM support_conversation_messages scm
      JOIN support_conversations sc ON sc.id = scm.conversation_id
      WHERE scm.id = $1 AND sc.business_id = $2`,
@@ -60,7 +60,8 @@ async function getMessages(req, res) {
 
     const result = await query(
       `SELECT scm.id, scm.conversation_id, scm.sender_id, scm.sender_name, scm.message_type, scm.channel,
-               scm.content, scm.attachment_url, scm.attachment_name, scm.is_agent, scm.is_ai, scm.ai_model,
+               scm.content, scm.attachment_url, scm.attachment_name,
+               (scm.redacted_at IS NULL AND scm.expires_at > statement_timestamp()) AS __attachment_retained, scm.is_agent, scm.is_ai, scm.ai_model,
                scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at,
                scm.created_at, scm.updated_at, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name,
                u.profile_photo_url AS avatar_url
@@ -95,7 +96,7 @@ async function markAsRead(req, res) {
       `UPDATE support_conversation_messages
        SET read_by_recipient = true, read_at = COALESCE(read_at, CURRENT_TIMESTAMP), status = 'read'
        WHERE id = $1 AND conversation_id = $2 AND is_agent IS NOT TRUE AND message_type <> 'internal_note'
-       RETURNING *`,
+       RETURNING *, (redacted_at IS NULL AND expires_at > statement_timestamp()) AS __attachment_retained`,
       [messageId, message.conversation_id]
     );
 
@@ -151,7 +152,7 @@ async function deleteMessage(req, res) {
 
     broadcastToConversation(message.conversation_id, 'message_deleted', { messageId });
 
-    res.json({ success: true, data: await safeSupportMessage(message) });
+    res.json({ success: true, data: await safeSupportMessage({...message,__attachment_retained:false}) });
   } catch (err) {
     logger.error('deleteMessage error', { error: err.message });
     sendError(res, 500, 'Failed to delete message');
@@ -190,8 +191,8 @@ async function editMessage(req, res) {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2 AND conversation_id = $3
          AND message_type <> 'internal_note'
-         AND redacted_at IS NULL AND message_type <> 'outbound_channel'
-       RETURNING *`,
+         AND redacted_at IS NULL AND expires_at > clock_timestamp() AND message_type <> 'outbound_channel'
+       RETURNING *, (redacted_at IS NULL AND expires_at > statement_timestamp()) AS __attachment_retained`,
       [content, messageId, message.conversation_id]
     );
     if (!result.rows.length) return sendError(res, 409, 'This message is no longer editable');
@@ -211,6 +212,7 @@ async function editMessage(req, res) {
 async function addAttachment(req, res) {
   let uploadedKey = null;
   let committed = false;
+  let storedAttachmentReference = null;
   try {
     const { conversationId } = req.params;
     const { attachmentUrl, attachmentName } = req.body || {};
@@ -239,6 +241,7 @@ async function addAttachment(req, res) {
     }
     const normalizedAttachmentUrl = await getSignedDownloadUrl(uploadedKey, 900);
     if (!normalizedAttachmentUrl) throw new Error('Signed support attachment URL unavailable');
+    storedAttachmentReference = normalizedAttachmentUrl;
 
     const storedAttachmentName = normalizedAttachmentName || 'Attachment';
     const result = await withTransaction(pool, async (client) => {
@@ -257,7 +260,7 @@ async function addAttachment(req, res) {
          (conversation_id, sender_id, message_type, content, attachment_url, attachment_name, is_agent)
          VALUES ($1, $2, 'attachment', $3, $4, $5, true)
          RETURNING *`,
-        [conversationId, req.user.id, normalizedAttachmentName || 'File', 'private://' + uploadedKey, storedAttachmentName]
+        [conversationId, req.user.id, normalizedAttachmentName || 'File', storedAttachmentReference, storedAttachmentName]
       );
 
       await client.query(
@@ -301,7 +304,7 @@ async function addAttachment(req, res) {
       // object whose durable row exists (or whose state can't be checked).
       let safeToDelete = false;
       try {
-        const referenced = await query('SELECT 1 FROM support_conversation_messages WHERE attachment_url=$1 LIMIT 1',['private://' + uploadedKey]);
+        const referenced = await query('SELECT 1 FROM support_conversation_messages WHERE attachment_url=$1 LIMIT 1',[storedAttachmentReference]);
         safeToDelete = !referenced.rows.length;
       } catch (checkError) { logger.warn('Support attachment compensation deferred', {error:checkError.message}); }
       if (safeToDelete) await deleteFile(uploadedKey).catch((cleanupError) => {

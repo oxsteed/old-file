@@ -6,6 +6,7 @@ const { messageScopeClause } = require('../middleware/requireBusinessMessageAcce
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const pool = require('../db');
 const businessBody = require('../security/businessMessageBodyEncryption');
+const { isPrimaryMessageSenderContention } = require('../security/primaryMessageContentEncryption');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusinessTeam } = require('../utils/businessOwnership');
@@ -13,7 +14,7 @@ const { getClientRequestId } = require('../utils/idempotency');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const { messageRecipientsSql } = require('../services/businessMemberScope');
-const { prepareConversationSend, insertConversationMessage } = require('../services/conversationSendPolicy');
+const { prepareConversationSend, insertConversationMessage,isCanonicalPrimaryText,lockCanonicalPrimaryScope,verifyCanonicalLinkedMirror } = require('../services/conversationSendPolicy');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
 const { sendNotification } = require('../services/notificationService');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
@@ -411,6 +412,9 @@ async function sendMessage(req, res, next) {
 
       const folder = businessFileFolder(businessId, conversationId, thread);
       const normalizedAttachments = normalizeBusinessFiles(attachments, folder);
+      const canonicalStage=Boolean(linked)&&isCanonicalPrimaryText({route:'hub',conv:linked,thread,userId:req.user.id,req,
+        content:normalizedContent,attachments:normalizedAttachments,clientMessageId});
+      if(canonicalStage)await lockCanonicalPrimaryScope(client,{route:'hub',conversationId:linkedId,userId:req.user.id,conv:linked,thread,req});
       const msgResult = await client.query(
         `INSERT INTO business_messages
            (conversation_id, sender_id, sender_name, sender_type, content, message_type, client_message_id)
@@ -434,6 +438,8 @@ async function sendMessage(req, res, next) {
             ...args, content: normalizedContent, messageType: message_type,
             filesMatch: files => sameBusinessFiles(files, normalizedAttachments),
           });
+          if(canonicalStage)await verifyCanonicalLinkedMirror(client,{id:message.id,conversationId,businessId,linkedId,
+            primaryId:message.legacy_message_id,userId:req.user.id,clientMessageId,content:normalizedContent});
           return { message, replayed: true };
         }
         const replay = await client.query(
@@ -449,6 +455,8 @@ async function sendMessage(req, res, next) {
             || previous.content !== normalizedContent || previous.message_type !== message_type) {
           throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
         }
+        if(canonicalStage)await verifyCanonicalLinkedMirror(client,{id:previous.id,conversationId,businessId,linkedId,
+          primaryId:previous.legacy_message_id,userId:req.user.id,clientMessageId,content:normalizedContent});
         const { saved_files, ...message } = previous;
         return { message, replayed: true };
       }
@@ -485,13 +493,15 @@ async function sendMessage(req, res, next) {
       }));
       const inserted = await insertConversationMessage(client, {
         conversationId: linkedId, userId: req.user.id, content: normalizedContent,
-        attachments: customerAttachments, clientMessageId,
+        attachments: customerAttachments, clientMessageId,...(canonicalStage?{canonicalStage:true}:{}),
       });
       const primary = inserted.rows[0];
       // A conflict here did not match the locked workspace row. Do not
       // adopt an existing primary message, even for the same sender.
       if (!primary) throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
       await client.query('UPDATE business_messages SET legacy_message_id = $1 WHERE id = $2', [primary.id, saved.id]);
+      if(canonicalStage)await verifyCanonicalLinkedMirror(client,{id:saved.id,conversationId,businessId,linkedId,
+        primaryId:primary.id,userId:req.user.id,clientMessageId,content:normalizedContent});
       if (businessBody.STAGE_BUSINESS_MESSAGE_BODY) await businessBody.captureIfStaged(client, { id: saved.id, conversationId, businessId });
       await client.query('UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1', [linkedId]);
       const senderName = linked.business_name || 'OxSteed';
@@ -536,6 +546,11 @@ async function sendMessage(req, res, next) {
     res.status(replayed ? 200 : 201).json(message);
   } catch (error) {
     if (error instanceof AppError) return next(error);
+    // This exact error can only be branded by the stage-on primary
+    // sender lifecycle lock. withTransaction has already rolled back;
+    // do not retry/fan out or leak internal SQL/row-lock details.
+    if (isPrimaryMessageSenderContention(error))
+      return next(new AppError('Message temporarily unavailable. Please try again.', 503, 'primary_message_sender_busy'));
     logger.error('Error sending message', { error: error.message, conversationId: req.params.conversationId });
     next(new AppError('Failed to send message', 500));
   }

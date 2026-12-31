@@ -70,7 +70,8 @@ async function loadOwnedCase(caseId, userId, client = db) {
 
 async function loadCaseMessages(caseId) {
   const { rows } = await db.query(
-    `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at, message_type, attachment_url, attachment_name
+    `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at, message_type, attachment_url, attachment_name,
+            (redacted_at IS NULL AND expires_at > statement_timestamp()) AS __attachment_retained
        FROM support_conversation_messages
       WHERE conversation_id = $1 AND message_type IN ('text', 'attachment', 'image')
       ORDER BY created_at ASC`,

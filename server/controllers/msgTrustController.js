@@ -105,11 +105,15 @@ async function isConversationLeaver(db, conversationId, userId) {
   }
 }
 
-async function insertSystemMessage(conversationId, senderId, content) {
+async function insertSystemMessage(conversationId, senderId, content, client = null) {
+  // Staged callers own the trigger transaction and savepoint. No socket
+  // is emitted until the domain action and authenticated copy commit.
+  if (client) {
+    await writeSystemMessage(client, true, conversationId, senderId, content);
+    return;
+  }
   try {
-    await primaryMessageEncryption.insertMessage(pool, 'systemNoReturn', false,
-      [conversationId, senderId, content]
-    );
+    await writeSystemMessage(pool, false, conversationId, senderId, content);
     try {
       socketService.broadcastToConversation(conversationId, 'messages:new', {
         conversationId,
@@ -119,6 +123,110 @@ async function insertSystemMessage(conversationId, senderId, content) {
   } catch (err) {
     logger.warn('Trust system message insert failed', { error: err.message });
   }
+}
+
+async function writeSystemMessage(db, transactional, conversationId, senderId, content) {
+  return primaryMessageEncryption.insertMessage(db, 'systemNoReturn', transactional,
+      [conversationId, senderId, content]
+    );
+}
+
+const TRUST_CONTENT = Object.freeze({
+  pause: 'This conversation was paused for 24 hours while a dispute is resolved. Sending is frozen until the pause ends.',
+  resume: 'This conversation was resumed. Sending is open again.',
+  leave: 'A team member left this conversation.',
+});
+const sameId = (a, b) => a != null && b != null && String(a) === String(b);
+
+// Trust operations have participant-only view scope, not general composer
+// reply authority: a view-only member may leave for safety. Pin exact current
+// actor/parties and parent before reading canonical membership and mutating.
+async function stagedTrustAction(req, res, action) {
+  const actor = req.user.id, conversationId = req.params.conversationId;
+  const deny = {status:403,body:{error:'Access denied'}};
+  if (req.impersonatedBy) return res.status(403).json(deny.body);
+  const result = await require('../utils/transaction').withTransaction(pool, async client => {
+    const {rows:[conv]} = await client.query(
+      'SELECT id,customer_id,helper_id,business_id,status,archived_at FROM conversations WHERE id=$1 FOR UPDATE',[conversationId]);
+    if (!conv || conv.archived_at || conv.status !== 'active') return deny;
+    const parties = [...new Set([actor,conv.customer_id,conv.helper_id].filter(Boolean))].sort();
+    if (!conv.customer_id || !conv.helper_id) return deny;
+    const {rows:retained} = await client.query(
+      'SELECT id FROM users WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE ORDER BY id FOR SHARE NOWAIT',[parties]);
+    if (retained.length !== parties.length) return deny;
+    if (conv.business_id != null) {
+      const {rows:[business]} = await client.query(
+        'SELECT id,user_id FROM businesses WHERE id=$1 AND is_active=TRUE FOR SHARE NOWAIT',[conv.business_id]);
+      if (!business) return deny;
+      if (!sameId(actor,conv.customer_id) && !sameId(actor,business.user_id)) {
+        const {rows:[member]} = await client.query(
+          `SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+             AND (expires_at IS NULL OR expires_at>clock_timestamp())
+             AND (access_valid_until IS NULL OR access_valid_until>clock_timestamp()) FOR SHARE NOWAIT`,[conv.business_id,actor]);
+        if (!member || !await require('../services/businessMemberScope').canAccessBusinessThread(actor,conv.business_id,{
+          assignedHelperId:conv.helper_id,action:'view',client,fresh:true,
+        })) return deny;
+      }
+    }
+    if (!await findConversation(client,conversationId,actor)) return deny;
+    const {rows:leaves} = await client.query(
+      'SELECT id FROM msg_conversation_leaves WHERE conversation_id=$1 AND user_id=$2',[conversationId,actor]);
+    if (leaves.length) return action==='leave'
+      ? {status:200,body:{success:true,left:true,already:true}} : deny;
+    let event, body, status=200;
+    if (action==='leave') {
+      if (!conv.business_id) return {status:400,body:{error:'Only team conversations can be left',code:'not_a_team_conversation'}};
+      ({rows:[event]}=await client.query(
+        `INSERT INTO msg_conversation_leaves(conversation_id,user_id) VALUES($1,$2)
+          ON CONFLICT(conversation_id,user_id) DO NOTHING RETURNING id,conversation_id,user_id`,[conversationId,actor]));
+      if (!event) return {status:200,body:{success:true,left:true,already:true}};
+      if (!sameId(event.user_id,actor)) throw Error('Trust leave evidence mismatch');
+      body={success:true,left:true,already:false};
+    } else {
+      const {rows:active} = await client.query(
+        `SELECT id,expires_at FROM msg_conversation_pauses WHERE conversation_id=$1
+          AND resumed_at IS NULL AND expires_at>clock_timestamp() ORDER BY id FOR UPDATE`,[conversationId]);
+      if (active.length>1) return {status:409,body:{error:'Conversation pause state is ambiguous',code:'pause_state_ambiguous'}};
+      if (action==='pause') {
+        if (active.length) return {status:409,body:{error:'Conversation is already paused',code:'already_paused',pausedUntil:active[0].expires_at}};
+        ({rows:[event]}=await client.query(
+          `INSERT INTO msg_conversation_pauses(conversation_id,paused_by,expires_at)
+            VALUES($1,$2,clock_timestamp()+interval '24 hours') RETURNING id,conversation_id,paused_by,expires_at`,[conversationId,actor]));
+        if (!event || !sameId(event.paused_by,actor) || !event.expires_at) throw Error('Trust pause evidence mismatch');
+        body={success:true,paused:true,pausedUntil:event.expires_at};status=201;
+      } else {
+        if (!active.length) return {status:409,body:{error:'No active pause to resume',code:'no_active_pause'}};
+        ({rows:[event]}=await client.query(
+          `UPDATE msg_conversation_pauses SET resumed_at=clock_timestamp(),resumed_by=$2
+             WHERE id=$3 AND conversation_id=$1 AND resumed_at IS NULL AND expires_at>clock_timestamp()
+             RETURNING id,conversation_id,resumed_by,resumed_at`,[conversationId,actor,active[0].id]));
+        if (!event || !sameId(event.id,active[0].id) || !sameId(event.resumed_by,actor) || !event.resumed_at) throw Error('Trust resume evidence mismatch');
+        body={success:true,paused:false};
+      }
+    }
+    if (!event.id || !sameId(event.conversation_id,conversationId)) throw Error('Trust trigger evidence mismatch');
+    // The trust action itself must remain successful even if its advisory
+    // message cannot be delivered. Use a savepoint so no partial body
+    // survives and never manufacture another event after a retry.
+    await client.query('SAVEPOINT trust_system_message');
+    let broadcast=false;
+    try {
+      await insertSystemMessage(conversationId,actor,TRUST_CONTENT[action],client);
+      await client.query('RELEASE SAVEPOINT trust_system_message');
+      broadcast=true;
+    } catch {
+      await client.query('ROLLBACK TO SAVEPOINT trust_system_message');
+      await client.query('RELEASE SAVEPOINT trust_system_message');
+      logger.warn('Trust staged system message unavailable');
+    }
+    return {status,body,broadcast};
+  },'staged_trust_action');
+  if (result.broadcast) {
+    try { socketService.broadcastToConversation(conversationId,'messages:new',{
+      conversationId,message:{content:TRUST_CONTENT[action],message_type:'system',sender_id:actor},
+    }); } catch { /* notification remains best-effort */ }
+  }
+  return res.status(result.status).json(result.body);
 }
 
 // ── Middleware: freeze sends while a pause is active (item 59) ──────────────
@@ -348,6 +456,7 @@ async function reportMessage(req, res) {
 // ── POST /conversations/:conversationId/pause (item 59) ─────────────────────
 async function pauseConversation(req, res) {
   try {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES) return await stagedTrustAction(req,res,'pause');
     const userId = req.user.id;
     const { conversationId } = req.params;
     const conv = await findConversation(pool, conversationId, userId);
@@ -377,6 +486,7 @@ async function pauseConversation(req, res) {
 // ── POST /conversations/:conversationId/resume ──────────────────────────────
 async function resumeConversation(req, res) {
   try {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES) return await stagedTrustAction(req,res,'resume');
     const userId = req.user.id;
     const { conversationId } = req.params;
     const conv = await findConversation(pool, conversationId, userId);
@@ -402,6 +512,7 @@ async function resumeConversation(req, res) {
 // ── POST /conversations/:conversationId/leave (item 56) ─────────────────────
 async function leaveConversation(req, res) {
   try {
+    if (primaryMessageEncryption.STAGE_PRIMARY_MESSAGES) return await stagedTrustAction(req,res,'leave');
     const userId = req.user.id;
     const { conversationId } = req.params;
     const conv = await findConversation(pool, conversationId, userId);

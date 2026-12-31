@@ -55,7 +55,7 @@ test.each([['usd',1000,400],['jpy',10,4],['kwd',10000,4000]])('settles a %s part
       reverse_application_fee: false, idempotency_key: 'payment:7:refund-one-1', status: 'pending',
       actor_user_id: 'user-7',
     }] })
-    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{id:11}], rowCount: 1 })
     .mockResolvedValueOnce({ rows: [{
       id: 11, payment_id: 7, amount_cents: 400, reason: 'Damaged item',
       reverse_application_fee: false, idempotency_key: 'payment:7:refund-one-1', status: 'pending',

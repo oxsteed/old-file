@@ -1,7 +1,8 @@
 'use strict';
 
 const pool = require('../db');
-const {currencyExponent}=require('../validation/money');
+const {createHash}=require('node:crypto');
+const {currencyExponent,normalizeCurrency}=require('../validation/money');
 function toProviderMinor(cents,currency){const value=Number(cents)*10**currencyExponent(String(currency||'USD').toUpperCase())/100;if(!Number.isSafeInteger(value)||value<=0)throw new AppError('Refund amount is not representable in payment currency',400,'invalid_refund_amount');return value;}
 function fromProviderMinor(amount,currency){const value=Number(amount)*100/10**currencyExponent(String(currency||'USD').toUpperCase());if(!Number.isSafeInteger(value)||value<0)throw new AppError('Refund evidence requires currency reconciliation',503,'payment_refund_reconciliation_required');return value;}
 const stripe = require('../practice/stripeClient.js').getStripeClient();
@@ -46,7 +47,7 @@ function providerStatus(refund) {
 
 function verifyProviderRefund(refund, reservation) {
   const paymentIntentId = providerPaymentIntentId(refund?.payment_intent);
-  if (!refund?.id || (paymentIntentId && paymentIntentId !== reservation.payment.stripe_payment_intent_id)) {
+  if (!refund?.id || (reservation.attempt.stripe_refund_id&&refund.id!==reservation.attempt.stripe_refund_id) || (paymentIntentId && paymentIntentId !== reservation.payment.stripe_payment_intent_id) || (reservation.approvalExecution&&(!paymentIntentId||!refund.currency))) {
     throw new AppError('Refund provider identity could not be verified', 503, 'payment_refund_reconciliation_required');
   }
   if (Number(refund.amount) !== toProviderMinor(reservation.attempt.amount_cents,reservation.payment.currency)) {
@@ -57,7 +58,42 @@ function verifyProviderRefund(refund, reservation) {
   }
 }
 
-async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefund, reason, reverseApplicationFee, actorUserId, requestId, allowOpenDisputeId, req = null,expectedApprovedCents=null }) {
+// Approval is a snapshot of one exact payment/processor leg, not simply a
+// number. A replacement authorization may reuse the same payment row ID.
+function approvalMismatch() {
+  return new AppError('Refund approval no longer matches the payment; review and file a new request',409,'refund_approval_mismatch');
+}
+function paymentIdentitySnapshot(payment) {
+  const currency=normalizeCurrency(payment?.currency);
+  if(!payment?.id||!payment.job_id||!payment.stripe_payment_intent_id||!currency)throw approvalMismatch();
+  const providerIdentity=JSON.stringify([String(payment.stripe_payment_intent_id),payment.stripe_account_id==null?null:String(payment.stripe_account_id)]);
+  return {paymentId:String(payment.id),jobId:String(payment.job_id),currency,
+    providerIdentityDigest:createHash('sha256').update(providerIdentity,'utf8').digest('hex')};
+}
+function samePaymentIdentity(payment,expected){
+  const current=paymentIdentitySnapshot(payment);
+  return expected&&Object.keys(current).every(key=>current[key]===expected[key]);
+}
+function assertJobRefundApproval(approval,payload,approverId,payment,attempt=null){
+  if(!approval?.id||approval.movement_type!=='job_refund'||!['pending','approved'].includes(approval.status)||
+     !approval.requested_by||!approverId||String(approval.requested_by)===String(approverId)||
+     String(payload?.makerAdminId||'')!==String(approval.requested_by)||String(payload?.paymentId||'')!==String(payment.id)||
+     !(approval.reference_key===`payment:${payment.id}`||approval.reference_key===`job:${payment.job_id}`)||
+     (payload.jobId!=null&&String(payload.jobId)!==String(payment.job_id))||
+     !samePaymentIdentity(payment,payload.paymentIdentity)||String(approval.currency_code||'').toUpperCase()!==payload.paymentIdentity.currency||
+     !Number.isSafeInteger(Number(approval.amount_cents))||Number(approval.amount_cents)<=0||
+     (payload.fullRefund===true?payload.amountCents!=null:Number(payload.amountCents)!==Number(approval.amount_cents)))throw approvalMismatch();
+  if(attempt&&(String(attempt.payment_id)!==String(payment.id)||String(attempt.actor_user_id||'')!==String(approval.requested_by)||
+     attempt.idempotency_key!==refundIdempotencyKey(payment.id,payload.requestId)||Number(attempt.amount_cents)!==Number(approval.amount_cents)||
+     attempt.reverse_application_fee!==(payload.reverseApplicationFee===true)||
+     (attempt.reason??null)!==(payload.reason?String(payload.reason).trim().slice(0,1000):null)||
+     (attempt.movement_approval_id!=null&&String(attempt.movement_approval_id)!==String(approval.id))||
+     (attempt.execution_authorized_at!=null&&String(attempt.movement_approval_id||'')!==String(approval.id))))throw approvalMismatch();
+}
+function assertSettledPaymentIdentity(payment,reservation){
+  if(reservation.approvalExecution&&!samePaymentIdentity(payment,reservation.approvalExecution.payload.paymentIdentity))throw approvalMismatch();
+}
+async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefund, reason, reverseApplicationFee, actorUserId, requestId, allowOpenDisputeId, req = null,expectedApprovedCents=null,approvalExecution=null }) {
   const idempotencyKey = refundIdempotencyKey(paymentId, requestId);
   return withTransaction(pool, async (client) => {
     const existingResult = await client.query(
@@ -70,6 +106,7 @@ async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefun
     );
     if (!paymentResult.rows.length) throw new AppError('Payment not found', 404, 'payment_not_found');
     const payment = paymentResult.rows[0];
+    if(approvalExecution)assertJobRefundApproval(approvalExecution.approval,approvalExecution.payload,approvalExecution.approverId,payment);
 
     if (existingResult.rows.length) {
       const attempt = existingResult.rows[0];
@@ -77,7 +114,21 @@ async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefun
         throw new AppError('Refund request ID was already used for a different payment', 409, 'payment_refund_idempotency_conflict');
       }
       if(expectedApprovedCents!=null&&Number(attempt.amount_cents)!==Number(expectedApprovedCents))throw new AppError("Refund differs from approved amount",409,"payment_refund_amount_conflict");
-      return { payment, attempt, replay: true };
+      if(approvalExecution){
+        if(String(attempt.movement_approval_id||'')!==String(approvalExecution.approval.id))throw approvalMismatch();
+        assertJobRefundApproval(approvalExecution.approval,approvalExecution.payload,approvalExecution.approverId,payment,attempt);
+        // A terminal replay must already belong to this exact authorized approval.
+        if(attempt.status!=='pending'&&(!attempt.execution_authorized_at||String(attempt.movement_approval_id)!==String(approvalExecution.approval.id)))throw approvalMismatch();
+        if(attempt.status==='pending'){
+          const {rows:openDisputes}=await client.query("SELECT id FROM disputes WHERE job_id=$1 AND status IN ('open','under_review','in_progress') LIMIT 1",[payment.job_id]);
+          if(openDisputes.length)throw new AppError('Cannot refund payment while a dispute is open',409,'dispute_open');
+          const {rows:[linked]}=await client.query(`UPDATE payment_refund_attempts SET execution_authorized_at=COALESCE(execution_authorized_at,NOW()),movement_approval_id=$2
+            WHERE id=$1 AND (movement_approval_id IS NULL OR movement_approval_id=$2) RETURNING *`,[attempt.id,approvalExecution.approval.id]);
+          if(!linked)throw approvalMismatch();
+          return {payment,attempt:linked,replay:true,approvalExecution};
+        }
+      }
+      return { payment, attempt, replay: true, approvalExecution };
     }
 
     // P3-1-F19: 'released' is never written to payments.status (release lives in
@@ -150,7 +201,14 @@ async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefun
         // admin, or NULL for direct sessions and system re-runs.
         req?.impersonatedBy || null]
     );
-    return { payment, attempt: inserted.rows[0], replay: false };
+    let attempt=inserted.rows[0];
+    if(approvalExecution){
+      assertJobRefundApproval(approvalExecution.approval,approvalExecution.payload,approvalExecution.approverId,payment,attempt);
+      const {rows:[linked]}=await client.query(`UPDATE payment_refund_attempts SET execution_authorized_at=NOW(),movement_approval_id=$2
+        WHERE id=$1 AND movement_approval_id IS NULL RETURNING *`,[attempt.id,approvalExecution.approval.id]);
+      if(!linked)throw approvalMismatch();attempt=linked;
+    }
+    return { payment, attempt, replay: false, approvalExecution };
   }, 'payment_refund_reservation');
 }
 
@@ -182,7 +240,7 @@ async function settlePaymentRefund(reservation, providerRefund) {
     );
     const attempt = attemptResult.rows[0];
     if (!attempt) throw new AppError('Refund reservation was not found', 503, 'payment_refund_reconciliation_required');
-    if (attempt.status === 'succeeded') return { payment: reservation.payment, attempt, replay: true };
+    if (attempt.status === 'succeeded'&&!reservation.approvalExecution) return { payment: reservation.payment, attempt, replay: true };
 
     const paymentResult = await client.query(
       'SELECT * FROM payments WHERE id = $1 FOR UPDATE',
@@ -190,6 +248,9 @@ async function settlePaymentRefund(reservation, providerRefund) {
     );
     const payment = paymentResult.rows[0];
     if (!payment) throw new AppError('Payment was not found during refund settlement', 503, 'payment_refund_reconciliation_required');
+    assertSettledPaymentIdentity(payment,reservation);
+    if(reservation.approvalExecution)assertJobRefundApproval(reservation.approvalExecution.approval,reservation.approvalExecution.payload,reservation.approvalExecution.approverId,payment,attempt);
+    if(attempt.status==='succeeded')return {payment,attempt,replay:true};
 
     if (status !== 'succeeded') {
       const updated = await client.query(
@@ -271,6 +332,7 @@ async function providerVoid(reservation) {
   const opts = reservation.payment.stripe_account_id ? { stripeAccount: reservation.payment.stripe_account_id } : {};
   const piId = reservation.payment.stripe_payment_intent_id;
   const current = await stripe.paymentIntents.retrieve(piId, opts);
+  if(reservation.approvalExecution&&(current?.id!==piId||String(current.currency||'').toUpperCase()!==reservation.approvalExecution.payload.paymentIdentity.currency||Number(current.amount)!==toProviderMinor(reservation.attempt.amount_cents,reservation.payment.currency)))throw approvalMismatch();
   if (current?.status === 'canceled' || current?.status === 'succeeded') return current;
   return stripe.paymentIntents.cancel(piId, { cancellation_reason: 'requested_by_customer' }, {
     ...opts,
@@ -287,8 +349,14 @@ async function settlePaymentVoid(reservation, intent) {
       'SELECT * FROM payment_refund_attempts WHERE id = $1 FOR UPDATE', [reservation.attempt.id]
     );
     if (!attempt) throw new AppError('Refund reservation was not found', 503, 'payment_refund_reconciliation_required');
-    if (attempt.status === 'succeeded') return { payment: reservation.payment, attempt, replay: true };
+    if (attempt.status === 'succeeded'&&!reservation.approvalExecution) return { payment: reservation.payment, attempt, replay: true };
 
+    if(reservation.approvalExecution){
+      const {rows:[payment]}=await client.query('SELECT * FROM payments WHERE id=$1 FOR UPDATE',[attempt.payment_id]);
+      assertSettledPaymentIdentity(payment,reservation);
+      assertJobRefundApproval(reservation.approvalExecution.approval,reservation.approvalExecution.payload,reservation.approvalExecution.approverId,payment,attempt);
+    }
+    if(attempt.status==='succeeded')return {payment:reservation.payment,attempt,replay:true};
     if (intent.status === 'succeeded') {
       // Captured in the meantime: finish it as a normal refund next run.
       const { rows: [converted] } = await client.query(
@@ -391,6 +459,7 @@ async function hookJobCashbackClawback(result) {
 }
 
 async function processPaymentRefund(params) {
+  if(params.skipDualApproval===true&&!params.approvalExecution)throw approvalMismatch();
   const reservation = await reservePaymentRefund(params);
   if (reservation.attempt.status === 'succeeded') return { ...reservation, replay: true };
   if(['failed','canceled'].includes(reservation.attempt.status))return {...reservation,replay:true};
@@ -407,20 +476,26 @@ async function processPaymentRefund(params) {
       forceQueue: true,
       referenceKey: params.dualApproval.referenceKey,
       amountCents: Number(reservation.attempt.amount_cents),
-      currencyCode: reservation.payment.currency || 'USD',
+      currencyCode: paymentIdentitySnapshot(reservation.payment).currency,
       requestedBy: params.dualApproval.requestedBy,
       idempotencyKey: params.dualApproval.idempotencyKey,
-      payload: params.dualApproval.payload,
+      payload: {...params.dualApproval.payload,paymentIdentity:paymentIdentitySnapshot(reservation.payment),reverseApplicationFee:reservation.attempt.reverse_application_fee===true},
     });
     if (gate.queued) {
-      await pool.query('UPDATE payment_refund_attempts SET movement_approval_id=$2 WHERE id=$1 AND execution_authorized_at IS NULL',[reservation.attempt.id,gate.approval.id]);
+      const linked=await pool.query('UPDATE payment_refund_attempts SET movement_approval_id=$2 WHERE id=$1 AND execution_authorized_at IS NULL AND (movement_approval_id IS NULL OR movement_approval_id=$2) RETURNING id',[reservation.attempt.id,gate.approval.id]);
+      if(linked.rowCount!==1)throw approvalMismatch();
       return { ...reservation, dualApproval: gate };
     }
+    throw approvalMismatch();
   }
   // A pending reservation is not authority to execute (worker must not
   // pick up a reservation awaiting its distinct checker).
-  await pool.query(`UPDATE payment_refund_attempts SET execution_authorized_at=COALESCE(execution_authorized_at,NOW()),movement_approval_id=COALESCE(movement_approval_id,$2)
-    WHERE id=$1`,[reservation.attempt.id,params.movementApprovalId||null]);
+  if(!reservation.approvalExecution){
+    if(reservation.attempt.movement_approval_id!=null||params.skipDualApproval===true)throw approvalMismatch();
+    const authorized=await pool.query(`UPDATE payment_refund_attempts SET execution_authorized_at=COALESCE(execution_authorized_at,NOW())
+      WHERE id=$1 AND movement_approval_id IS NULL RETURNING id`,[reservation.attempt.id]);
+    if(authorized.rowCount!==1)throw approvalMismatch();
+  }
   if (reservation.attempt.kind === 'void') {
     let intent;
     try {
@@ -450,7 +525,16 @@ async function reconcilePaymentRefundAttempt(reservation) {
   if (!reservation?.attempt?.id || !reservation?.payment?.stripe_payment_intent_id) {
     throw new AppError('Refund reservation is incomplete', 503, 'payment_refund_reconciliation_required');
   }
+  if(reservation.attempt.movement_approval_id!=null){
+    const {rows:[approval]}=await pool.query('SELECT * FROM money_movement_approvals WHERE id=$1',[reservation.attempt.movement_approval_id]);
+    const result=typeof approval?.result==='string'?JSON.parse(approval.result):approval?.result;
+    if(!approval||approval.status!=='approved'||approval.movement_type!=='job_refund'||String(result?.refundAttemptId||'')!==String(reservation.attempt.id))throw approvalMismatch();
+    const payload=typeof approval.payload==='string'?JSON.parse(approval.payload):approval.payload;
+    reservation=await reservePaymentRefund({paymentId:payload.paymentId,requestedAmountCents:payload.amountCents,fullRefund:payload.fullRefund,reason:payload.reason,
+      actorUserId:payload.makerAdminId,requestId:payload.requestId,expectedApprovedCents:Number(approval.amount_cents),approvalExecution:{approval,payload,approverId:approval.decided_by}});
+  }
   if (reservation.attempt.status === 'succeeded') return { ...reservation, replay: true };
+  if(['failed','canceled'].includes(reservation.attempt.status))return {...reservation,replay:true};
   if (reservation.attempt.kind === 'void') {
     let intent;
     try {
@@ -483,4 +567,6 @@ module.exports = {
   settlePaymentRefund,
   settlePaymentVoid,
   refundIdempotencyKey,
+  paymentIdentitySnapshot,
+  assertJobRefundApproval,
 };

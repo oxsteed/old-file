@@ -19,6 +19,7 @@ const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const tokenRevocationService = require('../services/tokenRevocationService');
+const { userContactColumns } = require('../security/contactFields');
 
 const statementAdmin = require('../routes/statementAdmin');
 
@@ -51,6 +52,7 @@ function userRow(id) {
     id, role: 'admin', is_active: true,
     first_name: 'Ops', last_name: 'Admin',
     email: `${id.slice(0, 8)}@example.invalid`, totp_enabled: true,
+    ...userContactColumns(id, { email: `${id.slice(0, 8)}@example.invalid`, phone: null }),
   };
 }
 

@@ -10,16 +10,16 @@ const ACTIVATION=Object.freeze({encryptedWrites:false,productionProjectionAuthor
 const ORDINARY='ordinary', PRACTICE='isolated_practice';
 const define=(source,lines,kind,scope=ORDINARY)=>Object.freeze({source,lines:Object.freeze(lines),kind,scope});
 const SITES=Object.freeze({
-  'admin-self-profile':define('controllers/adminSelfSettingsController.js',[40],'optional_phone'),
+  'admin-self-profile':define('controllers/adminSelfSettingsController.js',[95],'optional_phone'),
   'agent-create':define('controllers/agentOnboardingController.js',[465],'insert_both'),
   'registration-verify':define('controllers/authController.js',[1968],'insert_both'),
   'auth-profile':define('controllers/authController.js',[2661],'optional_phone'),
-  'email-change-confirm':define('controllers/authController.js',[3028],'email'),
+  'email-change-confirm':define('controllers/authController.js',[3026],'email'),
   'helper-register':define('controllers/helperRegistrationController.js',[413],'insert_both'),
   'helper-onboarding-profile':define('controllers/helperRegistrationController.js',[606],'phone'),
   'mobile-profile':define('controllers/mobileController.js',[1083],'optional_phone'),
   'super-admin-create':define('controllers/superAdminController.js',[1743],'insert_email'),
-  'super-admin-profile':define('controllers/superAdminController.js',[5347],'dynamic'),
+  'super-admin-profile':define('controllers/superAdminController.js',[5420],'dynamic'),
   'super-admin-user-create':define('controllers/superAdminUserController.js',[393],'insert_both'),
   'super-admin-user-edit':define('controllers/superAdminUserController.js',[764],'dynamic'),
   'ordinary-user-create':define('models/userModel.js',[148],'insert_both'),

@@ -9,7 +9,7 @@ const crypto=require('crypto');
 jest.mock('../services/socketService',()=>({broadcastToConversation:jest.fn(),broadcastToUser:jest.fn()}));
 jest.mock('../services/websocketService',()=>({broadcastToTicket:jest.fn(),notifyAgent:jest.fn(),broadcastToAdmins:jest.fn()}));
 jest.mock('../utils/storage',()=>({...jest.requireActual('../utils/storage'),
-  uploadFile:jest.fn(),getSignedDownloadUrl:jest.fn(async key=>'/api/storage/files/'+key+'?fresh=1'),deleteFile:jest.fn(async()=>{})
+  uploadFile:jest.fn(),getSignedDownloadUrl:jest.fn(async key=>'/api/storage/files/'+key+'?exp='+(Math.floor(Date.now()/1000)+900)+'&sig='+'a'.repeat(64)),deleteFile:jest.fn(async()=>{})
 }));
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn(async()=>({success:true}))}));
 jest.mock('../services/supportNotificationService',()=>({notifySupportStaff:jest.fn(async()=>({success:true}))}));
@@ -57,7 +57,7 @@ async function response(handler,req){
    expect((await run(cases.getMyCase,{},{caseId},{},customer)).code).toBe(200);
    expect((await sql('SELECT read_by_recipient FROM support_conversation_messages WHERE id=$1',[out.id]))[0].read_by_recipient).toBe(true);
  });
- test('SUP003–007: state race and committed upload with broadcast fault, customer sees reminted file',async()=>{
+ test('SUP003–007: state race and committed upload with broadcast fault, customer sees exact existing unexpired bearer, never reminted',async()=>{
    const file={buffer:Buffer.from('synthetic'),mimetype:'text/plain',originalname:'sample.txt'};
    const upload=()=>response(msg.addAttachment,{params:{businessId:String(biz),conversationId:caseId},user:{id:admin,role:'super_admin'},body:{attachmentName:'sample.txt'},file});
    storage.uploadFile.mockImplementationOnce(async()=>{await sql("UPDATE support_conversations SET status='resolved',resolved_at=NOW() WHERE id=$1",[caseId]);return 'support-conversations/race.txt';});
@@ -68,14 +68,21 @@ async function response(handler,req){
    sock.broadcastToConversation.mockImplementationOnce(()=>{throw Error('synthetic broadcast outage');});
    const added=await upload();expect(added.code).toBe(200);expect(added.data.data.is_agent).toBe(true);
    expect(storage.deleteFile).not.toHaveBeenCalledWith('support-conversations/valid.txt');
-   expect((await sql('SELECT attachment_url FROM support_conversation_messages WHERE id=$1',[added.data.data.id]))[0].attachment_url).toBe('private://support-conversations/valid.txt');
+   const stored=(await sql('SELECT attachment_url FROM support_conversation_messages WHERE id=$1',[added.data.data.id]))[0].attachment_url;
+   expect(stored).toBe(added.data.data.attachment_url);
+   const signingCalls=storage.getSignedDownloadUrl.mock.calls.length;
    const customerView=await run(cases.getMyCase,{},{caseId},{},customer);
-   expect(customerView.data.messages.find(r=>r.id===added.data.data.id)).toMatchObject({is_from_admin:true,attachment_url:expect.stringContaining('fresh=1')});
-   const staffView=await run(msg.getMessages);expect(staffView.data.data.find(r=>r.id===added.data.data.id)).toMatchObject({attachment_url:expect.stringContaining('fresh=1')});
+   expect(customerView.data.messages.find(r=>r.id===added.data.data.id)).toMatchObject({is_from_admin:true,attachment_url:stored});
+   const staffView=await run(msg.getMessages);expect(staffView.data.data.find(r=>r.id===added.data.data.id)).toMatchObject({attachment_url:stored});
    const token=crypto.randomUUID()+crypto.randomUUID();
    await sql("UPDATE support_conversations SET access_token_hash=$2 WHERE id=$1",[caseId,require('../services/supportCaseService').hashCaseAccessToken(token)]);
    const guestView=await response(cases.getGuestCase,{params:{caseId},get:()=>token,query:{}});
-   expect(guestView.data.messages.find(r=>r.id===added.data.data.id)).toMatchObject({attachment_url:expect.stringContaining('fresh=1')});
+   expect(guestView.data.messages.find(r=>r.id===added.data.data.id)).toMatchObject({attachment_url:stored});
+   expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(signingCalls);
+   await sql("UPDATE support_conversation_messages SET expires_at=NOW()-interval '1 second' WHERE id=$1",[added.data.data.id]);
+   const expired=await run(cases.getMyCase,{},{caseId},{},customer);
+   expect(expired.data.messages.find(r=>r.id===added.data.data.id)).toMatchObject({attachment_url:null,attachment_name:null});
+   expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(signingCalls);
  });
  test('SUP008/009: external payload immutable, deleted message counters recounted',async()=>{
    const [external]=await sql("INSERT INTO support_conversation_messages(conversation_id,sender_id,message_type,content,is_agent) VALUES($1,$2,'outbound_channel','immutable',true) RETURNING id",[caseId,admin]);

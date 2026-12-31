@@ -717,7 +717,7 @@ exports.getSavedLocations = async (req, res) => {
        WHERE user_id = $1 ${includeArchived ? '' : 'AND is_archived = FALSE'}
        ORDER BY is_default DESC, created_at ASC
     `, [req.user.id]);
-    res.json({ saved_locations: rows.map(row=>savedLocationCrypto.present(row)) });
+    res.json({ saved_locations: rows.map(row=>savedLocationCrypto.present(row,{expectedOwner:req.user.id})) });
   } catch (err) {
     logger.error('getSavedLocations error', { code: err.code || 'location_unavailable' });
     res.status(500).json({ error: 'Failed to fetch saved locations.' });

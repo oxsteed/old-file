@@ -2909,54 +2909,52 @@ async function changeEmail(req, res, next) {
     const { token: oldEmailToken, stored: oldTokenHash } = issueBearerToken();
     const { token: newEmailToken, stored: newTokenHash } = issueBearerToken();
 
-    // Store pending email change (not applied yet). A fresh request resets
-    // both per-side confirmations (Dec 2 audit batch, A4/D-1100).
-    const {rows:[pendingChange]} = await pool.query(
+    // Each issuance creates BOTH fresh tokens and a new 24-hour ceremony.
+    // Never carry a previous side's confirmation across issuance, even for
+    // the same pending address: that would extend prior authority.
+    const { rows: pendingRows } = await pool.query(
       `UPDATE users
        SET pending_email = $1,
            email_change_old_token = $2,
            email_change_new_token = $3,
            email_change_requested_at = NOW(),
-           email_change_old_confirmed_at = CASE WHEN pending_email=$1 AND email_change_requested_at > NOW() - interval '24 hours' THEN email_change_old_confirmed_at END,
-           email_change_new_confirmed_at = CASE WHEN pending_email=$1 AND email_change_requested_at > NOW() - interval '24 hours' THEN email_change_new_confirmed_at END
-       WHERE id = $4 RETURNING email_change_old_confirmed_at, email_change_new_confirmed_at`,
+           email_change_old_confirmed_at = NULL,
+           email_change_new_confirmed_at = NULL
+       WHERE id = $4 RETURNING id`,
       [newEmailLower, oldTokenHash, newTokenHash, req.user.id]
     );
+    if (pendingRows.length !== 1 || pendingRows[0].id !== req.user.id) return next(new AppError('Email change unavailable', 409, 'email_change_state_conflict'));
 
-    // Send verification email to OLD email (prevent hijacking)
+    // Send both new links. The provider result is explicit acceptance, not
+    // evidence that a user has confirmed or that an inbox received mail.
     const preferredLanguage = userRows[0].preferred_language || 'en';
-    let oldDelivered = Boolean(pendingChange?.email_change_old_confirmed_at);
-    let newDelivered = Boolean(pendingChange?.email_change_new_confirmed_at);
+    let oldDelivered = false;
+    let newDelivered = false;
     try {
-      if (!oldDelivered) {
       const delivery = await sendPasswordResetEmail(oldEmail, {
         type: 'email_change_confirmation',
         token: oldEmailToken,
         newEmail: newEmailLower,
         actionUrl: absoluteUrl(`/confirm-email-change?token=${oldEmailToken}&type=old`)
       }, preferredLanguage);
-      oldDelivered = Boolean(delivery && delivery.success !== false);
-      }
-    } catch (emailErr) {
-      logger.warn('Failed to send email change confirmation to old email', { userId: req.user.id, error: emailErr.message });
+      oldDelivered = delivery?.success === true;
+    } catch (_) {
+      logger.warn('Failed to send email change confirmation to old email', { userId: req.user.id, code: 'email_change_delivery_failed' });
     }
 
-    // Send verification email to NEW email
     try {
-      if (!newDelivered) {
       const delivery = await sendPasswordResetEmail(newEmailLower, {
         type: 'email_change_confirmation',
         token: newEmailToken,
         oldEmail: oldEmail,
         actionUrl: absoluteUrl(`/confirm-email-change?token=${newEmailToken}&type=new`)
       }, preferredLanguage);
-      newDelivered = Boolean(delivery && delivery.success !== false);
-      }
-    } catch (emailErr) {
-      logger.warn('Failed to send email change confirmation to new email', { userId: req.user.id, error: emailErr.message });
+      newDelivered = delivery?.success === true;
+    } catch (_) {
+      logger.warn('Failed to send email change confirmation to new email', { userId: req.user.id, code: 'email_change_delivery_failed' });
     }
 
-    if (!oldDelivered || !newDelivered) return res.status(503).json({ error: 'Unable to send both verification emails. Submit the same address to retry.', code: 'email_change_delivery_failed', oldDelivered, newDelivered });
+    if (!oldDelivered || !newDelivered) return res.status(503).json({ error: 'Unable to send both verification emails. Submit the same address to issue two new links; both must be confirmed again.', code: 'email_change_delivery_failed', oldDelivered, newDelivered });
     res.json({
       message: 'Verification emails sent to both addresses. Confirm email change in both to proceed.',
       pendingEmail: newEmailLower,

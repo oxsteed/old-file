@@ -182,7 +182,12 @@ function verificationResendMountedSuite({strict,recovery=strict,consumerOnly=fal
       test('actual staff impersonation and internal target guards prevent run, credential claim and send',async()=>{
         const u=await seed(),internal=await seed({internal:true});
         const presented=token(actor,{impersonation:true,impersonated_by:admin.id,jti:crypto.randomUUID()});
-        expect((await staff(u,{bearer:presented})).status).toBe(403);
+        // Strict actor admission rejects a signed impersonation credential
+        // before the existing route-level staff guard can run. Explicit
+        // source-OFF rollback still exercises the latter 403 boundary.
+        const denied=await staff(u,{bearer:presented});
+        expect(denied.status).toBe(declared.adminAuthReads===true?401:403);
+        expect(denied.body.run).toBeUndefined();
         expect((await staff(internal)).status).toBe(404);
         expect(await noPlaybook(u)).toBe(true);
         expect(await noPlaybook(internal)).toBe(true);

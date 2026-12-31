@@ -238,6 +238,14 @@ async function decideMoneyMovementApproval({ approvalId, approverId, decision, r
     }
 
     if (decision === 'reject') {
+      // The checker can have authorized a durable provider attempt before
+      // its outer decision transaction failed. A rejection must not discard
+      // that money authority while the provider result is still unresolved.
+      if(approval.movement_type==='job_refund'){
+        const {rows:authorized}=await client.query(`SELECT id FROM payment_refund_attempts
+          WHERE movement_approval_id=$1 AND execution_authorized_at IS NOT NULL LIMIT 1`,[approval.id]);
+        if(authorized.length)throw new AppError('This refund has an authorized provider attempt. Reconcile or retry its existing approval instead of rejecting it.',409,'refund_approval_reconciliation_required');
+      }
       const rejected = await client.query(
         `UPDATE money_movement_approvals
             SET status = 'rejected', decided_by = $2, decided_at = NOW(),

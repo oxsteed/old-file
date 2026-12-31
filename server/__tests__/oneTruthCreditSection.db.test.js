@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Email-audit batch C2 (D-1019): One Truth shows OxSteed Credit on the
 // pair: account (last-4 only), cards, holds, cash-outs, disputes, and
@@ -60,9 +61,10 @@ dbDescribe('one truth credit section', () => {
     const email = `c2-${id}@example.invalid`;
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active,
-                          phone, phone_number, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, $4, $5, TRUE)`,
-      [id, email, firstName, fields.phone ?? null, fields.phone_number ?? null],
+                          phone, phone_number, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, $4, $5, TRUE, $6, $7, $8, $9)`,
+      [id, email, firstName, fields.phone ?? null, fields.phone_number ?? null,
+        ...fixtureContactParams(id, email, fields.phone ?? null)],
     );
     return { id, email };
   }

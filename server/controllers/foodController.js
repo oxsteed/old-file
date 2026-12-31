@@ -10713,8 +10713,8 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
       throw new AppError('clientMessageId must be a valid UUID', 400, 'validation_failed');
     }
 
-    const { rows: [restaurant] } = await pool.query(
-      `SELECT fr.id, fr.business_id, fr.owner_user_id, fr.display_name, fr.status
+    const stagePrimary=primaryMessageEncryption.STAGE_PRIMARY_MESSAGES;
+    const restaurantScope=`SELECT fr.id, fr.business_id, fr.owner_user_id, fr.display_name, fr.status
          FROM food_restaurants fr
          JOIN businesses b ON b.id = fr.business_id
          JOIN users owner ON owner.id = b.user_id
@@ -10727,9 +10727,8 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
           AND owner.email_verified = TRUE
           AND owner.onboarding_completed = TRUE
           -- H5: admin-hidden restaurants are not contactable.
-          AND COALESCE(fr.is_hidden_by_admin, FALSE) = FALSE`,
-      [restaurantId]
-    );
+          AND COALESCE(fr.is_hidden_by_admin, FALSE) = FALSE`;
+    const {rows:[restaurant]}=await pool.query(restaurantScope,[restaurantId]);
     if (!restaurant) {
       throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
     }
@@ -10748,6 +10747,18 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
     const customerName = `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'OxSteed customer';
     const customerEmail = req.user.email || null;
     const result = await withTransaction(pool, async (client) => {
+      if(stagePrimary){
+        const {rows:[actor]}=await client.query(
+          'SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[req.user.id]);
+        if(!actor)throw new AppError('Restaurant conversation unavailable',403,'restaurant_conversation_failed');
+        // The early lookup is not continuing authority after owner or
+        // restaurant visibility changes. Pin the exact existing scope.
+        const {rows:[current]}=await client.query(restaurantScope+
+          ' AND fr.business_id=$2 AND fr.owner_user_id=$3 AND owner.pseudonymized_at IS NULL FOR SHARE OF fr,b,owner NOWAIT',
+          [restaurant.id,restaurant.business_id,restaurant.owner_user_id]);
+        if(!current||current.display_name!==restaurant.display_name)
+          throw new AppError('Restaurant conversation unavailable',409,'restaurant_conversation_failed');
+      }
       // Serialize first contact and retries for this customer and business.
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
         [`restaurant-inquiry:${restaurant.business_id}:${req.user.id}`]);
@@ -10794,7 +10805,18 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
         conv: { ...thread, customer_id: req.user.id, helper_id: restaurant.owner_user_id, business_id: restaurant.business_id },
       });
       if (prior) {
-        return { record: prior, conversationId: threadId, chatMessageId: prior.chat_message_id, chatContent, replayed: true };
+        let verifiedContent=chatContent;
+        if(stagePrimary){
+          const {rows:[primary]}=await client.query(
+            'SELECT id,conversation_id,sender_id,message_type,client_message_id,content,deleted_at,edited_at,attachments,reply_to_message_id FROM messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND client_message_id=$4 FOR UPDATE',
+            [prior.chat_message_id,threadId,req.user.id,clientMessageId]);
+          if(!primary||primary.deleted_at!=null||primary.edited_at!=null||primary.message_type!=='text'
+            ||primary.content!==chatContent||(primary.attachments||[]).length||primary.reply_to_message_id!=null)
+            throw new AppError('Restaurant message retry does not match',409,'message_retry_mismatch');
+          await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,primary);
+          verifiedContent=primary.content;
+        }
+        return { record: prior, conversationId: threadId, chatMessageId: prior.chat_message_id, chatContent:verifiedContent, replayed: true };
       }
       const insertedMessage = await primaryMessageEncryption.insertMessage(client, 'foodKeyed', true,
         [threadId, req.user.id, chatContent, clientMessageId]
@@ -10864,6 +10886,17 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
         clientMessageId,
       });
       if (!mirrored) throw new AppError('Restaurant inbox unavailable', 503, 'restaurant_inbox_unavailable');
+      if(stagePrimary){
+        // Exact bound mirror only, including on an idempotent repair after
+        // primary COMMIT; do not accept an unrelated legacy mirror ID.
+        const {rows:[copy]}=await pool.query(
+          `SELECT bm.id FROM business_messages bm JOIN business_conversations bc ON bc.id=bm.conversation_id
+            WHERE bm.id=$1 AND bm.legacy_message_id=$2 AND bm.sender_id=$3
+              AND bm.content=$4 AND bm.message_type='text' AND bm.deleted_at IS NULL
+              AND bc.legacy_conversation_id=$5 AND bc.business_id=$6 AND bc.customer_id=$3 AND bc.conversation_type='customer'`,
+          [mirrored,chatMessageId,req.user.id,chatContent,conversationId,restaurant.business_id]);
+        if(!copy)throw new AppError('Restaurant inbox unavailable',503,'restaurant_inbox_unavailable');
+      }
     }
 
     if (!result?.replayed && restaurant.business_id) {

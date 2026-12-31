@@ -18,6 +18,8 @@ Existing `set_business_clients_updated_at` trigger still sets NOW() for ordinary
 
 ## Owner-only bounded backfill, verification and rotation
 
+**December 31 readiness correction:** these operational commands now refuse before database/key access unless a separate literal ownerMaintenance source gate is approved; apply/rotate additionally require the dualWrite gate. See [current full-scope proof and release prerequisites](encryption-business-crm-address-activation-readiness-2026-12-31.md). The commands below describe future authorized operations, not today's enabled state.
+
 Owner configures explicit-wrapped keyring and approved existing target; no production step executed in this batch. Migration and source deployment are separate. Additive schema first; after reviewed dual-write source release and old writers drained, owner may choose bounded backfill. Strict read stays OFF until actual owner full proof and separately reviewed source activation. From authorized `server/`:
 
 ```sh

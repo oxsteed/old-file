@@ -5,7 +5,8 @@
 
 const sessionContextActivation = require('../security/sessionDeviceContextActivation');
 const sessionContextCrypto = require('../security/sessionDeviceContextEncryption');
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { adminProfileContactRead: contactRead, adminAuthContactRead } = require('../security/userContactRead');
+const { NORMALIZERS } = require('../utils/blindIndex');
 const db = require('../db');
 const { currentRefreshHash } = require('../utils/sessionContext');
 const tokenRevocationService = require('../services/tokenRevocationService');
@@ -20,25 +21,125 @@ const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('
 
 // ── Profile ────────────────────────────────────────────────────────────────
 
+// An independently selected strict profile cannot borrow legacy, optional,
+// impersonated or non-admin identity. The route already runs requireAdmin;
+// PUT additionally rejects any presented impersonation credential.
+function requireCurrentAdminProfileActor(req) {
+  if (!contactRead.encrypted) return req.user.id;
+  if (!adminAuthContactRead.encrypted || req.isAdmin !== true ||
+      !req.user || typeof req.user.id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(req.user.id) ||
+      !['admin', 'super_admin'].includes(req.user.role) ||
+      req.isImpersonated || req.impersonatedBy != null || req.impersonationJti != null) {
+    throw new AppError('Admin profile access required', 403, 'admin_profile_access_denied');
+  }
+  return req.user.id;
+}
+
+// Current authority, not claims captured at token issuance or a stale
+// earlier middleware query. Expired suspension is not an active suspension;
+// this scoped reader does not modify suspension/role/step-up policy elsewhere.
+const ADMIN_PROFILE_ACTOR_ROW = ` AND deleted_at IS NULL AND is_active IS TRUE
+       AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL
+       AND role IN ('admin', 'super_admin') AND totp_enabled IS TRUE
+       AND is_restricted IS NOT TRUE
+       AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until <= NOW()))`;
+
+function strictProfileRow(rows, actorId) {
+  if (rows.length !== 1 || rows[0].id !== actorId) {
+    throw new AppError('Admin profile access required', 403, 'admin_profile_access_denied');
+  }
+  return rows[0];
+}
+
+function profileGeneration(value) {
+  if (typeof value !== 'string' || !/^\d{1,19}$/.test(value) ||
+      BigInt(value) > 9223372036854775807n) {
+    throw new AppError('Admin profile unavailable', 409, 'admin_profile_state_conflict');
+  }
+  return BigInt(value);
+}
+
+function hydrateProfileRow(row, actorId) {
+  const profile = contactRead.hydrate(row, ['email', 'phone'], { rowId: actorId });
+  delete profile.contact_credential_generation;
+  delete profile.totp_enabled;
+  return profile;
+}
+
 async function getMyProfile(req, res, next) {
   try {
+    const actorId = requireCurrentAdminProfileActor(req);
     const { rows } = await db.query(
       `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, profile_photo_url AS avatar_url, role,
-              preferred_language, created_at
-       FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
-      [req.user.id]
+              preferred_language, created_at${contactRead.encrypted ? ', totp_enabled' : ''}
+       FROM users WHERE id = $1${contactRead.encrypted ? ADMIN_PROFILE_ACTOR_ROW : ''}`,
+      [actorId]
     );
-    if (!rows[0]) throw new AppError('User not found', 404, 'not_found');
-    res.json(contactRead.hydrate(rows[0], ['email', 'phone']));
+    if (!contactRead.encrypted) {
+      if (!rows[0]) throw new AppError('User not found', 404, 'not_found');
+      return res.json(contactRead.hydrate(rows[0], ['email', 'phone']));
+    }
+    const row = strictProfileRow(rows, actorId);
+    if (!['admin', 'super_admin'].includes(row.role) || row.totp_enabled !== true) {
+      throw new AppError('Admin profile access required', 403, 'admin_profile_access_denied');
+    }
+    res.json(hydrateProfileRow(row, actorId));
   } catch (err) { next(err); }
 }
 
 async function updateMyProfile(req, res, next) {
   try {
     const { first_name, last_name, phone, preferred_language } = req.body;
-    // D-3100: a supplied phone dual-writes ciphertext + blind index.
-    const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
+    const actorId = requireCurrentAdminProfileActor(req);
+    const prepareContact = nextPhone => nextPhone ? userContactColumns(req.user.id, { phone: nextPhone }) : null;
+    // Keep the literal-OFF canonical preparation and wrapper selection in
+    // their original order, including blank/whitespace contact behavior.
+    const legacyContact = contactRead.encrypted ? null : prepareContact(phone);
     const apply = async client => {
+      let nextPhone = phone;
+      let oldGeneration;
+      let invalidateVerification = false;
+      if (contactRead.encrypted) {
+        // Lock the exact current actor and authenticate BOTH existing
+        // contact projections before changing any part of the profile.
+        const { rows: locked } = await client.query(
+          `SELECT id, role, totp_enabled, ${contactRead.project(['email', 'phone'])},
+                  contact_credential_generation::text AS contact_credential_generation
+           FROM users WHERE id = $1${ADMIN_PROFILE_ACTOR_ROW} FOR UPDATE`, [actorId]);
+        const row = strictProfileRow(locked, actorId);
+        if (!['admin', 'super_admin'].includes(row.role) || row.totp_enabled !== true) {
+          throw new AppError('Admin profile access required', 403, 'admin_profile_access_denied');
+        }
+        oldGeneration = profileGeneration(row.contact_credential_generation);
+        const current = hydrateProfileRow(row, actorId);
+        // Preserve the legacy omitted/blank no-clear behavior. An exact
+        // same-value save must not rewrite ciphertext or invalidate codes.
+        if (nextPhone !== undefined && nextPhone !== null && typeof nextPhone !== 'string') {
+          throw new AppError('Invalid phone', 400, 'invalid_phone');
+        }
+        nextPhone = typeof nextPhone === 'string' ? nextPhone.trim() : null;
+        if (!nextPhone || nextPhone === current.phone) {
+          nextPhone = null;
+        } else {
+          const digits = nextPhone.replace(/\D/g, '');
+          if (!/^\+?[0-9(). -]+$/.test(nextPhone) || digits.length < 7 || digits.length > 15) {
+            throw new AppError('Invalid phone', 400, 'invalid_phone');
+          }
+          // Current index normalization: formatting-only edits do not
+          // revoke verification, but no local-country or + guess can
+          // make a different identifier carry old verification.
+          invalidateVerification = !current.phone ||
+            NORMALIZERS.phone(nextPhone) !== NORMALIZERS.phone(current.phone);
+        }
+      }
+      // One existing canonical writer and successor-hook site. In strict
+      // mode its enclosing transaction owns the row lock and rollback.
+      const contact = contactRead.encrypted ? prepareContact(nextPhone) : legacyContact;
+      const params = [actorId, first_name || null, last_name || null,
+        contact ? contact.phone : null, preferred_language || null,
+        contact ? contact.phone_encrypted : null, contact ? contact.phone_blind_index : null];
+      if (contactRead.encrypted) params.push(oldGeneration.toString(), invalidateVerification);
       const { rows } = await client.query(
       `UPDATE users SET
          first_name = COALESCE($2, first_name),
@@ -47,19 +148,26 @@ async function updateMyProfile(req, res, next) {
          phone_encrypted = CASE WHEN $4::text IS NULL THEN phone_encrypted ELSE $6 END,
          phone_blind_index = CASE WHEN $4::text IS NULL THEN phone_blind_index ELSE $7 END,
          preferred_language = COALESCE($5, preferred_language),
-         updated_at = NOW()
-       WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}
-       RETURNING id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, preferred_language`,
-      [req.user.id, first_name || null, last_name || null,
-        contact ? contact.phone : null, preferred_language || null,
-        contact ? contact.phone_encrypted : null,
-        contact ? contact.phone_blind_index : null]
+         updated_at = NOW()${contactRead.encrypted ? `, phone_verified = CASE WHEN $9::boolean THEN FALSE ELSE phone_verified END,
+         phone_verified_at = CASE WHEN $9::boolean THEN NULL ELSE phone_verified_at END` : ''}
+       WHERE id = $1${contactRead.encrypted ? ADMIN_PROFILE_ACTOR_ROW + ' AND contact_credential_generation = $8::bigint' : ''}
+       RETURNING id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, preferred_language${contactRead.encrypted ? ', contact_credential_generation::text AS contact_credential_generation' : ''}`,
+      params
     );
-      if (contactRead.encrypted && !rows[0]) throw new AppError('User not found', 404, 'not_found');
+      let strictProfile;
+      if (contactRead.encrypted) {
+        const row = strictProfileRow(rows, actorId);
+        strictProfile = hydrateProfileRow(row, actorId);
+        // Real changes must cross the existing database-owned generation
+        // trigger; non-contact/unchanged writes must leave it alone.
+        if (profileGeneration(row.contact_credential_generation) !== oldGeneration + (contact?.phone ? 1n : 0n)) {
+          throw new AppError('Admin profile unavailable', 409, 'admin_profile_state_conflict');
+        }
+      }
       if (contact?.phone && rows[0]) await finishUserContactSuccessorWrite(client, contact, rows[0].id);
-      return contactRead.hydrate(rows[0], ['email', 'phone']);
+      return contactRead.encrypted ? strictProfile : contactRead.hydrate(rows[0], ['email', 'phone']);
     };
-    const profile = contact?.phone
+    const profile = (contactRead.encrypted ? phone : legacyContact?.phone)
       ? await runUserContactSourceWrite(db, apply, 'admin_profile_contact', { existingTransaction: contactRead.encrypted })
       : contactRead.encrypted ? await withTransaction(db, apply, 'admin_profile_contact') : await apply(db);
     res.json(profile);

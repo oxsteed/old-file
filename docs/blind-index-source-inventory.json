@@ -25,6 +25,14 @@
       "calls": {},
       "columns": []
     },
+    "controllers/adminDiditStalledController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
     "controllers/adminFeaturedPlacementController.js": {
       "imports": [
         "userContactRead"
@@ -69,6 +77,7 @@
     },
     "controllers/adminSelfSettingsController.js": {
       "imports": [
+        "blindIndex",
         "contactFields",
         "userContactRead",
         "userContactSuccessor"
@@ -1450,6 +1459,24 @@
       ],
       "calls": {
         "blindIndex": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearse-admin-actor-contact.native.test.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 3
       },
       "columns": [
         "email_blind_index",

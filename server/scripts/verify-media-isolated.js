@@ -54,10 +54,39 @@ async function main() {
       const requested=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic verification evidence' } },'POST');
       assert.equal(requested.status,201);
       const requestId=requested.data.request.id;
+      assert.deepEqual(requested.data.request.details,{notes:'Synthetic verification evidence'});
+      const assertStoredNotes=async(note)=>{
+        const {rows:[receipt]}=await pool.query(`SELECT count(*)::int n FROM media_verification_requests
+         WHERE id=$1 AND requester_user_id=$2 AND entity_type=$3 AND entity_id=$4
+          AND details = jsonb_build_object('notes',$5::text)`,[requestId,owner,type,String(entityId),note]);
+        assert.equal(receipt.n,1,'literal-OFF writer must retain exact legacy note');
+      };
+      await assertStoredNotes('Synthetic verification evidence');
+      // Isolated fixture only: represent a successful owner conversion
+      // without enabling any runtime maintenance or write gate.
+      const {testOnly}=require('../security/mediaVerificationDetails');
+      const typed=testOnly.encodeBoundDetails({notes:'Synthetic verification evidence'},
+        {id:requestId,requester_user_id:owner,entity_type:type,entity_id:String(entityId)},process.env);
+      const converted=await pool.query(`UPDATE media_verification_requests SET details=$2::jsonb
+        WHERE id=$1 AND requester_user_id=$3 AND entity_type=$4 AND entity_id=$5
+          AND details=jsonb_build_object('notes',$6::text)`,
+        [requestId,JSON.stringify(typed),owner,type,String(entityId),'Synthetic verification evidence']);
+      assert.equal(converted.rowCount,1);
+      const compatibleCenter=await api('/verification',owner);
+      assert.equal(compatibleCenter.status,200);
+      const ownEntity=compatibleCenter.data[type==='business'?'businesses':'restaurants']
+        .find(entity=>String(entity.id)===String(entityId));
+      assert.deepEqual(ownEntity.request_details,{notes:'Synthetic verification evidence'});
+      const compatibleReview=await api('/admin/media/verification-requests?status=submitted',admin);
+      assert.equal(compatibleReview.status,200);
+      assert.deepEqual(compatibleReview.data.requests.find(row=>row.id===requestId).details,
+        {notes:'Synthetic verification evidence'});
       assert.equal((await api(`/admin/media/verification-requests/${requestId}/review`,customer,{ status:'approved' },'POST')).status,403);
       assert.equal((await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'needs_changes',note:'Add synthetic ownership evidence' },'POST')).status,200);
       const resubmitted=await api('/verification/requests',owner,{ entity_type:type,entity_id:String(entityId),details:{ notes:'Synthetic revised ownership evidence' } },'POST');
       assert.equal(resubmitted.status,201);
+      assert.deepEqual(resubmitted.data.request.details,{notes:'Synthetic revised ownership evidence'});
+      await assertStoredNotes('Synthetic revised ownership evidence');
       assert.equal(resubmitted.data.request.id,requestId);
       const queued=await api(`/admin/media/verification-requests/${requestId}/review`,admin,{ status:'approved' },'POST');
       assert.equal(queued.status,202);

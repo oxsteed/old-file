@@ -5,6 +5,7 @@ const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
 const { errorHandler } = require('../middleware/errorHandler');
 const { generateTokens } = require('../middleware/auth');
+const { userContactColumns } = require('../security/contactFields');
 
 const reconciliationRoutes = require('../routes/reconciliation');
 const { recordException } = require('../services/reconciliationExceptions');
@@ -30,7 +31,7 @@ function adminAuthHeader() {
 }
 
 function adminUserRow() {
-  return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true }] };
+  return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...userContactColumns(ADMIN_ID, { email: 'admin@example.com', phone: null }) }] };
 }
 
 function openExceptionRow(overrides = {}) {
