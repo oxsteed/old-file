@@ -35,8 +35,9 @@ function verifyMigrationSnapshot(snapshot, expected = loadMigrationCatalog()) {
     checksumVerified: expected.size - counts.unverified, legacyUnverified: counts.unverified };
 }
 
-async function verifyWebSchema({ pool, migrationsDir, schema = 'public' }) {
+async function verifyWebSchema({ pool, migrationsDir, schema = 'public', externalRuntime = false }) {
   if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new TypeError('Invalid migration schema');
+  if (externalRuntime && schema !== 'public') throw new TypeError('External runtime requires public migration schema');
   const expected = loadMigrationCatalog(migrationsDir);
   const client = await pool.connect();
   let transaction = false;
@@ -45,8 +46,12 @@ async function verifyWebSchema({ pool, migrationsDir, schema = 'public' }) {
     // checksum baseline, even if this checker later gains another query.
     await client.query('BEGIN READ ONLY'); transaction = true;
     await client.query("SET LOCAL statement_timeout = '10s'");
+    if (externalRuntime) await require('./externalRuntimeRolePreflight').verifyExternalRuntimeRole(client);
     const { rows } = await client.query(`SELECT filename, status, checksum FROM "${schema}"._migrations`);
     const result = verifyMigrationSnapshot(rows, expected);
+    if (externalRuntime && result.legacyUnverified !== 0) {
+      throw Object.assign(new Error('External runtime requires checksummed migration ledger'), {code:'EXTERNAL_RUNTIME_SCHEMA_REFUSED'});
+    }
     await client.query('COMMIT'); transaction = false;
     return result;
   } catch (error) {

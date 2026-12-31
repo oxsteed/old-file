@@ -5,6 +5,7 @@ const { Pool } = require('pg');
 const { createPoolMonitor, createTrackingPoolWrapper, resolvePoolMax } = require('./utils/poolMonitor');
 const { buildDatabaseConnectionConfig } = require('./utils/databaseConfig');
 const { assertStandardDatabaseTarget } = require('./practice/runtime');
+require('./utils/externalSchemaMode').usesExternalRuntimeSchema();
 assertStandardDatabaseTarget();
 
 // Determine SSL config from DATABASE_URL.

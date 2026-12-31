@@ -73,3 +73,38 @@ describe('business review management backend wiring', () => {
     expect(mockQuery.mock.calls[2][0]).toMatch(/NULLIF\(BTRIM\(r.response\), ''\) IS NOT NULL/);
   });
 });
+
+describe('externally managed standard review schema', () => {
+  let previous;
+  beforeEach(() => {
+    previous = process.env.OXSTEED_EXTERNAL_RUNTIME_SCHEMA;
+    process.env.OXSTEED_EXTERNAL_RUNTIME_SCHEMA = 'true';
+  });
+  afterEach(() => {
+    if (previous === undefined) delete process.env.OXSTEED_EXTERNAL_RUNTIME_SCHEMA;
+    else process.env.OXSTEED_EXTERNAL_RUNTIME_SCHEMA = previous;
+  });
+  test('valid catalog retains exact scoped update and never executes DDL',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[{ready:true}]})
+      .mockResolvedValueOnce({rows:[{id:'review-1',response:'Thanks'}]});
+    const res=await request(buildApp()).post('/api/businesses/12/reviews-manage/review-1/reply').send({reply:'Thanks'});
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls[0][0]).toContain("n.nspname='public'");
+    expect(mockQuery.mock.calls[0][0]).toContain("a.attname='owner_reply_at'");
+    expect(mockQuery.mock.calls[1][0]).toMatch(/UPDATE public\.business_reviews SET response=\$1, owner_reply_at=NOW\(\)/);
+    expect(mockQuery.mock.calls[1][1]).toEqual(['Thanks','review-1','12']);
+    expect(mockQuery.mock.calls.every(([sql])=>!/\b(?:ALTER|CREATE|DROP)\s+TABLE\b/i.test(sql))).toBe(true);
+  });
+  test.each([
+    ['get','/api/businesses/12/reviews-manage'],
+    ['post','/api/businesses/12/reviews-manage/review-1/reply'],
+    ['delete','/api/businesses/12/reviews-manage/review-1/reply'],
+  ])('incompatible/missing schema refuses %s before any row access',async(method,url)=>{
+    mockQuery.mockResolvedValueOnce({rows:[{ready:false}]});
+    const req=request(buildApp())[method](url);
+    const res=await (method==='post'?req.send({reply:'Thanks'}):req);
+    expect(res.status).toBe(503);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(mockQuery.mock.calls[0][0]).toContain('pg_catalog.pg_class');
+  });
+});

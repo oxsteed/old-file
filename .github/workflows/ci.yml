@@ -599,6 +599,14 @@ jobs:
           bash server/scripts/test-station-config-integrity.sh
           bash server/scripts/test-parcel-config-integrity.sh
 
+      - name: Native PostgreSQL external runtime restricted LOGIN admission (source only)
+        run: |
+          set -euo pipefail
+          # Mandatory native proof; no shared service DB, credentials or fallback fixture.
+          test -x /usr/lib/postgresql/16/bin/initdb
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            bash scripts/verify-external-runtime-role-native.sh
+
       - name: Native PostgreSQL guest messaging intake transaction races
         working-directory: server
         run: |
