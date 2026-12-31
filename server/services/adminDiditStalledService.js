@@ -19,7 +19,7 @@
  * serializer is a whitelist, so a future column cannot leak by accident.
  */
 
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { adminDiditStalledContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 
 const DEFAULT_THRESHOLD_HOURS = 48;
@@ -94,7 +94,7 @@ async function listStalledDiditVerifications({
             u.didit_status, u.didit_enforcement_required,
             started.started_at
        ${BASE_FROM}
-      ORDER BY started.started_at ASC
+      ORDER BY started.started_at ASC${contactRead.encrypted ? ", u.id ASC" : ""}
       LIMIT $2 OFFSET $3`,
     [String(threshold), cappedLimit, cappedOffset],
   );

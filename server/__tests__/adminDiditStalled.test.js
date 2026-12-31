@@ -17,12 +17,15 @@ const {
   serializeStalled,
 } = require('../services/adminDiditStalledService');
 
+const { userContactColumns } = require('../security/contactFields');
+const SUBJECT_ID='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const NOW = new Date('2026-12-12T12:00:00.000Z');
 
 function stalledRow(overrides = {}) {
   return {
-    id: 'user-1',
-    email: 'helper@example.invalid',
+    id: SUBJECT_ID,
+    ...userContactColumns(SUBJECT_ID,{email:'helper@example.invalid',phone:null}),
+    email: 'retained-legacy@example.invalid',
     first_name: 'Stalled',
     last_name: 'Helper',
     role: 'helper',
@@ -55,6 +58,9 @@ describe('G4R-A2 stalled Didit queue', () => {
     expect(result.total).toBe(1);
     expect(result.verifications).toHaveLength(1);
     expect(result.verifications[0].age_hours).toBe(72);
+    expect(result.verifications[0].email).toBe('helper@example.invalid');
+    expect(result.verifications[0]).not.toHaveProperty('email_encrypted');
+    expect(calls[0].sql).toContain('u.email_encrypted, u.email_blind_index');
     expect(result.verifications[0].verdict).toBe('in_review');
     expect(result.verifications[0].match_summary).toBeNull();
   });

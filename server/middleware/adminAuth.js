@@ -1,10 +1,61 @@
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { adminAuthContactRead: contactRead } = require('../security/userContactRead');
 const { verifyToken } = require('../services/authService');
 const crypto          = require('crypto');
 const db              = require('../db');
 const logger          = require('../utils/logger');
 const tokenRevocationService = require('../services/tokenRevocationService');
 const { isAccessTokenPayload } = require('../utils/accessToken');
+const { isPracticeMode } = require('../practice/runtime');
+
+// Strict admin identity cannot inherit the optional/global identity or a prior
+// impersonation context. CSRF-only identity remains separate.
+function clearAdminIdentity(req) {
+  if (!contactRead.encrypted) return;
+  delete req.user;
+  delete req.isImpersonated;
+  delete req.impersonatedBy;
+  delete req.impersonationJti;
+  req.isSuper = false;
+  req.isAdmin = false;
+  req.isSuperAdmin = false;
+}
+
+function rejectStrictAdminCredential(decoded, res) {
+  if (!contactRead.encrypted) return false;
+  // Impersonation only authorizes an eligible non-admin target. A target
+  // promoted after issuance must never gain platform-admin authority. Even
+  // a genuinely consumed/unended exchange does not make it an admin login.
+  // Practice personas have no platform-admin identity.
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if (typeof decoded.id !== 'string' || !uuid.test(decoded.id) ||
+      (decoded.impersonation !== undefined && decoded.impersonation !== false) ||
+      (decoded.isImpersonated !== undefined && decoded.isImpersonated !== false) ||
+      decoded.impersonated_by != null || decoded.practice_world_id != null ||
+      decoded.practice_persona != null || isPracticeMode()) {
+    res.status(401).json({ error: 'Invalid or expired token.' });
+    return true;
+  }
+  return false;
+}
+
+// A restricted ordinary user may later be promoted by the existing
+// account-request service. Active/TOTP alone must not turn that retained
+// restriction (or erasure state) into platform-admin authority. Align the
+// scoped actor read with self-profile/Didit current eligibility. Legacy
+// OFF behavior and existing timed-suspension semantics remain unchanged.
+const STRICT_ADMIN_ACTOR_ELIGIBILITY = ` AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL
+       AND is_restricted IS NOT TRUE
+       AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until <= NOW()))`;
+
+function strictSubjectMatches(rows, decoded) {
+  return !contactRead.encrypted || (rows.length === 1 && rows[0].id === decoded.id && rows[0].is_active === true);
+}
+
+function hydrateAdminIdentity(rows, decoded) {
+  return contactRead.encrypted
+    ? contactRead.hydrate(rows[0], ['email'], { rowId: decoded.id })
+    : contactRead.hydrate(rows[0], ['email']);
+}
 
 function rejectWrongTokenType(decoded, res) {
   if (decoded?.isMfaToken) {
@@ -55,6 +106,23 @@ function rejectAdminWithout2FA(user, res) {
 // Without the cookie fallback every admin API call from the browser 401s.
 function getRequestToken(req) {
   const header = req.headers.authorization;
+  if (contactRead.encrypted) {
+    // A deliberately presented malformed/ambiguous Authorization field
+    // must not select a different user's ambient cookie. Node exposes
+    // duplicate raw fields even when its parsed headers discard duplicates.
+    const raw = Array.isArray(req.rawHeaders) ? req.rawHeaders : [];
+    let explicitFields = 0;
+    for (let i = 0; i < raw.length; i += 2) {
+      if (String(raw[i]).toLowerCase() === 'authorization') explicitFields++;
+    }
+    if (explicitFields > 1) return null;
+    if (header !== undefined || explicitFields) {
+      if (typeof header !== 'string' || !header.startsWith('Bearer ')) return null;
+      const bearer = header.slice('Bearer '.length);
+      if (!bearer || /\s/.test(bearer)) return null;
+      return bearer;
+    }
+  }
   if (header?.startsWith('Bearer ')) {
     const bearer = header.split(' ')[1];
     if (bearer) return bearer;
@@ -72,12 +140,14 @@ function getRequestToken(req) {
 // ── Core admin authentication ─────────────────────────────────────────────────
 
 exports.requireAdmin = async (req, res, next) => {
+  clearAdminIdentity(req);
   try {
     const token = getRequestToken(req);
     if (!token) return res.status(401).json({ error: 'Unauthorized.' });
 
     const decoded = verifyToken(token);
     if (rejectWrongTokenType(decoded, res)) return;
+    if (rejectStrictAdminCredential(decoded, res)) return;
     if (await rejectRevokedToken(token, decoded, res)) return;
 
     // ADM-040: flag impersonation sessions on the admin auth path too. The
@@ -93,23 +163,29 @@ exports.requireAdmin = async (req, res, next) => {
 
     const { rows } = await db.query(
       `SELECT id, role, is_active, first_name, last_name, ${contactRead.project(['email'])}, COALESCE(totp_enabled, FALSE) AS totp_enabled
-       FROM users WHERE id = $1 AND deleted_at IS NULL`,
+       FROM users WHERE id = $1 AND deleted_at IS NULL${contactRead.encrypted ? STRICT_ADMIN_ACTOR_ELIGIBILITY : ''}`,
       [decoded.id]
     );
 
-    if (!rows.length || !rows[0].is_active) {
+    if (!strictSubjectMatches(rows, decoded) || !rows.length || !rows[0].is_active) {
       return res.status(401).json({ error: 'Account not found or inactive.' });
     }
 
-    const user = contactRead.hydrate(rows[0], ['email']);
+    // The strict path does not decrypt a non-admin's contact to reject access.
+    if (contactRead.encrypted && !['admin', 'super_admin'].includes(rows[0].role)) {
+      return res.status(403).json({ error: 'Admin access required.' });
+    }
+    if (contactRead.encrypted && rejectAdminWithout2FA(rows[0], res)) return;
+    const user = hydrateAdminIdentity(rows, decoded);
 
     if (!['admin', 'super_admin'].includes(user.role)) {
       return res.status(403).json({ error: 'Admin access required.' });
     }
-    if (rejectAdminWithout2FA(user, res)) return;
+    if (!contactRead.encrypted && rejectAdminWithout2FA(user, res)) return;
 
     req.user    = user;
     req.isSuper = user.role === 'super_admin';
+    if (contactRead.encrypted) { req.isAdmin = true; req.isSuperAdmin = req.isSuper; }
     next();
   } catch (err) {
     if (err?.code === 'token_revocation_unavailable') {
@@ -124,12 +200,14 @@ exports.requireAdmin = async (req, res, next) => {
 };
 
 exports.requireSuperAdmin = async (req, res, next) => {
+  clearAdminIdentity(req);
   try {
     const token = getRequestToken(req);
     if (!token) return res.status(401).json({ error: 'Unauthorized.' });
 
     const decoded = verifyToken(token);
     if (rejectWrongTokenType(decoded, res)) return;
+    if (rejectStrictAdminCredential(decoded, res)) return;
     if (await rejectRevokedToken(token, decoded, res)) return;
 
     // ADM-040: same impersonation flag as requireAdmin, so money guards
@@ -141,17 +219,18 @@ exports.requireSuperAdmin = async (req, res, next) => {
 
     const { rows } = await db.query(
       `SELECT id, role, is_active, first_name, last_name, ${contactRead.project(['email'])}, COALESCE(totp_enabled, FALSE) AS totp_enabled
-       FROM users WHERE id = $1 AND deleted_at IS NULL`,
+       FROM users WHERE id = $1 AND deleted_at IS NULL${contactRead.encrypted ? STRICT_ADMIN_ACTOR_ELIGIBILITY : ''}`,
       [decoded.id]
     );
 
-    if (!rows.length || rows[0].role !== 'super_admin' || !rows[0].is_active) {
+    if (!strictSubjectMatches(rows, decoded) || !rows.length || rows[0].role !== 'super_admin' || !rows[0].is_active) {
       return res.status(403).json({ error: 'Super Admin access required.' });
     }
     if (rejectAdminWithout2FA(rows[0], res)) return;
 
-    req.user    = contactRead.hydrate(rows[0], ['email']);
+    req.user    = hydrateAdminIdentity(rows, decoded);
     req.isSuper = true;
+    if (contactRead.encrypted) { req.isAdmin = true; req.isSuperAdmin = true; }
     next();
   } catch (err) {
     if (err?.code === 'token_revocation_unavailable') {

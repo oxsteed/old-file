@@ -10,6 +10,9 @@
  */
 
 const { mockQuery, resetMocks } = require('./setup');
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+const ADMIN = '11111111-1111-4111-8111-111111111111';
+const adminIdentity = () => ({ ...canonicalFixtureContact(ADMIN, 'admin@example.invalid'), role: 'super_admin', is_active: true, totp_enabled: true });
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -22,7 +25,7 @@ const { requeueParkedDualPostingBackfill } = require('../services/oxsteedCreditS
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 
 function bearer(claims) {
-  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: 'admin-1', ...claims }, SECRET, { algorithm: 'HS256' })}`;
+  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: ADMIN, ...claims }, SECRET, { algorithm: 'HS256' })}`;
 }
 
 function buildApp() {
@@ -39,7 +42,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockQuery.mockImplementation(async (sql) => {
     if (String(sql).includes('COALESCE(totp_enabled')) {
-      return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+      return { rows: [adminIdentity()] };
     }
     return { rows: [], rowCount: 0 };
   });
@@ -105,7 +108,7 @@ describe('Domain 7 #17: POST /super/oxsteed-credit/backfill/requeue route', () =
   test('no ids and no all flag: 400, nothing requeued', async () => {
     mockQuery.mockImplementation(async (sql) => {
       if (String(sql).includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       return { rows: [], rowCount: 0 };
     });
@@ -121,7 +124,7 @@ describe('Domain 7 #17: POST /super/oxsteed-credit/backfill/requeue route', () =
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       if (/UPDATE credit_dual_posting_backfill/.test(text)) return { rows: [], rowCount: 3 };
       return { rows: [], rowCount: 0 };
@@ -139,7 +142,7 @@ describe('Domain 7 #17: POST /super/oxsteed-credit/backfill/requeue route', () =
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       if (/UPDATE credit_dual_posting_backfill/.test(text)) return { rows: [], rowCount: 1 };
       return { rows: [], rowCount: 0 };

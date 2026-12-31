@@ -20,6 +20,8 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
 const SECRET = process.env.JWT_SECRET;
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+const ADMIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 jest.mock('../services/stepupChallengeService', () => ({
   verifyStepupChallenge: jest.fn(),
@@ -35,7 +37,7 @@ const stepup = require('../services/stepupChallengeService');
 const { requestPendingAction } = require('../services/oxsteedCreditPendingActionService');
 
 function bearer(claims) {
-  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: 'admin-1', ...claims }, SECRET, { algorithm: 'HS256' })}`;
+  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: ADMIN_ID, ...claims }, SECRET, { algorithm: 'HS256' })}`;
 }
 
 function buildApp() {
@@ -54,7 +56,7 @@ function mockAuthQuery() {
   mockQuery.mockImplementation(async (sql) => {
     const text = String(sql);
     if (text.includes('COALESCE(totp_enabled')) {
-      return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+      return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...canonicalFixtureContact(ADMIN_ID, 'admin@example.invalid') }] };
     }
     return { rows: [], rowCount: 0 };
   });
@@ -75,7 +77,7 @@ describe('Domain 7 #19: settlement payout amount pre-read', () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...canonicalFixtureContact(ADMIN_ID, 'admin@example.invalid') }] };
       }
       if (text.includes('FROM oxsteed_credit_settlements')) throw new Error('db down');
       return { rows: [], rowCount: 0 };
@@ -91,7 +93,7 @@ describe('Domain 7 #19: settlement payout amount pre-read', () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [{ id: ADMIN_ID, role: 'super_admin', is_active: true, totp_enabled: true, ...canonicalFixtureContact(ADMIN_ID, 'admin@example.invalid') }] };
       }
       if (text.includes('FROM oxsteed_credit_settlements')) {
         return { rows: [{ net_cents: 42000 }] };
