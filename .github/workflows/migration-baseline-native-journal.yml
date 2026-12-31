@@ -13,6 +13,8 @@ on:
       - 'scripts/migration-baseline-legacy-admission.test.cjs'
       - 'server/services/migrationLegacyAdmission.js'
       - 'server/migrate.js'
+      - 'server/package.json'
+      - 'server/package-lock.json'
       - 'server/scripts/bootstrap-fresh-baseline.cjs'
       - 'server/scripts/prepare-runtime-schema.cjs'
       - 'scripts/migration-baseline-bootstrap-entry.test.cjs'
@@ -78,6 +80,13 @@ jobs:
       - name: Install locked dependencies before isolation
         working-directory: server
         run: npm ci
+      - name: Install exact historical runtime dependencies before isolation
+        run: |
+          legacy="$RUNNER_TEMP/migration-baseline-legacy-runtime-71bf50"
+          test ! -e "$legacy"
+          mkdir -m 700 "$legacy"
+          git archive --format=tar 71bf50bb65499fbc973728596ff32303d1b32224 server | tar -xf - -C "$legacy"
+          npm ci --ignore-scripts --prefix "$legacy/server"
       - name: Replay exact historical chain and capture only sensitive source metadata
         run: |
           test ! -e .env
@@ -93,7 +102,8 @@ jobs:
             --uid "$(id -u)" --gid "$(id -g)" -- \
             bash "$PWD/scripts/provision-migration-baseline-native-journal-ci.sh" \
             --prove-native-journal-synthetic-candidate "$PWD" "$(command -v node)" \
-            "$RUNNER_TEMP/migration-baseline-reference-1640" "$RUNNER_TEMP/migration-baseline-native-journal-1640"
+            "$RUNNER_TEMP/migration-baseline-reference-1640" "$RUNNER_TEMP/migration-baseline-native-journal-1640" \
+            "$RUNNER_TEMP/migration-baseline-legacy-runtime-71bf50/server"
       - name: Upload full synthetic evidence only, not activation
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

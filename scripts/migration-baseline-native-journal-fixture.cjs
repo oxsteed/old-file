@@ -88,8 +88,23 @@ async function main(){
  const untar=cp.spawnSync('tar',['-xf',oldTar,'-C',oldRoot],{stdio:['ignore','ignore','pipe'],timeout:30000});
  assert.equal(untar.status,0);fs.unlinkSync(oldTar);
  const oldServer=path.join(oldRoot,'server'),server=path.join(repo,'server');
- assert.equal(hash(fs.readFileSync(path.join(oldServer,'package-lock.json'))),hash(fs.readFileSync(path.join(server,'package-lock.json'))),'Exact old dependencies changed');
- fs.symlinkSync(path.join(server,'node_modules'),path.join(oldServer,'node_modules'),'dir');
+ const historicalServer=process.env.OXSTEED_BASELINE_HISTORICAL_SERVER;
+ assert(historicalServer&&path.isAbsolute(historicalServer)&&fs.realpathSync(historicalServer)===historicalServer);
+ assert.equal(path.basename(historicalServer),'server');
+ assert.equal(path.basename(path.dirname(historicalServer)),'migration-baseline-legacy-runtime-71bf50');
+ for(const name of ['package.json','package-lock.json']){
+  assert.equal(hash(fs.readFileSync(path.join(oldServer,name))),hash(fs.readFileSync(path.join(historicalServer,name))),`Exact historical ${name} differs from prepared install`);
+ }
+ const historicalModules=path.join(historicalServer,'node_modules');
+ assert.equal(fs.realpathSync(historicalModules),historicalModules);
+ assert.equal(fs.statSync(historicalModules).uid,process.getuid());
+ assert.notEqual(historicalModules,path.join(server,'node_modules'));
+ const historicalLock=JSON.parse(fs.readFileSync(path.join(oldServer,'package-lock.json'),'utf8'));
+ // Verify the installed security-sensitive dependency is genuinely the old
+ // locked version, not the patched current module tree. npm ci enforces the
+ // full original manifest and lock before the network namespace starts.
+ assert.equal(JSON.parse(fs.readFileSync(path.join(historicalModules,'ws','package.json'),'utf8')).version,historicalLock.packages['node_modules/ws'].version);
+ fs.symlinkSync(historicalModules,path.join(oldServer,'node_modules'),'dir');
  function migrationStartup(dir,user,password){
   const env={...process.env,NODE_ENV:'test',DATABASE_URL:`postgresql://${user}:${password}@127.0.0.1:5432/${db}?sslmode=disable`};
   for(const k of ['PGPASSWORD','MIGRATION_DATABASE_URL','PRACTICE_DEPLOYMENT','OXSTEED_RUNTIME_MODE','OXSTEED_MIGRATION_STRATEGY','OXSTEED_BASELINE_PROVISIONER_ROLE'])delete env[k];
