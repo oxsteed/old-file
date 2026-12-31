@@ -132,7 +132,7 @@
 
 ### Head / commands (round 4 agent pass)
 
-- **Final commit:** update to latest `cursor/messaging-visual-fixes-3d1d` head after push (includes `d0554a972` visual fixes + `messagingVisualRound5.browser-check.cjs`)
+- **Final commit:** `c69c89e89` (visual fixes in `d0554a972`; round-5 checks + handoff in `0a0a02f98` / `c69c89e89`)
 - `npm run build` (client)
 - `node --test client/scripts/messagingVisualRound5.browser-check.cjs`
 - `node --test client/scripts/mediaEmbeddedMessages.browser-check.cjs`
