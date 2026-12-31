@@ -34,7 +34,7 @@ describe('booking links (D-2860)', () => {
     ]) expect(keys).toContain(col);
   });
 
-  test('registry: five token columns hashed, debt baseline pinned at 5612 after One Case Phase 4', () => {
+  test('registry: five token columns hashed, debt baseline pinned at 5599 after explicit reference-only classifications', () => {
     for (const [table, column] of [
       ['public.booking_requests', 'recipient_token'],
       ['public.booking_requests', 'status_token'],
@@ -47,7 +47,7 @@ describe('booking links (D-2860)', () => {
       expect(c.protection).toBe('hashed');
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5612); // prior 5613; one explicitly justified non-secret per-PIN KDF salt
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5599); // 5613 - one non-secret PIN salt - 13 exact public/provenance dispositions
     expect(registry.tables['public.oxsteed_credit_cards'].pin_salt.slice(0,2)).toEqual(['O1','plaintext-justified']);
     expect(registry.debtBaseline).not.toContain('public.oxsteed_credit_cards.pin_salt');
     expect(registry.tables['public.lender_bank_method_private'].payment_method_encrypted.slice(0,2)).toEqual(['S2','encrypted']);
@@ -57,7 +57,13 @@ describe('booking links (D-2860)', () => {
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.header.summary.byProtection.encrypted).toBe(156); // prior 155 + one source-off lender payment-method sidecar
+    expect(registry.header.summary.byProtection.encrypted).toBe(160); // 155 + lender payment sidecar + 2 guest intake + 2 career alert shadows
+    for (const [table, column] of [
+      ['public.guest_intake_jsonb_envelopes','fields_encrypted'],
+      ['public.guest_intake_jsonb_envelopes','responses_encrypted'],
+      ['public.career_job_alert_notification_private','alert_name_encrypted'],
+      ['public.career_job_alert_notification_private','title_encrypted'],
+    ]) expect(registry.tables[table][column].slice(0,2)).toEqual(['S3','encrypted']);
     for (const [table,column,classification] of [
       ['public.practice_worlds','display_name','S3'], ['public.practice_inbox_messages','to_address','S2'],
       ['public.practice_inbox_messages','subject','S2'], ['public.practice_inbox_messages','body','S2'],
