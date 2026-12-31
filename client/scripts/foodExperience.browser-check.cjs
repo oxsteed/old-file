@@ -66,6 +66,36 @@ async function checkTargets(locator, label) {
   assert.deepEqual(small, [], `small touch target: ${label}`);
 }
 
+async function chooseRequiredBowlSides(page, dish, dishAdd) {
+  await dish.waitFor({ state: 'visible' });
+  // Opening a fresh dish also replaces the deep-link URL and moves focus
+  // into the modal on the next frame. Don't click a stale/transitioning
+  // sheet or mistake a still-visible older selection for this open.
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector('[role="dialog"][aria-label="Custom bowl"]');
+    return dialog && dialog.contains(document.activeElement)
+      && new URL(location.href).searchParams.get('dish') === '17';
+  });
+  const beans = dish.getByRole('button', {name:/Beans/});
+  const rice = dish.getByRole('button', {name:/Rice/});
+  const salad = dish.getByRole('button', {name:/Salad/});
+  for (const option of [beans, rice, salad]) {
+    assert.equal(await option.getAttribute('aria-pressed'), 'false');
+    assert.ok(await option.isEnabled());
+  }
+  assert.ok(await dishAdd.isDisabled());
+  await beans.click();
+  await dish.getByRole('button', {name:/Beans/,pressed:true}).waitFor();
+  assert.equal(await rice.getAttribute('aria-pressed'), 'false');
+  assert.ok(await dishAdd.isDisabled());
+  await rice.click();
+  await dish.getByRole('button', {name:/Rice/,pressed:true}).waitFor();
+  assert.equal(await beans.getAttribute('aria-pressed'), 'true');
+  assert.equal(await salad.getAttribute('aria-pressed'), 'false');
+  assert.ok(await dishAdd.isEnabled());
+  assert.ok(await salad.isDisabled());
+}
+
 test('built public food experience keeps restaurant-first identity, responsive order flow and authoritative totals', { timeout: 240000 }, async () => {
   const fixture = await startPwaFixture();
   fixture.state.user = null;
@@ -129,8 +159,8 @@ test('built public food experience keeps restaurant-first identity, responsive o
         const custom=page.locator('.rp-menu-card').filter({has:page.getByRole('heading',{name:'Custom bowl',exact:true})}).locator('.rp-add-btn');
         await custom.click();
         const dish=page.getByRole('dialog',{name:'Custom bowl',exact:true});await dish.waitFor();
-        const dishAdd=dish.locator('button[data-track="ui.a612ceb6f0.60"]');assert.ok(await dishAdd.isDisabled());
-        await dish.getByRole('button',{name:/Beans/}).click();assert.ok(await dishAdd.isDisabled());await dish.getByRole('button',{name:/Rice/}).click();assert.ok(await dishAdd.isEnabled());assert.ok(await dish.getByRole('button',{name:/Salad/}).isDisabled());
+        const dishAdd=dish.locator('button[data-track="ui.a612ceb6f0.60"]');
+        await chooseRequiredBowlSides(page,dish,dishAdd);
         await dish.getByRole('textbox').fill('Synthetic note only');
         await checkTargets(dish.locator('button'), 'dish modal '+width);
         await screenshot(page,'02a-modifier-'+lang+'-'+theme+'-'+width);
@@ -189,11 +219,29 @@ test('built public food experience keeps restaurant-first identity, responsive o
           await new Promise(r=>setTimeout(r,800));await page.locator('.rp-order-sheet').getByText('$12.71',{exact:true}).first().waitFor();
           assert.equal(quoteRequests.at(-1).discountCode,'FAST');
           await page.locator('.rp-order-sheet').getByRole('button',{name:text(lang,'food.common.close'),exact:true}).click();
-          await custom.click();await dish.getByRole('button',{name:/Beans/}).click();await dish.getByRole('button',{name:/Rice/}).click();await dish.getByRole('textbox').fill('Synthetic modifier note');await dishAdd.click();
-          await page.locator('.rp-desktop-cart .rp-checkout-btn').click();
-          await page.waitForFunction(()=>document.querySelector('.rp-order-sheet .rp-total-row'));
-          for(let i=0;i<30&&!quoteRequests.at(-1)?.items.some(x=>Number(x.menuItemId)===17);i++)await new Promise(r=>setTimeout(r,100));
-          const mod=quoteRequests.at(-1).items.find(x=>Number(x.menuItemId)===17);assert.ok(mod);assert.deepEqual(mod.modifierIds.map(Number).sort(),[311,312]);assert.equal(mod.specialInstructions,'Synthetic modifier note');
+          await page.locator('.rp-order-sheet').waitFor({state:'hidden'});
+          await page.waitForURL(url=>!url.searchParams.has('dish'));
+          await custom.click();
+          await chooseRequiredBowlSides(page,dish,dishAdd);
+          assert.ok((await dishAdd.textContent()).includes('$12.00'));
+          const note=dish.getByRole('textbox');
+          await note.fill('Synthetic modifier note');
+          assert.equal(await note.inputValue(),'Synthetic modifier note');
+          const [modifierQuote]=await Promise.all([
+            page.waitForResponse(r=>new URL(r.url()).pathname==='/api/food/restaurants/42/orders/quote'
+              &&r.request().method()==='POST'
+              &&r.request().postDataJSON()?.items?.some(x=>Number(x.menuItemId)===17)),
+            (async()=>{
+              await dishAdd.click();await dish.waitFor({state:'hidden'});
+              const cart=page.locator('.rp-desktop-cart');
+              await cart.getByText('Custom bowl',{exact:true}).waitFor();
+              await cart.locator('.rp-checkout-btn').click();
+              await page.locator('.rp-order-sheet .rp-total-row').waitFor();
+            })(),
+          ]);
+          assert.ok(modifierQuote.ok());
+          const mod=modifierQuote.request().postDataJSON().items.find(x=>Number(x.menuItemId)===17);
+          assert.ok(mod);assert.deepEqual(mod.modifierIds.map(Number).sort(),[311,312]);assert.equal(mod.specialInstructions,'Synthetic modifier note');
         }else{await promo.fill('');await page.waitForFunction(()=>!document.querySelector('.rp-place-btn')?.disabled);}
         assert.equal(await page.locator('.rp-order-sheet .rp-sheet-tenant .ti-mark--logo').getAttribute('src'),tenantLogo);
         assert.ok(await page.locator('.rp-order-sheet .rp-sheet-tenant').count());
