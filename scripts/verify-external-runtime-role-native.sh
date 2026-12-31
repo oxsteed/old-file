@@ -1,17 +1,37 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bin="${PG16_BIN:-$(pg_config --bindir)}"
+# Require the exact local PG16 executable directory. No host, database URL,
+# pre-existing server or inherited PG connection settings are accepted.
+bin="${PG16_BIN_DIR:?Provide absolute PG16_BIN_DIR}"
+[[ "$bin" = /* ]] || { echo "Absolute PG16_BIN_DIR required" >&2; exit 1; }
+for executable in postgres initdb pg_ctl psql; do
+  test -x "$bin/$executable" || { echo "PostgreSQL 16 binaries required" >&2; exit 1; }
+done
 "$bin/postgres" --version | grep -Eq "PostgreSQL\) 16(\.|$)" || { echo "PostgreSQL 16 required" >&2; exit 1; }
-export PATH="$bin:$PATH"
-tmp=$(mktemp -d /tmp/runtime-role-fixture.XXXXXX)
+fixture_env(){ env -i PATH="$PATH" HOME="$HOME" LC_ALL=C "$@"; }
+tmp=$(mktemp -d /tmp/ox-rrole.XXXXXX)
 chmod 700 "$tmp"
-trap 'pg_ctl -D "$tmp/db" -m immediate stop >/dev/null 2>&1 || :; rm -rf "$tmp"' EXIT
-initdb -D "$tmp/db" -A trust -U fixture_owner --no-locale --encoding=UTF8 >/dev/null
-pg_ctl -D "$tmp/db" -l "$tmp/pg.log" -o "-h '' -k $tmp -p 59427" start >/dev/null
-admin(){ env -i PATH="$PATH" psql -X -qAt -v ON_ERROR_STOP=1 -h "$tmp" -p 59427 -d postgres -U fixture_owner "$@"; }
+# Unique private Unix socket directory; random port only selects its filename.
+port=$((20000 + RANDOM))
+cleanup(){
+  if [[ -f "$tmp/db/postmaster.pid" ]]; then
+    fixture_env "$bin/pg_ctl" -D "$tmp/db" -m immediate -w stop >/dev/null 2>&1 || return 1
+  fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+fixture_env "$bin/initdb" -D "$tmp/db" -A trust -U fixture_owner --no-locale --encoding=UTF8 >/dev/null
+fixture_env "$bin/pg_ctl" -D "$tmp/db" -l "$tmp/pg.log" -o "-h '' -k $tmp -p $port -c max_connections=8 -c shared_buffers=16MB" -w start >/dev/null
+admin(){ fixture_env "$bin/psql" -X -qAt -v ON_ERROR_STOP=1 -h "$tmp" -p "$port" -d postgres -U fixture_owner "$@"; }
+# Authenticate the target before any synthetic DDL.
+test "$(admin -c "SELECT current_user || '|' || session_user || '|' || current_database() || '|' || (inet_server_addr() IS NULL)::text || '|' || current_setting('listen_addresses')")" = 'fixture_owner|fixture_owner|postgres|true|'
+test "$(admin -c 'SHOW server_version_num')" -ge 160000
+test "$(admin -c 'SHOW server_version_num')" -lt 170000
+data_dir=$(admin -c 'SHOW data_directory')
+test "$(cd "$data_dir" && pwd -P)" = "$(cd "$tmp/db" && pwd -P)"
 query=$(node -e "process.stdout.write(require('./server/services/externalRuntimeRolePreflight').externalRuntimeRoleQuery)")
-as_runtime(){ env -i PATH="$PATH" psql -X -qAt -v ON_ERROR_STOP=1 -h "$tmp" -p 59427 -d postgres -U app_fixture -c "BEGIN READ ONLY; $query; COMMIT;"; }
+as_runtime(){ fixture_env "$bin/psql" -X -qAt -v ON_ERROR_STOP=1 -h "$tmp" -p "$port" -d postgres -U app_fixture -c "BEGIN READ ONLY; $query; COMMIT;"; }
 admin <<'SQL'
 CREATE ROLE app_fixture LOGIN NOINHERIT;
 CREATE ROLE fixture_member NOLOGIN;

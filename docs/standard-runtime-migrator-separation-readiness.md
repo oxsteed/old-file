@@ -169,11 +169,12 @@ A passing role check is not authority to enable this opt-in.
 
 Run the lightweight native PG16 fixture (private Unix socket, no TCP;
 new synthetic cluster and roles; no production credentials or data):
-`PG16_BIN=/path/to/pg16/bin bash scripts/verify-external-runtime-role-native.sh`.
+`PG16_BIN_DIR=/path/to/pg16/bin bash scripts/verify-external-runtime-role-native.sh`.
 It demonstrates actual restricted LOGIN, rejection of SET ROLE, role
 membership/INHERIT, object ownership, effective schema/database CREATE,
 column UPDATE/SELECT grant option and PUBLIC TRUNCATE; restores the clean
-fixture after each negative case. The next test is mounted startup with
+fixture after each negative case. Protected CI runs this native fixture
+unconditionally using installed PG16 executables and an empty environment. The next test is mounted startup with
 the real app image and exact reviewed native privilege manifest, and
 fresh restored role/ACL evidence; no production role probe.
 
