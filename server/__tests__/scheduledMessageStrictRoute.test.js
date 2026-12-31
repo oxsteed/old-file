@@ -6,7 +6,7 @@ jest.mock('../security/scheduledMessageContentEncryption',()=>{
  return {...actual,STAGE_SCHEDULED_MESSAGES:true,READ_SCHEDULED_MESSAGES:true,
    fullProjection:(alias='')=>actual.fullProjection(alias,true),
    present:(row,conv,sender)=>actual.present(row,conv,sender,true),
-   insertSchedule:(db,values)=>actual.insertSchedule(db,values,{stage:true}),
+   insertSchedule:(db,values,options)=>actual.insertSchedule(db,values,{...options,stage:true}),
    updateSchedule:(client,values)=>actual.updateSchedule(client,values,{stage:true})};
 });
 jest.mock('../security/primaryMessageContentEncryption',()=>{
@@ -55,6 +55,7 @@ test('strict authorized cancellation commits metadata even if body read unavaila
    if(sql.includes('SELECT')&&sql.includes('scheduled_message_content_envelopes'))throw Error('synthetic corrupt body query');
    return {rows:[]};
  });
+ db.connect.mockResolvedValue({query:(...a)=>db.query(...a),release:()=>{}});
  const r=await request(app()).delete('/threads/'+conv+'/scheduled/'+cancelled.id);
  expect(r.status).toBe(200);
  expect(r.body).toEqual({...cancelled,content:null,content_unavailable:true});
@@ -80,6 +81,7 @@ const mod=process.env.PGLITE_MODULE;
    '20261207142001_msg_slice_c_scheduled_messages.sql','20261227034000_primary_message_content_envelopes.sql','20261227040000_message_edit_history_envelopes.sql',
    '20261227040400_scheduled_message_content_envelopes.sql'])await pg.exec(file(n));
   await pg.exec('ALTER TABLE conversations ADD COLUMN business_id bigint,ADD COLUMN archived_at timestamptz;');
+  await pg.exec(file('219_business_messaging.sql'));await pg.exec(file('233_business_conversation_legacy_link.sql'));
   await pg.exec(file('352_main_app_long_term_contract_fields.sql').match(/ALTER TABLE messages[\s\S]*?;/)[0]);
   for(const user of [sender,recipient,other])await pg.query("INSERT INTO users(id,first_name,last_name) VALUES($1,'Fixture','User')",[user]);
   await pg.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3)',[conv,recipient,sender]);

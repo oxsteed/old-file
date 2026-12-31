@@ -140,13 +140,16 @@ async function deliverOne(client, row) {
   };
 }
 
-async function deliverDueScheduledMessages(db, { conversationId = null, limit = MAX_DELIVER_PER_RUN } = {}) {
+async function deliverDueScheduledMessages(db, { conversationId = null, limit = MAX_DELIVER_PER_RUN, resolveConversationId = null } = {}) {
+  if(resolveConversationId!==null&&(typeof resolveConversationId!=='function'||conversationId!==null)) throw new TypeError('Invalid due-message scope resolver');
   const boundedLimit = Math.min(Math.max(parseInt(limit, 10) || MAX_DELIVER_PER_RUN, 1), 200);
   const delivered = await withTransaction(db, async (client) => {
+    const targetConversationId=resolveConversationId?await resolveConversationId(client):conversationId;
+    if(resolveConversationId&&!targetConversationId)throw new Error('Scheduled conversation scope unavailable');
     const params = [boundedLimit];
     let where = `status = 'pending' AND scheduled_for <= NOW()`;
-    if (conversationId) {
-      params.push(conversationId);
+    if (targetConversationId) {
+      params.push(targetConversationId);
       where += ` AND conversation_id = $${params.length}`;
     }
     const claimed = await client.query(
