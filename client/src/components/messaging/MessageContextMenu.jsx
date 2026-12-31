@@ -69,7 +69,7 @@ export default function MessageContextMenu({
       return undefined;
     }
     setTouchActionsReady(false);
-    const timer = window.setTimeout(() => setTouchActionsReady(true), 360);
+    const timer = window.setTimeout(() => setTouchActionsReady(true), 120);
     return () => window.clearTimeout(timer);
   }, [touchOpened, anchor.x, anchor.y]);
 
@@ -142,6 +142,8 @@ export default function MessageContextMenu({
     return copyIdx >= 0 ? copyIdx + 1 : 0;
   })();
 
+  const swallowOpeningTap = touchOpened && !touchActionsReady;
+
   const rows = [];
   items.forEach((item, index) => {
     if (item.kind === 'sep') {
@@ -157,6 +159,12 @@ export default function MessageContextMenu({
         role="menuitem"
         className={`messages-context-menu-item${action.danger ? ' messages-context-menu-item--danger' : ''}`}
         onClick={action.onClick}
+        onPointerDown={(event) => {
+          if (swallowOpeningTap) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
         data-track-private
       >
         {action.icon}
@@ -184,7 +192,10 @@ export default function MessageContextMenu({
     <>
       <div
         className="messages-context-menu-backdrop"
-        onPointerDown={onClose}
+        onPointerDown={() => {
+          if (swallowOpeningTap) return;
+          onClose();
+        }}
         onContextMenu={(event) => {
           event.preventDefault();
           onClose();
@@ -192,7 +203,7 @@ export default function MessageContextMenu({
       />
       <div
         ref={menuRef}
-        className={`messages-context-menu${touchOpened && !touchActionsReady ? ' messages-context-menu--touch-arming' : ''}`}
+        className="messages-context-menu"
         role="menu"
         aria-label={t('messages.shell.messageActionsAria')}
         style={{ left, top }}

@@ -198,7 +198,10 @@ html.dark .media-reference-shell {
  .media-reference-shell .media-messages-page .messages-composer,
  .media-reference-shell .media-messages-page .msg-mobile-sheet { margin-bottom: var(--media-nav-height, 56px); }
  .media-reference-shell.media-keyboard-open .media-messages-page .messages-composer,
- .media-reference-shell.media-keyboard-open .media-messages-page .msg-mobile-sheet { margin-bottom: 0; }
+ .media-reference-shell.media-keyboard-open .media-messages-page .msg-mobile-sheet {
+   margin-bottom: 0;
+   padding-bottom: env(safe-area-inset-bottom, 0px);
+ }
  .media-reference-shell.media-keyboard-open .media-bottom-nav { visibility: hidden; pointer-events: none; }
  .media-reference-shell .media-messages-page .msg-mobile-sheet-row { padding-inline: 4px; gap: 4px; }
  .media-reference-shell .media-messages-page .msg-mobile-sheet-row textarea { min-width: 0; padding-inline: 6px; }
