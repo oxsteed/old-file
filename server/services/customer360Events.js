@@ -294,6 +294,8 @@ async function allowedEventSources(can, workspaceSources) {
 async function listEvents(customerId, filter, allowedSources) {
   const sources = filter.sources.length ? filter.sources.filter((s) => allowedSources.includes(s)) : allowedSources;
   if (!sources.length) return { events: [], nextBefore: null, sources };
+  // Keep the wire ID lossless as text but order the numeric database key.
+  // An unqualified ORDER BY id uses the text output alias.
   const { rows } = await db.query(
     `SELECT id::text, occurred_at, recorded_at, source, event_type, actor_type, actor_id, entity_type, entity_id, changes, event_hash
        FROM customer_events
@@ -303,7 +305,7 @@ async function listEvents(customerId, filter, allowedSources) {
         AND ($5::bigint IS NULL OR id < $5::bigint)
         AND ($6::text = '' OR actor_type = $6)
         AND ($7::text = '' OR event_type LIKE $7 || '%')
-      ORDER BY id DESC LIMIT $8`,
+      ORDER BY customer_events.id DESC LIMIT $8`,
     [customerId, sources, filter.from, filter.to, filter.before, filter.actorType, filter.type, filter.limit + 1],
   );
   const more = rows.length > filter.limit;
@@ -326,7 +328,7 @@ async function replay(customerId, { entityType, entityId, at }, allowedSources) 
     `SELECT id::text, occurred_at, source, event_type, actor_type, actor_id, changes
        FROM customer_events
       WHERE customer_id = $1 AND entity_type = $2 AND entity_id = $3 AND occurred_at <= $4 AND source = ANY($5::text[])
-      ORDER BY occurred_at, id LIMIT 1000`,
+      ORDER BY occurred_at, customer_events.id LIMIT 1000`,
     [customerId, entityType, String(entityId), until.toISOString(), allowedSources],
   );
   const state = {};

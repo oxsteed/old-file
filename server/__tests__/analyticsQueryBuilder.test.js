@@ -65,6 +65,7 @@ jest.mock('../middleware/rateLimiter', () => {
   const pass = (req, res, next) => next();
   return {
     generalLimiter: pass,
+    authenticatedReadLimiter: pass,
     strictLimiter: pass,
     creditAdminMutationLimiter: pass,
     creditExportLimiter: pass,

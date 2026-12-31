@@ -2259,6 +2259,31 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/creditPrint/assisted.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditPrint/editions.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditPrint/merchantNotices.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditPrint/sales.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditPrint/terminalRegistry.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/creditStatementService.js": {
     "status": "staged",
     "contactHint": true,

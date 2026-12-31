@@ -151,7 +151,9 @@ describeDatabase('customer360 unified event log', () => {
     expect(page1.events.every((e) => ['support', 'login'].includes(e.source))).toBe(true);
     expect(page1.nextBefore).toBeTruthy();
     const page2 = await events.listEvents(paginationCustomer, { ...filter, before: page1.nextBefore }, ['support', 'login']);
-    expect(Number(page2.events[0].id)).toBeLessThan(Number(page1.nextBefore) + 1);
+    expect(page2.events).toHaveLength(1);
+    expect(BigInt(page2.events[0].id)).toBeLessThan(BigInt(page1.nextBefore));
+    expect(new Set([...page1.events, ...page2.events].map((e) => e.id)).size).toBe(3);
     const hidden = await events.listEvents(customer, filter, ['support']);
     expect(hidden.events.some((e) => e.source === 'admin_audit')).toBe(false);
     expect(() => events.eventFilters({ before: 'x' })).toThrow();
