@@ -5,6 +5,7 @@ const { messageScopeClause } = require('../middleware/requireBusinessMessageAcce
 
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const pool = require('../db');
+const businessBody = require('../security/businessMessageBodyEncryption');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusinessTeam } = require('../utils/businessOwnership');
@@ -124,10 +125,7 @@ async function getConversations(req, res, next) {
             AND bm_unread.sender_id IS DISTINCT FROM $2
             AND (bcp.last_read_at IS NULL OR bm_unread.created_at > bcp.last_read_at)
         ) AS unread_count
-        ,(SELECT bm_last.content FROM business_messages bm_last
-          WHERE bm_last.conversation_id = bc.id AND bm_last.deleted_at IS NULL
-          ORDER BY bm_last.created_at DESC LIMIT 1
-        ) AS last_message
+        ,${businessBody.previewProjection()}
       FROM business_conversations bc
       WHERE ${filters.join(' AND ')}${scope}
     `;
@@ -156,7 +154,7 @@ async function getConversations(req, res, next) {
     );
 
     res.json({
-      conversations: result.rows,
+      conversations: result.rows.map(row => businessBody.hydratePreview(row, businessId)),
       ...(req.messageAccess ? { permissions: req.messageAccess } : {}),
       total: parseInt(totalResult.rows[0].count, 10),
       limit: safeLimit,
@@ -462,7 +460,10 @@ async function sendMessage(req, res, next) {
       }
 
       const saved = msgResult.rows[0];
-      if (!linked) return { message: saved, replayed: false };
+      if (!linked) {
+        if (businessBody.STAGE_BUSINESS_MESSAGE_BODY) await businessBody.captureIfStaged(client, { id: saved.id, conversationId, businessId });
+        return { message: saved, replayed: false };
+      }
       const customerAttachments = normalizedAttachments.map(file => ({
         key: file.file_url.slice('private://'.length), filename: file.file_name,
         type: file.file_type, size: file.file_size_bytes, url: null,
@@ -476,6 +477,7 @@ async function sendMessage(req, res, next) {
       // adopt an existing primary message, even for the same sender.
       if (!primary) throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
       await client.query('UPDATE business_messages SET legacy_message_id = $1 WHERE id = $2', [primary.id, saved.id]);
+      if (businessBody.STAGE_BUSINESS_MESSAGE_BODY) await businessBody.captureIfStaged(client, { id: saved.id, conversationId, businessId });
       await client.query('UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1', [linkedId]);
       const senderName = linked.business_name || 'OxSteed';
       await enqueueMessageNotifications({
