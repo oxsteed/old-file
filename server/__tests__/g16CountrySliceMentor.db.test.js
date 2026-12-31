@@ -494,14 +494,21 @@ dbDescribe('G16 country slice (A13-A18) against the real database', () => {
     const { processLearnerReminders } = require('../services/learnerReminderWorker');
     // Reset the crafted fixture users: inactive since 8 days ago, an
     // active goal each, no deliveries, completions, or notices.
+    const fixtureEmails = fixtureIds.map((id) => `learn-g16country-${id}@example.invalid`);
+    const fixtureContacts = fixtureIds.map((id, index) => fixtureContactParams(id, fixtureEmails[index]));
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, created_at)
-       SELECT id, 'learn-g16country-' || id || '@example.invalid', 'x', 'Fixture', 'Batch',
-              'customer', TRUE, TRUE, TRUE, NOW() - interval '8 days'
-         FROM unnest($1::uuid[]) AS id
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, created_at,
+                          email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       SELECT id, email, 'x', 'Fixture', 'Batch', 'customer', TRUE, TRUE, TRUE,
+              NOW() - interval '8 days', email_encrypted, email_blind_index, phone_encrypted, phone_blind_index
+         FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+           AS fixture(id, email, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
        ON CONFLICT (id) DO UPDATE
-         SET created_at = NOW() - interval '8 days', deleted_at = NULL`,
-      [fixtureIds],
+         SET created_at = NOW() - interval '8 days', deleted_at = NULL,
+             email = EXCLUDED.email, phone = EXCLUDED.phone,
+             email_encrypted = EXCLUDED.email_encrypted, email_blind_index = EXCLUDED.email_blind_index,
+             phone_encrypted = EXCLUDED.phone_encrypted, phone_blind_index = EXCLUDED.phone_blind_index`,
+      [fixtureIds, fixtureEmails, ...[0, 1, 2, 3].map((index) => fixtureContacts.map((pair) => pair[index]))],
     );
     await pool.query(`DELETE FROM learner_reminder_deliveries WHERE user_id = ANY($1)`, [fixtureIds]);
     await pool.query(`DELETE FROM user_guide_completions WHERE user_id = ANY($1)`, [fixtureIds]);

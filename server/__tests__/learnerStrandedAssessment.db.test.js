@@ -127,8 +127,9 @@ dbDescribe('stranded assessment on reassignment', () => {
           languages: ['en'],
         });
       expect(profile.status).toBe(200);
-      await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentor.id}/review`), adminUser)
+      const review = await auth(request(app).post(`/api/learn/admin/learn-mentors/${mentor.id}/review`), adminUser)
         .send({ decision: 'approve' });
+      expect(review.status).toBe(200);
     }
     // Consent + match with the first mentor, then a rubric and an
     // in-flight assessment request against that match.

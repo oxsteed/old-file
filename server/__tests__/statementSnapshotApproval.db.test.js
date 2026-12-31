@@ -523,10 +523,12 @@ ddescribe('statement snapshot approval on the disposable database', () => {
     // A real account owner: a fresh user with a customer_wallet account,
     // so the decision resolves the owner from snapshot.account_id.
     const ownerId = crypto.randomUUID();
+    const ownerEmail = `${ownerId}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'synthetic-unusable-hash', 'Snap', 'Owner', 'customer', TRUE, TRUE, TRUE)`,
-      [ownerId, `${ownerId}@example.invalid`],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled,
+                          email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'synthetic-unusable-hash', 'Snap', 'Owner', 'customer', TRUE, TRUE, TRUE, $3, $4, $5, $6)`,
+      [ownerId, ownerEmail, ...fixtureContactParams(ownerId, ownerEmail)],
     );
     const { rows: [account] } = await pool.query(
       `INSERT INTO oxsteed_credit_accounts (account_type, customer_id, currency_code)
