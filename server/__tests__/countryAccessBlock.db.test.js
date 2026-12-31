@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Item 28 (Emile, 2026-12-13): country allowlist block, DB-backed suite.
 // Requires migration 20261213151000_country_access_allowlist.sql applied to
@@ -41,9 +42,9 @@ dbDescribe('country access allowlist', () => {
     const id = crypto.randomUUID();
     const email = `country-access-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email)],
     );
     return { id, email, role };
   }

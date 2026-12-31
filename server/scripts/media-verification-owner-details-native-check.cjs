@@ -75,12 +75,14 @@ async function main(){
   const read=async(client,id)=>(await client.query('SELECT id,requester_user_id,entity_type,entity_id,details,status,updated_at::text FROM media_verification_requests WHERE id=$1',[id])).rows[0];
   const before=await read(stage,a);
   assert.equal(await read(stage,b),undefined);assert.equal(await read(legacy,a),undefined);
-  assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
+  assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[false,false,false,false]);
   process.env.OXSTEED_KEK=env.OXSTEED_KEK;process.env.OXSTEED_DEK_KEYRING=env.OXSTEED_DEK_KEYRING;
   const activeWriter=family.writeDetails(notes,a,before);
   assert.deepEqual(family.readRequest({...before,details:activeWriter}).details,notes);
-  assert.throws(()=>family.readRequest(before),/Owner-bound/);
-  assert.throws(()=>family.readRequest({...before,details:old}),/Owner-bound/);
+  assert.deepEqual(activeWriter,notes);assert.deepEqual(family.readRequest(before).details,notes);
+  assert.throws(()=>decodeBoundDetails(before.details,before,{strict:true,env}),/Owner-bound/);
+  assert.deepEqual(family.readRequest({...before,id:c,details:old}).details,notes);
+  assert.throws(()=>decodeBoundDetails(old,{...before,id:c},{strict:true,env}),/Owner-bound/);
   delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
   await assert.rejects(family.backfillOwnerDetails({query(){throw Error('must not query')}},{requesterUserId:uid}),/inactive/);
   const wrongScope=await planOwnerBoundBackfill(legacy,{requesterUserId:uid,apply:true,env});
@@ -173,7 +175,7 @@ async function main(){
    assert.deepEqual(await read(owner,b),after);
   }finally{await maintenance.end();await filtered.end();}
 
-  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, strict writer/reader ON in hypothetical artifact; maintenance OFF');
+  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, compatibility writer/strict reader and maintenance OFF; strict codec verified separately');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
   if(startAttempted){try{command('pg_ctl',['-D',dir,'-m','fast','-w','stop']);stopped=true;}catch{console.error('Disposable PostgreSQL cleanup unproven; fixture directory retained');process.exitCode=1;}}

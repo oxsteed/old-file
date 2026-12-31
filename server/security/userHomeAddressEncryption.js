@@ -99,7 +99,9 @@ async function listStrict(client,owner,{id}={}){
     FROM public.user_homes l LEFT JOIN public.user_home_address_private p ON p.home_id=l.id
     WHERE l.user_id=$1 ${id===undefined?'':'AND l.id=$2::bigint'} ORDER BY l.created_at DESC`,id===undefined?[owner]:[owner,recordId(id)]);
   return rows.map(row=>{
-    const result=hydrate(row,owner,keys).row;
+    const proof=hydrate(row,owner,keys);
+    assert(proof.current&&(id===undefined||recordId(row.id)===recordId(id)));
+    const result=proof.row;
     if(id===undefined)delete result.user_id;
     return result;
   });
@@ -128,7 +130,10 @@ function hydrateLinkedNames(rows,owner){
     const out={...row}; const id=out.__home_id,linkedOwner=out.__home_owner;
     if(id!==null&&id!==undefined){
       assert(linkedOwner===owner.toLowerCase());
-      if(out.home_name===null)out.home_name=readField({id,user_id:linkedOwner},'address',out.__home_address,keys).value;
+      if(out.home_name===null){
+        const proof=readField({id,user_id:linkedOwner},'address',out.__home_address,keys);
+        assert(proof.current);out.home_name=proof.value;
+      }
     }
     delete out.__home_id;delete out.__home_owner;delete out.__home_address;
     return out;
@@ -169,6 +174,35 @@ async function validateSchema(client){
   const relation=await client.query(`SELECT relkind,EXISTS(SELECT 1 FROM pg_inherits WHERE inhparent=c.oid) AS children FROM pg_class c
     WHERE c.oid IN ('public.user_homes'::regclass,'public.user_home_address_private'::regclass)`);
   assert(relation.rows.length===2&&relation.rows.every(row=>row.relkind==='r'&&row.children===false));
+  const columns=await client.query(`SELECT c.relname AS relation,a.attname AS name,
+    format_type(a.atttypid,a.atttypmod) AS type,a.attnotnull AS required
+    FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+    WHERE c.oid IN ('public.user_homes'::regclass,'public.user_home_address_private'::regclass)
+      AND a.attnum>0 AND NOT a.attisdropped`);
+  const expected={
+    user_homes:{id:['bigint',true],user_id:['uuid',true],address:['character varying(300)',true],
+      zip:['character varying(20)',false],created_at:['timestamp with time zone',true],updated_at:['timestamp with time zone',true]},
+    user_home_address_private:{home_id:['bigint',true],address_encrypted:['text',true],zip_encrypted:['text',true]}
+  };
+  for(const [table,fields]of Object.entries(expected))for(const [name,[type,required]]of Object.entries(fields)){
+    const row=columns.rows.find(c=>c.relation===table&&c.name===name);assert(row&&row.type===type&&row.required===required);
+  }
+  const ownerFk=await client.query(`SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid='public.user_homes'::regclass AND c.confrelid='public.users'::regclass
+      AND c.contype='f' AND c.convalidated AND c.confdeltype='c'
+      AND c.conkey=ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid=c.conrelid AND attname='user_id')]::smallint[]
+      AND c.confkey=ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid=c.confrelid AND attname='id')]::smallint[]`);
+  assert(ownerFk.rows.length===1);
+  const trigger=await client.query(`SELECT t.tgenabled AS mode,p.proname,n.nspname,
+    t.tgtype::int AS kind,ARRAY(SELECT a.attname FROM unnest(t.tgattr::smallint[]) AS k(num)
+      JOIN pg_attribute a ON a.attrelid=t.tgrelid AND a.attnum=k.num ORDER BY a.attname)::text[] AS fields
+    FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE t.tgrelid='public.user_homes'::regclass AND NOT t.tgisinternal
+      AND t.tgname='trg_user_home_address_private_invalidate'`);
+  assert(trigger.rows.length===1&&['O','A'].includes(trigger.rows[0].mode)&&
+    trigger.rows[0].proname==='invalidate_user_home_address_private'&&trigger.rows[0].nspname==='public'&&
+    trigger.rows[0].kind===17&&JSON.stringify(trigger.rows[0].fields)===JSON.stringify(['address','user_id','zip']));
+
 }
 function bound(value,cap){assert(Number.isSafeInteger(value)&&value>=1&&value<=cap);}
 async function verify(client,{env=process.env,batchSize=10,maxRows=50000,maxDurationMs=120000}={}){

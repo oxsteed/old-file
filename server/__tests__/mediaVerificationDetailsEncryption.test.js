@@ -30,15 +30,20 @@ beforeEach(()=>{
 afterEach(()=>{process.env=previousEnv;});
 const opts={active:true,env};
 const note='Synthetic sensitive verification evidence only. مثال';
-test('exact key path classified S3; scoped runtime activated, both maintenance paths hard off', async()=>{
+test('exact key path classified S3; runtime writer and strict reader OFF, typed compatibility authenticated, both maintenance paths hard off', async()=>{
  expect(classifyJsonbKey('notes')).toMatchObject({class:'S3',protection:'encrypt-per-value'});
- expect([WRITE_ACTIVE,STRICT_READ_ACTIVE,BACKFILL_ACTIVE]).toEqual([true,true,false]);
+ expect([WRITE_ACTIVE,STRICT_READ_ACTIVE,BACKFILL_ACTIVE]).toEqual([false,false,false]);
  process.env.JSONB_MEDIA_DETAILS_WRITE_ACTIVE='true';
  const scope={id:A,requester_user_id:USER,entity_type:'restaurant',entity_id:'7'};
  const active=writeDetails({notes:note},A,scope);
- expect(active.notes.$encPath).toMatch(/^v2\.jsonb-fixture1\./);
+ expect(active).toEqual({notes:note});
+ const typed=testOnly.encodeBoundDetails({notes:note},scope,env);
+ expect(typed.notes.$encPath).toMatch(/^v2\.jsonb-fixture1\./);
+ expect(readDetails(typed,A,scope)).toEqual({notes:note});
+ expect(()=>readDetails(typed,B,scope)).toThrow(/authenticate/);
  expect(readDetails(active,A,scope)).toEqual({notes:note});
- expect(()=>readDetails({notes:note},A,scope)).toThrow(/Owner-bound/);
+ expect(readDetails({notes:note},A,scope)).toEqual({notes:note});
+ expect(()=>testOnly.decodeBoundDetails({notes:note},scope,{strict:true,env})).toThrow(/Owner-bound/);
  const db={query:jest.fn()}; await expect(backfillOwnerDetails(db,{requesterUserId:USER,apply:true})).rejects.toThrow(/inactive/);
  expect(db.query).not.toHaveBeenCalled();
  delete process.env.JSONB_MEDIA_DETAILS_WRITE_ACTIVE;
@@ -73,7 +78,8 @@ test('authorized serialization uses row UUID; compatibility readers decrypt and 
  expect(readRequest({...scope,details:d,status:'submitted'})).toEqual({...scope,details:{notes:note},status:'submitted'});
  expect(readCenterRequest({request_id:A,request_details:d},scope)).toEqual({request_id:A,request_details:{notes:note}});
  expect(()=>readRequest({...scope,id:B,details:d})).toThrow();
- expect(()=>readRequest({...scope,details:encodeDetails({notes:note},A,opts)})).toThrow(/Owner-bound/);
+ expect(readRequest({...scope,details:encodeDetails({notes:note},A,opts)}).details).toEqual({notes:note});
+ expect(()=>testOnly.decodeBoundDetails(encodeDetails({notes:note},A,opts),scope,{strict:true,env})).toThrow(/Owner-bound/);
  expect(readCenterRequest({request_id:null,request_details:null})).toEqual({request_id:null,request_details:null});
 });
 test('owner-bounded backfill dry run and CAS apply; unknown/malformed cases quarantine, no note records logged',async()=>{

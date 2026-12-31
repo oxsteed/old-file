@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Group 16 Slice 8j (846-850, D-995..D-999): Close access — real
 // database execution tests.
@@ -65,9 +66,9 @@ dbDescribe('close access against the real database', () => {
     const id = crypto.randomUUID();
     const email = `learn8j-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email)],
     );
     return { id, email };
   }

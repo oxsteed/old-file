@@ -128,8 +128,8 @@ describe('OxSteed Media verification paths', () => {
         .mockImplementationOnce(async(sql,params)=>{
           expect(sql).toContain('INSERT INTO media_verification_requests');
           const details=JSON.parse(params[3]);
-          expect(details.notes.$encPath).toMatch(/^v2\.jsonb-mediafixture\./);
-          expect(params[3]).not.toContain('Downtown location');
+          expect(details).toEqual({notes:'Downtown location'});
+          // OFF wire writer preserves legacy plaintext until owner conversion.
           return {rows:[{id:params[4],requester_user_id:params[0],entity_type:params[1],entity_id:params[2],details,status:'submitted'}]};
         })
         .mockResolvedValueOnce({});

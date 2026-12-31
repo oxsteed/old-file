@@ -136,3 +136,54 @@ actual read-only failure, retired rotate, no source timestamp/geography
 change, FK deletion. Registry reconciled with 0688e06 default: 20,788 columns/1,680 tables/61 encrypted
 (+3), 5,613 frozen debt and 550 JSONB unchanged. No production data,
 location, provider, payment, keys, source enablement or sweep.
+
+## Native PG16 readiness strengthening (current source base 07ea800e)
+
+All three literal source gates remain false. Strict list now requires the
+authenticated current address-key generation, not merely a decryptable
+retired key. Rotate/backfill and finish full current-generation proof before
+strict reads are selected. The read path does not authorize key retirement.
+
+Owner census/repair additionally fail closed when the exact PostgreSQL
+BIGINT/UUID/text/varchar(20)/timestamp/boolean catalog contract or required
+sidecar NOT NULL columns drift; when the source-change invalidation trigger
+is missing, disabled, bound to another function, or watches different fields.
+Trigger identity is not a body integrity proof: compare actual migration
+checksum/function body and inspect ACLs before verification/activation.
+The canonical schema migrations are already present; this change adds no DDL.
+
+The native regression is required in protected CI, using a disposable
+socket-only PG16 cluster, the real Direct location controller, the actual
+admin JWT verifier/TOTP/permission middleware and its existing grant SQL,
+and non-superuser synthetic app and maintenance roles. Provider integrations
+and token-revocation service are fixture-isolated; owner authentication is
+an injected synthetic actor, not mounted browser/JWT acceptance.
+Admin read remains platform-global operations authority only, never regional
+or revoked grants; no permission is expanded. No active real data or keys
+are inspected. Local native PG16 and focused Jest: 9/9 passed, including the
+full controller and maintenance fixture; the independent historical ID suite
+was not rerun to completion locally because an unrelated dependency stalled,
+but the full native fixture reproduces adjacent BIGSERIAL update/delete. Existing authorization request-start semantics and any
+in-flight grant revocation race were not redesigned by this source change.
+
+The full owner census must be unfiltered (row_security=off rejects
+applicable RLS under a restricted login), exhaustive, exact-generation,
+and isolated from ordinary runtime. A verify-only DB role can be read-only.
+A bounded repair requires a parent-row lock (PostgreSQL requires an UPDATE
+privilege on some parent column for FOR UPDATE), so do not describe it as
+a pure ciphertext-only SQL login; prefer a purpose-specific audited owner
+procedure with limited privileges, or separately review any narrow lock
+privilege before granting it. The test fixture grants UPDATE(id) only in the
+disposable cluster, which is not a proposed live grant and permits an ID
+mutation in principle. Existing parent scope/sidecar lifecycle and writes
+stay unchanged.
+
+Activation prerequisites: inspect exact live schema/constraints/trigger body,
+read/write grants and full writer inventory; verify recovery package with
+all retained address generations; prove current app/worker release and
+drain old writers; enable dual-write only in a reviewed release; use bounded
+owner-only maintenance for missing shadows and authenticated retired values;
+re-run a full current-generation census before strictly reading; preserve
+plaintext until separately authorized final retirement and mounted
+owner/admin acceptance. No external provider, live activation, key change,
+or plaintext retirement is undertaken here.

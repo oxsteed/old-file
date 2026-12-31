@@ -1,4 +1,5 @@
 'use strict';
+process.env.NODE_ENV='test';
 // Disposable PostgreSQL-compatible actual controller + owner maintenance test.
 // No actual user, DB, external/provider access. Source gate mocks test only.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
@@ -14,7 +15,14 @@ newEnv.OXSTEED_DEK_KEYRING=JSON.stringify([
  ...JSON.parse(env.OXSTEED_DEK_KEYRING).map(x=>({...x,status:'retired',wrapped:wrapDek(Buffer.from(newEnv.OXSTEED_KEK,'hex'),x.keyId,x.purpose,unwrapDek(Buffer.from(env.OXSTEED_KEK,'hex'),x.keyId,x.purpose,x.wrapped))})),
 ]);
 const {encodeAddress,decodeAddress}=require('../security/businessClientAddress');
-const {maintainBusinessClientAddress,verifyBusinessClientAddress}=require('../security/businessClientAddressMaintenance');
+// Explicit synthetic source gate substitution, not an environment bypass.
+const maintenanceGatePath=require.resolve('../security/businessClientAddressActivation');
+const realMaintenanceGate=require(maintenanceGatePath);
+require.cache[maintenanceGatePath].exports={dualWrite:true,strictRead:false,ownerMaintenance:true};
+const {runOwnerMaintenance}=require('../security/businessClientAddressMaintenance');
+require.cache[maintenanceGatePath].exports=realMaintenanceGate;
+const maintainBusinessClientAddress=(client,options={})=>runOwnerMaintenance({connect:async()=>({query:client.query.bind(client),release(){}})},{mode:'dry-run',...options});
+const verifyBusinessClientAddress=(pool,options={})=>runOwnerMaintenance(pool,{mode:'verify',...options});
 const MANAGER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',REP='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',OTHER='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const migration=name=>fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8');
 async function main(){

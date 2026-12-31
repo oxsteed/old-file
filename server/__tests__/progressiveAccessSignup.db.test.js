@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 const { seedHelperPayoutReadiness } = require('./helpers/helperPayoutReadiness');
 
@@ -106,9 +107,9 @@ ddescribe('customer-first signup (real database)', () => {
   async function approve(app, id, version) {
     const reviewer = { id: crypto.randomUUID(), role: 'super_admin' };
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', 'Reviewer', 'Fixture', 'super_admin', TRUE, TRUE, TRUE)`,
-      [reviewer.id, `pa-reviewer-${reviewer.id}@example.invalid`],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', 'Reviewer', 'Fixture', 'super_admin', TRUE, TRUE, TRUE, $3, $4, $5, $6)`,
+      [reviewer.id, `pa-reviewer-${reviewer.id}@example.invalid`, ...fixtureContactParams(reviewer.id,`pa-reviewer-${reviewer.id}@example.invalid`)],
     );
     const { accessToken } = require('../middleware/auth').generateTokens(reviewer);
     const approval = await bearer(request(app).post(`/api/admin/access-requests/${id}/decision`), accessToken)

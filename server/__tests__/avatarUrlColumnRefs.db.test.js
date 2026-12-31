@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 /**
  * Sentry OXSTEED-BACKEND-3R: `column "avatar_url" does not exist` on
@@ -68,6 +69,7 @@ jest.mock('../utils/storage', () => ({
 
 const USER_ID = '11111111-2222-3333-4444-555555555555';
 const PHOTO_USER_ID = '22222222-3333-4444-5555-666666666666';
+const ADMIN_NO_PHOTO_ID = '33333333-4444-4555-8666-777777777777';
 const PHOTO_URL = 'https://www.oxsteed.com/photos/p1.jpg';
 const NEW_PHOTO_URL = 'https://www.oxsteed.com/photos/p2.jpg';
 let mockAuthUserId = USER_ID;
@@ -107,7 +109,12 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, name TEXT,
       email TEXT, phone TEXT, role TEXT, preferred_language TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      phone_verified BOOLEAN, profile_photo_url TEXT)`);
+      phone_verified BOOLEAN, profile_photo_url TEXT,
+      email_encrypted TEXT, email_blind_index TEXT, phone_encrypted TEXT, phone_blind_index TEXT,
+      deleted_at TIMESTAMPTZ, is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      pseudonymized_at TIMESTAMPTZ, deletion_finalized_at TIMESTAMPTZ,
+      totp_enabled BOOLEAN NOT NULL DEFAULT TRUE, is_restricted BOOLEAN NOT NULL DEFAULT FALSE,
+      is_suspended BOOLEAN NOT NULL DEFAULT FALSE, suspended_until TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE ${schema}.agent_applications (
       id TEXT PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
       job_title TEXT, experience_level TEXT, languages TEXT, availability TEXT,
@@ -157,10 +164,14 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       id UUID PRIMARY KEY, logo_url TEXT)`);
 
     await db.query(
-      `INSERT INTO users (id, first_name, last_name, name, email, phone, role, preferred_language, phone_verified, profile_photo_url)
-       VALUES ($1, 'Ada', 'Admin', 'Ada Admin', 'ada@example.com', null, 'admin', 'en', true, $2),
-              ($3, 'Pat', 'Photo', 'Pat Photo', 'pat@example.com', null, 'helper', 'en', false, null)`,
-      [USER_ID, PHOTO_URL, PHOTO_USER_ID]);
+      `INSERT INTO users (id, first_name, last_name, name, email, phone, role, preferred_language, phone_verified, profile_photo_url,
+                          email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, 'Ada', 'Admin', 'Ada Admin', 'ada@example.com', null, 'admin', 'en', true, $2, $4, $5, $6, $7),
+              ($3, 'Pat', 'Photo', 'Pat Photo', 'pat@example.com', null, 'helper', 'en', false, null, $8, $9, $10, $11),
+              ($12, 'No', 'Photo Admin', 'No Photo Admin', 'no-photo-admin@example.invalid', null, 'admin', 'en', false, null, $13, $14, $15, $16)`,
+      [USER_ID, PHOTO_URL, PHOTO_USER_ID, ...fixtureContactParams(USER_ID, 'ada@example.com'),
+        ...fixtureContactParams(PHOTO_USER_ID, 'pat@example.com'), ADMIN_NO_PHOTO_ID,
+        ...fixtureContactParams(ADMIN_NO_PHOTO_ID, 'no-photo-admin@example.invalid')]);
     await db.query(
       `INSERT INTO agent_applications (id, employer_id, business_id, user_id, job_title, status)
        VALUES ('app-1', 7, 42, $1, 'Support agent', 'pending')`,
@@ -200,7 +211,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
   test('3R: admin self settings returns avatar_url from profile_photo_url', async () => {
     const res = response();
     const next = jest.fn();
-    await getMyProfile({ user: { id: USER_ID } }, res, next);
+    await getMyProfile({ user: { id: USER_ID, role: 'admin' }, isAdmin: true }, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       id: USER_ID,
@@ -211,10 +222,10 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
   test('3R: admin self settings returns null avatar_url when no photo is set', async () => {
     const res = response();
     const next = jest.fn();
-    await getMyProfile({ user: { id: PHOTO_USER_ID } }, res, next);
+    await getMyProfile({ user: { id: ADMIN_NO_PHOTO_ID, role: 'admin' }, isAdmin: true }, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      id: PHOTO_USER_ID,
+      id: ADMIN_NO_PHOTO_ID,
       avatar_url: null,
     }));
   });

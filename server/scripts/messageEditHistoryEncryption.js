@@ -1,6 +1,9 @@
 'use strict';
-const encryption=require('../security/messageEditHistoryEncryption');
+const ownerGates=require('../security/messageOwnerMaintenanceGates');
 async function main(args){
+  if(!ownerGates.MESSAGE_EDIT_HISTORY_OWNER_MAINTENANCE_APPROVED)
+    throw Object.assign(new Error('disabled'),{code:'message_edit_history_encryption_owner_maintenance_disabled'});
+  const encryption=require('../security/messageEditHistoryEncryption');
   if(!encryption.STAGE_MESSAGE_EDIT_HISTORY)
     throw Object.assign(new Error('disabled'),{code:'message_edit_history_encryption_stage_disabled'});
   const [operation,confirmation,afterFlag,rawId,limitFlag,rawLimit]=args;

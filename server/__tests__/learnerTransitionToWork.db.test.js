@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Group 16 Slice 8h (836-840, D-985..D-989): Transition to work —
 // real-database execution tests.
@@ -76,9 +77,9 @@ dbDescribe('transition to work against the real database', () => {
     const id = crypto.randomUUID();
     const email = `learn8h-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, city, state, country, preferred_language)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
-      [id, email, firstName, role, location.city || 'Columbus', location.state || 'OH', location.country || 'US', location.language || 'en'],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, city, state, country, preferred_language, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [id, email, firstName, role, location.city || 'Columbus', location.state || 'OH', location.country || 'US', location.language || 'en', ...fixtureContactParams(id,email)],
     );
     return { id, email };
   }

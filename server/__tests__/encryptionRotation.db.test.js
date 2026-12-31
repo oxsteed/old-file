@@ -55,7 +55,8 @@ dbDescribe('encryption rotation sweeper (real DB)', () => {
   });
 
   afterAll(async () => {
-    await pool.query('DROP TABLE IF EXISTS encryption_rotation_test_users');
+    try { await pool.query('DROP TABLE IF EXISTS encryption_rotation_test_users'); }
+    finally { await pool.end(); }
   });
 
   test('sweeps v1 to v2, records the run, and proves zero-v1', async () => {
