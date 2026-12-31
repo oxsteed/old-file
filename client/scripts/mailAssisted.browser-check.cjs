@@ -43,6 +43,10 @@ test('mounted operator invite and recipient review/consent, private PIN and acco
   assert.equal(await page.getByRole('button',{name:'issuePin',exact:true}).count(),0);
   await page.getByRole('button',{name:'hideCode',exact:true}).click();
   await page.evaluate(()=>window.switchRole('recipient'));
+  // Both roles render claimCode. Wait for the recipient's empty session
+  // list before typing so the pending React remount cannot discard the code.
+  await page.getByText('noSessions',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('purpose',{exact:true}).count(),0);
   await page.getByLabel('claimCode',{exact:true}).fill('01234567-89ABCDEF-01234567-89ABCDEF');
   await page.getByRole('button',{name:'review',exact:true}).click();
   await page.getByText('reviewInvitation Fixture Station',{exact:true}).waitFor();
