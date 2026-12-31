@@ -5,7 +5,8 @@ process.env.NODE_ENV='test';
 const blocked=()=>{throw Error('runtime forbidden in synthetic proof')};
 const dbPath=require.resolve('../db');
 require.cache[dbPath]={id:dbPath,filename:dbPath,loaded:true,exports:{query:blocked,connect:blocked}};
-const owner=require('../security/primaryMessageMissingOnlyMaintenance');
+const ownerPath=require.resolve('../security/primaryMessageMissingOnlyMaintenance');
+const productionOwner=require(ownerPath);
 const primary=require('../security/primaryMessageContentEncryption'),keyring=require('../utils/encryptionKeyring');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const KEK='91'.repeat(32),legacy='92'.repeat(32);
@@ -16,11 +17,27 @@ const env={ENCRYPTION_KEY:legacy,OXSTEED_KEK:KEK,OXSTEED_DEK_KEYRING:JSON.string
 const expectedMessagingKeyId=keyring.keyringStatus(env).activeKeyIds.messaging;
 const migration=['024_create_messaging_tables.sql','091_message_edit_delete.sql','540_message_idempotency.sql','20261227034000_primary_message_content_envelopes.sql'];
 const marker=['00001_fixture.sql','applied','a'.repeat(64)];
-test('hard off owner gate or exact native owner-only missing copy cohort',async()=>{
+test('actual hard-off owner module refuses before any database connection',async()=>{
  assert(!primary.STAGE_PRIMARY_MESSAGES&&!primary.READ_PRIMARY_MESSAGES&&!primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2);
- if(!owner.PRIMARY_MESSAGE_MISSING_ONLY_OWNER_APPROVED){
-  await assert.rejects(owner.ownerMissingOnlyPrimaryMessageCopies({connect:blocked},null),{code:'primary_message_missing_only_disabled'});return;
- }
+ assert.equal(productionOwner.PRIMARY_MESSAGE_MISSING_ONLY_OWNER_APPROVED,false);
+ await assert.rejects(productionOwner.ownerMissingOnlyPrimaryMessageCopies({connect:blocked},null),{code:'primary_message_missing_only_disabled'});
+});
+test('isolated exact owner-only missing copy native rehearsal',async()=>{
+ // Test-only in-memory clone of exact reviewed module. Never alter the
+ // loaded production export, require cache, files, or runtime gates.
+ const Module=require('node:module');
+ const source=fs.readFileSync(ownerPath,'utf8');
+ const literal='const PRIMARY_MESSAGE_MISSING_ONLY_OWNER_APPROVED = false;';
+ assert.equal(source.split(literal).length,2);
+ const syntheticModule=new Module(ownerPath,module);
+ syntheticModule.filename=ownerPath;
+ syntheticModule.paths=module.paths;
+ syntheticModule._compile(source.replace(literal,'const PRIMARY_MESSAGE_MISSING_ONLY_OWNER_APPROVED = true;'),ownerPath);
+ const owner=syntheticModule.exports;
+ assert.equal(owner.PRIMARY_MESSAGE_MISSING_ONLY_OWNER_APPROVED,true);
+ assert.equal(require(ownerPath),productionOwner);
+ assert.equal(productionOwner.PRIMARY_MESSAGE_MISSING_ONLY_OWNER_APPROVED,false);
+ assert(!primary.STAGE_PRIMARY_MESSAGES&&!primary.READ_PRIMARY_MESSAGES&&!primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2);
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'ox-primary-missing-pg16-')),dir=path.join(root,'data'),bin=process.env.PG16_BIN_DIR;
  assert(bin&&path.isAbsolute(bin));fs.chmodSync(root,0o700);
  function run(file,args){return execFileSync(path.join(bin,file),args,{stdio:['ignore','pipe','pipe'],timeout:30000,env:{PATH:'/usr/bin:/bin',LC_ALL:'C',HOME:root}});}

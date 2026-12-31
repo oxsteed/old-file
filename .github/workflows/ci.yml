@@ -687,6 +687,11 @@ jobs:
           # Real restricted socket-only PG16 send-caller transactions; stage injected only in fixture.
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PRIMARY_MESSAGE_CALLER_PG_BIN=/usr/lib/postgresql/16/bin \
             node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/primaryMessageCallerTransaction.db.test.js)
+          # Both actual owner hard-OFF refusal and synthetic-only exact
+          # module native transaction run under kernel-denied external egress.
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            "$(command -v node)" --test "$PWD/server/scripts/primary-message-missing-only.native.test.cjs"
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
           PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")

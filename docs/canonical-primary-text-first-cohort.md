@@ -69,7 +69,8 @@ on the existing primary helper for ordinary authenticated jobless text:
 * Personal direct exact customer/helper and distinct current retained
   users, no business or job, no reply, no media/metadata, valid client UUID
   and no reserved marker. Exact current active conversation locked and
-  participants/sender pinned, no new route authority. Other body/thread
+  participants/sender pinned, including explicit finalization denial even if
+  older lifecycle fields are inconsistent. No new route authority. Other body/thread
   shapes continue through existing legacy/global selection.
 * Linked customer Hub workspace (no standalone team, attachments, job,
   direct→business asynchronous mirror). Parent workspace and canonical

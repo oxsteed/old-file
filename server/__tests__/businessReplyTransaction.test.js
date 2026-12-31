@@ -52,7 +52,7 @@ const scope=require('../services/conversationSendPolicy');
   try {
     await pg.exec(`
       CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,
-        pseudonymized_at timestamptz,is_active boolean DEFAULT true);
+        pseudonymized_at timestamptz,deletion_finalized_at timestamptz,is_active boolean DEFAULT true);
       INSERT INTO users(id) VALUES ('${owner}'), ('${customer}'), ('${agent}'), ('${stranger}');
       CREATE TABLE businesses(id int PRIMARY KEY, user_id uuid, is_active bool, business_name text,
         deleted_at timestamptz,is_hidden_by_admin boolean DEFAULT false);

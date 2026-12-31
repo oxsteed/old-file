@@ -79,7 +79,7 @@ const nativeBin=process.env.PRIMARY_MESSAGE_CALLER_PG_BIN;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [customer,helper,agent,owner,stranger,personal,linked,thread,foreign]=[1,2,3,4,5,6,7,8,9].map(id);
 const ddl=`
- CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true,timezone text);
+ CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true,timezone text);
  CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,currency_code text,is_hidden_by_admin bool DEFAULT false,deleted_at timestamptz);
  CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false,allow_booking bool DEFAULT true,daily_job_limit int,booking_buffer_minutes int DEFAULT 0,travel_buffer_minutes int DEFAULT 0);
  CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz);
@@ -2688,6 +2688,16 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q("UPDATE business_members SET status='inactive' WHERE member_id=$1 AND business_id=4",[agent]);
   expect((await copiedHub(575)).statusCode).toBe(503);
   await q("UPDATE business_members SET status='active' WHERE member_id=$1 AND business_id=4",[agent]);
+  // Finalized accounts are permanently non-retainable even if the older
+  // lifecycle flags are inconsistent or missing. Test both direct parties,
+  // the linked Hub recipient/owner, and a delegated current sender.
+  for(const [subject,send] of [[customer,copiedDirect],[helper,copiedDirect],
+      [customer,copiedHub],[owner,copiedHub],[agent,copiedHub]]){
+    await q('UPDATE users SET deletion_finalized_at=NOW() WHERE id=$1',[subject]);
+    expect((await send(575)).statusCode).toBe(503);
+    await q('UPDATE users SET deletion_finalized_at=NULL WHERE id=$1',[subject]);
+  }
+  expect(await count()).toEqual(scopedBaseline);
   delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
   expect((await copiedDirect(575)).statusCode).toBe(503);
   expect((await copiedHub(575)).statusCode).toBe(503);

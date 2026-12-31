@@ -215,7 +215,7 @@ async function lockCanonicalPrimaryScope(client,{route,conversationId,userId,con
   const ids=[...new Set([String(userId),String(current.customer_id),String(current.helper_id)])].sort();
   const {rows:retained}=await client.query(
     `SELECT id FROM users WHERE id=ANY($1::uuid[]) AND is_active=TRUE
-      AND deleted_at IS NULL AND pseudonymized_at IS NULL ORDER BY id FOR SHARE NOWAIT`,[ids]);
+      AND deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL ORDER BY id FOR SHARE NOWAIT`,[ids]);
   if(retained.length!==ids.length)throw unavailable();
   if(route==='direct'){
     if(current.business_id!=null||!(same(userId,current.customer_id)||same(userId,current.helper_id)))throw unavailable();
@@ -230,7 +230,7 @@ async function lockCanonicalPrimaryScope(client,{route,conversationId,userId,con
     [current.business_id]);
   if(!business)throw unavailable();
   const {rows:[owner]}=await client.query(
-    'SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[business.user_id]);
+    'SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL FOR SHARE NOWAIT',[business.user_id]);
   if(!owner)throw unavailable();
   if(!same(business.user_id,userId)){
     const {rows:members}=await client.query(
