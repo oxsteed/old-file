@@ -151,14 +151,14 @@ async function loadHiddenRules() {
       );
       const rows = result && Array.isArray(result.rows) ? result.rows : [];
       const rules = rows.map((row) => ({ pattern: String(row.pattern), scope: String(row.scope) }));
-      cachedRules = { rules, loadedAt: Date.now() };
+      cachedRules = { rules, loadedAt: Date.now(), verified: true };
       return rules;
     } catch (err) {
       // Fail open: a DB outage must not 404 the public site. The error is
       // logged and the empty snapshot is cached for the TTL so a down
       // database is not hammered on every request.
       logger.warn('pageVisibility rules load failed; treating all pages as visible', { error: err.message });
-      cachedRules = { rules: [], loadedAt: Date.now() };
+      cachedRules = { rules: [], loadedAt: Date.now(), verified: false };
       return [];
     } finally {
       loadPromise = null;
@@ -169,6 +169,13 @@ async function loadHiddenRules() {
 
 function invalidateCache() {
   cachedRules = null;
+}
+
+// The existing enforcement still fails open on outages; an optional static
+// preview can instead decline an unknown page-visibility snapshot.
+async function getVerifiedHiddenRulesForPreview() {
+  const rules=await loadHiddenRules();
+  return cachedRules?.verified===true ? rules : null;
 }
 
 async function isPageHidden(rawPath) {
@@ -328,6 +335,7 @@ module.exports = {
   loadHiddenRules,
   invalidateCache,
   isPageHidden,
+  getVerifiedHiddenRulesForPreview,
   normalizeRuleInput,
   validateHideable,
   hideRule,

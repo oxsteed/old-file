@@ -39,3 +39,142 @@ A later source-approved activation needs a **fresh encrypted backup with authent
 `server/security/blindIndexRotationReadiness.js` represents source status; its report always returns ready=false, rotationAuthorized=false, legacyRootRetirementAuthorized=false, ownerEvidenceVerified=false and freshEncryptedRestoreVerified=false. It accepts no evidence parameter, does not query DB, keys, backup metadata, providers or env, and is not a product/runtime owner job. Fabricated “all complete” proof or env input cannot authorize anything. It lists evidence required for future human/source review, not an attestation validator.
 
 `server/scripts/blindIndexSourceInventory.cjs` records exact lexical consumer file list (267 at this base) for direct imports of old/candidate helpers and selected downstream modules, direct old/next env name references, central helper-call occurrence counts and exact SQL column tokens, including independent key separation and synthetic owner rehearsal scripts. The captured machine-readable inventory is `docs/blind-index-source-inventory.json`. It is conservative: comments and definitions can appear; it is **not a complete runtime call graph**, never proves dynamic SQL/alias reachability, all readers/writers, database functions, grants, deployed fleet, data or production readiness. CI compares against the full file inventory and the exact registry set of all 18 `*_blind_index` fields plus existing family/source gates and absence of candidate deployment wiring. Any new or removed import, tracked key reference, helper count, column or gate requires an explicit review and updated inventory, never blind regen after a source change. To regenerate only after review: `node server/scripts/blindIndexSourceInventory.cjs > docs/blind-index-source-inventory.json`. If integrating another cumulative source batch, first diff the generated inventory against this snapshot, review actual changes, rerun affected family tests and registry/history gate; then freeze the new report. No new migration in this inventory stage.
+
+## First dedicated root, only if exact current material is absent
+
+This narrower initial-provisioning path is not a rotation of populated indexes,
+and may not be used to skip the full rotation procedure. It still needs a
+separately approved real maintenance operation. The source-only
+`server/scripts/initialBlindIndexRootCensus.cjs` queries the exact PostgreSQL
+catalog in a repeatable-read, read-only, RLS-fail-closed transaction. It verifies
+the independently pinned database/role/migration snapshot/backend identity
+twice; compares all 20 reviewed persisted blind-index columns, nine generation
+metadata fields, and checks eight evidence tables (six successors, support AI
+draft cache and booking-link delivery HMAC-only evidence). It refuses unknown,
+missing or nonordinary relations. It returns counts only, never row material.
+Any nonzero result rules out the zero-material path. A zero count alone is not
+a proof of writer exclusion, Redis or cache state, or permission to apply.
+
+`server/scripts/initialBlindIndexRootTransition.cjs` independently verifies the
+candidate configuration differs only by adding the dedicated 32-byte key,
+distinct from every active/retired DEK and directly comparable configured
+root. Every active key and wrapped entry remains unchanged, both directions
+of v2 encryption/decryption and bare/v2 TIN survive, and all blind-index
+purpose/normalizer and scoped word probes intentionally change. No root values
+or probe values are returned. The verifier does not generate or persist a key
+or authorize any maintenance. Isolated tests cover malformed/reused roots,
+changed unrelated configuration, unexpected/missing columns, old persisted
+material, generation metadata and an independently checked read-only scope.
+
+Before the real operation, authenticate an owner-approved fresh encrypted
+recovery package and exact serving config. Verify source/CI, all actual BI
+consumers, Redis/cache impact, authoritative DB identity plus schema and
+maintenance lock; stop every old-root writer, including startup/worker/other
+jobs, and remeasure the entire zero-material inventory with the fence held.
+Generate a fresh key using CSPRNG in private memory, preserve the exact old
+root, all other values and owner recovery material, and install the one key via
+the authoritative Coolify config only with separate approval. Rehearse recovery
+using the exact candidate configuration before startup. Treat startup as the
+first possible new-root commit: once any new index exists, do not restore the
+old key/config unless a separate fully fenced zero-material proof or exact
+prewrite recovery demonstrates safety. No contact read activation or plaintext
+retirement follows merely from this proof.
+
+### Offline initial-root recovery preparation (not activation)
+
+The exact initial-root transition now has an offline owner-machine recovery
+adapter, `server/scripts/initialBlindIndexRootOwnerAdapter.cjs`. It accepts
+only an already authenticated, binary age-encrypted raw Docker KEY=value
+snapshot, the separately established ciphertext and plaintext SHA-256
+digests, the existing owner recovery identity, and a new owner-only
+destination. It derives the recipient from the existing locked-down identity
+descriptor, never prints the key, and uses the actual pinned age executable.
+The preparation creates a new 32-byte CSPRNG root, preserves all unrelated
+environment bytes (including ordering and values), validates the exact
+candidate transition across all DEKs, TIN and legacy behavior, and stores the
+old and new exact configurations together in an authenticated encrypted
+recovery package. It authenticates before writing and again after exclusive
+0600 file creation, file/directory fsync and independent readback. The
+separate verify operation authenticates the package and exact original
+snapshot without generating a new root. An existing package is never
+overwritten. Output contains only digests and scope/continuity counts.
+
+This is practical offline package preparation, not live authority. It must
+only be called with real inputs after owner approval and independent
+authentication of the authoritative current snapshot. It does not connect
+to a DB, grant a role, establish writer fencing, install a key, update
+Coolify, alter Redis, restart containers, backfill any data or authorize a
+rollback. In particular, once new-root writes begin the old snapshot cannot
+be restored as though the transition were still a zero-material change.
+The next live procedure must pin the exact release, authoritative runtime
+environment and recovery counterpart, fence the sole application/worker
+and any other old-root consumers, and repeat the complete native count-only
+zero inventory and cache/external evidence checks under that fence before
+actual key generation and use. Preserve the original encrypted backup and
+identity. A separate review/approval is required for the actual installation
+and first startup, not just successful package verification.
+
+The local tests exercised failure injection and the actual age CLI with an
+ephemeral synthetic identity (including tamper, mismatched readback,
+duplicate env, already-provisioned key, exclusive/no-overwrite, correct
+package verification and private permissions). Protected CI now requires the
+same real age test alongside the synthetic tests. No real configuration or
+key was read or generated.
+
+### Coolify configuration mutation boundary (source-only)
+The installed Coolify model automatically clones a newly created production
+environment value into previews. The private Mac owner bridge pins the
+exact serving Coolify container and image, reviewed Application,
+EnvironmentVariable and Auditable model source digests, and reviewed
+mutation source digest. It authenticates the exact existing age package
+before passing only the candidate root over a private stdin pipe. No root
+is returned, put in process arguments, or logged. The PHP transaction
+locks the environment table and exact application row, checks a digest of
+all original encrypted environment rows and application metadata, refuses
+duplicates or a nonblank old root, creates a blank production row first
+(if absent), and updates that existing row only. It then verifies the
+production key in memory, runtime-only/literal/masked flags, untouched
+existing preview/unrelated rows, blank new preview, and the expected
+generated-Compose cache invalidation. A failure rolls back; an ambiguous
+process exit/receipt after handoff requires reconciliation, not retry.
+
+The PHP and JS tests simulate the actual create-preview/updated-cache
+hooks, stale and duplicate rows, changed image, failed authentication,
+unrelated mutations, unexpected preview copying, and ambiguous receipt.
+They do not boot or access the live Coolify database. The transaction
+primitive is deliberately not an HTTP endpoint or CLI command; the private
+coordinator must obtain exact owner authorization, pin an authenticated
+backup and current release, establish external writer/deployment fencing,
+and validate a fresh count-only database/Redis inventory before invoking
+it. Still required: the actual stopped-writer preflight and independently
+verified runtime injection/restart, fresh authenticated backup, then
+separate contact repair/activation approval.
+
+### Count-bound private contact repair operator
+The source-only owner maintenance entry now consumes a one-use opaque
+capability derived from an Ed25519-signed canonical local coordinator
+intent. It binds the exact owner-verified approval receipt, source,
+configuration digest, authenticated backup/recovery, external writer
+fence, actual DB address, migration/role scope, approved counts and
+dedicated key probe. The pinned signer and independent expected context
+come from the private coordinator; a local signature is not a claim that
+the user cryptographically signed a remote message. No web route, schedule
+or environment flag authorizes a repair. The legacy repair entry remains
+hard-off; the private entry rejects NODE_ENV=test, verifies raw
+configuration digest and exact dedicated key proof, and opens an exclusive
+fsynced journal before connecting. The existing canonical transaction and
+locked CAS update only missing ciphertext/index companions. Native
+database address and other client sessions are checked before writing
+and before commit, with a distinct physical read-back session afterward.
+An ambiguous commit/readback never permits automatic retry.
+
+The new tests verify signed intent tamper/replay/expiry/signer/count
+refusal, real durable owner journal, and a fresh native PG16 loopback-only
+synthetic fixture performing exactly 25 missing pairs across 16 synthetic
+rows, two real PostgreSQL sessions, unchanged verified-phone aliases,
+complete journal and replay refusal. On the Mac source rehearsal the
+existing app image was exercised in an isolated, network-none disposable
+PostgreSQL namespace. No provider, live credentials, live DB or actual
+contact data was used for this source change. A separate exact owner
+approval and externally fenced Mac procedure remain required to run the
+production repair; no read cutover or plaintext retirement is implied.

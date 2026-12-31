@@ -8,6 +8,8 @@
 //
 // Canonical URLs use APP_URL / CLIENT_URL (see server/utils/publicSiteUrl.js).
 
+const { decoratePublicStartup, previewEligible, loadPreview } = require('./publicStartupPreview');
+const { resolvePublicStartupPolicy } = require('../services/publicStartupVisibility');
 const fs = require('fs');
 const path = require('path');
 const pool = require('../db');
@@ -771,7 +773,7 @@ function getDirectServiceArea(req) {
   return { ...DIRECT_SERVICE_AREA, name: DIRECT_SERVICE_AREA_NAMES[language] || DIRECT_SERVICE_AREA_NAMES.en };
 }
 
-function handleMarketingPage(pagePath, template, res, req) {
+async function handleMarketingPage(pagePath, template, res, req) {
   const page = getLocalizedSeoCopy(pagePath, MARKETING_PAGES[pagePath], req);
   const origin = base();
     const language = getRequestedLanguage(req);
@@ -807,7 +809,12 @@ function handleMarketingPage(pagePath, template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return streamPrerenderHtml(res, html);
+  if(pagePath==='/join'){
+    const previewData=loadPreview();
+    const policy=previewEligible(pagePath,req)&&await resolvePublicStartupPolicy(pagePath,previewData?.navigation?.[pagePath],previewData?.navLinks?.[pagePath]);
+    html=decoratePublicStartup(html,pagePath,req,res,previewData,policy);
+  }
+  return streamPrerenderHtml(res,html);
 }
 
 const base = () => getPublicSiteUrl();
@@ -906,7 +913,9 @@ async function handleHomepage(template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=60, s-maxage=300');
-  return streamPrerenderHtml(res, html);
+  const previewData=loadPreview();
+  const policy=previewEligible('/', req) && await resolvePublicStartupPolicy('/',previewData?.navigation?.['/'],previewData?.navLinks?.['/']);
+  return streamPrerenderHtml(res, decoratePublicStartup(html, '/', req, res, previewData, policy));
 }
 
 function handleStatusPage(template, res, req) {
@@ -2058,6 +2067,18 @@ async function prerenderPublicPages(req, res, next) {
       logger.error('[prerender] homepage error', { error: err.message });
       return next();
     });
+  }
+
+  if (p === '/login') {
+    res.set('Cache-Control','private, no-store');
+    const previewData=loadPreview();
+    const policy=previewEligible(p,req)&&await resolvePublicStartupPolicy(p,previewData?.navigation?.[p],previewData?.navLinks?.[p]);
+    const loginHtml=decoratePublicStartup(replaceRobots(template,'noindex, nofollow'),p,req,res,previewData,policy);
+    if(loginHtml.includes('id="ox-public-preview"')) {
+      res.set('Content-Type','text/html');
+      return streamPrerenderHtml(res,loginHtml);
+    }
+    return next();
   }
 
   if (p === '/media' || p === '/media/') {

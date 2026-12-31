@@ -12,6 +12,7 @@
  */
 
 const { mockQuery, resetMocks } = require('./setup');
+const { userContactColumns } = require('../security/contactFields');
 
 jest.mock('bcrypt', () => ({
   compare: jest.fn().mockResolvedValue(true),
@@ -120,45 +121,58 @@ describe('ADM-006/ADM-037: requireAdminTotp', () => {
 // ─── ADM-037: login flags requiresTwoFactorSetup ─────────────────────────────
 
 describe('ADM-037: login TOTP-setup funnel', () => {
-  const adminRow = (overrides = {}) => ({
-    id: 'admin-1',
-    first_name: 'Ada',
-    last_name: 'Admin',
-    email: 'admin@example.com',
-    phone: null,
-    password_hash: 'irrelevant-bcrypt-mocked',
-    role: 'admin',
-    is_active: true,
-    email_verified: true,
-    is_verified: true,
-    onboarding_status: 'onboarding_complete',
-    onboarding_completed: true,
-    contact_completed: true,
-    profile_completed: true,
-    tier_selected: true,
-    w9_completed: true,
-    terms_accepted: true,
-    membership_tier: null,
-    id_verified: true,
-    background_check_passed: true,
-    city: null,
-    state: null,
-    zip_code: null,
-    totp_enabled: false,
-    trial_started_at: null,
-    trial_ends_at: null,
-    didit_status: null,
-    didit_verified_at: null,
-    default_mode: null,
-    failed_login_attempts: 0,
-    login_locked_until: null,
-    didit_enforcement_required: false,
-    connect_stripe_account_id: null,
-    connect_charges_enabled: null,
-    connect_payouts_enabled: null,
-    connect_onboarding_complete: null,
-    ...overrides,
-  });
+  const adminRow = (overrides = {}) => {
+    const row = {
+      id: 'admin-1',
+      first_name: 'Ada',
+      last_name: 'Admin',
+      email: 'admin@example.com',
+      phone: null,
+      password_hash: 'irrelevant-bcrypt-mocked',
+      role: 'admin',
+      is_active: true,
+      email_verified: true,
+      is_verified: true,
+      onboarding_status: 'onboarding_complete',
+      onboarding_completed: true,
+      contact_completed: true,
+      profile_completed: true,
+      tier_selected: true,
+      w9_completed: true,
+      terms_accepted: true,
+      membership_tier: null,
+      id_verified: true,
+      background_check_passed: true,
+      city: null,
+      state: null,
+      zip_code: null,
+      totp_enabled: false,
+      trial_started_at: null,
+      trial_ends_at: null,
+      didit_status: null,
+      didit_verified_at: null,
+      default_mode: null,
+      failed_login_attempts: 0,
+      login_locked_until: null,
+      didit_enforcement_required: false,
+      connect_stripe_account_id: null,
+      connect_charges_enabled: null,
+      connect_payouts_enabled: null,
+      connect_onboarding_complete: null,
+      ...overrides,
+    };
+    const { email, phone, ...rest } = row;
+    const { email: _email, phone: _phone, ...encrypted } = userContactColumns(row.id, { email, phone });
+    return { ...rest, ...encrypted };
+  };
+
+  function expectStrictLoginLookup(email) {
+    const { email_blind_index } = userContactColumns('admin-1', { email });
+    expect(mockQuery.mock.calls[0][0]).toContain('email_blind_index = $1');
+    expect(mockQuery.mock.calls[0][1]).toEqual([email_blind_index]);
+    expect(mockQuery.mock.calls[1][0]).toContain('u.email_blind_index = $1');
+    expect(mockQuery.mock.calls[1][1]).toEqual([email_blind_index]);
+  }
 
   const buildApp = () => {
     const app = express();
@@ -177,6 +191,7 @@ describe('ADM-037: login TOTP-setup funnel', () => {
       .send({ email: 'admin@example.com', password: 'correct-password' });
 
     expect(res.status).toBe(200);
+    expectStrictLoginLookup('admin@example.com');
     expect(res.body.requiresTwoFactorSetup).toBe(true);
     expect(res.body.requiresTwoFactor).toBeUndefined();
   });
@@ -184,7 +199,7 @@ describe('ADM-037: login TOTP-setup funnel', () => {
   test('does not flag a customer login', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ role: 'customer' }] })
-      .mockResolvedValueOnce({ rows: [adminRow({ role: 'customer', totp_enabled: false })] });
+      .mockResolvedValueOnce({ rows: [adminRow({ email: 'user@example.com', role: 'customer', totp_enabled: false })] });
 
     const res = await request(buildApp())
       .post('/api/auth/login')
@@ -196,6 +211,7 @@ describe('ADM-037: login TOTP-setup funnel', () => {
       });
 
     expect(res.status).toBe(200);
+    expectStrictLoginLookup('user@example.com');
     expect(res.body.requiresTwoFactorSetup).toBeUndefined();
   });
 
@@ -209,6 +225,7 @@ describe('ADM-037: login TOTP-setup funnel', () => {
       .send({ email: 'admin@example.com', password: 'correct-password' });
 
     expect(res.status).toBe(200);
+    expectStrictLoginLookup('admin@example.com');
     expect(res.body.requiresTwoFactor).toBe(true);
     expect(res.body.mfaToken).toBeTruthy();
     expect(res.body.requiresTwoFactorSetup).toBeUndefined();

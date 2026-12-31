@@ -140,3 +140,81 @@ test('configured census distinguishes retired authenticated contact, unknown, ma
  assert(!JSON.stringify(report).includes(retired.email));assert(!JSON.stringify(report).includes(retired.email_encrypted));
  assert(!JSON.stringify(report).includes(wrappedProof.contactKeyId));
 });
+
+function exactSixteen(){
+ return Array.from({length:16},(_,i)=>fixture({email:'synthetic-'+i+'@example.test',phone:i<9?'+1555010'+String(1000+i):null},{
+   email_encrypted:null,email_blind_index:null,phone_encrypted:null,phone_blind_index:null}));
+}
+function operatorDb(rows,{scopeOverride={},mutateAtUpdate=false,loseCommit=false,failReadback=false,successorRows=0}={}){
+ const d=db(rows,{mutateAtUpdate}),calls=[],releases=[];let sessions=0;
+ const pool={connect:async()=>{const session=++sessions,client=await d.pool.connect();let writing=false;return {
+   release(error){releases.push({session,destroy:Boolean(error)});client.release();},
+   async query(sql,args){
+     calls.push({session,sql});
+     if(sql.startsWith('BEGIN'))writing=sql.includes('SERIALIZABLE');
+     if(sql.startsWith('SET LOCAL')||sql.startsWith('LOCK TABLE'))return{rows:[]};
+     if(sql.startsWith('SELECT current_database()'))return{rows:[{database_name:'synthetic_db',active_role:'synthetic',session_role:'synthetic',
+       recovery:false,backend_pid:session+100,read_only:writing?'off':'on',isolation:writing?'serializable':'repeatable read',row_security:'off',relation_kind:'r',
+       ...(session===1?scopeOverride:{}),...(session===2&&failReadback?{recovery:true}:{})}]};
+     if(sql.startsWith('SELECT filename,status,checksum'))return{rows:migrations};
+     if(sql.startsWith('SELECT count(*)::bigint AS total FROM public.user_contact_successor_indexes'))return{rows:[{total:successorRows}]};
+     const result=await client.query(sql,args);
+     if(loseCommit&&session===1&&sql==='COMMIT')throw Error('fixture actual COMMIT acknowledgement lost');
+     return result;
+   }
+ };}};
+ return{pool,data:d.data,calls,releases};
+}
+function operationIntent(approvedCounts,patch={}){
+ return {operationNonce:'0'.repeat(64),sourceBase:'696759f976d8e221e59554764e31942e4c6389b8',
+   ownerApprovalDigest:'1'.repeat(64),configDigest:'2'.repeat(64),backupDigest:'3'.repeat(64),fleetFenceDigest:'4'.repeat(64),
+   expectedScope:scope,expectedKeyProof,approvedCounts,syntheticOnly:true,...patch};
+}
+async function runOperator(d,intent,stamps,opts={}){
+ return testOnly.operatorFixture(d.pool,{env,expectedScope:scope,intent,batchSize:5,
+   journal:async metadata=>{stamps.push(metadata);return true;},...opts});
+}
+test('operator fixture exact 16 users / 25 missing pairs uses scoped serializable CAS, separate readback and journal transitions',async()=>{
+ const rows=exactSixteen(),pre=await run(db(rows)),d=operatorDb(rows),stamps=[];
+ assert.equal(pre.counts.activeRows,16);assert.equal(pre.counts.missingPairs,25);assert.equal(pre.counts.repairableRows,16);
+ const result=await runOperator(d,operationIntent(pre.counts),stamps);
+ assert.equal(result.updatedRows,16);assert.equal(result.counts.verifiedRows,16);assert.equal(result.counts.missingPairs,0);
+ assert.equal(result.independentReadbackVerified,true);assert.equal(result.productionAuthorized,false);
+ assert.deepEqual(stamps.map(x=>x.state),['intent-recorded','commit-pending','commit-acknowledged','readback-verified']);
+ assert(d.calls.some(x=>x.session===1&&x.sql.startsWith('LOCK TABLE')));
+ assert.equal(d.calls.filter(x=>x.session===1&&x.sql.startsWith('UPDATE public.users')).length,16);
+ assert(d.calls.some(x=>x.session===2&&x.sql.includes('REPEATABLE READ READ ONLY')));
+ assert(!JSON.stringify(stamps).includes(rows[0].email));assert(!JSON.stringify(stamps).includes(expectedKeyProof.blindIndexProbe));
+ assert.equal(d.data.filter(r=>r.email_encrypted&&r.email_blind_index).length,16);
+ assert.equal(d.data.filter(r=>r.phone_encrypted&&r.phone_blind_index).length,9);
+});
+test('operator intent, classification, scope, successor or changed counts fail before any DML',async()=>{
+ const rows=exactSixteen(),pre=await run(db(rows));
+ for(const [data,options,patch] of [
+   [rows,{}, {syntheticOnly:false}],
+   [rows,{}, {approvedCounts:{...pre.counts,missingPairs:24}}],
+   [rows,{scopeOverride:{active_role:'wrong'}}, {}],
+   [rows,{successorRows:1},{}],
+   [rows.map((r,i)=>i===0?{...r,is_internal_contact_domain:null}:r),{},{}]
+ ]){
+  const d=operatorDb(data,options);
+  await assert.rejects(runOperator(d,operationIntent(pre.counts,patch),[]));
+  assert.equal(d.calls.filter(x=>x.sql.startsWith('UPDATE public.users')).length,0);
+ }
+ await assert.rejects(repairMissingUserContacts({},operationIntent(pre.counts)),{code:'contact_missing_pair_owner_maintenance_inactive'});
+});
+test('CAS rolls back; actual lost COMMIT ack and failed independent readback stay reconciliation-required without replay',async()=>{
+ const rows=exactSixteen(),pre=await run(db(rows));
+ const d=operatorDb(rows,{mutateAtUpdate:true}),s=[];
+ await assert.rejects(runOperator(d,operationIntent(pre.counts),s),{code:'contact_missing_pair_concurrent_change'});
+ assert.equal(s.at(-1).state,'rolled-back');
+ assert.equal(d.data.filter(r=>r.email_encrypted).length,0);
+ for(const opt of [{loseCommit:true},{failReadback:true}]){
+   const d=operatorDb(rows,opt),s=[];
+   await assert.rejects(runOperator(d,operationIntent(pre.counts),s),{code:'contact_missing_pair_operator_commit_or_readback_uncertain'});
+   assert.equal(s.at(-1).state,'reconciliation-required-no-retry');
+   assert(!d.calls.some(x=>x.sql==='ROLLBACK'));
+   assert.equal(d.calls.filter(x=>x.sql.startsWith('UPDATE public.users')).length,16);
+   assert.equal(d.data.filter(r=>r.email_encrypted).length,16);
+ }
+});

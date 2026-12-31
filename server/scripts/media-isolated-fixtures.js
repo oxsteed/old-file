@@ -3,6 +3,9 @@
 // Extend the established synthetic Credit fixture without moving or funding
 // any money. Used only inside the uniquely scoped disposable compose project.
 const { encrypt } = require('../utils/encryption');
+const { userContactColumns } = require('../security/contactFields');
+const { userContactRead } = require('../security/userContactRead');
+const assert = require('node:assert/strict');
 
 // The synthetic 20-byte TOTP seed shared by the isolated admin personas.
 // credit-isolated-env.sh writes the same value for local runs; fixtures.seed()
@@ -25,6 +28,40 @@ const personas = Object.freeze({
   customer: '66666666-6666-4666-8666-666666666666',
   blocked: '88888888-8888-4888-8888-888888888888',
 });
+// Exact eight IDs and addresses from scripts/credit-isolated-seed.sql.
+// Include the second Credit customer even though Media does not act as
+// that user: admin listings can encounter every disposable seed identity.
+const SEED_EMAILS = Object.freeze({
+  [personas.checker]: 'credit-admin@example.test',
+  [personas.admin]: 'credit-approver@example.test',
+  [personas.restaurant]: 'restaurant-one@example.test',
+  [personas.helper]: 'restaurant-two@example.test',
+  [personas.business]: 'restaurant-staff@example.test',
+  [personas.customer]: 'credit-customer-one@example.test',
+  '77777777-7777-4777-8777-777777777777': 'credit-customer-two@example.test',
+  [personas.blocked]: 'credit-unauthorized@example.test',
+});
+async function seedContactColumns(db) {
+  const ids = Object.keys(SEED_EMAILS);
+  const { rows } = await db.query(
+    'SELECT id,email,phone,deleted_at FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE', [ids]);
+  assert.equal(rows.length, ids.length, 'Run the isolated Credit seed first');
+  for (const row of rows) {
+    // Refuse any nonfixture contact rather than re-encrypt arbitrary records.
+    assert.ok(Object.hasOwn(SEED_EMAILS, row.id) && row.email === SEED_EMAILS[row.id] &&
+      row.phone === null && row.deleted_at === null, 'Unexpected isolated Credit fixture contact');
+    const c = userContactColumns(row.id, {email: row.email, phone: null});
+    const updated = await db.query(
+      `UPDATE users SET email=$2,email_encrypted=$3,email_blind_index=$4,
+         phone=$5,phone_encrypted=$6,phone_blind_index=$7 WHERE id=$1
+       RETURNING id,${userContactRead.project(['email','phone'])}`,
+      [row.id,c.email,c.email_encrypted,c.email_blind_index,c.phone,c.phone_encrypted,c.phone_blind_index]);
+    assert.equal(updated.rowCount,1,'Isolated Credit seed contact vanished');
+    const verified = userContactRead.hydrate(updated.rows[0], ['email','phone']);
+    assert.ok(verified.email === SEED_EMAILS[row.id] && verified.phone === null,
+      'Isolated Credit fixture contact proof failed');
+  }
+}
 function assertIsolated() {
   const database = new URL(process.env.DATABASE_URL || 'http://invalid');
   if (process.env.MEDIA_TEST_MODE !== 'true' || process.env.NODE_ENV !== 'test'
@@ -38,8 +75,7 @@ async function seed(pool) {
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
-    const { rows } = await db.query('SELECT id FROM users WHERE id = ANY($1::uuid[])', [Object.values(personas)]);
-    if (rows.length !== Object.values(personas).length) throw new Error('Run the isolated Credit seed first');
+    await seedContactColumns(db);
     // The CI harness seeds users from credit-isolated-seed.sql only, which
     // sets no totp_secret, and never runs the env script's TOTP step; without
     // this the pending-approve helper throws 'Isolated checker is missing a

@@ -1,4 +1,5 @@
 'use strict';
+const {userContactColumns}=require('../security/contactFields');
 
 /**
  * WP-004 / WP-005 / WP-013 (compat): legacy mode writes never raise authority
@@ -53,10 +54,11 @@ ddescribe('legacy mode writes under progressive access (real database)', () => {
 
   async function makeUser(role = 'customer', mode = 'customer') {
     const id = crypto.randomUUID();
+    const c=userContactColumns(id,{email:`pa-mode-${id}@example.invalid`,phone:null});
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active)
-       VALUES ($1, $2, 'x', 'Mode', 'Fixture', $3, $4, TRUE, TRUE)`,
-      [id, `pa-mode-${id}@example.invalid`, role, mode],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, default_mode, email_verified, is_active, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', 'Mode', 'Fixture', $3, $4, TRUE, TRUE,$5,$6,$7,$8)`,
+      [id,c.email,role,mode,c.email_encrypted,c.email_blind_index,c.phone_encrypted,c.phone_blind_index],
     );
     const { rows: [u] } = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
     return u;

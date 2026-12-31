@@ -886,7 +886,7 @@ async function runEncryptionRotationSweep(options = {}) {
 async function recentRotationRuns(db = pool, limit = 10) {
   const { rows } = await db.query(
     `SELECT id, mode, actor_user_id, converted, skipped_concurrent, errors, created_at
-       FROM encryption_rotation_runs ORDER BY created_at DESC LIMIT $1`,
+       FROM encryption_rotation_runs WHERE mode = 'sweep' ORDER BY created_at DESC LIMIT $1`,
     [Math.min(Math.max(Number(limit) || 10, 1), 100)]);
   return rows;
 }
