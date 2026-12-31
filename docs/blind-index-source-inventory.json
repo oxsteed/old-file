@@ -1442,6 +1442,22 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearse-shared-auth-contact.native.test.cjs": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseInitialBlindIndexRootCensus.cjs": {
       "imports": [],
       "env": [],

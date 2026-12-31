@@ -14,7 +14,7 @@ const { isPracticeMode } = require('../practice/runtime');
 const { currentPracticeContext, normalizeWorldId } = require('../practice/worldContext');
 const { PRACTICE_PERSONAS } = require('../practice/worldScope');
 
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { sharedAuthContactRead: contactRead } = require('../security/userContactRead');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
@@ -156,7 +156,21 @@ async function verifyImpersonationSession(token, decoded) {
   return { valid: true };
 }
 
+// Identity comes from the independently verified access-token subject and
+// current DB row, never a stale token email/role or a different join owner.
+// Legacy mode retains its original projection and hydration behavior.
+function hydrateSharedAuthIdentity(rows, fields, subjectId) {
+  if (!contactRead.encrypted) return contactRead.hydrate(rows[0], fields);
+  // A required-auth join must identify a single current account. Reject
+  // ambiguity before decrypting any row or attaching request identity.
+  if (rows.length !== 1 || rows[0].id !== subjectId) return null;
+  return contactRead.hydrate(rows[0], fields, { rowId: subjectId });
+}
+
 async function authenticate(req, res, next) {
+  // A strict re-authentication never inherits an optional/previous identity.
+  // CSRF-only fields are deliberately separate and remain untouched.
+  if (contactRead.encrypted) clearRequestIdentity(req);
   // Audit fix: accept the access token from the httpOnly cookie first,
   // falling back to the Authorization header for backward compat.
   // The cookie is not accessible to JavaScript, closing the XSS vector.
@@ -304,8 +318,9 @@ async function authenticate(req, res, next) {
       [decoded.id]
     );
 
-    const user = contactRead.hydrate(rows[0], ['email', 'phone']);
+    const user = hydrateSharedAuthIdentity(rows, ['email', 'phone'], decoded.id);
     if (!user) {
+      if (contactRead.encrypted) clearRequestIdentity(req);
       return res.status(401).json({ success: false, message: 'User no longer exists', code: 'user_not_found' });
     }
     const authPath = `${req.baseUrl || ''}${req.path || ''}` || req.originalUrl?.split('?')[0] || '';
@@ -466,6 +481,10 @@ async function authenticate(req, res, next) {
     // COALESCE(last_activity_at, created_at) as before.
     next();
   } catch (err) {
+    if (contactRead.encrypted && err?.code === 'user_contact_read_unavailable') {
+      clearRequestIdentity(req);
+      return res.status(401).json({ error: 'Invalid token', code: 'invalid_token' });
+    }
     if (err?.code === 'membership_expiry_unavailable') return res.status(503).json({error:'Access checks temporarily unavailable',code:err.code,retryable:true});
     if (err?.code === 'token_revocation_unavailable') {
       logger.error('Authentication unavailable: token revocation check failed', { error: err.message });
@@ -624,7 +643,7 @@ async function resolveOptionalIdentity(req, token) {
        FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL`,
     [decoded.id]
   );
-  const user = contactRead.hydrate(rows[0], ['email']);
+  const user = hydrateSharedAuthIdentity(rows, ['email'], decoded.id);
   if (!user || !user.is_active) return null;
   // Audit fix (P2-1-F05): suspended users get unauthenticated treatment on
   // public GETs too; otherwise a suspended account keeps owner-gated views
