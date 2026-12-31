@@ -54,6 +54,9 @@ const MAX_ALT_TEXT = 200;
  */
 const ConversationComposer = forwardRef(function ConversationComposer({
   conversationId,
+  /** When business workspace threads use business_conversations ids, scheduled
+   *  rows still live on legacy conversations.id — pass that id for scheduled APIs. */
+  scheduledConversationId = null,
   value,
   onChange,
   onBlur,
@@ -141,7 +144,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
     const requestedConversationId = conversationId;
     try {
-      const { data } = await api.get(`/messages/conversations/${conversationId}/scheduled`);
+      const scheduledId = scheduledConversationRef.current;
+      if (!scheduledId) {
+        setScheduled([]);
+        return;
+      }
+      const { data } = await api.get(`/messages/conversations/${scheduledId}/scheduled`);
       if (conversationIdRef.current !== requestedConversationId) return;
       setScheduled(Array.isArray(data) ? data : []);
       setScheduledError(false);
@@ -159,6 +167,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   // they started in before touching state (see runUpload).
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
+  const scheduledConversationKey = scheduledConversationId || conversationId;
+  const scheduledConversationRef = useRef(scheduledConversationKey);
+  scheduledConversationRef.current = scheduledConversationKey;
   useEffect(() => {
     for (const controller of uploadAbortRef.current) controller.abort();
     uploadAbortRef.current.clear();
@@ -564,12 +575,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     try {
       if (editingScheduledId) {
         await api.patch(
-          `/messages/conversations/${conversationId}/scheduled/${editingScheduledId}`,
+          `/messages/conversations/${scheduledConversationRef.current}/scheduled/${editingScheduledId}`,
           { content: scheduleText.trim(), scheduled_for: when.toISOString() },
         );
         toast.success(t('msgComposer.scheduleUpdated'));
       } else {
-        await api.post(`/messages/conversations/${conversationId}/scheduled`, {
+        await api.post(`/messages/conversations/${scheduledConversationRef.current}/scheduled`, {
           content: scheduleText.trim(),
           attachments: withCaptions(withAltText(pendingAttachments)),
           metadata: buildSendMetadata({
@@ -596,7 +607,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
 
   const cancelScheduled = async (item) => {
     try {
-      await api.delete(`/messages/conversations/${conversationId}/scheduled/${item.id}`);
+      await api.delete(`/messages/conversations/${scheduledConversationRef.current}/scheduled/${item.id}`);
       loadScheduled();
       toast.success(t('msgComposer.scheduleCancelled'));
     } catch {
