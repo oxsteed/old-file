@@ -33,9 +33,9 @@ function replaceExact(template,fragment,replacement){
  assert.equal(template.split(fragment).length,2);const out=template.replace(fragment,replacement);assert(!out.includes('${'));return out;
 }
 const claimEmail=' AND email_blind_index = $6 AND email_encrypted = $7';
-const claimPhone=' AND phone_blind_index = $8 AND phone_encrypted = $9 AND phone_verified IS TRUE AND phone_number IS NOT DISTINCT FROM $10';
+const claimPhone=' AND phone_blind_index = $8 AND phone_encrypted = $9 AND phone_verified IS TRUE AND email_verified IS TRUE AND phone_number IS NOT DISTINCT FROM $10';
 assert(src.includes('AND email_blind_index = $${param} AND email_encrypted = $${param + 1}'));
-assert(src.includes('AND phone_blind_index = $${param + 2} AND phone_encrypted = $${param + 3} AND phone_verified IS TRUE AND phone_number IS NOT DISTINCT FROM $${param + 4}'));
+assert(src.includes('AND phone_blind_index = $${param + 2} AND phone_encrypted = $${param + 3} AND phone_verified IS TRUE AND email_verified IS TRUE AND phone_number IS NOT DISTINCT FROM $${param + 4}'));
 const issue=replaceExact(issueTemplate,'${claimPredicate(6)}',claimEmail+claimPhone);
 const consume=replaceExact(consumeTemplate,'${verifiedPredicate(4)}',' AND email_blind_index = $4 AND email_encrypted = $5');
 const reset=replaceExact(resetTemplate,"\${recoveryContactRead.encrypted ? ' AND email_blind_index = $5 AND email_encrypted = $6' : ''}",' AND email_blind_index = $5 AND email_encrypted = $6');
@@ -146,6 +146,13 @@ async function main(){
   assert.equal((await stage.query(issue,wrongAlias)).rowCount,0);
   await legacy.query('UPDATE users SET phone_number=$2 WHERE id=$1',[id,phone]);
   assert.equal(strict.verifiedSmsTarget(await hydrate()),phone);
+  // Current exact generation, ciphertext, BI and alias alone cannot
+  // authorize an SMS OTP while the canonical email is unverified.
+  await legacy.query('UPDATE users SET email_verified=false WHERE id=$1',[id]);
+  await legacy.query('UPDATE users SET otp_last_sent_at=NULL WHERE id=$1',[id]);
+  const unverified=await read();
+  assert.equal((await stage.query(issue,['no-email-proof',expire,id,60000,unverified.g,rotated.email_blind_index,rotated.email_encrypted,x.phone_blind_index,x.phone_encrypted,phone])).rowCount,0);
+  await legacy.query('UPDATE users SET email_verified=true WHERE id=$1',[id]);
 
   // Test exact affected field changes and budget preservation; none can
   // reset attempts/lock/cooldown while invalidating a credential.

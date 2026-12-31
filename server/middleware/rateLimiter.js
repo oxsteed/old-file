@@ -2,6 +2,7 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { tryVerifyAccessToken } = require('../utils/accessToken');
+const recoveryActivation = require('../security/userContactReadActivation');
 const logger = require('../utils/logger');
 const pool = require('../db');
 
@@ -390,7 +391,13 @@ const passwordResetLimiter = rateLimit({
   keyGenerator: (req) => {
     // Key by email address, not IP
     // This prevents attackers from using multiple IPs to reset the same account
-    const email = (req.body?.email || req.query?.email || '').toLowerCase();
+    const value = req.body?.email || req.query?.email || '';
+    // Strict recovery resolves the same trimmed/casefolded exact identity.
+    // Keep normal pre-existing keys identical; whitespace variants must not
+    // purchase a fresh per-email budget.
+    const email = recoveryActivation.encryptedReads === true || recoveryActivation.recoveryReads === true
+      ? (typeof value === 'string' ? value.trim().toLowerCase() : '')
+      : value.toLowerCase();
     return email || req.ip; // Fallback to IP if email not provided
   },
   standardHeaders: true,

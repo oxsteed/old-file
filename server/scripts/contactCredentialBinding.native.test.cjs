@@ -26,7 +26,9 @@ test('controller SQL binds actual OTP and reset claims, OTP consumes; send coold
  a.match(otpIssue,/otp_last_sent_at = NOW\(\)/);
  a.match(otpConsume,/contact_credential_generation = \$3/);
  a.match(resetIssue,/contact_credential_generation = \$4/);
- a.match(source,/const smsTarget = wantsSms && canonicalPhone && canonicalPhone === verifiedPhone/);
+ a.match(source,/const matchedSmsTarget = wantsSms && canonicalPhone && canonicalPhone === verifiedPhone\s*\? recoveryContactRead\.verifiedSmsTarget\(pending\) : null/);
+ a.match(source,/const smsTarget = recoveryContactRead\.encrypted\s*\? \(matchedSmsTarget && pending\.email_verified === true[\s\S]*?canonicalPhone : null\)\s*: matchedSmsTarget/);
+ a.match(source,/phone_verified IS TRUE AND email_verified IS TRUE AND phone_number IS NOT DISTINCT FROM/);
  a.match(source,/WHERE id = \$3 AND contact_credential_generation = \$5\s+AND is_active IS TRUE AND deleted_at IS NULL\s+AND email_verified IS NOT TRUE/);
 });
 test('native restricted old writer and real controller exact SQL stale-contact races', {skip:!bin,timeout:120000},async()=>{

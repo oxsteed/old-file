@@ -2994,6 +2994,16 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "staging/consulting-document-retention/durable.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/consulting-document-retention/durable.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": false,
