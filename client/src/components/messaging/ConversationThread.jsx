@@ -188,11 +188,13 @@ export default function ConversationThread({
   const [touchReactionArmId, setTouchReactionArmId] = useState(null);
   const longPressRef = useRef(null);
   const touchMenuOpenTimerRef = useRef(null);
+  const touchMenuPendingIdRef = useRef(null);
   const clearTouchMenuOpenTimer = useCallback(() => {
     if (touchMenuOpenTimerRef.current) {
       window.clearTimeout(touchMenuOpenTimerRef.current);
       touchMenuOpenTimerRef.current = null;
     }
+    touchMenuPendingIdRef.current = null;
   }, []);
   useEffect(() => () => {
     if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
@@ -222,9 +224,11 @@ export default function ConversationThread({
       window.clearTimeout(longPressRef.current.timer);
     }
     longPressRef.current = null;
-    clearTouchMenuOpenTimer();
-  }, [clearTouchMenuOpenTimer]);
+  }, []);
   const startLongPress = useCallback((id, x, y) => {
+    if (touchMenuPendingIdRef.current && touchMenuPendingIdRef.current !== id) {
+      clearTouchMenuOpenTimer();
+    }
     cancelLongPress();
     const timer = window.setTimeout(() => {
       if (!longPressRef.current || longPressRef.current.id !== id) return;
@@ -232,17 +236,19 @@ export default function ConversationThread({
       try { navigator.vibrate?.(10); } catch { /* ignore */ }
     }, 500);
     longPressRef.current = { timer, x, y, id, ready: false };
-  }, [cancelLongPress]);
+  }, [cancelLongPress, clearTouchMenuOpenTimer]);
   const finishLongPress = useCallback((id, x, y) => {
     const ref = longPressRef.current;
     cancelLongPress();
     if (!ref || ref.id !== id || !ref.ready) return;
     clearTouchMenuOpenTimer();
+    touchMenuPendingIdRef.current = id;
     touchMenuOpenTimerRef.current = window.setTimeout(() => {
       touchMenuOpenTimerRef.current = null;
+      touchMenuPendingIdRef.current = null;
       openMessageMenu(id, x, y, { touch: true });
     }, 300);
-  }, [cancelLongPress, openMessageMenu]);
+  }, [cancelLongPress, clearTouchMenuOpenTimer, openMessageMenu]);
   const [scamDismissed, setScamDismissed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
 
