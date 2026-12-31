@@ -31,6 +31,12 @@ test('unknown or ambiguous historical keys/shapes are denied, never rewritten',(
  for(const bad of [[fields[0],fields[0]],[{...fields[0],id:'__proto__'}],[{...fields[0],password:'synthetic'}],[{...fields[0],options:[1]}],[]]){
   expect(()=>seal({...row,fields_text:JSON.stringify(bad)},env)).toThrow();
  }
+ for(const id of [...Object.getOwnPropertyNames(Object.prototype),'prototype']){
+  expect(()=>seal({...row,fields_text:JSON.stringify([{...fields[0],id}]),responses_text:JSON.stringify({[id]:'synthetic'})},env)).toThrow();
+ }
+ // IDs are case-sensitive; an ordinary identifier is not overclassified.
+ const normal={...row,fields_text:JSON.stringify([{...fields[0],id:'ToString'}]),responses_text:'{"ToString":"synthetic"}'};
+ expect(parity(normal,seal(normal,env),env)).toBe(true);
  for(const responses_text of ['{"unknown":"raw"}','{"Question":{"secret":"raw"}}','{"Question":0}','[]']){
   expect(()=>seal({...row,responses_text},env)).toThrow();
  }

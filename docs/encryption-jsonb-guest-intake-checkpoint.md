@@ -68,3 +68,35 @@ pg_blocking_pids waits (staged parent/intake before old writer, and old
 parent-provider update before staged capture), scope invalidation, NULL
 parity, rollback and retention cascade. Native test credentials and content
 are synthetic only; operational ACL and cutover review remain outstanding.
+
+## Source-off compatibility hardening (successor to 07ea800e)
+
+The real response controller uses ordinary JavaScript objects to read and
+store values by caller-provided field ID. A missing value with field ID
+`toString`, `hasOwnProperty` or another inherited Object.prototype name
+can resolve to a function and be coerced into a nonempty answer; the prior
+shadow validator rejected only three reserved IDs. The staged parser now
+quarantines **all** inherited prototype names plus the explicit `prototype`
+name. The refusal is in the already hard-off shadow capture only, so no
+legacy controller response, persisted content, or route behavior changes.
+Case-sensitive ordinary IDs remain allowed. The existing private-field
+boundary stays exact: all contents of the fields and responses values,
+including caller-controlled dynamic keys; operational IDs, title/description,
+status, counters and timestamps retain their current separate classifications.
+
+The native check now authenticates actual restricted-role snapshots against
+wrong row/session/helper/business, swapped field ciphertext, and a separate
+wrapped key, and rejects each reserved-name mutation in an isolated
+transaction. Every rejected mutation rolls back both the old source and
+previous authenticated snapshot. Existing native concurrency, restricted
+role and deletion proofs continue to pass.
+
+Activation remains blocked by: (1) exact count-only historical shape/size
+census and remediation policy for ambiguous IDs, including fixing genuine
+legacy writer semantics before the staged gate is enabled; (2) approved
+least-privilege deployed writer and parent ACL/guest token proof; (3) bounded
+parent-before-intake-lock backfill and exact source/shadow parity; (4) strict
+authorized reader integration and retirement of every marker copy in guest
+and claimed messages, including history, retention and erasure; (5) a
+verified backup/recovery receipt and full protected CI. No new migration,
+production operation, registry-debt adjustment, key access or gate change.

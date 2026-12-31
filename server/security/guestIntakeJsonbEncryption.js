@@ -7,7 +7,12 @@ const STAGE_GUEST_INTAKE_JSONB=false;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FIELD_KEYS=['id','label','type','required','options'];
 const TYPES=new Set(['text','textarea','number','date','select']);
-const RESERVED=new Set(['__proto__','constructor','prototype']);
+// The current response controller uses ordinary-object lookup/assignment.
+// Every inherited Object.prototype name is ambiguous as an intake ID: a
+// missing submitted answer can resolve to an inherited function, then be
+// coerced to a nonempty string. Quarantine these historical shapes rather
+// than claiming an authenticated shadow proves valid answer semantics.
+const RESERVED=new Set([...Object.getOwnPropertyNames(Object.prototype),'prototype']);
 const MAX_SOURCE_BYTES=256*1024;
 const fail=()=>new Error('Guest intake JSONB protection unavailable');
 const requireOk=ok=>{if(!ok)throw fail();};
