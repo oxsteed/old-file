@@ -670,6 +670,7 @@ jobs:
             server/scripts/creditAuditJsonbRetirementBlocker.test.cjs \
             server/scripts/customer360ProfileJsonbStage.test.cjs \
             server/scripts/businessMessageBodyPreviewStage.test.cjs \
+            server/scripts/businessMessageThreadStage.test.cjs \
             server/staging/support-conversation-attachment-encryption/contract.test.cjs \
             server/staging/support-conversation-body-encryption/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
