@@ -276,28 +276,37 @@ describe('ptoBalances service', () => {
     expect(db.query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO business_time_off_accrual_events'))).toBe(false);
   });
 
-  test('grantAccrual: a grant from a different period is granted', async () => {
-    const now = new Date();
-    // Construct a date inside the previous month; subtracting a month from
-    // the 31st can roll over into the current month.
-    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-    const policy = {
-      id: 7, business_id: 2, user_id: STAFF, request_type: 'vacation',
-      accrual_amount: 2, accrual_unit: 'days', accrual_period: 'monthly', carryover_cap: null,
-    };
-    const db = fakeDb([
-      ['FROM business_time_off_accrual_events', async () => ({
-        rows: [{ amount: 2, unit: 'days', balance_after: 2, created_at: lastMonth }],
-      })],
-      ['INSERT INTO business_time_off_balances', async () => ({ rows: [] })],
-      ['FROM business_time_off_balances', async () => ({ rows: [{ balance: 2 }] })],
-      ['UPDATE business_time_off_balances', async () => ({ rows: [] })],
-      ['INSERT INTO business_time_off_accrual_events', async () => ({ rows: [] })],
-    ]);
-    const grant = await pto.grantAccrual(db, policy, MANAGER);
-    expect(grant.refused).toBeUndefined();
-    expect(grant.granted).toBe(2);
-    expect(grant.balance_after).toBe(4);
+  test.each([
+    ['2026-12-31T12:00:00.000Z', '2026-11-30T12:00:00.000Z'],
+    ['2027-01-31T12:00:00.000Z', '2026-12-31T12:00:00.000Z'],
+    ['2027-03-31T12:00:00.000Z', '2027-02-28T12:00:00.000Z'],
+    ['2028-03-31T12:00:00.000Z', '2028-02-29T12:00:00.000Z'],
+  ])('grantAccrual: a grant from a different period is granted (%s)', async (now, previousGrant) => {
+    // Fixed UTC dates avoid setUTCMonth rollover from a long month
+    // into the current month when the preceding month is shorter.
+    jest.useFakeTimers().setSystemTime(new Date(now));
+    try {
+      const lastMonth = new Date(previousGrant);
+      const policy = {
+        id: 7, business_id: 2, user_id: STAFF, request_type: 'vacation',
+        accrual_amount: 2, accrual_unit: 'days', accrual_period: 'monthly', carryover_cap: null,
+      };
+      const db = fakeDb([
+        ['FROM business_time_off_accrual_events', async () => ({
+          rows: [{ amount: 2, unit: 'days', balance_after: 2, created_at: lastMonth }],
+        })],
+        ['INSERT INTO business_time_off_balances', async () => ({ rows: [] })],
+        ['FROM business_time_off_balances', async () => ({ rows: [{ balance: 2 }] })],
+        ['UPDATE business_time_off_balances', async () => ({ rows: [] })],
+        ['INSERT INTO business_time_off_accrual_events', async () => ({ rows: [] })],
+      ]);
+      const grant = await pto.grantAccrual(db, policy, MANAGER);
+      expect(grant.refused).toBeUndefined();
+      expect(grant.granted).toBe(2);
+      expect(grant.balance_after).toBe(4);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('grantAccrual: a once policy with any prior grant is refused', async () => {

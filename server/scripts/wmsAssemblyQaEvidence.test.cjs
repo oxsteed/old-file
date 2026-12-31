@@ -274,6 +274,24 @@ test('valid workstation commitment and approved BOM seal a proposal without issu
   assert.equal((await q('SELECT count(*)::int n FROM wms_assembly_plan_seals')).rows[0].n,1);
 });
 
+// The one-hour occupied slot spans UTC midnight when the test starts late.
+// Derive the historical card's UTC date bounds from the actual slot, not
+// today's date; valid_until is a midnight boundary, not end-of-day.
+function occupiedAssemblySlot(now) {
+  const startsAt=new Date(now-15*60000).toISOString();
+  const endsAt=new Date(now+45*60000).toISOString();
+  const validFrom=new Date(Date.parse(startsAt)-86400000).toISOString().slice(0,10);
+  const validUntil=new Date(Date.parse(endsAt)+86400000).toISOString().slice(0,10);
+  return {startsAt,endsAt,validFrom,validUntil};
+}
+
+test('occupied assembly fixture derives approved bounds across UTC year rollover',()=>{
+  assert.deepEqual(occupiedAssemblySlot(Date.parse('2026-12-31T23:50:00.000Z')),{
+    startsAt:'2026-12-31T23:35:00.000Z',endsAt:'2027-01-01T00:35:00.000Z',
+    validFrom:'2026-12-30',validUntil:'2027-01-02',
+  });
+});
+
 test('occupied workstation and live stock are required for exact, once-only canonical component issue',async()=>{
   const {prepareAssemblyPlan}=require('../staging/wms/assemblyPlanRepository');
   const {issueAssemblyPlan}=require('../staging/wms/assemblyIssueRepository');
@@ -289,24 +307,27 @@ test('occupied workstation and live stock are required for exact, once-only cano
   await q("INSERT INTO wms_capacity_entitlements(resource_id,tenant_id,client_id,custody_id,warehouse_id,active,can_reserve) VALUES($1,$2,$3,$4,$5,true,true)",[resource,scope.tenant_id,scope.client_id,scope.id,scope.warehouse_id]);
   const reviewers=(await q('SELECT user_id FROM wms_rate_reviewers WHERE custody_id=$1 AND can_draft AND can_approve ORDER BY user_id',[scope.id])).rows;
   const anchor=(await q("SELECT id,version FROM pricing_rules WHERE channel='logistics' AND country IS NULL AND currency IS NULL")).rows[0];
-  const now=Date.now(),day=n=>new Date(now+n*86400000).toISOString().slice(0,10);
+  const {startsAt,endsAt,validFrom,validUntil}=occupiedAssemblySlot(Date.now());
   // Seed a *historical already-approved* card in the disposable-only fixture.
   // The normal rate API refuses backdating, and cannot simulate yesterday's
   // approval. All booking, plan, occupancy and issue writes below are real.
-  // valid_until is midnight UTC, not the end of that calendar day. Give
-  // the 45-minute forward reservation room across the UTC day boundary.
   const seed=await pool.connect();
   try{
     await seed.query('BEGIN');
     await seed.query("SET LOCAL session_replication_role=replica");
-    await seed.query("INSERT INTO wms_rate_drafts(id,custody_id,request_id,created_by,country,currency,decimals,valid_from,valid_until,receive_lpn,putaway_lpn,pick_unit,pack_order,ship_order,on_hand_lpn_day,created_at) VALUES($1,$2,$3,$4,'HT','HTG',2,$5,$6,0,0,0,0,0,0,clock_timestamp()-interval '2 days')",[rateDraft,scope.id,randomUUID(),reviewers[0].user_id,day(-1),day(2)]);
+    await seed.query("INSERT INTO wms_rate_drafts(id,custody_id,request_id,created_by,country,currency,decimals,valid_from,valid_until,receive_lpn,putaway_lpn,pick_unit,pack_order,ship_order,on_hand_lpn_day,created_at) VALUES($1,$2,$3,$4,'HT','HTG',2,$5,$6,0,0,0,0,0,0,clock_timestamp()-interval '2 days')",[rateDraft,scope.id,randomUUID(),reviewers[0].user_id,validFrom,validUntil]);
     await seed.query("INSERT INTO wms_capacity_rate_terms(draft_id,custody_id,resource_id,created_by,unit_minor,period_seconds) VALUES($1,$2,$3,$4,300,3600)",[rateDraft,scope.id,resource,reviewers[0].user_id]);
     await seed.query("INSERT INTO wms_rate_cards(draft_id,custody_id,version,approval_id,approved_by,pricing_rule_id,pricing_rule_version,registry_version,approved_at) VALUES($1,$2,4,$3,$4,$5,$6,1,clock_timestamp()-interval '2 days')",[rateDraft,scope.id,randomUUID(),reviewers[1].user_id,anchor.id,anchor.version]);
     await seed.query('COMMIT');
   }catch(e){await seed.query('ROLLBACK');throw e;}finally{seed.release();}
-  const held=await reserveCapacity(pool,{reservationId:randomUUID(),idempotencyKey:randomUUID(),tenantId:scope.tenant_id,
+  const request={reservationId:randomUUID(),idempotencyKey:randomUUID(),tenantId:scope.tenant_id,
     warehouseId:scope.warehouse_id,custodyId:scope.id,clientId:scope.client_id,rateDraftId:rateDraft,actorId:fixture.owner,country:'HT',resourceId:resource,
-    resourceKind:'workstation',units:'1',startsAt:new Date(now-900000).toISOString(),endsAt:new Date(now+2700000).toISOString(),currency:'HTG',priceMinor:'300',pricingVersion:4});
+    resourceKind:'workstation',units:'1',startsAt,endsAt,currency:'HTG',priceMinor:'300',pricingVersion:4};
+  // The fixture card is valid for the intended live slot, not indefinitely.
+  const expiry=validUntil+'T00:00:00.000Z';
+  await assert.rejects(reserveCapacity(pool,{...request,reservationId:randomUUID(),idempotencyKey:randomUUID(),
+    startsAt:expiry,endsAt:new Date(Date.parse(expiry)+3600000).toISOString()}),{code:'wms_capacity_pricing_unavailable'});
+  const held=await reserveCapacity(pool,request);
   const t={reservationId:held.id,tenantId:scope.tenant_id,warehouseId:scope.warehouse_id,custodyId:scope.id,
     clientId:scope.client_id,resourceId:resource,actorMode:'operator',actorId:fixture.operator,country:'HT'};
   await transitionReservation(pool,{...t,action:'confirm'});

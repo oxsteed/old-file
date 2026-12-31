@@ -86,3 +86,18 @@ test('only eligible guest login and join select the shared auth locale group', (
     }
   }
 });
+
+test('critical style hints match the eligible route and never introduce eager font requests',()=>{
+  const script=englishLocalePreloadScript([], {en:'/home-en.js',ar:'/home-ar.js'},[],{en:'/auth-en.js',ar:'/auth-ar.js'}, {}, {'/':['/home.css'],'/login':['/login.css'],'/join':['/join.css']});
+  function run(pathname,language,saveData=false) {
+    const links=[];
+    vm.runInNewContext(script,{URLSearchParams,window:{navigator:{},location:{pathname,hostname:'oxsteed.com',search:'?lang='+language}},navigator:{languages:[language],connection:{saveData}},localStorage:{getItem:()=>null},document:{documentElement:{hasAttribute:()=>true},createElement:()=>({}),head:{append:node=>links.push(node)}}});
+    return links.filter(link=>link.rel==='preload').map(link=>[link.as,link.href]);
+  }
+  assert.deepEqual(run('/','en'),[['style','/home.css']]);
+  assert.deepEqual(run('/','ar'),[['style','/home.css']]);
+  assert.deepEqual(run('/login','en'),[['style','/login.css']]);
+  assert.deepEqual(run('/join','ar'),[['style','/join.css']]);
+  assert.deepEqual(run('/jobs','en'),[]);
+  assert.deepEqual(run('/','en',true),[]);
+});
