@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Email-audit batch C3 (D-1018): One Truth KPI scope fixes.
 // - P2-1: pair-review counts are scoped to the discovered in-scope pairs;
@@ -62,12 +63,12 @@ dbDescribe('one truth KPI scope', () => {
     const email = `c3-${id}@example.invalid`;
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active,
-                          phone, phone_number, identity_verified, didit_status, background_check_status, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, $4, $5, $6, $7, $8, TRUE)`,
+                          phone, phone_number, identity_verified, didit_status, background_check_status, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, $4, $5, $6, $7, $8, TRUE, $9, $10, $11, $12)`,
       [id, email, firstName,
        fields.phone ?? null, fields.phone_number ?? null,
        fields.identity_verified ?? false, fields.didit_status ?? 'pending',
-       fields.background_check_status ?? 'not_submitted'],
+       fields.background_check_status ?? 'not_submitted', ...fixtureContactParams(id,email,fields.phone ?? null)],
     );
     return { id, email };
   }

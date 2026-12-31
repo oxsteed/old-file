@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Uploads audit AD-P1-7 / email-audit A8 (D-1007): getUserDetail masks PII by default for
 // delegated admins and reveals full identifiers only under an active
@@ -44,9 +45,9 @@ dbDescribe('getUserDetail PII masking', () => {
     const id = crypto.randomUUID();
     const email = `a8detail-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, phone, city, state, zip_code, last_login_ip)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, '+15551234567', 'Columbus', 'OH', '43215', '203.0.113.7')`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, phone, city, state, zip_code, last_login_ip, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, '+15551234567', 'Columbus', 'OH', '43215', '203.0.113.7', $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email,'+15551234567')],
     );
     return { id, email };
   }

@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Email-audit batch C7 (D-1017): One Truth P3 fixes.
 // - P3-2: pair keys sort lowercased UUIDs (mixed-case review attaches).
@@ -55,9 +56,9 @@ dbDescribe('one truth P3 fixes', () => {
     const email = `c7-${id}@example.invalid`;
     await pool.query(
       `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active,
-                          phone, phone_number, zip_code, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, $4, $5, $6, TRUE)`,
-      [id, email, firstName, fields.phone ?? null, fields.phone_number ?? null, fields.zip_code ?? null],
+                          phone, phone_number, zip_code, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', 'customer', TRUE, TRUE, $4, $5, $6, TRUE, $7, $8, $9, $10)`,
+      [id, email, firstName, fields.phone ?? null, fields.phone_number ?? null, fields.zip_code ?? null, ...fixtureContactParams(id,email,fields.phone ?? null)],
     );
     if (fields.created_at) {
       await pool.query('UPDATE users SET created_at = $2 WHERE id = $1', [id, fields.created_at]);

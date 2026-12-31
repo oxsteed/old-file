@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // G16 country slice (mentor/assessment/reminder findings A13-A18)
 // against the real database, through the real learn router:
@@ -76,9 +77,9 @@ dbDescribe('G16 country slice (A13-A18) against the real database', () => {
     const id = crypto.randomUUID();
     const email = `learn-g16country-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email)],
     );
     users.push(id);
     return { id, email };

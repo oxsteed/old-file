@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 // Uploads audit AD-P1-6 / email-audit A7 (D-1006): impersonation sessions carry a purpose
 // and an optional ticket, the end reaches admin_audit_log, and the
@@ -43,9 +44,9 @@ dbDescribe('impersonation purpose, end audit, and exchange revalidation', () => 
     const id = crypto.randomUUID();
     const email = `a7imp-${id}@example.invalid`;
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE)`,
-      [id, email, firstName, role],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, TRUE, TRUE, TRUE, $5, $6, $7, $8)`,
+      [id, email, firstName, role, ...fixtureContactParams(id,email)],
     );
     return { id, email };
   }

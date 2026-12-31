@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 
 /**
  * Behavior tests for statement amendments (Phase 4, workstream 3):
@@ -107,9 +108,9 @@ function makeFailingStorage() {
 async function createUser(role = 'customer') {
   const id = crypto.randomUUID();
   await pool.query(
-    `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, didit_verified_at, didit_status)
-     VALUES ($1, $2, 'synthetic-unusable-hash', 'Amend', 'Fixture', $3, TRUE, TRUE, TRUE, NOW(), 'verified')`,
-    [id, `${id}@example.invalid`, role]);
+    `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, didit_verified_at, didit_status, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+     VALUES ($1, $2, 'synthetic-unusable-hash', 'Amend', 'Fixture', $3, TRUE, TRUE, TRUE, NOW(), 'verified', $4, $5, $6, $7)`,
+    [id, `${id}@example.invalid`, role, ...fixtureContactParams(id,`${id}@example.invalid`)]);
   return id;
 }
 
