@@ -1,5 +1,6 @@
 'use strict';
 const compensation = require('../../security/careerOfferCompensation');
+const { readAnswers } = require('../../security/careerScreenerAnswers');
 
 // Careers data in the privacy export and account erasure (careers spec
 // §12.6, fixes C-11). Applications keep their de-identified stage history
@@ -42,7 +43,7 @@ async function exportData(conn, userId) {
       muted_businesses: await q('SELECT business_id, created_at FROM career_profile_mutes WHERE user_id = $1'),
       fact_disputes: await q('SELECT fact_type, reason, status, resolution_note, created_at, resolved_at FROM career_fact_disputes WHERE user_id = $1'),
       invitations: await q('SELECT business_id, opening_id, reason_code, message, status, created_at, expires_at FROM career_invitations WHERE user_id = $1'),
-      applications,
+      applications: applications.map(row=>({...row,screener_answers:readAnswers(row.screener_answers,row.id)})),
       application_events: await byApp('SELECT application_id, from_stage, to_stage, reason_code, created_at FROM career_application_events WHERE application_id = ANY($1::bigint[]) ORDER BY id'),
       interviews: await byApp('SELECT application_id, scheduled_at, timezone, mode, location, status FROM career_interviews WHERE application_id = ANY($1::bigint[])'),
       offers: compensation.mode.strictRead ? (await byApp(
