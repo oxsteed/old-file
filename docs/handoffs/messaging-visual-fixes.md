@@ -76,6 +76,13 @@
 - `node --test client/scripts/messagingVisualVerify.browser-check.cjs` — touch 412px, keyboard sim, dark, Arabic; asserts reactions do not overlap meta/menu.
 - Screenshots: `/opt/cursor/artifacts/inbox-thread-phone412-light.png`, `inbox-thread-keyboard412x500-light.png`, `inbox-thread-phone412-dark.png`, `inbox-thread-phone412-ar.png`
 
+## CI follow-up (627571891)
+
+| Issue | Fix |
+|-------|-----|
+| `messageComposer.db.test` / D-2486 | Business Hub `business_conversations` ids now map to `legacy_conversation_id` but access is checked with canonical `conversationParticipantSql` on the legacy row (not any active member). |
+| `scheduledMessageDeliverySafety.test` | `resolveScheduledConversationId` accepts `{ dbClient, action }`; fixes mistaken third-argument client object under the old signature. |
+
 ## Next steps if live screenshot review finds more
 
 1. Capture before/after on device with keyboard + Arabic RTL thread.

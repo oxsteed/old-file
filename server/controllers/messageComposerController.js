@@ -42,32 +42,36 @@ async function requireConversationParticipant(conversationId, userId, { action =
   if (result.rows.length > 0) return result.rows[0];
 
   const business = await dbClient.query(
-    `SELECT bc.business_id, bc.legacy_conversation_id, bc.conversation_type
+    `SELECT bc.business_id, bc.legacy_conversation_id
        FROM business_conversations bc
-      WHERE bc.id = $1 AND (
-        bc.customer_id = $2
-        OR bc.created_by_id = $2
-        OR EXISTS (
-          SELECT 1 FROM business_members bm
-           WHERE bm.business_id = bc.business_id
-             AND bm.member_id = $2 AND bm.status = 'active'
-             AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
-             AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
-        )
-      )
+      WHERE bc.id = $1
       LIMIT 1`,
-    [conversationId, userId],
+    [conversationId],
   );
   if (business.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
+  const legacyId = business.rows[0].legacy_conversation_id;
+  if (!legacyId) throw new AppError('Access denied', 403, 'access_denied');
+  const legacy = await dbClient.query(
+    `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
+       FROM conversations c
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action })}`,
+    [legacyId, userId],
+  );
+  if (legacy.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
   return {
-    business_id: business.rows[0].business_id,
-    legacy_conversation_id: business.rows[0].legacy_conversation_id,
+    ...legacy.rows[0],
+    business_id: legacy.rows[0].business_id ?? business.rows[0].business_id,
+    legacy_conversation_id: legacyId,
     is_business: true,
   };
 }
 
-async function resolveScheduledConversationId(conversationId, userId, dbClient = pool) {
-  const conv = await requireConversationParticipant(conversationId, userId, { dbClient });
+async function resolveScheduledConversationId(
+  conversationId,
+  userId,
+  { action = 'reply', dbClient = pool } = {},
+) {
+  const conv = await requireConversationParticipant(conversationId, userId, { action, dbClient });
   if (conv.is_business) {
     return conv.legacy_conversation_id || null;
   }
@@ -230,7 +234,9 @@ async function listScheduled(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
-    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id);
+    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id, {
+      action: 'view',
+    });
     if (!scheduledConversationId) {
       return res.json([]);
     }
@@ -251,7 +257,7 @@ async function updateScheduled(req, res, next) {
     if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
     const updated = await withTransaction(pool, async client => {
       const scheduledConversationId = await resolveScheduledConversationId(
-        conversationId, req.user.id, { dbClient: client },
+        conversationId, req.user.id, { action: 'reply', dbClient: client },
       );
       if (!scheduledConversationId) badRequest('Scheduled messages are not available for this conversation');
       // Lock the exact owned pending schedule before using its prior
@@ -298,7 +304,9 @@ async function cancelScheduled(req, res, next) {
   try {
     const { conversationId, scheduledId } = req.params;
     if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
-    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id);
+    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id, {
+      action: 'reply',
+    });
     if (!scheduledConversationId) {
       return res.status(404).json({ error: 'Scheduled message not found or already sent' });
     }
