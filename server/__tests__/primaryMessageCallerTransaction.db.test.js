@@ -128,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -146,7 +146,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -211,14 +211,28 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const helperServices=migration('052b_helper_profile_content_tables.sql');
   const helperServiceStart=helperServices.indexOf('CREATE TABLE IF NOT EXISTS helper_services (');
   await q(helperServices.slice(helperServiceStart,helperServices.indexOf(');',helperServiceStart)+2));
+  await q(migration('236_business_quotes.sql'));
+  await q(migration('287_helper_quotes.sql'));
+  await q(migration('533_chat_quotes.sql'));
+  await q(migration('547_chat_quote_share_idempotency.sql'));
+  await q(migration('20261120033000_helper_quote_negotiations.sql').split('CREATE TABLE IF NOT EXISTS helper_material_templates')[0]);
+  const publicTokenSql=migration('20261222234500_encryption_readback_public_tokens.sql');
+  for(const name of ['business_quotes','helper_quotes']){
+   const start=publicTokenSql.indexOf('ALTER TABLE public.'+name);
+   await q(publicTokenSql.slice(start,publicTokenSql.indexOf(';',start)+1));
+  }
+  await q(migration('20261229125100_business_quote_currency_snapshot.sql'));
+  await q(migration('20261123190300_business_operating_policies.sql').split('ALTER TABLE business_expenses')[0]);
+  await q(migration('232_business_audit_log.sql'));
+
 
 
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log TO caller_writer;
     GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
@@ -228,8 +242,9 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(view_count) ON shared_carts TO caller_writer;
     GRANT UPDATE(message_id,updated_at) ON chat_agreements TO caller_writer;
     GRANT UPDATE(id) ON booking_requests,business_services,helper_services TO caller_writer;
-    GRANT UPDATE(id) ON business_members TO caller_writer;
-    GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq TO caller_writer;`);
+    GRANT UPDATE(id) ON business_members,chat_quote_shares TO caller_writer;
+    GRANT UPDATE ON business_quotes,helper_quotes TO caller_writer;
+    GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq,business_quotes_id_seq,business_audit_log_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
   await q("INSERT INTO business_members VALUES(1,4,$1,'active','staff',null,null),(2,4,$2,'active','staff',null,null)",[agent,stranger]);
@@ -1192,6 +1207,153 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(await bookingCounts()).toEqual({...legacyBefore,bookings:legacyBefore.bookings+1});
 
   if(oldGrowth===undefined)delete process.env.GROWTH_TRACKING_HARD_OFF;else process.env.GROWTH_TRACKING_HARD_OFF=oldGrowth;
+
+
+  // Actual quote share existing transaction, real quote policy, native
+  // currency snapshot trigger and exact message/share replay. No settlement.
+  const quoteController=require('../controllers/chatQuotesController');
+  const quotePolicy=require('../services/businessOwner/policyService');
+  await q("UPDATE businesses SET currency_code='HTG' WHERE id=4; UPDATE businesses SET currency_code='USD' WHERE id=5");
+  await q("INSERT INTO business_operating_policies(business_id,quote_approval_cents,version) VALUES(4,1000,7)");
+  await q("INSERT INTO team_permissions VALUES(4,'quotes.create'),(5,'quotes.send'),(6,'quotes.edit'); INSERT INTO team_role_permissions VALUES(1,4,true),(1,5,true),(1,6,true)");
+  const quoteInsert=primary.insertMessage,quoteVerify=primary.verifyExistingPrimaryReplayShadow;
+  let quoteEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);
+   return quoteInsert(client,spec,t,values,{stage:true,env:quoteEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>quoteVerify(client,row,env));
+  async function shareQuote(request,conv=personal,user=helper,extra={}){
+   const res=response();let err;
+   const kind=conv===linked?'business':'helper';
+   const fields=extra.quoteId?{}:{title:'Synthetic quote',line_items:[{description:'Fixture labor',quantity:2,unit_price_cents:1250}],tax_rate:6};
+   await quoteController.shareQuote({user:{id:user,first_name:'Synthetic',last_name:'Provider'},
+    body:{kind,conversationId:conv,clientRequestId:request==null?null:id(request),expected_currency_code:kind==='business'?'HTG':'USD',preface:'Fixture quote preface',...fields,...extra},headers:{},get:()=>undefined},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  const quoteCounts=async()=>({...await count(),
+   helpers:(await q('SELECT count(*)::int n FROM helper_quotes')).rows[0].n,
+   business:(await q('SELECT count(*)::int n FROM business_quotes')).rows[0].n,
+   shares:(await q('SELECT count(*)::int n FROM chat_quote_shares')).rows[0].n,
+   audit:(await q('SELECT count(*)::int n FROM business_audit_log')).rows[0].n});
+  const quoteAt=writes.length;
+  const helperQuote=await shareQuote(161);
+  expect(helperQuote.status).toBe(201);
+  expect(helperQuote.body.quote).toMatchObject({kind:'helper',currency_code:'USD',status:'sent',subtotal_cents:2500,total_cents:2650,tokenOnFile:true});
+  expect(helperQuote.body.quote).not.toHaveProperty('token');
+  const [quotePrimary]=await scheduledBody(161);
+  expect(quotePrimary).toMatchObject({id:helperQuote.body.message.id,conversation_id:personal,sender_id:helper,encryption_version:2});
+  expect(quotePrimary.content).toBe('Fixture quote preface\n'+helperQuote.body.marker);
+  expect(primary.decrypt(quotePrimary,env)).toBe(quotePrimary.content);
+  const {rows:[quoteShareRow]}=await q('SELECT * FROM chat_quote_shares WHERE client_request_id=$1',[id(161)]);
+  expect(quoteShareRow).toMatchObject({quote_id:helperQuote.body.quote.id,quote_kind:'helper',message_id:quotePrimary.id,conversation_id:personal,shared_by:helper,status_at_share:'sent'});
+  const {rows:[helperQuoteRow]}=await q('SELECT * FROM helper_quotes WHERE id=$1',[helperQuote.body.quote.id]);
+  expect(helperQuoteRow.token).toMatch(/^v1\./);expect(helperQuote.body.marker).toContain('|none|sent|2650|');
+  const {rows:quoteIntents}=await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[quotePrimary.id]);
+  expect(quoteIntents).toEqual([{recipient_id:customer,payload:expect.objectContaining({body:quotePrimary.content,messageId:quotePrimary.id})}]);
+  const quoteWrites=writes.slice(quoteAt);
+  expect(quoteWrites.filter(r=>/INSERT INTO helper_quotes|INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox|INSERT INTO chat_quote_shares/i.test(r.sql))).toHaveLength(5);
+  expect(new Set(quoteWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  const quoteBase=await quoteCounts(),quoteFanout=socket.broadcastToConversation.mock.calls.length;
+  expect((await shareQuote(161)).status).toBe(200);
+  expect((await shareQuote(161,personal,helper,{line_items:[{description:'Other terms same price',quantity:2,unit_price_cents:1250}]})).status).toBe(409);
+  expect((await shareQuote(161,personal,helper,{preface:'Different text'})).status).toBe(409);
+  expect((await shareQuote(161,personal,helper,{quoteId:helperQuote.body.quote.id})).status).toBe(409);
+  expect((await shareQuote(161,foreign,helper)).status).toBe(409);
+  expect((await shareQuote(162,personal,customer)).status).toBe(403);
+  expect((await shareQuote(162,personal,stranger)).status).toBe(403);
+  expect((await shareQuote(162,personal,helper,{preface:'[quote:helper|foreign]'})).status).toBe(400);
+  expect((await shareQuote(null)).status).toBe(400);
+  expect(await quoteCounts()).toEqual(quoteBase);expect(socket.broadcastToConversation.mock.calls.length).toBe(quoteFanout);
+  await q('UPDATE chat_quote_shares SET message_id=$1 WHERE id=$2',[bookingPrimary.id,quoteShareRow.id]);
+  expect((await shareQuote(161)).status).toBe(409);
+  await q('UPDATE chat_quote_shares SET message_id=$1 WHERE id=$2',[quotePrimary.id,quoteShareRow.id]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',quotePrimary.id]);
+  expect((await shareQuote(161)).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[quotePrimary.content_encrypted,quotePrimary.id]);
+  await q("UPDATE helper_quotes SET status='accepted' WHERE id=$1",[helperQuote.body.quote.id]);
+  expect((await shareQuote(161)).status).toBe(409);
+  await q("UPDATE helper_quotes SET status='sent' WHERE id=$1",[helperQuote.body.quote.id]);
+  quoteEnv={};expect((await shareQuote(162)).status).toBe(503);quoteEnv=env;
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_quote_shadow_deny CHECK(false) NOT VALID');
+  expect((await shareQuote(162)).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_quote_shadow_deny');
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_quote_intent_deny CHECK(false) NOT VALID');
+  expect((await shareQuote(162)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_quote_intent_deny');
+  await q('ALTER TABLE chat_quote_shares ADD CONSTRAINT fixture_quote_link_deny CHECK(false) NOT VALID');
+  expect((await shareQuote(162)).status).toBe(500);
+  await q('ALTER TABLE chat_quote_shares DROP CONSTRAINT fixture_quote_link_deny');
+  const quoteLock=await ownerPool.connect();
+  try{
+   await quoteLock.query('BEGIN');await quoteLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[helper]);
+   expect((await shareQuote(162)).status).toBe(500);
+  }finally{await quoteLock.query('ROLLBACK');quoteLock.release();}
+  expect(await quoteCounts()).toEqual(quoteBase);
+  const businessQuoteAt=writes.length;
+  const businessQuote=await shareQuote(163,linked,owner,{businessId:4});
+  expect(businessQuote.status).toBe(201);
+  expect(businessQuote.body.quote).toMatchObject({kind:'business',currency_code:'HTG',subtotal_cents:2500,total_cents:2650,status:'sent'});
+  const businessQuoteWrites=writes.slice(businessQuoteAt);
+  expect(businessQuoteWrites.filter(r=>/INSERT INTO business_quotes|INSERT INTO business_audit_log|INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox|INSERT INTO chat_quote_shares/i.test(r.sql))).toHaveLength(7);
+  const primaryPublicationWrites=businessQuoteWrites.filter(r=>!/^(?:INSERT INTO business_messages|UPDATE business_conversations|UPDATE business_messages)\b/i.test(r.sql.trim()));
+  expect(new Set(primaryPublicationWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  // The postcommit mirror is intentionally not certified atomic.
+  expect(businessQuoteWrites.some(r=>/INSERT INTO business_messages/i.test(r.sql))).toBe(true);
+  const {rows:[publication]}=await q("SELECT * FROM business_audit_log WHERE target_id=$1 AND action='business.quote.published'",[businessQuote.body.quote.id]);
+  expect(publication.after_state).toMatchObject({currency_code:'HTG',total_cents:2650,policy_version:7,authorization:'owner'});
+  expect((await q('SELECT recipient_id FROM message_notification_outbox WHERE message_id=$1 ORDER BY recipient_id',[businessQuote.body.message.id])).rows.map(r=>r.recipient_id)).toEqual([customer,agent].sort());
+
+  const businessQuoteBase=await quoteCounts();
+  await q('ALTER TABLE messages ADD CONSTRAINT fixture_quote_original_deny CHECK(false) NOT VALID');
+  expect((await shareQuote(164,linked,owner)).status).toBe(500);
+  await q('ALTER TABLE messages DROP CONSTRAINT fixture_quote_original_deny');
+  await q('ALTER TABLE business_audit_log ADD CONSTRAINT fixture_quote_audit_deny CHECK(false) NOT VALID');
+  expect((await shareQuote(164,linked,owner)).status).toBe(500);
+  await q('ALTER TABLE business_audit_log DROP CONSTRAINT fixture_quote_audit_deny');
+  await q('ALTER TABLE chat_quote_shares ADD CONSTRAINT fixture_business_quote_share_deny CHECK(false) NOT VALID');
+  expect((await shareQuote(164,linked,owner)).status).toBe(500);
+  await q('ALTER TABLE chat_quote_shares DROP CONSTRAINT fixture_business_quote_share_deny');
+  expect(await quoteCounts()).toEqual(businessQuoteBase);
+
+  expect((await shareQuote(163,linked,owner,{businessId:4})).status).toBe(200);
+  expect((await shareQuote(164,linked,owner,{businessId:5})).status).toBe(403);
+  expect((await shareQuote(164,linked,owner,{expected_currency_code:'USD'})).status).toBe(409);
+  expect((await shareQuote(164,linked,stranger)).status).toBe(403);
+  const deniedQuick=await shareQuote(164,linked,agent);
+  expect(deniedQuick.status).toBe(409);expect(deniedQuick.body.code).toBe('quote_approval_required');
+  expect(await quoteCounts()).toEqual(businessQuoteBase);
+  const {rows:[draft]}=await q("INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,tax_rate,total_cents,status,created_by,currency_code) VALUES(4,'Fixture customer','Fixture draft',$2::jsonb,2500,6,2650,'draft',$1,'HTG') RETURNING id",[agent,JSON.stringify([{description:'Fixture draft labor',quantity:2,unit_price:12.5,unit_price_cents:1250}])]);
+  const unapproved=await shareQuote(165,linked,agent,{quoteId:draft.id});
+  expect(unapproved.status).toBe(409);
+  await expect(quotePolicy.approveQuote(4,agent,draft.id,{})).rejects.toMatchObject({code:'self_approval_forbidden'});
+  await quotePolicy.approveQuote(4,owner,draft.id,{note:'Fixture independent approval'});
+  await q('UPDATE business_quotes SET total_cents=2800 WHERE id=$1',[draft.id]);
+  const changedApproval=await shareQuote(165,linked,agent,{quoteId:draft.id});
+  expect(changedApproval.status).toBe(409);expect(changedApproval.body.code).toBe('quote_approval_required');
+  await q('UPDATE business_quotes SET total_cents=2650 WHERE id=$1',[draft.id]);
+
+  const approved=await shareQuote(165,linked,agent,{quoteId:draft.id});
+  expect(approved.status).toBe(201);expect(approved.body.quote.id).toBe(String(draft.id));
+  const {rows:[approvedPublication]}=await q("SELECT * FROM business_audit_log WHERE target_type='business_quotes' AND target_id=$1 AND action='business.quote.published'",[String(draft.id)]);
+  expect(approvedPublication.after_state).toMatchObject({currency_code:'HTG',total_cents:2650,policy_version:7,approved_by:owner,created_by:agent,authorization:'independent_approval'});
+  const approvedBase=await quoteCounts();
+  expect((await shareQuote(165,linked,agent,{quoteId:draft.id})).status).toBe(200);
+  expect((await shareQuote(165,linked,agent,{quoteId:businessQuote.body.quote.id})).status).toBe(409);
+  await q("UPDATE business_members SET status='inactive' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect((await shareQuote(165,linked,agent,{quoteId:draft.id})).status).toBe(403);
+  await q("UPDATE business_members SET status='active' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect(await quoteCounts()).toEqual(approvedBase);
+  const concurrentQuote=await Promise.all([shareQuote(166),shareQuote(166)]);
+  expect(concurrentQuote.map(r=>r.status).sort()).toEqual([200,201]);
+  expect((await quoteCounts()).helpers).toBe(approvedBase.helpers+1);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  expect((await shareQuote(167)).status).toBe(201);
+  expect((await scheduledBody(167))[0].content_encrypted).toBeNull();
+  // The OFF compatibility path keeps its historical permissive replay.
+  expect((await shareQuote(167,personal,helper,{preface:'Different legacy text'})).status).toBe(200);
 
 
  }finally{

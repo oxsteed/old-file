@@ -496,3 +496,59 @@ Accept/decline/propose/cancel/reschedule/status and guest/token-only booking
 flows remain unproven; domain lifecycle and settlement authority require
 separate careful transaction design. No plaintext domain description protection
 or activation claim is made. Actual source flags remain OFF.
+
+### Actual conversation quote share (stage-only; third artifact variant)
+The existing shareQuote was already an atomic domain transaction: current
+canonical provider/thread, version and pricing scope, actual business quote
+policy and publication audit, quote creation/link, original message and
+durable notification, and chat_quote_shares binding. Its old early replay
+return however adopted the share link without authenticating the exact
+original or current-key sidecar, and accepted changed creation inputs. The
+staged conversation lane requires a request UUID, retained active actor and
+customer, current business owner/membership under lock (with existing real
+quote creation/send permissions), and no reserved quote marker in a user
+preface. It verifies the new quote row against the original canonical
+normalized creation inputs and existing numeric/date column semantics. No
+amount, currency, tax or approval policy is recalculated differently: the
+same existing totals, real currency snapshot and approval code are used.
+The explicit customer/helper durable notice audience is intersected with
+the present canonical message ACL; no broad business roster.
+
+Replay of a newly built quote requires exact persisted line items, client
+fields, tax/total/subtotal and date, helper notes/job/customer (where
+applicable), current provider/thread, unsuperseded and same status as the
+share, matching marker/body, sender/request/link, and current authenticated
+envelope. Existing selected quotes use authoritative stored terms, and the
+exact selected ID and marker/body, not client display metadata; a retry
+is a confirmation of the existing share, not a fresh policy publication.
+An already-completed share is not republished or reapproved. This does not
+authenticate all independent domain fields against historical owner SQL:
+the marker's body does not encode all existing selected quote terms, and
+that variant's current row has no separate full historical immutable terms
+digest in this path. There is no claim of payment authorization or settlement.
+The share row is read back in the same transaction and its exact quote,
+scope, sender/request and message binding checked.
+
+Mandatory disposable native PG16 uses actual helper/business quote DDL,
+actual bearer widening/idempotency and immutable business currency snapshot
+trigger, actual policy and audit tables, actual restricted LOGIN/controller/
+crypto/outbox. Positive helper USD and business HTG (synthetic 2650 cents),
+owner policy publication and existing draft independently approved through
+actual approveQuote service; denial of self-approval, mismatched approved
+total, unapproved quick-create/send, wrong currency and foreign scope,
+revoked/unassigned actor, altered same-total creation line items/preface,
+corrupt envelope/foreign share link/current status mismatch, concurrent
+201/200 one share, key/original/sidecar/outbox/link/publication-audit/lifecycle
+rollback and no second intent/fanout. Tests prove same backend PID/XID on
+quote domain/publication audit/original/sidecar/intent/share, not on the
+postcommit business mirror (which genuinely writes separately in the fixture).
+OFF legacy successful body with no sidecar and historical permissive replay
+remain unchanged. Actual approval service is invoked directly in the restricted
+fixture, not a mounted HTTP authentication or approval routing proof.
+No real providers/charges/settlement or external delivery.
+
+Quote reply/accept/decline/revise/schedule and guest/legacy token variants
+remain separate unproven paths. The current marker carries some private
+quote information; domain line items/client data are still separately
+classified plaintext debt. Both structural authorization/fencing and eventual
+message-read/retirement phases remain OFF.

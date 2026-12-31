@@ -4,6 +4,7 @@ const primaryMessageEncryption = require('../security/primaryMessageContentEncry
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -31,7 +32,7 @@ const { checkScheduleAgreementGate } = require('../services/chatAgreements');
 const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 const bookingLifecycle = require('../services/bookingRequestLifecycle');
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
-const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
+const { enqueueConversationMessageNotifications, resolveConversationRecipients } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent, serviceEventProps } = require('../growth/emit');
 // D-2486: canonical conversation/guest/business access. The local shadow
@@ -298,6 +299,31 @@ async function loadLinkedBooking(quote) {
 /**
  * POST /api/chat/quotes/share
  */
+// A new quote replay compares everything the original create INSERT
+// actually persisted. Selected existing quotes instead use their authoritative
+// stored terms (the client sends display metadata even when selecting one).
+async function matchesStagedCreatedQuote(client,kind,quote,body) {
+  const normalized=normalizeLineItems(body.line_items||body.lineItems);
+  const taxRate=Number(body.tax_rate??body.taxRate??0);
+  if(normalized.error||!Number.isFinite(taxRate)||taxRate<0||taxRate>100)return false;
+  const {subtotal,tax,total}=calculateTotals(normalized.items,taxRate);
+  const title=String(body.title||'Service quote').trim().slice(0,300);
+  const clientName=String(body.client_name||body.clientName||'Customer').trim().slice(0,200);
+  const clientEmail=String(body.client_email||body.clientEmail||'').trim().slice(0,255)||null;
+  if(!isDeepStrictEqual(quote.line_items,normalized.items)||quote.title!==title||
+    quote.client_name!==clientName||quote.client_email!==clientEmail||
+    Number(quote.subtotal_cents)!==subtotal||Number(quote.total_cents)!==total)return false;
+  if(kind==='helper'&&(Number(quote.tax_cents)!==tax||quote.notes!==(body.notes||null)||
+    String(quote.job_id)!==String(body.job_id||body.jobId||null)||
+    String(quote.client_user_id)!==String(body.client_user_id||body.clientUserId||null)))return false;
+  // Match the exact existing column type/date semantics, not a new FX or
+  // rounding policy. The amount calculation above stays unchanged.
+  const {rows:[matches]}=kind==='business'
+    ?await client.query('SELECT tax_rate IS NOT DISTINCT FROM $2::numeric(5,2) AND valid_until IS NOT DISTINCT FROM $3::date AS same FROM business_quotes WHERE id=$1',[quote.id,taxRate,body.valid_until||body.validUntil||null])
+    :await client.query('SELECT tax_rate IS NOT DISTINCT FROM $2::numeric(6,5) AND valid_until IS NOT DISTINCT FROM $3::timestamptz AS same FROM helper_quotes WHERE id=$1',[quote.id,taxRate/100,body.valid_until||body.validUntil||null]);
+  return matches?.same===true;
+}
+
 exports.shareQuote = async (req, res, next) => {
   try {
     const userId = req.user?.id;
@@ -318,6 +344,9 @@ exports.shareQuote = async (req, res, next) => {
       return bad(res, 400, 'Choose one destination', 'validation_failed');
     }
 
+    const staged=Boolean(conversationId&&primaryMessageEncryption.STAGE_PRIMARY_MESSAGES);
+    if(staged&&!clientRequestId)return bad(res,400,'Quote request ID is required','validation_failed');
+    if(staged&&typeof body.preface==='string'&&/\[quote:/i.test(body.preface))return bad(res,400,'Quote preface contains a reserved marker','validation_failed');
     const afterCommit = [];
     const result = await withTransaction(pool, async client => {
     const abort = (status, error, code) => { throw new AppError(error, status, code); };
@@ -326,6 +355,10 @@ exports.shareQuote = async (req, res, next) => {
     if (clientRequestId) {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
         [`chat-quote-share:${userId}:${clientRequestId.toLowerCase()}`]);
+    }
+    if(staged){
+      const {rows:[actor]}=await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+      if(!actor)return abort(403,'Quote access denied','forbidden');
     }
     // Membership alone includes customers and booking site contacts. Resolve
     // the provider exclusively from the writable destination, including retries.
@@ -344,8 +377,28 @@ exports.shareQuote = async (req, res, next) => {
         }))) {
       return abort(403, 'Not a provider on this thread', 'forbidden');
     }
-    const access = await assertProviderAccess(userId, { kind, businessId, helperId });
-    if (!access.ok) return abort(access.status, access.error, 'forbidden');
+    if(staged){
+      if(!thread.customer_id||same(thread.customer_id,userId))return abort(403,'Quote access denied','forbidden');
+      const {rows:[recipient]}=await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[thread.customer_id]);
+      if(!recipient)return abort(403,'Quote access denied','forbidden');
+    }
+    let access;
+    if(staged&&kind==='business'){
+      const {rows:[business]}=await client.query(
+        'SELECT id,user_id,business_name,currency_code FROM businesses WHERE id=$1 AND is_active=TRUE FOR SHARE NOWAIT',[businessId]);
+      if(!business)return abort(403,'Quote access denied','forbidden');
+      // Scope has already been checked through the real canonical reply
+      // and permission functions. Pin the provider membership/owner, too.
+      if(!same(business.user_id,userId)){
+        const {rows:[member]}=await client.query(
+          `SELECT member_id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+            AND (access_valid_until IS NULL OR access_valid_until>statement_timestamp())
+            AND (expires_at IS NULL OR expires_at>statement_timestamp()) FOR SHARE NOWAIT`,[businessId,userId]);
+        if(!member)return abort(403,'Quote access denied','forbidden');
+      }
+      access={ok:true,business,helperId:business.user_id};
+    }else access=await assertProviderAccess(userId,{kind,businessId,helperId});
+    if(!access.ok)return abort(access.status,access.error,'forbidden');
 
     const requestedId = body.quoteId || body.quote_id || null;
     const quoteScope=kind==='business'?await requireBusinessQuoteScope(userId,businessId,{client,create:!requestedId}):null;
@@ -364,7 +417,7 @@ exports.shareQuote = async (req, res, next) => {
       const { rows: existingShares } = await client.query(
         `SELECT * FROM chat_quote_shares
           WHERE shared_by = $1 AND client_request_id = $2
-          LIMIT 1`,
+          LIMIT 1${staged?' FOR UPDATE':''}`,
         [userId, clientRequestId],
       );
       const existingShare = existingShares[0];
@@ -385,6 +438,22 @@ exports.shareQuote = async (req, res, next) => {
           validUntil: existingQuote.valid_until,
           version: existingQuote.version,
         });
+        if(staged){
+          if(existingQuote.superseded_at||
+            existingShare.status_at_share!==toChatStatus(kind,existingQuote.status)||
+            PLATFORM_CURRENCY_MINOR_UNITS[existingQuote.currency_code]!==2||
+            (kind==='helper'&&existingQuote.negotiation_managed))return conflict();
+          const createdByThisRequest=same(existingQuote.client_request_id,clientRequestId);
+          if(createdByThisRequest){
+            if(requestedId||!await matchesStagedCreatedQuote(client,kind,existingQuote,body))return conflict();
+          }else if(!requestedId||!same(requestedId,existingQuote.id))return conflict();
+          const expectedBody=buildShareMessageContent({marker:existingMarker,title:existingCard.title,totalCents:existingCard.total_cents,currency:existingCard.currency,tPreface:body.preface||null});
+          const {rows:[prior]}=await client.query('SELECT * FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE',[conversationId,clientRequestId]);
+          if(!prior||!same(prior.id,existingShare.message_id)||!same(prior.sender_id,userId)||
+            prior.message_type!=='text'||prior.content!==expectedBody||prior.deleted_at!=null||prior.reply_to_message_id!=null||
+            (prior.attachments!=null&&(!Array.isArray(prior.attachments)||prior.attachments.length)))return conflict();
+          try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,prior);}catch{return conflict();}
+        }
         return { status: 200, body: {
           quote: existingCard,
           marker: existingMarker,
@@ -549,6 +618,7 @@ exports.shareQuote = async (req, res, next) => {
       quote = rows[0];
     }
 
+    if(staged&&!requestedId&&!await matchesStagedCreatedQuote(client,kind,quote,body))return conflict();
     const card = toPublicQuoteCard(kind, quote);
     const marker = buildQuoteMarker({
       kind,
@@ -577,6 +647,11 @@ exports.shareQuote = async (req, res, next) => {
       const conv = await assertConversationParticipant(userId, conversationId, { writable: true, client, lock: true });
       if (!conv || !same(conv.helper_id, helperId) || !same(conv.business_id, businessId)
           || !same(conv.customer_id, thread.customer_id)) return conflict();
+      let recipientIds=[conv.customer_id,conv.helper_id];
+      if(staged){
+        const {recipientIds:permitted}=await resolveConversationRecipients({dbClient:client,conversationId,senderId:userId});
+        recipientIds=recipientIds.filter(id=>permitted.includes(id));
+      }
       message = await postConversationMessage({
         conversationId,
         senderId: userId,
@@ -587,7 +662,7 @@ exports.shareQuote = async (req, res, next) => {
         clientMessageId: clientRequestId,
         verifyShare: true,
         transactionClient: client, afterCommit,
-        recipientIds: [conv.customer_id, conv.helper_id],
+        recipientIds,
       });
     } else if (guestSessionId) {
       message = await postGuestMessage({
@@ -626,6 +701,12 @@ exports.shareQuote = async (req, res, next) => {
       // the key. Roll back every artifact rather than inferring success.
       if (!shareCreated && clientRequestId) return conflict();
       if (!shareCreated && !clientRequestId) throw new Error('Quote share audit not created');
+      if(staged){
+        const {rows:[bound]}=await client.query('SELECT * FROM chat_quote_shares WHERE id=$1',[shareRows[0].id]);
+        if(!bound||!same(bound.quote_id,quote.id)||bound.quote_kind!==kind||
+          !matchesDestination(bound)||!same(bound.shared_by,userId)||!same(bound.client_request_id,clientRequestId)||
+          !same(bound.message_id,message.id)||bound.status_at_share!==toChatStatus(kind,quote.status))return conflict();
+      }
     }
 
     return { status: shareCreated ? 201 : 200, body: {
