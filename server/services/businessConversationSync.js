@@ -208,11 +208,11 @@ async function mirrorMessage(args, dbClient = null) {
         `INSERT INTO business_messages
            (conversation_id, sender_id, sender_name, sender_email, sender_type,
             content, message_type, legacy_message_id, client_message_id)
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+         SELECT $1, $2, $3, $4, $5::varchar, $6, $7, $8, $9
           WHERE EXISTS (
             SELECT 1 FROM business_conversations
              WHERE id = $1 AND status NOT IN ('archived', 'spam')
-               AND ($10::uuid IS NULL OR (legacy_conversation_id = $10 AND conversation_type = 'customer' AND ($5='team_member' OR customer_id = $2)))
+               AND ($10::uuid IS NULL OR (legacy_conversation_id = $10 AND conversation_type = 'customer' AND ($5::varchar='team_member' OR customer_id = $2)))
           )
          ON CONFLICT (conversation_id, client_message_id)
          WHERE client_message_id IS NOT NULL DO NOTHING

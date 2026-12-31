@@ -78,6 +78,15 @@ describeDb('bid acceptance records the agreed price (P1-2-F11)', () => {
       expires_at TIMESTAMPTZ, job_revision INT, needs_reconfirm BOOLEAN DEFAULT FALSE,
       payment_method TEXT, cancellation_policy JSONB,
       created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`);
+    // Apply the real revision/provenance migrations to this deliberately
+    // schema-local bids fixture. The public migrated table is not the one
+    // assignHelper sees under the test's search_path.
+    expect((await db.query('SELECT current_schema() AS name')).rows[0].name).toBe(schema);
+    for (const file of ['20261231171130_bid_review_revision_precision.sql',
+      '20261231171250_bid_hire_rejection_provenance.sql']) {
+      const sql = require('node:fs').readFileSync(require('node:path').join(__dirname,'../migrations',file),'utf8');
+      await db.query(sql);
+    }
     await db.query(`CREATE TABLE ${schema}.helper_cancellation_policies (
       helper_id UUID PRIMARY KEY, oxsteed_enabled BOOLEAN, custom_enabled BOOLEAN,
       custom_policy JSONB)`);
@@ -167,9 +176,14 @@ describeDb('bid acceptance records the agreed price (P1-2-F11)', () => {
     expect(job.job_value_cents).toBe(10000);
     expect(job.payment_rail).toBe('offline');
     const bid = (await db.query(
-      'SELECT status, payment_method FROM bids WHERE id = $1', [bidId]
+      'SELECT status, payment_method, hire_provenance_id FROM bids WHERE id = $1', [bidId]
     )).rows[0];
     expect(bid.status).toBe('accepted');
     expect(bid.payment_method).toBe('off_platform');
+    expect(bid.hire_provenance_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(res.body.bid).not.toHaveProperty('hire_provenance_id');
+    expect(res.body.bid).not.toHaveProperty('auto_rejected_hire_id');
+    expect((await db.query('SELECT COUNT(*)::int AS n FROM public.payments WHERE job_id=$1', [jobId])).rows[0].n).toBe(0);
+    expect((await db.query('SELECT COUNT(*)::int AS n FROM public.job_credit_payments WHERE job_id=$1', [jobId])).rows[0].n).toBe(0);
   });
 });

@@ -40,3 +40,19 @@ test('only selected route imports are seeded through a literal deferred registry
   assert.throws(()=>lazyRoutePageImports(app, selected, ()=>source.replace("import('../pages/BlogPage')","import(variable)")),/Invalid deferred route entry/);
   assert.throws(()=>lazyRoutePageImports(app.replace('module.routes[name]()','module.unknown[name]()'),selected,read),/Invalid deferred route mapping/);
 });
+
+test('selected logistics operator route resolves its literal admin page without admitting siblings or arbitrary admin imports', () => {
+  const app = [
+    "const deferredLogisticsRoute = name => () => import('./utils/deferredLogisticsRoutes').then(module => module.routes[name]());",
+    "const WarehouseOpsDashboard = lazyWithRetry(deferredLogisticsRoute('WarehouseOpsDashboard'));",
+    "const CustomsAdmin = lazyWithRetry(deferredLogisticsRoute('CustomsAdmin'));",
+  ].join('\n');
+  const source = "export const routes = Object.freeze({\n  WarehouseOpsDashboard: () => import('../admin/pages/logistics/WarehouseOpsDashboard'),\n  CustomsAdmin: () => import('../admin/pages/logistics/CustomsAdmin'),\n});\n";
+  const selected = new Set(['WarehouseOpsDashboard']);
+  assert.deepEqual(lazyRoutePageImports(app,selected,()=>source),[
+    {registry:'./utils/deferredLogisticsRoutes',importPath:'../admin/pages/logistics/WarehouseOpsDashboard'},
+  ]);
+  assert.throws(()=>lazyRoutePageImports(app,selected,()=>source.replace('../admin/pages/logistics/CustomsAdmin','../admin/pages/super/CustomsAdmin')),/Invalid deferred route entry/);
+  assert.throws(()=>lazyRoutePageImports(app.replaceAll('deferredLogistics','deferredDiscovery'),selected,()=>source),/Invalid deferred route entry/);
+  assert.throws(()=>lazyRoutePageImports(app,selected,()=>source.replace('../admin/pages/logistics/CustomsAdmin','../admin/pages/logistics/../CustomsAdmin')),/Invalid deferred route entry/);
+});
