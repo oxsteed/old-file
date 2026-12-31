@@ -603,6 +603,7 @@ jobs:
           bash server/scripts/test-primary-message-body-census.sh
           bash server/scripts/test-contact-leg3-phone-bridge.sh
           bash server/scripts/test-business-launch-upload-locks.sh
+          bash server/staging/support-conversation-body-encryption/native-lock-acl.sh
           env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test LENDER_BANK_METHOD_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
