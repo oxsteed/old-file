@@ -212,7 +212,7 @@ html.dark .media-reference-shell {
   .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace,
   .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel,
   .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel.messages-workspace--panel-collapsed {
-    grid-template-columns: minmax(200px, 25%) minmax(300px, 1fr);
+    grid-template-columns: minmax(240px, 32%) minmax(280px, 1fr);
   }
   .media-reference-shell .media-messages-page .messages-embedded-workspace .msg-details-pane {
     display: none;
@@ -274,13 +274,25 @@ html.dark .media-reference-shell {
     line-height: 1.15;
     font-size: 10px;
   }
-  .media-reference-shell .media-messages-page .messages-row-top strong,
+  .media-reference-shell .media-messages-page .messages-inbox-pane {
+    min-width: 0;
+  }
+  .media-reference-shell .media-messages-page .messages-row-top strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .media-reference-shell .media-messages-page .messages-row .messages-preview {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .media-reference-shell .media-messages-page .messages-row .messages-preview {
     -webkit-line-clamp: 1;
+    word-break: normal;
+  }
+  .media-reference-shell .media-messages-page .msg-gesture-hint {
+    font-size: 0.72rem;
+    padding: 6px 8px;
+    margin: 6px 8px;
   }
 }

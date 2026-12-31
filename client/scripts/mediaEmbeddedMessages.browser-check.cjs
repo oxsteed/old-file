@@ -97,7 +97,7 @@ test('embedded Media messaging retains thread and draft controls above navigatio
             submitRight: sr?.right,
           };
         });
-        assert.ok((layout.threadWidth || 0) >= 300, JSON.stringify({ layout, composerBox }));
+        assert.ok((layout.threadWidth || 0) >= 275, JSON.stringify({ layout, composerBox }));
         assert.ok((composerBox.submitRight || 0) <= (composerBox.paneRight || 0) + 2, JSON.stringify(composerBox));
         assert.ok((composerBox.textareaRight || 0) <= (composerBox.paneRight || 0) + 2, JSON.stringify(composerBox));
         const timelineStyles = await page.evaluate(() => (
