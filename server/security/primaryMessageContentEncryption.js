@@ -172,6 +172,17 @@ async function writeShadow(client,row,env){
     &&parts(rows[0].content_encrypted)[1]===keyId(env));
 }
 
+// A staged scheduled replay may only adopt an exact existing authenticated
+// copy; never manufacture a missing historical envelope or notify twice.
+// The caller has already pinned the sender and locks the original row.
+async function verifyExistingScheduledShadow(client,row,env=process.env) {
+  const {rows}=await client.query(
+    'SELECT message_id,content_encrypted,encryption_version FROM message_content_envelopes WHERE message_id=$1',[row.id]);
+  assert(rows.length===1&&sameId(rows[0].message_id,row.id)
+    &&decrypt({...row,...rows[0]},env)===row.content
+    &&parts(rows[0].content_encrypted)[1]===keyId(env),'primary_message_scheduled_replay_unverified');
+}
+
 // Stage-only privacy lock. The FK's KEY SHARE does not conflict with a
 // non-key user pseudonymization UPDATE. Pin the current sender before any
 // staged body/sidecar write, in the same user -> message order as erasure.
@@ -580,6 +591,6 @@ async function ownerBatch(options){
 }
 
 module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
-  insertMessage,isPrimaryMessageSenderContention,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
+  insertMessage,isPrimaryMessageSenderContention,verifyExistingScheduledShadow,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
   hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED,
  ...(process.env.NODE_ENV==='test'&&ownerGates.exposeErasureV2Fixture===true?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};

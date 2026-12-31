@@ -174,3 +174,60 @@ message's postcommit mirror, attachment-only/card/max-byte variants, full
 HTTP session/authority path, actual sender lock/grants and current deployed
 catalog/key/recovery/old-writer drain remain distinct gates. Other caller
 acceptance requirements above remain unchanged; no production activation.
+
+### Scheduled actual-caller acceptance and bounded staged repair
+
+The actual scheduler previously inserted the body/sidecar and marked the
+schedule sent in the same claimed-row savepoint, but enqueued its durable
+notification intent after COMMIT; failed enqueue could not be retried by the
+sent schedule. Exact replay also repeated realtime fanout. Both old behaviors
+remain unchanged in source-OFF mode for compatibility. With the primary
+writer stage ON (synthetic fixture only), the existing database-only recipient
+intent API now executes inside that row's savepoint with the same exact
+customer/helper selection and SQL eligibility/mute predicate. A failed intent
+rolls back the original, envelope, schedule sent marker, and timestamps;
+another due row can still commit, and the failed pending row can retry.
+No provider operation or actual realtime notification runs in the transaction.
+
+A staged replay pins the sender on the ordinary stage lock, locks the exact
+original primary row and verifies body/context/current messaging-key envelope
+against the retained body. Missing, corrupted, foreign AAD/key, conflicting
+body/actor or deleted row is not adopted. Reading the envelope under the
+original row lock does not require UPDATE on the immutable shadow; this is
+limited to legitimate app writer discipline, not protection from direct
+owner SQL. The original's lock requires legitimate SELECT and UPDATE on at
+least one message column (fixture UPDATE(content), not broad shadow grants).
+Verified existing primary may update the pending schedule to sent and retain
+the prior message ID; it never creates another socket emission or notification
+intent. Even a currently absent intent may already have been delivered and
+purged; no automated replay can establish first delivery. An independently
+reviewed missing-intent reconciliation remains necessary if operational proof
+requires it. The returned delivered count continues the existing meaning of
+a schedule resolved to an actual persisted message, not a new provider send.
+
+The mandatory native actual-caller PG16 fixture now additionally invokes
+actual scheduled worker and actual composer due/cancel controllers on the
+same restricted LOGIN. Direct and correctly linked business alias successful
+due sends prove one physical backend PID/XID per original, authenticated
+envelope, sent marker and durable intent. Exact thread/body/recipient and
+business/customer assignment checked, wrong actor/alias/customer denied;
+other thread/future/cancelled untouched. Competing row claim is skipped,
+actual cancellation owns only pending own row and rejects after sent. Real
+outbox failure mixed with a successful peer rolls only failed row back;
+retry once, no duplicate. Exact verified replay, legacy missing shadow,
+wrong AAD, content mismatch, invalid synthetic key, current sender non-key
+lock contention and retry tested. Existing actual schedule/outbox erasure
+triggers redact/suppress a durable intent when separate confirmed subject
+lifecycle commits before postcommit socket check, with no broadcast. That
+fixture does not claim complete primary owner erasure or provider delivery.
+
+The scheduled route does not currently create a Business Hub mirror; the
+fixture explicitly proves that absence, not a new mirror contract.
+Legacy-OFF actual scheduler still marks sent despite postcommit outbox
+failure, intentionally reproduced for compatibility. No actual stage flag,
+erasure approval, independent schedule writer/read flag, outbox writer gate,
+schema or deployment/production role changed. Existing strict PGlite fixture
+was adjusted to test new actual in-transaction intent and existing redaction
+rather than the prior postcommit mock; it remains protected-CI verification,
+not a new local pass. Guest direct/claim and remaining other caller variants
+remain separate actual-transaction acceptance prerequisites.

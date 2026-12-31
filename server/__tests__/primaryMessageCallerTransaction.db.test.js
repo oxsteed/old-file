@@ -16,6 +16,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=r
 const {mockQuery,resetMocks}=require('./setup');
 const {requireBusinessMessageAccess}=require('../middleware/requireBusinessMessageAccess');
 const direct=require('../controllers/messageController'),hub=require('../controllers/businessMessagingController');
+const composer=require('../controllers/messageComposerController'),worker=require('../services/scheduledMessageDelivery');
 const primary=require('../security/primaryMessageContentEncryption'),ring=require('../utils/encryptionKeyring');
 const socket=require('../services/socketService');
 const realPg=jest.requireActual('pg');
@@ -48,6 +49,7 @@ const ddl=`
  CREATE TABLE business_message_attachments(id serial,message_id uuid REFERENCES business_messages,file_name text,file_url text,
    file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
  CREATE TABLE notifications(id bigserial PRIMARY KEY);
+ CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);
  CREATE TABLE conversation_mutes(user_id uuid,conversation_key text);
  CREATE TABLE msg_notify_conversation_prefs(user_id uuid,conversation_id uuid,level text,email_digest bool);
 `;
@@ -66,7 +68,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('both real send callers stage body + bound ciphertext + durable intent atomically on a restricted LOGIN; replay/foreign/failure deny',async()=>{
+runNative('real direct, Hub and scheduled send callers stage bound ciphertext and durable intent atomically on a restricted LOGIN',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -78,13 +80,13 @@ runNative('both real send callers stage body + bound ciphertext + durable intent
  const port=21000+process.pid%20000;
  const clean={PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'};
  const command=(name,args)=>cp.execFileSync(path.join(bin,name),args,{env:clean,stdio:'pipe',timeout:30000});
- let ownerPool,writerPool,started=false,primarySpy;
+ let ownerPool,writerPool,started=false,primarySpy,replaySpy;
  const previousMask=process.env.FEATURE_CONTACT_MASKING;
  process.env.FEATURE_CONTACT_MASKING='false';
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox)|UPDATE (?:conversations|business_messages|business_conversations))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    const result=await c.query(sql,args);
@@ -107,12 +109,18 @@ runNative('both real send callers stage body + bound ciphertext + durable intent
   await q(ddl);
   await q(migration('20261227034000_primary_message_content_envelopes.sql'));
   await q(migration('555_message_notification_outbox.sql'));
+  await q(migration('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  await q(migration('592_outbox_lease_fencing.sql'));
+  await q(migration('20261227041200_message_notification_outbox_envelopes.sql'));
+  await q(migration('20261227040400_scheduled_message_content_envelopes.sql'));
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
+    GRANT UPDATE(content) ON messages TO caller_writer;
     GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox TO caller_writer;
-    GRANT UPDATE ON conversations,business_conversations,business_messages TO caller_writer;
+    GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages TO caller_writer;
+    GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses VALUES(4,$1,true,'Synthetic Business')",[owner]);
@@ -239,8 +247,215 @@ runNative('both real send callers stage body + bound ciphertext + durable intent
     LEFT JOIN message_content_envelopes e ON e.message_id=m.id
     WHERE m.client_message_id=ANY($1::uuid[]) ORDER BY m.client_message_id`,[[id(40),id(41)]]);
   expect(legacy).toEqual([{client_message_id:id(40),message_id:null},{client_message_id:id(41),message_id:null}]);
+  // Scheduled delivery: run the actual worker and actual scoped composer
+  // due/cancel endpoints with the separate primary-stage fixture opt-in.
+  // The schedule family and all strict read gates remain source OFF.
+  await q('DROP TRIGGER fixture_unrelated_busy ON business_messages');
+  await q('UPDATE conversations SET helper_id=$1 WHERE id=$2',[agent,linked]);
+  const originalInsert=primary.insertMessage,originalVerify=primary.verifyExistingScheduledShadow;
+  primary.STAGE_PRIMARY_MESSAGES=true; // explicit in-process synthetic gate
+  let scheduleKeyEnv=env;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('scheduledFull');expect(t).toBe(true);
+   return originalInsert(client,spec,t,values,{stage:true,env:scheduleKeyEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingScheduledShadow').mockImplementation((client,row)=>originalVerify(client,row,env));
+  const fixturePool=require('../db');
+  async function schedule(n,request,body,conversation=personal,sender=customer,offset='2 minutes'){
+   await q('INSERT INTO scheduled_messages(id,conversation_id,sender_id,content,scheduled_for,client_message_id) VALUES($1,$2,$3,$4,NOW()-$5::interval,$6)',
+    [id(n),conversation,sender,body,offset,id(request)]);
+   return id(n);
+  }
+  async function compose(method,conversation,user,scheduledId){
+   const res=response();let error;
+   await composer[method]({params:{conversationId:conversation,scheduledId},user:{id:user}},res,e=>error=e);
+   return {status:error?.statusCode||error?.status||(error?500:res.statusCode),body:res.body};
+  }
+  const status=async sid=>(await q('SELECT status,sent_message_id,failure_reason FROM scheduled_messages WHERE id=$1',[sid])).rows[0];
+  const scheduledBody=async request=>(await q(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m
+     LEFT JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.client_message_id=$1`,[id(request)])).rows;
+  const checkDelivery=async(sid,request,body,conversation,sender,recipient)=>{
+   const state=await status(sid);expect(state.status).toBe('sent');
+   const rows=await scheduledBody(request);expect(rows).toHaveLength(1);
+   const row=rows[0];expect(row.id).toBe(state.sent_message_id);
+   expect(row).toMatchObject({content:body,conversation_id:conversation,sender_id:sender,encryption_version:2});
+   expect(primary.decrypt(row,env)).toBe(body);
+   const {rows:intents}=await q('SELECT recipient_id,conversation_id,payload FROM message_notification_outbox WHERE message_id=$1',[row.id]);
+   expect(intents).toEqual([{recipient_id:recipient,conversation_id:conversation,payload:expect.objectContaining({body,conversationId:conversation,messageId:row.id})}]);
+   return row;
+  };
+  const dueDirect=await schedule(51,61,'Scheduled direct synthetic');
+  const dueHub=await schedule(52,62,'Scheduled linked synthetic',linked,agent);
+  const cancelled=await schedule(53,63,'Cancelled scheduled fixture');
+  const future=await schedule(54,64,'Not due fixture',personal,customer,'-1 day');
+  expect((await compose('cancelScheduled',personal,helper,cancelled)).status).toBe(404);
+  expect((await compose('cancelScheduled',personal,customer,cancelled)).status).toBe(200);
+  expect((await status(cancelled)).status).toBe('cancelled');
+  // Unauthorized actual due route must not run another person's scheduler.
+  expect((await compose('deliverDue',personal,stranger)).status).toBe(403);
+  const writeAt=writes.length,commitAt=commits.length;
+  const directDue=await compose('deliverDue',personal,customer);
+  expect(directDue).toEqual({status:200,body:{delivered:1,failed:0}});
+  const written=writes.slice(writeAt);
+  for(const pattern of [/INSERT INTO messages/i,/INSERT INTO message_content_envelopes/i,/UPDATE scheduled_messages/i,/INSERT INTO message_notification_outbox/i])
+   expect(written.some(r=>pattern.test(r.sql))).toBe(true);
+  expect(new Set(written.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  expect(commits.length-commitAt).toBe(1);
+  await checkDelivery(dueDirect,61,'Scheduled direct synthetic',personal,customer,helper);
+  expect((await status(dueHub)).status).toBe('pending');
+  expect((await status(future)).status).toBe('pending');
+  expect(await scheduledBody(63)).toHaveLength(0);
+
+  // Tenant/recipient canonical alias must be exact in the real due path.
+  await q('UPDATE business_conversations SET customer_id=$1 WHERE id=$2',[stranger,thread]);
+  expect((await compose('deliverDue',thread,agent)).status).toBe(403);
+  expect((await status(dueHub)).status).toBe('pending');
+  await q('UPDATE business_conversations SET customer_id=$1 WHERE id=$2',[customer,thread]);
+  expect((await compose('deliverDue',thread,stranger)).status).toBe(403);
+  const hAt=writes.length,hCommit=commits.length;
+  expect(await compose('deliverDue',thread,agent)).toEqual({status:200,body:{delivered:1,failed:0}});
+  const hubScheduleWrites=writes.slice(hAt);
+  expect(hubScheduleWrites.some(r=>/INSERT INTO message_notification_outbox/i.test(r.sql))).toBe(true);
+  expect(new Set(hubScheduleWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  expect(commits.length-hCommit).toBe(1);
+  const linkedMessage=await checkDelivery(dueHub,62,'Scheduled linked synthetic',linked,agent,customer);
+  // Existing scheduled route doesn't create a business_messages mirror.
+  expect((await q('SELECT id FROM business_messages WHERE legacy_message_id=$1',[linkedMessage.id])).rows).toHaveLength(0);
+  expect((await compose('cancelScheduled',thread,agent,dueHub)).status).toBe(404);
+
+  // Real sweep with two rows, one exact intent CHECK failure: savepoint
+  // isolates its original/envelope/sent/timestamp changes; good row commits.
+  const badOutbox=await schedule(55,65,'Scheduled outbox refusal',personal,customer,'4 minutes');
+  const goodPeer=await schedule(56,66,'Scheduled good peer',personal,customer,'3 minutes');
+  await q("ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_sched_outbox CHECK ((payload->>'body') <> 'Scheduled outbox refusal') NOT VALID");
+  let deliveriesBefore=socket.broadcastToUser.mock.calls.length;
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:1});
+  expect((await status(badOutbox)).status).toBe('pending');
+  expect(await scheduledBody(65)).toHaveLength(0);
+  await checkDelivery(goodPeer,66,'Scheduled good peer',personal,customer,helper);
+  expect(socket.broadcastToUser.mock.calls.length-deliveriesBefore).toBe(1);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_sched_outbox');
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  const recovered=await checkDelivery(badOutbox,65,'Scheduled outbox refusal',personal,customer,helper);
+
+  // Verified replay may repair sent state, never second socket or intent.
+  // Ordinary sweep after sent also leaves all side effects untouched.
+  const beforeReplay=await count();deliveriesBefore=socket.broadcastToUser.mock.calls.length;
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:0});
+  await q("UPDATE scheduled_messages SET status='pending',sent_message_id=NULL WHERE id=$1",[badOutbox]);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  expect((await status(badOutbox)).sent_message_id).toBe(recovered.id);
+  expect(await count()).toEqual(beforeReplay);
+  expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
+
+  // Wrong AAD/ciphertext or a missing historical envelope cannot be adopted.
+  await q("UPDATE scheduled_messages SET status='pending',sent_message_id=NULL WHERE id=$1",[badOutbox]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[recovered.id,linkedMessage.content_encrypted]);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
+  expect((await status(badOutbox)).status).toBe('pending');
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[recovered.id,recovered.content_encrypted]);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  expect(await count()).toEqual(beforeReplay);expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
+  // Exact legacy original exists, but no sidecar: never fabricate coverage.
+  const legacyReplay=await schedule(57,40,'Legacy direct rollback fixture');
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
+  expect((await status(legacyReplay)).status).toBe('pending');
+  expect((await compose('cancelScheduled',personal,customer,legacyReplay)).status).toBe(200);
+  expect(await count()).toEqual(beforeReplay);
+  const conflict=await schedule(73,21,'Conflicting historical body');
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
+  expect((await status(conflict)).status).toBe('pending');
+  expect((await compose('cancelScheduled',personal,customer,conflict)).status).toBe(200);
+  expect(await count()).toEqual(beforeReplay);
+  // Competing scheduler/canceller claim lock is not double-delivered.
+  const claimed=await schedule(74,75,'Locked claim fixture');
+  const claimer=await ownerPool.connect();
+  try{
+   await claimer.query('BEGIN');
+   await claimer.query('SELECT id FROM scheduled_messages WHERE id=$1 FOR UPDATE',[claimed]);
+   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:0});
+  }finally{await claimer.query('ROLLBACK');claimer.release();}
+  expect((await compose('cancelScheduled',personal,customer,claimed)).status).toBe(200);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:0});
+  expect(await scheduledBody(75)).toHaveLength(0);
+  expect(await count()).toEqual(beforeReplay);
+
+  // Synthetic key failure and non-key concurrent sender erasure: pending
+  // retry remains fully atomic and eventually delivers exactly once.
+  const badKey=await schedule(58,68,'Scheduled bad key');
+  scheduleKeyEnv={};
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
+  expect((await status(badKey)).status).toBe('pending');expect(await scheduledBody(68)).toHaveLength(0);
+  scheduleKeyEnv=env;
+  const competitor=await ownerPool.connect();
+  try{
+   await competitor.query('BEGIN');
+   await competitor.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+   expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
+   expect(await scheduledBody(68)).toHaveLength(0);
+  }finally{await competitor.query('ROLLBACK');competitor.release();}
+  expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  await checkDelivery(badKey,68,'Scheduled bad key',personal,customer,helper);
+
+  // Changed sender / denied tenant scope never deliver to arbitrary account.
+  const invalid=await schedule(59,69,'Foreign scheduled actor',personal,stranger);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:0,failed:1});
+  expect(await status(invalid)).toMatchObject({status:'failed',failure_reason:'sender_no_longer_participant'});
+  expect(await scheduledBody(69)).toHaveLength(0);
+  // An old receipt may already have been delivered and purged. Even
+  // with a verified original, do not create another notification intent.
+  await q('DELETE FROM message_notification_outbox WHERE message_id=$1',[recovered.id]);
+  const priorNoIntent=await count();
+  deliveriesBefore=socket.broadcastToUser.mock.calls.length;
+  await q("UPDATE scheduled_messages SET status='pending',sent_message_id=NULL WHERE id=$1",[badOutbox]);
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  expect((await status(badOutbox)).sent_message_id).toBe(recovered.id);
+  expect(await count()).toEqual(priorNoIntent);
+  expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
+
+  // Actual subject triggers suppress the now-durable intent when a
+  // separate committed lifecycle mutation lands before socket fanout.
+  const postErase=await schedule(76,77,'Before postcommit subject erasure',personal,customer);
+  let injectErasure=true;
+  mockQuery.mockImplementation(async(sql,args)=>{
+   if(injectErasure&&sql.startsWith('SELECT id FROM users WHERE id=$1 AND is_active=TRUE')){
+    injectErasure=false;
+    await q('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[customer]);
+   }
+   return writerPool.query(sql,args);
+  });
+  deliveriesBefore=socket.broadcastToUser.mock.calls.length;
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  expect(injectErasure).toBe(false);
+  expect((await status(postErase)).status).toBe('sent');
+  const {rows:[erasedIntent]}=await q(`SELECT o.status,o.payload,o.lease_token FROM message_notification_outbox o JOIN messages m ON m.id=o.message_id WHERE m.client_message_id=$1`,[id(77)]);
+  expect(erasedIntent).toMatchObject({status:'sent',lease_token:null});
+  expect(erasedIntent.payload).not.toHaveProperty('body');expect(erasedIntent.payload).not.toHaveProperty('senderName');
+  expect(socket.broadcastToUser.mock.calls.length).toBe(deliveriesBefore);
+  expect((await q('SELECT content FROM scheduled_messages WHERE id=$1',[postErase])).rows[0].content).toBe('[erased]');
+  // Reset only the disposable synthetic actor for the legacy compatibility
+  // run; full primary source erasure is a separate existing owner fixture.
+  await q('UPDATE users SET pseudonymized_at=NULL,deleted_at=NULL WHERE id=$1',[customer]);
+  mockQuery.mockImplementation((sql,args)=>writerPool.query(sql,args));
+
+  // Preserve exact old stage-OFF behavior: legacy scheduler still writes
+  // the source and sends an intent best-effort after commit. Demonstrate
+  // legacy missing-intent hazard explicitly, not a claim of its repair.
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  const legacySchedule=await schedule(60,70,'Legacy scheduled outbox failure');
+  await q("ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_legacy_failure CHECK ((payload->>'body') <> 'Legacy scheduled outbox failure') NOT VALID");
+  expect(await worker.deliverDueScheduledMessages(fixturePool,{conversationId:personal})).toEqual({delivered:1,failed:0});
+  const legacyRows=await scheduledBody(70);expect(legacyRows).toHaveLength(1);
+  expect(legacyRows[0].content_encrypted).toBeNull();
+  expect((await status(legacySchedule)).status).toBe('sent');
+  expect((await q('SELECT id FROM message_notification_outbox WHERE message_id=$1',[legacyRows[0].id])).rows).toHaveLength(0);
+
  }finally{
   if(primarySpy)primarySpy.mockRestore();
+  if(replaySpy)replaySpy.mockRestore();
+  primary.STAGE_PRIMARY_MESSAGES=false;
   if(previousMask===undefined)delete process.env.FEATURE_CONTACT_MASKING;else process.env.FEATURE_CONTACT_MASKING=previousMask;
   if(writerPool)await writerPool.end();
   if(ownerPool)await ownerPool.end();
