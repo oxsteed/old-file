@@ -802,9 +802,10 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
 }
 
+/* Standalone /messages/: standalone shell already shrinks with --msg-visual-height. */
 @media (max-width: 1023px) {
-  .messages-page.workspace.has-thread .messages-composer,
-  .messages-page.workspace.has-thread .msg-mobile-sheet {
+  .ox-main > .messages-page.workspace.has-thread .messages-composer,
+  .ox-main > .messages-page.workspace.has-thread .msg-mobile-sheet {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }

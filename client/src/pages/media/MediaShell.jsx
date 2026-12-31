@@ -57,10 +57,16 @@ function MediaShellContent({ children }) {
       shell.style.setProperty('--media-visible-height', `${viewport.height}px`);
       shell.style.setProperty('--media-visible-top', `${viewport.offsetTop}px`);
       const viewportShrunk = window.innerHeight - viewport.height > 80 && viewport.scale === 1;
-      const composerFocused = document.activeElement?.closest?.(
-        '.media-messages-page textarea, .media-messages-page .messages-composer, .media-messages-page .msg-mobile-sheet',
+      const active = document.activeElement;
+      const keyboardFieldFocused = Boolean(
+        active
+        && shell.contains(active)
+        && (
+          active.matches('input, textarea, select, [contenteditable="true"]')
+          || active.closest('.messages-composer, .msg-mobile-sheet, .media-compose-page, .media-search, .media-reply-composer')
+        ),
       );
-      shell.classList.toggle('media-keyboard-open', viewportShrunk && Boolean(composerFocused));
+      shell.classList.toggle('media-keyboard-open', viewportShrunk && keyboardFieldFocused);
     };
     const nav = shell.querySelector('.media-bottom-nav');
     const header = shell.querySelector('.media-app-header');

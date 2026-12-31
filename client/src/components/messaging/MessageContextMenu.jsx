@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Ban, Copy, Flag, History, Pencil, Reply, Star, Trash2 } from 'lucide-react';
@@ -62,6 +62,17 @@ export default function MessageContextMenu({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, touchOpened]);
 
+  const [touchActionsReady, setTouchActionsReady] = useState(!touchOpened);
+  useEffect(() => {
+    if (!touchOpened) {
+      setTouchActionsReady(true);
+      return undefined;
+    }
+    setTouchActionsReady(false);
+    const timer = window.setTimeout(() => setTouchActionsReady(true), 360);
+    return () => window.clearTimeout(timer);
+  }, [touchOpened, anchor.x, anchor.y]);
+
   const run = (fn) => () => {
     fn();
     onClose();
@@ -102,13 +113,25 @@ export default function MessageContextMenu({
   const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
   const touchLike = touchOpened || coarsePointer;
-  let top = touchLike
-    ? anchor.y - estimatedHeight - 16
-    : Math.min(anchor.y, window.innerHeight - estimatedHeight - 8);
-  if (touchLike && (top < 8 || top + estimatedHeight > anchor.y - 12)) {
-    top = anchor.y + 28;
+  const clampTop = (value) => Math.max(8, Math.min(value, window.innerHeight - estimatedHeight - 8));
+  const overlapsFinger = (menuTop) => menuTop + estimatedHeight > anchor.y - 10 && menuTop < anchor.y + 24;
+  let top;
+  if (touchLike) {
+    const above = clampTop(anchor.y - estimatedHeight - 16);
+    const below = clampTop(anchor.y + 28);
+    const aboveClear = !overlapsFinger(above);
+    const belowClear = !overlapsFinger(below);
+    if (aboveClear && !belowClear) top = above;
+    else if (belowClear && !aboveClear) top = below;
+    else if (aboveClear && belowClear) top = above;
+    else {
+      top = anchor.y < window.innerHeight * 0.45
+        ? clampTop(window.innerHeight - estimatedHeight - 8)
+        : 8;
+    }
+  } else {
+    top = clampTop(Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
   }
-  top = Math.max(8, Math.min(top, window.innerHeight - estimatedHeight - 8));
 
   // Read aloud sits with the everyday actions, right after star when the
   // message can be starred, otherwise after copy.
@@ -169,7 +192,7 @@ export default function MessageContextMenu({
       />
       <div
         ref={menuRef}
-        className="messages-context-menu"
+        className={`messages-context-menu${touchOpened && !touchActionsReady ? ' messages-context-menu--touch-arming' : ''}`}
         role="menu"
         aria-label={t('messages.shell.messageActionsAria')}
         style={{ left, top }}
