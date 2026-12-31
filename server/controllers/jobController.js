@@ -13,6 +13,7 @@ const { cancelJobTransaction, finalizeJobCancellation } = require('../services/j
 const { sendNotification, sendBulkNotification } = require('../services/notificationService');
 const { applyJobEdit, listJobRevisions, lockJob } = require('../services/jobEditService');
 const { serializeJob, serializeJobs, jobEtag, parseIfMatch, viewerRole } = require('../services/jobSerializer');
+const { serializeBid } = require('../services/bidSerializer');
 const { canCrewMessageJob } = require('../services/jobCrewMessaging');
 const jobStatusPolicy = require('../services/jobStatusPolicy');
 const jobSchema = require('../validation/jobSchema');
@@ -1150,7 +1151,7 @@ exports.assignHelper = async (req, res, next) => {
 
       // 2. Accept the bid atomically - only succeeds if it is still pending
       const acceptResult = await client.query(
-        `UPDATE bids SET status = 'accepted', updated_at = NOW()
+        `UPDATE bids SET status = 'accepted', updated_at = NOW(), hire_provenance_id = gen_random_uuid()
          WHERE id = $1 AND status = 'pending'
          RETURNING *`,
         [bid_id]
@@ -1160,7 +1161,7 @@ exports.assignHelper = async (req, res, next) => {
         throw new AppError('Bid is no longer pending. It may have been withdrawn or already accepted.', 409, 'bid_no_longer_pending');
       }
 
-      const acceptedBid = acceptResult.rows[0];
+      const acceptedBid = serializeBid(acceptResult.rows[0]);
 
       // 2a. Validate and set payment method + cancellation policy
       // Fetch helper's cancellation policies
@@ -1243,7 +1244,7 @@ exports.assignHelper = async (req, res, next) => {
 
       // 3. Reject all other pending bids for this job
       const { rows: rejectedBids } = await client.query(
-        `UPDATE bids SET status = 'rejected', updated_at = NOW()
+        `UPDATE bids SET status = 'rejected', updated_at = NOW(), auto_rejected_hire_id = (SELECT hire_provenance_id FROM bids WHERE id = $2)
          WHERE job_id = $1 AND id != $2 AND status = 'pending'
          RETURNING id, helper_id`,
         [bid.job_id, bid_id]

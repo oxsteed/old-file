@@ -219,7 +219,8 @@ describe('live support connection lifecycle', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'ticket-new' }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-new' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'agent-1' }] }) // agent capacity lock
+      .mockResolvedValueOnce({ rows: [{ id: 'ticket-new' }] }) // conditional assignment
       .mockResolvedValueOnce({ rows: [] });
 
     const req = {

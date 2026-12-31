@@ -111,6 +111,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.bids.hire_provenance_id': ['O1','plaintext-justified','Internal random hire epoch UUID distinguishes new hire provenance from historical timestamp equality; no user content or credential.'],
+  'public.bids.auto_rejected_hire_id': ['O1','plaintext-justified','Internal random hire epoch UUID identifies which hire auto-rejected an alternative; no bearer or user content.'],
   'public.restaurant_credit_funding_submissions.proof_storage_key': ['O1','plaintext-justified','Private random object locator bound to exact submission, restaurant and submitting actor; no file contents, user filename or bearer URL; reviewer-only signed download.'],
   'public.restaurant_credit_funding_submissions.proof_submitted_by': ['O1','plaintext-justified','Internal authenticated actor UUID for immutable funding proof provenance; no contact data.'],
   'public.restaurant_credit_funding_submissions.proof_content_hash': ['S1','hashed','Scope-bound SHA-256 of validated proof bytes for identical submission retries; no raw proof content.'],

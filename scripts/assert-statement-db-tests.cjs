@@ -7,7 +7,7 @@ const REQUIRED = [
   'inactiveAuthRecovery.db.test.js',
   'supportRoutingPass6.db.test.js', 'auditPass6NativeBookings.db.test.js',
   'guestInquiryAuditPass6.test.js', 'messagingRetryAuditPass6.test.js',
-  'verificationResendMountedStrict.db.test.js', 'verificationResendMountedLegacy.db.test.js',
+  'verificationResendMountedStrict.db.test.js', 'verificationResendMountedLegacy.db.test.js', 'verificationResendRecoveryRollback.db.test.js',
   'statementJobService.test.js', 'statementJobReclaim.test.js',
   'statementAdmin.db.test.js', 'statementInvestigation.test.js', 'adminGrantLookup.test.js',
   'statementIssuance.test.js', 'statementSettlementIssuance.test.js',

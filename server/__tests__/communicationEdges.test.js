@@ -159,6 +159,7 @@ describe('communication edge idempotency', () => {
     const clientRequestId = '00000000-0000-4000-8000-000000000325';
     const report = {
       id: 72,
+      review_type: 'product',
       review_id: '00000000-0000-4000-8000-000000000125',
       reported_by: '00000000-0000-4000-8000-000000000123',
       reason: 'spam',

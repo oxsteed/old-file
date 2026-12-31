@@ -202,8 +202,8 @@ describe('getMessages reply join and first-unread flag (slice B items 12, 15)', 
       .mockResolvedValueOnce({ rows: [convRow] }) // access
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [{ id: 'msg-2' }] }) // first unread
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
-      .mockResolvedValueOnce({ rows });
+      .mockResolvedValueOnce({ rows }) // materialize the page before acknowledging
+      .mockResolvedValueOnce({ rows: [] }); // exact delivered_at stamp
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
 
@@ -221,9 +221,10 @@ describe('getMessages reply join and first-unread flag (slice B items 12, 15)', 
       created_at: '2026-12-07T09:00:00.000Z',
     });
     // Delivered is stamped for inbound messages on every fetch (D-1465).
-    const delivered = mockQuery.mock.calls.find(([sql]) => /SET delivered_at = NOW\(\)/.test(sql));
+    const delivered = mockQuery.mock.calls.find(([sql]) => /SET delivered_at\s*=\s*NOW\(\)/.test(sql));
     expect(delivered).toBeDefined();
-    expect(delivered[1]).toEqual(['conv-1', 'customer-1']);
+    expect(delivered[0]).toContain('id=ANY($3::uuid[])');
+    expect(delivered[1]).toEqual(['conv-1', 'customer-1', ['msg-1','msg-2','msg-3']]);
     // The reply join and star flag travel in the main select.
     const select = mockQuery.mock.calls.find(([sql]) => /FROM messages m/.test(sql));
     expect(select[0]).toMatch(/reply_to_message_id/);
@@ -245,8 +246,8 @@ describe('getMessages reply join and first-unread flag (slice B items 12, 15)', 
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows });
+      .mockResolvedValueOnce({ rows })
+      .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
 

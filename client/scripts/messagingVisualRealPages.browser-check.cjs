@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 const { startPwaFixture, setWorkspaceAccess } = require('./pwa-fixture-server.cjs');
 
-const artifacts = '/opt/cursor/artifacts';
+const artifacts = process.env.OXSTEED_TEST_ARTIFACTS_DIR || '/opt/cursor/artifacts';
 
 function seedBusinessHub(fixture, businessId = 4) {
   const business = {
@@ -107,10 +107,10 @@ function publicBusinessProfile(businessId = 1) {
 
 test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout: 420000 }, async () => {
   fs.mkdirSync(artifacts, { recursive: true });
-  const fixture = await startPwaFixture();
+  const fixture = await startPwaFixture({distDirectory:process.env.OXSTEED_DIST_DIRECTORY});
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--disable-gpu','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});
     const { conv } = seedBusinessHub(fixture);
 
     // Business workspace keyboard height
@@ -136,21 +136,32 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       await page.locator('.messages-page.has-thread').waitFor({ timeout: 60000 });
       const composer = page.getByRole('textbox', { name: /message|reply/i }).first();
       await composer.waitFor({ state: 'visible' });
+      await composer.fill('Synthetic unsent draft');
       await composer.focus();
       await page.evaluate(() => {
         const viewport = window.visualViewport;
         if (!viewport) return;
         Object.defineProperty(viewport, 'height', { configurable: true, value: Math.max(280, viewport.height - 220) });
         viewport.dispatchEvent(new Event('resize'));
-        document.documentElement.classList.add('msg-keyboard-open');
       });
+      // Wait for the production shared viewport observer, not a manually
+      // forced keyboard class or a measurement before its animation frame.
+      await page.locator('html.mobile-composer-open [data-mobile-composer-active]').waitFor();
       const layout = await page.evaluate(() => {
         const scroll = document.querySelector('.messages-thread-scroll');
         const ta = [...document.querySelectorAll('.messages-embedded-workspace textarea')].find((el) => el.getBoundingClientRect().height > 0)
           || document.querySelector('.messages-embedded-workspace textarea');
         const sr = scroll?.getBoundingClientRect();
         const tr = ta?.getBoundingClientRect();
+        const anchor = document.querySelector('[data-mobile-composer-active]');
+        const ar = anchor?.getBoundingClientRect(), bottom = visualViewport.offsetTop + visualViewport.height;
+        const send=anchor?.querySelector('[type="submit"]'),sendRect=send?.getBoundingClientRect();
+        const hit=sendRect&&document.elementFromPoint(sendRect.left+sendRect.width/2,sendRect.top+sendRect.height/2);
         return {
+          keyboardGap: ar ? bottom-ar.bottom : null,
+          inputVisible: Boolean(tr&&tr.top>=visualViewport.offsetTop&&tr.bottom<=bottom+2),
+          sendVisible: Boolean(sendRect&&sendRect.top>=visualViewport.offsetTop&&sendRect.bottom<=bottom+2&&send.contains(hit)&&!send.disabled),
+          draft:ta?.value,
           scrollHeight: sr?.height,
           threadVisible: (sr?.height || 0) >= 48,
           placeholderTop: tr?.top,
@@ -161,7 +172,14 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       assert.equal(layout.keyboardOpen, true, JSON.stringify(layout));
       assert.equal(layout.threadVisible, true, JSON.stringify(layout));
       assert.ok((layout.taHeight || 0) >= 36, JSON.stringify(layout));
+      assert.ok(layout.keyboardGap != null && Math.abs(layout.keyboardGap)<=2, JSON.stringify(layout));
+      assert.equal(layout.inputVisible,true,JSON.stringify(layout));
+      assert.equal(layout.sendVisible,true,JSON.stringify(layout));
+      assert.equal(layout.draft,'Synthetic unsent draft',JSON.stringify(layout));
       await page.screenshot({ path: path.join(artifacts, 'r2e-10-business-workspace-keyboard412x500.png') });
+      await page.evaluate(()=>{delete window.visualViewport.height;window.visualViewport.dispatchEvent(new Event('resize'));});
+      await page.locator('html.mobile-composer-open').waitFor({state:'detached'});
+      assert.equal(await composer.inputValue(),'Synthetic unsent draft');
       await context.close();
     }
 
@@ -288,7 +306,7 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       const page = await context.newPage();
       page.setDefaultTimeout(90000);
       await page.goto(`${fixture.origin}/businesses/public/1`, { waitUntil: 'domcontentloaded' });
-      const openDock = page.getByRole('button', { name: /send a message to this business/i });
+      const openDock = page.getByRole('button', { name: /send a message to this business/i }).first();
       await openDock.click();
       await page.locator('.messenger-dock-root[data-open="true"]').waitFor({ timeout: 60000 });
       const dockComposer = page.locator('.messenger-dock textarea:visible').first();
@@ -300,6 +318,7 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
           viewport.dispatchEvent(new Event('resize'));
         }
       });
+      await page.locator('html.mobile-composer-open [data-mobile-composer-active]').waitFor();
       const chipOverlap = await page.evaluate(() => {
         const chip = document.querySelector('.helper-chat-quick__chip');
         const bubble = document.querySelector('.chat-panel--dock .messages-bubble, .messenger-dock .messages-bubble');

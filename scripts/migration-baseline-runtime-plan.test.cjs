@@ -71,7 +71,7 @@ test('synthetic tail uses genuine exact marker only and lost intent ack is not r
 test('reviewed real outer transactions preserve exact source marker checksum and reject unknown wrappers',()=>{
  const {atomicBody}=require('./migration-baseline-synthetic-tail.cjs').__testOnly;
  const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
- for(const filename of ['20261230174831_calendar_proposal_delivery.sql','20261230174832_consulting_reminder_revision.sql','20261230174833_business_reminder_claim.sql','20261230174834_direct_reminder_revision.sql']){
+ for(const filename of ['20261230174831_calendar_proposal_delivery.sql','20261230174832_consulting_reminder_revision.sql','20261230174833_business_reminder_claim.sql','20261230174834_direct_reminder_revision.sql','20261231055900_business_no_show_notice_retry.sql','20261231110056_support_shift_templates_break_catalog.sql']){
   const sql=fs.readFileSync(path.join(__dirname,'../server/migrations',filename),'utf8');
   const unit={filename,sha256:sha(sql)};
   assert.equal(atomicBody(sql,unit),sql.slice(7,-8));
@@ -79,4 +79,23 @@ test('reviewed real outer transactions preserve exact source marker checksum and
  }
  const unknown='BEGIN;\nSELECT 1;\nCOMMIT;\n';
  assert.throws(()=>atomicBody(unknown,{filename:'20990101000000_unknown.sql',sha256:sha(unknown)}),{code:'TAIL_TRANSACTION_BOUNDARY'});
+});
+
+
+test('every current genuine tail migration is admissible to the source-exact synthetic atomic runner',()=>{
+ const {atomicBody,sqlUnit}=require('./migration-baseline-synthetic-tail.cjs').__testOnly;
+ const layout=layoutApi.loadLayout({legacyDir:path.resolve(__dirname,'../server/migrations'),manifestFile:mf});
+ assert.ok(layout.tail.length>0);
+ const op='00000000-0000-0000-0000-000000000001';
+ for(const unit of layout.tail){
+   const raw=layout.readSql(unit.filename);
+   const body=atomicBody(raw,unit);
+   const statement=sqlUnit(layout,unit,op);
+   assert.ok(body.length>0,unit.filename);
+   assert.ok(statement.intent.includes(unit.sha256),unit.filename+' intent checksum');
+   assert.ok(statement.apply.includes(unit.sha256),unit.filename+' apply checksum');
+   assert.ok(statement.apply.includes(body),unit.filename+' exact body');
+   assert.match(statement.apply,/^BEGIN;\n/);
+   assert.match(statement.apply,/\nCOMMIT;$/);
+ }
 });

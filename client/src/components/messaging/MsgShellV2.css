@@ -1102,3 +1102,18 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
     inset-block-end: calc(5rem + 4px);
   }
 }
+
+/* A very short keyboard viewport must preserve a readable history strip.
+   Keep the same header actions and composer controls; reclaim only excess
+   wrapping gaps/padding and textarea growth, scaled to the visible area.
+   The owning workspace already ends at the keyboard edge. */
+@media (max-width: 1023px) {
+  html.mobile-composer-open .messages-embedded-workspace > .messages-page.workspace.has-thread:has(.msg-mobile-sheet[data-mobile-composer-active]) .messages-thread-head {
+    padding-block: clamp(4px, calc((var(--pwa-viewport-height, 100dvh) - 200px) / 20), 12px);
+    row-gap: clamp(4px, calc((var(--pwa-viewport-height, 100dvh) - 200px) / 20), 12px);
+  }
+  html.mobile-composer-open .messages-embedded-workspace > .messages-page.workspace.has-thread .msg-mobile-sheet:not(.msg-mobile-sheet--expanded)[data-mobile-composer-active] .msg-mobile-sheet-row textarea {
+    min-height: min(50px, clamp(44px, calc(var(--pwa-viewport-height, 100dvh) / 7), 72px));
+    max-height: clamp(44px, calc(var(--pwa-viewport-height, 100dvh) / 7), 72px);
+  }
+}

@@ -65,10 +65,19 @@ test.each([false,true])('follower fanout preserves scoped recipients and cursor;
 test('authenticated application refuses corrupt account before storing its contact snapshot',async()=>{
  const {applyAsUser}=require('../services/careers/applications');
  const opening={id:generateUserId(),is_accepting:true,country_code:'US',location_ids:[]};
- const query=jest.fn().mockResolvedValueOnce({rows:[{}]}).mockResolvedValueOnce({rows:[{n:0}]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{...contact,email_encrypted:other.email_encrypted}]});
+ const query=jest.fn(async(sql)=>{
+   if(sql.includes('growth_subject_eligibility'))return{rows:[{}]};
+   if(sql.includes('pg_advisory_xact_lock'))return{rows:[{}]};
+   if(sql.includes('COUNT(*)::int AS n FROM career_applications'))return{rows:[{n:0}]};
+   if(sql.includes('career_screener_questions'))return{rows:[]};
+   if(sql.includes('FROM users')&&sql.includes('email_encrypted'))return{rows:[{...contact,email_encrypted:other.email_encrypted}]};
+   throw Error('Unexpected query after corrupt snapshot');
+ });
  await expect(applyAsUser({query},{opening,user:{id},body:{authorized_to_work:true,needs_sponsorship:false}})).rejects.toBeTruthy();
- expect(query).toHaveBeenCalledTimes(4);expect(query.mock.calls[3][0]).toContain('deleted_at IS NULL');expect(query.mock.calls[3][0]).not.toMatch(/\bemail\b|\bphone\b/);
- expect(query.mock.calls[3][1]).toEqual([id]);
+ expect(query).toHaveBeenCalledTimes(5);
+ const accountRead=query.mock.calls[4];expect(accountRead[0]).toContain('deleted_at IS NULL');expect(accountRead[0]).toContain('FOR SHARE');
+ expect(accountRead[0]).not.toMatch(/\bemail\b|\bphone\b/);expect(accountRead[1]).toEqual([id]);
+ expect(query.mock.calls.some(([sql])=>sql.includes('INSERT INTO career_applications'))).toBe(false);
 });
 test('EOR skips irrelevant contact reads and rejects corrupt worker email before assignment or provider call',async()=>{
  const {handlers}=require('../services/careers/onboardingRun');

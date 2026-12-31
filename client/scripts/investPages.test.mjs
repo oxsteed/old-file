@@ -24,10 +24,13 @@ test('invest routes are registered in App.jsx', async () => {
     assert.match(app, new RegExp(`path="${route.replace(/"/g, '')}"`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), route);
   }
   for (const page of ['InvestmentsWorkspacePage', 'InvestDirectoryPage', 'InvestOpportunityPage', 'InvestApplicationPage', 'InvestCommitPage', 'InvestMyInvestmentsPage']) {
-    const importPattern = page === 'InvestmentsWorkspacePage'
-      ? `import\\('./pages/${page}'\\)`
-      : `import\\('./pages/invest/${page}'\\)`;
-    assert.match(app, new RegExp(importPattern), page);
+    if (page === 'InvestmentsWorkspacePage') {
+      assert.ok(app.includes(`import('./pages/${page}')`), page);
+    } else {
+      const registry = await read('src/utils/deferredCapitalRoutes.js');
+      assert.ok(app.includes(`lazyWithRetry(deferredCapitalRoute('${page}'))`), page);
+      assert.ok(registry.includes(`import('../pages/invest/${page}')`), page);
+    }
   }
 });
 
@@ -173,7 +176,8 @@ test('Track 4: entity routes are registered in App.jsx and the business hub link
     assert.match(app, new RegExp(`path="${route.replace(/"/g, '')}"`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), route);
   }
   for (const page of ['InvestEntityRaisePage', 'InvestEntityRaisesPage', 'InvestEntityManagePage']) {
-    assert.match(app, new RegExp(`import\\('./pages/invest/${page}'\\)`), page);
+    assert.ok(app.includes(`lazyWithRetry(deferredCapitalRoute('${page}'))`), page);
+    assert.ok((await read('src/utils/deferredCapitalRoutes.js')).includes(`import('../pages/invest/${page}')`), page);
   }
   const hub = await read('src/pages/BusinessHubPage.jsx');
   assert.match(hub, /invest\/entity\/raises\?businessId=/);
@@ -389,7 +393,8 @@ const TRACK5_EDIT_KEYS = [
 test('Track 5: draft-edit route is registered in App.jsx', async () => {
   const app = await read('src/App.jsx');
   assert.match(app, /path="\/invest\/entity\/raises\/:id\/edit"/);
-  assert.match(app, /import\('\.\/pages\/invest\/InvestEntityRaiseEditPage'\)/);
+  assert.ok(app.includes("lazyWithRetry(deferredCapitalRoute('InvestEntityRaiseEditPage'))"));
+  assert.ok((await read('src/utils/deferredCapitalRoutes.js')).includes("import('../pages/invest/InvestEntityRaiseEditPage')"));
 });
 
 test('Track 5: edit form reuses the raise fields, saves via PUT with expectedVersion, previews after save', async () => {

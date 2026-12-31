@@ -47,7 +47,8 @@ async function main(){
    INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true),(1,4,true),(2,1,true),(2,2,true);
   `);
   for(const n of ['024_create_messaging_tables.sql','091_message_edit_delete.sql','219_business_messaging.sql','233_business_conversation_legacy_link.sql',
-   '20261207142001_msg_slice_c_scheduled_messages.sql','20261227040400_scheduled_message_content_envelopes.sql'])await db.exec(load(n));
+   '285_user_blocks_and_reports.sql','20261207142001_msg_slice_c_scheduled_messages.sql','20261207145000_msg_trust_safety.sql','20261227040400_scheduled_message_content_envelopes.sql',
+   '20261231171040_independent_msg_schedule_retry.sql'])await db.exec(load(n));
   await db.exec('ALTER TABLE conversations ADD COLUMN business_id integer REFERENCES businesses(id),ADD COLUMN archived_at timestamptz');
   for(const user of [customer,rep,owner,other])await db.query('INSERT INTO users(id) VALUES($1)',[user]);
   await db.query("INSERT INTO businesses VALUES(1,$1,'Fixture one',true),(2,$2,'Fixture two',true)",[owner,rep]);

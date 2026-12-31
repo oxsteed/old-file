@@ -42,9 +42,9 @@ test('self profile uses current actor binding and never returns storage metadata
 test('TOTP enrollment binds decrypted email after password verification and refuses corrupt contact before secret write',async()=>{
  const password='fixture-password', password_hash=await bcrypt.hash(password,4);
  const req={user:{id:adminId},body:{password},headers:{}};const res={json:jest.fn()},next=jest.fn();
- mockQuery.mockResolvedValueOnce({rows:[{...admin,password_hash,totp_enabled:false}]}).mockResolvedValue({rows:[]});
+ mockQuery.mockResolvedValueOnce({rows:[{...admin,password_hash,totp_enabled:false,totp_secret:null}]}).mockResolvedValueOnce({rows:[],rowCount:1}).mockResolvedValue({rows:[]});
  await setup2FA(req,res,next);expect(next).not.toHaveBeenCalled();expect(authenticator.keyuri).toHaveBeenCalledWith(admin.email,expect.any(String),expect.any(String));expect(mockQuery.mock.calls.some(([s])=>s.includes('UPDATE users SET totp_secret'))).toBe(true);
- resetMocks();res.json.mockClear();mockQuery.mockResolvedValueOnce({rows:[{...admin,password_hash,email_encrypted:other.email_encrypted,totp_enabled:false}]});
+ resetMocks();res.json.mockClear();next.mockClear();mockQuery.mockResolvedValueOnce({rows:[{...admin,password_hash,email_encrypted:other.email_encrypted,totp_enabled:false}]});
  await setup2FA(req,res,next);expect(next).toHaveBeenCalled();expect(res.json).not.toHaveBeenCalled();expect(mockQuery).toHaveBeenCalledTimes(1);
 });
 test('stalled verification service binds current contact and whitelists output; pending verification preserves historical deleted-account null',async()=>{

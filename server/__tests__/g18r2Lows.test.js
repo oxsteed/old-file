@@ -60,9 +60,10 @@ describe('G18R2-B2 QA re-review keeps history', () => {
     const conversationId = '00000000-0000-4000-8000-000000000999';
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
-      if (text.includes('FROM support_conversations sc')) {
+      if (text.includes('SELECT sc.id, sc.business_id, sc.subject')) {
         return { rows: [{ id: conversationId, business_id: null, status: 'closed', agent_user_id: null }] };
       }
+      if (text.includes('SELECT status FROM support_conversations WHERE id=$1 FOR UPDATE')) return {rows:[{status:'closed'}]};
       if (text.includes('INSERT INTO support_conversation_qa_reviews')) {
         return { rows: [{ id: 'qa-1', conversation_id: conversationId, reviewer_id: USER_ID, score: 80, notes: 'ok' }] };
       }

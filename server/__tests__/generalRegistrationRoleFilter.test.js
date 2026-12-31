@@ -8,6 +8,7 @@ const { mockQuery, resetMocks } = require('./setup');
 const settingsCache = require('../services/platformSettingsCache');
 jest.spyOn(settingsCache, 'areNewUserRegistrationsEnabled').mockResolvedValue(true);
 const crypto = require('crypto');
+const { TERMS_CONFIG } = require('../constants/termsConfig');
 const controller = require('../controllers/authController');
 const future = ms => new Date(Date.now() + ms).toISOString();
 const valid = { email: 'synthetic@example.test', password: 'Synthetic1', firstName: 'Test', lastName: 'Person',
@@ -18,7 +19,7 @@ async function call(method, body) { const res = response(); await controller[met
 function pending(extra = {}) { return { id: 1, email: valid.email, expires_at: future(1800000), otp_expires_at: future(900000), otp_attempts: 0,
   otp_code: crypto.createHmac('sha256', process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET).update('123456').digest('hex'),
   first_name: 'Test', last_name: 'Person', phone: valid.phone, zip_code: valid.zip,
-  address_line1: valid.addressLine1, city: valid.city, state: 'OH', country: 'US', age_confirmed: true, ...extra }; }
+  address_line1: valid.addressLine1, city: valid.city, state: 'OH', country: 'US', age_confirmed: true, terms_accepted_at: new Date().toISOString(), terms_version: TERMS_CONFIG.terms_of_service.version, ...extra }; }
 function mockVerifyFlow(row) {
   mockQuery.mockImplementation(async sql => {
     if (sql.startsWith('SELECT * FROM pending_registrations')) return { rows: [row] };

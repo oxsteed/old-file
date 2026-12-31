@@ -6,6 +6,7 @@ const money = require('../validation/money');
 const { sendNotification } = require('../services/notificationService');
 const jobStatusPolicy = require('../services/jobStatusPolicy');
 const { bidJobSnapshot } = require('../services/jobEditService');
+const { serializeBid } = require('../services/bidSerializer');
 const { BID_CREATED_EVENT, BID_UPDATED_EVENT, BID_WITHDRAWN_EVENT } = require('../realtime/socketEvents');
 
 // PWA silent updates (D-445): live bid events to the job room. Best-effort
@@ -166,7 +167,7 @@ exports.createBid = async (req, res, next) => {
       // Job status intentionally NOT changed here - jobs remain 'published'
       // until the customer accepts a bid via assignHelper().
       await require('../growth/emit').emitDomainEvent(client,'job.bid_placed',{job_id:String(job_id)},{userId:req.user.id,req});
-      return bidResult.rows[0];
+      return serializeBid(bidResult.rows[0]);
     });
 
     res.status(201).json(result);
@@ -361,7 +362,7 @@ exports.getMyBids = async (req, res, next) => {
       countParams
     );
     res.set('X-Total-Count', String(countRows[0].count));
-    res.json(result.rows);
+    res.json(result.rows.map(serializeBid));
   } catch (err) {
     next(err);
   }
@@ -460,7 +461,7 @@ async function reviseBid(req, { requireReconfirm }) {
     if (!rows.length) {
       throw new AppError('Bid state changed during update - status is no longer pending', 409, 'state_conflict');
     }
-    return { bid: rows[0], reconfirmed: stale, job };
+    return { bid: serializeBid(rows[0]), reconfirmed: stale, job };
   }, requireReconfirm ? 'reconfirm_bid' : 'update_bid');
 }
 
@@ -552,7 +553,7 @@ exports.withdrawBid = async (req, res, next) => {
         throw new AppError('Bid state changed during withdrawal - status is no longer pending', 409, 'state_conflict');
       }
 
-      return rows[0];
+      return serializeBid(rows[0]);
     }, 'withdraw_bid');
 
     logger.info('Bid withdrawn', { bidId, userId, jobId: bid.job_id });

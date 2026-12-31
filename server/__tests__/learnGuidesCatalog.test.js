@@ -69,6 +69,15 @@ describe('learn guides catalog (DB-backed)', () => {
     expect(res.body.guides[0]).toHaveProperty('video_provider', null);
   });
 
+  test('untranslated published guides retain honest English-only metadata', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [dbGuideRow()] });
+    const res = await request(buildApp()).get('/api/learn/guides?lang=fr');
+    expect(res.status).toBe(200);
+    expect(res.body.guides[0]).toMatchObject({
+      title: 'Fix a Leaky Faucet', contentLanguage: 'en', translationAvailable: false,
+    });
+  });
+
   test('catalog failure never resurrects bundled guides', async()=>{
     mockQuery.mockRejectedValueOnce(new Error('relation missing'));
     const res=await request(buildApp()).get('/api/learn/guides');

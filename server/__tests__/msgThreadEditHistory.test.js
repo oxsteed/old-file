@@ -44,10 +44,15 @@ describe('editMessage archives history (slice B item 19)', () => {
   test('writes the previous content to message_edit_history before updating', async () => {
     const updated = { ...recentMessage(), content: 'hello edited', edited_at: new Date().toISOString() };
     // setup.js runs withTransaction inline (no BEGIN/COMMIT), so the calls
-    // are: lookup, block check, INSERT history, UPDATE.
+    // include initial lookup, current parent admission and policy checks,
+    // fresh locked row, history insert and update.
     mockQuery
       .mockResolvedValueOnce({ rows: [recentMessage()] }) // message lookup
       .mockResolvedValueOnce({ rows: [] }) // no blocks
+      .mockResolvedValueOnce({rows:[{customer_id:'customer-1',helper_id:'helper-1',status:'active'}]}) // current authorized parent
+      .mockResolvedValueOnce({rows:[]}) // current block check
+      .mockResolvedValueOnce({rows:[]}) // recipient check
+      .mockResolvedValueOnce({rows:[recentMessage({content:'concurrent saved version'})]}) // locked actual prior version
       .mockResolvedValueOnce({ rows: [] }) // INSERT history
       .mockResolvedValueOnce({ rows: [updated] }); // UPDATE
 
@@ -59,7 +64,7 @@ describe('editMessage archives history (slice B item 19)', () => {
     expect(res.body.content).toBe('hello edited');
     const historyInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO message_edit_history/.test(sql));
     expect(historyInsert).toBeDefined();
-    expect(historyInsert[1]).toEqual(['msg-1', 'customer-1', 'hello']);
+    expect(historyInsert[1]).toEqual(['msg-1', 'customer-1', 'concurrent saved version']);
     const update = mockQuery.mock.calls.find(([sql]) => /^UPDATE messages SET content/.test(sql.trim()));
     expect(update).toBeDefined();
     expect(update[1][0]).toBe('hello edited');
@@ -71,6 +76,10 @@ describe('editMessage archives history (slice B item 19)', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [recentMessage()] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({rows:[{customer_id:'customer-1',helper_id:'helper-1',status:'active'}]})
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[recentMessage()]})
       .mockResolvedValueOnce({ rows: [] }) // INSERT history
       .mockResolvedValueOnce({ rows: [] }); // UPDATE matches nothing
 

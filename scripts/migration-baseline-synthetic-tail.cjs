@@ -15,7 +15,12 @@ const REVIEWED_OUTER_TRANSACTIONS=Object.freeze({
  '20261230174831_calendar_proposal_delivery.sql':'3090f43c678519587fed176aaa356016bf19e8f35cad826a1d3659524e1f4d44',
  '20261230174832_consulting_reminder_revision.sql':'ebb87228e05e0823927c8741fe8458e862e4da541610b68dc0b3322c3fd414a4',
  '20261230174833_business_reminder_claim.sql':'dd100ccbfcbf928966f2a233d6db9593c92fc7ca449cbe5989893ad8283e9578',
- '20261230174834_direct_reminder_revision.sql':'f5c80dc2e8c34fad0b08a266890a249c6b3c2cc1d5e1633c7d37adf7d274d908'
+ '20261230174834_direct_reminder_revision.sql':'f5c80dc2e8c34fad0b08a266890a249c6b3c2cc1d5e1633c7d37adf7d274d908',
+ // Both files were applied in the ordinary legacy chain and use exactly
+ // one outer transaction. Keep their source bytes/ledger checksums; the
+ // synthetic journal supplies the enclosing transaction and row marker.
+ '20261231055900_business_no_show_notice_retry.sql':'4175e970e3ffb2e232936d188f8a637b23aa166cd6e067ba5fb524037e6861b4',
+ '20261231110056_support_shift_templates_break_catalog.sql':'f71ae0acd60cfcff70d71d956e0f091a730b75834c5531254100065da6ce533c'
 });
 function atomicBody(sql,unit){
  if(Object.hasOwn(REVIEWED_OUTER_TRANSACTIONS,unit.filename)){

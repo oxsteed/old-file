@@ -7,7 +7,7 @@ const request=require('supertest');
 const jwt=require('jsonwebtoken');
 const {disposableDatabaseOptIn,assertMigratedSchema}=require('./statementTestDatabase');
 
-function verificationResendMountedSuite({strict}) {
+function verificationResendMountedSuite({strict,recovery=strict,consumerOnly=false}) {
   // Require exact hosted fixture credential and database, not any caller-
   // supplied production DSN or local arbitrary instance. Existing sharded
   // CI requires every statement DB suite to run against this known service.
@@ -16,9 +16,10 @@ function verificationResendMountedSuite({strict}) {
   if(url&&url!==exact)throw new Error('Verification resend requires the exact disposable CI database');
   const native=url?describe:describe.skip;
   const declared=jest.requireActual('../../security/userContactReadActivation');
-  test('production candidate selects only reviewed resend scope; rollback is explicitly mocked',()=>{
-    expect(declared).toMatchObject({encryptedReads:false,primarySessionReads:true,recoveryReads:false,sharedAuthReads:false,verificationResendReads:true});
+  test('production candidate selects only reviewed resend and recovery scopes; rollback is explicitly mocked',()=>{
+    expect(declared).toMatchObject({encryptedReads:false,primarySessionReads:true,recoveryReads:true,sharedAuthReads:false,verificationResendReads:true});
     expect(require('../../security/userContactReadActivation').verificationResendReads).toBe(strict);
+    expect(require('../../security/userContactReadActivation').recoveryReads).toBe(recovery);
   });
 
   native(`actual mounted verification resend (strict=${strict})`,()=>{
@@ -95,6 +96,7 @@ function verificationResendMountedSuite({strict}) {
       try{const result=await call();expect(called).toBe(true);return result;}finally{spy.mockRestore();}
     }
 
+    if(!consumerOnly){
     test('real customer route, signed session, actual limiter and exact recipient',async()=>{
       const u=await seed();
       const result=await customer(u);
@@ -129,6 +131,7 @@ function verificationResendMountedSuite({strict}) {
       expect(JSON.stringify(staffResult.body)).not.toContain('synthetic-do-not-disclose');
       expect(sendOTPEmail).toHaveBeenCalledTimes(2);
     });
+    }
     if(strict){
       test('strict mounted resume rechecks current staff grant and sends once to authenticated current recipient',async()=>{
         const u=await seed();
@@ -148,7 +151,7 @@ function verificationResendMountedSuite({strict}) {
         expect((await staff(u,{resumeRunId:run.id})).status).toBe(200);
         expect(sendOTPEmail).toHaveBeenCalledTimes(1);
       });
-      test('actual strict resend code is accepted once by the still-legacy mounted verify-email consumer on congruent contact',async()=>{
+      test('actual strict resend code is accepted once by the '+(recovery?'strict':'rollback legacy')+' mounted verify-email consumer on congruent contact',async()=>{
         const u=await seed({congruent:true});
         expect((await customer(u)).status).toBe(200);
         expect(sendOTPEmail).toHaveBeenCalledWith(u.email,expect.stringMatching(/^\d{6}$/),'ht');
@@ -161,6 +164,7 @@ function verificationResendMountedSuite({strict}) {
         expect(sendOTPEmail).toHaveBeenCalledTimes(1);
       });
 
+      if(!consumerOnly){
       test('actual staff permission guard denies absent grant; global grant permits current ordinary target',async()=>{
         const u=await seed();
         expect((await staff(u,{adminUser:admin})).status).toBe(403);
@@ -241,6 +245,7 @@ function verificationResendMountedSuite({strict}) {
         expect((await request(app).post('/api/auth/resend-verification').set('X-Forwarded-For',address).send({})).status).toBe(429);
         expect(sendOTPEmail).not.toHaveBeenCalled();
       });
+      }
     }
   });
 }

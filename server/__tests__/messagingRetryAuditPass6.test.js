@@ -38,6 +38,17 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
   await pg.exec(migration('024_create_messaging_tables.sql'));
   await pg.exec('ALTER TABLE conversations ADD COLUMN business_id int,ADD COLUMN archived_at timestamptz');
   await pg.exec(migration('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  // The current schedule entrypoint rechecks pair blocks and pauses in
+  // the same transaction. The isolated schema must contain those real
+  // dependencies rather than rely on public-schema fallback.
+  await pg.exec(`CREATE TABLE business_members(business_id int,member_id uuid,status text);
+    CREATE TABLE user_blocks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),blocker_id uuid,blocked_id uuid,created_at timestamptz DEFAULT NOW());`);
+  const trustDDL=migration('20261207145000_msg_trust_safety.sql');
+  const pauseStart=trustDDL.indexOf('CREATE TABLE IF NOT EXISTS msg_conversation_pauses');
+  const pauseEnd=trustDDL.indexOf('-- 58:',pauseStart);
+  await pg.exec(trustDDL.slice(pauseStart,pauseEnd));
+  await pg.exec(migration('20261231171040_independent_msg_schedule_retry.sql'));
+  await pg.exec(migration('20261231171041_independent_msg_dispute_fingerprint.sql'));
   const rentalDDL=migration('20261124030000_group11_slice2e_disputes_maintain_review.sql');
   const start=rentalDDL.indexOf('CREATE TABLE IF NOT EXISTS tool_rental_escalations');
   const end=rentalDDL.indexOf('CREATE INDEX IF NOT EXISTS tool_rental_escalation_messages_idx');

@@ -1,7 +1,6 @@
 'use strict';
 // Actual controller endpoints + native disposable PG16; no preexisting DSN,
-// no provider, and the only recovery activation is this synthetic Jest mock.
-jest.mock('../security/userContactReadActivation',()=>({...jest.requireActual('../security/userContactReadActivation'),recoveryReads:true}));
+// no provider; both selected recovery and resend are the actual source literals.
 jest.unmock('../utils/transaction');
 jest.mock('../utils/redis',()=>null);
 jest.mock('../services/auditLoggerService',()=>({...jest.requireActual('../services/auditLoggerService'),logSecurityEvent:jest.fn().mockResolvedValue(undefined)}));
@@ -24,11 +23,12 @@ const env={ENCRYPTION_KEY:'11'.repeat(32),OXSTEED_KEK:'22'.repeat(32),OXSTEED_BL
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.ENCRYPTION_KEY,version:'recoveryfixture'}));
 function res(){const r={};r.status=jest.fn().mockReturnValue(r);r.json=jest.fn().mockReturnValue(r);return r;}
 const req=body=>({body,headers:{},ip:'127.0.0.1'});
-test('source activation remains off for this cohort and aggregate; primary-session selection stays independent',()=>{
+test('actual recovery and resend source selections true; aggregate and shared remain off',()=>{
  const declared=jest.requireActual('../security/userContactReadActivation');
- expect(declared.recoveryReads).toBe(false);expect(declared.encryptedReads).toBe(false);
+ expect(declared.recoveryReads).toBe(true);expect(declared.verificationResendReads).toBe(true);expect(declared.encryptedReads).toBe(false);
  expect(declared.primarySessionReads).toBe(true);
  expect(require('../security/userContactRead').recoveryContactRead.encrypted).toBe(true);
+ expect(require('../security/userContactRead').verificationResendContactRead.encrypted).toBe(true);
  expect(require('../security/userContactRead').userContactRead.encrypted).toBe(false);
 });
 const native=binEnv?describe:describe.skip;
@@ -132,6 +132,19 @@ native('strict OTP and password recovery native authenticated contact/race parit
   expect(verified.status).toBe(200);expect(verified.body).toEqual({message:'Email verified'});expect(mintVerifiedInviteGrants).toHaveBeenCalledWith(expect.anything(),{userId:u.id,email:u.email});
   expect((await request(app).post('/api/auth/otp/verify').send({email:u.email,otp:code})).status).toBe(400);expect(mintVerifiedInviteGrants).toHaveBeenCalledTimes(1);
  });
+ test('mounted verified international SMS only to enrolled current alias and consumes once',async()=>{
+  const u=await seed({verifiedEmail:true,phone:'+509 1234 5678'});
+  const issued=await request(app).post('/api/auth/request-otp').send({email:u.email,channel:'sms',phone:'+15559997777'});
+  expect(issued.status).toBe(200);expect(issued.body).toEqual(neutral);
+  expect(sendOTPSMS).toHaveBeenCalledWith('+50912345678',expect.stringMatching(/^\d{6}$/));
+  expect(sendOTPEmail).not.toHaveBeenCalled();
+  const check=mockQuery.mock.calls.find(([q])=>q.includes('FOR SHARE')&&q.includes('phone_number IS NOT DISTINCT FROM'));
+  expect(check[1][8]).toBe(u.phone);
+  const code=sendOTPSMS.mock.calls[0][1];
+  const consume=()=>request(app).post('/api/auth/otp/verify').send({email:u.email,otp:code});
+  expect((await consume()).status).toBe(200);expect((await read(u)).otp_code).toBeNull();
+  expect((await consume()).status).toBe(400);
+ });
  test('mounted actual limiter shares trimmed/casefolded identity budget; issued reset redeems actual native session/passkey rows once',async()=>{
   const u=await seed();
   await sql('INSERT INTO sessions(user_id) VALUES($1)',[u.id]);
@@ -146,5 +159,35 @@ native('strict OTP and password recovery native authenticated contact/race parit
   for(const table of ['user_passkeys','admin_passkeys'])expect((await sql(`SELECT revoked_at IS NOT NULL revoked FROM ${table} WHERE user_id=$1`,[u.id])).rows[0].revoked).toBe(true);
   expect((await request(app).post('/api/auth/reset-password').send({token:latest,password:'NewPass123!'})).status).toBe(400);expect(revocation.revokeAllUserTokens).toHaveBeenCalledTimes(1);
  },15000);
+
+ test('mounted postclaim contact change suppresses email, verified SMS and reset; legacy aliases still neutral',async()=>{
+  for(const [route,kind] of [['/request-otp','email'],['/otp/request','sms'],['/forgot-password','reset']]){
+   const u=await seed({verifiedEmail:kind==='sms'});
+   let changed=false;
+   mockQuery.mockImplementation(async(q,args)=>{
+    const result=await sql(q,args);
+    if(!changed&&/UPDATE users\s+SET (?:otp_code|reset_token)/.test(q)&&args?.includes(u.id)&&result.rows.length===1){
+     changed=true;await sql('UPDATE users SET phone_verified=false WHERE id=$1',[u.id]);
+    }
+    return result;
+   });
+   const r=await request(app).post('/api/auth'+route).send({email:u.email,...(kind==='sms'?{channel:'sms',phone:'+15559997777'}:{})});
+   expect(changed).toBe(true);expect(r.status).toBe(200);expect(r.body).toEqual(kind==='reset'?generic:neutral);
+   expect((await read(u)).otp_code).toBeNull();expect((await read(u)).reset_token).toBeNull();
+   expect(mockQuery.mock.calls.some(([q])=>q.includes('FOR SHARE')&&q.includes('contact_credential_generation = $2'))).toBe(true);
+  }
+  for(const f of [sendOTPEmail,sendOTPSMS,sendPasswordResetEmail])expect(f).not.toHaveBeenCalled();
+ });
+ test('mounted provider exceptions never distinguish existing account; malformed reset email remains a validation error',async()=>{
+  const u=await seed(),v=await seed();
+  sendOTPEmail.mockRejectedValueOnce(new Error('synthetic transport error'));
+  sendPasswordResetEmail.mockRejectedValueOnce(new Error('synthetic transport error'));
+  for(const [path,user,message] of [['/otp/request',u,neutral],['/forgot-password',v,generic]]){
+   const r=await request(app).post('/api/auth'+path).send({email:user.email});
+   expect(r.status).toBe(200);expect(r.body).toEqual(message);
+  }
+  const invalidReset=await request(app).post('/api/auth/forgot-password').send({email:['valid@example.invalid']});
+  expect(invalidReset.status).toBe(400);expect(invalidReset.body.error).toBe('validation_failed');
+ });
 
 });
