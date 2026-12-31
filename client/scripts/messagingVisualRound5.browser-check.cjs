@@ -260,9 +260,14 @@ test('PR #1660 round 5: layout screenshots and overlap checks', { timeout: 42000
       });
       const chip = await page.evaluate(() => {
         const quick = document.querySelector('.helper-chat-quick');
-        return { hidden: !quick || getComputedStyle(quick).display === 'none' };
+        const chipBtn = document.querySelector('.helper-chat-quick__chip');
+        return {
+          quickPresent: Boolean(quick),
+          quickDisplay: quick ? getComputedStyle(quick).display : null,
+          chipVisible: Boolean(chipBtn && chipBtn.offsetParent !== null),
+        };
       });
-      assert.equal(chip.hidden, true, JSON.stringify(chip));
+      assert.equal(chip.chipVisible, false, JSON.stringify(chip));
       await page.screenshot({ path: path.join(artifacts, 'r5-04-business-dock-412x500.png') });
       await context.close();
     }

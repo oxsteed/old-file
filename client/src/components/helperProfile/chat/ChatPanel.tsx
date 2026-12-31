@@ -1279,6 +1279,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const dockChrome = resolveDockChatChrome({ dockMode: isDockMode });
   const [composerFocused, setComposerFocused] = useState(false);
   const [dockKeyboardOpen, setDockKeyboardOpen] = useState(false);
+  const [dockShortChrome, setDockShortChrome] = useState(false);
 
   useEffect(() => {
     if (!isDockMode) return undefined;
@@ -1290,6 +1291,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       document.documentElement.style.setProperty('--dock-keyboard-inset', `${inset}px`);
       const shortViewport = Boolean(viewport && viewport.height < window.innerHeight * 0.72);
       setDockKeyboardOpen(inset > 48 || shortViewport);
+      const chromeHeight = viewport?.height || window.innerHeight;
+      setDockShortChrome(chromeHeight <= 580);
     };
     sync();
     viewport?.addEventListener('resize', sync);
@@ -2470,7 +2473,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* ── Composer ────────────────────────────────────────── */}
       {shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination })
-        && !(isDockMode && (composerFocused || dockKeyboardOpen)) ? (
+        && !(isDockMode && (composerFocused || dockKeyboardOpen || dockShortChrome)) ? (
         <div className="helper-chat-quick" role="group" aria-label={t('helperProfile.messenger.v2MoreActions')}>
           {HELPER_CHAT_QUICK_ACTIONS.filter(
             (action) => !(action === 'check_availability' && availabilityPickerAllowed),
