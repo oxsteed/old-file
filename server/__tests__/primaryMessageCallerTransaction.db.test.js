@@ -58,8 +58,9 @@ jest.mock('../services/supportKnowledge',()=>({}));
 jest.mock('../services/supportChatActions',()=>({}));
 jest.mock('../services/supportAccountSnapshot',()=>({}));
 jest.mock('../services/userFinancialContextService',()=>({}));
-jest.mock('../controllers/chatBookingRequestsController',()=>({}));
-jest.mock('../services/bookingRequestLifecycle',()=>({}));
+jest.mock('../services/bookingDepositService',()=>new Proxy({}, {get:()=>()=>{throw Error('booking payment forbidden')}}));
+jest.mock('../services/checkoutPricing',()=>new Proxy({}, {get:()=>()=>{throw Error('booking pricing forbidden')}}));
+jest.mock('../routes/savedSearches',()=>({}));
 jest.mock('../growth/emit',()=>({emitDomainEvent:jest.fn(()=>{throw Error('growth forbidden')}),serviceEventProps:jest.fn(()=>{throw Error('growth forbidden')})}));
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
 const {mockQuery,resetMocks}=require('./setup');
@@ -73,16 +74,15 @@ const nativeBin=process.env.PRIMARY_MESSAGE_CALLER_PG_BIN;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [customer,helper,agent,owner,stranger,personal,linked,thread,foreign]=[1,2,3,4,5,6,7,8,9].map(id);
 const ddl=`
- CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true);
+ CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true,timezone text);
  CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,currency_code text,is_hidden_by_admin bool DEFAULT false,deleted_at timestamptz);
- CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false);
+ CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false,allow_booking bool DEFAULT true,daily_job_limit int,booking_buffer_minutes int DEFAULT 0,travel_buffer_minutes int DEFAULT 0);
  CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz);
  CREATE TABLE team_roles(id int PRIMARY KEY,code text);
  CREATE TABLE team_permissions(id int PRIMARY KEY,code text);
  CREATE TABLE team_role_permissions(role_id int,permission_id int,allow bool);
  CREATE TABLE membership_permission_overrides(membership_id int,permission_id int,effect text,expires_at timestamptz);
  CREATE TABLE user_blocks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),blocker_id uuid,blocked_id uuid,created_at timestamptz DEFAULT now());
- CREATE TABLE booking_requests(conversation_id uuid,site_contact_user_id uuid);
  CREATE TABLE conversations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,helper_id uuid,business_id int,job_id uuid,status text,
    archived_at timestamptz,last_message_at timestamptz,updated_at timestamptz,archived_by uuid,created_at timestamptz DEFAULT now());
  CREATE TABLE messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id uuid REFERENCES conversations,
@@ -99,7 +99,15 @@ const ddl=`
  CREATE TABLE business_message_attachments(id serial,message_id uuid REFERENCES business_messages,file_name text,file_url text,
    file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
  CREATE TABLE food_restaurants(id bigint PRIMARY KEY,business_id int REFERENCES businesses,owner_user_id uuid REFERENCES users,display_name text,status text,is_hidden_by_admin bool DEFAULT false);
- CREATE TABLE jobs(id uuid PRIMARY KEY);
+ CREATE TABLE jobs(id uuid PRIMARY KEY,assigned_helper_id uuid,status text,scheduled_time timestamptz,deleted_at timestamptz);
+ CREATE TABLE bids(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),job_id uuid,status text,eta_hours numeric);
+ CREATE TABLE appointments(id bigint PRIMARY KEY,helper_id uuid,job_id uuid,status text,scheduled_start_time timestamptz,scheduled_end_time timestamptz);
+ CREATE TABLE helper_availability(helper_id uuid,day_of_week int,start_time time,end_time time,is_active bool);
+ CREATE TABLE availability_blocks(helper_id uuid,start_time timestamptz,end_time timestamptz,type text,title text);
+ CREATE TABLE quote_requests(id uuid PRIMARY KEY,assigned_to uuid,scheduled_start_at timestamptz,scheduled_end_at timestamptz,metadata jsonb,status text);
+ CREATE TABLE quote_request_crew(quote_request_id uuid,user_id uuid);
+ CREATE TABLE access_grants(user_id uuid,capability text,subject_type text,status text,expires_at timestamptz);
+
  CREATE TABLE notifications(id bigserial PRIMARY KEY);
  CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);
  CREATE TABLE conversation_mutes(user_id uuid,conversation_key text);
@@ -120,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart and agreement share callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -138,7 +146,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -184,13 +192,33 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(migration('20261202130100_proof_agreement_business_id_int.sql'));
   await q(migration('545_chat_artifact_idempotency.sql').split('ALTER TABLE chat_proof_of_payments')[0]);
   await q(migration('20261223034500_encryption_booking_chat_contact.sql').match(/ALTER TABLE public.chat_agreements[\s\S]*?;/)[0]);
+  await q(migration('176_booking_requests.sql'));
+  await q(migration('179_booking_requests_confirmation.sql'));
+  await q(migration('214_business_full_independence.sql').match(/ALTER TABLE booking_requests[\s\S]*?;/)[0]);
+  await q(migration('537_chat_booking_requests.sql'));
+  await q(migration('546_booking_request_idempotency.sql'));
+  await q(migration('806_booking_request_customer_idempotency.sql'));
+  await q(migration('20261119090600_pr804_trackd_booking_recipient_site_contact.sql'));
+  const businessServices=migration('220_business_services.sql');
+  for(const table of ['business_services','business_booking_rules']){
+   const start=businessServices.indexOf('CREATE TABLE IF NOT EXISTS '+table+' (');
+   await q(businessServices.slice(start,businessServices.indexOf(');',start)+2));
+  }
+  await q(migration('20261214200149_g4_noshow_subject_business_daily_limit.sql').match(/ALTER TABLE business_booking_rules[\s\S]*?;/)[0]);
+  const businessAppointments=migration('221_business_appointments.sql');
+  const appointmentStart=businessAppointments.indexOf('CREATE TABLE IF NOT EXISTS business_appointments (');
+  await q(businessAppointments.slice(appointmentStart,businessAppointments.indexOf(');',appointmentStart)+2));
+  const helperServices=migration('052b_helper_profile_content_tables.sql');
+  const helperServiceStart=helperServices.indexOf('CREATE TABLE IF NOT EXISTS helper_services (');
+  await q(helperServices.slice(helperServiceStart,helperServices.indexOf(');',helperServiceStart)+2));
+
 
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests TO caller_writer;
     GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
@@ -199,6 +227,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(quantity) ON shopping_cart_items TO caller_writer;
     GRANT UPDATE(view_count) ON shared_carts TO caller_writer;
     GRANT UPDATE(message_id,updated_at) ON chat_agreements TO caller_writer;
+    GRANT UPDATE(id) ON booking_requests,business_services,helper_services TO caller_writer;
+    GRANT UPDATE(id) ON business_members TO caller_writer;
     GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
@@ -1035,6 +1065,133 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   primary.STAGE_PRIMARY_MESSAGES=false;
   expect((await agreementShare(145)).status).toBe(201);
   expect((await scheduledBody(145))[0].content_encrypted).toBeNull();
+
+
+  // Actual booking creation, including genuine availability and agreement
+  // checks, domain event writer and scope policy. Payment/settlement refused.
+  const bookingController=require('../controllers/chatBookingRequestsController');
+  const bookingGrowthProps=require('../growth/emit').serviceEventProps;
+  bookingGrowthProps.mockImplementation(jest.requireActual('../growth/emit').serviceEventProps);
+  process.env.GROWTH_TRACKING_HARD_OFF='true';
+  await q("UPDATE users SET role='helper',timezone='UTC' WHERE id=$1",[helper]);
+  await q("UPDATE chat_agreements SET status='accepted' WHERE conversation_id=ANY($1::uuid[])",[[personal,linked]]);
+  const [businessService,otherBusinessService]=[151,152].map(id);
+  await q("INSERT INTO business_services(id,business_id,name,duration_minutes,base_price_cents,created_by_id) VALUES($1,4,'Synthetic booking service',60,1000,$2),($3,5,'Foreign service',60,1000,$4)",[businessService,owner,otherBusinessService,stranger]);
+  await q("INSERT INTO helper_services(id,user_id,name) VALUES(151,$1,'Fixture helper service'),(152,$2,'Foreign helper service')",[helper,stranger]);
+  const bookingInsert=primary.insertMessage,bookingVerify=primary.verifyExistingPrimaryReplayShadow;
+  let bookingEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);
+   return bookingInsert(client,spec,t,values,{stage:true,env:bookingEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>bookingVerify(client,row,env));
+  async function createBooking(request,conv=personal,user=customer,extra={}){
+   const res=response();let err;
+   await bookingController.createChatBookingRequest({user:{id:user,first_name:'Synthetic',last_name:'Actor'},
+    body:{conversationId:conv,clientRequestId:request==null?null:id(request),requestedDate:'2030-04-20',start:'10:00',end:'11:00',serviceName:'Fixture service',description:'Fixture description',timezone:'UTC',...extra},headers:{},get:()=>undefined},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  const bookingCounts=async()=>({...await count(),bookings:(await q('SELECT count(*)::int n FROM booking_requests')).rows[0].n,
+   appointments:(await q('SELECT count(*)::int n FROM business_appointments')).rows[0].n});
+  const initialBookingCounts=await bookingCounts();
+  await q("UPDATE chat_agreements SET status='shared' WHERE id=$1",[agreementCard.id]);
+  const blockedAgreementBooking=await createBooking(153,personal,customer,{serviceId:151});
+  expect(blockedAgreementBooking.status).toBe(409);
+  expect(blockedAgreementBooking.body.code).toBe('agreement_required');
+  await q("UPDATE chat_agreements SET status='accepted' WHERE id=$1",[agreementCard.id]);
+  await q("INSERT INTO availability_blocks(helper_id,start_time,end_time,type) VALUES($1,$2,$3,'unavailable')",[helper,new Date('2030-04-20T09:30:00'),new Date('2030-04-20T10:30:00')]);
+  const blockedSlot=await createBooking(153,personal,customer,{serviceId:151});
+  expect(blockedSlot.status).toBe(409);expect(blockedSlot.body.code).toBe('helper_unavailable');
+  await q('DELETE FROM availability_blocks WHERE helper_id=$1',[helper]);
+  expect(await bookingCounts()).toEqual(initialBookingCounts);
+  const bookingAt=writes.length,bookingGrowthAt=growth.mock.calls.length;
+  const bookingCreated=await createBooking(153,personal,customer,{serviceId:151});
+  expect(bookingCreated.status).toBe(201);
+  expect(bookingCreated.body.booking).toMatchObject({status:'pending',customer_id:customer,helper_id:helper,conversation_id:personal,service_id:'151',appointment_id:null});
+  const [bookingPrimary]=await scheduledBody(153);
+  expect(bookingPrimary).toMatchObject({conversation_id:personal,sender_id:customer,encryption_version:2});
+  expect(bookingPrimary.content).toContain(bookingCreated.body.marker);
+  expect(primary.decrypt(bookingPrimary,env)).toBe(bookingPrimary.content);
+  const {rows:bookingIntents}=await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[bookingPrimary.id]);
+  expect(bookingIntents).toEqual([{recipient_id:helper,payload:expect.objectContaining({body:bookingPrimary.content,messageId:bookingPrimary.id})}]);
+  const bookingWrites=writes.slice(bookingAt);
+  expect(bookingWrites.filter(r=>/INSERT INTO booking_requests|INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox/i.test(r.sql))).toHaveLength(4);
+  expect(new Set(bookingWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  expect(growth.mock.calls.slice(bookingGrowthAt)).toHaveLength(1);
+  expect(growth.mock.calls.at(-1)[1]).toBe('booking.requested');
+  const bookingBase=await bookingCounts(),bookingFanout=socket.broadcastToConversation.mock.calls.length;
+  expect((await createBooking(153,personal,customer,{serviceId:151})).status).toBe(200);
+  expect((await createBooking(153,personal,customer,{serviceId:151,description:'Different request'})).status).toBe(409);
+  expect((await createBooking(153,personal,helper,{serviceId:151})).status).toBe(409);
+  expect((await createBooking(153,linked,customer,{serviceId:businessService})).status).toBe(409);
+  await q("UPDATE booking_requests SET status='accepted' WHERE id=$1",[bookingCreated.body.booking.id]);
+  expect((await createBooking(153,personal,customer,{serviceId:151})).status).toBe(409);
+  await q("UPDATE booking_requests SET status='pending' WHERE id=$1",[bookingCreated.body.booking.id]);
+
+  expect((await createBooking(154,personal,stranger)).status).toBe(403);
+  expect((await createBooking(154,personal,customer,{helperId:stranger})).status).toBe(403);
+  expect((await createBooking(154,personal,customer,{businessId:4})).status).toBe(403);
+  expect((await createBooking(154,personal,customer,{serviceId:152})).status).toBe(403);
+  expect((await createBooking(null)).status).toBe(400);
+  expect(await bookingCounts()).toEqual(bookingBase);
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(bookingFanout);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',bookingPrimary.id]);
+  expect((await createBooking(153,personal,customer,{serviceId:151})).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[bookingPrimary.content_encrypted,bookingPrimary.id]);
+  bookingEnv={};expect((await createBooking(154)).status).toBe(503);bookingEnv=env;
+  await q('ALTER TABLE messages ADD CONSTRAINT fixture_booking_message_deny CHECK(false) NOT VALID');
+  expect((await createBooking(154)).status).toBe(500);
+  await q('ALTER TABLE messages DROP CONSTRAINT fixture_booking_message_deny');
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_booking_sidecar_deny CHECK(false) NOT VALID');
+  expect((await createBooking(154)).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_booking_sidecar_deny');
+
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_booking_intent_deny CHECK(false) NOT VALID');
+  expect((await createBooking(154)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_booking_intent_deny');
+  growth.mockRejectedValueOnce(Error('synthetic booking growth failure'));
+  expect((await createBooking(154)).status).toBe(500);
+  expect(await bookingCounts()).toEqual(bookingBase);
+  const bookingLock=await ownerPool.connect();
+  try{
+   await bookingLock.query('BEGIN');await bookingLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+   expect((await createBooking(154)).status).toBe(500);
+  }finally{await bookingLock.query('ROLLBACK');bookingLock.release();}
+  expect(await bookingCounts()).toEqual(bookingBase);
+  const providerBooking=await createBooking(155,linked,owner,{businessId:4,serviceId:businessService});
+  expect(providerBooking.status).toBe(201);
+  expect(providerBooking.body.booking).toMatchObject({status:'counter_proposed',business_id:4,helper_id:agent,customer_id:customer,service_id:businessService});
+  expect((await createBooking(156,linked,stranger)).status).toBe(403);
+  expect((await createBooking(156,linked,owner,{serviceId:otherBusinessService})).status).toBe(403);
+  expect((await createBooking(156,linked,owner,{businessId:5})).status).toBe(403);
+  await q("UPDATE business_members SET status='inactive' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect((await createBooking(156,linked,owner,{serviceId:businessService})).status).toBe(403);
+  await q("UPDATE business_members SET status='active' WHERE business_id=4 AND member_id=$1",[agent]);
+  await q("INSERT INTO business_appointments(business_id,service_id,start_time,end_time,status,base_price_cents,final_price_cents) VALUES(4,$1,$2,$3,'confirmed',1000,1000)",[businessService,new Date('2030-04-20T10:00:00'),new Date('2030-04-20T11:00:00')]);
+  const businessBusy=await createBooking(156,linked,customer,{serviceId:businessService});
+  expect(businessBusy.status).toBe(409);expect(businessBusy.body.code).toBe('slot_conflict');
+  await q('DELETE FROM business_appointments WHERE business_id=4 AND service_id=$1',[businessService]);
+
+  const businessCustomerBooking=await createBooking(156,linked,customer,{serviceId:businessService});
+  expect(businessCustomerBooking.status).toBe(201);
+  expect(businessCustomerBooking.body.booking.status).toBe('pending');
+  const concurrentBooking=await Promise.all([createBooking(157),createBooking(157)]);
+  expect(concurrentBooking.map(r=>r.status).sort()).toEqual([200,201]);
+  expect((await bookingCounts()).bookings).toBe(bookingBase.bookings+3);
+  expect((await bookingCounts()).appointments).toBe(bookingBase.appointments);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  expect((await createBooking(158,linked,customer,{serviceId:businessService})).status).toBe(201);
+  expect((await scheduledBody(158))[0].content_encrypted).toBeNull();
+  const legacyBefore=await bookingCounts();
+  await q('ALTER TABLE messages ADD CONSTRAINT fixture_booking_legacy_message_deny CHECK(false) NOT VALID');
+  expect((await createBooking(159,linked,customer,{serviceId:businessService})).status).toBe(201);
+  await q('ALTER TABLE messages DROP CONSTRAINT fixture_booking_legacy_message_deny');
+  expect(await scheduledBody(159)).toEqual([]);
+  expect(await bookingCounts()).toEqual({...legacyBefore,bookings:legacyBefore.bookings+1});
+
+  if(oldGrowth===undefined)delete process.env.GROWTH_TRACKING_HARD_OFF;else process.env.GROWTH_TRACKING_HARD_OFF=oldGrowth;
 
 
  }finally{

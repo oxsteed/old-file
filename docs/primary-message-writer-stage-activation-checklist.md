@@ -437,3 +437,62 @@ plus the independent stage-only shared-cart transaction from the preceding
 candidate. The agreement share routes through the same single artifact insert
 site as legacy respond/revise. The static contract now pins all exact paths and
 counts, rather than just updating the total.
+
+### Actual conversation booking creation (stage-only; second artifact variant)
+The current createChatBookingRequest formerly committed the booking and
+booking.requested growth event, then called postStatusToThread in a different
+transaction. That helper catches a failed original/envelope/intent write and
+the endpoint nonetheless returns 201 with an unposted marker. The staged
+authenticated conversation creation now retains the exact same domain insert
+and growth callback, but under the same transaction as its exact booking
+marker, primary original, authenticated envelope, timestamp and scoped durable
+intent. No appointment, payment, deposit or settlement is authorized here.
+The booking table has no dedicated message_id; the binding is the existing
+conversation/request UUID and body marker containing the exact booking ID,
+verified as the same original/AEAD on replay. This does not prove immunity to
+direct owner SQL or structural tampering.
+
+Only the retained canonical customer or current reply-eligible provider may
+create. Supplied helper/business IDs must match the locked conversation (or
+actual active business owner for the existing no-assigned-helper fallback);
+assigned business helpers must still belong to the business. Supplied service
+IDs must name an active service of that same helper/business, with no delimiter
+injection into the marker. The retained actor/customer/helper, business and
+helper membership, service and personal booking preference use explicit
+transaction locks. The existing agreement gate and actual ordinary personal
+and business slot validators execute using that transaction (this is still a
+pending request, not a capacity reservation). No new service-price authority,
+appointment acceptance or lifecycle action. The existing explicit customer/
+helper notification set is intersected with the actual live message ACL.
+
+Exact same-sender request replay verifies all stored creation details, initial
+pending or counter-proposed state, nonexpired row, exact original marker/body
+and current-key envelope; it neither writes another growth event nor sends
+another notice. Foreign same-customer request collisions at the actual
+customer-wide partial unique index return 409 without adopting the other row;
+historical incomplete, changed, transferred or settled requests conflict.
+Existing business booking-specific socket events and mirror still occur
+postcommit; not claimed atomic or safe against all downstream revocations.
+Agreement response/slot service/permission writers outside this scope are not
+all structurally fenced. The existing slot parser uses server-local wall time;
+this proof preserves that exact behavior and does not certify cross-zone
+scheduling or service-specific capacity policy beyond current validators.
+
+Mandatory disposable socket-only native PG16 actual controller, actual
+booking lifecycle availability and agreement queries, original domain schema
+with actual booking/idempotency and business migration excerpts, restricted
+LOGIN: pending customer and counter-proposed business-provider creation,
+service/actor/business/expired membership checks, agreement-required and actual
+helper/business occupied slot refusal, same PID/XID for domain/original/
+sidecar/durable intent, concurrent 201/200, changed actor/details and
+cross-conversation request rejection, corrupt envelope, key/original/sidecar/
+outbox/growth/lifecycle rollback, zero appointments created, legacy literal-OFF
+and reproduced old false-success control. Growth writer is actual with its
+separate hard-OFF setting; injected growth failure proves rollback, not live
+tracking. External payment/pricing, delivery, sockets and unrelated transports
+are refused/mocked. No full HTTP mount or provider activity.
+
+Accept/decline/propose/cancel/reschedule/status and guest/token-only booking
+flows remain unproven; domain lifecycle and settlement authority require
+separate careful transaction design. No plaintext domain description protection
+or activation claim is made. Actual source flags remain OFF.
