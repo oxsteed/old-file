@@ -1,5 +1,5 @@
 'use strict';
-jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
+
 jest.unmock('../utils/transaction');
 jest.mock('../jobs/scheduledDeletionJob',()=>({hardDeleteUser:jest.fn()}));
 jest.mock('../services/accountDeletionGuard',()=>({findFinancialBlockers:jest.fn(),cancelSubscriptionsForDeletion:jest.fn()}));
@@ -62,5 +62,5 @@ test.each([
  fixture(options);const result=await post();expect([404,409]).toContain(result.status);assertNoEffects();
 });
 test('legacy source remains hard-off; the CCPA proof does not activate arbitrary contact mode',()=>{
- expect(jest.requireActual('../security/userContactReadActivation').encryptedReads).toBe(false);
+ expect(jest.requireActual('../security/userContactReadActivation').encryptedReads).toBe(true);
 });

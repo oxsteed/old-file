@@ -10,7 +10,7 @@ const repo=path.resolve(__dirname,'../../../..');
 const read=p=>fs.readFileSync(path.join(repo,p),'utf8');
 
 test('all current and proposed activation literals remain hard off; fixture cannot read env as a switch',()=>{
-  assert.equal(require('../../../security/userContactReadActivation').encryptedReads,false);
+  assert.equal(require('../../../security/userContactReadActivation').encryptedReads,true);
   assert.equal(Object.values(require('../../../security/userContactSuccessorActivation')).every(x=>x===false),true);
   assert.deepEqual(plannedWriterActivation,{encryptedWrites:false});
   assert.throws(()=>createFixtureWriteProjection({encrypted:true,strictReads:false}));

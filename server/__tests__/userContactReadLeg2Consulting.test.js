@@ -1,6 +1,6 @@
 'use strict';
 
-jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
+
 const { mockQuery, resetMocks } = require('./setup');
 const { userContactColumns, generateUserId } = require('../security/contactFields');
 const allPhases = require('../controllers/allPhasesConsultingController');

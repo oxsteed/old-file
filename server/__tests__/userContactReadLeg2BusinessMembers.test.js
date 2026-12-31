@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
+
 jest.mock('../services/restaurantWorkforceScope',()=>({...jest.requireActual('../services/restaurantWorkforceScope'),context:jest.fn(async()=>null)}));
 jest.mock('../utils/businessOwnership',()=>({...jest.requireActual('../utils/businessOwnership'),canAccessBusinessTeam:jest.fn()}));
 jest.mock('../services/businessAuditLog',()=>({logBusinessAction:jest.fn()}));

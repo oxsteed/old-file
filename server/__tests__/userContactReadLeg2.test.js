@@ -8,11 +8,12 @@ const otherKey = { ...env, OXSTEED_BLIND_INDEX_KEY: 'c'.repeat(64) };
 const strict = createUserContactReader({ encrypted: true, env });
 const makeRow = (contact = {}) => ({ ...userContactColumns(generateUserId(), { email: 'contact@example.test', phone: '+1 555 0100', ...contact }, env), deleted_at: null });
 
-test('production gate is hard disabled and ignores environment flags', () => {
-  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false });
-  process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS = 'true';
-  expect(userContactRead.encrypted).toBe(false);
-  expect(authUserProjection()).toBe('*');
+test('strict source gate is immutable and ignores environment flags', () => {
+  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: true });
+  process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS = 'false';
+  expect(userContactRead.encrypted).toBe(true);
+  expect(authUserProjection()).toContain('email_encrypted, email_blind_index');
+  expect(authUserProjection()).not.toBe('*');
   delete process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS;
 });
 

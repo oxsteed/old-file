@@ -1,6 +1,6 @@
 'use strict';
 const { mockQuery, resetMocks } = require('./setup');
-jest.mock('../security/userContactReadActivation', () => ({ encryptedReads:true }));
+
 jest.mock('../utils/schemaProbe', () => ({ ...jest.requireActual('../utils/schemaProbe'), tableExists:jest.fn().mockResolvedValue(false),columnExists:jest.fn().mockResolvedValue(true) }));
 jest.mock('../services/auditService', () => ({ logAdminAction:jest.fn().mockResolvedValue(undefined),logUserAction:jest.fn().mockResolvedValue(undefined) }));
 const express=require('express');const request=require('supertest');

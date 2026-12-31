@@ -19,9 +19,9 @@ function fixtureContact(contract){
     default:return {phone};
   }
 }
-test('all runtime authority remains permanently OFF and rejects forged proof',()=>{
+test('all leg3 writer authority remains permanently OFF and rejects forged proof',()=>{
   assert.deepEqual(ACTIVATION,{encryptedWrites:false,productionProjectionAuthorized:false});
-  assert.equal(require('../security/userContactReadActivation').encryptedReads,false);
+  assert.equal(require('../security/userContactReadActivation').encryptedReads,true);
   assert.ok(Object.values(require('../security/userContactSuccessorActivation')).every(x=>x===false));
   for(const arg of [undefined,{approved:true,encryptedWrites:true},{site:'agent-create',env,verified:true}])
     assert.throws(()=>projectRuntimeWrite(arg),{code:'contact_leg3_projection_unavailable'});

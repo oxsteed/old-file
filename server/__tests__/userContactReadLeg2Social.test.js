@@ -1,5 +1,5 @@
 'use strict';
-jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
+
 jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn() }));
 const { mockQuery, resetMocks } = require('./setup');
 const { userContactColumns, generateUserId } = require('../security/contactFields');

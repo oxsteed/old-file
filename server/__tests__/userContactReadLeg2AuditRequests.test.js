@@ -1,5 +1,5 @@
 'use strict';
-jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
+
 jest.mock('../middleware/auth',()=>({...jest.requireActual('../middleware/auth'),authenticate:(req,_res,next)=>{req.user={id:'10000000-0000-4000-8000-000000000001',role:'customer'};next();}}));
 const express=require('express'),request=require('supertest');
 const {mockQuery,resetMocks}=require('./setup');

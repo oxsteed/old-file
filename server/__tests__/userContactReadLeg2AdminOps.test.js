@@ -1,5 +1,5 @@
 'use strict';
-jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
+
 jest.mock('../utils/schemaProbe',()=>({tableExists:jest.fn().mockResolvedValue(true)}));
 const {mockQuery,resetMocks}=require('./setup');
 const {generateUserId,userContactColumns}=require('../security/contactFields');

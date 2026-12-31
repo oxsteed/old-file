@@ -2,7 +2,7 @@
 
 // Exact route entry points, all database/notification effects mocked by setup.
 // This mock does not change the source activation gate or runtime environment.
-jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
+
 const express = require('express');
 const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
