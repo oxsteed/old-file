@@ -9,10 +9,11 @@ function sqlWithin(start,end,fragment){
  const found=tokens.filter(s=>s.includes(fragment)&&s.includes('UPDATE users'));
  a.equal(found.length,1,fragment);return found[0];
 }
-// The legacy recovery cohort is source-off. Render only the one exact
+// Recovery is selected in this proposed release. Retain the prior rollback
+// SQL generation proof: render only the one exact
 // reviewed optional strict fragment from each real controller SQL template;
 // refuse any other interpolation instead of evaluating source code.
-a.equal(require('../security/userContactReadActivation').recoveryReads,false);
+a.equal(require('../security/userContactReadActivation').recoveryReads,true);
 function legacyRecoverySQL(sql,fragment){
  a.equal(sql.split(fragment).length,2);const rendered=sql.replace(fragment,'');
  a(!rendered.includes('${'));return rendered;

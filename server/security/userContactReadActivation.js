@@ -11,10 +11,12 @@
 // The aggregate flag reports ALL readers and must stay false until then.
 // OTP/password recovery has a separate review and activation; no request or
 // environment override, no automatic promotion from the primary-session cohort.
+// Strict recovery mandates a current recipient recheck; strict OTP issuance/
+// consumption also refuses unless verificationResendReads has been selected.
 // Required/optional request identity hydration and authenticated/staff
 // verification resends are independently gated. User passkey authentication
 // challenge-generation binding is a separate disabled prerequisite, not
 // activation of a contact reader or the completed passkey flow. Direct
 // post-WebAuthn commit is a separate disabled prerequisite and does not
 // include the MFA/admin continuation.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });

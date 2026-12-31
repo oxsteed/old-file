@@ -11,6 +11,7 @@ const { sendOTPEmail, sendPasswordResetEmail } = require('../utils/email');
 const { sendOTPSMS } = require('../utils/sms');
 const revocation = require('../services/tokenRevocationService');
 const auth = require('../controllers/authController');
+const { userContactColumns } = require('../security/contactFields');
 const { bearerTokenCandidates } = require('../security/bearerTokens');
 jest.mock('bcrypt', () => ({ compare: jest.fn(), hash: jest.fn().mockResolvedValue('synthetic-password-hash') }));
 
@@ -19,6 +20,7 @@ const id = '00000000-0000-4000-8000-000000000001';
 const generic = { message: 'If that email exists, a reset link has been sent.' };
 const invalidReset = { error: 'Reset link is invalid or expired.' };
 const invalidOtp = { error: 'Invalid or expired OTP' };
+const strictContact=()=>{const {email:_email,phone:_phone,...pair}=userContactColumns(id,{email,phone:null});return pair;};
 const result = rows => ({ rows, rowCount: rows.length });
 const request = body => ({ body, headers: {}, ip: '127.0.0.1' });
 const response = () => {
@@ -55,7 +57,7 @@ test.each(['inactive', 'deleted', 'missing'])('forgot-password: %s indistinguish
 });
 
 test.each(['deactivation', 'deletion', 'contact change'])('forgot-password: %s winning between read and claim results in no delivery', async () => {
-  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([]));
+  mockQuery.mockResolvedValueOnce(result([{ id, ...strictContact(), preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([]));
   const res = response();
   await auth.forgotPassword(request({ email }), res);
   for (const sql of sqls()) eligibility(sql);
@@ -67,10 +69,12 @@ test.each(['deactivation', 'deletion', 'contact change'])('forgot-password: %s w
 });
 
 test('forgot-password: eligible account receives only the link for a successfully stored bearer hash', async () => {
-  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([{ id }]));
+  mockQuery.mockResolvedValueOnce(result([{ id, ...strictContact(), preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([{ id }])).mockResolvedValueOnce(result([{ id }]));
   const res = response();
   await auth.forgotPassword(request({ email }), res);
   expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1);
+  expect(sqls()[2]).toMatch(/FOR SHARE/);
+  expect(mockQuery.mock.calls[2][1][2]).toBe(mockQuery.mock.calls[1][1][0]);
   const [destination, link, language] = sendPasswordResetEmail.mock.calls[0];
   expect(destination).toBe(email);
   expect(language).toBe('en');
@@ -140,7 +144,7 @@ test.each(['inactive', 'deleted', 'missing'])('OTP issue/verify: %s indistinguis
 });
 
 test('OTP issue: a deactivation winning between lookup and claim prevents delivery', async () => {
-  mockQuery.mockResolvedValueOnce(result([{ id, email, preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([]));
+  mockQuery.mockResolvedValueOnce(result([{ id, ...strictContact(), preferred_language: 'en', contact_credential_generation: '7' }])).mockResolvedValueOnce(result([]));
   const res = response();
   await auth.requestOTP(request({ email }), res);
   for (const sql of sqls()) eligibility(sql);
@@ -150,7 +154,7 @@ test('OTP issue: a deactivation winning between lookup and claim prevents delive
 });
 
 const otpRow = () => ({
-  id, email, contact_credential_generation: '7', role: 'customer', country: 'US', otp_code: require('node:crypto')
+  id, ...strictContact(), contact_credential_generation: '7', role: 'customer', country: 'US', otp_code: require('node:crypto')
     .createHmac('sha256', process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET).update('123456').digest('hex'),
   otp_expires_at: new Date(Date.now() + 60 * 1000), otp_attempts: 0,
 });

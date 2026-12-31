@@ -20,6 +20,7 @@ const allowed = (() => {
 if ((raw || process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') && !allowed) throw Error('Auth recovery race tests require a disposable loopback database');
 if (allowed) process.env.DATABASE_URL = raw;
 process.env.OTP_HMAC_SECRET = 'synthetic-recovery-race-otp-secret';
+const { userContactColumns } = require('../security/contactFields');
 const { issueBearerToken } = require('../security/bearerTokens');
 const { sendPasswordResetEmail, sendOTPEmail } = require('../utils/email');
 const { sendOTPSMS } = require('../utils/sms');
@@ -56,11 +57,12 @@ ddescribe('inactive identity recovery races in migrated PostgreSQL', () => {
     const id = crypto.randomUUID();
     const email = 'recovery-inactive-' + id + '@example.invalid';
     const bearer = issueBearerToken();
+    const contact=userContactColumns(id,{email,phone:null});
     await pool.query(`INSERT INTO users (id,email,password_hash,first_name,last_name,role,is_active,email_verified,
-      reset_token,reset_token_expires,otp_code,otp_expires_at,otp_attempts,otp_locked_until,otp_last_sent_at)
+      reset_token,reset_token_expires,otp_code,otp_expires_at,otp_attempts,otp_locked_until,otp_last_sent_at,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
       VALUES ($1,$2,'synthetic-original','Synthetic','Fixture','customer',TRUE,FALSE,$3,
         NOW()+interval '15 minutes',$4,NOW()+interval '15 minutes',2,
-        NOW()-interval '2 hours',NOW()-interval '2 minutes')`, [id,email,bearer.stored,otpHash]);
+        NOW()-interval '2 hours',NOW()-interval '2 minutes',$5,$6,$7,$8)`, [id,email,bearer.stored,otpHash,contact.email_encrypted,contact.email_blind_index,contact.phone_encrypted,contact.phone_blind_index]);
     // The trigger's INSERT baseline preserves initial credentials, fraud
     // counters and cooldown. Capture exact persisted timestamps, not guesses.
     const initial = (await pool.query(

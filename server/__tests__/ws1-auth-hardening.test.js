@@ -303,9 +303,16 @@ describe('H10 authController lockout and cooldowns', () => {
     expect(next.mock.calls[0][0].status).toBe(429);
   });
 
+  const otpId='00000000-0000-4000-8000-000000000002';
+  function otpRow(email, {phone=null, ...extra}={}) {
+    const {email:_email,phone:_phone,...pair}=userContactColumns(otpId,{email,phone});
+    return {id:otpId,...pair,preferred_language:'en',otp_locked_until:null,otp_last_sent_at:null,
+      phone_number:phone,phone_verified:false,email_verified:true,contact_credential_generation:'0',...extra};
+  }
+
   test('requestOTP: active OTP lockout is not cleared by re-request (uniform response)', async () => {
     mockQuery.mockResolvedValue({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: new Date(Date.now() + 60000), otp_last_sent_at: null }],
+      rows: [otpRow('u@x.com',{otp_locked_until:new Date(Date.now()+60000)})],
     });
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'u@x.com' } }, res);
@@ -316,7 +323,7 @@ describe('H10 authController lockout and cooldowns', () => {
 
   test('requestOTP: 60s send cooldown enforced without revealing the account', async () => {
     mockQuery.mockResolvedValue({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: new Date(Date.now() - 30000) }],
+      rows: [otpRow('u@x.com',{otp_last_sent_at:new Date(Date.now()-30000)})],
     });
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'u@x.com' } }, res);
@@ -331,8 +338,8 @@ describe('H10 authController lockout and cooldowns', () => {
     sendOTPSMS.mockClear();
     sendOTPEmail.mockClear();
     mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: null, phone_verified: false }],
-    }).mockResolvedValue({ rows: [{ id: 'u1' }] }); // lock/cooldown claim RETURNING
+      rows: [otpRow('victim@x.com')],
+    }).mockResolvedValue({ rows: [{ id: otpId }] }); // claim RETURNING plus exact current FOR SHARE proof
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'victim@x.com', phone: '+15550001111' } }, res);
     expect(sendOTPSMS).not.toHaveBeenCalled();
@@ -345,11 +352,13 @@ describe('H10 authController lockout and cooldowns', () => {
     sendOTPSMS.mockClear();
     sendOTPSMS.mockResolvedValue({ success: true });
     mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_number: '+15557778888', phone_verified: true, contact_credential_generation: '0' }],
-    }).mockResolvedValue({ rows: [{ id: 'u1' }] }); // lock/cooldown claim RETURNING
+      rows: [otpRow('u@x.com',{phone:'+15557778888',phone_verified:true,email_verified:true})],
+    }).mockResolvedValue({ rows: [{ id: otpId }] }); // claim RETURNING plus exact current FOR SHARE proof
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'u@x.com', phone: '+15550001111' } }, res);
     expect(sendOTPSMS).toHaveBeenCalledWith('+15557778888', expect.any(String));
+    expect(mockQuery.mock.calls[2][0]).toMatch(/phone_verified IS TRUE AND email_verified IS TRUE AND phone_number IS NOT DISTINCT FROM/);
+    expect(mockQuery.mock.calls[2][1][8]).toBe('+15557778888');
     expect(res.json).toHaveBeenCalledWith({ message: 'OTP sent' });
   });
 
@@ -359,8 +368,8 @@ describe('H10 authController lockout and cooldowns', () => {
     sendOTPSMS.mockClear();
     sendOTPEmail.mockClear();
     mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_number: '+15559990000', phone_verified: true, contact_credential_generation: '7' }],
-    }).mockResolvedValue({ rows: [{ id: 'u1' }] });
+      rows: [otpRow('u@x.com',{phone:'+15557778888',phone_number:'+15559990000',phone_verified:true,contact_credential_generation:'7'})],
+    }).mockResolvedValue({ rows: [{ id: otpId }] });
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'u@x.com', channel: 'sms' } }, res);
     expect(sendOTPSMS).not.toHaveBeenCalled();
@@ -389,8 +398,8 @@ describe('H10 authController lockout and cooldowns', () => {
     sendOTPSMS.mockClear();
     sendOTPEmail.mockClear();
     mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_verified: false }],
-    });
+      rows: [otpRow('victim@x.com',{phone:'+15557778888',phone_verified:false})],
+    }).mockResolvedValue({rows:[{id:otpId}]});
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'victim@x.com', channel: 'sms', phone: '+15550001111' } }, res);
     expect(sendOTPSMS).not.toHaveBeenCalled();

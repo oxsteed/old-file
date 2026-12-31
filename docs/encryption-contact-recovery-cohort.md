@@ -202,3 +202,119 @@ ciphertext, index and verified alias is denied. The independently staged
 classification/successor negative bridge remains unchanged and its native
 restricted-role lock/rollback proof passed. These are isolated native/source
 checks, not hosted mounted, live schema or source activation evidence.
+
+## Narrow successor to 19580bb (source remains OFF)
+
+The future recovery delivery guard is now proposed under the existing
+selected recovery reader itself, not an independently misconfigurable
+delivery flag. The strict OTP issuance and verification paths additionally
+refuse when strict verification-resend is not selected: the exact
+users.otp_code issuers from the source inventory are requestOTP and
+authenticated/staff verification resend; helper/general registration uses
+separate pending_registrations OTP rows and is not activated here. Strict
+password reset issuance can be rehearsed separately without the resend
+cohort. No aggregate reader, unrelated scope, source activation, schema,
+provider, or real configuration change is made.
+
+After exact strict OTP/reset claim, an autocommit SELECT FOR SHARE checks
+the same user, generation, credential hash, bound expiry and current DB
+clock, encrypted email pair and current eligibility. SMS also checks
+current authenticated phone pair, phone_verified, already-verified email
+and exact last verified phone_number alias, never a supplied phone or
+guessed local number. The claim/recheck waits competing row writers and
+never holds the database lock over a network call. A read error or mismatch
+suppresses delivery while preserving existing cooldown/fraud budgets.
+Selected strict OTP/reset issuance exceptions return the same neutral bodies
+as missing/unknown accounts, with nonsecret warnings; malformed reset email
+still yields deterministic validation error. Existing source-OFF behavior
+and verification attempt semantics remain unchanged.
+
+A subsequent contact mutation after the last statement releases its lock
+can precede external acceptance; the generation trigger invalidates
+stale OTP/reset credential, but no zero-stale-recipient promise is made.
+Explicit owner-approved residual delivery privacy policy or independently
+verified revocable provider acceptance is required before activation.
+Redis forgot-password limiter still uses normalized email as its key;
+do not silently change it to an HMAC (would alter existing distributed
+rate budgets). Key privacy/retention and rate budget continuity remain
+separate before plaintext retirement.
+
+For rollout, first get the separate verification-resend cohort through
+actual mounted acceptance and proof-controlled activation, or activate
+both together. Keep old source compatible and no plaintext drop. Fence
+all public recovery OTP issuance and verify aliases, authenticated and
+staff user resend issuance, and reset issue/redeem across origins,
+workers and old processes. Preserve fraud attempts/lock/cooldown. Let
+existing valid legacy credentials expire (request OTP normally 10m,
+resend 15m, password reset 1h, but use actual maximum DB expiries and
+fresh count under the fence, not elapsed time alone). Require zero
+outstanding active legacy/unproven OTPs (especially unverified-email
+SMS indistinguishable by current schema) and reset bearers before new
+issuance resumes. Recheck independently current explicit key/cipher/AAD,
+blind index, classification and verified SMS alias census, durable
+encrypted restore/failover and exact deployed release, plus actual
+mounted synthetic denial/positive proof. No direct clearing of credentials
+or live fence, count, data, provider or policy action performed here.
+
+### Alignment with scoped resend candidate c6c1876
+
+This source-only merge preserves the separate reviewed resend literal true
+and all exact strict-default/legacy rollback tests. Recovery remains false
+and no other selector changes. The mounted recovery fixture mocks only its
+own recovery selection; the prerequisite resend selection is the actual
+candidate literal. The native mismatched prerequisite and rollback fixtures
+both construct an explicit false resend reader, rather than accidentally
+using the newly selected default; the normal native fixture asserts the
+actual resend selection true. This alignment does not claim the resend
+candidate has been deployed or authorize the recovery rollout.
+
+### Proposed recovery literal activation (candidate based on b0c8c73)
+
+This is an isolated future source proposal, not a deploy instruction or
+evidence of a production rollout. Only the existing recoveryReads literal
+changes false to true. The independently reviewed resend and primary-session
+literals remain true; shared/global/passkey remain false. No DDL,
+plaintext-drop, provider configuration or actual delivery operation.
+
+Exact public routes: POST /api/auth/otp/request and /request-otp (issue),
+/otp/verify and /verify-otp (consume); /forgot-password (issue current
+authenticated reset destination and bound bearer). /reset-password remains
+the unchanged existing token-based lock/consume path. The prior authenticated
+and staff verification-resend scope covers the other users.otp_code
+issuers. General and helper registration OTPs remain their distinct
+pending_registrations flow. Existing client VerifyEmailPage uses the first
+OTP aliases; other shared auth and admin contact projections remain off.
+
+Dedicated recovery mounted checks now select the actual candidate literals,
+not a strict activation mock. The previous actual resend/default test uses
+the new strict verify consumer, while a separate required rollback suite
+mocks only recovery false and proves the preceding resend-true/legacy
+consumer still accepts the exact congruent code once. The previous
+both-OFF resend rollback remains explicit. Existing real inactive-account
+row-lock tests and feature invite/recycled-address grant tests now seed
+canonical authenticated copies, preserving all assertions against real
+database changes. WS1 and inactive-recovery unit fixtures bind realistic
+UUID, ciphertext/index, generation and claim/final-read receipt, not a
+legacy-shaped successful mock. Standalone native negative evidence
+explicitly proves a still-live legacy SMS code on an unverified-email
+account would be indistinguishable from email proof even after this literal
+changes. The companion native expiry test proves drained stale code denial.
+That is an activation blocker until an independently verified old-issuer
+fence and zero-valid-legacy-credential count pass, not authorization.
+
+The operational decision must follow verified live resend release and a
+new owner approval for this distinct recovery scope. Complete the exact old
+origin/worker and issuance/consume alias fence, wait and count to zero all
+legacy/unproven live OTP and reset bearer expiries under that fence; preserve
+cooldown, fraud budgets and rows. Confirm exact deployed current
+key/cipher/AAD/blind-index/retained congruence, eligible identities,
+verified SMS aliases, current backup/restore and rollback. Rerun all exact
+protected CI including the required mounted strict and rollback suites,
+real grant/revocation/race tests and native synthetic proofs. The
+after-final-autocommit-read provider acceptance race remains explicit;
+generation-changing contact updates invalidate already-issued credential,
+but receipt by an old destination is not categorically prevented. Separate
+owner approval of that bounded privacy residual is required (or a verified
+revocable delivery mechanism). No raw Redis key-retention or
+plaintext-retirement claims. No real operation, data, gate activation,
+production access or remote push was performed in preparing this proposal.

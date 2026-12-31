@@ -1554,6 +1554,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/recoveryDeliveryRecheck.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "security/restaurantLocationRateEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,

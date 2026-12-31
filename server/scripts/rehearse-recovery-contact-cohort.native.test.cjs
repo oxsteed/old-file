@@ -4,6 +4,7 @@
 // Only delivery/growth/grant side effects are synthetic, no app DB import.
 const {test,before,after,beforeEach}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),crypto=require('node:crypto'),vm=require('node:vm');
+const {recheckRecoveryDelivery}=require('../security/recoveryDeliveryRecheck');
 const {verificationStaffAuthorized,recheckVerificationResend}=require('../security/verificationResendDelivery');
 const {Pool}=require('pg'),{userContactColumns}=require('../security/contactFields'),{generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const {createUserContactReader,recoveryContactRead,primarySessionContactRead,userContactRead,verificationResendContactRead}=require('../security/userContactRead'),{issueBearerToken,bearerTokenCandidates}=require('../security/bearerTokens'),{validate,rules}=require('../utils/validate');
@@ -14,8 +15,8 @@ const neutral={message:'OTP sent'},generic={message:'If that email exists, a res
 const source=fs.readFileSync(path.join(__dirname,'../controllers/authController.js'),'utf8');
 function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return source.slice(a,b);}
 const bodies=slice('async function requestOTP(', '// Hard cap on a refresh-token family')+'\n'+slice('async function forgotPassword(', '// ===== SETTINGS PAGE ENDPOINTS =====')+'\n'+slice('async function resendVerification(', '// Switch a user\'s account-type');
-const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
-let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint,adminId,hasGlobalGrant,claimHook,providerResult,playbookCheck,workspaceTarget;
+const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,true);assert.equal(verificationResendContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
+let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint,adminId,hasGlobalGrant,claimHook,providerResult,playbookCheck,workspaceTarget,guardMismatch,beforeRecheckHook,afterRecheckHook;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 const sql=(q,a)=>real.query(q,a);
 function res(){return {code:200,body:null,status(code){this.code=code;return this;},json(body){this.body=JSON.parse(JSON.stringify(body));return this;}};}
@@ -57,16 +58,17 @@ before(async()=>{
  const inviteText=inviteSource.slice(inviteSource.indexOf('function normalizeEmail('),inviteSource.indexOf('async function mintInvestorGrant('))+
   inviteSource.slice(inviteSource.indexOf('async function mintVerifiedInviteGrants('),inviteSource.indexOf('module.exports ='));
  actualInviteMint=vm.runInNewContext(inviteText+'\n({mintFeatureInviteGrants,mintVerifiedInviteGrants});',{grantAccess,mintInvestorInviteGrants(){throw Error('investor fixture must remain empty');}});
- const pool={query:async(q,a)=>{queries.push([q,a]);const result=await sql(q,a);if(claimHook&&/UPDATE users SET otp_code/.test(q)&&result.rows.length) await claimHook();return result;},connect:()=>real.connect()};
+ const pool={query:async(q,a)=>{queries.push([q,a]);const recoveryRecheck=q.includes('FOR SHARE')&&q.includes('contact_credential_generation = $2')&&q.includes('SELECT id FROM users WHERE id = $1');if(recoveryRecheck&&beforeRecheckHook)await beforeRecheckHook(q,a);const result=await sql(q,a);if(recoveryRecheck&&afterRecheckHook)await afterRecheckHook(q,a,result);if(claimHook&&/UPDATE users SET otp_code/.test(q)&&result.rows.length) await claimHook();return result;},connect:()=>real.connect()};
  const withTransaction=async(p,fn)=>{const c=await p.connect();try{await c.query('BEGIN');const r=await fn({query:(q,a)=>{queries.push([q,a]);return c.query(q,a);}});await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
  const deliver=kind=>async(...a)=>{deliveries.push({kind,args:a});if(deliveryHook)await deliveryHook(kind,a);return providerResult;};
- const context={pool,verificationStaffAuthorized,recheckVerificationResend,contactNormalizers:require('../utils/blindIndex').NORMALIZERS,recoveryContactRead:strict,verificationResendContactRead:strict,contactRead:userContactRead,crypto,Buffer,Date,hashOtp,OTP_RESEND_COOLDOWN_MS:60000,validate,rules,issueBearerToken,bearerTokenCandidates,withTransaction,
+ const context={pool,recheckRecoveryDelivery,verificationStaffAuthorized,recheckVerificationResend,contactNormalizers:require('../utils/blindIndex').NORMALIZERS,recoveryContactRead:strict,verificationResendContactRead:strict,contactRead:userContactRead,crypto,Buffer,Date,hashOtp,OTP_RESEND_COOLDOWN_MS:60000,validate,rules,issueBearerToken,bearerTokenCandidates,withTransaction,
   isSignupPasswordValid:p=>typeof p==='string'&&p.length>=8,bcrypt:{async hash(p){return 'fixture-hash-'+crypto.createHash('sha256').update(p).digest('hex');}},SALT_ROUNDS:10,
   tokenRevocationService:{async revokeAllUserTokens(id){revocations.push(id);}},extractRequestDetails:()=>({ipAddress:null,userAgent:null}),logSecurityEvent:async()=>{},
   process:{env:{APP_URL:'https://fixture.invalid'}},logger:{info(){},warn(){},error(){}},sendOTPEmail:deliver('email'),sendOTPSMS:deliver('sms'),sendPasswordResetEmail:deliver('reset'),
   require(name){if(name==='../middleware/adminAuth')return {hasGlobalGrant};if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return actualGrants?actualInviteMint.mintVerifiedInviteGrants(c,x):{feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
  auth=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword,resendVerification,issueEmailVerificationCode});',context,{filename:'exact-recovery-controller-bodies.js'});
- legacy=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword});',{...context,recoveryContactRead},{filename:'exact-legacy-recovery-controller-bodies.js'});
+ legacy=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword});',{...context,recoveryContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-legacy-recovery-controller-bodies.js'});
+ guardMismatch=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword});',{...context,verificationResendContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-recovery-resend-mismatch.js'});
  const workspaceSource=fs.readFileSync(path.join(__dirname,'../services/customer360Workspace.js'),'utf8');
  const onboardingSource=fs.readFileSync(path.join(__dirname,'../services/helperOnboarding.js'),'utf8');
  const onboardingColumns=onboardingSource.match(/const ONBOARDING_COLUMNS = `([^`]+)`;/)[1];
@@ -81,7 +83,7 @@ before(async()=>{
  legacyResend=vm.runInNewContext(bodies+'\n({resendVerification,issueEmailVerificationCode});',{...context,verificationResendContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-legacy-verification-controller-bodies.js'});
 });
 after(async()=>{if(real)await real.end();if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});});
-beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;actualGrants=false;claimHook=null;providerResult={success:true};await sql('TRUNCATE admin_search_log,admin_permission_grants,admin_regions,delegation_grants,users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges,platform_features,platform_feature_grants,platform_feature_invites,investor_admissions,investor_invitations');await sql("INSERT INTO platform_features(key,sector,access_level) VALUES('templates','fixture','invite_only')");adminId=(await seed({verified:true})).id;await sql("UPDATE users SET role='super_admin',totp_enabled=true WHERE id=$1",[adminId]);});
+beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;actualGrants=false;claimHook=null;beforeRecheckHook=null;afterRecheckHook=null;providerResult={success:true};await sql('TRUNCATE admin_search_log,admin_permission_grants,admin_regions,delegation_grants,users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges,platform_features,platform_feature_grants,platform_feature_invites,investor_admissions,investor_invitations');await sql("INSERT INTO platform_features(key,sector,access_level) VALUES('templates','fixture','invite_only')");adminId=(await seed({verified:true})).id;await sql("UPDATE users SET role='super_admin',totp_enabled=true WHERE id=$1",[adminId]);});
 async function seed({corrupt=false,active=true,deleted=false,verified=false,phone='+15550102222'}={}){
  const id=crypto.randomUUID(),email='recovery-'+id+'@example.invalid',x=userContactColumns(id,{email,phone},env),decoy='legacy-'+id+'@example.invalid';
  await sql(`INSERT INTO users(id,email,phone,email_encrypted,phone_encrypted,email_blind_index,phone_blind_index,is_active,deleted_at,phone_number,otp_code,otp_expires_at,reset_token,reset_token_expires,email_verified) VALUES($1,$2,'+15559990000',$3,$4,$5,$6,$7,CASE WHEN $8 THEN NOW() ELSE NULL END,$9,$10,NOW()+interval '10 minutes','old-synthetic-reset',NOW()+interval '10 minutes',$11)`,[id,decoy,corrupt?'invalid':x.email_encrypted,x.phone_encrypted,x.email_blind_index,x.phone_blind_index,active,deleted,phone,hashOtp(otp),verified]);
@@ -106,7 +108,7 @@ test('actual approved primary-session reader remains independently strict on sam
  const {rows}=await sql(`SELECT id,${reader.project(['email','phone'])} FROM users WHERE ${l.where}`,l.params);
  assert.equal(rows.length,1);const hydrated=reader.hydrate(rows[0],['email','phone'],{matchedEmail:u.email});assert.equal(hydrated.email,u.email);assert.equal(hydrated.phone,u.phone);
  const poison=reader.emailLookup(u.decoy);assert.equal((await sql(`SELECT id FROM users WHERE ${poison.where}`,poison.params)).rows.length,0);
- assert.equal(recoveryContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);
+ assert.equal(recoveryContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);
 });
 test('native strict email and SMS issuance/reset use only authenticated contact despite poisoned retained plaintext',async()=>{
  const u=await seed({verified:true}),r=res();await auth.requestOTP(req({email:u.email,channel:'sms',phone:'+15559997777'}),r);lookup(u);assert.deepEqual(r.body,neutral);assert.equal(deliveries[0].kind,'sms');assert.equal(deliveries[0].args[0],u.phone);
@@ -149,6 +151,15 @@ test('legacy SMS challenge is indistinguishable in stored fields: expiry/drain i
  await sql("UPDATE users SET otp_expires_at=NOW()-interval '1 sec' WHERE id=$1",[u.id]);
  const drained=await sql('SELECT count(*)::int n FROM users WHERE is_active IS TRUE AND deleted_at IS NULL AND email_verified IS NOT TRUE AND otp_code IS NOT NULL AND otp_expires_at > NOW()');assert.equal(drained.rows[0].n,0);
  const r=res();await auth.verifyOTP(req({email:u.email,otp:deliveries[0].args[1]}),r);assert.equal(r.code,400);assert.deepEqual(grants,[]);assert.equal((await read(u)).email_verified,false);
+});
+test('negative pre-drain rehearsal: a still-live legacy unverified-email SMS code is indistinguishable from email proof',async()=>{
+ const u=await seed();await sql('UPDATE users SET email=$1,phone=$2 WHERE id=$3',[u.email,u.phone,u.id]);
+ await legacy.requestOTP(req({email:u.email,channel:'sms'}),res());assert.equal(deliveries[0].kind,'sms');
+ assert.equal((await read(u)).email_verified,false);
+ const r=res();await auth.verifyOTP(req({email:u.email,otp:deliveries[0].args[1]}),r);
+ // This demonstrates the exact unsafe pre-drain condition, not a proposed
+ // production operation or approved behavior. The channel was never stored.
+ assert.equal(r.code,200);assert.equal((await read(u)).email_verified,true);assert.deepEqual(grants,[{userId:u.id,email:u.email}]);
 });
 test('postclaim contact transition invalidates delayed OTP and reset credentials, even same canonical email',async()=>{
  const u=await seed();deliveryHook=async()=>sql('UPDATE users SET phone_verified=false WHERE id=$1',[u.id]);
@@ -303,4 +314,59 @@ for(const field of ['otp_code','otp_expires_at','otp_locked_until','email_verifi
 test('provider boundary does not hold row lock; subsequent contact change invalidates already accepted OTP',async()=>{
  const u=await seed(),r=res();deliveryHook=async()=>sql("UPDATE users SET phone_verified=false WHERE id=$1",[u.id]);await auth.resendVerification(resendReq(u),r);
  assert.equal(r.code,200);assert.equal(deliveries.length,1);assert.equal((await read(u)).otp_code,null);
+});
+
+test('guarded current email/SMS/reset claims pass exact native recheck; OTP refuses when resend prerequisite is OFF',async()=>{
+ const email=await seed(),sms=await seed({verified:true}),reset=await seed();
+ await auth.requestOTP(req({email:email.email}),res());await auth.requestOTP(req({email:sms.email,channel:'sms'}),res());await auth.forgotPassword(req({email:reset.email}),res());
+ assert.deepEqual(deliveries.map(x=>[x.kind,x.args[0]]),[['email',email.email],['sms',sms.phone],['reset',reset.email]]);
+ const checks=queries.filter(([q])=>q.includes('FOR SHARE'));assert.equal(checks.length,3);
+ assert.match(checks[0][0],/otp_code = \$3 AND otp_expires_at = \$4::timestamptz/);
+ assert.match(checks[1][0],/phone_blind_index = \$7 AND phone_encrypted = \$8 AND phone_verified IS TRUE AND email_verified IS TRUE AND phone_number IS NOT DISTINCT FROM \$9/);
+ assert.match(checks[2][0],/reset_token = \$3 AND reset_token_expires = \$4::timestamptz/);
+ assert.equal(checks[0][1][2],hashOtp(deliveries[0].args[1]));assert.equal(checks[1][1][8],sms.phone);
+ queries=[];deliveries=[];
+ await guardMismatch.requestOTP(req({email:email.email}),res());const denied=res();await guardMismatch.verifyOTP(req({email:email.email,otp:otp}),denied);assert.equal(denied.code,400);assert.deepEqual(queries,[]);assert.deepEqual(deliveries,[]);
+ const password=res();await guardMismatch.forgotPassword(req({email:reset.email}),password);assert.deepEqual(password.body,generic);assert.equal(deliveries.length,1);assert.equal(deliveries[0].kind,'reset');
+});
+for(const [name,kind,statement] of [
+ ['email representation','email',"UPDATE users SET email_encrypted='corrupt-committed' WHERE id=$1"],
+ ['generation-only verification state','email','UPDATE users SET phone_verified=false WHERE id=$1'],
+ ['account deactivation','email','UPDATE users SET is_active=false WHERE id=$1'],
+ ['replaced code same generation','email',"UPDATE users SET otp_code='superseded' WHERE id=$1"],
+ ['changed expiry same generation','email',"UPDATE users SET otp_expires_at=otp_expires_at+interval '1 minute' WHERE id=$1"],
+ ['new lockout same generation','email',"UPDATE users SET otp_locked_until=NOW()+interval '1 hour' WHERE id=$1"],
+ ['verified SMS alias','sms',"UPDATE users SET phone_number='+15550999999' WHERE id=$1"],
+ ['revoked email verification SMS','sms','UPDATE users SET email_verified=false WHERE id=$1'],
+ ['replaced reset bearer','reset',"UPDATE users SET reset_token='superseded' WHERE id=$1"],
+ ['reset expiry','reset',"UPDATE users SET reset_token_expires=NOW()-interval '1 second' WHERE id=$1"],
+])test('postclaim but pre-recheck '+name+' suppresses external delivery with uniform response',async()=>{
+ const u=await seed({verified:kind==='sms'});beforeRecheckHook=async()=>sql(statement,[u.id]);
+ const r=res();if(kind==='reset')await auth.forgotPassword(req({email:u.email}),r);else await auth.requestOTP(req({email:u.email,channel:kind==='sms'?'sms':'email'}),r);
+ assert.deepEqual(r.body,kind==='reset'?generic:neutral);assert.deepEqual(deliveries,[]);assert.equal(queries.filter(([q])=>q.includes('FOR SHARE')).length,1);
+});
+test('fresh pre-delivery recheck waits on actual conflicting user writer and suppresses stale SMS after commit',async()=>{
+ const u=await seed({verified:true}),holder=await real.connect();let running,pid,changed=false;
+ try{
+  beforeRecheckHook=async()=>{await holder.query('BEGIN');pid=(await holder.query('SELECT pg_backend_pid() pid')).rows[0].pid;await holder.query("UPDATE users SET phone_number='+15550999999' WHERE id=$1",[u.id]);changed=true;};
+  const r=res();running=auth.requestOTP(req({email:u.email,channel:'sms'}),r);
+  let blocked=false;for(let i=0;i<250&&!blocked;i++){if(changed)blocked=(await sql('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1::int=ANY(pg_blocking_pids(pid))) blocked',[pid])).rows[0].blocked;if(!blocked)await new Promise(r=>setTimeout(r,20));}
+  assert(blocked);await holder.query('COMMIT');await running;assert.deepEqual(r.body,neutral);assert.deepEqual(deliveries,[]);assert.equal((await read(u)).otp_code,null);
+ }finally{await holder.query('ROLLBACK').catch(()=>{});holder.release();if(running)await running;}
+});
+test('recheck DB error suppresses send instead of falling back to previously claimed destination',async()=>{
+ const u=await seed();beforeRecheckHook=async()=>{throw Error('synthetic fresh read unavailable');};const r=res();
+ await auth.forgotPassword(req({email:u.email}),r);assert.deepEqual(r.body,generic);assert.deepEqual(deliveries,[]);
+});
+test('negative proof: after final read releases its lock, concurrent contact change can precede provider acceptance; credential is invalidated',async()=>{
+ const u=await seed();afterRecheckHook=async(q,a,r)=>{assert.equal(r.rows.length,1);await sql('UPDATE users SET phone_verified=false WHERE id=$1',[u.id]);};
+ const r=res();await auth.requestOTP(req({email:u.email}),r);assert.deepEqual(r.body,neutral);assert.equal(deliveries.length,1);assert.equal(deliveries[0].args[0],u.email);
+ assert.equal((await read(u)).otp_code,null);const verify=res();await auth.verifyOTP(req({email:u.email,otp:deliveries[0].args[1]}),verify);assert.equal(verify.code,400);assert.deepEqual(grants,[]);
+});
+
+test('selected recovery suppresses account-dependent provider or DB exceptions with identical neutral bodies',async()=>{
+ const u=await seed(),v=await seed();deliveryHook=async()=>{throw Error('synthetic transport failure');};
+ const issue=res(),reset=res();await auth.requestOTP(req({email:u.email}),issue);await auth.forgotPassword(req({email:v.email}),reset);
+ assert.equal(issue.code,200);assert.deepEqual(issue.body,neutral);assert.equal(reset.code,200);assert.deepEqual(reset.body,generic);
+ for(const body of [{email:'not-an-email'},{email:['valid@example.invalid']},undefined]){const bad=res();await auth.forgotPassword(req(body),bad);assert.equal(bad.code,400);assert.equal(bad.body.error,'validation_failed');}
 });

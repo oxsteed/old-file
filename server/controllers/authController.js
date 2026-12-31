@@ -52,6 +52,7 @@ const { finishUserContactSuccessorWrite } = require('../security/userContactSucc
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { NORMALIZERS: contactNormalizers } = require('../utils/blindIndex');
 const { verificationStaffAuthorized, recheckVerificationResend } = require('../security/verificationResendDelivery');
+const { recheckRecoveryDelivery } = require('../security/recoveryDeliveryRecheck');
 const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, verificationResendContactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
@@ -946,6 +947,9 @@ async function requestOTP(req, res) {
   // email address, or — when SMS is requested — the account's own
   // verified phone. A caller-supplied phone number is never a destination.
   const uniform = () => res.json({ message: 'OTP sent' });
+  // All users.otp_code issuers must use the same authenticated recipient
+  // semantics. Never allow strict OTP to run alongside legacy resend.
+  if (recoveryContactRead.encrypted && !verificationResendContactRead.encrypted) return uniform();
   try {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const wantsSms = req.body?.channel === 'sms' || Boolean(req.body?.phone);
@@ -1011,6 +1015,11 @@ async function requestOTP(req, res) {
       [hashOtp(otp), expiresAt, pending.id, OTP_RESEND_COOLDOWN_MS, pending.contact_credential_generation, ...claimContact]
     );
     if (!claimed.length || (recoveryContactRead.encrypted && (claimed.length !== 1 || claimed[0].id !== pending.id))) return uniform();
+    if (recoveryContactRead.encrypted && !(await recheckRecoveryDelivery(pool, {
+      kind: smsTarget ? 'otp_sms' : 'otp_email', userId: pending.id, generation: pending.contact_credential_generation,
+      stored: hashOtp(otp), expiresAt, emailIndex: lookup.params[0], emailCipher: userRows[0].email_encrypted,
+      ...(smsTarget ? { phoneIndex: userRows[0].phone_blind_index, phoneCipher: userRows[0].phone_encrypted, verifiedAlias: pending.phone_number } : {}),
+    }))) return uniform();
     const delivery = smsTarget
       ? await sendOTPSMS(smsTarget, otp)
       : await sendOTPEmail(recoveryContactRead.encrypted ? pending.email : email, otp, pending.preferred_language);
@@ -1020,13 +1029,17 @@ async function requestOTP(req, res) {
     }
     return uniform();
   } catch (err) {
+    if (recoveryContactRead.encrypted) {
+      logger.warn('OTP issuance unavailable');
+      return uniform();
+    }
     logger.error('OTP error', { err });
-    if (recoveryContactRead.encrypted && err.code === 'user_contact_read_unavailable') return uniform();
     res.status(500).json({ error: 'Failed to send OTP' });
   }
 }
 
 async function verifyOTP(req, res) {
+  if (recoveryContactRead.encrypted && !verificationResendContactRead.encrypted) return res.status(400).json({ error: 'Invalid or expired OTP' });
   try {
     const { email, otp } = req.body;
     if (recoveryContactRead.encrypted && (typeof email !== 'string' || !email.trim())) return res.status(400).json({ error: 'Invalid or expired OTP' });
@@ -1115,8 +1128,10 @@ async function verifyOTP(req, res) {
     }
     res.json({ message: 'Email verified' });
   } catch (err) {
-    logger.error('Verify OTP error', { err });
-    if (recoveryContactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.status(400).json({ error: 'Invalid or expired OTP' });
+    if (recoveryContactRead.encrypted) {
+      logger.warn('OTP verification unavailable');
+      if (err.code === 'user_contact_read_unavailable') return res.status(400).json({ error: 'Invalid or expired OTP' });
+    } else logger.error('Verify OTP error', { err });
     res.status(500).json({ error: 'Verification failed' });
   }
 }
@@ -2252,7 +2267,10 @@ async function resumeRegistration(req, res) {
 // Password reset flow
 async function forgotPassword(req, res) {
   try {
-    const { email } = req.body;
+    const { email } = recoveryContactRead.encrypted ? (req.body || {}) : req.body;
+    if (recoveryContactRead.encrypted && typeof email !== 'string') return res.status(400).json({
+      error: 'validation_failed', fields: { email: 'Must be a valid email address' },
+    });
     const errs = validate(req.body, { email: [rules.required, rules.email] });
     if (errs) return res.status(400).json({ error: 'validation_failed', fields: errs });
 
@@ -2290,12 +2308,19 @@ async function forgotPassword(req, res) {
 
     const appUrl = process.env.APP_URL || process.env.CLIENT_URL || '';
     const resetUrl = `${appUrl.replace(/\/$/, '')}/reset-password/${resetToken}`;
+    if (recoveryContactRead.encrypted && !(await recheckRecoveryDelivery(pool, {
+      kind: 'reset', userId: rows[0].id, generation: rows[0].contact_credential_generation,
+      stored: resetTokenHash, expiresAt: resetExpires, emailIndex: lookup.params[0], emailCipher: rawRows[0].email_encrypted,
+    }))) return res.json(genericResponse);
     await sendPasswordResetEmail(rows[0].email, resetUrl, rows[0].preferred_language);
 
     return res.json(genericResponse);
   } catch (err) {
+    if (recoveryContactRead.encrypted) {
+      logger.warn('Password reset issuance unavailable');
+      return res.json({ message: 'If that email exists, a reset link has been sent.' });
+    }
     logger.error('Forgot password error', { err });
-    if (recoveryContactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.json({ message: 'If that email exists, a reset link has been sent.' });
     return res.status(500).json({ error: 'Failed to process password reset request' });
   }
 }

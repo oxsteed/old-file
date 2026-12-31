@@ -21,6 +21,7 @@ process.env.OTP_HMAC_SECRET = 'slice1-test-secret';
 jest.unmock('pg');
 
 const crypto = require('crypto');
+const { userContactColumns } = require('../security/contactFields');
 
 const RAW_URL = process.env.ACCESS_TEST_DATABASE_URL || '';
 function isDisposableDb(value) {
@@ -74,10 +75,11 @@ ddescribe('control-state slice 1 invites (real database)', () => {
   async function newUser(label, { role = 'customer', emailVerified = true } = {}) {
     const id = crypto.randomUUID();
     const email = emailFor(label);
+    const contact=userContactColumns(id,{email,phone:null});
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active)
-       VALUES ($1, $2, 'x', $3, 'Fixture', $4, $5, TRUE)`,
-      [id, email, label, role, emailVerified],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
+       VALUES ($1, $2, 'x', $3, 'Fixture', $4, $5, TRUE,$6,$7,$8,$9)`,
+      [id, email, label, role, emailVerified,contact.email_encrypted,contact.email_blind_index,contact.phone_encrypted,contact.phone_blind_index],
     );
     return { id, email };
   }
@@ -231,9 +233,11 @@ ddescribe('control-state slice 1 invites (real database)', () => {
     const inviteId = invites[0].id;
     const originalInvite = (await pool.query('SELECT user_id,email,status FROM platform_feature_invites WHERE id=$1',[inviteId])).rows[0];
     expect(originalInvite).toEqual({user_id:previous.id,email:previous.email,status:'sent'});
-    await pool.query('UPDATE users SET email=$2 WHERE id=$1',[previous.id,emailFor('bound-original-changed')]);
+    const previousChanged=userContactColumns(previous.id,{email:emailFor('bound-original-changed')});
+    await pool.query('UPDATE users SET email=$2,email_encrypted=$3,email_blind_index=$4 WHERE id=$1',[previous.id,previousChanged.email,previousChanged.email_encrypted,previousChanged.email_blind_index]);
     const current = await newUser('bound-new-owner',{emailVerified:false});
-    await pool.query('UPDATE users SET email=$2 WHERE id=$1',[current.id,previous.email]);
+    const currentChanged=userContactColumns(current.id,{email:previous.email});
+    await pool.query('UPDATE users SET email=$2,email_encrypted=$3,email_blind_index=$4 WHERE id=$1',[current.id,currentChanged.email,currentChanged.email_encrypted,currentChanged.email_blind_index]);
     await pool.query("UPDATE users SET otp_code=$2,otp_expires_at=NOW()+interval '15 minutes' WHERE id=$1",[current.id,hashOtp('111222')]);
     const res=stubRes();
     await auth.verifyOTP({body:{email:previous.email,otp:'111222'},headers:{},ip:'127.0.0.1'},res);

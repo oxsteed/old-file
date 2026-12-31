@@ -12,7 +12,7 @@ const {isDiditIdentitySatisfied}=require('../utils/diditGate');
 const env={ENCRYPTION_KEY:'41'.repeat(32),OXSTEED_KEK:'42'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'43'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.ENCRYPTION_KEY,version:'sharedauthfix'}));
 const strict=createUserContactReader({encrypted:true,env}),secret='synthetic-shared-auth-fixture-secret';
-assert.equal(sharedAuthContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);assert.equal(recoveryContactRead.encrypted,false);
+assert.equal(sharedAuthContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);assert.equal(recoveryContactRead.encrypted,true);
 const source=fs.readFileSync(path.join(__dirname,'../middleware/auth.js'),'utf8'),accessSource=fs.readFileSync(path.join(__dirname,'../utils/accessToken.js'),'utf8');
 function slice(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a);assert(a>=0&&b>a);return s.slice(a,b);}
 const body=slice(source,'function computeOnboardingStep(', 'function requireRole(')+'\n'+slice(source,'function readAccessCookie(', 'module.exports =');
