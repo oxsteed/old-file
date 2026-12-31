@@ -232,6 +232,88 @@ async function purgeStaleDigestQueueRows(queryable) {
   return rowCount || 0;
 }
 
+// The only still-actionable SLA notices belong to the exact current case
+// (claim alerts) or the currently assigned recipient (conversation alerts).
+// These notification types store structural IDs in notifications.data;
+// content/encrypted snapshots are deliberately never read here. The old
+// ticket UUID mapping was dropped, but the unique case_number retains the
+// ticket_number through the case migration. Email-only snapshots with no
+// authoritative linked metadata cannot establish an active SLA.
+const SUPPORT_SLA_TYPES = new Set(['support_sla_breach', 'support_conversation_sla_breach']);
+const { TERMINAL_CONVERSATION_STATUS_SQL } = require('./supportConversationTerminal');
+const SAFE_UUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+const safeUuid = (key) => `CASE WHEN n.data->>'${key}' ~* '${SAFE_UUID}' THEN (n.data->>'${key}')::uuid END`;
+const safeNumber = (key) => `CASE WHEN n.data->>'${key}' ~ '^[1-9][0-9]{0,9}$' THEN (n.data->>'${key}')::bigint END`;
+
+async function revalidateSupportSlaDigestRows(queryable, queueIds) {
+  if (!queueIds?.length) return new Set();
+  const { rows } = await queryable.query(
+    `WITH candidate AS MATERIALIZED (
+       SELECT edq.id,
+              CASE WHEN edq.notification_id IS NULL THEN edq.notification_type ELSE n.type END AS type,
+              CASE n.type
+                WHEN 'support_sla_breach' THEN EXISTS (
+                  SELECT 1 FROM support_conversations sc
+                   WHERE sc.status = 'open' AND sc.agent_id IS NULL
+                     AND sc.case_number IS NOT NULL AND sc.sla_due_at <= NOW()
+                     -- A reopened case restarts its SLA clock. A notice
+                     -- created before that episode belongs to history.
+                     AND (sc.reopened_at IS NULL OR n.created_at >= sc.reopened_at)
+                     -- A delayed worker write may have a fresh created_at
+                     -- but retain its old escalation-round timestamp. Use
+                     -- that exact ISO timestamp only when syntactically
+                     -- valid; historical notices lacking it rely on creation.
+                     AND (sc.reopened_at IS NULL OR CASE
+                       WHEN n.data->>'escalationRound' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$'
+                         AND pg_input_is_valid(n.data->>'escalationRound', 'timestamp with time zone')
+                       THEN (n.data->>'escalationRound')::timestamptz >= sc.reopened_at
+                       ELSE TRUE
+                     END)
+                     AND (
+                       (n.data ? 'supportCaseId'
+                         AND sc.id = ${safeUuid('supportCaseId')}
+                         AND (NOT n.data ? 'caseNumber' OR sc.case_number = ${safeNumber('caseNumber')}))
+                       OR (NOT n.data ? 'supportCaseId' AND n.data ? 'ticketNumber'
+                         AND sc.case_number = ${safeNumber('ticketNumber')}
+                         AND (NOT n.data ? 'caseNumber' OR sc.case_number = ${safeNumber('caseNumber')}))
+                     )
+                )
+                WHEN 'support_conversation_sla_breach' THEN EXISTS (
+                  SELECT 1 FROM support_conversations sc
+                  JOIN support_agents sa ON sa.id = sc.agent_id
+                  JOIN support_employers se ON se.id = sa.employer_id
+                  WHERE sc.id = ${safeUuid('conversationId')}
+                    AND sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL})
+                    AND sa.user_id = edq.user_id AND sa.status = 'active'
+                    -- Match the employer authority used by support routing:
+                    -- platform staff can serve any live business or platform
+                    -- case; business staff only their own business.
+                    AND (se.kind = 'platform' OR (
+                      se.kind = 'business' AND se.business_id IS NOT DISTINCT FROM sc.business_id
+                    ))
+                    AND NOT EXISTS (SELECT 1 FROM businesses b WHERE b.id = sc.business_id AND b.deleted_at IS NOT NULL)
+                    AND (sc.reopened_at IS NULL OR n.created_at >= sc.reopened_at)
+                    AND (sc.assigned_at IS NULL OR n.created_at >= sc.assigned_at)
+                )
+                ELSE FALSE
+              END AS eligible
+         FROM email_digest_queue edq
+         LEFT JOIN notifications n ON n.id = edq.notification_id AND n.user_id = edq.user_id
+        WHERE edq.id = ANY($1::bigint[]) AND edq.sent_at IS NULL AND edq.dead_lettered_at IS NULL
+     ), purged AS (
+       DELETE FROM email_digest_queue edq USING candidate c
+        WHERE edq.id = c.id AND edq.sent_at IS NULL AND edq.dead_lettered_at IS NULL
+          AND c.type IN ('support_sla_breach', 'support_conversation_sla_breach')
+          AND c.eligible IS NOT TRUE
+       RETURNING edq.id
+     )
+     SELECT id FROM candidate WHERE eligible IS TRUE
+       AND type IN ('support_sla_breach', 'support_conversation_sla_breach')`,
+    [queueIds],
+  );
+  return new Set(rows.map((row) => String(row.id)));
+}
+
 /** Item 28/50: drop one user's undelivered digest rows (deleted user, or
  *  a per-user lookup miss). Returns the number of rows removed. */
 async function purgeUserDigestQueueRows(queryable, userId) {
@@ -269,4 +351,6 @@ module.exports = {
   purgeStaleDigestQueueRows,
   purgeUserDigestQueueRows,
   recordDigestDeliveryAttempt,
+  SUPPORT_SLA_TYPES,
+  revalidateSupportSlaDigestRows,
 };

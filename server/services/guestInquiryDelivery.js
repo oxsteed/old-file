@@ -28,7 +28,18 @@ async function deliverGuestInquiry({ notification, sessionId, messageId = null,
     }
   }
   const { sendNotification } = require('./notificationService');
-  await sendNotification({ ...notification, emailChannel: !prefs.email_digest });
+  // This path delivers only guest-message alerts; do not let a caller
+  // accidentally route a different notification type or bypass a channel.
+  await sendNotification({
+    userId: notification.userId,
+    type: 'new_message',
+    title: notification.title,
+    body: notification.body,
+    data: notification.data,
+    action_url: notification.action_url,
+    idempotencyKey: notification.idempotencyKey,
+    emailChannel: !prefs.email_digest,
+  });
   return { authorized: true, notified: true };
 }
 

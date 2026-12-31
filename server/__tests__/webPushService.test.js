@@ -301,3 +301,14 @@ test('Finding 9: a Retry-After header on the 429 sets the retry backoff', async 
   expect(callTimes).toHaveLength(8);
   expect(callTimes[5] - callTimes[4]).toBeGreaterThanOrEqual(900);
 });
+
+test('optional live dispatch guard suppresses individual stale devices without deactivation or retry', async () => {
+  const devices = [sub(1,'https://push.example.invalid/1'), sub(2,'https://push.example.invalid/2')];
+  const { active } = installDb(devices);
+  mockSendNotification.mockResolvedValue({});
+  const guard = jest.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+  const result = await service.sendToUser('agent-1', { type: 'support_sla_breach', title: 'Synthetic' }, { beforeDispatch: guard });
+  expect(result).toEqual(expect.objectContaining({ sent: 1, failed: 0, deactivated: 0, suppressed: true }));
+  expect(mockSendNotification).toHaveBeenCalledTimes(1);
+  expect(active.get(2)).toBe(true);
+});

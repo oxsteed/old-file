@@ -296,7 +296,7 @@ async function sendApns(token, payload) {
   });
 }
 
-async function sendFcm(token, { title, body, data }) {
+async function sendFcm(token, { title, body, data }, beforeDispatch = null) {
   const accessToken = await getFcmAccessToken();
   const message = {
     message: {
@@ -316,6 +316,7 @@ async function sendFcm(token, { title, body, data }) {
     },
   };
 
+  if (beforeDispatch && !await beforeDispatch()) return { suppressed: true };
   return requestJson(
     `https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send`,
     {
@@ -353,7 +354,7 @@ function shouldDisableFcm(statusCode, json) {
     /registration token is not a valid/i.test(message);
 }
 
-exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null, type = null }) => {
+exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null, type = null }, { beforeDispatch = null } = {}) => {
   if (isPracticeMode()) return { sent: 0, failed: 0, skipped: 1, practiceSuppressed: true };
   const { rows: storedRows } = await db.query(
     `SELECT id, token, token_encrypted, user_id, provider
@@ -391,6 +392,10 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
   let sent = 0;
   let failed = 0;
   let skipped = 0;
+  let suppressed = false;
+  const allowed = beforeDispatch ? async () => {
+    try { return (await beforeDispatch()) === true; } catch { return false; }
+  } : null;
 
   // Bounded concurrency (audit MED16): at most 5 provider requests in
   // flight, each with its own timeout, instead of a sequential await
@@ -402,6 +407,7 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
           skipped += 1;
           return;
         }
+        if (allowed && !await allowed()) { suppressed = true; return; }
         const result = await sendApns(row.token, payload);
         if (result.status === 200) {
           sent += 1;
@@ -422,7 +428,8 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
           skipped += 1;
           return;
         }
-        const result = await sendFcm(row.token, { title, body, data: pushData });
+        const result = await sendFcm(row.token, { title, body, data: pushData }, allowed);
+        if (result.suppressed) { suppressed = true; return; }
         if (result.statusCode >= 200 && result.statusCode < 300) {
           sent += 1;
         } else {
@@ -443,9 +450,9 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
       logger.warn('[MobilePush] Send failed', { userId, provider: row.provider, error: err.message });
     }
   }
-  for (let i = 0; i < rows.length; i += 5) {
+  for (let i = 0; i < rows.length && !suppressed; i += 5) {
     await Promise.all(rows.slice(i, i + 5).map(sendRow));
   }
 
-  return { sent, failed, skipped };
+  return { sent, failed, skipped, ...(suppressed ? { suppressed: true } : {}) };
 };

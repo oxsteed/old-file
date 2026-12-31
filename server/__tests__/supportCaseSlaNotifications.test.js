@@ -35,12 +35,40 @@ beforeEach(() => {
 
 function stubDb({ first = [], reescalation = [] } = {}) {
   const calls = [];
+  const withTokens = (row) => ({
+    ...row, due_token: row.sla_due_at, escalation_token: row.sla_escalated_at,
+    round_token: row.metadata?.sla_last_reescalated_at || row.sla_escalated_at,
+  });
+  const current = new Map([...first, ...reescalation].map((row) => [row.id, withTokens(row)]));
   const query = jest.fn(async (sql, params) => {
     calls.push(String(sql));
-    if (/sla_escalated_at IS NULL/.test(sql) && /SELECT/i.test(sql)) return { rows: first };
-    if (/SET sla_escalated_at = NOW\(\)/.test(sql)) return { rowCount: 1 };
-    if (/sla_escalated_at IS NOT NULL/.test(sql) && /SELECT/i.test(sql)) return { rows: reescalation };
-    if (/sla_last_reescalated_at/.test(sql) && /UPDATE/i.test(sql)) return { rowCount: 1 };
+    if (/UPDATE support_conversations/.test(sql)) {
+      const row = current.get(params[0]);
+      if (/SET sla_escalated_at = NOW\(\)/.test(sql)) {
+        const stamp = new Date().toISOString();
+        const stamped = withTokens({ ...row, priority: params[1], sla_escalated_at: stamp, metadata: JSON.parse(params[2]) });
+        current.set(row.id, stamped);
+        return { rows: [stamped], rowCount: 1 };
+      }
+      if (/jsonb_build_object\('sla_first_notified_at'/.test(sql)) {
+        const metadata = { ...row.metadata, sla_first_notified_at: new Date().toISOString() };
+        delete metadata.sla_first_notification_pending;
+        current.set(row.id, withTokens({ ...row, metadata }));
+        return { rows: [], rowCount: 1 };
+      }
+      if (/INTERVAL '4 hours'/.test(sql)) {
+        const stamped = withTokens({ ...row, metadata: { ...row.metadata, ...JSON.parse(params[4]) } });
+        current.set(row.id, stamped);
+        return { rows: [stamped], rowCount: 1 };
+      }
+    }
+    if (/SELECT/i.test(sql)) {
+      if (/WHERE id = \$1/.test(sql)) return { rows: [current.get(params[0])].filter(Boolean) };
+      if (/NOT \(id::text = ANY/.test(sql)) return { rows: [] };
+      if (/id::text = ANY/.test(sql)) return { rows: params[0].map((id) => current.get(Number(id))).filter(Boolean) };
+      if (/sla_escalated_at IS NULL/.test(sql)) return { rows: first.map(withTokens) };
+      if (/INTERVAL '4 hours'/.test(sql)) return { rows: reescalation.map(withTokens) };
+    }
     return { rows: [], rowCount: 0 };
   });
   return { db: { query }, calls };
@@ -125,7 +153,7 @@ test('does not stamp the round when staff resolution itself fails', async () => 
   const result = await sweepSupportCaseSla(db);
 
   expect(result).toEqual(expect.objectContaining({ reescalated: 0 }));
-  expect(calls.some((sql) => /UPDATE/i.test(sql) && /sla_last_reescalated_at/.test(sql))).toBe(false);
+  expect(calls.some((sql) => /UPDATE/i.test(sql) && /INTERVAL '4 hours'/.test(sql))).toBe(false);
 });
 
 test('runSupportCaseSlaJob runs the sweep under the fenced job lock (item 29)', async () => {
@@ -174,5 +202,5 @@ test('a failed breach notification does not stamp the re-escalation round', asyn
   // Money rule: never mark a round notified on failed delivery. The
   // case stays eligible so the next sweep retries the same round.
   expect(result).toEqual(expect.objectContaining({ reescalated: 0 }));
-  expect(calls.some((sql) => /UPDATE/i.test(sql) && /sla_last_reescalated_at/.test(sql))).toBe(false);
+  expect(calls.some((sql) => /UPDATE/i.test(sql) && /INTERVAL '4 hours'/.test(sql))).toBe(false);
 });

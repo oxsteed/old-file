@@ -60,9 +60,14 @@ test('guest report detail never opens transcript until an authorized investigato
     await page.getByRole('button',{name:'Previous'}).click();
     assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.url.includes('/guest-inquiries/')).at(-1).params.page),1);
     await page.evaluate(()=>{window.reportStatus='escalated';window.render('super_admin')});
-    const dismiss=page.getByRole('button',{name:'Dismiss Report',exact:true});
-    await dismiss.waitFor();
+    // The pending report also has a button named Dismiss Report. Wait
+    // specifically for the escalated closure form, not the previous view
+    // that may still be mounted while React commits the fixture change.
+    const closure=page.locator('form').filter({has:page.locator('#guest-report-closure-reason')});
+    const dismiss=closure.getByRole('button',{name:'Dismiss Report',exact:true});
+    await closure.waitFor();
     assert.equal(await dismiss.isDisabled(),true);
+    assert.equal(await closure.getByLabel('Admin Notes',{exact:true}).isDisabled(),true);
     await page.getByLabel('Why do you need access? (min 10 characters)').fill('Investigate escalated guest case');
     await page.getByRole('button',{name:'Open with audit'}).click();
     await page.getByText('Synthetic reported message',{exact:true}).waitFor();

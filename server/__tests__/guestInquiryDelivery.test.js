@@ -6,7 +6,9 @@ const { deliverGuestInquiry } = require('../services/guestInquiryDelivery');
 
 const notification = {
   userId: '00000000-0000-4000-8000-000000000001',
-  type: 'new_message', body: 'synthetic private guest text',
+  type: 'new_message', title: 'Synthetic guest alert', body: 'synthetic private guest text',
+  data: { guestSessionId: '00000000-0000-4000-8000-000000000002' },
+  action_url: '/helper/messages',
   idempotencyKey: 'guest-profile-message:fixture:42:provider',
 };
 const sessionId = '00000000-0000-4000-8000-000000000002';
@@ -53,5 +55,11 @@ test('ordinary alert sends email through standard account preferences without qu
   await deliverGuestInquiry({notification,sessionId,body:notification.body,dbClient,emit});
   expect(emit).toHaveBeenCalledWith(true);
   expect(query).toHaveBeenCalledTimes(1);
+  expect(sendNotification).toHaveBeenCalledWith({...notification,emailChannel:true});
+});
+
+test('guest alerts cannot accidentally forward an unrelated notification type or arbitrary channel overrides', async () => {
+  const {dbClient}=fixture({level:'all',muted:false,email_digest:false});
+  await deliverGuestInquiry({notification:{...notification,type:'safety_sos',pushChannel:false,inAppChannel:false},sessionId,body:notification.body,dbClient});
   expect(sendNotification).toHaveBeenCalledWith({...notification,emailChannel:true});
 });

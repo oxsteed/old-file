@@ -139,7 +139,7 @@ exports.ttlForNotificationType = ttlForNotificationType;
  * sent/failed. Sends already in flight when the 429 lands run to
  * completion; the abort takes effect between chunks.
  */
-exports.sendToUser = async (userId, payload) => {
+exports.sendToUser = async (userId, payload, { beforeDispatch = null } = {}) => {
   if (isPracticeMode()) return { sent: 0, failed: 0, deactivated: 0, skipped: true, practiceSuppressed: true };
   if (!configured) return { sent: 0, failed: 0, deactivated: 0, skipped: true };
 
@@ -169,6 +169,7 @@ exports.sendToUser = async (userId, payload) => {
   }
   let sent = 0, failed = 0, deactivated = 0;
   let rateLimited = false;
+  let suppressed = false;
   // Subscriptions the 429 abort skipped: never attempted in the main pass,
   // plus the ones that received the 429 itself. Recorded here so the single
   // retry pass below re-attempts this notification for them instead of
@@ -182,10 +183,15 @@ exports.sendToUser = async (userId, payload) => {
   async function attempt(list) {
     let passRateLimited = false;
     let attemptedInPass = 0;
-    for (let i = 0; i < list.length && !passRateLimited; i += FANOUT_CONCURRENCY) {
+    for (let i = 0; i < list.length && !passRateLimited && !suppressed; i += FANOUT_CONCURRENCY) {
       const chunk = list.slice(i, i + FANOUT_CONCURRENCY);
       await Promise.all(
         chunk.map(async (sub) => {
+          if (beforeDispatch) {
+            let allowed = false;
+            try { allowed = (await beforeDispatch()) === true; } catch { /* fail closed */ }
+            if (!allowed) { suppressed = true; return; }
+          }
           attempted.add(sub.id);
           attemptedInPass += 1;
           try {
@@ -264,7 +270,7 @@ exports.sendToUser = async (userId, payload) => {
   // during the backoff window; see the residual note in the receipt.
   let retried = 0;
   let dropped = 0;
-  if (rateLimited) {
+  if (rateLimited && !suppressed) {
     const pending = subs.filter((s) => !attempted.has(s.id)).concat(throttled);
     if (pending.length) {
       const backoffMs = retryBackoffMs(retryAfterMs);
@@ -281,7 +287,7 @@ exports.sendToUser = async (userId, payload) => {
     }
   }
 
-  return { sent, failed, deactivated, rateLimited, retried, dropped };
+  return { sent, failed, deactivated, rateLimited, retried, dropped, ...(suppressed ? { suppressed: true } : {}) };
 };
 
 /**
