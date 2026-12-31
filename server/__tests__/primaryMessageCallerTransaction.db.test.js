@@ -2624,12 +2624,96 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
   expect((await tipCall(559,personal,customer,{bookingId:tipBookingId})).code).toBe('chat_idempotency_conflict');
   replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+  checkpoint('scoped direct and Hub writer-only cohort');
+  const canonical=require('../services/conversationSendPolicy');
+  expect(canonical.STAGE_CANONICAL_PRIMARY_TEXT).toBe(false);
+  expect(primary.STAGE_PRIMARY_MESSAGES).toBe(false);expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
+  const copyDirect=id(570),copyLinked=id(571),copyWorkspace=id(572);
+  await q(`INSERT INTO conversations(id,customer_id,helper_id,business_id,status)
+    VALUES($1,$3,$4,NULL,'active'),($2,$3,$5,4,'active')`,[copyDirect,copyLinked,customer,helper,owner]);
+  await q(`INSERT INTO business_conversations(id,customer_id,business_id,conversation_type,status,legacy_conversation_id,assigned_to_user_id)
+    VALUES($1,$2,4,'customer','active',$3,$4)`,[copyWorkspace,customer,copyLinked,agent]);
+  await q('UPDATE msg_notify_away_settings SET away=false; UPDATE msg_notify_dnd_schedule SET enabled=false');
+  let scopedKeyEnv=env;
+  // Only the independent gate is simulated. Preserve actual helper stage
+  // arguments and real transaction, including legacy fallback for other
+  // payloads and all unrelated writers.
+  canonical.STAGE_CANONICAL_PRIMARY_TEXT=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values,options)=>
+    actualInsert(client,spec,t,values,options?.stage?{...options,env:scopedKeyEnv}:options));
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,scopedKeyEnv));
+  const copiedDirect=(key,body='Scoped private direct',extra={})=>sendDirect(id(key),body,{conv:copyDirect,...extra});
+  const copiedHub=(key,body='Scoped private Hub',extra={})=>sendHub(id(key),body,{conv:copyWorkspace,...extra});
+  const scopeAt=writes.length,scopeCommits=commits.length;
+  const firstDirect=await copiedDirect(573);expect(firstDirect.statusCode).toBe(201);
+  const directWrites=writes.slice(scopeAt);
+  expect(directWrites.some(r=>/INSERT INTO message_content_envelopes/i.test(r.sql))).toBe(true);
+  expect(directWrites.some(r=>/INSERT INTO message_notification_outbox/i.test(r.sql))).toBe(true);
+  expect(new Set(directWrites.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
+  expect(commits.length-scopeCommits).toBe(1);
+  const hubAt2=writes.length;
+  const firstHub=await copiedHub(574);expect(firstHub.statusCode).toBe(201);
+  const hubWritten=writes.slice(hubAt2);
+  expect(hubWritten.some(r=>/INSERT INTO message_content_envelopes/i.test(r.sql))).toBe(true);
+  expect(hubWritten.some(r=>/INSERT INTO business_messages/i.test(r.sql))).toBe(true);
+  expect(hubWritten.some(r=>/INSERT INTO message_notification_outbox/i.test(r.sql))).toBe(true);
+  expect(new Set(hubWritten.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
+  const getCopy=async key=>(await q(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m
+    LEFT JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.client_message_id=$1`,[id(key)])).rows[0];
+  const directCopy=await getCopy(573),hubCopy=await getCopy(574);
+  expect(primary.decrypt(directCopy,env)).toBe('Scoped private direct');
+  expect(primary.decrypt(hubCopy,env)).toBe('Scoped private Hub');
+  expect((await q('SELECT content,legacy_message_id FROM business_messages WHERE id=$1',[firstHub.body.id])).rows[0])
+    .toEqual({content:'Scoped private Hub',legacy_message_id:hubCopy.id});
+  const scopedBaseline=await count();
+  expect((await copiedDirect(573)).statusCode).toBe(200);
+  expect((await copiedHub(574)).statusCode).toBe(200);
+  expect((await copiedDirect(573,'Changed scoped direct')).statusCode).toBe(409);
+  expect((await copiedHub(574,'Changed scoped Hub')).statusCode).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[directCopy.id,'corrupt']);
+  expect((await copiedDirect(573)).statusCode).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[directCopy.id,directCopy.content_encrypted]);
+  await q('UPDATE business_messages SET legacy_message_id=$2 WHERE id=$1',[firstHub.body.id,directCopy.id]);
+  expect((await copiedHub(574)).statusCode).toBe(409);
+  await q('UPDATE business_messages SET legacy_message_id=$2 WHERE id=$1',[firstHub.body.id,hubCopy.id]);
+  await q("UPDATE business_members SET status='inactive' WHERE member_id=$1 AND business_id=4",[agent]);
+  expect((await copiedHub(575)).statusCode).toBe(503);
+  await q("UPDATE business_members SET status='active' WHERE member_id=$1 AND business_id=4",[agent]);
+  scopedKeyEnv={};
+  expect((await copiedDirect(575)).statusCode).toBe(503);
+  expect((await copiedHub(575)).statusCode).toBe(503);
+  scopedKeyEnv=env;
+  await q("ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_scoped_outbox CHECK(false) NOT VALID");
+  expect((await copiedDirect(575)).statusCode).toBe(500);
+  expect((await copiedHub(575)).statusCode).toBe(500);
+  await q("ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_scoped_outbox");
+  expect(await count()).toEqual(scopedBaseline);
+  const pair=await Promise.all([copiedDirect(576),copiedDirect(576)]);
+  expect(pair.map(r=>r.statusCode).sort()).toEqual([200,201]);
+  const pairHub=await Promise.all([copiedHub(579),copiedHub(579)]);
+  expect(pairHub.map(r=>r.statusCode).sort()).toEqual([200,201]);
+  expect((await q('SELECT count(*)::int AS n FROM business_messages WHERE conversation_id=$1 AND client_message_id=$2',[copyWorkspace,id(579)])).rows[0].n).toBe(1);
+  // Legacy metadata in the same conversation remains intentionally out of
+  // the scoped copy cohort; an old same-value edit invalidates a shadow.
+  expect((await copiedDirect(577,'Legacy metadata same thread',{body:{metadata:{kind:'gif'}}})).statusCode).toBe(201);
+  expect((await getCopy(577)).content_encrypted).toBeNull();
+  await q('UPDATE messages SET content=content WHERE id=$1',[directCopy.id]);
+  expect((await getCopy(573)).content_encrypted).toBeNull();
+  expect((await copiedDirect(573)).statusCode).toBe(409);
+  expect((await q(`SELECT count(*)::int AS total,count(*) FILTER(WHERE e.message_id IS NULL)::int AS missing
+    FROM messages m LEFT JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.conversation_id=$1`,[copyDirect])).rows[0]).toEqual({total:3,missing:2});
+  canonical.STAGE_CANONICAL_PRIMARY_TEXT=false;
+  expect((await copiedDirect(578,'Legacy gate off again')).statusCode).toBe(201);
+  expect((await getCopy(578)).content_encrypted).toBeNull();
+  expect(primary.STAGE_PRIMARY_MESSAGES).toBe(false);expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
   checkpoint('cleanup');
 
  }finally{
   if(primarySpy)primarySpy.mockRestore();
   if(replaySpy)replaySpy.mockRestore();
   primary.STAGE_PRIMARY_MESSAGES=false;
+  require('../services/conversationSendPolicy').STAGE_CANONICAL_PRIMARY_TEXT=false;
   if(previousMask===undefined)delete process.env.FEATURE_CONTACT_MASKING;else process.env.FEATURE_CONTACT_MASKING=previousMask;
   if(writerPool)await writerPool.end();
   if(ownerPool)await ownerPool.end();

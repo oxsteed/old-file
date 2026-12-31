@@ -192,7 +192,7 @@ async function refreshGuestAttachmentUrls(attachments, inquiryId) {
   return refreshAttachmentUrlsInFolder(attachments, guestChatAttachmentFolder(inquiryId));
 }
 
-const { hasConversationBlock, prepareConversationSend, insertConversationMessage } = require('../services/conversationSendPolicy');
+const { hasConversationBlock, prepareConversationSend, insertConversationMessage,isCanonicalPrimaryText,lockCanonicalPrimaryScope,verifyCanonicalPrimaryText } = require('../services/conversationSendPolicy');
 
 /** Server-enforced window during which a message may be edited. */
 const MESSAGE_EDIT_WINDOW_MS = primaryMessageEncryption.MESSAGE_EDIT_WINDOW_MS;
@@ -1323,9 +1323,12 @@ const sendMessage = async (req, res, next) => {
         replyTarget = primaryMessageEncryption.present(replyResult.rows[0], conversationId);
       }
 
-      // Insert message
+      // Bounded writer-copy lane only; other routes/body shapes retain
+      // their previous stage selection and no strict reader is enabled.
+      const canonicalStage=isCanonicalPrimaryText({route:'direct',conv,userId,req,content,attachments,metadata,clientMessageId,replyToMessageId});
+      if(canonicalStage)await lockCanonicalPrimaryScope(client,{route:'direct',conversationId,userId,conv,req});
       const msgResult = await insertConversationMessage(client, {
-        conversationId, userId, content, attachments, metadata, clientMessageId, replyToMessageId,
+        conversationId, userId, content, attachments, metadata, clientMessageId, replyToMessageId,...(canonicalStage?{canonicalStage:true}:{}),
       });
 
       if (!msgResult.rows.length) {
@@ -1344,6 +1347,7 @@ const sendMessage = async (req, res, next) => {
             || JSON.stringify(files(prior.attachments)) !== JSON.stringify(files(attachments))) {
           throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
         }
+        if(canonicalStage)await verifyCanonicalPrimaryText(client,{conversationId,userId,content,clientMessageId,expectedId:prior.id});
         let replayReplyTarget = null;
         if (replayResult.rows[0].reply_to_message_id) {
           const targetResult = await client.query(
@@ -1359,6 +1363,7 @@ const sendMessage = async (req, res, next) => {
         return { messagePayload: prior, conv, replayed: true, senderName, replyTarget: replayReplyTarget };
       }
 
+      if(canonicalStage)await verifyCanonicalPrimaryText(client,{conversationId,userId,content,clientMessageId,expectedId:msgResult.rows[0].id});
       // Update conversation last_message_at (atomic within transaction)
       await client.query(
         'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
