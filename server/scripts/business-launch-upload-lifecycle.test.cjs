@@ -4,13 +4,19 @@
 // PGlite module; refuses a database URL and never loads the real DB/storage.
 const test=require('node:test'), assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path');
-const {isBusinessLaunchPrivateKey,REASON}=require('../security/businessLaunchUploadReservation');
+const {isBusinessLaunchPrivateKey,isBusinessLaunchRequestKey,REASON}=require('../security/businessLaunchUploadReservation');
 const request='11111111-1111-4111-8111-111111111111';
 const owner='22222222-2222-4222-8222-222222222222';
 const advisor='33333333-3333-4333-8333-333333333333';
 const fakeKey='business-launch/private/'+request+'/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf';
 test('canonical source key fence excludes URLs, foreign prefix and malformed keys',()=>{
   assert.equal(isBusinessLaunchPrivateKey(fakeKey),true);
+  assert.equal(isBusinessLaunchRequestKey(fakeKey,request,v=>v),true);
+  const practiceKey='practice-worlds/'+owner+'/'+fakeKey;
+  assert.equal(isBusinessLaunchRequestKey(practiceKey,request,v=>'practice-worlds/'+owner+'/'+v),true);
+  assert.equal(isBusinessLaunchRequestKey(practiceKey,request,v=>v),false);
+  assert.equal(isBusinessLaunchRequestKey(fakeKey,advisor,v=>v),false);
+  assert.equal(isBusinessLaunchRequestKey(fakeKey,request,v=>'practice-worlds/'+owner+'/'+v),false);
   assert.equal(isBusinessLaunchPrivateKey('practice-worlds/'+owner+'/'+fakeKey),true);
   for(const bad of ['https://fixture.invalid/'+fakeKey,'other/'+fakeKey,fakeKey+'?x=1',fakeKey.replace('.pdf','Xpdf'),fakeKey.replace(request,'../bad')])assert.equal(isBusinessLaunchPrivateKey(bad),false);
 });
@@ -34,7 +40,7 @@ test('actual controller and cleanup queue use one durable source fence (disposab
     injected.push([id,require.cache[id]]);
     require.cache[id]={id,filename:id,loaded:true,exports};
   }
-  let writes=0,deletes=0,failQueue=false,nextKey=fakeKey;
+  let writes=0,deletes=0,signs=0,afterSign=null,failQueue=false,nextKey=fakeKey;
   const logger={info(){},debug(){},warn(){},error(){}};
   const storage={
     generateKey:()=>nextKey,scopePracticeObjectKey:v=>v,normalizeStorageKey:v=>v,
@@ -43,7 +49,7 @@ test('actual controller and cleanup queue use one durable source fence (disposab
       const row=(await pg.query('SELECT reason FROM storage_deletion_queue WHERE storage_key=$1',[key])).rows[0];
       assert.equal(row.reason,REASON);writes++;return key;
     },
-    getSignedDownloadUrl:async()=> 'https://synthetic.invalid/opaque',
+    getSignedDownloadUrl:async()=>{signs++;if(afterSign)await afterSign();return 'https://synthetic.invalid/opaque';},
     deleteFile:async()=>{deletes++}
   };
   const res=()=>({statusCode:200,body:null,headers:{},status(n){this.statusCode=n;return this},json(b){this.body=b;return this},set(k,v){this.headers[k]=v;return this}});
@@ -57,7 +63,7 @@ test('actual controller and cleanup queue use one durable source fence (disposab
     }
     inject('../db',db);inject('../utils/logger',logger);inject('../utils/storage',storage);
     // Unrelated storage namespaces are unreachable in this exact fixture.
-    for(const file of ['staffDocumentUploadEncryption','accessRequestAttachmentEncryption','foodWalletProofUploadEncryption','franchiseApplicationDocumentEncryption','creditDisputeEvidenceUploadEncryption','franchiseStandardSignatureEncryption','restaurantSopSignatureEncryption','restaurantSupportAttachmentEncryption'])inject('../security/'+file,{});
+    for(const file of ['staffDocumentUploadEncryption','accessRequestAttachmentEncryption','foodWalletProofUploadEncryption','franchiseApplicationDocumentEncryption','creditDisputeEvidenceUploadEncryption','franchiseStandardSignatureEncryption','restaurantSopSignatureEncryption','restaurantSupportAttachmentEncryption','lenderProofUploadEncryption'])inject('../security/'+file,{});
     inject('../security/careerResumeEncryption',{isShadowKey:()=>false});
     inject('../services/careers/resumeReferences',{isCareerResumeQueue:()=>false,resumeReferenced:async()=>false});
     const cleanup=require('../services/storageCleanupService');
@@ -71,6 +77,19 @@ test('actual controller and cleanup queue use one durable source fence (disposab
     assert.ok(!JSON.stringify(response.body).includes(fakeKey));
     response=res();await controller.downloadAttachment(req(advisor,attachment),response);assert.equal(response.statusCode,404);
     response=res();await controller.downloadAttachment(req(owner,attachment),response);assert.equal(response.statusCode,200);assert.equal(response.headers['Cache-Control'],'private, no-store');
+    assert.equal(signs,1);
+    // Actual stored pointer mismatch must never be passed to the signer.
+    await pg.query('UPDATE business_launch_attachments SET storage_key=$2 WHERE id=$1',[attachment,fakeKey.replace(request,advisor)]);
+    response=res();await controller.downloadAttachment(req(owner,attachment),response);assert.equal(response.statusCode,404);assert.equal(signs,1);
+    await pg.query('UPDATE business_launch_attachments SET storage_key=$2 WHERE id=$1',[attachment,fakeKey]);
+    // Reassignment/deletion can commit during asynchronous signer wait.
+    // Re-read the exact committed row; token is never sent to the response.
+    afterSign=async()=>await pg.query('UPDATE consulting_requests SET user_id=$2 WHERE id=$1',[request,advisor]);
+    response=res();await controller.downloadAttachment(req(owner,attachment),response);assert.equal(response.statusCode,404);assert.equal(signs,2);assert.ok(!response.body.url);
+    await pg.query('UPDATE consulting_requests SET user_id=$2 WHERE id=$1',[request,owner]);
+    afterSign=async()=>await pg.query("UPDATE business_launch_attachments SET deleted_at=NOW(),deleted_by=$2 WHERE id=$1",[attachment,owner]);
+    response=res();await controller.downloadAttachment(req(owner,attachment),response);assert.equal(response.statusCode,404);assert.equal(signs,3);assert.ok(!response.body.url);
+    await pg.query('UPDATE business_launch_attachments SET deleted_at=NULL,deleted_by=NULL WHERE id=$1',[attachment]);afterSign=null;
     // The exact cleanup drain, made due synthetically, must keep the active row.
     await pg.query("UPDATE storage_deletion_queue SET not_before=clock_timestamp()-INTERVAL '1 minute' WHERE storage_key=$1",[fakeKey]);
     const result=await cleanup.processStorageDeletionQueue({limit:1});

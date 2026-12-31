@@ -5,7 +5,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { uploadFile, getSignedDownloadUrl, generateKey, scopePracticeObjectKey } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
-const { reserveSource, lockSource, refreshSource, isBusinessLaunchPrivateKey } = require('../security/businessLaunchUploadReservation');
+const { reserveSource, lockSource, refreshSource, isBusinessLaunchPrivateKey, isBusinessLaunchRequestKey } = require('../security/businessLaunchUploadReservation');
 const { enqueueStorageDeletion } = require('../services/storageCleanupService');
 
 const VISIBILITIES = new Set(['shared', 'applicant_only', 'consultant_only', 'internal']);
@@ -147,22 +147,40 @@ async function listAttachments(req, res) {
   }
 }
 
+async function loadDownloadRow(attachmentId) {
+  const { rows } = await db.query(
+    `SELECT a.id, a.request_id, a.storage_key, a.visibility, cr.user_id, cr.consultant_assigned_id
+       FROM business_launch_attachments a
+       JOIN consulting_requests cr ON cr.id = a.request_id
+      WHERE a.id = $1 AND a.deleted_at IS NULL`, [attachmentId],
+  );
+  return rows.length === 1 ? rows[0] : null;
+}
+
+function canDownload(req, row) {
+  const type = row && actorType(req, row);
+  return type === 'admin' || (type === 'applicant' && ['shared', 'applicant_only'].includes(row.visibility))
+    || (type === 'consultant' && ['shared', 'consultant_only'].includes(row.visibility));
+}
+
 async function downloadAttachment(req, res) {
   try {
-    const { rows } = await db.query(
-      `SELECT a.id, a.request_id, a.storage_key, a.visibility, cr.user_id, cr.consultant_assigned_id
-         FROM business_launch_attachments a
-         JOIN consulting_requests cr ON cr.id = a.request_id
-        WHERE a.id = $1 AND a.deleted_at IS NULL`, [req.params.attachmentId],
-    );
-    const row = rows[0];
-    const type = row && actorType(req, row);
-    if (!row || !type) return res.status(404).json({ error: 'Attachment not found' });
-    const allowed = type === 'admin' || (type === 'applicant' && ['shared', 'applicant_only'].includes(row.visibility))
-      || (type === 'consultant' && ['shared', 'consultant_only'].includes(row.visibility));
-    if (!allowed) return res.status(404).json({ error: 'Attachment not found' });
+    const row = await loadDownloadRow(req.params.attachmentId);
+    if (!canDownload(req, row)) return res.status(404).json({ error: 'Attachment not found' });
+    if (!isBusinessLaunchRequestKey(row.storage_key, String(row.request_id), scopePracticeObjectKey)) {
+      return res.status(404).json({ error: 'Attachment not found' });
+    }
     const url = await getSignedDownloadUrl(row.storage_key, 900);
     if (!url) return res.status(503).json({ error: 'File download is temporarily unavailable', code: 'storage_unavailable' });
+    // Signing can suspend while credentials resolve. Do not release a bearer
+    // token if a current assignment, visibility, row, key, or tombstone
+    // changed while suspended. Existing links remain subject to their TTL.
+    const current = await loadDownloadRow(req.params.attachmentId);
+    if (!canDownload(req, current) || ['id','request_id','storage_key','visibility','user_id','consultant_assigned_id']
+        .some(field => current[field] !== row[field])
+        || !isBusinessLaunchRequestKey(current.storage_key, String(current.request_id), scopePracticeObjectKey)) {
+      return res.status(404).json({ error: 'Attachment not found' });
+    }
     res.set('Cache-Control', 'private, no-store');
     return res.json({ url });
   } catch (err) {

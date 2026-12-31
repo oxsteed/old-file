@@ -8,6 +8,16 @@ const REASON = 'business-launch-attachment-source-staged';
 function isBusinessLaunchPrivateKey(key) {
   return typeof key === 'string' && SOURCE.test(key);
 }
+// A valid-looking private source key is not enough: its request and current
+// practice-world namespace must match the authoritative attachment row.
+function isBusinessLaunchRequestKey(key, requestId, scopeKey) {
+  if (!isBusinessLaunchPrivateKey(key) || typeof requestId !== 'string'
+      || !new RegExp('^' + UUID + '$').test(requestId)) return false;
+  const logical = key.replace(new RegExp('^practice-worlds/' + UUID + '/'), '');
+  if (!logical.startsWith('business-launch/private/' + requestId + '/')) return false;
+  try { return typeof scopeKey === 'function' && scopeKey(logical) === key; }
+  catch { return false; }
+}
 function unavailable() {
   const error = new Error('Private attachment reservation unavailable');
   error.code = 'business_launch_attachment_reservation_unavailable';
@@ -41,4 +51,4 @@ async function refreshSource(db, key) {
         WHERE storage_key=$1 AND reason=$2 AND deleted_at IS NULL`, [key, REASON]);
   } catch { /* original durable reservation remains */ }
 }
-module.exports = { isBusinessLaunchPrivateKey, reserveSource, lockSource, refreshSource, REASON };
+module.exports = { isBusinessLaunchPrivateKey, isBusinessLaunchRequestKey, reserveSource, lockSource, refreshSource, REASON };

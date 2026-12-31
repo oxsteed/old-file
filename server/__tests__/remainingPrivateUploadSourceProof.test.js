@@ -46,6 +46,7 @@ test.each([
   [stranger,'customer','shared',404],[admin,'super_admin','internal',200],
 ])('existing case authorization before provider selection: %s %s %s => %s',async(id,role,visibility,status)=>{
   mockQuery.mockResolvedValueOnce({rows:[{...row,visibility}]});
+  if(status===200)mockQuery.mockResolvedValueOnce({rows:[{...row,visibility}]});
   const response=res();await controller.downloadAttachment(req(id,role),response);
   expect(response.statusCode).toBe(status);
   if(status===200){
@@ -54,6 +55,26 @@ test.each([
     expect(response.headers['Cache-Control']).toBe('private, no-store');
     expect(response.body).not.toHaveProperty('storage_key');
   }else expect(storage.getSignedDownloadUrl).not.toHaveBeenCalled();
+});
+test.each([
+  ['cross-case key',{storage_key:key.replace(requestId,stranger)}],
+  ['external URL',{storage_key:'https://synthetic.invalid/'+key}],
+  ['foreign practice key',{storage_key:'practice-worlds/'+stranger+'/'+key}],
+])('denies %s before minting any URL',async(_,change)=>{
+  mockQuery.mockResolvedValueOnce({rows:[{...row,...change}]});
+  const response=res();await controller.downloadAttachment(req(applicant),response);
+  expect(response.statusCode).toBe(404);expect(storage.getSignedDownloadUrl).not.toHaveBeenCalled();
+});
+test.each([
+  ['reassignment',{consultant_assigned_id:stranger}],
+  ['visibility revocation',{visibility:'applicant_only'}],
+  ['key replacement',{storage_key:key.replace('aaaa','bbbb')}],
+  ['tombstone',null],
+])('discards an unreleased signed URL after %s',async(_,change)=>{
+  mockQuery.mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:change?[{...row,...change}]:[]});
+  const response=res();await controller.downloadAttachment(req(consultant,'helper'),response);
+  expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(1);
+  expect(response.statusCode).toBe(404);expect(response.body).not.toHaveProperty('url');
 });
 test('deleted/missing attachments cannot mint a signed URL',async()=>{
   mockQuery.mockResolvedValueOnce({rows:[]});
