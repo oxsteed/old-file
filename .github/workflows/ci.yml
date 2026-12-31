@@ -667,6 +667,8 @@ jobs:
           fi
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test INTERNAL_TLS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin INTERNAL_TLS_NATIVE_REDIS_BIN="$(command -v redis-server)" \
             node --test server/scripts/internal-transport-tls.native.test.cjs
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            sh "$PWD/server/scripts/redis-rdb-private-socket.native.sh" "$(command -v redis-server)" "$(command -v redis-cli)" "$(command -v redis-check-rdb)"
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
@@ -695,6 +697,8 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/credit-audit-archive/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" CREDIT_AUDIT_ARCHIVE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin node --test server/staging/credit-audit-archive/native-verifier.test.cjs
           env -i PATH="$PATH" HOME="$HOME" CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin bash server/staging/consulting-document-retention/native-lock-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin node --test server/staging/consulting-document-retention/durable.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin node server/scripts/contact-leg3-credential-generation-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/customer360-profile-jsonb/native-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/business-message-body-encryption/native-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
