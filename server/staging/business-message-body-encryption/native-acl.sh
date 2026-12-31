@@ -37,3 +37,18 @@ test "$("${P[@]}" -c 'SELECT count(*) FROM business_message_body_private')" = 0
 "${P[@]}" -U business_writer -c "UPDATE business_messages SET content='changed' WHERE id='$M';"
 test "$("${P[@]}" -c 'SELECT count(*) FROM business_message_body_private')" = 0
 echo 'PASS native separate restricted LOGINs, direct ACL and parent/body lock/invalidation'
+
+# Strict thread path holds parent FOR UPDATE before page/latest message
+# FOR SHARE. Real old insert FK, assignment update and body mutation are
+# all blocked while application auth/receipt is pending.
+"${P[@]}" -c "GRANT INSERT ON business_messages TO business_writer;"
+(
+ "${P[@]}" -c "BEGIN;SELECT bc.id FROM business_conversations bc WHERE bc.id='$C' AND bc.business_id=2 FOR UPDATE OF bc;SELECT bm.id FROM business_messages bm WHERE bm.conversation_id='$C' AND bm.deleted_at IS NULL ORDER BY bm.created_at DESC,bm.id DESC LIMIT 1 FOR SHARE OF bm;SELECT pg_sleep(4);COMMIT;" >"$T/reader.log"
+) &
+H=$!
+for i in $(seq 1 30);do if test "$("${P[@]}" -c "SELECT count(*) FROM pg_stat_activity WHERE wait_event='PgSleep' AND query LIKE 'BEGIN;SELECT bc.id FROM business_conversations%'")" = 1;then break;fi;sleep .1;done
+deny business_writer "SET lock_timeout='200ms';UPDATE business_conversations SET assigned_to_user_id='$U' WHERE id='$C'" 55P03
+deny business_writer "SET lock_timeout='200ms';UPDATE business_messages SET content='second change' WHERE id='$M'" 55P03
+deny business_writer "SET lock_timeout='200ms';INSERT INTO business_messages(conversation_id,sender_id,sender_type,content) VALUES('$C','$U','team_member','uncommitted synthetic delivery')" 55P03
+wait "$H"
+echo 'PASS native strict parent/page locks prevent concurrent reassign, edit and new FK-bound message'

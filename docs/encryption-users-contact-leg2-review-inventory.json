@@ -1454,6 +1454,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/businessMessageBodyEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/careerJobAlertNotificationPrivate.js": {
     "status": "not-contact-reader",
     "contactHint": false,

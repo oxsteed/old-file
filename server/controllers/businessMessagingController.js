@@ -183,7 +183,7 @@ async function getConversation(req, res, next) {
       return next(new AppError('Conversation not found', 404, 'not_found'));
     }
 
-    if (convCheck.rows[0].conversation_type === 'customer' && !convCheck.rows[0].legacy_conversation_id) {
+    if (!businessBody.READ_BUSINESS_MESSAGE_THREAD && convCheck.rows[0].conversation_type === 'customer' && !convCheck.rows[0].legacy_conversation_id) {
       await ensureLegacyConversationLink({ businessConversationId: conversationId, businessId });
       convCheck = await pool.query(
         `SELECT * FROM business_conversations WHERE id = $1 AND business_id = $2${conversationScope}`,
@@ -198,7 +198,12 @@ async function getConversation(req, res, next) {
     const markRead = !['false', '0'].includes(String(req.query.markRead ?? req.query.mark_read ?? 'true'));
     const messageParams = [conversationId,safeLimit,safeOffset,req.user.id,businessId];
     const messageScope = messageScopeClause(req,messageParams);
-    const messages = await pool.query(
+    const strictThread = businessBody.READ_BUSINESS_MESSAGE_THREAD
+      ? await withTransaction(pool, client => businessBody.readThreadStrict(client, {
+        req, businessId, conversationId, userId: req.user.id, limit: safeLimit, offset: safeOffset, markRead,
+      }), 'read_business_message_thread') : null;
+    if (strictThread) convCheck = { rows: [strictThread.conversation] };
+    const messages = strictThread || await pool.query(
       `WITH allowed_conversation AS (
          SELECT id FROM business_conversations WHERE id = $1 AND business_id = $5${messageScope} AND $4::uuid IS NOT NULL
        )${markRead ? `, latest_message AS (
@@ -421,6 +426,16 @@ async function sendMessage(req, res, next) {
       );
 
       if (!msgResult.rows.length) {
+        if (businessBody.READ_BUSINESS_MESSAGE_REPLAY) {
+          const args = { req, idempotencyId: clientMessageId, businessId, conversationId,
+            userId: req.user.id, linkedId: linked ? linkedId : null };
+          const previous = await businessBody.readReplayStrict(client, args);
+          const message = businessBody.authenticateReplay(previous, {
+            ...args, content: normalizedContent, messageType: message_type,
+            filesMatch: files => sameBusinessFiles(files, normalizedAttachments),
+          });
+          return { message, replayed: true };
+        }
         const replay = await client.query(
           `SELECT bm.*, ARRAY(SELECT json_build_array(a.file_url, a.file_name, a.file_size_bytes, a.file_type)
                               FROM business_message_attachments a WHERE a.message_id = bm.id) AS saved_files
