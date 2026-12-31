@@ -82,6 +82,7 @@
 |-------|-----|
 | `messageComposer.db.test` / D-2486 | Business Hub `business_conversations` ids now map to `legacy_conversation_id` but access is checked with canonical `conversationParticipantSql` on the legacy row (not any active member). |
 | `scheduledMessageDeliverySafety.test` | `resolveScheduledConversationId` accepts `{ dbClient, action }`; fixes mistaken third-argument client object under the old signature. |
+| Client browser shard 1 / clinic | `clinicWorkspace.browser-check.cjs` retries pharmacy Retry click until alert clears (flake unrelated to messaging UI). |
 
 ## Next steps if live screenshot review finds more
 
