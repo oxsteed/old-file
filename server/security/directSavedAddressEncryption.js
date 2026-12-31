@@ -101,7 +101,9 @@ async function listStrict(client,owner){
   const {rows}=await client.query(`SELECT ${OTHER},${SHADOW} FROM public.direct_customer_locations l
     LEFT JOIN public.direct_location_address_private p ON p.location_id=l.id
     WHERE l.user_id=$1 ORDER BY l.is_default DESC,l.created_at DESC`,[owner]);
-  return rows.map(row=>hydrate(row,owner,keys).row);
+  return rows.map(row=>{
+    const proof=hydrate(row,owner,keys);assert(proof.current);return proof.row;
+  });
 }
 async function lockPrior(client,id,owner,keys){
   try{
@@ -185,6 +187,33 @@ async function validateSchema(client){
   const relation=await client.query(`SELECT relkind,EXISTS(SELECT 1 FROM pg_inherits WHERE inhparent=c.oid) AS children FROM pg_class c
     WHERE c.oid IN ('public.direct_customer_locations'::regclass,'public.direct_location_address_private'::regclass)`);
   assert(relation.rows.length===2&&relation.rows.every(row=>row.relkind==='r'&&row.children===false));
+  // A census is not scope proof if a compatible-looking but drifted table
+  // permits NULL owners/ciphertext, changes typmods or loses invalidation.
+  const columns=await client.query(`SELECT c.relname AS relation,a.attname AS name,
+    format_type(a.atttypid,a.atttypmod) AS type,a.attnotnull AS required
+    FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+    WHERE c.oid IN ('public.direct_customer_locations'::regclass,'public.direct_location_address_private'::regclass)
+      AND a.attnum>0 AND NOT a.attisdropped`);
+  const expected={
+    direct_customer_locations:{id:['bigint',true],user_id:['uuid',true],address_line1:['text',true],
+      address_line2:['text',false],postal_code:['character varying(20)',false],is_default:['boolean',true],
+      created_at:['timestamp with time zone',true],updated_at:['timestamp with time zone',true]},
+    direct_location_address_private:{location_id:['bigint',true],address_line1_encrypted:['text',true],
+      address_line2_encrypted:['text',true],postal_code_encrypted:['text',true]}
+  };
+  for(const [table,fields] of Object.entries(expected))for(const [name,[type,required]] of Object.entries(fields)){
+    const row=columns.rows.find(c=>c.relation===table&&c.name===name);
+    assert(row&&row.type===type&&row.required===required);
+  }
+  const trigger=await client.query(`SELECT t.tgenabled AS mode,p.proname,n.nspname,
+    t.tgtype::int AS kind,ARRAY(SELECT a.attname FROM unnest(t.tgattr::smallint[]) AS k(num)
+      JOIN pg_attribute a ON a.attrelid=t.tgrelid AND a.attnum=k.num ORDER BY a.attname)::text[] AS fields
+    FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE t.tgrelid='public.direct_customer_locations'::regclass AND NOT t.tgisinternal
+      AND t.tgname='trg_direct_location_address_private_invalidate'`);
+  assert(trigger.rows.length===1&&['O','A'].includes(trigger.rows[0].mode)&&
+    trigger.rows[0].proname==='invalidate_direct_location_address_private'&&trigger.rows[0].nspname==='public'&&
+    trigger.rows[0].kind===17&&JSON.stringify(trigger.rows[0].fields)===JSON.stringify(['address_line1','address_line2','postal_code','user_id']));
 }
 function bound(value,cap){assert(Number.isSafeInteger(value)&&value>=1&&value<=cap);}
 async function verify(client,{env=process.env,batchSize=10,maxRows=50000,maxDurationMs=120000}={}){

@@ -3377,7 +3377,7 @@ exports.listSharedAddresses = async (req, res) => {
         return sendError(res,403,'This delegation cannot view household addresses','SCOPE_DENIED');
       }
     }
-    res.json({ addresses: rows.map(row=>savedLocationCrypto.present(row,{shared:true})) });
+    res.json({ addresses: rows.map(row=>savedLocationCrypto.present(row,{shared:true,expectedOwner:ownerId})) });
   } catch (err) {
     logger.error('listSharedAddresses error', { code: err.code || 'location_unavailable' });
     res.status(500).json({ error: 'Failed to list household addresses.' });

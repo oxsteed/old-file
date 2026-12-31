@@ -5,6 +5,9 @@ const { Pool } = require('pg');
 jest.unmock('../utils/transaction');
 const { mockQuery, resetMocks } = require('./setup');
 jest.mock('../growth/emit', () => ({ emitDomainEvent: jest.fn() }));
+// Historical pre-shadow PGlite reference fixture. The activated native
+// home-address suite uses the real successor and exact linked readers.
+jest.mock('../security/userHomeAddressActivation',()=>({dualWrite:false,strictRead:false,ownerMaintenance:false}));
 const tasks = require('../controllers/lifeDashboardController');
 const planned = require('../controllers/plannedNeedsController');
 const house = require('../controllers/houseController');

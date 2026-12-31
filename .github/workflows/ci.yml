@@ -636,6 +636,24 @@ jobs:
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node node_modules/jest/bin/jest.js __tests__/userContactRecoveryCohort.native.test.js --runInBand --forceExit)
 
+      - name: Native PostgreSQL Direct saved address gates and maintenance
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DIRECT_ADDRESS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/directSavedAddressEncryption.test.js
+
+      - name: Native PostgreSQL customer saved-location scope and census
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test SAVED_LOCATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/savedLocationNative.test.js
+
+      - name: Native PostgreSQL user home address scope and census
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test HOME_ADDRESS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/userHomeAddressEncryption.test.js
+
       - name: Native PostgreSQL primary message subject export
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
@@ -656,6 +674,8 @@ jobs:
             node server/scripts/career-job-alert-notification-private-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/business-client-address-full-scope.native.test.cjs server/scripts/business-client-address-route.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test MARKETPLACE_SHIPPING_READER_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/marketplaceShippingReaderParity.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test USER_STREET_GRAPH_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \

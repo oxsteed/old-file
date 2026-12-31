@@ -19,6 +19,19 @@ jest.mock('../utils/businessOwnership', () => ({
 const businessesRouter = require('../routes/businesses');
 const teamRouter = require('../routes/businessTeam');
 const clients = require('../controllers/businessClientsController');
+const fixtureKek='73'.repeat(32),fixtureEnv={OXSTEED_KEK:fixtureKek,OXSTEED_DEK_KEYRING:JSON.stringify(require('../utils/encryptionKeyring').generateExplicitKeyring({newKekHex:fixtureKek,version:'crmgrantpins'}))};
+const {encodeAddress}=require('../security/businessClientAddress');
+const fixtureRow={id:'9',business_id:7,display_name:'Ana',address_line:null,address_line_encrypted:encodeAddress(7,'9',null,fixtureEnv)};
+const fixtureCustomerId = '11111111-1111-4111-8111-111111111111';
+function strictCreateFixture(sql,args){
+ if(sql === 'SELECT id FROM users WHERE id=$1') {
+   return {rows:args.length === 1 && args[0] === fixtureCustomerId ? [{id:fixtureCustomerId}] : []};
+ }
+ if(sql.includes('SELECT nextval'))return {rows:[{id:'9'}]};
+ if(sql.includes('INSERT INTO business_clients'))return {rows:[{...fixtureRow,customer_id:args[1],address_line_encrypted:args[16]}]};
+ return {rows:[]};
+}
+
 
 function scopeDetail(router, method, path) {
   const layer = router.stack.find((l) => l.route && l.route.path === path && l.route.methods[method]);
@@ -57,11 +70,11 @@ const repReq = (body) => ({
 });
 
 describe('BO-A4 customers.edit_notes honored, scoped', () => {
-  beforeEach(() => { mockQuery.mockReset(); mockCanManage.mockReset(); });
+  beforeEach(() => { mockQuery.mockReset(); mockCanManage.mockReset(); Object.assign(process.env,fixtureEnv); });
 
   test('representative with edit_notes can create a client', async () => {
     mockCanManage.mockResolvedValue(null);
-    mockQuery.mockResolvedValue({ rows: [{ id: 9, display_name: 'Ana' }] });
+    mockQuery.mockImplementation(async(sql,args)=>strictCreateFixture(sql,args));
     const res = mockRes();
     await clients.createBusinessClient(repReq({ display_name: 'Ana', internal_notes: 'vip' }), res);
     expect(res.statusCode).toBe(201);
@@ -79,7 +92,7 @@ describe('BO-A4 customers.edit_notes honored, scoped', () => {
 
   test('representative update is scoped to own/assigned clients', async () => {
     mockCanManage.mockResolvedValue(null);
-    mockQuery.mockResolvedValue({ rows: [{ id: 9 }] });
+    mockQuery.mockResolvedValue({ rows: [fixtureRow] });
     const res = mockRes();
     await clients.updateBusinessClient(repReq({ internal_notes: 'called' }), res);
     expect(res.statusCode).toBe(200);
@@ -110,9 +123,23 @@ describe('BO-A4 customers.edit_notes honored, scoped', () => {
 
   test('manager path unchanged: customer_id allowed', async () => {
     mockCanManage.mockResolvedValue({ id: 7 });
-    mockQuery.mockResolvedValue({ rows: [{ id: 9 }] });
+    mockQuery.mockImplementation(async(sql,args)=>strictCreateFixture(sql,args));
     const res = mockRes();
-    await clients.createBusinessClient(repReq({ display_name: 'Ana', customer_id: '11111111-1111-4111-8111-111111111111', status: 'lead' }), res);
+    await clients.createBusinessClient(repReq({ display_name: 'Ana', customer_id: fixtureCustomerId, status: 'lead' }), res);
     expect(res.statusCode).toBe(201);
+    expect(mockQuery).toHaveBeenCalledWith('SELECT id FROM users WHERE id=$1', [fixtureCustomerId]);
+    const insert = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO business_clients'));
+    expect(insert[1][1]).toBe(fixtureCustomerId);
+  });
+
+  test('manager cannot link a valid UUID for a nonexistent customer', async () => {
+    mockCanManage.mockResolvedValue({ id: 7 });
+    mockQuery.mockImplementation(async(sql,args)=>strictCreateFixture(sql,args));
+    const res = mockRes();
+    const nonexistent = '22222222-2222-4222-8222-222222222222';
+    await clients.createBusinessClient(repReq({ display_name: 'Ana', customer_id: nonexistent }), res);
+    expect(res.statusCode).toBe(400);
+    expect(mockQuery).toHaveBeenCalledWith('SELECT id FROM users WHERE id=$1', [nonexistent]);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO business_clients'))).toBe(false);
   });
 });
