@@ -82,14 +82,17 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
       await page.locator('.ox-loading-state:visible').waitFor();
       releaseAuth();
       assert.ok(await Promise.race([chunkRequested, delay(15000, false, { ref: false })]), 'expected the discovery chunk within 15 seconds');
-      // Suspense can retain the auth-loading shell with display:none while
-      // showing the chunk fallback. Count the UI users can see and access.
-      // Wait for the accessible loading shell, not merely the outgoing
-      // auth spinner: the HomePage preload request starts before React
-      // commits the next Suspense fallback. The chunk stays held throughout
-      // this assertion, so a missing landmark cannot pass on the real page.
-      const fallbackMain = page.getByRole('main').filter({ has: page.locator('.ox-loading-state:visible') });
-      await fallbackMain.waitFor({ state: 'visible', timeout: 15000 });
+      // The real HomePage import is held, but observing its request is not
+      // proof that React has committed the route Suspense fallback. During
+      // auth/locale resolution an earlier main-only loading state can still
+      // be visible. Wait for the actual PageShell containing BOTH navigation
+      // and loading; if the route fallback never renders navigation this
+      // wait fails while the chunk is still blocked, not after Home mounts.
+      const fallbackShell = page.locator('.ox-page:visible')
+        .filter({ has: page.locator('.ox-navbar:visible') })
+        .filter({ has: page.getByRole('main').filter({ has: page.locator('.ox-loading-state:visible') }) });
+      await fallbackShell.waitFor({ state: 'visible', timeout: 15000 });
+      assert.equal(await page.getByRole('heading', { name: catalogs.en.hero.title.replace(/\s+/g, ' '), exact: true }).count(), 0, 'discovery is still held');
       assert.equal(await page.getByRole('main').count(), 1, 'fallback keeps one accessible main landmark');
       assert.equal(await page.locator('.ox-loading-state:visible').count(), 1, 'one visible loading announcement');
       assert.equal(await page.locator('.ox-navbar:visible').count(), 1, 'navigation remains available during loading');
