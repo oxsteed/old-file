@@ -145,11 +145,16 @@ function readConfiguredCa(env = process.env) {
   const rootCert = String(env.PGSSLROOTCERT || env.DATABASE_SSL_CA_PATH || '').trim();
   if (inlineCa) return { ca: inlineCa, source: 'DATABASE_SSL_CA' };
   if (rootCert) {
+    let ca;
     try {
-      return { ca: fs.readFileSync(rootCert, 'utf8'), source: rootCert };
+      ca = fs.readFileSync(rootCert, 'utf8');
     } catch {
       throw new Error(`DATABASE_SSL CA file could not be read: ${rootCert}`);
     }
+    // An explicitly mounted empty file is a broken CA configuration,
+    // not consent to system roots or the private plaintext bridge.
+    if (!ca.trim()) throw new Error('DATABASE_SSL CA file is empty');
+    return { ca, source: rootCert };
   }
   return { ca: null, source: null };
 }

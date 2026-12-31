@@ -30,11 +30,16 @@ function readRedisCa(env = process.env) {
   const caPath = String(env.REDIS_SSL_CA_PATH || '').trim();
   if (inlineCa) return { ca: inlineCa, source: 'REDIS_SSL_CA' };
   if (caPath) {
+    let ca;
     try {
-      return { ca: fs.readFileSync(caPath, 'utf8'), source: 'REDIS_SSL CA file' };
+      ca = fs.readFileSync(caPath, 'utf8');
     } catch {
       throw new Error(`REDIS_SSL CA file could not be read: ${caPath}`);
     }
+    // Explicitly configured trust material must never fall through to
+    // implicit system roots because the mounted certificate file is empty.
+    if (!ca.trim()) throw new Error('REDIS_SSL CA file is empty');
+    return { ca, source: 'REDIS_SSL CA file' };
   }
   return { ca: null, source: null };
 }
