@@ -2572,7 +2572,8 @@ html:not(.dark) .msg-thread-context-badge {
 
 .messages-aux-thread-scroll {
   max-height: 420px;
-  padding: 0.35rem 0.15rem;
+  padding: 0.65rem 0.35rem 0.35rem;
+  scroll-padding-block-start: 0.5rem;
 }
 
 .messages-aux-load-earlier {

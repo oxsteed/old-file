@@ -1277,6 +1277,42 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   // even if onClose is undefined (fall back to a no-op so the button is never invisible)
   const isDockMode = variant === 'dock';
   const dockChrome = resolveDockChatChrome({ dockMode: isDockMode });
+  const [composerFocused, setComposerFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isDockMode) return undefined;
+    const viewport = window.visualViewport;
+    const sync = () => {
+      const inset = viewport
+        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+        : 0;
+      document.documentElement.style.setProperty('--dock-keyboard-inset', `${inset}px`);
+    };
+    sync();
+    viewport?.addEventListener('resize', sync);
+    viewport?.addEventListener('scroll', sync);
+    return () => {
+      viewport?.removeEventListener('resize', sync);
+      viewport?.removeEventListener('scroll', sync);
+      document.documentElement.style.removeProperty('--dock-keyboard-inset');
+    };
+  }, [isDockMode]);
+
+  useEffect(() => {
+    if (!isDockMode) return undefined;
+    const syncFocus = () => {
+      const active = document.activeElement;
+      setComposerFocused(Boolean(active?.closest?.(
+        '.chat-panel__composer, .messages-composer-host, .helper-chat-composer, textarea',
+      )));
+    };
+    document.addEventListener('focusin', syncFocus);
+    document.addEventListener('focusout', syncFocus);
+    return () => {
+      document.removeEventListener('focusin', syncFocus);
+      document.removeEventListener('focusout', syncFocus);
+    };
+  }, [isDockMode]);
   const showCloseButton = variant === 'modal';
   const handleClose = onClose ?? (() => {});
 
@@ -1905,7 +1941,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               if (nearBottom) clearUnreadMessages();
               if (container.scrollTop <= 24) handleTimelineScroll(container);
             }}
-            className="flex-1 overflow-y-auto overflow-x-hidden min-h-0"
+            className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0${!stickToBottom && !(isDockMode && composerFocused) ? ' helper-chat-timeline--jump-visible' : ''}`}
           >
             {guestHistoryEnabled && guestHistoryLoading && (
               <p className="px-4 pt-2 text-center text-xs text-fg-gray-muted" role="status">{t('messages.loadingMessages')}</p>
@@ -2008,7 +2044,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               />
             )}
           </div>
-          {!stickToBottom && (
+          {!stickToBottom && !(isDockMode && composerFocused) && (
             <button
               type="button"
               onClick={() => {
@@ -2018,7 +2054,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 const container = timelineScrollRef.current;
                 container?.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
               }}
-              className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line-gray-600 bg-surf-gray-800 px-3.5 py-2 text-xs font-medium text-fg-white shadow-lg hover:bg-surf-gray-700"
+              className={`absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line-gray-600 bg-surf-gray-800 px-3.5 py-2 text-xs font-medium text-fg-white shadow-lg hover:bg-surf-gray-700${isDockMode ? ' helper-chat-jump-latest' : ''}`}
               aria-label={`${t('messages.jumpToLatest')}${unreadCount ? ` (${unreadCount})` : ''}`} data-track-private
             >
               <span aria-hidden="true">↓</span>

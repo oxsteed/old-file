@@ -57,16 +57,24 @@
 | F4 / D4 Media nav vs composer | **Fixed** | `MediaExperience.css` bottom margin on composer/sheet; nav hidden when `.media-keyboard-open` (existing) |
 | D5 Arabic filter rail | **Fixed** | `[dir=rtl]` off-screen `translateX(105%)` |
 | D6 Business plain text | **Fixed** | `MsgEmbeddedBubbles.css` for non-inbox workspace |
-| D8 Guest header truncation | **Partial** | Guest title/subtitle `overflow-wrap`; chips still scroll horizontally |
-| D9 Dock duplicate availability | **Fixed** | Hide `check_availability` chip when availability picker toggle is shown |
-| D10 Dock jump pill / placeholder | **Partial** | Jump pill uses `--msg-keyboard-inset`; dock placeholder from phase 1 resize |
+| D8 Guest header + chips | **Fixed** | Title/subtitle wrap; quick-action chips use wrapping flex (50% min on phone) |
+| D9 Dock duplicate availability + chip clip | **Fixed** | Hide duplicate availability chip; dock quick chips wrap with `overflow-wrap` |
+| D10 Dock jump pill at keyboard | **Fixed** | `--dock-keyboard-inset`, hide pill when composer focused, timeline `scroll-padding` |
 | D11 Careers hiring contrast | **Fixed** | `.ox-careers-message.mine` navy/white |
 | D12 Rental support FAB overlap | **Fixed** | Hide support launcher inside `.booking-disputes-messages` |
 | D13 More header button | **Fixed** | Stronger summary border/background + visible icon |
 | D14 HIRING badge on media | **Fixed** | Context badge only when `inbox` |
+| D7 Business keyboard layout | **Fixed** | Thread scroll padding under hero/toolbar; mobile sheet textarea `field-sizing` + 50px min |
+| D15 Careers candidate top clip | **Fixed** | `messages-aux-thread-scroll` top padding + `ox-careers-panel` scroll-padding |
 | F5 Viewport shrink scroll | **Fixed** | `visualViewport` height shrink triggers `scrollToLatest` |
+| F6 Android keyboard / history | **Verified code** | `adjustResize` + `imePadding()` on composer row; older messages via `beforeMessageId` + `hasOlder` — no bug found |
+| F7 Restaurant message sign-in | **Intended** | `FoodRestaurantPage.jsx` documents auth-required `sendFoodRestaurantMessage`; guest inquiry is for helper/business profile docks, not restaurant inbox API |
 | V6 Avatar clip | **Kept** | Phase 1 padding unchanged |
-| D7/D9 chip clip / D15 careers top clip / F6–F7 | **Open / deferred** | Needs device screenshots or product call |
+
+## Visual verification (agent)
+
+- `node --test client/scripts/messagingVisualVerify.browser-check.cjs` — touch 412px, keyboard sim, dark, Arabic; asserts reactions do not overlap meta/menu.
+- Screenshots: `/opt/cursor/artifacts/inbox-thread-phone412-light.png`, `inbox-thread-keyboard412x500-light.png`, `inbox-thread-phone412-dark.png`, `inbox-thread-phone412-ar.png`
 
 ## Next steps if live screenshot review finds more
 

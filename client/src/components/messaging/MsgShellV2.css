@@ -813,6 +813,17 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
   .messages-page.workspace .msg-mobile-sheet {
     z-index: 4;
   }
+
+  .messages-page.workspace .messages-thread:has(.provider-messenger-toolbar) .messages-thread-scroll,
+  .messages-page.workspace .messages-thread:has(.msg-thread-hero) .messages-thread-scroll {
+    scroll-padding-block-end: 6rem;
+    padding-block-end: 0.35rem;
+  }
+
+  .messages-page.workspace .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    min-height: 50px;
+    field-sizing: content;
+  }
 }
 
 @media (max-width: 1023px) {

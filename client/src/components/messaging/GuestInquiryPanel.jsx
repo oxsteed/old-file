@@ -1,5 +1,5 @@
 import { isImeComposing } from '../../utils/keyboardInput.js';
-import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'react';
+import { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef, Fragment } from 'react';
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -103,6 +103,12 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   const bottomRef = useRef(null);
   const composerRef = useRef(null);
   const imageInputRef = useRef(null);
+
+  const autoResizeGuestComposer = useCallback((el) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, []);
 
   const inquiryUuid = useMemo(() => {
     const raw = String(rawId || '').trim();
@@ -274,6 +280,10 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   const guestEmail = payload?.guestEmail || '';
   const message = payload?.message || '';
   const createdAt = payload?.createdAt || '';
+
+  useLayoutEffect(() => {
+    autoResizeGuestComposer(composerRef.current);
+  }, [autoResizeGuestComposer, guestName, draft]);
 
   const mailto =
     guestEmail && guestName
@@ -959,7 +969,10 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 className="messages-guest-composer-input"
                 rows={1}
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  autoResizeGuestComposer(e.target);
+                }}
                 onKeyDown={(e) => {
                   if (isImeComposing(e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {

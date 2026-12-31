@@ -1584,21 +1584,31 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
 }
 .messages-guest-quick-actions {
   display: flex;
-  gap: 0.5rem;
-  /* One horizontally scrolling chip row, as in the reference
-     pictures: the chips never wrap onto a second line. */
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0 16px 6px;
   margin-bottom: 0;
 }
 
-.messages-guest-quick-actions::-webkit-scrollbar {
-  display: none;
+.messages-guest-quick-actions .messages-quote-share-btn {
+  flex: 1 1 calc(50% - 0.35rem);
+  min-width: min(100%, 9.5rem);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  text-align: start;
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 8px 10px;
 }
 
-.messages-guest-quick-actions .messages-quote-share-btn {
-  flex: none;
+@media (min-width: 520px) {
+  .messages-guest-quick-actions .messages-quote-share-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
 }
 .messages-guest-composer-tools {
   display: flex;
@@ -1675,6 +1685,8 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   min-height: 44px;
   max-height: 120px;
   overflow-y: auto;
+  field-sizing: content;
+  line-height: 1.4;
 }
 .messages-guest-composer-send {
   flex: none;

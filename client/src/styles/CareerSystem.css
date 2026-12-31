@@ -378,6 +378,10 @@ html:not(.dark) .ox-careers-tabs a.ox-careers-tab:hover,
 /* Marketplace (docs/careers/marketplace.md) — logical properties only, RTL-safe */
 .ox-careers-link { background: none; border: 0; padding: 0; color: #fb923c; text-decoration: underline; cursor: pointer; font: inherit; text-align: start; }
 .ox-careers-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.ox-careers-panel .messages-aux-thread-scroll {
+  scroll-padding-block-start: 0.65rem;
+  padding-block-start: 0.35rem;
+}
 .ox-careers-message { border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 0.6rem; padding: 0.5rem 0.75rem; max-inline-size: 85%; justify-self: start; }
 .ox-careers-message.mine {
   justify-self: end;
