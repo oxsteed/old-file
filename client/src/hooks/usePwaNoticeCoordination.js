@@ -44,14 +44,27 @@ export function usePwaNoticeCoordination({ pathname, cookiesOpen, connectionStat
       setLocalRecovery([...document.querySelectorAll('[data-pwa-connection-recovery]')].some(visible));
       const actionClearance = Math.max(0, ...[...document.querySelectorAll('[data-pwa-bottom-actions]')]
         .filter(visible).map(element => Math.max(0, window.innerHeight - element.getBoundingClientRect().top + 12)));
-      document.documentElement.style.setProperty('--pwa-action-clearance', `${Math.ceil(actionClearance)}px`);
       const launcher = document.querySelector('[data-pwa-support-launcher]');
       const clearance = launcher && visible(launcher)
         ? Math.max(0, window.innerHeight - launcher.getBoundingClientRect().top + 12) : 0;
-      document.documentElement.style.setProperty('--pwa-support-clearance', `${Math.ceil(clearance)}px`);
+      // Complete layout reads before writes. Setting the same property can
+      // invalidate style and make the next bounding-rect read force layout.
+      const style = document.documentElement.style;
+      for (const [name, value] of [['--pwa-action-clearance', actionClearance], ['--pwa-support-clearance', clearance]]) {
+        const px = `${Math.ceil(value)}px`;
+        if (style.getPropertyValue(name) !== px) style.setProperty(name, px);
+      }
+    };
+    // A visible cookie gate already holds app updates, so coalesce bursty
+    // mount mutations to one frame while it is present. Outside that gate,
+    // keep immediate observation for worker/modal/edited-form safety.
+    let frame;
+    const scheduleInspect = () => {
+      if (!cookiesOpen) { inspect(); return; }
+      if (frame == null) frame = requestAnimationFrame(() => { frame = undefined; inspect(); });
     };
     inspect();
-    const observer = new MutationObserver(inspect);
+    const observer = new MutationObserver(scheduleInspect);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true,
       attributeFilter: ['open', 'hidden', 'aria-hidden', 'aria-modal', 'data-update-defer', 'data-pwa-connection-recovery', 'data-pwa-control-overlap'] });
     const root = document.documentElement;
@@ -60,15 +73,16 @@ export function usePwaNoticeCoordination({ pathname, cookiesOpen, connectionStat
       const nextHeight = root.style.getPropertyValue('--cookie-banner-height');
       if (nextHeight !== cookieHeight || records.some(record => record.attributeName !== 'style')) {
         cookieHeight = nextHeight;
-        inspect();
+        scheduleInspect();
       }
     });
     rootObserver.observe(root, { attributes: true, attributeFilter: ['style', 'class', 'dir'] });
-    window.addEventListener('resize', inspect);
+    window.addEventListener('resize', scheduleInspect);
     return () => {
       observer.disconnect();
       rootObserver.disconnect();
-      window.removeEventListener('resize', inspect);
+      window.removeEventListener('resize', scheduleInspect);
+      if (frame != null) cancelAnimationFrame(frame);
       document.documentElement.style.removeProperty('--pwa-support-clearance');
       document.documentElement.style.removeProperty('--pwa-action-clearance');
     };
