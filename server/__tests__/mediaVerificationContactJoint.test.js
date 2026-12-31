@@ -9,9 +9,18 @@ const {testOnly}=require('../security/mediaVerificationDetails');
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const kek='41'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,version:'mediafixture'})),OXSTEED_BLIND_INDEX_KEY:'42'.repeat(32)};
 const id='10000000-0000-4000-8000-000000000001',requestId='20000000-0000-4000-8000-000000000001',email='fixture@example.invalid',notes='synthetic notes';
-let old;
-beforeAll(()=>{old=process.env;process.env={...old,...env};});
-afterAll(()=>{process.env=old;});
+let old,saved;
+beforeAll(()=>{
+ // The frozen contact reader captured Jest's original env reference at
+ // module load. Keep that fixture reference in sync with the plain env
+ // used by the strict JSONB codec; restore both after these cases.
+ old=process.env;saved=Object.fromEntries(Object.keys(env).map(k=>[k,old[k]]));
+ Object.assign(old,env);process.env={...old};
+});
+afterAll(()=>{
+ process.env=old;
+ for(const [k,v] of Object.entries(saved))if(v===undefined)delete old[k];else old[k]=v;
+});
 beforeEach(()=>jest.clearAllMocks());
 test.each(['valid','bad-contact','bad-notes','deleted'])('reviewer projection authenticates current contact and scoped JSONB: %s',async mode=>{
  const c=userContactColumns(id,{email,phone:null},env);

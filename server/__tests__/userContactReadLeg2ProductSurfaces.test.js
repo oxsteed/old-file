@@ -58,9 +58,14 @@ test('strict Media verification admin queue authenticates exact requester; prese
  const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
  const {encodeBoundDetails}=require('../security/mediaVerificationDetails').testOnly;
  const original=process.env,kek='63'.repeat(32);
- const fixture={...original,OXSTEED_KEK:kek,
+ const keys={OXSTEED_KEK:kek,
   OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,oldEncryptionKeyHex:original.ENCRYPTION_KEY,version:'mediafixture'}))};
- process.env=fixture;
+ // Other contact tests already loaded the frozen reader and it holds
+ // original env by reference. Synchronize the exact fixture keys before
+ // providing a non-proxied env for strict JSONB, then restore both.
+ const saved=Object.fromEntries(Object.keys(keys).map(k=>[k,original[k]]));
+ Object.assign(original,keys);
+ const fixture={...original};process.env=fixture;
  try{
   const requestId='10000000-0000-4000-8000-000000000003',scope={id:requestId,requester_user_id:id,entity_type:'business',entity_id:'7'};
   const notes={notes:'Synthetic verification note'},details=encodeBoundDetails(notes,scope,fixture);
@@ -70,7 +75,10 @@ test('strict Media verification admin queue authenticates exact requester; prese
   expect(r.json).toHaveBeenCalledWith({requests:[{...scope,status:'pending',requester_name:a.email,requester_email:a.email,details:notes}]});
   expect(mockQuery.mock.calls[0][0]).not.toMatch(/u\.email\b/);expect(mockQuery.mock.calls[0][1]).toEqual(['pending']);
   expect(JSON.stringify(r.json.mock.calls)).not.toMatch(/\$enc|__uc_|v2\./);
- }finally{process.env=original;}
+ }finally{
+  process.env=original;
+  for(const [k,v] of Object.entries(saved))if(v===undefined)delete original[k];else original[k]=v;
+ }
 });
 test('strict Learn review detail actual scoped submitter AAD, corrupt contact never DTO',async()=>{
  const ctrl=require('../controllers/learnController'),r=res(),next=jest.fn();
