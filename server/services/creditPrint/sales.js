@@ -15,6 +15,10 @@ const projection = `SELECT s.*, c.customer_id, c.credential_last4 AS last4
 async function merchant(db,t,payer) {
   requireThat(require('../../middleware/featureFlags').envFlagEnabled('QR_CREDIT_ENABLED',false)
     && require('../access/featureRegistry').isLevelOn('qrCredit'),'merchant_disabled',503);
+  const access=require('../access/featureRegistry');
+  for (const feature of ['creditWallet','qrCredit']) {
+    requireThat((await access.resolveAccess(feature,{id:t.cashierId})).allowed,'merchant',403);
+  }
   // Configuration delegates a particular terminal to an existing merchant
   // owner or employee. Both the delegation and live membership are required.
   const {rows:[merchant]}=await db.query(`SELECT p.business_id,p.user_id,b.user_id AS owner

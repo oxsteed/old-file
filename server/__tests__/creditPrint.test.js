@@ -7,7 +7,7 @@ jest.mock('../services/verifyCrypto',()=>({
   verifyCredentialToken: value=>({valid:true,payload:JSON.parse(value)})
 }));
 jest.mock('../middleware/featureFlags',()=>({envFlagEnabled:()=>true}));
-jest.mock('../services/access/featureRegistry',()=>({isLevelOn:()=>true}));
+jest.mock('../services/access/featureRegistry',()=>({isLevelOn:()=>true,resolveAccess:async()=>({allowed:true})}));
 jest.mock('../services/creditParticipantService',()=>({
   resolveParticipant:async db=>({participant:{id:db.terminal.participantId},agreement:{},
     partner:{settlement_currency_code:db.currency,id:'88'}}),

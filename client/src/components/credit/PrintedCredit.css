@@ -33,7 +33,16 @@
 .pc-sheet hr { width:72%; margin-top:3cqw; border:0; border-top:1px solid currentColor; }
 .pc-code canvas { display:block; width:26cqw; height:26cqw; }
 @media print {
-  body:has(.pc-sheet) * ,body:has(.pc-print) * { visibility:hidden!important; }
+  .pc { display:none!important; }
+  .pc:has(.pc-sheet),.pc:has(.pc-print) { display:block!important; }
+  body:has(.pc-sheet) *,body:has(.pc-print) * { visibility:hidden!important; }
+  body:has(.pc-sheet,.pc-print) *:not(:has(.pc-sheet,.pc-print),.pc-sheet,.pc-print,.pc-sheet *,.pc-print *) {
+    display:none!important;
+  }
+  body:has(.pc-sheet,.pc-print) *:has(.pc-sheet,.pc-print) {
+    transform:none!important; position:static!important; overflow:visible!important;
+    height:auto!important; min-height:0!important; padding:0!important; margin:0!important;
+  }
   body:has(.pc-sheet) .pc-sheet,body:has(.pc-print) .pc-print {
     visibility:visible!important; position:absolute; top:5mm; left:5mm;
     width:172mm; max-width:none; color:#062e33; background:white;

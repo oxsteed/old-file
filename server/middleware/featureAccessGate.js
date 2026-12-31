@@ -132,7 +132,23 @@ function deny(res, decision) {
 
 async function enforce(req, res, next, key, params) {
   try {
-    const decision = await registry.resolveAccess(key, req.user || null, {
+    let subject = req.user || null;
+    // A paired customer pad has no browser session. Resolve the wallet
+    // gate against its assigned cashier only on the four pad operations.
+    // This never creates a user session or grants an admin preview.
+    if (!subject && key === 'creditWallet' && req.method === 'POST'
+      && !req.headers?.cookie && !req.headers?.authorization
+      && /^\/api\/oxsteed-credit\/printed\/pad\/(review|approve|reserve|capture)\/?$/.test(normalizePath(req))) {
+      const { enabled, padFor } = require('../services/creditPrint/rules');
+      if (enabled()) {
+        try {
+          subject = { id: padFor(req.get('X-Oxsteed-Print-Pad')).cashierId };
+        } catch {
+          return res.status(403).json({ code: 'credit_print_terminal' });
+        }
+      }
+    }
+    const decision = await registry.resolveAccess(key, subject, {
       params,
       previewAs: previewHeader(req),
     });

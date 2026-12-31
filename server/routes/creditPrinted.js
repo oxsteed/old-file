@@ -28,7 +28,7 @@ const run = fn => async (req,res,next)=>{
 };
 // No cookie fallback and no customer secret via the merchant session.
 function pad(req) {
-  requireThat(!req.user && !req.headers.cookie,'terminal',403);
+  requireThat(!req.user && !req.headers.cookie && !req.headers.authorization,'terminal',403);
   return padFor(req.get('X-Oxsteed-Print-Pad'));
 }
 router.post('/pad/review',creditMutationLimiter,run((db,_,body,req)=>sales.padReview(db,pad(req),body.id)));

@@ -26,6 +26,7 @@ function Pin({t}) {
 function Paper({data:d,t}) {
   const node=useRef(null);
   const [loaded,setLoaded]=useState(false);
+  const [photoLoaded,setPhotoLoaded]=useState(false);
   useEffect(()=>{
     const target=node.current;
     setLoaded(false);
@@ -40,12 +41,12 @@ function Paper({data:d,t}) {
   return <>
     <p>{t.fold}</p><p>{t.handover} <strong>{d.handover}</strong></p>
     <div className="pc-sheet" dir="ltr">
-      <div className="pc-front"><b>OxSteed Credit</b><img alt="" src={d.photo}/>{detail}</div>
+      <div className="pc-front"><b>OxSteed Credit</b><img alt="" src={d.photo} onLoad={()=>setPhotoLoaded(true)}/>{detail}</div>
       <div className="pc-back"><b>OxSteed</b><span dir="auto">{t.help}</span><hr/></div>
       <div className="pc-code"><div ref={node}/><b dir="auto">{t.open}</b></div>
       <div className="pc-inside">{detail}<span dir="auto">{t.help}</span></div>
     </div>
-    <button type="button" disabled={!loaded} onClick={()=>window.print()}>{t.print}</button>
+    <button type="button" disabled={!loaded || !photoLoaded} onClick={()=>window.print()}>{t.print}</button>
   </>;
 }
 function Camera({read,t}) {
@@ -153,7 +154,7 @@ function Receipt({item:s,t,run,lang,devices,showCode=false}) {
       {s.transactionId && <small>#{s.transactionId} {s.refundId && ' / #'+s.refundId}</small>}
     </div>
     {s.state==='confirm' && <p>{t.private}</p>}
-    {showCode && !s.mine && s.state==='confirm' && <SaleCode id={s.id} label={t.pad}/>} 
+    {showCode && !s.mine && s.state==='confirm' && <SaleCode id={s.id} label={t.pad}/>}
     {s.state==='confirm' && s.mine && <form onSubmit={e=>{
       e.preventDefault();const {pin}=fields(e);e.currentTarget.reset();run('approve',{...terms(s),pin});
     }}><Pin t={t}/><button>{t.pay} · {money(s,lang)}</button></form>}
@@ -236,16 +237,27 @@ function Desk({initial,cards,actor,lang}) {
       const result=(await api.get(base+'/')).data;
       if(!active.current || sequence.current!==id) return;
       if(!['sales','terminals','mine','jobs','stations'].every(k=>Array.isArray(result[k]))) throw Error();
+      const draft=loadDraft(storageKey);
+      // A reconnect can occur after a busy shift has filled the history.
+      if(draft && result.terminals.some(d=>d.id===draft.terminal) && !result.sales.some(s=>s.id===draft.id)) {
+        try {
+          const {data:receipt}=await api.post(base+'/receipt',{id:draft.id});
+          if(receipt?.found?.id===draft.id) result.sales.unshift(receipt.found);
+        } catch(err) {
+          if(err.response?.status!==404) throw err;
+        }
+        if(!active.current || sequence.current!==id) return;
+      }
       setData(result);
     } catch(err) {
       if(!active.current || sequence.current!==id) return;
-      if(err.response?.status===404) setHidden(true);
+      if([403,404].includes(err.response?.status)) setHidden(true);
       setData(previous=>!err.response && previous?.terminals.length
         ? {terminals:previous.terminals,mine:[],jobs:[],stations:[],sales:[],offline:true} : null);
       setView(null);
       setMessage(t.error);
     }
-  },[t]);
+  },[t,storageKey]);
   useEffect(()=>{
     active.current=true;
     load();

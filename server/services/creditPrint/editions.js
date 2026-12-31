@@ -34,6 +34,8 @@ async function walletCard(db, cardId, userId) {
     FOR UPDATE OF c FOR SHARE OF i,u`, [uuid(cardId),userId]);
   requireThat(c && hasCreditWalletCapability(c.holder_role) && c.credential_last4
     && ['USD','HTG'].includes(c.wallet_currency), 'eligibility', 403);
+  const permission=await require('../access/featureRegistry').resolveAccess('creditWallet',{id:c.customer_id});
+  requireThat(permission.allowed,'eligibility',403);
   return c;
 }
 async function current(db, id) {
@@ -138,10 +140,13 @@ async function manage(db,actor,body) {
     requireThat(mine!==e.station_print,'printer',403);
     const handover=String(randomInt(10000000,100000000));
     const next=encrypt(JSON.stringify({name:data.name,photo:data.photo,handoverHash:digest(handover)}),context(id));
-    await db.query('UPDATE credit_print_editions SET printed_at=now(),profile_cipher=$2 WHERE id=$1',[id,next]);
+    // A replacement print before pickup invalidates the earlier QR and
+    // handover code, even if a printer retained the old sheet.
+    const version=e.version+(e.printed_at?1:0);
+    await db.query('UPDATE credit_print_editions SET printed_at=now(),profile_cipher=$2,version=$3 WHERE id=$1',[id,next,version]);
     await event(db,id,'print_generated',actor);
-    return {...summary(e),name:data.name,photo:data.photo,last4:card.credential_last4,
-      currency:card.wallet_currency,token:signEdition(e),handover};
+    return {...summary(e),printed:true,version,name:data.name,photo:data.photo,last4:card.credential_last4,
+      currency:card.wallet_currency,token:signEdition({...e,version}),handover};
   }
   requireThat(mine && action==='activate' && e.printed_at && body.received===true,'handover',403);
   requireThat(typeof body.handover==='string' && digest(body.handover)===data.handoverHash,'handover',403);
