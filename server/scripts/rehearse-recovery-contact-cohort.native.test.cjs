@@ -14,7 +14,7 @@ const source=fs.readFileSync(path.join(__dirname,'../controllers/authController.
 function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return source.slice(a,b);}
 const bodies=slice('async function requestOTP(', '// Hard cap on a refresh-token family')+'\n'+slice('async function forgotPassword(', '// ===== SETTINGS PAGE ENDPOINTS =====')+'\n'+slice('async function resendVerification(', '// Switch a user\'s account-type');
 const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
-let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook;
+let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 const sql=(q,a)=>real.query(q,a);
 function res(){return {code:200,body:null,status(code){this.code=code;return this;},json(body){this.body=JSON.parse(JSON.stringify(body));return this;}};}
@@ -33,6 +33,21 @@ before(async()=>{
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8'));
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/643_user_passkeys.sql'),'utf8'));
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/410_admin_passkeys.sql'),'utf8'));
+ // Exact migration subsets for the feature grant+invite contract; no seed
+ // from a real database. Investor tables are empty (out of scope).
+ const featureDDL=fs.readFileSync(path.join(__dirname,'../migrations/20261203230000_access_control_center.sql'),'utf8');
+ await sql(featureDDL.slice(featureDDL.indexOf('CREATE TABLE IF NOT EXISTS platform_features ('),featureDDL.indexOf('-- One current license record')));
+ await sql(featureDDL.slice(featureDDL.indexOf('-- Who holds invite_only'),featureDDL.indexOf('-- Request-an-invite queue.')));
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261207170100_credit25_invite_gating.sql'),'utf8'));
+ await sql('CREATE TABLE investor_admissions(user_id uuid,invitation_id uuid,status text);CREATE TABLE investor_invitations(id uuid,created_by uuid,consumed_at timestamptz,revoked_at timestamptz);');
+ const grantSource=fs.readFileSync(path.join(__dirname,'../services/access/featureAccessService.js'),'utf8');
+ const grantText=grantSource.slice(grantSource.indexOf('async function grantAccess('),grantSource.indexOf('/** Revoke the bundle children'));
+ const {getFeatureDefinition}=require('../services/access/featureCatalog');
+ const grantAccess=vm.runInNewContext(grantText+'\ngrantAccess;',{getFeatureDefinition});
+ const inviteSource=fs.readFileSync(path.join(__dirname,'../services/access/inviteAutoGrant.js'),'utf8');
+ const inviteText=inviteSource.slice(inviteSource.indexOf('function normalizeEmail('),inviteSource.indexOf('async function mintInvestorGrant('))+
+  inviteSource.slice(inviteSource.indexOf('async function mintVerifiedInviteGrants('),inviteSource.indexOf('module.exports ='));
+ actualInviteMint=vm.runInNewContext(inviteText+'\n({mintFeatureInviteGrants,mintVerifiedInviteGrants});',{grantAccess,mintInvestorInviteGrants(){throw Error('investor fixture must remain empty');}});
  const pool={query:(q,a)=>{queries.push([q,a]);return sql(q,a);},connect:()=>real.connect()};
  const withTransaction=async(p,fn)=>{const c=await p.connect();try{await c.query('BEGIN');const r=await fn({query:(q,a)=>{queries.push([q,a]);return c.query(q,a);}});await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
  const deliver=kind=>async(...a)=>{deliveries.push({kind,args:a});if(deliveryHook)await deliveryHook(kind,a);return {success:true};};
@@ -40,13 +55,13 @@ before(async()=>{
   isSignupPasswordValid:p=>typeof p==='string'&&p.length>=8,bcrypt:{async hash(p){return 'fixture-hash-'+crypto.createHash('sha256').update(p).digest('hex');}},SALT_ROUNDS:10,
   tokenRevocationService:{async revokeAllUserTokens(id){revocations.push(id);}},extractRequestDetails:()=>({ipAddress:null,userAgent:null}),logSecurityEvent:async()=>{},
   process:{env:{APP_URL:'https://fixture.invalid'}},logger:{info(){},warn(){},error(){}},sendOTPEmail:deliver('email'),sendOTPSMS:deliver('sms'),sendPasswordResetEmail:deliver('reset'),
-  require(name){if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return {feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
+  require(name){if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return actualGrants?actualInviteMint.mintVerifiedInviteGrants(c,x):{feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
  auth=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword,resendVerification,issueEmailVerificationCode});',context,{filename:'exact-recovery-controller-bodies.js'});
  legacy=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword});',{...context,recoveryContactRead},{filename:'exact-legacy-recovery-controller-bodies.js'});
  legacyResend=vm.runInNewContext(bodies+'\n({resendVerification,issueEmailVerificationCode});',{...context,verificationResendContactRead},{filename:'exact-legacy-verification-controller-bodies.js'});
 });
 after(async()=>{if(real)await real.end();if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});});
-beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;await sql('TRUNCATE users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges');});
+beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;actualGrants=false;await sql('TRUNCATE users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges,platform_features,platform_feature_grants,platform_feature_invites,investor_admissions,investor_invitations');await sql("INSERT INTO platform_features(key,sector,access_level) VALUES('templates','fixture','invite_only')");});
 async function seed({corrupt=false,active=true,deleted=false,verified=false,phone='+15550102222'}={}){
  const id=crypto.randomUUID(),email='recovery-'+id+'@example.invalid',x=userContactColumns(id,{email,phone},env),decoy='legacy-'+id+'@example.invalid';
  await sql(`INSERT INTO users(id,email,phone,email_encrypted,phone_encrypted,email_blind_index,phone_blind_index,is_active,deleted_at,phone_number,otp_code,otp_expires_at,reset_token,reset_token_expires,email_verified) VALUES($1,$2,'+15559990000',$3,$4,$5,$6,$7,CASE WHEN $8 THEN NOW() ELSE NULL END,$9,$10,NOW()+interval '10 minutes','old-synthetic-reset',NOW()+interval '10 minutes',$11)`,[id,decoy,corrupt?'invalid':x.email_encrypted,x.phone_encrypted,x.email_blind_index,x.phone_blind_index,active,deleted,phone,hashOtp(otp),verified]);
@@ -140,6 +155,50 @@ test('actual source scoped reset limiter normalizes case and whitespace to one b
  const active=load(true),old=load(false),request=email=>({body:{email},ip:'127.0.0.1'});
  for(const email of ['person@example.invalid',' PERSON@example.invalid','person@example.invalid  ','\tPERSON@example.invalid\t'])assert.equal(active(request(email)),'person@example.invalid');
  assert.equal(active(request({unexpected:'input'})),'127.0.0.1');assert.notEqual(old(request(' person@example.invalid')),'person@example.invalid');
+});
+
+async function fixtureInvite(email,userId=null,{expires='15 minutes'}={}){
+ const {rows}=await sql("INSERT INTO platform_feature_invites(feature_key,email,user_id,code_hash,expires_at) VALUES('templates',$1,$2,$3,clock_timestamp()+$4::interval) RETURNING id",[email,userId,crypto.randomUUID(),expires]);return rows[0].id;
+}
+async function inviteState(id){return (await sql('SELECT status,user_id,redeemed_by FROM platform_feature_invites WHERE id=$1',[id])).rows[0];}
+async function granted(){return (await sql('SELECT feature_key,user_id,source,source_id FROM platform_feature_grants WHERE revoked_at IS NULL ORDER BY id')).rows;}
+test('actual OTP verification never auto-grants another account-bound invite sharing a recycled email',async()=>{
+ const current=await seed(),previous=await seed(),id=await fixtureInvite(current.email,previous.id);actualGrants=true;
+ const r=res();await auth.verifyOTP(req({email:current.email,otp}),r);assert.equal(r.code,200);assert.equal((await read(current)).email_verified,true);
+ assert.deepEqual(await inviteState(id),{status:'sent',user_id:previous.id,redeemed_by:null});assert.deepEqual(await granted(),[]);
+});
+for(const bound of [true,false])test('actual OTP verification atomically claims '+(bound?'exact bound':'genuinely email-only')+' invite and mints one real grant',async()=>{
+ const u=await seed(),id=await fixtureInvite(u.email,bound?u.id:null);actualGrants=true;
+ const r=res();await auth.verifyOTP(req({email:u.email,otp}),r);assert.equal(r.code,200);
+ assert.deepEqual(await inviteState(id),{status:'redeemed',user_id:u.id,redeemed_by:u.id});assert.deepEqual(await granted(),[{feature_key:'templates',user_id:u.id,source:'invite',source_id:id}]);
+ const replay=res();await auth.verifyOTP(req({email:u.email,otp}),replay);assert.equal(replay.code,400);assert.equal((await granted()).length,1);
+});
+test('parallel actual OTP transactions can consume verification and invite/grant only once',async()=>{
+ const u=await seed(),id=await fixtureInvite(u.email);actualGrants=true;const a=res(),b=res();
+ await Promise.all([auth.verifyOTP(req({email:u.email,otp}),a),auth.verifyOTP(req({email:u.email,otp}),b)]);
+ assert.deepEqual([a.code,b.code].sort(),[200,400]);assert.deepEqual(await inviteState(id),{status:'redeemed',user_id:u.id,redeemed_by:u.id});
+ assert.deepEqual(await granted(),[{feature_key:'templates',user_id:u.id,source:'invite',source_id:id}]);
+});
+test('actual invite claimant lock serializes: wait observed then duplicate claimant cannot mint',async()=>{
+ const u=await seed(),id=await fixtureInvite(u.email);const first=await real.connect(),second=await real.connect();let pending;
+ try{
+  await first.query('BEGIN');await second.query('BEGIN');const pid=(await first.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+  const a=await actualInviteMint.mintFeatureInviteGrants(first,{userId:u.id,email:u.email});assert.equal(a.length,1);
+  pending=actualInviteMint.mintFeatureInviteGrants(second,{userId:u.id,email:u.email});let blocked=false;
+  for(let i=0;i<250&&!blocked;i++){blocked=(await sql('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1::int=ANY(pg_blocking_pids(pid))) blocked',[pid])).rows[0].blocked;if(!blocked)await new Promise(r=>setTimeout(r,20));}
+  assert(blocked);await first.query('COMMIT');assert.equal((await pending).length,0);await second.query('COMMIT');
+  assert.deepEqual(await granted(),[{feature_key:'templates',user_id:u.id,source:'invite',source_id:id}]);
+ }finally{await first.query('ROLLBACK').catch(()=>{});await second.query('ROLLBACK').catch(()=>{});first.release();second.release();if(pending)await pending;}
+});
+test('real grant INSERT constraint failure rolls back invite claim and OTP verification together',async()=>{
+ const u=await seed(),id=await fixtureInvite(u.email);actualGrants=true;await sql("ALTER TABLE platform_feature_grants ADD CONSTRAINT fixture_deny_invite CHECK(source <> 'invite') NOT VALID");
+ try{const r=res();await auth.verifyOTP(req({email:u.email,otp}),r);assert.equal(r.code,500);
+ assert.deepEqual(await inviteState(id),{status:'sent',user_id:null,redeemed_by:null});assert.deepEqual(await granted(),[]);const state=await read(u);assert.equal(state.email_verified,false);assert.equal(state.otp_code,hashOtp(otp));}
+ finally{await sql('ALTER TABLE platform_feature_grants DROP CONSTRAINT fixture_deny_invite');}
+});
+test('expired invite never grants during actual verification transaction',async()=>{
+ const u=await seed(),id=await fixtureInvite(u.email,u.id,{expires:'-1 second'});actualGrants=true;const r=res();await auth.verifyOTP(req({email:u.email,otp}),r);
+ assert.equal(r.code,200);assert.deepEqual(await inviteState(id),{status:'sent',user_id:u.id,redeemed_by:null});assert.deepEqual(await granted(),[]);
 });
 
 const resendReq=u=>({user:{id:u.id},body:{email:u.decoy},headers:{},ip:'127.0.0.1'});

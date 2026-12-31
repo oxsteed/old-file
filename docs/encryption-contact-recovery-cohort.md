@@ -168,9 +168,21 @@ retirement is proposed by this source patch.
 Additional downstream blocker identified during source review: feature invite
 auto-grant must explicitly distinguish an invite bound to the current account
 from email-only invites and never grant a recycled address's previous account-
-bound entitlement. Existing auto-grant SELECT matched email alone. Separate
-source fix and native entitlement transaction acceptance are required; mocked
-grant fixture above does not establish that proof.
+bound entitlement. Existing auto-grant SELECT matched email alone. The separate successor corrects this
+at both SELECT and claim UPDATE, requiring exact verified email and
+(user_id IS NULL OR user_id = current account), sent state and live expiry.
+No new grant or revoked state outside the claim transaction. Native PG16
+fixture now additionally executes exact actual inviteAutoGrant and grantAccess
+function bodies and real migration-derived invite/grant tables, proving
+wrong-bound/recycled-email denial, correct bound and genuinely email-only
+positive mint, concurrent OTP single grant, actual blocked invite-lock
+serialization, grant INSERT failure atomic rollback, and expired invite denial.
+The existing complete-migration hosted invite suite additionally receives
+an exact recycled-address regression using the actual createInvites and
+verifyOTP modules. Investor admission and provider delivery remain distinct
+and the mounted scoped fixture still uses synthetic grant boundaries.
+Current standalone native fixture is 26/26; protected hosted acceptance
+remains pending.
 
 Local full-module Jest invocation timed out before emitting any test results
 (60-second isolated dependency startup limit); no persistent fixture remained.
