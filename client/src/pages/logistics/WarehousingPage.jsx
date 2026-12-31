@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Building2, Boxes, PackageCheck, Truck } from 'lucide-react';
 import { canAccessOperationsWorkspace } from '../../utils/logisticsWorkspaces';
@@ -17,6 +17,7 @@ import '../../styles/logistics/FulfillmentWorkspace.css';
 
 const HubTrial=import.meta.env.VITE_HUB_TRIAL==='true'&&import.meta.env.VITE_HUB_OPERATIONS!=='true'&&import.meta.env.VITE_HUB_COMMERCE!=='true'?lazy(()=>import('./hub/HubTrial')):null;
 const HubOperations=import.meta.env.VITE_HUB_OPERATIONS==='true'&&import.meta.env.VITE_HUB_TRIAL!=='true'?lazy(()=>import('./hub/HubOperations')):null;
+const HubExistingObligations=import.meta.env.VITE_HUB_TRIAL!=='true'?lazy(()=>import('./hub/HubExistingObligations')):null;
 const receiptLimit=30;
 const readers={
   receipts:async offset=>listPayload(await listInventoryReceipts({limit:receiptLimit,offset})),
@@ -36,17 +37,21 @@ function WarehouseWorkspace(){
   // Inventory receipts are operations-only. Start with the customer allocation
   // view and read each selected section independently. A denied receipts call
   // cannot prevent the user from opening other authorized views.
-  const [tab,setTab]=useState('allocations');
+  const {search}=useLocation();
+  const openObligations=!!(user?.id&&HubExistingObligations&&new URLSearchParams(search).get('hubObligations')==='1');
+  const [tab,setTab]=useState(()=>openObligations?'hubObligations':'allocations');
+  useEffect(()=>{if(openObligations)setTab('hubObligations');},[search,openObligations]);
   const tabs=['allocations','deliveries','warehouses','receipts'].map(key=>({key,label:t('logistics.warehousing.'+key)}));
   if(user?.id)tabs.push({key:'client',label:t('logistics.wmsClient.title')});
   if(user?.id&&HubOperations)tabs.push({key:'hubOperations',label:({fr:'Opérations OxSteed Hub',ht:'Operasyon OxSteed Hub',es:'Operaciones OxSteed Hub',ar:'عمليات OxSteed Hub'}[(i18n.resolvedLanguage||i18n.language||'en').split('-')[0]]||'OxSteed Hub operations')});
   if(user?.id&&HubTrial)tabs.push({key:'hub',label:'OxSteed Hub'});
+  if(user?.id&&HubExistingObligations)tabs.push({key:'hubObligations',label:({fr:'Obligations Hub existantes',ht:'Dèt Hub ki egziste',es:'Obligaciones Hub existentes',ar:'التزامات Hub القائمة'}[(i18n.resolvedLanguage||i18n.language||'en').split('-')[0]]||'Existing Hub obligations')});
   return <PageShell><LogisticsLayout className="logistics-experience logistics-fulfillment" title={t('logistics.warehousing.title')} subtitle={t('logistics.warehousing.subtitle')}>
     {canAccessOperationsWorkspace(user)&&user?.logistics_role!=='sourcing_operator'&&
       <Link className="lx-btn-secondary" to="/logistics/operations/warehouse-ops">{t('logistics.custody.title')}</Link>}
     <WorkspaceTabs tabs={tabs} selected={tab} onSelect={setTab} id="warehouse-views" label={t('logistics.warehousing.tabsLabel')}/>
     <div role="tabpanel" id="warehouse-views-panel" aria-labelledby={'warehouse-views-'+tab}>
-      {tab==='hubOperations'&&HubOperations?<Suspense fallback={<p role="status">…</p>}><HubOperations operatorTools={canAccessOperationsWorkspace(user)&&user?.logistics_role!=='sourcing_operator'} adminTools={['admin','super_admin'].includes(user?.role)} commerceAdminTools={user?.role==='super_admin'}/></Suspense>:tab==='hub'&&HubTrial?<Suspense fallback={<p role="status">…</p>}><HubTrial/></Suspense>:tab==='client'?<WarehouseClient/>:<WarehouseResults key={tab} tab={tab}/>}
+      {tab==='hubOperations'&&HubOperations?<Suspense fallback={<p role="status">…</p>}><HubOperations operatorTools={canAccessOperationsWorkspace(user)&&user?.logistics_role!=='sourcing_operator'} adminTools={['admin','super_admin'].includes(user?.role)} commerceAdminTools={user?.role==='super_admin'}/></Suspense>:tab==='hub'&&HubTrial?<Suspense fallback={<p role="status">…</p>}><HubTrial/></Suspense>:tab==='hubObligations'&&HubExistingObligations?<Suspense fallback={<p role="status">…</p>}><HubExistingObligations/></Suspense>:tab==='client'?<WarehouseClient/>:<WarehouseResults key={tab} tab={tab}/>}
     </div>
   </LogisticsLayout></PageShell>;
 }

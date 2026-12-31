@@ -84,12 +84,21 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   if(pre)expect(pre).toMatchObject({rolcanlogin:false,rolpassword:null});
   const roleSql=fs.readFileSync(path.join(__dirname,'../staging/wms/hub-commerce-runtime-role.sql'),'utf8');
   await pool.query(pre?roleSql.replace(/CREATE ROLE oxsteed_hub_commerce[^;]+;/,''):roleSql);
-  await pool.query('ALTER ROLE oxsteed_hub_commerce LOGIN');roleEnabled=true;
-  const runtimeUrl=new URL(url);runtimeUrl.username='oxsteed_hub_commerce';set('HUB_COMMERCE_DATABASE_URL',runtimeUrl.toString());
+  // PostgreSQL CI enforces SCRAM on loopback, not trust. Credentials
+  // exist only on this disposable NOLOGIN role for this test process.
+  const commercePassword=crypto.randomBytes(32).toString('hex');
+  await pool.query(`SET password_encryption='scram-sha-256'; ALTER ROLE oxsteed_hub_commerce LOGIN PASSWORD '${commercePassword}'`);roleEnabled=true;
+  const runtimeUrl=new URL(url);runtimeUrl.username='oxsteed_hub_commerce';runtimeUrl.password=commercePassword;set('HUB_COMMERCE_DATABASE_URL',runtimeUrl.toString());
   svc=require('../services/hubCommerceService');
 
  },120000);
- afterAll(async()=>{for(const [k,v] of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}await require('../services/hubCommerceRuntime').close?.();if(roleEnabled)await pool.query('ALTER ROLE oxsteed_hub_commerce NOLOGIN PASSWORD NULL');await pool?.end();});
+ afterAll(async()=>{
+  try{await require('../services/hubCommerceRuntime').close?.();}
+  finally{
+   try{if(roleEnabled)await pool.query('ALTER ROLE oxsteed_hub_commerce NOLOGIN PASSWORD NULL');}
+   finally{for(const [k,v] of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}await pool?.end();}
+  }
+ });
  test('native WMS publish, allocation, funded dispatch, Station shelf and exact recipient pickup capture once',async()=>{
   const req={userId:merchant,custodyId:site,productId:product,variantId:variant,planId:plan,unitMinor:500,expectedRevision:0,requestId:id()};
   await expect(svc.publish({...req,userId:buyer})).rejects.toMatchObject({code:'hub_commerce_scope'});

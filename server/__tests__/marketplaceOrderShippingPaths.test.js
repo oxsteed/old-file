@@ -53,7 +53,7 @@ test('unsupported historical shapes and invalid keyring fail closed',()=>{
   }
   expect(()=>stage.testOnly.prepareKeys({OXSTEED_KEK:kek})).toThrow();
 });
-test('both canonical INSERT writers use one helper; no duplicate write route',()=>{
+test('only the two address-capable INSERT writers and the exact address-free Hub pickup writer exist',()=>{
   const roots=['controllers','services','jobs','routes','growth','models','workers','security'];
   const dir=path.join(__dirname,'..'),writers=[];
   function walk(folder){if(!fs.existsSync(folder))return;for(const e of fs.readdirSync(folder,{withFileTypes:true})){
@@ -61,12 +61,39 @@ test('both canonical INSERT writers use one helper; no duplicate write route',()
     else if(/\.(js|ts|cjs|mjs)$/.test(e.name)&&/INSERT\s+INTO\s+(?:public\.)?marketplace_orders\b/i.test(fs.readFileSync(f,'utf8')))writers.push(path.relative(dir,f));
   }}
   roots.forEach(r=>walk(path.join(dir,r)));
-  expect(writers.sort()).toEqual(['controllers/cartCheckoutController.js','services/marketplaceManualOrder.js']);
-  for(const name of writers){
+  const addressWriters=['controllers/cartCheckoutController.js','services/marketplaceManualOrder.js'];
+  const hubWriter='services/hubCommerceService.js';
+  expect(writers.sort()).toEqual([...addressWriters,hubWriter].sort());
+  for(const name of addressWriters){
     const source=fs.readFileSync(path.join(dir,name),'utf8');
     expect(source).toMatch(/marketplaceShippingPaths\.prepareWriter\(/);
     expect(source).toMatch(/await marketplaceShippingPaths\.insertAfterOrder\(client,/);
   }
+  // Hub Station collection is not an alternate address writer: it has
+  // no shipping or pickup credential field and cannot use legacy cart
+  // checkout. Assert the exact column/value projection (including database-
+  // linked Hub identity) so adding a future field needs explicit review.
+  const hub=fs.readFileSync(path.join(dir,hubWriter),'utf8');
+  const inserts=[...hub.matchAll(/INSERT\s+INTO\s+marketplace_orders\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)\s*RETURNING\s+id/gi)];
+  expect(inserts).toHaveLength(1);
+  expect(inserts[0][1].split(',').map(x=>x.trim())).toEqual([
+    'customer_id','total_cents','subtotal_cents','tax_cents','shipping_cents','currency_code','status',
+    'payment_method','fulfillment_method','tax_snapshot','hub_marketplace_order_id',
+  ]);
+  expect(inserts[0][2].replace(/\s/g,'')).toBe("$1,$2,$3,$4,0,'HTG','pending','hub_credit_hold','pickup',$5,$6");
+  expect(hub).not.toMatch(/\b(?:shipping_address|shipping_address_encrypted|pickup_code)\b/i);
+  expect(hub).toMatch(/async function requestOrder\([^)]*\)\s*\{\s*gate\(\);/);
+  expect(hub).toMatch(/assertHubOperationsEnabled\(\);need\(process\.env\.OXSTEED_HUB_COMMERCE_ENABLED==='true'/);
+  expect(hub).toMatch(/INSERT INTO hub_marketplace_orders\(id,custody_id,buyer_user_id,/);
+  expect(hub).toMatch(/UPDATE hub_marketplace_orders SET canonical_marketplace_order_id=\$2 WHERE id=\$1/);
+  const route=fs.readFileSync(path.join(dir,'routes/hubCommerce.js'),'utf8');
+  expect(route).toMatch(/router\.use\(require\('..\/middleware\/auth'\)\.requireAuth,require\('..\/services\/hubOperationsGate'\)\.requireHubOperations,rejectImpersonated/);
+  expect(route).toMatch(/router\.post\('\/orders',\.\.\.checkout,wrap\(req=>svc\.requestOrder/);
+  const guard=fs.readFileSync(path.join(dir,'migrations/20261231193021_hub_marketplace_station_orders.sql'),'utf8');
+  expect(guard).toMatch(/ADD COLUMN hub_marketplace_order_id uuid UNIQUE REFERENCES hub_marketplace_orders\(id\)/);
+  expect(guard).toMatch(/IF EXISTS\(SELECT 1 FROM hub_marketplace_listings WHERE marketplace_product_id=NEW.product_id\)/);
+  expect(guard).toMatch(/CREATE TRIGGER hub_marketplace_cart_guard BEFORE INSERT OR UPDATE ON shopping_cart_items/);
+  expect(guard).toMatch(/CREATE TRIGGER hub_marketplace_order_guard BEFORE UPDATE ON marketplace_orders/);
 });
 (PGLITE_MODULE?test:test.skip)('canonical DDL, actual manual order and card INSERT, exact scope, source parity, rollback, known-path-only proof',async()=>{
   const {PGlite}=require(PGLITE_MODULE);const pg=new PGlite();

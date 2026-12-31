@@ -94,8 +94,10 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
     const exists=await row('SELECT rolcanlogin,rolpassword FROM pg_authid WHERE rolname=$1',[role]);
     if(exists){expect(exists).toMatchObject({rolcanlogin:false,rolpassword:null});provision=provision.replace(new RegExp('CREATE ROLE '+role+'[^;]+;'),'');}
   }
-  await pool.query(provision);await pool.query('ALTER ROLE oxsteed_hub_merchant LOGIN; ALTER ROLE oxsteed_hub_operator LOGIN');opsRoles=true;
-  const mUrl=new URL(url),oUrl=new URL(url);mUrl.username='oxsteed_hub_merchant';oUrl.username='oxsteed_hub_operator';
+  await pool.query(provision);
+  const merchantPassword=crypto.randomBytes(32).toString('hex'),operatorPassword=crypto.randomBytes(32).toString('hex');
+  await pool.query(`SET password_encryption='scram-sha-256'; ALTER ROLE oxsteed_hub_merchant LOGIN PASSWORD '${merchantPassword}'; ALTER ROLE oxsteed_hub_operator LOGIN PASSWORD '${operatorPassword}'`);opsRoles=true;
+  const mUrl=new URL(url),oUrl=new URL(url);mUrl.username='oxsteed_hub_merchant';mUrl.password=merchantPassword;oUrl.username='oxsteed_hub_operator';oUrl.password=operatorPassword;
   set('HUB_MERCHANT_DATABASE_URL',mUrl.toString());set('HUB_OPERATOR_DATABASE_URL',oUrl.toString());
   const ops=require('../services/hubOperationsService'),rt=require('../services/hubOperationsRuntime');
   merchantRuntime=rt.runtime('merchant');operatorRuntime=rt.runtime('operator');
@@ -195,8 +197,11 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   if(pre)expect(pre).toMatchObject({rolcanlogin:false,rolpassword:null});
   const roleSql=fs.readFileSync(path.join(__dirname,'../staging/wms/hub-commerce-runtime-role.sql'),'utf8');
   await pool.query(pre?roleSql.replace(/CREATE ROLE oxsteed_hub_commerce[^;]+;/,''):roleSql);
-  await pool.query('ALTER ROLE oxsteed_hub_commerce LOGIN');roleEnabled=true;
-  const runtimeUrl=new URL(url);runtimeUrl.username='oxsteed_hub_commerce';set('HUB_COMMERCE_DATABASE_URL',runtimeUrl.toString());
+  // PostgreSQL CI enforces SCRAM on loopback, not trust. Credentials
+  // exist only on this disposable NOLOGIN role for this test process.
+  const commercePassword=crypto.randomBytes(32).toString('hex');
+  await pool.query(`SET password_encryption='scram-sha-256'; ALTER ROLE oxsteed_hub_commerce LOGIN PASSWORD '${commercePassword}'`);roleEnabled=true;
+  const runtimeUrl=new URL(url);runtimeUrl.username='oxsteed_hub_commerce';runtimeUrl.password=commercePassword;set('HUB_COMMERCE_DATABASE_URL',runtimeUrl.toString());
   svc=require('../services/hubCommerceService');
 
  },120000);
@@ -205,8 +210,11 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   // isolated role NOLOGIN and the test process's original environment.
   const closes=await Promise.allSettled([merchantRuntime?.close(),operatorRuntime?.close(),require('../services/hubCommerceRuntime').close?.()]);
   try {
-    if(opsRoles)await pool.query('ALTER ROLE oxsteed_hub_merchant NOLOGIN PASSWORD NULL; ALTER ROLE oxsteed_hub_operator NOLOGIN PASSWORD NULL');
-    if(roleEnabled)await pool.query('ALTER ROLE oxsteed_hub_commerce NOLOGIN PASSWORD NULL');
+    const resets=await Promise.allSettled([
+      opsRoles?pool.query('ALTER ROLE oxsteed_hub_merchant NOLOGIN PASSWORD NULL; ALTER ROLE oxsteed_hub_operator NOLOGIN PASSWORD NULL'):null,
+      roleEnabled?pool.query('ALTER ROLE oxsteed_hub_commerce NOLOGIN PASSWORD NULL'):null,
+    ]);
+    const failedReset=resets.find(result=>result.status==='rejected');if(failedReset)throw failedReset.reason;
   } finally {
     for(const [k,v] of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}
     await pool?.end();

@@ -2439,6 +2439,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/hubCommerceNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "services/hubCommerceService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2449,7 +2454,22 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/hubMeterInvoiceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/hubOnboarding.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubRentalDepositNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/hubRentalDepositService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
@@ -3117,6 +3137,11 @@
   "staging/hub/journey.test.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "staging/hub/qualityDisposition.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
     "wildcardHint": true
   },
   "staging/hub/router.js": {

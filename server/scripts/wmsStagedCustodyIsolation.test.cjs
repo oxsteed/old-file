@@ -54,17 +54,23 @@ const reviewedReferences={
   "migrations/20261231193041_hub_dock_operator_board.sql": "dock_active dock_arrivals dock_blackouts dock_doors dock_events dock_gate_grants dock_grants dock_hours dock_plans dock_resources dock_templates dock_yard_spots",
   "migrations/20261231193042_hub_receiving_dock_guard.sql": "dock_active dock_arrivals dock_operational_events dock_yard_claims",
   "migrations/20261231193043_hub_commerce_role_guard.sql": "wms_commerce_bindings wms_commerce_hold_grants wms_commerce_order_holds",
+  "migrations/20261231194011_hub_meter_capacity_policy.sql": "wms_capacity_rate_terms wms_capacity_resources",
+  "migrations/20261231194020_hub_rental_deposits.sql": "wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations",
+  "migrations/20261231194021_hub_deposit_credit_evidence.sql": "wms_capacity_reservations",
+  "migrations/20261231194030_hub_quality_disposition_ledger.sql": "wms_assembly_bom_checks wms_assembly_grants wms_assembly_issues wms_assembly_outputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals",
   "security/dataClassification.js": "dock_commands dock_doors dock_driver_credential_end dock_driver_credentials dock_events dock_facilities dock_grants dock_operational_events dock_resources dock_templates dock_yard_events dock_yard_spots wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_drafts wms_assembly_grants wms_assembly_plan_inputs wms_assembly_quality_checks wms_assembly_quality_releases wms_capacity_rate_terms wms_capacity_reservations wms_commerce_order_holds",
   "security/dataClassificationRegistry.json": "dock_active dock_arrivals dock_blackouts dock_commands dock_door_claims dock_doors dock_events dock_facilities dock_facility_plan_grants dock_gate_grants dock_grants dock_hours dock_invitations dock_operational_events dock_plans dock_resources dock_templates dock_yard_claims dock_yard_events dock_yard_spots wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_assembly_quality_checks wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations wms_capacity_resources wms_commerce_bindings wms_commerce_grants wms_commerce_hold_grants wms_commerce_offers wms_commerce_order_holds",
   "services/dockDriverRequest.js": "dock_manage_driver_request dock_submit_driver_request",
   "services/hubCommerceRuntime.js": "wms_commerce_bindings wms_commerce_offers wms_commerce_order_holds",
   "services/hubCommerceService.js": "commerceBindingRepository commerceOfferRepository commerceOrderHoldRepository wms_assembly_outputs wms_assembly_quality_releases wms_commerce_bindings wms_commerce_grants wms_commerce_hold_grants wms_commerce_order_holds",
   "services/hubDockRuntime.js": "staging/dock-yard/router",
-  "services/hubFinanceService.js": "wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plans wms_assembly_quality_releases wms_capacity_reservations",
+  "services/hubFinanceService.js": "wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_seals wms_capacity_reservations",
   "services/hubMaterialProcurementService.js": "wms_assembly_issue_seals wms_assembly_plan_inputs wms_assembly_plans",
+  "services/hubMeterInvoiceService.js": "wms_capacity_rate_terms wms_capacity_resources",
   "services/hubOnboarding.js": "wms_capacity_resources",
   "services/hubOperationsRuntime.js": "dock_active dock_arrivals dock_invitations wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_assembly_quality_checks wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_reservations wms_capacity_resources",
   "services/hubOperationsService.js": "assemblyIssueRepository assemblyOutputRepository assemblyPlanRepository assemblyQualityRepository capacityRateTerms capacityReservationRepository dock_active dock_arrivals dock_invitations wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issues wms_assembly_outputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_reservations wms_capacity_resources",
+  "services/hubRentalDepositService.js": "wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations wms_capacity_resources",
 };
 const stagedNames=files.map(file=>path.basename(file,path.extname(file)));
 const symbols=[...stagedNames,...stagedTables,'wms_inspect_station_handoff',
@@ -108,6 +114,7 @@ test('promoted Hub entry points and staged repository consumers retain explicit 
   const mounts={
     'hub-operations':'hubOperations','hub-commerce':'hubCommerce','hub-finance':'hubFinance',
     'hub-materials':'hubMaterialProcurement','dock-scheduling':'hubDockOperations',
+    'hub-quality':'hubQualityDisposition',
   };
   for(const [mount,route] of Object.entries(mounts)){
     assert.match(logistics,new RegExp("router\\.use\\('/"+mount+"',\\s*requireAuth,\\s*requireHubOperations,\\s*rejectImpersonated,\\s*require\\('\\./"+route+"'\\)"));
@@ -176,4 +183,40 @@ test('only explicitly reviewed staged modules are linked, including their transi
   }
   for(const expected of Object.values(transitive))expected.sort();
   assert.deepEqual(actualTransitive,transitive);
+});
+
+test('new metering and deposit activity stays gated while existing protective resolutions remain reachable',()=>{
+  const source=file=>fs.readFileSync(path.join(root,file),'utf8');
+  const logistics=source('routes/logistics.js');
+  // Do not globally disable existing refund/dispute access on a pause.
+  assert.match(logistics,/router\.use\('\/hub-meter-invoices',\s*requireAuth,\s*rejectImpersonated,\s*require\('\.\/hubMeterInvoice'\)\)/);
+  assert.match(logistics,/router\.use\('\/hub-deposits',\s*requireAuth,\s*rejectImpersonated,\s*require\('\.\/hubRentalDeposits'\)\)/);
+  const meter=source('services/hubMeterInvoiceService.js');
+  for(const method of ['offerPolicy','acceptPolicy','createInvoice','payInvoice']){
+    assert.match(meter,new RegExp('async function '+method+'\\([^)]*\\)\\s*\\{\\s*assertHubOperationsEnabled\\(\\);'),method);
+  }
+  const deposit=source('services/hubRentalDepositService.js');
+  assert.match(deposit,/function gate\(\)\s*\{assertHubOperationsEnabled\(\);check\(process\.env\.OXSTEED_HUB_RENTAL_DEPOSITS_ENABLED==='true'/);
+  for(const method of ['configure','authorize']){
+    assert.match(deposit,new RegExp('async function '+method+'\\([^)]*\\)\\s*\\{\\s*gate\\(\\);'),method);
+  }
+  const meterRoute=source('routes/hubMeterInvoice.js'),depositRoute=source('routes/hubRentalDeposits.js');
+  assert.match(meterRoute,/router\.post\('\/merchant\/:custodyId\/invoices\/:invoiceId\/pay',\.\.\.merchantNew,verify,terms,restriction,paymentsLimiter/);
+  assert.match(meterRoute,/router\.post\('\/admin\/:custodyId\/invoices\/:invoiceId\/review',requireAdmin,requirePermission\('manage_disputes'\),requirePermission\('manage_financials'\),paymentsLimiter,requireSensitiveReauth/);
+  assert.match(depositRoute,/router\.post\('\/reservations\/:reservationId\/settle',requireAdmin,requirePermission\('manage_disputes'\),requirePermission\('manage_financials'\),paymentsLimiter,requireSensitiveReauth/);
+  assert.match(depositRoute,/router\.post\('\/reservations\/:reservationId\/refund',paymentsLimiter/);
+  // Mine-only access works during pause, but must never widen to current
+  // business owner, expose a new policy or unlock new quote/pay controls.
+  assert.match(meterRoute,/router\.get\(\['\/my\/invoices','\/mine'\],authenticatedReadLimiter,wrap\(req=>tx\(svc\.myInvoices,actor\(req\)\)\)\)/);
+  assert.match(depositRoute,/router\.get\('\/mine',wrap\(req=>svc\.listMine\(actor\(req\)\)\)\)/);
+  const invoiceMine=meter.slice(meter.indexOf('async function myInvoices('),meter.indexOf('async function adminDisputes('));
+  assert.match(invoiceMine,/WHERE merchant_user_id=\$1 AND state<>'draft'/);
+  assert.match(invoiceMine,/return \{invoices,policies:\[\],canCreateNew:false\}/);
+  assert.doesNotMatch(invoiceMine,/merchantNew|payInvoice|acceptPolicy|createInvoice/);
+  const depositMine=deposit.slice(deposit.indexOf('async function listMine('),deposit.indexOf('async function getTerms('));
+  assert.match(depositMine,/WHERE payer_user_id=\$1/);
+  assert.match(depositMine,/if\(buyer\(r,userId\)\)/);
+  assert.match(deposit,/const buyer=\(r,userId\)=>r\.actor_id===userId/);
+  assert.match(deposit,/async function getTerms\([^)]*\)\s*\{\s*assertHubOperationsEnabled\(\);/);
+
 });

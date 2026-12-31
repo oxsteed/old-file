@@ -6,9 +6,15 @@ const { join } = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const floor = require('../../services/warehouseCustodyService');
 
-async function fixture({operations=false}={}) {
+async function fixture({operations=false,qualityDisposition=false,nativeQuality=false}={}) {
   if (process.env.NODE_ENV !== 'test') throw Error('Isolated tests only');
-  const pg = new PGlite('memory://', {parsers: {20: String, 1700: String, 17: value => Buffer.from(value.slice(2),'hex')}});
+  let pg;
+  if(nativeQuality){
+    if(process.env.HUB_QUALITY_TEST_NATIVE!=='1'||process.env.HUB_QUALITY_TEST_PORT!=='55497')throw Error('Exact dedicated quality test cluster required');
+    const c=new (require('pg').Client)({host:'127.0.0.1',port:55497,user:'synthetic',database:'postgres'});
+    await c.connect();
+    pg={query:(sql,args)=>c.query(sql,args),exec:sql=>c.query(sql),close:()=>c.end()};
+  }else pg = new PGlite('memory://', {parsers: {20: String, 1700: String, 17: value => Buffer.from(value.slice(2),'hex')}});
   const scripts = ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing',
     'integrations','../dock-yard/scheduling','../dock-yard/gate','assembly-bom','capacity-reservations',
     'capacity-rate-terms','assembly-plan','assembly-issue','assembly-output','assembly-quality-release',
@@ -21,8 +27,8 @@ async function fixture({operations=false}={}) {
   // must also lock shared resources across independent PostgreSQL sessions.
   let wait = Promise.resolve();
   const query = async (sql,args) => {
-    const result = await pg.query(sql,args);
-    return {...result,rowCount:result.affectedRows || result.rows.length};
+    const raw = await pg.query(sql,args);const result=Array.isArray(raw)?raw.at(-1):raw;
+    return {...result,rowCount:result.affectedRows || result.rowCount || result.rows.length};
   };
   const pool = {query, end:()=>pg.close(), async connect() {
     let release;
@@ -100,6 +106,20 @@ async function fixture({operations=false}={}) {
     await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231193042_hub_receiving_dock_guard.sql'),'utf8'));
     await pg.exec("CREATE TABLE hub_ops_rental_funding(reservation_id uuid PRIMARY KEY,custody_id uuid,payer_user_id uuid,amount_minor bigint,currency_code text,state text)");
     await query('INSERT INTO hub_ops_sites(custody_id,enabled,approved_by,approved_at) VALUES($1,true,$2,now())',[site,approver]);
+    // Isolated no-money WMS fixture: the FK identity table is empty and
+    // meter settlement isn't exercised here. Use the actual policy schema,
+    // not a fabricated policy response; all fixture meter terms are zero.
+    await pg.exec('CREATE TABLE IF NOT EXISTS oxsteed_credit_transactions(id uuid PRIMARY KEY)');
+    for(const name of ['20261231194010_hub_meter_invoice.sql','20261231194011_hub_meter_capacity_policy.sql'])await pg.exec(readFileSync(join(__dirname,'../../migrations',name),'utf8'));
+    // Empty canonical upstream shape only. No deposit policy/reservation is
+    // seeded; real deposit tests use the complete Credit schema separately.
+    await pg.exec(`CREATE TABLE IF NOT EXISTS oxsteed_credit_reservations(id uuid PRIMARY KEY,account_id uuid,status text,reservation_type text,reference_type text,reference_id text,amount_cents bigint);
+      CREATE TABLE IF NOT EXISTS oxsteed_credit_accounts(id uuid PRIMARY KEY,account_type text,customer_id uuid,currency_code text);
+      CREATE TABLE IF NOT EXISTS oxsteed_credit_partners(id bigint PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS oxsteed_credit_partner_agreements(id uuid PRIMARY KEY,partner_id bigint);
+      CREATE TABLE IF NOT EXISTS credit_participants(id uuid PRIMARY KEY,partner_id bigint,participant_type text,business_id integer);`);
+    for(const name of ['20261231194020_hub_rental_deposits.sql','20261231194021_hub_deposit_credit_evidence.sql'])await pg.exec(readFileSync(join(__dirname,'../../migrations',name),'utf8'));
+    if(qualityDisposition)await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231194030_hub_quality_disposition_ledger.sql'),'utf8'));
   }else await pg.exec("SET ROLE oxsteed_hub_trial");
   return {pool,query,staff,carrier,cashier,site,owner,operator,qa,clerk,buyer,worker,other,station,otherStation,pallet,workstation,job,
     product,variant,input,output,post,bins};

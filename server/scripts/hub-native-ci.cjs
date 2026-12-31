@@ -16,6 +16,8 @@ const cases = [
   ['hub_commerce_test', 'HUB_COMMERCE', 'hubCommerceNative.db.test.js'],
   ['hub_material_test', 'HUB_MATERIAL', 'hubMaterialProcurementNative.db.test.js'],
   ['hub_composed_test', 'HUB_COMPOSED', 'hubComposedNative.db.test.js'],
+  ['hub_meter_test', 'HUB_METER', 'hubMeterInvoiceNative.db.test.js'],
+  ['hub_deposit_test', 'HUB_DEPOSIT', 'hubRentalDepositNative.db.test.js'],
 ];
 async function main() {
   const admin = new Pool({connectionString:adminUrl.href});

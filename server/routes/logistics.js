@@ -157,6 +157,11 @@ router.use('/hub-operations', requireAuth, requireHubOperations, rejectImpersona
 router.use('/hub-commerce', requireAuth, requireHubOperations, rejectImpersonated, require('./hubCommerce'));
 router.use('/hub-finance', requireAuth, requireHubOperations, rejectImpersonated, require('./hubFinance'));
 router.use('/hub-materials', requireAuth, requireHubOperations, rejectImpersonated, require('./hubMaterialProcurement'));
+// For existing money obligations the feature pause may not strand disputes or refunds.
+// Meter and deposit routers enforce the new-obligation flag at their own route boundary.
+router.use('/hub-meter-invoices', requireAuth, rejectImpersonated, require('./hubMeterInvoice'));
+router.use('/hub-deposits', requireAuth, rejectImpersonated, require('./hubRentalDeposits'));
+router.use('/hub-quality', requireAuth, requireHubOperations, rejectImpersonated, require('./hubQualityDisposition')());
 // The DockScheduling screen retains its established route only in operational
 // mode. Test trial and real role-verified Dock mounts cannot coexist.
 if (hubOperationsEnabled()) {

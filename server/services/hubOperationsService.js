@@ -45,13 +45,21 @@ async function capacity(ctx,v){const {db,site,scope}=ctx;
  WHERE r.id=$1 AND r.active AND e.custody_id=$2 AND e.active AND e.can_reserve AND $3::timestamptz BETWEEN clock_timestamp()-interval '5 minutes' AND clock_timestamp()+interval '1 year'`,[uuid(v.resourceId),site,v.startsAt]);
  const terms={...scope,resourceId:v.resourceId,resourceKind:resource.kind,currency:'HTG',startsAt:v.startsAt,endsAt:v.endsAt,units:amount(v.units)};
  const quote=await readApprovedCapacityTerms(db,terms);
- // Existing WMS charge meters must not be omitted or double billed. Only
- // verified all-inclusive approved rental is allowed until invoice integration.
- await one(db,`SELECT id FROM wms_rate_drafts WHERE id=$1 AND on_hand_lpn_day=0 AND receive_lpn=0 AND putaway_lpn=0 AND pick_unit=0 AND pack_order=0 AND ship_order=0`,[quote.rateDraftId],'pricing');
- return {resource,terms,quote};
+ // All-inclusive cards retain the original zero-meter contract. A
+ // metered rate must be separately reviewed and explicitly accepted by
+ // this merchant; nonzero daily storage can never overlap paid pallet rent.
+ const {inclusive}=await one(db,`SELECT on_hand_lpn_day=0 AND receive_lpn=0 AND putaway_lpn=0 AND pick_unit=0 AND pack_order=0 AND ship_order=0 AS inclusive FROM wms_rate_drafts WHERE id=$1`,[quote.rateDraftId],'pricing');
+ let meterPolicy=null;
+ if(!inclusive){meterPolicy=(await one(db,'SELECT hub_meter_capacity_policy($1,$2,$3,$4) AS policy',[site,quote.rateDraftId,ctx.user,v.startsAt],'pricing')).policy;check(meterPolicy,'meter_policy_required');}
+ const depositMinor=(await one(db,'SELECT hub_rental_deposit_terms($1,$2,$3,$4) AS amount',[site,quote.rateDraftId,v.resourceId,ctx.user],'pricing')).amount;
+ check(typeof depositMinor==='string'&&/^(0|[1-9][0-9]*)$/.test(depositMinor),'deposit_terms');
+ check(depositMinor==='0'||process.env.OXSTEED_HUB_RENTAL_DEPOSITS_ENABLED==='true','deposit_pending');
+ return {resource,terms,quote:{...quote,metered:!inclusive,meterPolicy,depositMinor,depositRequired:depositMinor!=='0'}};
 }
-async function rent(ctx,v){shape(v,['resourceId','startsAt','endsAt','units','acceptedMinor','rateDraftId']);const {terms,quote}=await capacity(ctx,v);
- check(v.acceptedMinor===quote.priceMinor&&v.rateDraftId===quote.rateDraftId,'quote');
+async function rent(ctx,v){const keys=['resourceId','startsAt','endsAt','units','acceptedMinor','rateDraftId'];if(Object.hasOwn(v,'meterPolicyDigest'))keys.push('meterPolicyDigest');if(Object.hasOwn(v,'acceptedDepositMinor'))keys.push('acceptedDepositMinor');shape(v,keys);const {terms,quote}=await capacity(ctx,v);
+ check(v.acceptedMinor===quote.priceMinor&&v.rateDraftId===quote.rateDraftId&&
+   (quote.metered?v.meterPolicyDigest===quote.meterPolicy.digest:!Object.hasOwn(v,'meterPolicyDigest'))&&
+   (quote.depositRequired?v.acceptedDepositMinor===quote.depositMinor:!Object.hasOwn(v,'acceptedDepositMinor')),'quote');
  const r=await reserveCapacity(ctx.pool,{...terms,...quote,reservationId:randomUUID(),idempotencyKey:ctx.requestId});
  return [r.id,r.status];}
 async function rental(ctx,v){shape(v,['reservationId']);const {db,site,kind,pool,scope,mode}=ctx;
@@ -142,7 +150,13 @@ async function workspace(pool,actor,site,mode){return withTransaction(pool,async
    review:assembly.can_review_quality===true,quality_release:assembly.can_release_output===true,qualityDisposition:assembly.can_review_quality===true,
    confirm:rentGrant.can_confirm===true,occupy:rentGrant.can_occupy===true,release:rentGrant.can_release===true,
    expire:rentGrant.can_expire===true,operatorCancel:rentGrant.can_cancel===true};
- if(mode==='merchant'){result.rates=await rows(`SELECT r.id,r.kind,t.draft_id,t.unit_minor::text,t.period_seconds,t.valid_from::text,t.valid_until::text FROM wms_capacity_resources r JOIN wms_capacity_entitlements e ON e.resource_id=r.id JOIN wms_approved_capacity_rates t ON t.resource_id=r.id AND t.custody_id=e.custody_id JOIN wms_rate_drafts d ON d.id=t.draft_id AND d.on_hand_lpn_day=0 AND d.receive_lpn=0 AND d.putaway_lpn=0 AND d.pick_unit=0 AND d.pack_order=0 AND d.ship_order=0 WHERE e.custody_id=$1 AND r.active AND e.active AND e.can_reserve AND t.currency='HTG' AND t.valid_until>=current_date ORDER BY r.kind,t.valid_from LIMIT 100`);result.jobs=await rows('SELECT * FROM hub_ops_jobs($1,$2)',[site,ctx.user]);}
+ if(mode==='merchant'){result.rates=await rows(`SELECT r.id,r.kind,t.draft_id,t.unit_minor::text,t.period_seconds,t.valid_from::text,t.valid_until::text,NOT m.inclusive AS metered,meter.policy AS meter_policy
+ FROM wms_capacity_resources r JOIN wms_capacity_entitlements e ON e.resource_id=r.id
+ JOIN wms_approved_capacity_rates t ON t.resource_id=r.id AND t.custody_id=e.custody_id JOIN wms_rate_drafts d ON d.id=t.draft_id
+ CROSS JOIN LATERAL(SELECT d.on_hand_lpn_day=0 AND d.receive_lpn=0 AND d.putaway_lpn=0 AND d.pick_unit=0 AND d.pack_order=0 AND d.ship_order=0 AS inclusive)m
+ CROSS JOIN LATERAL(SELECT CASE WHEN m.inclusive THEN NULL ELSE hub_meter_capacity_policy(e.custody_id,t.draft_id,$2,clock_timestamp()) END AS policy) meter
+ WHERE e.custody_id=$1 AND r.active AND e.active AND e.can_reserve AND t.currency='HTG' AND t.valid_until>=current_date
+ AND (m.inclusive OR meter.policy IS NOT NULL) ORDER BY r.kind,t.valid_from LIMIT 100`,[site,ctx.user]);result.jobs=await rows('SELECT * FROM hub_ops_jobs($1,$2)',[site,ctx.user]);}
  else{result.bins=await rows('SELECT id,bucket,code FROM wms_bins WHERE custody_id=$1 ORDER BY code LIMIT 200');result.carriers=await rows("SELECT id,carrier_name FROM dock_scopes WHERE custody_id=$1 AND mode='carrier' ORDER BY carrier_name LIMIT 100");result.policy=(await one(db,'SELECT max(version)::text AS version FROM wms_policies WHERE custody_id=$1',[site])).version;}
  return result;
 },'hub_ops_workspace');}

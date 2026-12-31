@@ -1,11 +1,8 @@
-# Remaining Hub billing contract (not activated or implemented)
+# Hub metered billing and segregated refundable deposits (owner-approved, default-off)
 
 The current operational rental flow supports reviewed **all-inclusive HTG slot
 rates**, with an exact quote, explicit merchant debit, immutable booking terms,
-and an idempotent canonical cancellation/expiry refund. It deliberately refuses
-a rate card with any nonzero WMS meter instead of silently undercharging or
-double billing. This is a **software/policy gap**, not merely a missing live
-price list.
+and an idempotent canonical cancellation/expiry refund. It refuses a rate card with a nonzero WMS meter unless the separate reviewed metering policy has been expressly accepted, instead of silently undercharging or double billing. The separately approved metered and deposit paths described below are now implemented as an additive operational candidate. They do not change the original all-inclusive flow or authorize real tariffs or deployment.
 
 ## Metered invoices: safe additive implementation
 
@@ -114,3 +111,20 @@ deductions separately from profit.
 A new deposit policy and canonical capability are necessary rather than simply
 turning on a flag. Do not activate deposits until native concurrency, expiry,
 refund/deduction, disputes, and partner settlement conservation tests pass.
+
+
+## Implementation of the approved safeguards
+
+The owner approved the following software behavior: itemized metered invoices require explicit merchant approval of the exact sealed revision and amount; a refundable deposit is a separately reserved customer-wallet liability, never operator revenue; a disputed deduction requires independent review and separate financial approval. The corresponding code remains behind operational gates and does not create a tariff, deposit obligation, actual funds or live facility.
+
+- Metered terms use exact independently approved WMS rate cards, explicitly reviewed tax-inclusive treatment, and the merchant’s immutable acceptance. Existing warehouse charge evidence and closed-day snapshots drive sealed invoice lines; all-inclusive storage is excluded from duplicate billing. Only an explicitly accepted exact invoice can invoke the canonical HTG payment. Closed-day/event incompleteness, unpriced or contested evidence remains visible in the statement and cannot be silently treated as zero.
+- Refundable deposits use the existing canonical non-expiring customer-wallet reservation with an immutable reservation-linked subledger, not a new journal type, partner payable or front-end-only balance. Eligibility, spend limits, participant agreement and exact deposit terms are checked. The reservation does not debit the customer wallet balance or create operator earnings. Normal terminal release returns the reserved funds, including during a feature pause.
+- A claim pins bounded reason, exact amount and an evidence digest. The digest is a reference, not independently verified document bytes or proof of damage. A reviewer must attest the exact underlying authorized evidence was reviewed, after a submitted dispute or a recorded recipient-scoped claim-notice read and at least 48 hours to respond, with separate reviewer attestation of verified opportunity; a different financial approver with current reauthentication alone may execute the exact approved deduction. The canonical reservation is released and the capped posted deduction is made in the same transaction; the remainder stays with the customer. No worker forfeits funds or issues a deduction automatically. Existing liabilities, disputes and protective returns remain separately readable during pause; new financial commitments remain gated.
+- The financial statement separates verified paid metering, sealed unpaid accrued charges, known unbilled charges, reserved refundable liability, actual approved net deductions and verified inventory disposition loss. Unresolved or incomplete evidence makes the verified operating margin unavailable. A deposit reserve is not an expense or operator revenue.
+- Independent quality disposition requires the original failed seal, an exact physical quarantined lot and three appropriately authorized separate actors for request, decision and execution. A disposal writes one immutable canonical negative warehouse movement for the exact lot; retries reuse the same operation and cannot double-decrement. Rework stays quarantined and supports independently recorded fresh checks; a fresh pass does **not** authorize sale or release of the original failed seal. Real re-release requires separately authorized new production lineage rather than bypassing the original guard.
+
+The actual agreed tariffs, participant enrollments, real physical evidence-review procedures, role provisioning and staged site activation remain launch prerequisites. Tests use only disposable synthetic records and funds.
+
+## Isolated verification
+
+Fresh exact migrated PostgreSQL 17 SCRAM wrapper: six native suites, 10/10 tests. The metered fixture posted actual WMS service evidence and exact sealed 300 HTG-minor invoice, refused amount mismatch and overlapping storage/pallet charges, preserved original payer-only paused access, prevented duplicate payment, reconciled partial and reviewed remaining refund, and returned unknown margin for uncovered/expired rates. The deposit fixture reserved 1,200 HTG minor without moving wallet balance or creating payable revenue, refused direct or unauthorized release/debit, processed a 400-minor independently approved deduction and released the remaining 800, verified statement and notice/read-opportunity guard including muted/unread refusal, and preserved pause-safe returns. Review attestation is recorded in the canonical hash-chained compliance audit. Native QA disposition separately passed exact 100-unit disposal and repeated-execution guard; new recheck remains quarantined. The composed production-to-Station regression still passed 100 manufactured, 10 collected, 90 remaining. Test databases were removed; no real funds, people, physical equipment or tariff activated.

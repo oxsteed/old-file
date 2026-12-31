@@ -192,6 +192,25 @@ function allocateVerifiedCost({materialMinor,laborMinor,producedUnits,collectedU
   const total=material+labor,recognized=total*sold/produced;
   return {total,recognized,remaining:total-recognized};
 }
+// Disposal is a loss, not a sale or proof of additional inventory. Only an
+// exact independently executed full-lot disposition can close a failed batch.
+function allocateVerifiedDispositionLoss({materialMinor,laborMinor,producedUnits,disposedUnits,collectedUnits,onHandUnits,inTransitUnits,released,hasReturn,dispositionVerified}){
+  if(materialMinor==null||laborMinor==null||disposedUnits==null||released||hasReturn||!dispositionVerified)return null;
+  const material=BigInt(materialMinor),labor=BigInt(laborMinor),produced=BigInt(producedUnits),disposed=BigInt(disposedUnits);
+  if(material<0n||labor<0n||produced<=0n||disposed!==produced||BigInt(collectedUnits)!==0n||BigInt(onHandUnits)!==0n||BigInt(inTransitUnits)!==0n)return null;
+  return {total:material+labor,recognized:0n,remaining:0n,loss:material+labor};
+}
+// Exact strings are the API boundary. Never coerce unknown proof to zero or
+// count a reserved customer liability as a charge against business margin.
+function verifiedSafeguardExpenses({meter,deposit}){
+  const parse=v=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):null;
+  const meterPaid=parse(meter?.netMinor),meterUnpaid=parse(meter?.unpaidMinor),meterUnbilled=parse(meter?.unbilledMinor);
+  const depositReserved=parse(deposit?.reservedMinor),depositDeducted=parse(deposit?.deductedMinor);
+  const meterUnknown=meterPaid===null||meterUnpaid===null||meterUnbilled===null||meterUnbilled!==0n||meter?.reconciliationRequiredCount!==0;
+  const depositUnknown=depositReserved===null||depositDeducted===null||deposit?.reconciliationRequired!==false;
+  return {meterPaid,meterUnpaid,meterUnbilled,depositReserved,depositDeducted,meterUnknown,depositUnknown,
+    expense:meterUnknown||depositUnknown?null:meterPaid+meterUnpaid+depositDeducted};
+}
 async function statement(db,{custodyId,actorUserId}){
   // Statement queries must see one committed snapshot while sales, refunds
   // and warehouse receipts continue elsewhere. Invoke as first txn operation.
@@ -237,7 +256,8 @@ async function statement(db,{custodyId,actorUserId}){
   const {rows:batches}=await db.query(`SELECT p.id AS plan_id,p.output_units::text planned_units,
       CASE WHEN a.plan_id IS NOT NULL THEN p.output_units::text ELSE '0' END AS produced_units,
       EXISTS(SELECT FROM wms_assembly_issues ii WHERE ii.plan_id=p.id) AS issued,
-      CASE WHEN a.plan_id IS NULL THEN 'not_produced' WHEN q.plan_id IS NOT NULL THEN 'released' ELSE 'unreleased' END AS inventory_state,
+      CASE WHEN a.plan_id IS NULL THEN 'not_produced' WHEN q.plan_id IS NOT NULL THEN 'released' WHEN disposal.verified THEN 'disposed' ELSE 'unreleased' END AS inventory_state,
+      disposal.quantity::text disposed_units,coalesce(disposal.verified,false) disposition_verified,
       b.job_id,
       CASE WHEN b.job_id IS NULL THEN '0' WHEN j.count=1 THEN j.cost::text ELSE NULL END AS labor_minor,
       (SELECT count(*)::int FROM wms_assembly_plan_inputs i WHERE i.plan_id=p.id) AS material_lines,
@@ -252,6 +272,20 @@ async function statement(db,{custodyId,actorUserId}){
          JOIN wms_receipt_lines l ON l.id=v.line_id WHERE l.assembly_plan_id=p.id) available_units
     FROM hub_ops_batch_jobs b JOIN wms_assembly_plans p ON p.id=b.plan_id AND p.actor_id=$2
     LEFT JOIN wms_assembly_outputs a ON a.plan_id=p.id LEFT JOIN wms_assembly_quality_releases q ON q.plan_id=p.id
+    LEFT JOIN LATERAL(SELECT e.quantity,
+        (d.decision='approve' AND r.disposition='disposal_requested' AND d.actor_id<>r.actor_id
+          AND e.actor_id<>d.actor_id AND e.actor_id<>r.actor_id AND e.quantity=d.quantity
+          AND seal.passed=false AND m.kind='assembly_qa_dispose'
+          AND e.quantity=(SELECT coalesce(sum(l.units),0) FROM hub_quality_disposition_lines l WHERE l.request_id=e.request_id AND l.operation_id=e.operation_id)
+          AND NOT EXISTS(SELECT 1 FROM hub_quality_disposition_lines l JOIN wms_receipt_lines line ON line.id=l.line_id
+             WHERE l.request_id=e.request_id AND line.assembly_plan_id IS DISTINCT FROM p.id)
+          AND e.quantity=(SELECT -coalesce(sum(i.book_delta),0) FROM wms_inventory_ledger i WHERE i.id=e.operation_id AND i.custody_id=p.custody_id AND i.kind='assembly_qa_dispose')) AS verified
+      FROM hub_quality_disposition_executions e
+      JOIN hub_quality_disposition_decisions d ON d.request_id=e.request_id AND d.custody_id=e.custody_id AND d.plan_id=e.plan_id
+      JOIN hub_ops_quality_dispositions r ON r.id=e.request_id AND r.custody_id=e.custody_id AND r.plan_id=e.plan_id
+      JOIN wms_assembly_quality_seals seal ON seal.plan_id=e.plan_id AND seal.custody_id=e.custody_id
+      JOIN wms_movements m ON m.id=e.operation_id AND m.custody_id=e.custody_id AND m.lpn_id=e.lpn_id
+      WHERE e.plan_id=p.id AND e.custody_id=p.custody_id AND e.kind='assembly_qa_dispose') disposal ON true
     LEFT JOIN LATERAL(SELECT count(*)::int AS count,sum(t.amount_cents-coalesce(ref.refunded,0)) AS cost
       FROM job_credit_payments j JOIN oxsteed_credit_holds h ON h.id=j.credit_hold_id
       JOIN oxsteed_credit_transactions t ON t.id=h.captured_transaction_id
@@ -289,7 +323,7 @@ async function statement(db,{custodyId,actorUserId}){
   }
   for(const s of shipping){const gross=BigInt(s.gross_minor),refund=BigInt(s.refunded_minor);if(s.currency!=='HTG'||refund>gross||gross<BigInt(s.sender_paid_minor))inconsistent++;else shippingCost+=gross-refund;}
   for(const r of rentals){if(!r.verified)inconsistent++;else rental+=BigInt(r.gross_minor)-BigInt(r.refunded_minor);}
-  let material=0n,cogs=0n,inventoryCost=0n,inventoryUnknown=false;
+  let material=0n,cogs=0n,inventoryCost=0n,dispositionLoss=0n,inventoryUnknown=false;
   const materialBlockers=new Set();
   for(const b of batches){
     const produced=BigInt(b.produced_units),sold=BigInt(b.sold_units),onHand=BigInt(b.on_hand_units),inTransit=BigInt(b.in_transit_units);
@@ -302,15 +336,24 @@ async function statement(db,{custodyId,actorUserId}){
     // A physical return is not restock evidence. A failed/held batch may
     // need impairment. Neither can silently be counted as saleable inventory.
     const completeDisposition=b.inventory_state==='released'&&!b.has_return&&sold>=0n&&sold<=produced&&onHand+inTransit+sold===produced;
-    if(!completeDisposition)inventoryUnknown=true;
-    const allocation=costs.complete?allocateVerifiedCost({materialMinor:costs.materialMinor,laborMinor:b.labor_minor,
-      producedUnits:produced,collectedUnits:sold,onHandUnits:onHand,inTransitUnits:inTransit,released:completeDisposition,hasReturn:b.has_return}):null;
+    const costArgs={materialMinor:costs.complete?costs.materialMinor:null,laborMinor:b.labor_minor,
+      producedUnits:produced,collectedUnits:sold,onHandUnits:onHand,inTransitUnits:inTransit,released:completeDisposition,hasReturn:b.has_return};
+    const disposed=allocateVerifiedDispositionLoss({...costArgs,disposedUnits:b.disposed_units,dispositionVerified:b.inventory_state==='disposed'&&b.disposition_verified});
+    if(!completeDisposition&&!disposed)inventoryUnknown=true;
+    const allocation=disposed||(costs.complete?allocateVerifiedCost(costArgs):null);
     if(allocation){
-      cogs+=allocation.recognized;inventoryCost+=allocation.remaining;
+      cogs+=allocation.recognized;inventoryCost+=allocation.remaining;dispositionLoss+=allocation.loss||0n;
+      b.disposition_loss_minor=String(allocation.loss||0n);
       b.production_cost_minor=String(allocation.total);b.recognized_cost_minor=String(allocation.recognized);b.remaining_cost_minor=String(allocation.remaining);
-    }else{b.production_cost_minor=null;b.recognized_cost_minor=null;b.remaining_cost_minor=null;if(costs.complete&&b.labor_minor!==null)inventoryUnknown=true;}
+    }else{b.disposition_loss_minor=null;b.production_cost_minor=null;b.recognized_cost_minor=null;b.remaining_cost_minor=null;if(costs.complete&&b.labor_minor!==null)inventoryUnknown=true;}
   }
+  const meter=await require('./hubMeterInvoiceService').statementMeterCosts(db,{custodyId,actorUserId});
+  const deposit=await require('./hubRentalDepositService').depositFinancialSummary(db,{custodyId,userId:actorUserId});
+  const safeguards=verifiedSafeguardExpenses({meter,deposit});
+  const asMinor=n=>n===null?null:String(n);
   const blockers=[];
+  if(safeguards.meterUnknown)blockers.push('meter_reconciliation_required');
+  if(safeguards.depositUnknown)blockers.push('deposit_reconciliation_required');
   if(missingMaterials)blockers.push('material_cost_evidence_missing',...materialBlockers);
   if(inventoryUnknown)blockers.push('inventory_disposition_reconciliation_required');
   if(unknownLabor)blockers.push('labor_settlement_evidence_missing');
@@ -318,13 +361,16 @@ async function statement(db,{custodyId,actorUserId}){
   if(inconsistent)blockers.push('canonical_reconciliation_required');
   const exactCost=!missingMaterials&&!unknownLabor&&!inventoryUnknown;
   const earnings=partialTax?null:gross-refunded-feePosted-tax;
-  const profit=earnings!==null&&exactCost&&!inconsistent?earnings-cogs-rental-shippingCost-feeAccrued:null;
+  const profit=earnings!==null&&exactCost&&!inconsistent&&safeguards.expense!==null?earnings-cogs-rental-shippingCost-feeAccrued-dispositionLoss-safeguards.expense:null;
   return {currency:'HTG',basis:'lifetime',feePolicy:'zero_only_until_approved',sales,rentals,batches,shipping,partnerBalances,totals:{grossMinor:String(gross),productSubtotalCapturedMinor:String(subtotalCaptured),taxCapturedMinor:String(taxCaptured),refundedMinor:String(refunded),
     merchantReceiptsMinor:String(gross-refunded-feePosted),netSaleEarningsMinor:earnings===null?null:String(earnings),heldMinor:String(held),taxLiabilityMinor:partialTax?null:String(tax),
     accruedFeeMinor:String(feeAccrued),postedFeeMinor:String(feePosted),rentalMinor:String(rental),
+    // A reconciliation failure may mean only a subset was verified; don't label a partial sum as the total.
+    meterPaidMinor:meter.reconciliationRequiredCount===0?asMinor(safeguards.meterPaid):null,meterUnpaidMinor:meter.reconciliationRequiredCount===0?asMinor(safeguards.meterUnpaid):null,meterUnbilledMinor:meter.reconciliationRequiredCount===0?asMinor(safeguards.meterUnbilled):null,
+    depositReservedMinor:deposit.reconciliationRequired===false?asMinor(safeguards.depositReserved):null,depositDeductedMinor:deposit.reconciliationRequired===false?asMinor(safeguards.depositDeducted):null,
     shippingMinor:String(shippingCost),laborMinor:unknownLabor?null:String(labor),materialsMinor:missingMaterials?null:String(material),
-    recognizedCostMinor:exactCost?String(cogs):null,remainingInventoryCostMinor:exactCost?String(inventoryCost):null,profitMinor:profit===null?null:String(profit)},
-    blockers,reconciliationRequiredCount:inconsistent};
+    dispositionLossMinor:exactCost?String(dispositionLoss):null,recognizedCostMinor:exactCost?String(cogs):null,remainingInventoryCostMinor:exactCost?String(inventoryCost):null,profitMinor:profit===null?null:String(profit)},
+    blockers,reconciliationRequiredCount:inconsistent+(meter.reconciliationRequiredCount||0)+(deposit.reconciliationRequired?1:0)};
 }
 async function reconcileRentalRefunds({pool=require('../db'),limit=25,fence=null}={}){
   // Runs after the restricted WMS transaction, even during a pause.
@@ -345,4 +391,4 @@ async function reconcileRentalRefunds({pool=require('../db'),limit=25,fence=null
   }
   return {refunded,pending};
 }
-module.exports={allocateVerifiedCost,reconcileRentalRefunds,holdOrder,renewOrder:(db,args)=>holdOrder(db,args,true),collectOrder,cancelOrder,fundRental,cancelRental,statement};
+module.exports={verifiedSafeguardExpenses,allocateVerifiedDispositionLoss,allocateVerifiedCost,reconcileRentalRefunds,holdOrder,renewOrder:(db,args)=>holdOrder(db,args,true),collectOrder,cancelOrder,fundRental,cancelRental,statement};

@@ -111,6 +111,25 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Owner-approved Hub metering, refundable deposit and physical disposition:
+  // bounded policy states, existing UUID audit/line references, and only an evidence digest.
+  'public.hub_meter_invoice_disputes.reason_code': ['O1','plaintext-justified','Closed invoice-dispute reason enum; no description or attachments.'],
+  'public.hub_meter_invoices.issued_by': ['O1','plaintext-justified','UUID reference to authenticated invoice issuer for separation of duty.'],
+  'public.hub_meter_policies.accepted_by': ['O1','plaintext-justified','UUID reference to exact consenting merchant owner; no free text.'],
+  'public.hub_meter_policies.offered_by': ['O1','plaintext-justified','UUID reference to independently authorized rate-policy reviewer.'],
+  'public.hub_meter_policies.tax_treatment': ['O1','plaintext-justified','Closed reviewed tax-treatment enum, not tax identity or source documents.'],
+  'public.hub_quality_disposition_decisions.decision': ['O1','plaintext-justified','Closed disposition approval/rejection enum.'],
+  'public.hub_quality_disposition_decisions.position_event': ['O1','plaintext-justified','UUID FK to immutable WMS position event; no location address or person details.'],
+  'public.hub_quality_disposition_executions.position_event': ['O1','plaintext-justified','UUID FK to exact authorized prior WMS position event.'],
+  'public.hub_quality_disposition_recheck_lines.check_code': ['O1','plaintext-justified','Bounded manufacturing QA checklist key tied to approved BOM.'],
+  'public.hub_quality_disposition_rechecks.position_event': ['O1','plaintext-justified','UUID FK to immutable quarantine position event.'],
+  'public.hub_rental_deposit_policies.approved_by': ['O1','plaintext-justified','UUID reference to independent authorized policy approver.'],
+  'public.hub_rental_deposits.claimed_by': ['O1','plaintext-justified','UUID reference to accountable operator making scoped deposit claim.'],
+  'public.hub_rental_deposits.evidence_sha256': ['S1','hashed','One-way SHA-256 digest of externally retained reviewed evidence; never raw evidence, access token, or proof of authenticity alone.'],
+  'public.hub_rental_deposits.reviewed_evidence_sha256': ['S1','hashed','One-way digest bound to independently reviewed evidence; no raw evidence or access credential.'],
+  'public.hub_rental_deposits.reason_code': ['O1','plaintext-justified','Closed deposit claim reason enum; no free text or raw evidence.'],
+  'public.hub_rental_deposits.reviewed_by': ['O1','plaintext-justified','UUID reference to independent authenticated reviewer for adjudication.'],
+  'public.hub_rental_deposits.settled_by': ['O1','plaintext-justified','UUID reference to separate authorized financial actor.'],
   // Operational Haiti Hub: bounded WMS identifiers, state and authorization references.
   'public.hub_commerce_sites.approved_by': ['O1','plaintext-justified','UUID FK to authenticated independent commerce site approver.'],
   'public.hub_marketplace_disputes.reason_code': ['O1','plaintext-justified','Closed operational dispute reason enum constrained in SQL; no free text.'],

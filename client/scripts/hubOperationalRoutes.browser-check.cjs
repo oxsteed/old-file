@@ -128,7 +128,7 @@ test('operational warehouse mounts gated custody, exact availability terms, and 
     if(actor==='initial'&&late){await delay(650);return ok({sites:[{id:site,business_name:'Private old custody',warehouse_name:'Fixture'}]});}
     return ok({sites:[{id:site,business_name:'Fixture current custody',warehouse_name:'Fixture'}]});
    }
-   if(path.endsWith('/availability'))return ok({priceMinor:'400',rateDraftId:rate,availableUnits:'2',requestedAvailable:true});
+   if(path.endsWith('/availability'))return ok({priceMinor:'400',rateDraftId:rate,availableUnits:'2',requestedAvailable:true,metered:false,meterPolicy:null,depositMinor:'0',depositRequired:false,currency:'HTG'});
    if(path.endsWith('/commands'))return ok({id:uid(28),state:'held',replayed:false});
    if(path==='/logistics/hub-operations/merchant/'+site)return ok(data);
    if(path.startsWith('/logistics/hub-finance/statements/'))return ok({currency:'HTG',totals:{grossMinor:'5125',netSaleEarningsMinor:'5000',taxLiabilityMinor:'125',profitMinor:null},sales:[],rentals:[],batches:[{plan_id:uid(29),produced_units:'100',sold_units:'10',on_hand_units:'90',in_transit_units:'0'}],blockers:['material_cost_evidence_missing'],partnerBalances:[{account_id:uid(30),balance_minor:'-300'}]});
@@ -147,7 +147,7 @@ test('operational warehouse mounts gated custody, exact availability terms, and 
   await delay(600);assert.equal(await page.getByText('Private old custody',{exact:false}).count(),0);await noOverflow(page);
   await h.getByRole('button',{name:'Statement',exact:true}).click();const statement=h.getByRole('region',{name:'Hub financial statement'});await statement.waitFor();await statement.locator('dl').first().waitFor();
   const metric=label=>statement.locator('dl div').filter({has:page.getByText(label,{exact:true})}).locator('dd');
-  assert.equal(await metric('Hub operating margin (verified scope)').innerText(),'Not yet verified');assert.equal(await metric('Collected gross').innerText(),'HTG 51.25');assert.equal(await metric('Net tax collected (not proof of remittance)').innerText(),'HTG 1.25');assert.equal(await metric('On hand').innerText(),'90');await statement.getByText('Material cost evidence missing',{exact:true}).waitFor();await statement.getByText(/HTG −3\.00/).waitFor();
+  assert.equal(await metric('Hub operating margin (verified scope)').innerText(),'Not yet verified');assert.equal(await metric('Collected gross').innerText(),'HTG 51.25');assert.equal(await metric('Net tax collected (not proof of remittance)').innerText(),'HTG 1.25');assert.equal(await metric('On hand').innerText(),'90');assert.equal(await metric('Deposits reserved (not an expense)').innerText(),'Not yet verified');assert.equal(await metric('Metered invoices unpaid (liability, not paid)').innerText(),'Not yet verified');assert.equal(await metric('Verified inventory disposition loss').innerText(),'Not yet verified');await statement.getByText('Material cost evidence missing',{exact:true}).waitFor();await statement.getByText(/HTG −3\.00/).waitFor();
   for(const [lang,width] of [['ar',320],['ht',390]]){await page.setViewportSize({width,height:844});await page.goto(base+'/logistics/warehousing?lang='+lang);await page.locator('#warehouse-views-hubOperations').click();await page.locator('.hub-trial input[name=start]').waitFor();await noOverflow(page);if(lang==='ar')assert.equal(await page.locator('html').getAttribute('dir'),'rtl');}
   operationalOnly(calls);assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
  }finally{await close(f);}

@@ -4,6 +4,10 @@ import api from '../../../api/axios';
 import {labels} from './hubText';
 import {HubCommerceDesk,HubCommerceAdmin} from './HubCommerce';
 import HubFinancialStatement from './HubFinancialStatement';
+import HubMeterInvoices,{HubMeterQuote,meterQuoteValid,useMeterText,HubMeterAdmin} from './HubMeterInvoices';
+import HubRentalDeposit,{HubDepositQuote,depositTermsValid,HubDepositAdmin} from './HubDeposits';
+import HubQualityDisposition from './HubQualityDisposition';
+import {useSafeguardText} from './HubSafeguardControls';
 import HubMaterialProcurement from './HubMaterialProcurement';
 import DockScheduling from '../DockScheduling';
 import './trial.css';
@@ -59,12 +63,12 @@ function Row({title,amount,status,children}) {
 function Rate({rate:r}) {
   const {l,queryQuote,busy}=useContext(Hub);
   const [quote,setQuote]=useState(null);
-  const [terms,setTerms]=useState(null);
+  const [terms,setTerms]=useState(null),[confirmed,setConfirmed]=useState(false);const {t:termsText}=useSafeguardText();
   const [error,setError]=useState(false),[quoting,setQuoting]=useState(false);const epoch=useRef(0);
   return <Row title={l(r.kind)+' · '+r.period_seconds/60+' min'} amount={r.unit_minor}>
     <p><bdi>{r.valid_from} – {r.valid_until}</bdi></p>
-    <form className="hub-command" onChange={()=>{epoch.current++;setQuote(null);setTerms(null);setQuoting(false)}} onSubmit={async e=>{
-      e.preventDefault();const current=++epoch.current;setQuoting(true);setError(false);setQuote(null);const v=Object.fromEntries(new FormData(e.currentTarget));
+    <form className="hub-command" onChange={()=>{epoch.current++;setQuote(null);setTerms(null);setConfirmed(false);setQuoting(false)}} onSubmit={async e=>{
+      e.preventDefault();const current=++epoch.current;setQuoting(true);setError(false);setQuote(null);setConfirmed(false);const v=Object.fromEntries(new FormData(e.currentTarget));
       try {const input={resourceId:r.id,startsAt:iso(v.start),endsAt:iso(Date.parse(v.start)+Number(v.periods)*r.period_seconds*1000),units:v.units};
         const q=await queryQuote(input);if(epoch.current===current){setQuote(q);setTerms(input);}
       }catch{if(epoch.current===current)setError(true)}finally{if(epoch.current===current)setQuoting(false)}
@@ -74,7 +78,9 @@ function Rate({rate:r}) {
     </form>
     {error&&<p role="alert">{l('error')}</p>}
     {quote&&<><p role="status"><bdi>{price(quote.priceMinor)}</bdi> · {l('available')} {quote.availableUnits}</p>
-      <Command kind="rent" input={{...terms,rateDraftId:quote.rateDraftId,acceptedMinor:quote.priceMinor}} disabled={!quote.requestedAvailable}/></>}
+      <HubMeterQuote quote={quote}/><HubDepositQuote terms={quote.depositTerms}/>
+      {(quote.metered||quote.depositTerms.required)&&<label><input type="checkbox" data-track-private checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{termsText('confirm')}</label>}
+      <Command kind="rent" input={{...terms,rateDraftId:quote.rateDraftId,acceptedMinor:quote.priceMinor,...(quote.metered?{meterPolicyDigest:quote.meterPolicy.digest}:{}),...(quote.depositTerms.required?{acceptedDepositMinor:quote.depositTerms.depositMinor}:{})}} disabled={!quote.requestedAvailable||((quote.metered||quote.depositTerms.required)&&!confirmed)}/></>}
   </Row>;
 }
 function Rentals() {
@@ -87,6 +93,7 @@ function Rentals() {
         <p>{time(r.starts_at)} – {time(r.ends_at)}</p>
         {d.merchant&&r.status==='held'&&!r.funding_state&&Date.parse(r.expires_at)>Date.now()&&<button type="button" disabled={busy} onClick={()=>fund(r)} data-track-private>{l('fundRental')} · {price(r.price_minor)}</button>}
         {r.funding_state&&<p>{l(r.funding_state)}</p>}
+        <HubRentalDeposit reservationId={r.id} mode={d.merchant?'merchant':'operator'}/>
         {d.operator&&r.status==='held'&&(Date.parse(r.expires_at)<=Date.now()||r.funding_state==='paid')&&<Command kind={Date.parse(r.expires_at)<=Date.now()?'expire':'confirm'} input={input}/>}
         {d.operator&&['held','confirmed'].includes(r.status)&&<Command kind="operatorCancel" input={input}/>}
         {d.merchant&&['held','confirmed'].includes(r.status)&&<Command kind="cancelRental" input={input}/>}
@@ -220,7 +227,7 @@ function AdminOnboarding({l}){
 }
 
 function Workspace({site,mode,l,time}) {
- const path=base+'/'+mode+'/'+site;
+ const path=base+'/'+mode+'/'+site,meterText=useMeterText();
  const [data,setData]=useState(null),[error,setError]=useState(false),[busy,setBusy]=useState(false),[retry,setRetry]=useState(null),[notice,setNotice]=useState(false),[version,refresh]=useState(0),[tab,setTab]=useState('rentals');
  const alive=useRef(false),locked=useRef(false);
  useEffect(()=>{const abort=new AbortController();alive.current=true;
@@ -231,15 +238,16 @@ function Workspace({site,mode,l,time}) {
   try{await fn();if(alive.current){setRetry(null);setNotice(true);refresh(v=>v+1)}}catch(e){if(alive.current){setError(true);onError?.(e)}}finally{locked.current=false;if(alive.current)setBusy(false)}
  }
  const send=(kind,input,requestId=crypto.randomUUID())=>run(()=>api.post(path+'/commands',{kind,input,requestId}),e=>{if(!e.response||e.response.status>=500)setRetry({kind,input,requestId});else setRetry(null)});
- const queryQuote=async input=>(await api.post(path+'/availability',input)).data.data;
+ const queryQuote=async input=>{const quote=(await api.post(path+'/availability',input)).data.data;if(!meterQuoteValid(quote))throw Error('Unverified meter terms');const depositTerms={currency:quote.currency||'HTG',depositMinor:quote.depositMinor,required:quote.depositRequired};if(!depositTermsValid(depositTerms))throw Error('Unverified deposit terms');return {...quote,depositTerms};};
  const fund=r=>{if(window.confirm(l('fundWarning')+' '+price(r.price_minor)))run(()=>api.post('/logistics/hub-finance/rentals/'+r.id+'/fund',{acceptedMinor:r.price_minor,currency:'HTG'}))};
  return <Hub.Provider value={{data,l,time,send,queryQuote,fund,busy,invalid:()=>setError(true)}}>
  {error&&<p role="alert">{l('error')}</p>}{notice&&<p role="status">{l('saved')}</p>}
  {retry&&<button type="button" disabled={busy} onClick={()=>send(retry.kind,retry.input,retry.requestId)} data-track-private>{l('retry')}</button>}
  <button type="button" disabled={busy||!!retry} onClick={()=>{setError(false);refresh(v=>v+1)}} data-track-private>{l('refresh')}</button>
  {!data&&!error&&<p role="status">{l('wait')}</p>}
- {data&&<fieldset disabled={busy||!!retry} aria-busy={busy}><div className="hub-tabs">{['rentals','intake','factory','materials',...(mode==='merchant'?['ledger']:[])].map(k=><button key={k} type="button" aria-pressed={tab===k} onClick={()=>setTab(k)} data-track-private>{l(k)}</button>)}</div>
- {tab==='rentals'&&<Rentals/>}{tab==='intake'&&<Intake/>}{tab==='factory'&&<Factory/>}{tab==='materials'&&<HubMaterialProcurement site={site} mode={mode} onChanged={()=>refresh(v=>v+1)}/>}
+ {data&&<fieldset disabled={busy||!!retry} aria-busy={busy}><div className="hub-tabs">{['rentals','intake','factory','materials','meters',...(mode==='merchant'?['ledger']:[])].map(k=><button key={k} type="button" aria-pressed={tab===k} onClick={()=>setTab(k)} data-track-private>{k==='meters'?meterText('title'):l(k)}</button>)}</div>
+ {tab==='rentals'&&<Rentals/>}{tab==='intake'&&<Intake/>}{tab==='factory'&&<><Factory/>{mode==='operator'&&<HubQualityDisposition site={site} mode={mode}/>}</>}{tab==='materials'&&<HubMaterialProcurement site={site} mode={mode} onChanged={()=>refresh(v=>v+1)}/>}
+ {tab==='meters'&&<HubMeterInvoices site={site} mode={mode}/>}
  {tab==='ledger'&&mode==='merchant'&&<HubFinancialStatement custodyId={site} version={version}/>}</fieldset>}
  </Hub.Provider>;
 }
@@ -258,6 +266,7 @@ export default function HubOperations({operatorTools=false,adminTools=false,comm
  {mode==='merchant'&&<Onboarding l={l}/>}{adminTools&&<AdminOnboarding l={l}/>}
  {import.meta.env.VITE_HUB_COMMERCE==='true'&&<HubCommerceDesk operatorTools={operatorTools}/>}
  {commerceAdminTools&&import.meta.env.VITE_HUB_COMMERCE==='true'&&<HubCommerceAdmin/>}
+ {commerceAdminTools&&<><HubMeterAdmin/><HubDepositAdmin/></>}
  <details><summary>{l('dock')}</summary><div className="hub-tabs">{['carrier',...(operatorTools?['operator']:[])].map(k=><button key={k} type="button" aria-pressed={dockMode===k} onClick={()=>setDockMode(k)} data-track-private>{l(k)}</button>)}</div>{dockMode&&<DockScheduling key={dockMode} mode={dockMode} operational/>}</details>
  </section>
 }
