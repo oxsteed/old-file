@@ -44,9 +44,9 @@ const migration='20261227044000_user_home_address_encryption.sql';
 const response=()=>({status:jest.fn().mockReturnThis(),json:jest.fn()});
 const request=(body={},id,userId=owner)=>({user:{id:userId},params:{id},body,query:{}});
 const count=(v)=>Number(v);
-test('source gates hard OFF and maintenance refuses before connecting',async()=>{
+test('scoped source gates ON; owner maintenance OFF and maintenance refuses before connecting',async()=>{
   const actual=jest.requireActual('../security/userHomeAddressActivation');
-  expect(actual).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});expect(Object.isFrozen(actual)).toBe(true);
+  expect(actual).toEqual({dualWrite:true,strictRead:true,ownerMaintenance:false});expect(Object.isFrozen(actual)).toBe(true);
   const pool={connect:jest.fn()};await expect(stage.runOwnerMaintenance({pool})).rejects.toThrow();expect(pool.connect).not.toHaveBeenCalled();
 });
 test('typed null/empty and exact address, row/owner/field separation, no metadata',()=>{
@@ -86,13 +86,13 @@ test('legacy address and ZIP debt unchanged, new staged sidecars classified; no 
     await pg.query('INSERT INTO users(id) VALUES($1),($2)',[owner,other]);
     let app=pg,verify=pg,repair=pg;
     if(connect){
-      await pg.exec(load('20261119210400_customer_saved_locations.sql'));await pg.exec(load('20261119224000_household_delegations.sql'));
+      await pg.exec(load('20261119210400_customer_saved_locations.sql'));await pg.exec(load('20261119224000_household_delegations.sql'));await pg.exec(load('20261227030800_saved_location_encryption.sql'));
       await pg.exec(`CREATE ROLE fixture_app LOGIN NOSUPERUSER;CREATE ROLE fixture_verify LOGIN NOSUPERUSER;CREATE ROLE fixture_repair LOGIN NOSUPERUSER;CREATE ROLE fixture_filtered LOGIN NOSUPERUSER;
         GRANT SELECT ON users,jobs,businesses,user_vehicles,home_tasks,planned_needs TO fixture_app;
         GRANT SELECT,INSERT,UPDATE,DELETE ON user_homes,user_home_address_private TO fixture_app;
         GRANT USAGE,SELECT ON SEQUENCE user_homes_id_seq TO fixture_app;
         GRANT SELECT,UPDATE ON household_delegations TO fixture_app;
-        GRANT SELECT ON customer_saved_locations TO fixture_app;
+        GRANT SELECT,INSERT,UPDATE ON customer_saved_locations TO fixture_app;GRANT UPDATE(id) ON users TO fixture_app;
         GRANT SELECT ON user_homes,user_home_address_private TO fixture_verify,fixture_repair,fixture_filtered;
         GRANT UPDATE(id) ON user_homes TO fixture_repair;GRANT INSERT,UPDATE ON user_home_address_private TO fixture_repair`);
       app=await connect('fixture_app');verify=await connect('fixture_verify');repair=await connect('fixture_repair');
@@ -104,6 +104,18 @@ test('legacy address and ZIP debt unchanged, new staged sidecars classified; no 
       const result=connect?await app.query(sql,args.map(v=>v===undefined?null:v)):await app.query(sql,args.map(v=>v===undefined?null:v),{parsers:{20:String}});return {...result,rowCount:result.rowCount??result.affectedRows??result.rows.length};
     });
     Pool.mockConnect.mockResolvedValue({query:mockQuery,release:jest.fn()});
+    Object.assign(process.env,env);Object.assign(activation,jest.requireActual('../security/userHomeAddressActivation'));
+    const emptyConfigured=response();await house.listMyHomes(request(),emptyConfigured);expect(emptyConfigured.json).toHaveBeenCalledWith([]);
+    const configured=response();await house.addHome(request({address:'Configured fixture',zip:null}),configured);
+    expect(configured.status).toHaveBeenCalledWith(201);const configuredId=configured.json.mock.calls[0][0].id;
+    expect((await pg.query('SELECT count(*)::int n FROM user_home_address_private')).rows[0].n).toBe(1);
+    const configuredRead=response();await house.listMyHomes(request(),configuredRead);
+    expect(configuredRead.json.mock.calls[0][0][0]).toMatchObject({id:configuredId,address:'Configured fixture',zip:null});
+    failStage=true;const configurationRollback=response();await house.addHome(request({address:'Denied fixture'}),configurationRollback);
+    expect(configurationRollback.status).toHaveBeenCalledWith(500);
+    expect((await pg.query('SELECT count(*)::int n FROM user_homes')).rows[0].n).toBe(1);failStage=false;
+    await house.deleteHome(request({},configuredId),response());expect((await pg.query('SELECT count(*)::int n FROM user_home_address_private')).rows[0].n).toBe(0);
+    Object.assign(activation,{dualWrite:false,strictRead:false,ownerMaintenance:false});
     const old=response();await house.addHome(request({address:'  Legacy fixture  ',zip:'  ',city:'Fixture city',lat:'1.1234567',lng:'2.1234567'}),old);
     expect(old.status).toHaveBeenCalledWith(201);const oldId=old.json.mock.calls[0][0].id;
     expect(old.json.mock.calls[0][0]).toMatchObject({address:'Legacy fixture',zip:''});
@@ -144,7 +156,7 @@ test('legacy address and ZIP debt unchanged, new staged sidecars classified; no 
       // This actual accepted household delegate may read the separate
       // shared address book, not a foreign home profile or its private notes.
       await pg.query("INSERT INTO household_delegations(owner_id,delegate_user_id,delegate_email,scopes,status,invite_token,expires_at) VALUES($1,$2,'fixture@example.invalid','[\"manage_addresses\"]','accepted','fixture-grant',NOW()+INTERVAL '1 hour')",[owner,other]);
-      await pg.query("INSERT INTO customer_saved_locations(user_id,label,address,shared_with_household,private_notes) VALUES($1,'Shared fixture','Separate household fixture',TRUE,'Owner-only notes')",[owner]);
+      const sharedCreated=response();await life.createSavedLocation(request({label:'Shared fixture',address:'Separate household fixture',shared_with_household:true,private_notes:'Owner-only notes'}),sharedCreated);expect(sharedCreated.status).toHaveBeenCalledWith(201);
       const household=require('../controllers/householdController'),shared=response();
       await household.listSharedAddresses({user:{id:other},query:{ownerId:owner}},shared);
       expect(shared.json.mock.calls[0][0].addresses).toMatchObject([{address:'Separate household fixture'}]);

@@ -3,8 +3,8 @@
 // Source-only, separately reviewed deployment gates. No environment or request
 // flag can enable these runtime paths. Composite owner/row AAD requires the
 // dedicated bounded owner verifier/rotation, not the generic id-only sweep.
-const STAGE_SAVED_LOCATIONS = false;
-const READ_SAVED_LOCATIONS = false;
+const STAGE_SAVED_LOCATIONS = true;
+const READ_SAVED_LOCATIONS = true;
 const OWNER_SAVED_LOCATION_SWEEP = false;
 if (READ_SAVED_LOCATIONS && !STAGE_SAVED_LOCATIONS) throw new Error('Saved location read requires staged writer');
 const crypto = require('crypto');

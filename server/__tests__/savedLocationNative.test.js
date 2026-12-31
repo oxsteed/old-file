@@ -6,11 +6,11 @@ jest.mock('../controllers/houseController',()=>({}));
 jest.mock('../controllers/lifePulseController',()=>({}));
 jest.mock('../security/savedLocationEncryption',()=>{
  const actual=jest.requireActual('../security/savedLocationEncryption');
- return {...actual,get READ_SAVED_LOCATIONS(){return mockMode.read;},
-  projection:o=>actual.projection({...o,read:mockMode.read}),
-  present:(row,o)=>actual.present(row,{...o,read:mockMode.read,env:mockMode.env}),
-  create:(db,id,input)=>actual.testOnly.create(db,id,input,mockMode),
-  update:(db,id,owner,input)=>actual.testOnly.update(db,id,owner,input,mockMode)};
+ return {...actual,get READ_SAVED_LOCATIONS(){return mockMode.useActual?actual.READ_SAVED_LOCATIONS:mockMode.read;},
+  projection:o=>mockMode.useActual?actual.projection(o):actual.projection({...o,read:mockMode.read}),
+  present:(row,o)=>mockMode.useActual?actual.present(row,o):actual.present(row,{...o,read:mockMode.read,env:mockMode.env}),
+  create:(db,id,input)=>mockMode.useActual?actual.create(db,id,input):actual.testOnly.create(db,id,input,mockMode),
+  update:(db,id,owner,input)=>mockMode.useActual?actual.update(db,id,owner,input):actual.testOnly.update(db,id,owner,input,mockMode)};
 });
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
 const {Client}=jest.requireActual('pg'),{Pool}=require('pg'),{mockQuery}=require('./setup');
@@ -60,8 +60,22 @@ const bin=process.env.SAVED_LOCATION_NATIVE_PG_BIN;
   const poolFor=c=>({connect:async()=>({query:c.query.bind(c),release(){}})});
   const census=opts=>actual.testOnly.verifyAll(poolFor(verify),{env:mockMode.env,batchSize:1,...opts});
   const maintenance=(id,mode,opts={})=>actual.testOnly.sweepOwned(poolFor(repair),{ownerId:id,mode,env:mockMode.env,...opts});
-  expect([actual.STAGE_SAVED_LOCATIONS,actual.READ_SAVED_LOCATIONS,actual.OWNER_SAVED_LOCATION_SWEEP]).toEqual([false,false,false]);
+  expect([actual.STAGE_SAVED_LOCATIONS,actual.READ_SAVED_LOCATIONS,actual.OWNER_SAVED_LOCATION_SWEEP]).toEqual([true,true,false]);
   const never={connect:jest.fn()};await expect(actual.ownerVerifyAll(never)).rejects.toThrow();await expect(actual.ownerSweep(never,{mode:'apply'})).rejects.toThrow();expect(never.connect).not.toHaveBeenCalled();
+  const savedKeys=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
+  try{
+    Object.assign(process.env,env);mockMode.useActual=true;
+    expect((await call(life.getSavedLocations,req(owner))).body.saved_locations).toEqual([]);
+    const configured=await call(life.createSavedLocation,req(owner,payload('Configured',true)));
+    expect(configured.statusCode).toBe(201);const configuredId=configured.body.saved_location.id;
+    expect((await pg.query('SELECT location_encryption_version FROM customer_saved_locations WHERE id=$1',[configuredId])).rows[0].location_encryption_version).toBe(2);
+    expect((await call(life.getSavedLocations,req(owner))).body.saved_locations[0].address).toBe('Configured fixture address');
+    delete process.env.OXSTEED_DEK_KEYRING;
+    expect((await call(life.createSavedLocation,req(owner,payload('Denied')))).statusCode).toBe(500);
+    expect((await pg.query('SELECT count(*)::int n FROM customer_saved_locations')).rows[0].n).toBe(1);
+    Object.assign(process.env,env);
+    expect((await call(life.deleteSavedLocation,req(owner,{}, {id:configuredId}))).statusCode).toBe(200);
+  }finally{mockMode.useActual=false;for(const [k,v]of Object.entries(savedKeys)){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
   const legacy=(await call(life.createSavedLocation,req(owner,payload('Legacy')))).body.saved_location;
   expect(legacy.address).toBe('Legacy fixture address');
   expect((await pg.query('SELECT location_encryption_version FROM customer_saved_locations WHERE id=$1',[legacy.id])).rows[0].location_encryption_version).toBeNull();

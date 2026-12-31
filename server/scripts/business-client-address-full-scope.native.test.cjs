@@ -6,7 +6,7 @@ const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'41'.repeat(32)};env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'crmproof'}));
 test('native CRM full-scope census refuses filtered role and wrong catalog, owner mode refuses before DB',async()=>{
  const activation=require('../security/businessClientAddressActivation');
- assert.deepEqual(activation,{dualWrite:false,strictRead:false,ownerMaintenance:false});assert(Object.isFrozen(activation));
+ assert.deepEqual(activation,{dualWrite:true,strictRead:true,ownerMaintenance:false});assert(Object.isFrozen(activation));
  for(const mode of ['dry-run','verify','apply','rotate']){
   assert.throws(()=>service.assertOwnerMaintenance(mode),/disabled/);
   await assert.rejects(service.runOwnerMaintenance({connect(){throw Error('unexpected DB');}},{mode,env}),/disabled/);

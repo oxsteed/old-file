@@ -19,7 +19,7 @@ test('native CRM gates and handlers prove legacy/dual/strict scope and key/role 
  async function connect(user){const c=new Client({host:root,port:55433,user,database:'postgres',ssl:false,connectionTimeoutMillis:3000,statement_timeout:5000});await c.connect();clients.push(c);return c;}
  const dbPath=require.resolve('../db'),logPath=require.resolve('../utils/logger'),gatePath=require.resolve('../security/businessClientAddressActivation'),helperPath=require.resolve('../security/businessClientAddress'),ctrlPath=require.resolve('../controllers/businessClientsController'),maintPath=require.resolve('../security/businessClientAddressMaintenance');
  const actualGate=require(gatePath);
- assert.deepEqual(actualGate,{dualWrite:false,strictRead:false,ownerMaintenance:false});assert(Object.isFrozen(actualGate));
+ assert.deepEqual(actualGate,{dualWrite:true,strictRead:true,ownerMaintenance:false});assert(Object.isFrozen(actualGate));
  const keys=['OXSTEED_KEK','OXSTEED_DEK_KEYRING'],prior=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
  const queries=[];
  function cacheMock(p,exports){require.cache[p]={id:p,filename:p,loaded:true,exports};}
@@ -81,7 +81,24 @@ test('native CRM gates and handlers prove legacy/dual/strict scope and key/role 
    return res;
   };
   const get=async id=>(await owner.query('SELECT * FROM business_clients WHERE id=$1',[String(id)])).rows[0];
-  const legacy=ctrl();
+  // Zero-row prospective production posture using the actual literal
+  // source configuration (no substitution). Synthetic writes are removed
+  // only from this throwaway cluster before the legacy regression phases.
+  const configured=ctrl();
+  assert.equal((await withActor(configured,'listBusinessClients',OWNER,1)).body.total,0);
+  const configuredNew=await withActor(configured,'createBusinessClient',OWNER,1,{display_name:'Configured fixture',address_line:'Configured street'});
+  assert.equal(configuredNew.statusCode,201);
+  const configuredId=String(configuredNew.body.client.id);
+  assert.equal(require(helperPath).decodeAddress(await get(configuredId),env),'Configured street');
+  assert.equal((await withActor(configured,'listBusinessClients',OWNER,1)).body.clients[0].address_line,'Configured street');
+  assert.equal((await withActor(configured,'updateBusinessClient',OWNER,1,{address_line:null},configuredId)).body.client.address_line,null);
+  assert.equal((await withActor(configured,'updateBusinessClient',OTHER,2,{address_line:'Denied'},configuredId)).statusCode,404);
+  setKeys({OXSTEED_KEK:env.OXSTEED_KEK});
+  assert.equal((await withActor(configured,'createBusinessClient',OWNER,1,{display_name:'Unavailable'})).statusCode,500);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM business_clients')).rows[0].n,1);
+  setKeys(env);
+  await owner.query('DELETE FROM business_clients WHERE id=$1',[configuredId]);
+  const legacy=ctrl({dualWrite:false,strictRead:false,ownerMaintenance:false});
   assert.equal((await withActor(legacy,'listBusinessClients',null,1)).statusCode,401);
   assert.equal((await withActor(legacy,'listBusinessClients',OTHER,1)).statusCode,404);
   assert.equal((await withActor(legacy,'listBusinessClients',OWNER,3)).statusCode,404);
@@ -92,7 +109,7 @@ test('native CRM gates and handlers prove legacy/dual/strict scope and key/role 
   const legacyList=await withActor(legacy,'listBusinessClients',OWNER,1);assert.equal(legacyList.statusCode,200);assert.equal(legacyList.body.total,1);
   const legacyChange=await withActor(legacy,'updateBusinessClient',MANAGER,1,{address_line:'Legacy edited'},oldId);assert.equal(legacyChange.statusCode,200);assert.equal((await get(oldId)).address_line_encrypted,null);assert.equal(legacyChange.body.client.address_line,'Legacy edited');
   assert(!queries.at(-1).includes('address_line_encrypted'));
-  const stage=ctrl({dualWrite:true,strictRead:false,ownerMaintenance:false}),strict=ctrl({dualWrite:true,strictRead:true,ownerMaintenance:false});
+  const stage=ctrl({dualWrite:true,strictRead:false,ownerMaintenance:false}),strict=ctrl();
   assert.equal((await withActor(strict,'listBusinessClients',OWNER,1)).statusCode,500); // legacy debt, never fallback
   assert.equal((await withActor(stage,'createBusinessClient',EMP,1,{display_name:'Denied employee'})).statusCode,403);
   assert.equal((await withActor(stage,'createBusinessClient',REP,1,{display_name:'Denied lifecycle',status:'blocked'})).statusCode,403);

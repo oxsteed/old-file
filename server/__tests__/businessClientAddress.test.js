@@ -31,14 +31,16 @@ test('composite binding exact BIGINT and tenant, typed null/empty/string and exa
  expect(()=>decodeAddress({...r,address_line_encrypted:encryptValue(' null ',binding(tenant,rowId),env)},env)).toThrow();
  expect(()=>addressValue('a'.repeat(256))).toThrow();expect(()=>addressValue({a:1})).toThrow();
 });
-test('frozen stage/read gates OFF irrespective of env, legacy projection/response no crypto; explicit stage/strict posture',()=>{
+test('frozen stage/read gates ON irrespective of env, explicit historical legacy projection/response and strict posture',()=>{
  const prior=process.env.BUSINESS_CLIENT_ADDRESS_DUAL_WRITE;process.env.BUSINESS_CLIENT_ADDRESS_DUAL_WRITE='true';
- try {expect(addressMode.dualWrite).toBe(false);expect(addressMode.strictRead).toBe(false);}
+ try {expect(addressMode.dualWrite).toBe(true);expect(addressMode.strictRead).toBe(true);}
  finally{if(prior===undefined)delete process.env.BUSINESS_CLIENT_ADDRESS_DUAL_WRITE;else process.env.BUSINESS_CLIENT_ADDRESS_DUAL_WRITE=prior;}
  expect(()=>createAddressMode({strictRead:true})).toThrow();
- expect(addressMode.addressProjection('bc')).toBe('bc.address_line');
- expect(addressMode.serialize({...row(),address_line_encrypted:'corrupt'})).toMatchObject({address_line:raw,id:rowId});
- expect(addressMode.serialize(row())).not.toHaveProperty('address_line_encrypted');
+ const legacy=createAddressMode();
+ expect(legacy.addressProjection('bc')).toBe('bc.address_line');
+ expect(legacy.serialize({...row(),address_line_encrypted:'corrupt'})).toMatchObject({address_line:raw,id:rowId});
+ expect(legacy.serialize(row())).not.toHaveProperty('address_line_encrypted');
+ expect(addressMode.serialize(row(),env)).toHaveProperty('address_line',raw);
  const stage=createAddressMode({dualWrite:true});
  expect(()=>stage.encoded(tenant,rowId,raw,{OXSTEED_KEK:env.OXSTEED_KEK})).toThrow();
  expect(decodeAddress({id:rowId,business_id:tenant,...stage.encoded(tenant,rowId,null,env)},env)).toBeNull();
@@ -47,6 +49,16 @@ test('frozen stage/read gates OFF irrespective of env, legacy projection/respons
  expect(strict.rowProjection()).not.toMatch(/\baddress_line\b/);
  expect(strict.serialize(row(),env)).toHaveProperty('address_line',raw);
  expect(()=>strict.serialize({...row(),address_line_encrypted:null},env)).toThrow();
+ const old=JSON.parse(env.OXSTEED_DEK_KEYRING);
+ const next=generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'addressnext'}).find(k=>k.purpose==='address');
+ const rotated={...env,OXSTEED_DEK_KEYRING:JSON.stringify([...old.map(k=>k.purpose==='address'?{...k,status:'retired'}:k),next])};
+ expect(decodeAddress(row(),rotated)).toBe(raw);
+ expect(()=>strict.serialize(row(),rotated)).toThrow('coverage unavailable');
+ expect(()=>validatePriorAddress(row(),{strict:true,env:rotated})).toThrow('coverage unavailable');
+ const boot=generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:'55'.repeat(32),version:'addressboot'});
+ const bootstrapActive={...env,OXSTEED_DEK_KEYRING:JSON.stringify(boot.map(k=>k.purpose==='address'?{...k,status:k.keyId.includes('bootstrap')?'active':'retired'}:k))};
+ expect(()=>requireAddressKeys(bootstrapActive)).toThrow();
+
 });
 test('owner mutation/verification explicit wrapped keys before SQL; dedicated exact rotation, no enable env or generic single-binding registry',async()=>{
  let fixture;
@@ -98,7 +110,7 @@ test('scope writer/read inventory: only concrete CRM controller and dedicated he
 });
 
 test('all operational maintenance modes refuse while owner source gate is OFF before DB or key lookup',async()=>{
- const frozen=require('../security/businessClientAddressActivation');expect(frozen).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});expect(Object.isFrozen(frozen)).toBe(true);
+ const frozen=require('../security/businessClientAddressActivation');expect(frozen).toEqual({dualWrite:true,strictRead:true,ownerMaintenance:false});expect(Object.isFrozen(frozen)).toBe(true);
  const db={connect:jest.fn(),query:jest.fn()};
  const log=jest.spyOn(console,'error').mockImplementation(()=>{});
  try{

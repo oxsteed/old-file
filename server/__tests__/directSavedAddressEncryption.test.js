@@ -50,9 +50,9 @@ const migration='20261227043600_direct_saved_address_encryption.sql';
 const response=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()});
 const body={label:'Synthetic label',addressLine1:'Synthetic street',addressLine2:'Unit A',city:'Fixture city',region:'Fixture region',postalCode:'00001',countryCode:'HT',notes:'Synthetic notes',isDefault:true};
 const request=(user=owner,params={},input=body)=>({user:{id:user},params,body:input});
-test('source gates hard OFF and owner maintenance refuses before any connection',async()=>{
+test('scoped source gates ON; owner maintenance OFF and owner maintenance refuses before any connection',async()=>{
   const actual=jest.requireActual('../security/directSavedAddressActivation');
-  expect(actual).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});expect(Object.isFrozen(actual)).toBe(true);
+  expect(actual).toEqual({dualWrite:true,strictRead:true,ownerMaintenance:false});expect(Object.isFrozen(actual)).toBe(true);
   const pool={connect:jest.fn()};await expect(stage.runOwnerMaintenance({pool,mode:'verify'})).rejects.toThrow('Direct saved address encryption unavailable');
   expect(pool.connect).not.toHaveBeenCalled();
 });
@@ -120,6 +120,20 @@ test('existing owner and admin grant route contracts unchanged; registry marks o
       const result=await app.query(sql,args);return {...result,rowCount:result.rowCount??result.affectedRows??result.rows.length};
     });
     Pool.mockConnect.mockResolvedValue({query:mockQuery,release:jest.fn()});
+    Object.assign(process.env,env);Object.assign(activation,jest.requireActual('../security/directSavedAddressActivation'));
+    const emptyConfigured=response();await direct.getAccount(request(),emptyConfigured);
+    expect(emptyConfigured.json.mock.calls[0][0].locations).toEqual([]);
+    const configured=response();await direct.saveLocation(request(),configured);
+    expect(configured.status).toHaveBeenCalledWith(201);const configuredId=configured.json.mock.calls[0][0].location.id;
+    expect((await pg.query('SELECT count(*)::int n FROM direct_location_address_private')).rows[0].n).toBe(1);
+    const configuredRead=response();await direct.getAccount(request(),configuredRead);
+    expect(configuredRead.json.mock.calls[0][0].locations[0].addressLine1).toBe(body.addressLine1);
+    failStage=true;const configurationRollback=response();await direct.saveLocation(request(),configurationRollback);
+    expect(configurationRollback.status).toHaveBeenCalledWith(500);
+    expect((await pg.query('SELECT count(*)::int n FROM direct_customer_locations')).rows[0].n).toBe(1);failStage=false;
+    await direct.deleteLocation(request(owner,{locationId:configuredId}),response());
+    expect((await pg.query('SELECT count(*)::int n FROM direct_location_address_private')).rows[0].n).toBe(0);
+    Object.assign(activation,{dualWrite:false,strictRead:false,ownerMaintenance:false});
     const initial=response();await direct.saveLocation(request(),initial);
     expect(initial.status).toHaveBeenCalledWith(201);
     const oldId=initial.json.mock.calls[0][0].location.id;

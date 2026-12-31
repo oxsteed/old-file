@@ -12,13 +12,18 @@ const request = require('supertest');
 
 jest.mock('../middleware/auth', () => ({
   authenticate: (req, _res, next) => {
-    req.user = { id: 'user-123', role: 'customer' };
+    req.user = { id: '00000000-0000-4000-8000-000000000123', role: 'customer' };
     next();
   },
 }));
 
 const { mockQuery, resetMocks } = require('./setup');
 const lifeDashboardRoutes = require('../routes/lifeDashboard');
+const fixtureKek='73'.repeat(32),fixtureEnv={OXSTEED_KEK:fixtureKek,OXSTEED_DEK_KEYRING:JSON.stringify(require('../utils/encryptionKeyring').generateExplicitKeyring({newKekHex:fixtureKek,version:'homesnapfixture'}))};
+const homeCrypto=require('../security/userHomeAddressEncryption'),homeFixture={id:'9',user_id:'00000000-0000-4000-8000-000000000123',address:'1 Main St',zip:null,city:'Columbus',state:'OH'};
+const homeEncrypted={...homeFixture,...homeCrypto.testOnly.encode(homeFixture,homeCrypto.prepareKeys(fixtureEnv))};
+delete homeEncrypted.address;delete homeEncrypted.zip;
+
 
 function buildApp() {
   const app = express();
@@ -66,7 +71,7 @@ function rowsFor(sql) {
   if (s.includes('FROM budget_categories')) return [{ category: 'Food', spent: '25' }];
   if (s.includes('SELECT * FROM goals')) return [{ id: 7, title: 'Save', is_completed: false }];
   if (s.includes('FROM home_tasks ht')) return [{ id: 3, title: 'Fix sink', is_completed: false }];
-  if (s.includes('FROM user_homes')) return [{ id: 9, address: '1 Main St', city: 'Columbus', state: 'OH' }];
+  if (s.includes('FROM public.user_homes')) return [homeEncrypted];
   if (s.includes('SELECT * FROM checklist_items')) return [{ id: 5, title: 'Call plumber', is_completed: false }];
   if (s.includes('FROM saved_helpers sh')) {
     return [{ id: 2, helper_id: 'h-1', first_name: 'Jo', last_name: 'Smith', display_name_preference: 'first_name', avg_rating: '4.9', completed_jobs: '12', bio_short: 'Handy' }];
@@ -75,7 +80,7 @@ function rowsFor(sql) {
 }
 
 beforeEach(() => {
-  resetMocks();
+  resetMocks();Object.assign(process.env,fixtureEnv);
   mockQuery.mockImplementation(async (sql) => ({ rows: rowsFor(sql), rowCount: 1 }));
 });
 
@@ -112,7 +117,7 @@ describe('GET /api/life/dashboard-snapshot', () => {
     expect(res.body.goals).toEqual({ goals: [expect.objectContaining({ id: 7, title: 'Save' })] });
     expect(res.body.homeTasks).toEqual({ home_tasks: [expect.objectContaining({ id: 3, title: 'Fix sink' })] });
     // Homes: exactly the GET /house/my payload (a bare array).
-    expect(res.body.homes).toEqual([expect.objectContaining({ id: 9, address: '1 Main St' })]);
+    expect(res.body.homes).toEqual([expect.objectContaining({ id: '9', address: '1 Main St' })]);
     // Checklist / saved helpers: exactly the list payloads.
     expect(res.body.checklist).toEqual({ items: [expect.objectContaining({ id: 5, title: 'Call plumber' })] });
     expect(res.body.savedHelpers.saved_helpers).toHaveLength(1);
