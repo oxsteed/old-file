@@ -2,7 +2,7 @@
 // Exact mounted food routes, real isolated PostgreSQL and local storage only.
 // Invoke with NODE_ENV=test and a fully migrated disposable funding_proof_<16hex>
 // database on loopback. The caller must drop the disposable DB afterwards.
-const assert=require('node:assert/strict'), {randomUUID}=require('node:crypto');
+const assert=require('node:assert/strict'), {randomUUID,randomBytes}=require('node:crypto');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const url=new URL(process.env.DATABASE_URL||'');
 assert.equal(process.env.NODE_ENV,'test');
@@ -14,16 +14,23 @@ for(const key of Object.keys(process.env)) if(/^(AWS_|S3_|STRIPE_|REDIS_|CLAMAV_
 process.env.JWT_SECRET='fixture independent funding proof token only';
 process.env.SIGNED_URL_SECRET='fixture independent funding signed links only';
 process.env.ENCRYPTION_KEY='0123456789abcdef'.repeat(4);
+process.env.OXSTEED_BLIND_INDEX_KEY=randomBytes(32).toString('hex');
 process.env.FILE_SCAN_ALLOW_SKIP='true';
 delete process.env.APP_URL;delete process.env.CLIENT_URL;
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'funding-proof-fixture-'));process.env.LOCAL_UPLOAD_DIR=temp;
+const {userContactColumns}=require('../security/contactFields');
 const db=require('../db'), express=require('express'), request=require('supertest'), jwt=require('jsonwebtoken'), sharp=require('sharp');
 const app=express();app.use(express.json());app.use('/api/food',require('../routes/food'));app.use('/api/storage',require('../routes/storage'));
 app.use((e,req,res,next)=>res.status(e.statusCode||e.status||500).json({error:e.message,code:e.code}));
 const q=(sql,params=[])=>db.query(sql,params),one=async(sql,params)=>(await q(sql,params)).rows[0];
 const token=(id,role)=>jwt.sign({id,role,typ:'access',sid:randomUUID(),jti:randomUUID()},process.env.JWT_SECRET,{expiresIn:'2h',algorithm:'HS256'});
 async function user(role){
- const id=randomUUID();await q("INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,onboarding_completed,totp_enabled) VALUES($1,$2,'synthetic','Test','Fixture',$3,TRUE,TRUE,TRUE,TRUE)",[id,id+'@example.invalid',role]);return{id,token:token(id,role)};
+ const id=randomUUID(),email=id+'@example.invalid',contact=userContactColumns(id,{email,phone:null});
+ const result=await q(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active,onboarding_completed,totp_enabled,
+   email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
+   VALUES($1,$2,'synthetic','Test','Fixture',$3,TRUE,TRUE,TRUE,TRUE,$4,$5,$6,$7)`,
+ [id,email,role,contact.email_encrypted,contact.email_blind_index,contact.phone_encrypted,contact.phone_blind_index]);
+ assert.equal(result.rowCount,1);return{id,token:token(id,role)};
 }
 async function main(){
  assert.equal((await one('SELECT current_database() name')).name,url.pathname.slice(1));

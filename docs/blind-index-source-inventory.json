@@ -1612,6 +1612,21 @@
         "phone_blind_index"
       ]
     },
+    "scripts/restaurantFundingProofNative.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/selective-dek-coolify-phase-coordinator.test.cjs": {
       "imports": [],
       "env": [
