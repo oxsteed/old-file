@@ -45,7 +45,7 @@ async function main(){
  const dir=path.join(root,'data'),pwfile=path.join(root,'synthetic-pw'),port=await freePort();
  const secrets={[OWNER]:password(),[WRITER]:password(),[LEGACY]:password()};
  fs.writeFileSync(pwfile,secrets[OWNER]+'\n',{mode:0o600});
- let started=false,stopped=false;const connections=[];
+ let startAttempted=false,stopped=false;const connections=[];
  async function connect(role,database){
   const client=new Client({host:'127.0.0.1',port,user:role,password:secrets[role],database,ssl:false,connectionTimeoutMillis:3000,query_timeout:10000,statement_timeout:8000});
   await client.connect();connections.push(client);await verifyConnection(client,dir,role,database);return client;
@@ -53,7 +53,8 @@ async function main(){
  try {
   command('initdb',['-D',dir,'--username='+OWNER,'--auth=scram-sha-256','--pwfile='+pwfile,'--no-locale','--encoding=UTF8']);
   fs.unlinkSync(pwfile);
-  command('pg_ctl',['-D',dir,'-l',path.join(root,'log'),'-o',`-h 127.0.0.1 -p ${port} -k ${root} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);started=true;
+  startAttempted=true;
+  command('pg_ctl',['-D',dir,'-l',path.join(root,'log'),'-o',`-h 127.0.0.1 -p ${port} -k ${root} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);
   const admin=await connect(OWNER,'postgres');
   await admin.query('CREATE DATABASE '+DB);
   for(const role of [WRITER,LEGACY])await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${secrets[role]}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`);
@@ -121,8 +122,10 @@ async function main(){
   console.log('PASS native PostgreSQL16: exact migrations, actual restricted LOGIN ACLs, two observed concurrent lock waits, old writer/parent scope invalidation, null parity, rollback, cascade, source off');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
-  if(started){try{command('pg_ctl',['-D',dir,'-m','fast','-w','stop']);stopped=true;}catch{console.error('Disposable PostgreSQL cleanup failed; fixture directory retained');process.exitCode=1;}}
-  if(!started||stopped)fs.rmSync(root,{recursive:true,force:true});
+  // A timed-out startup can still have launched a daemon. Never remove a
+  // data directory after attempted start unless this exact cluster stopped.
+  if(startAttempted){try{command('pg_ctl',['-D',dir,'-m','fast','-w','stop']);stopped=true;}catch{console.error('Disposable PostgreSQL cleanup unproven; fixture directory retained');process.exitCode=1;}}
+  if(!startAttempted||stopped)fs.rmSync(root,{recursive:true,force:true});
  }
 }
 main().catch(error=>{console.error('Synthetic PostgreSQL16 intake proof failed:',error.code||error.name);process.exitCode=1;});
