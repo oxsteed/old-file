@@ -14,6 +14,7 @@ import { safeCreditErrorMessage } from '../../../lib/creditErrors';
 import AddressAutocomplete from '../../../components/AddressAutocomplete';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import CardHistory from '../../../components/credit/CardHistory';
+import CreditPrintTerminals from './CreditPrintTerminals';
 
 const CARD_STATUSES = ['pending', 'active', 'frozen', 'lost', 'stolen', 'revoked', 'expired'];
 const CARD_TYPES = ['virtual', 'physical'];
@@ -320,6 +321,8 @@ function CardManager({ currencyOptions = ['USD'], currencyOptionsReady=true, ref
         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> {t('cards.refresh')}
       </button>
     </div>
+
+    {canManage && current() && <CreditPrintTerminals />}
 
     {(error || notice || listError) && (
       <div role={error||listError ? 'alert' : 'status'} aria-live="polite" className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-3 text-xs ${error||listError ? 'border-line-red-500/65 bg-red-500/11 text-fg-red' : 'border-line-emerald-500/65 bg-emerald-500/11 text-fg-emerald'}`}>

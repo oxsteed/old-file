@@ -42,6 +42,7 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
         `SELECT id FROM marketplace_orders
           WHERE status = 'pending'
             AND COALESCE(payment_method, '') <> 'manual_direct'
+            AND hub_marketplace_order_id IS NULL
             AND created_at < NOW() - ($1 || ' minutes')::interval
           ORDER BY created_at ASC
           LIMIT $2`,
@@ -73,7 +74,7 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
             `UPDATE marketplace_orders
                 SET status = 'cancelled', refund_reason = 'Checkout expired',
                     updated_at = CURRENT_TIMESTAMP
-              WHERE id = $1 AND status = 'pending'
+              WHERE id = $1 AND status = 'pending' AND hub_marketplace_order_id IS NULL
               RETURNING id, customer_id, bonus_paid_minor, credit_paid_minor`,
             [row.id]
           );

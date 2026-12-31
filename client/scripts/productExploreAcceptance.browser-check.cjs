@@ -5,8 +5,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {build}=require('esbuild'),postcss=require('postcss'),tailwind=require('@tailwindcss/postcss'),{chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const entry=`
-import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route}from'react-router-dom';import {QueryClient,QueryClientProvider}from'@tanstack/react-query';import Page from './src/pages/ProductMarketplacePage';
-const client=new QueryClient({defaultOptions:{queries:{retry:false}}});createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><BrowserRouter><Routes><Route path="/products" element={<Page/>}/><Route path="/login" element={<p>Fixture login</p>}/><Route path="/cart/:id" element={<p>Fixture cart route</p>}/></Routes></BrowserRouter></QueryClientProvider>);
+import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route}from'react-router-dom';import {QueryClient,QueryClientProvider}from'@tanstack/react-query';import Page from './src/pages/ProductMarketplacePage';import MarketplaceOrder from './src/pages/MarketplaceOrderPage';
+const client=new QueryClient({defaultOptions:{queries:{retry:false}}});createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><BrowserRouter><Routes><Route path="/products" element={<Page/>}/><Route path="/marketplace/orders/:orderId" element={<MarketplaceOrder/>}/><Route path="/login" element={<p>Fixture login</p>}/><Route path="/cart/:id" element={<p>Fixture cart route</p>}/></Routes></BrowserRouter></QueryClientProvider>);
 `;
 const api=`
 const response=data=>({data});
@@ -15,19 +15,21 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const picture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect width="120" height="80" fill="#f4d3a6"/><path d="M24 58l42-42 18 18-42 42z" fill="#a33d09"/></svg>');
 const products=[{id:uuid(11),name:'Fixture Drill',description:'Synthetic power drill',category:'tools',price_cents:1299,currency:'USD',is_available:true,avg_rating:'4.5',rating_count:2,product_image_url:picture,skills:[{id:1,name:'Woodworking'}]},{id:uuid(12),name:'Fixture JPY hammer',description:'Synthetic yen hammer',category:'hand-tools',price_cents:500,currency:'JPY',is_available:true},{id:uuid(13),name:'Fixture KWD measure',description:'Synthetic dinar measure',category:'measuring',price_cents:1234,currency:'KWD',is_available:true},{id:uuid(14),name:'Fixture unknown currency',description:'Synthetic unknown',category:'hardware',price_cents:20,currency:null,is_available:true},{id:uuid(15),name:'Fixture last result',description:'Synthetic next page',category:'tools',price_cents:100,currency:'USD',is_available:true}];
 const cart=(id,actor,name='Fixture cart')=>({id,helper_id:actor,name,status:'draft',is_template:false,currency:'USD',items:[]});
-window.fixtureProducts=products;window.fixtureUuid=uuid;window.fixtureCarts=[cart(uuid(90),uuid(2),'Other account private cart')];if(localStorage.getItem('fixtureYenDraft')==='1')window.fixtureCarts.push({...cart(uuid(91),uuid(1),'Fixture yen draft'),currency:'JPY'});
+if(window.hubFixtureProduct)Object.assign(products[0],{source:"hub_wms",currency:"HTG",price_cents:500});window.fixtureProducts=products;window.fixtureUuid=uuid;window.fixtureCarts=[cart(uuid(90),uuid(2),'Other account private cart')];if(localStorage.getItem('fixtureYenDraft')==='1')window.fixtureCarts.push({...cart(uuid(91),uuid(1),'Fixture yen draft'),currency:'JPY'});
 const actor=()=>window.fixtureUser?.id;
 const parse=url=>new URL(url,'http://fixture.invalid');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export default {
  async get(url){
  const u=parse(url);window.reads.push({path:u.pathname,query:Object.fromEntries(u.searchParams),actor:actor()});
+ if(u.pathname.startsWith('/logistics/hub'))return window.hubRequest('GET',u.pathname,undefined,actor());
+ if(u.pathname.startsWith('/carts/orders/')||u.pathname.startsWith('/orders/'))return window.hubRequest('GET',u.pathname,undefined,actor());
  if(u.pathname==='/job-kits')return response({kits:[]});
  if(u.pathname==='/user-skills/me')return window.skillsFail?reject():response({skills:[{id:1,skill_id:1,skill_name:'Woodworking'}]});
  if(u.pathname==='/marketplace/products/categories')return window.categoryFail?reject():response({categories:['tools','hand-tools','measuring','hardware']});
  if(u.pathname==='/marketplace/products/recommended'){const a=actor();if(window.recommendationDelay)await wait(650);return window.recommendationFail?reject():response({data:[{...products[0],name:a===uuid(1)?'Fixture A recommendation':'Fixture B recommendation'}]});}
  if(u.pathname.endsWith('/browse')||u.pathname.endsWith('/search')){
-  if(window.browseDelay)await wait(600);
+  if(window.browseDelay)await new Promise(r=>{window.releaseFixtureBrowse=r;});
   if(window.browseFail)return reject();
   const q=u.searchParams.get('q')||'',currency=u.searchParams.get('currency'),cat=u.searchParams.get('category'),page=Number(u.searchParams.get('page')||1);
   if(q==='slow')await wait(650);
@@ -58,6 +60,7 @@ export default {
  },
  async post(url,body){
  const a=actor();window.writes.push({url,body,actor:a});
+ if(url.startsWith('/logistics/hub'))return window.hubRequest('POST',url,body,a);
  if(url==='/carts'){
   if(window.delayCreate)await wait(650);
   const c=cart(uuid(100+window.fixtureCarts.length),a,body.name);window.fixtureCarts.push(c);return response(c);
@@ -76,15 +79,15 @@ export default {
 const translation=`const resolve=(obj,parts)=>{if(!obj)return undefined;if(!parts.length)return obj;return obj[parts.join('.')]??resolve(obj[parts[0]],parts.slice(1));};const t=(k,o={})=>{const key=k.replace(/^common:/,'');const val=resolve(window.catalog,key.split('.'))??resolve(window.commonCatalog,key.split('.'));return typeof val==='string'?val.replace(/\\{\\{(\\w+)\\}\\}/g,(_,n)=>o[n]??''):(o.defaultValue??key);};export const useTranslation=()=>({t,i18n:{language:document.documentElement.lang,resolvedLanguage:document.documentElement.lang,dir:()=>document.documentElement.dir}});export default{t};`;
 const auth=`import{useSyncExternalStore}from'react';let revision=0;const listeners=new Set();window.changeFixtureActor=(id,helper=false)=>{window.fixtureUser=id?{id,role:'customer'}:null;window.fixtureHelper=helper;revision++;for(const l of listeners)l();};export function useAuth(){useSyncExternalStore(l=>{listeners.add(l);return()=>listeners.delete(l);},()=>revision);return{user:window.fixtureUser,hasHelperAccess:window.fixtureHelper};}export default useAuth;`;
 const mocks={
- 'react-i18next':translation,'../hooks/useAuth':auth,'../api/axios':api,'./axios':api,
+ 'react-i18next':translation,'../hooks/useAuth':auth,'../api/axios':api,'./axios':api,'../../../api/axios':api,
  '../components/Navbar':'export default function Nav(){return <nav aria-label="Fixture navbar"/>}',
  '../components/Footer':'export default function Footer(){return <footer aria-label="Fixture footer"/>}',
  '../components/PageMeta':'export default function Meta(){return null}',
  './ReviewReportModal':'export default function ReviewReportModal(){return null}',
  'sonner':`export const toast=Object.fromEntries(['error','success','info'].map(k=>[k,text=>window.toasts.push({kind:k,text})]));`
 };
-async function fixture(){
- const bundle=await build({stdin:{contents:entry,loader:'jsx',resolveDir:root},bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}'},plugins:[{name:'product-fixture',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));}}]});
+async function fixture({hub=false,hubProduct=false,trial=false}={}){
+ const bundle=await build({stdin:{contents:entry,loader:'jsx',resolveDir:root},bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}','import.meta.env.VITE_HUB_TRIAL':JSON.stringify(trial?'true':'false'),'import.meta.env.VITE_HUB_COMMERCE':JSON.stringify(hub?'true':'false'),'import.meta.env.VITE_HUB_OPERATIONS':JSON.stringify(hub?'true':'false')},plugins:[{name:'product-fixture',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));}}]});
  const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text,css=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text;
  const indexPath=path.join(root,'src/index.css'),index=fs.readFileSync(indexPath,'utf8').replace('@import "tailwindcss";','@import "tailwindcss" source(none);\n@source "./pages/ProductMarketplacePage.jsx";\n@source "./components/ProductCard.jsx";\n@source "./components/ProductDetailModal.jsx";\n@source "./components/DiyKitPicker.jsx";\n@source "./components/SuggestDropdown.jsx";');
  const theme=(await postcss([tailwind({base:root,optimize:false})]).process(index,{from:indexPath})).css;
@@ -95,7 +98,7 @@ async function fixture(){
   if(url.pathname==='/catalog.js'){res.setHeader('Content-Type','text/javascript');const lang=url.searchParams.get('lang')||'en';return res.end('window.catalog='+fs.readFileSync(path.join(root,'src/locales',lang+'.json'),'utf8')+';window.commonCatalog='+fs.readFileSync(path.join(root,'src/i18n/locales',lang,'common.json'),'utf8')+';');}
   const lang=url.searchParams.get('lang')||'en',dark=url.searchParams.has('dark'),dir=lang==='ar'?'rtl':'ltr';
   res.setHeader('Content-Type','text/html; charset=utf-8');
-  res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.fixtureUser={id:"00000000-0000-4000-8000-000000000001",role:"customer"};window.fixtureHelper=false;window.categoryFail='+url.searchParams.has('categoryFail')+';window.browseFail='+url.searchParams.has('browseFail')+';window.browseDelay='+url.searchParams.has('browseDelay')+';window.reads=[];window.writes=[];window.toasts=[];localStorage.setItem("oxs:lastCart",JSON.stringify({id:"00000000-0000-4000-8000-000000000090",name:"Other account private cart"}));</script><script src="/catalog.js?lang='+lang+'"></script><script src="/app.js"></script></body></html>');
+  res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.fixtureUser={id:"00000000-0000-4000-8000-000000000001",role:"customer"};window.hubFixtureProduct='+hubProduct+';window.fixtureHelper=false;window.categoryFail='+url.searchParams.has('categoryFail')+';window.browseFail='+url.searchParams.has('browseFail')+';window.browseDelay='+url.searchParams.has('browseDelay')+';window.reads=[];window.writes=[];window.toasts=[];localStorage.setItem("oxs:lastCart",JSON.stringify({id:"00000000-0000-4000-8000-000000000090",name:"Other account private cart"}));</script><script src="/catalog.js?lang='+lang+'"></script><script src="/app.js"></script></body></html>');
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch(process.env.HOME_TEST_CHROME?{executablePath:process.env.HOME_TEST_CHROME,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],unexpected=[];
@@ -108,6 +111,8 @@ async function targets(page,label,selector='.ox-products-page button,.ox-product
  const tiny=await page.locator(selector).evaluateAll(els=>els.filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&(r.width<43.5||r.height<43.5);}).map(e=>({text:e.textContent.trim(),width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height})));
  assert.deepEqual(tiny,[],label+' small targets');
 }
+module.exports={fixture};
+if(require.main===module){
 const dir='/tmp/product-explore-acceptance';fs.mkdirSync(dir,{recursive:true});
 test('product explorer uses actual current queries, precise money, accessible detail, account-scoped cart and reliable pending add',{timeout:240000},async()=>{
  const f=await fixture(),{page,origin}=f;
@@ -191,7 +196,7 @@ test('product explorer fails honestly, never submits an incompatible or stale ca
  const f=await fixture(),{page,origin}=f;
  try{
   await page.goto(origin+'/products?categoryFail&browseFail&browseDelay');
-  await page.locator('.ox-products-grid[aria-busy=true]').waitFor();await page.screenshot({path:dir+'/loading.png'});
+  await page.locator('.ox-products-grid[aria-busy=true]').waitFor();await page.screenshot({path:dir+'/loading.png'});await page.evaluate(()=>{window.browseDelay=false;window.releaseFixtureBrowse();});
   await page.getByText('Categories could not load.',{exact:true}).waitFor();await page.getByText('Products could not load. Try again.',{exact:true}).waitFor();
   assert.equal(await page.locator('.pcard').count(),0);
   await page.screenshot({path:dir+'/unavailable.png',fullPage:true});
@@ -265,3 +270,5 @@ test('MP51 skill and recommendation failures recover independently without remov
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
  }finally{await f.browser.close();f.server.closeAllConnections();await new Promise(r=>f.server.close(r));}
 });
+
+}

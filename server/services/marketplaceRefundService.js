@@ -58,7 +58,7 @@ function fractionBps(cumulativeMinor, originalMinor) {
 async function planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund }) {
   const orderResult = await client.query(
     `SELECT id, customer_id, status, refund_reason, total_cents,
-            bonus_paid_minor, credit_paid_minor, currency_code
+            bonus_paid_minor, credit_paid_minor, currency_code,hub_marketplace_order_id
        FROM marketplace_orders
       WHERE id = $1
       FOR UPDATE`,
@@ -66,6 +66,7 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
   );
   if (!orderResult.rows.length) throw new AppError('Order not found', 404, 'order_not_found');
   const order = orderResult.rows[0];
+  if(order.hub_marketplace_order_id)throw new AppError('Use Hub Station dispute workflow',409,'hub_commerce_order');
   if (!REFUNDABLE_STATUSES.includes(order.status)) {
     throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
   }
@@ -636,6 +637,7 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE', [orderId]);
     const order = locked.rows[0];
     if (!order) throw new AppError('Order not found', 404, 'order_not_found');
+    if(order.hub_marketplace_order_id)throw new AppError('Use Hub Station dispute workflow',409,'hub_commerce_order');
     if (order.status === 'refunded') return { order, replay: true };
     // Status whitelist under the lock: the probe above is stale
     // by the time we settle, and only a paid/processing/completed

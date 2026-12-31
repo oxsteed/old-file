@@ -2264,6 +2264,31 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/creditPrint/assisted.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditPrint/editions.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditPrint/merchantNotices.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditPrint/sales.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditPrint/terminalRegistry.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/creditStatementService.js": {
     "status": "staged",
     "contactHint": true,
@@ -2442,6 +2467,41 @@
   "services/householdDelegationService.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/hubCommerceNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/hubCommerceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubFinanceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubMeterInvoiceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubOnboarding.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/hubRentalDepositNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/hubRentalDepositService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "services/identityVerificationService.js": {
@@ -2722,6 +2782,46 @@
   "services/oxsteedLogisticsService.js": {
     "status": "not-contact-reader",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailAssistedService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailBusinessService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailCapabilities.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/oxsteedMailDeliveryService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailDigitalService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailInternationalService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/oxsteedMailStationService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "services/oxsteedVerifyService.js": {
@@ -3093,6 +3193,31 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "staging/hub/core.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/hub/fixture.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/hub/journey.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "staging/hub/qualityDisposition.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/hub/router.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
   },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",

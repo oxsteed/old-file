@@ -4128,8 +4128,8 @@ exports.createOrder = async (req, res, next) => {
       storeMenu.assertLocation(orderLocation, null);
       storeMenu.useStoreDetails(restaurant, orderLocation);
       const orderLocationId = orderLocation ? Number(orderLocation.id) : null;
-      if (kioskCheckout && restaurant.currency_code !== 'USD') {
-        throw new AppError('Kiosk Credit checkout requires USD', 409, 'credit_kiosk_currency_unsupported');
+      if (kioskCheckout && !creditKiosk.supportsCurrency(restaurant.currency_code)) {
+        throw new AppError('Kiosk Credit currency is unavailable', 409, 'credit_kiosk_currency_unsupported');
       }
       const orderTimezone = orderLocation?.timezone || restaurant.timezone;
       const orderOperatingHours = restaurant.operating_hours;
@@ -5270,7 +5270,13 @@ exports.createOrder = async (req, res, next) => {
           const card = kioskCheckout
             ? await creditCards.resolveCardByCredential(client, kioskCheckout.credential)
             : null;
-          if (card) await creditCards.verifyCardPin(client, card, kioskCheckout.pin);
+          if (card) {
+            await creditCards.verifyCardPin(client, card, kioskCheckout.pin);
+            await creditCards.assertWalletCurrency(client, card, restaurant.currency_code);
+            if (bonusCashCents > 0) await creditCards.assertCardSpendLimits(client, card, {
+              amountCents: bonusCashCents, orderType: fulfillmentType, currencyCode: restaurant.currency_code,
+            });
+          }
           // Bonus tender: Credit spends only the cash remainder;
           // the bonus portion tops up the restaurant partner
           // payable below. Full-bonus orders skip the purchase.

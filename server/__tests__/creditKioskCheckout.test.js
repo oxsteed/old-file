@@ -35,3 +35,24 @@ test('checkout recovery uses a device-scoped opaque ID and returns only receipt 
     customer_id: 'private', metadata: { internal: true },
   })).toEqual({ orderId: '789', queueNumber: 4, amountCents: 450, currencyCode: 'USD', paymentStatus: 'paid' });
 });
+
+test('HTG requires its own switch as well as the paired checkout kiosk',()=>{
+  const scope={device:{id:'ht',app_key:'display'},role:'kiosk',locationId:'12',
+    restaurant:{screens_v2_enabled:true,currency_code:'HTG'}};
+  const id='OXSTEED_CREDIT_CHECKOUT_KIOSK_ID',flag='OXSTEED_CREDIT_KIOSK_HTG';
+  const before={[id]:process.env[id],[flag]:process.env[flag]};
+  try {
+    process.env[id]='ht';
+    delete process.env[flag];
+    expect(isCheckoutEnabled(scope)).toBe(false);
+    process.env[flag]='true';
+    expect(isCheckoutEnabled(scope)).toBe(true);
+    process.env[id]='other';
+    expect(isCheckoutEnabled(scope)).toBe(false);
+  } finally {
+    for(const key of [flag,id]) {
+      if(before[key]===undefined) delete process.env[key];
+      else process.env[key]=before[key];
+    }
+  }
+});

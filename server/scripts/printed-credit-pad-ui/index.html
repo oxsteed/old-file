@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="PAD_LANGUAGE" dir="PAD_DIRECTION">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="pad-session" content="PAD_NONCE">
+  <title>OxSteed Credit</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/copy.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><div class="brand">OxSteed <strong>Credit</strong></div><p id="private"></p></header>
+    <section id="lookup">
+      <form id="lookup-form" autocomplete="off">
+        <label id="reference-label" for="reference"></label>
+        <input id="reference" maxlength="36" spellcheck="false" autocapitalize="off" autocomplete="off" required dir="ltr">
+        <button id="review" type="submit" class="primary"></button>
+      </form>
+      <details id="setup">
+        <summary id="setup-title"></summary>
+        <p id="setup-help"></p>
+        <button id="check-device" type="button"></button>
+        <p id="device-result" role="status" aria-live="polite"></p>
+        <label id="test-label" for="test-code"></label>
+        <input id="test-code" type="password" inputmode="numeric" maxlength="6" autocomplete="off" dir="ltr">
+        <button id="test-keypad" type="button"></button>
+        <p id="test-result" role="status"></p>
+      </details>
+    </section>
+    <section id="terms" hidden aria-labelledby="terms-title">
+      <h1 id="terms-title"></h1>
+      <p id="merchant"></p>
+      <p id="amount" dir="ltr"></p>
+      <p id="card" dir="ltr"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="actions" hidden>
+        <label class="confirm"><input id="consent" type="checkbox"><span id="consent-label"></span></label>
+        <fieldset id="mode"><legend id="mode-label"></legend>
+          <label class="confirm"><input name="mode" id="pay" type="radio" value="pay" checked><span id="pay-label"></span></label>
+          <label class="confirm"><input name="mode" id="reserve" type="radio" value="reserve"><span id="reserve-label"></span></label>
+        </fieldset>
+        <label id="pin-label" for="pin"></label>
+        <input id="pin" type="password" maxlength="8" inputmode="none" readonly autocomplete="off" aria-describedby="pin-hint">
+        <p id="pin-hint"></p>
+        <div id="keypad" aria-label="PIN"></div>
+        <button id="approve" type="button" class="primary" disabled></button>
+      </div>
+      <button id="refresh" type="button"></button>
+      <button id="next" type="button"></button>
+    </section>
+    <p id="notice" role="alert" aria-live="assertive"></p>
+  </main>
+</body>
+</html>

@@ -28,6 +28,7 @@ import {
   listOxsteedCreditAccounts, getTopupCurrency,
 } from '../../api/oxsteedCredit';
 import CardSecurityDialog from '../../components/credit/CardSecurityDialog';
+import PrintedCredit from '../../components/credit/PrintedCredit';
 import CardHistory from '../../components/credit/CardHistory';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
@@ -260,6 +261,7 @@ export default function OxsteedCreditCardsPage() {
             </div>
           </header>
 
+          <PrintedCredit cards={cards}/>
           {loadError && !loading && (
             <section className="ox-credit-error-panel" role="alert">
               <AlertCircle size={24} />

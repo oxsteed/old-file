@@ -262,6 +262,11 @@ function codeNotFound(res) {
 router.post('/codes', authenticate, requireQrPaymentOwner, paymentsLimiter, async (req, res, next) => {
   try {
     if (!hasAbsolutePublicUrl()) return publicUrlMissing(res);
+    const rawCurrency = req.body?.currency ?? 'USD';
+    const currency = typeof rawCurrency === 'string' ? rawCurrency.toLowerCase() : '';
+    if (currency !== 'usd' && !(currency === 'htg' && process.env.QR_HTG_CREATION_ENABLED === 'true')) {
+      return res.status(400).json({ code:'invalid_currency', error:'Select an available currency.' });
+    }
     const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
     if (!label) {
       return res.status(400).json({ error: 'A label is required.', code: 'label_required' });
@@ -277,7 +282,7 @@ router.post('/codes', authenticate, requireQrPaymentOwner, paymentsLimiter, asyn
     if (req.body?.amount_cents !== undefined && req.body?.amount_cents !== null && req.body?.amount_cents !== '') {
       if (amountCents === null || amountCents < MIN_AMOUNT_CENTS) {
         return res.status(400).json({
-          error: `A fixed amount must be at least $${(MIN_AMOUNT_CENTS / 100).toFixed(2)}. Leave it empty for an open amount.`,
+          error: `A fixed amount must be at least ${currency.toUpperCase()} ${(MIN_AMOUNT_CENTS / 100).toFixed(2)}. Leave it empty for an open amount.`,
           code: 'invalid_amount',
         });
       }
@@ -292,10 +297,10 @@ router.post('/codes', authenticate, requireQrPaymentOwner, paymentsLimiter, asyn
       const code = crypto.randomBytes(CODE_BYTES).toString('base64url');
       try {
         const { rows } = await pool.query(
-          `INSERT INTO qr_payment_codes (owner_user_id, code, label, amount_cents)
-           VALUES ($1, $2, $3, $4)
+          `INSERT INTO qr_payment_codes (owner_user_id, code, label, amount_cents, currency)
+           VALUES ($1, $2, $3, $4, $5)
            RETURNING id, code, label, amount_cents, currency, is_active, created_at`,
-          [req.user.id, code, label, amountCents]
+          [req.user.id, code, label, amountCents, currency]
         );
         row = rows[0];
       } catch (err) {
@@ -336,6 +341,7 @@ router.get('/codes', authenticate, async (req, res, next) => {
       [req.user.id]
     );
     return res.json({
+      ...(process.env.QR_HTG_CREATION_ENABLED === 'true' ? { htgEnabled: true } : {}),
       codes: rows.map((r) => ({
         ...r,
         pay_url: `${publicBaseUrl()}/pay/${r.code}`,
@@ -378,7 +384,7 @@ router.patch('/codes/:id', authenticate, requireQrMutationAccess, paymentsLimite
       const amountCents = parseAmountCents(req.body.amount_cents);
       if (req.body.amount_cents !== null && req.body.amount_cents !== '' && (amountCents === null || amountCents < MIN_AMOUNT_CENTS)) {
         return res.status(400).json({
-          error: `A fixed amount must be at least $${(MIN_AMOUNT_CENTS / 100).toFixed(2)}. Use null for an open amount.`,
+          error: `A fixed amount must be at least ${(MIN_AMOUNT_CENTS / 100).toFixed(2)}. Use null for an open amount.`,
           code: 'invalid_amount',
         });
       }
@@ -552,7 +558,7 @@ router.post('/pay/:code/checkout', qrCheckoutLimiter, async (req, res, next) => 
     }
     if (amountCents === null || amountCents < MIN_AMOUNT_CENTS || amountCents > MAX_AMOUNT_CENTS) {
       return res.status(400).json({
-        error: `Enter an amount between $${(MIN_AMOUNT_CENTS / 100).toFixed(2)} and $${(MAX_AMOUNT_CENTS / 100).toFixed(2)}.`,
+        error: `Enter an amount between ${(MIN_AMOUNT_CENTS / 100).toFixed(2)} and ${(MAX_AMOUNT_CENTS / 100).toFixed(2)} ${code.currency.toUpperCase()}.`,
         code: 'invalid_amount',
       });
     }

@@ -24,7 +24,7 @@ GRANT SELECT(id,code,name,country,is_active,is_cold_storage) ON warehouses TO ox
 GRANT SELECT(id,business_id,name,is_active,deleted_at) ON business_products TO oxsteed_wms_operator;
 GRANT SELECT(id,product_id,variant_name) ON business_product_variants TO oxsteed_wms_operator;
 GRANT EXECUTE ON FUNCTION wms_lock_scope(uuid,text,uuid),wms_lock_variant(integer,uuid),
-  wms_lock_dispatch(uuid,uuid) TO oxsteed_wms_operator;
+  wms_lock_dispatch(uuid,uuid),wms_destinations(uuid,uuid,text,boolean) TO oxsteed_wms_operator;
 GRANT SELECT ON wms_portal_scopes,wms_line_balances,wms_custody_items,wms_out_status,wms_out_lines,
   wms_lpns,wms_asns,wms_asn_status,wms_reconciliations,wms_inbound_windows,wms_charge_history TO oxsteed_wms_client;
 GRANT INSERT ON wms_inbound_windows TO oxsteed_wms_client;

@@ -1672,8 +1672,9 @@ async function getMarketplaceOrder(req, res) {
     const order = await pool.query(
       `SELECT id, customer_id, cart_id, total_cents, subtotal_cents,
               tax_cents, shipping_cents, discount_cents, status,
+              currency_code, hub_marketplace_order_id,
               shipping_address, fulfillment_method,
-              CASE WHEN status IN ('paid', 'processing', 'completed')
+              CASE WHEN hub_marketplace_order_id IS NULL AND status IN ('paid', 'processing', 'completed')
                    THEN pickup_code ELSE NULL END AS pickup_code,
               bonus_paid_minor, credit_paid_minor,
               pickup_window_start, pickup_window_end, pickup_ready_at,
@@ -1698,6 +1699,15 @@ async function getMarketplaceOrder(req, res) {
         ORDER BY oi.id`,
       [orderId]
     );
+    // The canonical marketplace row is an accounting projection for Hub
+    // orders, not a Stripe/supplier order. Its parcel collection, holds,
+    // returns and settlement evidence live in the authenticated Hub desk.
+    if (order.rows[0].hub_marketplace_order_id) {
+      return res.json({ success: true, data: {
+        order: order.rows[0], items: items.rows, fulfillment: null,
+        delays: [], payment: null, cashback: null,
+      } });
+    }
     const fulfilledQuantity = items.rows.reduce((sum, row) => sum + Number(row.fulfilled_quantity || 0), 0);
     const totalQuantity = items.rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
     const fulfillment = {

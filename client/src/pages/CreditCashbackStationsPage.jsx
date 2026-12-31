@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import PrintedCredit from '../components/credit/PrintedCredit';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { currentAuthEpoch } from '../api/authSessionEpoch';
@@ -494,6 +495,7 @@ function CashbackStationsBody({user}) {
   return (
     <main className={`ox-page cashback-stations-page credit-customer-experience credit-qr-surface${assisted ? ' assisted' : ''}`}>
       <h1>{t('cashback.title')}</h1>
+      {!confirm.token && <PrintedCredit initial="station"/>}
       <p>{t('cashback.stationSubtitle')}</p>
       <label>
         <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
@@ -506,7 +508,7 @@ function CashbackStationsBody({user}) {
       <nav className="cashback-quicknav" aria-label={t('cashback.title')}>
         <a href="#cashback-confirm" className="credit-experience-primary">{t('cashback.consentTitle')}</a>
         <a href="#cashback-finder" className="credit-experience-secondary">{t('cashback.finder')}</a>
-        {signedIn&&<><a href="#cashback-wallet" className="credit-experience-secondary">{t('cashback.bonusBalance')}</a><a href="#cashback-history" className="credit-experience-secondary">{t('cashback.myStationTx')}</a><a href="#cashback-circles" className="credit-experience-secondary">{t('cashback.circles')}</a></>}
+        {signedIn&&<><Link to="/parcels/mail" className="credit-experience-secondary">{t('oxsteedMail.title')}</Link><a href="#cashback-wallet" className="credit-experience-secondary">{t('cashback.bonusBalance')}</a><a href="#cashback-history" className="credit-experience-secondary">{t('cashback.myStationTx')}</a><a href="#cashback-circles" className="credit-experience-secondary">{t('cashback.circles')}</a></>}
       </nav>
       {stationEntry&&consentPanel}
       {signedIn&&<>

@@ -56,6 +56,7 @@ test('actual route/source census keeps scoped guard at exported service operatio
   ['routes/creditCashbackStations.js',"router.post('/stations/sessions/confirm'",'stations.confirmSession','services/creditStationsService.js','stationConfirm','confirmSession'],
   ['routes/creditCashbackStations.js',"router.put('/admin/config'",'cashback.setConfig','services/creditCashbackService.js','cashbackConfigWrite','setConfig'],
   ['routes/oxsteedLogistics.js',"router.post('/quote'",'logistics.quote','services/oxsteedLogisticsService.js','parcelQuote','quote'],
+  ['routes/oxsteedLogistics.js',"router.put('/mail/box'",'mail.saveMine','services/oxsteedMailService.js','parcelCreate','saveMine'],
   ['routes/oxsteedLogistics.js',"router.post('/shipments'",'logistics.createShipment','services/oxsteedLogisticsService.js','parcelCreate','createShipment'],
   ['routes/oxsteedLogistics.js',"router.put('/admin/config'",'logistics.setConfig','services/oxsteedLogisticsService.js','parcelConfigWrite','setConfig'],
  ];

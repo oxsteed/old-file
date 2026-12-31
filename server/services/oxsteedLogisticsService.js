@@ -51,11 +51,14 @@ const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
+const mail = require('./oxsteedMailService');
+const mailDelivery = require('./oxsteedMailDeliveryService');
 const { minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const DEFAULTS = Object.freeze({
   enabled: true,
   station_parcels_enabled: true,
+  mail_boxes_enabled: false,
   last_mile_enabled: true,
   diaspora_enabled: true,
   merchant_enabled: true,
@@ -262,7 +265,8 @@ function storageAccruedMinor(cfg, shipment, now = new Date()) {
   if (!shipment.arrived_dest_at) return 0;
   const arrived = new Date(shipment.arrived_dest_at).getTime();
   const days = Math.floor((now.getTime() - arrived) / 86400000);
-  const billable = Math.max(0, days - cfg.storage_free_days);
+  const freeDays=shipment.mail_box_id&&Number.isSafeInteger(shipment.price_breakdown?.storageFreeDays)?shipment.price_breakdown.storageFreeDays:cfg.storage_free_days;
+  const billable = Math.max(0, days - freeDays);
   // Posted fee snapshot from the quote; config changes never
   // retroactively reprice storage already promised.
   const snapshot = shipment.price_breakdown
@@ -286,7 +290,8 @@ function storageHoldExpired(cfg, shipment, now = new Date()) {
   if (!shipment.arrived_dest_at || TERMINAL.includes(shipment.status)) return false;
   const days = Math.floor(
     (now.getTime() - new Date(shipment.arrived_dest_at).getTime()) / 86400000);
-  return days > cfg.storage_hold_days;
+  const holdDays=shipment.mail_box_id&&Number.isSafeInteger(shipment.price_breakdown?.storageHoldDays)?shipment.price_breakdown.storageHoldDays:cfg.storage_hold_days;
+  return days > holdDays;
 }
 function requiredBondMinor(cfg, declaredValueMinor, currency, rateMicros) {
   // No FX snapshot (legacy row): require bond for the full declared
@@ -523,17 +528,53 @@ async function listStations({ countryCode = null } = {}) {
     [countryCode ? String(countryCode).toUpperCase() : null]);
   return { stations: rows };
 }
-async function quote(input) {
+function mailQuoteHash(q, box, input) {
+  const terms={originStationId:input.originStationId,weightGrams:input.weightGrams,declaredValueMinor:input.declaredValueMinor||0,
+    contentsCategory:normalizeCategory(input.contentsCategory||'general'),urgency:input.urgency||'standard',
+    paymentMode:input.paymentMode||'credit_escrow',recipientFeeKeys:[...new Set(input.recipientFeeKeys||[])].sort(),
+    fragile:Boolean(input.fragile),insurance:input.insurance!==false};
+  if(input.mailProduct==='letter')Object.assign(terms,{mailProduct:'letter',sealedAttested:true});
+  if(input.mailDeliveryMode&&input.mailDeliveryMode!=='station')terms.mailDeliveryMode=input.mailDeliveryMode;
+  return crypto.createHash('sha256').update(JSON.stringify({q,terms,boxId:box.id,revision:box.revision,station:box.station_id})).digest('hex');
+}
+function applyMailQuote(q,input,booking,approvals,cfg){
+  if(input.mailProduct==='letter')q.mailProduct='letter';
+  if(Object.keys(approvals).length)q.mailApprovals=approvals;
+  if(approvals.express)q.mailUrgencyMultiplierBps=cfg.urgent_multiplier_bps;
+  if(booking)q.mailDriverShareBps=cfg.driver_share_bps;
+  if(booking){
+    const fee=convertUsdMinor(booking.route.fee_usd_minor,q.currency,q.fxRateMicros);
+    q.mailDelivery=mailDelivery.bookingTerms(booking);
+    if(!Number.isSafeInteger(fee)||fee<1||!Number.isSafeInteger(q.totalMinor+fee))fail('Delivery tariff cannot be priced safely','mail_route_price_unavailable',409);
+    q.mailDeliveryMinor=fee;q.totalMinor+=fee;
+  }
+  return q;
+}
+async function quote(input, senderUserId = null) {
   const cfg = await getConfig(pool, { bookingService: input.serviceType || 'station_station' });
-  const origin = await stationRow(pool, input.originStationId || null);
-  const dest = await stationRow(pool, input.destStationId || null);
+  let mailbox = null, booking=null, approvals={};
+  let origin, dest;
+  if (input.mailBoxCode != null) {
+    mail.requireDomestic(input);
+    mailbox = await mail.resolve(pool,{code:input.mailBoxCode,senderUserId});
+    origin = await mail.getStation(pool,input.originStationId);
+    dest = mailbox.station;
+    approvals=await mail.requirePhysicalCapabilities(pool,input);
+    if(input.mailDeliveryMode&&input.mailDeliveryMode!=='station')assertServiceEnabled(cfg,'last_mile');
+    booking=await mailDelivery.resolveBooking(pool,mailbox,input);
+  } else {
+    origin = await stationRow(pool, input.originStationId || null);
+    dest = await stationRow(pool, input.destStationId || null);
+  }
   const currency = String(input.currency || 'USD').toUpperCase();
   assertSupportedCurrency(currency);
-  return computeQuote(cfg, {
+  const q = computeQuote(cfg, {
     ...input, currency,
     distanceKm: haversineKm(origin, dest),
     fxRateMicros: await fxRateMicros(pool, currency),
   });
+  if(mailbox) applyMailQuote(q,input,booking,approvals,cfg);
+  return mailbox ? {...q, mailBox:{station:mail.stationView(dest),revision:mailbox.revision,quoteHash:mailQuoteHash(q,mailbox,input)}} : q;
 }
 
 async function custody(client, shipmentId, eventType, actorUserId, actorRole, stationId, note) {
@@ -597,12 +638,16 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
   if (!row) return null;
   const {
     pickup_code_hash, idempotency_key, idempotency_fingerprint,
-    pending_handoff_by, ...rest
+    pending_handoff_by, mail_box_id, mail_cursor_created, mail_delivery_route_id, mail_destination_ciphertext, ...rest
   } = row;
   const privileged = !roles
     || roles.some((r) => ['admin', 'sender', 'recipient'].includes(r));
   const presented = {
     ...rest,
+    mail_box_shipment: Boolean(mail_box_id),
+    mail_delivery_mode: row.price_breakdown?.mailDelivery?.mode||'station',
+    mail_product: row.price_breakdown?.mailProduct||'parcel',
+    mail_delivery_window:row.price_breakdown?.mailDelivery?{startsAt:row.price_breakdown.mailDelivery.startsAt,endsAt:row.price_breakdown.mailDelivery.endsAt}:null,
     total_minor: Number(row.total_minor),
     declared_value_minor: Number(row.declared_value_minor),
     insurance_minor: Number(row.insurance_minor),
@@ -623,14 +668,24 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
       && viewerUserId && pending_handoff_by === viewerUserId),
     driver_never_cash: true,
   };
-  if (privileged) return presented;
+  const destination=mailDelivery.revealDestination(row,roles,viewerUserId);
+  if(destination)presented.mail_destination=destination;
+  if (privileged) {
+    if (mail_box_id && roles?.includes('sender') && !roles.includes('admin')) {
+      delete presented.recipient_user_id;
+      delete presented.recipient_phone;
+      delete presented.origin_owner_id;
+      delete presented.dest_owner_id;
+    }
+    return presented;
+  }
   const stage = custodianStage(row, roles);
   const current = stage.origin || stage.driver || stage.dest;
   const keep = new Set(['id', 'tracking_code', 'status', 'service_type',
     'currency', 'weight_grams', 'actual_weight_grams', 'origin_station_id',
-    'dest_station_id', 'pending_handoff', 'pending_handoff_by_me',
+    'dest_station_id', 'origin_station_name', 'dest_station_name', 'pending_handoff', 'pending_handoff_by_me',
     'arrived_dest_at', 'delivered_at', 'created_at', 'updated_at',
-    'escrow_state', 'driver_never_cash']);
+    'escrow_state', 'driver_never_cash', 'mail_box_shipment','mail_delivery_mode','mail_product','mail_delivery_window','mail_destination']);
   if (current) {
     for (const k of ['contents_category', 'fragile', 'cold_chain',
       'exception_from_status']) keep.add(k);
@@ -673,11 +728,26 @@ function createFingerprint(senderUserId, input, category, recipientFeeKeys) {
     coldChain: Boolean(input.coldChain),
     landmarkNote: input.landmarkNote || null,
   };
+  if (input.mailBoxCode != null) Object.assign(canonical,{mailBoxCode:input.mailBoxCode,mailBoxRevision:input.mailBoxRevision,mailQuoteHash:input.mailQuoteHash});
+  if(input.businessMailItemId!=null)canonical.businessMailItemId=input.businessMailItemId;
+  if(input.mailBoxCode!=null&&input.mailProduct==='letter')Object.assign(canonical,{mailProduct:'letter',sealedAttested:true});
+  if(input.mailBoxCode!=null&&input.mailDeliveryMode&&input.mailDeliveryMode!=='station')canonical.mailDeliveryMode=input.mailDeliveryMode;
+  if(input.hubOrderId!=null)Object.assign(canonical,{hubOrderId:input.hubOrderId,hubReturn:input.hubReturn===true,hubExpectedMinor:input.hubExpectedMinor});
   return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
 async function createShipment({ senderUserId, ...input }) {
   if (!senderUserId) fail('Sign in to send a parcel', 'parcel_auth_required', 401);
+  const addressed = input.mailBoxCode != null;
+  if (addressed) {
+    mail.requireDomestic(input);
+    input.mailBoxCode = mail.codeFor(mail.idFor(input.mailBoxCode));
+    if (!Number.isInteger(input.mailBoxRevision) || input.mailBoxRevision < 1 || !/^[a-f0-9]{64}$/.test(String(input.mailQuoteHash||'')))
+      fail('Obtain a fresh OxSteed Mail quote','mail_quote_required',409);
+    // Ignore forged recipient and destination fields. Resolve internally after idempotency check.
+    input.recipientName = 'OxSteed Box'; input.recipientPhone = null; input.recipientUserId = null; input.destStationId = null;
+  }
+  if((input.hubOrderId!=null)!==(/^hub-(ship|return):/.test(String(input.idempotencyKey||''))))fail('Hub shipment reference required','hub_commerce_shipment',400);
   const paymentMode = input.paymentMode || 'credit_escrow';
   if (paymentMode === 'cash' || input.cashOnDelivery) {
     fail('Drivers never carry cash. Pay in Credit or prepaid.', 'parcel_cash_refused');
@@ -687,6 +757,7 @@ async function createShipment({ senderUserId, ...input }) {
     || input.idempotencyKey.length < 8 || input.idempotencyKey.length > 160) {
     fail('Idempotency key is required', 'parcel_idempotency_required');
   }
+  if(input.idempotencyKey.startsWith('mail-business-')&&!input.businessMailItemId)fail('Business Mail approval is required','mail_business_approval',403);
   if (!input.recipientName || !String(input.recipientName).trim()
     || String(input.recipientName).trim().length > 160) {
     fail('Recipient name is required', 'parcel_recipient_required');
@@ -694,7 +765,7 @@ async function createShipment({ senderUserId, ...input }) {
   // The pickup code is issued only to the authenticated recipient,
   // so every parcel names a recipient account; the sender can never
   // be their own recipient and collect with their own code.
-  if (!isUuid(input.recipientUserId || '')) {
+  if (!addressed && !isUuid(input.recipientUserId || '')) {
     fail('The recipient OxSteed account is required so only they can receive the pickup code',
       'parcel_recipient_account_required');
   }
@@ -735,7 +806,9 @@ async function createShipment({ senderUserId, ...input }) {
       `SELECT * FROM logistics_shipments
         WHERE sender_user_id = $1 AND idempotency_key = $2 FOR UPDATE`,
       [senderUserId, input.idempotencyKey]);
+    if(input.businessMailItemId!=null)await require('./oxsteedMailBusinessService').assertApprovedItem(client,{itemId:input.businessMailItemId,senderUserId,input,alreadyCreated:Boolean(existing.rows[0])});
     if (existing.rows[0]) {
+      if(input.hubOrderId!=null)await require('./hubCommerceService').assertParcelInTransaction(client,{senderUserId,input,existing:existing.rows[0]});
       if (existing.rows[0].idempotency_fingerprint
         && existing.rows[0].idempotency_fingerprint !== fingerprint) {
         fail('Idempotency key was already used for a different parcel',
@@ -746,11 +819,22 @@ async function createShipment({ senderUserId, ...input }) {
         replayed: true, pickupCodeRecipientOnly: true,
       };
     }
-    const recipient = await client.query(
-      'SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
-    if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
-    const origin = await stationRow(client, input.originStationId || null);
-    const dest = await stationRow(client, input.destStationId || null);
+    let mailbox = null, origin, dest, booking=null, approvals={};
+    if (addressed) {
+      mailbox = await mail.resolve(client,{code:input.mailBoxCode,senderUserId,lock:true});
+      if (mailbox.revision !== input.mailBoxRevision) fail('Recipient changed Station; obtain a new quote','mail_box_changed',409);
+      input.recipientUserId=mailbox.user_id;
+      origin=await mail.getStation(client,input.originStationId,{lock:true});
+      dest=mailbox.station;
+      approvals=await mail.requirePhysicalCapabilities(client,input);
+      if(input.mailDeliveryMode&&input.mailDeliveryMode!=='station')assertServiceEnabled(cfg,'last_mile');
+      booking=await mailDelivery.resolveBooking(client,mailbox,input,{lock:true});
+    } else {
+      const recipient = await client.query('SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
+      if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
+      origin=await stationRow(client,input.originStationId||null);
+      dest=await stationRow(client,input.destStationId||null);
+    }
     if (!origin || !dest) {
       fail('Choose a drop-off station and a pickup station', 'parcel_station_required');
     }
@@ -773,6 +857,10 @@ async function createShipment({ senderUserId, ...input }) {
       insurance: input.insurance !== false,
       fxRateMicros: await fxRateMicros(client, currency),
     });
+    if(addressed)applyMailQuote(q,input,booking,approvals,cfg);
+    if (addressed && input.mailQuoteHash !== mailQuoteHash(q,mailbox,input))
+      fail('OxSteed Mail quote changed; confirm a new quote','mail_quote_changed',409);
+    if(input.hubOrderId!=null)await require('./hubCommerceService').assertParcelInTransaction(client,{senderUserId,input,quote:q});
     const recipientFeeMinor = paymentMode === 'recipient_credit'
       ? recipientFeeTotal(q, recipientFeeKeys) : 0;
     if (paymentMode === 'recipient_credit' && recipientFeeMinor <= 0) {
@@ -796,8 +884,8 @@ async function createShipment({ senderUserId, ...input }) {
           partner_reference, escrow_state, pickup_code_hash,
           prohibited_attested, fragile, cold_chain, landmark_note, idempotency_key,
           idempotency_fingerprint, recipient_fee_keys, recipient_fee_minor,
-          sender_paid_minor)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28,$29)
+          sender_paid_minor, mail_box_id, mail_delivery_route_id, mail_destination_ciphertext)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26, $27::jsonb,$28,$29,$30,$31,$32)
        RETURNING *`,
       [id, newTrackingCode(), senderUserId, input.recipientUserId,
         String(input.recipientName).trim(),
@@ -811,8 +899,12 @@ async function createShipment({ senderUserId, ...input }) {
         Boolean(input.coldChain) || input.serviceType === 'cold_chain',
         input.landmarkNote ? String(input.landmarkNote).slice(0, 500) : null,
         input.idempotencyKey, fingerprint, JSON.stringify(recipientFeeKeys),
-        recipientFeeMinor, senderPaidMinor]);
+        recipientFeeMinor, senderPaidMinor, mailbox?.id || null,booking?.route.id||null,mailDelivery.encryptForShipment(booking,id)]);
     const shipment = rows[0];
+    if(input.hubOrderId!=null){
+      await client.query(input.hubReturn===true?'UPDATE logistics_shipments SET hub_marketplace_return_order_id=$2 WHERE id=$1':'UPDATE logistics_shipments SET hub_marketplace_order_id=$2 WHERE id=$1',[shipment.id,input.hubOrderId]);
+      await require('./hubCommerceService').linkParcelInTransaction(client,{orderId:input.hubOrderId,shipmentId:shipment.id,reverse:input.hubReturn===true});
+    }
     if (senderPaidMinor > 0) {
       await move(client, shipment, {
         fromUserId: senderUserId, amountMinor: senderPaidMinor,
@@ -835,7 +927,8 @@ async function loadShipment(client, id, { forUpdate = false } = {}) {
   if (!isUuid(id || '')) fail('Shipment not found', 'parcel_not_found', 404);
   const { rows } = await client.query(
     `SELECT s.*,
-            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
+            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
+            os.name AS origin_station_name, ds.name AS dest_station_name
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
@@ -891,23 +984,47 @@ async function getShipment({ shipmentId, userId, isAdmin = false }) {
       note: ['exception', 'returned'].includes(e.event_type) ? e.note : null,
     })),
     escrow: privileged
-      ? entries.rows.map((e) => ({ ...e, amount_minor: Number(e.amount_minor) }))
+      ? entries.rows.map((e) => ({ ...e, payee_user_id: shipment.mail_box_id && roles.includes('sender') && !roles.includes('admin') && e.payee_user_id === shipment.recipient_user_id ? null : e.payee_user_id, amount_minor: Number(e.amount_minor) }))
       : [],
   };
 }
-async function listMine({ userId }) {
+async function listMine({ userId, mailRole=null, cursor=null }) {
   const cfg = await getConfig();
+  const allowed=['mail','sender','recipient','station'];
+  if(mailRole!=null&&!allowed.includes(mailRole)) fail('Mail filter is invalid','mail_filter_invalid');
+  let before=null;
+  if(cursor!=null){
+    if(!mailRole||typeof cursor!=='string'||cursor.length>220)fail('Mail cursor is invalid','mail_cursor_invalid');
+    try{
+      before=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));
+      if(!Array.isArray(before)||before.length!==2||typeof before[0]!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(before[0])||!Number.isFinite(Date.parse(before[0]))||new Date(before[0]).toISOString().slice(0,19)!==before[0].slice(0,19)||!isUuid(before[1]))throw Error();
+    }catch{fail('Mail cursor is invalid','mail_cursor_invalid');}
+  }
+  const rolesSql={
+    mail:"",
+    sender:" AND s.sender_user_id=$1",
+    recipient:" AND s.recipient_user_id=$1",
+    station:" AND (os.owner_user_id=$1 OR ds.owner_user_id=$1)",
+  };
+  const params=[userId];
+  let condition=mailRole?" AND s.mail_box_id IS NOT NULL"+rolesSql[mailRole]:"";
+  if(before){params.push(...before);condition+=" AND (s.created_at,s.id)<($2::timestamptz,$3::uuid)";}
   const { rows } = await pool.query(
-    `SELECT s.*, os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
+    `SELECT s.*, os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
+            os.name AS origin_station_name, ds.name AS dest_station_name,to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS mail_cursor_created
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
-      WHERE s.sender_user_id = $1 OR s.recipient_user_id = $1
-         OR s.driver_user_id = $1 OR os.owner_user_id = $1 OR ds.owner_user_id = $1
-      ORDER BY s.created_at DESC LIMIT 100`, [userId]);
+      WHERE (s.sender_user_id = $1 OR s.recipient_user_id = $1
+         OR s.driver_user_id = $1 OR os.owner_user_id = $1 OR ds.owner_user_id = $1)
+         ${condition}
+      ORDER BY s.created_at DESC,s.id DESC LIMIT ${mailRole?101:100}`, params);
+  const visible=rows.slice(0,100);
+  const last=visible[visible.length-1];
+  const nextMailCursor=mailRole&&rows.length>100?Buffer.from(JSON.stringify([last.mail_cursor_created,last.id])).toString('base64url'):null;
   return {
-    userId,
-    shipments: rows.map((r) => ({
+    userId, nextMailCursor,
+    shipments: visible.map((r) => ({
       ...presentShipment(r, cfg, partyRoles(r, userId, false), userId),
       roles: partyRoles(r, userId, false),
     })),
@@ -1142,15 +1259,17 @@ async function confirmPrepaidFunding({ shipmentId, adminUserId, partnerReference
 // funded it. Named recipient fees do not change on reweigh, so
 // recipient consent stays valid.
 async function intake({ shipmentId, userId, isAdmin = false, note,
-  actualWeightGrams, contentsCategory }) {
+  actualWeightGrams, contentsCategory, sealedIntact }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
+    if(shipment.hub_marketplace_order_id)await require('./hubCommerceService').assertHubIntakeInTransaction(client,shipment);
     const roles = partyRoles(shipment, userId, isAdmin);
     if (!roles.includes('origin_station') && !roles.includes('admin')) {
       fail('Only the origin station can intake this parcel', 'parcel_forbidden', 403);
     }
     assertTransition(shipment, 'dropped_off');
+    if(shipment.price_breakdown?.mailProduct==='letter'&&(sealedIntact!==true||(contentsCategory!=null&&normalizeCategory(contentsCategory)!=='documents')))fail('Verify the sealed envelope exterior before intake','mail_seal_required');
     assertFunded(shipment);
     if (contentsCategory != null
       && isProhibitedCategory(contentsCategory, cfg)) {
@@ -1163,10 +1282,12 @@ async function intake({ shipmentId, userId, isAdmin = false, note,
       fail('Actual weight must be between 1 gram and 500 kg', 'parcel_weight_invalid');
     }
     const q = { ...(shipment.price_breakdown || {}) };
+    if(shipment.price_breakdown?.mailProduct==='letter'&&actual>500)fail('Measured envelope exceeds sealed letter limit','mail_letter_invalid');
+    if(shipment.mail_delivery_route_id){const {rows:[r]}=await client.query('SELECT max_weight_grams FROM oxsteed_mail_delivery_routes WHERE id=$1',[shipment.mail_delivery_route_id]);if(!r||actual>r.max_weight_grams)fail('Measured parcel exceeds booked route weight limit','mail_route_weight');}
     const kgDelta = Math.ceil(actual / 1000) - Math.ceil(shipment.weight_grams / 1000);
     const weightDelta = kgDelta * Number(q.perKgMinor || 0);
     const urgencyDelta = q.urgencyMinor > 0
-      ? Math.round(weightDelta * (cfg.urgent_multiplier_bps - 10000) / 10000) : 0;
+      ? Math.round(weightDelta * ((q.mailUrgencyMultiplierBps??cfg.urgent_multiplier_bps) - 10000) / 10000) : 0;
     const totalDelta = weightDelta + urgencyDelta;
     const newTotal = Number(shipment.total_minor) + totalDelta;
     if (newTotal < Number(shipment.recipient_fee_minor || 0)) {
@@ -1230,7 +1351,7 @@ async function intake({ shipmentId, userId, isAdmin = false, note,
         Number(shipment.insurance_minor), null, 'insurance-pool');
     }
     await custody(client, shipment.id, 'intake', userId, roles[0],
-      shipment.origin_station_id, note);
+      shipment.origin_station_id, shipment.price_breakdown?.mailProduct==='letter'?'sealed_exterior_verified':note);
     if (actual !== shipment.weight_grams) {
       await custody(client, shipment.id, 'reweighed', userId, roles[0],
         shipment.origin_station_id,
@@ -1437,6 +1558,7 @@ async function driverOffers({ userId }) {
     })),
     offers: rows
       .filter((r) => {
+        if(r.mail_delivery_route_id&&!(Date.parse(r.price_breakdown?.mailDelivery?.endsAt)>Date.now()))return false;
         try { assertFunded(r); } catch { return false; }
         return driverBondOk(cfg, prof.rows[0],
           Number(r.declared_value_minor), r.currency,
@@ -1455,8 +1577,10 @@ async function driverOffers({ userId }) {
           (Number(r.price_breakdown.baseMinor || 0)
             + Number(r.price_breakdown.distanceMinor || 0)
             + Number(r.price_breakdown.weightMinor || 0)
-            + Number(r.price_breakdown.urgencyMinor || 0))
-          * cfg.driver_share_bps / 10000),
+            + Number(r.price_breakdown.urgencyMinor || 0) + Number(r.price_breakdown.mailDeliveryMinor||0))
+          * (r.price_breakdown.mailDriverShareBps??cfg.driver_share_bps) / 10000),
+        mail_delivery_mode:r.price_breakdown?.mailDelivery?.mode||'station',
+        mail_delivery_window:r.price_breakdown?.mailDelivery?{startsAt:r.price_breakdown.mailDelivery.startsAt,endsAt:r.price_breakdown.mailDelivery.endsAt}:null,
         driver_never_cash: true,
       })),
   };
@@ -1485,6 +1609,7 @@ async function driverAccept({ shipmentId, userId }) {
       && shipment.pending_handoff === 'dispatch') {
       return { shipment: presentShipment(shipment, cfg, ['driver'], userId), replayed: true };
     }
+    if(shipment.mail_delivery_route_id&&!(Date.parse(shipment.price_breakdown?.mailDelivery?.endsAt)>Date.now()))fail('The delivery window ended; Station exception handling is required','mail_route_not_active');
     if (shipment.driver_user_id && shipment.driver_user_id !== userId) {
       fail('Another driver holds this parcel', 'parcel_driver_taken', 409);
     }
@@ -1549,6 +1674,9 @@ async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
     const roles = partyRoles(shipment, userId, isAdmin);
+    if(shipment.mail_box_id&&!roles.some(r=>['driver','dest_station','admin'].includes(r)))fail('Shipment not found','parcel_not_found',404);
+    if(shipment.mail_box_id&&!shipment.mail_delivery_route_id)fail('This Mail parcel is for Station pickup','mail_delivery_not_booked');
+    if(shipment.mail_delivery_route_id)await mailDelivery.checkRelease(client,shipment);
     if (shipment.status === 'in_transit') {
       // Driver already holds custody; a destination station parcel
       // must be received by that station first.
@@ -1584,13 +1712,15 @@ async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
   });
 }
 // Two-sided handoff: the receiver confirms, never the initiator.
-async function confirmHandoff({ shipmentId, userId, isAdmin = false }) {
+async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntact }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
     const roles = partyRoles(shipment, userId, isAdmin);
+    if(shipment.mail_box_id&&!roles.some(r=>['driver','origin_station','dest_station','admin'].includes(r)))fail('Shipment not found','parcel_not_found',404);
     const pending = shipment.pending_handoff;
     if (!pending) fail('No handoff is awaiting confirmation', 'parcel_handoff_none', 409);
+    if(shipment.price_breakdown?.mailProduct==='letter'&&sealedIntact!==true)fail('Verify the sealed envelope exterior before handoff','mail_seal_required');
     if (shipment.pending_handoff_by === userId) {
       fail('The other custodian must confirm this handoff. If you are '
         + 'both the station owner and the driver, contact support so '
@@ -1631,6 +1761,7 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false }) {
         }
       }
     } else if (pending === 'last_mile_release') {
+      if(shipment.mail_delivery_route_id)await mailDelivery.checkRelease(client,shipment);
       const initiatorWasDriver = shipment.pending_handoff_by === shipment.driver_user_id;
       const initiatorWasDest = shipment.pending_handoff_by === shipment.dest_owner_id;
       const ok = roles.includes('admin')
@@ -1671,7 +1802,7 @@ async function markException({ shipmentId, userId, isAdmin = false, note }) {
       exception_from_status: shipment.status,
       pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
     });
-    await custody(client, shipment.id, 'exception', userId, roles[0], null, note);
+    await custody(client, shipment.id, 'exception', userId, roles[0], null, shipment.price_breakdown?.mailProduct==='letter'?'sealed_envelope_exception':shipment.mail_delivery_route_id?'scheduled_delivery_exception':note);
     return { shipment: presentShipment(updated, cfg, roles, userId) };
   });
 }
@@ -1711,7 +1842,7 @@ async function returnShipment({ shipmentId, userId, isAdmin = false, note }) {
       exception_from_status: null, escrow_state: 'disputed',
     });
     await custody(client, shipment.id, 'returned', userId, roles[0],
-      shipment.dest_station_id, note);
+      shipment.dest_station_id, shipment.price_breakdown?.mailProduct==='letter'?'sealed_envelope_return':shipment.mail_delivery_route_id?'scheduled_delivery_return':note);
     return { shipment: presentShipment(updated, cfg, roles, userId) };
   });
 }
@@ -1719,9 +1850,9 @@ async function returnShipment({ shipmentId, userId, isAdmin = false, note }) {
 async function releaseEscrow(client, cfg, shipment) {
   const q = shipment.price_breakdown || {};
   const transport = Number(q.baseMinor || 0) + Number(q.distanceMinor || 0)
-    + Number(q.weightMinor || 0) + Number(q.urgencyMinor || 0);
+    + Number(q.weightMinor || 0) + Number(q.urgencyMinor || 0) + Number(q.mailDeliveryMinor||0);
   const driverPay = shipment.driver_user_id
-    ? Math.round(transport * cfg.driver_share_bps / 10000) : 0;
+    ? Math.round(transport * (q.mailDriverShareBps??cfg.driver_share_bps) / 10000) : 0;
   const platformFee = transport - driverPay;
   const legs = [
     ['release_driver', driverPay, shipment.driver_user_id, 'release-driver', 'Logistics driver pay on proof of delivery'],
@@ -1753,7 +1884,7 @@ async function deliver(args) {
   }
   return out;
 }
-async function deliverInTransaction({ shipmentId, userId, isAdmin = false, pickupCode }) {
+async function deliverInTransaction({ shipmentId, userId, isAdmin = false, pickupCode, sealedIntact }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
@@ -1769,6 +1900,8 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
       fail('Only the destination station or assigned driver can complete delivery',
         'parcel_forbidden', 403);
     }
+    if(shipment.price_breakdown?.mailProduct==='letter'&&sealedIntact!==true)fail('Verify the sealed envelope exterior before delivery','mail_seal_required');
+    if(shipment.mail_delivery_route_id&&(!roles.includes('driver')||shipment.driver_user_id!==userId||shipment.status!=='out_for_delivery'))fail('Scheduled Mail requires confirmed assigned-driver delivery','mail_delivery_driver_required',403);
     assertTransition(shipment, 'delivered');
     if (shipment.pending_handoff) {
       fail('A handoff is awaiting confirmation', 'parcel_handoff_pending', 409);
@@ -1818,6 +1951,7 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
         Number(shipment.recipient_fee_minor), shipment.recipient_user_id,
         'recipient-hold');
     }
+    if(shipment.hub_marketplace_order_id)await require('./hubCommerceService').confirmHubCollectionInTransaction(client,shipment,userId);
     await releaseEscrow(client, cfg, shipment);
     const updated = await setStatus(client, shipment, 'delivered', {
       delivered_at: new Date(), escrow_state: 'released',

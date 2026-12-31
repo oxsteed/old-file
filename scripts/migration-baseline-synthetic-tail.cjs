@@ -3,7 +3,7 @@
 // role/owner authority and release signature admission remain uninstalled.
 const assert=require('node:assert/strict');
 const {assertLayout}=require('../server/services/migrationRuntimeLayout');
-const {classifyDatabase}=require('../server/services/migrationBaselineRuntimePlan');
+const {classifyDatabase,freshTailUnits}=require('../server/services/migrationBaselineRuntimePlan');
 const H=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function need(ok,code){if(!ok)throw Object.assign(Error('Synthetic tail refused: '+code),{code});}
@@ -31,23 +31,36 @@ function atomicBody(sql,unit){
  need(!/^\\|^\s*(BEGIN(?: TRANSACTION)?|COMMIT|ROLLBACK|START TRANSACTION)\s*;/gmi.test(sql),'TAIL_TRANSACTION_BOUNDARY');
  return sql;
 }
-function sqlUnit(layout,unit,operationId){
- assertLayout(layout);
- need(layout.tail.some(x=>x===unit)&&/^\d{14}_[a-z0-9_]+\.sql$/.test(unit.filename)&&H.test(unit.sha256)&&UUID.test(operationId),'TAIL_IDENTITY');
- const sql=atomicBody(layout.readSql(unit.filename),unit);
+function sqlUnit(layout,files,operationId){
+ need(freshTailUnits(layout).includes(files)&&UUID.test(operationId),'TAIL_IDENTITY');
+ const bodies=files.map(unit=>{
+  need(/^\d{14}_[a-z0-9_]+\.sql$/.test(unit.filename)&&H.test(unit.sha256),'TAIL_IDENTITY');
+  return atomicBody(layout.readSql(unit.filename),unit);
+ });
  const guard=`SELECT pg_catalog.pg_advisory_xact_lock(88421931);
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM oxsteed_baseline_control.epoch WHERE state='complete' AND authority='synthetic-only' AND operation_id='${operationId}' FOR UPDATE) THEN RAISE EXCEPTION 'baseline tail epoch not complete'; END IF; END $$;`;
- const predicate=`filename='${unit.filename}' AND checksum='${unit.sha256}' AND status='applying'`;
+ const values=files.map(f=>`('${f.filename}','applying','${f.sha256}',pg_catalog.now(),NULL)`).join(',\n');
+ const keys=files.map(f=>`('${f.filename}','${f.sha256}')`).join(',\n');
+ const predicate=`(filename,checksum) IN (${keys}) AND status='applying'`;
+ // Check the exact number of affected rows *inside* the transaction. A
+ // conflict or a missing marker must roll back the entire set, including DDL.
+ const checked=statement=>`DO $tail$ DECLARE affected bigint; BEGIN
+${statement};
+GET DIAGNOSTICS affected = ROW_COUNT;
+IF affected <> ${files.length} THEN RAISE EXCEPTION 'baseline tail marker count mismatch'; END IF;
+END $tail$;`;
  return {
   intent:`BEGIN;
 ${guard}
-INSERT INTO public._migrations(filename,status,checksum,started_at,error) VALUES('${unit.filename}','applying','${unit.sha256}',pg_catalog.now(),NULL) ON CONFLICT(filename) DO NOTHING RETURNING 1;
+${checked(`INSERT INTO public._migrations(filename,status,checksum,started_at,error) VALUES ${values}`)}
+SELECT 1;
 COMMIT;`,
   apply:`BEGIN;
 ${guard}
-DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM public._migrations WHERE ${predicate} FOR UPDATE) THEN RAISE EXCEPTION 'baseline tail marker not applying'; END IF; END $$;
-${sql}
-UPDATE public._migrations SET status='applied',applied_at=pg_catalog.now(),error=NULL WHERE ${predicate} RETURNING 1;
+${checked(`PERFORM 1 FROM public._migrations WHERE ${predicate} FOR UPDATE`)}
+${bodies.join('\n')}
+${checked(`UPDATE public._migrations SET status='applied',applied_at=pg_catalog.now(),error=NULL WHERE ${predicate}`)}
+SELECT 1;
 COMMIT;`
  };
 }
@@ -58,8 +71,8 @@ async function runSyntheticTail({layout,unitManifest,adapter}){
  need(plan.journal.headerComplete&&plan.rollbackFenceEvidence&&snap.nativeCatalogAclVerified===true&&snap.journalOwnerOnly===true&&snap.independentReceiptSha256===plan.journal.receiptSha256&&plan.tail.tailFailed===0,'TAIL_ADMISSION');
  need(plan.activeFreshUnits<100,'TAIL_ACTIVE_UNIT_LIMIT');
  let completed=0;
- for(const unit of layout.tail.slice(plan.tail.genuineTailApplied)){
-  const sql=sqlUnit(layout,unit,snap.journalHeader.operationId);
+ for(const files of freshTailUnits(layout).slice(plan.tail.appliedUnits)){
+  const sql=sqlUnit(layout,files,snap.journalHeader.operationId);
   // Durable intent before SQL; no catch/retry of lost/failed ACK.
   need(await adapter.execute(sql.intent)===1,'TAIL_INTENT_COUNT');
   need(await adapter.execute(sql.apply)===1,'TAIL_APPLY_COUNT');

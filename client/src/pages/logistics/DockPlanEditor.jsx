@@ -15,7 +15,7 @@ const inputTime=value=>value?new Date(value).toISOString().slice(0,16):'';
 
 function Features({title,items,change,label}) {
   return <fieldset className="dy-features"><legend>{title}</legend>
-    {features.map(f=><label key={f}><input type="checkbox" checked={items.includes(f)}
+    {features.map(f=><label data-track-private key={f}><input data-track-private type="checkbox" checked={items.includes(f)}
       onChange={e=>change(e.target.checked?[...items,f]:items.filter(i=>i!==f))}/>{label(f)}</label>)}
   </fieldset>;
 }
@@ -44,7 +44,7 @@ export default function DockPlanEditor({board,send}) {
   return <details className="dy-editor">
     <summary>{label('setup')}</summary>
     <p>{label('planHint')}</p>
-    <form onSubmit={submit}>
+    <form data-track-private onSubmit={submit}>
       <div className="dy-fields">
         <label>{label('zone')}<input dir="ltr" name="zone" required maxLength={64} readOnly={!!board.zone}
           value={plan.zone} onChange={e=>set('zone',e.target.value)}/></label>
@@ -98,16 +98,16 @@ export default function DockPlanEditor({board,send}) {
             </div>
             {['needs','capabilities'].filter(k=>k in row).map(k=><Features key={k} title={label(k)}
               items={row[k]} change={v=>update(k,v)} label={label}/>)}
-            {(name==='blackouts'||plan[name].length>1)&&<button type="button" className="lx-btn-secondary"
+            {(name==='blackouts'||plan[name].length>1)&&<button data-track-private type="button" className="lx-btn-secondary"
               onClick={()=>set(name,plan[name].filter((_,index)=>i!==index))}>{label('remove')}</button>}
           </div>;
         })}
-        <button type="button" className="lx-btn-secondary" disabled={plan[name].length>=({hours:7,blackouts:100})[name]||
+        <button data-track-private type="button" className="lx-btn-secondary" disabled={plan[name].length>=({hours:7,blackouts:100})[name]||
           (['loads','doors'].includes(name)&&plan[name].length>=32)}
           onClick={()=>set(name,[...plan[name],blank[name]()])}>{label('add')} · {label(name)}</button>
       </fieldset>)}
       {invalid&&<p role="alert">{label('check')}</p>}
-      <button className="lx-btn-primary" type="submit">{label('publish')}</button>
+      <button data-track-private className="lx-btn-primary" type="submit">{label('publish')}</button>
     </form>
   </details>;
 }

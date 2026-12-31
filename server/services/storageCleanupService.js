@@ -164,7 +164,17 @@ function isFoodWalletProofKey(key) {
 
 function isFranchiseDocumentKey(key){return key.startsWith('franchise-documents/')||key.startsWith('private/encrypted-franchise-application-documents/');}
 
+function isMailDigitalKey(key) {
+  return (storage.logicalPracticeObjectKey?.(key)||key).startsWith('private/encrypted-mail-scans/');
+}
+
 async function stillReferenced(key, client = db) {
+  // Mail scan upload/retention uses the same fenced private reservation.
+  // Only an undeleted, still-retained ready scan can protect its exact key.
+  if (isMailDigitalKey(key)) {
+    const {rows}=await client.query("SELECT 1 FROM oxsteed_mail_digital_scans WHERE encrypted_storage_key=$1 AND state='ready' AND retain_until>clock_timestamp() LIMIT 1",[key]);
+    return rows.length>0;
+  }
   // Storefront images use stable HTTP references while their underlying
   // restaurant-bound objects remain private. Keep drafts and disabled QR
   // settings too; they may be published or enabled later.
@@ -256,6 +266,15 @@ async function processFencedUploadReservation(row) {
       [row.id, row.storage_key, MAX_ATTEMPTS],
     );
     if (!locked.length) return 'skipped';
+    if(isMailDigitalKey(row.storage_key)) {
+      // A ready object always keeps its durable retention reservation, even
+      // if the queue became due early. Do not discard its future deletion.
+      const {rows:retained}=await client.query("SELECT retain_until FROM oxsteed_mail_digital_scans WHERE encrypted_storage_key=$1 AND state='ready' AND retain_until>clock_timestamp() LIMIT 1",[row.storage_key]);
+      if(retained[0]){
+        await client.query("UPDATE storage_deletion_queue SET reason='mail-digital-scan-retention',not_before=$2 WHERE id=$1",[row.id,retained[0].retain_until]);
+        return 'kept';
+      }
+    }
     const career=isCareerResumeQueue(row.storage_key,row.reason)||isCareerResumeQueue(locked[0].storage_key,locked[0].reason);
     const shadow=resumeEncryption.isShadowKey(row.storage_key);
     const source=career&&resumeEncryption.isCanonicalSource(row.storage_key);
@@ -294,7 +313,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.reason==='restaurant-media-upload-staged' || row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isBusinessLaunchPrivateKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
+      if (isMailDigitalKey(row.storage_key) || row.reason==='restaurant-media-upload-staged' || row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isBusinessLaunchPrivateKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;

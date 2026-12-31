@@ -1245,6 +1245,11 @@
     "title": "Parcels"
   },
   {
+    "path": "/parcels/mail",
+    "section": "parcels",
+    "title": "Parcels Mail"
+  },
+  {
     "path": "/planned-needs",
     "section": "planned-needs",
     "title": "Planned Needs"

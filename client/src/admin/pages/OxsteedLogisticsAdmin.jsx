@@ -8,6 +8,7 @@ import { parseMinorAmount } from '../../pages/logistics/logisticsFinanceDisplay'
 import { getCreditMinorUnits } from '../../lib/creditCurrency';
 import ConfirmDialog from '../lib/ConfirmDialog';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
+import MailOperationsAdmin from '../../pages/oxsteed-mail/MailOperationsAdmin';
 
 // OxSteed Logistics admin (approved spec 2026-12-15, section 17):
 // custody exceptions, claims queue, insurance pool, escrow held,
@@ -60,7 +61,7 @@ function ParcelAdminWorkspace() {
     finally {lock.current=false;if(live.current)setBusy(false);}
   };
   const switches = ['enabled', 'station_parcels_enabled', 'last_mile_enabled',
-    'diaspora_enabled', 'merchant_enabled'];
+    'diaspora_enabled', 'merchant_enabled', 'mail_boxes_enabled'];
 
   return (
     <main className="oxsteed-verify-admin logistics-experience logistics-operator logistics-admin-experience parcel-admin-experience">
@@ -75,9 +76,9 @@ function ParcelAdminWorkspace() {
             <h2>{t('oxsteedParcels.adminSwitches')}</h2>
             <ul className="verify-list">
               {switches.map((key) => (
-                <li key={key}><span>{t(`oxsteedParcels.adminSwitchLabel.${key}`)}: <LogisticsStatusPill status={data.config[key]===true?'active':data.config[key]===false?'paused':null}/></span>
+                <li key={key}><span>{t(key==='mail_boxes_enabled'?'oxsteedMail.title':`oxsteedParcels.adminSwitchLabel.${key}`)}: <LogisticsStatusPill status={data.config[key]===true?'active':data.config[key]===false?'paused':null}/></span>
                   <button type="button" className="lx-btn-secondary" disabled={busy||typeof data.config[key]!=='boolean'} onClick={() => run(() => api.put(
-                    '/parcels/admin/config', { key, value: !data.config[key] }),t(data.config[key]?'oxsteedParcels.adminDisable':'oxsteedParcels.adminEnable'),t(`oxsteedParcels.adminSwitchLabel.${key}`)+' → '+t(data.config[key]?'logistics.adminControl.pricing.inactive':'logistics.adminControl.pricing.active'))}>
+                    '/parcels/admin/config', { key, value: !data.config[key] }),t(data.config[key]?'oxsteedParcels.adminDisable':'oxsteedParcels.adminEnable'),t(key==='mail_boxes_enabled'?'oxsteedMail.title':`oxsteedParcels.adminSwitchLabel.${key}`)+' → '+t(data.config[key]?'logistics.adminControl.pricing.inactive':'logistics.adminControl.pricing.active'))}>
                     {t(data.config[key]?'oxsteedParcels.adminDisable':'oxsteedParcels.adminEnable')}</button></li>
               ))}
             </ul>
@@ -210,6 +211,7 @@ function ParcelAdminWorkspace() {
           </section>
         </>
       )}
+      <MailOperationsAdmin />
       <ConfirmDialog open={!!confirmation} title={confirmation?.label} message={confirmation?.detail} confirmLabel={confirmation?.label} onConfirm={confirm} onClose={()=>setConfirmation(null)} danger/>
     </main>
   );

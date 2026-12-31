@@ -12,6 +12,12 @@
  * provider references (ephemeral process-to-process ciphertext).
  */
 const ENCRYPTED_COLUMNS = Object.freeze([
+  // OxSteed Mail private delivery and approved carrier address: row-bound
+  // identity envelopes participate in the standard authenticated rotation.
+  { table: 'public.oxsteed_mail_delivery_routes', column: 'community_point_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.oxsteed_mail_delivery_preferences', column: 'destination_ciphertext', purpose: 'identity', pkColumns: ['box_id'], bindingColumn: 'box_id' },
+  { table: 'public.logistics_shipments', column: 'mail_destination_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.oxsteed_mail_forward_routes', column: 'facility_address_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'totp_secret', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'didit_session_payload_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.verification_event_ledger', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
@@ -53,6 +59,7 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.work_agreement_signatures', column: 'signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'signer_id' },
   { table: 'public.work_agreement_change_orders', column: 'proposer_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
   { table: 'public.work_agreement_change_orders', column: 'decider_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
+  { table: 'public.credit_print_editions', column: 'profile_cipher', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.verify_identities', column: 'birth_year_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_contract_milestones', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_emergency_alerts', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'created_by' },

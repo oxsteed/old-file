@@ -1192,9 +1192,15 @@ async function assertCustomerSpendCapacity(client, { customerId, amountCents, cu
           AND h.status = 'active'
           AND ($3::uuid IS NULL OR h.id <> $3::uuid)
      )
-     SELECT purchase_usage.purchase_count + active_hold_usage.hold_count AS movement_count,
-            purchase_usage.purchase_cents + active_hold_usage.hold_cents AS movement_cents
-       FROM purchase_usage CROSS JOIN active_hold_usage CROSS JOIN lock`,
+     , deposit_usage AS (
+       SELECT COUNT(*)::int AS deposit_count, COALESCE(SUM(r.amount_cents),0) AS deposit_cents
+         FROM oxsteed_credit_reservations r JOIN oxsteed_credit_accounts a ON a.id=r.account_id
+        WHERE r.reservation_type='hub_rental_deposit' AND r.reference_type='hub_rental_deposit'
+          AND r.status='active' AND a.account_type='customer_wallet' AND a.customer_id=$2 AND a.currency_code=$1
+     )
+     SELECT purchase_usage.purchase_count + active_hold_usage.hold_count + deposit_usage.deposit_count AS movement_count,
+            purchase_usage.purchase_cents + active_hold_usage.hold_cents + deposit_usage.deposit_cents AS movement_cents
+       FROM purchase_usage CROSS JOIN active_hold_usage CROSS JOIN deposit_usage CROSS JOIN lock`,
     [currency, customerId, excludeHoldId, `oxsteed-credit-spend-limit:${customerId}:${currency}`]
   );
   const movementCount = Number(rows[0]?.movement_count || 0);
@@ -1819,9 +1825,16 @@ async function findSpendAgreement(client, { customerId, partnerId, participantId
             AND h.status = 'active'
             AND ($4::uuid IS NULL OR h.id <> $4::uuid)
        )
-       SELECT purchase_usage.daily_purchase_cents + active_hold_usage.active_hold_cents AS daily_cents,
-              purchase_usage.lifetime_purchase_cents + active_hold_usage.active_hold_cents AS lifetime_cents
-         FROM purchase_usage CROSS JOIN active_hold_usage`,
+       , deposit_usage AS (
+          SELECT COALESCE(SUM(r.amount_cents),0) AS active_deposit_cents
+          FROM oxsteed_credit_reservations r JOIN oxsteed_credit_accounts a ON a.id=r.account_id
+          WHERE r.reference_type='hub_rental_deposit' AND r.reservation_type='hub_rental_deposit' AND r.status='active'
+          AND a.account_type='customer_wallet' AND a.customer_id=$3
+          AND split_part(r.reference_id,':',2)=$1::text AND split_part(r.reference_id,':',3)=$2::text
+       )
+       SELECT purchase_usage.daily_purchase_cents + active_hold_usage.active_hold_cents + deposit_usage.active_deposit_cents AS daily_cents,
+              purchase_usage.lifetime_purchase_cents + active_hold_usage.active_hold_cents + deposit_usage.active_deposit_cents AS lifetime_cents
+         FROM purchase_usage CROSS JOIN active_hold_usage CROSS JOIN deposit_usage`,
       [partnerId, agreement.id, customerId, excludeHoldId]
     );
     const dailyCents = Number(usageRows[0]?.daily_cents || 0);
@@ -2286,13 +2299,19 @@ async function getCustomerCreditLimitSummary(customerId, currencyCode = null) {
           AND h.currency_code = $2
           AND h.status = 'active'
      )
+     , deposit_usage AS (
+       SELECT COUNT(*)::int AS deposit_count, COALESCE(SUM(r.amount_cents),0) AS deposit_cents
+         FROM oxsteed_credit_reservations r JOIN oxsteed_credit_accounts a ON a.id=r.account_id
+        WHERE r.reservation_type='hub_rental_deposit' AND r.reference_type='hub_rental_deposit'
+          AND r.status='active' AND a.account_type='customer_wallet' AND a.customer_id=$1 AND a.currency_code=$2
+     )
      SELECT
        (CURRENT_DATE + INTERVAL '1 day')::timestamptz AS resets_at,
-       purchase_usage.purchase_count + active_hold_usage.hold_count AS spend_count,
-       purchase_usage.purchase_cents + active_hold_usage.hold_cents AS spend_cents,
+       purchase_usage.purchase_count + active_hold_usage.hold_count + deposit_usage.deposit_count AS spend_count,
+       purchase_usage.purchase_cents + active_hold_usage.hold_cents + deposit_usage.deposit_cents AS spend_cents,
        transfer_usage.transfer_count,
        transfer_usage.transfer_cents
-       FROM purchase_usage CROSS JOIN transfer_usage CROSS JOIN active_hold_usage`,
+       FROM purchase_usage CROSS JOIN transfer_usage CROSS JOIN active_hold_usage CROSS JOIN deposit_usage`,
     [customerId, currency]
   );
   const row = rows[0] || {};

@@ -1,0 +1,8 @@
+.mail-business-panel{min-width:0;overflow-wrap:anywhere}
+.mail-business-panel form,.mail-business-panel fieldset{display:grid;gap:.75rem;min-inline-size:0;max-width:100%}
+.mail-business-panel form{margin-block:1rem}
+.mail-business-panel label{display:grid;gap:.35rem;min-width:0}
+.mail-business-panel label:has(input[type="checkbox"]){display:flex;align-items:flex-start}
+.mail-business-panel input:not([type="checkbox"]),.mail-business-panel select{max-width:100%;min-width:0;width:100%}
+.mail-business-panel fieldset{padding:.75rem;border:1px solid var(--border, currentColor);border-radius:.5rem;margin-block:.5rem}
+.mail-business-panel button{min-height:44px;white-space:normal;max-width:100%}

@@ -22,7 +22,7 @@ const fixtures={
  const desk={id:'desk',tracking_code:'OXL-AB12345678',status:'at_dest_station',roles:['dest_station'],dest_station_id:'b',
  pending_handoff:null,pending_handoff_by_me:false,storage_hold_expired:false,recipient_name:'PRIVATE-NAME',recipient_phone:'PRIVATE-PHONE',total_minor:1234,currency:'HTG'};
  export default {
- async get(url){await delay(); if(window.offline)throw Error('offline');
+ async get(url){if(url==='/parcels/mail/box')return {data:{enabled:false,box:null,stations:[]}};await delay(); if(window.offline)throw Error('offline');
  if(url==='/parcels/stations')return {data:{stations:[{id:'a',name:'Mache A',territory:'Ouest',country_code:'HT'},{id:'b',name:'Maché B',territory:'Ouest',country_code:'HT'}]}};
  if(url==='/parcels/shipments/mine')return {data:{userId:'fixture',shipments:[desk]}};
  if(url==='/parcels/driver/offers')throw {response:{status:403,data:{code:'parcel_driver_required'}}};
@@ -41,7 +41,7 @@ test('S10 actual parcel component: multilingual desk, private tracking print and
  try{
   // Materialize immutable source files only, including styles, the parcel
   // components and the existing shared language voice helper, so sparse local worktrees and protected CI use the same source.
-  const sourceFiles=['src/pages/OxsteedParcelsPage.jsx','src/pages/parcelStationReference.js','src/pages/creditVoice.js','src/index.css',
+  const sourceFiles=['src/pages/OxsteedParcelsPage.jsx','src/pages/OxsteedMailBox.jsx','src/pages/oxsteed-mail/MailPhysicalDelivery.jsx','src/pages/oxsteed-mail/MailExpansionHub.jsx','src/pages/oxsteed-mail/MailStationDesk.jsx','src/pages/oxsteed-mail/MailAssisted.jsx','src/pages/oxsteed-mail/MailBusiness.jsx','src/pages/oxsteed-mail/MailInternational.jsx','src/pages/oxsteed-mail/MailDigital.jsx','src/pages/oxsteed-mail/MailExpansion.css','src/pages/oxsteed-mail/MailBusiness.css','src/pages/parcelStationReference.js','src/pages/creditVoice.js','src/index.css',
     'src/pages/OxsteedVerifyPage.css','src/styles/LogisticsExperience.css','src/styles/DriverParcelExperience.css'];
   for(const file of sourceFiles){const dest=path.join(temp,file);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,read('client/'+file));}
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');
@@ -51,7 +51,7 @@ test('S10 actual parcel component: multilingual desk, private tracking print and
     window.changeLanguage=async lang=>{await i18n.changeLanguage(lang);document.documentElement.lang=lang;document.documentElement.dir=i18n.dir();};
     createRoot(document.getElementById('root')).render(<Parcel/>);});
   `},bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'fixture',setup(b){
-    b.onResolve({filter:/.*/},a=>fixtures[a.path]?{path:a.path,namespace:'fixture'}:undefined);
+    b.onResolve({filter:/.*/},a=>{const key=a.path.replace(/^\.\.\/\.\.\//,"../");return fixtures[key]?{path:key,namespace:'fixture'}:undefined;});
     b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:fixtures[a.path],loader:'jsx',resolveDir:temp}));
     b.onLoad({filter:/\.css$/},()=>({contents:'',loader:'js'}));
   }}]});
@@ -66,7 +66,7 @@ test('S10 actual parcel component: multilingual desk, private tracking print and
    Object.defineProperty(window,'speechSynthesis',{value:synth});window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};</script><script type="module" src="/app.js"></script></body></html>`);
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});
   const page=await browser.newPage({viewport:{width:320,height:790},timezoneId:'America/Port-au-Prince'});
   page.setDefaultTimeout(8000);
   const origin='http://127.0.0.1:'+server.address().port;
