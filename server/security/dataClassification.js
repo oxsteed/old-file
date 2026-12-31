@@ -436,6 +436,7 @@ const OVERRIDES = {
   'public.career_opening_background_private.opening_id': ['O1','plaintext-justified','Opening row identifier and FK for authenticated private configuration'],
   'public.career_opening_background_private.background_check_package_encrypted': ['S2','encrypted','Authenticated per-opening background package, typed nullable v2 envelope; phase2-background'],
   'public.career_opening_background_private.background_check_reason_encrypted': ['S2','encrypted','Authenticated per-opening background compliance reason, typed nullable v2 envelope; phase2-background'],
+  'public.oxsteed_credit_cards.pin_salt': ['O1', 'plaintext-justified', 'Non-secret random per-PIN KDF salt generated with crypto.randomBytes(16); supports existing scrypt and legacy PIN-hash verification, not a PIN, bearer credential or pepper; still excluded from DTOs and logs'],
   'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: source-off private row-bound payment-method stage; retain legacy until complete owner proof and separate retirement'],
   'public.lender_bank_method_private.user_id': ['O1', 'plaintext-justified', 'Exact lender profile primary/foreign key required for authenticated binding and existing deletion cascade; no bank identifier'],
   'public.lender_bank_method_private.payment_method_encrypted': ['S2', 'encrypted', 'Source-off v2 payout envelope binds exact lender UUID and authenticated provider customer, Financial Connections account and payment-method tuple; legacy retained'],

@@ -118,3 +118,8 @@ This custom typed sidecar is not enrolled in the generic
 `encryptedColumns.js` rotation list; its future census must validate the
 whole owner/provider tuple, not just a v2 prefix or generic row binding.
 Do not use generic rotation counts as source-proof evidence for this family.
+
+Follow-up: the separately reviewed exact PIN-salt classification
+removes one unrelated non-secret KDF metadata debt entry (5,612 total);
+all lender raw provider-reference debt remains. See
+[PIN salt justification](encryption-phase2-pin-salt-classification-2026-12-31.md).

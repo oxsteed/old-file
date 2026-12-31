@@ -13,15 +13,15 @@
    "columns": 21653,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15593,
-    "S1": 343,
+    "O1": 15594,
+    "S1": 342,
     "S3": 4515,
     "S2": 1202
    },
    "byProtection": {
-    "plaintext-justified": 15593,
+    "plaintext-justified": 15594,
     "encrypted": 156,
-    "plaintext-debt": 5613,
+    "plaintext-debt": 5612,
     "hashed": 283,
     "never-stored": 8
    }
@@ -3575,7 +3575,6 @@
   "public.oxsteed_credit_cards.merchant_type_limits",
   "public.oxsteed_credit_cards.metadata",
   "public.oxsteed_credit_cards.nickname",
-  "public.oxsteed_credit_cards.pin_salt",
   "public.oxsteed_credit_cards.security_code_salt",
   "public.oxsteed_credit_cards.shipping_address",
   "public.oxsteed_credit_cards.status_reason",
@@ -77683,9 +77682,9 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "pin_salt": [
-    "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "O1",
+    "plaintext-justified",
+    "Non-secret random per-PIN KDF salt generated with crypto.randomBytes(16); supports existing scrypt and legacy PIN-hash verification, not a PIN, bearer credential or pepper; still excluded from DTOs and logs"
    ],
    "replaces_card_id": [
     "O1",

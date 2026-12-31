@@ -95,7 +95,8 @@ test('actual controller bank completion, fallback link and agreement response bo
 });
 test('registry preserves exact old debt and labels only additive sidecar ciphertext; migration has scoped private invalidation',()=>{
  const registry=require('../security/dataClassificationRegistry.json');
- assert.equal(registry.debtBaseline.length,5613);
+ assert.equal(registry.debtBaseline.length,5612);
+ assert(!registry.debtBaseline.includes('public.oxsteed_credit_cards.pin_salt'));
  assert.equal(registry.tables['public.lender_profiles'].stripe_bank_payment_method_id[1],'plaintext-debt');
  const sidecar=registry.tables['public.lender_bank_method_private'];
  assert.equal(sidecar.payment_method_encrypted[1],'encrypted');assert.equal(sidecar.user_id[1],'plaintext-justified');
@@ -140,4 +141,24 @@ test('actual bank-link service passes previously authorized customer and exact p
    assert.deepEqual(calls,['retrieve','list','update','audit']);
   }
  }
+});
+
+test('PIN salt is exact O1 operational KDF metadata, existing PIN hash and DTO/logger controls remain separate',()=>{
+ const registry=require('../security/dataClassificationRegistry.json');
+ const cards=registry.tables['public.oxsteed_credit_cards'];
+ assert.deepEqual(cards.pin_salt.slice(0,2),['O1','plaintext-justified']);
+ assert.match(cards.pin_salt[2],/Non-secret random per-PIN KDF salt/);
+ assert.equal(cards.pin_hash[1],'hashed');
+ assert(!registry.debtBaseline.includes('public.oxsteed_credit_cards.pin_salt'));
+ const service=fs.readFileSync(path.join(__dirname,'../services/oxsteedCreditCardService.js'),'utf8');
+ assert.match(service,/const salt = crypto\.randomBytes\(16\)\.toString\('hex'\);\s+const pinHash = await hashCardPinScrypt\(normalizedPin, salt\);/);
+ assert.match(service,/const newSalt = crypto\.randomBytes\(16\)\.toString\('hex'\);\s+const upgradedHash = await hashCardPinScrypt\(normalizedPin, newSalt\);/);
+ assert.match(service,/sha256Hex\(\x60\$\{card\.pin_salt\}:\$\{normalizedPin\}\x60\) === card\.pin_hash/);
+ const dto=service.slice(service.indexOf('function formatCard('),service.indexOf('function assertCardMutable('));
+ const format=vm.runInNewContext(dto+'\nformatCard');
+ const formatted=JSON.stringify(format({id:'fixture',account_id:1,pin_salt:'SYNTHETIC_SALT_MARKER',pin_hash:'SYNTHETIC_HASH_MARKER'}));
+ assert(!formatted.includes('SYNTHETIC_SALT_MARKER'));assert(!formatted.includes('SYNTHETIC_HASH_MARKER'));
+ assert.match(formatted,/"hasPin":true/);
+ const logger=fs.readFileSync(path.join(__dirname,'../utils/logger.js'),'utf8');
+ assert.match(logger,/'pin_hash', 'pin_salt'/);
 });

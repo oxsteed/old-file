@@ -233,7 +233,7 @@ describe('registry contract', () => {
   });
 
   test('the clinic module adds zero plaintext debt', () => {
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613);
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5612);
     const clinicDebt = (registry.debtBaseline || [])
       .filter((key) => key.includes('clinic'));
     expect(clinicDebt).toEqual([]);
