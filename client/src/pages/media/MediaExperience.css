@@ -312,3 +312,15 @@ html.dark .media-reference-shell {
     bottom: 0;
   }
 }
+
+/* The keyboard-active embedded workspace is fixed to the visible viewport.
+   Its header/nav are outside that workspace, so subtracting their normal page
+   heights again leaves precisely that empty strip between bar and keyboard. */
+@media(max-width:1023px) {
+  html.mobile-composer-open .media-reference-shell.media-keyboard-open .media-content:has(.media-messages-page) .messages-embedded-workspace > .messages-page.workspace.has-thread:has([data-mobile-composer-active]) {
+    min-height: 0;
+    height: var(--pwa-viewport-height,100dvh);
+    max-height: var(--pwa-viewport-height,100dvh);
+    padding-block-end: 0;
+  }
+}

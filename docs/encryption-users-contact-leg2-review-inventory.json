@@ -1649,6 +1649,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/verificationResendDelivery.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "services/access/accessAreas.js": {
     "status": "staged",
     "contactHint": true,

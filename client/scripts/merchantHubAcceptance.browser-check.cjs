@@ -190,8 +190,21 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
     await open('checklists');await page.getByText('Fixture checklist',{exact:true}).waitFor();await viewportCheck('checklists-desktop',1280,true);assert.ok(reads.filter(r=>r.p.endsWith('/checklist-runs')).every(r=>r.params.locationId==='11'||r.params.locationId==='12'));await page.locator('select').first().selectOption('12');await page.getByText('Fixture checklist',{exact:true}).waitFor();await page.getByRole('button',{name:'Start',exact:true}).click();await page.getByRole('dialog').waitFor();assert.equal(writes.find(w=>w.p.endsWith('/checklists/81/runs')).payload.locationId,12);assert.ok(writes.find(w=>w.p.endsWith('/checklists/81/runs')).payload.idempotencyKey);
     await open('sops');await page.getByText('Fixture procedure',{exact:true}).waitFor();await viewportCheck('sops-desktop',1280,true);await open('inventory');await page.getByText('Fixture ingredient',{exact:true}).waitFor();await viewportCheck('inventory-desktop',1280,true);await page.getByText('0 kg',{exact:true}).waitFor();
     await open('temperature');await page.locator('#tl-area').waitFor();await viewportCheck('temperature-desktop',1280,true);assert.ok(reads.filter(r=>r.p.endsWith('/temperature-logs')).every(r=>r.params.locationId&&r.params.from===r.params.to&&r.params.date===r.params.from));
-    await page.locator('#tl-area').selectOption('84');await page.locator('#tl-reading').fill('0');await page.getByRole('button',{name:'Record reading'}).click();await page.waitForFunction(()=>document.querySelector('#tl-reading')!==null);
-    const temp=writes.find(w=>w.p.endsWith('/temperature-logs'));assert.ok(temp);assert.equal(temp.payload.readingCelsius,0);assert.equal(temp.payload.locationId,'11');assert.match(temp.payload.businessDate,/^\d{4}-\d{2}-\d{2}$/);
+    await page.locator('#tl-area').selectOption('84');await page.locator('#tl-reading').fill('0');
+    // The input already exists before submit. Observe the exact POST response,
+    // then the reset after successful completion; a render-presence wait can
+    // finish before the intercepted request reaches writes.
+    const temperatureWritesBefore=writes.filter(w=>w.p==='/restaurants/1/temperature-logs'&&w.method==='POST').length;
+    const [temperatureResponse]=await Promise.all([
+      page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).origin===origin&&new URL(response.url()).pathname==='/api/restaurants/1/temperature-logs'),
+      page.getByRole('button',{name:'Record reading'}).click(),
+    ]);
+    assert.equal(temperatureResponse.status(),200);
+    await page.locator('#tl-reading').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('#tl-reading')?.value==='');
+    const temperatureWrites=writes.filter(w=>w.p==='/restaurants/1/temperature-logs'&&w.method==='POST');
+    assert.equal(temperatureWrites.length,temperatureWritesBefore+1);
+    const temp=temperatureWrites.at(-1);assert.ok(temp);assert.equal(temp.payload.readingCelsius,0);assert.equal(temp.payload.locationId,'11');assert.match(temp.payload.businessDate,/^\d{4}-\d{2}-\d{2}$/);
     failOps=true;await open('checklists');await page.getByRole('alert').waitFor();assert.equal(await page.getByText('Fixture checklist',{exact:true}).count(),0);await open('sops');await page.getByRole('alert').waitFor();assert.equal(await page.getByText('Fixture procedure',{exact:true}).count(),0);await open('inventory');await page.getByRole('alert').waitFor();assert.equal(await page.getByText('Fixture ingredient',{exact:true}).count(),0);await open('temperature');await page.getByRole('alert').waitFor();assert.equal(await page.locator('#tl-area').count(),0);failOps=false;
 
     const ready={hq:'.fd-ops-checklist-card',brand:'#brand-hq-source',locations:'#fd-loc-name',access:'#fd-location-access-member',checklists:'.fd-ops-checklist-card',sops:'.fd-ops-sop-card',inventory:'.fd-ops-inventory-row',temperature:'#tl-area'};

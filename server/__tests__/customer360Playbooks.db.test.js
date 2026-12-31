@@ -11,6 +11,7 @@ const database = disposableDatabaseOptIn('CUSTOMER360_TEST_DATABASE_URL');
 if (database) process.env.DATABASE_URL = database;
 const describeDatabase = database ? describe : describe.skip;
 const crypto = require('crypto');
+const { userContactColumns } = require('../security/contactFields');
 const mockOtp = jest.fn();
 jest.mock('../utils/email', () => ({ ...jest.requireActual('../utils/email'), sendOTPEmail: (...a) => mockOtp(...a) }));
 const playbooks = require('../services/customer360Playbooks');
@@ -38,13 +39,19 @@ describeDatabase('customer360 playbooks', () => {
     adminId: admin, action, targetType: 'user', targetId: null, after: d.after, client: d.client, throwOnError: true }); };
   async function user(role = 'customer', verified = false) {
     const id = crypto.randomUUID();
-    await pool.query(`INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, preferred_language)
-      VALUES ($1, $2, 'x', 'Pia', 'Book', $3, $4, 'fr')`, [id, `c360-pb-${id}@example.invalid`, role, verified]);
+    const email = `c360-pb-${id}@example.invalid`;
+    const contact = userContactColumns(id,{email,phone:null});
+    await pool.query(`INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, preferred_language,
+      totp_enabled,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
+      VALUES ($1,$2,'x','Pia','Book',$3,$4,'fr',$5,$6,$7,$8,$9)`,
+      [id,email,role,verified,['admin','super_admin'].includes(role),contact.email_encrypted,contact.email_blind_index,contact.phone_encrypted,contact.phone_blind_index]);
     return id;
   }
   beforeAll(async () => {
     pool = require('../db');
     admin = await user('admin', true);
+    const grantor = await user('super_admin', true);
+    await pool.query("INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at) VALUES($1,$2,'[\"manage_users\"]',NOW()+interval '1 hour')",[grantor,admin]);
     mockOtp.mockResolvedValue({ success: true });
   });
   afterAll(async () => { await pool.end?.(); });

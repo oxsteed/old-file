@@ -299,7 +299,7 @@ exports.playbooks = handle(async (req, res) => {
   res.json({ playbooks: playbooks.definitions(), runs: list });
 });
 exports.startPlaybook = handle(async (req, res) => {
-  const user = await workspace.target(req);
+  const user = await workspace.target(req, { verificationResend: req.params.playbookKey === "verification_help" });
   const b = req.body || {};
   const result = await playbooks.start({
     customerId: user.id, key: String(req.params.playbookKey), adminId: req.user.id,

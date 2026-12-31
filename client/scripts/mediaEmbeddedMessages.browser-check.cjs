@@ -134,22 +134,22 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         });
         await page.locator('.media-keyboard-open').waitFor();
         assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'hidden');
-        const aboveNav = await composer.evaluate((el) => {
-          const nav = document.querySelector('.media-bottom-nav');
-          const r = el.getBoundingClientRect();
-          const navTop = nav?.getBoundingClientRect().top ?? innerHeight;
-          return r.bottom <= navTop + 2;
-        });
-        assert.equal(aboveNav, true);
+        // A hidden nav may have a zero bounding rect (or retain its old
+        // layout slot). Do not measure against that nonvisible element:
+        // assert the actual visible keyboard edge and hit-tested controls.
         const keyboardLayout = await composer.evaluate(el=>{
           const bar=el.closest('[data-mobile-composer-active]'), box=bar.getBoundingClientRect();
           const bottom=window.visualViewport.offsetTop+window.visualViewport.height;
-          const f=el.getBoundingClientRect(), send=bar.querySelector('button[type="submit"]')?.getBoundingClientRect();
-          return { gap:bottom-box.bottom, fieldBottom:f.bottom, sendBottom:send?.bottom, bottom, active:bar.className };
+          const button=bar.querySelector('button[type="submit"]'),f=el.getBoundingClientRect(), send=button?.getBoundingClientRect();
+          const hit=(target,r)=>Boolean(r&&target?.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)));
+          return { gap:bottom-box.bottom, fieldBottom:f.bottom, sendBottom:send?.bottom, bottom, active:bar.className, fieldHit:hit(el,f),sendHit:hit(button,send) };
         });
+        console.log('keyboard geometry',JSON.stringify({width:scenario.width,height:scenario.height,...keyboardLayout}));
         assert.ok(Math.abs(keyboardLayout.gap)<=2,JSON.stringify(keyboardLayout));
         assert.ok(keyboardLayout.fieldBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
         assert.ok(keyboardLayout.sendBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
+        assert.equal(keyboardLayout.fieldHit,true,JSON.stringify(keyboardLayout));
+        assert.equal(keyboardLayout.sendHit,true,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
         await page.locator('.media-keyboard-open').waitFor({state:'detached'});

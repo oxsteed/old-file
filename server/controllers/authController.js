@@ -51,6 +51,7 @@ const { generateUserId, userContactColumns } = require('../security/contactField
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { NORMALIZERS: contactNormalizers } = require('../utils/blindIndex');
+const { verificationStaffAuthorized, recheckVerificationResend } = require('../security/verificationResendDelivery');
 const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, recoveryContactRead, verificationResendContactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
@@ -3088,6 +3089,7 @@ async function getPublicProfile(req, res) {
 // Resend email verification for logged-in users
 async function resendVerification(req, res) {
   try {
+    if (verificationResendContactRead.encrypted && req.isImpersonated) return res.status(403).json({ error: 'Permission denied' });
     const { rows } = await pool.query(
       `SELECT id, ${verificationResendContactRead.project(['email'])}, preferred_language, email_verified, otp_locked_until, contact_credential_generation FROM users WHERE id = $1${verificationResendContactRead.encrypted ? ' AND is_active IS TRUE AND deleted_at IS NULL' : ''}`,
       [req.user.id]
@@ -3116,10 +3118,18 @@ async function resendVerification(req, res) {
     if (!claimedVerify.length || (verificationResendContactRead.encrypted && (claimedVerify.length !== 1 || claimedVerify[0].id !== req.user.id))) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown', retryAfterMs: OTP_RESEND_COOLDOWN_MS });
     }
-    await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
+    if (verificationResendContactRead.encrypted && !(await recheckVerificationResend(pool, {
+      userId: req.user.id, generation: rows[0].contact_credential_generation, stored: hashedOtp,
+      expiresAt, emailIndex: rows[0].email_blind_index, emailCipher: rows[0].email_encrypted,
+    }))) return res.status(409).json({ error: 'Verification request changed. Please try again later.' });
+    const delivery = await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
+    if (verificationResendContactRead.encrypted && delivery?.success !== true) {
+      return res.status(503).json({ error: 'Failed to send verification email' });
+    }
     res.json({ message: 'Verification email sent' });
   } catch (err) {
-    logger.error('Resend verification error', { err });
+    if (verificationResendContactRead.encrypted) logger.warn('Verification resend unavailable');
+    else logger.error('Resend verification error', { err });
     res.status(500).json({ error: 'Failed to send verification email' });
   }
 }
@@ -3127,11 +3137,13 @@ async function resendVerification(req, res) {
 // for an unverified account on staff request. Same HMAC hashing, 15-minute
 // expiry and H10 60-second cooldown as the customer resend, claimed
 // atomically so concurrent requests cannot double-send.
-async function issueEmailVerificationCode(userId) {
+async function issueEmailVerificationCode(userId, adminId) {
   // In strict mode, authenticate the exact recipient before consuming the
   // verification budget. Claim only the observed contact generation/pair;
   // a concurrent contact change invalidates credentials in the DB trigger.
   if (verificationResendContactRead.encrypted) {
+    const hasGlobalGrant = require('../middleware/adminAuth').hasGlobalGrant;
+    if (!(await verificationStaffAuthorized(pool, adminId, userId, hasGlobalGrant))) return { sent: false, reason: 'not_eligible_or_cooldown' };
     const { rows } = await pool.query(
       `SELECT id, ${verificationResendContactRead.project(['email'])}, preferred_language, contact_credential_generation
        FROM users WHERE id = $1 AND is_active IS TRUE AND deleted_at IS NULL AND email_verified IS NOT TRUE`,
@@ -3141,23 +3153,32 @@ async function issueEmailVerificationCode(userId) {
     let recipient;
     try {
       recipient = verificationResendContactRead.hydrate(rows[0], ['email'], { rowId: userId });
+      if (recipient.email.toLowerCase().endsWith('@oxsteed.internal')) return { sent: false, reason: 'not_eligible_or_cooldown' };
     } catch (err) {
       if (err.code !== 'user_contact_read_unavailable') throw err;
       return { sent: false, reason: 'not_eligible_or_cooldown' };
     }
     const otp = crypto.randomInt(100000, 1000000).toString();
+    const stored = hashOtp(otp);
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
     const { rows: claimed } = await pool.query(
-      `UPDATE users SET otp_code = $2, otp_expires_at = NOW() + interval '15 minutes', otp_last_sent_at = NOW()
+      `UPDATE users SET otp_code = $2, otp_expires_at = $7, otp_last_sent_at = NOW()
        WHERE id = $1 AND email_verified IS NOT TRUE AND is_active IS TRUE AND deleted_at IS NULL
+         AND is_internal_contact_domain IS FALSE
          AND contact_credential_generation = $4 AND email_blind_index = $5 AND email_encrypted = $6
          AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
          AND (otp_last_sent_at IS NULL OR otp_last_sent_at <= NOW() - ($3::int * interval '1 millisecond'))
        RETURNING id`,
-      [userId, hashOtp(otp), OTP_RESEND_COOLDOWN_MS, rows[0].contact_credential_generation, rows[0].email_blind_index, rows[0].email_encrypted]
+      [userId, stored, OTP_RESEND_COOLDOWN_MS, rows[0].contact_credential_generation, rows[0].email_blind_index, rows[0].email_encrypted, expiresAt]
     );
     if (claimed.length !== 1 || claimed[0].id !== userId) return { sent: false, reason: 'not_eligible_or_cooldown' };
+    if (!(await verificationStaffAuthorized(pool, adminId, userId, hasGlobalGrant)) ||
+        !(await recheckVerificationResend(pool, { userId, generation: rows[0].contact_credential_generation,
+          stored, expiresAt, emailIndex: rows[0].email_blind_index, emailCipher: rows[0].email_encrypted }))) {
+      return { sent: false, reason: 'not_eligible_or_cooldown' };
+    }
     const delivery = await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
-    if (delivery && delivery.success === false) return { sent: false, reason: 'delivery_failed' };
+    if (delivery?.success !== true) return { sent: false, reason: 'delivery_failed' };
     return { sent: true };
   }
   const otp = crypto.randomInt(100000, 1000000).toString();
