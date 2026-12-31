@@ -110,6 +110,16 @@ function computeOnboardingStep(user) {
  * unauthenticated" instead of sending the 401.
  */
 async function verifyImpersonationSession(token, decoded) {
+  // The independently staged shared-auth strict cohort requires the actual
+  // persisted actor/target ceremony, not merely an absence of ended_at.
+  // Legacy behavior is unchanged while this source cohort remains OFF.
+  if (contactRead.encrypted) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    if (decoded?.impersonation !== true || ![decoded.id, decoded.impersonated_by, decoded.jti].every(value => typeof value === 'string' && uuid.test(value)) ||
+        decoded.id === decoded.impersonated_by || !Number.isSafeInteger(decoded.iat) || decoded.iat < 0) {
+      return { valid: false, error: 'Impersonation session verification failed' };
+    }
+  }
   const sessionRevoked = await tokenRevocationService.isImpersonationSessionRevoked(decoded.jti);
   if (sessionRevoked) {
     return { valid: false, error: 'Impersonation session has ended' };
@@ -141,16 +151,32 @@ async function verifyImpersonationSession(token, decoded) {
   // Fail-closed: if the query fails, deny (do not fail open).
   let session = null;
   try {
-    const { rows } = await pool.query(
-      `SELECT ended_at FROM user_impersonation_log WHERE token_jti = $1 LIMIT 1`,
-      [decoded.jti]
-    );
+    const { rows } = contactRead.encrypted
+      ? await pool.query(
+        `SELECT l.ended_at FROM user_impersonation_log l
+         JOIN users actor ON actor.id = l.admin_id
+         JOIN users target ON target.id = l.target_user_id
+         WHERE l.token_jti = $1 AND l.admin_id = $2 AND l.target_user_id = $3
+           AND l.exchange_code_used_at IS NOT NULL
+           AND l.exchange_code_used_at >= l.started_at
+           AND l.exchange_code_used_at <= l.exchange_code_expires_at
+           AND l.exchange_code_used_at <= NOW()
+           AND actor.role = 'super_admin' AND actor.is_active IS TRUE AND actor.deleted_at IS NULL
+           AND actor.totp_enabled IS TRUE AND actor.is_suspended IS NOT TRUE AND actor.is_restricted IS NOT TRUE
+           AND target.role NOT IN ('admin', 'super_admin') AND target.is_active IS TRUE AND target.deleted_at IS NULL
+           AND target.is_suspended IS NOT TRUE
+         LIMIT 2`, [decoded.jti, decoded.impersonated_by, decoded.id])
+      : await pool.query(
+        `SELECT ended_at FROM user_impersonation_log WHERE token_jti = $1 LIMIT 1`, [decoded.jti]);
+    if (contactRead.encrypted && rows.length !== 1) {
+      return { valid: false, error: 'Impersonation session verification failed' };
+    }
     session = rows[0];
   } catch (dbErr) {
     logger.error('impersonation ended_at check failed', { error: dbErr.message, jti: decoded.jti });
     return { valid: false, error: 'Impersonation session verification failed' };
   }
-  if (session?.ended_at) {
+  if (contactRead.encrypted ? session?.ended_at !== null : Boolean(session?.ended_at)) {
     return { valid: false, error: 'Impersonation session has ended' };
   }
   return { valid: true };
@@ -319,6 +345,10 @@ async function authenticate(req, res, next) {
     );
 
     const user = hydrateSharedAuthIdentity(rows, ['email', 'phone'], decoded.id);
+    if (contactRead.encrypted && decoded.impersonation && user && ['admin', 'super_admin'].includes(user.role)) {
+      clearRequestIdentity(req);
+      return res.status(401).json({ error: 'Impersonation session verification failed', code: 'token_revoked' });
+    }
     if (!user) {
       if (contactRead.encrypted) clearRequestIdentity(req);
       return res.status(401).json({ success: false, message: 'User no longer exists', code: 'user_not_found' });
@@ -644,7 +674,7 @@ async function resolveOptionalIdentity(req, token) {
     [decoded.id]
   );
   const user = hydrateSharedAuthIdentity(rows, ['email'], decoded.id);
-  if (!user || !user.is_active) return null;
+  if (!user || !user.is_active || (contactRead.encrypted && decoded.impersonation && ['admin', 'super_admin'].includes(user.role))) return null;
   // Audit fix (P2-1-F05): suspended users get unauthenticated treatment on
   // public GETs too; otherwise a suspended account keeps owner-gated views
   // and authenticated behavior on optional-auth routes.

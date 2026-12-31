@@ -27,7 +27,7 @@ const jwt={JsonWebTokenError:JWTError,verify(token,key,opts){
 }};
 const access=vm.runInNewContext(slice(accessSource,'function hasNonAccessMarker(', '/** Non-throwing variant')+'\n({isAccessTokenPayload,verifyAccessToken});',{jwt,ACCESS_TOKEN_TYPE:'access',process:{env:{JWT_SECRET:secret}}});
 const {isAccessTokenPayload,verifyAccessToken}=access;
-let root,data,socket,port,bin,real,started=false,auth,queries,expiry,revoked,revokedImpersonation,practice,provider,replaceIdentity;
+let root,data,socket,port,bin,real,started=false,auth,legacy,queries,expiry,revoked,revokedImpersonation,practice,provider,replaceIdentity;
 const sql=(q,a)=>real.query(q,a);
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 function res(){return {code:200,body:null,status(c){this.code=c;return this;},json(v){this.body=JSON.parse(JSON.stringify(v));return this;}};}
@@ -50,7 +50,7 @@ before(async()=>{
  real=new Pool({...opts,database:'shared_auth_contact_fixture'});
  assert.deepEqual((await sql("SELECT current_database() db,host(inet_server_addr()) addr,current_setting('data_directory') dir,current_setting('listen_addresses') listen")).rows[0],{db:'shared_auth_contact_fixture',addr:null,dir:data,listen:''});
  await sql(`CREATE TABLE users(id uuid PRIMARY KEY,email text,phone text,email_blind_index text,phone_blind_index text,deleted_at timestamptz,is_active bool DEFAULT true,
- first_name text DEFAULT 'Fixture',last_name text DEFAULT 'User',role text DEFAULT 'customer',email_verified bool DEFAULT true,is_verified bool DEFAULT true,
+ first_name text DEFAULT 'Fixture',last_name text DEFAULT 'User',role text DEFAULT 'customer',totp_enabled bool DEFAULT false,email_verified bool DEFAULT true,is_verified bool DEFAULT true,
  onboarding_status text,onboarding_completed bool,contact_completed bool,profile_completed bool,tier_selected bool,w9_completed bool,terms_accepted bool,
  tier text,membership_tier text,subscription_status text,id_verified bool,background_check_passed bool,address_line1 text,address_line2 text,city text,state text,zip_code text,country text,
  country_confirmed bool,bio text,profile_photo_url text,preferred_language text DEFAULT 'ht',display_name_preference text,didit_status text DEFAULT 'skipped',didit_verified_at timestamptz,
@@ -59,7 +59,8 @@ before(async()=>{
  CREATE TABLE businesses(user_id uuid,is_primary bool,business_name text);
  CREATE TABLE helper_profiles(user_id uuid,is_listed bool,allow_guest_contact bool,allow_booking bool,allow_scheduling bool,allow_live_chat bool);
  CREATE TABLE connect_accounts(user_id uuid,stripe_account_id text,charges_enabled bool,payouts_enabled bool,onboarding_complete bool);
- CREATE TABLE user_impersonation_log(token_jti text,ended_at timestamptz);`);
+ CREATE TABLE user_impersonation_log(token_jti text UNIQUE,ended_at timestamptz,admin_id uuid REFERENCES users(id),target_user_id uuid REFERENCES users(id),
+ started_at timestamptz DEFAULT NOW(),exchange_code_used_at timestamptz,exchange_code_expires_at timestamptz);`);
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
  const pool={async query(q,a){queries.push([q,a]);const r=await sql(q,a);if(replaceIdentity&&q.includes('FROM users u'))return {rows:[replaceIdentity]};return r;}};
  provider={env:{}};
@@ -67,7 +68,8 @@ before(async()=>{
   logger:{error(){},warn(){}},tokenRevocationService:{async isRevoked(t,id){return revoked.has(id);},async isImpersonationSessionRevoked(j){return revokedImpersonation.has(j);}},
   isDiditIdentitySatisfied,liftExpiredSuspension:async()=>{throw Error('unexpected suspension fixture');},isPracticeMode:()=>practice,currentPracticeContext,normalizeWorldId,PRACTICE_PERSONAS,
   process:provider,diditUnconfiguredWarned:false,require(name){if(name==='../services/businessMembershipExpiry')return {async expireForUser(id){expiry.push(id);}};throw Error('unexpected module');}};
- auth=vm.runInNewContext(body+'\n({authenticate,optionalAuth,authenticateIfPresent,parseAuthIdentity,hydrateSharedAuthIdentity});',context,{filename:'exact-shared-auth-middleware-bodies.js'});
+ auth=vm.runInNewContext(body+'\n({authenticate,optionalAuth,authenticateIfPresent,parseAuthIdentity,hydrateSharedAuthIdentity,verifyImpersonationSession});',context,{filename:'exact-shared-auth-middleware-bodies.js'});
+ legacy=vm.runInNewContext(body+'\n({verifyImpersonationSession});',{...context,contactRead:userContactRead},{filename:'exact-legacy-impersonation-verifier.js'});
 });
 after(async()=>{if(real)await real.end();if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});});
 beforeEach(async()=>{await sql('TRUNCATE users,businesses,helper_profiles,connect_accounts,user_impersonation_log');queries=[];expiry=[];revoked=new Set();revokedImpersonation=new Set();practice=false;provider.env={};replaceIdentity=null;});
@@ -124,7 +126,42 @@ test('practice subject/world/persona mismatch denies before DB; matching isolate
  },'customer',{userId:u.id});
 });
 test('ended/revoked existing impersonation audit remains denied, no contact output',async()=>{
- const u=await seed(),admin=crypto.randomUUID(),jti='synthetic-impersonation';await sql('INSERT INTO user_impersonation_log VALUES($1,NOW())',[jti]);const t=token(u,{impersonation:true,impersonated_by:admin,jti});
+ const u=await seed(),admin=crypto.randomUUID(),jti='synthetic-impersonation';await sql('INSERT INTO user_impersonation_log(token_jti,ended_at) VALUES($1,NOW())',[jti]);const t=token(u,{impersonation:true,impersonated_by:admin,jti});
  const a=await invoke(auth.authenticate,request(t));assert.equal(a.r.code,401);const b=await invoke(auth.optionalAuth,request(t,{stale:true}));noIdentity(b.req);
  assert(!queries.some(([q])=>q.includes('FROM users u')));assert.deepEqual(expiry,[]);
+});
+
+async function ceremony({use=true,ended=false}={}){
+ const target=await seed(),actor=await seed(),jti=crypto.randomUUID();
+ await sql("UPDATE users SET role='super_admin',totp_enabled=true WHERE id=$1",[actor.id]);
+ await sql(`INSERT INTO user_impersonation_log(token_jti,admin_id,target_user_id,started_at,exchange_code_used_at,exchange_code_expires_at,ended_at)
+ VALUES($1,$2,$3,NOW()-interval '5 sec',CASE WHEN $4 THEN NOW() ELSE NULL END,NOW()+interval '1 min',CASE WHEN $5 THEN NOW() ELSE NULL END)`,[jti,actor.id,target.id,use,ended]);
+ const claims={impersonation:true,impersonated_by:actor.id,jti};return{target,actor,jti,claims};
+}
+test('strict impersonation exact current exchanged audit actor/target allowed in required, optional and direct socket verifier',async()=>{
+ const c=await ceremony(),t=token(c.target,c.claims),decoded={id:c.target.id,iat:123,...c.claims};
+ const direct=await auth.verifyImpersonationSession(t,decoded);assert.equal(direct.valid,true);
+ for(const name of ['authenticate','optionalAuth','authenticateIfPresent','parseAuthIdentity']){
+  const a=await invoke(auth[name],request(t,{stale:true}));assert.equal(a.next,1);assert.equal(a.req.user.id,c.target.id);assert.equal(a.req.user.email,c.target.email);assert.equal(a.req.isImpersonated,true);assert.equal(a.req.impersonatedBy,c.actor.id);noMetadata(a.req.user);
+ }
+ assert(queries.some(([q,p])=>q.includes('l.admin_id = $2')&&p[1]===c.actor.id&&p[2]===c.target.id));
+});
+test('strict missing/foreign/unexchanged/ended audit and malformed claims fail before contact projection; literal OFF legacy unchanged',async()=>{
+ const c=await ceremony(),other=await seed(),pending=await ceremony({use:false}),ended=await ceremony({ended:true});
+ const cases=[[c.target,{...c.claims,jti:crypto.randomUUID()}],[c.target,{...c.claims,impersonated_by:other.id}],[other,c.claims],[pending.target,pending.claims],[ended.target,ended.claims],[c.target,{...c.claims,impersonation:'true'}],[c.target,{...c.claims,impersonated_by:c.target.id}]];
+ for(const [u,claims] of cases){queries=[];const t=token(u,claims);const a=await invoke(auth.authenticate,request(t,{stale:true}));assert.equal(a.r.code,401);noIdentity(a.req);const b=await invoke(auth.optionalAuth,request(t,{stale:true}));noIdentity(b.req);assert(!queries.some(([q])=>q.includes('FROM users u')));}
+ const absent={id:c.target.id,iat:123,...c.claims,jti:crypto.randomUUID()};assert.equal((await legacy.verifyImpersonationSession(token(c.target,absent),absent)).valid,true);
+});
+test('strict existing audit never authorizes actor demotion/deactivation/TOTP loss or target promotion/suspension',async()=>{
+ for(const [side,statement] of [['actor',"UPDATE users SET role='admin' WHERE id=$1"],['actor','UPDATE users SET is_active=false WHERE id=$1'],['actor','UPDATE users SET totp_enabled=false WHERE id=$1'],['actor','UPDATE users SET is_suspended=true WHERE id=$1'],['actor','UPDATE users SET is_restricted=true WHERE id=$1'],['target',"UPDATE users SET role='super_admin' WHERE id=$1"],['target','UPDATE users SET is_suspended=true WHERE id=$1'],['target','UPDATE users SET deleted_at=NOW() WHERE id=$1']]){
+  const c=await ceremony();await sql(statement,[c[side].id]);queries=[];const t=token(c.target,c.claims);const a=await invoke(auth.authenticateIfPresent,request(t,{stale:true}));assert.equal(a.r.code,401);noIdentity(a.req);assert(!queries.some(([q])=>q.includes('FROM users u')));assert.equal((await auth.verifyImpersonationSession(t,{id:c.target.id,iat:123,...c.claims})).valid,false);
+ }
+});
+
+test('strict target promoted after exchanged audit snapshot is still denied at current HTTP identity hydration',async()=>{
+ const c=await ceremony(),t=token(c.target,c.claims);
+ replaceIdentity={id:c.target.id,role:'super_admin',is_active:true,email_verified:true,...c.target.x};
+ const a=await invoke(auth.authenticate,request(t,{stale:true}));assert.equal(a.r.code,401);noIdentity(a.req);
+ const b=await invoke(auth.optionalAuth,request(t,{stale:true}));noIdentity(b.req);
+ const m=await invoke(auth.authenticateIfPresent,request(t,{stale:true}));assert.equal(m.r.code,401);noIdentity(m.req);assert.deepEqual(expiry,[]);
 });
