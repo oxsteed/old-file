@@ -2076,7 +2076,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       {/* ── Availability (helper/business live chat) ───────── */}
       {mountAvailabilityPicker ? (
         <>
-          {availabilityPickerAllowed ? (
+          {availabilityPickerAllowed && !(isDockMode && (composerFocused || dockKeyboardOpen || dockShortChrome)) ? (
           <button
             type="button"
             className={`messenger-availability-toggle${showAvailability ? ' is-open' : ''}`}

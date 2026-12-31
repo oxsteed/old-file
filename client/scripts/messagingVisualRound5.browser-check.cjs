@@ -216,9 +216,11 @@ test('PR #1660 round 5: layout screenshots and overlap checks', { timeout: 42000
           id: 1,
           business_name: 'Dock Service Co',
           business_kind: 'service',
+          business_type: 'handyman',
           owner_allow_guest_contact: true,
+          stripe_charges_enabled: true,
         },
-        services: [],
+        services: [{ id: 1, name: 'Repairs', description: 'General', price_cents: 5000, is_active: true }],
         reviews: [],
         gallery: [],
         faqs: [],
@@ -259,15 +261,14 @@ test('PR #1660 round 5: layout screenshots and overlap checks', { timeout: 42000
         }
       });
       const chip = await page.evaluate(() => {
-        const quick = document.querySelector('.helper-chat-quick');
+        const avail = document.querySelector('.messenger-availability-toggle');
         const chipBtn = document.querySelector('.helper-chat-quick__chip');
-        return {
-          quickPresent: Boolean(quick),
-          quickDisplay: quick ? getComputedStyle(quick).display : null,
-          chipVisible: Boolean(chipBtn && chipBtn.offsetParent !== null),
-        };
+        const availVisible = Boolean(avail && avail.offsetParent !== null);
+        const quickVisible = Boolean(chipBtn && chipBtn.offsetParent !== null);
+        return { availVisible, quickVisible };
       });
-      assert.equal(chip.chipVisible, false, JSON.stringify(chip));
+      assert.equal(chip.availVisible, false, JSON.stringify(chip));
+      assert.equal(chip.quickVisible, false, JSON.stringify(chip));
       await page.screenshot({ path: path.join(artifacts, 'r5-04-business-dock-412x500.png') });
       await context.close();
     }
