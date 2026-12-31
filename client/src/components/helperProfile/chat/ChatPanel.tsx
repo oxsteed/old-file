@@ -53,6 +53,7 @@ import {
   mergeConversationHistory,
   countPrimaryConversationMessageOffset,
   isPrimaryServerMessageId,
+  MESSENGER_MOBILE_BREAKPOINT,
 } from './messengerDockState.js';
 import { buildSupportEscalationHandoff } from './supportEscalationHandoff.js';
 import {
@@ -1292,8 +1293,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       const shortViewport = Boolean(viewport && viewport.height < window.innerHeight * 0.72);
       setDockKeyboardOpen(inset > 48 || shortViewport);
       const chromeHeight = viewport?.height || window.innerHeight;
-      const mobileDockChrome = window.matchMedia('(max-width: 768px)').matches;
-      setDockShortChrome(mobileDockChrome && chromeHeight <= 580);
+      const sheetDockChrome = window.matchMedia(
+        `(max-width: ${MESSENGER_MOBILE_BREAKPOINT - 1}px)`,
+      ).matches;
+      setDockShortChrome(sheetDockChrome && chromeHeight <= 580);
     };
     sync();
     viewport?.addEventListener('resize', sync);
