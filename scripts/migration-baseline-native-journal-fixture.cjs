@@ -159,8 +159,12 @@ async function main(){
  console.log('Native proof: exact current genuine tail applied before restricted admission');
  const current=await tailRunner.runSyntheticTail({layout:currentLayout,unitManifest:verified.manifest,adapter:tailAdapter});
  const currentCount=currentLayout.tail.length;
- assert.equal(current.newTailUnitsApplied,currentCount);assert.equal(current.genuineTailApplied,currentCount);
- assert.equal(current.activeFreshUnits,27+currentCount);assert.equal(current.genuineHistoricalMarkers,0);
+ const groups=require('../server/services/migrationBaselineRuntimePlan').freshTailUnits(currentLayout);
+ const currentUnits=groups.length;
+ assert.deepEqual(groups.flat(),currentLayout.tail);
+ assert(currentUnits+27<100);
+ assert.equal(current.newTailUnitsApplied,currentUnits);assert.equal(current.genuineTailApplied,currentCount);
+ assert.equal(current.activeFreshUnits,27+currentUnits);assert.equal(current.genuineHistoricalMarkers,0);
  const currentReplay=await tailRunner.runSyntheticTail({layout:currentLayout,unitManifest:verified.manifest,adapter:tailAdapter});
  assert.equal(currentReplay.newTailUnitsApplied,0);assert.equal(currentReplay.genuineTailApplied,currentCount);
  const expectedCurrent=currentLayout.tail.map(u=>({filename:u.filename,status:'applied',checksum:u.sha256}));
@@ -171,7 +175,7 @@ async function main(){
  const freshLine=(freshProcess.stdout||'').split('\n').find(l=>l.includes('"migrationStrategy":"fresh-baseline"'));
  assert(freshLine,'Fresh startup admission result missing');
  const freshReport=JSON.parse(freshLine);
- assert.equal(freshReport.activeBaselineUnits,27);assert.equal(freshReport.logicalHistoricalSatisfied,1640);assert.equal(freshReport.genuineHistoricalApplied,0);assert.equal(freshReport.genuineTailApplied,currentCount);assert.equal(freshReport.expected,27+currentCount);assert.equal(freshReport.productionActivationAuthorized,false);
+ assert.equal(freshReport.activeBaselineUnits,27);assert.equal(freshReport.logicalHistoricalSatisfied,1640);assert.equal(freshReport.genuineHistoricalApplied,0);assert.equal(freshReport.genuineTailApplied,currentCount);assert.equal(freshReport.expected,27+currentUnits);assert.equal(freshReport.productionActivationAuthorized,false);
  const freshDenied=startup({...appEnv,OXSTEED_RUNTIME_ROLE:'combined'});
  assert(freshDenied.status!==0&&!freshDenied.error,'Combined fresh runtime startup must remain refused');
  assert.equal(JSON.stringify(readJournal()),afterCurrent,'Fresh read-only admission mutated journal');
@@ -190,16 +194,16 @@ async function main(){
   assert.equal(layout.tail.length,currentCount+1);assert.equal(layout.tail.at(-1).filename,tailFilename);
   console.log('Native proof: genuine future-tail marker and no-op replay');
   const tail=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
-  assert.equal(tail.newTailUnitsApplied,1);assert.equal(tail.genuineTailApplied,currentCount+1);assert.equal(tail.activeFreshUnits,28+currentCount);assert.equal(tail.genuineHistoricalMarkers,0);
+  assert.equal(tail.newTailUnitsApplied,1);assert.equal(tail.genuineTailApplied,currentCount+1);assert.equal(tail.activeFreshUnits,28+currentUnits);assert.equal(tail.genuineHistoricalMarkers,0);
   const replay=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
   assert.equal(replay.newTailUnitsApplied,0);assert.equal(replay.genuineTailApplied,currentCount+1);
   assert.equal(exec("SELECT pg_catalog.to_regclass('public.baseline_synthetic_tail_fixture') IS NOT NULL;"),'t');
   const tailFresh=readiness.assessFreshRuntimeEvidence({layout,unitManifest:verified.manifest,evidence:readProjection(),receiptBytes});
-  assert.equal(tailFresh.activeBaselineUnits,27);assert.equal(tailFresh.genuineHistoricalApplied,0);assert.equal(tailFresh.genuineTailApplied,currentCount+1);assert.equal(tailFresh.expected,28+currentCount);
+  assert.equal(tailFresh.activeBaselineUnits,27);assert.equal(tailFresh.genuineHistoricalApplied,0);assert.equal(tailFresh.genuineTailApplied,currentCount+1);assert.equal(tailFresh.expected,28+currentUnits);
   assert.deepEqual((await tailAdapter.readSnapshot()).legacyRows,[...expectedCurrent,{filename:tailFilename,status:'applied',checksum:layout.tail.at(-1).sha256}]);
  }finally{fs.rmSync(splitRoot,{recursive:true,force:true});}
  const authProof=require('./migration-baseline-reserved-auth-proof.cjs').proveReservedAuth({root,repo,owner,password:process.env.PGPASSWORD,db});
- const report={...receipt,...authProof,...acl,applicationProvisionerEntrypointVerified:true,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFreshReadOnlySchemaAdmissionVerified:true,actualFreshCombinedStartupRefused:true,actualFreshTailLogicalReadinessVerified:true,actualFullApplicationBootVerified:false,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualCurrentTailUnitCount:currentCount,actualIncompleteCurrentTailRefused:currentCount>0,actualTailUnitCount:currentCount+1,activeFreshUnitsWithSyntheticTail:28+currentCount,actualRuntimeActivationAuthorized:false};
+ const report={...receipt,...authProof,...acl,applicationProvisionerEntrypointVerified:true,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFreshReadOnlySchemaAdmissionVerified:true,actualFreshCombinedStartupRefused:true,actualFreshTailLogicalReadinessVerified:true,actualFullApplicationBootVerified:false,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualCurrentTailFileCount:currentCount,actualCurrentTailUnitCount:currentUnits,actualIncompleteCurrentTailRefused:currentCount>0,actualTailFileCount:currentCount+1,actualTailUnitCount:currentUnits+1,activeFreshUnitsWithSyntheticTail:28+currentUnits,actualRuntimeActivationAuthorized:false};
  fs.writeFileSync(path.join(out,'native-journal-evidence.json'),JSON.stringify(report)+'\n',{flag:'wx',mode:0o600});console.log(JSON.stringify(report));
 }
 module.exports={main};

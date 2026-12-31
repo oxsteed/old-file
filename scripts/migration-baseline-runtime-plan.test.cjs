@@ -87,15 +87,68 @@ test('every current genuine tail migration is admissible to the source-exact syn
  const layout=layoutApi.loadLayout({legacyDir:path.resolve(__dirname,'../server/migrations'),manifestFile:mf});
  assert.ok(layout.tail.length>0);
  const op='00000000-0000-0000-0000-000000000001';
- for(const unit of layout.tail){
-   const raw=layout.readSql(unit.filename);
-   const body=atomicBody(raw,unit);
-   const statement=sqlUnit(layout,unit,op);
-   assert.ok(body.length>0,unit.filename);
-   assert.ok(statement.intent.includes(unit.sha256),unit.filename+' intent checksum');
-   assert.ok(statement.apply.includes(unit.sha256),unit.filename+' apply checksum');
-   assert.ok(statement.apply.includes(body),unit.filename+' exact body');
+ const units=p.freshTailUnits(layout);
+ assert.deepEqual(units.flat(),layout.tail);
+ assert.equal(layout.tail.length-units.length,29);
+ for(const files of units){
+   const statement=sqlUnit(layout,files,op);
+   let cursor=0;
+   for(const unit of files){
+    const body=atomicBody(layout.readSql(unit.filename),unit);
+    assert.ok(body.length>0,unit.filename);
+    assert.ok(statement.intent.includes(unit.sha256),unit.filename+' intent checksum');
+    assert.ok(statement.apply.includes(unit.sha256),unit.filename+' apply checksum');
+    const at=statement.apply.indexOf(body,cursor);
+    assert.ok(at>=cursor,unit.filename+' exact body in runner order');
+    cursor=at+body.length;
+   }
+   assert.match(statement.intent,new RegExp('IF affected <> '+files.length+' THEN'));
+   assert.match(statement.apply,new RegExp('IF affected <> '+files.length+' THEN'));
    assert.match(statement.apply,/^BEGIN;\n/);
    assert.match(statement.apply,/\nCOMMIT;$/);
+   assert.throws(()=>sqlUnit(layout,[...files],op),{code:'TAIL_IDENTITY'});
  }
+});
+
+test('fresh groups require exact source bytes and complete per-file evidence',()=>{
+ const current=layoutApi.loadLayout({legacyDir:path.resolve(__dirname,'../server/migrations'),manifestFile:mf});
+ const files=p.freshTailUnits(current).find(unit=>unit.length>1);
+ const tailDir=fs.mkdtempSync(path.join(dir,'reviewed-'));
+ const read=()=>layoutApi.loadLayout({legacyDir:archive,tailDir,manifestFile:mf});
+ for(const file of files)fs.writeFileSync(path.join(tailDir,file.filename),current.readSql(file.filename));
+ const layout=read(),rows=files.map(row);
+ const report=p.assessTail(layout,rows);
+ assert.equal(report.appliedUnits,1);
+ assert.equal(report.genuineTailApplied,files.length);
+ assert.equal(report.tailComplete,true);
+ assert.throws(()=>p.assessTail(layout,rows.slice(1)),{code:'BASELINE_TAIL_PARTIAL_GROUP'});
+ assert.throws(()=>p.assessTail(layout,[...rows,rows[0]]),{code:'BASELINE_MIXED_LEGACY_OR_UNKNOWN_TAIL'});
+ for(const [override,code] of [
+  [{status:'applying'},'BASELINE_TAIL_UNKNOWN_COMMIT'],
+  [{status:'failed'},'BASELINE_TAIL_PARTIAL_GROUP'],
+  [{checksum:'0'.repeat(64)},'BASELINE_TAIL_CHECKSUM_OR_STATUS']
+ ]){
+  assert.throws(()=>p.assessTail(layout,[{...rows[0],...override},...rows.slice(1)]),{code});
+ }
+ const changed=path.join(tailDir,files[1].filename);
+ fs.appendFileSync(changed,'-- altered\n');
+ assert.throws(()=>p.freshTailUnits(read()),{code:'BASELINE_TAIL_GROUP_MISMATCH'});
+ fs.unlinkSync(changed);
+ assert.throws(()=>p.freshTailUnits(read()),{code:'BASELINE_TAIL_GROUP_MISMATCH'});
+});
+
+test('unreviewed future files stay separate and 100 active units still refuse admission',()=>{
+ const tailDir=fs.mkdtempSync(path.join(dir,'future-'));
+ const add=i=>{
+  const stamp=new Date(Date.UTC(2099,0,1,0,0,i)).toISOString().replace(/\D/g,'').slice(0,14);
+  fs.writeFileSync(path.join(tailDir,stamp+'_future.sql'),'SELECT 1;\n');
+ };
+ const classify=()=>p.classifyDatabase({
+  layout:layoutApi.loadLayout({legacyDir:archive,tailDir,manifestFile:mf}),
+  snapshot:census(),unitManifest:manifest,requestedMode:'fresh-baseline'
+ });
+ for(let i=0;i<97;i++)add(i);
+ assert.equal(classify().activeFreshUnits,99);
+ add(97);
+ assert.throws(classify,{code:'BASELINE_ACTIVE_UNIT_LIMIT'});
 });
