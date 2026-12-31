@@ -104,7 +104,7 @@ const ddl=`
  CREATE TABLE business_message_attachments(id serial,message_id uuid REFERENCES business_messages,file_name text,file_url text,
    file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
  CREATE TABLE food_restaurants(id bigint PRIMARY KEY,business_id int REFERENCES businesses,owner_user_id uuid REFERENCES users,display_name text,status text,is_hidden_by_admin bool DEFAULT false);
- CREATE TABLE jobs(id uuid PRIMARY KEY,assigned_helper_id uuid,status text,scheduled_time timestamptz,deleted_at timestamptz);
+ CREATE TABLE jobs(id uuid PRIMARY KEY,client_id uuid,assigned_helper_id uuid,status text,scheduled_time timestamptz,deleted_at timestamptz);
  CREATE TABLE bids(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),job_id uuid,status text,eta_hours numeric);
  CREATE TABLE appointments(id bigint PRIMARY KEY,helper_id uuid,job_id uuid,status text,scheduled_start_time timestamptz,scheduled_end_time timestamptz);
  CREATE TABLE helper_availability(helper_id uuid,day_of_week int,start_time time,end_time time,is_active bool);
@@ -133,7 +133,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message and non-spending payment request callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message and non-spending payment request and tip callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -281,7 +281,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(quantity) ON shopping_cart_items TO caller_writer;
     GRANT UPDATE(view_count) ON shared_carts TO caller_writer;
     GRANT UPDATE(message_id,updated_at) ON chat_agreements TO caller_writer;
-    GRANT UPDATE(id) ON booking_requests,business_services,helper_services TO caller_writer;
+    GRANT UPDATE(id) ON booking_requests,business_services,helper_services,jobs TO caller_writer;
     GRANT UPDATE(id) ON business_members,chat_quote_shares,admin_permission_grants,delegation_grants TO caller_writer;
     GRANT UPDATE ON business_quotes,helper_quotes,msg_notify_dnd_schedule,msg_notify_away_settings TO caller_writer;
     GRANT UPDATE(message_id),DELETE ON msg_notify_away_reply_log TO caller_writer;
@@ -2465,6 +2465,129 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
   expect((await paymentCall(507)).status).toBe(409);
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+
+  const tipController=require('../controllers/msgMoneyController');
+  // Status/catalog proof uses the actual later completed status constraint.
+  // Earlier cases intentionally mutate synthetic booking status under owner;
+  // do not imply full booking completion lifecycle or trigger verification.
+  const completedMigration=migration('20261120020000_group3_booking_completed_status.sql');
+  await q(completedMigration.slice(0,completedMigration.indexOf('CREATE OR REPLACE FUNCTION')));
+  const tipBookingId=bookingCreated.body.booking.id,businessTipBookingId=businessCustomerBooking.body.booking.id;
+  const alternativeTipBooking=concurrentBooking[0].body.booking.id;
+  await q("UPDATE booking_requests SET status='completed' WHERE id=ANY($1::uuid[])",[[tipBookingId,businessTipBookingId,alternativeTipBooking]]);
+  const [tipJobConv,tipJob,foreignTipJobConv,foreignTipJob,businessJobConv]=[551,552,553,554,555].map(id);
+  await q("INSERT INTO jobs(id,client_id,assigned_helper_id,status) VALUES($1,$2,$3,'completed'),($4,$5,$3,'closed')",[tipJob,customer,helper,foreignTipJob,stranger]);
+  await q(`INSERT INTO conversations(id,customer_id,helper_id,job_id,business_id,status)
+    VALUES($1,$4,$5,$6,NULL,'active'),($2,$4,$5,$7,NULL,'active'),($3,$4,$8,$6,4,'active')`,
+    [tipJobConv,foreignTipJobConv,businessJobConv,customer,helper,tipJob,foreignTipJob,agent]);
+  const tipCall=async(key,conv=personal,actor=customer,extra={},requestExtra={})=>{
+   const res=response();let err;
+   await tipController.requestTip({user:{id:actor,first_name:'Synthetic',last_name:'Customer'},params:{conversationId:conv},
+     body:{amount_cents:125,currency:conv===linked?'HTG':'USD',memo:'Fixture appreciation',
+       idempotencyKey:key==null?null:'fixture-tip-'+key,...extra},headers:{},get:()=>undefined,...requestExtra},res,e=>err=e);
+   return {status:err?.status||err?.statusCode||(err?500:res.statusCode),code:err?.code||res.body?.code,body:res.body};
+  };
+  let tipEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);return actualInsert(client,spec,t,values,{stage:true,env:tipEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  const tipBase=await paymentCounts(),tipAt=writes.length,tipSignals=socket.broadcastToConversation.mock.calls.length,tipUserSignals=socket.broadcastToUser.mock.calls.length;
+  const tipMoneyBefore=await quoteSettlements();
+  const firstTip=await tipCall(551,personal,customer,{bookingId:tipBookingId});
+  expect(firstTip.status).toBe(201);
+  expect(firstTip.body.paymentRequest).toMatchObject({requestType:'tip',status:'open',amount_cents:125,currency:'USD',helper_id:helper,business_id:null,quote_kind:null,quote_id:null,credit_txn_id:null,paid_pop_id:null});
+  const {rows:[tipRow]}=await q('SELECT * FROM chat_payment_requests WHERE id=$1',[firstTip.body.paymentRequest.id]);
+  expect(tipRow).toMatchObject({request_type:'tip',requested_by:customer,idempotency_key:requestTools.chatRequestStoredKey('tip',customer,personal,'fixture-tip-551'),message_id:firstTip.body.message.id,refunded_amount_cents:0});
+  const {rows:[tipPrimary]}=await q('SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.id=$1',[tipRow.message_id]);
+  expect(tipPrimary).toMatchObject({conversation_id:personal,sender_id:customer,message_type:'text',client_message_id:requestTools.chatRequestMessageClientId('tip',customer,personal,'fixture-tip-551'),encryption_version:2,content:'Tip added\n'+firstTip.body.marker});
+  expect(primary.decrypt(tipPrimary,env)).toBe(tipPrimary.content);
+  expect((await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[tipPrimary.id])).rows).toEqual([{recipient_id:helper,payload:expect.objectContaining({body:tipPrimary.content,messageId:tipPrimary.id})}]);
+  const tipWrites=writes.slice(tipAt);
+  expect(tipWrites.filter(r=>/INSERT INTO (messages|message_content_envelopes|message_notification_outbox|chat_payment_requests)|UPDATE chat_payment_requests/i.test(r.sql))).toHaveLength(5);
+  expect(new Set(tipWrites.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
+  expect(await paymentCounts()).toEqual({...tipBase,requests:tipBase.requests+1,messages:tipBase.messages+1,envelopes:tipBase.envelopes+1,intents:tipBase.intents+1});
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(tipSignals);expect(socket.broadcastToUser.mock.calls.length).toBe(tipUserSignals);
+  const tipStable=await paymentCounts();
+  // Even exact current row and AEAD cannot prove historical completion identity.
+  for(const args of [{bookingId:tipBookingId},{bookingId:alternativeTipBooking},{}]){
+   const replay=await tipCall(551,personal,customer,args);
+   expect(replay.status).toBe(409);
+   expect(replay.body).toMatchObject({code:'tip_completion_replay_unverified',paymentRequestId:tipRow.id,messageId:tipPrimary.id});
+  }
+  expect((await tipCall(551,personal,customer,{bookingId:tipBookingId,memo:'Changed tip'})).code).toBe('chat_idempotency_conflict');
+  expect((await tipCall(551,personal,customer,{bookingId:tipBookingId,amount_cents:126})).status).toBe(409);
+  expect((await tipCall(552,personal,helper,{bookingId:tipBookingId})).status).toBe(403);
+  expect((await tipCall(552,personal,stranger,{bookingId:tipBookingId})).status).toBe(403);
+  expect((await tipCall(552,personal,customer,{bookingId:tipBookingId},{isImpersonated:true})).status).toBe(403);
+  expect((await tipCall(null)).status).toBe(400);
+  expect((await tipCall(552,personal,customer,{currency:'JPY'})).status).toBe(400);
+  expect((await tipCall(552,personal,customer,{currency:'USDX'})).status).toBe(400);
+  expect((await tipCall(552,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id})).status).toBe(400);
+  expect((await tipCall(552,personal,customer,{memo:'[payment_req:fake]'})).status).toBe(400);
+  expect((await tipCall(552,personal,customer,{bookingId:businessTipBookingId})).status).toBe(404);
+  await q("UPDATE booking_requests SET status='pending' WHERE id=$1",[tipBookingId]);
+  expect((await tipCall(552,personal,customer,{bookingId:tipBookingId})).status).toBe(409);
+  await q("UPDATE booking_requests SET status='completed',helper_id=$2 WHERE id=$1",[tipBookingId,stranger]);
+  expect((await tipCall(552,personal,customer,{bookingId:tipBookingId})).status).toBe(409);
+  await q('UPDATE booking_requests SET helper_id=$2 WHERE id=$1',[tipBookingId,helper]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',tipPrimary.id]);
+  expect((await tipCall(551,personal,customer,{bookingId:tipBookingId})).code).toBe('chat_idempotency_conflict');
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[tipPrimary.content_encrypted,tipPrimary.id]);
+  await q('UPDATE chat_payment_requests SET message_id=NULL WHERE id=$1',[tipRow.id]);
+  expect((await tipCall(551)).code).toBe('chat_idempotency_conflict');
+  await q("UPDATE chat_payment_requests SET message_id=$2,expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1",[tipRow.id,tipPrimary.id]);
+  expect((await tipCall(551)).status).toBe(410);
+  await q("UPDATE chat_payment_requests SET expires_at=$2,status='paid' WHERE id=$1",[tipRow.id,tipRow.expires_at]);
+  expect((await tipCall(551)).status).toBe(409);
+  await q("UPDATE chat_payment_requests SET status='open' WHERE id=$1",[tipRow.id]);
+  expect(await paymentCounts()).toEqual(tipStable);
+  tipEnv={};expect((await tipCall(553,personal,customer,{bookingId:tipBookingId})).status).toBe(503);tipEnv=env;
+  for(const [table,constraint,expression] of [
+   ['chat_payment_requests','fixture_tip_domain_deny','false'],['messages','fixture_tip_original_deny','false'],
+   ['message_content_envelopes','fixture_tip_shadow_deny','false'],['message_notification_outbox','fixture_tip_intent_deny','false'],
+   ['chat_payment_requests','fixture_tip_link_deny','message_id IS NULL']
+  ]){
+   await q(`ALTER TABLE ${table} ADD CONSTRAINT ${constraint} CHECK(${expression}) NOT VALID`);
+   expect((await tipCall(553,personal,customer,{bookingId:tipBookingId})).status).toBe(500);
+   await q(`ALTER TABLE ${table} DROP CONSTRAINT ${constraint}`);
+  }
+  const completeLock=await ownerPool.connect();
+  try{
+   await completeLock.query('BEGIN');await completeLock.query("UPDATE booking_requests SET status='pending' WHERE id=$1",[tipBookingId]);
+   expect((await tipCall(553,personal,customer,{bookingId:tipBookingId})).status).toBe(503);
+  }finally{await completeLock.query('ROLLBACK');completeLock.release();}
+  expect(await paymentCounts()).toEqual(tipStable);
+  const tipConcurrent=await Promise.all([tipCall(554,personal,customer,{bookingId:tipBookingId}),tipCall(554,personal,customer,{bookingId:tipBookingId})]);
+  expect(tipConcurrent.map(r=>r.status).sort()).toEqual([201,409]);
+  expect(tipConcurrent.find(r=>r.status===409).code).toBe('tip_completion_replay_unverified');
+  const jobTip=await tipCall(555,tipJobConv,customer);
+  expect(jobTip.status).toBe(201);
+  expect((await tipCall(556,foreignTipJobConv,customer)).status).toBe(409);
+  expect((await tipCall(556,businessJobConv,customer)).status).toBe(409);
+  const businessTip=await tipCall(557,linked,customer,{bookingId:businessTipBookingId,businessId:999});
+  expect(businessTip.status).toBe(201);
+  expect(businessTip.body.paymentRequest).toMatchObject({requestType:'tip',business_id:'4',helper_id:agent,currency:'HTG',status:'open'});
+  expect((await q('SELECT recipient_id FROM message_notification_outbox WHERE message_id=$1 ORDER BY recipient_id',[businessTip.body.message.id])).rows.map(r=>r.recipient_id)).toEqual([agent,owner].sort());
+  await q("UPDATE business_members SET status='inactive' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect((await tipCall(558,linked,customer,{bookingId:businessTipBookingId})).status).toBe(403);
+  await q("UPDATE business_members SET status='active' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect(await quoteSettlements()).toEqual(tipMoneyBefore);
+  expect((await paymentCounts()).proofs).toBe(tipBase.proofs);
+  expect((await paymentCounts()).refunds).toBe(tipBase.refunds);
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(tipSignals);expect(socket.broadcastToUser.mock.calls.length).toBe(tipUserSignals);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+  // OFF actual historical tip row/body separate and loose same-key acknowledgement.
+  await q('ALTER TABLE businesses ADD COLUMN is_primary boolean DEFAULT false');
+  const legacyTip=await tipCall(559,personal,customer,{bookingId:tipBookingId});
+  expect(legacyTip.status).toBe(201);
+  expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[legacyTip.body.message.id])).rows[0].n).toBe(0);
+  expect((await tipCall(559,personal,customer,{bookingId:alternativeTipBooking,memo:'Changed old memo'})).status).toBe(200);
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  expect((await tipCall(559,personal,customer,{bookingId:tipBookingId})).code).toBe('chat_idempotency_conflict');
+  replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
 
  }finally{
   if(primarySpy)primarySpy.mockRestore();

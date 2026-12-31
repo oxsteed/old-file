@@ -1107,3 +1107,129 @@ does not verify caller-specific participant authorization, and whose
 parent timestamp is updated separately. Preserve source and gate OFF
 until explicit caller/cold compatibility and deletion review. No claim
 that unlocated importer is proven unreachable in runtime.
+
+### Actual non-spending tip request (stage only)
+
+The actual POST /api/messages/conversations/:conversationId/tip is not a
+ledger operation. It creates a type=tip open payment-request card; actual
+Credit collection is via the separate payWithOxsteedCredit route, which
+remains stage-refused before spending until its real ledger/refund proof.
+The old tip handler persisted request, primary, link, and notification
+separately, and replay could return the old row before checking its message.
+Stage uses existing scoped tip key/derived message UUID without changing
+hash formats or marker definitions. It requires explicit existing client
+idempotency key, exact known two-minor-unit currency, no quote or reserved
+financial marker. Current exact retained customer and provider(s), locked
+thread, current business owner/member scoped view, authoritative booking
+customer/helper/business/no-guest/status completed under row lock; if no
+booking specified, one currently canonical completed booking is sufficient,
+else exact completed/closed nondeleted direct job with same client and
+assigned helper. Business job fallback lacks an independent exact business
+payee link here and refuses instead of guessing. No new operational booking
+transition or allocation, no real payment, tip settlement, provider,
+refund or quote mutation.
+
+New type=tip row, fixed existing Tip added marker, exact original and
+authenticated current-key shadow, exact message_id CAS link, parent
+timestamp and existing scoped outbox in one transaction. Notification
+recipients are current canonical eligible retained provider/owner and
+members, not every unscoped business member; expired/revoked/lifecycle
+contention fails safely. No new socket or mirror (existing tip architecture).
+The existing row and authenticated marker do not persist the actual
+completion ID. Current eligibility is conversation-level, cannot prove
+historical per-booking/job attribution. Even an exact current row, key,
+memo, amount, currency, link, body and AEAD replay refuses **409
+tip_completion_replay_unverified**, with verified existing scoped request
+and message IDs only for recovery, not a new card or success. This applies
+even to the same supplied booking, a different currently eligible booking,
+or an implicit booking. Older orphan/changed/expired/resolved/corrupt
+requests refuse normally. Same key concurrent returns 201/409 exactly one
+tip. Explicit activation blocker: approved immutable completion binding
+and lost-response UI/recovery contract needed before enabling successful
+replays; do not hide that gap behind a generic idempotent 200.
+
+Restricted disposable native PG16 actual controller: completed exact
+booking and direct job, USD and business HTG, same PID/XID for row/
+original/envelope/link/outbox, current scoped provider recipients, no
+socket and no changed quote/proof/refund/ledger. Actual wrong actor/
+impersonation/booking/parties/quote/job/denomination/reserved marker/
+revoked scope and incomplete booking denial; same/alternate/implicit
+ambiguous replay 409, changed/corrupt/orphan/expired/resolved denial;
+concurrent one card; key/domain/original/shadow/intent/link failure
+rollback and real completion row lock contention. Fixture uses actual
+completed-status constraint and synthetic completion rows, not complete
+booking lifecycle/trigger rehearsal. Literal-OFF prior loose changed
+memo/completed-booking replay and plaintext-only card demonstrated.
+No actual provider/keys/data, active DDL or activation.
+
+## Final writer-stage source map and source-off integration gate
+
+This map counts the original 19 direct calls plus the one stage-specific
+shared-cart call = 20 exact direct helper sites in 17 files. "Representative"
+means a real caller transaction under synthetic restricted PG16 was
+demonstrated, **not** certification of all branch variants or launch
+authorization. The 15 representative, four partial, one unlocated
+distribution is deliberately conservative. Ledger/settlement/retirement
+and other message families are not implied by primary-body evidence.
+
+| Actual direct writer site / spec | Bound stage evidence and disposition |
+|---|---|
+| conversationSendPolicy / messageFull | Representative: actual direct and linked Hub caller; same TX original, AEAD, intent, exact replay; Hub lock conflict retry; separate mirror, full HTTP/read/attachment not proven |
+| chatController / guestKeyedFull | Representative: authenticated profile send, current direct/business participant, bound original+shadow+intent; separate anonymous guest-profile family not primary |
+| chatController / claimedTextId | Representative: actual verified guest claim, exact retained subject/session/address, canonical original+shadow+claim TX and replay; legacy inbound/guest body family separate |
+| foodController / foodKeyed | Representative: real restaurant inquiry canonical business, actor and original/mirror TX proof, replay and no charge; separate postcommit notice/mirror repair; order workflows not certified |
+| sharedCartsController / old cartKeyedId | Partial: literal OFF actual conversation path remains as historical control; no independent strict old reader/standalone replay or token UI proof |
+| sharedCartsController / stage cartKeyedId | Representative: exact owned cart/order-context, atomic share/primary+AEAD+card+intent, one-time token no reissue on replay; attachment JSON not body-authenticated |
+| chatAgreementsController / artifact | Representative: real text share and exact domain/link/intent in TX; attachment branch stage refusal, respond/revise/guest separate |
+| chatBookingRequestsController / artifact | Representative: actual create/share exact domain/primary/AEAD/intent, scoped availability/agreement, native replay; acceptance/reschedule/cancel/proposal lifecycle not all proven |
+| chatQuotesController / artifact | Representative: actual share/create/publication exact currency/approval/quote/domain/original/AEAD/intent, replay; no full response/revise/guest lifecycle |
+| chatProofOfPaymentController / artifact | Representative: actual manual text share + confirm/reject owning TX, exact current request/claim/quote/amount/currency; no verified platform settlement, file/guest/delegated financial authority not certified |
+| chatOxsteedCreditPaymentController / artifact | Partial: actual non-spending request atomic with exact current reference/currency/link; Credit pay and refund stage pre-spend 503, explicit broad-gate blocker until real ledger and durable side-effect proof |
+| msgMoneyController / artifact | Partial: actual non-spending tip initial card/intent atomic, exact current completed booking or direct job; **historical completion identity and successful same-key replay not authenticated**, 409 with scoped recovery IDs; Credit collection remains separate blocker |
+| adminMessageController / systemKeyedIdTime | Representative: real inbox current TOTP enrollment/global direct/delegated grants, exact target, original/AEAD/intent/audit, current sealed route-specific replay; mounted token/MFA/old audit chain/legacy provenance unproven |
+| superAdminController / systemKeyedIdTime | Representative: actual user-card route also permits current global regular admins, nonadmin target, route-specific restricted-role audit proof as above; no fresh MFA challenge or mounted UI/body rendering proof |
+| supportChatController / supportKeyedId | Partial: actual successful live-admin opening only under synthetic online Socket; parent creation separate, fallback support case/email and broad notification scope not certified |
+| supportChatController / supportKeyedBody | Representative: actual current retained scoped support followup, current assignment/delegation, exact admitted support opening and replay, primary+AEAD+intent; fallback/attachment/room revocation separate |
+| msgNotifyService / awayFull | Representative: current settings + inbound authenticated trigger, exact retained direct parties, cooldown+original+AEAD+link same TX; no generated durable intent by design, postcommit best effort |
+| scheduledMessageDelivery / scheduledFull | Representative: actual composer-due worker and linked/direct scope, exact authenticated original, outbox within savepoint, retries/no phantom delivery; edit/cancel variants and separate scheduled-body gate remain |
+| msgTrustController / systemNoReturn | Representative: actual current pause/resume/leave, domain exact and optional artifact savepoint, no plaintext-only reply or new intent; no persistent event-message ID or historical delivery guarantee |
+| messageModel / modelFull | Unlocated importer: exact static negative in three reviewed tracked refs, exported raw helper still preserved; no activation/retirement authority |
+
+Before a **protected source-off merge only**, rebase this exact frozen stack
+to the *actual latest protected default* (do not infer current from stale
+tracking ref). Last exact recovery default 07ea800e reconciled with the
+preceding 3b564ff source head by git merge-tree without conflict; local
+tracking ea15ab60 is expressly stale. Reconcile any newer messaging/UI/
+audit/contact changes individually rather than dropping either patch or
+regenerating inventory blindly. Require actual protected full CI on exact
+rebased tip, including existing native writer fence, PGlite/history/erasure,
+new required restricted PG16 real caller suite (CI invocation in existing
+workflows/ci.yml), static exact 20-call inventory, owner-maintenance
+pre-DB refusal, contact lexical writer/introspection inventories, mixed
+delta/authorization, ordinary literal-OFF unit/mounted/browser and
+audit tests. Confirm zero active migrations, literal false primary writer,
+reader, approval, erasure V2, edit-history writer/reader/approval and both
+owner-maintenance gates. Test actual legacy routes in hosted CI because
+some local old Jest dependencies stalled; the new native route fixture
+does not substitute for complete protected/mounted/full-catalog coverage.
+Only inert staged SQL lies outside migrations. The only shared always-loaded
+source contracts are backward-compatible default arguments/imports, not
+runtime permission or configuration changes; prove that rather than assuming.
+
+A successful source-off merge/deployment does not authorize stage enablement.
+The actual app owner previously verified superuser/bypass RLS and can
+TRUNCATE; no structural writer/erasure fence can be trusted under that
+role. Need exact current authenticated source+cipher corpus and missing/
+mismatch counts, actual all-role runtime/catalog and grant proof,
+least-privilege runtime/migrator separation and native structural rollback/
+recovery evidence before claiming enforcement. Require all old writers
+drained, actual key/backup/restore verified, no consumer/alias/search/
+translation/export/attachment/notification/guest/scheduling leak or
+runtime fallback, resolve explicit attachment, support opening, tip
+completion replay, financial Credit charge/refund and legacy model
+ownership blockers, exact mounted auth+tenant/rate-limit+UI regression
+coverage. No turning on broad writer gate while staged Credit refusal or
+tip replay compatibility blocker remains. Owner approval for an exact
+narrow activated scope separately; strict reads, history, operator repair,
+erasure and plaintext removal are distinct later decisions. No owner
+maintenance invocation, key mutation or plaintext deletion in this stack.
