@@ -128,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -1504,6 +1504,168 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(confirmErr).toBeUndefined();expect(confirmation.statusCode).toBe(200);
   expect(confirmation.body.pop.status).toBe('confirmed');
   expect(await payState()).toEqual(paymentBase);expect(await quotePayState()).toEqual(quotePaymentBase);
+
+
+  // Actual stage-only confirmation. No provider activity: the existing
+  // manual close helper changes the request record, never a Credit ledger.
+  const confirmationInsert=primary.insertMessage,confirmationVerify=primary.verifyExistingPrimaryReplayShadow;
+  let confirmationEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);
+   return confirmationInsert(client,spec,t,values,{stage:true,env:confirmationEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>confirmationVerify(client,row,env));
+  async function confirmProof(popId,user=owner,action='confirm',extra={},isImpersonated=false){
+   const res=response();let err;
+   await popController.confirmPop({user:user?{id:user,first_name:'Synthetic',last_name:'Provider'}:undefined,
+    params:{id:popId},body:{action,...extra},headers:{},isImpersonated},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  const proofId=linkedPop.body.pop.id;
+  const originalStatus=async idValue=>(await q('SELECT * FROM chat_proof_of_payments WHERE id=$1',[idValue])).rows[0];
+  const originalProof=await originalStatus(proofId);
+  const confirmationBase=await popCounts(),confirmFanout=socket.broadcastToConversation.mock.calls.length;
+  expect((await confirmProof(proofId,customer)).status).toBe(403);
+  expect((await confirmProof(proofId,agent)).status).toBe(403); // no reviewed finance-confirm grant
+  expect((await confirmProof(proofId,stranger)).status).toBe(403);
+  expect((await confirmProof(proofId,null)).status).toBe(401);
+  expect((await confirmProof(proofId,owner,'confirm',{},true)).status).toBe(403);
+  expect((await confirmProof(providerPop.body.pop.id,helper)).status).toBe(403); // cannot self-confirm
+  expect((await confirmProof(popShared.body.pop.id,helper)).code).toBe('manual_proof_request_required');
+  expect(await originalStatus(proofId)).toEqual(originalProof);
+  expect(await payState()).toEqual(paymentBase);
+  expect(await popCounts()).toEqual(confirmationBase);
+  // Current request expiry/status/payee/currency/amount drift must not
+  // turn the evidence into a confirmed record.
+  await q("UPDATE chat_payment_requests SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1",[payRequest]);
+  expect((await confirmProof(proofId)).code).toBe('payment_request_expired');
+  await q("UPDATE chat_payment_requests SET expires_at=NOW()+INTERVAL '1 day' WHERE id=$1",[payRequest]);
+  await q("UPDATE chat_payment_requests SET status='paid' WHERE id=$1",[payRequest]);
+  expect((await confirmProof(proofId)).code).toBe('invalid_status');
+  await q("UPDATE chat_payment_requests SET status='open' WHERE id=$1",[payRequest]);
+  await q("UPDATE chat_payment_requests SET currency='USD' WHERE id=$1",[payRequest]);
+  expect((await confirmProof(proofId)).code).toBe('payment_request_changed');
+  await q("UPDATE chat_payment_requests SET currency='HTG',amount_cents=2651 WHERE id=$1",[payRequest]);
+  expect((await confirmProof(proofId)).code).toBe('payment_request_changed');
+  await q("UPDATE chat_payment_requests SET amount_cents=2650,helper_id=$2 WHERE id=$1",[payRequest,stranger]);
+  expect((await confirmProof(proofId)).code).toBe('payment_request_changed');
+  await q("UPDATE chat_payment_requests SET helper_id=$2 WHERE id=$1",[payRequest,agent]);
+  await q("UPDATE business_members SET status='inactive' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect((await confirmProof(proofId)).status).toBe(403);
+  await q("UPDATE business_members SET status='active' WHERE business_id=4 AND member_id=$1",[agent]);
+  await q("UPDATE business_quotes SET amount_paid_cents=1 WHERE id=$1",[businessQuote.body.quote.id]);
+  expect((await confirmProof(proofId)).code).toBe('quote_amount_mismatch');
+  await q("UPDATE business_quotes SET amount_paid_cents=0,status='expired' WHERE id=$1",[businessQuote.body.quote.id]);
+  expect((await confirmProof(proofId)).code).toBe('quote_locked');
+  await q("UPDATE business_quotes SET status='sent' WHERE id=$1",[businessQuote.body.quote.id]);
+  await q("UPDATE business_quotes SET valid_until=CURRENT_DATE-2 WHERE id=$1",[businessQuote.body.quote.id]);
+  expect((await confirmProof(proofId)).code).toBe('quote_locked');
+  await q("UPDATE business_quotes SET valid_until=NULL WHERE id=$1",[businessQuote.body.quote.id]);
+
+  await q("UPDATE business_operating_policies SET version=8 WHERE business_id=4");
+  expect((await confirmProof(proofId)).code).toBe('quote_approval_required');
+  await q("UPDATE business_operating_policies SET version=7 WHERE business_id=4");
+  const [linkedOriginal]=await scheduledBody(178);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',linkedOriginal.id]);
+  expect((await confirmProof(proofId)).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[linkedOriginal.content_encrypted,linkedOriginal.id]);
+  await q('UPDATE chat_proof_of_payments SET message_id=$1 WHERE id=$2',[quotePrimary.id,proofId]);
+  expect((await confirmProof(proofId)).status).toBe(409);
+  await q('UPDATE chat_proof_of_payments SET message_id=$1 WHERE id=$2',[linkedOriginal.id,proofId]);
+  // Actual close helper returns zero rows: trigger cancels the UPDATE.
+  // Both the submitted proof and request remain unchanged, no status artifact.
+  await q(`CREATE FUNCTION fixture_pop_no_close() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+    CREATE TRIGGER fixture_pop_no_close BEFORE UPDATE ON chat_payment_requests FOR EACH ROW WHEN (NEW.status='paid') EXECUTE FUNCTION fixture_pop_no_close()`);
+  expect((await confirmProof(proofId)).code).toBe('payment_request_changed');
+  await q('DROP TRIGGER fixture_pop_no_close ON chat_payment_requests; DROP FUNCTION fixture_pop_no_close()');
+  await q(`CREATE FUNCTION fixture_pop_wrong_close() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.paid_pop_id=gen_random_uuid(); RETURN NEW; END $$;
+    CREATE TRIGGER fixture_pop_wrong_close BEFORE UPDATE ON chat_payment_requests FOR EACH ROW WHEN (NEW.status='paid') EXECUTE FUNCTION fixture_pop_wrong_close()`);
+  expect((await confirmProof(proofId)).code).toBe('payment_request_changed');
+  await q('DROP TRIGGER fixture_pop_wrong_close ON chat_payment_requests; DROP FUNCTION fixture_pop_wrong_close()');
+
+  // A real failure after the request close must roll that close back.
+  await q("ALTER TABLE chat_proof_of_payments ADD CONSTRAINT fixture_pop_no_confirm CHECK(status<>'confirmed') NOT VALID");
+  expect((await confirmProof(proofId)).status).toBe(500);
+  await q('ALTER TABLE chat_proof_of_payments DROP CONSTRAINT fixture_pop_no_confirm');
+  confirmationEnv={};expect((await confirmProof(proofId)).status).toBe(503);confirmationEnv=env;
+  await q('ALTER TABLE messages ADD CONSTRAINT fixture_confirm_original_deny CHECK(false) NOT VALID');
+  expect((await confirmProof(proofId)).status).toBe(500);
+  await q('ALTER TABLE messages DROP CONSTRAINT fixture_confirm_original_deny');
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_confirm_shadow_deny CHECK(false) NOT VALID');
+  expect((await confirmProof(proofId)).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_confirm_shadow_deny');
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_confirm_intent_deny CHECK(false) NOT VALID');
+  expect((await confirmProof(proofId)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_confirm_intent_deny');
+  const confirmLock=await ownerPool.connect();
+  try{
+   await confirmLock.query('BEGIN');await confirmLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+   expect((await confirmProof(proofId)).status).toBe(500);
+  }finally{await confirmLock.query('ROLLBACK');confirmLock.release();}
+  expect(await originalStatus(proofId)).toEqual(originalProof);
+  expect(await payState()).toEqual(paymentBase);expect(await quotePayState()).toEqual(quotePaymentBase);
+  expect(await popCounts()).toEqual(confirmationBase);expect(socket.broadcastToConversation.mock.calls.length).toBe(confirmFanout);
+  const confirmAt=writes.length;
+  const simultaneousConfirm=await Promise.all([confirmProof(proofId),confirmProof(proofId)]);
+  expect(simultaneousConfirm.map(r=>r.status).sort()).toEqual([200,409]);
+  const confirmed=simultaneousConfirm.find(r=>r.status===200);
+  expect(confirmed.body.pop).toMatchObject({id:proofId,status:'confirmed',credit_refundable:false});
+  const confirmedProof=await originalStatus(proofId);
+  expect(confirmedProof).toMatchObject({status:'confirmed',confirmed_by:owner,credit_txn_id:null,message_id:originalProof.message_id});
+  const paidRequest=(await payState()).find(r=>r.id===payRequest);
+  expect(paidRequest).toMatchObject({status:'paid',paid_pop_id:proofId,credit_txn_id:null});
+  expect(paidRequest.paid_at).not.toBeNull();
+  const statusMarker='[pop:'+proofId+'|confirmed|';
+  const {rows:[statusMessage]}=await q(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m
+    JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.conversation_id=$1 AND m.content LIKE $2`,[linked,'%'+statusMarker+'%']);
+  expect(statusMessage).toMatchObject({sender_id:owner,encryption_version:2,client_message_id:null});
+  expect(primary.decrypt(statusMessage,env)).toBe(statusMessage.content);
+  const {rows:statusIntents}=await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1 ORDER BY recipient_id',[statusMessage.id]);
+  expect(statusIntents.map(x=>x.recipient_id)).toEqual([customer,agent].sort());
+  expect(statusIntents.every(x=>x.payload.body===statusMessage.content)).toBe(true);
+  const confirmWrites=writes.slice(confirmAt).filter(r=>!/^(?:INSERT INTO business_messages|UPDATE business_conversations|UPDATE business_messages)\b/i.test(r.sql.trim()));
+  expect(confirmWrites.filter(r=>/UPDATE chat_payment_requests|UPDATE chat_proof_of_payments|INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox/i.test(r.sql))).toHaveLength(6);
+  expect(new Set(confirmWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  const confirmedCounts=await popCounts();
+  expect((await confirmProof(proofId)).code).toBe('invalid_status');
+  expect(await popCounts()).toEqual(confirmedCounts);expect(await quotePayState()).toEqual(quotePaymentBase);
+  // Separate direct helper proof with actual scoped booking context,
+  // rejection keeps that request fully unchanged.
+  const rejectRequest=id(185);
+  await q("INSERT INTO chat_payment_requests(id,conversation_id,helper_id,quote_kind,quote_id,amount_cents,currency,requested_by,expires_at) VALUES($1,$2,$3,'helper',$4,2650,'USD',$3,NOW()+INTERVAL '1 day')",[rejectRequest,personal,helper,helperQuote.body.quote.id]);
+  const rejectPop=await sharePop(186,personal,customer,{paymentRequestId:rejectRequest,bookingRequestId:bookingCreated.body.booking.id});
+  expect(rejectPop.status).toBe(201);
+  const beforeRejectPay=await payState();
+  await q("UPDATE booking_requests SET status='cancelled' WHERE id=$1",[bookingCreated.body.booking.id]);
+  expect((await confirmProof(rejectPop.body.pop.id,helper)).code).toBe('booking_scope_mismatch');
+  await q("UPDATE booking_requests SET status='pending' WHERE id=$1",[bookingCreated.body.booking.id]);
+  const rejected=await confirmProof(rejectPop.body.pop.id,helper,'reject',{reason:'Fixture evidence unreadable'});
+  expect(rejected.status).toBe(200);expect(rejected.body.pop.status).toBe('rejected');
+  expect(await payState()).toEqual(beforeRejectPay);
+  expect((await confirmProof(rejectPop.body.pop.id,helper,'reject')).code).toBe('invalid_status');
+  // Two distinct existing pending proofs compete for the same direct
+  // request after the first rejection. Only one closes it; the losing
+  // proof remains submitted (not falsely confirmed).
+  const retryProofA=await sharePop(187,personal,customer,{paymentRequestId:rejectRequest,bookingRequestId:bookingCreated.body.booking.id});
+  const retryProofB=await sharePop(188,personal,customer,{paymentRequestId:rejectRequest,bookingRequestId:bookingCreated.body.booking.id,transaction_id:'second-claim'});
+  expect(retryProofA.status).toBe(201);expect(retryProofB.status).toBe(201);
+  const beforeDirectConfirm=await popCounts();
+  const competingResults=await Promise.all([confirmProof(retryProofA.body.pop.id,helper),confirmProof(retryProofB.body.pop.id,helper)]);
+  expect(competingResults.map(r=>r.status).sort()).toEqual([200,409]);
+  const winner=competingResults.find(r=>r.status===200).body.pop.id;
+  const loser=[retryProofA.body.pop.id,retryProofB.body.pop.id].find(id=>id!==winner);
+  expect((await originalStatus(winner)).status).toBe('confirmed');
+  expect((await originalStatus(loser)).status).toBe('submitted');
+  expect((await payState()).find(r=>r.id===rejectRequest)).toMatchObject({status:'paid',paid_pop_id:winner,credit_txn_id:null});
+  expect((await popCounts()).messages).toBe(beforeDirectConfirm.messages+1);
+  expect((await popCounts()).envelopes).toBe(beforeDirectConfirm.envelopes+1);
+  expect((await popCounts()).intents).toBe(beforeDirectConfirm.intents+1);
+  expect((await q('SELECT status FROM booking_requests WHERE id=$1',[bookingCreated.body.booking.id])).rows[0].status).toBe('pending');
+  expect((await q('SELECT amount_paid_cents,payment_status,last_credit_txn_id FROM helper_quotes WHERE id=$1',[helperQuote.body.quote.id])).rows[0]).toEqual({amount_paid_cents:0,payment_status:null,last_credit_txn_id:null});
+
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
 
 
  }finally{

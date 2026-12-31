@@ -620,3 +620,63 @@ unchanged. This assignment does not alter that settlement behavior.
 Confirmation/rejection, guest paths, storage, historical replay and
 financial acceptance must be reviewed before any broad writer activation.
 Original literal-OFF direct manual share and confirmation remain unchanged.
+
+### Actual manual POP confirmation/rejection (stage-only; linked confirmation)
+The earlier native literal-OFF reproducer demonstrated the genuine failure:
+confirmPop writes confirmed before checking closePaymentRequestAsPaid; the
+helper returns null for an expired/already closed request, but the endpoint
+returns success and the payment request remains open. The stage-only
+conversation confirmation now locks request then current conversation and
+exact submitted POP; confirms current active retained authorized provider,
+payer, payee, requester, business/member scope and original authenticated
+submission. It allows the canonical direct helper or current business owner.
+The existing message permissions and payments.view do not prove delegated
+authority to mark a request paid; other business staff, self-confirmation,
+guest/impersonation/foreign actors and incomplete historical proof fail closed.
+Standalone unlinked proof can still be submitted/rejected, but confirmation
+requires a current authoritative payment request in this staged lane.
+Attachment-bearing proof is not certified.
+
+For linked confirmation, current open/unexpired request with no paid/refund/
+Credit state, exact amount/currency/payee/quote tuple, retained requester,
+current quote publication/approval and exact available balance check (no
+update), actual booking scope and live lifecycle status where referenced.
+The exact authenticated submitted marker and original message link must still
+match, with no foreign attachment or replay. Message body AEAD protects that
+body, not the whole domain row; exact independent reference checks remain
+necessary and no protection against direct owner SQL is claimed. Stage calls
+the **existing** closePaymentRequestAsPaid on this same transaction, verifies
+non-null exact returned paid request/paid_pop_id/paid_at/unchanged other fields,
+and rechecks DB wall-clock expiry around the helper's transaction-start NOW().
+Zero affected rows, substituted/mismatched return or expiry throws; POP
+submitted→resolved CAS, verified unchanged other domain fields, status
+original and authenticated envelope, conversation timestamp and scoped durable
+intent must all succeed, or the request closure rolls back. Rejection does
+not close the request. This only records existing manual acknowledgement
+and request-state closure; no real transfer is verified, no provider/Credit
+call, quote payment-counter, booking status or ledger update. Distinct
+manual requests vs quote aggregate balance require separate reconciliation
+policy. Status messages preserve the original proof message_id (no new active
+schema); the current UI supplies no status request ID and no durable
+status-message link exists. Repeated/already resolved calls return the existing
+409 instead of claiming an unauthenticated historical success. Concurrent
+same- or distinct-proof confirmation serializes on the request and permits
+exactly one closure. Postcommit business mirror/socket remain separately
+unproven and not part of this transaction.
+
+Mandatory native restricted PG16 real controller and actual quote publication,
+request expiry, booking and POP migrations. Tests: linked current business
+owner and direct helper confirmation; denied nonowner business rep,
+self/foreign/unlinked-confirm/impersonated, wrong amount/currency/payee,
+expired/paid/quote stale/current policy/booking mismatch, wrong original or
+corrupt AEAD; actual native trigger cancels payment-request UPDATE causing
+real helper null result and no POP/intent; failures after the request close
+(domain constraint/key/original/shadow/intent/revocation lock) roll all state
+back. Actual same backend PID/XID for request close, POP CAS, status original,
+envelope and durable scoped intents. Concurrent same-proof 200/409; two
+distinct pending proofs for same direct request compete after a rejection:
+one 200/one 409, exactly one paid_pop_id, losing proof remains submitted,
+one original/envelope/intent. Rejection leaves actual request untouched;
+quote-payment fields/booking state unchanged. No full HTTP/provider proof.
+Legacy OFF negative control of expired false-success remains unchanged,
+and every encryption/owner/read/plaintext-retirement gate remains OFF.

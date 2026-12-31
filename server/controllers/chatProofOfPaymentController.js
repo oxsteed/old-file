@@ -3,6 +3,7 @@ const guestMessageEncryption = require('../security/guestProfileMessageEncryptio
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 const pool = require('../db');
+const { isDeepStrictEqual } = require('node:util');
 const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile } = require('../utils/storage');
@@ -30,6 +31,9 @@ const { withTransaction } = require('../utils/transaction');
 const { sameChatId,bindChatPaymentQuote,chatPaymentPayeeMatches,chatQuoteMatchesPayment,CREDIT_PAY_METHOD } = require('../services/chatOxsteedCreditPayment');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const { canAccessBusinessThread } = require('../services/businessMemberScope');
+const quotePolicy = require('../services/businessOwner/policyService');
+const { isQuoteExpired } = require('../services/chatQuotes');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 
 
 function bad(res, status, error, code) {
@@ -669,6 +673,167 @@ exports.downloadPop = async (req, res, next) => {
   }
 };
 
+// Stage-only confirmation records the existing off-platform acknowledgement.
+// It cannot prove funds moved, write Credit/provider ledgers, or authorize
+// quote/booking settlement. Fail closed on incomplete historical proof and
+// ambiguous staff financial authority; no new ACL role is invented here.
+function sameUntouchedFields(before,after,allowed){
+  if(!after)return false;
+  const keep=row=>Object.fromEntries(Object.entries(row).filter(([key])=>!allowed.includes(key)));
+  return isDeepStrictEqual(keep(before),keep(after));
+}
+
+async function stageConfirmConversationPop(req,res,{initial,action}){
+  const userId=req.user.id;
+  if(isImpersonatedRequest(req))return bad(res,403,'Impersonated sessions cannot perform this action','impersonation_blocked');
+  const denied=()=>Object.assign(new Error('Proof confirmation access denied'),{status:403,statusCode:403,code:'forbidden'});
+  const conflict=(code='pop_confirmation_conflict')=>Object.assign(new Error('Proof cannot be confirmed in its current context'),{status:409,statusCode:409,code});
+  const nextStatus=action==='confirm'?'confirmed':'rejected';
+  const reason=action==='reject'?String(req.body?.reason||'').trim().slice(0,1000):null;
+  if(reason&&/\[pop:/i.test(reason))return bad(res,400,'Proof reason contains a reserved marker','validation_failed');
+  const displayName=[req.user.first_name,req.user.last_name].filter(Boolean).join(' ')||'Provider';
+  const result=await withTransaction(pool,async client=>{
+    const {rows:[actor]}=await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[userId]);
+    if(!actor)throw denied();
+    const paymentRequest=initial.payment_request_id?(await client.query(
+      'SELECT *,expires_at>clock_timestamp() AS unexpired FROM chat_payment_requests WHERE id=$1 FOR UPDATE',[initial.payment_request_id])).rows[0]:null;
+    const {rows:[conv]}=await client.query(
+      `SELECT c.id,c.customer_id,c.helper_id,c.business_id,c.status,c.archived_at FROM conversations c
+        WHERE c.id=$1 AND ${conversationParticipantSql('$2',{action:'reply'})} FOR UPDATE OF c`,[initial.conversation_id,userId]);
+    if(!conv||!conv.customer_id||sameChatId(conv.customer_id,userId)||
+      conv.archived_at||['archived','blocked'].includes(conv.status))throw denied();
+    const {rows:[pop]}=await client.query('SELECT * FROM chat_proof_of_payments WHERE id=$1 FOR UPDATE',[initial.id]);
+    if(!pop||!sameChatId(pop.conversation_id,conv.id)||pop.guest_session_id!=null||
+      !sameChatId(pop.business_id,conv.business_id)||!sameChatId(pop.helper_id,conv.helper_id)||
+      !sameChatId(pop.payment_request_id,initial.payment_request_id)||
+      !sameChatId(pop.submitted_by,conv.customer_id)||pop.submitted_by_guest!==false||
+      sameChatId(pop.submitted_by,userId))throw denied();
+    if(conv.business_id!=null){
+      const {rows:[business]}=await client.query('SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE FOR SHARE NOWAIT',[conv.business_id]);
+      // Existing message permissions alone are not a reviewed permission
+      // to mark a request paid; only the current business owner is proven.
+      if(!business||!sameChatId(business.user_id,userId))throw denied();
+      const pins=[conv.helper_id,paymentRequest?.requested_by].filter(id=>id!=null&&!sameChatId(id,business.user_id));
+      for(const memberId of [...new Set(pins)].sort()){
+        const {rows:[member]}=await client.query(
+          `SELECT member_id FROM business_members WHERE business_id=$1 AND member_id=$2 AND status='active'
+            AND (access_valid_until IS NULL OR access_valid_until>statement_timestamp())
+            AND (expires_at IS NULL OR expires_at>statement_timestamp()) FOR SHARE NOWAIT`,[conv.business_id,memberId]);
+        if(!member)throw denied();
+      }
+    }else if(!sameChatId(conv.helper_id,userId))throw denied();
+    for(const id of [...new Set([conv.customer_id,conv.helper_id,paymentRequest?.requested_by].filter(Boolean))].sort()){
+      const {rows:[retained]}=await client.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND is_active=TRUE FOR SHARE NOWAIT',[id]);
+      if(!retained)throw denied();
+    }
+    // Repeats/concurrent attempts retain the existing resolved response
+    // (409), never another status message or closure. There is no durable
+    // status-message link to authenticate a historical 200 replay.
+    if(pop.status!=='submitted')throw conflict('invalid_status');
+    if(pop.confirmed_by!=null||pop.confirmed_at!=null||pop.credit_txn_id!=null||
+      pop.refund_credit_txn_id!=null||Number(pop.refunded_amount_cents||0)!==0||
+      String(pop.payment_method||'').trim().toLowerCase()===CREDIT_PAY_METHOD||
+      pop.attachment_key!=null||pop.attachment_name!=null||pop.attachment_mime!=null||pop.attachment_size!=null||
+      !pop.client_request_id||!pop.message_id||PLATFORM_CURRENCY_MINOR_UNITS[pop.currency]!==2||
+      !Number.isSafeInteger(Number(pop.amount_cents))||Number(pop.amount_cents)<0)throw conflict();
+    if(pop.payment_request_id&&!paymentRequest)throw conflict('payment_request_changed');
+    if(paymentRequest){
+      if(!sameChatId(paymentRequest.conversation_id,conv.id)||paymentRequest.guest_session_id!=null||
+        !chatPaymentPayeeMatches(paymentRequest,conv)||sameChatId(paymentRequest.requested_by,conv.customer_id)||
+        (conv.business_id!=null?!await canAccessBusinessThread(paymentRequest.requested_by,conv.business_id,{
+          assignedHelperId:conv.helper_id,action:'reply',client,fresh:true
+        }):!sameChatId(paymentRequest.requested_by,conv.helper_id)))throw conflict('payment_request_changed');
+      if(paymentRequest.status!=='open'||paymentRequest.paid_pop_id!=null||paymentRequest.paid_at!=null||
+        paymentRequest.credit_txn_id!=null||paymentRequest.refund_credit_txn_id!=null||
+        Number(paymentRequest.refunded_amount_cents||0)!==0)throw conflict('invalid_status');
+      if(paymentRequest.unexpired!==true)throw conflict('payment_request_expired');
+      if(Number(paymentRequest.amount_cents)!==Number(pop.amount_cents)||paymentRequest.currency!==pop.currency)
+        throw conflict('payment_request_changed');
+    }else if(action==='confirm'){
+      // A standalone manual proof can be submitted or rejected, but the
+      // staged confirmation has no authoritative request to close.
+      throw conflict('manual_proof_request_required');
+    }
+    const quoteRef=bindChatPaymentQuote({quoteKind:pop.quote_kind,quoteId:pop.quote_id},paymentRequest);
+    if(!quoteRef||!sameChatId(quoteRef.quoteKind,pop.quote_kind)||!sameChatId(quoteRef.quoteId,pop.quote_id))throw conflict('quote_thread_mismatch');
+    if(quoteRef.quoteKind){
+      const kind=quoteRef.quoteKind;
+      const policy=action==='confirm'&&kind==='business'?await quotePolicy.lockQuotePolicy(client,conv.business_id):null;
+      const {rows:[quote]}=kind==='business'
+        ?await client.query('SELECT * FROM business_quotes WHERE id::text=$1 FOR SHARE NOWAIT',[quoteRef.quoteId])
+        :await client.query('SELECT * FROM helper_quotes WHERE id::text=$1 FOR SHARE NOWAIT',[quoteRef.quoteId]);
+      if(!chatQuoteMatchesPayment(quote,{...quoteRef,conversationId:conv.id,guestSessionId:null,businessId:conv.business_id,helperId:conv.helper_id})||
+        (quote.client_user_id!=null&&!sameChatId(quote.client_user_id,conv.customer_id)))throw conflict('quote_thread_mismatch');
+      if(quote.currency_code!==pop.currency)throw conflict('quote_currency_unverified');
+      if(action==='confirm'){
+        if(quote.superseded_at||isQuoteExpired(quote)||!['sent','approved','accepted'].includes(quote.status))throw conflict('quote_locked');
+        const total=Number(quote.total_cents),paid=Number(quote.amount_paid_cents);
+        if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0||paid+Number(pop.amount_cents)>total)
+          throw conflict('quote_amount_mismatch');
+        if(policy)await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy});
+      }
+    }
+    if(pop.booking_request_id){
+      const {rows:[booking]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR SHARE NOWAIT',[pop.booking_request_id]);
+      if(!booking||!sameChatId(booking.conversation_id,conv.id)||booking.guest_session_id!=null||
+        !sameChatId(booking.business_id,conv.business_id)||!sameChatId(booking.helper_id,conv.helper_id)||
+        !sameChatId(booking.customer_id,conv.customer_id)||
+        ((booking.quote_kind!=null||booking.quote_id!=null)&&
+          (!sameChatId(booking.quote_kind,pop.quote_kind)||!sameChatId(booking.quote_id,pop.quote_id))))throw conflict('booking_scope_mismatch');
+      if(action==='confirm'&&!['pending','counter_proposed','accepted','completed'].includes(booking.status))throw conflict('booking_scope_mismatch');
+    }
+    // The initial submission marker is part of the authenticated original;
+    // keep its link unchanged. No status artifact is adopted on replay.
+    const initialMarker=buildPopMarker({id:pop.id,status:pop.status,amountCents:pop.amount_cents,paymentMethod:pop.payment_method,
+      transactionId:pop.transaction_id,paidOn:pop.paid_on,quoteKind:pop.quote_kind,quoteId:pop.quote_id});
+    const {rows:[prior]}=await client.query('SELECT * FROM messages WHERE conversation_id=$1 AND client_message_id=$2 FOR UPDATE',[conv.id,pop.client_request_id]);
+    if(!prior||!sameChatId(prior.id,pop.message_id)||!sameChatId(prior.sender_id,pop.submitted_by)||
+      prior.message_type!=='text'||prior.deleted_at!=null||prior.reply_to_message_id!=null||
+      (prior.attachments!=null&&(!Array.isArray(prior.attachments)||prior.attachments.length))||
+      typeof prior.content!=='string'||!prior.content.endsWith('\n'+initialMarker)||(prior.content.match(/\[pop:/gi)||[]).length!==1)throw conflict();
+    try{await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,prior);}catch{throw conflict();}
+    // Existing close helper records only manual request state. It is a hard
+    // transaction gate: zero rows or a substituted receipt means rollback
+    // of the whole operation. Recheck DB wall-clock expiry rather than rely
+    // solely on the helper's transaction-start NOW().
+    if(action==='confirm'){
+      const {rows:[expiry]}=await client.query('SELECT expires_at>clock_timestamp() AS unexpired FROM chat_payment_requests WHERE id=$1',[paymentRequest.id]);
+      if(expiry?.unexpired!==true)throw conflict('payment_request_expired');
+      const closed=await closePaymentRequestAsPaid(client,paymentRequest.id,{popId:pop.id});
+      const {rows:[closedExpiry]}=await client.query('SELECT expires_at>clock_timestamp() AS unexpired FROM chat_payment_requests WHERE id=$1',[paymentRequest.id]);
+      if(!closed||!sameChatId(closed.id,paymentRequest.id)||closed.status!=='paid'||!sameChatId(closed.paid_pop_id,pop.id)||
+        closed.paid_at==null||closed.credit_txn_id!=null||closed.currency!==pop.currency||
+        Number(closed.amount_cents)!==Number(pop.amount_cents)||!sameChatId(closed.conversation_id,conv.id)||
+        !chatPaymentPayeeMatches(closed,conv)||!sameChatId(closed.quote_kind,pop.quote_kind)||!sameChatId(closed.quote_id,pop.quote_id)||
+        closedExpiry?.unexpired!==true||!sameUntouchedFields(paymentRequest,closed,['status','paid_pop_id','paid_at','credit_txn_id','updated_at','unexpired']))throw conflict('payment_request_changed');
+    }
+    const {rows:[updated]}=await client.query(
+      `UPDATE chat_proof_of_payments SET status=$1,confirmed_by=$2,confirmed_at=NOW(),reject_reason=$3,updated_at=NOW()
+        WHERE id=$4 AND status='submitted' AND confirmed_by IS NULL AND confirmed_at IS NULL AND credit_txn_id IS NULL RETURNING *`,
+      [nextStatus,userId,reason,pop.id]);
+    if(!updated||updated.status!==nextStatus||!sameChatId(updated.confirmed_by,userId)||updated.confirmed_at==null||
+      updated.reject_reason!==reason||!sameChatId(updated.message_id,pop.message_id)||updated.credit_txn_id!=null||
+      !sameChatId(updated.payment_request_id,pop.payment_request_id)||updated.currency!==pop.currency||
+      Number(updated.amount_cents)!==Number(pop.amount_cents)||
+      !sameUntouchedFields(pop,updated,['status','confirmed_by','confirmed_at','reject_reason','updated_at']))throw conflict();
+    const marker=buildPopMarker({id:updated.id,status:updated.status,amountCents:updated.amount_cents,paymentMethod:updated.payment_method,
+      transactionId:updated.transaction_id,paidOn:updated.paid_on,quoteKind:updated.quote_kind,quoteId:updated.quote_id});
+    const content=`Proof of payment ${nextStatus}${reason?`: ${reason}`:''}\n${marker}`;
+    const {rows:[message]}=await insertPopArtifact(client,conv.id,userId,content,null);
+    if(!message)throw conflict();
+    await client.query('UPDATE conversations SET last_message_at=NOW(),updated_at=NOW() WHERE id=$1',[conv.id]);
+    const {recipientIds:permitted}=await resolveConversationRecipients({dbClient:client,conversationId:conv.id,senderId:userId});
+    const recipientIds=[conv.customer_id,conv.helper_id].filter(id=>permitted.includes(id));
+    await enqueueConversationMessageNotifications({dbClient:client,conversationId:conv.id,messageId:message.id,senderId:userId,senderName:displayName,body:content,actionUrl:`/messages/${conv.id}`,recipientIds});
+    return {pop:updated,message:{...message,sender_name:displayName}};
+  },'chat_pop_stage_confirm');
+  socketService.broadcastToConversation(result.pop.conversation_id,'message:new',{conversationId:result.pop.conversation_id,message:result.message});
+  socketService.broadcastToConversation(result.pop.conversation_id,'profile_chat:new_message',{conversationId:result.pop.conversation_id,message:result.message,senderName:displayName});
+  try{await mirrorLegacyMessage?.({legacyConversationId:result.pop.conversation_id,businessId:result.pop.business_id,message:result.message,senderName:displayName});}
+  catch(err){logger.warn('[chatProofOfPayment] business mirror failed',{error:err.message});}
+  return res.json({pop:toPublicPopCard(result.pop)});
+}
+
 exports.confirmPop = async (req, res, next) => {
   try {
     const userId = req.user?.id;
@@ -679,6 +844,7 @@ exports.confirmPop = async (req, res, next) => {
     }
     const pop = await loadPop(req.params.id);
     if (!pop) return bad(res, 404, 'Proof of payment not found', 'not_found');
+    if(primaryMessageEncryption.STAGE_PRIMARY_MESSAGES&&pop.conversation_id)return await stageConfirmConversationPop(req,res,{initial:pop,action});
     if (pop.status !== 'submitted') {
       return bad(res, 409, 'Proof of payment already resolved', 'invalid_status');
     }
