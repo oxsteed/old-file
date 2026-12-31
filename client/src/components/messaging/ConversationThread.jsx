@@ -185,6 +185,7 @@ export default function ConversationThread({
   // Per-message actions live in one context menu (long-press, right-click,
   // or the bubble overflow button); ctxMenu holds the open message + anchor.
   const [ctxMenu, setCtxMenu] = useState(null);
+  const [touchReactionArmId, setTouchReactionArmId] = useState(null);
   const longPressRef = useRef(null);
   useEffect(() => () => {
     if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
@@ -192,7 +193,8 @@ export default function ConversationThread({
   }, []);
   const openMessageMenu = useCallback((id, x, y) => {
     setCtxMenu({ id, x, y });
-  }, []);
+    if (!isBusinessConversation) setTouchReactionArmId(id);
+  }, [isBusinessConversation]);
   const cancelLongPress = useCallback(() => {
     if (longPressRef.current) {
       window.clearTimeout(longPressRef.current.timer);
@@ -1690,7 +1692,9 @@ export default function ConversationThread({
                 </div>
               ) : (
                 <>
-                  <div className="messages-bubble-stack">
+                  <div
+                    className={`messages-bubble-stack${touchReactionArmId === msg.id ? ' messages-bubble-stack--touch-armed' : ''}${(msg.reactions || []).length > 0 ? ' messages-bubble-stack--has-reactions' : ''}`}
+                  >
                   <div className={`messages-bubble ${isMe ? 'mine' : 'theirs'}${msg._failed ? ' failed' : ''}${msg._pending ? ' pending' : ''}`}>
                     {(() => {
                       const quoteParsed = parseQuoteMarker(msg.content);

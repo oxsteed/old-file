@@ -389,6 +389,14 @@ html:not(.dark) .ox-careers-tabs a.ox-careers-tab:hover,
   background: #1c2638;
   color: #fff;
 }
+
+/* Hiring threads render shared messenger bubbles, not .ox-careers-message. */
+.ox-careers-panel .messages-bubble.mine,
+.ox-careers-panel .messages-bubble.mine p,
+.ox-careers-panel .messages-bubble.mine .auto-translated-message,
+.ox-careers-panel .messages-bubble.mine .messages-edited {
+  color: #f8fafc;
+}
 .ox-careers-slots { border: 0; padding: 0; margin-block: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ox-careers-slots legend { font-weight: 600; margin-block-end: 0.35rem; }
 .ox-careers-slot { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 999px; padding-block: 0.25rem; padding-inline: 0.65rem; cursor: pointer; }

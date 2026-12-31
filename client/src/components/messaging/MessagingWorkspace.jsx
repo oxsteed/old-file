@@ -349,6 +349,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       document.documentElement.style.setProperty('--msg-keyboard-inset', `${inset}px`);
       document.documentElement.style.setProperty('--msg-visual-height', `${viewport.height}px`);
+      document.documentElement.classList.toggle('msg-keyboard-open', inset > 48);
     };
     update();
     viewport.addEventListener('resize', update);
@@ -358,6 +359,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       viewport.removeEventListener('scroll', update);
       document.documentElement.style.removeProperty('--msg-keyboard-inset');
       document.documentElement.style.removeProperty('--msg-visual-height');
+      document.documentElement.classList.remove('msg-keyboard-open');
     };
   }, []);
 

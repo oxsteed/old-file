@@ -1765,6 +1765,10 @@ a.helper-chat-job-card:hover { border-color: #f97316; }
   padding: 0.5rem 1rem 0.35rem;
   flex-shrink: 0;
 }
+
+.chat-panel--dock .helper-chat-timeline--quick-chips {
+  scroll-padding-block-end: 5.5rem;
+}
 .helper-chat-quick__chip {
   flex: 1 1 calc(50% - 0.35rem);
   min-width: min(100%, 8.5rem);

@@ -1941,7 +1941,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               if (nearBottom) clearUnreadMessages();
               if (container.scrollTop <= 24) handleTimelineScroll(container);
             }}
-            className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0${!stickToBottom && !(isDockMode && composerFocused) ? ' helper-chat-timeline--jump-visible' : ''}`}
+            className={`flex-1 overflow-y-auto overflow-x-hidden min-h-0${!stickToBottom && !(isDockMode && composerFocused) ? ' helper-chat-timeline--jump-visible' : ''}${isDockMode && shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination }) && !composerFocused ? ' helper-chat-timeline--quick-chips' : ''}`}
           >
             {guestHistoryEnabled && guestHistoryLoading && (
               <p className="px-4 pt-2 text-center text-xs text-fg-gray-muted" role="status">{t('messages.loadingMessages')}</p>
@@ -2466,7 +2466,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       ) : null}
 
       {/* ── Composer ────────────────────────────────────────── */}
-      {shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination }) ? (
+      {shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination })
+        && !(isDockMode && composerFocused) ? (
         <div className="helper-chat-quick" role="group" aria-label={t('helperProfile.messenger.v2MoreActions')}>
           {HELPER_CHAT_QUICK_ACTIONS.filter(
             (action) => !(action === 'check_availability' && availabilityPickerAllowed),

@@ -185,6 +185,22 @@ html.dark .media-reference-shell {
  .media-reference-shell .media-messages-page .msg-mobile-sheet { margin-bottom: var(--media-nav-height, 56px); }
  .media-reference-shell.media-keyboard-open .media-messages-page .messages-composer,
  .media-reference-shell.media-keyboard-open .media-messages-page .msg-mobile-sheet { margin-bottom: 0; }
+ .media-reference-shell.media-keyboard-open .media-bottom-nav { visibility: hidden; pointer-events: none; }
  .media-reference-shell .media-messages-page .msg-mobile-sheet-row { padding-inline: 4px; gap: 4px; }
  .media-reference-shell .media-messages-page .msg-mobile-sheet-row textarea { min-width: 0; padding-inline: 6px; }
+ .media-reference-shell .media-messages-page .messages-thread-pane { min-width: 0; flex: 1 1 auto; }
+}
+
+@media (min-width: 1024px) {
+  .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace,
+  .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel,
+  .media-reference-shell .media-messages-page .messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel.messages-workspace--panel-collapsed {
+    grid-template-columns: minmax(200px, 32%) minmax(280px, 1fr);
+  }
+  .media-reference-shell .media-messages-page .messages-embedded-workspace .msg-details-pane {
+    display: none;
+  }
+  .media-reference-shell .media-messages-page .messages-thread-pane {
+    min-width: 280px;
+  }
 }

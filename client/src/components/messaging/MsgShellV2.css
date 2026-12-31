@@ -826,6 +826,80 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
   }
 }
 
+/* Narrow embedded hosts (Business Hub, etc.): keep thread scroll usable with keyboard up. */
+@media (max-width: 1023px) {
+  .messages-embedded-workspace .messages-page.workspace.has-thread .messages-thread-scroll {
+    flex: 1 1 auto;
+    min-height: max(
+      6.5rem,
+      calc(var(--msg-visual-height, 100dvh) - var(--msg-keyboard-inset, 0px) - 17rem)
+    );
+  }
+
+  html.msg-keyboard-open .messages-page.workspace.has-thread .msg-thread-hero--no-job .msg-thread-hero__line,
+  html.msg-keyboard-open .messages-page.workspace.has-thread .msg-thread-hero--no-job .msg-thread-hero__actions {
+    display: none;
+  }
+
+  html.msg-keyboard-open .messages-page.workspace.has-thread .provider-messenger-toolbar {
+    padding-block: 4px;
+  }
+
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet {
+    max-height: min(38vh, 12.5rem);
+    overflow-y: auto;
+  }
+
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    max-height: 4.5rem;
+    overflow-y: auto;
+    line-height: 1.35;
+  }
+}
+
+/* Embedded workspaces in narrow shells: Details is a sheet, not a third column. */
+.messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel,
+.messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel.messages-workspace--panel-collapsed {
+  grid-template-columns: minmax(180px, 34%) minmax(0, 1fr);
+}
+
+.messages-embedded-workspace .messages-workspace {
+  max-width: none;
+  width: 100%;
+}
+
+.messages-embedded-workspace .messages-thread-pane {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .messages-embedded-workspace .msg-details-pane {
+    display: none;
+  }
+
+  .messages-embedded-workspace .msg-details-pane.is-open {
+    display: block;
+    position: fixed;
+    inset-inline-end: 0;
+    top: 0;
+    bottom: 0;
+    width: min(380px, 92vw);
+    z-index: 90;
+    background: var(--messenger-surface, var(--color-surface));
+    box-shadow: -12px 0 32px rgba(2, 6, 23, 0.35);
+    overflow-y: auto;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .messages-embedded-workspace .msg-details-pane.is-open .msg-money-panel {
+    display: block;
+    height: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
 @media (max-width: 1023px) {
   .messages-page.workspace.has-thread {
     max-height: var(--msg-visual-height, 100dvh);
