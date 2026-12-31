@@ -12,9 +12,9 @@ const define=(source,lines,kind,scope=ORDINARY)=>Object.freeze({source,lines:Obj
 const SITES=Object.freeze({
   'admin-self-profile':define('controllers/adminSelfSettingsController.js',[40],'optional_phone'),
   'agent-create':define('controllers/agentOnboardingController.js',[465],'insert_both'),
-  'registration-verify':define('controllers/authController.js',[1907],'insert_both'),
-  'auth-profile':define('controllers/authController.js',[2586],'optional_phone'),
-  'email-change-confirm':define('controllers/authController.js',[2944],'email'),
+  'registration-verify':define('controllers/authController.js',[1914],'insert_both'),
+  'auth-profile':define('controllers/authController.js',[2593],'optional_phone'),
+  'email-change-confirm':define('controllers/authController.js',[2951],'email'),
   'helper-register':define('controllers/helperRegistrationController.js',[413],'insert_both'),
   'helper-onboarding-profile':define('controllers/helperRegistrationController.js',[606],'phone'),
   'mobile-profile':define('controllers/mobileController.js',[1083],'optional_phone'),
