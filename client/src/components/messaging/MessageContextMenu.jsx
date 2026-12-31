@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Ban, Copy, Flag, History, Pencil, Reply, Star, Trash2 } from 'lucide-react';
@@ -62,19 +62,7 @@ export default function MessageContextMenu({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, touchOpened]);
 
-  const [touchItemsEnabled, setTouchItemsEnabled] = useState(!touchOpened);
-  useLayoutEffect(() => {
-    if (!touchOpened) {
-      setTouchItemsEnabled(true);
-      return undefined;
-    }
-    setTouchItemsEnabled(false);
-    const timer = window.setTimeout(() => setTouchItemsEnabled(true), 400);
-    return () => window.clearTimeout(timer);
-  }, [touchOpened, anchor.x, anchor.y]);
-
   const run = (fn) => () => {
-    if (touchOpened && !touchItemsEnabled) return;
     fn();
     onClose();
   };
@@ -164,7 +152,6 @@ export default function MessageContextMenu({
         role="menuitem"
         className={`messages-context-menu-item${action.danger ? ' messages-context-menu-item--danger' : ''}`}
         onClick={action.onClick}
-        disabled={touchOpened && !touchItemsEnabled}
         data-track-private
       >
         {action.icon}

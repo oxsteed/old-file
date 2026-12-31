@@ -187,20 +187,43 @@ export default function ConversationThread({
   const [ctxMenu, setCtxMenu] = useState(null);
   const [touchReactionArmId, setTouchReactionArmId] = useState(null);
   const longPressRef = useRef(null);
+  const touchMenuOpenTimerRef = useRef(null);
+  const clearTouchMenuOpenTimer = useCallback(() => {
+    if (touchMenuOpenTimerRef.current) {
+      window.clearTimeout(touchMenuOpenTimerRef.current);
+      touchMenuOpenTimerRef.current = null;
+    }
+  }, []);
   useEffect(() => () => {
     if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    clearTouchMenuOpenTimer();
     stopReadAloud();
-  }, []);
+  }, [clearTouchMenuOpenTimer]);
+  useEffect(() => {
+    clearTouchMenuOpenTimer();
+    setCtxMenu(null);
+  }, [conversationId, clearTouchMenuOpenTimer]);
+  useEffect(() => {
+    const cancelPendingTouchMenu = (event) => {
+      if (!touchMenuOpenTimerRef.current) return;
+      if (event.target?.closest?.('.messages-bubble-stack')) return;
+      clearTouchMenuOpenTimer();
+    };
+    document.addEventListener('pointerdown', cancelPendingTouchMenu, true);
+    return () => document.removeEventListener('pointerdown', cancelPendingTouchMenu, true);
+  }, [clearTouchMenuOpenTimer]);
   const openMessageMenu = useCallback((id, x, y, opts = {}) => {
+    clearTouchMenuOpenTimer();
     setCtxMenu({ id, x, y, touch: Boolean(opts.touch) });
     if (!isBusinessConversation) setTouchReactionArmId(id);
-  }, [isBusinessConversation]);
+  }, [clearTouchMenuOpenTimer, isBusinessConversation]);
   const cancelLongPress = useCallback(() => {
     if (longPressRef.current?.timer) {
       window.clearTimeout(longPressRef.current.timer);
     }
     longPressRef.current = null;
-  }, []);
+    clearTouchMenuOpenTimer();
+  }, [clearTouchMenuOpenTimer]);
   const startLongPress = useCallback((id, x, y) => {
     cancelLongPress();
     const timer = window.setTimeout(() => {
@@ -214,8 +237,9 @@ export default function ConversationThread({
     const ref = longPressRef.current;
     cancelLongPress();
     if (!ref || ref.id !== id || !ref.ready) return;
-    // Open after compatibility clicks from the lifting touchend (often >2 frames).
-    window.setTimeout(() => {
+    clearTouchMenuOpenTimer();
+    touchMenuOpenTimerRef.current = window.setTimeout(() => {
+      touchMenuOpenTimerRef.current = null;
       openMessageMenu(id, x, y, { touch: true });
     }, 300);
   }, [cancelLongPress, openMessageMenu]);
