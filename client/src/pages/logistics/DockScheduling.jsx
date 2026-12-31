@@ -20,7 +20,7 @@ function Read({state,children}) {
   if (state.status==='loading') return <p role="status">{t('logistics.modal.loading')}</p>;
   if (state.status!=='ready') return <div role="alert">
     <p>{t('logistics.warehousing.error')}</p>
-    <button type="button" className="lx-btn-secondary" onClick={state.refresh}>{t('logistics.custody.retry')}</button>
+    <button data-track-private type="button" className="lx-btn-secondary" onClick={state.refresh}>{t('logistics.custody.retry')}</button>
   </div>;
   return children;
 }
@@ -40,7 +40,7 @@ export function DayGrid({board,mode,choose}) {
           <strong><bdi>{timeRange(row,board.zone,i18n.language)}</bdi></strong>
           <div><bdi>{row.load}</bdi> · <bdi>{row.carrier}</bdi></div>
           {row.future&&<div className="dy-actions">
-            {[staff?'reassign':'reschedule','cancel'].map(kind=><button type="button" className="lx-btn-secondary"
+            {[staff?'reassign':'reschedule','cancel'].map(kind=><button data-track-private type="button" className="lx-btn-secondary"
               key={kind} onClick={()=>choose({kind,row})}>{l(kind)}</button>)}
           </div>}
         </article>)}
@@ -118,7 +118,7 @@ function FloorRoom({scope}) {
   return <>
     <div className="dy-toolbar">
       <p>{l('floorRefreshHint')}</p>
-      <button type="button" className="lx-btn-secondary" disabled={status==='loading'} onClick={refresh}>
+      <button data-track-private type="button" className="lx-btn-secondary" disabled={status==='loading'} onClick={refresh}>
         {t('logistics.custody.refresh')}
       </button>
     </div>
@@ -162,7 +162,7 @@ function Slots({base,board,action,load,day,windowId,send}) {
         </label>
       </div>
       {selected&&<p><bdi>{day} · {timeRange(selected,board.zone,i18n.language)} · {door}</bdi></p>}
-      <button type="button" className="lx-btn-primary" disabled={!selected} onClick={()=>send({
+      <button data-track-private type="button" className="lx-btn-primary" disabled={!selected} onClick={()=>send({
         kind,day,load,start,door,planId:selected.planId,...(row?{appointmentId:row.id,expected:row.expected}:{windowId}),
       })}>{l(kind)}</button>
     </>}
@@ -184,7 +184,7 @@ function Change({base,board,action,send,close}) {
     {row&&<p><bdi>{row.carrier} · {row.load} · {row.door} · {timeRange(row,board.zone,i18n.language)}</bdi></p>}
     {kind==='cancel'?<>
       <p>{l('cancelHint')}</p>
-      <button type="button" className="lx-btn-primary"
+      <button data-track-private type="button" className="lx-btn-primary"
         onClick={()=>send({kind,appointmentId:row.id,expected:row.expected})}>{l('confirm')}</button>
     </>:<>
       {kind==='reschedule'&&<label>{l('newDay')}
@@ -203,7 +203,7 @@ function Change({base,board,action,send,close}) {
       </label>}
       {day&&load&&<Slots key={JSON.stringify([day,load,windowId])} {...{base,board,action,day,load,windowId,send}}/>}
     </>}
-    <button className="lx-btn-secondary" type="button" onClick={close}>{l('back')}</button>
+    <button data-track-private className="lx-btn-secondary" type="button" onClick={close}>{l('back')}</button>
   </section>;
 }
 
@@ -250,12 +250,12 @@ function Schedule({scope,mode,locked,setLocked,initialDay}) {
   }
   return <>
     {message&&<p role={message==='saved'?'status':'alert'}>{l(message)}</p>}
-    {pending&&<button type="button" className="lx-btn-primary" onClick={()=>send(pending)}>{t('logistics.custody.retry')}</button>}
+    {pending&&<button data-track-private type="button" className="lx-btn-primary" onClick={()=>send(pending)}>{t('logistics.custody.retry')}</button>}
     <fieldset disabled={locked} className="dy-main" aria-label={l('calendar')}>
       <div className="dy-toolbar">
         <label>{l('day')}<input name="day" type="date" value={day}
           onChange={e=>{setDay(e.target.value);choose(null);notify('');}}/></label>
-        <button type="button" className="lx-btn-secondary" disabled={!day} onClick={()=>{choose(null);read.refresh();}}>
+        <button data-track-private type="button" className="lx-btn-secondary" disabled={!day} onClick={()=>{choose(null);read.refresh();}}>
           {t('logistics.custody.refresh')}
         </button>
       </div>
@@ -265,7 +265,7 @@ function Schedule({scope,mode,locked,setLocked,initialDay}) {
           {!board.planId&&<p role="status">{l('closed')}</p>}
           {board.setup&&<DockPlanEditor key={board.revision} board={board} send={send}/>}
           {!action&&mode==='carrier'&&board.loads.length>0&&
-            <button type="button" className="lx-btn-primary" onClick={()=>choose({kind:'book'})}>{l('new')}</button>}
+            <button data-track-private type="button" className="lx-btn-primary" onClick={()=>choose({kind:'book'})}>{l('new')}</button>}
           {action?<Change {...{base,board,action,send}} close={()=>choose(null)}/>:
             <DayGrid board={board} mode={mode} choose={choose}/>}
         </>}
@@ -299,7 +299,7 @@ function Workspace({mode,initialDay}) {
         </select>
       </label>:<p role="status">{l('none')}</p>}
       {scope&&mode==='operator'&&<div className="dy-toolbar">
-        <button type="button" className="lx-btn-secondary" disabled={locked}
+        <button data-track-private type="button" className="lx-btn-secondary" disabled={locked}
           onClick={()=>setFloor(v=>!v)}>{floor?l('floorExit'):l('floorEnter')}</button>
       </div>}
       {scope&&(floor&&mode==='operator'?<FloorRoom key={grant} scope={scope}/>:

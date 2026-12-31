@@ -29,8 +29,10 @@ async function rent(ctx,v) {
     startsAt:v.startsAt,endsAt:v.endsAt,units:amount(v.units)};
   const quote=await readApprovedCapacityTerms(db,terms);
   check(v.acceptedMinor===quote.priceMinor && v.rateDraftId===quote.rateDraftId,'quote');
-  // Do not charge both a rented pallet and a daily storage meter.
-  await one(db,'SELECT id FROM wms_rate_drafts WHERE id=$1 AND on_hand_lpn_day=0',[quote.rateDraftId],'pricing');
+  // Only all-inclusive rentals are supported in this trial. Do not run
+  // a second storage meter or silently omit handling fees from the report.
+  await one(db,`SELECT id FROM wms_rate_drafts WHERE id=$1 AND on_hand_lpn_day=0
+    AND receive_lpn=0 AND putaway_lpn=0 AND pick_unit=0 AND pack_order=0 AND ship_order=0`,[quote.rateDraftId],'pricing');
   const reservation=await reserveCapacity(pool,{...terms,...quote,reservationId:randomUUID(),idempotencyKey:requestId});
   return [reservation.id,reservation.status];
 }

@@ -81,6 +81,9 @@ async function workspace(pool,actor,site) {
       listings:await rows('SELECT offer_id,name,unit_minor::text,available::text,lot FROM hub_catalog WHERE custody_id=$1 ORDER BY name LIMIT 100'),
       orders:await rows(`SELECT o.id,o.state,o.units,o.gross_minor::text,o.station_id,st.name AS station,p.name,
         o.expires_at,o.cancel_requested,o.assisted,o.buyer_id=$2 AS mine,
+        (SELECT json_agg(json_build_object('state',e.outcome,'at',e.created_at) ORDER BY e.created_at)
+           FROM hub_commands e WHERE e.custody_id=o.custody_id AND e.reference_id=o.id
+             AND e.kind<>'ticket' AND e.outcome<>'invalid_ticket') AS history,
         CASE WHEN $3 OR k.active THEN o.package_code END AS package_code,
         CASE WHEN k.active THEN o.shelf END AS shelf,coalesce(k.active,false) AS counter,
         CASE WHEN $3 THEN n.id END AS task_id,CASE WHEN $3 THEN n.path END AS path,
@@ -98,8 +101,29 @@ async function workspace(pool,actor,site) {
         FROM hub_transfers WHERE custody_id=$1 AND (from_user=$2 OR to_user=$2) ORDER BY created_at DESC LIMIT 100`,[site,user]);
     }
     if(s.merchant || s.operator) {
-      await ctx.access(s.merchant?'merchant':'operator');
-      data.rentals=await rows(`SELECT id,status,starts_at,ends_at,units,resource_kind,price_minor::text
+      if(s.merchant) await ctx.access('merchant');
+      if(s.operator) await ctx.access('operator');
+      // Only show controls backed by current grants. Each command also
+      // locks and rechecks its own authority at submission time.
+      data.grants=await one(db,`SELECT
+        coalesce(m.can_draft_bom,false) AS recipe,coalesce(m.can_plan_batch,false) AS plan,
+        coalesce(b.can_bind,false) AS publish,coalesce(a.can_approve_bom,false) AS approve,
+        coalesce(a.can_issue_batch,false) AS issue,coalesce(a.can_record_output,false) AS output,
+        coalesce(a.can_review_quality AND w.can_review,false) AS review,
+        coalesce(a.can_release_output AND w.can_review,false) AS quality_release,
+        coalesce(h.can_prepare AND d.can_plan,false) AS reserve,coalesce(d.can_plan,false) AS cancel,
+        coalesce(d.can_pick,false) AS pick,coalesce(d.can_ship,false) AS ship,
+        coalesce(c.can_confirm,false) AS confirm,coalesce(c.can_occupy,false) AS occupy,
+        coalesce(c.can_expire,false) AS expire,coalesce(c.can_release,false) AS release
+        FROM (SELECT $1::uuid AS custody_id,$2::uuid AS user_id) u
+        LEFT JOIN wms_assignments w USING(custody_id,user_id)
+        LEFT JOIN wms_capacity_operator_grants c USING(custody_id,user_id)
+        LEFT JOIN wms_commerce_grants b USING(custody_id,user_id)
+        LEFT JOIN wms_dispatch_grants d USING(custody_id,user_id)
+        LEFT JOIN wms_commerce_hold_grants h USING(custody_id,user_id)
+        LEFT JOIN wms_assembly_grants m ON (m.custody_id,m.user_id,m.actor_mode)=(u.custody_id,u.user_id,'merchant')
+        LEFT JOIN wms_assembly_grants a ON (a.custody_id,a.user_id,a.actor_mode)=(u.custody_id,u.user_id,'operator')`,[site,user]);
+      data.rentals=await rows(`SELECT id,status,starts_at,ends_at,expires_at,units,resource_kind,price_minor::text
          FROM wms_capacity_reservations WHERE custody_id=$1 ORDER BY created_at DESC LIMIT 100`);
       data.items=await rows('SELECT id,barcode,base_uom,track_lot FROM wms_custody_items WHERE custody_id=$1 ORDER BY barcode LIMIT 200');
       data.stock=await rows(`SELECT l.line_id,l.sku_id,l.lot,l.on_hand::text,l.available::text,l.bucket,
@@ -148,7 +172,8 @@ async function workspace(pool,actor,site) {
       data.rates=await rows(`SELECT r.id,r.kind,t.draft_id,t.unit_minor::text,t.period_seconds,t.valid_from::text,t.valid_until::text
         FROM wms_capacity_resources r JOIN wms_capacity_entitlements e ON e.resource_id=r.id
         JOIN wms_approved_capacity_rates t ON t.resource_id=r.id AND t.custody_id=e.custody_id
-        JOIN wms_rate_drafts d ON d.id=t.draft_id AND d.on_hand_lpn_day=0
+        JOIN wms_rate_drafts d ON d.id=t.draft_id AND d.on_hand_lpn_day=0 AND d.receive_lpn=0 AND d.putaway_lpn=0
+          AND d.pick_unit=0 AND d.pack_order=0 AND d.ship_order=0
         WHERE e.custody_id=$1 AND r.active AND e.active AND e.can_reserve AND t.currency='HTG'
           AND t.valid_until>=current_date ORDER BY r.kind,t.valid_from LIMIT 100`);
     }

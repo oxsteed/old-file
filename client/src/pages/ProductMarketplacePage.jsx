@@ -1,4 +1,4 @@
-import { useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
+import { lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
 import { useNavigate,useSearchParams,Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal,ShoppingCart,Package,Search,Loader,ChevronRight } from 'lucide-react';
@@ -55,6 +55,7 @@ function FilterPanel({category,categories,minPrice,maxPrice,currency,change,erro
 }
 const CardSkeleton=()=> <div aria-hidden="true" className="ox-explore-card ox-products-skeleton"><div/><span/><span/><span/></div>;
 
+const HubTrial=import.meta.env.VITE_HUB_TRIAL==='true'?lazy(()=>import('./logistics/hub/HubTrial')):null;
 export default function ProductMarketplacePage(){
   const auth=useAuth(),actor=auth.user?.id||null;
   const scope=`${actor||'public'}:${Boolean(auth.hasHelperAccess)}`,ref=useRef(scope);
@@ -261,6 +262,9 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
           {cartRead.isError&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>cartRead.refetch()} data-track="ui.038c715468.20">{t('productExplore.cartReadFailed')} · {t('common.retry')}</button>}
         </div>}
       </header>
+      {actor&&HubTrial&&<details data-track-private><summary>OxSteed Hub · HTG</summary>
+        <Suspense fallback={<p role="status">…</p>}><HubTrial shopOnly/></Suspense>
+      </details>}
       <section className="ox-explore-panel ox-products-category-panel" aria-label={t('marketplace.browseByCategory')}>
         <h2 className="ox-explore-section-title">{t('marketplace.browseByCategory')}</h2>
         {categoryRead.isError?<div role="alert" className="ox-products-inline-state"><p>{t('productExplore.categoryLoadFailed')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>categoryRead.refetch()} data-track="ui.038c715468.21">{t('common.retry')}</button></div>:categoryRead.isPending?<p role="status" className="ox-products-muted">{t('common.loading')}</p>:tiles.length? <div className="ox-products-categories">{tiles.map(c=><button key={c} type="button" className="ox-explore-filter ox-products-category" aria-pressed={category===c} onClick={()=>chooseCategory(c)} data-track="ui.038c715468.5">{CATEGORY_ICONS[c]?<span aria-hidden="true">{CATEGORY_ICONS[c]}</span>:<Package size={20}/>}<span>{marketplaceCategoryLabel(t,c)}</span></button>)}</div>:<p className="ox-products-muted">{t('productExplore.noCategories')}</p>}

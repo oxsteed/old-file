@@ -32,9 +32,9 @@ async function fixture() {
     return {query,release};
   }};
   const [owner,operator,qa,clerk,buyer,worker,other,tenant,client,site,raw,product,variant,rawVariant,station,job,
-    pallet,workstation,card,author,approver,otherStation] = Array.from({length:22},()=>id());
+    pallet,workstation,card,author,approver,otherStation,cashier] = Array.from({length:23},()=>id());
   const operatorActor={userId:operator,country:'HT'};
-  for (const user of [owner,operator,qa,clerk,buyer,worker,other,author,approver]) {
+  for (const user of [owner,operator,qa,clerk,buyer,worker,other,author,approver,cashier]) {
     await query("INSERT INTO users(id,country) VALUES($1,'HT')",[user]);
   }
   await query("INSERT INTO businesses(id,user_id,business_name) VALUES(1,$1,'Hub'),(2,$2,'Soap')",[operator,owner]);
@@ -50,9 +50,9 @@ async function fixture() {
   await query('INSERT INTO wms_portal_grants VALUES($1,$2,true,true)',[site,owner]);
   await query('INSERT INTO hub_sites(custody_id,fee_bps,enabled) VALUES($1,500,true)',[site]);
   await query("INSERT INTO hub_stations VALUES($1,$2,'Cap-Haïtien',1,true),($3,$2,'Port-au-Prince',3,true)",[station,site,otherStation]);
-  await query('INSERT INTO hub_clerks VALUES($1,$2,true),($3,$4,true)',[station,clerk,otherStation,other]);
+  await query('INSERT INTO hub_clerks VALUES($1,$2,true),($3,$4,true),($1,$5,true)',[station,clerk,otherStation,other,cashier]);
   await query("INSERT INTO jobs VALUES($1,$2,$3,'in_progress','Packaging')",[job,owner,worker]);
-  for (const user of [owner,buyer,worker,clerk,other]) {
+  for (const user of [owner,buyer,worker,clerk,other,cashier]) {
     await query('INSERT INTO hub_accounts VALUES($1,$2,$3)',[site,user,user===worker?0:100000]);
   }
   await query("INSERT INTO wms_assembly_grants(custody_id,user_id,actor_mode,can_draft_bom,can_plan_batch) VALUES ($1,$2,'merchant',true,true)",[site,owner]);
@@ -91,7 +91,30 @@ async function fixture() {
   await query('INSERT INTO dock_facility_plan_grants VALUES($1,$2,1,$3,true)',[staff,site,operator]);
   await query('INSERT INTO dock_gate_grants VALUES($1,true)',[staff]);
   await pg.exec("SET ROLE oxsteed_hub_trial");
-  return {pool,query,staff,carrier,site,owner,operator,qa,clerk,buyer,worker,other,station,otherStation,pallet,workstation,job,
+  return {pool,query,staff,carrier,cashier,site,owner,operator,qa,clerk,buyer,worker,other,station,otherStation,pallet,workstation,job,
     product,variant,input,output,post,bins};
 }
-module.exports={fixture};
+const dock=require('../../services/dockScheduling');
+const iso=t=>new Date(t).toISOString();
+async function prepareDock({pool,staff,operator}) {
+  const ops={userId:operator,country:'HT',mode:'operator'};
+  // Keep the future slot and early gate observation on the same local day
+  // even when the fixture runs just before midnight UTC.
+  const now=Date.now(),late=new Date(now).getUTCHours()>=20;
+  const zone=late?'Pacific/Honolulu':'UTC';
+  const day=iso(now).slice(0,10);
+  await dock.execute(pool,ops,staff,{kind:'publish',requestId:id(),revision:0,zone,first:day,until:iso(now+86400000*10).slice(0,10),
+    concurrent:1,labor:1,doors:[{code:'A',capabilities:['ambient']}],
+    loads:[{code:'LIGHT',flow:'inbound',minutes:15,lead:0,workers:1,needs:['ambient']}],
+    hours:[1,2,3,4,5,6,7].map(weekday=>({weekday,opens:0,closes:1440})),blackouts:[]});
+  const start=Math.ceil((now+60000)/900000)*900000;
+  return {day,start};
+}
+async function bookCarrier({pool,carrier,other},day,windowId) {
+  const driver={userId:other,country:'HT',mode:'carrier'};
+  const {slots}=await dock.slots(pool,driver,carrier,{day,load:'LIGHT',appointmentId:null,windowId});
+  const {planId,door,start:slot}=slots[0];
+  return dock.execute(pool,driver,carrier,{kind:'book',requestId:id(),day,load:'LIGHT',
+    windowId,planId,door,start:slot});
+}
+module.exports={fixture,prepareDock,bookCarrier};

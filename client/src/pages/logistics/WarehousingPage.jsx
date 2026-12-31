@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Building2, Boxes, PackageCheck, Truck } from 'lucide-react';
@@ -15,6 +15,7 @@ import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
 import '../../styles/logistics/FulfillmentWorkspace.css';
 
+const HubTrial=import.meta.env.VITE_HUB_TRIAL==='true'?lazy(()=>import('./hub/HubTrial')):null;
 const receiptLimit=30;
 const readers={
   receipts:async offset=>listPayload(await listInventoryReceipts({limit:receiptLimit,offset})),
@@ -37,12 +38,13 @@ function WarehouseWorkspace(){
   const [tab,setTab]=useState('allocations');
   const tabs=['allocations','deliveries','warehouses','receipts'].map(key=>({key,label:t('logistics.warehousing.'+key)}));
   if(user?.id)tabs.push({key:'client',label:t('logistics.wmsClient.title')});
+  if(user?.id&&HubTrial)tabs.push({key:'hub',label:'OxSteed Hub'});
   return <PageShell><LogisticsLayout className="logistics-experience logistics-fulfillment" title={t('logistics.warehousing.title')} subtitle={t('logistics.warehousing.subtitle')}>
     {canAccessOperationsWorkspace(user)&&user?.logistics_role!=='sourcing_operator'&&
       <Link className="lx-btn-secondary" to="/logistics/operations/warehouse-ops">{t('logistics.custody.title')}</Link>}
     <WorkspaceTabs tabs={tabs} selected={tab} onSelect={setTab} id="warehouse-views" label={t('logistics.warehousing.tabsLabel')}/>
     <div role="tabpanel" id="warehouse-views-panel" aria-labelledby={'warehouse-views-'+tab}>
-      {tab==='client'?<WarehouseClient/>:<WarehouseResults key={tab} tab={tab}/>}
+      {tab==='hub'&&HubTrial?<Suspense fallback={<p role="status">…</p>}><HubTrial/></Suspense>:tab==='client'?<WarehouseClient/>:<WarehouseResults key={tab} tab={tab}/>}
     </div>
   </LogisticsLayout></PageShell>;
 }

@@ -2,35 +2,22 @@
 const {randomUUID:id}=require('node:crypto');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {fixture}=require('./fixture.cjs');
+const {fixture,prepareDock,bookCarrier}=require('./fixture.cjs');
 const hub=require('./workflow');
-const dock=require('../../services/dockScheduling');
 const gate=require('../../services/dockGate');
 const floor=require('../../services/warehouseCustodyService');
 const actor=userId=>({userId,country:'HT'});
 const iso=t=>new Date(t).toISOString();
 
 async function inbound(f,send,palletId) {
-  const {query,pool,operator,other,owner,site,input,bins}=f;
+  const {pool,operator,owner,site,input,bins}=f;
   const {staff,carrier}=f;
-  const ops={...actor(operator),mode:'operator'},driver={...actor(other),mode:'carrier'};
-  // Keep the future slot and early gate observation on the same local day
-  // even when the fixture runs just before midnight UTC.
-  const now=Date.now(),late=new Date(now).getUTCHours()>=20;
-  const zone=late?'Pacific/Honolulu':'UTC';
-  const day=iso(now).slice(0,10);
-  await dock.execute(pool,ops,staff,{kind:'publish',requestId:id(),revision:0,zone,first:day,until:iso(now+86400000*10).slice(0,10),
-    concurrent:1,labor:1,doors:[{code:'A',capabilities:['ambient']}],
-    loads:[{code:'LIGHT',flow:'inbound',minutes:15,lead:0,workers:1,needs:['ambient']}],
-    hours:[1,2,3,4,5,6,7].map(weekday=>({weekday,opens:0,closes:1440})),blackouts:[]});
+  const ops={...actor(operator),mode:'operator'};
+  const {day,start}=await prepareDock(f);
   const asn=await send(operator,'asn',{code:'SUPPLY',lines:[{skuId:input,expected:'100',extra:'0',lot:null,expiry:null}]});
-  const start=Math.ceil((now+60000)/900000)*900000;
   const window=await send(owner,'window',{asnId:asn.id,startsAt:iso(start),endsAt:iso(start+3600000)});
   await send(operator,'invite',{windowId:window.id,grantId:carrier});
-  const {slots}=await dock.slots(pool,driver,carrier,{day,load:'LIGHT',appointmentId:null,windowId:window.id});
-  const {planId,door,start:slot}=slots[0];
-  const booking=await dock.execute(pool,driver,carrier,{kind:'book',requestId:id(),day,load:'LIGHT',
-    windowId:window.id,planId,door,start:slot});
+  const booking=await bookCarrier(f,day,window.id);
   const receipt={lpn:'PAL1',reference:'DELIVERY',toBin:bins.IN,policyVersion:'1',
     lines:[{skuId:input,quantity:'100',uom:'EA',lot:null,serial:null,expiry:null}]};
   const receive={appointmentId:booking.appointmentId,palletId,receipt};
@@ -52,6 +39,10 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   await assert.rejects(hub.workspace(pool,actor(id()),site),{code:'hub_scope'});
   await assert.rejects(hub.workspace(pool,{userId:owner,country:'US'},site),{code:'hub_scope'});
   const rates=(await view(owner)).rates;
+  assert.equal((await view(owner)).grants.publish,true);
+  assert.equal((await view(operator)).grants.review,false);
+  assert.equal((await view(qa)).grants.review,true);
+  assert.equal((await view(qa)).grants.pick,false);
   const n=Date.now()-30000;
   const rent=(user,resourceId,acceptedMinor,key)=>send(user,'rent',{resourceId,rateDraftId:rates[0].draft_id,
     units:'1',acceptedMinor,startsAt:iso(n),endsAt:iso(n+3600000)},key);
@@ -130,6 +121,10 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
   assert.deepEqual(result.report,{gross:'5000',earned:'4750',fees:'250',rental:'500',production:'3000',
     cost:'300',unsold:'2700',margin:'3950',held:'0',refunded:'0'});
   assert.equal(JSON.stringify(result).includes(paid.ticket),false);
+  const receipt=(await view(buyer)).orders[0];
+  assert.deepEqual(receipt.history.map(e=>e.state),['requested','reserved','funded','picked','packed','staged','shipped','ready','collected']);
+  assert.equal(receipt.package_code,null);
+  assert.equal((await view(other)).orders.length,0);
   assert.equal((await view(buyer)).balance,'95000');
   await t.test('one remaining lot cannot be oversold or silently switched to a later offer',async()=>{
     const big={...cart,units:'90',acceptedMinor:'45000'};
@@ -164,13 +159,40 @@ test('Haiti: rent, book, receive, make 100, QA, sell 10, ship, collect, reconcil
     await send(operator,'cancel',{orderId:request.id});
     await send(buyer,'dispute',{orderId});
     await send(clerk,'returnPackage',{orderId,packageCode:'BOX1'});
-    await send(operator,'acceptReturn',{orderId});
+    await assert.rejects(send(operator,'acceptReturn',{orderId,packageCode:'BOX2'}),{code:'hub_package'});
+    await assert.rejects(send(qa,'acceptReturn',{orderId,packageCode:'BOX1'}));
+    await send(operator,'acceptReturn',{orderId,packageCode:'BOX1'});
     assert.equal((await view(buyer)).balance,'100000');
     const after=await view(owner);
     assert.equal(after.listings[0].available,'90');
     assert.equal(after.report.earned,'0');
     assert.equal(after.report.refunded,'10000');
     assert.equal(after.balance,'98500');
+  });
+  await t.test('counter sale works without a phone or address and requires a second clerk',async()=>{
+    const {cashier}=f;
+    const assisted={...cart,assisted:true};
+    await assert.rejects(send(buyer,'order',assisted),{code:'hub_scope'});
+    await assert.rejects(send(other,'order',assisted),{code:'hub_scope'});
+    const orderId=(await send(cashier,'order',assisted)).id;
+    await send(operator,'reserve',{orderId});
+    const held=(await view(operator)).orders.find(o=>o.id===orderId);
+    const original=await send(cashier,'pay',{...terms,orderId});
+    await send(operator,'pick',{...scan,orderId,taskId:held.task_id});
+    const parcel={orderId,packageCode:'BOX2'};
+    await send(operator,'pack',parcel);
+    for(const step of ['stage','ship']) await send(operator,step,{...parcel,lane:'Z|A|R|1|OUT'});
+    await send(clerk,'shelve',{...parcel,shelf:'A1'});
+    const proof={...parcel,ticket:original.ticket,pin:terms.pin};
+    await assert.rejects(send(cashier,'collect',proof),{code:'hub_scope'});
+    for(let i=0;i<5;i++)assert.equal((await send(clerk,'collect',{...proof,pin:'111111'})).state,'invalid_ticket');
+    await assert.rejects(send(clerk,'collect',proof),{code:'hub_pickup'});
+    const replacement=await send(cashier,'ticket',{orderId,pin:proof.pin});
+    assert.equal((await send(clerk,'collect',proof)).state,'invalid_ticket');
+    await send(clerk,'collect',{...proof,ticket:replacement.ticket});
+    assert.equal((await view(owner)).report.earned,'4750');
+    assert.equal((await view(cashier)).balance,'95000');
+    assert.equal((await view(owner)).listings[0].available,'80');
   });
   await t.test('trial login cannot change upstream authority, erase history or fabricate an opening balance',async()=>{
     for (const sql of ['UPDATE users SET is_active=true','UPDATE hub_transfers SET amount_minor=0',

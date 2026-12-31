@@ -43,7 +43,7 @@ GRANT SELECT(user_id) ON businesses TO oxsteed_hub_trial;
 GRANT SELECT(id,title,client_id,status,assigned_helper_id) ON jobs TO oxsteed_hub_trial;
 GRANT SELECT ON hub_sites,hub_clerks,hub_stations,hub_catalog,hub_accounts,hub_balances,
   wms_rate_drafts,wms_approved_capacity_rates,wms_capacity_resources,wms_capacity_operator_grants,
-  wms_capacity_entitlements,wms_assembly_grants,wms_out_stock,wms_commerce_qa_stock,
+  wms_capacity_entitlements,wms_assembly_grants,wms_commerce_grants,wms_commerce_hold_grants,wms_out_stock,wms_commerce_qa_stock,
   dock_scopes,dock_grants,dock_active,dock_arrivals,dock_gate_grants TO oxsteed_hub_trial;
 GRANT INSERT,SELECT ON hub_transfers,hub_orders,hub_listings,hub_batches,hub_intakes,hub_dispatch,hub_commands,
   wms_capacity_reservations,wms_assembly_bom_drafts,wms_assembly_bom_components,wms_assembly_bom_checks,

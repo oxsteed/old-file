@@ -83,6 +83,7 @@ const allowed={pick:['funded','picking'],pack:['picked'],stage:['packed'],ship:[
 async function dispatch(ctx,o,v) {
   const {db,site,s,kind,user,requestId,fingerprint}=ctx;
   if(kind==='cancel'&&o.state==='requested') {
+    await outbound.access(db,{...s,user_id:user},'out_cancel');
     await db.query("UPDATE hub_orders SET state='cancelled' WHERE id=$1",[o.id]);
     return [o.id,'cancelled'];
   }
@@ -134,7 +135,7 @@ async function receivePackage(ctx,o,v) {
   const st=await station(ctx,o.station_id);
   check(o.state==='shipped' && o.package_code===code(v.packageCode),'package');
   const shelf=code(v.shelf);
-  const {n}=await one(ctx.db,"SELECT count(*)::int n FROM hub_orders WHERE station_id=$1 AND state IN ('ready','return_pending')",[st.id]);
+  const {n}=await one(ctx.db,"SELECT count(*)::int n FROM hub_orders WHERE station_id=$1 AND state='ready'",[st.id]);
   check(n<st.capacity,'capacity');
   await one(ctx.db,`SELECT s.order_id FROM wms_out_steps s JOIN hub_dispatch d ON d.command_id=s.command_id
       JOIN wms_out_status os ON os.id=s.order_id AND os.state='shipped' AND os.package_code=$3
@@ -160,7 +161,7 @@ async function collect(ctx,o,v) {
   await one(ctx.db,`SELECT id FROM hub_transfers WHERE custody_id=$1 AND reference_id=$2 AND kind='capture'
     AND amount_minor=$3 AND from_user=$4 AND to_user IS NULL`,[ctx.site,o.id,o.gross_minor,o.buyer_id]);
   await transfer(ctx,o.id,'earning',null,o.merchant_id,proceeds(o));
-  await ctx.db.query(`UPDATE hub_orders SET state='collected',collected_by=$2,ticket_hash=NULL,expires_at=NULL
+  await ctx.db.query(`UPDATE hub_orders SET state='collected',collected_by=$2,ticket_hash=NULL,shelf=NULL,expires_at=NULL
     WHERE id=$1`,[o.id,ctx.user]);
   return [o.id,'collected'];
 }
@@ -175,7 +176,7 @@ async function sale(ctx,v) {
     if(o.assisted) await clerk(ctx,o.station_id);
   }
   if(['shelve','collect','returnPackage'].includes(kind)) await clerk(ctx,o.station_id);
-  if(!['pay','ticket','pick','pack','stage','ship','shelve','collect','returnPackage'].includes(kind)) shape(v,['orderId']);
+  if(!['pay','ticket','pick','pack','stage','ship','shelve','collect','returnPackage','acceptReturn'].includes(kind)) shape(v,['orderId']);
   if (kind==='withdraw') {
     check(['requested','reserved','funded'].includes(o.state));
     const state=o.state==='requested'?'cancelled':o.state;
@@ -200,11 +201,18 @@ async function sale(ctx,v) {
   if(kind==='returnPackage') {
     shape(v,['orderId','packageCode']);
     check((o.state==='ready'&&o.expired || o.state==='disputed') && o.package_code===code(v.packageCode));
-    await db.query("UPDATE hub_orders SET state='return_pending',ticket_hash=NULL WHERE id=$1",[o.id]);
+    // A return leaves the counter for the Hub. Its former shelf may
+    // already belong to another order, and must never be reclaimed.
+    await db.query("UPDATE hub_orders SET state='return_pending',ticket_hash=NULL,shelf=NULL,expires_at=NULL WHERE id=$1",[o.id]);
     return [o.id,'return_pending'];
   }
   if(kind==='acceptReturn') {
+    shape(v,['orderId','packageCode']);
     check(o.state==='return_pending'&&user!==o.buyer_id&&user!==o.merchant_id);
+    check(o.package_code===code(v.packageCode),'package');
+    await outbound.access(db,{...ctx.s,user_id:user},'out_ship');
+    await one(db,`SELECT 1 FROM hub_commands WHERE custody_id=$1 AND reference_id=$2
+      AND kind='returnPackage' AND actor_id<>$3`,[site,o.id,user],'scope',403);
     // Returned goods remain outside available stock until a separate
     // authorized receiving and quality inspection. Never invent a restock.
     if(o.collected_by) await transfer(ctx,o.id,'reversal',o.merchant_id,null,proceeds(o));
