@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1806,
-   "columns": 21662,
+   "tables": 1807,
+   "columns": 21664,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15611,
+    "O1": 15612,
     "S1": 342,
-    "S3": 4506,
+    "S3": 4507,
     "S2": 1203
    },
    "byProtection": {
-    "plaintext-justified": 15611,
-    "encrypted": 161,
+    "plaintext-justified": 15612,
+    "encrypted": 162,
     "plaintext-debt": 5599,
     "hashed": 283,
     "never-stored": 8
@@ -58107,6 +58107,18 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: field-encrypt unless proven public-by-design"
+   ]
+  },
+  "public.identity_verified_name_private": {
+   "verification_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "verified_name_encrypted": [
+    "S3",
+    "encrypted",
+    "Source-off exact verified legal name, authenticated identity DEK with owner/provider/session/status and event watermark binding; no eligibility authority"
    ]
   },
   "public.incident_log": {

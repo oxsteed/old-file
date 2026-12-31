@@ -57,7 +57,7 @@ describe('booking links (D-2860)', () => {
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.header.summary.byProtection.encrypted).toBe(161); // 155 + lender payment sidecar + 2 guest intake + 2 career alert shadows + 1 driver payout destination shadow
+    expect(registry.header.summary.byProtection.encrypted).toBe(162); // 155 + lender payment sidecar + 2 guest intake + 2 career alert shadows + 1 driver payout destination shadow + 1 verified identity name shadow
     for (const [table, column] of [
       ['public.guest_intake_jsonb_envelopes','fields_encrypted'],
       ['public.guest_intake_jsonb_envelopes','responses_encrypted'],
