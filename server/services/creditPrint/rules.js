@@ -69,7 +69,7 @@ function sameSale(s, input, terminal) {
 }
 function receipt(s) {
   const overdue = ['photo','confirm'].includes(s.state) && Date.parse(s.expires_at) <= Date.now();
-  return { id:s.id, editionId:s.edition_id, state:overdue ? 'expired' : s.state,
+  return { id:s.id, editionId:s.edition_id, state:overdue ? 'expired' : (s.hold_id && s.state==='confirm' ? 'reserved' : s.state),
     terminal:s.terminal_id, merchant:s.merchant_name, currencyCode:s.currency_code,
     amountMinor:Number(s.amount_minor), last4:s.last4, createdAt:s.created_at,
     expiresAt:s.expires_at, paidAt:s.paid_at, refundedAt:s.refunded_at,

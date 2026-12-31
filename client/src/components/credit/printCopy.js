@@ -55,7 +55,13 @@ const catalogs = {
     "unknown": "Checking status. Refresh the receipt before starting another sale.",
     "save": "Save draft",
     "closeout": "Shift report",
-    "cashier": "Cashier"
+    "cashier": "Cashier",
+    "reserved": "Reserved · pending sync",
+    "net": "Net",
+    "from": "From",
+    "to": "To",
+    "gross": "Payments",
+    "returns": "Refunds"
   },
   "ht": {
     "title": "Kat Kredi enprime",
@@ -112,7 +118,13 @@ const catalogs = {
     "unknown": "Ap verifye. Rafrechi resi a anvan yon lòt lavant.",
     "save": "Sove bouyon",
     "closeout": "Rapò sèvis",
-    "cashier": "Kesye"
+    "cashier": "Kesye",
+    "reserved": "Rezève · an atant",
+    "net": "Nèt",
+    "from": "Depi",
+    "to": "Jiska",
+    "gross": "Peman",
+    "returns": "Ranbousman"
   },
   "fr": {
     "title": "Carte Crédit imprimée",
@@ -169,7 +181,13 @@ const catalogs = {
     "unknown": "Vérification en cours. Actualisez avant une nouvelle vente.",
     "save": "Enregistrer le brouillon",
     "closeout": "Rapport de caisse",
-    "cashier": "Caissier"
+    "cashier": "Caissier",
+    "reserved": "Réservé · en attente",
+    "net": "Net",
+    "from": "Du",
+    "to": "Au",
+    "gross": "Paiements",
+    "returns": "Remboursements"
   },
   "es": {
     "title": "Tarjeta de Crédito impresa",
@@ -226,7 +244,13 @@ const catalogs = {
     "unknown": "Comprobando. Actualiza el recibo antes de otra venta.",
     "save": "Guardar borrador",
     "closeout": "Cierre de caja",
-    "cashier": "Cajero"
+    "cashier": "Cajero",
+    "reserved": "Reservado · pendiente",
+    "net": "Neto",
+    "from": "Desde",
+    "to": "Hasta",
+    "gross": "Pagos",
+    "returns": "Reembolsos"
   },
   "ar": {
     "title": "بطاقة الرصيد المطبوعة",
@@ -283,7 +307,13 @@ const catalogs = {
     "unknown": "جار التحقق. حدّث الإيصال قبل بيع جديد.",
     "save": "حفظ مسودة",
     "closeout": "تقرير الوردية",
-    "cashier": "أمين الصندوق"
+    "cashier": "أمين الصندوق",
+    "reserved": "محجوز بانتظار المزامنة",
+    "net": "الصافي",
+    "from": "من",
+    "to": "إلى",
+    "gross": "المدفوعات",
+    "returns": "المبالغ المستردة"
   }
 };
 export const printCopy = language => catalogs[language?.split('-')[0]] || catalogs.en;

@@ -7,6 +7,7 @@ const { spendWithCreditInTransaction } = require('../creditSpendAdapter');
 const credit = require('../oxsteedCreditService');
 const cards = require('../oxsteedCreditCardService');
 
+const reservations = require('./reservations');
 const projection = `SELECT s.*, c.customer_id, c.credential_last4 AS last4
   FROM credit_print_sales s JOIN credit_print_editions e ON e.id=s.edition_id
   JOIN oxsteed_credit_cards c ON c.id=e.card_id`;
@@ -96,6 +97,10 @@ async function decide(db,actor,input) {
     await merchant(db,t,s.customer_id);
     live(s,input.action==='cancel' && s.state==='confirm'?'confirm':'photo');
   }
+  if (s.hold_id) {
+    requireThat(input.action==='cancel','stage');
+    await credit.releaseCreditHoldSystemInTransaction(db,{holdId:s.hold_id,reason:'Cancelled printed Credit sale'});
+  }
   const next={match:'confirm',mismatch:'mismatch',cancel:'cancelled'}[input.action];
   requireThat(['confirm','mismatch','cancelled'].includes(next),'stage');
   await db.query(`UPDATE credit_print_sales SET state=$2,
@@ -112,7 +117,7 @@ async function padReview(db,t,id) {
     canSpend(edition);
     await merchant(db,t,s.customer_id);
   }
-  return receipt(s);
+  return s.hold_id && !s.purchase_id ? reservations.signed(s) : receipt(s);
 }
 // Returning a refusal instead of throwing commits the attempt counter.
 // No payment side effects precede this check.
@@ -127,7 +132,7 @@ async function pinConsent(db,s,e,pin,actor) {
   await event(db,e.id,attempts>=5?'locked':'pin_refused',actor,s.id,s.terminal_id);
   return false;
 }
-async function approve(db,actor,input,pad=null) {
+async function approve(db,actor,input,pad=null,operation='pay') {
   const s=await sale(db,input.id);
   const t=pad || terminalFor(s.terminal_id,s.cashier_id);
   if(!pad) requireThat(actor===s.customer_id,'holder',403);
@@ -140,16 +145,29 @@ async function approve(db,actor,input,pad=null) {
   const m=await merchant(db,t,card.customer_id);
   const cents=amount(Number(s.amount_minor),s.currency_code);
   requireThat(card.wallet_currency===s.currency_code && m.currency===s.currency_code,'currency');
-  if(!await pinConsent(db,s,e,input.pin,actor)) return {refused:true};
+  if(operation==='capture') {
+    requireThat(pad,'terminal',403);
+    reservations.verifyTicket(s,input.ticket);
+  } else {
+    if(operation==='reserve' && pad && s.hold_id) return reservations.signed(s);
+    requireThat(!s.hold_id,'reservation');
+    if(!await pinConsent(db,s,e,input.pin,actor)) return {refused:true};
+  }
   await cards.assertCardSpendLimits(db,card,{amountCents:cents,orderType:'qr',currencyCode:s.currency_code});
   live(s,'confirm');
-  const result=await spendWithCreditInTransaction(db,{
+  if(operation==='reserve') {
+    requireThat(pad,'terminal',403);
+    return reservations.reserve(db,s,t,m,card);
+  }
+  const details={
     participantRef:m.ref,customerId:card.customer_id,actorUserId:card.customer_id,
     surface:'qr',mode:'debit',orderType:'qr',amountCents:cents,currency:s.currency_code,
     referenceType:'credit_print_sale',referenceId:s.id,idempotencyKey:'credit-print-sale:'+s.id,
     metadata:{cardId:card.id,cardLast4:card.credential_last4,redemptionMethod:'printed_card',
       terminalId:t.id,editionId:e.id,cashierId:s.cashier_id}
-  });
+  };
+  const result=operation==='capture' ? await reservations.capture(db,s,details)
+    : await spendWithCreditInTransaction(db,details);
   const tx=result.purchase?.transaction;
   requireThat(tx?.id && !tx.replayed && !result.purchase.replayed && tx.status==='posted'
     && tx.debitAccountId===String(card.account_id) && tx.amountCents===cents
@@ -157,7 +175,7 @@ async function approve(db,actor,input,pad=null) {
   const {rows:[paid]}=await db.query(`UPDATE credit_print_sales SET state='paid',
     purchase_id=$2,paid_at=clock_timestamp(),approval_method=$3
     WHERE id=$1 AND state='confirm' AND expires_at>clock_timestamp() RETURNING *`,
-    [s.id,tx.id,pad?'pad':'holder']);
+    [s.id,tx.id,operation==='capture'?'offline_pad':pad?'pad':'holder']);
   requireThat(paid,'expired');
   await db.query('UPDATE credit_print_editions SET pin_failures=0,locked_until=NULL WHERE id=$1',[e.id]);
   await db.query('UPDATE oxsteed_credit_cards SET last_used_at=now() WHERE id=$1',[card.id]);
@@ -184,4 +202,22 @@ async function refund(db,actor,input) {
   await event(db,s.edition_id,'refunded',actor,s.id,t.id);
   return receipt({...updated,last4:s.last4});
 }
-module.exports={history,scan,decide,padReview,approve,refund};
+async function closeout(db,actor,input) {
+  const t=terminalFor(input.terminal,actor);
+  await merchant(db,t,null);
+  const from=Date.parse(input.from),to=Date.parse(input.to);
+  requireThat(from<to && to-from<=31*86400000,'range',400);
+  const {rows}=await db.query(`WITH movements AS (
+    SELECT currency_code,amount_minor AS gross,0::bigint AS refunds
+      FROM credit_print_sales WHERE terminal_id=$1 AND cashier_id=$2 AND participant_id=$3
+      AND paid_at >= $4 AND paid_at < $5
+    UNION ALL
+    SELECT currency_code,0::bigint,amount_minor
+      FROM credit_print_sales WHERE terminal_id=$1 AND cashier_id=$2 AND participant_id=$3
+      AND refunded_at >= $4 AND refunded_at < $5)
+    SELECT currency_code AS currency,count(*) AS entries,sum(gross) AS gross,
+      sum(refunds) AS refunds,sum(gross-refunds) AS net FROM movements GROUP BY currency_code`,
+    [t.id,actor,t.participantId,new Date(from),new Date(to)]);
+  return {totals:rows};
+}
+module.exports={history,scan,decide,padReview,approve,refund,closeout};

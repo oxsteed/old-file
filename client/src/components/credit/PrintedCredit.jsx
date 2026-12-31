@@ -113,7 +113,7 @@ function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
       {['match','mismatch'].map(action=><button key={action}
         onClick={()=>run('decision',{...terms(focused),action})}>{t[action]}</button>)}
     </>}
-    {['cancelled','mismatch','paid','refunded','expired'].includes(focused.state) &&
+    {['cancelled','mismatch','paid','refunded','expired','reserved'].includes(focused.state) &&
       <button onClick={()=>{save(null);setView(null);}}>{t.close}</button>}
   </>;
   return <form ref={form} key={draft?.id || 'new'} onSubmit={e=>{e.preventDefault();begin(fields(e).reader.trim());}}>
@@ -145,7 +145,7 @@ function Receipt({item:s,t,run,lang,devices}) {
     {s.state==='confirm' && s.mine && <form onSubmit={e=>{
       e.preventDefault();const {pin}=fields(e);e.currentTarget.reset();run('approve',{...terms(s),pin});
     }}><Pin t={t}/><button>{t.pay} · {money(s,lang)}</button></form>}
-    {['photo','confirm'].includes(s.state) &&
+    {['photo','confirm','reserved'].includes(s.state) &&
       <button onClick={()=>run('decision',{...terms(s),action:'cancel'})}>{t.cancel}</button>}
     {s.transactionId && <button onClick={e=>{
       const slip=e.currentTarget.parentElement.querySelector('.pc-slip');
@@ -265,7 +265,7 @@ function Desk({initial,cards,actor,lang}) {
           'print-dispute-'+body.id)
         : (await api.post(base+'/'+action,body,{timeout:25000})).data;
       if(!active.current) return;
-      if(result?.photo && !document.hidden) setView(result);
+      if((result?.photo || result?.totals) && !document.hidden) setView(result);
       if(action==='dispute') setMessage('✓ '+t.dispute);
       await load();
     } catch(err) {
@@ -292,6 +292,23 @@ function Desk({initial,cards,actor,lang}) {
         data && <>
           {['holder','station'].includes(tab) && <Issuance {...{t,data,tab,cards,run,view}}/>}
           {tab==='merchant' && <Counter {...{t,data,run,lang,storageKey,view,setView,setMessage}}/>}
+          {tab==='sales' && !!data.terminals.length &&
+            <details><summary>{t.closeout}</summary>
+              <form onSubmit={event=>{
+                event.preventDefault();
+                const values=fields(event);
+                run('closeout',{terminal:values.terminal,from:new Date(values.from).toISOString(),to:new Date(values.to).toISOString()});
+              }}>
+                <select name="terminal" aria-label={t.cashier}>{data.terminals.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select>
+                <label>{t.from}<input type="datetime-local" name="from" required/></label>
+                <label>{t.to}<input type="datetime-local" name="to" required/></label>
+                <button>{t.closeout}</button>
+              </form>
+              {view?.totals?.length===0 && <p>{t.empty}</p>}
+              {view?.totals?.map(row=><article key={row.currency}>
+                {['gross','refunds','net'].map(k=><b key={k}>{k==='refunds'?t.returns:t[k]} · {money({currencyCode:row.currency,amountMinor:Number(row[k])},lang)}</b>)}
+              </article>)}
+            </details>}
           {tab==='sales' && (!data.sales.length?<p>{t.empty}</p>:data.sales.map(item=>
             <Receipt key={item.id} {...{item,t,run,lang}} devices={data.terminals}/>))}
         </>}
