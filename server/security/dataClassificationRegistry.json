@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1803,
-   "columns": 21654,
+   "tables": 1804,
+   "columns": 21657,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15595,
+    "O1": 15596,
     "S1": 342,
-    "S3": 4515,
+    "S3": 4517,
     "S2": 1202
    },
    "byProtection": {
-    "plaintext-justified": 15595,
-    "encrypted": 156,
+    "plaintext-justified": 15596,
+    "encrypted": 158,
     "plaintext-debt": 5612,
     "hashed": 283,
     "never-stored": 8
@@ -55141,6 +55141,23 @@
     "O1",
     "plaintext-justified",
     "Operational shadow verification/rotation timestamp."
+   ]
+  },
+  "public.guest_intake_jsonb_envelopes": {
+   "fields_encrypted": [
+    "S3",
+    "encrypted",
+    "phase-jsonb: source-off authenticated exact PostgreSQL JSONB text of private intake fields, bound to intake/session/provider; legacy retained"
+   ],
+   "intake_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact intake UUID/FK for authenticated row and provider scope; parent deletion cascade"
+   ],
+   "responses_encrypted": [
+    "S3",
+    "encrypted",
+    "phase-jsonb: source-off authenticated exact PostgreSQL JSONB text including typed SQL NULL of private intake responses; legacy retained"
    ]
   },
   "public.guest_profile_chat_inbound": {
