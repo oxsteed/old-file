@@ -75,6 +75,13 @@ describe('business review management backend wiring', () => {
 });
 
 describe('externally managed standard review schema', () => {
+  test('uses the canonical case-sensitive AppError module shared with the middleware',()=>{
+    const fs=require('node:fs'),path=require('node:path');
+    const source=fs.readFileSync(path.join(__dirname,'../controllers/businessReviewManagementController.js'),'utf8');
+    expect(source).toContain("require('../utils/appError')");
+    expect(require('../middleware/errorHandler').AppError).toBe(require('../utils/appError'));
+  });
+
   let previous;
   beforeEach(() => {
     previous = process.env.OXSTEED_EXTERNAL_RUNTIME_SCHEMA;
@@ -104,6 +111,7 @@ describe('externally managed standard review schema', () => {
     const req=request(buildApp())[method](url);
     const res=await (method==='post'?req.send({reply:'Thanks'}):req);
     expect(res.status).toBe(503);
+    expect(res.body.code).toBe('business_review_schema_not_ready');
     expect(mockQuery).toHaveBeenCalledTimes(1);
     expect(mockQuery.mock.calls[0][0]).toContain('pg_catalog.pg_class');
   });
