@@ -1359,15 +1359,15 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   font-size: 1.02rem;
   font-weight: 650;
   color: var(--messenger-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .messages-guest-head-main p {
   margin: 1px 0 0;
   font-size: 0.82rem;
   color: var(--messenger-muted);
+  overflow-wrap: anywhere;
 }
 
 .messages-guest-head-actions {

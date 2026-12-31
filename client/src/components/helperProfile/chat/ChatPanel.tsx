@@ -2432,7 +2432,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       {/* ── Composer ────────────────────────────────────────── */}
       {shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination }) ? (
         <div className="helper-chat-quick" role="group" aria-label={t('helperProfile.messenger.v2MoreActions')}>
-          {HELPER_CHAT_QUICK_ACTIONS.map((action) => (
+          {HELPER_CHAT_QUICK_ACTIONS.filter(
+            (action) => !(action === 'check_availability' && availabilityPickerAllowed),
+          ).map((action) => (
             <button
               key={action}
               type="button"

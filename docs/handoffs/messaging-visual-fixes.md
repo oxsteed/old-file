@@ -11,8 +11,8 @@
 |---|---------|-------|-----|--------|
 | V1 | Placeholder wraps; second line clipped in composer | Inbox CSS fixed textarea at 33px on all `.messages-composer-row`; autoresize only on input | Scope 33px to `.msg-desktop-composer`; mobile sheet uses auto/`field-sizing` + `useLayoutEffect` resize on mount | **Fixed** |
 | V2 | Thread header / action row sliced off top | `scrollIntoView` on message tail scrolled the page; fixed `calc(100dvh - …)` workspace height fought shell flex | `scrollThreadToEnd` on `.messages-thread-scroll` only; inbox workspace flex; sticky thread head on mobile; `--msg-visual-height` | **Fixed** |
-| V3 | SmilePlus on its own line on touch | Hover-only absolute positioning for reactions; touch forced opacity 1 without layout | `@media (hover: none), (pointer: coarse)` overlays add-button on bubble corner (inbox + workspace) | **Fixed** |
-| V4 | Timestamps / Seen far below bubble | Reaction row consumed vertical space between bubble and meta | Same overlay rules; meta margin tightened on coarse | **Fixed** |
+| V3 | SmilePlus on its own line on touch | Hover-only absolute positioning for reactions; touch forced opacity 1 without layout | `.messages-bubble-stack` wraps bubble + reactions; MsgThread.css anchors controls to stack bottom (meta outside stack) | **Fixed (phase 2)** |
+| V4 | Timestamps / Seen far below bubble / overlapped by reactions | PR #1660 anchored to wrap bottom including meta | Meta stays below stack; coarse pointer reserves inline padding on meta row | **Fixed (phase 2)** |
 | V5 | Gap between composer and keyboard | Mobile sheet lacked keyboard inset/sticky; page taller than visual viewport | `--msg-visual-height` + sticky `.msg-mobile-sheet` with `--msg-keyboard-inset`; clamp page when `has-thread` | **Fixed** |
 | V6 | Incoming avatar clipped left | Author avatar at `inset-inline-start: -30px` with only 12px scroll padding | Increase thread scroll `padding-inline-start` to `max(17px, 2.35rem)` | **Fixed** |
 
@@ -46,6 +46,27 @@
 | Run | Issue | Fix |
 |-----|-------|-----|
 | `5c5ae9eec` | Browser shard 3/4: mobile starter intercepted provider quote toolbar | Hide starters when `.provider-messenger-toolbar` is present; raise toolbar z-index above sheet |
+
+## Dec 30 visual review (phase 2) — `uploads/2026-12-30-messaging-visual-review.md`
+
+| ID | Status | Notes |
+|----|--------|-------|
+| F1 Dispute `/disputes/:id` | **Fixed** | `DisputeDetail` reads `useParams().id` |
+| F2 Business scheduled 403 | **Fixed** | Server accepts `business_conversations`; scheduled rows use `legacy_conversation_id`; composer passes `scheduledConversationId` |
+| F3 Media desktop row click | **Fixed** | Media disables triage `avatarRail` so grid stays two-pane |
+| F4 / D4 Media nav vs composer | **Fixed** | `MediaExperience.css` bottom margin on composer/sheet; nav hidden when `.media-keyboard-open` (existing) |
+| D5 Arabic filter rail | **Fixed** | `[dir=rtl]` off-screen `translateX(105%)` |
+| D6 Business plain text | **Fixed** | `MsgEmbeddedBubbles.css` for non-inbox workspace |
+| D8 Guest header truncation | **Partial** | Guest title/subtitle `overflow-wrap`; chips still scroll horizontally |
+| D9 Dock duplicate availability | **Fixed** | Hide `check_availability` chip when availability picker toggle is shown |
+| D10 Dock jump pill / placeholder | **Partial** | Jump pill uses `--msg-keyboard-inset`; dock placeholder from phase 1 resize |
+| D11 Careers hiring contrast | **Fixed** | `.ox-careers-message.mine` navy/white |
+| D12 Rental support FAB overlap | **Fixed** | Hide support launcher inside `.booking-disputes-messages` |
+| D13 More header button | **Fixed** | Stronger summary border/background + visible icon |
+| D14 HIRING badge on media | **Fixed** | Context badge only when `inbox` |
+| F5 Viewport shrink scroll | **Fixed** | `visualViewport` height shrink triggers `scrollToLatest` |
+| V6 Avatar clip | **Kept** | Phase 1 padding unchanged |
+| D7/D9 chip clip / D15 careers top clip / F6–F7 | **Open / deferred** | Needs device screenshots or product call |
 
 ## Next steps if live screenshot review finds more
 
