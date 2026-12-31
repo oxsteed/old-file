@@ -78,3 +78,7 @@ restricted access and invalidation, read status preservation, user erasure,
 notification cascade and literal source OFF. Unit tests added for exact key/path
 and pre-allocation validation. Actual native protected CI and production
 authorization remain distinct.
+
+### Native disposable PostgreSQL 16 proof
+
+Run `PG16_BIN_DIR=/absolute/path/to/postgres16/bin node server/scripts/career-job-alert-notification-private-native-check.cjs` with the existing server dependencies. The script creates and authenticates an isolated loopback-only cluster with randomly generated disposable credentials and 16 MiB shared buffers. Actual restricted LOGINs demonstrate legacy denial of sidecar and trigger privileges, original source-off insert, legacy replay without invented shadow, and genuine concurrent same-key stage replay with one authoritative ciphertext row. Four lock waits are asserted via pg_blocking_pids (duplicate insert, source owner change, source rename, recipient pseudonymization), not inferred from timing. Source ownership/name is validated at capture; a later alert rename does not mutate a historical notification snapshot. Legacy read-state updates preserve the snapshot, source edit invalidates it, erasure removes derived copies after an in-flight staged writer commits, and rollback/retention retain atomicity. The original source plaintext is deliberately unchanged. The cluster is removed only after confirmed shutdown. This fixture is synthetic schema/ACL evidence, not a production role or activation proof.
