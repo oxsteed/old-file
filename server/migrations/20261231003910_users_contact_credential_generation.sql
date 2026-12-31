@@ -7,6 +7,12 @@ ALTER TABLE public.users ADD CONSTRAINT users_contact_credential_generation_nonn
 CREATE FUNCTION public.users_invalidate_contact_credentials() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $function$
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    -- All new accounts start at the database-owned baseline, including
+    -- old full-column INSERTs; do not invalidate initial credentials.
+    NEW.contact_credential_generation := 0;
+    RETURN NEW;
+  END IF;
   -- Compare the full stored identity and proof tuple, including legacy,
   -- encrypted and exact lookup mirrors. Re-encryption/repair therefore errs
   -- conservatively toward invalidation rather than assuming equivalent data.
@@ -41,5 +47,5 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.users_invalidate_contact_credentials() FROM PUBLIC;
 CREATE TRIGGER users_invalidate_contact_credentials
-BEFORE UPDATE ON public.users
+BEFORE INSERT OR UPDATE ON public.users
 FOR EACH ROW EXECUTE FUNCTION public.users_invalidate_contact_credentials();

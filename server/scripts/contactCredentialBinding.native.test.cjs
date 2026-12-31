@@ -38,7 +38,10 @@ test('native restricted old writer and real controller exact SQL stale-contact r
   q(`create table public.users(id int primary key,email text,phone text,email_encrypted text,phone_encrypted text,email_blind_index text,phone_blind_index text,phone_number text,phone_verified boolean,phone_verified_at timestamptz,is_active boolean,deleted_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,email_verified boolean,otp_code text,otp_expires_at timestamptz,reset_token text,reset_token_expires timestamptz,otp_attempts int,otp_locked_until timestamptz,otp_last_sent_at timestamptz,updated_at timestamptz);
   insert into users(id,email,phone,is_active,email_verified,otp_code,otp_expires_at,reset_token,reset_token_expires,otp_attempts,otp_locked_until,otp_last_sent_at) values(1,'old@example.invalid','+15559990000',true,true,'old-otp',now()+interval '10 min','old-reset',now()+interval '1 hour',2,now()+interval '1 hour',now()),(2,'fresh@example.invalid',null,true,false,null,null,null,null,0,null,null);`);
   q(migration);
-  q('create role old_writer nologin; grant select,update on users to old_writer');
+  q('create role old_writer nologin; grant select,insert,update on users to old_writer');
+  q("set role old_writer; insert into users(id,email,is_active,otp_code,reset_token,otp_attempts,contact_credential_generation) values(3,'insert-spoof@example.invalid',true,'initial-otp','initial-reset',1,999); insert into users(id,email,is_active,otp_code,reset_token,otp_attempts) values(4,'insert-default@example.invalid',true,'initial-otp','initial-reset',1)");
+  a.equal(state(3),'0|initial-otp|initial-reset|1|f|f');
+  a.equal(state(4),'0|initial-otp|initial-reset|1|f|f');
   a.equal(q("select has_function_privilege('old_writer','public.users_invalidate_contact_credentials()','EXECUTE')"),'f');
   q("set role old_writer; update users set email='new@example.invalid', contact_credential_generation=999,otp_attempts=0,otp_locked_until=null,otp_last_sent_at=null where id=1");
   a.equal(state(),'1|-|-|2|t|t');
