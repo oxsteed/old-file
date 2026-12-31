@@ -68,8 +68,15 @@ describe('open build list — source pins (final pass)', () => {
 
   test('F-07: OTP never sends to caller-supplied phone', () => {
     const auth = read('server/controllers/authController.js');
-    expect(auth).toContain('caller-supplied phone');
-    expect(auth).toContain('contactRead.verifiedSmsTarget(pending)');
+    const otp = auth.slice(auth.indexOf('async function requestOTP('), auth.indexOf('async function verifyOTP('));
+    expect(otp).toContain('caller-supplied phone');
+    expect(otp).toContain("const wantsSms = req.body?.channel === 'sms' || Boolean(req.body?.phone)");
+    expect(otp).toMatch(/const smsTarget = wantsSms && canonicalPhone && canonicalPhone === verifiedPhone\s*\? recoveryContactRead\.verifiedSmsTarget\(pending\) : null/);
+    expect(otp).toContain('sendOTPSMS(smsTarget, otp)');
+    expect(otp.match(/sendOTPSMS\s*\(/g)).toHaveLength(1);
+    expect(otp).toContain('contact_credential_generation = $5');
+    expect(otp).toContain('pending.contact_credential_generation, ...claimContact');
+    expect(otp).toContain('phone_verified IS TRUE AND phone_number IS NOT DISTINCT FROM');
     const reader = read('server/security/userContactRead.js');
     expect(reader).toContain('row.phone_verified !== true');
     expect(reader).toContain('canonical === verified ? row.phone : null');

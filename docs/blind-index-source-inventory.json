@@ -1425,6 +1425,23 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearse-recovery-contact-cohort.native.test.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseInitialBlindIndexRootCensus.cjs": {
       "imports": [],
       "env": [],
