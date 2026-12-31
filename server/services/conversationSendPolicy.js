@@ -184,8 +184,8 @@ async function prepareConversationSend(client, { conv, conversationId, userId, r
 
 // Optional first writer-only copy cohort. Neither current strict readers nor
 // any other primary writer/owner gate is selected by this independent flag.
-const STAGE_CANONICAL_PRIMARY_TEXT = false;
-const CANONICAL_PRIMARY_TEXT_APPROVED = false;
+const STAGE_CANONICAL_PRIMARY_TEXT = true;
+const CANONICAL_PRIMARY_TEXT_APPROVED = true;
 if(STAGE_CANONICAL_PRIMARY_TEXT&&!CANONICAL_PRIMARY_TEXT_APPROVED)
   throw new Error('canonical_primary_text_not_approved');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -15,11 +15,21 @@ const { requireBusinessMessageAccess } = require('../middleware/requireBusinessM
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [owner, customer, agent, stranger, thread, linked, requestId] = [1,2,3,4,5,6,7].map(uuid);
 const mod = process.env.PGLITE_MODULE;
+const fs=require('node:fs'),path=require('node:path');
+const ring=require('../utils/encryptionKeyring'),primary=require('../security/primaryMessageContentEncryption');
+const scope=require('../services/conversationSendPolicy');
 
 (mod ? test : test.skip)('merchant reply commits once to the correct customer, rolls back on failure and limits notification audience', async () => {
   resetMocks();
   const { PGlite } = require(mod);
   const pg = new PGlite();
+  // This actual linked-customer fixture is in the selected first-copy
+  // scope, not a legacy bypass. Use existing schema and isolated keys.
+  expect(scope.STAGE_CANONICAL_PRIMARY_TEXT).toBe(true);
+  expect(primary.STAGE_PRIMARY_MESSAGES).toBe(false);
+  const saved=Object.fromEntries(['OXSTEED_KEK','OXSTEED_DEK_KEYRING'].map(k=>[k,process.env[k]]));
+  const kek='a7'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'hubfixture'}))};
+  Object.assign(process.env,env);
   const sql = [];
   const query = (q, args) => { sql.push(q); return pg.query(q, args); };
   mockQuery.mockImplementation(query);
@@ -41,9 +51,11 @@ const mod = process.env.PGLITE_MODULE;
   };
   try {
     await pg.exec(`
-      CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz);
+      CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,
+        pseudonymized_at timestamptz,is_active boolean DEFAULT true);
       INSERT INTO users(id) VALUES ('${owner}'), ('${customer}'), ('${agent}'), ('${stranger}');
-      CREATE TABLE businesses(id int PRIMARY KEY, user_id uuid, is_active bool, business_name text);
+      CREATE TABLE businesses(id int PRIMARY KEY, user_id uuid, is_active bool, business_name text,
+        deleted_at timestamptz,is_hidden_by_admin boolean DEFAULT false);
       INSERT INTO businesses VALUES (4,'${owner}',true,'Synthetic Shop');
       CREATE TABLE business_members(id int, business_id int, member_id uuid, status text, role text, access_valid_until timestamptz, expires_at timestamptz);
       INSERT INTO business_members VALUES (1,4,'${agent}','active','staff',null,null),(2,4,'${stranger}','active','staff',null,null);
@@ -54,7 +66,7 @@ const mod = process.env.PGLITE_MODULE;
       INSERT INTO team_roles VALUES (1,'staff');
       INSERT INTO team_permissions VALUES (1,'business.view'),(2,'messages.view_assigned'),(3,'messages.reply');
       INSERT INTO team_role_permissions VALUES (1,1,true),(1,2,true),(1,3,true);
-      CREATE TABLE user_blocks(blocker_id uuid,blocked_id uuid);
+      CREATE TABLE user_blocks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),blocker_id uuid,blocked_id uuid,created_at timestamptz DEFAULT now());
       CREATE TABLE conversations(id uuid PRIMARY KEY, customer_id uuid, helper_id uuid, business_id int, job_id uuid, status text,
         archived_at timestamptz, last_message_at timestamptz, updated_at timestamptz, archived_by uuid);
       INSERT INTO conversations VALUES ('${linked}','${customer}','${owner}',4,null,'active');
@@ -63,7 +75,7 @@ const mod = process.env.PGLITE_MODULE;
         customer_name text, customer_email text, customer_phone text, created_by_id uuid, subject text, updated_at timestamptz);
       INSERT INTO business_conversations VALUES ('${thread}','${customer}',4,'customer','active','${linked}','${agent}');
       CREATE TABLE messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id uuid, sender_id uuid, content text,
-        message_type text, attachments jsonb, metadata jsonb, client_message_id uuid, reply_to_message_id uuid, deleted_at timestamptz,
+        message_type text, attachments jsonb, metadata jsonb, client_message_id uuid, reply_to_message_id uuid, deleted_at timestamptz,edited_at timestamptz,
         UNIQUE(conversation_id,client_message_id));
       CREATE TABLE business_messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id uuid, sender_id uuid,
         sender_name text, sender_email text, sender_type text, content text, message_type text, client_message_id uuid,
@@ -85,12 +97,16 @@ const mod = process.env.PGLITE_MODULE;
       CREATE TABLE food_order_items(id int, order_id int, item_name text, quantity int, line_total_cents int);
       INSERT INTO food_order_items VALUES (1,20,'Visible plate',2,100),(2,21,'Private plate',1,200);
     `);
+    await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261227034000_primary_message_content_envelopes.sql'),'utf8'));
     expect(await send()).toBe(201);
     expect(await send()).toBe(200);
     expect(await send(requestId, 'Changed')).toBe(409);
     const result = await pg.query(`SELECT m.conversation_id, m.content, m.sender_id FROM messages m
       JOIN business_messages bm ON bm.legacy_message_id=m.id AND bm.content=m.content`);
     expect(result.rows).toEqual([{ conversation_id: linked, content: 'Ready for pickup', sender_id: agent }]);
+    const {rows:[copied]}=await pg.query(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m
+      JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.client_message_id=$1`,[requestId]);
+    expect(primary.decrypt(copied,env)).toBe('Ready for pickup');
     expect(deliveries).toEqual([[customer, 'message:new', 'COMMIT']]);
     expect(enqueueMessageNotifications).toHaveBeenCalledTimes(1);
     expect(enqueueMessageNotifications).toHaveBeenCalledWith(expect.objectContaining({
@@ -116,6 +132,8 @@ const mod = process.env.PGLITE_MODULE;
     expect(await send(uuid(11), '', [{ ...upload, file_name: 'changed.pdf' }])).toBe(409);
     const fileMessage = (await pg.query("SELECT attachments FROM messages WHERE message_type = 'attachment'")).rows;
     expect(fileMessage).toEqual([{ attachments: [expect.objectContaining({ key: upload.file_key, url: null })] }]);
+    expect((await pg.query(`SELECT count(*)::int AS n FROM messages m JOIN message_content_envelopes e
+      ON e.message_id=m.id WHERE m.message_type='attachment'`)).rows[0].n).toBe(0);
     expect(deliveries).toHaveLength(2);
 
     const read = async (orders, markRead = false) => {
@@ -183,6 +201,7 @@ const mod = process.env.PGLITE_MODULE;
     await checkStorefront(pg);
 
   } finally {
+    for(const [k,v] of Object.entries(saved)){if(v===undefined)delete process.env[k];else process.env[k]=v;}
     await pg.close();
   }
 }, 45000);
@@ -191,12 +210,11 @@ async function checkStorefront(pg) {
   const { createRestaurantCustomerMessage } = require('../controllers/foodController');
   const buyer = uuid(31);
   await pg.exec(`
-    ALTER TABLE users ADD COLUMN is_active boolean DEFAULT true, ADD COLUMN email_verified boolean DEFAULT true,
+    ALTER TABLE users ADD COLUMN email_verified boolean DEFAULT true,
       ADD COLUMN onboarding_completed boolean DEFAULT true;
     INSERT INTO users(id) VALUES ('${buyer}');
-    ALTER TABLE businesses ADD COLUMN deleted_at timestamptz;
     ALTER TABLE conversations ALTER COLUMN id SET DEFAULT gen_random_uuid(), ALTER COLUMN status SET DEFAULT 'active';
-    ALTER TABLE messages ADD COLUMN edited_at timestamptz, ADD COLUMN created_at timestamptz DEFAULT now(),
+    ALTER TABLE messages ADD COLUMN created_at timestamptz DEFAULT now(),
       ADD COLUMN is_read boolean DEFAULT false;
     CREATE TABLE food_restaurants(id int, business_id int, owner_user_id uuid, display_name text, status text, is_hidden_by_admin bool);
     INSERT INTO food_restaurants VALUES (55,4,'${owner}','Fixture kitchen','active',false);

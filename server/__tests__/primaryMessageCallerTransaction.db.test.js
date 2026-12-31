@@ -143,6 +143,13 @@ const FIXTURE_PHASE_TIMEOUT_MS=120000;
 runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message and non-spending payment request and tip callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
+ const canonicalPolicy=require('../services/conversationSendPolicy');
+ const sourceCanonicalStage=canonicalPolicy.STAGE_CANONICAL_PRIMARY_TEXT;
+ expect(sourceCanonicalStage).toBe(true);
+ // The preceding broad-stage and exact legacy rollback matrix predates
+ // this independent route gate. Exercise its old rollback configuration;
+ // restore the actual selected source for the final live-shaped scoped phase.
+ canonicalPolicy.STAGE_CANONICAL_PRIMARY_TEXT=false;
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
  expect(require('../utils/transaction').withTransaction).toBe(jest.requireActual('../utils/transaction').withTransaction);
  const bin=fs.realpathSync(nativeBin);
@@ -154,6 +161,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const command=(name,args)=>cp.execFileSync(path.join(bin,name),args,{env:clean,stdio:'pipe',timeout:30000});
  let ownerPool,writerPool,started=false,primarySpy,replaySpy;
  const previousMask=process.env.FEATURE_CONTACT_MASKING;
+ const previousScopedKeys=Object.fromEntries(['OXSTEED_KEK','OXSTEED_DEK_KEYRING'].map(k=>[k,process.env[k]]));
+ const restoreScopedKeys=()=>{for(const [k,v] of Object.entries(previousScopedKeys)){if(v===undefined)delete process.env[k];else process.env[k]=v;}};
  process.env.FEATURE_CONTACT_MASKING='false';
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
@@ -2625,8 +2634,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await tipCall(559,personal,customer,{bookingId:tipBookingId})).code).toBe('chat_idempotency_conflict');
   replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
   checkpoint('scoped direct and Hub writer-only cohort');
-  const canonical=require('../services/conversationSendPolicy');
+  const canonical=canonicalPolicy;
   expect(canonical.STAGE_CANONICAL_PRIMARY_TEXT).toBe(false);
+  canonical.STAGE_CANONICAL_PRIMARY_TEXT=sourceCanonicalStage;
+  expect(canonical.STAGE_CANONICAL_PRIMARY_TEXT).toBe(true);
   expect(primary.STAGE_PRIMARY_MESSAGES).toBe(false);expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
   const copyDirect=id(570),copyLinked=id(571),copyWorkspace=id(572);
   await q(`INSERT INTO conversations(id,customer_id,helper_id,business_id,status)
@@ -2634,14 +2645,12 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(`INSERT INTO business_conversations(id,customer_id,business_id,conversation_type,status,legacy_conversation_id,assigned_to_user_id)
     VALUES($1,$2,4,'customer','active',$3,$4)`,[copyWorkspace,customer,copyLinked,agent]);
   await q('UPDATE msg_notify_away_settings SET away=false; UPDATE msg_notify_dnd_schedule SET enabled=false');
-  let scopedKeyEnv=env;
-  // Only the independent gate is simulated. Preserve actual helper stage
-  // arguments and real transaction, including legacy fallback for other
-  // payloads and all unrelated writers.
-  canonical.STAGE_CANONICAL_PRIMARY_TEXT=true;
-  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values,options)=>
-    actualInsert(client,spec,t,values,options?.stage?{...options,env:scopedKeyEnv}:options));
-  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,scopedKeyEnv));
+  // The actual selected source, actual encryption helper and keyring run
+  // without stage/helper interception. Only ephemeral synthetic keys are
+  // supplied to this disposable process; no operational credentials.
+  expect(primary.insertMessage).toBe(actualInsert);
+  expect(primary.verifyExistingPrimaryReplayShadow).toBe(supportVerify);
+  Object.assign(process.env,env);
   const copiedDirect=(key,body='Scoped private direct',extra={})=>sendDirect(id(key),body,{conv:copyDirect,...extra});
   const copiedHub=(key,body='Scoped private Hub',extra={})=>sendHub(id(key),body,{conv:copyWorkspace,...extra});
   const scopeAt=writes.length,scopeCommits=commits.length;
@@ -2679,10 +2688,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q("UPDATE business_members SET status='inactive' WHERE member_id=$1 AND business_id=4",[agent]);
   expect((await copiedHub(575)).statusCode).toBe(503);
   await q("UPDATE business_members SET status='active' WHERE member_id=$1 AND business_id=4",[agent]);
-  scopedKeyEnv={};
+  delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
   expect((await copiedDirect(575)).statusCode).toBe(503);
   expect((await copiedHub(575)).statusCode).toBe(503);
-  scopedKeyEnv=env;
+  Object.assign(process.env,env);
   await q("ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_scoped_outbox CHECK(false) NOT VALID");
   expect((await copiedDirect(575)).statusCode).toBe(500);
   expect((await copiedHub(575)).statusCode).toBe(500);
@@ -2706,14 +2715,16 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await copiedDirect(578,'Legacy gate off again')).statusCode).toBe(201);
   expect((await getCopy(578)).content_encrypted).toBeNull();
   expect(primary.STAGE_PRIMARY_MESSAGES).toBe(false);expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
-  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  restoreScopedKeys();
+  canonical.STAGE_CANONICAL_PRIMARY_TEXT=sourceCanonicalStage;
   checkpoint('cleanup');
 
  }finally{
   if(primarySpy)primarySpy.mockRestore();
   if(replaySpy)replaySpy.mockRestore();
   primary.STAGE_PRIMARY_MESSAGES=false;
-  require('../services/conversationSendPolicy').STAGE_CANONICAL_PRIMARY_TEXT=false;
+  canonicalPolicy.STAGE_CANONICAL_PRIMARY_TEXT=sourceCanonicalStage;
+  restoreScopedKeys();
   if(previousMask===undefined)delete process.env.FEATURE_CONTACT_MASKING;else process.env.FEATURE_CONTACT_MASKING=previousMask;
   if(writerPool)await writerPool.end();
   if(ownerPool)await ownerPool.end();

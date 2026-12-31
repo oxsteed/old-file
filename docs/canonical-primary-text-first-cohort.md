@@ -1,9 +1,14 @@
 # First primary-message writer-copy cohort: source-only, no strict cutover
 
-Exact base #1669 096c8606e91177e921aeb4ab8d0ded74ddea9f02. Both
+Exact original source-off base #1669 096c8606e91177e921aeb4ab8d0ded74ddea9f02;
+source-off candidate 31fea06b1541334be60b5530a6e5c4aeb3030fe8 had both
 `STAGE_CANONICAL_PRIMARY_TEXT` and `CANONICAL_PRIMARY_TEXT_APPROVED`
-are false in conversationSendPolicy; no environment/route parameter can
-select them. This is deliberately separate from broad primary stage/read,
+false in conversationSendPolicy; no environment/route parameter can select
+them. This **hypothetical activation child** sets only those two literals
+true for isolated source-selected proof. The name of the second literal is
+not itself actual owner consent. Do not push, merge, install or activate
+this child until the owner separately approves the precise writer-copy
+scope and the real runtime compatibility/recovery/old-writer gates pass. This is deliberately separate from broad primary stage/read,
 owner maintenance, edit-history, erasure, scheduled-message, notification
 and Business Hub mirror gates. Existing installed
 20261227034000_primary_message_content_envelopes.sql is sufficient for
@@ -187,3 +192,58 @@ under staged schema; old rollback is incompatible with the protected
 cohort unless proven exact retained-schema bridge, never silently drop
 fences or reopen unsupported side effects. No plaintext/FTS retirement
 until every enrolled copy and export path and encrypted recovery proven.
+
+
+## Hypothetical selected-source validation and deployment decision
+
+The only runtime delta from source-off 31fea is the two independent
+canonical-copy literals. Whole primary/read/erasure/owner/history,
+scheduled/notification/mirror and all other gates remain as before.
+The native monolithic fixture explicitly saves the initial selected
+source true, runs the prior broad-stage/legacy rollback matrix with the
+new independent gate temporarily false, then restores the actual initial
+source selection for the new scoped phase. That phase asserts actual
+primary insert/replay functions without stage/key interception and uses
+only temporary synthetic wrapped keyring values in the disposable
+process. It tests real selected-source positive, corrupt/missing shadow,
+invalid current key, exact same-key replay, mixed same-thread legacy
+writes, direct and linked Hub concurrent insert, and exact rollback to
+legacy gate false. Synthetic missing counts remain proof of why strict
+read cannot infer classification.
+
+The separate in-scope PGlite merchant reply fixture has the real installed
+primary sidecar SQL, current retained actor/business and primary body
+columns, current block-row schema needed by the existing shared send
+policy, and synthetic explicit wrapped key; no blanket disabled scope.
+Its primary copy authentication and attachment-exclusion assertions
+complement (not replace) the restricted native proof. Other direct
+message/reply/attachment/job/business-mirror/team/denied/no-client-key
+fixtures do not enter this bounded scope and retain their tests unchanged.
+
+Actual owner decision is separate from the literal name: approve only
+new eligible ordinary text primary copies (no blanket reader, backfill,
+strict mode, Hub mirror encryption, plaintext deletion, extra provider
+or financial operation). Current 37/31/6 missing-only count is a separate
+aggregate preflight supplied by the operator, not this synthetic test's
+output and not evidence of immutable route cohort. A missing historical
+copy is deliberately not manufactured by the scoped send retry; if a
+previously committed exact same-key old message has no verified current
+envelope, the new eligible retry returns 409. Old edits can still
+invalidate copies. Owner must accept this limited behavior and complete
+existing role/catalog/key/recovery proof and fresh protected CI before
+a controlled release. Reverting the exact two literals restores legacy
+send behavior without deleting any successfully written sidecars.
+
+Local selected-source restricted native full fixture passed, 8.274s;
+primary encryption full PGlite and exact contact inventory suites
+also passed (7 assertions total across these three suites). The actual
+merchant PGlite linked-reply/attachment/read/archive section passed as
+an explicit temporary scoped copy of the fixture (2.392s, 1 test), using
+PGlite 0.6.4 and Node experimental VM modules. The committed fixture
+retains the unrelated subsequent storefront check; the full local run
+stalled during that late food-controller dependency import on iCloud-
+backed combined-stream/asynckit, even after trying an existing alternate
+module tree (only ws version differs from lock, 8.23.1 vs 8.23.4).
+Stopped only our own processes, no claimed full-fixture pass; no product
+or provider mock added and no test removed from the committed source.
+Fresh hosted exact dependency CI remains required.
