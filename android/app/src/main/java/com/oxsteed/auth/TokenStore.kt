@@ -35,10 +35,10 @@ class TokenStore(context: Context) {
 
     fun saveRefreshToken(token: String) {
         val (iv, ciphertext) = TokenCrypto.encrypt(key(), token)
-        prefs.edit()
+        check(prefs.edit()
             .putString(KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
             .putString(KEY_CT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
-            .apply()
+            .commit()) { "Unable to persist refreshed session" }
     }
 
     fun loadRefreshToken(): String? {
@@ -57,7 +57,7 @@ class TokenStore(context: Context) {
     }
 
     fun clear() {
-        prefs.edit().remove(KEY_IV).remove(KEY_CT).apply()
+        check(prefs.edit().remove(KEY_IV).remove(KEY_CT).commit()) { "Unable to clear stored session" }
     }
 
     private fun key(): SecretKey {

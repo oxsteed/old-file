@@ -7,7 +7,14 @@ jest.mock('../services/notificationService', () => ({
 const { sendEmailOrThrow } = require('../utils/email');
 const { processDueReminders } = require('../jobs/businessAppointmentReminders');
 
-beforeEach(() => { resetMocks(); mockSendNotification.mockReset().mockResolvedValue({success:true}); sendEmailOrThrow.mockClear(); });
+function mockDispatchEligible(eligible=true) {
+  mockQuery.mockImplementation(async sql => {
+    if(sql.includes('SELECT id FROM business_appointments')) return {rows:eligible?[{id:'appt-1'}]:[]};
+    if(sql.includes('SELECT id FROM business_appointment_reminders')) return {rows:[{id:'rem-1'}]};
+    return {rows:[],rowCount:1};
+  });
+}
+beforeEach(() => { resetMocks(); mockDispatchEligible(); mockSendNotification.mockReset().mockResolvedValue({success:true}); sendEmailOrThrow.mockClear(); });
 
 const dueRow = {
   reminder_id: 'rem-1',
@@ -90,9 +97,23 @@ test('BA01 partial failure saves successful recipient and retries only the outst
   mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[dueRow]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:1}]});
   expect(await processDueReminders()).toEqual({sent:0,failed:1});
   expect(mockQuery.mock.calls.find(([sql])=>sql.includes('SET customer_delivered'))[1]).toEqual(['rem-1',1,false,true,false]);
-  resetMocks(); mockSendNotification.mockClear();
+  resetMocks(); mockDispatchEligible(); mockSendNotification.mockClear();
   mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[dueRow]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:2,owner_delivered:true}]});
   expect(await processDueReminders()).toEqual({sent:1,failed:0});
   expect(mockSendNotification).toHaveBeenCalledTimes(1);
   expect(mockSendNotification).toHaveBeenCalledWith(expect.objectContaining({userId:'cust-1'}));
+});
+
+test('OPS031 cancellation after lease before dispatch suppresses all sends', async()=>{
+ mockDispatchEligible(false);
+ mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[dueRow]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:1}]});
+ expect(await processDueReminders()).toEqual({sent:0,failed:0});
+ expect(mockSendNotification).not.toHaveBeenCalled();
+});
+test('OPS029/030 reminder preserves precision on claim and formats in business zone', async()=>{
+ const row={...dueRow,start_time:'2030-01-02T19:00:00.123Z',start_revision:'2030-01-02 19:00:00.123456+00',timezone:'America/New_York'};
+ mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:1}]});
+ await processDueReminders();
+ expect(mockQuery.mock.calls[2][1][1]).toBe(row.start_revision);
+ expect(mockSendNotification.mock.calls[0][0].body).toMatch(/02:00 PM EST/);
 });

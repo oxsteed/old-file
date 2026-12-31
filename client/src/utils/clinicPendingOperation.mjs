@@ -13,7 +13,7 @@ async function digest(crypto,operationId,intent){
  return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 export async function withClinicPendingOperation({clinicId,kind,intent,send,accept},storage=globalThis.sessionStorage,crypto=globalThis.crypto) {
- if(!clinicId||!['payment','dispense'].includes(kind)||!storage||!crypto?.randomUUID||!crypto?.subtle)
+ if(!clinicId||!['payment','dispense','receive','prescription','appointment'].includes(kind)||!storage||!crypto?.randomUUID||!crypto?.subtle)
   throw new ClinicPendingOperationError();
  const key='oxs:clinic-pending:'+clinicId+':'+kind;
  if(working.has(key))throw new ClinicPendingOperationError();
@@ -47,7 +47,8 @@ export function hasClinicPendingOperation(clinicId,kind) {
 // no longer has an active invoice/Rx form. Missing/unknown never clears it.
 export async function reconcileClinicPendingOperation({clinicId,kind,lookup},storage=globalThis.sessionStorage,crypto=globalThis.crypto){
  const key='oxs:clinic-pending:'+clinicId+':'+kind;
- if(working.has(key)||!storage||!crypto?.subtle||!['payment','dispense'].includes(kind))throw new ClinicPendingOperationError();
+ const receiptKind=['receive','prescription','appointment'].includes(kind);
+ if(working.has(key)||!storage||!crypto?.subtle||(!receiptKind&&!['payment','dispense'].includes(kind)))throw new ClinicPendingOperationError();
  working.add(key);
  try{
   const raw=storage.getItem(key);
@@ -56,7 +57,7 @@ export async function reconcileClinicPendingOperation({clinicId,kind,lookup},sto
   if(!UUID.test(pending?.id)||!(/^[a-f0-9]{64}$/).test(pending?.digest))throw new ClinicPendingOperationError();
   const result=await lookup(pending.id);
   if(!result?.recorded||result.operationId!==pending.id||result.kind!==kind||!['completed','voided'].includes(result.status)
-    ||!Array.isArray(result.intent)||await digest(crypto,pending.id,result.intent)!==pending.digest)return false;
+    ||(!receiptKind&&(!Array.isArray(result.intent)||await digest(crypto,pending.id,result.intent)!==pending.digest)))return false;
   if(storage.getItem(key)!==raw)throw new ClinicPendingOperationError();
   storage.removeItem(key);
   return true;

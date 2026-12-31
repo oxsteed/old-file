@@ -16,6 +16,8 @@ const availabilityService = require('./helperAvailabilityService');
 const {
   canProviderRespond,
   canCustomerRespond,
+  counterProposalRevision,
+  isLegacyCounter,
   toPublicBookingRequestCard,
   toChatStatus,
   normalizeClock,
@@ -75,7 +77,7 @@ async function autoPostExpiredBooking(bookingId) {
         [bookingId],
       );
       const booking = bookingResult.rows[0];
-      if (!booking || booking.status !== 'pending' || !booking.auto_post_on_expiry || !booking.customer_id) {
+      if (!booking || !PROVIDER_RESPOND_STATUSES.includes(booking.status) || !booking.auto_post_on_expiry || !booking.customer_id) {
         return null;
       }
       if (new Date(booking.expires_at) > new Date()) {
@@ -97,8 +99,8 @@ async function autoPostExpiredBooking(bookingId) {
       // belongs only to the separately authorized jobs.location_address.
       const description = [
         booking.description,
-        booking.requested_date ? `Requested date: ${booking.requested_date}` : null,
-        booking.requested_start_time && booking.requested_end_time
+        booking.status==='pending' && booking.requested_date ? `Requested date: ${booking.requested_date}` : null,
+        booking.status==='pending' && booking.requested_start_time && booking.requested_end_time
           ? `Requested time: ${booking.requested_start_time}–${booking.requested_end_time}`
           : 'The provider had not published availability; please coordinate a time.',
         paidDepositCents > 0
@@ -139,7 +141,7 @@ async function autoPostExpiredBooking(bookingId) {
 
       const updatedResult = await client.query(
         `UPDATE booking_requests
-            SET status = 'expired',
+            SET status = 'expired',counter_status=CASE WHEN counter_status='pending' THEN NULL ELSE counter_status END,
                 converted_to_job_id = $2,
                 marketplace_posted_at = CURRENT_TIMESTAMP,
                 helper_response_reason = COALESCE(
@@ -147,7 +149,7 @@ async function autoPostExpiredBooking(bookingId) {
                   'Published as a public job after the request window expired'
                 ),
                 updated_at = CURRENT_TIMESTAMP
-          WHERE id = $1 AND status = 'pending'
+          WHERE id = $1 AND status IN ('pending','counter_proposed')
           RETURNING *`,
         [booking.id, job.id],
       );
@@ -155,17 +157,18 @@ async function autoPostExpiredBooking(bookingId) {
         throw new Error('Booking changed before marketplace fallback could be recorded');
       }
 
+      await cancelLinkedAppointment(updatedResult.rows[0],booking.helper_id,client);
       await client.query(
         `INSERT INTO booking_request_audit_log
           (booking_request_id, action, actor_id, actor_type, old_status, new_status, metadata)
-         VALUES ($1, 'auto_posted', NULL, 'system', 'pending', 'expired', $2::jsonb)`,
+         VALUES ($1, 'auto_posted', NULL, 'system', $3, 'expired', $2::jsonb)`,
         [
           booking.id,
           JSON.stringify({
             jobId: job.id,
             depositCents: paidDepositCents,
             depositRefundInitiated: needsDepositSettlement,
-          }),
+          }), booking.status,
         ],
       );
       return { booking: updatedResult.rows[0], jobId: job.id, depositRefundInitiated: needsDepositSettlement };
@@ -183,7 +186,7 @@ async function autoPostExpiredBooking(bookingId) {
 }
 
 async function expireIfStale(bookingRow) {
-  if (!bookingRow || bookingRow.status !== 'pending') return bookingRow;
+  if (!bookingRow || !PROVIDER_RESPOND_STATUSES.includes(bookingRow.status)) return bookingRow;
   const exp = new Date(bookingRow.expires_at);
   if (!(exp instanceof Date) || Number.isNaN(exp.getTime()) || exp > new Date()) {
     return bookingRow;
@@ -203,15 +206,16 @@ async function expireIfStale(bookingRow) {
     }
     return bookingRow;
   }
-  const r = await pool.query(
-    `UPDATE booking_requests
-        SET status = 'expired', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status = 'pending'
-      RETURNING *`,
-    [bookingRow.id],
-  );
+  const r=await withTransaction(pool,async client=>{
+    const result=await client.query(`UPDATE booking_requests
+      SET status='expired',counter_status=CASE WHEN counter_status='pending' THEN NULL ELSE counter_status END,updated_at=CURRENT_TIMESTAMP
+      WHERE id=$1 AND status IN ('pending','counter_proposed') AND expires_at<=NOW() RETURNING *`,[bookingRow.id]);
+    if(result.rows[0])await cancelLinkedAppointment(result.rows[0],result.rows[0].helper_id,client);
+    return result;
+  },'expire_booking_request');
   if (r.rows.length) {
-    await logAudit(bookingRow.id, 'expired', null, 'system', 'pending', 'expired');
+    bookingDeposits.settleTerminalBookingSoon(bookingRow.id,'expired');
+    await logAudit(bookingRow.id, 'expired', null, 'system', bookingRow.status, 'expired');
     await emitBookingEvent({ booking: r.rows[0], event: 'expired' });
     return r.rows[0];
   }
@@ -233,7 +237,8 @@ function formatTimePart(value) {
  */
 function toCalendarBooking(row) {
   if (!row) return null;
-  const status = toChatStatus(row.status);
+  const legacy=isLegacyCounter(row);
+  const status = legacy?'counter_proposed':toChatStatus(row.status);
   return {
     id: row.id,
     customerId: row.customer_id,
@@ -259,9 +264,9 @@ function toCalendarBooking(row) {
     helperId: row.helper_id,
     businessId: row.business_id || null,
     serviceName: row.service_name,
-    requestedDate: row.requested_date,
-    requestedStartTime: row.requested_start_time,
-    requestedEndTime: row.requested_end_time,
+    requestedDate: legacy?row.counter_date:row.requested_date,
+    requestedStartTime: legacy?row.counter_start_time:row.requested_start_time,
+    requestedEndTime: legacy?row.counter_end_time:row.requested_end_time,
     serviceLocation: row.service_location,
     description: row.description,
     status,
@@ -288,7 +293,7 @@ function toCalendarBooking(row) {
     source: row.source || 'direct',
     serviceId: row.service_id || null,
     timezone: row.timezone || null,
-    counter_proposed_at: row.counter_proposed_at,
+    counter_proposed_at: counterProposalRevision(row),
     counter_date: row.counter_date,
     counter_start_time: row.counter_start_time,
     counter_end_time: row.counter_end_time,
@@ -617,7 +622,7 @@ function slotConflictError(code, reason) {
  * transitions properly.
  */
 function isStalePending(row) {
-  if (!row || row.status !== 'pending' || !row.expires_at) return false;
+  if (!row || !PROVIDER_RESPOND_STATUSES.includes(row.status) || !row.expires_at) return false;
   const exp = new Date(row.expires_at);
   return !Number.isNaN(exp.getTime()) && exp <= new Date();
 }
@@ -1286,7 +1291,7 @@ function timeOffError() {
 }
 
 /**
- * Accept: pending | counter_proposed → accepted + appointment confirm/create.
+ * Provider accept: pending customer request → accepted + appointment confirm/create.
  *
  * Refuses stale (lapsed-window) and already auto-posted bookings, and
  * request-only bookings with no agreed time yet (the provider must
@@ -1296,6 +1301,7 @@ function timeOffError() {
  * both confirm: the loser gets a 409 and its booking stays untouched.
  */
 async function acceptBookingRequest({ booking, actorId, actorType = 'helper', appointmentSource = 'booking_accept', overrideTimeOff = false }) {
+  if (canCustomerRespond(booking).ok || booking.counter_status==='pending') throw slotConflictError('awaiting_customer','The customer must review and accept the proposed time');
   const gate = canProviderRespond(booking);
   if (!gate.ok) {
     const err = new Error(gate.reason || 'invalid_status');
@@ -1337,6 +1343,7 @@ async function acceptBookingRequest({ booking, actorId, actorType = 'helper', ap
       if (isStalePending(current)) {
         throw expiredError();
       }
+      if (canCustomerRespond(current).ok || current.counter_status==='pending') throw slotConflictError('awaiting_customer','The customer must review and accept the proposed time');
       const gate2 = canProviderRespond(current);
       if (!gate2.ok) {
         const err = new Error(gate2.reason || 'invalid_status');
@@ -1628,88 +1635,34 @@ async function proposeBookingTime({ booking, actorId, actorType = 'helper', date
     err.status = 400;
     throw err;
   }
-  const slotCheck = await validateBookingSlot({
-    helperId: booking.helper_id,
-    businessId: booking.business_id,
-    date: d,
-    start: s,
-    end: e,
-  });
-  if (!slotCheck.ok) {
-    const err = new Error(slotCheck.message || 'Proposed time is not available');
-    err.code = slotCheck.code || 'slot_conflict';
-    err.status = 409;
-    throw err;
-  }
-  const startSql = s.length === 5 ? `${s}:00` : s;
-  const endSql = e.length === 5 ? `${e}:00` : e;
-  const noteClean = note ? String(note).trim().slice(0, 500) : null;
-  const oldStatus = booking.status;
-
-  let updated;
-  try {
-    const { rows } = await pool.query(
-      `UPDATE booking_requests
-          SET requested_date = $2,
-              requested_start_time = $3,
-              requested_end_time = $4,
-              status = 'counter_proposed',
-              helper_response_reason = $5,
-              counter_proposed_at = CURRENT_TIMESTAMP,
-              counter_date = $2,
-              counter_start_time = $3,
-              counter_end_time = $4,
-              counter_message = $5,
-              counter_status = 'pending',
-              updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 AND status = ANY($6::text[])
-        RETURNING *`,
-      [booking.id, d, startSql, endSql, noteClean, PROVIDER_RESPOND_STATUSES],
-    );
-    updated = rows[0];
-  } catch (sqlErr) {
-    // Older DBs without counter_proposed in CHECK — fall back to pending + counter_* only
-    if (sqlErr.code === '23514') {
-      const { rows } = await pool.query(
-        `UPDATE booking_requests
-            SET requested_date = $2,
-                requested_start_time = $3,
-                requested_end_time = $4,
-                status = 'pending',
-                helper_response_reason = $5,
-                counter_proposed_at = CURRENT_TIMESTAMP,
-                counter_date = $2,
-                counter_start_time = $3,
-                counter_end_time = $4,
-                counter_message = $5,
-                counter_status = 'pending',
-                updated_at = CURRENT_TIMESTAMP
-          WHERE id = $1 AND status = 'pending'
-          RETURNING *`,
-        [booking.id, d, startSql, endSql, noteClean],
-      );
-      updated = rows[0];
-    } else {
-      throw sqlErr;
+  const startSql=s.length===5?`${s}:00`:s;
+  const endSql=e.length===5?`${e}:00`:e;
+  const noteClean=note?String(note).trim().slice(0,500):null;
+  const updated=await withTransaction(pool,async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[advisoryLockKey(booking)]);
+    const {rows:[current]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR UPDATE',[booking.id]);
+    if(!current||!PROVIDER_RESPOND_STATUSES.includes(current.status)||isStalePending(current)||
+       current.helper_id!==booking.helper_id||current.business_id!==booking.business_id){
+      throw slotConflictError('invalid_status','Booking changed or expired');
     }
-  }
-  if (!updated) {
-    const err = new Error('Booking is no longer pending');
-    err.code = 'invalid_status';
-    err.status = 409;
-    throw err;
-  }
-
-  try {
-    await syncAppointmentTimes(updated, d, s, e);
-  } catch (syncErr) {
-    // A real conflict must fail the counter, otherwise the booking and its
-    // linked appointment end up on different times (audit M11).
-    if (syncErr && syncErr.status === 409) throw syncErr;
-    logger.warn('[bookingLifecycle] appointment time sync failed', { error: syncErr.message });
-  }
-
-  await logAudit(updated.id, 'counter_proposed', actorId, actorType, oldStatus, updated.status);
+    const slotCheck=await validateBookingSlot({helperId:current.helper_id,businessId:current.business_id,
+      serviceId:current.service_id,serviceName:current.service_name,date:d,start:s,end:e,
+      excludeAppointmentId:current.business_appointment_id||current.appointment_id},client);
+    if(!slotCheck.ok)throw slotConflictError(slotCheck.code||'slot_conflict',slotCheck.message||'Proposed time is not available');
+    const {rows:[changed]}=await client.query(`UPDATE booking_requests
+      SET requested_date=$2,requested_start_time=$3,requested_end_time=$4,status='counter_proposed',
+          helper_response_reason=$5,counter_proposed_at=GREATEST(date_trunc('milliseconds',clock_timestamp()),date_trunc('milliseconds',COALESCE(counter_proposed_at,updated_at,created_at))+interval '1 millisecond'),counter_date=$2,
+          counter_start_time=$3,counter_end_time=$4,counter_message=$5,counter_status='pending',updated_at=CURRENT_TIMESTAMP
+      WHERE id=$1 AND status=ANY($6::text[]) RETURNING *`,
+      [current.id,d,startSql,endSql,noteClean,PROVIDER_RESPOND_STATUSES]);
+    if(!changed)throw slotConflictError('invalid_status','Booking is no longer pending');
+    if(changed.appointment_id||changed.business_appointment_id){
+      const appt=await syncAppointmentTimes(changed,d,s,e,client);
+      if(!appt)throw slotConflictError('slot_conflict','Linked appointment changed');
+    }
+    await logAudit(changed.id,'counter_proposed',actorId,actorType,current.status,changed.status,client);
+    return changed;
+  },'propose_booking_time');
   await emitBookingEvent({ booking: updated, event: 'counter_proposed', actorId });
   return { booking: updated };
 }
@@ -1723,10 +1676,10 @@ async function customerAcceptBookingRequest({
   booking,
   actorId,
   actorType = 'customer',
-  appointmentSource = 'booking_customer_accept',
+  appointmentSource = 'booking_customer_accept', expectedCounterProposedAt = null,
 }) {
   const isCanonical = toChatStatus(booking.status) === 'counter_proposed';
-  const isLegacy = booking.counter_status === 'pending' && toChatStatus(booking.status) === 'pending';
+  const isLegacy = isLegacyCounter(booking);
   if (!isCanonical && !isLegacy) {
     const gate = canCustomerRespond(booking);
     const err = new Error(gate.reason || 'invalid_status');
@@ -1735,6 +1688,9 @@ async function customerAcceptBookingRequest({
     throw err;
   }
 
+  const reviewedRevision=counterProposalRevision(booking);
+  if(!expectedCounterProposedAt || !reviewedRevision || new Date(expectedCounterProposedAt).getTime()!==new Date(reviewedRevision).getTime())
+    throw slotConflictError('proposal_changed','The proposed time changed or has not been reviewed; reload and review it again');
   const oldStatus = booking.status;
 
   let outcome;
@@ -1744,9 +1700,15 @@ async function customerAcceptBookingRequest({
       async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [advisoryLockKey(booking)]);
 
-      let working = booking;
+      const {rows:[current]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR UPDATE',[booking.id]);
+      if (!current || String(current.customer_id)!==String(booking.customer_id) ||
+          !['counter_proposed','pending'].includes(current.status) ||
+          (current.status==='pending'&&current.counter_status!=='pending') ||
+          counterProposalRevision(current)!==reviewedRevision)
+        throw slotConflictError('proposal_changed','The proposed time changed; review it again');
+      let working = current;
       // Legacy: apply counter_* into requested_* first
-      if (isLegacy && booking.counter_date) {
+      if (current.status==='pending' && current.counter_date) {
         const { rows: migrated } = await client.query(
           `UPDATE booking_requests
               SET requested_date = counter_date,
@@ -1754,7 +1716,7 @@ async function customerAcceptBookingRequest({
                   requested_end_time = counter_end_time,
                   status = 'counter_proposed',
                   updated_at = CURRENT_TIMESTAMP
-            WHERE id = $1 AND counter_status = 'pending'
+            WHERE id = $1 AND status='pending' AND counter_status = 'pending'
             RETURNING *`,
           [booking.id],
         );
@@ -1855,9 +1817,9 @@ async function customerAcceptBookingRequest({
   return outcome;
 }
 
-async function customerDeclineBookingRequest({ booking, actorId, actorType = 'customer', reason = null }) {
+async function customerDeclineBookingRequest({ booking, actorId, actorType = 'customer', reason = null, expectedCounterProposedAt = null }) {
   const isCanonical = toChatStatus(booking.status) === 'counter_proposed';
-  const isLegacy = booking.counter_status === 'pending' && toChatStatus(booking.status) === 'pending';
+  const isLegacy = isLegacyCounter(booking);
   if (!isCanonical && !isLegacy) {
     const gate = canCustomerRespond(booking);
     const err = new Error(gate.reason || 'invalid_status');
@@ -1865,19 +1827,30 @@ async function customerDeclineBookingRequest({ booking, actorId, actorType = 'cu
     err.status = 409;
     throw err;
   }
+  if(isStalePending(booking)){await expireIfStale(booking);throw expiredError();}
+  const reviewedRevision=counterProposalRevision(booking);
+  if(!expectedCounterProposedAt || !reviewedRevision || new Date(expectedCounterProposedAt).getTime()!==new Date(reviewedRevision).getTime())
+    throw slotConflictError('proposal_changed','The proposed time changed; review it again');
   const oldStatus = booking.status;
   const note = reason ? String(reason).trim().slice(0, 500) : null;
-  const { rows } = await pool.query(
+  const { rows } = await withTransaction(pool,async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[advisoryLockKey(booking)]);
+    const {rows:[current]}=await client.query('SELECT * FROM booking_requests WHERE id=$1 FOR UPDATE',[booking.id]);
+    if(!current || String(current.customer_id)!==String(booking.customer_id) || counterProposalRevision(current)!==reviewedRevision)
+      throw slotConflictError('proposal_changed','The proposed time changed; review it again');
+    return client.query(
     `UPDATE booking_requests
         SET status = 'declined',
             declined_at = CURRENT_TIMESTAMP,
             helper_response_reason = COALESCE($2, helper_response_reason),
             updated_at = CURRENT_TIMESTAMP,
             counter_status = 'declined'
-      WHERE id = $1 AND (status = 'counter_proposed' OR counter_status = 'pending')
+      WHERE id = $1 AND (status = 'counter_proposed' OR (status='pending' AND counter_status = 'pending'))
+        AND (expires_at IS NULL OR expires_at>NOW())
       RETURNING *`,
     [booking.id, note],
-  );
+    );
+  },'customer_decline_booking_review');
   if (!rows[0]) {
     const err = new Error('Booking is no longer counter-proposed');
     err.code = 'invalid_status';
@@ -1925,7 +1898,7 @@ async function customerCancelBookingRequest({ booking, actorId, actorType = 'cus
             helper_response_reason = COALESCE($3, helper_response_reason),
             updated_at = CURRENT_TIMESTAMP,
             counter_status = CASE
-              WHEN counter_status = 'pending' THEN 'cancelled'
+              WHEN counter_status = 'pending' THEN NULL
               ELSE counter_status
             END
       WHERE id = $1 AND status = ANY($4::text[])

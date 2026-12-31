@@ -4,7 +4,9 @@ const {mockQuery,resetMocks}=require('./setup');
 const express=require('express'),request=require('supertest');
 let mockFixtureUser;
 jest.mock('../middleware/auth',()=>({authenticate:(req,res,next)=>{req.user={id:mockFixtureUser};next();},requireAuth:(req,res,next)=>next()}));
-jest.mock('../services/notificationService',()=>({sendBulkNotification:jest.fn().mockResolvedValue(true)}));
+jest.mock('../controllers/customer360Controller',()=>({notifyWatchers:jest.fn().mockResolvedValue(undefined)}));
+jest.mock('../growth/emit',()=>({emitDomainEvent:jest.fn().mockResolvedValue(undefined)}));
+jest.mock('../services/notificationService',()=>({sendBulkNotification:jest.fn().mockImplementation(async ({userIds})=>({sent:userIds.length,failed:0}))}));
 // CI provisions and fully migrates the statement database; local runs may
 // instead opt into a dedicated disposable snapshot of the previous migration.
 const dedicatedUrl=process.env.PASS6_BOOKINGS_DATABASE_URL;
@@ -68,6 +70,19 @@ if(url)assertDisposableUrl(url);
   expect(search.body.helpers).toEqual(expect.arrayContaining([expect.objectContaining({id:near,primarySkill:tileSkill})]));
   const profile=await request(app).get('/users/'+near+'/profile');expect(profile.status).toBe(200);expect(profile.body.jobs_completed).toBe(17);
   expect((await request(app).get('/users/'+randomUUID()+'/profile')).status).toBe(404);
+  // JOB-021: actual publication handler against migrated PostGIS (the
+  // previous native regression inserted its fixture directly, missing this).
+  const controller=require('../controllers/jobController');
+  app.post('/jobs',(req,res,next)=>{req.user={id:owner,role:'customer'};controller.createJob(req,res,next);});
+  app.use(require('../middleware/errorHandler').errorHandler);
+  const posted=await request(app).post('/jobs').send({
+    title:'Synthetic geocoded garden fence repair',description:'A synthetic fixture garden fence needs replacement including timber and fittings.',
+    location_city:'Fixture City',location_country:'US',location_lat:latitude,location_lng:longitude,
+    category_id:category.id,currency_code:'USD',budget_type:'fixed',budget_min_cents:10000,budget_max_cents:10000,
+  });
+  expect(posted.status).toBe(201);
+  const {rows:[created]}=await db.query('SELECT location_lat,location_point IS NOT NULL AS has_point FROM jobs WHERE id=$1',[posted.body.id]);
+  expect(Number(created.location_lat)).toBe(latitude);expect(created.has_point).toBe(true);
   mockQuery.mockRejectedValueOnce(Error('Synthetic failure'));
   expect(await scoreAndMatch(job)).toEqual({total:null,notified:null,status:'failed'});
  }finally{await db.query('ROLLBACK');await db.end();}

@@ -33,7 +33,8 @@ const multer = require('multer');
 const sharp = require('sharp');
 const { fileTypeFromBuffer } = require('file-type');
 const fileScanService = require('../services/fileScanService');
-const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
+const { getSignedDownloadUrl } = require('../utils/storage');
+const mediaUploadIntent=require('../services/restaurantMediaUploadIntent');
 const { stripExif } = require('../utils/stripExif');
 // Canonical grant predicate (audit item 7): direct grants PLUS delegation
 // grants with grantor-standing verification.
@@ -348,7 +349,7 @@ exports.listMyRestaurantMedia = async (req, res, next) => {
       `SELECT id, media_type, caption, created_at, storage_key, thumbnail_key,
               processing_status, processing_error, csam_status, renditions
          FROM restaurant_media
-        WHERE restaurant_id = $1 AND user_id = $2 AND status = 'visible'
+        WHERE restaurant_id = $1 AND user_id = $2 AND (status='visible' OR csam_status='flagged')
           AND media_type IN ('photo_upload', 'video_upload')
         ORDER BY created_at DESC
         LIMIT 50`,
@@ -356,6 +357,7 @@ exports.listMyRestaurantMedia = async (req, res, next) => {
     );
 
     const items = await Promise.all(rows.map(async (m) => {
+      const ready=m.processing_status==='ready'&&(m.media_type==='photo_upload'||m.csam_status==='pass')&&m.csam_status!=='flagged';
       const item = {
         id: m.id,
         media_type: m.media_type,
@@ -366,12 +368,12 @@ exports.listMyRestaurantMedia = async (req, res, next) => {
         // processing_error is sanitized at write time (no paths); surfaced so
         // the poster gets an honest failure reason with a retry affordance.
         processing_error: m.processing_error,
-        url: m.storage_key ? await getSignedDownloadUrl(m.storage_key) : null,
-        thumbnail_url: m.thumbnail_key ? await getSignedDownloadUrl(m.thumbnail_key) : null,
+        url: ready&&m.storage_key ? await Promise.resolve().then(()=>getSignedDownloadUrl(m.storage_key)).catch(()=>null) : null,
+        thumbnail_url: ready&&m.thumbnail_key ? await Promise.resolve().then(()=>getSignedDownloadUrl(m.thumbnail_key)).catch(()=>null) : null,
       };
-      const renditions = Array.isArray(m.renditions) ? m.renditions : [];
+      const renditions = ready&&Array.isArray(m.renditions) ? m.renditions : [];
       item.renditions = await Promise.all(renditions.map(async (r) => ({
-        url: await getSignedDownloadUrl(r.storage_key),
+        url: await Promise.resolve().then(()=>getSignedDownloadUrl(r.storage_key)).catch(()=>null),
         width: r.width,
         height: r.height,
       })));
@@ -796,52 +798,31 @@ exports.postRestaurantMediaPhoto = async (req, res, next) => {
     // Store original + thumbnail, then insert the row in one transaction. On
     // any failure after the first write, best-effort delete the orphans.
     const ext = PHOTO_MIME_TO_EXT[mime];
-    const storedKeys = [];
+    const operation=mediaUploadIntent.intent(req,restaurantId,'photo',file.buffer,caption,dishIds);
+    const storageKey=await mediaUploadIntent.reserve(PHOTO_STORAGE_FOLDER,`photo.${ext}`,cleanBuffer);
+    const thumbnailKey=await mediaUploadIntent.reserve(PHOTO_STORAGE_FOLDER,`thumb.${ext}`,thumbBuffer);
     let media;
-    try {
-      const storageKey = await uploadFile(cleanBuffer, PHOTO_STORAGE_FOLDER, `photo.${ext}`, mime);
-      if (!storageKey) throw new AppError('Photo storage is unavailable', 503, 'media_storage_unavailable');
-      storedKeys.push(storageKey);
-      const thumbnailKey = await uploadFile(thumbBuffer, PHOTO_STORAGE_FOLDER, `thumb.${ext}`, mime);
-      if (!thumbnailKey) throw new AppError('Photo thumbnail storage is unavailable', 503, 'media_storage_unavailable');
-      storedKeys.push(thumbnailKey);
-
-      const renditions = JSON.stringify([{
-        storage_key: thumbnailKey,
-        width: thumbInfo.width,
-        height: thumbInfo.height,
-        size_bytes: thumbInfo.size,
-      }]);
-
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        // external_video_id has no meaning for uploads but is NOT NULL from
-        // migration 664; store the empty string (never rendered for uploads).
-        const { rows: [row] } = await client.query(
-          `INSERT INTO restaurant_media
-             (restaurant_id, user_id, media_type, provider, video_url, external_video_id,
-              caption, storage_key, thumbnail_key, processing_status, csam_status, renditions)
-           VALUES ($1, $2, 'photo_upload', 'upload', NULL, '', $3, $4, $5, 'ready', 'not_required', $6)
-           RETURNING id, media_type, provider, caption, storage_key, thumbnail_key,
-                     processing_status, created_at`,
-          [restaurantId, req.user.id, caption, storageKey, thumbnailKey, renditions]
-        );
-        await insertMediaDishSnapshots(client, row.id, dishRows);
-        // Dec 2 audit batch (D-1102, A9): no dual-write at submit time;
-        // the owner publishes it to OxSteed Media (see publishRestaurantMedia).
-        await client.query('COMMIT');
-        media = row;
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      } finally {
-        client.release();
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      media=await mediaUploadIntent.lookup(client,restaurantId,req.user.id,operation);
+      if(!media){
+        await mediaUploadIntent.put(client,storageKey,cleanBuffer,mime,`photo.${ext}`);
+        await mediaUploadIntent.put(client,thumbnailKey,thumbBuffer,mime,`thumb.${ext}`);
+        const renditions=JSON.stringify([{storage_key:thumbnailKey,width:thumbInfo.width,height:thumbInfo.height,size_bytes:thumbInfo.size}]);
+        const {rows:[row]}=await client.query(`INSERT INTO restaurant_media
+          (restaurant_id,user_id,media_type,provider,video_url,external_video_id,caption,storage_key,thumbnail_key,processing_status,csam_status,renditions,upload_operation_digest,upload_payload_digest)
+          VALUES($1,$2,'photo_upload','upload',NULL,'',$3,$4,$5,'ready','not_required',$6,$7,$8)
+          RETURNING id,media_type,provider,caption,storage_key,thumbnail_key,processing_status,created_at`,
+          [restaurantId,req.user.id,caption,storageKey,thumbnailKey,renditions,operation.operationId,operation.fingerprint]);
+        await insertMediaDishSnapshots(client,row.id,dishRows);
+        media=row;
       }
-    } catch (err) {
-      await Promise.allSettled(storedKeys.map((k) => deleteFile(k)));
-      throw err;
-    }
+      await client.query('COMMIT');
+    }catch(err){await client.query('ROLLBACK').catch(()=>{});throw err;}
+    finally{client.release();}
+    // Staged reservation remains for the fenced cleanup worker, including
+    // after a lost acknowledgement. Never directly delete these keys.
 
     let url;
     let thumbnailUrl;

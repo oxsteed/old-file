@@ -50,11 +50,12 @@ async function requestCustomerRefund({ userId, jobId, amountCents, fullRefund, r
   if (explicitAmount != null && (!Number.isInteger(explicitAmount) || explicitAmount <= 0)) {
     throw new AppError('Refund amount must be a positive integer number of cents.', 400, 'refund_amount_invalid');
   }
+  if(fullRefund===true&&explicitAmount!=null)throw new AppError("Choose full or explicit refund, not both",400,"refund_amount_invalid");
   if (fullRefund !== true && explicitAmount == null) {
     throw new AppError('Send an explicit amount_cents or fullRefund: true.', 400, 'refund_amount_required');
   }
   const { rows } = await db.query(
-    `SELECT id, amount, currency, stripe_payment_intent_id
+    `SELECT id, amount, refunded_amount,currency, stripe_payment_intent_id
        FROM payments
       WHERE job_id = $1
         AND stripe_payment_intent_id IS NOT NULL
@@ -64,7 +65,7 @@ async function requestCustomerRefund({ userId, jobId, amountCents, fullRefund, r
     [job.id]);
   if (!rows.length) throw new AppError('Refundable payment not found for this job.', 404, 'refundable_payment_not_found');
   const payment = rows[0];
-  const capturedCents = Math.round(Number(payment.amount) * 100);
+  const capturedCents = Math.round((Number(payment.amount)-Number(payment.refunded_amount||0))*100);
   if (!Number.isInteger(capturedCents) || capturedCents <= 0) {
     throw new AppError('Payment has no captured amount to refund against.', 409, 'refund_no_captured_amount');
   }
@@ -78,6 +79,9 @@ async function requestCustomerRefund({ userId, jobId, amountCents, fullRefund, r
   if (await findOpenCustomerRefundRequest(job.id)) {
     throw new AppError('A refund request is already open for this job.', 409, 'customer_refund_already_open');
   }
+  const {currencyExponent}=require('../validation/money');
+  const nativeAmount=refundCents*10**currencyExponent(String(payment.currency||'USD').toUpperCase())/100;
+  if(!Number.isSafeInteger(nativeAmount)||nativeAmount<=0)throw new AppError('Refund amount cannot be represented in the payment currency',400,'refund_amount_invalid');
   const requestId = `customer-job-refund-${job.id}-${payment.id}-${explicitAmount == null ? 'full' : explicitAmount}`;
   const baseKey = idempotencyKey || requestId;
   const queueOnce = (key) => requestMoneyMovementApproval({

@@ -1107,7 +1107,7 @@ function ScheduleRowActions({ base, row, cal }) {
   }
   return (
     <>
-      <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/done`, {})} data-track="ui.e96cf59a5b.103">{cal.tr('scheduleDone')}</button>
+      <button type="button" disabled={cal.busy} onClick={() => cal.send('post', `${base}/schedules/${row.id}/done`, {expected_due_on:String(row.due_on).slice(0,10)})} data-track="ui.e96cf59a5b.103">{cal.tr('scheduleDone')}</button>
       {' '}
       <button type="button" disabled={cal.busy} onClick={() => setEditing(true)} data-track="ui.e96cf59a5b.104">{cal.tr('scheduleEdit')}</button>
       {' '}

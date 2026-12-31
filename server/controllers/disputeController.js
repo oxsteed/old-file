@@ -1,3 +1,4 @@
+const { createHash,randomUUID }=require('node:crypto');
 const { DISPUTE_VIEW_FROM, disputeViewSelect, partyPredicate, businessPartyPredicate, isDisputeParty, presentDisputeRow, evidenceDeadlineFor } = require('../utils/disputeView');
 const { isBusinessDisputeParty } = require('../services/businessDisputeAccess');
 const db                    = require('../db');
@@ -626,8 +627,8 @@ exports.submitEvidence = async (req, res, next) => {
     const { rows: disputeRows } = await db.query(
       `SELECT d.*, j.client_id, j.assigned_helper_id
          FROM disputes d LEFT JOIN jobs j ON j.id = d.job_id
-        WHERE d.id = $1 AND d.status IN ($2, $3)`,
-      [disputeId, DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW]
+        WHERE d.id = $1`,
+      [disputeId]
     );
 
     if (!disputeRows.length) {
@@ -653,6 +654,16 @@ exports.submitEvidence = async (req, res, next) => {
 
     const submitterRole = isAdmin ? 'admin'
       : String(dispute.assigned_helper_id) === String(userId) ? 'helper' : 'client';
+    const fingerprint=createHash('sha256').update(JSON.stringify({
+      text:evidenceText,files:files.map(f=>({name:f.originalname,type:f.mimetype,hash:createHash('sha256').update(f.buffer).digest('hex')}))
+    })).digest('hex');
+    const assertReplay = rows => {
+      if(rows.some(row=>row.visibility!==visibility)) throw new AppError('Evidence already filed with different sharing. Change visibility on the existing item.',409,'evidence_visibility_conflict');
+      // Historical rows have no byte digest: only exact text-only replays can be verified.
+      if(rows.some(row=>row.submission_fingerprint ? row.submission_fingerprint!==fingerprint
+        : files.length>0 || rows.length!==1 || row.type!=='text' || row.content!==evidenceText))
+        throw new AppError('Evidence request already used for different content',409,'idempotency_conflict');
+    };
     if (clientRequestId) {
       const { rows: existingRows } = await db.query(
         `SELECT * FROM dispute_evidence
@@ -661,9 +672,7 @@ exports.submitEvidence = async (req, res, next) => {
         [disputeId, userId, clientRequestId]
       );
       if (existingRows.length) {
-        if (existingRows.some(row => row.visibility !== visibility)) {
-          throw new AppError('Evidence already filed with different sharing. Change visibility on the existing item.', 409, 'evidence_visibility_conflict');
-        }
+        assertReplay(existingRows);
         return res.status(200).json({
           message: 'Evidence submitted successfully.',
           disputeId,
@@ -673,6 +682,7 @@ exports.submitEvidence = async (req, res, next) => {
       }
     }
 
+    if (![DISPUTE_STATUSES.OPEN,DISPUTE_STATUSES.UNDER_REVIEW].includes(dispute.status)) throw new AppError('Dispute not accepting evidence',409,'dispute_closed');
     assertEvidenceWindowOpen(dispute, isAdmin);
 
     const parts = [];
@@ -689,7 +699,7 @@ exports.submitEvidence = async (req, res, next) => {
     for (const [index, file] of files.entries()) {
       const extension = String(file.originalname || '').match(/\.[A-Za-z0-9]{1,10}$/)?.[0].toLowerCase() || '';
       const storageKey = clientRequestId
-        ? `disputes/${disputeId}/${clientRequestId}/file-${index}${extension}`
+        ? `disputes/${disputeId}/${userId}/${randomUUID()}/file-${index}${extension}`
         : null;
       const storedKey = await uploadFile(
         storageKey || file.buffer,
@@ -700,7 +710,7 @@ exports.submitEvidence = async (req, res, next) => {
       if (!storedKey) {
         throw new AppError('Evidence storage is temporarily unavailable', 503, 'storage_unavailable');
       }
-      uploadedKeys.push({ key: storedKey, deterministic: Boolean(clientRequestId) });
+      uploadedKeys.push({ key: storedKey, deterministic: false });
       parts.push({
         type: evidenceTypeForFile(file),
         content: null,
@@ -717,7 +727,7 @@ exports.submitEvidence = async (req, res, next) => {
         'SELECT id, status, opened_at, created_at, reopened_at FROM disputes WHERE id = $1 FOR UPDATE',
         [disputeId]
       );
-      if (!lockedRows.length || ![DISPUTE_STATUSES.OPEN, DISPUTE_STATUSES.UNDER_REVIEW].includes(lockedRows[0].status)) {
+      if (!lockedRows.length) {
         throw new AppError('Dispute not found or not accepting evidence', 404, 'not_found');
       }
 
@@ -729,18 +739,19 @@ exports.submitEvidence = async (req, res, next) => {
           [disputeId, userId, clientRequestId]
         );
         if (replayRows.length) {
-          if (replayRows.some(row => row.visibility !== visibility)) throw new AppError('Evidence already filed with different sharing. Change visibility on the existing item.', 409, 'evidence_visibility_conflict');
+          assertReplay(replayRows);
           return { rows: replayRows, replayed: true };
         }
       }
+      if (![DISPUTE_STATUSES.OPEN,DISPUTE_STATUSES.UNDER_REVIEW].includes(lockedRows[0].status)) throw new AppError('Dispute not accepting evidence',409,'dispute_closed');
       assertEvidenceWindowOpen(lockedRows[0], isAdmin);
 
       const insertedRows = [];
       for (const part of parts) {
         const query = clientRequestId
           ? `INSERT INTO dispute_evidence
-               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, client_request_id, submission_part, visibility, shared_at, shared_by)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+               (dispute_id, submitted_by, submitter_role, type, content, file_url, file_name, client_request_id, submission_part, visibility, shared_at, shared_by, submission_fingerprint)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
              ON CONFLICT (dispute_id, submitted_by, client_request_id, submission_part)
              WHERE client_request_id IS NOT NULL DO NOTHING
              RETURNING *`
@@ -749,7 +760,7 @@ exports.submitEvidence = async (req, res, next) => {
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
              RETURNING *`;
         const values = clientRequestId
-          ? [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, clientRequestId, part.part, visibility, sharedAt, sharedBy]
+          ? [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, clientRequestId, part.part, visibility, sharedAt, sharedBy, fingerprint]
           : [disputeId, userId, submitterRole, part.type, part.content, part.fileUrl, part.fileName, visibility, sharedAt, sharedBy];
         const { rows } = await client.query(query, values);
         insertedRows.push(...rows);
@@ -757,6 +768,8 @@ exports.submitEvidence = async (req, res, next) => {
       return { rows: insertedRows, replayed: false };
     }, 'submit_dispute_evidence');
 
+    if(result.replayed) for(const uploaded of uploadedKeys) await deleteFile(uploaded.key).catch(()=>{});
+    uploadedKeys.length=0; // committed rows own their files; response errors must not delete them
     const evidenceRows = result.rows.length
       ? result.rows
       : (await db.query(

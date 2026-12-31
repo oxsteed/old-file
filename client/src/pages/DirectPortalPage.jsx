@@ -1521,7 +1521,7 @@ export function DirectSupportPage() {
                   )}
                 </div>
               </div>
-              <div className="grid gap-3">
+              <div data-mobile-composer="dock" className="grid gap-3">
                 <Field label={t('directPortal.support.messageLabel')}>
                   <Textarea rows={4} value={message} disabled={sending} onChange={(e) => { setMessage(e.target.value); if (sendError) { setSendError(''); pendingMessageIdRef.current = null; } }} placeholder={t('directPortal.support.messagePlaceholder')} />
                 </Field>

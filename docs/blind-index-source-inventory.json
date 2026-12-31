@@ -2327,6 +2327,16 @@
       "calls": {},
       "columns": []
     },
+    "services/clinicMutationReceipt.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1
+      },
+      "columns": []
+    },
     "services/clinicService.js": {
       "imports": [
         "blindIndex"
@@ -2837,6 +2847,14 @@
       "columns": []
     },
     "services/sanctionsScreeningService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/scheduledMessageDelivery.js": {
       "imports": [
         "userContactRead"
       ],

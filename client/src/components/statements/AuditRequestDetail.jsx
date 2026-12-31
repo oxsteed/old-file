@@ -483,7 +483,7 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
           <p className="mt-1 text-xs text-fg-gray-muted">{item.authorRole} · {formatDate(item.createdAt)}</p>
         </li>)}
       </ul>
-      <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
+      <form data-mobile-composer="dock" className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
         <label className="grow text-xs font-semibold text-gray-700 dark:text-gray-300">{text('messagePlaceholder')}
           <textarea value={message} onChange={(event) => setMessage(event.target.value)} required rows={2}
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />

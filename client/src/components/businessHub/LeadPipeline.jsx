@@ -25,7 +25,9 @@ function LeadPipelineBody({businessId}) {
   const [selected, setSelected] = useState(null);
   const detailSeq=useRef(0);
   const [clients,setClients] = useState([]);
-  const [note,setNote] = useState('');
+  const [notesDraft,setNotesDraft]=useState({});
+  const note=selected?notesDraft[selected.id]||'':'';
+  const setNote=value=>{const id=selected?.id;if(id)setNotesDraft(old=>({...old,[id]:value}));};
   const [form, setForm] = useState({ customer_id:'', service_interest: '', budget_cents: '', notes: '', source: 'manual' });
 
   useEffect(() => { load(); }, [businessId, filter]);
@@ -141,7 +143,7 @@ function LeadPipelineBody({businessId}) {
           {leads.map(lead => {
             const stage = STAGES.find(s => s.id === lead.status) || STAGES[0];
             return (
-              <div key={lead.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.5rem', padding: '0.75rem 1rem', cursor: 'pointer' }} onClick={async()=>{const seq=++detailSeq.current;if(selected?.id===lead.id)return setSelected(null);setSelected(null);try{const r=await api.get(`/businesses/${businessId}/leads/${lead.id}`);if(seq===detailSeq.current){setSelected(r.data);setNote('');}}catch{toast.error(t('common.failed'));}}}>
+              <div key={lead.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.5rem', padding: '0.75rem 1rem', cursor: 'pointer' }} onClick={async()=>{const seq=++detailSeq.current;if(selected?.id===lead.id)return setSelected(null);setSelected(null);try{const r=await api.get(`/businesses/${businessId}/leads/${lead.id}`);if(seq===detailSeq.current){setSelected(r.data);}}catch{toast.error(t('common.failed'));}}}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                     <span style={{ fontWeight: 600 }}>{lead.name}</span>
@@ -166,7 +168,7 @@ function LeadPipelineBody({businessId}) {
           })}
         </div>
       )}
-      {selected&&<section><h4>{selected.name}</h4>{selected.notes?.map(n=><p key={n.id}>{n.note}</p>)}<label>{t('businessHub.leads.fields.notes')}<textarea value={note} onChange={e=>setNote(e.target.value)}/></label><button type='button' disabled={!note.trim()} onClick={async()=>{try{const r=await api.post(`/businesses/${businessId}/leads/${selected.id}/notes`,{note});setSelected(s=>s?.id===selected.id?({...s,notes:r.data.notes}):s);setNote('');}catch{toast.error(t('common.failed'));}}}>{t('common.save')}</button></section>}
+      {selected&&<section><h4>{selected.name}</h4>{selected.notes?.map(n=><p key={n.id}>{n.note}</p>)}<label>{t('businessHub.leads.fields.notes')}<textarea value={note} onChange={e=>setNote(e.target.value)}/></label><button type='button' disabled={!note.trim()} onClick={async()=>{try{const r=await api.post(`/businesses/${businessId}/leads/${selected.id}/notes`,{note});setSelected(s=>s?.id===selected.id?({...s,notes:r.data.notes}):s);setNotesDraft(old=>old[selected.id]===note?({...old,[selected.id]:''}):old);}catch{toast.error(t('common.failed'));}}} data-track="ui.a1e19d90b6.7">{t('common.save')}</button></section>}
     </div>
   );
 }

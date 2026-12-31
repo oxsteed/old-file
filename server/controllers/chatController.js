@@ -1095,29 +1095,30 @@ exports.profileChatMessage = async (req, res, next) => {
     }
 
     // ── Live mode (verified guest): persist on guest_profile_chat_* + notify provider ──
-    if (mayEnterLive && verifiedGuestSession) {
+    if (verifiedGuestSession && (mayEnterLive || (!providerOnline && allowLiveChat && ['helper','business'].includes(destination)))) {
       const lastMsg = msgHistory[msgHistory.length - 1];
       const content = String(lastMsg.content || '').trim().slice(0, 2000);
       if (!content) throw new AppError('Empty message', 400, 'validation_failed', { content: 'Message cannot be empty' });
 
-      const insertedGuestMessage = await guestMessageEncryption.insertGuestMessage(pool, 'guestKeyed', [verifiedGuestSession.id, verifiedGuestSession.guest_name, content, clientMessageId]);
-      let guestMessageId = insertedGuestMessage.rows[0]?.id || null;
-      const replayed = !guestMessageId && Boolean(clientMessageId);
-      if (replayed) {
-        const existingGuestMessage = await pool.query(
-          `SELECT id FROM guest_profile_chat_messages
-           WHERE session_id = $1 AND client_message_id = $2
-           LIMIT 1`,
-          [verifiedGuestSession.id, clientMessageId]
-        );
-        guestMessageId = existingGuestMessage.rows[0]?.id || null;
-        if (!guestMessageId) {
-          throw new AppError('Guest message retry could not be resolved', 409, 'idempotency_conflict');
+      const result=await withTransaction(pool,async client=>{
+        const {token,sessionId}=guestProfileVerify.extractGuestAuth(req);
+        const current=await guestProfileVerify.loadVerifiedGuestSession(token,sessionId,{client,lock:true});
+        if(!current||String(current.id)!==String(verifiedGuestSession.id))throw new AppError('Guest session expired',403,'guest_session_expired');
+        const {rows:[session]}=await client.query('SELECT id,claimed_user_id,session_status,guest_token_expires_at FROM guest_profile_chat_inbound WHERE id=$1 FOR UPDATE',[verifiedGuestSession.id]);
+        if (!session || session.claimed_user_id || new Date(session.guest_token_expires_at)<=new Date()) throw new AppError('Guest session expired',403,'guest_session_expired');
+        const {rows}=clientMessageId?await client.query(`SELECT ${guestMessageEncryption.projection(['id','sender_type','message'],guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)} FROM guest_profile_chat_messages WHERE session_id=$1 AND client_message_id=$2`,[session.id,clientMessageId]):{rows:[]};
+        const previous=guestMessageEncryption.presentRows(rows,['id','sender_type','message'],session.id,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
+        if(previous) {
+          if(previous.sender_type!=='guest'||previous.message!==content)throw new AppError('Message request already used',409,'idempotency_conflict');
+          return {id:rows[0].id||previous.id,replayed:true};
         }
-      }
-      if (!replayed) {
-        await inboundEncryption.seedFirstBody(pool,verifiedGuestSession.id,content);
-      }
+        if(['resolved','abandoned'].includes(session.session_status))throw new AppError('Inquiry closed',409,'conversation_closed');
+        const inserted=await guestMessageEncryption.insertGuestMessage(client,'guestKeyed',[session.id,verifiedGuestSession.guest_name,content,clientMessageId],{transactional:true});
+        if(!inserted.rows[0])throw new AppError('Message conflict',409,'idempotency_conflict');
+        await inboundEncryption.seedFirstBody(client,session.id,content,{transaction:(_db,operation)=>operation(client)});
+        return {id:inserted.rows[0].id,replayed:false};
+      },'profile_guest_send');
+      const guestMessageId=result.id,replayed=result.replayed;
 
       const socketPayload = {
         conversationId: null,
@@ -1174,8 +1175,8 @@ exports.profileChatMessage = async (req, res, next) => {
       return res.json({
         type: 'live',
         guestSessionId: verifiedGuestSession.id,
-        helperOnline: true,
-        providerOnline: true,
+        helperOnline,
+        providerOnline,
         aiFailed: false,
         suggestedAction: null,
         mode: 'guest_live',
@@ -1234,9 +1235,7 @@ exports.profileChatMessage = async (req, res, next) => {
       const content = String(last?.content || '').trim().slice(0, 1500);
       if (!content) return null;
       // When history came from Redis it already contains previous turns but not the latest message
-      const alreadyPresent = storedHistory.length > 0 &&
-        storedHistory[storedHistory.length - 1].role === 'user' &&
-        storedHistory[storedHistory.length - 1].content === content;
+      const alreadyPresent = !storedHistory.length && history.at(-1)?.role==='user' && history.at(-1)?.content===content;
       return alreadyPresent ? null : { role: 'user', content };
     })();
 
@@ -1296,6 +1295,7 @@ exports.profileChatMessage = async (req, res, next) => {
     // Persist the new exchange to thread memory (user message + AI reply)
     const messagesToStore = [];
     if (newUserMsg) messagesToStore.push(newUserMsg);
+    else if(!storedHistory.length && history.at(-1)?.role==='user')messagesToStore.push(history.at(-1));
     messagesToStore.push({ role: 'assistant', content: replyUserFacing });
     await threadMemory.appendToThread(threadId, messagesToStore);
 
@@ -1591,6 +1591,8 @@ exports.guestProfileChatSession = async (req, res, next) => {
  * dead-end once the visitor creates an OxSteed account.
  */
 exports.claimGuestProfileChatSessions = async (req, res, next) => {
+  const copiedKeys=[];
+  let committed=false;
   try {
     const userId = req.user.id;
     // The JWT/previous middleware snapshot cannot authorize a claim of
@@ -1691,7 +1693,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
         }
         if (!conversationId) throw new AppError('Failed to resolve claimed conversation', 500, 'processing_error');
 
-        const fields = ['sender_type','sender_name','message','created_at'];
+        const fields = ['sender_type','sender_name','message','created_at','attachments'];
         const { rows } = await client.query(
           `SELECT ${guestMessageEncryption.projection(fields,strict)}
              FROM guest_profile_chat_messages
@@ -1721,8 +1723,23 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
             : `Helper reply from guest inquiry:`;
           const content = `${prefix}\n${String(msg.message || '').trim()}`.slice(0, 10000);
           if (!content.trim()) continue;
-          const { rows: insertedMessages } = await primaryMessageEncryption.insertMessage(client, 'claimedTextId', true,
-            [conversationId, senderId, content]
+          const storage=require('../utils/storage');
+          const attachments=[];
+          for(const file of msg.attachments||[]){
+            if(!file?.key){attachments.push(file);continue;}
+            const key=storage.normalizeStorageKey(file.key);
+            if(!key||!key.startsWith(`guest-chat-attachments/s-${session.id}/`))throw new AppError('Attachment unavailable',503,'attachment_unavailable');
+            const stream=await storage.getObjectStream(key);
+            if(!stream)throw new AppError('Attachment unavailable',503,'attachment_unavailable');
+            let size=0;const bytes=[];
+            for await(const chunk of stream){size+=chunk.length;if(size>100*1024*1024)throw new AppError('Attachment too large',413,'attachment_too_large');bytes.push(chunk);}
+            const newKey=await storage.uploadFile(Buffer.concat(bytes),`chat-attachments/c-${conversationId}`,file.filename||'attachment',file.type||'application/octet-stream');
+            if(!newKey)throw new AppError('Attachment unavailable',503,'attachment_unavailable');
+            copiedKeys.push(newKey);
+            attachments.push({...file,key:newKey,url:await storage.getSignedDownloadUrl(newKey),size});
+          }
+          const { rows: insertedMessages } = await primaryMessageEncryption.insertMessage(client, 'claimedFullId', true,
+            [conversationId, senderId, content,JSON.stringify(attachments),msg.created_at||session.created_at]
           );
           lastMessageId = insertedMessages[0]?.id || lastMessageId;
         }
@@ -1759,6 +1776,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       return { claimed:results,userName,userEmail };
     }, 'claim_guest_profile_chat_sessions');
 
+    committed=true;
     for (const item of claimed) {
       socketService.revokeGuestSessionSockets?.(item.inquiryId);
       if (!item.conversationId) continue;
@@ -1796,6 +1814,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       claimed,
     });
   } catch (err) {
+    if(!committed)for(const key of copiedKeys)await require('../utils/storage').deleteFile(key).catch(()=>{});
     next(err);
   }
 };

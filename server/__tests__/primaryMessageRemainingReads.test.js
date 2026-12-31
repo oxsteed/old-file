@@ -100,7 +100,7 @@ test('Customer360 strict controller retains exact target/grant and mandatory aud
  let current=row;
  mockQuery.mockImplementation(async(sql,p)=>{
   if(isInbox(sql)){
-   expect(p).toEqual([target,null,true]);
+   expect(p).toEqual([target,null,true,null,null]);
    expect(sql).toContain('c.business_id IS NULL');
    expect(sql).toContain('NULL::text AS body');
    expect(sql).toContain('message_content_envelopes');
@@ -140,7 +140,8 @@ const modulePath=process.env.PGLITE_MODULE;
    INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true);
    CREATE TABLE support_conversations(id uuid PRIMARY KEY,customer_id uuid,guest_name text,case_number bigint,status text);
    CREATE TABLE support_conversation_messages(id uuid PRIMARY KEY,conversation_id uuid,sender_id uuid,content text,created_at timestamptz,is_agent bool,message_type text);
-   CREATE TABLE customer_outbound_messages(id uuid PRIMARY KEY,customer_id uuid,admin_id uuid,channel text,subject text,body text,body_preview text,recipient_masked text,status text,created_at timestamptz);
+   CREATE TABLE customer_outbound_messages(id uuid PRIMARY KEY,customer_id uuid,admin_id uuid,channel text,subject text,body text,body_preview text,recipient_masked text,status text,created_at timestamptz,outbox_id uuid,erased_at timestamptz);
+   CREATE TABLE support_email_outbox(id uuid PRIMARY KEY,idempotency_key text,status text);
   `);
   await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261227034000_primary_message_content_envelopes.sql'),'utf8'));
   for(const [id,role] of [[actor,'customer'],[owner,'customer'],[other,'customer'],[admin,'admin'],[target,'customer']])

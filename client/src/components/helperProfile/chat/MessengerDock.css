@@ -1863,3 +1863,21 @@ html:not(.dark) .helper-chat-composer:focus-within { background: #fff; }
 html:not(.dark) .helper-chat-composer__btn { color: #8a8172; }
 html:not(.dark) .helper-chat-composer__btn:hover { background: #fff0dd; color: #ea580c; }
 html:not(.dark) .helper-chat-composer__send:disabled { background: #e5e7eb; color: #9ca3af; }
+
+/* MOB-003: the sheet now ends at the shared visible keyboard edge.
+   The disclaimer is above the chat body rather than below its typing bar. */
+@media(max-width:1023px) {
+  html.mobile-composer-open .messenger-dock:has(.chat-panel__composer[data-mobile-composer-active]) {
+    bottom: var(--pwa-keyboard-inset,0px);
+    height: var(--pwa-viewport-height,100dvh);
+    max-height: var(--pwa-viewport-height,100dvh);
+    padding-bottom:0;
+  }
+  html.mobile-composer-open .messenger-dock:has(.chat-panel__composer[data-mobile-composer-active]) .helper-chat-jump-latest {
+    --dock-keyboard-inset:0px !important;
+  }
+  html.mobile-composer-open .messenger-dock .chat-panel__composer[data-mobile-composer-active] {
+    padding-bottom:0;
+  }
+}
+.messenger-dock { --dock-keyboard-inset: var(--pwa-keyboard-inset,0px); }

@@ -145,7 +145,7 @@ export const updateCareerAlert = (id, payload) => api.patch(`/careers/me/alerts/
 export const deleteCareerAlert = (id) => api.delete(`/careers/me/alerts/${enc(id)}`).then(data);
 export const getCareerInbox = () => api.get('/careers/me/messages').then((r) => r.data?.threads || []);
 export const getMyCareerMessages = (applicationId, params = {}) => api.get(`/careers/me/applications/${enc(applicationId)}/messages`, { params }).then(data);
-export const sendMyCareerMessage = (applicationId, body) => api.post(`/careers/me/applications/${enc(applicationId)}/messages`, { body }).then((r) => r.data?.message);
+export const sendMyCareerMessage = (applicationId, body, requestId) => api.post(`/careers/me/applications/${enc(applicationId)}/messages`, { body,client_request_id:requestId }).then((r) => r.data?.message);
 export const reportMyCareerMessage = (applicationId, messageId, reason) => api.post(`/careers/me/applications/${enc(applicationId)}/messages/${enc(messageId)}/report`, { reason }).then(data);
 export const getMyInterviewProposals = (applicationId) => api.get(`/careers/me/applications/${enc(applicationId)}/proposals`).then((r) => r.data?.proposals || []);
 export const bookInterviewSlot = (applicationId, proposalId, startsAt) => api.post(`/careers/me/applications/${enc(applicationId)}/proposals/${enc(proposalId)}/book`, { starts_at: startsAt }).then((r) => r.data?.interview);

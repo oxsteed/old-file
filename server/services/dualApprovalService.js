@@ -32,6 +32,8 @@ const makerContact=[{alias:'r',prefix:'maker',fields:{email:'requested_by_email'
  */
 
 const pool = require('../db');
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])])):value;
+const equalPayload=(a,b)=>JSON.stringify(canonical(a||{}))===JSON.stringify(canonical(b||{}));
 const logger = require('../utils/logger');
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
@@ -149,6 +151,9 @@ async function requestMoneyMovementApproval({
     // C-16: a rejected approval is a closed decision, not a live request. The
     // same movement (deterministic key, same amount) may be filed again; the
     // retry gets its own suffixed key so the rejected row stays as history.
+    // A job refund can have only one open decision across maker types/keys.
+    // Lock the reference (not the user) before reading pending decisions.
+    if(movementType==='job_refund')await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[String(referenceKey)]);
     let key = baseKey;
     for (let attempt = 0; attempt <= MAX_REFILE_AFTER_REJECTION; attempt += 1) {
       const existing = await client.query(
@@ -159,7 +164,10 @@ async function requestMoneyMovementApproval({
       const row = existing.rows[0];
       if (row.movement_type !== movementType
         || Number(row.amount_cents) !== amount
-        || String(row.reference_key) !== String(referenceKey)) {
+        || String(row.reference_key) !== String(referenceKey)
+        || String(row.requested_by)!==String(requestedBy)
+        || String(row.currency_code).toUpperCase()!==String(currencyCode||'USD').toUpperCase()
+        || !equalPayload(typeof row.payload==='string'?JSON.parse(row.payload):row.payload,payload)) {
         throw new AppError('Idempotency key was already used for different movement details', 409, 'money_movement_idempotency_conflict');
       }
       if (row.status !== 'rejected') {
@@ -169,6 +177,10 @@ async function requestMoneyMovementApproval({
         throw new AppError('This movement was rejected too many times; start a new request', 409, 'money_movement_refile_limit');
       }
       key = `${baseKey}:refile:${attempt + 1}`;
+    }
+    if(movementType==='job_refund'){
+      const {rows}=await client.query("SELECT id FROM money_movement_approvals WHERE movement_type='job_refund' AND reference_key=$1 AND status IN ('pending','approved') LIMIT 1",[referenceKey]);
+      if(rows.length)throw new AppError('A refund request is already open for this job',409,'customer_refund_already_open');
     }
     const inserted = await client.query(
       `INSERT INTO money_movement_approvals
@@ -277,18 +289,20 @@ async function decideMoneyMovementApproval({ approvalId, approverId, decision, r
       });
       throw err;
     }
+    const finalStatus=result?.refundAttemptStatus==='pending'?'approved':['failed','canceled'].includes(result?.refundAttemptStatus)?'failed':'executed';
     const executed = await client.query(
       `UPDATE money_movement_approvals
-          SET status = 'executed', decided_by = $2, decided_at = NOW(),
-              executed_at = NOW(), result = $3, updated_at = NOW()
+          SET status = $4, decided_by = $2, decided_at = NOW(),
+              executed_at = CASE WHEN $4='executed' THEN NOW() ELSE NULL END, result = $3, updated_at = NOW()
         WHERE id = $1
         RETURNING *`,
-      [approvalId, approverId, JSON.stringify(result || { ok: true })]
+      [approvalId, approverId, JSON.stringify(result || { ok: true }),finalStatus]
     );
-    logger.info('[dualApproval] money movement approved and executed', {
+    logger.info('[dualApproval] money movement decision recorded', {
+      status:finalStatus,
       approvalId, movementType: approval.movement_type, decidedBy: approverId,
     });
-    return { approval: executed.rows[0], executed: true, result };
+    return { approval: executed.rows[0], executed: finalStatus==='executed', result };
   }, 'dual_approval_decide');
   try { await outcome.result?.afterCommit?.(); }
   catch (err) { logger.error('Money movement notification failed after commit', { approvalId, error: err.message }); }

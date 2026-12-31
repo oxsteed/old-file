@@ -1,3 +1,4 @@
+import { createMessageRequestId } from '../../../lib/messageRequestId';
 import { Fragment, useEffect, useState, useRef, useLayoutEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,7 @@ function ScopedMessageThread({ applicationId, side = 'candidate', ctx = null }) 
   const errorText = useCareerErrors();
   const { socket } = useSocket();
   const employer = side === 'employer';
-  const thread = useLoad(() => (employer ? getTeamCareerMessages(applicationId) : getMyCareerMessages(applicationId)), [applicationId, side]);
+  const thread = useLoad(() => (employer ? getTeamCareerMessages(applicationId,{markRead:document.visibilityState==='visible'}) : getMyCareerMessages(applicationId,{markRead:document.visibilityState==='visible'})), [applicationId, side]);
   const templates = useLoad(() => (employer && ctx ? listMessageTemplates(ctx) : Promise.resolve([])), [employer, ctx?.businessId, ctx?.employerType]);
   const [body, setBody] = useState('');
   const [templateId, setTemplateId] = useState('');
@@ -42,9 +43,11 @@ function ScopedMessageThread({ applicationId, side = 'candidate', ctx = null }) 
   const [olderLoading, setOlderLoading] = useState(false);
 
   const initialized=useRef(false);
+  const sendingLock=useRef(false),pending=useRef(null),hiddenIds=useRef(new Set()),cached=useRef([]);
+  cached.current=allMessages;
   const scrollRef=useRef(null),anchor=useRef(null);
   const order=(a,b)=>String(a.id).localeCompare(String(b.id),'en',{numeric:true});
-  const merge=(prev,fresh)=>[...new Map([...prev,...fresh].map(m=>[String(m.id),m])).values()].sort(order);
+  const merge=(prev,fresh)=>[...new Map([...prev,...fresh].map(m=>[String(m.id),hiddenIds.current.has(String(m.id))?{...m,hidden:true,body:null,contact_warning:false}:m])).values()].sort(order);
   const rememberAnchor=()=>{
     const scroll=scrollRef.current;
     if(!scroll)return;
@@ -65,13 +68,39 @@ function ScopedMessageThread({ applicationId, side = 'candidate', ctx = null }) 
     rememberAnchor();
     setAllMessages(prev=>merge(prev,rows));
     if(!initialized.current){initialized.current=true;setHasMore(rows.length>=50);}
+    else {
+      const recent=new Set(rows.map(m=>String(m.id)));
+      const older=cached.current.filter(m=>!recent.has(String(m.id))&&!m.hidden).map(m=>String(m.id));
+      let cancelled=false;
+      const load=employer?getTeamCareerMessages:getMyCareerMessages;
+      (async()=>{
+        for(let i=0;i<older.length&&!cancelled;i+=100){
+          try{
+            const result=await load(applicationId,{ids:older.slice(i,i+100).join(','),limit:100,markRead:false});
+            if(cancelled)return;
+            for(const msg of result.messages||[])if(msg.hidden)hiddenIds.current.add(String(msg.id));
+            setAllMessages(prev=>merge(prev,result.messages||[]));
+          }catch{/* thread's ordinary read/error remains visible; next refresh retries */}
+        }
+      })();
+      return ()=>{cancelled=true;};
+    }
   }, [thread.data]);
 
   useEffect(() => {
     if (!socket) return undefined;
-    const onMessage = (evt) => { if (Number(evt?.applicationId) === Number(applicationId)) thread.reload(); };
+    const onMessage = (evt) => {
+      if(String(evt?.applicationId)!==String(applicationId))return;
+      if(evt.hidden&&evt.messageId){
+        hiddenIds.current.add(String(evt.messageId));
+        setAllMessages(prev=>merge(prev,[]));
+      }
+      thread.reload();
+    };
+    const visible=()=>{if(document.visibilityState==='visible')thread.reload();};
     socket.on('careers:message', onMessage);
-    return () => socket.off('careers:message', onMessage);
+    document.addEventListener('visibilitychange',visible);
+    return () => {socket.off('careers:message', onMessage);document.removeEventListener('visibilitychange',visible);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, applicationId]);
 
@@ -81,8 +110,8 @@ function ScopedMessageThread({ applicationId, side = 'candidate', ctx = null }) 
     setOlderLoading(true);
     try {
       const data = employer
-        ? await getTeamCareerMessages(applicationId, { before: oldest.id, limit: 50 })
-        : await getMyCareerMessages(applicationId, { before: oldest.id, limit: 50 });
+        ? await getTeamCareerMessages(applicationId, { before: oldest.id, limit: 50,markRead:document.visibilityState==='visible' })
+        : await getMyCareerMessages(applicationId, { before: oldest.id, limit: 50,markRead:document.visibilityState==='visible' });
       const older = data?.messages || [];
       rememberAnchor();
       setAllMessages(prev=>merge(prev,older));
@@ -96,17 +125,24 @@ function ScopedMessageThread({ applicationId, side = 'candidate', ctx = null }) 
 
   const send = async (e) => {
     e.preventDefault();
-    if (!body.trim() && !templateId) return;
+    if (sendingLock.current||(!body.trim()&&!templateId))return;
+    sendingLock.current=true;
+    const sentBody=body.trim(),sentTemplate=templateId;
+    const signature=JSON.stringify([sentBody,sentTemplate]);
+    if(pending.current?.signature!==signature)pending.current={signature,id:createMessageRequestId()};
+    const requestId=pending.current.id;
     setSending(true);
     try {
-      if (employer) await sendTeamCareerMessage(applicationId, { body: body.trim() || undefined, template_id: templateId || undefined });
-      else await sendMyCareerMessage(applicationId, body.trim());
-      setBody(''); setTemplateId('');
+      const saved=employer?await sendTeamCareerMessage(applicationId,{body:sentBody||undefined,template_id:sentTemplate||undefined,client_request_id:requestId}):await sendMyCareerMessage(applicationId,sentBody,requestId);
+      if(saved?.id)setAllMessages(prev=>merge(prev,[saved]));
+      pending.current=null;
+      setBody(current=>current.trim()===sentBody?'':current);
+      setTemplateId(current=>current===sentTemplate?'':current);
       thread.reload();
     } catch (err) {
       toast.error(errorText(err));
     } finally {
-      setSending(false);
+      sendingLock.current=false;setSending(false);
     }
   };
 

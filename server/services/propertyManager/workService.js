@@ -494,11 +494,12 @@ async function selectWindow(user, requestId, body) {
   const grantsConsent = body?.consent === 'granted';
   if (body?.consent !== undefined && !grantsConsent) invalid('consent');
   const out = await withTransaction(pool, async db => {
-    const { rows: [r] } = await db.query('SELECT id, title, business_id, property_id FROM property_maintenance_requests WHERE id::text=$1 AND requester_id=$2', [String(requestId), user]);
+    const { rows: [r] } = await db.query('SELECT id, title, business_id, property_id FROM property_maintenance_requests WHERE id::text=$1 AND requester_id=$2 FOR UPDATE', [String(requestId), user]);
     if (!r) fail(404, 'not_found');
     const { rows: [e] } = await db.query('SELECT * FROM property_entry_records WHERE request_id=$1 FOR UPDATE', [r.id]);
     const w = e?.offered_windows.find(x => new Date(x.start).getTime() === new Date(start).getTime());
-    if (!w) fail(409, 'window_not_offered');
+    if (!w || new Date(w.end) <= new Date()) fail(409, 'window_not_offered');
+    if (!body?.end || new Date(body.end).getTime() !== new Date(w.end).getTime()) fail(409, 'window_not_offered');
     if (e?.consent !== 'granted' && !grantsConsent) fail(409, 'entry_consent_required');
     await db.query(`UPDATE property_entry_records SET selected_start=$2, selected_end=$3, selected_by=$4, consent=CASE WHEN $5::varchar='granted' THEN 'granted'::varchar ELSE consent END, consent_method=CASE WHEN $5::varchar='granted' THEN COALESCE(consent_method,'portal') ELSE consent_method END,
       consent_recorded_at=CASE WHEN $5::varchar='granted' THEN COALESCE(consent_recorded_at,NOW()) ELSE consent_recorded_at END,

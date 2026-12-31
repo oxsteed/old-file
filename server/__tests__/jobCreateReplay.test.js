@@ -125,7 +125,8 @@ test('same actor and immutable request key replays the original job, no second u
   expect(scoreAndMatch).toHaveBeenCalledTimes(1);
   expect(notifyWatchers).toHaveBeenCalledTimes(1);
   expect(emitDomainEvent).toHaveBeenCalledTimes(1);
-  expect(deletedDrafts).toHaveLength(1);
+  // No proved draft revision on this legacy request: preserve any newer draft.
+  expect(deletedDrafts).toHaveLength(0);
 });
 
 test('concurrent retries use same actor/key lock, only one job, and do not upload twice', async () => {

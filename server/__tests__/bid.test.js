@@ -359,7 +359,7 @@ describe('PUT /api/bids/:id', () => {
     const calls = routeQueries(mockQuery, bidRoutesFor({ id: 20, helper_id: HELPER_ID, status: 'pending', job_revision: 2, needs_reconfirm: true }, [
       [/UPDATE bids/, { rows: [{ id: 20, status: 'pending', job_revision: 3, needs_reconfirm: false }] }],
     ]));
-    const res = await auth(request(buildApp()).put('/api/bids/20').send({ message: 'Still works for me' }));
+    const res = await auth(request(buildApp()).put('/api/bids/20').send({ message: 'Still works for me',job_revision:3 }));
     expect(res.status).toBe(200);
     const update = calls.find((c) => /UPDATE bids/.test(c.sql));
     expect(update.params[4]).toBe(true);
@@ -397,13 +397,20 @@ describe('POST /api/bids/:id/reconfirm', () => {
     const calls = routeQueries(mockQuery, routesFor({ id: 20, helper_id: HELPER_ID, status: 'pending', job_revision: 2, needs_reconfirm: true }, JOB, [
       [/UPDATE bids/, { rows: [{ id: 20, status: 'pending', job_revision: 3, needs_reconfirm: false }] }],
     ]));
-    const res = await auth(request(buildApp()).post('/api/bids/20/reconfirm').send({ amount: 175 }));
+    const res = await auth(request(buildApp()).post('/api/bids/20/reconfirm').send({ amount: 175,job_revision:3 }));
     expect(res.status).toBe(200);
     expect(res.body.reconfirmed).toBe(true);
     expect(res.body.bid.needs_reconfirm).toBe(false);
     const update = calls.find((c) => /UPDATE bids/.test(c.sql));
     expect(update.params[0]).toBe(17500);
     expect(JSON.parse(update.params[7])).toMatchObject({ revision: 3 });
+  });
+
+  test('refuses to reconfirm changed job terms without the reviewed revision',async()=>{
+    const calls=routeQueries(mockQuery,routesFor({id:20,helper_id:HELPER_ID,status:'pending',job_revision:2,needs_reconfirm:true}));
+    const res=await auth(request(buildApp()).post('/api/bids/20/reconfirm').send({amount:175}));
+    expect(res.status).toBe(409);expect(res.body.code).toBe('job_changed');
+    expect(calls.some(c=>/UPDATE bids/.test(c.sql))).toBe(false);
   });
 
   test('returns 409 when the bid already matches the latest job', async () => {

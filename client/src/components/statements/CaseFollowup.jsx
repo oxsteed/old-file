@@ -241,7 +241,7 @@ export default function CaseFollowup({ caseRef }) {
               </ul>
               {sendDone ? <p className="stc-notice" role="status">{t('caseFollowup.messageSent')}</p> : null}
               {['resolved', 'closed'].includes(status) ? null : (
-                <form className="stc-form" onSubmit={sendDisputeMessage}>
+                <form data-mobile-composer="dock" className="stc-form" onSubmit={sendDisputeMessage}>
                   <label className="stc-field">
                     <span>{t('caseFollowup.disputeMessageLabel')}</span>
                     <textarea
@@ -301,7 +301,7 @@ export default function CaseFollowup({ caseRef }) {
                 </ul>
                 {sendDone ? <p className="stc-notice" role="status">{t('caseFollowup.messageSent')}</p> : null}
                 {['resolved', 'closed'].includes(status) ? null : (
-                  <form className="stc-form" onSubmit={sendMessage}>
+                  <form data-mobile-composer="dock" className="stc-form" onSubmit={sendMessage}>
                     <label className="stc-field">
                       <span>{t('caseFollowup.messagesTitle')}</span>
                       <textarea

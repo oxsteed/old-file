@@ -71,7 +71,7 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();page.setDefaultTimeout(12000);const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('Browser error:',error.message);});
     console.log('Fixture bundle ready');await page.goto(`http://127.0.0.1:${server.address().port}/jobs/initial`, {timeout:30000});await page.waitForFunction(()=>window.configure);
     const owner={id:1,role:'customer',default_mode:'customer'},helper={id:2,role:'helper',default_mode:'helper'};
-    const bid={id:'bid-one',helper_id:'2',helper_name:'Synthetic Helper',amount:900,amount_cents:90000,currency_code:'USD',eta_hours:3,status:'pending',message:'Synthetic proposal',created_at:'2026-10-12'};
+    const bid={id:'bid-one',helper_id:'2',helper_name:'Synthetic Helper',amount:900,amount_cents:90000,currency_code:'USD',eta_hours:3,status:'pending',message:'Synthetic proposal',created_at:'2026-10-12',updated_at:'2026-10-12T12:00:00.000Z'};
     async function configure(config){
       if(process.env.JOB_DETAIL_DEBUG)console.log('Configure',config);
       const jobId=await page.evaluate(config=>window.configure(config),config);
@@ -108,7 +108,7 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     assert.equal(await page.locator('.jdp-main section[aria-labelledby$="-bids"]').getAttribute('aria-labelledby'),await page.locator('h2:focus').getAttribute('id'));
     await page.locator('.jdp-btn-accept').click();await page.getByRole('heading',{name:'Choose Payment Method',exact:true}).waitFor();
     await page.locator('.fixed button').last().click();await page.waitForFunction(()=>window.calls.some(c=>c.path==='/jobs/assign'));
-    assert.deepEqual(await page.evaluate(()=>window.calls.find(c=>c.path==='/jobs/assign').body),{bid_id:'bid-one',payment_method:'off_platform'});
+    assert.deepEqual(await page.evaluate(()=>window.calls.find(c=>c.path==='/jobs/assign').body),{bid_id:'bid-one',payment_method:'off_platform',expected_bid_amount_cents:90000,expected_bid_currency:'USD',expected_bid_updated_at:'2026-10-12T12:00:00.000Z'});
     await configure({user:owner,bids:[],job:{bid_count:0}});await page.getByRole('button',{name:'Find helpers',exact:true}).click();await page.waitForURL('**/helpers?requiredSkillIds=1%2C2');
     await configure({user:owner,bids:[],job:{required_skills:'{}'}});await page.getByRole('button',{name:'Find helpers',exact:true}).click();await page.waitForURL('**/helpers');
     await configure({user:helper,jobId:'loading-bids',bids:[],holdBid:true});assert.equal(await page.locator('.jdp-bid-form').count(),0);await releaseResponse('Bid','loading-bids');await page.getByRole('button',{name:'Place a bid',exact:true}).click();assert.equal(await page.locator('h2:focus').textContent(),'Submit Your Bid');
@@ -149,6 +149,10 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     // A completed write from an unmounted account must not launch a guest bid request.
     await configure({user:helper,jobId:'posting-bid',bids:[],holdPost:true});await page.locator('.jdp-bid-form').waitFor();await page.locator('.jdp-bid-form input[type=number]').first().fill('500');await page.locator('.jdp-bid-form input[type=number]').last().fill('2');await page.locator('.jdp-bid-form textarea').fill('Synthetic account change');await page.locator('.jdp-bid-submit').click();
     await waitForResponse('Post','posting-bid');const guestRequestStart=await page.evaluate(()=>window.calls.length);await configure({user:null});await releaseResponse('Post','posting-bid');assert.equal(await page.evaluate(start=>window.calls.slice(start).filter(call=>call.path.startsWith('/bids/job/')).length,guestRequestStart),0);
+    await configure({user:owner,job:{media_urls:['/sample.m4v','/sample.3gp','/sample.3g2','/image.svg']}});
+    assert.equal(await page.locator('video[controls]').count(),3);
+    assert.equal(await page.locator('.jdp-media-thumb').count(),1);
+    assert.deepEqual(await page.locator('.jdp-video-media a[download]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href'))),['/sample.m4v','/sample.3gp','/sample.3g2']);
     // Gallery keeps image-only arrow order across audio/video, traps focus, and returns it.
     await configure({user:owner});const thumb=page.locator('.jdp-media-thumb').first();await thumb.focus();await page.keyboard.press('Enter');const viewer=page.getByRole('dialog',{name:'Job images'});await viewer.waitFor();assert.match(await viewer.locator('img').getAttribute('src'),/image.svg/);await page.keyboard.press('ArrowRight');assert.match(await viewer.locator('img').getAttribute('src'),/image2.svg/);await page.keyboard.press('ArrowLeft');await page.keyboard.press('Shift+Tab');assert.equal(await page.getByRole('button',{name:'Next image'}).evaluate(node=>node===document.activeElement),true);await page.keyboard.press('Tab');assert.equal(await page.getByRole('button',{name:'Close',exact:true}).evaluate(node=>node===document.activeElement),true);await page.keyboard.press('Escape');await viewer.waitFor({state:'detached'});assert.equal(await thumb.evaluate(node=>node===document.activeElement),true);assert.equal(await page.locator('audio[controls],video[controls]').count(),2);assert.equal(await thumb.locator('img').evaluate(node=>getComputedStyle(node).objectFit),'contain');
     await configure({user:owner,language:'ar'});await page.locator('.jdp-media-thumb').first().click();await page.keyboard.press('ArrowLeft');assert.match(await page.getByRole('dialog').locator('img').getAttribute('src'),/image2.svg/);await page.keyboard.press('Escape');

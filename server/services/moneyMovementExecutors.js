@@ -78,7 +78,7 @@ function registerMoneyMovementExecutors() {
   });
 
   // ── job_refund: manual job refunds (superAdminController.issueManualRefund)
-  registerMoneyMovementExecutor('job_refund', async ({ payload, approverId }) => {
+  registerMoneyMovementExecutor('job_refund', async ({ payload, approverId,approval }) => {
     const { processPaymentRefund } = require('./paymentRefundService');
     const result = await processPaymentRefund({
       paymentId: payload.paymentId,
@@ -87,9 +87,10 @@ function registerMoneyMovementExecutors() {
       reason: payload.reason,
       actorUserId: payload.makerAdminId,
       requestId: payload.requestId,
-      skipDualApproval: true,
+      skipDualApproval: true,movementApprovalId:approval.id,expectedApprovedCents:Number(approval.amount_cents),
     });
     const refundCents = Number(result.attempt?.amount_cents);
+    if(result.attempt?.status!=='succeeded')return {refundId:result.attempt?.stripe_refund_id||null,refundAttemptStatus:result.attempt?.status,refundAttemptId:result.attempt?.id,refundCents,paymentId:payload.paymentId,requestId:payload.requestId};
     try {
       await logAdminAction({
         adminId: approverId,
@@ -119,7 +120,7 @@ function registerMoneyMovementExecutors() {
       refundId: result.attempt?.stripe_refund_id || null,
       refundCents,
       paymentId: payload.paymentId,
-      requestId: payload.requestId,
+      requestId: payload.requestId,refundAttemptStatus:result.attempt?.status,refundAttemptId:result.attempt?.id,
     };
   });
 

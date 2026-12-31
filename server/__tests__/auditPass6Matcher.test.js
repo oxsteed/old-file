@@ -1,5 +1,5 @@
 const {mockQuery,resetMocks}=require('./setup');
-jest.mock('../services/notificationService',()=>({sendBulkNotification:jest.fn().mockResolvedValue(true)}));
+jest.mock('../services/notificationService',()=>({sendBulkNotification:jest.fn().mockImplementation(async ({userIds})=>({sent:userIds.length,failed:0}))}));
 const {sendBulkNotification}=require('../services/notificationService');
 const {scoreAndMatch}=require('../services/matchService');
 const job={id:'fixture-job',location_lat:0,location_lng:0,category_id:1,requirements:[]};
@@ -41,3 +41,9 @@ const modulePath=process.env.PGLITE_MODULE;
   expect(sendBulkNotification).toHaveBeenCalledWith(expect.objectContaining({userIds:['near']}));
  }finally{await db.close();}
 },30000);
+
+test('matching reports delivery failure rather than promising a push',async()=>{
+ mockQuery.mockResolvedValueOnce({rows:[{user_id:'helper',distance_miles:0}]}).mockResolvedValueOnce({rows:[]});
+ sendBulkNotification.mockRejectedValueOnce(Error('synthetic failed notification'));
+ expect(await scoreAndMatch(job)).toEqual({total:1,notified:0,status:'notification_failed'});
+});

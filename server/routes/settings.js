@@ -5,7 +5,7 @@ const {
   submitAppReport,
 } = require('../controllers/settingsPrivacyController');
 
-router.patch('/privacy', authenticate, patchPrivacySettings);
+router.patch('/privacy', authenticate, require('../middleware/requireAccess').requireHelperCapability, patchPrivacySettings);
 router.post('/app-report', authenticate, submitAppReport);
 
 module.exports = router;

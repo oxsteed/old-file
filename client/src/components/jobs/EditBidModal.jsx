@@ -1,4 +1,5 @@
 import { useState, useId } from 'react';
+import {useNavigate} from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
@@ -8,6 +9,7 @@ import { validateBidEdit } from '../../utils/bidEdit';
 export default function EditBidModal({ bid, onClose, onSaved }) {
   const { t } = useTranslation();
   const fieldId = useId();
+  const navigate=useNavigate();
   const [amount, setAmount] = useState(bid.amount != null ? String(bid.amount) : '');
   const [etaHours, setEtaHours] = useState(bid.eta_hours != null ? String(bid.eta_hours) : '');
   const [message, setMessage] = useState(bid.message || '');
@@ -21,7 +23,7 @@ export default function EditBidModal({ bid, onClose, onSaved }) {
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      const payload = { amount: Number(amount) };
+      const payload = { amount: Number(amount), ...(bid.job_revision!=null?{job_revision:bid.job_revision}:{}) };
       if (etaHours !== '') payload.eta_hours = Number(etaHours);
       if (message.trim()) payload.message = message.trim();
       const { data } = await api.put(`/bids/${bid.id}`, payload);
@@ -30,6 +32,7 @@ export default function EditBidModal({ bid, onClose, onSaved }) {
       onClose();
     } catch (err) {
       const code = err.response?.data?.code;
+      if(code==='job_changed'){toast.error(t('jobEdit.bidJobChanged'));onClose();navigate(`/jobs/${bid.job_id}`);return;}
       toast.error(code === 'invalid_bid_state' || code === 'job_not_accepting_bids'
         ? t('myBids.editClosed') : t('myBids.editFailed'));
     } finally {

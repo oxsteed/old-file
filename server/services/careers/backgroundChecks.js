@@ -35,7 +35,7 @@ function openingShape(app) {
  * Start a check for an application (§7 POST /employer/applications/:id/background-check).
  * `app` comes from loadApplicationForEmployer (locked).
  */
-async function requestCheck(db, { app, actor, settings, inviteImpl = checkr.inviteCandidate }) {
+async function prepareCheck(db,{app,settings}) {
   if (app.employer_type !== 'business') throw new AppError('Background checks are for business openings', 409, 'not_available');
   // The scoped application loader preserves the original opening snapshot.
   // Decode only here, after the caller's employer access has been checked,
@@ -69,6 +69,27 @@ async function requestCheck(db, { app, actor, settings, inviteImpl = checkr.invi
   );
   if (existing) throw new AppError('A check already exists for this offer', 409, 'check_exists');
 
+  return {app,offer};
+}
+
+// Reserve independently of provider-side effects. A retry after an
+// uncertain provider/local-commit result must reconcile, not create another
+// paid invitation. One attempt per conditional offer.
+async function reserveCheckAttempt(db,{app,settings,attemptId}) {
+  const prepared=await prepareCheck(db,{app,settings});
+  const {rows:[claim]}=await db.query(`INSERT INTO career_background_check_attempts(offer_id,attempt_id)
+    VALUES($1,$2) ON CONFLICT(offer_id) DO NOTHING RETURNING offer_id`,[prepared.offer.id,attemptId]);
+  if(!claim)throw new AppError('A background-check request is already recorded. Reconcile its status with support before retrying.',409,'background_check_reconciliation_required');
+  return prepared.offer.id;
+}
+async function requestCheck(db, { app, actor, settings, attemptId=null, inviteImpl = checkr.inviteCandidate }) {
+  const prepared=await prepareCheck(db,{app,settings});
+  app=prepared.app;
+  const offer=prepared.offer;
+  if(attemptId){
+    const {rows:[claim]}=await db.query('SELECT offer_id FROM career_background_check_attempts WHERE offer_id=$1 AND attempt_id=$2',[offer.id,attemptId]);
+    if(!claim)throw new AppError('Background check request changed; reload the offer',409,'background_check_reconciliation_required');
+  }
   let invitation;
   try {
     invitation = await inviteImpl({
@@ -81,7 +102,7 @@ async function requestCheck(db, { app, actor, settings, inviteImpl = checkr.invi
     if (err.code === 'provider_not_configured') {
       throw new AppError('Checkr is not connected for this business', 503, 'provider_not_configured', { reason: err.reason });
     }
-    throw new AppError('Checkr could not start the check. Try again.', 502, 'provider_error');
+    throw new AppError(attemptId?'Background check result is uncertain; contact support before another request.':'Checkr could not start the check. Try again.',502,attemptId?'background_check_reconciliation_required':'provider_error');
   }
   const validatedInvitation = requireInvitation(invitation);
   const { rows: [check] } = await db.query(
@@ -171,6 +192,14 @@ async function applyWebhook(db, event, { finalize }) {
   );
   if (!logged) return { duplicate: true };
   if (check.status === 'cancelled' && mapped.status !== 'cancelled') return { ignored: true, reason: 'cancelled' };
+  // Invitation/report-start events may arrive after a definitive result.
+  // A new disputed/adverse/clear decision is distinct from an earlier
+  // invitation or pending status; never rewind to the initial lifecycle.
+  const early=['invited','consented','pending'];
+  if (!early.includes(check.status) && early.includes(mapped.status) ||
+      check.status==='pending' && ['invited','consented'].includes(mapped.status)) {
+    return {ignored:true,reason:'stale_status'};
+  }
   const column = STATUS_COLUMNS[mapped.status];
   const { rows: [updated] } = await db.query(
     `UPDATE career_background_checks
@@ -217,7 +246,7 @@ async function applyWebhook(db, event, { finalize }) {
 module.exports = {
   CHECK_COUNTRIES,
   ACTIVE_CHECK_STATUSES,
-  requestCheck,
+  requestCheck,reserveCheckAttempt,
   publicCheck,
   listForWorker,
   statusForApplication,

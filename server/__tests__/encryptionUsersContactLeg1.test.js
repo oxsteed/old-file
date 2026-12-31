@@ -112,7 +112,13 @@ describe('migration and registry (D-3100/D-3102)', () => {
       expect(c.note).toMatch(/D-3100/);
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection.encrypted).toBe(162); // 155 + 1 lender payment sidecar + 2 guest intake + 2 career alert shadows + 1 driver payout destination shadow + 1 verified identity name shadow
+    expect(registry.header.summary.byProtection.encrypted).toBe(166); // 162 + four explicitly reviewed pass-six ciphertext columns
+    for (const [table,column,classification] of [
+      ['public.business_lead_notes','note_ciphertext','S1'],
+      ['public.break_types','break_name_ciphertext','S3'],
+      ['public.support_shift_break_completions','result_ciphertext','S3'],
+      ['public.support_channel_deliveries','outbound_subject_ciphertext','S3'],
+    ]) expect(registry.tables[table][column].slice(0,2)).toEqual([classification,'encrypted']);
     for (const [table,column,classification] of [
       ['public.practice_worlds','display_name','S3'], ['public.practice_inbox_messages','to_address','S2'],
       ['public.practice_inbox_messages','subject','S2'], ['public.practice_inbox_messages','body','S2'],

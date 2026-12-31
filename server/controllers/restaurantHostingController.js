@@ -418,11 +418,15 @@ exports.listTables = async (req, res, next) => {
       `SELECT st.*,o.queue_number,o.status AS order_status FROM restaurant_table_seatings st JOIN restaurant_tables t ON t.id=st.table_id LEFT JOIN food_orders o ON o.id=st.order_id WHERE st.restaurant_id=$1 AND t.location_id=$2 AND st.closed_at IS NULL`,
       [restaurant.id, location.id],
     );
+    const search=String(req.query.ticketSearch||'').trim().slice(0,100);
+    const offset=req.query.ticketOffset===undefined?0:v.integer(req.query.ticketOffset,'ticketOffset',0,1000000);
     const { rows: tickets } = await pool.query(
-      `SELECT id,queue_number,table_label,table_id,covers,total_cents,currency_code,pos_ticket_state,created_at FROM food_orders WHERE restaurant_id=$1 AND location_id=$2 AND fulfillment_type='dine_in' AND status NOT IN ('completed','cancelled','refunded') ORDER BY created_at DESC LIMIT 100`,
-      [restaurant.id, location.id],
+      `SELECT id,queue_number,table_label,table_id,covers,total_cents,currency_code,pos_ticket_state,created_at FROM food_orders WHERE restaurant_id=$1 AND location_id=$2 AND fulfillment_type='dine_in' AND status NOT IN ('completed','cancelled','refunded')
+      AND ($3::text='' OR id::text=$3 OR queue_number::text=$3 OR POSITION(LOWER($3) IN LOWER(COALESCE(table_label,'')))>0)
+      ORDER BY created_at DESC,id DESC LIMIT 101 OFFSET $4`,
+      [restaurant.id, location.id,search,offset],
     );
-    res.json({ location, tables: rows, seatings, tickets });
+    res.json({ location, tables: rows, seatings, tickets:tickets.slice(0,100),ticketMore:tickets.length>100,ticketOffset:offset });
   } catch (error) {
     next(error);
   }
@@ -468,7 +472,7 @@ exports.getTableDetail = async (req, res, next) => {
                 fo.currency_code, fo.guest_name, fo.created_at, fo.updated_at,
                 COALESCE((SELECT COUNT(*)::int FROM food_order_items foi WHERE foi.order_id = fo.id), 0) AS item_count
            FROM food_orders fo
-          WHERE fo.restaurant_id=$1 AND fo.table_id=$2
+          WHERE fo.restaurant_id=$1 AND (fo.table_id=$2 OR EXISTS(SELECT 1 FROM restaurant_table_seatings st WHERE st.restaurant_id=$1 AND st.table_id=$2 AND st.order_id=fo.id AND st.closed_at IS NULL))
             AND fo.status NOT IN ('completed','cancelled','refunded')
           ORDER BY fo.created_at ASC, fo.id ASC`,
         [restaurant.id, tableId],
@@ -995,9 +999,9 @@ exports.updateReservation = async (req, res, next) => {
         if (closesSeating && current.table_id) {
           const { rows: openTickets } = await client.query(
             `SELECT id FROM food_orders
-              WHERE restaurant_id=$1 AND table_id=$2
+              WHERE restaurant_id=$1 AND (table_id=$2 OR EXISTS(SELECT 1 FROM restaurant_table_seatings st WHERE st.restaurant_id=$1 AND st.table_id=$2 AND st.order_id=food_orders.id AND st.closed_at IS NULL))
                 AND status NOT IN ('completed','cancelled','refunded')
-              ORDER BY created_at ASC`,
+              ORDER BY created_at ASC,id ASC FOR UPDATE`,
             [restaurant.id, current.table_id],
           );
           if (openTickets.length) {
@@ -1507,20 +1511,21 @@ exports.setSeating = async (req, res, next) => {
           const { rows: openTickets } = await client.query(
             `SELECT id, queue_number, total_cents, currency_code
                FROM food_orders
-              WHERE restaurant_id=$1 AND table_id=$2
+              WHERE restaurant_id=$1 AND (table_id=$2 OR EXISTS(SELECT 1 FROM restaurant_table_seatings st WHERE st.restaurant_id=$1 AND st.table_id=$2 AND st.order_id=food_orders.id AND st.closed_at IS NULL))
                 AND status NOT IN ('completed','cancelled','refunded')
-              ORDER BY created_at ASC`,
+              ORDER BY created_at ASC,id ASC FOR UPDATE`,
             [r.id, tableId],
           );
-          const confirmed =
-            b.confirm === true || b.force === true || b.confirmOpenTickets === true;
-          if (openTickets.length && !confirmed) {
+          const {rows:[seating]}=await client.query('SELECT id,seated_at FROM restaurant_table_seatings WHERE restaurant_id=$1 AND table_id=$2 AND closed_at IS NULL FOR UPDATE',[r.id,tableId]);
+          const releaseRevision=require('crypto').createHash('sha256').update(JSON.stringify([String(tableId),seating?.id||null,seating?.seated_at||null,openTickets.map(t=>[String(t.id),Number(t.total_cents),t.currency_code]).sort((a,b)=>a[0].localeCompare(b[0]))])).digest('hex');
+          const confirmed = b.confirm===true && b.releaseRevision===releaseRevision;
+          if ((openTickets.length && !confirmed)||(b.confirm===true&&!confirmed)) {
             throw new AppError(
               "Table has open tickets",
               409,
               "table_has_open_tickets",
               {
-                tableId,
+                tableId,releaseRevision,
                 openTicketIds: openTickets.map((ticket) => Number(ticket.id)),
                 openTicketCount: openTickets.length,
                 openTotalCents: openTickets.reduce(
@@ -1635,6 +1640,7 @@ exports.setSeating = async (req, res, next) => {
           if (
             !order ||
             Number(order.location_id) !== Number(table.location_id) ||
+            (order.table_id!=null&&String(order.table_id)!==String(tableId)) ||
             order.fulfillment_type !== "dine_in" ||
             ["completed", "cancelled", "refunded"].includes(order.status)
           )
@@ -1673,6 +1679,7 @@ exports.setSeating = async (req, res, next) => {
               "UPDATE restaurant_table_seatings SET order_id=$2 WHERE id=$1 RETURNING *",
               [current.id, orderId],
             );
+            await client.query('UPDATE food_orders SET table_id=$2,table_label=$3,updated_at=NOW() WHERE id=$1 AND restaurant_id=$4',[orderId,tableId,table.name,r.id]);
             await logBusinessAction(req, {
               client,
               throwOnError: true,
@@ -1694,6 +1701,7 @@ exports.setSeating = async (req, res, next) => {
           "INSERT INTO restaurant_table_seatings(restaurant_id,table_id,order_id,waitlist_id,reservation_id,party_size) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",
           [r.id, tableId, orderId, waitlistId, reservationId, size],
         );
+        if(orderId)await client.query('UPDATE food_orders SET table_id=$2,table_label=$3,updated_at=NOW() WHERE id=$1 AND restaurant_id=$4',[orderId,tableId,table.name,r.id]);
         if (waitlistId)
           await client.query(
             "UPDATE restaurant_waitlist_entries SET status='seated',seated_at=NOW(),table_id=$2 WHERE id=$1",

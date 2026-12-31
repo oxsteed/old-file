@@ -32,8 +32,9 @@ test('Media composer exposes processing status to assistive technology', () => {
 
 test('Media composer retries a restored asset when replacement media is selected', () => {
   assert.match(compose, /replaceAssetId/);
-  assert.match(compose, /setReplaceAssetId\(null\)/);
-  assert.match(compose, /uploadFiles\(event\.target\.files, replaceAssetId\)/);
+  assert.match(compose, /replaceAssetIdRef\.current = null/);
+  assert.match(compose, /replaceInputRef/);
+  assert.match(compose, /targetAssetId && selected\.length !== 1/);
   assert.match(compose, /replaceAssetId: targetAssetId/);
 });
 

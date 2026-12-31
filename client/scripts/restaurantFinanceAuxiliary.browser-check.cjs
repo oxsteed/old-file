@@ -18,7 +18,7 @@ const apiNames = {
 };
 const reads = new Set(['listAccountingIntegrations','listAccountingExports','getCreditFundingPath','listLocationReconciliationLocations','getLocationReconciliationSummary','listLocationReconciliationExceptions','getLocationReconciliationPeriodClose','getLocationReconciliationChecklist']);
 const mockApi = (name) => `
-function reply(name,args){window.calls.push({name,args});if(!window.reads.includes(name))throw new Error('Mutation forbidden in read-only fixture: '+name);let key=name;const loc=args[1]?.locationId;if(loc && Object.hasOwn(window.fx,name+':'+loc))key=name+':'+loc;const v=window.fx[key];if(v?.error)return Promise.reject(Object.assign(new Error('synthetic read error'),{response:{status:v.status||503,data:{code:v.error}}}));return Promise.resolve(v);}
+function reply(name,args){window.calls.push({name,args});if(name==='submitCreditFundingProof'&&window.allowSyntheticProof){window.proofAttempts=(window.proofAttempts||0)+1;return window.proofAttempts===1?Promise.reject(new Error('Synthetic uncertain submission')):Promise.resolve({id:1});}if(!window.reads.includes(name))throw new Error('Mutation forbidden in read-only fixture: '+name);let key=name;const loc=args[1]?.locationId;if(loc && Object.hasOwn(window.fx,name+':'+loc))key=name+':'+loc;const v=window.fx[key];if(v?.error)return Promise.reject(Object.assign(new Error('synthetic read error'),{response:{status:v.status||503,data:{code:v.error}}}));return Promise.resolve(v);}
 ` + apiNames[name].map(n=> n==='formatFoodMoney'
   ? 'export const formatFoodMoney=(amount,currency)=>new Intl.NumberFormat("en",{style:"currency",currency}).format(amount/100);'
   : `export const ${n}=(...args)=>reply('${n}',args);`).join('\n');
@@ -81,6 +81,20 @@ test('accounting, funding and location reconciliation: scoped read state, gated 
     await configure('funding',manual);
     await page.getByText('Synthetic payment instructions.').waitFor(); assert.ok(await page.getByLabel(/Amount you sent.*CAD/).count());
     assert.equal(await page.getByRole('button',{name:'Submit for verification'}).count(),1);
+    await page.evaluate(()=>{window.allowSyntheticProof=true;window.proofAttempts=0;});
+    await page.getByLabel(/Amount you sent.*CAD/).fill('12.50');
+    await page.locator('input[type=file]').setInputFiles({name:'synthetic.jpg',mimeType:'image/jpeg',buffer:Buffer.from('synthetic fixture only')});
+    assert.ok(await page.evaluate(()=>!window.calls.some(c=>c.name==='uploadFoodAsset')));
+    const submit=page.getByRole('button',{name:'Submit for verification'});
+    await submit.click();
+    await page.waitForFunction(()=>window.proofAttempts===1);
+    await submit.waitFor();await submit.click();
+    await page.waitForFunction(()=>window.proofAttempts===2);
+    const proofAttempts=await page.evaluate(()=>window.calls.filter(c=>c.name==='submitCreditFundingProof').map(c=>({idempotencyKey:c.args[0].idempotencyKey,file:c.args[0].proofFile?.name,url:c.args[0].proofUrl})));
+    assert.equal(proofAttempts.length,2);assert.equal(proofAttempts[0].idempotencyKey,proofAttempts[1].idempotencyKey);
+    assert.ok(proofAttempts.every(c=>c.file==='synthetic.jpg'&&!c.url));
+    await page.evaluate(()=>{window.allowSyntheticProof=false;});
+    await page.getByText('Synthetic payment instructions.').waitFor();
     await layout();
     await configure('funding',{getCreditFundingPath:{fundingPath:{method:'manual',currencyCode:'CAD'}}});
     await page.getByText(/Manual funding is not yet configured/).waitFor(); assert.equal(await page.getByRole('button',{name:'Submit for verification'}).count(),0);

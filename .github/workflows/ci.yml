@@ -847,6 +847,8 @@ jobs:
           node --test scripts/runPass6ScheduleNative.test.cjs scripts/runPass6DataPublicNative.test.cjs
           node scripts/runPass6ScheduleNative.cjs
           node scripts/runPass6DataPublicNative.cjs
+          node --test scripts/runIndependentWorkflowNative.test.cjs
+          node scripts/runIndependentWorkflowNative.cjs
 
       - name: Restaurant POS late-cash and integrity PostgreSQL regression
         working-directory: server

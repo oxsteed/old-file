@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 
-// True while the on-screen keyboard is open (visual viewport shrinks
-// well below the layout viewport). Bottom bars yield to it so they
-// never ride over the field being typed in (Mobile/PWA audit MED17).
+import { MOBILE_VIEWPORT_EVENT } from './mobileViewport.js';
+
+// Read the same keyboard state that owns composer and visible-bottom geometry.
 export function useKeyboardOpen() {
-  const [open, setOpen] = useState(false);
+  const read = () => typeof document !== 'undefined' && document.documentElement.classList.contains('pwa-keyboard-open');
+  const [open,setOpen] = useState(read);
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return undefined;
-    const onResize = () => setOpen(window.innerHeight - vv.height > 150);
-    vv.addEventListener('resize', onResize);
-    onResize();
-    return () => vv.removeEventListener('resize', onResize);
-  }, []);
+    const sync = (event) => setOpen(event.detail?.open ?? read());
+    document.addEventListener(MOBILE_VIEWPORT_EVENT,sync);
+    setOpen(read());
+    return () => document.removeEventListener(MOBILE_VIEWPORT_EVENT,sync);
+  },[]);
   return open;
 }
 

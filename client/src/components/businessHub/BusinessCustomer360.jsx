@@ -128,16 +128,16 @@ export default function BusinessCustomer360({ bizId, currency }) {
                   ))}</ul>
                 </Section>
                 <Section title={copy('orders', { count: detail.sections.orders.total || 0 })} state={detail.sections.orders.state} copy={copy}>
-                  <p>{copy('paid', { amount: money(detail.sections.orders.paidCents) })}</p>
+                  <p>{copy('paid', { amount: (detail.sections.orders.paidByCurrency||[]).map(x=>x.currency?money(x.amount,x.currency):'—').join(' · ')||'—' })}</p>
                   {detail.sections.orders.partialStores && <p className="bc360-muted">{copy('partialStores')}</p>}
                   <ul>{(detail.sections.orders.items || []).map((o) => (
                     <li key={o.id}><bdi>{o.restaurant}</bdi> · {formatDate(o.at)} · {money(o.totalCents, o.currency)} · {copy(`orderStatus.${o.status}`)}</li>
                   ))}</ul>
                 </Section>
                 <Section title={copy('invoices', { count: detail.sections.invoices.total || 0 })} state={detail.sections.invoices.state} copy={copy}>
-                  <p>{copy('outstanding', { amount: formatMoney(detail.sections.invoices.outstanding, { currency }) })}</p>
+                  <p>{copy('outstanding', { amount: (detail.sections.invoices.outstandingByCurrency||[]).map(x=>x.currency?formatMoney(x.amount,{currency:x.currency}):'—').join(' · ')||'—' })}</p>
                   <ul>{(detail.sections.invoices.items || []).map((i) => (
-                    <li key={i.id}><bdi dir="ltr">{i.number}</bdi> · {formatDate(i.issued)} · {formatMoney(i.total, { currency })} · {copy(`invoiceStatus.${i.status}`)}</li>
+                    <li key={i.id}><bdi dir="ltr">{i.number}</bdi> · {formatDate(i.issued)} · {i.currency?formatMoney(i.total,{currency:i.currency}):'—'} · {copy(`invoiceStatus.${i.status}`)}</li>
                   ))}</ul>
                 </Section>
               </article>

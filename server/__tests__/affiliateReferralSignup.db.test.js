@@ -124,7 +124,7 @@ dbDescribe('referral-link signup carry against the real database', () => {
 
   async function armOtp(token) {
     await pool.query(
-      `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = 'test', otp_code = $2,
+      `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = '2026-10-13', otp_code = $2,
               otp_expires_at = NOW() + interval '10 minutes' WHERE token = ANY($1::text[])`,
       [bearerTokenCandidates(token), hmac('123456')]
     );

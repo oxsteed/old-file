@@ -105,17 +105,17 @@ describe('G4 sweep 2026-12-14', () => {
   test('SWEEP-G4-1: token update-email reminder sends and does not poison the sweep', async () => {
     const booking = await makeBooking();
     await pool.query(
-      `INSERT INTO booking_link_update_emails (booking_id, link_kind, email) VALUES ($1, 'recipient', 'token-party@example.invalid')`,
+      `INSERT INTO booking_link_update_emails (booking_id, link_kind, email) VALUES ($1, 'recipient', 'token-party@example.invalid'),($1,'recipient','token-party-two@example.invalid')`,
       [booking.id],
     );
     sendEmail.mockClear();
     const result = await recipientService.sendVisitReminders();
-    expect(result.sent).toBeGreaterThanOrEqual(1);
+    expect(result.sent).toBeGreaterThanOrEqual(2);
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'token-party@example.invalid' }));
-    const { rows } = await pool.query(
-      'SELECT party_role FROM booking_visit_reminders WHERE booking_id = $1', [booking.id],
-    );
-    expect(rows.map((r) => r.party_role)).toContain('recipient');
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({to:'token-party-two@example.invalid'}));
+    const {rows}=await pool.query('SELECT email, reminder_date IS NOT NULL AS delivered FROM booking_link_update_emails WHERE booking_id=$1',[booking.id]);
+    expect(rows).toHaveLength(2);
+    expect(rows.every(r=>r.delivered)).toBe(true);
     const again = await recipientService.sendVisitReminders();
     expect(again.sent).toBe(0);
   });

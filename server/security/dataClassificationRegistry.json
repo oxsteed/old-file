@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1810,
-   "columns": 21689,
+   "tables": 1813,
+   "columns": 21738,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15632,
-    "S1": 343,
-    "S3": 4511,
+    "O1": 15673,
+    "S1": 346,
+    "S3": 4516,
     "S2": 1203
    },
    "byProtection": {
-    "plaintext-justified": 15632,
+    "plaintext-justified": 15673,
     "encrypted": 166,
     "plaintext-debt": 5600,
-    "hashed": 283,
+    "hashed": 291,
     "never-stored": 8
    }
   }
@@ -13657,6 +13657,11 @@
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
    ],
+   "reminder_date": [
+    "O1",
+    "plaintext-justified",
+    "Date of a delivered visit reminder, scoped to the registered recipient email record."
+   ],
    "updated_at": [
     "O1",
     "plaintext-justified",
@@ -16644,6 +16649,11 @@
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
    ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
    "expense_cents": [
     "O1",
     "plaintext-justified",
@@ -17143,6 +17153,16 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "create_request_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "create_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "created_at": [
     "O1",
@@ -18380,6 +18400,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "recurring_due_date": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "sent_at": [
     "O1",
@@ -20317,6 +20342,11 @@
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
+   "billing_anchor_day": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
    "business_id": [
     "O1",
     "plaintext-justified",
@@ -20346,6 +20376,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
    ],
    "description": [
     "O1",
@@ -24613,6 +24648,23 @@
     "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
+  "public.career_background_check_attempts": {
+   "attempt_id": [
+    "O1",
+    "plaintext-justified",
+    "Random opaque attempt identifier, not an authorization token."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Background check attempt reservation timestamp."
+   ],
+   "offer_id": [
+    "O1",
+    "plaintext-justified",
+    "Internal offer reference for one background-check provider attempt; no report or credential."
+   ]
+  },
   "public.career_background_check_events": {
    "background_check_id": [
     "O1",
@@ -26584,6 +26636,11 @@
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
    ],
+   "client_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "contact_flags": [
     "S3",
     "plaintext-debt",
@@ -26617,6 +26674,16 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "notice_claimed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "notice_pending": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
    ],
    "recipient_read_at": [
     "O1",
@@ -30374,6 +30441,38 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.clinic_mutation_receipts": {
+   "actor_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Closed receipt operation kind, no clinical content."
+   ],
+   "operation_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "request_hash": [
+    "S3",
+    "hashed",
+    "Domain-separated keyed HMAC of idempotent clinic operation intent; no plaintext clinical input."
+   ],
+   "result_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.clinic_patients": {
@@ -34305,6 +34404,21 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "reminder_24h_sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reminder_attempt_lead": [
+    "O1",
+    "plaintext-justified",
+    "Closed reminder timing class (1h or 24h)."
+   ],
+   "reminder_attempt_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "reminder_retry_after": [
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
@@ -41968,6 +42082,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "started_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
    "status": [
     "O1",
     "plaintext-justified",
@@ -42366,6 +42485,38 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.delivery_claim_expiry_notices": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "delivery_job_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "recipient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reference": [
+    "O1",
+    "plaintext-justified",
+    "Opaque delivery reference needed for the durable release notification."
+   ],
+   "sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
   "public.delivery_device_transfer_strands": {
@@ -43615,6 +43766,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "window_closing_notice_recipient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "window_closing_notice_sent_at": [
     "O1",
     "plaintext-justified",
@@ -43624,6 +43780,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "window_expired_notice_recipient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "window_expired_notice_sent_at": [
     "O1",
@@ -47295,6 +47456,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "submission_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
    "submission_part": [
     "S3",
@@ -61817,6 +61983,16 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "planned_expiry_notice_need_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "planned_expiry_notice_pending": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
    ],
    "planned_need_id": [
     "O1",
@@ -81733,6 +81909,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "execution_authorized_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
    "id": [
     "O1",
     "plaintext-justified",
@@ -81762,6 +81943,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "movement_approval_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "payment_id": [
     "O1",
@@ -82342,6 +82528,16 @@
     "S1",
     "hashed",
     "HMAC hash of the 6-digit code under OTP_HMAC_SECRET/JWT_SECRET; plaintext never stored"
+   ],
+   "otp_delivery_claim": [
+    "O1",
+    "plaintext-justified",
+    "Server-only random OTP delivery reservation UUID used for compare-and-set; never a user credential, OTP, bearer or authorization token."
+   ],
+   "otp_delivery_claimed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "otp_expires_at": [
     "O1",
@@ -91769,6 +91965,21 @@
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
    ],
+   "proof_content_hash": [
+    "S1",
+    "hashed",
+    "Scope-bound SHA-256 of validated proof bytes for identical submission retries; no raw proof content."
+   ],
+   "proof_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Private random object locator bound to exact submission, restaurant and submitting actor; no file contents, user filename or bearer URL; reviewer-only signed download."
+   ],
+   "proof_submitted_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal authenticated actor UUID for immutable funding proof provenance; no contact data."
+   ],
    "proof_url": [
     "S3",
     "plaintext-debt",
@@ -97219,6 +97430,16 @@
     "S3",
     "plaintext-debt",
     "phase5-uploads: storage keys random/unguessable; private media app-layer encrypted"
+   ],
+   "upload_operation_digest": [
+    "S3",
+    "hashed",
+    "Restaurant and actor scoped operation digest, never a bearer token."
+   ],
+   "upload_payload_digest": [
+    "S3",
+    "hashed",
+    "Operation-scoped file and normalized intent digest, no duplicated raw content."
    ],
    "user_id": [
     "O1",
@@ -103474,6 +103695,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "current_attempt_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque per-attempt UUID bound to assignment and authenticated learner."
+   ],
    "due_at": [
     "O1",
     "plaintext-justified",
@@ -103586,6 +103812,11 @@
     "O1",
     "plaintext-justified",
     "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "client_attempt_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque attempt UUID used for idempotent quiz submission; no additional learner answer data."
    ],
    "completed_at": [
     "O1",
@@ -104588,6 +104819,11 @@
      "keyPathStatus": "unclassified-pending-jsonb-phase"
     }
    ],
+   "attempt_count": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
    "client_message_id": [
     "O1",
     "plaintext-justified",
@@ -104631,6 +104867,11 @@
      "jsonb": true,
      "keyPathStatus": "unclassified-pending-jsonb-phase"
     }
+   ],
+   "next_attempt_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "scheduled_for": [
     "O1",
@@ -105833,6 +106074,16 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "conversation_operation_digest": [
+    "S3",
+    "hashed",
+    "Actor/conversation/client-operation scoped SHA-256 for replay identity; never a bearer credential."
+   ],
+   "conversation_payload_digest": [
+    "S3",
+    "hashed",
+    "Share operation bound normalized cart/recipient/permission/expiry hash for equality; no raw duplicate payload."
    ],
    "created_at": [
     "O1",

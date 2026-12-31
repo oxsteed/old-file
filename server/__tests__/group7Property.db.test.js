@@ -123,7 +123,7 @@ describeDb('Group 7: property manager', () => {
     expect(sent('property_entry_scheduled')).toContain(tenant);
     expect((await request(app).get(`/api/me/property/entry/${reqId}`).set(as(tenant)).expect(200)).body.entry.offered_windows.length).toBe(1);
     await request(app).post(`/api/me/property/entry/${reqId}/window`).set(as(tenant)).send({ start: end }).expect(409);
-    await request(app).post(`/api/me/property/entry/${reqId}/window`).set(as(tenant)).send({ start }).expect(200);
+    await request(app).post(`/api/me/property/entry/${reqId}/window`).set(as(tenant)).send({ start,end }).expect(200);
     await pool.query("UPDATE property_entry_records SET instructions_expire_at=NOW() - INTERVAL '1 minute' WHERE request_id=$1", [reqId]);
     const e = (await request(app).get(`${B()}/requests/${reqId}/entry`).set(as(staff)).expect(200)).body.entry;
     expect(e).toMatchObject({ instructions: null, instructions_expired: true, consent: 'granted', consent_expired: false });
@@ -169,6 +169,10 @@ describeDb('Group 7: property manager', () => {
     const b1 = (await request(app).post(`${B()}/schedules/${vb.id}/book`).set(as(staff)).expect(200)).body;
     expect(b1.created).toBe(true);
     expect((await request(app).post(`${B()}/schedules/${vb.id}/book`).set(as(staff)).expect(200)).body).toMatchObject({ created: false, request_id: b1.request_id });
+    await pool.query("UPDATE property_maintenance_requests SET status='cancelled' WHERE id=$1",[b1.request_id]);
+    const replacement=(await request(app).post(`${B()}/schedules/${vb.id}/book`).set(as(staff)).expect(200)).body;
+    expect(replacement.created).toBe(true); expect(replacement.request_id).not.toBe(b1.request_id);
+    await request(app).post(`${B()}/schedules/${s.id}/done`).set(as(staff)).send({done_on:'2025-12-01'}).expect(409);
     expect((await request(app).get(`${B()}/calendar`).set(as(manager)).expect(200)).body.items.length).toBeGreaterThan(0);
     const tv = (await request(app).post(`${B()}/p/${pid}/turnovers`).set(as(manager)).send({ unit_id: unitId, move_out_on: '2026-12-01', move_in_on: '2026-12-15' }).expect(201)).body;
     await request(app).post(`${B()}/p/${pid}/turnovers`).set(as(manager)).send({ unit_id: unitId }).expect(409);

@@ -2012,7 +2012,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
                   </div>
                 )}
                 {attachment && <div className="mb-2 flex items-center gap-2 text-xs text-fg-orange-strong">{attachment.name}<button type="button" onClick={() => setAttachment(null)} className="text-fg-slate-muted hover:text-fg-white">{copy('remove')}</button></div>}
-                <div className="ox-support-composer-entry flex gap-3">
+                <div data-mobile-composer="dock" className="ox-support-composer-entry flex gap-3">
                   <label className={`ox-support-attach rounded-2xl border border-line-slate-700 p-3 text-fg-slate ${isExternalChannel && !internalNote ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:border-line-orange-500'}`} title={isExternalChannel && !internalNote ? copy('externalAttachmentsUnsupported') : copy('attachImage')}>
                     <Paperclip size={18} />
                     <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label={copy('attachImage')} disabled={!canReply||busy||(isExternalChannel && !internalNote)} className="sr-only" onChange={(event) => setAttachment(event.target.files?.[0] || null)} />

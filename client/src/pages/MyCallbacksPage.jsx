@@ -25,12 +25,15 @@ export default function MyCallbacksPage() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(async () => {
+  const [nextBefore,setNextBefore] = useState(null);
+  const load = useCallback(async (before = null) => {
     setLoading(true);
     setFailed(false);
     try {
-      const { data } = await api.get('/support/callbacks/my');
-      setCallbacks(Array.isArray(data?.callbacks) ? data.callbacks : []);
+      const { data } = await api.get('/support/callbacks/my', { params: before ? {before} : {} });
+      const page=Array.isArray(data?.callbacks) ? data.callbacks : [];
+      setCallbacks(old => before ? [...old, ...page.filter(row=>!old.some(prior=>prior.id===row.id))] : page);
+      setNextBefore(data?.nextBefore || null);
     } catch {
       setFailed(true);
     } finally {
@@ -71,7 +74,7 @@ export default function MyCallbacksPage() {
             </p>
             <button
               type="button"
-              onClick={load}
+              onClick={()=>load()}
               className="inline-flex items-center min-h-[44px] px-5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-semibold"
             >
               {t('common.retry')}
@@ -130,6 +133,7 @@ export default function MyCallbacksPage() {
             ))}
           </ul>
         )}
+        {!loading && !failed && nextBefore && <button className="mt-4 min-h-[44px] underline" onClick={()=>load(nextBefore)}>{t('common.loadMore')}</button>}
       </div>
     </PageShell>
   );

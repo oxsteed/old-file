@@ -1041,7 +1041,8 @@ async function getPost(req, res) {
 // the same state, one could fail on the unique key, or the denormalized count
 // could drift after a partial failure.  Recomputing from the action table in
 // the same transaction makes the response and stored count authoritative.
-async function toggleCountedAction({ postId, viewerUserId, actorId, userId, table, actorColumn, countColumn }) {
+async function toggleCountedAction({ postId, viewerUserId, actorId, userId, table, actorColumn, countColumn, desired }) {
+  if(typeof desired!=='boolean')throw new AppError('Action state required',400,'validation_failed');
   const allowedTables = new Set(['media_likes', 'media_bookmarks', 'media_reposts']);
   const allowedActors = new Set(['user_id', 'actor_id']);
   const allowedCounts = new Set(['like_count', 'bookmark_count', 'repost_count']);
@@ -1075,17 +1076,9 @@ async function toggleCountedAction({ postId, viewerUserId, actorId, userId, tabl
     if (!posts[0]) throw new AppError('Post not found', 404, 'media_post_not_found');
 
     const actorParams = [postId, actorValue];
-    const { rows: inserted = [] } = await client.query(
-      `INSERT INTO ${table} (post_id, ${actorColumn}) VALUES ($1, $2)
-       ON CONFLICT (post_id, ${actorColumn}) DO NOTHING RETURNING 1`, actorParams
-    );
-    let active = inserted.length > 0;
-    if (!active) {
-      const { rowCount } = await client.query(
-        `DELETE FROM ${table} WHERE post_id = $1 AND ${actorColumn} = $2`, actorParams
-      );
-      active = rowCount > 0 ? false : true;
-    }
+    const active=desired;
+    if(desired)await client.query(`INSERT INTO ${table} (post_id,${actorColumn}) VALUES($1,$2) ON CONFLICT DO NOTHING`,actorParams);
+    else await client.query(`DELETE FROM ${table} WHERE post_id=$1 AND ${actorColumn}=$2`,actorParams);
     const { rows: counts } = await client.query(
       `UPDATE media_posts SET ${countColumn} = (
           SELECT COUNT(*)::int FROM ${table} WHERE post_id = $1
@@ -1346,7 +1339,7 @@ async function getBookmarks(req, res) {
     params.push(limit + 1);
     const limitParam = params.length;
     const { rows } = await pool.query(
-      `SELECT p.*, b.created_at AS bookmark_created_at,
+      `SELECT p.*, b.created_at::text AS bookmark_created_at,
               a.handle, a.display_name, a.avatar_url, a.verified_kind, a.actor_type, a.owner_user_id
          FROM media_bookmarks b
          JOIN media_posts p ON p.id = b.post_id
@@ -1617,7 +1610,7 @@ async function createPost(req, res) {
     const normalizedLinks = await validateMediaLinks(requestedLinks, pool, userId);
     if (community_id) {
       const { rows: communities } = await pool.query(
-        `SELECT id FROM media_communities WHERE id = $1`, [community_id]
+        `SELECT id FROM media_communities WHERE id = $1 AND status='active'`, [community_id]
       );
       if (!communities[0]) return res.status(400).json({ error: 'Space not found', code: 'media_space_not_found' });
     }
@@ -1670,6 +1663,10 @@ async function createPost(req, res) {
         const replayed = await hydratePost(replayRows[0], userId);
         return res.status(200).json({ post: replayed, draft: replayRows[0].visibility === 'unlisted', replayed: true });
       }
+    }
+    if(community_id){
+      const {rows}=await client.query("SELECT id FROM media_communities WHERE id=$1 AND status='active' FOR SHARE",[community_id]);
+      if(!rows.length)throw new AppError('Space not found',409,'media_space_not_found');
     }
     if (parent_id || quoted_post_id) {
       const targetIds = [...new Set([parent_id, quoted_post_id].filter(Boolean))].sort();
@@ -1817,7 +1814,7 @@ async function updateDraft(req, res) {
   try {
     await client.query('BEGIN');
     const { rows: owned } = await client.query(
-      `SELECT p.*, a.owner_user_id
+      `SELECT p.*, a.owner_user_id,a.actor_type,a.business_id,a.restaurant_id
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
         WHERE p.id = $1 AND ${businessManagerAccessSql('a', '$2')} AND p.deleted_at IS NULL
@@ -1838,13 +1835,14 @@ async function updateDraft(req, res) {
         return res.status(400).json({ error: 'Space not found', code: 'media_space_not_found' });
       }
     }
+    const location=destination==='nearby'?await resolvePublisherLocation(draft,client):{city:draft.location_city,region:draft.location_region};
     const normalizedLinks = await validateMediaLinks(links, client, req.user.id);
     const { rows: updated } = await client.query(
       `UPDATE media_posts
           SET body = $1, community_id = $2, destination = $3, content_warning = $4,
-              edited_at = NOW(), updated_at = NOW()
+              location_city=$6,location_region=$7,edited_at = NOW(), updated_at = NOW()
         WHERE id = $5 RETURNING *`,
-      [body, communityId, destination, contentWarning, req.params.id]
+      [body, communityId, destination, contentWarning, req.params.id,location.city,location.region]
     );
     await client.query(`DELETE FROM media_post_links WHERE post_id = $1`, [req.params.id]);
     for (let index = 0; index < normalizedLinks.length; index += 1) {
@@ -1879,7 +1877,7 @@ async function publishPost(req, res) {
   try {
     await client.query('BEGIN');
     const { rows: owned } = await client.query(
-      `SELECT p.*, a.owner_user_id, a.actor_type, ${diditVerifiedSql('u')} AS didit_verified,
+      `SELECT p.*, a.owner_user_id, a.actor_type,a.business_id,a.restaurant_id, ${diditVerifiedSql('u')} AS didit_verified,
               ${verifiedActorSql('a')} AS current_actor_verified
          FROM media_posts p
          JOIN media_actors a ON a.id = p.actor_id
@@ -1909,6 +1907,28 @@ async function publishPost(req, res) {
       return res.status(409).json({ error: 'This post is not a publishable draft', code: 'media_draft_state_invalid' });
     }
 
+    if(!alreadyPublished){
+      const draft=owned[0];
+      if(draft.community_id){
+        const {rows}=await client.query("SELECT id FROM media_communities WHERE id=$1 AND status='active' FOR SHARE",[draft.community_id]);
+        if(!rows.length)throw new AppError('Space is no longer available',409,'media_space_not_found');
+      }
+      const targetIds=[...new Set([draft.parent_id,draft.quoted_post_id].filter(Boolean))].sort();
+      if(targetIds.length){
+        await client.query(`SELECT id FROM users WHERE id=$2 OR id IN(
+          SELECT a.owner_user_id FROM media_posts p JOIN media_actors a ON a.id=p.actor_id WHERE p.id=ANY($1::uuid[])
+        ) ORDER BY id FOR UPDATE`,[targetIds,req.user.id]);
+        const params=[targetIds];
+        const where=addViewerBlockFilter(`p.id=ANY($1::uuid[]) AND p.deleted_at IS NULL AND p.visibility='public' AND p.processing_status='ready' AND ${publicMediaSql('p','a')}`,params,req.user.id);
+        const {rows}=await client.query(`SELECT p.id FROM media_posts p JOIN media_actors a ON a.id=p.actor_id WHERE ${where} ORDER BY p.id FOR UPDATE OF p`,params);
+        if(rows.length!==targetIds.length)throw new AppError('The post you are replying to or quoting is unavailable',409,'media_target_unavailable');
+      }
+      if(draft.destination==='nearby'){
+        const location=await resolvePublisherLocation(draft,client);
+        draft.location_city=location.city;draft.location_region=location.region;
+        await client.query('UPDATE media_posts SET location_city=$2,location_region=$3 WHERE id=$1',[req.params.id,location.city,location.region]);
+      }
+    }
     const { rows: assets } = await client.query(
       `SELECT id, asset_type, processing_status, csam_status, renditions
          FROM media_post_assets WHERE post_id = $1 ORDER BY sort_order, created_at FOR UPDATE`,
@@ -2211,7 +2231,7 @@ async function toggleLike(req, res) {
       userId: req.user.id,
       table: 'media_likes',
       actorColumn: 'user_id',
-      countColumn: 'like_count',
+      countColumn: 'like_count', desired:req.body?.liked,
     });
     broadcastMediaPostCounts(req.params.id, { like_count: result.count });
     const { rows: owners } = await pool.query(
@@ -2244,7 +2264,7 @@ async function toggleBookmark(req, res) {
       userId: req.user.id,
       table: 'media_bookmarks',
       actorColumn: 'user_id',
-      countColumn: 'bookmark_count',
+      countColumn: 'bookmark_count', desired:req.body?.bookmarked,
     });
     broadcastMediaPostCounts(req.params.id, { bookmark_count: result.count });
     res.json({ bookmarked: result.active, bookmark_count: result.count });
@@ -2266,7 +2286,7 @@ async function toggleRepost(req, res) {
       actorId: actor.id,
       table: 'media_reposts',
       actorColumn: 'actor_id',
-      countColumn: 'repost_count',
+      countColumn: 'repost_count', desired:req.body?.reposted,
     });
     broadcastMediaPostCounts(req.params.id, { repost_count: result.count });
     res.json({ reposted: result.active, repost_count: result.count });

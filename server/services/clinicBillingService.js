@@ -425,7 +425,7 @@ async function getInvoice(clinicId, actorUserId, invoiceId) {
   }
 }
 
-async function listInvoices(clinicId, actorUserId, { status, limit = 50 } = {}) {
+async function listInvoices(clinicId, actorUserId, { status, limit = 50, after = null } = {}) {
   assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
   const params = [clinicId];
@@ -437,7 +437,8 @@ async function listInvoices(clinicId, actorUserId, { status, limit = 50 } = {}) 
     if(status==='requires_reconciliation') where+=` AND ${UNVERIFIED_CREDIT}`;
     else {params.push(status);where += ` AND i.status = $${params.length} AND NOT ${UNVERIFIED_CREDIT}`;}
   }
-  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  if (after) { assertUuid(after, 'after'); params.push(after); where += ` AND EXISTS (SELECT 1 FROM clinic_invoices anchor WHERE anchor.clinic_id=$1 AND anchor.id=$${params.length} AND (i.created_at,i.id)<(anchor.created_at,anchor.id))`; }
+  const safeLimit = Math.trunc(Math.min(Math.max(Number(limit) || 50, 1), 200));
   params.push(safeLimit);
   const client=await db.connect();
   try {

@@ -352,16 +352,16 @@ async function pauseConversation(req, res) {
     const { conversationId } = req.params;
     const conv = await findConversation(pool, conversationId, userId);
     if (!conv) return res.status(403).json({ error: 'Access denied' });
-    const existing = await getActivePause(pool, conversationId);
-    if (existing) {
-      return res.status(409).json({ error: 'Conversation is already paused', code: 'already_paused', pausedUntil: existing.expires_at });
-    }
-    const expiresAt = new Date(Date.now() + PAUSE_MS);
-    await pool.query(
-      `INSERT INTO msg_conversation_pauses (conversation_id, paused_by, expires_at)
-       VALUES ($1, $2, $3)`,
-      [conversationId, userId, expiresAt.toISOString()]
-    );
+    const result=await require('../utils/transaction').withTransaction(pool,async client=>{
+      await client.query('SELECT id FROM conversations WHERE id=$1 FOR UPDATE',[conversationId]);
+      const existing=await getActivePause(client,conversationId);
+      if(existing)return {existing};
+      const expiresAt=new Date(Date.now()+PAUSE_MS);
+      await client.query('INSERT INTO msg_conversation_pauses (conversation_id,paused_by,expires_at) VALUES ($1,$2,$3)',[conversationId,userId,expiresAt.toISOString()]);
+      return {expiresAt};
+    },'pause_conversation');
+    if(result.existing)return res.status(409).json({error:'Conversation is already paused',code:'already_paused',pausedUntil:result.existing.expires_at});
+    const {expiresAt}=result;
     await insertSystemMessage(
       conversationId,
       userId,
@@ -414,6 +414,7 @@ async function leaveConversation(req, res) {
        VALUES ($1, $2) ON CONFLICT (conversation_id, user_id) DO NOTHING RETURNING id`,
       [conversationId, userId]
     );
+    require('../services/socketService').evictConversationMember(conversationId,userId);
     const already = !inserted?.rows?.length;
     if (!already) {
       await insertSystemMessage(conversationId, userId, 'A team member left this conversation.');

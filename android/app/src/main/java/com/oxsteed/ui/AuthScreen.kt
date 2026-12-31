@@ -70,6 +70,7 @@ fun AuthScreen(session: SessionManager, onSignedIn: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var backupCode by remember { mutableStateOf(false) }
     var otpSent by remember { mutableStateOf(false) }
+    var otpEmail by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
 
     val genericError = stringResource(R.string.auth_error_generic)
@@ -99,7 +100,7 @@ fun AuthScreen(session: SessionManager, onSignedIn: () -> Unit) {
             OutlinedTextField(
                 value = code, onValueChange = { code = it },
                 label = { Text(stringResource(R.string.two_factor_title)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = if (backupCode) KeyboardType.Text else KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -119,9 +120,10 @@ fun AuthScreen(session: SessionManager, onSignedIn: () -> Unit) {
                     }
                 },
             ) { Text(if (busy) stringResource(R.string.signing_in) else stringResource(R.string.verify)) }
+            TextButton(enabled = !busy, onClick = { mfaToken = null; code = ""; backupCode = false; error = null }) { Text(stringResource(R.string.sign_in)) }
         } else {
             OutlinedTextField(
-                value = email, onValueChange = { email = it },
+                value = email, onValueChange = { email = it; otpSent = false; otp = ""; otpEmail = "" }, enabled = !busy,
                 label = { Text(stringResource(R.string.email)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -203,7 +205,9 @@ fun AuthScreen(session: SessionManager, onSignedIn: () -> Unit) {
                         busy = true; error = null
                         scope.launch {
                             try {
-                                session.requestOtp(email)
+                                val requested = email.trim()
+                                session.requestOtp(requested)
+                                otpEmail = requested
                                 otpSent = true
                             } catch (e: Exception) { fail(e) } finally { busy = false }
                         }
@@ -223,13 +227,14 @@ fun AuthScreen(session: SessionManager, onSignedIn: () -> Unit) {
                         busy = true; error = null
                         scope.launch {
                             try {
-                                session.verifyOtp(email, otp)
+                                session.verifyOtp(otpEmail, otp)
                                 notice = otpVerified
                                 otpSent = false; otp = ""
                             } catch (e: Exception) { fail(e) } finally { busy = false }
                         }
                     },
                 ) { Text(stringResource(R.string.verify)) }
+                TextButton(enabled = !busy, onClick = { otpSent = false; otp = ""; otpEmail = ""; error = null }) { Text(stringResource(R.string.otp_send)) }
             }
         }
     }

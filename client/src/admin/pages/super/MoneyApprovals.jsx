@@ -6,6 +6,7 @@ import adminApi from '../../../lib/adminApi';
 import { useAuth } from '../../../hooks/useAuth';
 import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { getCreditMinorUnits } from '../../../lib/creditCurrency';
 import { formatAdminMinor,exactAdminInteger } from '../../lib/creditAdminAmounts';
 import '../../../styles/CreditAdminExperience.css';
 
@@ -46,6 +47,13 @@ const NO_AMOUNT_MOVEMENT_TYPES = new Set([
   'restaurant_payout_connect',
   'restaurant_payout_disconnect',
 ]);
+
+function formatApprovalAmount(approval,locale) {
+  if(approval.movementType!=='job_refund'&&approval.movementType!=='dispute_refund')return formatAdminMinor(approval.amountCents,approval.currencyCode,locale);
+  const amount=exactAdminInteger(approval.amountCents);if(amount===null)return '—';
+  const scaled=amount*10n**BigInt(getCreditMinorUnits(approval.currencyCode));
+  return scaled%100n===0n?formatAdminMinor(scaled/100n,approval.currencyCode,locale):'—';
+}
 
 function formatDateTime(value,locale) {
   if(!value)return '—';const d=new Date(value);
@@ -99,8 +107,8 @@ function MoneyApprovalsWorkspace({user}) {
       const code=await requestStepUpCode({body:t('adminMoneyApprovals.stepupPrompt')});
       if(!live.current||token!==epoch.current||!canDecide(approval))return;
       if(!code||!code.trim())throw new Error(t('adminMoneyApprovals.stepupRequired'));
-      await adminApi.post(`/admin/money-approvals/${approval.id}/approve`,{stepupChallengeId:challenge.id,stepupCode:code.trim()});
-      if(live.current){setNotice(t('adminMoneyApprovals.approved'));await load();}
+      const {data:decision}=await adminApi.post(`/admin/money-approvals/${approval.id}/approve`,{stepupChallengeId:challenge.id,stepupCode:code.trim()});
+      if(live.current){if(decision?.approval?.status==='executed')setNotice(t('adminMoneyApprovals.approved'));else if(decision?.approval?.status==='approved')setNotice(t('common.processing'));else setActionError(t('adminMoneyApprovals.approveFailed'));await load();}
     }catch(err){if(live.current){setActionError([t('adminMoneyApprovals.stepupFailed'),t('adminMoneyApprovals.stepupRequired')].includes(err.message)?err.message:t('adminMoneyApprovals.approveFailed'));await load();}}
     finally{release();}
   };
@@ -182,7 +190,7 @@ function MoneyApprovalsWorkspace({user}) {
                     <td role="cell" data-label={t('adminMoneyApprovals.amount')} className="px-4 py-3 font-semibold text-fg-white">
                       {NO_AMOUNT_MOVEMENT_TYPES.has(approval.movementType)
                         ? '—'
-                        : formatAdminMinor(approval.amountCents,approval.currencyCode,i18n.language)}
+                        : formatApprovalAmount(approval,i18n.language)}
                     </td>
                     <td role="cell" data-label={t('adminMoneyApprovals.requestedBy')} className="px-4 py-3">
                       <span className="font-mono text-xs">{approval.requestedBy}</span>

@@ -12,7 +12,7 @@ const zlib = require('zlib');
 const screeners = require('../services/careers/marketplace/screeners');
 const { extractResumeText, readZipEntry } = require('../services/careers/marketplace/resumeText');
 const { redactForModel, parseWork, LIMITS } = require('../services/careers/marketplace/resume');
-const { zonedInstant, parseWindows } = require('../services/careers/marketplace/scheduling');
+const { zonedInstant, parseWindows, suggestSlots } = require('../services/careers/marketplace/scheduling');
 const { band, MATCH_SCHEMA } = require('../services/careers/marketplace/aiMatch');
 const { ENTITLEMENTS } = require('../services/careers/marketplace/plans');
 const { roomName, MAX_PEERS, MAX_SIGNAL_BYTES } = require('../realtime/careersInterviewRoom');
@@ -238,4 +238,10 @@ describe('employer directory summary (D-1702)', () => {
     ]);
     expect(s.roles).toEqual(['Grill cook', 'Dishwasher', 'Server']);
   });
+});
+
+test('automated interview suggestions skip nonexistent spring-forward wall times',async()=>{
+ const db={query:jest.fn().mockImplementation(async sql=>sql.includes('career_interview_availability')?{rows:[{weekday:0,start_minute:120,end_minute:180,timezone:'America/New_York'}]}:{rows:[]})};
+ const result=await suggestSlots(db,{interviewerId:'synthetic',businessId:1,durationMinutes:30,days:3,now:new Date('2027-03-12T12:00:00Z'),calendar:async()=>[]});
+ expect(result.slots).toEqual([]);
 });

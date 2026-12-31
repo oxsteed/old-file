@@ -57,7 +57,7 @@ exports.listInvoices = (req, res) => {
   if (!userId) return;
   return handle(res, billing.listInvoices(req.params.clinicId, userId, {
     status: req.query.status || null,
-    limit: req.query.limit,
+    limit: req.query.limit, after: req.query.after,
   }));
 };
 

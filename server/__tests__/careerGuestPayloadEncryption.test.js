@@ -121,11 +121,12 @@ test('actual confirm authenticates row after token/opening/expiry checks, preser
  const cipher=encodePayload({...payload,screener:null},A,{active:true,env});
  const base={id:A,email:fixture.email,locale:'en',expires_at:new Date(Date.now()+60000),payload:cipher};
  const db={query:jest.fn().mockResolvedValueOnce({rows:[base]})
-  .mockResolvedValueOnce({rows:[{id:opening}]}).mockResolvedValueOnce({rows:[{n:1}]})
+  .mockResolvedValueOnce({rows:[{id:opening,status:'open',moderation_status:'ok',in_window:true,allow_guest_applications:true}]}).mockResolvedValueOnce({rows:[{n:1}]})
+  .mockResolvedValueOnce({rows:[]}) // current screener, no required questions
   .mockResolvedValueOnce({rows:[{id:'99'}]}).mockResolvedValue({rows:[]})};
  await expect(confirmGuestApplication(db,{opening:open,token:'fixture-token'})).resolves.toEqual({application_id:'99',replayed:false});
  expect(db.query.mock.calls[0][0]).toContain('token_hash = $1 AND opening_id = $2 FOR UPDATE');
- const args=db.query.mock.calls[3][1];
+ const args=db.query.mock.calls.find(([sql])=>sql.includes('INSERT INTO career_applications'))[1];
  expect(args.slice(2,9)).toEqual([payload.first_name,payload.last_name,payload.phone,payload.city,'en',payload.resume_url,payload.cover_letter]);
  const expired={query:jest.fn().mockResolvedValue({rows:[{...base,id:B,expires_at:new Date(0)}]})};
  await expect(confirmGuestApplication(expired,{opening:open,token:'fixture-token'})).rejects.toMatchObject({code:'guest_token_expired'});
@@ -136,4 +137,15 @@ test('actual confirm authenticates row after token/opening/expiry checks, preser
   else await expect(confirmGuestApplication(check,{opening:open,token:'fixture-token'})).rejects.toThrow(/authenticate/);
   expect(check.query).toHaveBeenCalledTimes(1);
  }
+});
+
+test('guest confirmation with newly required question rejects before application insert',async()=>{
+ const openingState={id:opening,is_accepting:true,allow_guest_applications:true,country_code:'US',employer_type:'platform'};
+ const cipher=encodePayload({...payload,screener:null},A,{active:true,env});
+ const db={query:jest.fn().mockResolvedValueOnce({rows:[{id:A,email:fixture.email,locale:'en',expires_at:new Date(Date.now()+60000),payload:cipher}]})
+  .mockResolvedValueOnce({rows:[{id:opening,status:'open',moderation_status:'ok',in_window:true,allow_guest_applications:true}]})
+  .mockResolvedValueOnce({rows:[{n:1}]})
+  .mockResolvedValueOnce({rows:[{id:17,answer_type:'yes_no',required:true,choices:[],dealbreaker:false,prompt:'Synthetic question'}]})};
+ await expect(confirmGuestApplication(db,{opening:openingState,token:'fixture-token'})).rejects.toMatchObject({code:'validation_failed'});
+ expect(db.query.mock.calls.some(([sql])=>sql.includes('INSERT INTO career_applications'))).toBe(false);
 });

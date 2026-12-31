@@ -3691,7 +3691,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
         {messageOpen && (
           <>
             <div className="rp-sheet-backdrop" onClick={() => !sendingMessage && setMessageOpen(false)} />
-            <div className="rp-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-label={t('food.restaurant.messageTitle', { name: restaurant.display_name })}>
+            <div data-mobile-composer="restaurant-panel" className="rp-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-label={t('food.restaurant.messageTitle', { name: restaurant.display_name })}>
               <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid #f1f5f9', position: 'relative', flexShrink: 0 }}>
                 <div style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 36, height: 4, borderRadius: 2, background: '#e2e8f0' }} />
                 <button onClick={() => !sendingMessage && setMessageOpen(false)} aria-label={t('food.common.close')} style={{ position: 'absolute', top: 14, right: 14, width: 36, height: 36, borderRadius: '50%', background: '#f1f5f9', color: '#64748b', border: 'none', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }} data-track="ui.a612ceb6f0.51">×</button>

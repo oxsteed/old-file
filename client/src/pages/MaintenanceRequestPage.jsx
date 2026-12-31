@@ -89,7 +89,7 @@ function EntryWindowPicker({ requestId }) {
     if (!picked || !canPick || saving) return;
     setSaving(true);
     try {
-      const out = await selectEntryWindow(requestId, picked, { consent: consentAlreadyGranted ? undefined : 'granted' });
+      const out = await selectEntryWindow(requestId, picked, { end: windows.find(w=>w.start===picked)?.end, consent: consentAlreadyGranted ? undefined : 'granted' });
       setSaved(out?.selected?.start || picked);
       setEntry((cur) => (cur ? { ...cur, selected_start: out?.selected?.start || picked, selected_end: out?.selected?.end || cur.selected_end, consent: 'granted' } : cur));
     } catch {

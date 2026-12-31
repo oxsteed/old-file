@@ -38,6 +38,9 @@ describe('shareCart with conversationId', () => {
       .mockResolvedValueOnce({
         rows: [{ id: 'conv-1', customer_id: 'cust-1', helper_id: 'helper-1', business_id: null, job_id: null, status: 'active' }],
       })
+      // Operation lock + prior digest lookup before insert.
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[]})
       // 3. share insert
       .mockResolvedValueOnce({
         rows: [{ id: 'share-1', created_at: new Date().toISOString(), expires_at: null, can_modify: true }],

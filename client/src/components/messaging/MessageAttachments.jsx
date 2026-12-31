@@ -138,8 +138,12 @@ export default function MessageAttachments({ attachments, metadata }) {
               )}
               {att.caption && <figcaption className="msg-media-caption">{att.caption}</figcaption>}
               <div className="msg-media-file-meta">
+                <span className="msg-media-file-name">{attachmentLabel(att)}</span>
                 <span>{attachmentTypeLabel(att)}</span>
                 {att.size ? <span>{formatFileSize(att.size)}</span> : null}
+                <a href={att.url} target="_blank" rel="noopener noreferrer" download={att.filename || att.name || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })} data-track-private>
+                  <Download size={14} aria-hidden />
+                </a>
               </div>
             </figure>
           );

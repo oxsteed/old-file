@@ -94,7 +94,7 @@ function availabilityTags(availability) {
 }
 
 const HOURS_PER = { hourly: 1, daily: 8, per_shift: 8, monthly: 173, yearly: 2080 };
-const PROFILE_PERIOD = { hour: 'hourly', hourly: 'hourly', day: 'daily', daily: 'daily', month: 'monthly', monthly: 'monthly', year: 'yearly', yearly: 'yearly' };
+const PROFILE_PERIOD = { hour: 'hourly', hourly: 'hourly', day: 'daily', daily: 'daily', per_shift:'per_shift', month: 'monthly', monthly: 'monthly', year: 'yearly', yearly: 'yearly' };
 
 function hourlyEquivalent(amount, period) {
   const per = HOURS_PER[period] || 1;

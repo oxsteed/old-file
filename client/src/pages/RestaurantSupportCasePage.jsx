@@ -364,7 +364,7 @@ function CustomerCaseDetail({ caseId, userId }) {
               </div>
             </Section>
             <Section title={t('support.attachmentAndReply')} icon={Paperclip}>
-              <div className="space-y-3">
+              <div data-mobile-composer="dock" className="space-y-3">
                 <textarea
                   value={message}
                   onChange={(e) => { setMessage(e.target.value); setSendError(''); }}

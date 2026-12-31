@@ -91,6 +91,9 @@ function broadcastToUser(userId, event, data) {
   io.to(`user_${userId}`).emit(event, data);
 }
 
+function evictConversationMember(conversationId,userId) {
+  if(io) io.in(`user_${userId}`).socketsLeave(`conv_${conversationId}`);
+}
 function broadcastToConversation(conversationId, event, data) {
   if (!io) return;
   io.to(`conv_${conversationId}`).emit(event, data);
@@ -541,6 +544,7 @@ async function validateBusinessRoomAccess(businessId, userId) {
 }
 
 module.exports = {
+  evictConversationMember,
   init, trackConnect, trackDisconnect, isOnline,
   broadcastToUser, broadcastToConversation, broadcastToAdmins,
   broadcastToRoom, broadcastToOpsDelivery, broadcastToJobRoom, broadcastCreditBalance,

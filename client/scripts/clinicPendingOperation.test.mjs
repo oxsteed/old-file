@@ -48,3 +48,12 @@ test('authenticated read-only recovery clears only matching recorded intent, nev
  assert.equal(await reconcile(op=>({recorded:true,kind:'payment',operationId:op,status:'voided',intent:['synthetic-invoice','cash_htg',20]})),true);
  assert.equal(storage.vals.size,0);
 });
+
+test('new receipt kinds clear only matching actor-scoped server acknowledgement, never missing receipt', async()=>{
+  const store=new Map(), storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)};
+  let operationId;
+  await assert.rejects(withClinicPendingOperation({clinicId:'clinic-test',kind:'receive',intent:['fixture',20],send:async id=>{operationId=id;throw Error('lost response');},accept:()=>{}},storage));
+  assert.equal(await reconcileClinicPendingOperation({clinicId:'clinic-test',kind:'receive',lookup:async()=>({recorded:false})},storage),false);
+  assert.equal(await reconcileClinicPendingOperation({clinicId:'clinic-test',kind:'receive',lookup:async()=>({recorded:true,operationId,kind:'prescription',status:'completed'})},storage),false);
+  assert.equal(await reconcileClinicPendingOperation({clinicId:'clinic-test',kind:'receive',lookup:async()=>({recorded:true,operationId,kind:'receive',status:'completed'})},storage),true);
+});

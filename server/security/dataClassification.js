@@ -111,6 +111,18 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.restaurant_credit_funding_submissions.proof_storage_key': ['O1','plaintext-justified','Private random object locator bound to exact submission, restaurant and submitting actor; no file contents, user filename or bearer URL; reviewer-only signed download.'],
+  'public.restaurant_credit_funding_submissions.proof_submitted_by': ['O1','plaintext-justified','Internal authenticated actor UUID for immutable funding proof provenance; no contact data.'],
+  'public.restaurant_credit_funding_submissions.proof_content_hash': ['S1','hashed','Scope-bound SHA-256 of validated proof bytes for identical submission retries; no raw proof content.'],
+  'public.pending_registrations.otp_delivery_claim': ['O1','plaintext-justified','Server-only random OTP delivery reservation UUID used for compare-and-set; never a user credential, OTP, bearer or authorization token.'],
+  'public.clinic_mutation_receipts.kind': ['O1','plaintext-justified','Closed receipt operation kind, no clinical content.'],
+  'public.clinic_mutation_receipts.request_hash': ['S3','hashed','Domain-separated keyed HMAC of idempotent clinic operation intent; no plaintext clinical input.'],
+  'public.delivery_claim_expiry_notices.reference': ['O1','plaintext-justified','Opaque delivery reference needed for the durable release notification.'],
+  'public.consulting_sessions_scheduled.reminder_attempt_lead': ['O1','plaintext-justified','Closed reminder timing class (1h or 24h).'],
+  'public.career_background_check_attempts.offer_id':['O1','plaintext-justified','Internal offer reference for one background-check provider attempt; no report or credential.'],
+  'public.career_background_check_attempts.attempt_id':['O1','plaintext-justified','Random opaque attempt identifier, not an authorization token.'],
+  'public.career_background_check_attempts.created_at':['O1','plaintext-justified','Background check attempt reservation timestamp.'],
+  'public.booking_link_update_emails.reminder_date':['O1','plaintext-justified','Date of a delivered visit reminder, scoped to the registered recipient email record.'],
   'public.career_messages.recipient_read_at': ['O1','plaintext-justified','Recipient-side read receipt timestamp for an already access-scoped conversation; no message content or credential.'],
   'public.goals.tier': ['O1','plaintext-justified','Closed goal horizon enum short/mid/long; no user content.'],
   'public.business_review_requests.channel': ['O1','plaintext-justified','Closed invitation delivery channel enum; no user content.'],
@@ -150,6 +162,12 @@ const OVERRIDES = {
   'public.calendar_notifications.delivered_channels': ['O1', 'plaintext-justified', 'Closed enum of successfully delivered notification channels, no personal content.'],
   'public.booking_requests.client_request_fingerprint': ['S3','hashed','SHA-256 of normalized creation intent and request UUID; actor-scoped replay equality only, no raw address or contact content.'],
   'public.tool_rentals_bookings.return_reschedule_proposal_id': ['O1','plaintext-justified','Random revision UUID for an existing booking return proposal; grants no authorization.'],
+  'public.restaurant_media.upload_operation_digest':['S3','hashed','Restaurant and actor scoped operation digest, never a bearer token.'],
+  'public.restaurant_media.upload_payload_digest':['S3','hashed','Operation-scoped file and normalized intent digest, no duplicated raw content.'],
+  'public.shared_carts.conversation_operation_digest': ['S3','hashed','Actor/conversation/client-operation scoped SHA-256 for replay identity; never a bearer credential.'],
+  'public.shared_carts.conversation_payload_digest': ['S3','hashed','Share operation bound normalized cart/recipient/permission/expiry hash for equality; no raw duplicate payload.'],
+  'public.restaurant_training_assignments.current_attempt_id': ['O1','plaintext-justified','Opaque per-attempt UUID bound to assignment and authenticated learner.'],
+  'public.restaurant_training_completions.client_attempt_id': ['O1','plaintext-justified','Opaque attempt UUID used for idempotent quiz submission; no additional learner answer data.'],
   'public.cart_approvals.review_revision': ['S3', 'hashed', 'SHA-256 review digest scoped to share and reviewing account over canonical purchasable items, quantity, stamped price and currency. No raw cart snapshot is duplicated.'],
   // Manual invoice proof-use receipts use a row-bound payout envelope. The
   // version is an operational PostgreSQL concurrency marker, not a credential.

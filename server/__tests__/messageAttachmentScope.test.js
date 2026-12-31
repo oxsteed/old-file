@@ -78,7 +78,6 @@ describe('attachment re-sign ownership (read path)', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-1/abc123.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -93,7 +92,6 @@ describe('attachment re-sign ownership (read path)', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-999/abc123.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -108,7 +106,6 @@ describe('attachment re-sign ownership (read path)', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('proofs/some-proof.pdf')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -123,7 +120,6 @@ describe('attachment re-sign ownership (read path)', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-1/../../etc/passwd')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -138,7 +134,6 @@ describe('attachment re-sign ownership (read path)', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/photo.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -153,7 +148,6 @@ describe('attachment re-sign ownership (read path)', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithAttachment('chat-attachments/c-conv-1-evil/abc123.jpg')] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');

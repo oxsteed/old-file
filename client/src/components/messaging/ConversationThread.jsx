@@ -1,3 +1,4 @@
+import { MOBILE_VIEWPORT_EVENT } from '../../utils/mobileViewport.js';
 import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import SkeletonRows from './SkeletonRows';
@@ -384,22 +385,22 @@ export default function ConversationThread({
     let wasKeyboardOpen = false;
     let settleTimer = null;
     let lastViewportHeight = viewport?.height ?? window.innerHeight;
-    const onViewportResize = () => {
-      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      const keyboardOpen = inset > 150;
-      const viewportHeight = viewport?.height ?? window.innerHeight;
+    const onViewportResize = ({detail}) => {
+      const keyboardOpen = detail.open;
+      const viewportHeight = detail.height;
       const heightShrunk = viewportHeight < lastViewportHeight - 40;
       const composerFocused = document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet');
       if (composerFocused && ((keyboardOpen && !wasKeyboardOpen) || heightShrunk)) {
+        if (settleTimer) window.clearTimeout(settleTimer);
         settleTimer = window.setTimeout(() => scrollToLatest('auto'), heightShrunk ? 80 : 250);
       }
       wasKeyboardOpen = keyboardOpen;
       lastViewportHeight = viewportHeight;
     };
-    viewport?.addEventListener('resize', onViewportResize);
+    document.addEventListener(MOBILE_VIEWPORT_EVENT, onViewportResize);
     return () => {
       document.removeEventListener('focusin', onFocusIn);
-      viewport?.removeEventListener('resize', onViewportResize);
+      document.removeEventListener(MOBILE_VIEWPORT_EVENT, onViewportResize);
       if (settleTimer) window.clearTimeout(settleTimer);
     };
   }, [scrollToLatest, reducedMotion]);

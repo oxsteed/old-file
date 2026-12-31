@@ -156,7 +156,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
 
   const handleGenerate = async (contract) => {
     try {
-      await api.post(`/businesses/${businessId}/recurring-billing/${contract.id}/generate-invoice`);
+      await api.post(`/businesses/${businessId}/recurring-billing/${contract.id}/generate-invoice`,{billing_date:contract.next_billing_date?.split('T')[0]});
       toast.success(tRecurring('invoiceGenerated'));
       await load();
     } catch (e) {

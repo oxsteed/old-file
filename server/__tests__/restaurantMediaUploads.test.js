@@ -13,7 +13,9 @@ const { stripExif, stripExifFallback, isSharpAvailable } = require('../utils/str
 
 jest.mock('../services/fileScanService');
 jest.mock('../utils/storage', () => ({
-  uploadFile: jest.fn(async (buffer, folder, name) => `mock-key/${name}`),
+  uploadFile: jest.fn(async key => key),
+  generateKey:jest.fn((folder,name)=>`mock-key/${name}`),
+  scopePracticeObjectKey:jest.fn(key=>key),
   getSignedDownloadUrl: jest.fn(
     async (key) => `/api/storage/files/${encodeURIComponent(key)}?exp=9999999999&sig=testsig`
   ),
@@ -139,7 +141,13 @@ function mockSuccessfulPhotoPost({ caption = 'Great noodles', dishRows = [], dis
   if (dishIds.length) {
     mockQuery.mockResolvedValueOnce({ rows: dishRows }); // dish lookup (skipped when no dish_ids)
   }
+  mockQuery.mockResolvedValueOnce({}); // original reservation
+  mockQuery.mockResolvedValueOnce({}); // thumbnail reservation
   mockQuery.mockResolvedValueOnce({}); // BEGIN
+  mockQuery.mockResolvedValueOnce({}); // lock operation
+  mockQuery.mockResolvedValueOnce({rows:[]}); // new intent
+  mockQuery.mockResolvedValueOnce({rows:[{id:1}]}); // lock original reservation
+  mockQuery.mockResolvedValueOnce({rows:[{id:2}]}); // lock thumbnail reservation
   mockQuery.mockResolvedValueOnce({ rows: [mediaRow] }); // INSERT media
   if (dishRows.length) {
     mockQuery.mockResolvedValueOnce({ rows: [] }); // INSERT media_items (skipped when no dishes)
@@ -240,7 +248,7 @@ describe('postRestaurantMediaPhoto', () => {
     storage.uploadFile.mockResolvedValueOnce(null);
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(503);
@@ -255,7 +263,7 @@ describe('postRestaurantMediaPhoto', () => {
     const photo = await jpegWithGpsExif();
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('caption', 'Great noodles')
       .field('dish_ids', JSON.stringify([10]))
       .attach('file', photo, 'photo.jpg');
@@ -267,7 +275,7 @@ describe('postRestaurantMediaPhoto', () => {
 
     // Original stored first, thumbnail second; the stored original carries no EXIF.
     expect(storage.uploadFile).toHaveBeenCalledTimes(2);
-    const [storedOriginal] = storage.uploadFile.mock.calls[0];
+    const [,storedOriginal] = storage.uploadFile.mock.calls[0];
     expect(Buffer.isBuffer(storedOriginal)).toBe(true);
     expect(storedOriginal.includes(EXIF_SIG)).toBe(false);
 
@@ -293,10 +301,41 @@ describe('postRestaurantMediaPhoto', () => {
     expect(itemCall[1]).toEqual(['media-1', 10, 'Ramen', 1250, 'USD']);
   });
 
+  test('lost COMMIT acknowledgement leaves reservations and exact retry returns same photo',async()=>{
+    const file=await jpegWithGpsExif(),operationId='f6b40837-2966-46ce-888a-67db01210123',user={id:'photo-replay-user'};
+    const operation=require('../services/restaurantMediaUploadIntent').intent({user,body:{uploadOperationId:operationId}},42,'photo',file,'Great noodles',[]);
+    const row={id:'media-1',media_type:'photo_upload',provider:'upload',caption:'Great noodles',storage_key:'mock-key/photo.jpg',thumbnail_key:'mock-key/thumb.jpg',processing_status:'ready',status:'visible',upload_payload_digest:operation.fingerprint};
+    mockSuccessfulPhotoPost();
+    // The first COMMIT throws after insert; no direct object deletion.
+    // FIFO mock outcomes are already queued; replace just the final COMMIT with rejection via explicit mock chain.
+    mockQuery.mockReset();
+    mockQuery.mockResolvedValueOnce({rows:[RESTAURANT_ROW]}).mockResolvedValueOnce({}).mockResolvedValueOnce({})
+      .mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[{id:1}]}).mockResolvedValueOnce({rows:[{id:2}]}).mockResolvedValueOnce({rows:[row]})
+      .mockRejectedValueOnce(new Error('lost acknowledgement')).mockResolvedValueOnce({});
+    const app=buildApp({user});
+    const submit=(caption='Great noodles')=>request(app).post('/api/restaurants/42/media/photo-uploads')
+      .field('uploadOperationId',operationId).field('caption',caption).attach('file',file,'photo.jpg');
+    expect((await submit()).status).toBe(500);
+    expect(storage.deleteFile).not.toHaveBeenCalled();
+    expect(storage.uploadFile).toHaveBeenCalledTimes(2);
+    mockQuery.mockReset();
+    mockQuery.mockResolvedValueOnce({rows:[RESTAURANT_ROW]}).mockResolvedValueOnce({}).mockResolvedValueOnce({})
+      .mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({});
+    const replay=await submit();
+    expect(replay.status).toBe(201);expect(replay.body.media.id).toBe(row.id);
+    expect(storage.uploadFile).toHaveBeenCalledTimes(2);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO restaurant_media'))).toBe(false);
+    mockQuery.mockReset();
+    mockQuery.mockResolvedValueOnce({rows:[RESTAURANT_ROW]}).mockResolvedValueOnce({}).mockResolvedValueOnce({})
+      .mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockResolvedValueOnce({rows:[row]}).mockResolvedValueOnce({});
+    expect((await submit('Changed')).status).toBe(409);
+  });
+
   test('response URLs are re-signed, not raw storage keys', async () => {
     mockSuccessfulPhotoPost();
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(201);
@@ -312,7 +351,7 @@ describe('postRestaurantMediaPhoto', () => {
     storage.getSignedDownloadUrl.mockImplementationOnce(async () => null);
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(503);
@@ -321,9 +360,15 @@ describe('postRestaurantMediaPhoto', () => {
     expect(storage.deleteFile).not.toHaveBeenCalled();
   });
 
+  test('rejects missing upload operation before storing bytes',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[RESTAURANT_ROW]});
+    const res=await request(buildApp()).post('/api/restaurants/42/media/photo-uploads').attach('file',await jpegWithGpsExif(),'photo.jpg');
+    expect(res.status).toBe(400);expect(res.body.code).toBe('media_upload_operation_invalid');expect(storage.uploadFile).not.toHaveBeenCalled();
+  });
+
   test('rejects a missing file', async () => {
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('caption', 'no file');
 
     expect(res.status).toBe(400);
@@ -333,7 +378,7 @@ describe('postRestaurantMediaPhoto', () => {
 
   test('rejects a caption over 280 chars', async () => {
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('caption', 'x'.repeat(281))
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
@@ -344,7 +389,7 @@ describe('postRestaurantMediaPhoto', () => {
 
   test('rejects more than 10 tagged dishes', async () => {
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('dish_ids', JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]))
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
@@ -355,7 +400,7 @@ describe('postRestaurantMediaPhoto', () => {
 
   test('rejects malformed dish_ids JSON', async () => {
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('dish_ids', 'not-json')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
@@ -370,7 +415,7 @@ describe('postRestaurantMediaPhoto', () => {
       .mockResolvedValueOnce({ rows: [{ id: 10, name: 'Ramen', price_cents: 1250, currency_code: 'USD' }] });
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .field('dish_ids', JSON.stringify([10, 99]))
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
@@ -383,7 +428,7 @@ describe('postRestaurantMediaPhoto', () => {
     mockQuery.mockResolvedValueOnce({ rows: [] }); // getPublicRestaurant: none
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(404);
@@ -402,7 +447,7 @@ describe('postRestaurantMediaPhoto security gates', () => {
     const exeBytes = Buffer.concat([Buffer.from('MZ\x90\x00', 'binary'), Buffer.alloc(256)]);
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', exeBytes, { filename: 'evil.jpg', contentType: 'image/jpeg' });
 
     expect(res.status).toBe(400);
@@ -416,7 +461,7 @@ describe('postRestaurantMediaPhoto security gates', () => {
     fileTypeFromBuffer.mockResolvedValue({ mime: 'image/gif', ext: 'gif' });
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', Buffer.from('GIF89a' + '0'.repeat(64), 'ascii'), {
         filename: 'fun.gif', contentType: 'image/gif',
       });
@@ -431,7 +476,7 @@ describe('postRestaurantMediaPhoto security gates', () => {
     fileScanService.scanBuffer.mockRejectedValue(new Error('connect ECONNREFUSED'));
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(503);
@@ -444,7 +489,7 @@ describe('postRestaurantMediaPhoto security gates', () => {
     fileScanService.scanBuffer.mockResolvedValue({ clean: true, skipped: true, provider: 'static' });
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(503);
@@ -459,7 +504,7 @@ describe('postRestaurantMediaPhoto security gates', () => {
     });
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(400);
@@ -471,7 +516,7 @@ describe('postRestaurantMediaPhoto security gates', () => {
     mockSuccessfulPhotoPost();
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', Buffer.alloc(10 * 1024 * 1024 + 1), 'huge.jpg');
 
     expect(res.status).toBe(413);
@@ -479,18 +524,19 @@ describe('postRestaurantMediaPhoto security gates', () => {
     expect(storage.uploadFile).not.toHaveBeenCalled();
   });
 
-  test('storage failure cleans up already-stored keys and returns 500', async () => {
+  test('storage failure leaves pre-written durable reservation and never directly deletes keys', async () => {
     mockSuccessfulPhotoPost();
     storage.uploadFile
       .mockResolvedValueOnce('mock-key/photo.jpg')
       .mockRejectedValueOnce(new Error('disk on fire'));
 
     const res = await request(buildApp())
-      .post('/api/restaurants/42/media/photo-uploads')
+      .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
       .attach('file', await jpegWithGpsExif(), 'photo.jpg');
 
     expect(res.status).toBe(500);
-    expect(storage.deleteFile).toHaveBeenCalledWith('mock-key/photo.jpg');
+    expect(storage.deleteFile).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.filter(([sql])=>sql.includes('INSERT INTO storage_deletion_queue'))).toHaveLength(2);
   });
 });
 
@@ -503,7 +549,7 @@ describe('photo upload rate limit', () => {
     for (let i = 0; i < 11; i++) {
       mockSuccessfulPhotoPost();
       const res = await request(app)
-        .post('/api/restaurants/42/media/photo-uploads')
+        .post('/api/restaurants/42/media/photo-uploads').field('uploadOperationId','88ea5aed-4848-42b9-9f99-9fb9a14ec01c')
         .attach('file', await jpegWithGpsExif(), 'photo.jpg');
       lastStatus = res.status;
       if (i < 10) expect(res.status).toBe(201);
@@ -619,7 +665,7 @@ describe('listMyRestaurantMedia', () => {
       .mockResolvedValueOnce({ rows }); // own uploads
   }
 
-  test('returns own uploads including non-ready ones, with re-signed urls', async () => {
+  test('returns own non-ready status without signing unsafe originals', async () => {
     mockMine([QUARANTINED_VIDEO, FAILED_VIDEO]);
     const res = await request(buildApp({ user: { id: 'me' } }))
       .get('/api/restaurants/42/media/mine');
@@ -629,8 +675,8 @@ describe('listMyRestaurantMedia', () => {
     const [vid] = res.body.items;
     expect(vid.processing_status).toBe('quarantine');
     expect(vid.csam_status).toBe('pending');
-    expect(vid.url).toContain('sig=');
-    expect(vid.url).not.toContain('k/clip.mp4');
+    expect(vid.url).toBeNull();
+    expect(storage.getSignedDownloadUrl).not.toHaveBeenCalled();
     expect(JSON.stringify(res.body)).not.toContain('k/clip.mp4');
     // Failed rows surface the sanitized error for the retry affordance.
     expect(res.body.items[1].processing_status).toBe('failed');

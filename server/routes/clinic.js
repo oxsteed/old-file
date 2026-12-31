@@ -46,6 +46,7 @@ router.post('/:clinicId/patients/:patientId/merge', clinicController.mergePatien
 router.get('/:clinicId/patients/:patientId/access-log', clinicController.listPatientAccessLog);
 router.get('/:clinicId/patients/:patientId/visits', clinicController.listPatientVisits);
 
+router.post('/:clinicId/mutation-receipts/lookup',clinicController.lookupMutationReceipt);
 router.post('/:clinicId/appointments', clinicController.bookAppointment);
 router.get('/:clinicId/appointments', clinicController.listAppointments);
 router.get('/:clinicId/appointments/overdue', clinicController.listOverdueAppointments);

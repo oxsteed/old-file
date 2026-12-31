@@ -56,7 +56,9 @@ function DishPicker({ liveDishes, selected, onToggle, t }) {
   );
 }
 
-export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPostLink, onUploadFile, t }) {
+import {pendingRestaurantMediaUpload} from '../../../utils/restaurantMediaUploadIntent.mjs';
+
+export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPostLink, onUploadFile, t,uploadScope }) {
   const [tab, setTab] = useState('link');
   const uid = useId();
   const dialogRef = useRef(null);
@@ -77,6 +79,7 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
   const [fileError, setFileError] = useState('');
   const [progress, setProgress] = useState(0);
   const fileInputRef = useRef(null);
+  const postingLock=useRef(false);
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -130,26 +133,30 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
   };
 
   const submitUpload = async () => {
-    if (!file || posting) return;
+    if (!file || posting || postingLock.current) return;
     // Re-validate at submit time in case the file changed underneath us.
     const check = validateUploadFile(file, tab);
     if (!check.ok) {
       setFileError(t(`food.restaurant.media.upload.${check.error}`));
       return;
     }
+    postingLock.current=true;
     setPosting(true);
     setFileError('');
     setProgress(0);
     try {
+      const operation=await pendingRestaurantMediaUpload({scope:uploadScope,kind:tab,file,caption:caption.trim().slice(0,CAPTION_MAX),dishIds:selected});
       await onUploadFile(
         {
           kind: tab,
           file,
           caption: caption.trim().slice(0, CAPTION_MAX),
           dishIds: selected,
+          uploadOperationId:operation.id,
         },
         (fraction) => setProgress(Math.min(1, Math.max(0, fraction))),
       );
+      operation.clear();
     } catch (err) {
       const code = mediaErrorCode(err);
       setFileError(
@@ -160,6 +167,7 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
             : t('food.restaurant.media.upload.uploadFailed'),
       );
     } finally {
+      postingLock.current=false;
       setPosting(false);
     }
   };

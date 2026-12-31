@@ -184,6 +184,7 @@ exports.decideOffer = handle(async (req, res) => {
   const raw = String(req.body?.decision || req.body?.status || '');
   const decision = raw === 'accepted' ? 'accept' : raw === 'declined' ? 'decline' : raw;
   const result = await tx((c) => offers.decideOffer(c, { offerId: req.params.id, user, decision, startRun: onboarding.startRun }), 'career_offer_decide');
+  if(result.expired)throw new AppError('This offer has expired',410,'offer_expired');
   // Run the onboarding steps after commit; each step commits on its own
   // and the resume job picks up anything a crash interrupts.
   let run = null;

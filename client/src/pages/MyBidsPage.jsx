@@ -313,7 +313,10 @@ export default function MyBidsPage() {
                           {t('myBids.viewJob')}
                         </Link>
                       )}
-                      {isPending && jobStillOpen && (
+                      {isPending && jobStillOpen && bid.needs_reconfirm && (
+                        <Link to={`/jobs/${bid.job_id}`} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-surface-2)] text-[var(--color-primary)] text-center">{t('jobEdit.reconfirmTitle')}</Link>
+                      )}
+                      {isPending && jobStillOpen && !bid.needs_reconfirm && (
                         <button
                           type="button"
                           onClick={() => setEditingBid(bid)}

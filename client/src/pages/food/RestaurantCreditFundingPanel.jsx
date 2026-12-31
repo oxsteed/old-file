@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
   getCreditFundingPath,
   submitCreditFundingProof,
-  uploadFoodAsset,
 } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
 
@@ -29,7 +28,8 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [proof, setProof] = useState(null);
-  const [uploading, setUploading] = useState(false);
+  const requestRef=useRef(null);
+  const proofInputRef=useRef(null);
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
@@ -47,25 +47,15 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
   }, [restaurant.id, t]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setProof(null); setAmount(''); setReference(''); setNote(''); requestRef.current=null; }, [restaurant.id]);
 
   // Already funded: nothing to do.
   if (!loading && approval?.fundingStatus === 'funded') return null;
   // Not yet approved: funding comes after approval.
   if (!loading && approval && approval.status !== 'approved') return null;
 
-  const handleProofUpload = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const uploaded = await uploadFoodAsset(file, 'credit-funding-proof');
-      setProof({ url: uploaded?.url, name: file.name });
-      toast.success(t('creditFunding.proofUploaded', 'Proof uploaded.'));
-    } catch (error) {
-      toast.error(apiErrorMessage(error, t('creditFunding.uploadFailed', 'Proof upload failed.')));
-    } finally {
-      setUploading(false);
-    }
+  const handleProofSelect = (event) => {
+    setProof(event.target.files?.[0] || null);
   };
 
   const handleSubmitProof = async (event) => {
@@ -75,26 +65,30 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
       toast.error(t('creditFunding.validAmount', 'Enter a valid funding amount.'));
       return;
     }
-    if (!proof?.url && !reference.trim()) {
+    if (!proof && !reference.trim()) {
       toast.error(t('creditFunding.proofRequired', 'Upload proof of payment or enter a reference.'));
       return;
     }
     setSubmitting(true);
     try {
+      const intent=JSON.stringify([restaurant.id,amountCents,fundingPath?.fundingPath?.currencyCode,reference.trim(),note.trim()]);
+      if(requestRef.current?.intent!==intent||requestRef.current?.file!==proof) requestRef.current={intent,file:proof,key:crypto.randomUUID()};
       await submitCreditFundingProof({
         restaurantId: restaurant.id,
         amountCents,
         currencyCode: fundingPath?.fundingPath?.currencyCode || 'USD',
-        proofUrl: proof?.url || undefined,
+        proofFile: proof || undefined,
         reference: reference.trim() || undefined,
         note: note.trim() || undefined,
-        idempotencyKey: `funding-proof:${restaurant.id}:${Date.now()}`,
+        idempotencyKey: requestRef.current.key,
       });
       toast.success(t('creditFunding.submitted', 'Funding proof submitted for review.'));
       setAmount('');
       setReference('');
       setNote('');
       setProof(null);
+      if(proofInputRef.current) proofInputRef.current.value="";
+      requestRef.current=null;
       load();
       onFunded?.();
     } catch (error) {
@@ -160,11 +154,8 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
               </label>
               <label>
                 <span>{t('creditFunding.proof', 'Proof of payment')}</span>
-                {proof?.name ? (
-                  <span className="fd-credit-funding-proof-name">{proof.name}</span>
-                ) : (
-                  <input type="file" accept="image/*,application/pdf" onChange={handleProofUpload} disabled={uploading} />
-                )}
+                <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={handleProofSelect} disabled={submitting} />
+                {proof?.name && <span className="fd-credit-funding-proof-name">{proof.name}</span>}
               </label>
               <label>
                 <span>{t('creditFunding.reference', 'Payment reference (optional)')}</span>
@@ -178,7 +169,7 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
                 <span>{t('creditFunding.note', 'Note (optional)')}</span>
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} />
               </label>
-              <button type="submit" disabled={submitting || uploading} className="fd-btn-primary" data-track-private>
+              <button type="submit" disabled={submitting} className="fd-btn-primary" data-track-private>
                 {submitting
                   ? t('creditFunding.submitting', 'Submitting…')
                   : t('creditFunding.submit', 'Submit for verification')}

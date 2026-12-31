@@ -1,4 +1,6 @@
 const pool = require('../db');
+const crypto = require('node:crypto');
+const {isValidCurrencyCode}=require('../utils/currencyPrecision');
 const { withTransaction } = require('../utils/transaction');
 
 // BO-B4 (D-2153): an expense amount is a positive integer number of
@@ -28,10 +30,10 @@ exports.listExpenses = async (req, res, next) => {
     // cost snapshots. Pending or rejected expenses are listed but never
     // inflate the totals.
     const summary = await pool.query(
-      `SELECT category, SUM(amount_cents) AS total_cents FROM business_expenses WHERE business_id = $1 AND COALESCE(approval_status,'approved')='approved' GROUP BY category`,
+      `SELECT statement_currency_code AS currency_code, category, SUM(amount_cents) AS total_cents FROM business_expenses WHERE business_id = $1 AND COALESCE(approval_status,'approved')='approved' GROUP BY statement_currency_code,category`,
       [businessId]
     );
-    res.json({ expenses: rows.rows, total: parseInt(total.rows[0].count), summary: summary.rows });
+    res.json({ expenses: rows.rows.map(({create_request_id,create_request_hash,...row})=>({...row,currency_code:row.statement_currency_code})), total: parseInt(total.rows[0].count), summary: summary.rows });
   } catch (err) { next(err); }
 };
 
@@ -52,12 +54,28 @@ exports.createExpense = async (req, res, next) => {
     // Groups 5-6 item 226: above the expense threshold a non-approver's
     // expense waits for approval.
     const approvalStatus = await require('../services/businessOwner/policyService').expenseStatusFor(businessId, req.businessRole, req.permissions, amount_cents);
-    const row = await pool.query(
-      `INSERT INTO business_expenses (business_id, category, description, amount_cents, expense_date, receipt_url, notes, created_by, approval_status, custom_category_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [businessId, category, description, amount_cents, expense_date, receipt_url, notes, req.user.id, approvalStatus, custom?.id || null]
-    );
-    res.status(201).json(row.rows[0]);
+    const requestId=req.get?.('Idempotency-Key')||null;
+    if(requestId&&!/^[A-Za-z0-9:._-]{8,128}$/.test(requestId))return res.status(400).json({error:'Invalid request ID'});
+    const payload=[category,description,Number(amount_cents),expense_date,receipt_url??null,notes??null,custom?.id||null];
+    const fingerprint=requestId?crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex'):null;
+    const result=await withTransaction(pool,async db=>{
+      if(requestId){
+        await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['expense',businessId,req.user.id,requestId])]);
+        const {rows:[prior]}=await db.query('SELECT * FROM business_expenses WHERE business_id=$1 AND created_by=$2 AND create_request_id=$3',[businessId,req.user.id,requestId]);
+        if(prior)return prior.create_request_hash===fingerprint?{row:prior,replay:true}:{conflict:true};
+      }
+      const {rows:[biz]}=await db.query('SELECT currency_code FROM businesses WHERE id=$1 FOR SHARE',[businessId]);
+      if(!isValidCurrencyCode(biz?.currency_code))return {unknown:true};
+      const {rows:[row]}=await db.query(
+        `INSERT INTO business_expenses (business_id, category, description, amount_cents, expense_date, receipt_url, notes, created_by, approval_status, custom_category_id,create_request_id,create_request_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [businessId,category,description,amount_cents,expense_date,receipt_url,notes,req.user.id,approvalStatus,custom?.id||null,requestId,fingerprint]);
+      return {row};
+    });
+    if(result.unknown)return res.status(409).json({error:'Business currency must be configured'});
+    if(result.conflict)return res.status(409).json({error:'This request ID is already used for a different expense'});
+    const {create_request_hash,create_request_id,...safe}=result.row;
+    res.status(result.replay?200:201).json({...safe,currency_code:safe.statement_currency_code});
   } catch (err) { next(err); }
 };
 
@@ -99,16 +117,16 @@ exports.updateExpense = async (req, res, next) => {
          approval_decided_at=CASE WHEN $11::uuid IS NULL THEN NULL ELSE NOW() END,
          approval_note=NULL, updated_at=NOW()
          WHERE id=$7 AND business_id=$8 RETURNING *`,
-        [category ?? existing.category, description ?? existing.description, amount,
+        [(req.body.custom_category_id===undefined&&existing.custom_category_id?existing.category:category ?? existing.category), description ?? existing.description, amount,
          expense_date ?? existing.expense_date, receipt_url ?? existing.receipt_url,
          notes ?? existing.notes, expenseId, businessId,
-         custom?.id || null,
+         req.body.custom_category_id===undefined ? existing.custom_category_id : custom?.id || null,
          approval.status, approval.stampedByApprover ? req.user.id : null]
       );
       return rows[0] || null;
     }, 'business_expense_update');
     if (!row) return res.status(404).json({ error: 'Not found' });
-    res.json(row);
+    const {create_request_id,create_request_hash,...safe}=row;res.json(safe);
   } catch (err) {
     if (err.code === 'validation_failed' && err.statusCode === 400) {
       return res.status(400).json({ error: err.message, code: err.code });

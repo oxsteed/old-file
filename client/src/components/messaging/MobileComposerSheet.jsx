@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Image, Loader2, Paperclip, Send, Smile, X } fro
 import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
+import { MSG_MEDIA_FILE_PICKER_ACCEPT, clientAttachmentCheck, uploadErrorLocaleKey } from '../../utils/msgMedia';
 import VoiceRecorder from './VoiceRecorder';
 import { voiceNoteFileName } from './msgComposerUtils';
 import { triggerHaptic } from './mobileHaptics';
@@ -125,6 +126,8 @@ export default function MobileComposerSheet({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const check=clientAttachmentCheck(file);
+    if(!check.ok){toast.error(t(uploadErrorLocaleKey(check)));return;}
     if (!conversationId) {
       toast.error(t('messages.attachNeedsConversation'));
       return;
@@ -281,7 +284,7 @@ export default function MobileComposerSheet({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx"
+        accept={MSG_MEDIA_FILE_PICKER_ACCEPT}
         className="hidden"
         onChange={handleFileChange}
         aria-hidden="true"

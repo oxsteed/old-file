@@ -96,6 +96,19 @@ describeDatabase('customer360 queues', () => {
     expect((await queues.customerItems(c, ALL))[0]).toMatchObject({ status: 'resolved', resolution: 'source_closed' });
   });
 
+  test('SUP025: resolved feed item stays suppressed until a new source detection',async()=>{
+    const c=await user();
+    const [a]=(await pool.query("INSERT INTO customer_anomalies(customer_id,kind) VALUES($1,'refund_spike') RETURNING id",[c])).rows;
+    await queues.syncFeeds();
+    const [item]=await queues.customerItems(c,ALL);
+    await queues.act({itemId:item.id,action:'resolve',revision:item.revision,resolution:'handled',adminId:admin,topics:ALL,audit});
+    await queues.syncFeeds();await queues.syncFeeds();
+    expect(await queues.customerItems(c,ALL)).toHaveLength(1);
+    await pool.query("UPDATE customer_anomalies SET last_detected_at=NOW()+interval '1 second',occurrences=occurrences+1 WHERE id=$1",[a.id]);
+    await queues.syncFeeds();
+    expect((await queues.customerItems(c,ALL)).filter(r=>r.status==='open')).toHaveLength(1);
+  });
+
   test('board pagination is stable and assignee filters work', async () => {
     const ids = [];
     for (let i = 0; i < 3; i += 1) {

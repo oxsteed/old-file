@@ -28,8 +28,8 @@ test('Learn renders its catalog, search results, and guide deep links without in
         import { renderToString } from 'react-dom/server';
         import { MemoryRouter } from 'react-router-dom';
         import LearnModePage from './src/pages/LearnModePage.jsx';
-        export const render = (entry) => renderToString(
-          <MemoryRouter initialEntries={[entry]}><LearnModePage /></MemoryRouter>
+        export const render = (entry, published = [{ id: "fix-leaky-faucet", title:"Fix a Leaky Faucet" }]) => renderToString(
+          <MemoryRouter initialEntries={[entry]}><LearnModePage initialPublishedCatalog={published} /></MemoryRouter>
         );`,
       resolveDir: fileURLToPath(new URL('..', import.meta.url)),
       loader: 'jsx',
@@ -64,6 +64,8 @@ test('Learn renders its catalog, search results, and guide deep links without in
     assert.match(html, /Fix a Leaky Faucet/);
     if (entry.includes('guide=')) assert.match(html, /Turn off the water supply valves/);
   }
+  const unpublishedHtml=module.exports.render('/learn?guide=fix-leaky-faucet',[]);
+  assert.doesNotMatch(unpublishedHtml,/Fix a Leaky Faucet/);
   const emptyHtml = module.exports.render('/learn?q=zzzz-no-matching-guide');
   assert.match(emptyHtml, /learn\.page\.noResults/);
   assert.doesNotMatch(emptyHtml, /Fix a Leaky Faucet/);

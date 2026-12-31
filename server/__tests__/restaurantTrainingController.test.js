@@ -107,7 +107,7 @@ describe('restaurant training backend', () => {
 
   test('submitQuiz scores an attempt; a fail re-opens the assignment (S-12 retakes)', async () => {
     const assignment = {
-      id: 11, module_id: 3, user_id: USER_ID, status: 'assigned',
+      id: 11, module_id: 3, user_id: USER_ID, status: 'in_progress',
       pass_score_pct: 80, max_attempts: 3, valid_for_days: null,
       current_version: 1, started_version: 1, attempts_used: 0,
     };

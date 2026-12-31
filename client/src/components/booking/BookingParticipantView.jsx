@@ -578,7 +578,7 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
                 {t('booking.participant.correctionSubmit')}
               </button>
             </div>
-            <div className="booking-participant-form">
+            <div data-mobile-composer="dock" className="booking-participant-form">
               <label className="booking-field">
                 <span>{t('booking.participant.relayTargetLabel')}</span>
                 <select value={relayTarget} onChange={(e) => setRelayTarget(e.target.value)}>

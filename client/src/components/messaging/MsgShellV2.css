@@ -1048,3 +1048,57 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 @media (hover: none) {
   .messages-page.workspace .msg-reactions-add { opacity: 1; }
 }
+
+/* MOB-001–002/006–007/011. A keyboard-sized workspace already ends at
+   the visible bottom. Do not reserve the keyboard, nav or safe area twice.
+   Lock the standalone page while typing so browser focus panning cannot
+   expose the site footer between an active composer and the keyboard. */
+@media (max-width:1023px) {
+  html.mobile-composer-open .ox-page:has(> .ox-main > .messages-page.workspace.has-thread [data-mobile-composer-active]) {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--pwa-viewport-top,0px);
+    bottom: auto;
+    height: var(--pwa-viewport-height,100dvh);
+    max-height: var(--pwa-viewport-height,100dvh);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  html.mobile-composer-open .ox-main:has(> .messages-page.workspace.has-thread [data-mobile-composer-active]) + .site-footer {
+    display: none;
+  }
+  html.mobile-composer-open .ox-main > .messages-page.workspace.has-thread:has([data-mobile-composer-active]) {
+    padding-bottom: 0;
+  }
+  html.mobile-composer-open .messages-embedded-workspace > .messages-page.workspace.has-thread:has([data-mobile-composer-active]) {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--pwa-viewport-top,0px);
+    bottom: auto;
+    height: var(--pwa-viewport-height,100dvh);
+    max-height: var(--pwa-viewport-height,100dvh);
+    min-height: 0;
+    z-index: 80;
+    padding: 0;
+    background: var(--messenger-surface,var(--color-surface));
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-workspace,.messages-thread-pane,.messages-thread,.messages-thread-scroll,.messages-guest-panel,.messages-guest-card,.messages-guest-scroll) {
+    min-height: 0 !important;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-composer,.msg-mobile-sheet,.messages-guest-composer) {
+    margin-block-end: 0 !important;
+    padding-block-end: 0 !important;
+    max-height: 80%;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .messages-thread-scroll {
+    scroll-padding-block-end: 0.5rem;
+    padding-block-end: 0.25rem;
+    overflow-x: hidden;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .messages-jump-latest {
+    bottom: auto;
+    inset-block-end: calc(5rem + 4px);
+  }
+}

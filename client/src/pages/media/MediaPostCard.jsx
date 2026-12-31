@@ -175,7 +175,7 @@ export default function MediaPostCard({
     actionLock.current = true;
     setActionPending('like'); setActionMessage('');
     try {
-      const r = await toggleLike(post.id);
+      const r = await toggleLike(post.id,!liked);
       const nextLiked = Boolean(r.liked);
       const nextLikeCount = Number.isFinite(Number(r.like_count))
         ? Number(r.like_count)
@@ -195,7 +195,7 @@ export default function MediaPostCard({
     actionLock.current = true;
     setActionPending('bookmark'); setActionMessage('');
     try {
-      const r = await toggleBookmark(post.id);
+      const r = await toggleBookmark(post.id,!bookmarked);
       const nextBookmarked = Boolean(r.bookmarked);
       const nextBookmarkCount = Number.isFinite(Number(r.bookmark_count))
         ? Number(r.bookmark_count)
@@ -216,7 +216,7 @@ export default function MediaPostCard({
     actionLock.current = true;
     setActionPending('repost'); setActionMessage('');
     try {
-      const r = await toggleRepost(post.id);
+      const r = await toggleRepost(post.id,!reposted);
       const nextReposted = Boolean(r.reposted);
       const nextRepostCount = Number.isFinite(Number(r.repost_count))
         ? Number(r.repost_count)

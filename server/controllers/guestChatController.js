@@ -508,7 +508,7 @@ async function sendHelperMessage(req, res, next) {
     await withChatTransaction(async (client) => {
       // Get session with lock
       const { rows: [session] } = await client.query(
-        `SELECT session_status, helper_id FROM guest_profile_chat_inbound WHERE id = $1 FOR UPDATE`,
+        `SELECT session_status, helper_id, created_at FROM guest_profile_chat_inbound WHERE id = $1 FOR UPDATE`,
         [sessionId]
       );
 
@@ -596,7 +596,7 @@ async function resolveSession(req, res, next) {
     await withChatTransaction(async (client) => {
       // Get session with lock
       const { rows: [session] } = await client.query(
-        `SELECT session_status, helper_id FROM guest_profile_chat_inbound WHERE id = $1 FOR UPDATE`,
+        `SELECT session_status, helper_id, created_at FROM guest_profile_chat_inbound WHERE id = $1 FOR UPDATE`,
         [sessionId]
       );
 

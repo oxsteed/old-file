@@ -29,6 +29,14 @@ export const MSG_MEDIA_ALLOWED = {
   '.ogg': ['audio/ogg', 'video/ogg'],
 };
 
+// Keep the file chooser narrower than the transport's audio allowlist;
+// voice notes use their existing controlled recorder path. MIME + extension
+// specifiers improve OS picker filtering without changing server admission.
+const pickerSpec = extensions => [...new Set(extensions.flatMap(ext=>[ext,...MSG_MEDIA_ALLOWED[ext]]))].join(',');
+const VIDEO_PICKER_EXTENSIONS = ['.mp4','.webm','.mov','.m4v','.3gp','.3g2'];
+export const MSG_MEDIA_FILE_PICKER_ACCEPT = pickerSpec(['.pdf','.doc','.docx',...VIDEO_PICKER_EXTENSIONS]);
+export const MSG_MEDIA_VISUAL_PICKER_ACCEPT = pickerSpec(['.jpg','.jpeg','.png','.gif','.webp',...VIDEO_PICKER_EXTENSIONS]);
+
 export function formatFileSize(bytes) {
   if (bytes === null || bytes === undefined || bytes === '') return null;
   const n = Number(bytes);

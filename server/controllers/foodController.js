@@ -44,6 +44,8 @@ const { resolveLocationRow } = require('../services/restaurantLocationService');
 const { pickupInfo: getRestaurantPickupInfo } = require('../services/restaurantPersona/ownerService');
 const { pendingQuestions: getPendingSubstitutionQuestions } = require('../services/restaurantPersona/teamService');
 const storeMenu = require('../services/restaurantStoreMenuService');
+const storefrontImages = require('../services/restaurantStorefrontImages');
+const { getSignedDownloadUrl: signStorefrontImage } = require('../utils/storage');
 // Merchant home v2 (D-2313): single channel-acceptance gate (legacy
 // pause flags + per-channel pauses) for quote and order creation,
 // which also covers kiosk/screens order paths that funnel here.
@@ -1662,6 +1664,11 @@ function publicRestaurantPayload(restaurant) {
       .filter((key) => sourceSettings[key] !== undefined && sourceSettings[key] !== null)
       .map((key) => [key, sourceSettings[key]])
   );
+  if (Object.prototype.hasOwnProperty.call(sourceSettings, 'externalPaymentQrUrl')
+    || Object.prototype.hasOwnProperty.call(sourceSettings, 'external_payment_qr_url')) {
+    settings.externalPaymentQrUrl = storefrontImages.publicUrl(storefrontImages.qrValue(sourceSettings), restaurant, 'qr');
+    delete settings.external_payment_qr_url;
+  }
   // G8 S1: advertised fee/radius are the resolved canonical values that
   // quote and order create actually charge/enforce.
   const resolvedDeliveryFeeCents = resolveDeliveryFeeCents(restaurant);
@@ -2830,7 +2837,7 @@ exports.listRestaurants = async (req, res, next) => {
   }
 };
 
-async function loadRestaurantMenu(restaurantId, { managed = false, locationId = null } = {}) {
+async function loadRestaurantMenu(restaurantId, { managed = false, locationId = null, restaurant = { id: restaurantId } } = {}) {
   const { rows: categories } = await pool.query(
     `SELECT id, name, description, sort_order, is_active
        FROM food_menu_categories
@@ -2894,6 +2901,11 @@ async function loadRestaurantMenu(restaurantId, { managed = false, locationId = 
   const itemsByCategory = new Map();
   for (const rawItem of items) {
     const item = storeMenu.applyOverride(rawItem);
+    if (managed) {
+      const image = await storefrontImages.managedImage(item.image_url, restaurant, 'menu');
+      item.image_url = image.url;
+      if (image.preview && image.preview !== image.url) item.image_preview_url = image.preview;
+    } else item.image_url = storefrontImages.publicUrl(item.image_url, restaurant, 'menu');
     const key = item.category_id || 0;
     if (!itemsByCategory.has(key)) itemsByCategory.set(key, []);
     itemsByCategory.get(key).push({
@@ -3015,7 +3027,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
       restaurant.review_count = 0;
     }
 
-    const menuData = await loadRestaurantMenu(restaurantId, { locationId: selectedStore?.id ?? null });
+    const menuData = await loadRestaurantMenu(restaurantId, { locationId: selectedStore?.id ?? null, restaurant });
 
     const payload = publicRestaurantPayload(attachRestaurantHours(restaurant, selectedStore || null));
     if (!adminPreview) payload.oxsteed_pay_url = await getOwnerOxsteedPayUrl(restaurant.business_id);
@@ -3036,7 +3048,7 @@ exports.getManagedRestaurantMenu = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     await assertRestaurantPermission(restaurant, ['menu.view', 'menu.manage', 'restaurant.manage']);
-    const menuData = await loadRestaurantMenu(restaurantId, { managed: true });
+    const menuData = await loadRestaurantMenu(restaurantId, { managed: true, restaurant });
     // WP-062: tell the editor whether this viewer may change the shared menu.
     let canEditBrandMenu = true;
     try { await assertBrandMenuManage(restaurant, req.user.id); } catch { canEditBrandMenu = false; }
@@ -3231,6 +3243,65 @@ exports.createMenuCategory = async (req, res, next) => {
   }
 };
 
+// Scope/permission is checked before accepting multipart bytes, and again
+// by the same route's handler via req.storefrontImageRestaurant.
+exports.authorizeStorefrontImage = async (req, res, next) => {
+  try {
+    const { purpose } = req.params;
+    if (!storefrontImages.PURPOSES[purpose]) throw new AppError('Image purpose not found', 404, 'not_found');
+    const restaurant = await requireRestaurantAccess(req.user.id, parsePositiveInt(req.params.restaurantId));
+    if (purpose === 'menu') await assertBrandMenuManage(restaurant, req.user.id);
+    else await assertRestaurantManage(restaurant);
+    req.storefrontImageRestaurant = restaurant;
+    next();
+  } catch (err) { next(err); }
+};
+
+exports.uploadStorefrontImage = async (req, res, next) => {
+  try {
+    res.status(201).json(await storefrontImages.upload(req.storefrontImageRestaurant, req.params.purpose, req.file));
+  } catch (err) { next(err); }
+};
+
+// Never serve an arbitrary supplied key: require a currently published menu
+// or enabled QR reference belonging to a publicly visible restaurant.
+exports.getStorefrontImage = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const { purpose, token } = req.params;
+    const target = storefrontImages.urlFor(restaurantId, purpose, token);
+    if (!restaurantId || !storefrontImages.parseToken(target, restaurantId, purpose)) throw new AppError('Image not found', 404, 'not_found');
+    const { rows: [restaurant] } = await pool.query(
+      `SELECT fr.id, fr.owner_user_id, fr.settings
+         FROM food_restaurants fr JOIN businesses b ON b.id = fr.business_id JOIN users owner ON owner.id = b.user_id
+        WHERE fr.id=$1 AND fr.status IN ('active','paused') AND fr.discovery_status='visible'
+          AND COALESCE(fr.is_hidden_by_admin,FALSE)=FALSE AND b.is_active=TRUE AND b.is_listed=TRUE
+          AND COALESCE(b.setup_status,'active') IN ('active','paused')
+          AND COALESCE(b.business_kind,'restaurant')='restaurant'
+          AND b.deleted_at IS NULL AND owner.deleted_at IS NULL AND owner.is_active=TRUE
+          AND owner.email_verified=TRUE AND owner.onboarding_completed=TRUE`, [restaurantId]);
+    if (!restaurant) throw new AppError('Image not found', 404, 'not_found');
+    let refs;
+    if (purpose === 'qr') {
+      const enabled = restaurant.settings?.externalPaymentEnabled ?? restaurant.settings?.external_payment_enabled;
+      refs = enabled === true ? [storefrontImages.qrValue(restaurant.settings)] : [];
+    } else {
+      const { rows } = await pool.query(
+        `SELECT image_url FROM food_menu_items WHERE restaurant_id=$1 AND publication_status='published'
+          AND archived_at IS NULL AND image_url LIKE $2
+          AND (category_id IS NULL OR EXISTS (SELECT 1 FROM food_menu_categories c
+            WHERE c.id=food_menu_items.category_id AND c.restaurant_id=$1 AND c.is_active=TRUE))`, [restaurantId, '%' + token.replace(/^(new|legacy)-/, '') + '%']);
+      refs = rows.map(row => row.image_url);
+    }
+    const match = refs.map(ref => storefrontImages.resolve(ref, restaurant, purpose)).find(ref => ref?.token === token);
+    if (!match) throw new AppError('Image not found', 404, 'not_found');
+    const signed = await signStorefrontImage(match.key, 900);
+    if (!signed) throw new AppError('Image temporarily unavailable', 503, 'storage_unavailable');
+    res.set('Cache-Control', 'no-store');
+    res.redirect(302, signed);
+  } catch (err) { next(err); }
+};
+
 exports.createMenuItem = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
@@ -3255,7 +3326,7 @@ exports.createMenuItem = async (req, res, next) => {
           parsePositiveInt(req.body.categoryId || req.body.category_id),
           name,
           normalizeString(req.body.description, 2000),
-          normalizeString(req.body.imageUrl || req.body.image_url, 1000),
+          storefrontImages.normalizeWrite(normalizeString(req.body.imageUrl || req.body.image_url, 1000), restaurant, 'menu'),
           priceCents,
           normalizeCurrency(req.body.currencyCode || req.body.currency_code || restaurant.currency_code),
           req.body.isAvailable !== false && req.body.is_available !== false,
@@ -4768,10 +4839,7 @@ exports.createOrder = async (req, res, next) => {
                 restaurantSettings.externalPaymentReferenceHint ?? restaurantSettings.external_payment_reference_hint,
                 255
               ),
-              qrUrl: normalizeString(
-                restaurantSettings.externalPaymentQrUrl ?? restaurantSettings.external_payment_qr_url,
-                2000
-              ),
+              qrUrl: storefrontImages.publicUrl(storefrontImages.qrValue(restaurantSettings), restaurant, 'qr'),
               submission: externalPaymentSubmission,
             },
           } : {}),
@@ -4825,10 +4893,7 @@ exports.createOrder = async (req, res, next) => {
                 restaurantSettings.externalPaymentReferenceHint ?? restaurantSettings.external_payment_reference_hint,
                 255
               ),
-              qrUrl: normalizeString(
-                restaurantSettings.externalPaymentQrUrl ?? restaurantSettings.external_payment_qr_url,
-                2000
-              ),
+              qrUrl: storefrontImages.publicUrl(storefrontImages.qrValue(restaurantSettings), restaurant, 'qr'),
               submission: externalPaymentSubmission,
             },
           } : {}),
@@ -7387,7 +7452,7 @@ exports.listMyRestaurants = async (req, res, next) => {
     const restaurants = await Promise.all(rows.map(async (restaurant) => {
       const oxsteed_pay_url = await getOwnerOxsteedPayUrl(restaurant.business_id);
       if (restaurant.effective_role === 'owner') {
-        return { ...restaurant, permissions: ['*'], oxsteed_pay_url };
+        return { ...await storefrontImages.merchantQr(restaurant), permissions: ['*'], oxsteed_pay_url };
       }
       const { permissions } = await permissionsService.getEffectivePermissions({
         businessId: restaurant.business_id,
@@ -7395,7 +7460,7 @@ exports.listMyRestaurants = async (req, res, next) => {
         role: restaurant.effective_role,
         membershipId: restaurant.effective_membership_id,
       });
-      return { ...restaurant, permissions: [...permissions].sort(), oxsteed_pay_url };
+      return { ...await storefrontImages.merchantQr(restaurant, { preview: permissionsService.hasAny(permissions, ['restaurant.manage','settings.manage']) }), permissions: [...permissions].sort(), oxsteed_pay_url };
     }));
     res.json({ restaurants });
   } catch (err) {
@@ -7667,6 +7732,10 @@ exports.updateRestaurant = async (req, res, next) => {
       ...normalizeFoodPacingSettingsPatch(settingsInput),
       ...normalizeKitchenFireSettingsPatch(settingsInput),
     };
+    if (Object.prototype.hasOwnProperty.call(settingsPatch, 'externalPaymentQrUrl')) {
+      settingsPatch.externalPaymentQrUrl = storefrontImages.normalizeWrite(
+        settingsPatch.externalPaymentQrUrl, restaurantAccess, 'qr', storefrontImages.qrValue(restaurantAccess.settings));
+    }
     // G8 S1: fee/radius mirrors stay in sync with the canonical columns,
     // whichever spelling the caller used, so no reader sees a stale value.
     const feeRaw = req.body.deliveryFeeCents !== undefined ? req.body.deliveryFeeCents
@@ -7864,7 +7933,7 @@ exports.updateRestaurant = async (req, res, next) => {
       }
       return updated;
     }, 'restaurant_update');
-    res.json({ restaurant });
+    res.json({ restaurant: await storefrontImages.merchantQr(restaurant) });
   } catch (err) {
     next(err);
   }
@@ -7960,7 +8029,10 @@ exports.updateMenuItem = async (req, res, next) => {
       add('name', name);
     }
     if (has('description')) add('description', normalizeString(req.body.description, 2000));
-    if (has('imageUrl', 'image_url')) add('image_url', normalizeString(req.body.imageUrl ?? req.body.image_url, 1000));
+    if (has('imageUrl', 'image_url')) {
+      const { rows: [currentImage] } = await pool.query('SELECT image_url FROM food_menu_items WHERE id = $1 AND restaurant_id = $2', [itemId, restaurantId]);
+      add('image_url', storefrontImages.normalizeWrite(normalizeString(req.body.imageUrl ?? req.body.image_url, 1000), restaurant, 'menu', currentImage?.image_url));
+    }
     if (has('priceCents', 'price_cents')) {
       add('price_cents', parseMoneyCents(req.body.priceCents ?? req.body.price_cents, 'priceCents'));
     }
@@ -8985,7 +9057,7 @@ exports.listCustomerFavoriteItems = async (req, res, next) => {
               fmi.price_cents,
               fmi.currency_code,
               fmi.is_available,
-              fr.display_name AS restaurant_name
+              fr.display_name AS restaurant_name, fr.owner_user_id
          FROM food_customer_favorite_items cfi
          JOIN food_menu_items fmi
            ON fmi.id = cfi.menu_item_id
@@ -9005,7 +9077,7 @@ exports.listCustomerFavoriteItems = async (req, res, next) => {
         restaurantName: row.restaurant_name,
         name: row.item_name,
         description: row.description,
-        imageUrl: row.image_url,
+        imageUrl: storefrontImages.publicUrl(row.image_url, { id: row.restaurant_id, owner_user_id: row.owner_user_id }, 'menu'),
         priceCents: Number(row.price_cents || 0),
         currencyCode: row.currency_code,
         isAvailable: row.is_available === true,

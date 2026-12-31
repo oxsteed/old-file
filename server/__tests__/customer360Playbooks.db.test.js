@@ -107,6 +107,41 @@ describeDatabase('customer360 playbooks', () => {
     expect(rows.find((x) => x.recipient_id === c).status).toBe('pending');
   });
 
+  test('SUP023/024/027/028: resume persisted steps, reject recipe collision, cancellation and ambiguity fences', async()=>{
+    const c=await user(), key=crypto.randomUUID();
+    const [row]=(await pool.query("INSERT INTO customer_playbook_runs(customer_id,playbook_key,playbook_version,started_by,client_request_id) VALUES($1,'verification_help',1,$2,$3) RETURNING id",[c,admin,key])).rows;
+    for(const [i,step] of playbooks.PLAYBOOKS.verification_help.steps.entries()) await pool.query("INSERT INTO customer_playbook_run_steps(run_id,step_key,position,kind) VALUES($1,$2,$3,$4)",[row.id,step.key,i,step.kind]);
+    await expect(run(c,'payment_issue',{clientRequestId:key})).rejects.toMatchObject({code:'idempotency_conflict'});
+    const before=mockOtp.mock.calls.length;
+    const resumed=await run(c,'verification_help',{resumeRunId:row.id});
+    expect(resumed.replayed).toBe(true);
+    expect(resumed.run.steps.map(x=>x.status)).toEqual(['done','done','pending']);
+    expect(mockOtp.mock.calls.length).toBe(before+1);
+    await playbooks.cancel({customerId:c,runId:row.id,adminId:admin,audit});
+    const again=await run(c,'verification_help',{resumeRunId:row.id});
+    expect(again.run.status).toBe('cancelled');
+    expect(mockOtp.mock.calls.length).toBe(before+1);
+    const other=await user();
+    const email=(await pool.query('SELECT email FROM users WHERE id=$1',[other])).rows[0].email;
+    const job=(await pool.query("INSERT INTO support_email_outbox(kind,recipient,subject,payload,idempotency_key,status,attempts,last_error,created_at) VALUES('reply',$1,'synthetic','{}',$2,'failed',8,'Delivery outcome uncertain; manual reconciliation required',NOW()-interval '2 days') RETURNING id",[email,crypto.randomUUID()])).rows[0];
+    const result=await run(other,'notification_retry');
+    expect(result.run.steps.find(x=>x.key==='retry_support_emails').status).toBe('skipped');
+    expect((await pool.query('SELECT status,attempts FROM support_email_outbox WHERE id=$1',[job.id])).rows[0]).toEqual({status:'failed',attempts:8});
+  });
+
+  test('SUP028 concurrent cancellation while permission check is paused prevents subsequent safe action',async()=>{
+    const c=await user();
+    const email=(await pool.query('SELECT email FROM users WHERE id=$1',[c])).rows[0].email;
+    const job=(await pool.query("INSERT INTO support_email_outbox(kind,recipient,subject,payload,idempotency_key,status) VALUES('reply',$1,'synthetic','{}',$2,'failed') RETURNING id",[email,crypto.randomUUID()])).rows[0];
+    let unblock,arrived;const reached=new Promise(r=>{arrived=r;});const gate=new Promise(r=>{unblock=r;});
+    const running=run(c,'notification_retry',{can:async()=>{arrived();await gate;return true;}});
+    await reached;
+    const active=(await playbooks.runs(c)).find(r=>r.status==='open');
+    await playbooks.cancel({customerId:c,runId:active.id,adminId:admin,audit});
+    unblock();
+    expect((await running).run.status).toBe('cancelled');
+    expect((await pool.query('SELECT status FROM support_email_outbox WHERE id=$1',[job.id])).rows[0].status).toBe('failed');
+  });
   test('money hand-off is never executed and needs a note', async () => {
     const c = await user();
     const r = await run(c, 'payment_issue');

@@ -102,7 +102,7 @@ function Costs({ base }) {
             {l.mixed_currency
               ? l.revenue_by_currency.map(r => <span key={r.currency_code || 'unset'} className="g56-badge">{p.tr('revenue')} {r.currency_code || ''}: {moneyFmt(r.revenue_cents, r.currency_code)}</span>)
               : <span className="g56-badge">{p.tr('revenue')}: {money(l.revenue_cents)}</span>}
-            <span className="g56-badge">{p.tr('expenses')}: {money(l.expense_cents)}</span>
+            <span className="g56-badge">{p.tr('expenses')}: {l.expense_cents==null?'—':money(l.expense_cents)}</span>
             <span className="g56-badge">{p.tr('labor')}: {money(l.labor_cents)} ({l.labor_hours} h)</span>
             <span className="g56-badge">{p.tr('margin')}: {l.margin_cents == null ? '—' : `${money(l.margin_cents)} (${pct(l.margin_rate)})`}</span>
           </div>
@@ -115,7 +115,7 @@ function Costs({ base }) {
           {p.data.snapshots.length > 0 && (
             <G56DataTable title={p.tr('costs')}><table className="g56-table">
               <thead><tr><th scope="col">{p.tr('month')}</th><th scope="col">{p.tr('revenue')}</th><th scope="col">{p.tr('expenses')}</th><th scope="col">{p.tr('labor')}</th><th scope="col">{p.tr('margin')}</th><th scope="col">{p.tr('savedAt')}</th></tr></thead>
-              <tbody>{p.data.snapshots.map(s => <tr key={s.id}><td>{s.month} v{s.version}</td><td>{money(s.revenue_cents)}</td><td>{money(s.expense_cents)}</td><td>{money(s.labor_cents)}</td><td>{money(Number(s.revenue_cents) - Number(s.expense_cents) - Number(s.labor_cents))}</td><td>{p.time(s.created_at)}</td></tr>)}</tbody>
+              <tbody>{p.data.snapshots.map(s => <tr key={s.id}><td>{s.month} v{s.version}</td><td>{s.currency_code?moneyFmt(s.revenue_cents,s.currency_code):'—'}</td><td>{s.currency_code?moneyFmt(s.expense_cents,s.currency_code):'—'}</td><td>{s.currency_code?moneyFmt(s.labor_cents,s.currency_code):'—'}</td><td>{s.currency_code?moneyFmt(Number(s.revenue_cents) - Number(s.expense_cents) - Number(s.labor_cents),s.currency_code):'—'}</td><td>{p.time(s.created_at)}</td></tr>)}</tbody>
             </table></G56DataTable>
           )}
         </>

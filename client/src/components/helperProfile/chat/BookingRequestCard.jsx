@@ -83,8 +83,8 @@ export default function BookingRequestCard({
   }, [bookingId, parsed, t, guestAuthHeaders]);
 
   useEffect(() => {
-    if (!initialBooking) load();
-  }, [initialBooking, load]);
+    if (!initialBooking || (!isProvider && toBookingChatStatus(initialBooking.status)==='counter_proposed' && !initialBooking.counter_proposed_at)) load();
+  }, [initialBooking, isProvider, load]);
 
   useEffect(() => {
     if (!bookingId || typeof window === 'undefined') return undefined;
@@ -93,12 +93,12 @@ export default function BookingRequestCard({
       if (!detail) return;
       const id = detail.bookingId || detail.booking?.id;
       if (String(id) !== String(bookingId)) return;
-      if (detail.booking) setBooking(detail.booking);
+      if (detail.booking && (!(!isProvider && toBookingChatStatus(detail.booking.status)==='counter_proposed' && !detail.booking.counter_proposed_at))) setBooking(detail.booking);
       else load();
     };
     window.addEventListener('oxs:booking-chat-updated', handler);
     return () => window.removeEventListener('oxs:booking-chat-updated', handler);
-  }, [bookingId, load]);
+  }, [bookingId, isProvider, load]);
 
   const status = toBookingChatStatus(booking?.status || parsed?.status);
   const canProviderAct = !readOnly && isProvider && canProviderRespondBooking(status);
@@ -141,6 +141,7 @@ export default function BookingRequestCard({
         {
           reason: action === 'decline' ? reason || undefined : undefined,
           decline_reason: action === 'decline' ? reason || undefined : undefined,
+          expected_counter_proposed_at:!isProvider&&action!=='cancel'?booking.counter_proposed_at:undefined,
         },
         { headers: guestAuthHeaders || undefined },
       );
@@ -161,7 +162,7 @@ export default function BookingRequestCard({
             ? t('helperProfile.messenger.bookingAlreadyAccepted')
             : t('helperProfile.messenger.bookingRespondError')),
       );
-      if (code === 'already_accepted' || code === 'already_declined' || code === 'invalid_status') {
+      if (code === 'already_accepted' || code === 'already_declined' || code === 'invalid_status' || code==='proposal_changed') {
         load();
       }
     } finally {
@@ -230,7 +231,7 @@ export default function BookingRequestCard({
 
       <div className="messenger-booking-card__when">
         <Clock className="w-3.5 h-3.5" aria-hidden />
-        <span>{whenLabel}</span>
+        <span>{whenLabel}{booking?.timezone ? ` (${booking.timezone})` : ''}</span>
       </div>
 
       {booking?.helper_response_reason && (status === 'declined' || status === 'counter_proposed') ? (
@@ -243,19 +244,19 @@ export default function BookingRequestCard({
 
       {canRespond ? (
         <div className="messenger-booking-card__actions">
-          <button
+          {(!isProvider || status==='pending') && <button
             type="button"
             className="messenger-booking-card__btn messenger-booking-card__btn--primary"
-            disabled={busy}
+            disabled={busy || (!isProvider && !booking?.counter_proposed_at)}
             onClick={() => respond('accept')} data-track-private
           >
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> : <Check className="w-3.5 h-3.5" aria-hidden />}
             {t('helperProfile.messenger.bookingAccept')}
-          </button>
+          </button>}
           <button
             type="button"
             className="messenger-booking-card__btn messenger-booking-card__btn--secondary"
-            disabled={busy}
+            disabled={busy || (!isProvider && !booking?.counter_proposed_at)}
             onClick={() => setShowReason((v) => !v)} data-track-private
           >
             <X className="w-3.5 h-3.5" aria-hidden />

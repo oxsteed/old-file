@@ -85,6 +85,32 @@ export function useCookieConsent() {
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, []);
 
+  useEffect(() => {
+    if (!policyReady) return;
+    const update = (event: StorageEvent) => {
+      if (event.key !== COOKIE_KEY && event.key !== null) return;
+      let normalized: CookiePreferences | null = null;
+      try {
+        const raw = localStorage.getItem(COOKIE_KEY);
+        const saved = raw ? JSON.parse(raw) : null;
+        if (saved?.version === consentVersion) normalized = {
+          ...DEFAULT_PREFERENCES, ...saved, essential: true,
+          analytics: saved.analytics === true,
+          marketing: saved.marketing === true && !hasGlobalPrivacyControl(),
+          functional: saved.functional === true,
+        };
+      } catch { /* invalid choice fails closed */ }
+      setPreferences(normalized);
+      setShowBanner(!normalized);
+      if (normalized) bootConsentedScripts(normalized);
+      else { disableAnalytics(); disableMarketing(); }
+      if (!normalized?.analytics) removeAnalyticsCookies();
+      if (!normalized?.marketing) removeMarketingCookies();
+    };
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
+  }, [policyReady, consentVersion]);
+
   const savePreferences = useCallback((prefs: Partial<CookiePreferences>) => {
     if (!policyReady) return;
     const full: CookiePreferences = {

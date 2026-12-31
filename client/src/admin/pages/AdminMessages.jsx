@@ -486,7 +486,7 @@ export default function AdminMessages() {
             </div>
 
             {/* Compose */}
-            <form onSubmit={handleSend} className="flex gap-2 px-4 py-3 border-t border-gray-200 dark:border-gray-800">
+            <form data-mobile-composer="dock" onSubmit={handleSend} className="flex gap-2 px-4 py-3 border-t border-gray-200 dark:border-gray-800">
               <textarea
                 ref={inputRef}
                 value={message}

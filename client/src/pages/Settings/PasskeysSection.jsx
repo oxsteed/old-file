@@ -7,6 +7,7 @@ import { twoFactorAPI, userPasskeyAPI } from '../../api/twoFactor';
 export default function PasskeysSection({ adminSetup = false, className = '' }) {
   const { t } = useTranslation();
   const [passkeys, setPasskeys] = useState([]);
+  const [inventoryState, setInventoryState] = useState('loading');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [deviceName, setDeviceName] = useState('');
@@ -22,11 +23,13 @@ export default function PasskeysSection({ adminSetup = false, className = '' }) 
   }, [adminSetup]);
 
   const fetchPasskeys = async () => {
+    setInventoryState('loading');
     try {
       const { data } = await passkeyAPI.listPasskeys();
       setPasskeys(Array.isArray(data?.passkeys) ? data.passkeys : []);
+      setInventoryState('ready');
     } catch {
-      setPasskeys([]);
+      setInventoryState('error');
     }
   };
 
@@ -123,7 +126,9 @@ export default function PasskeysSection({ adminSetup = false, className = '' }) 
         </p>
       )}
 
-      {passkeys.length > 0 && (
+      {inventoryState === 'loading' && <p role="status">{t('sessions.loading')}</p>}
+      {inventoryState === 'error' && <div role="alert">{t('sessions.loadFailed')} <button type="button" onClick={fetchPasskeys} data-track-private>{t('sessions.retry')}</button></div>}
+      {inventoryState === 'ready' && passkeys.length > 0 && (
         <div className="space-y-2">
           {passkeys.map((passkey) => (
             <div
@@ -151,7 +156,7 @@ export default function PasskeysSection({ adminSetup = false, className = '' }) 
       <button
         type="button"
         onClick={openRegisterModal}
-        disabled={passkeyBusy || !passkeySupported}
+        disabled={passkeyBusy || !passkeySupported || inventoryState !== 'ready'}
         className="w-full rounded-xl border border-primary/60 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary-bg disabled:opacity-85" data-track="ui.466cb5eab3.2"
       >
         {passkeyBusy && !registerOpen && !revokeTarget

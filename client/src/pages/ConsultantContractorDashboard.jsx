@@ -712,6 +712,7 @@ function ReferralScreening({ referralId, tx }) {
               </section>
 
               <section>
+                <div data-mobile-composer="dock" className="mobile-composer-flow">
                 <h4 className="mb-3 text-sm font-semibold text-fg-white">{tx('consultantContractorDashboard.screening.replyTitle', 'Reply to the inquiry')}</h4>
                 <div>
                   <label className={labelClass} htmlFor={`${referralId}-template`}>{tx('consultantContractorDashboard.screening.replyTemplate', 'Template')}</label>
@@ -734,6 +735,7 @@ function ReferralScreening({ referralId, tx }) {
                   {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {tx('consultantContractorDashboard.screening.replySend', 'Send reply')}
                 </button>
+                </div>
                 <div className="mt-4">
                   <h5 className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx('consultantContractorDashboard.screening.messagesTitle', 'Message history')}</h5>
                   {messages.length ? (

@@ -1129,6 +1129,7 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
   const [externalPaymentQrUrl, setExternalPaymentQrUrl] = useState(
     restaurantSettings.externalPaymentQrUrl ?? restaurantSettings.external_payment_qr_url ?? ''
   );
+  const [qrPreview, setQrPreview] = useState(restaurant.externalPaymentQrPreviewUrl || '');
   const [qrUploading, setQrUploading] = useState(false);
   const businessId = restaurant.business_id || restaurant.businessId || null;
 
@@ -1147,12 +1148,13 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
     setExternalPaymentInstructions(nextSettings.externalPaymentInstructions ?? nextSettings.external_payment_instructions ?? '');
     setExternalPaymentReferenceHint(nextSettings.externalPaymentReferenceHint ?? nextSettings.external_payment_reference_hint ?? 'Include your order number or name in the payment note.');
     setExternalPaymentQrUrl(nextSettings.externalPaymentQrUrl ?? nextSettings.external_payment_qr_url ?? '');
+    setQrPreview(restaurant.externalPaymentQrPreviewUrl || '');
     const nextKitchenPrep = nextSettings.kitchenPrep && typeof nextSettings.kitchenPrep === 'object'
       ? nextSettings.kitchenPrep
       : {};
     setRequireQualityCheck(nextKitchenPrep.requireQualityCheck ?? nextKitchenPrep.require_quality_check ?? true);
     setHandoffDisplaySeconds(nextKitchenPrep.handoffDisplaySeconds ?? nextKitchenPrep.handoff_display_seconds ?? 15);
-  }, [restaurant.id, restaurant.settings]);
+  }, [restaurant.id, restaurant.settings, restaurant.externalPaymentQrPreviewUrl]);
 
   const savePaymentSettings = async (overrides = {}) => {
     await patch({
@@ -1175,10 +1177,10 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
     if (!file) return;
     setQrUploading(true);
     try {
-      const uploaded = await uploadFoodAsset(file, 'food-external-payment-qr');
+      const uploaded = await uploadFoodAsset(file, 'food-external-payment-qr', restaurant.id);
       const nextUrl = uploaded?.url || '';
-      setExternalPaymentQrUrl(nextUrl);
-      await patch({
+      if (!nextUrl) throw new Error('Image upload failed');
+      const updated = await patch({
         settings: {
           ...restaurantSettings,
           externalPaymentEnabled,
@@ -1190,6 +1192,7 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
           externalPaymentQrUrl: nextUrl || null,
         },
       });
+      if (updated) { setExternalPaymentQrUrl(nextUrl); setQrPreview(updated.externalPaymentQrPreviewUrl || uploaded.preview_url || ''); }
     } catch (err) {
       toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
     } finally {
@@ -1215,6 +1218,7 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
       onUpdated(updated);
       onSetupChanged?.();
       toast.success(t('food.common.saved'));
+      return updated;
     } catch (err) {
       toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
     } finally {
@@ -1667,7 +1671,7 @@ function SettingsTab({ t, i18n, restaurant, onUpdated, onSetupChanged }) {
               {externalPaymentQrUrl && (
                 <div className="fd-settings-qr-row">
                   <img
-                    src={externalPaymentQrUrl}
+                    src={qrPreview || externalPaymentQrUrl}
                     alt="Restaurant payment QR"
                     className="fd-settings-qr-preview"
                   />

@@ -229,13 +229,17 @@ async function profile(req, rawKey) {
     const { rows } = await pool.query(
       `SELECT o.id, o.created_at, o.status, o.fulfillment_type, o.total_cents, o.currency_code, r.display_name AS restaurant,
               COUNT(*) OVER () AS total,
-              SUM(o.total_cents) FILTER (WHERE o.payment_status = 'paid') OVER () AS spent
+              SUM(o.total_cents) FILTER (WHERE o.payment_status = 'paid') OVER (PARTITION BY o.currency_code) AS spent
          FROM food_orders o JOIN food_restaurants r ON r.id = o.restaurant_id
         WHERE o.business_id = $1 AND o.customer_id = $2::uuid
           AND (o.restaurant_id = ANY($3::bigint[]) OR o.location_id = ANY($4::bigint[]))
         ORDER BY o.created_at DESC LIMIT ${SECTION_LIMIT}`,
       [scope.businessId, userId, scope.orders.restaurants, scope.orders.locations]);
-    sections.orders = { state: 'ready', total: Number(rows[0]?.total || 0), paidCents: Number(rows[0]?.spent || 0),
+    const {rows:paidByCurrency}=await pool.query(`SELECT currency_code AS currency,SUM(total_cents)::bigint AS amount
+      FROM food_orders WHERE business_id=$1 AND customer_id=$2::uuid AND payment_status='paid'
+      AND (restaurant_id=ANY($3::bigint[]) OR location_id=ANY($4::bigint[])) GROUP BY currency_code`,
+      [scope.businessId,userId,scope.orders.restaurants,scope.orders.locations]);
+    sections.orders = { state: 'ready', total: Number(rows[0]?.total || 0), paidCents: paidByCurrency.length===1?Number(paidByCurrency[0].amount):null,paidByCurrency,
       partialStores: scope.orders.locations.length > 0,
       items: rows.map((r) => ({ id: String(r.id), at: r.created_at, status: r.status, fulfillment: r.fulfillment_type, totalCents: r.total_cents, currency: r.currency_code, restaurant: r.restaurant })) };
   } else sections.orders = { state: scope.orders ? 'none' : 'restricted' };
@@ -249,12 +253,15 @@ async function profile(req, rawKey) {
        ) x WHERE e IS NOT NULL AND e <> '' LIMIT 10`, [scope.businessId, client?.id || null, userId]);
     const list = emails.map((r) => r.e);
     const { rows } = list.length ? await pool.query(
-      `SELECT id, invoice_number, status, issue_date, due_date, total, amount_paid,
+      `SELECT id, invoice_number, status, issue_date, due_date, total, amount_paid,currency_code,
               COUNT(*) OVER () AS n, SUM(GREATEST(total - amount_paid, 0)) FILTER (WHERE status NOT IN ('paid', 'cancelled', 'draft')) OVER () AS outstanding
          FROM business_invoices WHERE business_id = $1 AND lower(client_email) = ANY($2::text[])
         ORDER BY issue_date DESC, id DESC LIMIT ${SECTION_LIMIT}`, [scope.businessId, list]) : { rows: [] };
-    sections.invoices = { state: rows.length ? 'ready' : 'none', total: Number(rows[0]?.n || 0), outstanding: Number(rows[0]?.outstanding || 0),
-      items: rows.map((r) => ({ id: String(r.id), number: r.invoice_number, status: r.status, issued: r.issue_date, due: r.due_date, total: Number(r.total), paid: Number(r.amount_paid) })) };
+    const {rows:outstandingByCurrency}=list.length?await pool.query(`SELECT currency_code AS currency,SUM(GREATEST(total-amount_paid,0)) AS amount
+      FROM business_invoices WHERE business_id=$1 AND lower(client_email)=ANY($2::text[])
+      AND status NOT IN ('paid','cancelled','draft','void') GROUP BY currency_code`,[scope.businessId,list]):{rows:[]};
+    sections.invoices = { state: rows.length ? 'ready' : 'none', total: Number(rows[0]?.n || 0), outstanding:outstandingByCurrency.length===1?Number(outstandingByCurrency[0].amount):null,outstandingByCurrency,
+      items: rows.map((r) => ({ id: String(r.id), number: r.invoice_number, status: r.status, issued: r.issue_date, due: r.due_date, total: Number(r.total), paid: Number(r.amount_paid),currency:r.currency_code })) };
   } else sections.invoices = { state: 'restricted' };
 
   const customer = {

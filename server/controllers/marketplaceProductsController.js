@@ -1,3 +1,4 @@
+const { resolvePublicDisplayName }=require('../utils/publicDisplayName');
 const pool = require('../db');
 const { sendError, sendSuccess } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -93,7 +94,8 @@ const browseProducts = async (req, res) => {
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.sku, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available, mp.source, mp.external_id,
-        mp.avg_rating, mp.rating_count, mp.in_carts_count,
+        COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         COALESCE(
           json_agg(DISTINCT jsonb_build_object('id', sl.id, 'name', sl.name))
           FILTER (WHERE sl.id IS NOT NULL),
@@ -165,7 +167,7 @@ const browseProducts = async (req, res) => {
         query += `mp.price_cents DESC${priceScope.currency ? ' NULLS LAST' : ''}`;
         break;
       case 'rating':
-        query += `mp.avg_rating DESC NULLS LAST, mp.rating_count DESC`;
+        query += `avg_rating DESC NULLS LAST,rating_count DESC`;
         break;
       case 'in_carts':
         query += `mp.in_carts_count DESC`;
@@ -210,7 +212,9 @@ const getProductDetail = async (req, res) => {
         mp.id, mp.name, mp.description, mp.category, mp.sku, mp.upc,
         mp.price_cents, mp.currency, mp.affiliate_url, mp.product_image_url,
         mp.is_available, mp.source, mp.external_id,
-        mp.avg_rating, mp.rating_count, mp.in_carts_count, mp.helper_review_count,
+        COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
+        (SELECT COUNT(*)::int FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS helper_review_count,
         COALESCE(
           json_agg(jsonb_build_object('id', sl.id, 'name', sl.name))
           FILTER (WHERE sl.id IS NOT NULL),
@@ -263,7 +267,7 @@ const getBySkill = async (req, res) => {
     let orderBy = 'mps.relevance_score DESC NULLS LAST, mp.name ASC';
     switch (sort) {
       case 'rating':
-        orderBy = 'mp.avg_rating DESC NULLS LAST, mps.relevance_score DESC NULLS LAST';
+        orderBy = 'avg_rating DESC NULLS LAST, mps.relevance_score DESC NULLS LAST';
         break;
       case 'price':
         orderBy = 'mp.price_cents ASC, mps.relevance_score DESC NULLS LAST';
@@ -276,7 +280,8 @@ const getBySkill = async (req, res) => {
     const query = `
       SELECT DISTINCT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
-        mp.product_image_url, mp.is_available, mp.avg_rating, mp.rating_count,
+        mp.product_image_url, mp.is_available,COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count,
         mp.in_carts_count, mps.relevance_score
       FROM marketplace_products mp
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
@@ -390,7 +395,8 @@ const searchProducts = async (req, res) => {
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
-        mp.avg_rating, mp.rating_count, mp.in_carts_count,
+        COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         ts_rank(to_tsvector('english', mp.name || ' ' || COALESCE(mp.description, '')),
                 plainto_tsquery('english', $1)) as relevance,
         COALESCE(
@@ -463,7 +469,7 @@ const searchProducts = async (req, res) => {
         orderBy = `mp.price_cents DESC${priceScope.currency ? ' NULLS LAST' : ''}, relevance DESC, mp.name ASC`;
         break;
       case 'rating':
-        orderBy = 'mp.avg_rating DESC NULLS LAST, mp.rating_count DESC, relevance DESC';
+        orderBy = 'avg_rating DESC NULLS LAST,rating_count DESC, relevance DESC';
         break;
       case 'in_carts':
         orderBy = 'mp.in_carts_count DESC, relevance DESC';
@@ -531,7 +537,8 @@ const getRelatedProducts = async (req, res) => {
       SELECT DISTINCT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
-        mp.avg_rating, mp.rating_count, mp.in_carts_count,
+        COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
       FROM marketplace_products mp
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
@@ -540,7 +547,7 @@ const getRelatedProducts = async (req, res) => {
         AND mp.id != $1
         AND mps.skill_id = ANY($2::int[])
       GROUP BY mp.id
-      ORDER BY matching_skills DESC, mp.avg_rating DESC NULLS LAST, mp.in_carts_count DESC
+      ORDER BY matching_skills DESC, avg_rating DESC NULLS LAST, mp.in_carts_count DESC
       LIMIT $3
     `;
 
@@ -569,7 +576,8 @@ const getFrequentlyBoughtWith = async (req, res) => {
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
-        mp.avg_rating, mp.rating_count, mp.in_carts_count,
+        COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         fbt.frequency, fbt.co_purchase_count
       FROM frequently_bought_together fbt
       JOIN marketplace_products mp ON fbt.related_product_id = mp.id
@@ -607,18 +615,19 @@ const getProductReviews = async (req, res) => {
       SELECT
         pr.id, pr.rating, pr.review_text, pr.helpful_count,
         pr.is_verified_purchase, pr.created_at,
-        u.first_name, u.last_name,
+        u.first_name,u.last_name,u.display_name_preference,pb.business_name AS primary_business_name,
         json_build_object('id', hp.id, 'avg_rating', hp.avg_rating, 'jobs_completed', hp.completed_jobs_count)
           as helper_info
       FROM product_reviews pr
       JOIN users u ON pr.helper_id = u.id
       LEFT JOIN helper_profiles hp ON u.id = hp.user_id
-      WHERE pr.product_id = $1
+      LEFT JOIN businesses pb ON pb.user_id=u.id AND pb.is_primary=TRUE AND pb.is_active=TRUE
+      WHERE pr.product_id = $1 AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE
       ORDER BY pr.helpful_count DESC, pr.created_at DESC, pr.id DESC
       LIMIT $2 OFFSET $3
     `;
 
-    const countQuery = `SELECT COUNT(*) as total FROM product_reviews WHERE product_id = $1`;
+    const countQuery = `SELECT COUNT(*) as total FROM product_reviews WHERE product_id = $1 AND is_hidden IS NOT TRUE AND is_removed IS NOT TRUE`;
     const countResult = await pool.query(countQuery, [productId]);
     const total = parseInt(countResult.rows[0]?.total || 0);
 
@@ -627,7 +636,7 @@ const getProductReviews = async (req, res) => {
     logger.info('Product reviews fetched', { productId, page, limit, total });
 
     sendSuccess(res, {
-      data: result.rows,
+      data: result.rows.map(row=>({...row,first_name:resolvePublicDisplayName(row),last_name:null,display_name_preference:undefined,primary_business_name:undefined})),
       pagination: {
         page: pageNumber,
         limit: safeLimit,
@@ -664,12 +673,13 @@ const submitProductReview = async (req, res) => {
     }
 
     const query = `
-      INSERT INTO product_reviews (product_id, helper_id, rating, review_text)
-      VALUES ($1, $2, $3, $4)
+      INSERT INTO product_reviews (product_id,helper_id,rating,review_text,is_verified_purchase,verified_purchase)
+      VALUES ($1,$2,$3,$4,TRUE,TRUE)
       ON CONFLICT (product_id, helper_id)
       DO UPDATE SET
         rating = EXCLUDED.rating,
         review_text = EXCLUDED.review_text,
+        is_verified_purchase=TRUE,verified_purchase=TRUE,
         updated_at = CURRENT_TIMESTAMP
       RETURNING *
     `;
@@ -720,7 +730,8 @@ const getRecommendedProducts = async (req, res) => {
       SELECT
         mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
-        mp.avg_rating, mp.rating_count, mp.in_carts_count,
+        COALESCE((SELECT AVG(pr.rating)::numeric(2,1) FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE),CASE WHEN mp.source<>'internal' THEN mp.avg_rating END) AS avg_rating,
+        (SELECT CASE WHEN COUNT(*)>0 THEN COUNT(*)::int WHEN mp.source<>'internal' THEN COALESCE(mp.rating_count,0) ELSE 0 END FROM product_reviews pr WHERE pr.product_id=mp.id AND pr.is_hidden IS NOT TRUE AND pr.is_removed IS NOT TRUE) AS rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
       FROM marketplace_products mp
       JOIN marketplace_product_skills mps ON mp.id = mps.product_id
@@ -728,7 +739,7 @@ const getRecommendedProducts = async (req, res) => {
       WHERE mp.is_active = TRUE
         AND mp.is_available = TRUE
       GROUP BY mp.id
-      ORDER BY matching_skills DESC, mp.avg_rating DESC NULLS LAST, mp.in_carts_count DESC
+      ORDER BY matching_skills DESC, avg_rating DESC NULLS LAST, mp.in_carts_count DESC
       LIMIT $2
     `;
 

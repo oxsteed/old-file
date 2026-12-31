@@ -113,20 +113,12 @@ exports.reportReview = async (req, res, next) => {
       throw new AppError('You cannot report your own review', 400, 'validation_failed');
     }
 
-    if (clientRequestId) {
-      const { rows: keyedReports } = await pool.query(
-        `SELECT * FROM review_reports
-          WHERE review_id = $1 AND reported_by = $2 AND client_request_id = $3
-          LIMIT 1`,
-        [reviewId, userId, clientRequestId],
-      );
-      if (keyedReports[0]) {
-        return res.status(200).json({
-          success: true,
-          data: keyedReports[0],
-          idempotent: true,
-          message: 'Review reported. Thank you for helping keep our community safe.',
-        });
+    const exactReport=row=>row.review_type===reviewType&&String(row[typeCfg.idColumn])===String(reviewId)&&row.reason===reason&&row.description===description.trim();
+    if(clientRequestId){
+      const {rows:[prior]}=await pool.query('SELECT * FROM review_reports WHERE reported_by=$1 AND client_request_id=$2 LIMIT 1',[userId,clientRequestId]);
+      if(prior){
+        if(!exactReport(prior))throw new AppError('Request ID was already used for another report',409,'report_idempotency_conflict');
+        return res.json({success:true,data:prior,idempotent:true,message:'Review reported. Thank you for helping keep our community safe.'});
       }
     }
 
@@ -166,6 +158,7 @@ exports.reportReview = async (req, res, next) => {
     if (!report) throw new AppError('Review report retry could not be recovered', 409, 'report_retry_failed');
 
     if (replayed) {
+      if(!exactReport(report))throw new AppError('Request ID was already used for another report',409,'report_idempotency_conflict');
       return res.status(200).json({
         success: true,
         data: report,
@@ -413,6 +406,7 @@ exports.resolveReport = async (req, res, next) => {
       throw new AppError('Decision must be upheld or dismissed', 400, 'validation_failed');
     }
 
+    if(decision==='upheld'&&!['removed','hidden','warning_issued'].includes(actionType))throw new AppError('Choose a valid moderation action',400,'validation_failed');
     const result = await withTransaction(pool, async (client) => {
       // Fetch and lock report
       const { rows: reportRows } = await client.query(
@@ -425,6 +419,7 @@ exports.resolveReport = async (req, res, next) => {
       }
 
       const report = reportRows[0];
+      if(!['open','under_review'].includes(report.status))throw new AppError('Report already resolved',409,'report_already_resolved');
 
       // Update report status
       const resolutionAction = decision === 'upheld' ? actionType : 'no_action';

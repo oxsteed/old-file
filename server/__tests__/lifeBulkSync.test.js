@@ -39,7 +39,7 @@ describe('Life bulk sync', () => {
       });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, upserted: 1 });
+    expect(res.body).toEqual({ ok: true, upserted: 1,client_ids:['5e0e7df1-34d5-47ff-bdc8-1d1536be8bc4'] });
     expect(mockQuery.mock.calls[0][1]).toEqual([
       'user-123',
       '5e0e7df1-34d5-47ff-bdc8-1d1536be8bc4',

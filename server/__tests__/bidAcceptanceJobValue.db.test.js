@@ -74,7 +74,7 @@ describeDb('bid acceptance records the agreed price (P1-2-F11)', () => {
       created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`);
     await db.query(`CREATE TABLE ${schema}.bids (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), job_id UUID, helper_id UUID,
-      status TEXT, amount NUMERIC, amount_cents INT, eta_hours NUMERIC,
+      status TEXT, amount NUMERIC, amount_cents INT, eta_hours NUMERIC, currency_code TEXT DEFAULT 'USD',
       expires_at TIMESTAMPTZ, job_revision INT, needs_reconfirm BOOLEAN DEFAULT FALSE,
       payment_method TEXT, cancellation_policy JSONB,
       created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`);
@@ -152,7 +152,7 @@ describeDb('bid acceptance records the agreed price (P1-2-F11)', () => {
   test('off_platform acceptance records the agreed price without moving money', async () => {
     const { jobId, bidId } = await postedJob();
 
-    const res = await invoke({ bid_id: bidId, payment_method: 'off_platform' }, ids.customer);
+    const res = await invoke({ ...await require('./helpers/reviewedBid').reviewBid(db,bidId),bid_id: bidId, payment_method: 'off_platform' }, ids.customer);
 
     expect(res.error).toBeUndefined();
     expect(res.statusCode).toBe(200);

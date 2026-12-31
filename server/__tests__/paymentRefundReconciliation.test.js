@@ -40,27 +40,29 @@ test('requires caller idempotency and keeps distinct refund intents distinct', (
   expect(refundIdempotencyKey(7, 'refund-two-1')).not.toBe(refundIdempotencyKey(7, 'refund-one-1'));
 });
 
-test('settles a partial payment refund without marking the payment fully refunded', async () => {
+test.each([['usd',1000,400],['jpy',10,4],['kwd',10000,4000]])('settles a %s partial refund using provider-native units without marking fully refunded', async (currency,chargeMinor,refundMinor) => {
   mockQuery
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{
-      id: 7, job_id: 'job-7', payer_id: 'user-7', amount: '10.00', refunded_amount: '0.00', currency: 'usd',
+      id: 7, job_id: 'job-7', payer_id: 'user-7', amount: '10.00', refunded_amount: '0.00', currency,
       status: 'captured', payment_hold_status: 'held', stripe_payment_intent_id: 'pi_7',
       stripe_account_id: 'acct_7',
     }] })
     .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{
+      id: 11, payment_id: 7, amount_cents: 400, reason: 'Damaged item',
+      reverse_application_fee: false, idempotency_key: 'payment:7:refund-one-1', status: 'pending',
+      actor_user_id: 'user-7',
+    }] })
+    .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{
       id: 11, payment_id: 7, amount_cents: 400, reason: 'Damaged item',
       reverse_application_fee: false, idempotency_key: 'payment:7:refund-one-1', status: 'pending',
       actor_user_id: 'user-7',
     }] })
     .mockResolvedValueOnce({ rows: [{
-      id: 11, payment_id: 7, amount_cents: 400, reason: 'Damaged item',
-      reverse_application_fee: false, idempotency_key: 'payment:7:refund-one-1', status: 'pending',
-      actor_user_id: 'user-7',
-    }] })
-    .mockResolvedValueOnce({ rows: [{
-      id: 7, job_id: 'job-7', payer_id: 'user-7', amount: '10.00', refunded_amount: '0.00', currency: 'usd',
+      id: 7, job_id: 'job-7', payer_id: 'user-7', amount: '10.00', refunded_amount: '0.00', currency,
       status: 'captured', payment_hold_status: 'held', stripe_payment_intent_id: 'pi_7',
       stripe_account_id: 'acct_7',
     }] })
@@ -69,10 +71,10 @@ test('settles a partial payment refund without marking the payment fully refunde
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] });
   stripe.refunds.create.mockResolvedValueOnce({
-    id: 're_7', charge: 'ch_7', payment_intent: 'pi_7', amount: 400, currency: 'usd', status: 'succeeded',
+    id: 're_7', charge: 'ch_7', payment_intent: 'pi_7', amount: refundMinor, currency, status: 'succeeded',
   });
   stripe.charges.retrieve.mockResolvedValueOnce({
-    id: 'ch_7', payment_intent: 'pi_7', amount: 1000, amount_refunded: 400, currency: 'usd',
+    id: 'ch_7', payment_intent: 'pi_7', amount: chargeMinor, amount_refunded: refundMinor, currency,
   });
 
   const result = await processPaymentRefund({
@@ -99,7 +101,7 @@ test('settles a partial payment refund without marking the payment fully refunde
   expect(ledger[0]).toContain('source_type');
   expect(stripe.refunds.create).toHaveBeenCalledWith({
     payment_intent: 'pi_7',
-    amount: 400,
+    amount: refundMinor,
   }, expect.objectContaining({
     stripeAccount: 'acct_7',
     idempotencyKey: 'payment:7:refund-one-1',

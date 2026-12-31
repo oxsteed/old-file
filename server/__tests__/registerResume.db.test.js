@@ -68,7 +68,7 @@ ddescribe('resume pre-OTP registration on a second device (real database)', () =
     expect(start.statusCode).toBe(200);
     const token = start.body.token;
     await pool.query(
-      `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = 'test', otp_code = $2,
+      `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = '2026-10-13', otp_code = $2,
               otp_expires_at = NOW() + interval '10 minutes' WHERE token = ANY($1::text[])`,
       [bearerTokenCandidates(token), hmac('123456')],
     );

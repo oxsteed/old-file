@@ -177,7 +177,7 @@ describeDb('Groups 5+6 slice C: G6-R3/R26/R27/R25/R22/R45/R21/R24/R29/R30/R31', 
     const noConsent = await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start }).expect(409);
     expect(noConsent.body.code).toBe('entry_consent_required');
     // An explicit grant selects the window and authorizes the visit.
-    const picked = (await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start, consent: 'granted' }).expect(200)).body;
+    const picked = (await request(app).post(`/api/me/property/entry/${reqE}/window`).set(as(tenant)).send({ start: window.start,end:window.end, consent: 'granted' }).expect(200)).body;
     expect(picked).toMatchObject({ permission_to_enter: true });
     expect((await pool.query('SELECT permission_to_enter FROM property_maintenance_requests WHERE id=$1', [reqE])).rows[0].permission_to_enter).toBe(true);
     const entry = (await request(app).get(`${B()}/requests/${reqE}/entry`).set(as(manager)).expect(200)).body;

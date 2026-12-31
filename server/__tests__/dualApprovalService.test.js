@@ -106,7 +106,7 @@ describe('requestMoneyMovementApproval', () => {
     ['one cent', { amountCents: 1 }],
   ])('AD-P1-2: %s is still queued for a second admin', async (_label, extra) => {
     const row = approvalRow({ amount_cents: extra.amountCents });
-    mockQuerySequence([[], [row]]);
+    mockQuerySequence([[], [], [], [row]]);
     const result = await dualApproval.requestMoneyMovementApproval({
       movementType: 'job_refund',
       referenceKey: 'job:9',
@@ -124,7 +124,7 @@ describe('requestMoneyMovementApproval', () => {
   test('a lowered/raised threshold setting cannot re-open the single-admin bypass', async () => {
     dualApproval.setSettingsReader(async () => '99999999');
     const row = approvalRow({ amount_cents: 100 });
-    mockQuerySequence([[], [row]]);
+    mockQuerySequence([[], [], [], [row]]);
     const result = await dualApproval.requestMoneyMovementApproval({
       movementType: 'job_refund',
       referenceKey: 'job:9',
@@ -139,7 +139,9 @@ describe('requestMoneyMovementApproval', () => {
   test('at/above threshold queues a pending approval', async () => {
     const row = approvalRow();
     mockQuerySequence([
+      [], // advisory lock
       [], // SELECT existing -> none
+      [], // no open approval
       [row], // INSERT -> row
     ]);
     const result = await dualApproval.requestMoneyMovementApproval({
@@ -159,7 +161,7 @@ describe('requestMoneyMovementApproval', () => {
 
   test('idempotency-key replay returns the existing approval (no duplicate)', async () => {
     const row = approvalRow();
-    mockQuerySequence([[row]]); // SELECT existing -> row
+    mockQuerySequence([[],[row]]); // SELECT existing -> row
     const result = await dualApproval.requestMoneyMovementApproval({
       movementType: 'job_refund',
       referenceKey: 'job:9',
@@ -178,8 +180,10 @@ describe('requestMoneyMovementApproval', () => {
     const rejected = approvalRow({ status: 'rejected', decided_by: CHECKER });
     const refiled = approvalRow({ id: 43, idempotency_key: 'dual-approval:job_refund:test-key-1:refile:1' });
     mockQuerySequence([
+      [], // advisory lock
       [rejected], // SELECT base key -> rejected
       [], // SELECT refile:1 key -> none
+      [], // no open approval
       [refiled], // INSERT
     ]);
     const result = await dualApproval.requestMoneyMovementApproval({
@@ -198,7 +202,7 @@ describe('requestMoneyMovementApproval', () => {
 
   test('idempotency-key reuse with different details is a 409 conflict', async () => {
     const row = approvalRow({ amount_cents: 60000 });
-    mockQuerySequence([[row]]);
+    mockQuerySequence([[],[row]]);
     await expect(dualApproval.requestMoneyMovementApproval({
       movementType: 'job_refund',
       referenceKey: 'job:9',

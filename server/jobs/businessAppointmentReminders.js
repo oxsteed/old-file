@@ -14,6 +14,7 @@ const { sendNotification } = require('../services/notificationService');
 const { sendEmailOrThrow } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const escapeHtml = require('../utils/escapeHtml');
+const { withTransaction }=require('../utils/transaction');
 
 function reminderSubject(hoursBefore) {
   if (hoursBefore >= 24) return 'Reminder: your appointment is tomorrow';
@@ -38,9 +39,9 @@ async function processDueReminders() {
   const { rows: due } = await db.query(
     `SELECT r.id AS reminder_id, r.hours_before, r.scheduled_at,
             ba.id AS appointment_id, ba.business_id, ba.service_id,
-            ba.start_time, ba.end_time, ba.status,
+            ba.start_time, ba.start_time::text AS start_revision, ba.end_time, ba.status,
             ba.customer_id, ba.customer_name, ba.customer_email,
-            b.business_name, b.user_id AS owner_id,
+            b.business_name, b.user_id AS owner_id, b.timezone,
             bs.name AS service_name
        FROM business_appointment_reminders r
        JOIN business_appointments ba ON ba.id = r.appointment_id
@@ -74,13 +75,15 @@ async function processDueReminders() {
           AND ba.start_time = $2 AND ba.start_time > NOW()
           AND ba.status NOT IN ('cancelled','completed','no_show')
         RETURNING r.id, r.delivery_attempts, r.customer_delivered, r.owner_delivered`,
-      [row.reminder_id, row.start_time]
+      [row.reminder_id, row.start_revision || row.start_time]
     );
     if (!claim) continue;
 
+    let zone=row.timezone||'UTC';
+    try { new Intl.DateTimeFormat('en-US',{timeZone:zone}); } catch (_) { zone='UTC'; }
     const when = new Date(row.start_time).toLocaleString('en-US', {
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-      hour: '2-digit', minute: '2-digit',
+      hour: '2-digit', minute: '2-digit', timeZone:zone, timeZoneName:'short',
     });
     const subject = reminderSubject(Number(row.hours_before) || 0);
     const bodyText = `This is a reminder for your upcoming appointment.\n\n`
@@ -91,6 +94,12 @@ async function processDueReminders() {
     const idempotencyKey = `business-appointment-reminder:${row.reminder_id}`;
 
     try {
+      const outcome=await withTransaction(db,async client=>{
+      // Lock the appointment before dispatch, matching cancellation/reschedule order.
+      const {rows:alive}=await client.query("SELECT id FROM business_appointments WHERE id=$1 AND start_time=$2::timestamptz AND start_time>NOW() AND status NOT IN ('cancelled','completed','no_show') FOR UPDATE",[row.appointment_id,row.start_revision||row.start_time]);
+      if(!alive.length)return null;
+      const {rows:lease}=await client.query("SELECT id FROM business_appointment_reminders WHERE id=$1 AND delivery_attempts=$2 AND sent_at IS NULL AND delivery_status IN ('pending','failed') FOR UPDATE",[row.reminder_id,claim.delivery_attempts]);
+      if(!lease.length)return null;
       let customerDelivered = claim.customer_delivered === true;
       let ownerDelivered = claim.owner_delivered === true || !row.owner_id;
       const sameParty = row.customer_id && row.owner_id && String(row.customer_id) === String(row.owner_id);
@@ -143,7 +152,7 @@ async function processDueReminders() {
       if (!row.customer_id && !row.customer_email) customerDelivered = true;
       if (sameParty && customerDelivered) ownerDelivered = true;
       const done = customerDelivered && ownerDelivered;
-      await db.query(
+      await client.query(
         `UPDATE business_appointment_reminders
             SET customer_delivered = $3, owner_delivered = $4,
                 delivery_status = CASE WHEN $5 THEN 'sent' ELSE 'failed' END,
@@ -153,11 +162,10 @@ async function processDueReminders() {
           WHERE id = $1 AND delivery_attempts = $2 AND sent_at IS NULL`,
         [row.reminder_id, claim.delivery_attempts, customerDelivered, ownerDelivered, done]
       );
-      if (!done || outcomes.some(o => o.status === 'rejected')) {
-        failed++;
-        continue;
-      }
-      sent++;
+      return done && !outcomes.some(o => o.status === 'rejected');
+      },'business_appointment_reminder_dispatch');
+      if(outcome===null)continue;
+      if(!outcome)failed++; else sent++;
     } catch (err) {
       failed++;
       logger.error('Failed to send business appointment reminder', {

@@ -19,9 +19,9 @@ test('enrollment encrypts its secret and returns hashed recovery codes after TOT
   let savedCodes;
   db.query.mockImplementation(async (sql, params) => {
     if (sql.startsWith('SELECT email')) return { rows: [{ email: 'test@example.com', totp_enabled: false, password_hash: passwordHash }] };
-    if (sql.startsWith('UPDATE users SET totp_secret')) secret = params[0];
+    if (sql.startsWith('UPDATE users SET totp_secret')) { secret = params[0]; return {rowCount:1}; }
     if (sql.startsWith('SELECT totp_secret')) return { rows: [{ totp_secret: secret, totp_enabled: false }] };
-    if (sql.startsWith('UPDATE users SET totp_enabled')) savedCodes = params[0];
+    if (sql.startsWith('UPDATE users SET totp_enabled')) { savedCodes = params[0]; return {rowCount:1}; }
     // Domain 6 #7: the replay guard's atomic upsert returns a row when
     // the step counter is fresh.
     if (sql.includes('INSERT INTO totp_used_counters')) return { rows: [{ max_counter: 1 }] };

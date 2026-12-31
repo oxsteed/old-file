@@ -20,13 +20,13 @@ function normalizePayload(payload) {
   };
 }
 
-async function enqueueSupportEmail({ conversationId = null, kind, ...payload }) {
+async function enqueueSupportEmail({ conversationId = null, kind, ...payload }, client = db) {
   const normalized = normalizePayload(payload);
   if (!normalized.to || !normalized.subject || !normalized.idempotencyKey) {
     throw new Error('Support email outbox payload is incomplete');
   }
 
-  const result = await db.query(
+  const result = await client.query(
     `INSERT INTO support_email_outbox
        (conversation_id, kind, recipient, subject, payload, idempotency_key)
      VALUES ($1, $2, $3, $4, $5::jsonb, $6)
@@ -78,7 +78,7 @@ async function claimSupportEmails(limit = 25) {
          locked_at = NOW(), lease_token = $3, updated_at = NOW()
      FROM candidates
      WHERE outbox.id = candidates.id
-     RETURNING outbox.id, outbox.payload, outbox.attempts, outbox.lease_token`,
+     RETURNING outbox.id, outbox.payload, outbox.attempts, outbox.lease_token, outbox.kind`,
     [boundedLimit, STALE_LOCK_MINUTES, leaseToken, MAX_ATTEMPTS]
   );
   return result.rows;
@@ -116,7 +116,26 @@ async function processSupportEmailOutbox() {
     let result;
     try {
       const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-      result = await sendEmail(payload);
+      if (row.kind === 'customer360') {
+        // Serialize with customer erasure. A previously claimed job cannot
+        // retain a usable payload after the customer is erased.
+        const client = await db.connect();
+        try {
+          await client.query('BEGIN');
+          const linked = await client.query(
+            `SELECT u.id FROM customer_outbound_messages o JOIN users u ON u.id=o.customer_id
+              JOIN support_email_outbox e ON e.id=$1 AND (e.id=o.outbox_id OR e.idempotency_key='customer360:'||o.id::text)
+              WHERE o.erased_at IS NULL AND u.deleted_at IS NULL FOR SHARE OF u`,[row.id]);
+          const active=await client.query(
+            "SELECT payload FROM support_email_outbox WHERE id=$1 AND status='sending' AND lease_token=$2 FOR UPDATE",[row.id,row.lease_token]);
+          if (!linked.rows.length || !active.rows.length) { await client.query('COMMIT'); continue; }
+          result = await sendEmail(active.rows[0].payload);
+          await client.query('COMMIT');
+        } catch (error) {
+          await client.query('ROLLBACK').catch(()=>{});
+          throw error;
+        } finally { client.release(); }
+      } else result = await sendEmail(payload);
     } catch (error) {
       result = { success: false, error: error.message };
     }
@@ -146,6 +165,7 @@ async function retryFailedSupportEmails(conversationId) {
          locked_at = NULL, last_error = NULL, updated_at = NOW()
      WHERE conversation_id = $1 AND status = 'failed'
        AND last_error IS DISTINCT FROM 'Delivery outcome uncertain; manual reconciliation required'
+       AND last_error IS DISTINCT FROM 'Customer erased; do not retry'
      RETURNING id`,
     [conversationId]
   );

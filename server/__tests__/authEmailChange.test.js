@@ -192,3 +192,21 @@ describe('email-change confirm flow (Dec 2 C9, A4/D-1100)', () => {
     expect(appJsx).toMatch(/path="\/confirm-email-change"/);
   });
 });
+
+test('email-change provider failure is not reported as both delivered; retry preserves confirmed side', async () => {
+  resetMocks();
+  const passwordHash = await bcrypt.hash('SecurePass123!', 4);
+  mockQuery.mockImplementation(async sql => {
+    if (sql.includes('SELECT id, email, password_hash')) return {rows:[{id:'user-1',email:'old@example.invalid',password_hash:passwordHash}]};
+    if (sql.includes('RETURNING email_change_old_confirmed_at')) return {rows:[{email_change_old_confirmed_at:new Date(),email_change_new_confirmed_at:null}]};
+    return {rows:[]};
+  });
+  sendPasswordResetEmail.mockClear(); sendPasswordResetEmail.mockResolvedValueOnce({success:false});
+  const res=response(),next=jest.fn();
+  await changeEmail({user:{id:'user-1'},body:{newEmail:'new@example.invalid',password:'SecurePass123!'}},res,next);
+  expect(next).not.toHaveBeenCalled();
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'email_change_delivery_failed',oldDelivered:true,newDelivered:false}));
+  expect(sendPasswordResetEmail).toHaveBeenCalledTimes(1);
+  expect(sendPasswordResetEmail.mock.calls[0][0]).toBe('new@example.invalid');
+});

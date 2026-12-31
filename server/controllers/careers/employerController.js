@@ -367,13 +367,28 @@ exports.withdrawOffer = handle(async (req, res) => {
 
 exports.requestBackgroundCheck = handle(async (req, res) => {
   const user = requireUser(req);
-  const check = await tx(async (c) => {
+  const attemptId=require('crypto').randomUUID();
+  await tx(async c=>{
+    const {app}=await applicationWithAccess(c,req,req.params.id,{write:true,lock:true});
+    const settings=app.business_id?(await c.query('SELECT * FROM career_business_settings WHERE business_id=$1',[app.business_id])).rows[0]:null;
+    await checks.reserveCheckAttempt(c,{app,settings,attemptId});
+  },'career_background_check_reserve');
+  let check;
+  try {
+  check = await tx(async (c) => {
     const { app, access } = await applicationWithAccess(c, req, req.params.id, { write: true, lock: true });
     const settings = app.business_id ? (await c.query('SELECT * FROM career_business_settings WHERE business_id = $1', [app.business_id])).rows[0] : null;
-    const row = await checks.requestCheck(c, { app, actor: user, settings });
+    const row = await checks.requestCheck(c, { app, actor: user, settings, attemptId });
     await audit(req, access, { action: 'careers.background_check.requested', targetType: 'career_background_check', targetId: row.id, after: { package: row.package }, businessId: app.business_id, client: c });
     return row;
   }, 'career_background_check');
+  }catch(err){
+    // A proven configuration failure occurred before the first network call.
+    // Only that failure allows clearing the reservation; uncertainty fails
+    // closed until an operator reconciles the provider's records.
+    if(err.code==='provider_not_configured')await pool.query('DELETE FROM career_background_check_attempts WHERE attempt_id=$1',[attemptId]);
+    throw err;
+  }
   res.status(201).json({ background_check: check });
 });
 

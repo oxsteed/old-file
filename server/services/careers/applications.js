@@ -76,9 +76,15 @@ function parseApplicationAnswers(body, opening) {
   };
 }
 
-async function nextApplicantNumber(db, openingId) {
+async function nextApplicantNumber(db, openingId, {guest=false}={}) {
   // The opening row lock serialises numbering per opening.
-  await db.query('SELECT id FROM career_openings WHERE id = $1 FOR UPDATE', [openingId]);
+  const {rows:[current]}=await db.query(`SELECT id,status,moderation_status,
+    (opens_at IS NULL OR opens_at <= NOW()) AND
+    (COALESCE(applications_close_at,closes_at) IS NULL OR COALESCE(applications_close_at,closes_at) >= NOW()) AS in_window,
+    allow_guest_applications FROM career_openings WHERE id = $1 FOR UPDATE`, [openingId]);
+  if (!current || current.status !== 'open' || current.moderation_status !== 'ok' || !current.in_window)
+    throw new AppError('This role is not accepting applications',404,'not_found');
+  if(guest && !current.allow_guest_applications) throw new AppError('This opening needs an account',403,'guest_not_allowed');
   const { rows: [r] } = await db.query('SELECT COALESCE(MAX(applicant_number), 0) + 1 AS n FROM career_applications WHERE opening_id = $1', [openingId]);
   return Number(r.n);
 }
@@ -110,6 +116,7 @@ async function linkInvitation(db, { invitationId, userId, opening }) {
 async function applyAsUser(db, { opening, user, body, req }) {
   if (!opening.is_accepting) throw new AppError('This role is not accepting applications', 404, 'not_found');
   await assertAdult(db, user.id);
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`career-apply:${user.id}`]);
   const { rows: [today] } = await db.query(
     `SELECT COUNT(*)::int AS n FROM career_applications WHERE user_id = $1 AND created_at > NOW() - INTERVAL '24 hours'`,
     [user.id]
@@ -268,7 +275,11 @@ async function confirmGuestApplication(db, { opening, token }) {
   if (request.confirmed_at) return { application_id: request.application_id, replayed: true };
   if (!opening.is_accepting || !opening.allow_guest_applications) throw new AppError('This role is not accepting applications', 404, 'not_found');
   const p = readPayload(request.payload, request.id);
-  const applicantNumber = await nextApplicantNumber(db, opening.id);
+  const applicantNumber = await nextApplicantNumber(db, opening.id, {guest:true});
+  // Validate the current screener before writing any application, even if
+  // the original guest form had no questions.
+  const raw = Object.fromEntries((p.screener?.answers || []).map(a=>[a.question_id,a.answer]));
+  const screen = await screeners().evaluateAnswers(db, opening.id, raw);
   let application;
   try {
     ({ rows: [application] } = await db.query(
@@ -298,16 +309,7 @@ async function confirmGuestApplication(db, { opening, token }) {
     params: { openingTitle: opening.title, employerName: employerName(opening) },
     deliveryKey: `career_app_received:${application.id}`,
   });
-  // Re-check against the current questions; answers captured at start are
-  // used only if the question set has not changed since.
-  if (p.screener?.answers) {
-    let screen;
-    try {
-      const raw = Object.fromEntries(p.screener.answers.map((a) => [a.question_id, a.answer]));
-      screen = await screeners().evaluateAnswers(db, opening.id, raw);
-    } catch { screen = null; }
-    if (screen) await screeners().applyOutcome(db, { application, opening, screen });
-  }
+  await screeners().applyOutcome(db, { application, opening, screen });
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
@@ -418,7 +420,8 @@ async function listMine(db, userId, {limit=200,offset=0,cursor}={}) {
             )) FILTER (WHERE of.id IS NOT NULL AND of.status <> 'awaiting_approval'), '[]') AS offers,
             COALESCE(json_agg(DISTINCT jsonb_build_object(
               'id', i.id, 'scheduled_at', i.scheduled_at, 'timezone', i.timezone, 'mode', i.mode,
-              'location', i.location, 'status', i.status, 'duration_minutes', i.duration_minutes
+              'location', i.location, 'status', i.status, 'duration_minutes', i.duration_minutes,
+              'confirmed', i.candidate_confirmed_at IS NOT NULL, 'has_room', i.video_room_key IS NOT NULL
             )) FILTER (WHERE i.id IS NOT NULL), '[]') AS interviews,
             (SELECT COALESCE(json_agg(json_build_object('to_stage', e.to_stage, 'created_at', e.created_at) ORDER BY e.created_at), '[]')
                FROM career_application_events e WHERE e.application_id = a.id) AS timeline,
@@ -470,7 +473,7 @@ async function withdrawMine(db, { applicationId, userId }) {
   );
   const { rows: offers } = await db.query(
     `UPDATE career_offers SET status = 'withdrawn', decided_at = NOW(), withdrawn_reason = 'candidate_withdrew'
-      WHERE application_id = $1 AND status IN ('pending','awaiting_approval') RETURNING id`,
+      WHERE application_id = $1 AND status IN ('pending','awaiting_approval','accepted') RETURNING id`,
     [app.id]
   );
   await db.query(
@@ -478,6 +481,7 @@ async function withdrawMine(db, { applicationId, userId }) {
       WHERE application_id = $1 AND status IN ('invited','consented','pending')`,
     [app.id]
   );
+  await cancelApplicationInterviews(db,app,userId);
   await recordEvent(db, { applicationId: app.id, actorId: userId, from: app.stage, to: 'withdrawn', reasonCode: 'withdrew_interest', metadata: { offers_withdrawn: offers.length } });
   await stampDecision(db, app.id, { decidedBy: userId });
   await notifyHiringTeam(db, { employer_type: app.employer_type, business_id: app.business_id, created_by: app.opening_created_by, location_ids: app.opening_location_ids }, {
@@ -627,9 +631,12 @@ async function changeStage(db, { app, actor, toStage, body }) {
   if (toStage === 'rejected') {
     await db.query(
       `UPDATE career_offers SET status = 'withdrawn', decided_at = NOW(), withdrawn_reason = 'application_rejected'
-        WHERE application_id = $1 AND status IN ('pending','awaiting_approval')`,
+        WHERE application_id = $1 AND status IN ('pending','awaiting_approval','accepted')`,
       [app.id]
     );
+    await db.query(`UPDATE career_background_checks SET status='cancelled',updated_at=NOW()
+      WHERE application_id=$1 AND status IN ('invited','consented','pending')`,[app.id]);
+    await cancelApplicationInterviews(db,app,actor.id);
     await stampDecision(db, app.id, { decidedBy: actor.id });
   }
   await recordEvent(db, { applicationId: app.id, actorId: actor.id, from: app.stage, to: toStage, reasonCode, metadata: requirement || factType ? { requirement, fact_type: factType } : null });
@@ -675,6 +682,18 @@ function formatWhen(date, timezone, locale) {
   }
 }
 
+// All individual interview writes share the same interviewer advisory lock.
+async function assertInterviewWindow(db,{appId,interviewerId,when,duration,excludeId=null,groupSlotId=null}) {
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`career_interviewer:${interviewerId}`]);
+  const {rows}=await db.query(`SELECT 1 FROM career_interviews
+    WHERE cancelled_at IS NULL AND status='scheduled'
+      AND ($5::bigint IS NULL OR id<>$5)
+      AND scheduled_at<$3::timestamptz AND scheduled_at+(duration_minutes||' minutes')::interval>$2::timestamptz
+      AND (application_id=$4 OR (COALESCE(interviewer_user_id,created_by)=$1
+        AND ($6::bigint IS NULL OR group_slot_id IS DISTINCT FROM $6)))
+    LIMIT 1`,[interviewerId,when.toISOString(),new Date(when.getTime()+duration*60000).toISOString(),appId,excludeId,groupSlotId]);
+  if(rows.length)throw new AppError('That interview time is already booked',409,'slot_taken');
+}
 async function scheduleInterview(db, { app, actor, body, slot = null, extra = {} }) {
   if (!ACTIVE_STAGES.includes(app.stage) || app.stage === 'offer') throw new AppError('Interviews can only be booked for active applications', 409, 'invalid_transition');
   // A group slot from a hiring event fixes the time, length and zone.
@@ -682,6 +701,8 @@ async function scheduleInterview(db, { app, actor, body, slot = null, extra = {}
     ...body, scheduled_at: slot.starts_at, timezone: slot.timezone, duration_minutes: slot.duration_minutes, mode: body.mode || 'onsite',
   } : body, app);
   if (extra.locationOverride) v.location = extra.locationOverride;
+  const interviewerId=extra.interviewerUserId||actor.id;
+  await assertInterviewWindow(db,{appId:app.id,interviewerId,when:v.when,duration:v.duration,groupSlotId:slot?.id||null});
   const uid = `career-interview-${crypto.randomUUID()}@oxsteed.com`;
   // `extra` carries marketplace scheduling fields (docs/careers/marketplace.md
   // §6): the interviewer, the proposal the candidate booked, an in-house
@@ -691,9 +712,14 @@ async function scheduleInterview(db, { app, actor, body, slot = null, extra = {}
                                     interviewer_user_id, proposal_id, video_room_key, sms_reminder, rescheduled_from_id, candidate_confirmed_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, CASE WHEN $16::boolean THEN NOW() END) RETURNING *`,
     [app.id, v.when.toISOString(), v.timezone, v.mode, v.location, v.notes, actor.id, v.duration, uid, slot ? slot.id : null,
-      extra.interviewerUserId || null, extra.proposalId || null, extra.videoRoomKey || null, Boolean(extra.smsReminder),
+      interviewerId, extra.proposalId || null, extra.videoRoomKey || null, Boolean(extra.smsReminder),
       extra.rescheduledFromId || null, Boolean(extra.candidateConfirmed)]
   );
+  if(extra.locationForInterview){
+    v.location=extra.locationForInterview(interview.id);
+    await db.query('UPDATE career_interviews SET location=$2 WHERE id=$1',[interview.id,v.location]);
+    interview.location=v.location;
+  }
   if (['received', 'screening'].includes(app.stage)) {
     await db.query(`UPDATE career_applications SET stage = 'interview', updated_at = NOW() WHERE id = $1`, [app.id]);
     await recordEvent(db, { applicationId: app.id, actorId: actor.id, from: app.stage, to: 'interview', metadata: { interview_id: interview.id } });
@@ -711,14 +737,20 @@ async function scheduleInterview(db, { app, actor, body, slot = null, extra = {}
   return { interview, ics };
 }
 
+async function cancelApplicationInterviews(db, app, actorId) {
+  await db.query(`UPDATE career_interview_proposals SET status='cancelled',updated_at=NOW()
+    WHERE application_id=$1 AND status='open'`,[app.id]);
+  const {rows}=await db.query(`SELECT id FROM career_interviews WHERE application_id=$1 AND status='scheduled' AND cancelled_at IS NULL FOR UPDATE`,[app.id]);
+  for(const row of rows) await cancelInterview(db,{app,actor:{id:actorId},interviewId:row.id});
+}
 async function cancelInterview(db, { app, actor, interviewId }) {
   const { rows: [interview] } = await db.query(
-    `UPDATE career_interviews SET status = 'cancelled', cancelled_at = NOW()
+    `UPDATE career_interviews SET status = 'cancelled', cancelled_at = NOW(), ics_sequence=COALESCE(ics_sequence,0)+1
       WHERE id = $1 AND application_id = $2 AND cancelled_at IS NULL RETURNING *`,
     [interviewId, app.id]
   );
   if (!interview) throw new AppError('Interview not found', 404, 'not_found');
-  const ics = buildInterviewIcs({ uid: interview.ics_uid || `career-interview-${interview.id}@oxsteed.com`, start: interview.scheduled_at, durationMinutes: interview.duration_minutes, summary: `Interview: ${app.opening_title}`, method: 'CANCEL', sequence: 1 });
+  const ics = buildInterviewIcs({ uid: interview.ics_uid || `career-interview-${interview.id}@oxsteed.com`, start: interview.scheduled_at, durationMinutes: interview.duration_minutes, summary: `Interview: ${app.opening_title}`, method: 'CANCEL', sequence: interview.ics_sequence });
   await notifyApplicant(db, app, {
     type: 'career_interview_cancelled',
     params: { openingTitle: app.opening_title, employerName: app.employer_name },
@@ -752,7 +784,7 @@ module.exports = {
   presentForEmployer,
   changeStage,
   scheduleInterview,
-  cancelInterview,
+  cancelInterview, cancelApplicationInterviews, assertInterviewWindow,
   parseInterview,
   formatWhen,
   sha256,

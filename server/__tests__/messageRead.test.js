@@ -74,7 +74,6 @@ describe('getMessages read receipts', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithKey] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -82,8 +81,8 @@ describe('getMessages read receipts', () => {
     expect(res.status).toBe(200);
     // Read-marking is the is_read update; the delivered_at stamp is a
     // separate delivery update that runs on every fetch (slice B, D-1465).
-    expect(mockQuery.mock.calls.some(([sql]) => /SET is_read = TRUE/.test(sql))).toBe(false);
-    expect(mockQuery.mock.calls.some(([sql]) => /SET delivered_at = NOW\(\)/.test(sql))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) => /SET is_read\s*=\s*TRUE/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /SET delivered_at\s*=\s*NOW\(\)/.test(sql))).toBe(true);
     expect(socketService.broadcastToConversation).not.toHaveBeenCalledWith(
       'conv-1', 'messages:read', expect.anything(),
     );
@@ -94,34 +93,41 @@ describe('getMessages read receipts', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [{ id: 'msg-1' }] }) // first unread
-      .mockResolvedValueOnce({ rows: [{ id: 'msg-1' }] }) // marked rows
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
-      .mockResolvedValueOnce({ rows: [messageWithKey] });
+      .mockResolvedValueOnce({ rows: [messageWithKey] })
+      .mockResolvedValueOnce({rows:[{id:'msg-1',read_at:new Date()}]}) // exact page marked
+      .mockResolvedValueOnce({rows:[]});
 
     const res = await request(buildApp())
       .get('/api/messages/conversations/conv-1?mark_read=true');
 
     expect(res.status).toBe(200);
     expect(res.body[0].is_first_unread).toBe(true);
-    expect(mockQuery.mock.calls.some(([sql]) => /SET is_read = TRUE/.test(sql))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) => /SET is_read\s*=\s*TRUE/.test(sql))).toBe(true);
     expect(socketService.broadcastToConversation).toHaveBeenCalledWith(
-      'conv-1', 'messages:read', expect.objectContaining({ readBy: 'customer-1' }),
+      'conv-1', 'messages:read', expect.objectContaining({ readBy: 'customer-1',messageIds:['msg-1'] }),
     );
   });
 
+  test('failed page SELECT does not mutate or emit any receipt',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[convRow]}).mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[{id:'msg-1'}]}).mockRejectedValueOnce(new Error('synthetic failed page'));
+    const res=await request(buildApp()).get('/api/messages/conversations/conv-1?mark_read=true');
+    expect(res.status).toBe(500);
+    expect(mockQuery.mock.calls.some(([sql])=>/UPDATE messages SET (is_read|delivered_at)/.test(sql))).toBe(false);
+    expect(socketService.broadcastToConversation).not.toHaveBeenCalled();
+  });
   test('mark_read=false leaves read state alone', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithKey] });
 
     const res = await request(buildApp())
       .get('/api/messages/conversations/conv-1?mark_read=false');
 
     expect(res.status).toBe(200);
-    expect(mockQuery.mock.calls.some(([sql]) => /SET is_read = TRUE/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /SET is_read\s*=\s*TRUE/.test(sql))).toBe(false);
   });
 });
 
@@ -131,7 +137,6 @@ describe('getMessages attachment re-signing', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [messageWithKey] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -150,7 +155,6 @@ describe('getMessages attachment re-signing', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [legacyMessage] });
 
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
@@ -167,7 +171,6 @@ describe('getMessages pagination sanity', () => {
       .mockResolvedValueOnce({ rows: [convRow] })
       .mockResolvedValueOnce({ rows: [] }) // no due scheduled messages (slice C)
       .mockResolvedValueOnce({ rows: [] }) // no unread messages
-      .mockResolvedValueOnce({ rows: [] }) // delivered_at stamp
       .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())

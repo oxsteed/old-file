@@ -287,13 +287,15 @@ async function createInterviewSlots(db, { access, hiringEventId, body }) {
 
 async function lockSlot(db, { slotId, businessId }) {
   const { rows: [slot] } = await db.query(
-    `SELECT s.*, (SELECT COUNT(*)::int FROM career_interviews i WHERE i.group_slot_id = s.id AND i.cancelled_at IS NULL) AS booked
+    `SELECT s.*
        FROM career_interview_slots s JOIN career_hiring_events e ON e.id = s.hiring_event_id
       WHERE s.id = $1 AND e.business_id = $2 AND e.status = 'active'
       FOR UPDATE OF s`,
     [slotId, businessId]
   );
   if (!slot) throw new AppError('Interview slot not found', 404, 'not_found');
+  const {rows:[count]}=await db.query('SELECT COUNT(*)::int AS booked FROM career_interviews WHERE group_slot_id=$1 AND cancelled_at IS NULL',[slot.id]);
+  slot.booked=count.booked;
   if (slot.booked >= slot.capacity) throw new AppError('This slot is full', 409, 'slot_full');
   return slot;
 }

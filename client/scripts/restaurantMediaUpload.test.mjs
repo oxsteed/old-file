@@ -348,3 +348,20 @@ test('formatFileSize renders short MB labels', () => {
   assert.equal(formatFileSize(15 * 1024 * 1024), '15 MB');
   assert.equal(formatFileSize(NaN), '');
 });
+
+test('restaurant upload identity persists across reload, scopes, intent changes and durable ack',async()=>{
+  const {pendingRestaurantMediaUpload}=await import('../src/utils/restaurantMediaUploadIntent.mjs');
+  const {webcrypto}=await import('node:crypto');
+  const data=new Map();const storage={get length(){return data.size;},key:i=>[...data.keys()][i],getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  const opts={scope:'account-a/store-a',file:new Blob(['synthetic bytes']),kind:'video',caption:'private caption',dishIds:[2,1],crypto:webcrypto,storage,now:100};
+  const one=await pendingRestaurantMediaUpload(opts);
+  const retry=await pendingRestaurantMediaUpload({...opts,file:new Blob(['synthetic bytes']),dishIds:[1,2],now:200});
+  assert.equal(one.id,retry.id);
+  assert.notEqual(one.id,(await pendingRestaurantMediaUpload({...opts,scope:'account-b/store-a'})).id);
+  assert.notEqual(one.id,(await pendingRestaurantMediaUpload({...opts,caption:'updated'})).id);
+  assert(!JSON.stringify([...data]).includes('private caption'));
+  assert(!JSON.stringify([...data]).includes('synthetic bytes'));
+  one.clear();assert.notEqual(one.id,(await pendingRestaurantMediaUpload(opts)).id);
+  const latest=await pendingRestaurantMediaUpload(opts);
+  assert.notEqual(latest.id,(await pendingRestaurantMediaUpload({...opts,now:100+8*24*3600*1000})).id);
+});

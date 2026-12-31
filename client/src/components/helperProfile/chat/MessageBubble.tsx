@@ -348,6 +348,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                   <a
                     key={att.id}
                     href={att.url}
+                    download={att.name || undefined}
                     className="flex items-center gap-2 text-xs underline opacity-80 hover:opacity-100"
                     target="_blank"
                     rel="noopener noreferrer" data-track-private

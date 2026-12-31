@@ -432,8 +432,8 @@ async function reviseBid(req, { requireReconfirm }) {
     // Reconfirming binds the bid to the terms the helper actually reviewed: if
     // the job changed again after they loaded it, make them look again.
     const seenRevision = req.body?.job_revision;
-    if (stale && seenRevision !== undefined && seenRevision !== null && seenRevision !== ''
-        && Number(seenRevision) !== Number(job.revision)) {
+    if (stale && (seenRevision === undefined || seenRevision === null || seenRevision === ''
+        || Number(seenRevision) !== Number(job.revision))) {
       throw new AppError('The job changed again. Review the latest details first.', 409, 'job_changed',
         { job_revision: 'version_conflict' });
     }

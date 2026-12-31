@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { withTransaction } = require('../utils/transaction');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -149,10 +150,9 @@ async function resubscribeAll(req, res) {
     }
 
     await pool.query(
-      `UPDATE notification_preferences
-       SET unsubscribe_all = FALSE,
-           email_updated_at = CURRENT_TIMESTAMP
-       WHERE user_id = $1`,
+      `INSERT INTO notification_preferences(user_id, unsubscribe_all, email_updated_at)
+       VALUES ($1,FALSE,NOW()) ON CONFLICT (user_id) DO UPDATE
+       SET unsubscribe_all = FALSE, email_updated_at = NOW()`,
       [userId]
     );
 
@@ -178,10 +178,9 @@ async function unsubscribeFromAll(req, res) {
     }
 
     await pool.query(
-      `UPDATE notification_preferences
-       SET unsubscribe_all = TRUE,
-           email_updated_at = CURRENT_TIMESTAMP
-       WHERE user_id = $1`,
+      `INSERT INTO notification_preferences(user_id, unsubscribe_all, email_updated_at)
+       VALUES ($1,TRUE,NOW()) ON CONFLICT (user_id) DO UPDATE
+       SET unsubscribe_all = TRUE, email_updated_at = NOW()`,
       [userId]
     );
 
@@ -299,54 +298,24 @@ async function consumeUnsubscribeToken(token) {
     return { error: { status: 400, message: 'Invalid unsubscribe token' } };
   }
 
-  const result = await pool.query(
-    `SELECT user_id, category FROM email_unsubscribe_tokens
-     WHERE token = ANY($1::text[]) AND used_at IS NULL`,
-    [bearerTokenCandidates(token)]
-  );
-
-  if (!result.rows.length) {
-    return { error: { status: 404, message: 'Token not found or already used' } };
-  }
-
-  const { user_id, category } = result.rows[0];
-
-  // Apply unsubscribe
-  if (category) {
-    const categoryMapping = {
-      'marketing': { column: 'marketing_emails', value: false },
-      'bulk': { column: 'unsubscribed_from_bulk_emails', value: true },
+  return withTransaction(pool, async (client) => {
+    const result = await client.query(
+      `UPDATE email_unsubscribe_tokens SET used_at = NOW()
+       WHERE token = ANY($1::text[]) AND used_at IS NULL
+       RETURNING user_id, category`, [bearerTokenCandidates(token)]);
+    if (!result.rows.length) return { error: { status: 404, message: 'Token not found or already used' } };
+    const { user_id, category } = result.rows[0];
+    const mapping = {
+      marketing: ['marketing_emails', false],
+      bulk: ['unsubscribed_from_bulk_emails', true],
     };
-
-    if (categoryMapping[category]) {
-      const { column, value } = categoryMapping[category];
-      await pool.query(
-        `UPDATE notification_preferences
-         SET ${column} = $2,
-             email_updated_at = CURRENT_TIMESTAMP
-         WHERE user_id = $1`,
-        [user_id, value]
-      );
-    }
-  } else {
-    await pool.query(
-      `UPDATE notification_preferences
-       SET unsubscribe_all = TRUE,
-           email_updated_at = CURRENT_TIMESTAMP
-       WHERE user_id = $1`,
-      [user_id]
-    );
-  }
-
-  // Mark token as used
-  await pool.query(
-    `UPDATE email_unsubscribe_tokens
-     SET used_at = CURRENT_TIMESTAMP
-     WHERE token = ANY($1::text[])`,
-    [bearerTokenCandidates(token)]
-  );
-
-  return { userId: user_id, category };
+    const [column, value] = category ? (mapping[category] || []) : ['unsubscribe_all', true];
+    if (column) await client.query(
+      `INSERT INTO notification_preferences(user_id, ${column}, email_updated_at)
+       VALUES ($1,$2,NOW()) ON CONFLICT (user_id) DO UPDATE
+       SET ${column} = EXCLUDED.${column}, email_updated_at = NOW()`, [user_id, value]);
+    return { userId: user_id, category };
+  }, 'consume_unsubscribe_token');
 }
 
 // Confirm unsubscribe via POST

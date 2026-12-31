@@ -8,7 +8,7 @@ jest.mock('../services/guestProfileChatVerification',()=>{
   const actual=jest.requireActual('../services/guestProfileChatVerification');
   return {...actual, extractGuestAuth:jest.fn(),loadVerifiedGuestSession:jest.fn(),verifyGuestCode:jest.fn(),tokenMatchesProfile:jest.fn(()=>true)};
 });
-jest.mock('../utils/storage',()=>({...jest.requireActual('../utils/storage'),getSignedDownloadUrl:jest.fn()}));
+jest.mock('../utils/storage',()=>({...jest.requireActual('../utils/storage'),getSignedDownloadUrl:jest.fn(),getObjectStream:jest.fn(),uploadFile:jest.fn(),deleteFile:jest.fn()}));
 const storage=require('../utils/storage');
 const encryption=require('../security/guestProfileMessageEncryption');
 const verify=require('../services/guestProfileChatVerification');
@@ -164,6 +164,26 @@ test('admin strict guest break-glass paged reader persists existing audit and ne
   expect(res.status).toHaveBeenCalledWith(500);expect(JSON.stringify(res.json.mock.calls)).not.toContain('Synthetic guest');
 });
 
+test('strict claim transfers authorized attachment bytes and original timestamp to destination',async()=>{
+  const account={id:outsider,first_name:'Fixture',email:'fixture@example.test',email_verified:true,is_active:true};
+  const inquiry={id:session,helper_id:helper,business_id:null,guest_name:'Fixture guest',has_legacy_body:true};
+  const key=`guest-chat-attachments/s-${session}/fixture.jpg`,destination='chat-attachments/c-fixture-conversation/copied.jpg';
+  const withFile={...rows[1],attachments:[{key,url:'old',filename:'fixture.jpg',type:'image/jpeg'}]};
+  storage.getObjectStream.mockResolvedValue(require('node:stream').Readable.from([Buffer.from('synthetic image')]));
+  storage.uploadFile.mockResolvedValue(destination);storage.getSignedDownloadUrl.mockResolvedValue('https://fixture.invalid/signed');
+  mockQuery.mockResolvedValueOnce({rows:[account]}).mockResolvedValueOnce({rows:[inquiry]})
+    .mockResolvedValueOnce({rows:[{id:'fixture-conversation'}]}).mockResolvedValueOnce({rows:[withFile]})
+    .mockResolvedValueOnce({rows:[{id:'m1'}]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
+  const res=response(),next=jest.fn();
+  await chatController.claimGuestProfileChatSessions({user:{id:outsider},body:{}},res,next);
+  expect(next).not.toHaveBeenCalled();
+  expect(storage.getObjectStream).toHaveBeenCalledWith(key);
+  expect(storage.uploadFile).toHaveBeenCalledWith(Buffer.from('synthetic image'),'chat-attachments/c-fixture-conversation','fixture.jpg','image/jpeg');
+  const copy=mockQuery.mock.calls.find(([q])=>q.includes('INSERT INTO messages'))[1];
+  expect(JSON.parse(copy[3])[0]).toEqual(expect.objectContaining({key:destination,url:'https://fixture.invalid/signed'}));
+  expect(copy[4]).toBe('2026-12-20T00:00:00Z');
+});
+
 test('strict claim uses current verified account and exact owned decrypted messages, preserves guest/helper mirror and omits system; never reconstructs zero-row legacy body',async()=>{
   const account={id:outsider,first_name:'Fixture',email:'fixture@example.test',email_verified:true,is_active:true};
   const inquiry={id:session,helper_id:helper,business_id:null,guest_name:'Fixture guest',has_legacy_body:true};
@@ -180,8 +200,8 @@ test('strict claim uses current verified account and exact owned decrypted messa
   expect(res.json.mock.calls[0][0].count).toBe(1);
   const copies=mockQuery.mock.calls.filter(([q])=>q.includes('INSERT INTO messages'));
   expect(copies.map(([,p])=>p)).toEqual([
-    ['fixture-conversation',outsider,'Guest inquiry from Fixture guest:\nSynthetic guest'],
-    ['fixture-conversation',helper,'Helper reply from guest inquiry:\nSynthetic reply']
+    ['fixture-conversation',outsider,'Guest inquiry from Fixture guest:\nSynthetic guest','[]','2026-12-20T00:00:00Z'],
+    ['fixture-conversation',helper,'Helper reply from guest inquiry:\nSynthetic reply','[]','2026-12-20T00:00:00Z']
   ]);
   expect(mockQuery.mock.calls[0][0]).toContain('email_verified = TRUE');
   expect(mockQuery.mock.calls[1][0]).toContain("NULLIF(message,'') IS NOT NULL");

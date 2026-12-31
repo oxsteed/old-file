@@ -427,6 +427,7 @@ exports.customerAcceptBookingRequest = async (req, res, next) => {
         actorId: authz.userId || authz.guest?.id || null,
         actorType: authz.via === 'guest' ? 'guest' : 'customer',
         appointmentSource: 'messenger_customer_accept',
+        expectedCounterProposedAt:req.body?.expected_counter_proposed_at,
       });
     } catch (e) {
       return bad(res, e.status || 409, e.message || `Cannot accept: ${e.code}`, e.code || 'invalid_status');
@@ -481,6 +482,7 @@ exports.customerDeclineBookingRequest = async (req, res, next) => {
         booking,
         actorId: authz.userId || authz.guest?.id || null,
         actorType: authz.via === 'guest' ? 'guest' : 'customer',
+        expectedCounterProposedAt:req.body?.expected_counter_proposed_at,
         reason,
       });
     } catch (e) {
@@ -541,6 +543,7 @@ exports.customerCancelBookingRequest = async (req, res, next) => {
         booking,
         actorId: authz.userId || authz.guest?.id || null,
         actorType: authz.via === 'guest' ? 'guest' : 'customer',
+        expectedCounterProposedAt:req.body?.expected_counter_proposed_at,
         reason,
       });
     } catch (e) {
@@ -804,10 +807,10 @@ exports.createChatBookingRequest = async (req, res, next) => {
          requested_start_time, requested_end_time, service_location,
          description, expires_at, confirmation_hours,
          conversation_id, guest_session_id, source, service_id, timezone, status,
-         client_request_id
+         client_request_id, counter_proposed_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, $10, $11,
-         $12, NULL, $13, $14, $15, $16, $17
+         $12, NULL, $13, $14, $15, $16, $17, CASE WHEN $16='counter_proposed' THEN clock_timestamp() ELSE NULL END
        )
        ON CONFLICT (conversation_id, client_request_id)
        WHERE conversation_id IS NOT NULL AND client_request_id IS NOT NULL DO NOTHING

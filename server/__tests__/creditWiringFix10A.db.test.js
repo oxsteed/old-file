@@ -121,7 +121,7 @@ describeDb('credit wiring fix10A hand-back phantom collateral', () => {
     let status = null; let body = null; let error = null;
     const req = {
       user: { id: customer, role: 'customer' },
-      body: { bid_id: bidId, payment_rail: 'stripe', payment_method: 'oxsteed' },
+      body: { ...await require('./helpers/reviewedBid').reviewBid(pool,bidId),bid_id: bidId, payment_rail: 'stripe', payment_method: 'oxsteed' },
       headers: {},
       get: () => undefined,
     };

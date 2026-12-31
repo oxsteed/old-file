@@ -53,6 +53,10 @@ describe('editMessage', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [recentMessage()] })
       .mockResolvedValueOnce({ rows: [] }) // no blocks
+      .mockResolvedValueOnce({rows:[{customer_id:'customer-1',helper_id:'helper-1',status:'active'}]}) // locked authorized parent
+      .mockResolvedValueOnce({rows:[]}) // current block
+      .mockResolvedValueOnce({rows:[]}) // recipient check
+      .mockResolvedValueOnce({rows:[recentMessage()]}) // fresh edit row
       .mockResolvedValueOnce({ rows: [] }) // INSERT edit history
       .mockResolvedValueOnce({ rows: [updated] }); // UPDATE
 
@@ -67,6 +71,12 @@ describe('editMessage', () => {
     );
   });
 
+  test('removed sender cannot edit even inside window',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[recentMessage()]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
+    const res=await request(buildApp()).put('/api/messages/conversations/conv-1/msg-1').send({content:'changed'});
+    expect(res.status).toBe(403);
+    expect(mockQuery.mock.calls.some(([sql])=>/UPDATE messages SET content/.test(sql))).toBe(false);
+  });
   test('rejects edits after the 15-minute window', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [oldMessage()] });
 
@@ -97,6 +107,10 @@ describe('editMessage', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [recentMessage()] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({rows:[{customer_id:'customer-1',helper_id:'helper-1',status:'active'}]}) // locked authorized parent
+      .mockResolvedValueOnce({rows:[]}) // current block
+      .mockResolvedValueOnce({rows:[]}) // recipient check
+      .mockResolvedValueOnce({rows:[recentMessage()]}) // fresh edit row
       .mockResolvedValueOnce({ rows: [] }) // INSERT edit history (slice B)
       .mockResolvedValueOnce({ rows: [updated] }); // UPDATE
 
@@ -105,7 +119,7 @@ describe('editMessage', () => {
       .send({ content: 'call 5551234' });
 
     expect(res.status).toBe(200);
-    expect(mockQuery.mock.calls[3][1][0]).toBe('call ·······');
+    expect(mockQuery.mock.calls.find(([sql])=>/UPDATE messages SET content/.test(sql))[1][0]).toBe('call ·······');
   });
 });
 

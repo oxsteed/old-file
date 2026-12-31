@@ -225,13 +225,15 @@ async function scoreAndMatch(job) {
 
   // ── 5. Notify top matched helpers via push ────────────────────────────────
   const toNotify = safeTop.slice(0, TOP_N_NOTIFY);
-  const notifyCount = toNotify.length;
+  let notifyCount = 0;
+  let deliveryStatus = 'complete';
 
-  if (notifyCount > 0) {
+  if (toNotify.length > 0) {
     const helperIds = toNotify.map(m => m.helper_id);
     const jobTitle = job.title || 'A new job';
     const category = job.category_name || job.category_id || 'service';
-    sendBulkNotification({
+    try {
+    const delivery = await sendBulkNotification({
       userIds: helperIds,
       type: 'job_matched',
       title: '🔔 New Job Match',
@@ -240,10 +242,16 @@ async function scoreAndMatch(job) {
       // Notifications audit: dedupe per (job, helper) so a re-run of
       // matching for the same job does not spam helpers already notified.
       idempotencyKey: `job-match:${job.id}`,
-    }).catch(err => logger.warn('Failed to send job match push notifications', { error: err.message }));
+    });
+    notifyCount = Number.isSafeInteger(delivery?.sent) ? delivery.sent : 0;
+    if (!Number.isSafeInteger(delivery?.sent) || delivery.sent < toNotify.length) deliveryStatus = 'notification_failed';
+    } catch (err) {
+      deliveryStatus = 'notification_failed';
+      logger.warn('Failed to send job match push notifications', { error: err.message });
+    }
   }
 
-    return { total: safeTop.length, notified: notifyCount, status:'complete' };
+    return { total: safeTop.length, notified: notifyCount, status:deliveryStatus };
   } catch (err) {
     logger.error('Job matching failed', {
       jobId: job?.id,

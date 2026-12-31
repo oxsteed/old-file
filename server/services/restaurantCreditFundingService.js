@@ -31,6 +31,29 @@ const pool = require('../db');
 const { isStripeAvailableFor } = require('../utils/stripeAvailability');
 const { getFundingInstructions } = require('./oxsteedFundingInstructionsService');
 const { computeReserveFee } = require('./restaurantCreditReserveService');
+const storage = require('../utils/storage');
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const PROOF_TYPES = new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf']);
+function proofFolder(restaurantId,actor,submissionId) {
+  return `private/restaurant-credit-funding-proofs/${restaurantId}/${actor.toLowerCase()}/${submissionId}`;
+}
+function validProofKey(row) {
+  if (!UUID.test(String(row.proof_submitted_by || '')) || !row.proof_storage_key || !/^[1-9]\d*$/.test(String(row.id||''))) return false;
+  let logical; try { logical=storage.logicalPracticeObjectKey(row.proof_storage_key); } catch { return false; }
+  const prefix = proofFolder(row.restaurant_id,String(row.proof_submitted_by),row.id)+'/';
+  return logical?.startsWith(prefix) && /^[a-f0-9]{32}\.(?:jpg|jpeg|png|webp|gif|pdf)$/i.test(logical.slice(prefix.length));
+}
+function normalizeProofFile(file) {
+  if (!file) return null;
+  const type=String(file.detectedMime||file.mimetype||'').toLowerCase();
+  if (!Buffer.isBuffer(file.buffer) || !file.buffer.length || !PROOF_TYPES.has(type))
+    fail('Upload a valid image or PDF payment proof','credit_funding_proof_invalid');
+  return {buffer:file.buffer,type,name:'funding-proof.'+({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','application/pdf':'pdf' }[type])};
+}
+function proofStatus(row) {
+  if (row.proof_storage_key) return validProofKey(row) ? 'available' : 'unavailable';
+  return row.proof_url ? 'legacy_unverified' : 'none';
+}
 
 function fail(message, code, status = 400, details) {
   throw new AppError(message, status, code, status === 500 ? undefined : code);
@@ -98,6 +121,7 @@ async function submitManualFundingProof({
   amountCents,
   currencyCode,
   proofUrl,
+  proofFile,
   reference,
   note,
   idempotencyKey,
@@ -110,56 +134,57 @@ async function submitManualFundingProof({
   const currency = normalizeCurrency(currencyCode);
   const key = normalizeIdempotencyKey(idempotencyKey);
 
+  if (!UUID.test(String(operatorUserId||''))) fail('Authentication required','unauthorized',401);
+  if (proofUrl) fail('Re-select the original proof file and submit it again. Proof links cannot be accepted.','credit_funding_proof_reupload_required',400);
+  const file=normalizeProofFile(proofFile);
+  const ref=reference ? String(reference).trim().slice(0,160)||null : null;
+  const normalizedNote=note ? String(note).trim().slice(0,500)||null : null;
+  const actor=String(operatorUserId).toLowerCase();
+  const digest=file?crypto.createHash('sha256').update(JSON.stringify([id,actor,key,file.type])).update(file.buffer).digest('hex'):null;
   const submission = await withTransaction(pool, async (client) => {
-    // The restaurant must have a pending-funding approval to submit proof.
+    // One serialized key per restaurant: concurrent retries never create a
+    // second proof or submission, and unrelated payloads cannot reuse it.
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['credit_funding_proof',id,key])]);
+    const {rows:[prior]}=await client.query(
+      'SELECT * FROM restaurant_credit_funding_submissions WHERE restaurant_id=$1 AND idempotency_key=$2',
+      [id,key]);
+    if (prior) {
+      if (String(prior.proof_submitted_by||'')!==actor || Number(prior.amount_cents)!==amount ||
+          String(prior.currency_code).trim()!==currency || prior.reference!==ref || prior.note!==normalizedNote ||
+          (prior.proof_content_hash||null)!==digest)
+        fail('This request ID was already used. Reopen the original funding request.','credit_funding_proof_conflict',409);
+      return prior;
+    }
     const { rows: [approval] } = await client.query(
       `SELECT * FROM restaurant_credit_approvals
-        WHERE restaurant_id = $1 AND funding_status = 'pending' LIMIT 1`,
+        WHERE restaurant_id = $1 AND funding_status = 'pending' LIMIT 1 FOR UPDATE`,
       [id]
     );
-    if (!approval) {
-      fail(
-        'No pending funding step for this restaurant',
-        'credit_funding_no_pending_approval',
-        409
-      );
-    }
+    if (!approval) fail('No pending funding step for this restaurant','credit_funding_no_pending_approval',409);
+    if (!file && !ref) fail('Upload payment proof or enter a reference','credit_funding_proof_required',400);
 
-    const { rows } = await client.query(
+    // Upload under a server-only private purpose; neither an external URL
+    // nor an uploader-supplied storage key is accepted. A failed/ambiguous
+    // transaction acknowledgement must never delete a possibly committed proof.
+    const {rows:[created]}=await client.query(
       `INSERT INTO restaurant_credit_funding_submissions
-         (restaurant_id, amount_cents, currency_code, proof_url, reference,
-          note, status, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7)
-       ON CONFLICT (restaurant_id, idempotency_key) DO NOTHING
-       RETURNING *`,
-      [
-        id,
-        amount,
-        currency,
-        proofUrl ? String(proofUrl).trim().slice(0, 2000) || null : null,
-        reference ? String(reference).trim().slice(0, 160) || null : null,
-        note ? String(note).trim().slice(0, 500) || null : null,
-        key,
-      ]
-    );
-    if (rows[0]) return rows[0];
-    const { rows: existing } = await client.query(
-      `SELECT * FROM restaurant_credit_funding_submissions
-        WHERE restaurant_id = $1 AND idempotency_key = $2 LIMIT 1`,
-      [id, key]
-    );
-    return existing[0] || null;
+        (restaurant_id,amount_cents,currency_code,proof_submitted_by,proof_content_hash,reference,note,status,idempotency_key)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8) RETURNING *`,
+      [id,amount,currency,actor,digest,ref,normalizedNote,key]);
+    if (!created) fail('Funding proof could not be recorded','credit_funding_proof_failed',500);
+    if (file) {
+      const objectKey=await storage.uploadFile(file.buffer,proofFolder(id,actor,created.id),file.name,file.type);
+      if (!validProofKey({...created,proof_storage_key:objectKey}) || storage.isPublicKeyAllowed(objectKey))
+        fail('Payment proof storage is unavailable','credit_funding_proof_storage_unavailable',503);
+      const linked=await client.query('UPDATE restaurant_credit_funding_submissions SET proof_storage_key=$2 WHERE id=$1 RETURNING proof_storage_key',[created.id,objectKey]);
+      if(linked.rows[0]?.proof_storage_key!==objectKey) fail('Funding proof could not be recorded','credit_funding_proof_failed',500);
+      created.proof_storage_key=objectKey;
+    }
+    await client.query(
+      `UPDATE restaurant_credit_approvals SET funding_method='manual', updated_at=NOW()
+        WHERE restaurant_id=$1 AND funding_method IS NULL`,[id]);
+    return created;
   }, 'credit_funding_proof_submit');
-
-  if (!submission) fail('Funding proof could not be recorded', 'credit_funding_proof_failed', 500);
-
-  // Record which method the restaurant is using.
-  await pool.query(
-    `UPDATE restaurant_credit_approvals
-        SET funding_method = 'manual', updated_at = NOW()
-      WHERE restaurant_id = $1 AND funding_method IS NULL`,
-    [id]
-  );
 
   logger.info('manual funding proof submitted', { restaurantId: id, submissionId: submission.id });
   return formatSubmission(submission);
@@ -172,7 +197,7 @@ function formatSubmission(row) {
     restaurantId: row.restaurant_id,
     amountCents: Number(row.amount_cents),
     currencyCode: row.currency_code,
-    proofUrl: row.proof_url,
+    proofStatus: proofStatus(row),
     reference: row.reference,
     note: row.note,
     status: row.status,
@@ -378,10 +403,29 @@ async function listPendingFundingSubmissions({ limit = 50 } = {}) {
   return rows.map((row) => ({ ...formatSubmission(row), restaurantName: row.restaurant_name }));
 }
 
+// Only the finance reviewer route calls this after real admin and grant
+// checks. No signer for caller-provided keys, historical URLs or public URLs.
+async function getFundingProofDownload({submissionId}) {
+  const id=Number(submissionId);
+  if(!Number.isSafeInteger(id)||id<=0)fail('Submission not found','credit_funding_submission_not_found',404);
+  const {rows:[row]}=await pool.query(
+    'SELECT id,restaurant_id,proof_storage_key,proof_submitted_by,proof_url FROM restaurant_credit_funding_submissions WHERE id=$1',[id]);
+  if(!row)fail('Submission not found','credit_funding_submission_not_found',404);
+  if(!validProofKey(row) || storage.isPublicKeyAllowed(row.proof_storage_key))
+    fail('Proof unavailable. Ask the restaurant to submit the original file again.','credit_funding_proof_reupload_required',409);
+  const stream=await storage.getObjectStream(row.proof_storage_key);
+  if(!stream)fail('Proof unavailable. Ask the restaurant to submit the original file again.','credit_funding_proof_unavailable',409);
+  stream.destroy(); // Existence only; the scoped download uses a short-lived URL.
+  const url=await storage.getSignedDownloadUrl(row.proof_storage_key,900);
+  if(!url)fail('Payment proof storage is unavailable','credit_funding_proof_storage_unavailable',503);
+  return {url};
+}
+
 module.exports = {
   determineFundingPath,
   submitManualFundingProof,
   verifyManualFunding,
   markStripeFundingComplete,
   listPendingFundingSubmissions,
+  getFundingProofDownload,
 };

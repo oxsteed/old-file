@@ -1,6 +1,9 @@
 'use strict';
 
 const pool = require('../db');
+const {currencyExponent}=require('../validation/money');
+function toProviderMinor(cents,currency){const value=Number(cents)*10**currencyExponent(String(currency||'USD').toUpperCase())/100;if(!Number.isSafeInteger(value)||value<=0)throw new AppError('Refund amount is not representable in payment currency',400,'invalid_refund_amount');return value;}
+function fromProviderMinor(amount,currency){const value=Number(amount)*100/10**currencyExponent(String(currency||'USD').toUpperCase());if(!Number.isSafeInteger(value)||value<0)throw new AppError('Refund evidence requires currency reconciliation',503,'payment_refund_reconciliation_required');return value;}
 const stripe = require('../practice/stripeClient.js').getStripeClient();
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
@@ -46,7 +49,7 @@ function verifyProviderRefund(refund, reservation) {
   if (!refund?.id || (paymentIntentId && paymentIntentId !== reservation.payment.stripe_payment_intent_id)) {
     throw new AppError('Refund provider identity could not be verified', 503, 'payment_refund_reconciliation_required');
   }
-  if (Number(refund.amount) !== Number(reservation.attempt.amount_cents)) {
+  if (Number(refund.amount) !== toProviderMinor(reservation.attempt.amount_cents,reservation.payment.currency)) {
     throw new AppError('Refund provider amount could not be verified', 503, 'payment_refund_reconciliation_required');
   }
   if (refund.currency && String(refund.currency).toLowerCase() !== String(reservation.payment.currency || 'usd').toLowerCase()) {
@@ -54,7 +57,7 @@ function verifyProviderRefund(refund, reservation) {
   }
 }
 
-async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefund, reason, reverseApplicationFee, actorUserId, requestId, allowOpenDisputeId, req = null }) {
+async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefund, reason, reverseApplicationFee, actorUserId, requestId, allowOpenDisputeId, req = null,expectedApprovedCents=null }) {
   const idempotencyKey = refundIdempotencyKey(paymentId, requestId);
   return withTransaction(pool, async (client) => {
     const existingResult = await client.query(
@@ -73,6 +76,7 @@ async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefun
       if (Number(attempt.payment_id) !== Number(paymentId)) {
         throw new AppError('Refund request ID was already used for a different payment', 409, 'payment_refund_idempotency_conflict');
       }
+      if(expectedApprovedCents!=null&&Number(attempt.amount_cents)!==Number(expectedApprovedCents))throw new AppError("Refund differs from approved amount",409,"payment_refund_amount_conflict");
       return { payment, attempt, replay: true };
     }
 
@@ -96,6 +100,8 @@ async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefun
 
     const originalCents = centsFromDollars(payment.amount);
     const alreadyRefundedCents = centsFromDollars(payment.refunded_amount) || 0;
+    const {rows:pending}=await client.query("SELECT id FROM payment_refund_attempts WHERE payment_id=$1 AND status='pending' LIMIT 1",[paymentId]);
+    if(pending.length)throw new AppError("A refund is already pending for this payment",409,"payment_refund_pending");
     const remainingCents = originalCents ? originalCents - alreadyRefundedCents : 0;
     // ADM-009: fail closed on ambiguous refund amounts. A null/NaN amount
     // must never silently mean "refund everything". Callers must pass an
@@ -131,6 +137,8 @@ async function reservePaymentRefund({ paymentId, requestedAmountCents, fullRefun
     if (kind === 'void' && amountCents !== remainingCents) {
       throw new AppError('An authorized payment can only be released in full', 400, 'partial_void_unsupported');
     }
+    if(expectedApprovedCents!=null&&Number(expectedApprovedCents)!==amountCents)throw new AppError("Refund differs from approved amount",409,"payment_refund_amount_conflict");
+    toProviderMinor(amountCents,payment.currency);
     const inserted = await client.query(
       `INSERT INTO payment_refund_attempts
         (payment_id, amount_cents, reason, reverse_application_fee, idempotency_key, actor_user_id, kind, impersonated_by)
@@ -162,7 +170,7 @@ async function settlePaymentRefund(reservation, providerRefund) {
     if (charge?.id !== chargeId) {
       throw new AppError('Refund charge identity mismatch', 503, 'payment_refund_reconciliation_required');
     }
-    providerRefundedCents = verifiedChargeRefundTotal(charge, reservation.payment);
+    providerRefundedCents = fromProviderMinor(verifiedChargeRefundTotal(charge, reservation.payment),reservation.payment.currency);
     if (providerRefundedCents < Number(reservation.attempt.amount_cents)) {
       throw new AppError('Refund charge total needs reconciliation', 503, 'payment_refund_reconciliation_required');
     }
@@ -252,7 +260,7 @@ async function settlePaymentRefund(reservation, providerRefund) {
        VALUES (NULL, 'payment_refunded', $1, $2, $3)`,
       [-Number(attempt.amount_cents), `Payment #${payment.id} refund ${providerRefund.id}`,
         JSON.stringify({ payment_id: payment.id, job_id: payment.job_id, refund_id: providerRefund.id,
-          refund_amount_cents: Number(attempt.amount_cents), cumulative_refunded_amount_cents: nextRefundedCents })]
+          refund_amount_cents: Number(attempt.amount_cents), cumulative_refunded_amount_cents: nextRefundedCents,currency_code:payment.currency })]
     );
     return { payment: updatedPayment.rows[0], attempt: updatedAttempt.rows[0], replay: false };
   }, 'payment_refund_settlement');
@@ -332,7 +340,7 @@ async function providerRefund(reservation) {
   }
   return stripe.refunds.create({
     payment_intent: reservation.payment.stripe_payment_intent_id,
-    amount: Number(reservation.attempt.amount_cents),
+    amount: toProviderMinor(reservation.attempt.amount_cents,reservation.payment.currency),
     ...(reservation.attempt.reverse_application_fee ? { refund_application_fee: true } : {}),
   }, requestOptions);
 }
@@ -385,6 +393,7 @@ async function hookJobCashbackClawback(result) {
 async function processPaymentRefund(params) {
   const reservation = await reservePaymentRefund(params);
   if (reservation.attempt.status === 'succeeded') return { ...reservation, replay: true };
+  if(['failed','canceled'].includes(reservation.attempt.status))return {...reservation,replay:true};
   // ADM-016: dual approval for every money movement (forceQueue). The
   // reservation above pins the exact amount under a row lock; when the
   // gate queues the movement, the executor re-runs this function with
@@ -403,8 +412,15 @@ async function processPaymentRefund(params) {
       idempotencyKey: params.dualApproval.idempotencyKey,
       payload: params.dualApproval.payload,
     });
-    if (gate.queued) return { ...reservation, dualApproval: gate };
+    if (gate.queued) {
+      await pool.query('UPDATE payment_refund_attempts SET movement_approval_id=$2 WHERE id=$1 AND execution_authorized_at IS NULL',[reservation.attempt.id,gate.approval.id]);
+      return { ...reservation, dualApproval: gate };
+    }
   }
+  // A pending reservation is not authority to execute (worker must not
+  // pick up a reservation awaiting its distinct checker).
+  await pool.query(`UPDATE payment_refund_attempts SET execution_authorized_at=COALESCE(execution_authorized_at,NOW()),movement_approval_id=COALESCE(movement_approval_id,$2)
+    WHERE id=$1`,[reservation.attempt.id,params.movementApprovalId||null]);
   if (reservation.attempt.kind === 'void') {
     let intent;
     try {

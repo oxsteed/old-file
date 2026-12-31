@@ -869,6 +869,7 @@ export default function PublicBookingStatusPage() {
               </Section>
 
               <Section title={t('booking.token.relayTitle')}>
+                <div data-mobile-composer="dock" className="mobile-composer-flow">
                 <label className="token-field">
                   <span>{t('booking.token.relayToLabel')}</span>
                   <select value={relayTo} onChange={(e) => setRelayTo(e.target.value)}>
@@ -895,6 +896,7 @@ export default function PublicBookingStatusPage() {
                 }, null, 'booking.token.relayFailed')} data-track="ui.474702b501.21">
                   {t('booking.token.relaySend')}
                 </button>
+                </div>
               </Section>
 
               <Section title={t('booking.token.linkTitle')}>

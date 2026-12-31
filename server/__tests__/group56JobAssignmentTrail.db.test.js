@@ -71,7 +71,7 @@ describeDb('Groups 5-6: assignment audit trail on bid acceptance (283)', () => {
   });
 
   test('accepting a bid records a material assignment revision and bumps the job version', async () => {
-    const res = await invoke({ bid_id: bidId, payment_method: 'off_platform' }, clientId);
+    const res = await invoke({ ...await require('./helpers/reviewedBid').reviewBid(pool,bidId),bid_id: bidId, payment_method: 'off_platform' }, clientId);
     expect(res.error).toBeUndefined();
     expect(res.statusCode).toBe(200);
     expect(res.body.job.assigned_helper_id).toBe(helperId);

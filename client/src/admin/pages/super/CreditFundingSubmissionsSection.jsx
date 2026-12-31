@@ -14,6 +14,7 @@ export default function CreditFundingSubmissionsSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [openingId,setOpeningId]=useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -30,6 +31,24 @@ export default function CreditFundingSubmissionsSection() {
   }, [t]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const openProof = async (submission) => {
+    // Open in the click gesture so a slow authorized read cannot be blocked
+    // by popup policies; detach opener before navigating to the signed URL.
+    const tab=window.open('about:blank','_blank');
+    if(!tab){window.alert(t('adminCreditFundingProofOpenFailed','Could not open payment proof. Try again.'));return;}
+    tab.opener=null;
+    setOpeningId(submission.id);
+    try {
+      const {data}=await adminApi.get(`/food/admin/credit-funding/submissions/${submission.id}/proof`);
+      const url=new URL(data?.url,window.location.origin);
+      if(!data?.url||!['https:','http:'].includes(url.protocol)) throw new Error('Invalid proof download');
+      tab.location.replace(url.href);
+    } catch(err) {
+      tab.close();
+      window.alert(err?.response?.data?.message||err?.response?.data?.error||t('adminCreditFundingProofOpenFailed','Could not open payment proof. Try again.'));
+    } finally {setOpeningId(null);}
+  };
 
   const queueApprove = async (submission) => {
     setBusyId(submission.id);
@@ -112,6 +131,8 @@ export default function CreditFundingSubmissionsSection() {
                   <p className="mt-1 text-xs text-fg-gray-muted">
                     {formatCreditDateTime(submission.createdAt, t('adminRestaurantCreditNoActivity'))}
                   </p>
+                  {submission.proofStatus==='available' && <button type="button" disabled={openingId!==null} onClick={()=>openProof(submission)} className="mt-2 text-sm font-semibold underline">{t('adminCreditFundingOpenProof','Open payment proof')}</button>}
+                  {['legacy_unverified','unavailable'].includes(submission.proofStatus) && <p role="status" className="mt-2 text-xs text-fg-red-muted">{t('adminCreditFundingProofUnavailable','Proof unavailable. Ask the restaurant to submit the original file again.')}</p>}
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <button

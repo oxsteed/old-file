@@ -587,7 +587,7 @@ describeDb('G1-B1: planned-needs funding places a real Credit hold', () => {
       const { sweepExpiredPlannedNeedJobs } = require('../jobs/plannedNeedJobExpiryJob');
       const notified = [];
       const first = await sweepExpiredPlannedNeedJobs(db, {
-        notifyOwner: async (job) => { notified.push(job.id); },
+        notifyOwner: async (job) => { notified.push(job.id); return {success:true}; },
       });
       expect(first.expired).toBeGreaterThanOrEqual(1);
       expect(notified).toContain(jobId);
@@ -617,7 +617,7 @@ describeDb('G1-B1: planned-needs funding places a real Credit hold', () => {
       // Idempotent: a second sweep finds nothing for this job and
       // releases nothing twice.
       const second = await sweepExpiredPlannedNeedJobs(db, {
-        notifyOwner: async (job) => { notified.push(job.id); },
+        notifyOwner: async (job) => { notified.push(job.id); return {success:true}; },
       });
       expect(notified.filter((id) => id === jobId)).toHaveLength(1);
       expect(await auditEvents('credit.planned_need_hold.released', rows[0].id)).toHaveLength(1);

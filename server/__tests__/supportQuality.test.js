@@ -68,6 +68,8 @@ describe('support QA review routes', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: ADMIN_ID, email: 'admin@example.com', role: 'super_admin', is_active: true }] })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: null, status: 'closed', subject: 'Refund question' }] })
+      .mockResolvedValueOnce({ rows: [{ status: 'closed' }] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'qa-1', conversation_id: 'conversation-1', reviewer_id: ADMIN_ID, score: 92, notes: 'Clear and accurate.' }] });
 
     const res = await request(buildApp())

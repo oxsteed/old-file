@@ -108,12 +108,16 @@ exports.submitFundingProof = async (req, res, next) => {
   try {
     const restaurantId = parseRestaurantId(req.body?.restaurantId);
     await requireRestaurantAccess(req.user.id, restaurantId);
+    if (['proofKey','proofStorageKey','proof_key','proof_storage_key','attachmentId'].some(k=>req.body?.[k]!=null)) {
+      throw new AppError('Re-select the original proof file and submit it again. Stored attachment keys cannot be accepted.',400,'credit_funding_proof_reupload_required');
+    }
     const submission = await fundingService.submitManualFundingProof({
       restaurantId,
       operatorUserId: req.user.id,
       amountCents: req.body?.amountCents,
       currencyCode: req.body?.currencyCode,
       proofUrl: req.body?.proofUrl,
+      proofFile: req.file,
       reference: req.body?.reference,
       note: req.body?.note,
       idempotencyKey: req.body?.idempotencyKey,
@@ -137,6 +141,12 @@ exports.listFundingSubmissions = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+};
+
+exports.getFundingProofDownload = async (req,res,next) => {
+  try {
+    res.json(await fundingService.getFundingProofDownload({submissionId:req.params.id}));
+  } catch(err) { next(err); }
 };
 
 async function loadSubmissionForVerify(rawId) {

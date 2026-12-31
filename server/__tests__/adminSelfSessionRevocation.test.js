@@ -62,3 +62,25 @@ test('cannot revoke the current session or another user\'s session', async () =>
   expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'not_found' }));
   expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('user_id = $2'), ['12', 'admin-one']);
 });
+
+test('revoke others reads server inventory at mutation time and preserves current session', async () => {
+  const { revokeMyOtherSessions } = require('../controllers/adminSelfSettingsController');
+  const req = request(); req.headers.cookie = `${REFRESH_COOKIE_NAME}=synthetic-current-refresh`;
+  const currentId = hashAccessToken('synthetic-current-access');
+  const recent = hashAccessToken('synthetic-recent-access');
+  mockQuery.mockImplementation(async sql => {
+    if (/SELECT id, refresh_token/.test(sql)) return {rows:[
+      {id:11,refresh_token:hashRefreshToken('synthetic-current-refresh'),access_token_hash:currentId},
+      {id:12,refresh_token:'other',access_token_hash:accessId},
+      {id:13,refresh_token:'recent',access_token_hash:recent},
+    ]};
+    return {rows:[],rowCount:2};
+  });
+  const res = response(), next = jest.fn();
+  await revokeMyOtherSessions(req,res,next);
+  expect(next).not.toHaveBeenCalled();
+  expect(res.json).toHaveBeenCalledWith({revoked:2});
+  expect(await service.isRevoked(currentId,'admin-one',1)).toBe(false);
+  expect(await service.isRevoked(recent,'admin-one',1)).toBe(true);
+  expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('id=ANY'), ['admin-one',[12,13]]);
+});

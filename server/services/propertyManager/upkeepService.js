@@ -4,7 +4,7 @@ const pool = require('../../db');
 const logger = require('../../utils/logger');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, notify, ownerOf } = require('../businessOwner/common');
-const { cents, day, oneOf, property, propertyAccess, propertyPeople, readScope, assignmentExistsSql } = require('./access');
+const { cents, day, oneOf, property, propertyAccess, propertyPeople, readScope, isUnitContactOnly, assignmentExistsSql } = require('./access');
 
 const KINDS = ['inspection', 'equipment', 'seasonal', 'vendor'];
 // AppFolio-style make-ready sequence. `after` = steps that must be done first.
@@ -35,7 +35,7 @@ async function createSchedule(businessId, propertyId, user, body) {
   const unit = b.unit_id ? uuid(b.unit_id, 'unit_id') : null;
   if (unit) { const { rows } = await pool.query('SELECT 1 FROM property_portfolio_units WHERE id=$1 AND property_id=$2', [unit, p.id]); if (!rows.length) fail(404, 'not_found'); }
   let vendor = null;
-  if (b.vendor_id) { vendor = uuid(b.vendor_id, 'vendor_id'); const { rows } = await pool.query('SELECT 1 FROM property_vendors WHERE id=$1 AND business_id=$2', [vendor, businessId]); if (!rows.length) fail(404, 'not_found'); }
+  if (b.vendor_id) { vendor = uuid(b.vendor_id, 'vendor_id'); const { rows } = await pool.query("SELECT 1 FROM property_vendors WHERE id=$1 AND business_id=$2 AND status='approved'", [vendor, businessId]); if (!rows.length) fail(404, 'not_found'); }
   if (kind === 'vendor' && !vendor) invalid('vendor_id');
   const { rows: [s] } = await pool.query(`INSERT INTO property_maintenance_schedules(business_id, property_id, unit_id, kind, title, equipment_name, vendor_id, interval_days, months, next_due_on, created_by)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`, [businessId, p.id, unit, kind, text(b.title, 160), text(b.equipment_name, 160, { required: false }), vendor, interval, months, day(b.next_due_on, 'next_due_on', { required: true }), user]);
@@ -44,7 +44,8 @@ async function createSchedule(businessId, propertyId, user, body) {
 async function scheduleFor(db, businessId, id, user, role, lock) {
   const { rows: [s] } = await db.query(`SELECT * FROM property_maintenance_schedules WHERE id::text=$1 AND business_id=$2 ${lock ? 'FOR UPDATE' : ''}`, [String(id), businessId]);
   if (!s) fail(404, 'not_found');
-  await propertyAccess(db, businessId, s.property_id, user, role);
+  const access = await propertyAccess(db, businessId, s.property_id, user, role);
+  if (!access.admin && isUnitContactOnly(access.roles) && (!s.unit_id || !access.unitIds.map(String).includes(String(s.unit_id)))) fail(404, 'not_found');
   return s;
 }
 async function completeSchedule(businessId, id, user, role, body) {
@@ -53,6 +54,11 @@ async function completeSchedule(businessId, id, user, role, body) {
     // G6-R47 (slice E, D-1871): completing an inactive schedule is refused.
     if (!s.active) fail(409, 'schedule_inactive');
     const done = day(body?.done_on, 'done_on') || today();
+    const currentDue=s.next_due_on.toISOString?.().slice(0,10)||String(s.next_due_on);
+    if(body?.expected_due_on && day(body.expected_due_on,'expected_due_on')!==currentDue) fail(409,'stale_completion');
+    const prior = s.last_done_on && (s.last_done_on.toISOString?.().slice(0,10) || String(s.last_done_on));
+    if (done > today() || (prior && done < prior)) fail(409, 'stale_completion');
+    if (prior === done) return s;
     const next = s.months?.length ? nextSeasonal(done, s.months) : addDays(done, s.interval_days);
     const { rows: [out] } = await db.query('UPDATE property_maintenance_schedules SET last_done_on=$2, next_due_on=$3, alerted_for=NULL WHERE id=$1 RETURNING *', [s.id, done, next]);
     return out;
@@ -75,9 +81,10 @@ async function bookOccurrence(businessId, id, user, role) {
     // G6-R47 (slice E, D-1871): booking against an inactive schedule is refused.
     if (!s.active) fail(409, 'schedule_inactive');
     const p = await property(db, businessId, s.property_id);
-    const { rows: [v] } = s.vendor_id ? await db.query('SELECT name FROM property_vendors WHERE id=$1', [s.vendor_id]) : { rows: [] };
+    const { rows: [v] } = s.vendor_id ? await db.query("SELECT name FROM property_vendors WHERE id=$1 AND business_id=$2 AND status='approved'", [s.vendor_id,businessId]) : { rows: [] };
+    if (s.vendor_id && !v) fail(409, 'vendor_not_approved');
     const { rows: [u] } = s.unit_id ? await db.query('SELECT unit_label FROM property_portfolio_units WHERE id=$1', [s.unit_id]) : { rows: [] };
-    const { rows: dup } = await db.query(`SELECT id FROM property_maintenance_requests WHERE business_id=$1 AND template_intake->>'schedule_id'=$2 AND template_intake->>'due_on'=$3`, [businessId, s.id, String(s.next_due_on.toISOString?.().slice(0, 10) || s.next_due_on)]);
+    const { rows: dup } = await db.query(`SELECT id FROM property_maintenance_requests WHERE business_id=$1 AND template_intake->>'schedule_id'=$2 AND template_intake->>'due_on'=$3 AND status NOT IN ('cancelled','rejected')`, [businessId, s.id, String(s.next_due_on.toISOString?.().slice(0, 10) || s.next_due_on)]);
     if (dup.length) return { request_id: dup[0].id, created: false };
     const due = s.next_due_on.toISOString?.().slice(0, 10) || String(s.next_due_on);
     const { rows: [r] } = await db.query(`INSERT INTO property_maintenance_requests(business_id, owner_id, requester_id, status, urgency, issue_category, title, description, property_label, unit_label, vendor_name, intake_channel, property_id, unit_id, template_intake, scheduled_start_at)
@@ -138,11 +145,13 @@ async function alerts(businessId, user, role, { notifyNow = false } = {}) {
   const sla_breaches = await slaBreaches(businessId, user, role);
   let notified = 0;
   if (notifyNow) {
-    const { rows } = await pool.query(`UPDATE property_maintenance_schedules SET alerted_for=next_due_on WHERE business_id=$1 AND active AND next_due_on < CURRENT_DATE AND alerted_for IS DISTINCT FROM next_due_on RETURNING id, property_id, title, next_due_on`, [businessId]);
+    const { rows } = await pool.query(`SELECT id, property_id, title, next_due_on::text AS next_due_on FROM property_maintenance_schedules WHERE business_id=$1 AND active AND next_due_on < CURRENT_DATE AND alerted_for IS DISTINCT FROM next_due_on`, [businessId]);
     const owner = (await ownerOf(pool, businessId)).user_id;
     for (const s of rows) {
       const people = await propertyPeople(pool, s.property_id, ['manager', 'coverage']);
-      for (const t of people.length ? people : [owner]) { await notify(t, 'property_maintenance_due', { title: s.title }, `property_maintenance_due:${s.id}:${String(s.next_due_on)}`, `/business/${businessId}/workspace/maintenance`); notified++; }
+      let all=true;
+      for (const t of people.length ? people : [owner]) { const ok=await notify(t, 'property_maintenance_due', { title: s.title }, `property_maintenance_due:${s.id}:${String(s.next_due_on)}:${t}`, `/business/${businessId}/workspace/maintenance`); if(ok) notified++; else all=false; }
+      if(all) await pool.query('UPDATE property_maintenance_schedules SET alerted_for=next_due_on WHERE id=$1 AND next_due_on=$2',[s.id,s.next_due_on]);
     }
     notified += (await sendSlaBreachAlerts(businessId)).notified;
   }
@@ -152,7 +161,7 @@ async function alerts(businessId, user, role, { notifyNow = false } = {}) {
 // sla_target_at is set once at intake and never recomputed, so a request has
 // one breach episode; sla_alerted_at stamps it once alerted.
 async function slaBreachRows(businessId) {
-  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
+  const { rows } = await pool.query(`SELECT r.id, r.title, r.status, r.urgency, r.unit_label, r.sla_target_at, r.sla_target_at::text AS sla_revision, r.sla_alerted_at, r.sla_realerted_at, r.sla_realert_count, p.id AS property_id, p.label AS property,
       EXTRACT(EPOCH FROM (NOW() - r.sla_target_at))/3600 AS hours_overdue
     FROM property_maintenance_requests r LEFT JOIN properties p ON p.id=r.property_id
     WHERE r.business_id=$1 AND r.sla_target_at IS NOT NULL AND r.sla_target_at < NOW() AND r.status NOT IN ('completed','cancelled','rejected')
@@ -184,11 +193,12 @@ async function sendSlaBreachAlerts(businessId) {
   let notified = 0;
   for (const b of breaches) {
     const people = b.property_id ? await propertyPeople(pool, b.property_id, ['manager', 'coverage']) : [];
+    let all=true;
     for (const t of people.length ? people : [owner]) {
-      await notify(t, 'property_sla_breach', { title: b.title }, `property_sla_breach:${b.id}:${new Date(b.sla_target_at).getTime()}`, `/business/${businessId}/workspace/maintenance`);
-      notified++;
+      const ok=await notify(t, 'property_sla_breach', { title: b.title }, `property_sla_breach:${b.id}:${b.sla_revision}:${t}`, `/business/${businessId}/workspace/maintenance`);
+      if(ok) notified++; else all=false;
     }
-    await pool.query('UPDATE property_maintenance_requests SET sla_alerted_at=NOW() WHERE id=$1', [b.id]);
+    if(all) await pool.query('UPDATE property_maintenance_requests SET sla_alerted_at=NOW() WHERE id=$1 AND sla_target_at=$2', [b.id,b.sla_revision]);
   }
   return { breaches: breaches.length, notified };
 }
@@ -358,7 +368,7 @@ async function costs(businessId, { month } = {}) {
   const m = monthOf(month);
   const { rows } = await pool.query(`SELECT p.id, p.label, p.monthly_budget_cents, p.reserve_target_cents, p.reserve_balance_cents,
       COALESCE(SUM(sp.amount_cents) FILTER (WHERE to_char(sp.on_date,'YYYY-MM')=$2),0)::int AS month_spend_cents,
-      COALESCE(SUM(sp.amount_cents) FILTER (WHERE sp.on_date >= date_trunc('year', to_date($2,'YYYY-MM'))),0)::int AS ytd_spend_cents
+      COALESCE(SUM(sp.amount_cents) FILTER (WHERE sp.on_date >= date_trunc('year', to_date($2,'YYYY-MM')) AND sp.on_date < to_date($2,'YYYY-MM') + interval '1 month'),0)::int AS ytd_spend_cents
     FROM properties p LEFT JOIN ${SPEND} ON sp.property_id=p.id WHERE p.business_id=$1 AND p.status='active' GROUP BY p.id ORDER BY p.label`, [businessId, m]);
   const out = rows.map(r => ({ ...r, variance_cents: r.monthly_budget_cents == null ? null : r.monthly_budget_cents - r.month_spend_cents,
     over_budget: r.monthly_budget_cents != null && r.month_spend_cents > r.monthly_budget_cents,
@@ -512,7 +522,10 @@ async function sweepDueVendorSchedules() {
       const out = await bookOccurrence(s.business_id, s.id, owner, 'owner');
       if (out.created) booked += 1; else already += 1;
       const done = s.next_due_on.toISOString?.().slice(0, 10) || String(s.next_due_on).slice(0, 10);
-      const next = s.months?.length ? nextSeasonal(done, s.months) : addDays(done, s.interval_days);
+      const prior = s.last_done_on && (s.last_done_on.toISOString?.().slice(0,10) || String(s.last_done_on));
+    if (done > today() || (prior && done < prior)) fail(409, 'stale_completion');
+    if (prior === done) return s;
+    const next = s.months?.length ? nextSeasonal(done, s.months) : addDays(done, s.interval_days);
       const { rowCount } = await pool.query('UPDATE property_maintenance_schedules SET next_due_on=$2, alerted_for=NULL WHERE id=$1 AND next_due_on=$3', [s.id, next, done]);
       advanced += rowCount;
     } catch (err) {

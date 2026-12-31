@@ -254,7 +254,7 @@ exports.createJob = async (req, res, next) => {
            VALUES (
               $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
               $11,$12,$13,$14,$15,$16,$17,$18,
-              $19,$20,
+              $19::double precision,$20::double precision,
               ${hasGeo ? `ST_SetSRID(ST_MakePoint($20::float,$19::float),4326)::geography` : 'NULL'},
               $21,$22,$23,$24,$25,
               $26,$27,$28,$29,$30,$31,$32,
@@ -324,7 +324,7 @@ exports.createJob = async (req, res, next) => {
       return res.status(201).json({
         ...safeJob, replayed: true,
         match_count: replay.matchCount ?? null,
-        match_status: replay.matchCount==null?'unknown':'complete',
+        match_status: replay.matchCount==null?'unknown':(replay.notifyCount==null||replay.notifyCount<Math.min(20,replay.matchCount)?'notification_failed':'complete'),
         notify_count: replay.notifyCount ?? null,
       });
     }
@@ -346,9 +346,9 @@ exports.createJob = async (req, res, next) => {
 
     // ── Clear the user's draft ──────────────────────────────────────────────────────────────────────────
     try {
-      await pool.query(
-        `DELETE FROM job_drafts WHERE client_id = $1`,
-        [req.user.id]
+      if (req.body.draft_id && req.body.draft_revision) await pool.query(
+        `DELETE FROM job_drafts WHERE client_id = $1 AND id::text = $2 AND updated_at::text = $3`,
+        [req.user.id, req.body.draft_id, req.body.draft_revision]
       );
     } catch (_) { /* non-fatal */ }
 
@@ -1043,7 +1043,7 @@ exports.assignHelper = async (req, res, next) => {
       }
       const bidLookup = await client.query(
         `SELECT id, job_id, helper_id, status, eta_hours, amount, amount_cents,
-                job_revision, needs_reconfirm, expires_at
+                job_revision, needs_reconfirm, expires_at, currency_code, updated_at
            FROM bids WHERE id = $1 AND job_id = $2 FOR UPDATE`,
         [bid_id, lockedJob.id]
       );
@@ -1086,6 +1086,19 @@ exports.assignHelper = async (req, res, next) => {
       }
       if (bid.status === 'pending' && bid.expires_at && new Date(bid.expires_at).getTime() < Date.now()) {
         throw new AppError('This bid has expired.', 409, 'bid_expired');
+      }
+
+      // Acceptance is consent to the reviewed price and revision, regardless
+      // of client version. A caller that omitted them must reload and review.
+      const expectedAmount=req.body.expected_bid_amount_cents;
+      const expectedCurrency=req.body.expected_bid_currency;
+      const expectedUpdated=req.body.expected_bid_updated_at;
+      const currency=bid.currency_code||lockedJob.settlement_currency||lockedJob.currency_code;
+      if (expectedAmount==null || expectedCurrency==null || !expectedUpdated
+          || !Number.isSafeInteger(Number(expectedAmount)) || Number(expectedAmount)<=0
+          || Number(expectedAmount)!==Number(bid.amount_cents) || expectedCurrency!==currency
+          || !bid.updated_at || new Date(expectedUpdated).getTime()!==new Date(bid.updated_at).getTime()) {
+        throw new AppError('The bid changed or has not been reviewed. Reload the bid and review the latest amount and terms before accepting.',409,'bid_changed');
       }
 
       // Progressive access (WP-026): a helper whose access was suspended or
@@ -2660,6 +2673,7 @@ exports.retryJobMatching = async (req,res,next)=>{
     const {rows:[job]}=await pool.query("SELECT * FROM jobs WHERE id=$1 AND client_id=$2 AND deleted_at IS NULL AND status IN ('published','matched')",[req.params.id,req.user.id]);
     if(!job)throw new AppError('Job not found or not open for matching',404,'job_not_found');
     const outcome=await scoreAndMatch(job);
+    await jobCreateReplay.recordJobMatchRecovery(pool,req.user.id,job.id,outcome);
     if(outcome.status==='failed')return res.status(503).json({match_status:'failed',match_count:null,notify_count:null});
     return res.json({match_status:outcome.status,match_count:outcome.total,notify_count:outcome.notified});
   }catch(err){next(err);}

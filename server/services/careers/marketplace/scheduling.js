@@ -18,7 +18,7 @@
 const crypto = require('crypto');
 const { AppError } = require('../../../middleware/errorHandler');
 const { isValidTimeZone, text } = require('../validation');
-const { scheduleInterview, parseInterview, formatWhen, recordEvent, openingView } = require('../applications');
+const { scheduleInterview, parseInterview, formatWhen, recordEvent, openingView, cancelInterview, assertInterviewWindow } = require('../applications');
 const { notifyApplicant, hiringTeamRecipients, hiringWorkspaceUrl } = require('../notify');
 const { buildInterviewIcs, icsAttachment } = require('../ics');
 const { resolveHiringAccess, canManagePlatformHiring } = require('../access');
@@ -163,7 +163,13 @@ async function suggestSlots(db, { interviewerId, businessId, isPlatform, duratio
     for (const w of windows.filter((x) => x.weekday === local.weekday)) {
       for (let minute = w.start_minute; minute + duration <= w.end_minute && slots.length < limit; minute += duration) {
         const start = zonedInstant(local.y, local.m, local.d, minute, timezone);
+        // Skip non-existent civil minutes and DST discontinuities. Round-trip
+        // both endpoints rather than normalizing a gap into different hours.
+        const expectedStart=Date.UTC(local.y,local.m-1,local.d,0,minute);
+        const expectedEnd=expectedStart+duration*60000;
         const end = new Date(start.getTime() + duration * 60_000);
+        if(start.getTime()+zoneOffsetMs(start,timezone)!==expectedStart ||
+           end.getTime()+zoneOffsetMs(end,timezone)!==expectedEnd) continue;
         if (start < from || start > to) continue;
         if (busy.some((b) => overlaps(start, end, b.start, b.end))) continue;
         if (!slots.some((s) => s.getTime() === start.getTime())) slots.push(start);
@@ -272,24 +278,9 @@ async function bookSlot(db, { app, user, proposalId, startsAt }) {
   );
   if (!slot) throw new AppError('Validation failed', 400, 'validation_failed', { starts_at: 'Pick one of the offered times' });
   if (new Date(slot.starts_at).getTime() < Date.now() + 15 * 60_000) throw new AppError('That time has passed', 409, 'slot_taken');
-  const end = new Date(new Date(slot.starts_at).getTime() + p.duration_minutes * 60_000);
-  if (p.interviewer_user_id) {
-    // Serialize bookings per interviewer, then re-check for double-booking.
-    await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`career_interviewer:${p.interviewer_user_id}`]);
-    const { rows: clash } = await db.query(
-      `SELECT 1 FROM career_interviews
-        WHERE interviewer_user_id = $1 AND cancelled_at IS NULL AND status = 'scheduled'
-          AND scheduled_at < $3 AND scheduled_at + (duration_minutes || ' minutes')::interval > $2 LIMIT 1`,
-      [p.interviewer_user_id, slot.starts_at, end]
-    );
-    if (clash.length) throw new AppError('That time was just taken. Pick another.', 409, 'slot_taken');
-  }
   const roomKey = p.use_video_room ? crypto.randomBytes(18).toString('base64url') : null;
   if (p.reschedule_of_interview_id) {
-    await db.query(
-      `UPDATE career_interviews SET status = 'cancelled', cancelled_at = NOW() WHERE id = $1 AND application_id = $2 AND cancelled_at IS NULL`,
-      [p.reschedule_of_interview_id, app.id]
-    );
+    await cancelInterview(db,{app,actor:user,interviewId:p.reschedule_of_interview_id});
   }
   const { interview, ics } = await scheduleInterview(db, {
     app,
@@ -298,12 +289,9 @@ async function bookSlot(db, { app, user, proposalId, startsAt }) {
     extra: {
       interviewerUserId: p.interviewer_user_id, proposalId: p.id, videoRoomKey: roomKey, smsReminder: p.sms_reminder,
       rescheduledFromId: p.reschedule_of_interview_id, candidateConfirmed: true,
+      locationForInterview: roomKey ? roomUrl : null,
     },
   });
-  if (roomKey) {
-    await db.query('UPDATE career_interviews SET location = $2 WHERE id = $1', [interview.id, roomUrl(interview.id)]);
-    interview.location = roomUrl(interview.id);
-  }
   await db.query(`UPDATE career_interview_proposals SET status = 'booked', booked_interview_id = $2, updated_at = NOW() WHERE id = $1`, [p.id, interview.id]);
   const team = await hiringTeamRecipients(db, openingView(app));
   const interviewer = p.interviewer_user_id ? [p.interviewer_user_id] : [];
@@ -407,10 +395,12 @@ async function requestReschedule(db, { app, interviewId, reason }) {
 async function rescheduleInterview(db, { app, actor, interviewId, body }) {
   const i = await loadInterview(db, app, interviewId, { lock: true });
   if (i.cancelled_at || i.status !== 'scheduled') throw new AppError('This interview is no longer scheduled', 409, 'interview_closed');
+  if(i.group_slot_id)throw new AppError('Cancel this group interview and reserve another group slot to move it',409,'group_slot_reschedule_required');
   const v = parseInterview({
     scheduled_at: body.scheduled_at, timezone: body.timezone || i.timezone, mode: i.mode,
     duration_minutes: body.duration_minutes ?? i.duration_minutes, location: i.video_room_key ? null : (body.location ?? i.location), notes: i.notes,
   }, app);
+  await assertInterviewWindow(db,{appId:app.id,interviewerId:i.interviewer_user_id||i.created_by||actor.id,when:v.when,duration:v.duration,excludeId:i.id});
   const { rows: [row] } = await db.query(
     `UPDATE career_interviews SET scheduled_at = $2, timezone = $3, duration_minutes = $4, location = COALESCE($5, location),
             ics_sequence = ics_sequence + 1, candidate_confirmed_at = NULL, reschedule_requested_at = NULL, reschedule_reason = NULL, reminder_sent_at = NULL

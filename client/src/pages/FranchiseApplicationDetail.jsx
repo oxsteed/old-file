@@ -954,7 +954,7 @@ function ApplicationDetailContent({ applicationId }) {
                 </button>
               </div>
             ) : (
-              <div className="fr-followup-compose">
+              <div data-mobile-composer="dock" className="fr-followup-compose">
                 <label className="fr-detail-list-label" htmlFor="fr-decline-reason">{copy('acceptanceDeclineReasonLabel')}</label>
                 <textarea
                   id="fr-decline-reason"
@@ -1511,7 +1511,7 @@ function ApplicationDetailContent({ applicationId }) {
           )}
         </div>
 
-        <div className="fr-followup-compose">
+        <div data-mobile-composer="dock" className="fr-followup-compose">
           <textarea
             className="fr-followup-input"
             value={reply}

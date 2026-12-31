@@ -52,10 +52,15 @@ export function dropDisplayPairing(restaurantId) {
   } catch (_) { /* ignore */ }
 }
 
-export const uploadFoodAsset = (file, purpose = 'food-general') => {
+export const uploadFoodAsset = (file, purpose = 'food-general', restaurantId) => {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('purpose', purpose);
+  const storefrontPurpose = purpose === 'food-menu-item' ? 'menu' : purpose === 'food-external-payment-qr' ? 'qr' : null;
+  if (storefrontPurpose) {
+    if (!restaurantId) return Promise.reject(new Error('Restaurant required for storefront image'));
+    return api.post(`/food/restaurants/${encodeURIComponent(restaurantId)}/storefront-images/${storefrontPurpose}`, formData).then((r) => r.data);
+  }
   return api.post('/upload', formData).then((r) => r.data);
 };
 
@@ -325,8 +330,8 @@ export const listMenuRollouts = (brandId) =>
   api.get(`/restaurant-brands/${brandId}/menu/rollouts`).then((r) => r.data?.rollouts || []);
 export const createMenuRollout = (brandId, payload) =>
   api.post(`/restaurant-brands/${brandId}/menu/rollouts`, payload).then((r) => r.data?.rollout);
-export const advanceMenuRollout = (brandId, rolloutId) =>
-  api.post(`/restaurant-brands/${brandId}/menu/rollouts/${rolloutId}/advance`).then((r) => r.data?.rollout);
+export const advanceMenuRollout = (brandId, rolloutId, payload) =>
+  api.post(`/restaurant-brands/${brandId}/menu/rollouts/${rolloutId}/advance`,payload).then((r) => r.data?.rollout);
 export const cancelMenuRollout = (brandId, rolloutId) =>
   api.post(`/restaurant-brands/${brandId}/menu/rollouts/${rolloutId}/cancel`).then((r) => r.data?.rollout);
 
@@ -814,8 +819,12 @@ export const getMerchantCreditApproval = () =>
 export const getCreditFundingPath = (restaurantId) =>
   api.get('/food/merchant/credit-approval/funding-path', { params: { restaurantId } }).then((r) => r.data || null);
 
-export const submitCreditFundingProof = (payload) =>
-  api.post('/food/merchant/credit-approval/funding-proof', payload).then((r) => r.data?.submission || null);
+export const submitCreditFundingProof = ({proofFile,...payload}) => {
+  const formData=new FormData();
+  for(const [name,value] of Object.entries(payload)) if(value!=null) formData.append(name,String(value));
+  if(proofFile) formData.append('proof',proofFile);
+  return api.post('/food/merchant/credit-approval/funding-proof',formData).then((r)=>r.data?.submission||null);
+};
 
 export const listCreditFundingSubmissions = () =>
   api.get('/food/admin/credit-funding/submissions').then((r) => r.data?.submissions || []);

@@ -54,13 +54,29 @@ describe('booking links (D-2860)', () => {
     expect(registry.tables['public.oxsteed_credit_cards'].pin_salt.slice(0,2)).toEqual(['O1','plaintext-justified']);
     expect(registry.debtBaseline).not.toContain('public.oxsteed_credit_cards.pin_salt');
     expect(registry.tables['public.lender_bank_method_private'].payment_method_encrypted.slice(0,2)).toEqual(['S2','encrypted']);
-    expect(registry.header.summary.byProtection.hashed).toBe(283); // +2 for booking request and cart approval review digests; no plaintext debt added
+    expect(registry.header.summary.byProtection.hashed).toBe(291); // 283 + eight reviewed workflow/upload intent digests; no plaintext debt added
+    for (const [table,column,classification] of [
+      ['public.dispute_evidence','submission_fingerprint','S1'],
+      ['public.clinic_mutation_receipts','request_hash','S3'],
+      ['public.shared_carts','conversation_operation_digest','S3'],
+      ['public.shared_carts','conversation_payload_digest','S3'],
+      ['public.restaurant_media','upload_operation_digest','S3'],
+      ['public.restaurant_media','upload_payload_digest','S3'],
+      ['public.restaurant_credit_funding_submissions','proof_content_hash','S1'],
+    ]) expect(registry.tables[table][column].slice(0,2)).toEqual([classification,'hashed']);
+    expect(registry.tables['public.business_expenses'].create_request_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.booking_requests'].client_request_fingerprint.slice(0,2)).toEqual(['S3','hashed']);
     expect(registry.tables['public.cart_approvals'].review_revision.slice(0,2)).toEqual(['S3','hashed']);
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.header.summary.byProtection.encrypted).toBe(162); // 155 + lender payment sidecar + 2 guest intake + 2 career alert shadows + 1 driver payout destination shadow + 1 verified identity name shadow
+    expect(registry.header.summary.byProtection.encrypted).toBe(166); // 162 + four explicitly reviewed pass-six ciphertext columns
+    for (const [table,column,classification] of [
+      ['public.business_lead_notes','note_ciphertext','S1'],
+      ['public.break_types','break_name_ciphertext','S3'],
+      ['public.support_shift_break_completions','result_ciphertext','S3'],
+      ['public.support_channel_deliveries','outbound_subject_ciphertext','S3'],
+    ]) expect(registry.tables[table][column].slice(0,2)).toEqual([classification,'encrypted']);
     for (const [table, column] of [
       ['public.guest_intake_jsonb_envelopes','fields_encrypted'],
       ['public.guest_intake_jsonb_envelopes','responses_encrypted'],
@@ -129,7 +145,7 @@ describe('booking links (D-2860)', () => {
     const src = read('controllers/bookingRecipientController.js');
     expect(src).not.toContain('newToken()');
     expect(src).toContain('issueBearerToken()');
-    expect(src).toContain('revokeLinkDeliveries(booking.id, kind)');
+    expect(src.match(/revokeLinkDeliveries\(booking\.id,\s*kind,\s*client\)/g)).toHaveLength(2);
     expect(src).toContain('revokeLinkDeliveries(booking.id)');
     expect(src).toContain('delivered_to_email_blind_index');
     expect(src).not.toContain('delivered_to_email, delivered_to_user_id');

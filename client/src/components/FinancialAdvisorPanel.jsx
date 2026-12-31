@@ -64,7 +64,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed bottom-0 end-4 sm:end-6 z-50 w-full max-w-sm flex flex-col shadow-2xl rounded-t-2xl overflow-hidden bg-surf-gray-900 border border-line-gray-700">
+    <div data-mobile-composer="advisor-panel" className="fixed bottom-0 end-4 sm:end-6 z-50 w-full max-w-sm flex flex-col shadow-2xl rounded-t-2xl overflow-hidden bg-surf-gray-900 border border-line-gray-700">
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-3 bg-emerald-500/16 border-b border-emerald-800/60 flex-shrink-0">
         <DollarSign className="w-4 h-4 text-fg-emerald-muted flex-shrink-0" aria-hidden="true" />

@@ -32,7 +32,7 @@ const CRON_EXPRESSION = '15 * * * *'; // hourly, offset from accepted-job expiry
 const BATCH_SIZE = 200;
 
 async function notifyOwner(job) {
-  await sendNotification({
+  return sendNotification({
     userId: job.client_id,
     type: 'planned_need_job_expired',
     title: 'Your planned job posting expired',
@@ -79,14 +79,6 @@ async function sweepExpiredPlannedNeedJobs(db, deps = {}) {
         reason: 'posting_expired',
       });
       await finalize(cancelled);
-      try {
-        await notify(job);
-      } catch (notifyErr) {
-        result.notificationErrors += 1;
-        logger.warn('Planned-need job expiry owner notice failed', {
-          jobId: job.id, error: notifyErr.message,
-        });
-      }
       result.expired += 1;
     } catch (err) {
       if (err.code === 'pending_payments') {
@@ -121,6 +113,19 @@ async function sweepExpiredPlannedNeedJobs(db, deps = {}) {
     }
   }
 
+  const {rows: pendingNotices}=await db.query(`SELECT id,title,client_id,planned_expiry_notice_need_id AS planned_need_id
+     FROM jobs WHERE planned_expiry_notice_pending AND status='cancelled' AND cancellation_reason='posting_expired'
+     ORDER BY cancelled_at,id LIMIT $1`,[BATCH_SIZE]);
+  for(const job of pendingNotices){
+    try{
+      const delivered=await notify(job);
+      if(delivered?.success!==true)throw new Error('notification not acknowledged');
+      await db.query('UPDATE jobs SET planned_expiry_notice_pending=FALSE WHERE id=$1 AND planned_expiry_notice_pending',[job.id]);
+    }catch(err){
+      result.notificationErrors++;
+      logger.warn('Planned-need job expiry owner notice failed',{jobId:job.id,error:err.message});
+    }
+  }
   if (result.failed > 0 && result.failed === staleJobs.length) {
     throw new Error(`Planned-need job expiry failed for all ${result.failed} due job(s)`);
   }

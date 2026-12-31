@@ -22,6 +22,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const {minorUnitDecimals,ZERO_DECIMAL_CURRENCIES,THREE_DECIMAL_CURRENCIES}=require('../utils/currencyPrecision');
 const { AppError } = require('../middleware/errorHandler');
 
 const PRODUCTS = ['oxsteed', 'restaurant', 'restaurant_settlement', 'helper_earnings', 'business'];
@@ -73,14 +74,15 @@ function escapeLike(value) {
 // Returns integer minor-unit variants to match against amount_cents. A bare
 // integer like "2500" matches both 2500 minor units AND $2,500.00 (250000
 // minor units); a decimal input matches only its exact minor-unit value.
-function parseAmountMinorVariants(query) {
+function parseAmountMinorVariants(query,precision=2) {
   const cleaned = String(query || '').trim().replace(/[$,\s_'\u00a0]/g, '');
-  if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return [];
+  if (!/^-?\d+(\.\d{1,3})?$/.test(cleaned))return [];
   const negative = cleaned.startsWith('-');
   const digits = negative ? cleaned.slice(1) : cleaned;
   const [whole, frac = ''] = digits.split('.');
   if (!/^\d+$/.test(whole) || whole.length > 15) return [];
-  const cents = BigInt(whole || '0') * 100n + BigInt((frac + '00').slice(0, 2));
+  if(frac.length>precision)return [];
+  const cents=BigInt(whole)*10n**BigInt(precision)+BigInt((frac+'000').slice(0,precision)||'0');
   const variants = new Set([(negative ? -cents : cents).toString()]);
   if (!digits.includes('.') && whole.length > 2 && whole.length <= 15) {
     variants.add((negative ? '-' : '') + whole);
@@ -114,9 +116,12 @@ async function searchOxsteedLedger(userId, { needle, amountVariants, cap }) {
     OR COALESCE(t.reference_type, '') ILIKE $${params.length} ESCAPE '\\'
     OR COALESCE(t.reference_id, '') ILIKE $${params.length} ESCAPE '\\'
     OR CAST(e.id AS TEXT) ILIKE $${params.length} ESCAPE '\\')`);
-  if (amountVariants.length) {
-    params.push(amountVariants);
-    conditions.push(`e.amount_cents = ANY($${params.length}::bigint[])`);
+  const zero=parseAmountMinorVariants(needle,0),two=parseAmountMinorVariants(needle,2),three=parseAmountMinorVariants(needle,3);
+  if(zero.length||two.length||three.length){
+    params.push([...ZERO_DECIMAL_CURRENCIES],[...THREE_DECIMAL_CURRENCIES],zero,three,two);
+    const n=params.length;
+    conditions.push(`e.amount_cents=ANY(CASE WHEN a.currency_code=ANY($${n-4}::text[]) THEN $${n-2}::bigint[]
+      WHEN a.currency_code=ANY($${n-3}::text[]) THEN $${n-1}::bigint[] ELSE $${n}::bigint[] END)`);
   }
   params.push(cap);
   const { rows } = await pool.query(
@@ -236,23 +241,24 @@ async function merchantFinanceScopes(userId) {
   const businessIds = [];
   for (const row of rows) {
     if (row.restaurant_id != null) restaurantIds.push(Number(row.restaurant_id));
-    if (row.business_id != null && !businessIds.includes(Number(row.business_id))) {
-      businessIds.push(Number(row.business_id));
-    }
+
   }
+  const {rows:businessRows}=await pool.query(`SELECT b.id FROM businesses b WHERE b.user_id=$1 OR EXISTS
+    (SELECT 1 FROM business_members bm WHERE bm.business_id=b.id AND bm.member_id=$1 AND bm.status='active' AND bm.role='manager')`,[userId]);
+  for(const row of businessRows)if(!businessIds.includes(Number(row.id)))businessIds.push(Number(row.id));
   return { restaurantIds, businessIds };
 }
 
-async function fetchSettlementDocuments(product, scopeColumn, scopeValues) {
+async function fetchSettlementDocuments(product, scopeColumn, scopeValues, offset=0) {
   if (!scopeValues.length) return [];
   const cast = scopeColumn === 'scope_helper_user_id' ? 'uuid[]' : 'bigint[]';
   const { rows } = await pool.query(
     `SELECT id, product, currency_code, period_from, period_to, document
        FROM settlement_statement_documents
       WHERE product = $1 AND ${scopeColumn} = ANY($2::${cast})
-      ORDER BY period_to DESC, generated_at DESC
-      LIMIT ${SETTLEMENT_DOC_CAP}`,
-    [product, scopeValues],
+      ORDER BY period_to DESC, generated_at DESC,id DESC
+      LIMIT ${SETTLEMENT_DOC_CAP} OFFSET $3`,
+    [product, scopeValues,offset],
   );
   return rows;
 }
@@ -344,13 +350,15 @@ async function searchSettlementDocuments(userId, product, { needle, amountVarian
       scopeValues = scopes.businessIds;
     }
   }
-  const documents = await fetchSettlementDocuments(product, scopeColumn, scopeValues);
-  const results = [];
+  const results=[];let total=0;
+  for(let offset=0;;offset+=SETTLEMENT_DOC_CAP){
+  const documents=await fetchSettlementDocuments(product,scopeColumn,scopeValues,offset);
   for (const row of documents) {
     const currency = String(row.currency_code || 'USD');
     const entries = extractSettlementEntries(product, row.document);
     for (const entry of entries) {
-      if (!settlementEntryMatches(entry, needle, amountVariants)) continue;
+      if (!settlementEntryMatches(entry, needle, parseAmountMinorVariants(needle,minorUnitDecimals(currency)))) continue;
+      total++;
       const debit = exactMinor(entry.debitCents);
       const credit = exactMinor(entry.creditCents);
       results.push({
@@ -370,12 +378,13 @@ async function searchSettlementDocuments(userId, product, { needle, amountVarian
           ? { type: entry.referenceType, id: entry.referenceId } : null,
         url: statementUrl(product, { documentId: String(row.id) }),
       });
-      if (results.length >= cap) break;
     }
-    if (results.length >= cap) break;
   }
-  results.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-  return { results: results.slice(0, cap), truncated: results.length >= cap };
+  results.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(a.entryId).localeCompare(String(b.entryId)));
+  if(results.length>cap)results.length=cap;
+  if(documents.length<SETTLEMENT_DOC_CAP)break;
+  }
+  return {results,truncated:total>cap,total};
 }
 
 async function searchStatements(userId, { q, product, limit = DEFAULT_LIMIT, offset = 0 } = {}) {

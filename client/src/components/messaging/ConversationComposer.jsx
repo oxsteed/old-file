@@ -32,6 +32,7 @@ import {
 } from './msgComposerUtils';
 import './MsgComposer.css';import {
   MSG_MEDIA_IMAGE_WARN_BYTES,
+  MSG_MEDIA_FILE_PICKER_ACCEPT,
   MSG_MEDIA_UPLOAD_ERROR_KEYS,
   clientAttachmentCheck,
   formatFileSize,
@@ -739,9 +740,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
               {item.status === 'failed' && (
                 <span className="msg-voice-error">{t('msgComposer.scheduledFailed')}</span>
               )}
-              <button type="button" onClick={() => openSchedule(item)} data-track="ui.ed6bf3c432.8">
+              {item.status !== 'failed' && <button type="button" onClick={() => openSchedule(item)} data-track="ui.ed6bf3c432.8">
                 {t('msgComposer.scheduledEdit')}
-              </button>
+              </button>}
               <button type="button" onClick={() => cancelScheduled(item)} data-track="ui.ed6bf3c432.9">
                 {t('msgComposer.scheduledCancel')}
               </button>
@@ -848,7 +849,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx,.mp4,.webm,.mov,.m4v,.3gp,.3g2"
+        accept={MSG_MEDIA_FILE_PICKER_ACCEPT}
         multiple
         className="hidden"
         onChange={handleFileChange}

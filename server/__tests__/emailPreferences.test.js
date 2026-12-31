@@ -96,9 +96,8 @@ describe('RFC 8058 one-click unsubscribe (Item 22)', () => {
 
   function mockTokenLookup(userId, category) {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ user_id: userId, category }], rowCount: 1 }) // token lookup
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // preference update
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // token marked used
+      .mockResolvedValueOnce({ rows: [{ user_id: userId, category }], rowCount: 1 }) // token claim
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // preference upsert
   }
 
   test('POST /unsubscribe-one-click with token in query unsubscribes from marketing only', async () => {
@@ -112,8 +111,8 @@ describe('RFC 8058 one-click unsubscribe (Item 22)', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     // marketing_emails must be set to FALSE (opted-IN polarity), not TRUE
-    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE notification_preferences'));
-    expect(updateCall[0]).toContain('marketing_emails = $2');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO notification_preferences'));
+    expect(updateCall[0]).toContain('marketing_emails = EXCLUDED.marketing_emails');
     expect(updateCall[1]).toEqual(['user-123', false]);
     // token marked used
     const markUsed = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE email_unsubscribe_tokens'));
@@ -143,8 +142,8 @@ describe('RFC 8058 one-click unsubscribe (Item 22)', () => {
       .send({ token: validToken });
 
     expect(res.status).toBe(200);
-    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE notification_preferences'));
-    expect(updateCall[0]).toContain('unsubscribe_all = TRUE');
+    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO notification_preferences'));
+    expect(updateCall[0]).toContain('unsubscribe_all = EXCLUDED.unsubscribe_all');
   });
 
   test('POST /unsubscribe-one-click rejects a short token with 400', async () => {
@@ -173,7 +172,7 @@ describe('RFC 8058 one-click unsubscribe (Item 22)', () => {
       .post(`/api/notifications/email/unsubscribe/${validToken}`);
 
     expect(res.status).toBe(200);
-    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE notification_preferences'));
+    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO notification_preferences'));
     expect(updateCall[1]).toEqual(['user-123', false]);
   });
 });
@@ -237,7 +236,7 @@ describe('item 5 — ordinary email-pref saves must not silently re-subscribe', 
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE notification_preferences'));
+    const updateCall = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO notification_preferences'));
     expect(updateCall[0]).toContain('unsubscribe_all = FALSE');
     expect(updateCall[1]).toEqual(['user-123']);
   });

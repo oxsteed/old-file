@@ -1,5 +1,6 @@
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
+const { isValidCurrencyCode, minorUnitsPerMajor } = require('../utils/currencyPrecision');
 const { issueBearerToken, withoutBearerToken } = require('../security/bearerTokens');
 const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile'); // D-2823
 
@@ -21,6 +22,24 @@ function normalizeDate(value) {
 function normalizeFrequency(value) {
   if (value === 'yearly') return 'annually';
   return VALID_FREQUENCIES.has(value) ? value : null;
+}
+
+// Contract amounts are legacy hundredths; dates use UTC calendar recurrence
+// and preserve an anchor day so February never permanently shifts a schedule.
+function calendarDate(value) {
+  return value instanceof Date ? value.toISOString().slice(0,10) : String(value).slice(0,10);
+}
+function movePeriod(value, frequency, anchor, direction) {
+  const date = new Date(calendarDate(value)+'T00:00:00Z');
+  const days = {weekly:7,biweekly:14}[frequency];
+  if(days) date.setUTCDate(date.getUTCDate()+days*direction);
+  else {
+    const months = {monthly:1,quarterly:3,annually:12}[frequency];
+    date.setUTCDate(1); date.setUTCMonth(date.getUTCMonth()+months*direction);
+    const last = new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+    date.setUTCDate(Math.min(anchor,last));
+  }
+  return calendarDate(date);
 }
 
 exports.listRecurring = async (req, res, next) => {
@@ -53,11 +72,14 @@ exports.createRecurring = async (req, res, next) => {
     return res.status(400).json({ error: 'client_name, description, positive amount_cents, valid frequency, and billing date are required' });
   }
   try {
+    const {rows:[biz]}=await pool.query("SELECT currency_code FROM businesses WHERE id=$1",[businessId]);
+    if(!isValidCurrencyCode(biz?.currency_code)) return res.status(409).json({error:"Business currency must be configured",code:"recurring_currency_unverified"});
+    if(!Number.isSafeInteger(amount*minorUnitsPerMajor(biz.currency_code)/100))return res.status(400).json({error:"Amount cannot be represented in business currency"});
     const row = await pool.query(
       `INSERT INTO business_recurring_billing
-         (business_id, client_name, client_email, description, amount_cents, frequency, next_billing_date, notes, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [businessId, client_name.trim(), client_email || null, description.trim(), amount, normalizedFrequency, billingDate, notes || null, req.user?.id || null]
+         (business_id, client_name, client_email, description, amount_cents, frequency, next_billing_date, notes, created_by,currency_code,billing_anchor_day)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [businessId, client_name.trim(), client_email || null, description.trim(), amount, normalizedFrequency, billingDate, notes || null, req.user?.id || null,biz.currency_code,Number(billingDate.slice(8))]
     );
     res.status(201).json(row.rows[0]);
   } catch (err) { next(err); }
@@ -80,10 +102,11 @@ exports.updateRecurring = async (req, res, next) => {
   try {
     const row = await pool.query(
       `UPDATE business_recurring_billing SET
-       client_name=COALESCE($1, client_name), client_email=COALESCE($2, client_email),
+       client_name=COALESCE($1, client_name), client_email=CASE WHEN $11::boolean THEN $2 ELSE client_email END,
        description=COALESCE($3, description), amount_cents=COALESCE($4, amount_cents),
        frequency=COALESCE($5, frequency), next_billing_date=COALESCE($6, next_billing_date),
-       status=COALESCE($7,status), notes=COALESCE($8, notes),
+       status=COALESCE($7,status), notes=CASE WHEN $12::boolean THEN $8 ELSE notes END,
+       billing_anchor_day=CASE WHEN $6::date IS NOT NULL AND next_billing_date<>$6::date THEN EXTRACT(DAY FROM $6::date)::smallint ELSE billing_anchor_day END,
        cancelled_at=CASE WHEN $7='cancelled' AND status<>'cancelled' THEN NOW()
                          WHEN $7 IS NOT NULL AND $7<>'cancelled' THEN NULL
                          ELSE cancelled_at END,
@@ -91,7 +114,7 @@ exports.updateRecurring = async (req, res, next) => {
        WHERE id=$9 AND business_id=$10 RETURNING *`,
       [client_name === undefined ? null : client_name.trim(), client_email === undefined ? null : client_email || null,
         description === undefined ? null : description.trim(), amount, normalizedFrequency, billingDate, status || null,
-        notes === undefined ? null : notes, billingId, businessId]
+        notes === undefined ? null : notes, billingId, businessId, client_email!==undefined, notes!==undefined]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Not found' });
     res.json(row.rows[0]);
@@ -139,56 +162,31 @@ exports.generateInvoice = async (req, res, next) => {
       // 'active' plans generate invoices.
       if (billing.status !== 'active') return { planInactive: true };
 
-      // Period length in days for this billing's frequency. Both the
-      // duplicate guard and the next_billing_date advance below use it.
-      const freqMap = { weekly: 7, biweekly: 14, monthly: 30, quarterly: 90, annually: 365 };
-      const days = freqMap[billing.frequency] || 30;
-
-      // Per-billing-period duplicate guard (P3-9-F04). The invoice bills the
-      // period ending on the current next_billing_date; the period start is
-      // derived in SQL so the guard and the INSERT below agree exactly.
-      //
-      // The guard compares against the LATEST billed period, not just the
-      // exact period start: next_billing_date is advanced by this same
-      // handler, so a retry after a successful call can never recompute the
-      // same period start. If the latest billed period is at or after the
-      // period this call would bill, minting another invoice would bill
-      // backwards (next_billing_date was rewound) or duplicate the period.
-      const periodRow = await client.query(
-        `SELECT (COALESCE($1::date, CURRENT_DATE) - make_interval(days => $2))::date AS period_start`,
-        [billing.next_billing_date, days]
-      );
-      const periodStart = periodRow.rows[0].period_start;
-      const latestRow = await client.query(
-        `SELECT *,
-                (billing_period_start = $2::date) AS same_period,
-                (billing_period_start > $2::date) AS later_period_billed
-           FROM business_invoices
-          WHERE recurring_billing_id = $1 AND status <> 'cancelled'
-          ORDER BY billing_period_start DESC NULLS LAST, created_at DESC
-          LIMIT 1`,
-        [billingId, periodStart]
-      );
-      const latest = latestRow.rows[0];
-      if (latest?.same_period) return { invoice: latest, replay: true };
-      if (latest?.later_period_billed) {
-        return {
-          alreadyBilled: true,
-          latest,
-        };
-      }
-
-      // Legacy same-day guard: covers invoices minted before the period
-      // columns existed (NULL recurring_billing_id) during rollout.
-      const duplicate = await client.query(
-        `SELECT * FROM business_invoices
-         WHERE business_id = $1 AND notes = $2 AND status <> 'cancelled'
-           AND created_at >= date_trunc('day', NOW())
-         ORDER BY created_at DESC LIMIT 1`,
-        [businessId, `Generated from recurring billing ${billingId}`]
-      );
-      if (duplicate.rows[0]) return { invoice: duplicate.rows[0], replay: true };
-
+      const due=calendarDate(billing.next_billing_date);
+      const anchor=Number(billing.billing_anchor_day||due.slice(8));
+      const expected=req.body?.billing_date;
+      if(expected!==undefined && !normalizeDate(expected))return {invalidPeriod:true};
+      // Explicit target date is a durable idempotency identity. Legacy callers
+      // without a target can mint the first invoice but only replay afterwards.
+      const latestRow=await client.query(
+        `SELECT * FROM business_invoices WHERE business_id=$1 AND recurring_billing_id=$2
+         AND status<>'cancelled' ORDER BY COALESCE(recurring_due_date,billing_period_start) DESC NULLS LAST,id DESC`,
+        [businessId,billingId]);
+      const latest=latestRow.rows[0];
+      const previous=expected && latestRow.rows.find(r=>r.recurring_due_date && calendarDate(r.recurring_due_date)===expected);
+      if(previous)return {invoice:previous,replay:true};
+      if(!expected && latest)return {invoice:latest,replay:true};
+      if(expected && expected!==due)return {alreadyBilled:true,latest};
+      if(!isValidCurrencyCode(billing.currency_code))return {currencyUnverified:true};
+      if(!Number.isSafeInteger(Number(billing.amount_cents)*minorUnitsPerMajor(billing.currency_code)/100))return {currencyUnverified:true};
+      const periodStart=movePeriod(due,billing.frequency,anchor,-1);
+      const nextDue=movePeriod(due,billing.frequency,anchor,1);
+      if(latest?.billing_period_start && calendarDate(latest.billing_period_start)>=periodStart)return {alreadyBilled:true,latest};
+      // Historical pre-period invoices are not safe to silently duplicate.
+      const duplicate=await client.query(
+        `SELECT * FROM business_invoices WHERE business_id=$1 AND notes=$2 AND recurring_billing_id IS NULL
+         AND status<>'cancelled' ORDER BY created_at DESC LIMIT 1`,[businessId,`Generated from recurring billing ${billingId}`]);
+      if(duplicate.rows[0])return {alreadyBilled:true,latest:duplicate.rows[0]};
       const businessRow = await client.query(
         `UPDATE businesses SET invoice_seq = invoice_seq + 1
          WHERE id = $1 RETURNING invoice_seq, user_id`,
@@ -215,39 +213,24 @@ exports.generateInvoice = async (req, res, next) => {
         `INSERT INTO business_invoices
            (user_id, business_id, invoice_number, client_name, client_email,
             status, due_date, subtotal, invoice_tax_rate, tax_amount, total, line_items, notes, public_token,
-            recurring_billing_id, billing_period_start)
-         VALUES ($1,$2,$3,$4,$5,'draft',$6,$7,0,0,$7,$8,$9,$10,$11,$12)
+            recurring_billing_id, billing_period_start, currency_code,recurring_due_date)
+         VALUES ($1,$2,$3,$4,$5,'draft',$6,$7,0,0,$7,$8,$9,$10,$11,$12,$13,$14)
          RETURNING *`,
         [
           businessRow.rows[0].user_id, businessId, invoiceNumber,
           billing.client_name, billing.client_email, dueDate, amount,
           lineItems, `Generated from recurring billing ${billingId}`,
-          storedPublicToken, billingId, periodStart,
+          storedPublicToken, billingId, periodStart,billing.currency_code,due,
         ]
       );
-    } catch (err) {
-      // Fail-closed backstop (migration 798): the partial unique index on
-      // (recurring_billing_id, billing_period_start) fired, so this period
-      // was billed after all. Return the conflicting invoice as a replay
-      // instead of surfacing a 500 for a duplicate the guards missed.
-      if (err?.code !== '23505') throw err;
-      const conflict = await client.query(
-        `SELECT * FROM business_invoices
-          WHERE recurring_billing_id = $1 AND billing_period_start = $2::date AND status <> 'cancelled'
-          LIMIT 1`,
-        [billingId, periodStart]
-      );
-      if (conflict.rows[0]) return { invoice: conflict.rows[0], replay: true };
-      throw err;
-    }
+    } catch (err) { throw err; }
 
     // Advance next_billing_date by one period
     await client.query(
       `UPDATE business_recurring_billing
-       SET next_billing_date = COALESCE(next_billing_date, NOW()) + INTERVAL '${days} days',
-           updated_at = NOW()
+       SET next_billing_date=$2,billing_anchor_day=$3,last_billed_at=$4,updated_at=NOW()
        WHERE id=$1`,
-      [billingId]
+      [billingId,nextDue,anchor,due]
     );
 
       return { invoice: invoiceRow.rows[0], replay: false, publicToken };
@@ -260,11 +243,13 @@ exports.generateInvoice = async (req, res, next) => {
         code: 'billing_plan_inactive',
       });
     }
+    if(generated.invalidPeriod)return res.status(400).json({error:"Invalid billing_date"});
+    if(generated.currencyUnverified)return res.status(409).json({error:"Billing currency is unknown or amount invalid",code:"recurring_currency_unverified"});
     if (generated.alreadyBilled) {
       return res.status(409).json({
         error: 'This billing period was already invoiced. Move the next billing date forward to bill a new period.',
         code: 'billing_period_already_billed',
-        invoice: serializeInvoice(generated.latest),
+        invoice: generated.latest ? serializeInvoice(generated.latest) : null,
       });
     }
     // Shown once on mint (D-2823); a replay cannot read the link back.

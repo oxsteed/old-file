@@ -82,7 +82,7 @@ describeDb('Group 4 Slice D: working hours, time off, buffers, limits, travel bl
 
   async function hire(bidId, extra = {}) {
     return request(app).post('/api/jobs/assign').set('x-test-actor', customer)
-      .send({ bid_id: bidId, payment_method: 'off_platform', ...extra });
+      .send({ ...await require('./helpers/reviewedBid').reviewBid(db,bidId),bid_id: bidId, payment_method: 'off_platform', ...extra });
   }
 
   async function appointment(helperId, start, end, status = 'confirmed') {

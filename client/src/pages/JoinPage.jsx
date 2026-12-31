@@ -315,6 +315,11 @@ function JoinExperience({embedded,staticPreview,entryScope,presetIntent,inviteId
     // expired. A bare 404 (for example a proxy 404 while the server is
     // restarting mid-deploy) is not an expired registration and must not be
     // reported as one; it falls through to the generic request failure.
+    if (data.code === 'terms_required') {
+      setRegistrationToken(''); setOtpSent(false); setOtpDigits(Array(6).fill('')); setMetadata({}); setExpired(false);
+      setForm(previous => ({ ...previous, termsAccepted: false }));
+      return msg('termsError');
+    }
     if (data.code === 'registration_expired') {
       // A stale tab or a transient expiry can happen before the OTP screen is
       // shown. Clear only the server token so the same form can immediately

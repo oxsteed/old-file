@@ -137,11 +137,13 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
     expect(String(business.body.invoice.business_id)).toBe(String(biz));
     expect(business.body.invoice.user_id).toBe(owner); // issuer is the business owner, not the delegate
 
+    await pool.query("UPDATE businesses SET currency_code='USD' WHERE id=$1",[biz]);
     const plan = await as(mgr).post(`/api/businesses/${biz}/recurring-billing`, {
       client_name: 'Monthly Mona', description: 'Office cleaning', amount_cents: 5000, frequency: 'monthly', next_billing_date: '2026-11-01',
     });
     expect(plan.status).toBe(201);
     expect((await as(mgr).post(`/api/businesses/${biz}/recurring-billing/${plan.body.id}/generate-invoice`)).status).toBe(201);
+    await pool.query('UPDATE businesses SET currency_code=NULL WHERE id=$1',[biz]);
     const unknownCurrency = await as(mgr).post(`/api/businesses/${biz}/quotes`, { client_name: 'Quote Quinn', title: 'Windows', line_items: line });
     // A synthetic profile without an explicitly configured currency
     // cannot create a payable quote. Never infer the nominal invoice unit.

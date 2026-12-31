@@ -366,3 +366,8 @@ export async function lookupDispenseOperation(clinicId,operationId){
   const {data}=await api.post(`/clinic/${clinicId}/dispense-operations/lookup`,{operationId});
   return data;
 }
+
+export async function lookupMutationReceipt(clinicId,kind,operationId){
+ const {data}=await api.post(`/clinic/${clinicId}/mutation-receipts/lookup`,{kind,operationId});
+ return data;
+}

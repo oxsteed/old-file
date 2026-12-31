@@ -8,7 +8,7 @@ const logger = require('../utils/logger');
 exports.getDraft = async (req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, wizard_step, payload, updated_at
+      `SELECT id, wizard_step, payload, updated_at, updated_at::text AS draft_revision
          FROM job_drafts
         WHERE client_id = $1`,
       [req.user.id]
@@ -40,11 +40,11 @@ exports.saveDraft = async (req, res) => {
        DO UPDATE SET wizard_step = $2,
                      payload     = $3,
                      updated_at  = now()
-       RETURNING id, updated_at`,
+       RETURNING id, updated_at, updated_at::text AS draft_revision`,
       [req.user.id, wizard_step, JSON.stringify(safePayload)]
     );
 
-    res.json({ draft_id: rows[0].id, saved_at: rows[0].updated_at });
+    res.json({ draft_id: rows[0].id, saved_at: rows[0].updated_at, draft_revision: rows[0].draft_revision });
   } catch (err) {
     logger.error('saveDraft error:', { err: err });
     res.status(500).json({ error: 'Failed to save draft' });

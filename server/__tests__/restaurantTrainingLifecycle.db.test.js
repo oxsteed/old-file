@@ -141,15 +141,21 @@ describeDb('S-12/S-14 staff training lifecycle + document vault (real database)'
 
     const wrong = [0, 1]; // both incorrect (correct: 1, 0)
     for (let i = 1; i <= 3; i += 1) {
+      const attemptId=(await invoke(training.startAssignment,{userId:employeeId,params:{restaurantId,assignmentId}})).body.assignment.current_attempt_id;
       const submit = await invoke(training.submitQuiz, {
         userId: employeeId,
         params: { restaurantId, assignmentId },
-        body: { answers: wrong,moduleVersion:1 },
+        body: { answers: wrong,moduleVersion:1,attemptId },
       });
       expect(submit.statusCode).toBe(200);
       expect(submit.body.passed).toBe(false);
       expect(submit.body.attemptsUsed).toBe(i);
       expect(submit.body.completion.module_version).toBe(1);
+      const retry=await invoke(training.submitQuiz,{userId:employeeId,params:{restaurantId,assignmentId},body:{answers:wrong,moduleVersion:1,attemptId}});
+      expect(retry.body.replayed).toBe(true);
+      expect(retry.body.completion.id).toBe(submit.body.completion.id);
+      const collision=await invoke(training.submitQuiz,{userId:employeeId,params:{restaurantId,assignmentId},body:{answers:[1,0],moduleVersion:1,attemptId}});
+      expect(collision.statusCode).toBe(409);
       const { rows: [a] } = await db.query(
         `SELECT status, attempts_used FROM restaurant_training_assignments WHERE id = $1`, [assignmentId]
       );
@@ -159,10 +165,11 @@ describeDb('S-12/S-14 staff training lifecycle + document vault (real database)'
     }
 
     // Budget exhausted.
+    const exhaustedId=(await invoke(training.startAssignment,{userId:employeeId,params:{restaurantId,assignmentId}})).body.assignment.current_attempt_id;
     const blocked = await invoke(training.submitQuiz, {
       userId: employeeId,
       params: { restaurantId, assignmentId },
-      body: { answers: [1, 0],moduleVersion:1 },
+      body: { answers: [1, 0],moduleVersion:1,attemptId:exhaustedId },
     });
     expect(blocked.statusCode).toBe(409);
     expect(blocked.body.code).toBe('attempts_exhausted');
@@ -173,11 +180,11 @@ describeDb('S-12/S-14 staff training lifecycle + document vault (real database)'
       params: { restaurantId, moduleId: module.id },
       body: { userId: employeeId },
     });
-    await invoke(training.startAssignment,{userId:employeeId,params:{restaurantId,assignmentId}});
+    const passAttemptId=(await invoke(training.startAssignment,{userId:employeeId,params:{restaurantId,assignmentId}})).body.assignment.current_attempt_id;
     const pass = await invoke(training.submitQuiz, {
       userId: employeeId,
       params: { restaurantId, assignmentId },
-      body: { answers: [1, 0],moduleVersion:1 },
+      body: { answers: [1, 0],moduleVersion:1,attemptId:passAttemptId },
     });
     expect(pass.statusCode).toBe(200);
     expect(pass.body.passed).toBe(true);
@@ -197,7 +204,7 @@ describeDb('S-12/S-14 staff training lifecycle + document vault (real database)'
       body: { answers: [1, 0],moduleVersion:1 },
     });
     expect(again.statusCode).toBe(409);
-    expect(again.body.code).toBe('already_completed');
+    expect(again.body.code).toBe('training_attempt_conflict');
 
     // Every attempt is preserved in the log.
     const { rows: attempts } = await db.query(
@@ -243,11 +250,11 @@ describeDb('S-12/S-14 staff training lifecycle + document vault (real database)'
     expect(overdue.some((r) => Number(r.id) === Number(assignmentId))).toBe(true);
 
     // Complete it, then backdate the pass expiry: the job re-opens it.
-    await invoke(training.startAssignment,{userId:employeeId,params:{restaurantId,assignmentId}});
+    const passAttemptId=(await invoke(training.startAssignment,{userId:employeeId,params:{restaurantId,assignmentId}})).body.assignment.current_attempt_id;
     const pass = await invoke(training.submitQuiz, {
       userId: employeeId,
       params: { restaurantId, assignmentId },
-      body: { answers: [1, 0],moduleVersion:1 },
+      body: { answers: [1, 0],moduleVersion:1,attemptId:passAttemptId },
     });
     expect(pass.body.passed).toBe(true);
     await db.query(

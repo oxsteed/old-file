@@ -143,7 +143,7 @@ exports.listPatients = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;
   return handle(res, clinicService.listPatients(req.params.clinicId, userId, {
-    limit: req.query.limit, offset: req.query.offset,
+    limit: req.query.limit, offset: req.query.offset, after: req.query.after,
   }));
 };
 
@@ -229,4 +229,10 @@ exports.listPatientVisits = (req, res) => {
   if (!userId) return;
   return handle(res, clinicService.listPatientVisits(
     req.params.clinicId, userId, req.params.patientId));
+};
+
+exports.lookupMutationReceipt=(req,res)=>{
+ const userId=requireUser(req,res);
+ if(!userId)return;
+ return handle(res,clinicService.lookupMutationReceipt(req.params.clinicId,userId,req.body||{}));
 };

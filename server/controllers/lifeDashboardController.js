@@ -169,46 +169,30 @@ exports.deleteExpense = async (req, res) => {
  * Body: { money_entries: [{ client_id, source, amount, type, date }] }
  */
 exports.bulkUpsertExpenses = async (req, res) => {
-  const userId = req.user.id;
-  const items = Array.isArray(req.body?.money_entries) ? req.body.money_entries : [];
-  if (items.length === 0) return res.json({ ok: true, upserted: 0 });
-
-  try {
-    let count = 0;
-    for (const entry of items.slice(0, 500)) {
-      const clientId = String(entry.client_id || '').trim();
-      const source = String(entry.source || '').trim().substring(0, 255);
-      const amount = Number(entry.amount);
-      const type = entry.type === 'income' ? 'income' : 'expense';
-      if (!clientId || !source || !Number.isFinite(amount) || amount <= 0) continue;
-
-      await db.query(`
-        INSERT INTO expenses
-          (user_id, client_id, type, amount, category, description, occurred_at)
-        VALUES ($1, $2::uuid, $3, $4, $5, $6, NULLIF($7, '')::date)
-        ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE
-          SET type = EXCLUDED.type,
-              amount = EXCLUDED.amount,
-              category = EXCLUDED.category,
-              description = EXCLUDED.description,
-              occurred_at = EXCLUDED.occurred_at,
-              updated_at = NOW()
-      `, [
-        userId,
-        clientId,
-        type,
-        Math.abs(amount),
-        type === 'income' ? 'Life Income' : 'Life Expense',
-        source,
-        entry.date || null,
-      ]);
-      count++;
-    }
-    res.json({ ok: true, upserted: count });
-  } catch (err) {
-    logger.error('bulkUpsertExpenses error', { message: err.message });
-    res.status(500).json({ error: 'Bulk upsert failed.' });
+  const userId=req.user.id;
+  const items=req.body?.money_entries;
+  if(!Array.isArray(items)||items.length>500)return res.status(400).json({error:'Invalid batch or too many entries'});
+  const normalized=[];
+  const seen=new Set();
+  for(const entry of items){
+    const id=String(entry?.client_id||'').trim(),source=String(entry?.source||'').trim(),amount=Number(entry?.amount);
+    const date=typeof entry?.date==='string'?entry.date.trim():'';
+    const d=new Date(date+'T00:00:00Z');
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||seen.has(id.toLowerCase())||
+       !source||source.length>255||!Number.isFinite(amount)||amount<=0||amount>=1e10||!['income','expense'].includes(entry.type)||
+       !/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==date)
+      return res.status(400).json({error:'Invalid money entry',client_id:id});
+    seen.add(id.toLowerCase());normalized.push({id,source,amount,type:entry.type,date});
   }
+  try{
+    await require('../utils/transaction').withTransaction(db,async client=>{
+      for(const e of normalized)await client.query(`INSERT INTO expenses(user_id,client_id,type,amount,category,description,occurred_at)
+        VALUES ($1,$2::uuid,$3,$4,$5,$6,$7::date) ON CONFLICT(user_id,client_id) WHERE client_id IS NOT NULL DO UPDATE
+        SET type=EXCLUDED.type,amount=EXCLUDED.amount,category=EXCLUDED.category,description=EXCLUDED.description,occurred_at=EXCLUDED.occurred_at,updated_at=NOW()`,
+        [userId,e.id,e.type,e.amount,e.type==='income'?'Life Income':'Life Expense',e.source,e.date]);
+    });
+    res.json({ok:true,upserted:normalized.length,client_ids:normalized.map(e=>e.id)});
+  }catch(err){logger.error('bulkUpsertExpenses error',{message:err.message});res.status(500).json({error:'Bulk upsert failed.'});}
 };
 
 // Monthly breakdown by category

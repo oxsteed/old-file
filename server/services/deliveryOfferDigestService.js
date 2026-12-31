@@ -50,7 +50,8 @@ async function sweepDeliveryOfferDigest(db, { now = new Date(), send = null } = 
         AND marketplace_released_at <= $2::timestamptz
         AND offer_expired_at IS NULL
         AND offer_expires_at > $2::timestamptz
-      ORDER BY marketplace_released_at ASC
+      AND NOT EXISTS (SELECT 1 FROM delivery_activity a WHERE a.delivery_job_id=delivery_jobs.id AND a.event_type='delivery_offer_digest_sent' AND a.payload->>'releasedAt' IS NOT NULL AND (a.payload->>'releasedAt')::timestamptz= date_trunc('milliseconds',delivery_jobs.marketplace_released_at))
+      ORDER BY marketplace_released_at ASC,id
       LIMIT $3`,
     [windowStart, nowIso, MAX_JOBS_PER_RUN],
   );
@@ -98,11 +99,17 @@ async function sweepDeliveryOfferDigest(db, { now = new Date(), send = null } = 
 
   // Group live offers per eligible driver, earliest release first.
   const perDriver = new Map();
+  const {rows: deliveredRows}=await db.query("SELECT delivery_job_id,payload FROM delivery_activity WHERE delivery_job_id=ANY($1::bigint[]) AND event_type='delivery_offer_digest_recipient_sent'",[pending.map(j=>j.id)]);
+  const receiptKey=(job,user)=>`${job.id}:${new Date(job.marketplace_released_at).toISOString()}:${user}`;
+  const acknowledged=new Set(deliveredRows.map(row=>`${row.delivery_job_id}:${row.payload.releasedAt}:${row.payload.driverId}`));
+  const previouslyNotified=new Set();
+  const deferredJobIds=new Set();
   for (const job of pending) {
     const drivers = candidates.filter((candidate) => areaCovers(candidate.area, job)).slice(0, MAX_DRIVERS_PER_JOB);
     for (const candidate of drivers) {
+      if (acknowledged.has(receiptKey(job,candidate.userId))) {previouslyNotified.add(String(job.id)); continue;}
       const list = perDriver.get(candidate.userId) || [];
-      if (list.length < MAX_JOBS_PER_DRIVER) list.push(job);
+      if (list.length < MAX_JOBS_PER_DRIVER) list.push(job); else deferredJobIds.add(String(job.id));
       perDriver.set(candidate.userId, list);
     }
   }
@@ -114,15 +121,15 @@ async function sweepDeliveryOfferDigest(db, { now = new Date(), send = null } = 
   // driver's 10-job cap, stays pending and is retried on the next run
   // while its release window is open; marking it would silently drop
   // it from every later digest.
-  const notifiedJobIds = new Set();
-  const jobFailed = new Set();
+  const notifiedJobIds = new Set(previouslyNotified);
+  const jobFailed = new Set(deferredJobIds);
   for (const [driverId, driverJobs] of perDriver) {
-    if (notified + failed >= MAX_NOTIFICATIONS_PER_RUN) break;
+    if (notified + failed >= MAX_NOTIFICATIONS_PER_RUN) { for (const job of driverJobs) jobFailed.add(String(job.id)); continue; }
     // The idempotency key hashes the exact job set, so a retry of the
     // same digest is deduped while a later digest that adds jobs (a new
     // release joined the window) gets a fresh key and still sends.
     const digestKey = crypto.createHash('sha256')
-      .update(driverJobs.map((job) => String(job.id)).sort().join(','))
+      .update(driverJobs.map((job) => `${job.id}:${new Date(job.marketplace_released_at).toISOString()}`).sort().join(','))
       .digest('hex').slice(0, 16);
     const result = await sender({
       userId: driverId,
@@ -140,7 +147,10 @@ async function sweepDeliveryOfferDigest(db, { now = new Date(), send = null } = 
     // must stay unmarked for the next run instead of being lost.
     if (result?.success) {
       notified += 1;
-      for (const job of driverJobs) notifiedJobIds.add(String(job.id));
+      for (const job of driverJobs) {
+        await db.query("INSERT INTO delivery_activity(delivery_job_id,event_type,customer_visible,payload) VALUES($1,'delivery_offer_digest_recipient_sent',FALSE,$2)",[job.id,JSON.stringify({releasedAt:new Date(job.marketplace_released_at).toISOString(),driverId})]);
+        notifiedJobIds.add(String(job.id));
+      }
     } else {
       failed += 1;
       for (const job of driverJobs) jobFailed.add(String(job.id));

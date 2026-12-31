@@ -23,6 +23,7 @@ const css = [
   '../src/components/messaging/MsgThread.css',
   '../src/components/messaging/MsgComposer.css',
   '../src/components/Footer.css',
+  '../src/styles/PwaExperience.css',
 ].map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 
 function pageHtml({ hasThread, detailsOpen, dark, rtl, guest, embedded }) {
@@ -154,7 +155,7 @@ async function layout(page, options) {
 }
 
 test('messages shell v2 pane scale, bounded height, footer', async () => {
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : { channel: 'chrome' });
   try {
     const page = await browser.newPage();
     for (const width of [360, 390, 768]) {
@@ -232,4 +233,74 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
   } finally {
     await browser.close();
   }
+});
+
+// Exercise the shared real observer + the production shell styles, including
+// the exact physical gap rather than merely checking "inside the viewport".
+test('docked keyboard keeps the active composer flush and footer out of the way', async () => {
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : { channel: 'chrome' });
+  const viewportSource=readFileSync(path.join(__dirname,'../src/utils/mobileViewport.js'),'utf8').replace(/^export /gm,'');
+  try {
+    const page=await browser.newPage();
+    for (const scenario of [
+      {width:390,height:844,visible:520,offset:0,guest:false,embedded:false},
+      {width:412,height:915,visible:635,offset:90,guest:true,embedded:false},
+      {width:700,height:480,visible:320,offset:0,embedded:true},
+      {width:701,height:480,visible:315,offset:0,embedded:true},
+      {width:1023,height:520,visible:300,offset:0,embedded:true},
+      {width:390,height:844,visible:500,offset:0,layoutShrinks:true},
+    ]) {
+      await page.setViewportSize({width:scenario.width,height:scenario.height});
+      await page.setContent(pageHtml({hasThread:true,...scenario}));
+      await page.addScriptTag({content:'(()=>{'+viewportSource+'\nwindow.stopMobileViewport=observeMobileViewport();})();'});
+      const input=page.locator('textarea:visible').first();
+      await input.fill('synthetic draft');
+      await input.focus();
+      if (scenario.layoutShrinks) await page.setViewportSize({width:scenario.width,height:scenario.visible});
+      else await page.evaluate(({visible,offset})=>{
+        Object.defineProperty(window.visualViewport,'height',{configurable:true,value:visible});
+        Object.defineProperty(window.visualViewport,'offsetTop',{configurable:true,value:offset});
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      },scenario);
+      await page.waitForFunction(()=>document.documentElement.classList.contains('mobile-composer-open'),null,{timeout:5000});
+      const result=await input.evaluate(el=>{
+        const bar=el.closest('[data-mobile-composer-active]'),r=bar.getBoundingClientRect(),f=el.getBoundingClientRect();
+        const end=parseFloat(document.documentElement.style.getPropertyValue('--pwa-viewport-bottom'));
+        const footer=document.querySelector('.site-footer');
+        return {gap:end-r.bottom,fieldBottom:f.bottom,fieldTop:f.top,visibleTop:window.visualViewport.offsetTop,end,footer:getComputedStyle(footer??document.body).display,active:bar.className};
+      });
+      assert.ok(Math.abs(result.gap)<=2,JSON.stringify({scenario,result}));
+      assert.ok(result.fieldBottom<=result.end+2 && result.fieldTop>=result.visibleTop-2,JSON.stringify({scenario,result}));
+      if (!scenario.embedded) assert.equal(result.footer,'none',JSON.stringify({scenario,result}));
+      assert.equal(await input.inputValue(),'synthetic draft');
+      // Dismissal restores the original layout and footer without losing draft.
+      if (scenario.layoutShrinks) await page.setViewportSize({width:scenario.width,height:scenario.height});
+      else await page.evaluate(()=>{delete window.visualViewport.height;delete window.visualViewport.offsetTop;window.visualViewport.dispatchEvent(new Event('resize'));});
+      await page.waitForFunction(()=>!document.documentElement.classList.contains('mobile-composer-open'),null,{timeout:5000});
+      assert.equal(await input.inputValue(),'synthetic draft');
+      if (!scenario.embedded) assert.notEqual(await page.locator('.site-footer').evaluate(el=>getComputedStyle(el).display),'none');
+      await page.evaluate(()=>window.stopMobileViewport());
+    }
+  } finally {await browser.close();}
+});
+
+test('opted-in inline writing controls dock without moving ordinary inputs', async () => {
+  const browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{channel:'chrome'});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    await page.setContent('<style>*{box-sizing:border-box}body{margin:0}.card{margin:8px;padding:8px}'+css+'</style><div style="height:600px">history</div><form class="card" data-mobile-composer="dock"><textarea aria-label="Reply"></textarea><button type="submit">Send</button></form><input aria-label="Search" style="margin-top:30px">');
+    const src=readFileSync(path.join(__dirname,'../src/utils/mobileViewport.js'),'utf8').replace(/^export /gm,'');
+    await page.addScriptTag({content:'(()=>{'+src+'\nwindow.stopMobileViewport=observeMobileViewport();})();'});
+    const input=page.getByRole('textbox',{name:'Reply'});await input.fill('unsent message');
+    await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{configurable:true,value:500});visualViewport.dispatchEvent(new Event('resize'));});
+    await page.waitForFunction(()=>document.querySelector('[data-mobile-composer-active]'));
+    const rect=await input.evaluate(el=>{const bar=el.closest('[data-mobile-composer-active]'),send=bar.querySelector('button');return {bar:bar.getBoundingClientRect().bottom,send:send.getBoundingClientRect().bottom,field:el.getBoundingClientRect().bottom};});
+    assert.ok(Math.abs(rect.bar-500)<=2,JSON.stringify(rect));
+    assert.ok(rect.field<=500&&rect.send<=500,JSON.stringify(rect));
+    await page.getByRole('textbox',{name:'Search'}).focus();
+    await page.waitForFunction(()=>!document.querySelector('[data-mobile-composer-active]'));
+    assert.equal(await input.inputValue(),'unsent message');
+    assert.notEqual(await page.getByRole('textbox',{name:'Search'}).evaluate(el=>getComputedStyle(el).position),'fixed');
+    await page.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'));window.stopMobileViewport();});
+  } finally {await browser.close();}
 });

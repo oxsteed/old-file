@@ -112,7 +112,7 @@ export function ReviewManager({ businessId }) {
               </div>
             </div>
           ) : (
-            <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
+            <div data-mobile-composer="dock" style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
               <textarea
                 value={replyForms[r.id] || ''}
                 onChange={e => setReplyForms(f => ({ ...f, [r.id]: e.target.value }))}

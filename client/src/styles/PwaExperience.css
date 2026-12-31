@@ -129,3 +129,91 @@ html {
   padding-inline-start: env(safe-area-inset-left, 0px);
   padding-inline-end: env(safe-area-inset-right, 0px);
 }
+
+/* MOB: only opt-in writing bars move. Layout-only anchor styles stay inert
+   with a hardware keyboard, no keyboard, a floating keyboard or pinch zoom. */
+.mobile-composer-flow { display: contents; }
+@media (max-width:1023px) {
+  html.mobile-composer-open {
+    scroll-padding-block-end: 0;
+  }
+  html.mobile-composer-open :is([data-mobile-composer="dock"],.messages-aux-composer,.media-reply-composer,.media-quote-composer)[data-mobile-composer-active] {
+    position: fixed !important;
+    inset-inline: 0 !important;
+    top: auto !important;
+    bottom: var(--pwa-keyboard-inset,0px) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: var(--pwa-viewport-height,100dvh) !important;
+    margin: 0 !important;
+    padding: 0.5rem !important;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 120;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem 0.75rem 0 0;
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 14%);
+  }
+  html.mobile-composer-open .mobile-composer-flow[data-mobile-composer-active] {
+    display: grid;
+    gap: 0.5rem;
+  }
+  html.mobile-composer-open :is([data-mobile-composer="dock"],.messages-aux-composer,.media-reply-composer,.media-quote-composer)[data-mobile-composer-active] textarea {
+    min-height: min(3rem,30vh) !important;
+    max-height: min(8rem,40vh);
+    min-width: 0;
+    overflow-y: auto;
+  }
+  html.mobile-composer-open [data-mobile-composer="advisor-panel"][data-mobile-composer-active] {
+    bottom: var(--pwa-keyboard-inset, 0px) !important;
+    max-height: var(--pwa-viewport-height,100dvh);
+    inset-inline: 0;
+    max-width: none;
+  }
+  html.mobile-composer-open [data-mobile-composer="support-panel"][data-mobile-composer-active] {
+    position: fixed !important;
+    inset-inline: 0;
+    top: var(--pwa-viewport-top,0px);
+    bottom: auto !important;
+    height: var(--pwa-viewport-height,100dvh);
+    padding: 0 !important;
+    z-index: 120;
+  }
+  html.mobile-composer-open [data-mobile-composer="support-panel"][data-mobile-composer-active] > :first-child {
+    height: 100%;
+    min-height: 0;
+    max-height: 100% !important;
+    max-width: none;
+    overflow-y: auto;
+  }
+  html.mobile-composer-open [data-mobile-composer="restaurant-panel"][data-mobile-composer-active] {
+    bottom: var(--pwa-keyboard-inset,0px) !important;
+    max-height: var(--pwa-viewport-height,100dvh) !important;
+  }
+  html.mobile-composer-open [data-mobile-composer="media-editor"][data-mobile-composer-active] {
+    display: flex;
+    flex-direction: column;
+    position: fixed !important;
+    inset-inline: 0;
+    top: var(--pwa-viewport-top,0px);
+    bottom: auto;
+    height: var(--pwa-viewport-height,100dvh);
+    max-height: var(--pwa-viewport-height,100dvh);
+    max-width: none;
+    margin: 0;
+    z-index:120;
+    background: var(--media-card,var(--color-surface));
+    overflow-y:auto;
+  }
+  html.mobile-composer-open [data-mobile-composer="media-editor"][data-mobile-composer-active] .media-compose-fields {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  html.mobile-composer-open [data-mobile-composer="media-editor"][data-mobile-composer-active] .media-compose-actions {
+    position: static !important;
+    flex-shrink:0;
+  }
+}

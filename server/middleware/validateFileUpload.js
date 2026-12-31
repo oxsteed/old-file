@@ -40,7 +40,9 @@ const validateFileUpload = async (req, res, next) => {
   try {
     // Pass 1: magic-bytes validation for every file.
     for (const file of files) {
-      if (!file.buffer || file.buffer.length === 0) continue;
+      if (!Buffer.isBuffer(file?.buffer) || file.buffer.length === 0) {
+        return res.status(400).json({error:'The uploaded file is empty or unreadable.',code:'attachment_empty_file'});
+      }
 
       // Detection using the first few bytes of the buffer
       const detected = await fileTypeFromBuffer(file.buffer);
@@ -106,8 +108,6 @@ const validateFileUpload = async (req, res, next) => {
 
     // Pass 3: malware scan, then EXIF strip for supported images.
     for (const file of files) {
-      if (!file.buffer || file.buffer.length === 0) continue;
-
       try {
         const scan = await fileScanService.scanBuffer(file.buffer);
         if (!scan || typeof scan.clean !== 'boolean' || typeof scan.provider !== 'string') {

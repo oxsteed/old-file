@@ -84,7 +84,7 @@ export default {
     if (url === '/clinic/c1/visits/v2/prescriptions') {
       const rx = { id: 'rx1', clinicId: 'c1', visitId: 'v2', patientId: 'p2', patientCode: 'P-00002', medicationId: body.medicationId, medicationName: 'Paracetamol', strength: '500mg', form: 'tablet', unitLabel: 'tablet', quantityPrescribed: body.quantity, quantityDispensed: 0, quantityRemaining: body.quantity, instructions: { dosage: body.dosage || null, frequency: body.frequency || null, duration: body.duration || null, notes: body.notes || null }, status: 'pending', createdAt: '2026-12-29T13:20:00Z' };
       window.__rx.push(rx);
-      return { data: structuredClone(rx) };
+      return { data: {...structuredClone(rx),operationId:body.operationId,replayed:false} };
     }
     if (url === '/clinic/c1/dispenses') {
       if (!/^[a-f0-9-]{36}$/i.test(body.operationId)) throw new Error('fixture dispense requires explicit operation UUID');

@@ -9963,6 +9963,8 @@ exports.updateCrewTask = async (req, res, next) => {
               shift_id = $7,
               updated_at = NOW()
         WHERE restaurant_id = $8 AND id = $9 AND status = $10
+          AND assigned_to IS NOT DISTINCT FROM $${locationScope.mode==='assigned'?12:11}::uuid
+          AND shift_id IS NOT DISTINCT FROM $${locationScope.mode==='assigned'?13:12}::bigint
           ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($11::bigint[])' : ''}
         RETURNING *`,
       [
@@ -9977,6 +9979,7 @@ exports.updateCrewTask = async (req, res, next) => {
         taskId,
           existing.status,
           ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : []),
+        existing.assigned_to,existing.shift_id,
         ]
       );
       if (!updated) throw new AppError('Crew task changed before this update was applied', 409, 'crew_task_conflict');
@@ -10074,6 +10077,7 @@ exports.reviewCrewTask = async (req, res, next) => {
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_crew_tasks
           SET status = $1,
+              completed_at=CASE WHEN $2=TRUE THEN COALESCE(completed_at,NOW()) ELSE NULL END,
               approved_by = CASE WHEN $2 = TRUE THEN $3::uuid ELSE NULL END,
               approved_at = CASE WHEN $2 = TRUE THEN NOW() ELSE NULL END,
               completion_note = COALESCE($4, completion_note),
@@ -10177,7 +10181,7 @@ async function presentCrewProof(proof) {
     ...proof,
     file_url: signedUrl,
     download_url: signedUrl,
-    download_expires_in_seconds: 3600,
+    download_expires_in_seconds: 900,
   };
 }
 

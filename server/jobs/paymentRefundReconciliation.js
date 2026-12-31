@@ -25,7 +25,8 @@ async function runPaymentRefundReconciliation({ limit = BATCH_SIZE } = {}) {
               p.refunded_amount, p.currency, p.status AS payment_status
          FROM payment_refund_attempts r
          JOIN payments p ON p.id = r.payment_id
-        WHERE r.status = 'pending'
+        WHERE r.status = 'pending' AND r.execution_authorized_at IS NOT NULL
+          AND (r.movement_approval_id IS NULL OR EXISTS(SELECT 1 FROM money_movement_approvals m WHERE m.id=r.movement_approval_id AND m.status='approved'))
           AND r.updated_at < CURRENT_TIMESTAMP - INTERVAL '30 seconds'
         ORDER BY r.updated_at ASC, r.id ASC
         LIMIT $1`,
@@ -54,8 +55,12 @@ async function runPaymentRefundReconciliation({ limit = BATCH_SIZE } = {}) {
         attempt: row,
       };
       try {
-        await reconcilePaymentRefundAttempt(reservation);
-        result.settled += 1;
+        const settled=await reconcilePaymentRefundAttempt(reservation);
+        if(settled.attempt.status!=='pending'){
+          if(row.movement_approval_id)await fence.db.query(`UPDATE money_movement_approvals SET status=$2,executed_at=CASE WHEN $2='executed' THEN NOW() ELSE NULL END,updated_at=NOW(),
+            result=COALESCE(result,'{}'::jsonb)||$3::jsonb WHERE id=$1 AND status='approved'`,[row.movement_approval_id,settled.attempt.status==='succeeded'?'executed':'failed',JSON.stringify({refundAttemptStatus:settled.attempt.status,refundId:settled.attempt.stripe_refund_id||null})]);
+          result.settled += 1;
+        }
       } catch (error) {
         result.failed += 1;
         const attempts = (Number(row.reconciliation_attempts) || 0) + 1;
@@ -70,6 +75,7 @@ async function runPaymentRefundReconciliation({ limit = BATCH_SIZE } = {}) {
             WHERE id = $1 AND status = 'pending'`,
           [row.id, errorMessage, terminal]
         );
+        if(terminal&&row.movement_approval_id)await fence.db.query("UPDATE money_movement_approvals SET status='failed',updated_at=NOW() WHERE id=$1 AND status='approved'",[row.movement_approval_id]);
         logger.warn('Payment refund reconciliation attempt failed', { refundId: row.id, error: error.message });
         await recordException({
           domain: 'payment_refund',

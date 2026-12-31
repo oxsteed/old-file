@@ -51,9 +51,9 @@ export const uploadMediaCaption = (postId, assetId, file, captionLanguage = 'en'
   form.append('caption_language', captionLanguage);
   return api.post(`/media/posts/${postId}/assets/${assetId}/captions`, form).then(r => r.data);
 };
-export const toggleLike = (id) => api.post(`/media/posts/${id}/like`).then(r => r.data);
-export const toggleBookmark = (id) => api.post(`/media/posts/${id}/bookmark`).then(r => r.data);
-export const toggleRepost = (id) => api.post(`/media/posts/${id}/repost`).then(r => r.data);
+export const toggleLike = (id,liked) => api.post(`/media/posts/${id}/like`,{liked}).then(r => r.data);
+export const toggleBookmark = (id,bookmarked) => api.post(`/media/posts/${id}/bookmark`,{bookmarked}).then(r => r.data);
+export const toggleRepost = (id,reposted) => api.post(`/media/posts/${id}/repost`,{reposted}).then(r => r.data);
 export const recordShare = (id) => api.post(`/media/posts/${id}/share`).then(r => r.data);
 export const recordView = (id) => api.post(`/media/posts/${id}/view`).then(r => r.data);
 export const flagPost = (id, data) => api.post(`/media/posts/${id}/flags`, data).then(r => r.data);

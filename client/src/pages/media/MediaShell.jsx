@@ -1,3 +1,4 @@
+import { MOBILE_VIEWPORT_EVENT } from '../../utils/mobileViewport.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -50,23 +51,11 @@ function MediaShellContent({ children }) {
   // A keyboard can shrink the visual viewport independently of layout.
   // Let inputs and the stabilized messaging workspace own that visible area.
   useEffect(() => {
-    const viewport = window.visualViewport;
     const shell = shellRef.current;
-    if (!viewport || !shell) return undefined;
+    if (!shell) return undefined;
     const sync = () => {
-      shell.style.setProperty('--media-visible-height', `${viewport.height}px`);
-      shell.style.setProperty('--media-visible-top', `${viewport.offsetTop}px`);
-      const viewportShrunk = window.innerHeight - viewport.height > 80 && viewport.scale === 1;
-      const active = document.activeElement;
-      const keyboardFieldFocused = Boolean(
-        active
-        && shell.contains(active)
-        && (
-          active.matches('input, textarea, select, [contenteditable="true"]')
-          || active.closest('.messages-composer, .msg-mobile-sheet, .media-compose-page, .media-search, .media-reply-composer')
-        ),
-      );
-      shell.classList.toggle('media-keyboard-open', viewportShrunk && keyboardFieldFocused);
+      const root = document.documentElement;
+      shell.classList.toggle('media-keyboard-open', root.classList.contains('pwa-keyboard-open') && (shell.contains(document.activeElement) || Boolean(shell.querySelector('[data-mobile-composer-active]'))));
     };
     const nav = shell.querySelector('.media-bottom-nav');
     const header = shell.querySelector('.media-app-header');
@@ -81,16 +70,10 @@ function MediaShellContent({ children }) {
     if (header) observer?.observe(header);
     measureNav();
     sync();
-    viewport.addEventListener('resize', sync);
-    viewport.addEventListener('scroll', sync);
-    document.addEventListener('focusin', sync);
-    document.addEventListener('focusout', sync);
+    document.addEventListener(MOBILE_VIEWPORT_EVENT, sync);
     return () => {
       observer?.disconnect();
-      viewport.removeEventListener('resize', sync);
-      viewport.removeEventListener('scroll', sync);
-      document.removeEventListener('focusin', sync);
-      document.removeEventListener('focusout', sync);
+      document.removeEventListener(MOBILE_VIEWPORT_EVENT, sync);
     };
   }, []);
   const currentPath = pathname.replace(/\/+$/, '') || '/';

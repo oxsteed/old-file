@@ -199,6 +199,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/businessLeadPipelineController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "controllers/businessMembersController.js": {
     "status": "staged",
     "contactHint": true,
@@ -1984,6 +1989,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/careers/marketplace/messaging.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "services/careers/marketplace/preferences.js": {
     "status": "not-contact-reader",
     "contactHint": true,
@@ -2227,6 +2237,11 @@
   "services/customer360Playbooks.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Privacy.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "services/customer360Queues.js": {
@@ -2930,6 +2945,11 @@
     "wildcardHint": false
   },
   "services/supportChatNudges.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportEmailOutbox.js": {
     "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false

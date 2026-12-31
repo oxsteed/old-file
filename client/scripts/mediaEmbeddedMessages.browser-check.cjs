@@ -10,7 +10,7 @@ const { startPwaFixture } = require('./pwa-fixture-server.cjs');
 
 test('embedded Media messaging retains thread and draft controls above navigation', { timeout: 300000 }, async () => {
   const fixture = await startPwaFixture();
-  const artifacts = '/opt/cursor/artifacts';
+  const artifacts = process.env.OXSTEED_TEST_ARTIFACTS_DIR || '/opt/cursor/artifacts';
   fs.mkdirSync(artifacts, { recursive: true });
   const screenshots = fs.mkdtempSync('/tmp/media-embedded-messages-');
   const artifactNames = {
@@ -21,7 +21,7 @@ test('embedded Media messaging retains thread and draft controls above navigatio
   };
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, headless: true } : { channel: 'chrome', headless: true });
     const conversation = '30000000-0000-4000-8000-000000000004';
     const other = '30000000-0000-4000-8000-000000000008';
     fixture.state.readResponses['/api/messages/conversations'] = { conversations: [{
@@ -37,6 +37,8 @@ test('embedded Media messaging retains thread and draft controls above navigatio
       { width: 412, height: 500, dark: false, language: 'en', keyboard: true },
       { width: 412, height: 500, dark: false, language: 'en', nofocus: true },
       { width: 320, height: 800, dark: true, language: 'ar' },
+      { width: 701, height: 520, dark: false, language: 'en', keyboard: true },
+      { width: 1023, height: 520, dark: false, language: 'en', keyboard: true },
       { width: 1320, height: 900, dark: false, language: 'en' },
     ]) {
       fixture.state.user = { ...fixture.state.user, preferred_language: scenario.language };
@@ -139,6 +141,15 @@ test('embedded Media messaging retains thread and draft controls above navigatio
           return r.bottom <= navTop + 2;
         });
         assert.equal(aboveNav, true);
+        const keyboardLayout = await composer.evaluate(el=>{
+          const bar=el.closest('[data-mobile-composer-active]'), box=bar.getBoundingClientRect();
+          const bottom=window.visualViewport.offsetTop+window.visualViewport.height;
+          const f=el.getBoundingClientRect(), send=bar.querySelector('button[type="submit"]')?.getBoundingClientRect();
+          return { gap:bottom-box.bottom, fieldBottom:f.bottom, sendBottom:send?.bottom, bottom, active:bar.className };
+        });
+        assert.ok(Math.abs(keyboardLayout.gap)<=2,JSON.stringify(keyboardLayout));
+        assert.ok(keyboardLayout.fieldBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
+        assert.ok(keyboardLayout.sendBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
         await page.locator('.media-keyboard-open').waitFor({state:'detached'});

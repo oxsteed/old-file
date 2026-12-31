@@ -453,6 +453,7 @@ async function notifyFollowers(db, { sinceMinutes = 60, followersPerOpening = FO
     // already delivered are not lost.
     logger.warn('careers email outbox drain failed', { error: err.message });
   }
+  try { await require('./messaging').drainMessageNotices(db); } catch(err){ logger.warn('careers message notice drain failed',{error:err.message}); }
   return { openings: rows.length, notified, resumed, completed, emailed };
 }
 

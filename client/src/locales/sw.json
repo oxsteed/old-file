@@ -41689,6 +41689,9 @@
       "distinctDevices": "Vifaa",
       "failedAttempts": "Imeshindwa",
       "sharedIp": "Inashirikiwa na akaunti nyingine {count}",
+      "deviceMobile": "Simu",
+      "deviceTablet": "Kompyuta kibao",
+      "deviceDesktop": "Kompyuta",
       "unknownDevice": "Kifaa kisichojulikana",
       "failed": "Kuingia kumeshindwa"
     },
@@ -45605,6 +45608,7 @@
       "browseFiles": "au vinjari kifaa chako",
       "chooseFiles": "Chagua faili",
       "maxAttachments": "Chapisho linaweza kuwa na hadi viambatisho {{count}}.",
+      "replaceOneFile": "Chagua faili moja tu ili kubadilisha kiambatisho hiki.",
       "fileTypeError": "Chagua faili ya picha au video inayotumika.",
       "safetyNote": "Vipakizi hubaki vya faragha wakati ukaguzi wa programu hasidi na usalama unaendelea.",
       "assetTypes": {
@@ -60290,6 +60294,9 @@
   "adminCreditFundingDetail": "Uthibitisho wa ufadhili wa mikono husubiri hapa. Kuidhinisha huweka msimamizi wa pili kwenye foleni katika Idhini za Fedha kabla akiba haijawekwa.",
   "adminCreditFundingEmpty": "Hakuna mawasilisho ya ufadhili wa mikono yanayosubiri.",
   "adminCreditFundingEyebrow": "Ufadhili wa akiba",
+  "adminCreditFundingOpenProof": "Fungua uthibitisho wa malipo",
+  "adminCreditFundingProofUnavailable": "Uthibitisho haupatikani. Omba mgahawa uwasilishe faili asili tena.",
+  "adminCreditFundingProofOpenFailed": "Imeshindikana kufungua uthibitisho wa malipo. Jaribu tena.",
   "adminCreditFundingLoadFailed": "Imeshindwa kupakia mawasilisho ya ufadhili.",
   "adminCreditFundingQueueApprove": "Weka uthibitishaji kwenye foleni",
   "adminCreditFundingQueued": "Uthibitishaji umewekwa kwenye foleni. Msimamizi tofauti lazima aidhinishe katika Idhini za Fedha.",

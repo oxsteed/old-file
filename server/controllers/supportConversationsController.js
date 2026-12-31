@@ -1,3 +1,4 @@
+const { hydrateSupportAttachment } = require('../services/supportAttachmentRead');
 const { randomUUID: newDeliveryUUID } = require('node:crypto');
 const { encrypt: encryptSupportSubject, decrypt: decryptSupportSubject } = require('../utils/encryption');
 const supportSubjectContext = rowId => ({ purpose: 'messaging', table: 'support_channel_deliveries', column: 'outbound_subject_ciphertext', rowId });
@@ -552,7 +553,7 @@ async function getConversation(req, res) {
            LIMIT 500`,
           [historyIds]
         );
-        historyMessages = historyMessagesResult.rows || [];
+        historyMessages = await Promise.all((historyMessagesResult.rows || []).map(hydrateSupportAttachment));
       }
 
       const messagesByConversation = new Map();
@@ -576,7 +577,7 @@ async function getConversation(req, res) {
       success: true,
       data: {
         ...conversation,
-        messages: messages.rows,
+        messages: await Promise.all(messages.rows.map(hydrateSupportAttachment)),
         ...(!isCustomer && emailDelivery ? { emailDelivery } : {}),
         ...(customerHistory ? { customerHistory } : {}),
       }
@@ -951,7 +952,7 @@ async function getCustomer360(req, res) {
         bookings,
         payments,
         orders: { marketplace: marketplaceOrders, food: foodOrdersWithEligibility },
-        attachments,
+        attachments: await Promise.all(attachments.map(hydrateSupportAttachment)),
         emailHistory,
         assignmentHistory,
         priorAgents,
@@ -1437,7 +1438,8 @@ async function updateAgentMessage(req, res) {
        WHERE id = $2
          AND conversation_id = $3
          AND is_agent = TRUE
-         AND message_type <> 'internal_note'
+         AND message_type NOT IN ('internal_note','outbound_channel')
+         AND redacted_at IS NULL
          AND created_at > NOW() - INTERVAL '15 minutes'
          AND (sender_id = $4 OR $5::boolean = TRUE)
        RETURNING id, content, attachment_url, attachment_name, message_type,
@@ -1525,7 +1527,7 @@ async function redactSupportMessage(req, res) {
     if (!result.rows.length) return sendError(res, 409, 'This message is already redacted or was not found');
 
     if (redactedAttachmentUrl) {
-      await enqueueStorageDeletion(redactedAttachmentUrl, 'message_redacted');
+      await enqueueStorageDeletion(redactedAttachmentUrl.startsWith('private://') ? redactedAttachmentUrl.slice('private://'.length) : redactedAttachmentUrl, 'message_redacted');
     }
 
     const message = result.rows[0];
@@ -1576,11 +1578,12 @@ async function markConversationRead(req, res) {
            status = 'read',
            updated_at = NOW()
        WHERE conversation_id = $1
-         AND sender_id <> $2
+         AND sender_id IS DISTINCT FROM $2
+         AND COALESCE(is_agent, FALSE) = $3
          AND COALESCE(message_type, 'text') <> 'internal_note'
          AND read_by_recipient = FALSE
        RETURNING id, read_at`,
-      [conversationId, req.user.id]
+      [conversationId, req.user.id, access.isCustomer]
     );
     const readAt = result.rows[0]?.read_at || null;
     const payload = {

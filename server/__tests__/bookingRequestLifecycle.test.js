@@ -330,7 +330,7 @@ describe('bookingRequestLifecycle', () => {
     ).rejects.toMatchObject({ code: 'expired', status: 409 });
     // The accept transaction never started; the row was expired on the read path.
     expect(pool.connect).not.toHaveBeenCalled();
-    expect(pool.query.mock.calls[0][0]).toMatch(/status = 'expired'/);
+    expect(pool.query.mock.calls[0][0]).toMatch(/status\s*=\s*'expired'/);
   });
 
   test('acceptBookingRequest transitions a booking whose window lapsed inside the transaction', async () => {
@@ -366,7 +366,7 @@ describe('bookingRequestLifecycle', () => {
       ).rejects.toMatchObject({ code: 'expired', status: 409 });
 
       const sql = txSql();
-      expect(sql).toMatch(/SET status = 'expired'/);
+      expect(sql).toMatch(/SET status\s*=\s*'expired'/);
       expect(sql).not.toMatch(/status = 'accepted'/);
     } finally {
       jest.useRealTimers();
@@ -558,6 +558,8 @@ describe('bookingRequestLifecycle', () => {
     const future = new Date(Date.now() + 5 * 86400000);
     const futureStr = future.toISOString().slice(0, 10);
     pool.query
+      .mockResolvedValueOnce({rows:[]}) // advisory lock
+      .mockResolvedValueOnce({rows:[booking]}) // fresh locked row
       .mockResolvedValueOnce({ rows: [] }) // counter-proposal slot availability check
       // isSlotFree mocked -> free
       .mockResolvedValueOnce({
@@ -585,9 +587,9 @@ describe('bookingRequestLifecycle', () => {
     });
 
     expect(result.booking.status).toBe('counter_proposed');
-    const updateSql = pool.query.mock.calls[1][0];
-    expect(updateSql).toMatch(/status = 'counter_proposed'/);
-    expect(updateSql).toMatch(/counter_status = 'pending'/);
+    const updateSql = pool.query.mock.calls.find(([sql])=>sql.includes('UPDATE booking_requests'))[0];
+    expect(updateSql).toMatch(/status\s*=\s*'counter_proposed'/);
+    expect(updateSql).toMatch(/counter_status\s*=\s*'pending'/);
     expect(socketService.broadcastToUser).toHaveBeenCalledWith(
       'h1',
       'booking:updated',
@@ -625,7 +627,7 @@ describe('bookingRequestLifecycle', () => {
     };
     const future = new Date(Date.now() + 5 * 86400000);
     const futureStr = future.toISOString().slice(0, 10);
-    pool.query.mockResolvedValueOnce({ rows: [{ 1: 1 }] }); // overlap found
+    pool.query.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[booking]}).mockResolvedValueOnce({ rows: [{ 1: 1 }] }); // lock, current, overlap found
     await expect(
       lifecycle.proposeBookingTime({
         booking,
@@ -667,8 +669,30 @@ describe('bookingRequestLifecycle', () => {
     expect(cancelSql).toMatch(/cancelled/);
   });
 
+  test('customer counter response requires reviewed revision, and provider cannot self-confirm',async()=>{
+    const booking={id:'synthetic',helper_id:'h1',customer_id:'c1',status:'counter_proposed',counter_proposed_at:'2026-12-01T10:00:00Z'};
+    await expect(lifecycle.customerAcceptBookingRequest({booking,actorId:'c1'})).rejects.toMatchObject({code:'proposal_changed',status:409});
+    await expect(lifecycle.customerDeclineBookingRequest({booking,actorId:'c1'})).rejects.toMatchObject({code:'proposal_changed',status:409});
+    await expect(lifecycle.acceptBookingRequest({booking,actorId:'h1'})).rejects.toMatchObject({code:'awaiting_customer',status:409});
+    await expect(lifecycle.acceptBookingRequest({booking:{...booking,status:'pending',counter_status:'pending',counter_date:null},actorId:'h1'})).rejects.toMatchObject({code:'awaiting_customer',status:409});
+    expect(txSql()).not.toMatch(/UPDATE booking_requests/);
+  });
+  test('customerDecline rechecks locked revision for legacy timestamp fallback',async()=>{
+    const booking={id:'legacy',helper_id:'h1',customer_id:'c1',status:'pending',counter_status:'pending',counter_date:'2030-01-01',updated_at:'2026-12-01T10:00:00Z'};
+    queueTx([{rows:[]},{rows:[{...booking,updated_at:'2026-12-01T10:01:00Z'}]}]);
+    await expect(lifecycle.customerDeclineBookingRequest({booking,actorId:'c1',expectedCounterProposedAt:booking.updated_at})).rejects.toMatchObject({code:'proposal_changed',status:409});
+    expect(txSql()).not.toMatch(/UPDATE booking_requests/);
+  });
+  test('customerAccept rejects a different counter proposal before writing',async()=>{
+    const booking={id:'synthetic',helper_id:'h1',customer_id:'c1',status:'counter_proposed',counter_proposed_at:'2026-12-01T10:00:00Z'};
+    queueTx([{rows:[]},{rows:[{...booking,counter_proposed_at:'2026-12-01T11:00:00Z'}]}]);
+    await expect(lifecycle.customerAcceptBookingRequest({booking,actorId:'c1',expectedCounterProposedAt:booking.counter_proposed_at})).rejects.toMatchObject({code:'proposal_changed',status:409});
+    expect(txSql()).not.toMatch(/UPDATE booking_requests/);
+  });
+
   test('customerAccept rolls back on a double-booked slot', async () => {
     const booking = {
+      counter_proposed_at:'2026-09-21T09:00:00Z',
       id: 'br-cust-conflict',
       helper_id: 'h1',
       customer_id: 'c1',
@@ -680,11 +704,12 @@ describe('bookingRequestLifecycle', () => {
     };
     queueTx([
       { rows: [] }, // advisory lock
+      { rows: [booking] }, // fresh locked proposal
       { rows: [{ 1: 1 }] }, // pre-accept overlap check finds a conflict
     ]);
 
     await expect(
-      lifecycle.customerAcceptBookingRequest({ booking, actorId: 'c1' }),
+      lifecycle.customerAcceptBookingRequest({ booking, actorId: 'c1',expectedCounterProposedAt:booking.counter_proposed_at }),
     ).rejects.toMatchObject({ code: 'SCHEDULING_CONFLICT', status: 409 });
     expect(txSql()).not.toMatch(/status = 'accepted'/);
   });

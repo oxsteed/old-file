@@ -231,25 +231,36 @@ const shareCart = async (req, res) => {
       }
     }
 
+    if(conversationId&&(!clientMessageId||typeof clientMessageId!=='string'||clientMessageId.length>160))return sendError(res,400,'Conversation share requires an operation identity','validation_failed');
+    const operationDigest=conversationId?crypto.createHash('sha256').update(JSON.stringify([String(helperId),String(conversationId),clientMessageId])).digest('hex'):null;
+    const payloadDigest=operationDigest?crypto.createHash('sha256').update(JSON.stringify([operationDigest,String(cartId),effectiveCustomerId||null,canModify,expiresInDays||null])).digest('hex'):null;
     const { token: shareToken, stored: storedShareToken } = issueBearerToken();
     const expiresAt = expiresInDays
       ? new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000)
       : null;
 
     const query = `
-      INSERT INTO shared_carts (cart_id, share_token, shared_by, customer_id, can_modify, expires_at)
-      VALUES ($1, $2, $3, $4, $5, $6)
+      INSERT INTO shared_carts (cart_id, share_token, shared_by, customer_id, can_modify, expires_at,conversation_operation_digest,conversation_payload_digest)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
       RETURNING id, created_at, expires_at, can_modify
     `;
 
     const result = await withTransaction(pool, async (client) => {
+      if(operationDigest){
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['shared-cart-operation:'+operationDigest]);
+        const {rows:[prior]}=await client.query('SELECT id,created_at,expires_at,can_modify,conversation_payload_digest FROM shared_carts WHERE shared_by=$1 AND conversation_operation_digest=$2 FOR UPDATE',[helperId,operationDigest]);
+        if(prior){
+          if(prior.conversation_payload_digest!==payloadDigest)throw new AppError('Share operation has different content',409,'shared_cart_operation_conflict');
+          return {rows:[prior],replayed:true};
+        }
+      }
       const inserted = await client.query(query, [
         cartId,
         storedShareToken,
         helperId,
         effectiveCustomerId,
         canModify,
-        expiresAt,
+        expiresAt,operationDigest,payloadDigest,
       ]);
       const shareRecord = inserted.rows[0];
       await emitDomainEvent(client, 'marketplace.cart_shared', {
@@ -286,13 +297,15 @@ const shareCart = async (req, res) => {
       sharedCartId: shareRecord.id,
       // Shown once (D-2821): only the v1 hash is stored, so this
       // response is the one place the plaintext link exists.
-      shareToken,
-      shareUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/shared-cart/${shareToken}`,
+      shareToken:result.replayed?null:shareToken,
+      shareUrl:result.replayed?null:`${process.env.CLIENT_URL || 'http://localhost:5173'}/shared-cart/${shareToken}`,
+      replayed:Boolean(result.replayed),
       expiresAt: shareRecord.expires_at,
       canModify: shareRecord.can_modify,
       messageId: postedMessageId,
     }, 201);
   } catch (err) {
+    if(err instanceof AppError)return sendError(res,err.status,err.message,err.code);
     logger.error('Error sharing cart', err);
     sendError(res, 500, 'Failed to share cart');
   }
@@ -430,18 +443,19 @@ const modifySharedCart = async (req, res) => {
     const { itemId } = req.params;
     const { quantity, notes } = req.body;
 
+    const result = await withTransaction(pool,async client=>{
     const found = await findSharedCart(req,
-      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
-    if (!found.row) return sendError(res, found.status, found.error, found.code);
+      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by',client,'update');
+    if(!found.row)throw new AppError(found.error,found.status,found.code);
     const sharedCart = found.row;
 
     if (!sharedCart.can_modify) {
-      return sendError(res, 403, 'This cart cannot be modified');
+      throw new AppError('This cart cannot be modified',403);
     }
     // F-18: a cart shared with a named customer can only be changed by that
     // customer (or the sharer), not by anyone holding the link.
     if (!mayActOnSharedCart(sharedCart, req.user?.id)) {
-      return sendError(res, 403, 'This cart was shared with a specific customer', 'shared_cart_customer_mismatch');
+      throw new AppError('This cart was shared with a specific customer',403,'shared_cart_customer_mismatch');
     }
 
     // Update item
@@ -451,7 +465,7 @@ const modifySharedCart = async (req, res) => {
 
     if (quantity !== undefined) {
       if (!isValidQuantity(quantity)) {
-        return sendError(res, 400, `Quantity must be a whole number from 1 to ${MAX_SHARED_CART_QUANTITY}`);
+        throw new AppError(`Quantity must be a whole number from 1 to ${MAX_SHARED_CART_QUANTITY}`,400);
       }
       updates.push(`quantity = $${paramCount}`);
       params.push(quantity);
@@ -465,7 +479,7 @@ const modifySharedCart = async (req, res) => {
     }
 
     if (updates.length === 0) {
-      return sendError(res, 400, 'No fields to update');
+      throw new AppError('No fields to update',400);
     }
 
     updates.push(`updated_at = CURRENT_TIMESTAMP`);
@@ -477,15 +491,15 @@ const modifySharedCart = async (req, res) => {
       RETURNING id, quantity, notes
     `;
 
-    const result = await pool.query(query, params);
+    const changed = await client.query(query, params);
 
-    if (result.rows.length === 0) {
-      return sendError(res, 404, 'Item not found in cart');
+    if (changed.rows.length === 0) {
+      throw new AppError('Item not found in cart',404);
     }
 
     // Log modification event
     const userId = req.user?.id || null;
-    await pool.query(
+    await client.query(
       `INSERT INTO shared_cart_views (shared_cart_id, viewed_by_id, action)
        VALUES ($1, $2, 'modify')`,
       [sharedCart.id, userId]
@@ -493,8 +507,11 @@ const modifySharedCart = async (req, res) => {
 
     logger.info('Shared cart modified', { sharedCartId: sharedCart.id });
 
-    sendSuccess(res, result.rows[0]);
+    return changed.rows[0];
+    },'shared_cart_item_modify');
+    sendSuccess(res,result);
   } catch (err) {
+    if(err instanceof AppError)return sendError(res,err.status,err.message,err.code);
     logger.error('Error modifying shared cart', err);
     sendError(res, 500, 'Failed to modify cart');
   }
@@ -582,18 +599,19 @@ const removeItemFromSharedCart = async (req, res) => {
   try {
     const { itemId } = req.params;
 
+    const result = await withTransaction(pool,async client=>{
     const found = await findSharedCart(req,
-      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
-    if (!found.row) return sendError(res, found.status, found.error, found.code);
+      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by',client,'update');
+    if(!found.row)throw new AppError(found.error,found.status,found.code);
     const sharedCart = found.row;
 
     if (!sharedCart.can_modify) {
-      return sendError(res, 403, 'This cart cannot be modified');
+      throw new AppError('This cart cannot be modified',403);
     }
     // F-18: a cart shared with a named customer can only be changed by that
     // customer (or the sharer), not by anyone holding the link.
     if (!mayActOnSharedCart(sharedCart, req.user?.id)) {
-      return sendError(res, 403, 'This cart was shared with a specific customer', 'shared_cart_customer_mismatch');
+      throw new AppError('This cart was shared with a specific customer',403,'shared_cart_customer_mismatch');
     }
 
     // Remove item
@@ -603,15 +621,15 @@ const removeItemFromSharedCart = async (req, res) => {
       RETURNING id
     `;
 
-    const result = await pool.query(query, [itemId, sharedCart.cart_id]);
+    const changed = await client.query(query,[itemId,sharedCart.cart_id]);
 
-    if (result.rows.length === 0) {
-      return sendError(res, 404, 'Item not found in cart');
+    if (changed.rows.length === 0) {
+      throw new AppError('Item not found in cart',404);
     }
 
     // Log event
     const userId = req.user?.id || null;
-    await pool.query(
+    await client.query(
       `INSERT INTO shared_cart_views (shared_cart_id, viewed_by_id, action)
        VALUES ($1, $2, 'remove_item')`,
       [sharedCart.id, userId]
@@ -619,8 +637,11 @@ const removeItemFromSharedCart = async (req, res) => {
 
     logger.info('Item removed from shared cart', { sharedCartId: sharedCart.id });
 
-    sendSuccess(res, { message: 'Item removed' });
+    return {message:'Item removed'};
+    },'shared_cart_item_remove');
+    sendSuccess(res,result);
   } catch (err) {
+    if(err instanceof AppError)return sendError(res,err.status,err.message,err.code);
     logger.error('Error removing item from shared cart', err);
     sendError(res, 500, 'Failed to remove item');
   }

@@ -127,6 +127,19 @@ async function saveReview(req, res) {
     // transaction as the current-verdict upsert, so a re-review never
     // silently erases the prior score or reviewer.
     const result = await withTransaction(db, async (client) => {
+      const locked = await client.query(
+        `SELECT status FROM support_conversations WHERE id=$1 FOR UPDATE`, [conversationId]);
+      if (!['resolved','closed'].includes(locked.rows[0]?.status)) {
+        throw Object.assign(new Error('Conversation is no longer completed'), { statusCode: 409 });
+      }
+      const participant = await client.query(
+        `SELECT 1 FROM support_agents sa WHERE sa.user_id=$2 AND
+          (EXISTS (SELECT 1 FROM conversation_assignments ca WHERE ca.conversation_id=$1 AND ca.agent_id=sa.id)
+           OR EXISTS (SELECT 1 FROM support_conversations sc WHERE sc.id=$1 AND sc.agent_id=sa.id))
+         UNION ALL
+         SELECT 1 FROM support_conversation_messages scm WHERE scm.conversation_id=$1
+           AND scm.sender_id=$2 AND scm.is_agent IS TRUE LIMIT 1`, [conversationId, req.user.id]);
+      if (participant.rows.length) throw Object.assign(new Error('You cannot QA review your own conversation'), { statusCode: 409 });
       const upserted = await client.query(
         `INSERT INTO support_conversation_qa_reviews
            (conversation_id, reviewer_id, score, notes)
@@ -159,6 +172,7 @@ async function saveReview(req, res) {
     });
     return res.status(201).json({ success: true, data: result.rows[0] });
   } catch (err) {
+    if (err.statusCode === 409) return sendError(res, 409, err.message);
     logger.error('saveSupportQualityReview error', { conversationId, error: err.message });
     return sendError(res, 500, 'Failed to save support QA review');
   }

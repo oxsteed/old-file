@@ -81,7 +81,7 @@ const WORKSPACE_CONV = '88888888-8888-4888-8888-888888888888';
 describeDb('message composer (slice C)', () => {
   beforeAll(async () => {
     await db.query(`CREATE SCHEMA ${schema}`);
-    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ, pseudonymized_at TIMESTAMPTZ)`);
+    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, email TEXT, role TEXT, is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ, pseudonymized_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE businesses (id UUID PRIMARY KEY, user_id UUID, business_name TEXT, is_active BOOLEAN DEFAULT TRUE)`);
     // D-2486: composer access goes through the canonical conversation
     // fragment (businessMemberScope), so the stub mirrors the migrated
@@ -123,8 +123,17 @@ describeDb('message composer (slice C)', () => {
     await db.query(`CREATE TABLE business_conversations (
       id UUID PRIMARY KEY, business_id UUID, customer_id UUID,
       assigned_to_user_id UUID, legacy_conversation_id UUID,
-      conversation_type TEXT NOT NULL, status TEXT NOT NULL
+      conversation_type TEXT NOT NULL, status TEXT NOT NULL,last_message_at timestamptz,updated_at timestamptz
     )`);
+    await db.query(`CREATE TABLE business_messages (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id UUID,sender_id UUID,sender_name TEXT,sender_email TEXT,
+      sender_type TEXT,content TEXT,message_type TEXT,legacy_message_id UUID,client_message_id UUID,deleted_at timestamptz
+    )`);
+    await db.query('CREATE UNIQUE INDEX business_message_request ON business_messages(conversation_id,client_message_id) WHERE client_message_id IS NOT NULL');
+    await db.query('CREATE TABLE msg_conversation_pauses(id UUID DEFAULT gen_random_uuid(),conversation_id UUID,paused_by UUID,paused_at timestamptz DEFAULT NOW(),expires_at timestamptz,resumed_at timestamptz,resumed_by UUID)');
+    await db.query('CREATE TABLE msg_conversation_leaves(conversation_id UUID,user_id UUID)');
+    await db.query('CREATE TABLE user_blocks(id UUID DEFAULT gen_random_uuid(),blocker_id UUID,blocked_id UUID,created_at timestamptz DEFAULT NOW())');
+    await db.query('CREATE TABLE msg_conversation_blocks(id UUID DEFAULT gen_random_uuid(),conversation_id UUID,blocker_id UUID,blocked_id UUID,reason TEXT,duration TEXT,expires_at timestamptz,created_at timestamptz DEFAULT NOW(),ended_at timestamptz)');
     await db.query(`CREATE TABLE messages (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID, sender_id UUID,
       content TEXT, message_type TEXT, attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -141,6 +150,7 @@ describeDb('message composer (slice C)', () => {
     await applyMigration('20261207142000_msg_slice_c_message_templates.sql');
     await applyMigration('20261207142001_msg_slice_c_scheduled_messages.sql');
     await applyMigration('20261207142002_msg_slice_c_messages_metadata.sql');
+    await applyMigration('20261231171040_independent_msg_schedule_retry.sql');
 
     await db.query(`INSERT INTO users (id, first_name, last_name) VALUES
       ($1, 'Cathy', 'Customer'), ($2, 'Henry', 'Helper'), ($3, 'Sam', 'Stranger'), ($4, 'Rita', 'Rep')`,
@@ -342,6 +352,7 @@ describeDb('message composer (slice C)', () => {
     const scheduled = await db.query('SELECT * FROM scheduled_messages WHERE id = $1', [row.id]);
     expect(scheduled.rows[0].status).toBe('sent');
     expect(scheduled.rows[0].sent_message_id).toBe(messages.rows[0].id);
+    expect((await db.query('SELECT content FROM business_messages WHERE legacy_message_id=$1',[messages.rows[0].id])).rows).toEqual([{content:'On my way'}]);
 
     const second = await deliverDueScheduledMessages(db, {});
     expect(second.delivered).toBe(0);
@@ -349,6 +360,61 @@ describeDb('message composer (slice C)', () => {
       'SELECT COUNT(*)::int AS n FROM messages WHERE client_message_id = $1', [clientMessageId],
     );
     expect(stillOne.rows[0].n).toBe(1);
+  });
+
+  test('worker refuses active block and pause; failed entries can be dismissed',async()=>{
+    const make=async()=> (await db.query("INSERT INTO scheduled_messages(conversation_id,sender_id,content,scheduled_for) VALUES($1,$2,'blocked text',NOW()-INTERVAL '1 minute') RETURNING id",[CONV,CUSTOMER])).rows[0].id;
+    const blocked=await make();
+    await db.query('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES($1,$2)',[HELPER,CUSTOMER]);
+    try{
+      expect((await deliverDueScheduledMessages(db,{conversationId:CONV})).failed).toBe(1);
+      expect((await db.query('SELECT status,failure_reason FROM scheduled_messages WHERE id=$1',[blocked])).rows[0]).toEqual({status:'failed',failure_reason:'blocked_by_user'});
+    }finally{await db.query('DELETE FROM user_blocks WHERE blocker_id=$1 AND blocked_id=$2',[HELPER,CUSTOMER]);}
+    const paused=await make();
+    await db.query("INSERT INTO msg_conversation_pauses(conversation_id,paused_by,expires_at) VALUES($1,$2,NOW()+INTERVAL '1 day')",[CONV,HELPER]);
+    try{
+      expect((await deliverDueScheduledMessages(db,{conversationId:CONV})).failed).toBe(1);
+      expect((await db.query('SELECT status,failure_reason FROM scheduled_messages WHERE id=$1',[paused])).rows[0]).toEqual({status:'failed',failure_reason:'conversation_paused'});
+      const cancelled=await call(controller.cancelScheduled,{user:{id:CUSTOMER},params:{conversationId:CONV,scheduledId:paused}});
+      expect(cancelled.err).toBeNull(); expect(cancelled.res.body.status).toBe('cancelled');
+    }finally{await db.query('DELETE FROM msg_conversation_pauses WHERE conversation_id=$1',[CONV]);}
+  });
+
+  test('two simultaneous safety pause requests create one durable active pause',async()=>{
+    const trust=require('../controllers/msgTrustController');
+    const results=await Promise.all([CUSTOMER,HELPER].map(id=>call(trust.pauseConversation,{user:{id},params:{conversationId:CONV},body:{}})));
+    expect(results.map(x=>x.res.statusCode).sort()).toEqual([201,409]);
+    const {rows:[row]}=await db.query('SELECT COUNT(*)::int AS n FROM msg_conversation_pauses WHERE conversation_id=$1 AND resumed_at IS NULL',[CONV]);
+    expect(row.n).toBe(1);
+    await db.query('DELETE FROM msg_conversation_pauses WHERE conversation_id=$1',[CONV]);
+  });
+
+  test('permanent key conflict is terminal and next due message progresses',async()=>{
+    const key=crypto.randomUUID();
+    await db.query("INSERT INTO messages(conversation_id,sender_id,content,message_type,client_message_id) VALUES($1,$2,'original','text',$3)",[CONV,CUSTOMER,key]);
+    const {rows:[bad]}=await db.query("INSERT INTO scheduled_messages(conversation_id,sender_id,content,scheduled_for,client_message_id) VALUES($1,$2,'different',NOW()-INTERVAL '2 minutes',$3) RETURNING id",[CONV,CUSTOMER,key]);
+    const {rows:[good]}=await db.query("INSERT INTO scheduled_messages(conversation_id,sender_id,content,scheduled_for) VALUES($1,$2,'later',NOW()-INTERVAL '1 minute') RETURNING id",[CONV,CUSTOMER]);
+    expect((await deliverDueScheduledMessages(db,{conversationId:CONV,limit:1})).failed).toBe(1);
+    expect((await db.query('SELECT status,failure_reason FROM scheduled_messages WHERE id=$1',[bad.id])).rows[0]).toEqual({status:'failed',failure_reason:'scheduled_message_replay_conflict'});
+    expect((await deliverDueScheduledMessages(db,{conversationId:CONV,limit:1})).delivered).toBe(1);
+    expect((await db.query('SELECT status FROM scheduled_messages WHERE id=$1',[good.id])).rows[0].status).toBe('sent');
+  });
+
+  test('scheduled contact masking is tied to current job even with prior hire',async()=>{
+    const hired=crypto.randomUUID(),negotiating=crypto.randomUUID(),prior=process.env.FEATURE_CONTACT_MASKING;
+    await db.query("INSERT INTO jobs(id,status,assigned_helper_id,client_id) VALUES($1,'accepted',$3,$4),($2,'negotiating',$3,$4)",[hired,negotiating,HELPER,CUSTOMER]);
+    await db.query('UPDATE conversations SET job_id=$2 WHERE id=$1',[CONV,negotiating]);
+    process.env.FEATURE_CONTACT_MASKING='true';
+    try{
+      const {rows:[row]}=await db.query("INSERT INTO scheduled_messages(conversation_id,sender_id,content,scheduled_for) VALUES($1,$2,'Email fixture@example.test',NOW()-INTERVAL '1 minute') RETURNING id",[CONV,CUSTOMER]);
+      expect((await deliverDueScheduledMessages(db,{conversationId:CONV})).delivered).toBe(1);
+      const {rows:[message]}=await db.query('SELECT m.content FROM scheduled_messages s JOIN messages m ON m.id=s.sent_message_id WHERE s.id=$1',[row.id]);
+      expect(message.content).not.toContain('fixture@example.test');
+    }finally{
+      if(prior==null)delete process.env.FEATURE_CONTACT_MASKING;else process.env.FEATURE_CONTACT_MASKING=prior;
+      await db.query('UPDATE conversations SET job_id=NULL WHERE id=$1',[CONV]);
+      await db.query('DELETE FROM jobs WHERE id=ANY($1::uuid[])',[[hired,negotiating]]);
+    }
   });
 
   test('delivery fails closed on an archived conversation', async () => {
@@ -449,6 +515,17 @@ describeDb('message composer (slice C)', () => {
     );
     return row;
   }
+
+  test('concurrent coordinate update and stop never revive live metadata',async()=>{
+    const liveUntil=new Date(Date.now()+30*60*1000).toISOString();
+    const message=await insertLocationMessage({liveUntil});
+    const req={user:{id:HELPER},params:{conversationId:CONV,messageId:message.id}};
+    await Promise.all([call(controller.updateLocation,{...req,body:{latitude:1,longitude:2}}),call(controller.updateLocation,{...req,body:{stop:true}})]);
+    const {rows:[current]}=await db.query('SELECT metadata FROM messages WHERE id=$1',[message.id]);
+    expect(current.metadata.location.live).toBe(false);
+    const late=await call(controller.updateLocation,{...req,body:{latitude:3,longitude:4}});
+    expect(late.res.statusCode).toBe(409);
+  });
 
   test('live location updates coordinates and stops on request', async () => {
     const liveUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();

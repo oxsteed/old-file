@@ -3,10 +3,11 @@ import { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef, Fra
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Plus, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
+import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Plus, Smile, HelpCircle, Check, Paperclip, X } from 'lucide-react';
 import EmojiPicker from './EmojiPicker';
 import VoiceRecorder from './VoiceRecorder';
 import { voiceNoteFileName } from './msgComposerUtils';
+import { MSG_MEDIA_VISUAL_PICKER_ACCEPT, clientAttachmentCheck, uploadErrorLocaleKey } from '../../utils/msgMedia';
 import MessageAttachments from './MessageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
@@ -398,6 +399,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
+    if(!file)return;
+    const check=clientAttachmentCheck(file);
+    if(!check.ok){setSendError(t(uploadErrorLocaleKey(check)));return;}
     void uploadGuestAttachment(file);
   };
 
@@ -637,7 +641,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
           <div className="messages-guest-scroll">
 
           <div className="messages-guest-thread" role="log" aria-live="polite">
-            {hasOlderGuestMessages && <button type="button" disabled={loadingOlderGuestMessages} onClick={loadOlderGuestMessages}>{t('messages.loadMoreMessages')}</button>}
+            {hasOlderGuestMessages && <button type="button" disabled={loadingOlderGuestMessages} onClick={loadOlderGuestMessages} data-track="ui.ad1a37c5b3.15">{t('messages.loadMoreMessages')}</button>}
             {loadingMessages && threadMessages.length === 0 && !messagesLoadError ? (
               <div className="messages-guest-thread-status">
                 <Loader2 size={16} className="animate-spin" aria-hidden />
@@ -864,7 +868,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
             <input
               ref={imageInputRef}
               type="file"
-              accept="image/*"
+              accept={MSG_MEDIA_VISUAL_PICKER_ACCEPT}
               className="hidden"
               onChange={handleImageChange}
               aria-hidden="true"
@@ -876,7 +880,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 ) : (
                   <Paperclip size={16} aria-hidden />
                 )}
-                <span>{pendingAttachment.name || t('messages.attachImage')}</span>
+                <span>{pendingAttachment.name || t('messages.attachFile')}</span>
                 <button
                   type="button"
                   onClick={() => setPendingAttachment(null)}
@@ -960,13 +964,13 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 </button>
                 <button
                   type="button"
-                  aria-label={t('messages.attachImage')}
-                  title={t('messages.attachImage')}
+                  aria-label={t('messages.attachFile')}
+                  title={t('messages.attachFile')}
                   onClick={() => imageInputRef.current?.click()}
                   disabled={sending || uploading}
                   data-track-private
                 >
-                  <Image size={18} aria-hidden />
+                  <Paperclip size={18} aria-hidden />
                 </button>
                 <VoiceRecorder
                   key={uploadScope}

@@ -34,6 +34,7 @@ const EXEMPT = new Map([
   ['GET /api/food/merchant/wallets/:restaurantId/disputes', 'open disputes must stay answerable after a feature closes'],
   ['POST /api/food/merchant/wallets/:restaurantId/disputes/:disputeId/respond', 'open disputes must stay answerable after a feature closes'],
   ['GET /api/food/admin/credit-funding/submissions', 'admin-only (requireAdmin)'],
+  ['GET /api/food/admin/credit-funding/submissions/:id/proof', 'private proof; admin-only, view_financials, non-impersonated'],
   ['POST /api/food/admin/credit-funding/submissions/:id/verify', 'admin-only (requireAdmin)'],
   ['POST /api/food/admin/credit-funding/stepup-challenges', 'admin-only (requireAdmin)'],
   ['POST /api/food/admin/wallets/disputes/:disputeId/resolve', 'admin-only (requireAdmin)'],

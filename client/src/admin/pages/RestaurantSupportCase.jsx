@@ -158,7 +158,7 @@ function RestaurantSupportCaseBody({ caseId }) {
             </div>
           </section>
 
-          <section className="admin-experience-panel">
+          <section data-mobile-composer="dock" className="admin-experience-panel">
             <h2 className="admin-experience-section-title">{t('adminRestaurantSupportCase.replyTitle')}</h2>
             <p className="mb-2 text-xs text-fg-gray-muted">{t('adminRestaurantSupportCase.replyNote')}</p>
             <textarea

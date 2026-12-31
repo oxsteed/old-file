@@ -8,7 +8,7 @@ const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { errorHandler } = require('../middleware/errorHandler');
 const { getMe, updateProfile } = require('../controllers/authController');
-const { listMySessions, revokeMySession } = require('../controllers/adminSelfSettingsController');
+const { listMySessions, revokeMySession, revokeMyOtherSessions } = require('../controllers/adminSelfSettingsController');
 const { authenticatedLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const pool = require('../db');
 
@@ -17,6 +17,7 @@ router.patch('/me', authenticate, rejectImpersonated, updateProfile);
 // Session management is available to every signed-in account; the controller
 // scopes both operations to req.user and preserves the current-session guard.
 router.get('/me/sessions', authenticatedLimiter, authenticate, listMySessions);
+router.delete('/me/sessions/others', strictLimiter, authenticate, revokeMyOtherSessions);
 router.delete('/me/sessions/:sessionId', strictLimiter, authenticate, revokeMySession);
 
 router.get('/helpers/search', async (req, res, next) => {

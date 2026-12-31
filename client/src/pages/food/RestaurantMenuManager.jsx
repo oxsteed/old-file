@@ -552,7 +552,7 @@ export default function RestaurantMenuManager({ t, restaurant }) {
                   <input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)} data-track="ui.e0bc80ad9e.14" />
                 </label>}
                 <div className="fd-menu-owner-thumb">
-                  {item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22} aria-hidden="true" />}
+                  {item.image_url ? <img src={item.image_preview_url || item.image_url} alt="" /> : <Utensils size={22} aria-hidden="true" />}
                 </div>
                 <div className="fd-menu-owner-copy">
                   <div className="fd-menu-owner-title-row">
@@ -699,6 +699,7 @@ function itemToForm(item) {
     description: item.description || '',
     categoryId: item.category_id ? String(item.category_id) : '',
     imageUrl: item.image_url || '',
+    imagePreviewUrl: item.image_preview_url || '',
     tags: (item.tags || []).join(', '),
     allergens: (item.allergens || []).join(', '),
     taxRatePercent: item.tax_rate_bps == null ? '' : String(Number(item.tax_rate_bps) / 100),
@@ -773,8 +774,8 @@ function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSav
     if (!file) return;
     setUploading(true);
     try {
-      const uploaded = await uploadFoodAsset(file, 'food-menu-item');
-      setForm((current) => ({ ...current, imageUrl: uploaded?.url || current.imageUrl }));
+      const uploaded = await uploadFoodAsset(file, 'food-menu-item', restaurant.id);
+      setForm((current) => ({ ...current, imageUrl: uploaded?.url || current.imageUrl, imagePreviewUrl: uploaded?.preview_url || uploaded?.url || current.imagePreviewUrl }));
     } catch (error) {
       toast.error(apiErrorMessage(error, t('food.menuManager.imageError', 'Could not upload the image')));
     } finally {
@@ -805,8 +806,8 @@ function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSav
             <div className="fd-field"><label htmlFor="menu-item-status">{t('food.menuManager.publishStatus', 'Publishing')}</label><select id="menu-item-status" value={form.publicationStatus} onChange={set('publicationStatus')}><option value="published">{t('food.catalog.published')}</option><option value="draft">{t('food.menuManager.draftNotVisible', 'Draft: not visible')}</option></select></div>
           </div>
           <div className="fd-menu-image-field">
-            <div className="fd-menu-image-preview">{form.imageUrl ? <img src={form.imageUrl} alt="" /> : <span aria-hidden>📷</span>}</div>
-            <div><label className="fd-btn fd-btn-secondary fd-btn-sm">{uploading ? t('food.common.saving', 'Uploading…') : t('food.menuManager.uploadPhoto', 'Upload photo')}<input type="file" accept="image/*" onChange={uploadImage} hidden disabled={uploading} /></label>{form.imageUrl && <button type="button" className="fd-btn fd-btn-ghost fd-btn-sm" onClick={() => setForm((current) => ({ ...current, imageUrl: '' }))} data-track="ui.e0bc80ad9e.23">{t('food.common.remove', 'Remove')}</button>}</div>
+            <div className="fd-menu-image-preview">{form.imageUrl ? <img src={form.imagePreviewUrl || form.imageUrl} alt="" /> : <span aria-hidden>📷</span>}</div>
+            <div><label className="fd-btn fd-btn-secondary fd-btn-sm">{uploading ? t('food.common.saving', 'Uploading…') : t('food.menuManager.uploadPhoto', 'Upload photo')}<input type="file" accept="image/*" onChange={uploadImage} hidden disabled={uploading} /></label>{form.imageUrl && <button type="button" className="fd-btn fd-btn-ghost fd-btn-sm" onClick={() => setForm((current) => ({ ...current, imageUrl: '', imagePreviewUrl: '' }))} data-track="ui.e0bc80ad9e.23">{t('food.common.remove', 'Remove')}</button>}</div>
           </div>
           <details className="fd-menu-editor-advanced"><summary>{t('food.menuManager.dietaryDetails', 'Dietary details')}</summary><div className="fd-menu-editor-grid"><div className="fd-field"><label htmlFor="menu-item-tags">{t('food.menuManager.tags', 'Tags')}</label><input id="menu-item-tags" value={form.tags} onChange={set('tags')} placeholder="vegan, spicy, popular" /></div><div className="fd-field"><label htmlFor="menu-item-allergens">{t('food.menuManager.allergens', 'Allergens')}</label><input id="menu-item-allergens" value={form.allergens} onChange={set('allergens')} placeholder="milk, peanuts, wheat" /></div><div className="fd-field"><label htmlFor="menu-item-tax-rate">{t('food.menuManager.itemTaxRate', 'Item tax rate (%)')}</label><input id="menu-item-tax-rate" type="number" min="0" max="100" step="0.001" value={form.taxRatePercent} onChange={set('taxRatePercent')} placeholder={t('food.menuManager.taxRateInherit', 'Inherit store rate')} /></div><label className="fd-owner-switch"><input type="checkbox" checked={form.taxExempt} onChange={set('taxExempt')} data-track="ui.e0bc80ad9e.46" /><span><strong>{t('food.menuManager.taxExempt', 'Tax exempt')}</strong><small>{t('food.menuManager.taxExemptHint', 'Exclude this item from sales tax.')}</small></span></label></div></details>
           <label className="fd-owner-switch"><input type="checkbox" checked={form.isAvailable} onChange={set('isAvailable')} data-track="ui.e0bc80ad9e.24" /><span><strong>{t('food.menuManager.availableNow', 'Available for ordering')}</strong><small>{t('food.menuManager.availableHint', 'Turn this off to mark the item sold out without removing it.')}</small></span></label>

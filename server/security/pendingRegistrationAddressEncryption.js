@@ -93,7 +93,7 @@ const GENERAL_FIELDS=Object.freeze(['id','token','email','password_hash','first_
  'age_confirmed','role','default_mode','referral_ref','referral_link_code','signup_intent','signup_return_to','signup_device_fingerprint',
  'terms_accepted_at','terms_version','terms_acceptance_ip','terms_acceptance_ua','otp_code','otp_expires_at','otp_attempts','otp_locked_until','otp_last_sent_at','expires_at']);
 const RESUME_FIELDS=Object.freeze(['id','token','first_name','last_name','phone','city','state','country','age_confirmed','role','default_mode','signup_intent','otp_code','otp_expires_at','otp_attempts','otp_locked_until','otp_last_sent_at','expires_at']);
-const META_FIELDS=Object.freeze(['email','otp_last_sent_at','otp_expires_at','otp_locked_until','expires_at']);
+const META_FIELDS=Object.freeze(['email','otp_last_sent_at','otp_expires_at','otp_locked_until','expires_at','terms_accepted_at','terms_version']);
 const HELPER_FIELDS=Object.freeze(['id','token','email','password_hash','first_name','last_name','phone','city','state',
  'otp_code','otp_expires_at','otp_attempts','otp_locked_until','user_id','account_created','terms_accepted_at','terms_version','terms_acceptance_ip','terms_acceptance_ua','signup_device_fingerprint']);
 const projection=(fields)=>fields.join(',');

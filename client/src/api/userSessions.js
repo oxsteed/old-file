@@ -6,6 +6,7 @@ export const userSessionsAPI = {
   // List the signed-in user's active sessions (current session flagged).
   listSessions: () => api.get('/users/me/sessions'),
   // Revoke one session by id. The current session cannot be revoked this way.
+  revokeOthers: () => api.delete('/users/me/sessions/others'),
   revokeSession: (sessionId) => api.delete(`/users/me/sessions/${sessionId}`),
 };
 

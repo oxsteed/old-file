@@ -15,6 +15,7 @@
 
 const db = require('../db');
 const clinicService = require('./clinicService');
+const { beginReceipt,finishReceipt }=require('./clinicMutationReceipt');
 
 const { ClinicError, CLINICAL_WRITE_ROLES } = clinicService;
 const {
@@ -201,6 +202,8 @@ async function receiveStock(clinicId, actorUserId, medicationId, input) {
   try {
     await client.query('BEGIN');
     await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
+    const receipt=await beginReceipt(client,clinicId,actorUserId,'receive',input?.operationId,[medicationId,quantity,input?.batchNumber||null,expiresOn,unitCost,costCurrency],ClinicError);
+    if(receipt?.replayed){await client.query('COMMIT');return receipt;}
     const { rows: meds } = await client.query(
       `SELECT id FROM clinic_medications
         WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
@@ -224,8 +227,9 @@ async function receiveStock(clinicId, actorUserId, medicationId, input) {
        VALUES ($1, $2, $3, 'receive', $4, $5)`,
       [clinicId, medicationId, rows[0].id, quantity, actorUserId]
     );
+    const result=await finishReceipt(client,clinicId,receipt,lotView(rows[0],null));
     await client.query('COMMIT');
-    return lotView(rows[0], null);
+    return result;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -415,6 +419,8 @@ async function prescribe(clinicId, actorUserId, visitId, input) {
   try {
     await client.query('BEGIN');
     await requireMembership(clinicId,actorUserId,CLINICAL_WRITE_ROLES,client);
+    const receipt=await beginReceipt(client,clinicId,actorUserId,'prescription',input?.operationId,[visitId,input.medicationId,quantity,...['dosage','frequency','duration','notes'].map(k=>input[k]||null)],ClinicError);
+    if(receipt?.replayed){await client.query('COMMIT');return receipt;}
     const { rows: before }=await client.query(
       `SELECT patient_id FROM clinic_visits WHERE id=$1 AND clinic_id=$2 AND deleted_at IS NULL`,[visitId,clinicId]);
     if(!before[0])throw new ClinicError(404,'Visit not found');
@@ -456,7 +462,7 @@ async function prescribe(clinicId, actorUserId, visitId, input) {
     const { rows: full } = await client.query(
       `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [rows[0].id]
     );
-    const result=prescriptionView(full[0]);
+    const result=await finishReceipt(client,clinicId,receipt,prescriptionView(full[0]));
     await client.query('COMMIT');
     return result;
   } catch(err){await client.query('ROLLBACK');throw err;}

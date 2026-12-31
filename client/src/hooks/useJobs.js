@@ -103,12 +103,13 @@ export default function useJobs() {
     return api.post(`/jobs/${id}/cancel`, { reason }).then(r => r.data);
   };
 
-  const assignHelper = async (bidId, paymentMethod, scheduledStart = null, scheduledEnd = null, expectedJobVersion = null) => {
+  const assignHelper = async (bidId, paymentMethod, scheduledStart = null, scheduledEnd = null, expectedJobVersion = null, expectedBid = null) => {
     // paymentMethod is the legacy string, or the rail-engine selection object
     // ({ payment_rail, offline_ack, fx_quote_id, credit_quote_id, payment_method }).
     const selection = paymentMethod && typeof paymentMethod === 'object' ? paymentMethod : { payment_method: paymentMethod };
     const body = { bid_id: bidId, ...selection };
     if (expectedJobVersion !== null && expectedJobVersion !== undefined) body.expected_job_version = expectedJobVersion;
+    if (expectedBid) Object.assign(body,expectedBid);
     if (scheduledStart) body.scheduled_start = scheduledStart;
     if (scheduledEnd)   body.scheduled_end   = scheduledEnd;
     return api.post('/jobs/assign', body).then(r => r.data);

@@ -387,3 +387,19 @@ test('shortcut attribution records only allowed labels through the existing anal
     else globalThis.window = previous;
   }
 });
+
+test('cached recovery documents execute every supported locale offline with correct direction', async () => {
+  const {LANGUAGES} = await import('../src/i18n/languages.mjs');
+  for (const file of ['offline.html','trouble.html']) {
+    const html = fs.readFileSync(new URL('public/'+file,root),'utf8');
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    for (const {code} of LANGUAGES) {
+      const nodes = {};
+      const document = {documentElement:{},getElementById(id){return nodes[id] ||= {textContent:'',addEventListener(){}}}};
+      vm.runInNewContext(script,{document,navigator:{language:code},localStorage:{getItem:key=>key==='i18nextLng'?code:null},sessionStorage:{getItem:()=>String(Date.now())},window:{location:{reload(){}}},Intl,Date,Number,setTimeout(){}});
+      assert.equal(document.documentElement.lang,code,file);
+      assert.equal(document.documentElement.dir,['ar','ur'].includes(code)?'rtl':'ltr',file+' '+code);
+      assert.ok(nodes.heading.textContent.length>0);
+    }
+  }
+});

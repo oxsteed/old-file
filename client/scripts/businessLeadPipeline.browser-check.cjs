@@ -5,9 +5,9 @@ test('mounted lead pipeline selects an existing customer and appends scoped note
  const root=path.resolve(__dirname,'..'), catalog=JSON.parse(fs.readFileSync(path.join(root,'src/locales/en.json'))),customer='00000000-0000-4000-8000-000000000001';
  const mocks={
   '../../api/axios':`const leadPath='/businesses/7/leads';window.leads=[];window.notes=[];window.calls=[];
-    export default {get:async(url)=>{window.calls.push(['get',url]);if(url.endsWith('/clients'))return {data:{data:{clients:[{customer_id:'${customer}',display_name:'Synthetic linked customer'}]}}};if(url===leadPath)return{data:{leads:window.leads,summary:[]}};if(url===leadPath+'/1')return{data:{...window.leads[0],notes:[...window.notes]}};throw Error(url);},
-    post:async(url,payload)=>{window.calls.push(['post',url,payload]);if(url===leadPath){window.leads=[{id:1,name:'Synthetic linked customer',customer_id:payload.customer_id,service_interest:payload.service_interest,status:'pending',budget_cents:payload.budget_cents}];return{data:window.leads[0]};}
-     if(url===leadPath+'/1/notes'){window.notes.push({id:window.notes.length+1,note:payload.note});return{data:{notes:[...window.notes]}};}throw Error(url);},
+    export default {get:async(url)=>{window.calls.push(['get',url]);if(url.endsWith('/clients'))return {data:{data:{clients:[{customer_id:'${customer}',display_name:'Synthetic linked customer'}]}}};if(url===leadPath)return{data:{leads:window.leads,summary:[]}};if(url===leadPath+'/1')return{data:{...window.leads[0],notes:[...window.notes]}};if(url===leadPath+'/2')return{data:{...window.leads[1],notes:[]}};throw Error(url);},
+    post:async(url,payload)=>{window.calls.push(['post',url,payload]);if(url===leadPath){window.leads=[{id:1,name:'Synthetic linked customer',customer_id:payload.customer_id,service_interest:payload.service_interest,status:'pending',budget_cents:payload.budget_cents},{id:2,name:'Synthetic other customer',status:'pending'}];return{data:window.leads[0]};}
+     if(url===leadPath+'/1/notes'){if(window.holdNote)await new Promise(resolve=>window.finishNote=resolve);window.notes.push({id:window.notes.length+1,note:payload.note});return{data:{notes:[...window.notes]}};}throw Error(url);},
     put:async(url,payload)=>{window.calls.push(['put',url,payload]);window.leads[0]={...window.leads[0],...payload};return{data:window.leads[0]};}};`,
   'react-hot-toast':`export default {success:()=>{},error:message=>window.errorNotices=(window.errorNotices||[]).concat(message)};`,
  };
@@ -27,6 +27,13 @@ test('mounted lead pipeline selects an existing customer and appends scoped note
  const section=page.locator('section');await section.locator('textarea').fill('Synthetic first note');await section.getByRole('button',{name:catalog.common.save,exact:true}).click();await section.getByText('Synthetic first note',{exact:true}).waitFor();
  await section.locator('textarea').fill('Synthetic second note');await section.getByRole('button',{name:catalog.common.save,exact:true}).click();await section.getByText('Synthetic second note',{exact:true}).waitFor();
  await page.getByText('Synthetic linked customer',{exact:true}).first().click();await section.waitFor({state:'detached'});await page.getByText('Synthetic linked customer',{exact:true}).click();await section.getByText('Synthetic first note',{exact:true}).waitFor();assert.equal(await section.getByText('Synthetic second note',{exact:true}).count(),1);
+ await page.evaluate(()=>window.holdNote=true);
+ await section.locator('textarea').fill('Synthetic delayed note');await section.getByRole('button',{name:catalog.common.save,exact:true}).click();
+ await page.waitForFunction(()=>typeof window.finishNote==='function');
+ await page.getByText('Synthetic other customer',{exact:true}).click();await section.getByText('Synthetic other customer',{exact:true}).waitFor();
+ await section.locator('textarea').fill('Unsaved other lead note');await page.evaluate(()=>window.finishNote());
+ await page.waitForFunction(()=>window.notes.some(n=>n.note==='Synthetic delayed note'));
+ assert.equal(await section.locator('textarea').inputValue(),'Unsaved other lead note');
  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

@@ -40,6 +40,7 @@ const INSERTS = Object.freeze({
          WHERE client_message_id IS NOT NULL
          DO NOTHING
          RETURNING *`,
+  claimedFullId: `INSERT INTO messages (conversation_id,sender_id,content,message_type,attachments,created_at) VALUES ($1,$2,$3,'text',$4::jsonb,$5) RETURNING id`,
   claimedTextId: `INSERT INTO messages (conversation_id, sender_id, content, message_type)
              VALUES ($1, $2, $3, 'text')
              RETURNING id`,
@@ -87,6 +88,7 @@ const SPEC = Object.freeze({
   systemKeyedIdTime:{arity:4,type:'system',keyIndex:3},
   artifact:{arity:4,type:'text',keyIndex:3},
   guestKeyedFull:{arity:4,type:'text',keyIndex:3},
+  claimedFullId:{arity:5,type:'text'},
   claimedTextId:{arity:3,type:'text'},
   foodKeyed:{arity:4,type:'text',keyIndex:3},
   messageFull:{arity:8,typeIndex:3,keyIndex:6},
@@ -249,7 +251,7 @@ async function editWithHistory(client,{messageId,conversationId,userId,content,p
   {stage=STAGE_PRIMARY_MESSAGES,read=READ_PRIMARY_MESSAGES,historyStage=editHistoryEncryption.STAGE_MESSAGE_EDIT_HISTORY,env=process.env}={}){
   assert(!read||stage);
   let previous=previousContent, parent=null;
-  if(stage||historyStage){
+  {
     body(content);
     // Lock the actual current authorized row before recording its prior
     // body and modifying it. Strict mode authenticates previous content;

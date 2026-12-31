@@ -82,7 +82,7 @@ describe('chatBookingRequests service', () => {
   test('toPublicBookingRequestCard can_customer_respond on counter_proposed', () => {
     const card = toPublicBookingRequestCard({
       id: 'cp1',
-      status: 'counter_proposed',
+      status: 'counter_proposed',counter_proposed_at:'2026-09-20T10:00:00Z',
       service_name: 'Trim',
       requested_date: '2026-09-22',
       requested_start_time: '11:00:00',
@@ -91,8 +91,13 @@ describe('chatBookingRequests service', () => {
     expect(card.can_respond).toBe(true);
     expect(card.can_customer_respond).toBe(true);
     expect(card.marker).toMatch(/\[booking_req:cp1\|counter_proposed/);
+    expect(card.counter_proposed_at).toBe('2026-09-20T10:00:00.000Z');
   });
 
+  test('legacy pending counter DTO presents proposed, not original time and fallback revision',()=>{
+    const card=toPublicBookingRequestCard({id:'legacy',status:'pending',counter_status:'pending',requested_date:'2030-01-01',requested_start_time:'10:00',requested_end_time:'11:00',counter_date:'2030-01-02',counter_start_time:'14:00',counter_end_time:'15:00',updated_at:'2029-12-31T09:00:00Z'});
+    expect(card).toMatchObject({status:'counter_proposed',requested_date:'2030-01-02',requested_start_time:'14:00',requested_end_time:'15:00',counter_proposed_at:'2029-12-31T09:00:00.000Z',can_customer_respond:true});
+  });
   test('buildStatusMessage includes updated marker', () => {
     const msg = buildStatusMessage({
       booking: {
