@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),cp=require('node:child_process');
 const {Pool}=require('pg'),ring=require('../utils/encryptionKeyring');
-const {readAtomicMessageShadowFixtureCensus,runAtomicMessageShadowFixture,runLiveAtomicMessageShadowBackfill}=require('./atomicMessageShadowBackfill.cjs');
+const {readAtomicMessageShadowFixtureCensus,runAtomicMessageShadowFixture,runLiveAtomicMessageShadowBackfill,runSyntheticOwnerAtomicMessageShadowBackfill}=require('./atomicMessageShadowBackfill.cjs');
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 const MIGRATIONS=['20261227025504_restaurant_support_message_encryption.sql','20261227030600_guest_profile_message_encryption.sql',
  '20261227034000_primary_message_content_envelopes.sql','20261227040000_message_edit_history_envelopes.sql',
@@ -114,7 +114,7 @@ test('late family trigger failure leaves all ten unmodified and cannot replay ev
 });
 test('changed census, unsupported key state, source mutation and live entry refuse',async t=>{
  const f=await fixture(t);
- assert.throws(()=>runLiveAtomicMessageShadowBackfill({actualOwnerAuthorized:true}),{code:'atomic_message_shadow_live_owner_adapter_unavailable'});
+ await assert.rejects(runLiveAtomicMessageShadowBackfill({actualOwnerAuthorized:true}),{code:'atomic_message_owner_refused'});
  await rejects(runAtomicMessageShadowFixture({...f.input,expectedMessagingKeyId:'messaging-bootstrap-1'}),'invalid_keyring');
  assert.deepEqual(f.journal(),[]);
  await f.pool.query("UPDATE messages SET metadata='{\"changed\":true}'");
@@ -173,4 +173,45 @@ test('reused physical readback session cannot claim verification after a real co
  await rejects(runAtomicMessageShadowFixture({...f.input,pool:p}),'reconciliation_required');
  assert(committed);assert.deepEqual(f.journal(),[['reserved','commit-entering','committed','ambiguous']]);
  assert.equal((await f.census()).messages.shadowRows,1);
+});
+
+function canonicalOwner(x){if(x===null||typeof x!=='object')return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(canonicalOwner).join(',')+']';return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonicalOwner(x[k])).join(',')+'}';}
+function signOwner(x,key){const body=canonicalOwner(x);return {body,signature:crypto.sign(null,Buffer.from(body),key).toString('base64')};}
+async function ownerFixture(t){
+ const f=await fixture(t);
+ const {rows:[r]}=await f.pool.query("SELECT (pg_control_system()).system_identifier::text cluster_id,(SELECT oid::text FROM pg_database WHERE datname=current_database()) db_oid");
+ // Fixture pool may retain an idle physical connection; destroy it before
+ // authorizing and replace with the same exact socket-only pool options.
+ const opts={...f.pool.options};await f.pool.end();f.pool.end=async()=>{};const pool=new Pool(opts);t.after(()=>pool.end());
+ const owner=crypto.generateKeyPairSync('ed25519'),fence=crypto.generateKeyPairSync('ed25519'),pub=k=>k.publicKey.export({format:'pem',type:'spki'}).toString();
+ const p={sourceSha:'54fdea56df47b087d02b669b2d30540df84a97f7',backupSha256:hash('synthetic-backup'),keyringSha256:hash(f.env.OXSTEED_DEK_KEYRING),purpose:'messaging',messagingKeyId:f.input.expectedMessagingKeyId,scope:f.scope,target:{clusterId:r.cluster_id,databaseOid:r.db_oid,host:opts.host,port:opts.port},leases:['synthetic-app-fence','synthetic-worker-fence'],ownerPublicKey:pub(owner),fencePublicKey:pub(fence),journalDirectory:f.input.journalDirectory,questionSha256:hash('synthetic-question'),answerSha256:hash('synthetic-answer'),maxRows:139,coreSha256:hash('synthetic-core'),adapterSha256:hash('synthetic-adapter')};
+ const issuedAt=Date.now(),expiresAt=issuedAt+120000;
+ const body={contract:'atomic-message-owner-v1',sourceSha:p.sourceSha,backupSha256:p.backupSha256,keyringSha256:p.keyringSha256,purposes:['messaging'],messagingKeyId:p.messagingKeyId,censusSha256:hash(canonicalOwner(f.input.expectedCensus)),maxRows:139,totalRows:11,questionSha256:p.questionSha256,answerSha256:p.answerSha256,nonce:hash('nonce'),issuedAt,expiresAt,scopeSha256:hash(canonicalOwner(p.scope)),targetSha256:hash(canonicalOwner(p.target)),policySha256:hash(canonicalOwner(p))};
+ const phases=[];
+ function reply(challenge){phases.push(challenge.phase);const t=Date.now();return signOwner({challengeSha256:hash(canonicalOwner(challenge)),leaseId:hash('synthetic-held-lease'),heldLeases:p.leases,writersAbsent:true,issuedAt:t,expiresAt:t+15000},fence.privateKey);}
+ const input={pool,approval:signOwner(body,owner.privateKey),challengeFence:reply,expectedCensus:f.input.expectedCensus,env:f.env,expectedMessagingKeyId:p.messagingKeyId};
+ return {f,p,input,body,owner,fence,phases,reply};
+}
+test('separate synthetic signed owner authority actual PG16, six fresh fence challenges and distinct readback',async t=>{
+ const a=await ownerFixture(t);
+ const result=await runSyntheticOwnerAtomicMessageShadowBackfill(a.input,a.p);
+ assert.equal(result.totalVerified,11);assert.equal(result.actualOwnerAuthorized,false);assert.equal(result.fixtureOnly,true);
+ assert.deepEqual(a.phases,['reserve','connected','locked','precommit','readback-connected','readback-verified']);
+ await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill(a.input,a.p),{code:'atomic_message_shadow_journal_refused_or_replay'});
+});
+test('signed owner/fence denial: wrong purpose/nonce/count/policy, stale challenge',async t=>{
+ const a=await ownerFixture(t);
+ for(const change of [{totalRows:12},{purposes:['contact']},{nonce:'bad'},{questionSha256:hash('wrong')},{expiresAt:Date.now()-1}]){
+  await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill({...a.input,approval:signOwner({...a.body,...change},a.owner.privateKey)},a.p),{code:'atomic_message_owner_refused'});
+ }
+ let old;await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill({...a.input,challengeFence:challenge=>{old??=a.reply(challenge);return old;}},a.p));
+ assert.deepEqual(a.f.journal(),[['reserved','aborted']]);
+});
+
+test('signed lease cannot override actual physical writer absence, before any staging',async t=>{
+ const a=await ownerFixture(t);const other=await a.input.pool.connect();
+ try{await assert.rejects(runSyntheticOwnerAtomicMessageShadowBackfill(a.input,a.p),{code:'atomic_message_shadow_fixture_refused'});
+ assert.deepEqual(a.f.journal(),[['reserved','aborted']]);assert.deepEqual(a.phases,['reserve']);
+ const {rows:[r]}=await other.query('SELECT count(*)::int n FROM message_content_envelopes');assert.equal(r.n,0);
+ }finally{other.release(true);}
 });

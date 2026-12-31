@@ -1,6 +1,6 @@
 'use strict';
-// Source-only offline fixture coordinator. No production entry point, route,
-// CLI, actual owner authorization, key generation, sweep, or provider call.
+// Offline atomic coordinator plus private independently installed authority.
+// No route, CLI, policy installer, key generation or provider call.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),os=require('node:os');
 const keyring=require('../utils/encryptionKeyring');
 const CONTRACT='atomic-message-shadow-v1',MAX_ROWS=500,MAX_SOURCE_BYTES=64*1024*1024;
@@ -55,8 +55,8 @@ function assertGatesOff(){
 }
 // Only a disposable socket-only fixture whose data directory is inside
 // an explicitly named canonical private temp directory can reach the core.
-// The live entry below remains an unconditional refusal; no fixture flag,
-// supplied approval bool, environment or DBA role can authorize production.
+// The separate installed-owner entry requires independent signed authority;
+// no fixture flag, supplied approval bool, environment or DBA role authorizes it.
 function fixtureScope(input){
  const s=exactObject(input,['databaseName','roleName','dataDirectory','schemaMigrationCount','migrationCatalogSha256']);
  need(s.databaseName==='atomic_message_shadow_fixture'&&s.roleName==='fixture'&&SAFE_ID.test(s.roleName)&&
@@ -254,20 +254,23 @@ async function readAtomicMessageShadowFixtureCensus({pool,scope}={}){
  }catch(e){if(refusals.has(e))throw e;refuse('census_refused');}
  finally{if(c){if(tx)try{await c.query('ROLLBACK');}catch(_){}try{c.release(true);}catch(_){refuse('census_refused');}}}
 }
-async function runAtomicMessageShadowFixture(input){
+async function runAtomicMessageShadowFixture(input){return runAtomicCore(input,null);}
+async function runAtomicCore(input,authority){
  let c,reader,journal,tx=false,entered=false,readTx=false;
  try{
   const {pool,scope,expectedCensus,env,expectedMessagingKeyId,journalDirectory}=exactObject(input,['pool','scope','expectedCensus','env','expectedMessagingKeyId','journalDirectory']);
-  const s=fixtureScope(scope),expected=canonicalCensus(expectedCensus),pinned=pinnedEnv(env,expectedMessagingKeyId);
-  assertGatesOff();verifyPoolTarget(pool,s);
-  need(path.dirname(journalDirectory)===path.dirname(s.dataDirectory)&&path.basename(journalDirectory)==='journal','journal_refused');
-  const intent=sha(JSON.stringify({contract:CONTRACT,scope:s,expected,expectedMessagingKeyId}));
+  const s=authority?authority.scope:fixtureScope(scope),expected=canonicalCensus(expectedCensus),pinned=pinnedEnv(env,expectedMessagingKeyId);
+  assertGatesOff();if(!authority){verifyPoolTarget(pool,s);
+  need(path.dirname(journalDirectory)===path.dirname(s.dataDirectory)&&path.basename(journalDirectory)==='journal','journal_refused');}
+  else await authority.check('reserve',null);
+  const intent=authority?authority.intent:sha(JSON.stringify({contract:CONTRACT,scope:s,expected,expectedMessagingKeyId}));
   journal=createJournal(journalDirectory,intent);
-  c=await pool.connect();await proveIdentity(c,s,null);
+  c=await pool.connect();await proveIdentity(c,s,null);if(authority)await authority.check('connected',c);
   await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');tx=true;
   // No snapshot-taking SELECT before locks: the approved census snapshot
   // must be established only after all source/shadow writers are excluded.
   await settings(c);await lockAll(c);const firstPid=await proveScope(c,s,'serializable');
+  if(authority)await authority.check('locked',c);
   equalCensus(await censusAll(c),expected);
   const reports=[];
   for(const f of families){const e=expected[f.source],count=e.sourceRows-e.shadowRows;
@@ -281,13 +284,14 @@ async function runAtomicMessageShadowFixture(input){
   await verifyWrites(c,expected,'backfill');need(await proveScope(c,s,'serializable')===firstPid,'fixture_scope');assertGatesOff();
   // Fsync before COMMIT; from this point any uncertain outcome is a
   // reconciliation-required state, no automatic retry or replay.
+  if(authority)await authority.check('precommit',c);
   journal.append('commit-entering');entered=true;
   await c.query('COMMIT');tx=false;journal.append('committed');
   c.release(true);c=null;
   // Fresh physical connection, verify-only SQL facade and no xact writes.
   // The existing owner verifier uses row-locking SELECT FOR UPDATE, so PG
   // read-only mode cannot be used; no mutating query is admitted.
-  reader=await pool.connect();await proveIdentity(reader,s,null);
+  reader=await pool.connect();await proveIdentity(reader,s,null);if(authority)await authority.check('readback-connected',reader);
   await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ');readTx=true;
   await settings(reader);await lockAll(reader);const secondPid=await proveScope(reader,s,'repeatable read');
   need(secondPid!==firstPid,'readback_not_independent');
@@ -296,11 +300,12 @@ async function runAtomicMessageShadowFixture(input){
    reports.find(r=>r.family===f.source).verified=verifiedCount;}
   await verifyWrites(reader,expected,'verify');equalCensus(await censusAll(reader),expected,true);
   need(await proveScope(reader,s,'repeatable read')===secondPid,'fixture_scope');assertGatesOff();
+  if(authority)await authority.check('readback-verified',reader);
   await reader.query('ROLLBACK');readTx=false;reader.release(true);reader=null;
   journal.append('verified');
   return Object.freeze({contract:CONTRACT,reports:Object.freeze(reports.map(Object.freeze)),totalVerified:reports.reduce((n,r)=>n+r.verified,0),
    atomicOneCommit:true,independentPhysicalReadback:true,sourceRecordsUnchanged:true,allMessageGatesOff:true,
-   actualOwnerAuthorized:false,productionChanged:false,fixtureOnly:true});
+   actualOwnerAuthorized:!!authority&&!authority.synthetic,productionChanged:!!authority&&!authority.synthetic,fixtureOnly:!authority||authority.synthetic});
  }catch(e){
   // Before commit entry any write is still within the one transaction.
   // Once entry occurred never issue an automatic write retry or report a
@@ -317,5 +322,12 @@ async function runAtomicMessageShadowFixture(input){
   if(cleanupFailed)refuse(entered?'reconciliation_required':'fixture_refused');
  }
 }
-function runLiveAtomicMessageShadowBackfill(){refuse('live_owner_adapter_unavailable');}
-module.exports=Object.freeze({readAtomicMessageShadowFixtureCensus,runAtomicMessageShadowFixture,runLiveAtomicMessageShadowBackfill});
+async function runLiveAtomicMessageShadowBackfill(input){
+ const adapter=require('./atomicMessageOwnerAuthority.cjs');
+ return adapter.runInstalled(input,runAtomicCore);
+}
+async function runSyntheticOwnerAtomicMessageShadowBackfill(input,policy){
+ const adapter=require('./atomicMessageOwnerAuthority.cjs');
+ return adapter.runSynthetic(input,policy,runAtomicCore,fixtureScope,verifyPoolTarget);
+}
+module.exports=Object.freeze({readAtomicMessageShadowFixtureCensus,runAtomicMessageShadowFixture,runLiveAtomicMessageShadowBackfill,runSyntheticOwnerAtomicMessageShadowBackfill});
