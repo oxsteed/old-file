@@ -1,0 +1,51 @@
+'use strict';
+const {generateExplicitKeyring,encryptValue}=require('../utils/encryptionKeyring');
+const {contextForJsonbPath,MARKER}=require('../security/jsonbStrictEncryption');
+const family=require('../security/careerScreenerAnswers');
+const {encode,decode,planOpeningBackfill}=family.testOnly;
+const env={OXSTEED_KEK:'32'.repeat(32)};
+env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'fixture'}));
+const id='9007199254740993';
+const item={question_id:'9007199254740994',preset_code:null,prompt:'Synthetic prompt?',answer_type:'text',answer:'fixture answer',dealbreaker:false};
+test('typed exact snapshot is private and immutable row-bound; source gates are inactive',()=>{
+ expect(family.WRITE_ACTIVE).toBe(false);expect(family.STRICT_READ_ACTIVE).toBe(false);expect(family.BACKFILL_ACTIVE).toBe(false);
+ const input=[item,{...item,answer_type:'yes_no',answer:false},{...item,answer_type:'number',answer:0},{...item,answer:null},{...item,answer:''}];
+ const stored=encode(input,id,env);
+ expect(stored.content[MARKER]).toMatch(/^v2\.jsonb-fixture\./);
+ expect(JSON.stringify(stored)).not.toContain('fixture answer');
+ expect(decode(stored,id,{strict:true,env})).toEqual(input);
+ expect(decode(stored,id,{env})).toEqual(input);
+ expect(encode(null,id,env)).toBeNull();
+ expect(decode(null,id,{strict:true,env})).toBeNull();
+ expect(decode(encode([],id,env),id,{strict:true,env})).toEqual([]);
+ expect(family.writeAnswers(input,id)).toBe(input);
+ expect(family.readAnswers(input,id)).toBe(input);
+ expect(()=>decode(input,id,{strict:true,env})).toThrow();
+ for(const other of ['9007199254740994',Number(id)])expect(()=>decode(stored,other,{env})).toThrow(/unauthenticated/);
+ expect(()=>encode(input,id,{ENCRYPTION_KEY:'32'.repeat(32)})).toThrow();
+});
+test('shape, secret fields, proxies, malformed and authenticated invalid snapshots all reject',()=>{
+ for(const bad of [[{...item,secret:'raw'}],[{...item,answer:{secret:'raw'}}],[{...item,answer_type:'number',answer:NaN}],[{...item,question_id:Number(id)}],[{...item,answer:'x'.repeat(1001)}],[{...item,prompt:'\ud800'}],[new Proxy(item,{})],Array(11).fill(item),new Array(1)])expect(()=>encode(bad,id,env)).toThrow();
+ const accessor={...item};Object.defineProperty(accessor,'answer',{get(){throw Error('must not invoke')},enumerable:true});
+ expect(()=>encode([accessor],id,env)).toThrow(/Invalid or unauthenticated/);
+ const ctx=contextForJsonbPath({table:'public.career_applications',column:'screener_answers',rowId:id},[['key','content']]);
+ const forged={content:{[MARKER]:encryptValue(JSON.stringify(JSON.stringify([{...item,password:'raw'}])),ctx,env)}};
+ expect(()=>decode(forged,id,{env})).toThrow(/unauthenticated/);
+ expect(()=>decode({content:{[MARKER]:'forged'}},id,{env})).toThrow(/unauthenticated/);
+});
+test('no backfill connection until activation and explicit keyring verification',async()=>{
+ const db={query:jest.fn()};
+ await expect(family.backfillOpeningAnswers(db,{openingId:'7',env})).rejects.toThrow(/inactive/);
+ await expect(planOpeningBackfill(db,{openingId:'7',env:{}})).rejects.toThrow();
+ await expect(planOpeningBackfill(db,{openingId:'7',limit:201,env})).rejects.toThrow();
+ expect(db.query).not.toHaveBeenCalled();
+});
+test('runtime preserves hidden identity and export scope while routing recognized envelopes',()=>{
+ const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..');
+ const get=file=>fs.readFileSync(path.join(root,file),'utf8');
+ expect(get('services/careers/marketplace/screeners.js')).toContain('JSON.stringify(writeAnswers(screen.answers, application.id)), screen.passed');
+ expect(get('services/careers/applications.js')).toContain('includeScreenerAnswers ? { screener_answers: hide ? null : (readAnswers(app.screener_answers, app.id) || null)');
+ const privacy=get('services/careers/privacy.js');
+ expect(privacy).toContain('WHERE a.user_id = $1 ORDER BY a.created_at');
+ expect(privacy).toContain('applications.map(row=>({...row,screener_answers:readAnswers(row.screener_answers,row.id)}))');
+});

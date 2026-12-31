@@ -345,11 +345,28 @@ describe('H10 authController lockout and cooldowns', () => {
     sendOTPSMS.mockClear();
     sendOTPSMS.mockResolvedValue({ success: true });
     mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_verified: true }],
+      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_number: '+15557778888', phone_verified: true, contact_credential_generation: '0' }],
     }).mockResolvedValue({ rows: [{ id: 'u1' }] }); // lock/cooldown claim RETURNING
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'u@x.com', phone: '+15550001111' } }, res);
     expect(sendOTPSMS).toHaveBeenCalledWith('+15557778888', expect.any(String));
+    expect(res.json).toHaveBeenCalledWith({ message: 'OTP sent' });
+  });
+
+  test('F-07: prior verified phone flag cannot authorize SMS to an edited canonical phone', async () => {
+    const { sendOTPSMS } = require('../utils/sms');
+    const { sendOTPEmail } = require('../utils/email');
+    sendOTPSMS.mockClear();
+    sendOTPEmail.mockClear();
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_number: '+15559990000', phone_verified: true, contact_credential_generation: '7' }],
+    }).mockResolvedValue({ rows: [{ id: 'u1' }] });
+    const res = mockRes();
+    await auth.requestOTP({ body: { email: 'u@x.com', channel: 'sms' } }, res);
+    expect(sendOTPSMS).not.toHaveBeenCalled();
+    expect(sendOTPEmail).toHaveBeenCalledWith('u@x.com', expect.any(String), 'en');
+    expect(mockQuery.mock.calls[1][0]).toMatch(/contact_credential_generation = \$5/);
+    expect(mockQuery.mock.calls[1][1][4]).toBe('7');
     expect(res.json).toHaveBeenCalledWith({ message: 'OTP sent' });
   });
 

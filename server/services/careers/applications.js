@@ -28,6 +28,7 @@ const DAILY_APPLY_LIMIT = 20;
 const GUEST_EMAIL_DAILY_LIMIT = 3;
 const GUEST_IP_DAILY_LIMIT = 10;
 const { insertGuestRequest, readPayload } = require('../../security/careerGuestApplicationPayload');
+const { readAnswers } = require('../../security/careerScreenerAnswers');
 const GUEST_TOKEN_TTL_HOURS = 24;
 
 function employerName(opening) {
@@ -577,7 +578,7 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     checklist,
     rejection_reason_code: app.rejection_reason_code,
     screener_passed: app.screener_passed ?? null,
-    ...(includeScreenerAnswers ? { screener_answers: hide ? null : (app.screener_answers || null) } : {}),
+    ...(includeScreenerAnswers ? { screener_answers: hide ? null : (readAnswers(app.screener_answers, app.id) || null) } : {}),
     created_at: app.created_at,
     updated_at: app.updated_at,
     interviews,

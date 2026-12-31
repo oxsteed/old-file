@@ -106,10 +106,10 @@ function auditInserts() {
 describe('ADM-045: CCPA export never leaks credential columns', () => {
   test('emailed profile data excludes password_hash/totp_secret/reset tokens', async () => {
     const requestRow = {
-      id: 7, user_id: 'user-1', request_type: 'access', email: 'user@example.com', status: 'completed',
+      id: 7, user_id: '11111111-1111-4111-8111-111111111111', request_type: 'access', email: 'user@example.com', status: 'completed',
     };
     const userRow = {
-      id: 'user-1', email: 'user@example.com', first_name: 'Ada', last_name: 'Lovelace',
+      id: '11111111-1111-4111-8111-111111111111', email: 'user@example.com', first_name: 'Ada', last_name: 'Lovelace',
       password_hash: '$2b$10$SHOULDNEVERLEAK', totp_secret: 'TOTPSECRET',
       reset_token: 'RESET-TOKEN', reset_token_expires: new Date().toISOString(),
       email_verify_token: 'VERIFY-TOKEN', tax_id_last4: '1234',
@@ -125,7 +125,7 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
         for (const c of cols) projected[c] = userRow[c];
         return { rows: [projected], rowCount: 1 };
       }
-      if (/FROM messages/.test(sql)) return { rows: [], rowCount: 0 };
+      if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false, over_limit:false, rows:[] }] };
       if (/FROM payments/.test(sql)) return { rows: [], rowCount: 0 };
       if (/INSERT INTO ccpa_data_exports/.test(sql)) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
@@ -174,9 +174,10 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
   test('the profile query is an allowlist projection, not SELECT *', async () => {
     mockQuery.mockImplementation(async (sql) => {
       if (/FROM ccpa_data_requests/.test(sql)) {
-        return { rows: [{ id: 7, user_id: 'user-1', request_type: 'access', email: 'u@e.com', status: 'completed' }], rowCount: 1 };
+        return { rows: [{ id: 7, user_id: '11111111-1111-4111-8111-111111111111', request_type: 'access', email: 'u@e.com', status: 'completed' }], rowCount: 1 };
       }
-      if (/FROM users WHERE id/.test(sql)) return { rows: [{ id: 'user-1', email: 'u@e.com' }], rowCount: 1 };
+      if (/FROM users WHERE id/.test(sql)) return { rows: [{ id: '11111111-1111-4111-8111-111111111111', email: 'u@e.com' }], rowCount: 1 };
+      if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false, over_limit:false, rows:[] }] };
       if (/INSERT INTO ccpa_data_exports/.test(sql)) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });

@@ -5,6 +5,7 @@ const { userContactRead:contactRead }=require('../../security/userContactRead');
 const pool = require('../../db');
 const AppError = require('../../utils/appError');
 const { recordLenderAudit } = require('./audit');
+const { updateLinkedBank } = require('../../security/lenderBankMethodPrivate');
 
 async function ensureStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -116,19 +117,10 @@ async function completeFinancialConnectionsLink({ userId, sessionId }) {
   }
   const lastFour = pm.us_bank_account?.last4 || '????';
   await ensureConnectExpressAccount(userId);
-  const { rows } = await pool.query(
-    `UPDATE lender_profiles
-        SET stripe_fc_account_id = $2,
-            stripe_bank_payment_method_id = $3,
-            bank_account_last_four = $4,
-            bank_account_label = COALESCE(bank_account_label, 'Linked bank'),
-            bank_account_linked_at = NOW(),
-            status = CASE WHEN agreement_signed_at IS NOT NULL THEN 'active' ELSE status END,
-            updated_at = NOW()
-      WHERE user_id = $1
-      RETURNING *`,
-    [userId, account.id, pm.id, lastFour],
-  );
+  const profile = await updateLinkedBank(pool, {
+    userId, expectedCustomerId: ownCustomer, accountId: account.id,
+    paymentMethodId: pm.id, lastFour,
+  });
   await recordLenderAudit(null, {
     eventType: 'lender_bank_linked',
     entityType: 'lender_profile',
@@ -136,7 +128,7 @@ async function completeFinancialConnectionsLink({ userId, sessionId }) {
     actorUserId: userId,
     payload: { lastFour, fcAccountId: account.id },
   });
-  return rows[0];
+  return profile;
 }
 
 module.exports = {

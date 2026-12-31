@@ -223,3 +223,7 @@ writer inventory to avoid a dormant bypass, not a separate active route.
 Final registry/same-value invalidation rerun: 47/47 tests across five
 suites (including both exact-total historical suites and migration order);
 classification gate suite 8/8. Registry verification passed.
+
+### Separate private count-only census before an owner operation
+
+`censusPrimaryMessageBodies` is a read-only operator API, with no CLI, scheduler or application entrypoint. It accepts an independently verified explicit messaging key, exact database/login and migration-catalog fingerprint, and a bounded maximum of 10,000 rows. One read-only repeatable snapshot with row security disabled (and therefore refusal if the role would see filtered rows) counts canonical and deleted messages and envelopes; it verifies every bounded body against its row-bound authenticated envelope, distinguishes missing/oversize/incompatible body, invalid envelope, plaintext mismatch, retired key and verified counts, and refuses orphan envelopes or inconsistent scope. It returns aggregate counts only, not message IDs, text, ciphertext, keys or cursor. It does not authorize backfill, stage/read switches, global rotation or erasure. Deleted rows are counted, not inferred to be eligible from marker strings. Native disposable PostgreSQL fixture exercises exact catalog and role, complete bounded census, old-writer shadow invalidation, oversized bodies, wrong-AAD/corrupt and divergent data, wrong key/scope refusal. No live data or providers used.

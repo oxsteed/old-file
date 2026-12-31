@@ -15,6 +15,7 @@ const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploa
 const franchiseStandardSignatureEncryption=require('../security/franchiseStandardSignatureEncryption');
 const sopSignatureEncryption=require('../security/restaurantSopSignatureEncryption');
 const {isStaffReservationKey}=require('../security/staffUploadReservation');
+const {isBusinessLaunchPrivateKey}=require('../security/businessLaunchUploadReservation');
 const supportEncryption = require('../security/restaurantSupportAttachmentEncryption');
 const {isCareerResumeQueue,resumeReferenced}=require('./careers/resumeReferences');
 const resumeEncryption=require('../security/careerResumeEncryption');
@@ -164,6 +165,12 @@ function isFoodWalletProofKey(key) {
 function isFranchiseDocumentKey(key){return key.startsWith('franchise-documents/')||key.startsWith('private/encrypted-franchise-application-documents/');}
 
 async function stillReferenced(key, client = db) {
+  if (isBusinessLaunchPrivateKey(key)) {
+    // A source reservation can only be collected after the exact private
+    // attachment is absent or tombstoned; never delete a committed live row.
+    const { rows } = await client.query('SELECT 1 FROM business_launch_attachments WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1', [key]);
+    if (rows.length) return true;
+  }
   if(key.startsWith('franchise-standards/signatures/')||key.startsWith('private/encrypted-franchise-standard-signatures/')){
     const {rows}=await client.query('SELECT 1 FROM franchise_standard_acknowledgments WHERE signature_storage_key=$1 OR signature_encrypted_storage_key=$1 LIMIT 1',[key]);
     if(rows.length)return true;
@@ -269,7 +276,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isBusinessLaunchPrivateKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;

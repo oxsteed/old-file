@@ -45,11 +45,12 @@ test('actual direct notification insert inventory remains fixed, central new_mes
  for(const folder of ['controllers','services','jobs','security','models','routes'])walk(folder);
  expect(actual.sort()).toEqual([
   'controllers/businessMembersController.js','controllers/restaurantAppFlowController.js',
-  'security/newMessageNotificationEncryption.js','services/careers/marketplace/delivery.js',
-  'services/careers/notify.js','services/creditCompliance/notices.js',
+  'security/careerJobAlertNotificationPrivate.js','security/newMessageNotificationEncryption.js','services/careers/marketplace/delivery.js',
+  'services/creditCompliance/notices.js',
   'services/mediaCreatorNotificationService.js','services/runnerBond.js'
  ].sort());
  expect(fs.readFileSync(path.join(root,'services/notificationService.js'),'utf8')).toContain('notificationEncryption.insertNotification(db,');
+ expect(fs.readFileSync(path.join(root,'services/careers/notify.js'),'utf8')).toContain('insertCareerNotification');
 });
 jest.mock('../security/newMessageNotificationEncryption',()=>{
  const actual=jest.requireActual('../security/newMessageNotificationEncryption');

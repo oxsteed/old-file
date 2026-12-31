@@ -1,4 +1,4 @@
-const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const { exportPrimaryMessages } = require('../services/primaryMessageSubjectExport');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const ccpaContact=[{alias:'u',prefix:'subject',fields:{email:'user_email'},deleted:'null'}];
 // CCPA Data Request Controller - Privacy Rights Management
@@ -702,7 +702,6 @@ async function compileUserData(userId, requestType) {
     const userData = {};
 
     if (requestType === 'access' || requestType === 'deletion') {
-      if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) throw new AppError('Message export is temporarily unavailable', 503, 'primary_message_export_unavailable');
       // Profile data — allowlist projection, never SELECT * (ADM-045)
       const userResult = await pool.query(
         `SELECT ${contactRead.encrypted?USER_PROFILE_EXPORT_COLUMNS.filter(f=>!['email','phone'].includes(f)).concat(contactRead.project(['email','phone'])).join(', '):USER_PROFILE_EXPORT_COLUMNS.join(', ')} FROM users WHERE id = $1`,
@@ -714,12 +713,7 @@ async function compileUserData(userId, requestType) {
       }
 
       // Messages
-      const messagesResult = await pool.query(
-        'SELECT * FROM messages WHERE sender_id = $1 OR receiver_id = $1 ORDER BY created_at DESC LIMIT 10001',
-        [userId]
-      );
-      if (messagesResult.rows.length > 10000) throw new AppError('Access export requires a larger delivery workflow', 409, 'ccpa_export_limit');
-      userData.messages = messagesResult.rows;
+      userData.messages = await exportPrimaryMessages(pool,String(userId));
 
       // Payments
       const paymentsResult = await pool.query(

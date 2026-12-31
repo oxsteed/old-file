@@ -44,6 +44,9 @@ function evaluatePosture({ database, redis, growthRedis = { configured: false },
     if (database.mode !== 'verified-tls') {
       problems.push(`database mode is ${database.mode}, strict requires verified-tls`);
     }
+    if (!['TLSv1.2', 'TLSv1.3'].includes(database.minVersion)) {
+      problems.push('database minimum protocol is not explicitly TLSv1.2 or newer in strict mode');
+    }
     if (!database.requireTls) {
       problems.push('DATABASE_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
     }
@@ -51,11 +54,14 @@ function evaluatePosture({ database, redis, growthRedis = { configured: false },
     if (redis.configured && redis.mode !== 'verified-tls') {
       problems.push(`redis mode is ${redis.mode}, strict requires verified-tls`);
     }
+    if (redis.configured && !['TLSv1.2', 'TLSv1.3'].includes(redis.minVersion)) {
+      problems.push('redis minimum protocol is not explicitly TLSv1.2 or newer in strict mode');
+    }
     if (redis.configured && !redis.requireTls) {
       problems.push('REDIS_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
     }
-    if (growthRedis.configured && (growthRedis.mode !== 'verified-tls' || !growthRedis.requireTls)) {
-      problems.push('Configured GROWTH_REDIS_URL must use verified TLS with REDIS_SSL_REQUIRE_TLS=true in strict mode');
+    if (growthRedis.configured && (growthRedis.mode !== 'verified-tls' || !growthRedis.requireTls || !['TLSv1.2', 'TLSv1.3'].includes(growthRedis.minVersion))) {
+      problems.push('Configured GROWTH_REDIS_URL must use verified TLS with explicit TLSv1.2+ and REDIS_SSL_REQUIRE_TLS=true in strict mode');
     }
   }
   return problems;
@@ -82,14 +88,14 @@ function main(argv = process.argv.slice(2), env = process.env) {
   console.log(`database: host=${database.host} private=${database.privateHost} `
     + `sslmode=${database.sslmode || '(unset)'} mode=${database.mode} `
     + `ca=${database.caConfigured ? database.caExpiresAt.join(',') : 'none'} `
-    + `requireTls=${database.requireTls}`);
+    + `requireTls=${database.requireTls} minVersion=${database.minVersion || "(default)"}`);
   console.log(redis.configured
     ? `redis: host=${redis.host} private=${redis.privateHost} scheme=${redis.scheme} `
       + `mode=${redis.mode} ca=${redis.caConfigured ? redis.caExpiresAt.join(',') : 'none'} `
-      + `requireTls=${redis.requireTls}`
+      + `requireTls=${redis.requireTls} minVersion=${redis.minVersion || "(default)"}`
     : 'redis: unconfigured');
   console.log(growthRedis.configured
-    ? `growth Redis: host=${growthRedis.host} mode=${growthRedis.mode} requireTls=${growthRedis.requireTls}`
+    ? `growth Redis: host=${growthRedis.host} mode=${growthRedis.mode} requireTls=${growthRedis.requireTls} minVersion=${growthRedis.minVersion || "(default)"}`
     : 'growth Redis: unconfigured');
   const problems = evaluatePosture({ database, redis, growthRedis, strict });
   for (const problem of problems) console.error(`tls-posture: FAIL ${problem}`);

@@ -44,6 +44,12 @@ function assertSecureTlsEnvironment(nodeEnv, env = process.env, requireTls = fal
   }
 }
 
+// Explicitly keep the stronger process default if TLS 1.3 is required;
+// otherwise close any process-default downgrade below TLS 1.2.
+function requiredTlsMinVersion() {
+  return tls.DEFAULT_MIN_VERSION === 'TLSv1.3' ? 'TLSv1.3' : 'TLSv1.2';
+}
+
 function parseDatabaseUrl(databaseUrl) {
   const value = String(databaseUrl || '').trim();
   if (!value) throw new Error('DATABASE_URL is empty');
@@ -139,11 +145,16 @@ function readConfiguredCa(env = process.env) {
   const rootCert = String(env.PGSSLROOTCERT || env.DATABASE_SSL_CA_PATH || '').trim();
   if (inlineCa) return { ca: inlineCa, source: 'DATABASE_SSL_CA' };
   if (rootCert) {
+    let ca;
     try {
-      return { ca: fs.readFileSync(rootCert, 'utf8'), source: rootCert };
+      ca = fs.readFileSync(rootCert, 'utf8');
     } catch {
       throw new Error(`DATABASE_SSL CA file could not be read: ${rootCert}`);
     }
+    // An explicitly mounted empty file is a broken CA configuration,
+    // not consent to system roots or the private plaintext bridge.
+    if (!ca.trim()) throw new Error('DATABASE_SSL CA file is empty');
+    return { ca, source: rootCert };
   }
   return { ca: null, source: null };
 }
@@ -221,7 +232,10 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
   const insecureOptOut = envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY', env) && !mustVerify;
   const rejectUnauthorized = !insecureOptOut;
 
-  const ssl = { rejectUnauthorized };
+  // Required-TLS is a permanent transport policy, not a dependence on
+  // mutable Node process defaults (e.g. --tls-min-v1.1). Staged bridge
+  // behavior remains untouched until the operator enables this gate.
+  const ssl = { rejectUnauthorized, ...(requireTls ? { minVersion: requiredTlsMinVersion() } : {}) };
   // Pin SNI / hostname verification to the DATABASE_URL host so a
   // certificate issued for the Postgres service name verifies
   // deterministically (verify-full semantics). IPs are not valid SNI.
@@ -257,6 +271,7 @@ function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, node
     mode: ssl === false
       ? 'plaintext'
       : (ssl.rejectUnauthorized ? 'verified-tls' : 'tls-skip-verify'),
+    minVersion: ssl === false ? null : (ssl.minVersion || null),
     caConfigured: Boolean(ca),
     caExpiresAt: ca ? validateCaBundle(ca, 'DATABASE_SSL_CA') : [],
     requireTls: envFlag('DATABASE_SSL_REQUIRE_TLS', env),
@@ -345,6 +360,7 @@ module.exports = {
   parseDatabaseUrl,
   validConnectionHost,
   assertSecureTlsEnvironment,
+  requiredTlsMinVersion,
   isPrivateDatabaseHost,
   validateCaBundle,
   getDatabaseSslConfig,

@@ -215,4 +215,4 @@ async function runOwnerMaintenance({pool,mode='verify',options}={}){
   finally{client.release();}
 }
 module.exports={prepareWriter,insertAfterOrder,runOwnerMaintenance,
-  ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({prepareKeys,sourcePayload,encode,read,inspect,verify,repairBatch})}:{})};
+  ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({prepareKeys,sourcePayload,encode,read,inspect,verify,repairBatch,projection:PROJECTION,from:FROM})}:{})};

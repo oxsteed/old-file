@@ -144,6 +144,7 @@ function sendCareerEmailLogged(args) {
  * In-app + email to an account holder. Returns { inserted } so callers and
  * tests can tell a fresh send from an idempotent replay.
  */
+const { insertCareerNotification } = require('../../security/careerJobAlertNotificationPrivate');
 async function notifyUser(db, { userId, type, params = {}, actionUrl = null, deliveryKey = null, email = true, attachments }) {
   if (!userId) return { inserted: false };
   const runner = db || pool;
@@ -155,10 +156,7 @@ async function notifyUser(db, { userId, type, params = {}, actionUrl = null, del
   );
   if (!user) return { inserted: false };
   const { title, body, language } = render(type, user.preferred_language, params);
-  const { rowCount } = await runner.query(
-    `INSERT INTO notifications (user_id, type, title, body, data, action_url, delivery_key)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (delivery_key) WHERE delivery_key IS NOT NULL DO NOTHING`,
+  const { rowCount } = await insertCareerNotification(runner,
     [userId, type, title.slice(0, 255), body, JSON.stringify({ params, careers: true }), actionUrl, deliveryKey]
   );
   const inserted = rowCount > 0;

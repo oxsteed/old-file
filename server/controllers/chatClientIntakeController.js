@@ -1,5 +1,6 @@
 'use strict';
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const intakeJsonbEncryption = require('../security/guestIntakeJsonbEncryption');
 
 const pool = require('../db');
 const socketService = require('../services/socketService');
@@ -115,6 +116,7 @@ async function createIntake(req, res, next) {
       );
       if (rows.length !== 1) throw new Error('Intake insert failed');
       const intake = rows[0];
+      await intakeJsonbEncryption.captureIfStaged(client, intake.id, sessionId);
       const marker = encodeMarker(INTAKE_MARKER, {
         id: intake.id,
         title: intake.title,
@@ -183,6 +185,7 @@ async function addFollowUpRound(req, res, next) {
       );
       if (updatedRows.length !== 1) throw new Error('Intake follow-up update failed');
       const updated = updatedRows[0];
+      await intakeJsonbEncryption.captureIfStaged(client, updated.id, intake.session_id);
       const senderName = senderNameFor(req);
       const marker = encodeMarker(INTAKE_MARKER, {
         id: updated.id,
@@ -269,6 +272,7 @@ async function respondToIntake(req, res, next) {
         [intake.id, JSON.stringify(responses), session.id],
       );
       if (updated.rowCount !== 1) throw new Error('Intake response update failed');
+      await intakeJsonbEncryption.captureIfStaged(client, intake.id, session.id);
       const marker = encodeMarker(RESPONSE_MARKER, {
         id: intake.id,
         title: intake.title,

@@ -15,6 +15,7 @@ const { SCREENER_PRESETS, EDUCATION_ORDER } = require('../../careerCatalog');
 const { stampDecision } = require('../retention');
 const { notifyApplicant } = require('../notify');
 const { cleanUserText } = require('./common');
+const { writeAnswers } = require('../../../security/careerScreenerAnswers');
 
 const MAX_QUESTIONS = 10;
 const ANSWER_TYPES = ['yes_no', 'number', 'choice', 'text'];
@@ -168,7 +169,7 @@ async function applyOutcome(db, { application, opening, screen }) {
   if (!screen || !screen.answers) return { autoRejected: false };
   await db.query(
     'UPDATE career_applications SET screener_answers = $2, screener_passed = $3 WHERE id = $1',
-    [application.id, JSON.stringify(screen.answers), screen.passed]
+    [application.id, JSON.stringify(writeAnswers(screen.answers, application.id)), screen.passed]
   );
   if (screen.passed) return { autoRejected: false };
   const { rows: [cfg] } = await db.query('SELECT screener_auto_reject FROM career_openings WHERE id = $1', [opening.id]);

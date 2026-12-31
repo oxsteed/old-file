@@ -558,6 +558,13 @@ jobs:
           done
           env -i PATH="$PATH" NODE_ENV=test OXSTEED_TEST_AGE_BIN=/usr/bin/age OXSTEED_TEST_AGE_KEYGEN_BIN=/usr/bin/age-keygen node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
+            server/scripts/selective-dek-rotation-continuity.test.cjs \
+            server/scripts/selective-dek-rotation-owner-adapter.test.cjs \
+            server/scripts/selective-dek-rotation-journal.test.cjs \
+            server/scripts/selective-dek-coolify-phase-coordinator.test.cjs \
+            server/scripts/selective-dek-coolify-bridge.test.cjs \
+            server/scripts/selective-dek-coolify-private-host-transport.test.cjs \
+            server/scripts/selective-dek-private-configuration-operator.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
             server/scripts/contact-repair-durable-journal.test.cjs \
             server/scripts/contact-repair-owner-intent.test.cjs \
@@ -610,6 +617,59 @@ jobs:
           bash server/scripts/test-user-contact-missing-pair-repair.sh
           bash server/scripts/test-private-owner-contact-repair.sh
           bash server/scripts/test-strict-user-contact-read.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/rehearse-recovery-contact-cohort.native.test.cjs
+          (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js __tests__/userContactRecoveryCohort.native.test.js --runInBand --forceExit)
+
+      - name: Native PostgreSQL primary message subject export
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          bash server/scripts/test-primary-message-subject-export.sh
+          bash server/scripts/test-primary-message-body-census.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test ATOMIC_MESSAGE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/atomic-message-shadow.native.test.cjs server/scripts/atomic-message-owner-worker-protocol.test.cjs
+          bash server/scripts/test-contact-leg3-phone-bridge.sh
+          bash server/scripts/test-business-launch-upload-locks.sh
+          bash server/staging/support-conversation-body-encryption/native-lock-acl.sh
+          bash server/staging/support-conversation-attachment-encryption/native-lock-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/guest-intake-jsonb-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/career-job-alert-notification-private-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/support-transcript-read-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test MARKETPLACE_SHIPPING_READER_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/marketplaceShippingReaderParity.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test USER_STREET_GRAPH_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/userStreetGraphParity.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test SITE_VISIT_DEVICE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin SITE_VISIT_IP_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/siteVisitDeviceMinimization.native.test.cjs server/scripts/siteVisitIpGeneration.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test LENDER_BANK_METHOD_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/contactCredentialBinding.native.test.cjs
+          # Fresh socket-only and in-memory fixtures for the isolated private
+          # attachment, immutable audit, profile JSONB, and payout stages.
+          PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")
+          trap 'rm -rf -- "$PGLITE_PREFIX"' EXIT
+          printf '%s\n' '{"name":"pglite","private":true,"dependencies":{"@electric-sql/pglite":"0.6.4"}}' > "$PGLITE_PREFIX/package.json"
+          printf '%s\n' '{"name":"pglite","lockfileVersion":3,"requires":true,"packages":{"":{"dependencies":{"@electric-sql/pglite":"0.6.4"}},"node_modules/@electric-sql/pglite":{"version":"0.6.4","resolved":"https://registry.npmjs.org/@electric-sql/pglite/-/pglite-0.6.4.tgz","integrity":"sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==","license":"Apache-2.0"}}}' > "$PGLITE_PREFIX/package-lock.json"
+          npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
+          PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
+          test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" node --test \
+            server/scripts/business-launch-upload-lifecycle.test.cjs \
+            server/scripts/creditAuditJsonbRetirementBlocker.test.cjs \
+            server/scripts/customer360ProfileJsonbStage.test.cjs \
+            server/staging/support-conversation-attachment-encryption/contract.test.cjs \
+            server/staging/support-conversation-body-encryption/contract.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/driverPayoutDestination.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/customer360-profile-jsonb/native-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/business-launch-attachment-gateway-native-check.cjs
 
       - name: Native Station counter reconciliation evidence (source-only)
         run: |

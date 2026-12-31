@@ -10,7 +10,6 @@ if(READ_MESSAGE_NOTIFICATION_OUTBOX&&(!STAGE_MESSAGE_NOTIFICATION_OUTBOX||!MESSA
 
 const keyring=require('../utils/encryptionKeyring');
 const {AppError}=require('../middleware/errorHandler');
-const {eligibleRecipientSql}=require('../services/messageNotificationAccess');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEYS=['body','senderName'];
 const VERSION=2;
@@ -98,13 +97,16 @@ function present(row,current,strict=READ_MESSAGE_NOTIFICATION_OUTBOX,env=process
   assert(KEYS.every(k=>!Object.hasOwn(visible,k)));
   return {...visible,...decrypt({...row,payload_encrypted:current.payload_encrypted,encryption_version:current.encryption_version},env)};
 }
-const insertSql=`INSERT INTO message_notification_outbox
+async function insertIntent(client,values,{stage=STAGE_MESSAGE_NOTIFICATION_OUTBOX,env=process.env}={}){
+  // Resolve the runtime ACL only on the actual notification writer path.
+  // Owner-only backfill/proof import must not initialize the application DB
+  // pool through chatThreadAccess. Keep the exact existing SQL predicate.
+  const {eligibleRecipientSql}=require('../services/messageNotificationAccess');
+  if(!stage)return client.query(`INSERT INTO message_notification_outbox
        (message_id, conversation_id, recipient_id, payload, next_attempt_at)
      SELECT $1, $2, $3, $4::jsonb, NOW() + ($5::integer * INTERVAL '1 minute')
       WHERE ${eligibleRecipientSql('$1','$2','$3','$6',{lockSubject:true})}
-     ON CONFLICT (message_id, recipient_id) DO NOTHING`;
-async function insertIntent(client,values,{stage=STAGE_MESSAGE_NOTIFICATION_OUTBOX,env=process.env}={}){
-  if(!stage)return client.query(insertSql,values);
+     ON CONFLICT (message_id, recipient_id) DO NOTHING`,values);
   // Reserve immutable BIGSERIAL id before encryption. No new row is
   // written until the atomic data-modifying CTE inserts both original
   // and verified per-key envelopes; duplicate/muted/denied intents
