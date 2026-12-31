@@ -1,0 +1,43 @@
+.pc {
+  --pc-line: color-mix(in srgb,currentColor 23%,transparent);
+  color: inherit;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.pc fieldset,.pc form,.pc article,.pc-slip { display:grid; gap:.75rem; min-width:0; }
+.pc fieldset,.pc article { border:1px solid var(--pc-line); padding:1rem; border-radius:1rem; margin:.5rem 0; }
+.pc nav { display:flex; flex-wrap:wrap; gap:.5rem; }
+.pc label { display:block; font-size:.94rem; font-weight:500; }
+.pc input:not([type=checkbox]),.pc select,.pc button {
+  font:inherit; color:inherit; padding:.65rem .9rem; min-height:44px; max-width:100%;
+  background:transparent; border:1px solid var(--pc-line); border-radius:.65rem;
+}
+.pc input:not([type=checkbox]),.pc select { display:block; width:100%; box-sizing:border-box; margin-top:.25rem; }
+.pc option { background:Canvas; color:CanvasText; }
+.pc button,.pc summary { cursor:pointer; }
+.pc button:disabled { opacity:.55; }
+.pc>button,.pc button[aria-pressed=true],.pc form button:not([type=button]) { background:#075e60; color:white; }
+.pc-photo,.pc video { max-width:100%; width:16rem; border-radius:.75rem; }
+.pc-sheet {
+  width:min(100%,172mm); aspect-ratio:172/108; display:grid;
+  grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr;
+  container-type:inline-size; background:#fffaf0; color:#093e46;
+  border:1px dashed #777; print-color-adjust:exact; -webkit-print-color-adjust:exact;
+}
+.pc-sheet>div { display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1cqw; font-size:2.45cqw; padding:1cqw 3cqw; min-width:0; min-height:0; line-height:1.25;
+  border:.15mm dotted #7f9294; text-align:center; }
+.pc-sheet .pc-front,.pc-sheet .pc-back { transform:rotate(180deg); }
+.pc-sheet .pc-front { background:#054b55; color:#fff9ea; }
+.pc-front img { width:10cqw; height:12.5cqw; object-fit:cover; border-radius:1cqw; }
+.pc-sheet hr { width:72%; margin-top:3cqw; border:0; border-top:1px solid currentColor; }
+.pc-code canvas { display:block; width:26cqw; height:26cqw; }
+@media print {
+  body:has(.pc-sheet) * ,body:has(.pc-print) * { visibility:hidden!important; }
+  body:has(.pc-sheet) .pc-sheet,body:has(.pc-print) .pc-print {
+    visibility:visible!important; position:absolute; top:5mm; left:5mm;
+    width:172mm; max-width:none; color:#062e33; background:white;
+  }
+  body:has(.pc-sheet) .pc-sheet *,body:has(.pc-print) .pc-print * {visibility:visible!important;}
+  .pc-sheet .pc-front {background:white;color:black;}
+}
