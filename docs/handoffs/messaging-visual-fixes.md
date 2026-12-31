@@ -38,7 +38,14 @@
 - `node --test client/scripts/messengerShell.test.mjs`
 - `npm run build:ci` (client)
 - `npm run verify:i18n`
+- `node --test --test-name-pattern "quote actions remain above" scripts/messagingAudit.browser-check.cjs`
 - Browser: `client/scripts/messagesShellV2.browser-check.cjs` at phone width if CI seed env available
+
+## CI follow-up
+
+| Run | Issue | Fix |
+|-----|-------|-----|
+| `5c5ae9eec` | Browser shard 3/4: mobile starter intercepted provider quote toolbar | Hide starters when `.provider-messenger-toolbar` is present; raise toolbar z-index above sheet |
 
 ## Next steps if live screenshot review finds more
 
