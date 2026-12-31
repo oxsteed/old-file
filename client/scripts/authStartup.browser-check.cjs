@@ -157,3 +157,87 @@ test('guest login and join render actual localized interactive forms before full
     } finally { await stale.context.close(); }
   } finally { await browser.close(); await fixture.close(); }
 });
+
+test('cross-public navigation loads only the missing compact scope, preserves translations and still hydrates private/other routes', { timeout: 180000 }, async () => {
+  const fixture = await startPwaFixture({compressAssets:true});
+  fixture.state.readResponses['/api/launch-visibility']={launches:{discoverEverything:true}};
+  const browser = await chromium.launch(process.env.HOME_TEST_CHROME
+    ? {executablePath:process.env.HOME_TEST_CHROME,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}
+    : {channel:'chrome',headless:true});
+  try {
+    for (const language of ['en','ar','ht']) {
+      fixture.state.user=null;
+      const context=await browser.newContext({viewport:{width:1366,height:768},serviceWorkers:'block'});
+      await context.addInitScript(()=>Object.defineProperty(navigator,'connection',{value:{effectiveType:'4g',saveData:true,downlink:10,rtt:50}}));
+      await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+      const page=await context.newPage(), assets=[], errors=[];
+      page.on('request',r=>assets.push(new URL(r.url()).pathname.split('/').pop()));
+      page.on('pageerror',e=>errors.push(e.message));
+      try {
+        await page.goto(fixture.origin+'/?lang='+language);
+        await page.locator('.hp-hero-title').waitFor();
+        assert.ok(!assets.some(name=>authLocale.test(name)),'save-data does not warm an unused scope');
+        await page.locator('nav a[href="/login"]').first().click();
+        await page.locator('#email').fill('fixture@example.invalid');
+        assert.equal(await page.locator('#account-login-title').innerText(),catalogs(language).login.title);
+        compact(assets);
+        await page.locator('.auth-navbar a[href="/join"]').click();
+        await page.locator('#firstName').fill('Fixture');
+        assert.equal(await page.locator('#signup-title').innerText(),catalogs(language).signupUpgrade.title);
+        compact(assets);
+        await page.locator('.auth-navbar a[href="/"]').click();
+        await page.locator('.hp-hero-title').waitFor();
+        assert.equal((await page.locator('.hp-hero-title').innerText()).replace(/\s+/g,' ').trim(),catalogs(language).hero.title.replace(/\s+/g,' ').trim());
+        compact(assets);
+        await page.locator('.hp-hero a[href="/helpers"]').click();
+        await page.locator('.ox-directory-title').waitFor();
+        assert.equal(await page.locator('.ox-directory-title').innerText(),catalogs(language).helpersDir.heroTitle);
+        assert.ok(assets.some(name=>/^en-0-/.test(name)),'noncovered destination restores full locale');
+        assert.deepEqual(errors,[]);
+      } finally {await context.close();}
+    }
+    // The inverse direct-auth entry also gains only the home scope. Arabic
+    // RTL and selected fallback resources stay synchronized across both ways.
+    const inverse=await open(browser,fixture,'/login','ar');
+    try {
+      await inverse.page.locator('#email').fill('fixture@example.invalid');
+      await inverse.page.locator('.auth-navbar a[href="/"]').click();
+      await inverse.page.locator('.hp-hero-title').waitFor();
+      assert.equal((await inverse.page.locator('.hp-hero-title').innerText()).replace(/\s+/g,' ').trim(),catalogs('ar').hero.title.replace(/\s+/g,' ').trim());
+      assert.equal(await inverse.page.locator('html').getAttribute('dir'),'rtl');
+      compact(inverse.assets);
+      assert.ok(inverse.assets.some(name=>/^home-ar-/.test(name)));
+      assert.deepEqual(inverse.errors,[]);
+    } finally {await inverse.context.close();}
+    // A stale complementary compact chunk falls back to the full locale
+    // rather than exposing raw translation keys on a newly selected route.
+    const stale=await browser.newContext({viewport:{width:1366,height:768},serviceWorkers:'block'});
+    try {
+      await stale.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+      await stale.route('**/assets/auth-en-*.js',r=>r.abort());
+      const page=await stale.newPage(),assets=[];
+      page.on('request',r=>assets.push(new URL(r.url()).pathname.split('/').pop()));
+      await page.goto(fixture.origin+'/?lang=en');
+      await page.locator('.hp-hero-title').waitFor();
+      await page.locator('nav a[href="/login"]').first().click();
+      await page.locator('#email').fill('fixture@example.invalid');
+      assert.equal(await page.locator('#account-login-title').innerText(),catalogs('en').login.title);
+      assert.ok(assets.some(name=>/^en-0-/.test(name)));
+    } finally {await stale.close();}
+    const warm=await browser.newContext({viewport:{width:1366,height:768},serviceWorkers:'block'});
+    try {
+      await warm.addInitScript(()=>Object.defineProperty(navigator,'connection',{value:{effectiveType:'4g',saveData:false,downlink:10,rtt:50}}));
+      await warm.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+      const page=await warm.newPage(),assets=[];
+      page.on('request',r=>assets.push(new URL(r.url()).pathname.split('/').pop()));
+      await page.goto(fixture.origin+'/?lang=en');
+      await page.locator('.hp-hero-title').waitFor();
+      await page.locator('nav a[href="/login"]').first().focus();
+      await page.waitForFunction(()=>[...document.querySelectorAll('link[rel="modulepreload"]')].some(link=>/\/auth-en-/.test(link.href)));
+      await page.waitForFunction(()=>[...document.querySelectorAll('link[rel="preload"][as="style"]')].some(link=>/\/AccountExperience-/.test(link.href)));
+      await page.locator('nav a[href="/login"]').first().click();
+      await page.locator('#email').fill('fixture@example.invalid');
+      compact(assets);
+    } finally {await warm.close();}
+  } finally {await browser.close();await fixture.close();}
+});

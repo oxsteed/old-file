@@ -27,6 +27,7 @@ class RouteErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    window.__oxFinishPreview?.();
     this.setState({
       error,
       errorInfo,

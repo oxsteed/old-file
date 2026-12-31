@@ -136,7 +136,7 @@ function milliseconds(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
+export default function JoinPage({ embedded = false, embeddedSearch, staticPreview = false } = {}) {
   const [pageParams] = useSearchParams();
   const params = embedded ? new URLSearchParams(embeddedSearch) : pageParams;
   // Carry only the referral identifier understood by the signup API. Other
@@ -162,11 +162,12 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   // for the verified email it was sent to; the URL never grants anything.
   const invitedSector = isSectorKey(params.get('sector')) ? params.get('sector') : null;
   const scope=JSON.stringify([presetIntent||null,inviteId,invitedSector,referralRef,referralLinkCode]);
-  return <JoinExperience key={scope} embedded={embedded} entryScope={scope} presetIntent={presetIntent} inviteId={inviteId}
+  return <JoinExperience key={scope} embedded={embedded} staticPreview={staticPreview} entryScope={scope} presetIntent={presetIntent} inviteId={inviteId}
     invitedSector={invitedSector} referralRef={referralRef} referralLinkCode={referralLinkCode}/>;
 }
 
-function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector,referralRef,referralLinkCode}) {
+function JoinExperience({embedded,staticPreview,entryScope,presetIntent,inviteId,invitedSector,referralRef,referralLinkCode}) {
+  useLayoutEffect(() => { if (!embedded) window.__oxFinishPreview?.(); }, [embedded]);
   const {t}=useTranslation();
   const {user,setUser}=useAuth();
   const {loading:capabilitiesLoading}=useCapabilities();
@@ -176,8 +177,8 @@ function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector
     && (draft?.scope === entryScope || (!draft?.scope && !presetIntent && !inviteId && !invitedSector && !referralRef && !referralLinkCode));
   const initialIntent = presetIntent || (draftMatchesGoal&&SIGNUP_INTENT_VALUES.includes(draft?.form?.signupIntent) ? draft.form.signupIntent : 'find_help');
   const [form,setForm]=useState(()=>{
-    const initial={...EMPTY,country:detectCountryFromLocale(),...draft?.form,password:'',signupIntent:initialIntent};
-    if(!SIGNUP_COUNTRY_ALLOWLIST.includes(initial.country))initial.country='US';
+    const initial={...EMPTY,country:staticPreview?'':detectCountryFromLocale(),...draft?.form,password:'',signupIntent:initialIntent};
+    if(!staticPreview&&!SIGNUP_COUNTRY_ALLOWLIST.includes(initial.country))initial.country='US';
     if(draft&&!draftMatchesGoal){initial.ageConfirmed=false;initial.termsAccepted=false;}
     return initial;
   });
