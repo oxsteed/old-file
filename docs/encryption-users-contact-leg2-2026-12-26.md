@@ -585,3 +585,7 @@ with zero unreviewed files, and both contact and staged-family activation
 gates remain off.
 
 Integration review: security/legacyUserBackgroundArchive.js selects only user IDs, eligibility/deletion state, and two background provider identifiers for its bounded owner archive and verification; no email/phone or wildcard reads.
+
+### Native strict-reader proof (staged, source-off)
+
+The disposable PostgreSQL 16 matrix `test-strict-user-contact-read.sh` exercises the real strict reader's parameterized pre-login, exact login, recovery receiver, administrator search, verified SMS target and joined-owner projections. It uses only synthetic data and an ephemeral authenticated local database, including deliberately poisoned legacy plaintext, deleted and absent owners, cross-row ciphertext, mismatched indexes and exact joined AAD failure. No actual account, provider, production gate, or session is used. This strengthens SQL/projection proof; it does not replace the mounted route and recovery acceptance gates, and cannot authorize plaintext retirement.
