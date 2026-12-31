@@ -680,3 +680,111 @@ one original/envelope/intent. Rejection leaves actual request untouched;
 quote-payment fields/booking state unchanged. No full HTTP/provider proof.
 Legacy OFF negative control of expired false-success remains unchanged,
 and every encryption/owner/read/plaintext-retirement gate remains OFF.
+
+### Actual support followup (stage-only; source and restricted native proof)
+Source at exact current default 07ea800e169b81dae5d8159f1edcd0292c618a3f
+and this stage chain predecessor is byte-identical in supportChatController
+and adminAuth. Existing sendSupportMessage verifies only a customer/helper pair,
+not a support conversation, and does not require active status or authenticate
+a prior message before returning its ID. Initial intake separately commits the
+parent, selects an online administrator out of pool state, and broadcasts to
+the admins room/falls back to an external support case on error.
+
+Stage only: require existing support_client_request_id provenance (migration
+549, only the legacy live support initiation writes it), no job/business,
+active unarchived conversation locked in the same transaction, retained current
+customer and assigned active admin/super-admin, exact customer opening message
+with matching initiation UUID and current authenticated envelope. This refuses
+old empty parent/orphan conversation and scope inferred only from an admin role.
+A distinct followup request UUID is mandatory; the initial key cannot be reused.
+Admin assignment must hold current global manage_support authorization via
+the existing canonical direct/delegated grant query (only added optional
+transaction client, default callers unchanged). Pin the exact returned
+global direct grant, or exact live delegation plus retained grantor and
+grantor's own direct global authority (super-admin implicit authority), and
+role/user rows using SHARE NOWAIT; expiry/region/revocation/delegation parent
+are checked rather than trusting JWT roles or global room access. No new
+authorization capability. Impersonated sends refuse. Admin session/MFA and
+transport admission remain separate proof boundaries.
+
+Same-key followup must match exact current sender/body/text/attachments-
+absence and existing authenticated current-key envelope; no new intent or
+socket on replay. Original/AEAD/timestamp/existing scoped durable intent
+commit together; exactly opposite assigned participant, not broadcast
+admins roster. Under existing digest/mute rules a durable intent may be
+suppressed as designed. Legacy source-off and initial route behavior unchanged.
+No active DDL; authenticated legacy threads lacking initiation UUID or missing
+opening shadow require separate migration/owner policy; do not infer provenance.
+
+Mandatory restricted socket-only PG16 test uses actual successful old
+initiateSupportChat with synthetic online administrator and actual existing
+opening insert/AEAD/intent to establish fixture parent; no fallback ticket or
+real email/socket. This opening demonstrates the happy path only, not an atomic
+initial parent/notification transaction or admin-room fanout authorization.
+Actual stage followup proves customer and authorized delegate sender,
+opposite scoped intent, same PID/XID, direct/global vs regional/expired/
+forged role/revoked grant/delegation grantor failures, grant mutation lock,
+foreign/ordinary/archived scope and corrupt initial/replay envelope denial,
+same initial or altered sender/body retry conflict, concurrent 201/200,
+key/sidecar/intent rollback, no duplicate fanout. Gate-OFF ordinary conversation
+admission reproduced with no sidecar. All activation gates OFF.
+
+### Exact source coverage map (07ea800e protected baseline vs cumulative stage chain)
+Default direct primary helper sites = 19; this stage chain = 20 (one added
+stage-specific shared-cart site). Current default has independently changed
+primary crypto/direct/Hub/scheduled paths since the stage chain baseline;
+integration and fresh all-required CI are mandatory. Exact remaining
+unmodified source writer files below are byte-identical on default and the
+pre-support-stage head cc9e53d2.
+
+- 11 representative stage-on direct helper sites: conversationSendPolicy
+  direct+linked Hub, scheduled delivery, chatController profile and verified
+  historical guest claim (2 sites), Food inquiry, staged shared-cart,
+  conversation text agreement share, booking conversation create, quote
+  conversation share, POP conversation share+confirm (one shared helper site),
+  support followup. Coverage is of named variants, not entire domains.
+- 2 partial sites: legacy shared-cart site is OFF compatibility only (the
+  staged conversation route uses the new site); support opening actual
+  stage-on successful original/AEAD/intent, but parent and fallback/room not
+  atomically proven. Both remain activation prerequisites.
+- 7 remaining sites, prioritized by concrete gaps:
+  1. msgNotifyService away auto-reply: reads preferences/actor args before
+     transaction, stale or changed context can write as another party;
+     existing log/original/AEAD and timestamp transaction, no durable
+     notification intent by design. Recheck canonical direct thread,
+     retained counterpart and opt-in/period under lock; no new alerts.
+  2. chatOxsteedCreditPaymentController shared artifact: payment request
+     creation/pool writer can commit domain separately; intent bestEffort,
+     socket/mirror before outer Credit transaction completion for charge/
+     refund. First certify non-ledger payment request create with exact
+     currency/payee/quote approval and same transaction; actual Credit
+     charge/refund remain separate synthetic ledger acceptance with exact
+     site/provider/settlement authority, never real calls.
+  3. msgMoneyController tips/artifact: actual money domain plus subsequent
+     pool message insert; independent immutable ledger/authorization/
+     idempotent intent and postcommit publication proof needed.
+  4. adminMessageController and superAdminController systemKeyedIdTime
+     (2 sites): privileged user targeting, current roles/global grants,
+     audit/room/recipient and original/AEAD/outbox transaction proof.
+  5. msgTrustController systemNoReturn: system-generated block/trust event,
+     current pool short transaction, no existing durable notification;
+     exact actor, domain action and privacy-safe event semantics before
+     changing publication, not an extra alert feature.
+  6. models/messageModel modelFull: no identified active importer; preserve
+     gate and exact source inventory until reachability proven, not a new route.
+
+Distinct unproven variants despite representative primary helper coverage:
+agreement respond/revise/files/guest or token-only; booking accept/decline/
+cancel/propose/reschedule/guest (financial/availability state); quote
+respond/revise/schedule/guest (authorization and publication); POP guest/
+attachments/token and delegated confirmation authority; actual edit-history
+route plus attachment/metadata/read/export/erasure (helper-level native
+history/erasure proof is not full mounted route proof); ordinary and
+scheduled edit/cancel and worker lifecycle variants still need explicit
+coverage. Guest POP/quote/agreement originals use guestProfileMessageEncryption,
+not the primary message helper; support case inbox/ticket path, private file
+storage, scheduled content, mirrors and durable outbox each have independent
+crypto/read/retention gates. The business mirror and other realtime fanout
+remain postcommit and not certified here; actual least-privilege runtime role,
+structural fence, current corpus/envelope proof, old-writer drain and owner
+authorization remain unavoidable prerequisites.

@@ -128,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -229,13 +229,20 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(migration('535_chat_oxsteed_credit_payments.sql'));
   await q(migration('536_chat_credit_refunds.sql'));
   await q(migration('831_chat_payment_request_expiry.sql'));
+  await q(migration('549_legacy_support_chat_idempotency.sql'));
+  const adminGrants=migration('049_admin_search_and_permissions.sql');
+  const adminGrantStart=adminGrants.indexOf('CREATE TABLE IF NOT EXISTS admin_permission_grants (');
+  await q(adminGrants.slice(adminGrantStart,adminGrants.indexOf(');',adminGrantStart)+2));
+  await q(migration('115_super_admin_regions.sql'));
+  await q(migration('646_delegation_grants.sql'));
+
 
 
 
 
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests,admin_permission_grants,delegation_grants TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
     GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log,chat_proof_of_payments TO caller_writer;
@@ -248,7 +255,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(view_count) ON shared_carts TO caller_writer;
     GRANT UPDATE(message_id,updated_at) ON chat_agreements TO caller_writer;
     GRANT UPDATE(id) ON booking_requests,business_services,helper_services TO caller_writer;
-    GRANT UPDATE(id) ON business_members,chat_quote_shares TO caller_writer;
+    GRANT UPDATE(id) ON business_members,chat_quote_shares,admin_permission_grants,delegation_grants TO caller_writer;
     GRANT UPDATE ON business_quotes,helper_quotes TO caller_writer;
     GRANT UPDATE(message_id,updated_at,status,confirmed_by,confirmed_at,reject_reason) ON chat_proof_of_payments TO caller_writer;
     GRANT UPDATE(status,paid_pop_id,paid_at,credit_txn_id,updated_at) ON chat_payment_requests TO caller_writer;
@@ -1666,6 +1673,119 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
 
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
   primary.STAGE_PRIMARY_MESSAGES=false;
+
+
+  // Actual legacy support initiation success supplies provenance to the
+  // separately staged followup. The initial parent remains outside its
+  // message transaction; no broad intake/fallback proof is claimed.
+  const support=require('../controllers/supportChatController');
+  const [supportAdmin,superGrantor,adminGrantor]=[191,192,193].map(id);
+  await q("INSERT INTO users(id,first_name,last_name,role) VALUES($1,'Synthetic','Support','admin'),($2,'Synthetic','Super','super_admin'),($3,'Synthetic','Grantor','admin')",[supportAdmin,superGrantor,adminGrantor]);
+  const {rows:[supportGrant]}=await q("INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at) VALUES($1,$2,'[\"manage_support\"]',NOW()+INTERVAL '1 day') RETURNING id",[superGrantor,supportAdmin]);
+  socket.getSocketCount.mockResolvedValue(1);
+  socket.isOnline.mockImplementation(user=>user===supportAdmin);
+  const supportInsert=primary.insertMessage,supportVerify=primary.verifyExistingPrimaryReplayShadow;
+  let supportEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(['supportKeyedId','supportKeyedBody']).toContain(spec);expect(t).toBe(true);
+   return supportInsert(client,spec,t,values,{stage:true,env:supportEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  const openedSupport=response();
+  await support.initiateSupportChat({user:{id:customer},body:{visitorName:'Synthetic customer',visitorEmail:'fixture@example.invalid',
+    message:'Fixture support opening',clientRequestId:id(194)},headers:{},get:()=>undefined},openedSupport);
+  expect(openedSupport.statusCode).toBe(201);
+  const supportConv=openedSupport.body.conversationId;
+  expect(openedSupport.body.routedTo).toBe('live_admin');
+  const {rows:[supportParent]}=await q('SELECT * FROM conversations WHERE id=$1',[supportConv]);
+  expect(supportParent).toMatchObject({customer_id:customer,helper_id:supportAdmin,support_client_request_id:id(194),business_id:null,job_id:null,status:'active'});
+  const [supportOpening]=await scheduledBody(194);
+  expect(primary.decrypt(supportOpening,env)).toBe('Fixture support opening');
+  async function followSupport(request,conv=supportConv,user=customer,body='Synthetic support followup',isImpersonated=false){
+   const res=response();
+   await support.sendSupportMessage({user:user?{id:user}:undefined,body:{conversationId:conv,message:body,clientRequestId:request==null?null:id(request)},headers:{},get:()=>undefined,isImpersonated},res);
+   return {status:res.statusCode,body:res.body};
+  }
+  const supportAt=writes.length;
+  const follow=await followSupport(195);
+  expect(follow.status).toBe(201);
+  const [supportPrimary]=await scheduledBody(195);
+  expect(supportPrimary).toMatchObject({id:follow.body.messageId,conversation_id:supportConv,sender_id:customer,encryption_version:2});
+  expect(primary.decrypt(supportPrimary,env)).toBe('Synthetic support followup');
+  const {rows:supportIntent}=await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[supportPrimary.id]);
+  expect(supportIntent).toEqual([{recipient_id:supportAdmin,payload:expect.objectContaining({body:'Synthetic support followup',senderName:'OxSteed customer'})}]);
+  const followWrites=writes.slice(supportAt);
+  expect(followWrites.filter(r=>/INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox/i.test(r.sql))).toHaveLength(3);
+  expect(new Set(followWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  const supportBase=await count(),supportFanout=socket.broadcastToConversation.mock.calls.length;
+  expect((await followSupport(195)).status).toBe(200);
+  expect((await followSupport(195,supportConv,customer,'Changed support body')).status).toBe(409);
+  expect((await followSupport(195,supportConv,supportAdmin)).status).toBe(409);
+  expect((await followSupport(194)).status).toBe(409);
+  expect((await followSupport(196,personal,customer)).status).toBe(403); // not support
+  expect((await followSupport(196,linked,customer)).status).toBe(403);
+  expect((await followSupport(196,supportConv,stranger)).status).toBe(403);
+  expect((await followSupport(196,supportConv,null)).status).toBe(401);
+  expect((await followSupport(196,supportConv,customer,'Fixture',true)).status).toBe(403);
+  expect((await followSupport(null)).status).toBe(400);
+  await q("UPDATE conversations SET status='archived' WHERE id=$1",[supportConv]);
+  expect((await followSupport(196)).status).toBe(403);
+  await q("UPDATE conversations SET status='active' WHERE id=$1",[supportConv]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',supportOpening.id]);
+  expect((await followSupport(196)).status).toBe(403);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[supportOpening.content_encrypted,supportOpening.id]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',supportPrimary.id]);
+  expect((await followSupport(195)).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[supportPrimary.content_encrypted,supportPrimary.id]);
+  await q("UPDATE users SET role='helper' WHERE id=$1",[supportAdmin]);
+  expect((await followSupport(196)).status).toBe(403);
+  await q("UPDATE users SET role='admin' WHERE id=$1",[supportAdmin]);
+  const {rows:[region]}=await q("INSERT INTO admin_regions(name,boundary_definition,created_by) VALUES('Fixture region','{}',$1) RETURNING id",[superGrantor]);
+  await q('UPDATE admin_permission_grants SET region_id=$1 WHERE id=$2',[region.id,supportGrant.id]);
+  expect((await followSupport(196)).status).toBe(403);
+  await q("UPDATE admin_permission_grants SET region_id=NULL,expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1",[supportGrant.id]);
+  expect((await followSupport(196)).status).toBe(403);
+  await q("UPDATE admin_permission_grants SET expires_at=NOW()+INTERVAL '1 day' WHERE id=$1",[supportGrant.id]);
+  const supportLock=await ownerPool.connect();
+  try{
+   await supportLock.query('BEGIN');await supportLock.query('UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1',[supportGrant.id]);
+   expect((await followSupport(196)).status).toBe(503);
+  }finally{await supportLock.query('ROLLBACK');supportLock.release();}
+  expect(await count()).toEqual(supportBase);
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(supportFanout);
+  supportEnv={};expect((await followSupport(196)).status).toBe(503);supportEnv=env;
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_support_shadow_deny CHECK(false) NOT VALID');
+  expect((await followSupport(196)).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_support_shadow_deny');
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_support_intent_deny CHECK(false) NOT VALID');
+  expect((await followSupport(196)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_support_intent_deny');
+  expect(await count()).toEqual(supportBase);
+  // Genuine delegated authority: direct grant to the delegator plus live
+  // support delegation. Revoking the parent grant denies both actors.
+  await q('UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1',[supportGrant.id]);
+  const {rows:[parentGrant]}=await q("INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at) VALUES($1,$2,'[\"manage_support\"]',NOW()+INTERVAL '1 day') RETURNING id",[superGrantor,adminGrantor]);
+  const {rows:[delegated]}=await q("INSERT INTO delegation_grants(grantor_admin_id,grantee_admin_id,scopes,expires_at) VALUES($1,$2,ARRAY['manage_support'],NOW()+INTERVAL '1 day') RETURNING id",[adminGrantor,supportAdmin]);
+  const delegatedReply=await followSupport(197,supportConv,supportAdmin,'Synthetic authorized support reply');
+  expect(delegatedReply.status).toBe(201);
+  const [delegatedPrimary]=await scheduledBody(197);
+  expect((await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[delegatedPrimary.id])).rows).toEqual([{recipient_id:customer,payload:expect.objectContaining({body:'Synthetic authorized support reply',senderName:'OxSteed support'})}]);
+  await q('UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1',[parentGrant.id]);
+  expect((await followSupport(198)).status).toBe(403);
+  expect((await followSupport(198,supportConv,supportAdmin)).status).toBe(403);
+  await q('UPDATE admin_permission_grants SET revoked_at=NULL WHERE id=$1',[parentGrant.id]);
+  await q("UPDATE delegation_grants SET status='revoked',revoked_at=NOW() WHERE id=$1",[delegated.id]);
+  expect((await followSupport(198)).status).toBe(403);
+  await q("UPDATE delegation_grants SET status='active',revoked_at=NULL WHERE id=$1",[delegated.id]);
+  const simultaneousSupport=await Promise.all([followSupport(198),followSupport(198)]);
+  expect(simultaneousSupport.map(r=>r.status).sort()).toEqual([200,201]);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  // Preserve and explicitly reproduce historical ordinary-thread admission
+  // while the stage is OFF; this is a known activation blocker, not a claim.
+  expect((await followSupport(199,personal,customer)).status).toBe(201);
+  expect((await scheduledBody(199))[0].content_encrypted).toBeNull();
 
 
  }finally{

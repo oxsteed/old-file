@@ -201,8 +201,8 @@ const GRANT_LOOKUP_SQL = `
       LIMIT 1
     `;
 
-async function lookupGrants(userId, permission) {
-  const { rows } = await db.query(GRANT_LOOKUP_SQL, [userId, permission]);
+async function lookupGrants(userId, permission, dbClient = db) {
+  const { rows } = await dbClient.query(GRANT_LOOKUP_SQL, [userId, permission]);
   return rows;
 }
 // Exported for connectorAuth.requireConnectorGrant, which must mirror these
