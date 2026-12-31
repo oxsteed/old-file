@@ -231,3 +231,75 @@ was adjusted to test new actual in-transaction intent and existing redaction
 rather than the prior postcommit mock; it remains protected-CI verification,
 not a new local pass. Guest direct/claim and remaining other caller variants
 remain separate actual-transaction acceptance prerequisites.
+
+### Authenticated profile live send and guest-history claim actual callers
+
+The guestKeyedFull primary helper is the authenticated live profile send in
+chatController.profileChatMessage, not the anonymous guest writer (that
+continues to use its separate guest_profile_chat_* family). The
+claimedTextId path copies an authenticated verified-email claimant's
+historical guest/helper body to a canonical primary conversation. Both are
+now covered by the same mandatory restricted socket-only PG16 actual-caller
+fixture; actual source stage/read/owner/erasure approvals remain OFF.
+
+Narrow stage-only fixes: the profile caller resolves/creates its exact
+canonical conversation in the primary transaction, pins current retained
+actor/recipient and active exact business owner/profile visibility/live
+admission, locks the exact thread, and uses the existing shared canonical
+send policy (sanitization, masking, blocks, archived status). New thread
+creation, primary message, authenticated envelope and eligible durable intent
+roll back together. Actual business membership recipients now come from
+existing messageRecipientsSql within the current canonical scope: an active
+online but unassigned rep cannot receive the primary body or intent merely
+because they are online. A matching request replay locks the existing
+original after sender pin and verifies sender, conversation, request key,
+body/type/absence of foreign attachments/reply/deleted status and authenticated
+current-key envelope (same helper used by scheduled replay); changed or
+foreign request cannot be adopted. Exact replay does not repeat postcommit
+business mirror or realtime emission. The initial profile mirror passes the
+exact canonical legacy conversation ID into the existing mirror function.
+
+Claim still uses locked current verified email, not JWT snapshot; stage only
+also requires retained account and guest_id IS NULL or exact claimant before
+selecting session metadata. Foreign bound guest_id and wrong email remain
+unclaimed; no scope widening. Lock/verify current business/helper binding
+before reading guest history or exact locked inbound fallback, and lock
+the exact canonical conversation before any copy. A session whose provider
+no longer matches the active visible business/current owner (e.g. transfer,
+deletion or historical inconsistent tenant), or whose helper is absent,
+fails closed in the staged cohort; historical transfer/support-session
+policy needs explicit owner review, not guessed relinking. Claim still copies
+only guest/helper messages (not system_ai), exact existing historical prefixes,
+and atomically marks claim, token and history-code consumption. No new
+delivery intent for imported historical rows, existing postcommit business
+system marker remains separate. Legacy gate-OFF resolution, roster, replay
+and claim behavior preserved (including known unsafe legacy cases); this
+source does not claim legacy security remediation.
+
+Native final PASS: actual controller direct personal and linked business
+profile sends, both exact body/outbox and v2 AAD, previous source transaction
+proof unchanged; current owner and live setting changed between initial
+read and locked scope deny, archived, foreign original, changed retry,
+wrong AAD, bad key/sidecar/new conversation, sender lifecycle lock rollback.
+Business profile sends reach exact existing permitted owner, neither active
+unassigned online staff receives socket/intent; after COMMIT the actual
+canonical business mirror binds the primary ID and no retry duplicate.
+Actual guest claim two permissible sessions/three copied guest/helper rows
+with exact owner/thread/body/current-key envelope and same physical PID/XID
+plus both session/token updates. Foreign bound ID, wrong email, stale scope
+(no private body query), unverified/partial-erased account, duplicate claim,
+second-row key failure and concurrent helper lifecycle lock fail/roll back
+the whole batch; subsequent valid retry posts once. Postcommit business
+system marker and claimant/helper signals measured independently. Source-OFF
+profile/claim compatibility still writes legacy rows without new envelopes
+and preserves prior broad online roster in the disposable fixture.
+
+Actual provider/network branches and the separate guest verification/send
+family are not invoked; HTTP session/middleware and complete production
+schema/ACL are not certified. Postcommit profile/claim mirror and socket
+delivery are not atomic with primary transaction; membership/erasure/transport
+race and lost mirror require a separately reviewed durable, current-scope
+reconciliation, never repeat a body on blind replay. No claim of independent
+business-body/guest-body read activation or ciphertext retirement. This
+increment proves two more actual primary helper sites; remaining variants
+and 19-site scope inventory still need their own representative acceptance.

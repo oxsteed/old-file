@@ -123,7 +123,7 @@ async function deliverOne(client, row) {
       || !isDeepStrictEqual(message.metadata || {}, metadata)) {
       throw Object.assign(new Error('Scheduled message replay conflict'), { code: 'scheduled_message_replay_conflict' });
     }
-    if(stagePrimary) await primaryMessageEncryption.verifyExistingScheduledShadow(client,message);
+    if(stagePrimary) await primaryMessageEncryption.verifyExistingPrimaryReplayShadow(client,message);
   }
 
   await client.query(

@@ -12,6 +12,22 @@ jest.mock('../utils/storage',()=>({
  deleteFile:jest.fn(()=>{throw Error('fixture denies storage deletes')}),
 }));
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn(async()=>undefined)}));
+// These unused provider/assistant/booking branches may not even be reached
+// by the isolated profile-live / claim fixture. Fail on attempted I/O.
+jest.mock('../services/localAiChat',()=>({isLocalAiConfigured:jest.fn(()=>{throw Error('AI forbidden')}),fetchLocalAiChat:jest.fn(()=>{throw Error('AI forbidden')})}));
+jest.mock('../utils/redis',()=>new Proxy({}, {get:()=>()=>{throw Error('Redis forbidden')}}));
+jest.mock('../services/helperContext',()=>({}));
+jest.mock('../services/threadMemory',()=>({}));
+jest.mock('../services/supportChatThreads',()=>({}));
+jest.mock('../services/supportChatFeedback',()=>({}));
+jest.mock('../services/supportKnowledge',()=>({}));
+jest.mock('../services/supportChatActions',()=>({}));
+jest.mock('../services/supportAccountSnapshot',()=>({}));
+jest.mock('../services/userFinancialContextService',()=>({}));
+jest.mock('../controllers/chatBookingRequestsController',()=>({}));
+jest.mock('../services/bookingRequestLifecycle',()=>({}));
+jest.mock('../services/chatAgreements',()=>({}));
+jest.mock('../growth/emit',()=>({emitDomainEvent:jest.fn(()=>{throw Error('growth forbidden')}),serviceEventProps:jest.fn(()=>{throw Error('growth forbidden')})}));
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
 const {mockQuery,resetMocks}=require('./setup');
 const {requireBusinessMessageAccess}=require('../middleware/requireBusinessMessageAccess');
@@ -24,8 +40,9 @@ const nativeBin=process.env.PRIMARY_MESSAGE_CALLER_PG_BIN;
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [customer,helper,agent,owner,stranger,personal,linked,thread,foreign]=[1,2,3,4,5,6,7,8,9].map(id);
 const ddl=`
- CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true);
- CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text);
+ CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text);
+ CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,is_hidden_by_admin bool DEFAULT false);
+ CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false);
  CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz);
  CREATE TABLE team_roles(id int PRIMARY KEY,code text);
  CREATE TABLE team_permissions(id int PRIMARY KEY,code text);
@@ -33,10 +50,10 @@ const ddl=`
  CREATE TABLE membership_permission_overrides(membership_id int,permission_id int,effect text,expires_at timestamptz);
  CREATE TABLE user_blocks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),blocker_id uuid,blocked_id uuid,created_at timestamptz DEFAULT now());
  CREATE TABLE booking_requests(conversation_id uuid,site_contact_user_id uuid);
- CREATE TABLE conversations(id uuid PRIMARY KEY,customer_id uuid,helper_id uuid,business_id int,job_id uuid,status text,
-   archived_at timestamptz,last_message_at timestamptz,updated_at timestamptz,archived_by uuid);
+ CREATE TABLE conversations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,helper_id uuid,business_id int,job_id uuid,status text,
+   archived_at timestamptz,last_message_at timestamptz,updated_at timestamptz,archived_by uuid,created_at timestamptz DEFAULT now());
  CREATE TABLE messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id uuid REFERENCES conversations,
-   sender_id uuid REFERENCES users,content text,message_type text,attachments jsonb,metadata jsonb,client_message_id uuid,
+   sender_id uuid REFERENCES users,content text,message_type text DEFAULT 'text',attachments jsonb DEFAULT '[]',metadata jsonb DEFAULT '{}',client_message_id uuid,
    reply_to_message_id uuid,deleted_at timestamptz,created_at timestamptz DEFAULT now());
  CREATE UNIQUE INDEX message_request_unique ON messages(conversation_id,client_message_id) WHERE client_message_id IS NOT NULL;
  CREATE TABLE business_conversations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,business_id int,conversation_type text,
@@ -68,7 +85,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub and scheduled send callers stage bound ciphertext and durable intent atomically on a restricted LOGIN',async()=>{
+runNative('real direct, Hub, scheduled, authenticated profile and guest claim callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -85,10 +102,11 @@ runNative('real direct, Hub and scheduled send callers stage bound ciphertext an
  process.env.FEATURE_CONTACT_MASKING='false';
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
- const writes=[],commits=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages))/i;
+ const writes=[],commits=[],transactionsSql=[];
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
+   transactionsSql.push(sql);
    const result=await c.query(sql,args);
    if(writePattern.test(sql)){
     const {rows:[proof]}=await c.query('SELECT pg_backend_pid() AS pid,txid_current()::text AS xid,current_user AS role');
@@ -113,17 +131,21 @@ runNative('real direct, Hub and scheduled send callers stage bound ciphertext an
   await q(migration('592_outbox_lease_fencing.sql'));
   await q(migration('20261227041200_message_notification_outbox_envelopes.sql'));
   await q(migration('20261227040400_scheduled_message_content_envelopes.sql'));
+  await q(migration('559_guest_profile_chat_schema_repair.sql'));
+  await q(migration('561_guest_chat_access_codes.sql'));
+  await q(migration('360_user_visible_case_links.sql').match(/ALTER TABLE guest_profile_chat_inbound[\s\S]*?;/)[0]);
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox TO caller_writer;
-    GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations TO caller_writer;
+    GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
+    GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
     GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
-  await q("INSERT INTO businesses VALUES(4,$1,true,'Synthetic Business')",[owner]);
+  await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
   await q("INSERT INTO business_members VALUES(1,4,$1,'active','staff',null,null),(2,4,$2,'active','staff',null,null)",[agent,stranger]);
   await q("INSERT INTO team_roles VALUES(1,'staff'); INSERT INTO team_permissions VALUES(1,'business.view'),(2,'messages.view_assigned'),(3,'messages.reply'); INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true),(1,3,true)");
   await q("INSERT INTO conversations(id,customer_id,helper_id,business_id,status) VALUES($1,$2,$3,NULL,'active'),($4,$2,$5,4,'active'),($6,$7,$3,NULL,'active')",[personal,customer,helper,linked,owner,foreign,stranger]);
@@ -252,14 +274,14 @@ runNative('real direct, Hub and scheduled send callers stage bound ciphertext an
   // The schedule family and all strict read gates remain source OFF.
   await q('DROP TRIGGER fixture_unrelated_busy ON business_messages');
   await q('UPDATE conversations SET helper_id=$1 WHERE id=$2',[agent,linked]);
-  const originalInsert=primary.insertMessage,originalVerify=primary.verifyExistingScheduledShadow;
+  const originalInsert=primary.insertMessage,originalVerify=primary.verifyExistingPrimaryReplayShadow;
   primary.STAGE_PRIMARY_MESSAGES=true; // explicit in-process synthetic gate
   let scheduleKeyEnv=env;
   primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
    expect(spec).toBe('scheduledFull');expect(t).toBe(true);
    return originalInsert(client,spec,t,values,{stage:true,env:scheduleKeyEnv});
   });
-  replaySpy=jest.spyOn(primary,'verifyExistingScheduledShadow').mockImplementation((client,row)=>originalVerify(client,row,env));
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>originalVerify(client,row,env));
   const fixturePool=require('../db');
   async function schedule(n,request,body,conversation=personal,sender=customer,offset='2 minutes'){
    await q('INSERT INTO scheduled_messages(id,conversation_id,sender_id,content,scheduled_for,client_message_id) VALUES($1,$2,$3,$4,NOW()-$5::interval,$6)',
@@ -451,6 +473,233 @@ runNative('real direct, Hub and scheduled send callers stage bound ciphertext an
   expect(legacyRows[0].content_encrypted).toBeNull();
   expect((await status(legacySchedule)).status).toBe('sent');
   expect((await q('SELECT id FROM message_notification_outbox WHERE message_id=$1',[legacyRows[0].id])).rows).toHaveLength(0);
+  // Authenticated live profile send is the guestKeyedFull PRIMARY caller;
+  // unverified/verified anonymous guest traffic uses a different family.
+  // Claim copies historical guest/helper rows only into the exact authenticated
+  // account's canonical thread. Neither AI nor provider branch is reachable.
+  const chat=require('../controllers/chatController');
+  await q("UPDATE conversations SET status='active' WHERE status IS NULL");
+  await q("ALTER TABLE conversations ALTER COLUMN status SET DEFAULT 'active'");
+  await q("UPDATE users SET email=CASE WHEN id=$1 THEN 'customer@example.invalid' ELSE id::text||'@example.invalid' END,email_verified=TRUE",[customer]);
+  await q("INSERT INTO helper_profiles(user_id,is_available_now,allow_live_chat) VALUES($1,true,true),($2,true,true),($3,true,true)",[helper,owner,stranger]);
+  socket.isOnline.mockReturnValue(true);
+  const claimInsert=primary.insertMessage,claimVerify=primary.verifyExistingPrimaryReplayShadow;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  let profileKeyEnv=env,claimFailAt=0,claimInserts=0;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(['guestKeyedFull','claimedTextId','messageFull']).toContain(spec);expect(t).toBe(true);
+   const supplied=spec==='claimedTextId'&&claimFailAt&&++claimInserts===claimFailAt?{}:profileKeyEnv;
+   return claimInsert(client,spec,t,values,{stage:true,env:supplied});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>claimVerify(client,row,env));
+  async function profile(request,target,content,businessId=null,user=customer){
+   const res=response();let err;
+   await chat.profileChatMessage({user:{id:user,email:'stale-fixture@example.invalid'},body:{helperId:target,businessId,
+     destination:'helper',messages:[{role:'user',content}],clientMessageId:id(request)},get:()=>undefined,headers:{}},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  async function claim(user=customer){
+   const res=response();let err;
+   await chat.claimGuestProfileChatSessions({user:{id:user,email:'stale-fixture@example.invalid'},body:{}},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  async function checkProfile(request,scope,body,sender,recipient){
+   const rows=await scheduledBody(request);expect(rows).toHaveLength(1);
+   const row=rows[0];expect(row).toMatchObject({conversation_id:scope,sender_id:sender,content:body,encryption_version:2});
+   expect(primary.decrypt(row,env)).toBe(body);
+   const {rows:intents}=await q('SELECT recipient_id,conversation_id,payload FROM message_notification_outbox WHERE message_id=$1',[row.id]);
+   expect(intents).toEqual([{recipient_id:recipient,conversation_id:scope,payload:expect.objectContaining({body,conversationId:scope,messageId:row.id})}]);
+   return row;
+  }
+  const profileAt=writes.length;
+  const p=await profile(81,helper,'Profile & message');
+  expect(p.status).toBe(201);expect(p.body.conversationId).toBe(personal);expect(p.body.message.content).toBe('Profile &amp; message');
+  const profileWrites=writes.slice(profileAt);
+  expect(profileWrites.some(r=>/INSERT INTO message_content_envelopes/i.test(r.sql))).toBe(true);
+  expect(profileWrites.some(r=>/INSERT INTO message_notification_outbox/i.test(r.sql))).toBe(true);
+  expect(new Set(profileWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  const profileDirect=await checkProfile(81,personal,'Profile &amp; message',customer,helper);
+  // Business parameter is authoritative; given unrelated helperId must
+  // resolve the business owner and the exact canonical business scope.
+  const rosterAt=socket.broadcastToUser.mock.calls.length;
+  const pb=await profile(82,stranger,'Profile business message',4);
+  expect(pb.status).toBe(201);
+  const profileBusinessId=pb.body.conversationId;
+  expect(profileBusinessId).not.toBe(linked); // canonical helper was changed for scheduled fixture
+  const {rows:[parent]}=await q('SELECT customer_id,helper_id,business_id FROM conversations WHERE id=$1',[profileBusinessId]);
+  expect(parent).toEqual({customer_id:customer,helper_id:owner,business_id:4});
+  const profileBusiness=await checkProfile(82,profileBusinessId,'Profile business message',customer,owner);
+  const profileTargets=socket.broadcastToUser.mock.calls.slice(rosterAt).filter(([,event])=>event==='profile_chat:new_message').map(([target])=>target);
+  expect(profileTargets).toEqual([owner]); // active but unassigned staff do not receive primary body
+  expect((await q(`SELECT b.content,b.legacy_message_id,c.business_id,c.customer_id,c.legacy_conversation_id FROM business_messages b JOIN business_conversations c ON c.id=b.conversation_id WHERE b.legacy_message_id=$1`,[profileBusiness.id])).rows)
+   .toEqual([{content:'Profile business message',legacy_message_id:profileBusiness.id,business_id:4,customer_id:customer,legacy_conversation_id:profileBusinessId}]);
+  expect(pb.body.message).not.toHaveProperty('content_encrypted');
+  let profileBaseline=await count(),profileFanout=socket.broadcastToUser.mock.calls.length;
+  expect((await profile(82,helper,'Profile business message',4)).status).toBe(200);
+  expect((await profile(82,helper,'Modified replay',4)).status).toBe(409);
+  expect(await count()).toEqual(profileBaseline);expect(socket.broadcastToUser.mock.calls.length).toBe(profileFanout);
+  // Same key/body but existing primary sender differs: never adopt or fanout.
+  expect((await invoke('direct',{user:helper,conv:personal,request:id(83),content:'Foreign original'})).statusCode).toBe(201);
+  profileBaseline=await count();profileFanout=socket.broadcastToUser.mock.calls.length;
+  expect((await profile(83,helper,'Foreign original')).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[profileDirect.id,profileBusiness.content_encrypted]);
+  expect((await profile(81,helper,'Profile & message')).status).toBe(503);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$2 WHERE message_id=$1',[profileDirect.id,profileDirect.content_encrypted]);
+  expect((await profile(81,helper,'Profile & message')).status).toBe(200);
+  await q("UPDATE conversations SET status='archived' WHERE id=$1",[personal]);
+  expect((await profile(84,helper,'Closed thread')).status).toBe(409);
+  await q("UPDATE conversations SET status='active' WHERE id=$1",[personal]);
+  // Owner changes after profile lookup but before locked transaction scope.
+  let raceOwner=true;
+  mockQuery.mockImplementation(async(sql,args)=>{
+   const result=await writerPool.query(sql,args);
+   if(raceOwner&&sql.includes('SELECT user_id FROM businesses')){
+    raceOwner=false;await q('UPDATE businesses SET user_id=$1 WHERE id=4',[stranger]);
+   }
+   return result;
+  });
+  expect((await profile(85,helper,'Stale owner',4)).status).toBe(409);
+  expect(raceOwner).toBe(false);
+  await q('UPDATE businesses SET user_id=$1 WHERE id=4',[owner]);
+  let raceProfile=true;
+  mockQuery.mockImplementation(async(sql,args)=>{
+   const result=await writerPool.query(sql,args);
+   if(raceProfile&&sql.includes('SELECT COALESCE(hp.allow_live_chat')){
+    raceProfile=false;await q('UPDATE helper_profiles SET allow_live_chat=FALSE WHERE user_id=$1',[helper]);
+   }
+   return result;
+  });
+  expect((await profile(98,helper,'Stale live profile')).status).toBe(409);
+  expect(raceProfile).toBe(false);
+  await q('UPDATE helper_profiles SET allow_live_chat=TRUE WHERE user_id=$1',[helper]);
+  mockQuery.mockImplementation((sql,args)=>writerPool.query(sql,args));
+  // Empty newly resolved thread may not survive invalid key or envelope failure.
+  const beforeThreads=(await q('SELECT count(*)::int n FROM conversations')).rows[0].n;
+  profileKeyEnv={};
+  expect((await profile(86,stranger,'Invalid key new thread')).status).toBe(503);
+  profileKeyEnv=env;
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_profile_denied CHECK(false) NOT VALID');
+  expect((await profile(87,stranger,'Invalid sidecar new thread')).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_profile_denied');
+  expect((await q('SELECT count(*)::int n FROM conversations')).rows[0].n).toBe(beforeThreads);
+  expect(await count()).toEqual(profileBaseline);expect(socket.broadcastToUser.mock.calls.length).toBe(profileFanout);
+  const profileLock=await ownerPool.connect();
+  try{
+   await profileLock.query('BEGIN');
+   await profileLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+   const blocked=await profile(90,helper,'Lifecycle profile denial');
+   expect(blocked.code).toBe('55P03');
+  }finally{await profileLock.query('ROLLBACK');profileLock.release();}
+  expect(await count()).toEqual(profileBaseline);expect(socket.broadcastToUser.mock.calls.length).toBe(profileFanout);
+
+  // Claim source fixtures: both unbound and exact bound guest_id allowed
+  // under locked verified canonical email, competing foreign bound ID
+  // and wrong email never read/claim their body.
+  async function session(n,helperId,business,guestId,email='customer@example.invalid',body='Historical guest body'){
+   const sid=id(n);
+   await q("INSERT INTO guest_profile_chat_inbound(id,helper_id,business_id,guest_name,guest_email,message,guest_id,guest_access_token_hash,guest_token_expires_at,guest_history_access_code_expires_at) VALUES($1,$2,$3,'Synthetic Guest',$4,$5,$6,$7,NOW()+interval '1 day',NOW()+interval '1 day')",
+    [sid,helperId,business,email,body,guestId,'c'.repeat(64)]);
+   return sid;
+  }
+  const s1=await session(91,helper,null,null);
+  const s2=await session(92,owner,4,customer,'customer@example.invalid','Business historical body');
+  const foreignBound=await session(93,helper,null,stranger,'customer@example.invalid','Never claim foreign bound body');
+  const otherEmail=await session(94,helper,null,null,'other@example.invalid','Never claim other email');
+  await q("INSERT INTO guest_profile_chat_messages(session_id,sender_type,sender_name,message,created_at) VALUES($1,'guest','Synthetic Guest','Guest authored fixture',NOW()-interval '2 minutes'),($1,'helper','Synthetic Helper','Helper authored fixture',NOW()-interval '1 minute'),($1,'system_ai','AI','Do not claim AI fixture',NOW())",[s1]);
+  const claimBefore=await count(),claimAt=writes.length,claimSockets=socket.broadcastToUser.mock.calls.length;
+  const c=await claim();
+  expect(c.status).toBe(200);expect(c.body.count).toBe(2);
+  expect(c.body.claimed.map(x=>x.inquiryId).sort()).toEqual([s1,s2].sort());
+  const {rows:claimedSessions}=await q('SELECT id,claimed_user_id,guest_id,claimed_conversation_id,guest_access_token_hash,guest_history_access_code_used_at IS NOT NULL AS consumed FROM guest_profile_chat_inbound WHERE id=ANY($1::uuid[]) ORDER BY id',[[s1,s2,foreignBound,otherEmail]]);
+  expect(claimedSessions[0]).toMatchObject({id:s1,claimed_user_id:customer,guest_id:customer,claimed_conversation_id:personal,guest_access_token_hash:null,consumed:true});
+  expect(claimedSessions[1]).toMatchObject({id:s2,claimed_user_id:customer,guest_id:customer,claimed_conversation_id:profileBusinessId,guest_access_token_hash:null,consumed:true});
+  expect(claimedSessions[2]).toMatchObject({id:foreignBound,claimed_user_id:null,guest_id:stranger,claimed_conversation_id:null,consumed:false});
+  expect(claimedSessions[3]).toMatchObject({id:otherEmail,claimed_user_id:null,guest_id:null,claimed_conversation_id:null,consumed:false});
+  const {rows:copied}=await q("SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.content LIKE 'Guest inquiry from Synthetic Guest:%' OR m.content LIKE 'Helper reply from guest inquiry:%'");
+  expect(copied).toHaveLength(3);
+  for(const row of copied){expect(primary.decrypt(row,env)).toBe(row.content);expect([customer,helper]).toContain(row.sender_id);}
+  expect(copied.map(r=>[r.conversation_id,r.sender_id,r.content]).sort()).toEqual([
+   [personal,customer,'Guest inquiry from Synthetic Guest:\nGuest authored fixture'],
+   [personal,helper,'Helper reply from guest inquiry:\nHelper authored fixture'],
+   [profileBusinessId,customer,'Guest inquiry from Synthetic Guest:\nBusiness historical body'],
+  ].sort());
+  const claimWrites=writes.slice(claimAt).filter(r=>/INSERT INTO messages|INSERT INTO message_content_envelopes|UPDATE guest_profile_chat_inbound/i.test(r.sql));
+  expect(claimWrites.filter(r=>/INSERT INTO messages/i.test(r.sql))).toHaveLength(3);
+  expect(claimWrites.filter(r=>/INSERT INTO message_content_envelopes/i.test(r.sql))).toHaveLength(3);
+  expect(claimWrites.filter(r=>/UPDATE guest_profile_chat_inbound/i.test(r.sql))).toHaveLength(2);
+  expect(new Set(claimWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  // Historical claim intentionally has no new message-delivery intents;
+  // the existing postcommit business system marker is a separate mirror.
+  const afterClaim=await count();
+  expect(afterClaim.messages-claimBefore.messages).toBe(3);
+  expect(afterClaim.envelopes-claimBefore.envelopes).toBe(3);
+  expect(afterClaim.intents).toBe(claimBefore.intents);
+  expect(afterClaim.hub-claimBefore.hub).toBe(1);
+  expect(socket.broadcastToUser.mock.calls.length-claimSockets).toBe(4);
+  const copyFanout=socket.broadcastToUser.mock.calls.length;
+  expect((await claim()).body.count).toBe(0);
+  expect(await count()).toEqual(afterClaim);expect(socket.broadcastToUser.mock.calls.length).toBe(copyFanout);
+
+  // Claim with stale business/helper ownership cannot reroute private history.
+  const stale=await session(95,stranger,4,null);
+  const staleSqlAt=transactionsSql.length;
+  expect((await claim()).status).toBe(409);
+  const staleSql=transactionsSql.slice(staleSqlAt);
+  const sessionRead=staleSql.find(sql=>sql.includes('FROM guest_profile_chat_inbound')&&sql.includes('FOR UPDATE SKIP LOCKED'));
+  expect(sessionRead).not.toMatch(/guest_email,\s+message/);
+  expect(staleSql.some(sql=>sql.includes('FROM guest_profile_chat_messages'))).toBe(false);
+  expect(staleSql.some(sql=>sql.includes('FROM guest_profile_chat_inbound WHERE id=$1'))).toBe(false);
+  expect((await q('SELECT claimed_user_id FROM guest_profile_chat_inbound WHERE id=$1',[stale])).rows[0].claimed_user_id).toBeNull();
+  await q("UPDATE guest_profile_chat_inbound SET guest_email='stale-isolated@example.invalid' WHERE id=$1",[stale]);
+  // Claim must use current verified retained account, not stale JWT email.
+  await q('UPDATE users SET email_verified=FALSE WHERE id=$1',[customer]);
+  expect((await claim()).status).toBe(403);
+  await q('UPDATE users SET email_verified=TRUE,pseudonymized_at=NOW() WHERE id=$1',[customer]);
+  expect((await claim()).status).toBe(403);
+  await q('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[customer]);
+
+  const failed=await session(96,stranger,null,null);
+  await q("INSERT INTO guest_profile_chat_messages(session_id,sender_type,sender_name,message,created_at) VALUES($1,'guest','Synthetic Guest','First rollback body',NOW()-interval '2 minutes'),($1,'helper','Synthetic Helper','Second rollback body',NOW()-interval '1 minute')",[failed]);
+  const claimThreads=(await q('SELECT count(*)::int n FROM conversations')).rows[0].n;
+  claimFailAt=2;claimInserts=0;
+  expect((await claim()).status).toBe(503);
+  claimFailAt=0;
+  expect(await count()).toEqual(afterClaim);
+  expect((await q('SELECT count(*)::int n FROM conversations')).rows[0].n).toBe(claimThreads);
+  expect((await q('SELECT claimed_user_id FROM guest_profile_chat_inbound WHERE id=$1',[failed])).rows[0].claimed_user_id).toBeNull();
+  const helperLock=await ownerPool.connect();
+  try{
+   await helperLock.query('BEGIN');
+   await helperLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[stranger]);
+   const denied=await claim();expect(denied.code).toBe('55P03');
+  }finally{await helperLock.query('ROLLBACK');helperLock.release();}
+  expect(await count()).toEqual(afterClaim);
+  expect(socket.broadcastToUser.mock.calls.length).toBe(copyFanout);
+  expect((await claim()).body.count).toBe(1);
+  const afterRecovered=await count();expect(afterRecovered.messages-afterClaim.messages).toBe(2);
+  expect(afterRecovered.envelopes-afterClaim.envelopes).toBe(2);
+  expect(afterRecovered.intents).toBe(afterClaim.intents);
+  expect((await claim()).body.count).toBe(0);
+  // Source OFF preserves existing legacy behavior (including old recipient
+  // roster). No claim of legacy security: fixture is compatibility-only.
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  const legacyProfile=await profile(88,helper,'Legacy profile rollback');
+  expect(legacyProfile.status).toBe(201);
+  expect((await scheduledBody(88))[0].content_encrypted).toBeNull();
+  const offRosterAt=socket.broadcastToUser.mock.calls.length;
+  const legacyBusiness=await profile(89,owner,'Legacy business profile rollback',4);
+  expect(legacyBusiness.status).toBe(201);
+  expect(socket.broadcastToUser.mock.calls.slice(offRosterAt).filter(([,event])=>event==='profile_chat:new_message').map(([target])=>target))
+   .toEqual(expect.arrayContaining([owner,agent,stranger]));
+  const legacyClaim=await session(97,helper,null,null,'customer@example.invalid','Legacy claim rollback');
+  // Isolate the previously deliberately mismatched historical bound session
+  // so OFF proof cannot accidentally claim that separate synthetic record.
+  await q("UPDATE guest_profile_chat_inbound SET guest_email='bound-isolated@example.invalid' WHERE id=$1",[foreignBound]);
+  const offClaim=await claim();expect(offClaim.status).toBe(200);expect(offClaim.body.count).toBe(1);
+  expect(offClaim.body.claimed[0].inquiryId).toBe(legacyClaim);
+  expect((await q("SELECT e.message_id FROM messages m LEFT JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.content LIKE '%Legacy claim rollback'")).rows).toEqual([{message_id:null}]);
+
 
  }finally{
   if(primarySpy)primarySpy.mockRestore();
