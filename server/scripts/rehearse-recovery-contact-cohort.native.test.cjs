@@ -15,7 +15,7 @@ const neutral={message:'OTP sent'},generic={message:'If that email exists, a res
 const source=fs.readFileSync(path.join(__dirname,'../controllers/authController.js'),'utf8');
 function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return source.slice(a,b);}
 const bodies=slice('async function requestOTP(', '// Hard cap on a refresh-token family')+'\n'+slice('async function forgotPassword(', '// ===== SETTINGS PAGE ENDPOINTS =====')+'\n'+slice('async function resendVerification(', '// Switch a user\'s account-type');
-const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
+const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,true);assert.equal(verificationResendContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
 let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint,adminId,hasGlobalGrant,claimHook,providerResult,playbookCheck,workspaceTarget,guardMismatch,beforeRecheckHook,afterRecheckHook;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 const sql=(q,a)=>real.query(q,a);
@@ -67,7 +67,7 @@ before(async()=>{
   process:{env:{APP_URL:'https://fixture.invalid'}},logger:{info(){},warn(){},error(){}},sendOTPEmail:deliver('email'),sendOTPSMS:deliver('sms'),sendPasswordResetEmail:deliver('reset'),
   require(name){if(name==='../middleware/adminAuth')return {hasGlobalGrant};if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return actualGrants?actualInviteMint.mintVerifiedInviteGrants(c,x):{feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
  auth=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword,resendVerification,issueEmailVerificationCode});',context,{filename:'exact-recovery-controller-bodies.js'});
- legacy=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword});',{...context,recoveryContactRead},{filename:'exact-legacy-recovery-controller-bodies.js'});
+ legacy=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword});',{...context,recoveryContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-legacy-recovery-controller-bodies.js'});
  guardMismatch=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword});',{...context,verificationResendContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-recovery-resend-mismatch.js'});
  const workspaceSource=fs.readFileSync(path.join(__dirname,'../services/customer360Workspace.js'),'utf8');
  const onboardingSource=fs.readFileSync(path.join(__dirname,'../services/helperOnboarding.js'),'utf8');
@@ -108,7 +108,7 @@ test('actual approved primary-session reader remains independently strict on sam
  const {rows}=await sql(`SELECT id,${reader.project(['email','phone'])} FROM users WHERE ${l.where}`,l.params);
  assert.equal(rows.length,1);const hydrated=reader.hydrate(rows[0],['email','phone'],{matchedEmail:u.email});assert.equal(hydrated.email,u.email);assert.equal(hydrated.phone,u.phone);
  const poison=reader.emailLookup(u.decoy);assert.equal((await sql(`SELECT id FROM users WHERE ${poison.where}`,poison.params)).rows.length,0);
- assert.equal(recoveryContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);
+ assert.equal(recoveryContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);
 });
 test('native strict email and SMS issuance/reset use only authenticated contact despite poisoned retained plaintext',async()=>{
  const u=await seed({verified:true}),r=res();await auth.requestOTP(req({email:u.email,channel:'sms',phone:'+15559997777'}),r);lookup(u);assert.deepEqual(r.body,neutral);assert.equal(deliveries[0].kind,'sms');assert.equal(deliveries[0].args[0],u.phone);
@@ -151,6 +151,15 @@ test('legacy SMS challenge is indistinguishable in stored fields: expiry/drain i
  await sql("UPDATE users SET otp_expires_at=NOW()-interval '1 sec' WHERE id=$1",[u.id]);
  const drained=await sql('SELECT count(*)::int n FROM users WHERE is_active IS TRUE AND deleted_at IS NULL AND email_verified IS NOT TRUE AND otp_code IS NOT NULL AND otp_expires_at > NOW()');assert.equal(drained.rows[0].n,0);
  const r=res();await auth.verifyOTP(req({email:u.email,otp:deliveries[0].args[1]}),r);assert.equal(r.code,400);assert.deepEqual(grants,[]);assert.equal((await read(u)).email_verified,false);
+});
+test('negative pre-drain rehearsal: a still-live legacy unverified-email SMS code is indistinguishable from email proof',async()=>{
+ const u=await seed();await sql('UPDATE users SET email=$1,phone=$2 WHERE id=$3',[u.email,u.phone,u.id]);
+ await legacy.requestOTP(req({email:u.email,channel:'sms'}),res());assert.equal(deliveries[0].kind,'sms');
+ assert.equal((await read(u)).email_verified,false);
+ const r=res();await auth.verifyOTP(req({email:u.email,otp:deliveries[0].args[1]}),r);
+ // This demonstrates the exact unsafe pre-drain condition, not a proposed
+ // production operation or approved behavior. The channel was never stored.
+ assert.equal(r.code,200);assert.equal((await read(u)).email_verified,true);assert.deepEqual(grants,[{userId:u.id,email:u.email}]);
 });
 test('postclaim contact transition invalidates delayed OTP and reset credentials, even same canonical email',async()=>{
  const u=await seed();deliveryHook=async()=>sql('UPDATE users SET phone_verified=false WHERE id=$1',[u.id]);
