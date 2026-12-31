@@ -653,6 +653,8 @@ jobs:
             node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CREDIT_BANK_EXPORT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/creditBankExportCongruence.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PAYROLL_WAGE_CONGRUENCE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/payrollWageCongruence.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test scripts/provision-internal-tls.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
@@ -678,7 +680,7 @@ jobs:
             server/staging/support-conversation-body-encryption/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/driverPayoutDestination.native.test.cjs
-          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/consulting-document-retention/contract.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/consulting-document-retention/contract.test.cjs server/staging/consulting-document-retention/bytes.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/credit-audit-archive/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" CREDIT_AUDIT_ARCHIVE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin node --test server/staging/credit-audit-archive/native-verifier.test.cjs
           env -i PATH="$PATH" HOME="$HOME" CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin bash server/staging/consulting-document-retention/native-lock-acl.sh
