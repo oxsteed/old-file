@@ -15,6 +15,7 @@ const food = require('../controllers/foodController');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { errorHandler } = require('../middleware/errorHandler');
 const jwt = require('jsonwebtoken');
+const { userContactColumns } = require('../security/contactFields');
 const signToken = payload => jwt.sign({ typ: 'access', sid: 'test-session', ...payload }, process.env.JWT_SECRET);
 const ID = '00000000-0000-4000-8000-000000000123';
 
@@ -120,6 +121,6 @@ test('route requires both administrator authentication and visibility permission
     ? [{ id: ID, role: 'customer', is_active: true, totp_enabled: true }] : [] }));
   await request(app).get('/business/17/preview-content').set('Authorization', `Bearer ${signToken({ id: ID })}`).expect(403);
   mockQuery.mockImplementation(async sql => ({ rows: /FROM users WHERE/.test(sql)
-    ? [{ id: ID, role: 'admin', is_active: true, totp_enabled: true }] : [] }));
+    ? [{ id: ID, role: 'admin', is_active: true, totp_enabled: true, ...userContactColumns(ID, { email: 'admin@example.invalid', phone: null }) }] : [] }));
   await request(app).get('/business/17/preview-content').set('Authorization', `Bearer ${signToken({ id: ID })}`).expect(403);
 });
