@@ -44,7 +44,15 @@ test('actual mounted Station, parcel and business invoice router aliases preserv
   listInvoices:(_req,res)=>res.json({invoices:[]}),
  });
  const stRouter=load('routes/creditCashbackStations.js',{...common,'../services/creditCashbackService':cashback,'../services/creditStationsService':stations});
- const parcelRouter=load('routes/oxsteedLogistics.js',{...common,'../services/oxsteedLogisticsService':logistics,'../services/oxsteedMailService':mail});
+ // The newly added Mail modules have their own actual-router/native
+ // suites. Keep this specific release-fence rehearsal scoped to canonical
+ // operations; unexpected calls to unrelated Mail routes fail closed.
+ const unused=()=>express.Router().use((_q,r)=>r.sendStatus(404));
+ const international=unused();international.webhookRouter=unused();
+ const parcelRouter=load('routes/oxsteedLogistics.js',{...common,'../services/oxsteedLogisticsService':logistics,'../services/oxsteedMailService':mail,
+  '../middleware/errorHandler':{AppError},'./oxsteedMailInternational':international,
+  './oxsteedMailCapabilities':unused(),'./oxsteedMailDelivery':unused(),'./oxsteedMailStation':unused(),
+  './oxsteedMailAssisted':unused(),'./oxsteedMailBusiness':unused(),'./oxsteedMailDigital':unused()});
  const businessDeps={
   ...common,'../middleware/requireBusinessCalendarAccess':{requireBusinessCalendarAccess:middlewareFactory},
   '../middleware/scopeGates':{scopeExempt:middlewareFactory},'../middleware/requireEmailVerified':passthrough,

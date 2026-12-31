@@ -429,6 +429,18 @@ jobs:
           NODE_ENV: test
         run: npm run migrate
 
+      - name: Mail assisted and Station native custody verification
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          MAIL_STATION_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/mail_station_test?sslmode=disable
+        run: |
+          node --test scripts/mailAssisted.test.cjs
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE mail_station_test TEMPLATE credit_statement_test'
+          npx jest --runInBand --runTestsByPath __tests__/oxsteedMailStationNative.db.test.js
+
       - name: Server regression and security tests
         working-directory: server
         env:

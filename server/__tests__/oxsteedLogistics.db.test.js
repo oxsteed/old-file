@@ -249,10 +249,146 @@ describeDb('oxsteed logistics parcels', () => {
     await pool.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[u.id]);
     await expect(mail.resolve(pool,{code:box.code,senderUserId:sender})).rejects.toMatchObject({code:'mail_box_unavailable'});
     const fk=await pool.query("SELECT confdeltype FROM pg_constraint WHERE conrelid='oxsteed_mail_boxes'::regclass AND confrelid='users'::regclass");
-    expect(fk.rows).toEqual([{confdeltype:'n'}]); // ON DELETE SET NULL
+    expect(fk.rows).toHaveLength(2);
+    expect(fk.rows.every(row=>row.confdeltype==='n')).toBe(true); // every user FK ON DELETE SET NULL
     await pool.query("UPDATE oxsteed_mail_boxes SET user_id=NULL WHERE user_id=$1",[u.id]);
     await expect(mail.resolve(pool,{code:box.code,senderUserId:sender})).rejects.toMatchObject({code:'mail_box_unavailable'});
   });
+  test('business Mail enforces recipient consent, tenant scope, owner-only exact per-item payment and recurring drafts',async()=>{
+    const express=require('express'),request=require('supertest'),{randomUUID}=require('crypto');
+    const app=express();app.use(express.json());app.use('/api/parcels/mail/business',require('../middleware/auth').authenticate,require('../routes/oxsteedMailBusiness'));app.use(require('../middleware/errorHandler').errorHandler);
+    const as=(verb,path,actor,body)=>{let r=request(app)[verb]('/api/parcels/mail/business'+path).set('x-mail-fixture-actor',actor);return body?r.send(body):r;};
+    await pool.query("UPDATE credit_stations SET training_completed_at=NOW(),identity_verified_at=NOW() WHERE id=ANY($1::uuid[])",[[originStation,destStation]]);
+    const original=(await pool.query("SELECT * FROM oxsteed_mail_capabilities WHERE capability_key='business'")).rows[0];
+    await pool.query("UPDATE oxsteed_mail_capabilities SET enabled=true,approved_at=NOW(),readiness_ref='TEST-BUSINESS',approved_by=$1 WHERE capability_key='business'",[admin]);
+    const b=(await pool.query("INSERT INTO businesses(user_id,business_name,is_active) VALUES($1,$2,true) RETURNING id",[recipient,tag+' receiving business'])).rows[0].id;
+    const outgoing=(await pool.query("INSERT INTO businesses(user_id,business_name,is_active) VALUES($1,$2,true) RETURNING id",[sender,tag+' sending business'])).rows[0].id;
+    const member=(await pool.query("INSERT INTO business_members(business_id,owner_id,member_id,role,invite_email,status) VALUES($1,$2,$3,'manager',$4,'active') RETURNING id",[b,recipient,driver,tag+'-driver@example.invalid'])).rows[0].id;
+    await pool.query("INSERT INTO business_members(business_id,owner_id,member_id,role,invite_email,status) VALUES($1,$2,$3,'manager',$4,'active')",[outgoing,sender,driver,tag+'-driver2@example.invalid']);
+    try{
+      const before=await balance(sender);
+      expect((await as('get','/'+b+'/box',sender)).status).toBe(404);
+      expect((await as('put','/'+b+'/box',driver,{stationId:destStation,recipientUserId:driver,revision:0})).status).toBe(403);
+      const saved=await as('put','/'+b+'/box',recipient,{stationId:destStation,recipientUserId:driver,revision:0});
+      expect(saved.status).toBe(200);expect(saved.body.box.accepted).toBe(false);
+      const draft={mailBoxCode:saved.body.box.code,originStationId:originStation,weightGrams:1000,declaredValueMinor:0,currency:'EUR',contentsCategory:'general'};
+      await expect(svc.quote(draft,sender)).rejects.toMatchObject({code:'mail_box_unavailable'});
+      expect((await as('post','/'+b+'/box/accept',recipient,{revision:saved.body.box.revision})).status).toBe(404);
+      expect((await as('post','/'+b+'/box/accept',driver,{revision:saved.body.box.revision})).body.box.accepted).toBe(true);
+      const q=await svc.quote(draft,sender);expect(q.mailBox.station.id).toBe(destStation);expect(JSON.stringify(q)).not.toContain(driver);
+      const id=randomUUID(),input={kind:'bulk',requestId:id,items:[draft,draft]};
+      expect((await as('post','/'+outgoing+'/batches',driver,input)).status).toBe(201);
+      expect((await as('post','/'+outgoing+'/batches',driver,input)).body.replayed).toBe(true);
+      expect((await as('post','/'+outgoing+'/batches',driver,{...input,items:[{...draft,weightGrams:2000}]})).status).toBe(409);
+      expect((await as('get','/'+outgoing+'/batches',recipient)).status).toBe(404);
+      const batch=(await as('get','/'+outgoing+'/batches',sender)).body.batches.find(x=>x.id===id);
+      expect(batch.items).toHaveLength(2);
+      const first=batch.items[0],second=batch.items[1];
+      const quote=(await as('post','/'+outgoing+'/items/'+first.id+'/quote',driver,{})).body.quote;
+      expect(quote.totalMinor).toBe(q.totalMinor);expect(await balance(sender)).toBe(before);
+      const approve={itemId:first.id,confirmed:true,prohibitedAttested:true,totalMinor:quote.totalMinor,currency:quote.currency,quoteHash:quote.mailBox.quoteHash};
+      expect((await as('post','/'+outgoing+'/submit',driver,{approvals:[approve]})).status).toBe(403);
+      expect((await as('post','/'+outgoing+'/submit',sender,{approvals:[{...approve,totalMinor:approve.totalMinor+1}]})).body.results[0].status).toBe('rejected');
+      expect(await balance(sender)).toBe(before);
+      const submitted=await as('post','/'+outgoing+'/submit',sender,{approvals:[approve,{...approve,itemId:second.id}]});
+      expect(submitted.status).toBe(200);
+      expect(submitted.body.results.map(r=>r.status)).toEqual(['submitted','rejected']);
+      expect(await balance(sender)).toBe(before-quote.totalMinor);
+      const replay=await as('post','/'+outgoing+'/submit',sender,{approvals:[approve]});
+      expect(replay.body.results[0]).toMatchObject({shipmentId:submitted.body.results[0].shipmentId,replayed:true});
+      expect(await balance(sender)).toBe(before-quote.totalMinor);
+      const shipment=(await pool.query('SELECT recipient_user_id,dest_station_id FROM logistics_shipments WHERE id=$1',[submitted.body.results[0].shipmentId])).rows[0];
+      expect(shipment).toMatchObject({recipient_user_id:driver,dest_station_id:destStation});
+      const start=new Date(Date.now()+86400000).toISOString().slice(0,10),planId=randomUUID();
+      expect((await as('post','/'+outgoing+'/batches',sender,{kind:'recurring',requestId:planId,confirmed:true,plan:{draft,start,intervalDays:7,count:3}})).status).toBe(201);
+      const plan=(await as('get','/'+outgoing+'/batches',sender)).body.batches.find(x=>x.id===planId);
+      expect(plan.items).toHaveLength(3);expect(plan.items[0].scheduled_on).toBe(start);
+      const plannedQuote=(await as('post','/'+outgoing+'/items/'+plan.items[0].id+'/quote',sender,{})).body.quote;
+      expect((await as('post','/'+outgoing+'/submit',sender,{approvals:[{...approve,itemId:plan.items[0].id,totalMinor:plannedQuote.totalMinor,quoteHash:plannedQuote.mailBox.quoteHash}]})).body.results[0].code).toBe('mail_business_not_due');
+      expect(await balance(sender)).toBe(before-quote.totalMinor);
+      await pool.query("UPDATE business_members SET status='revoked' WHERE id=$1",[member]);
+      await expect(svc.quote(draft,sender)).rejects.toMatchObject({code:'mail_box_unavailable'});
+    }finally{await pool.query("UPDATE oxsteed_mail_capabilities SET enabled=$1,approved_at=$2,readiness_ref=$3,approved_by=$4 WHERE capability_key='business'",[original.enabled,original.approved_at,original.readiness_ref,original.approved_by]);}
+  });
+
+  test('Mail gated sealed letter, express and scheduled private delivery use canonical custody and exact funding',async()=>{
+    const express=require('express'),request=require('supertest');
+    const app=express();app.use(express.json());app.use('/api/parcels',require('../routes/oxsteedLogistics'));app.use('/api/parcels/mail/delivery',require('../routes/oxsteedMailDelivery'));app.use(require('../middleware/errorHandler').errorHandler);
+    const as=(verb,path,actor,body)=>{let r=request(app)[verb]('/api/parcels'+path).set('x-mail-fixture-actor',actor);return body?r.send(body):r;};
+    const mail=require('../services/oxsteedMailService'),delivery=require('../services/oxsteedMailDeliveryService');
+    const keys=['letters','express','home','community'];
+    const {rows:prior}=await pool.query('SELECT * FROM oxsteed_mail_capabilities WHERE capability_key=ANY($1::text[])',[keys]);
+    const turn=async(key,enabled)=>pool.query("UPDATE oxsteed_mail_capabilities SET enabled=$2,revision=revision+1,approved_at=NOW(),approved_by=$3,readiness_ref='SYNTHETIC-NATIVE' WHERE capability_key=$1",[key,enabled,admin]);
+    const box0=(await mail.getMine(recipient)).box;
+    const box=(await mail.saveMine({userId:recipient,stationId:destStation,revision:box0.revision})).box;
+    const draft={mailBoxCode:box.code,originStationId:originStation,weightGrams:100,declaredValueMinor:0,contentsCategory:'general',currency:'EUR',prohibitedAttested:true};
+    const letter={...draft,mailProduct:'letter',contentsCategory:'documents',weightGrams:40,insurance:false,sealedAttested:true,urgency:'urgent'};
+    await pool.query("UPDATE users SET role='super_admin' WHERE id=$1",[admin]);
+    try{
+      await turn('letters',false);await turn('express',false);await turn('home',false);await turn('community',false);
+      expect((await as('post','/quote',sender,letter)).status).toBe(409);
+      await turn('letters',true);
+      expect((await as('post','/quote',sender,letter)).status).toBe(409);
+      await turn('express',true);
+      expect((await as('post','/quote',sender,{...letter,sealedAttested:false})).status).toBe(400);
+      const quoted=(await as('post','/quote',sender,letter)).body.quote;
+      expect(quoted.mailProduct).toBe('letter');expect(quoted.urgencyMinor).toBeGreaterThan(0);
+      const before=await balance(sender);
+      const l=(await as('post','/shipments',sender,{...letter,mailBoxRevision:box.revision,mailQuoteHash:quoted.mailBox.quoteHash,idempotencyKey:tag+'-sealed'})).body.shipment;
+      expect(l.mail_product).toBe('letter');expect(await balance(sender)).toBe(before-quoted.totalMinor);
+      await turn('letters',false);await turn('express',false); // accepted obligation remains serviceable
+      const noSeal=await as('post','/shipments/'+l.id+'/intake',originOwner,{});
+      expect(noSeal.status).toBe(400);expect(noSeal.body.code).toBe('mail_seal_required');
+      await svc.intake({shipmentId:l.id,userId:originOwner,sealedIntact:true,note:'private fixture content must not persist'});
+      await svc.driverAccept({shipmentId:l.id,userId:driver});
+      await expect(svc.confirmHandoff({shipmentId:l.id,userId:originOwner})).rejects.toMatchObject({code:'mail_seal_required'});
+      await svc.confirmHandoff({shipmentId:l.id,userId:originOwner,sealedIntact:true});await svc.arriveDest({shipmentId:l.id,userId:driver});await svc.confirmHandoff({shipmentId:l.id,userId:destOwner,sealedIntact:true});
+      const letterPin=await codeFor(l.id);
+      await expect(svc.deliver({shipmentId:l.id,userId:destOwner,pickupCode:letterPin})).rejects.toMatchObject({code:'mail_seal_required'});
+      await svc.deliver({shipmentId:l.id,userId:destOwner,pickupCode:letterPin,sealedIntact:true});
+      const notes=await pool.query('SELECT note FROM logistics_custody_events WHERE shipment_id=$1',[l.id]);
+      expect(JSON.stringify(notes.rows)).not.toContain('private fixture content');
+      expect((await as('post','/quote',sender,{...draft,mailDeliveryMode:'home'})).status).toBe(409);
+      await turn('home',true);await turn('community',true);
+      const now=Date.now(),schedule={stationId:destStation,startsAt:new Date(now+600000).toISOString(),endsAt:new Date(now+1800000).toISOString(),bookingClosesAt:new Date(now+300000).toISOString(),feeUsdMinor:100,maxWeightGrams:1000,capacity:1,radiusMeters:3000};
+      const {route}=await delivery.adminCreateRoute(admin,{...schedule,mode:'home'});
+      const {route:community}=await delivery.adminCreateRoute(admin,{...schedule,mode:'community',communityPoint:{latitude:19.76,longitude:-72.20,landmark:'Synthetic community meeting point'}});
+      expect((await as('get','/mail/delivery/routes',recipient)).body.routes.map(r=>r.id)).toEqual(expect.arrayContaining([route.id,community.id]));
+      const home={latitude:19.76,longitude:-72.20,landmark:'PRIVATE HOME FIXTURE'};
+      const pref=(await as('get','/mail/delivery/preference',recipient)).body;
+      expect((await as('put','/mail/delivery/preference',recipient,{revision:pref.revision,routeId:route.id,feeUsdMinor:100,consent:false,destination:home})).status).toBe(400);
+      expect((await as('put','/mail/delivery/preference',recipient,{revision:pref.revision,routeId:route.id,feeUsdMinor:100,consent:true,destination:{...home,latitude:0}})).status).toBe(409);
+      expect((await as('put','/mail/delivery/preference',recipient,{revision:pref.revision,routeId:route.id,feeUsdMinor:100,consent:true,destination:home})).status).toBe(200);
+      const hd={...draft,mailDeliveryMode:'home'};
+      const q=(await as('post','/quote',sender,hd)).body.quote;
+      expect(q.mailDeliveryMinor).toBe(92);expect(JSON.stringify(q)).not.toContain(home.landmark);
+      const h=(await as('post','/shipments',sender,{...hd,mailBoxRevision:box.revision,mailQuoteHash:q.mailBox.quoteHash,idempotencyKey:tag+'-home'})).body.shipment;
+      expect(h.mail_delivery_mode).toBe('home');expect(h.mail_destination).toBeUndefined();expect(h.mail_destination_ciphertext).toBeUndefined();
+      const stored=await pool.query('SELECT mail_destination_ciphertext FROM logistics_shipments WHERE id=$1',[h.id]);
+      expect(stored.rows[0].mail_destination_ciphertext).toMatch(/^v2\./);expect(stored.rows[0].mail_destination_ciphertext).not.toContain(home.landmark);
+      expect((await as('post','/quote',sender,hd)).status).toBe(409); // capacity exhausted
+      await toDest(h.id);await expect(svc.outForDelivery({shipmentId:h.id,userId:destOwner})).rejects.toMatchObject({code:'mail_route_not_active'});
+      expect((await svc.getShipment({shipmentId:h.id,userId:driver})).shipment.mail_destination).toBeUndefined();
+      const homePin=await codeFor(h.id);
+      await expect(svc.deliver({shipmentId:h.id,userId:destOwner,pickupCode:homePin})).rejects.toMatchObject({code:'mail_delivery_driver_required'});
+      await delivery.adminCloseRoute(admin,route.id);await turn('home',false);
+      const clock=jest.spyOn(Date,'now').mockReturnValue(now+700000);
+      try{await svc.outForDelivery({shipmentId:h.id,userId:destOwner});await svc.confirmHandoff({shipmentId:h.id,userId:driver});}
+      finally{clock.mockRestore();}
+      expect((await svc.getShipment({shipmentId:h.id,userId:driver})).shipment.mail_destination).toEqual(home);
+      expect((await svc.getShipment({shipmentId:h.id,userId:sender})).shipment.mail_destination).toBeUndefined();
+      expect((await svc.deliver({shipmentId:h.id,userId:driver,pickupCode:homePin})).shipment.status).toBe('delivered');
+      expect((await svc.getShipment({shipmentId:h.id,userId:driver})).shipment.mail_destination).toBeUndefined();
+      const p2=(await delivery.getPreference(recipient)).revision;
+      await delivery.savePreference(recipient,{revision:p2,routeId:community.id,feeUsdMinor:100,consent:true});
+      const cq=(await as('post','/quote',sender,{...draft,mailDeliveryMode:'community'})).body.quote;
+      expect(cq.mailDelivery.mode).toBe('community');
+    }finally{
+      await pool.query("UPDATE users SET role='admin' WHERE id=$1",[admin]);
+      for(const r of prior)await pool.query('UPDATE oxsteed_mail_capabilities SET enabled=$2,revision=$3,approved_by=$4,approved_at=$5,readiness_ref=$6 WHERE capability_key=$1',[r.capability_key,r.enabled,r.revision,r.approved_by,r.approved_at,r.readiness_ref]);
+    }
+  });
+
   test('cash is refused: drivers never carry cash', async () => {
     await expect(create('cash', { paymentMode: 'cash' }))
       .rejects.toMatchObject({ code: 'parcel_cash_refused' });

@@ -63,15 +63,29 @@ async function resolve(client,{code,senderUserId,lock=false}){
     WHERE b.id=$1 AND u.deleted_at IS NULL AND u.is_active IS TRUE AND COALESCE(u.is_banned,FALSE) IS FALSE AND b.user_id<>$2
     ${lock?'FOR SHARE OF b,u':''}`,[id,senderUserId]);
   const b=rows[0];
-  if(!b) fail('OxSteed Box is unavailable','mail_box_unavailable',404);
+  if(!b){const business=await require('./oxsteedMailBusinessService').resolveRecipient(client,{id,senderUserId,lock});if(business)return business;fail('OxSteed Box is unavailable','mail_box_unavailable',404);}
   const station=await getStation(client,b.station_id,{lock});
   return {...b,station};
 }
 function requireDomestic(input){
   if(input.recipientFeeKeys!=null&&(!Array.isArray(input.recipientFeeKeys)||input.recipientFeeKeys.some(k=>!['handling_dest','insurance'].includes(k))))
     fail('Named recipient fees are invalid','parcel_recipient_fees_invalid',400);
-  if((input.serviceType||'station_station')!=='station_station'||!['general','clothing','electronics','food_nonperishable','merchant_stock','other'].includes(String(input.contentsCategory||'general').trim().toLowerCase())||input.coldChain||input.landmarkNote||!['credit_escrow','recipient_credit'].includes(input.paymentMode||'credit_escrow')||input.partnerReference)
-    fail('OxSteed Mail currently accepts domestic station-to-station parcels only','mail_service_unavailable');
+  const product=input.mailProduct||'parcel',mode=input.mailDeliveryMode||'station';
+  if(!['parcel','letter'].includes(product)||!['station','home','community'].includes(mode))fail('Invalid Mail service','mail_service_unavailable',400);
+  const category=String(input.contentsCategory||'general').trim().toLowerCase();
+  if(product==='letter'){
+    if(category!=='documents'||input.sealedAttested!==true||input.weightGrams>500||input.declaredValueMinor>0||input.insurance!==false)
+      fail('Sealed letters must be attested, at most 500 grams, with no content or value declaration','mail_letter_invalid',400);
+  } else if(!['general','clothing','electronics','food_nonperishable','merchant_stock','other'].includes(category))fail('Unsupported parcel category','mail_service_unavailable');
+  if((input.serviceType||'station_station')!=='station_station'||input.coldChain||input.landmarkNote||!['credit_escrow','recipient_credit'].includes(input.paymentMode||'credit_escrow')||input.partnerReference)
+    fail('OxSteed Mail accepts only configured domestic physical services','mail_service_unavailable');
+}
+async function requirePhysicalCapabilities(client,input){
+  const {requireCapability}=require('./oxsteedMailCapabilities');
+  const approvals={};
+  if(input.mailProduct==='letter') approvals.letters=await requireCapability(client,'letters');
+  if(input.urgency==='urgent') approvals.express=await requireCapability(client,'express');
+  return Object.fromEntries(Object.entries(approvals).map(([key,value])=>[key,value.revision]));
 }
 const releaseFence=require('./stationParcelReleaseFence');
-module.exports={getMine,saveMine: releaseFence.wrap('parcelCreate', saveMine),resolve,getStation,codeFor,idFor,stationView,requireDomestic};
+module.exports={getMine,saveMine: releaseFence.wrap('parcelCreate', saveMine),resolve,getStation,codeFor,idFor,stationView,requireDomestic,requirePhysicalCapabilities};

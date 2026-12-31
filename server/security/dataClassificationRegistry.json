@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1816,
-   "columns": 21769,
-   "jsonbColumns": 554,
+   "tables": 1836,
+   "columns": 21971,
+   "jsonbColumns": 559,
    "byClass": {
-    "O1": 15704,
-    "S1": 346,
-    "S3": 4516,
-    "S2": 1203
+    "O1": 15900,
+    "S1": 348,
+    "S3": 4517,
+    "S2": 1206
    },
    "byProtection": {
-    "plaintext-justified": 15704,
-    "encrypted": 166,
+    "plaintext-justified": 15900,
+    "encrypted": 170,
     "plaintext-debt": 5600,
-    "hashed": 291,
+    "hashed": 293,
     "never-stored": 8
    }
   }
@@ -71039,6 +71039,16 @@
     "plaintext-justified",
     "Private mailbox route lineage foreign key; raw mailbox ID excluded from shipment projections."
    ],
+   "mail_delivery_route_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "mail_destination_ciphertext": [
+    "S2",
+    "encrypted",
+    "Recipient private destination, v2 envelope bound to shipment ID; only assigned driver and recipient can read."
+   ],
    "origin_station_id": [
     "O1",
     "plaintext-justified",
@@ -81519,16 +81529,118 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.oxsteed_mail_assisted_sessions": {
+   "accepted_policy": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "claim_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "claimed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "completed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "operator_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "purpose": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "recipient_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "revoked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "revoked_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.oxsteed_mail_boxes": {
+   "box_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
     "Operational address creation time."
    ],
+   "designated_recipient_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "id": [
     "O1",
     "plaintext-justified",
     "Opaque random portable public parcel address; not a pickup code or authorization credential."
+   ],
+   "recipient_accepted_as_owner": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "recipient_accepted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "recipient_accepted_membership_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "revision": [
     "O1",
@@ -81549,6 +81661,964 @@
     "O1",
     "plaintext-justified",
     "Private authenticated mailbox owner foreign key; never returned to sender."
+   ]
+  },
+  "public.oxsteed_mail_business_batches": {
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "intent": [
+    "O1",
+    "plaintext-justified",
+    "Validated draft identifiers, closed parcel category, weights, amounts, currency and discrete schedule; no free-text or contacts.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "reviewed-operational-only"
+    }
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.oxsteed_mail_business_items": {
+   "approval": [
+    "O1",
+    "plaintext-justified",
+    "Exact approved amount, currency and non-bearer quote digest; no usable payment credential.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "reviewed-operational-only"
+    }
+   ],
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "batch_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "completed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "draft": [
+    "O1",
+    "plaintext-justified",
+    "Validated opaque mailbox address, station ID, category, weight, currency, declared amount and service flags; no free-text or contacts.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "reviewed-operational-only"
+    }
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "last_error": [
+    "O1",
+    "plaintext-justified",
+    "Closed-pattern machine error code only; not error message or payload."
+   ],
+   "ordinal": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "quote": [
+    "O1",
+    "plaintext-justified",
+    "Canonical quote operational pricing, station directory projection, opaque sender ID, address revision and non-bearer quote digest.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "reviewed-operational-only"
+    }
+   ],
+   "scheduled_on": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.oxsteed_mail_capabilities": {
+   "approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "capability_key": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "enabled": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "readiness_ref": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.oxsteed_mail_capability_events": {
+   "actor_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "capability_key": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "enabled": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "readiness_ref": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ]
+  },
+  "public.oxsteed_mail_carrier_events": {
+   "carrier_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "event_key": [
+    "O1",
+    "plaintext-justified",
+    "UUID idempotency event identifier, not a signing key or secret."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "manifest_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "occurred_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "received_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.oxsteed_mail_carriers": {
+   "approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "carrier_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "code": [
+    "O1",
+    "plaintext-justified",
+    "Validated public carrier identifier used to select a separate server-held HMAC key; not a credential."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Operations-approved carrier display name, business directory information."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.oxsteed_mail_customs_events": {
+   "actor_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "decision": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "manifest_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reference": [
+    "O1",
+    "plaintext-justified",
+    "Opaque customs operations reference, constrained uppercase reference characters, no narrative or credentials."
+   ]
+  },
+  "public.oxsteed_mail_delivery_preferences": {
+   "box_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "box_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "destination_ciphertext": [
+    "S2",
+    "encrypted",
+    "Private recipient coordinates and landmark, v2 envelope bound to mailbox ID."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "route_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.oxsteed_mail_delivery_routes": {
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "booking_closes_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "capacity": [
+    "O1",
+    "plaintext-justified",
+    "Coarse operational geography (city/state/country level) needed for service-area matching."
+   ],
+   "community_point_ciphertext": [
+    "S2",
+    "encrypted",
+    "Private approved community delivery coordinates and landmark, v2 envelope bound to route ID."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "ends_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "fee_usd_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "max_weight_grams": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "mode": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "radius_meters": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "starts_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.oxsteed_mail_digital_events": {
+   "action": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "actor_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "scan_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.oxsteed_mail_digital_scans": {
+   "capability_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "consent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "consent_expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "consent_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "currency": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Random non-bearer locator of app-layer encrypted private object; generic signing and delivery are prohibited."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "mime_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "quote_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "recipient_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "retain_until": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "review_state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "reviewed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "revoked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "size_bytes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "uploaded_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "uploaded_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ]
+  },
+  "public.oxsteed_mail_digital_tickets": {
+   "consumed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "issued_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "recipient_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "scan_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "token_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ]
+  },
+  "public.oxsteed_mail_forward_assignments": {
+   "box_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "box_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "route_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.oxsteed_mail_forward_manifests": {
+   "assignment_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "base_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "box_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "box_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "category": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "customs_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customs_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "customs_reference": [
+    "O1",
+    "plaintext-justified",
+    "Opaque customs operations reference, constrained to uppercase reference characters, no narrative or credentials."
+   ],
+   "customs_status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "declared_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "dest_station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "entry_station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "insurance_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "insured": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "request_key": [
+    "O1",
+    "plaintext-justified",
+    "UUID idempotency request identifier, not an authorization credential."
+   ],
+   "route_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "total_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "weight_fee_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "weight_grams": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ]
+  },
+  "public.oxsteed_mail_forward_routes": {
+   "approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "base_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "carrier_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "entry_station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "facility_address_ciphertext": [
+    "S3",
+    "encrypted",
+    "Carrier facility address, v2 envelope bound to route ID; only authorized mailbox customer can read."
+   ],
+   "facility_name": [
+    "O1",
+    "plaintext-justified",
+    "Operations-approved receiving facility display name, business directory information."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "insurance_bps": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "max_value_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "max_weight_grams": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "origin_country": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "per_kg_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.oxsteed_mail_station_observations": {
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "observed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "observed_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "placement_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.oxsteed_mail_station_placements": {
+   "exit_event_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "intake_event_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "placed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "placed_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "release_reason": [
+    "O1",
+    "plaintext-justified",
+    "Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."
+   ],
+   "released_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "released_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "slot_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.oxsteed_mail_station_proposals": {
+   "decided_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "decided_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "proposed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "proposed_by": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated actor foreign key used to audit authorized operations, no direct personal content."
+   ],
+   "readiness_attested": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "slot_codes": [
+    "O1",
+    "plaintext-justified",
+    "Array of validated physical shelf labels, no recipient or content details.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "reviewed-operational-only"
+    }
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.oxsteed_mail_station_slots": {
+   "active": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "approved_proposal_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "code": [
+    "O1",
+    "plaintext-justified",
+    "Validated physical station shelf label, not a recipient PIN or access credential."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.page_visibility_audit": {

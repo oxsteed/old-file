@@ -2719,10 +2719,45 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/oxsteedMailAssistedService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailBusinessService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailCapabilities.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/oxsteedMailDeliveryService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailDigitalService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedMailInternationalService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/oxsteedMailService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "services/oxsteedMailStationService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "services/oxsteedVerifyService.js": {
     "status": "staged",

@@ -8,6 +8,7 @@ import { parseMinorAmount } from '../../pages/logistics/logisticsFinanceDisplay'
 import { getCreditMinorUnits } from '../../lib/creditCurrency';
 import ConfirmDialog from '../lib/ConfirmDialog';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
+import MailOperationsAdmin from '../../pages/oxsteed-mail/MailOperationsAdmin';
 
 // OxSteed Logistics admin (approved spec 2026-12-15, section 17):
 // custody exceptions, claims queue, insurance pool, escrow held,
@@ -210,6 +211,7 @@ function ParcelAdminWorkspace() {
           </section>
         </>
       )}
+      <MailOperationsAdmin />
       <ConfirmDialog open={!!confirmation} title={confirmation?.label} message={confirmation?.detail} confirmLabel={confirmation?.label} onConfirm={confirm} onClose={()=>setConfirmation(null)} danger/>
     </main>
   );

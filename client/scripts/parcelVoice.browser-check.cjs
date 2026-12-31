@@ -32,7 +32,7 @@ test('Parcel assisted speech uses actual Creole voice, never French substitution
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-parcel-voice-'));
  let browser,server;
  try{
-  for(const name of ['OxsteedParcelsPage.jsx','OxsteedMailBox.jsx','parcelStationReference.js','creditVoice.js']){
+  for(const name of ['OxsteedParcelsPage.jsx','OxsteedMailBox.jsx','parcelStationReference.js','creditVoice.js','oxsteed-mail/MailPhysicalDelivery.jsx','oxsteed-mail/MailExpansionHub.jsx','oxsteed-mail/MailStationDesk.jsx','oxsteed-mail/MailAssisted.jsx','oxsteed-mail/MailBusiness.jsx','oxsteed-mail/MailInternational.jsx','oxsteed-mail/MailDigital.jsx']){
    const p=path.join(temp,'src/pages',name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,read('client/src/pages/'+name));
   }
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');
@@ -42,7 +42,7 @@ test('Parcel assisted speech uses actual Creole voice, never French substitution
     window.changeLanguage=lang=>i18n.changeLanguage(lang);
     createRoot(document.getElementById('root')).render(<Parcel/>);});
   `},bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'fixture',setup(b){
-   b.onResolve({filter:/.*/},a=>fixture[a.path]?{path:a.path,namespace:'fixture'}:undefined);
+   b.onResolve({filter:/.*/},a=>{const key=a.path.replace(/^\.\.\/\.\.\//,"../");return fixture[key]?{path:key,namespace:'fixture'}:undefined;});
    b.onResolve({filter:/\.css$/},()=>({path:'css',namespace:'empty'}));
    b.onLoad({filter:/.*/,namespace:'empty'},()=>({contents:'',loader:'js'}));
    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:fixture[a.path],loader:'jsx',resolveDir:temp}));
@@ -57,7 +57,7 @@ test('Parcel assisted speech uses actual Creole voice, never French substitution
    </script><script type="module" src="/app.js"></script></body></html>`);
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});
   const page=await browser.newPage();page.setDefaultTimeout(10000);
   const origin='http://127.0.0.1:'+server.address().port;
   await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());

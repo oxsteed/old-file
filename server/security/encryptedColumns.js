@@ -12,6 +12,12 @@
  * provider references (ephemeral process-to-process ciphertext).
  */
 const ENCRYPTED_COLUMNS = Object.freeze([
+  // OxSteed Mail private delivery and approved carrier address: row-bound
+  // identity envelopes participate in the standard authenticated rotation.
+  { table: 'public.oxsteed_mail_delivery_routes', column: 'community_point_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.oxsteed_mail_delivery_preferences', column: 'destination_ciphertext', purpose: 'identity', pkColumns: ['box_id'], bindingColumn: 'box_id' },
+  { table: 'public.logistics_shipments', column: 'mail_destination_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.oxsteed_mail_forward_routes', column: 'facility_address_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'totp_secret', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'didit_session_payload_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.verification_event_ledger', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },

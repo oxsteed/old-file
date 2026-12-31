@@ -1,0 +1,18 @@
+'use strict';
+const router=require('express').Router();
+const {authenticate}=require('../middleware/auth');
+const {requireAdmin,requirePermission}=require('../middleware/adminAuth');
+const {rejectImpersonated}=require('../middleware/rejectImpersonated');
+const {strictLimiter,authenticatedLimiter}=require('../middleware/rateLimiter');
+const service=require('../services/oxsteedMailDeliveryService');
+const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
+router.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
+router.use(authenticate,authenticatedLimiter,rejectImpersonated);
+router.get('/preference',wrap(async(req,res)=>res.json(await service.getPreference(req.user.id))));
+router.get('/routes',wrap(async(req,res)=>res.json(await service.listRoutes(req.user.id))));
+router.put('/preference',strictLimiter,wrap(async(req,res)=>res.json(await service.savePreference(req.user.id,req.body||{}))));
+const admin=[requireAdmin,requirePermission('manage_operations')];
+router.get('/admin/routes',...admin,wrap(async(req,res)=>res.json(await service.adminListRoutes(req.user.id))));
+router.post('/admin/routes',...admin,strictLimiter,wrap(async(req,res)=>res.status(201).json(await service.adminCreateRoute(req.user.id,req.body||{}))));
+router.post('/admin/routes/:id/close',...admin,strictLimiter,wrap(async(req,res)=>res.json(await service.adminCloseRoute(req.user.id,req.params.id))));
+module.exports=router;
