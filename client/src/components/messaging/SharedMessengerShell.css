@@ -2677,3 +2677,83 @@ html:not(.dark) .msg-thread-context-badge {
   margin-bottom: 0;
   padding-bottom: 0;
 }
+
+/* Work tools share the conversation overflow, not the transcript height. */
+.messages-page.workspace.messages-page--inbox .messages-thread-head:has(.messages-thread-overflow[open]) {
+  z-index: 12;
+}
+.messages-page.workspace .messages-thread-overflow-menu {
+  max-height: min(55dvh, 440px);
+}
+.messages-thread-overflow-menu {
+  max-width: calc(100vw - 16px);
+  max-height: min(55dvh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.messages-work-tools {
+  padding-block-end: 5px;
+  margin-block-end: 5px;
+  border-block-end: 1px solid var(--messenger-border, rgba(148, 163, 184, .24));
+}
+.messages-work-tools h3 {
+  margin: 4px 10px 6px;
+  font-size: .75rem;
+  font-weight: 700;
+  color: var(--messenger-muted, inherit);
+}
+.messages-work-tools-actions {
+  display: grid;
+  gap: 2px;
+}
+.messages-work-tools button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+}
+.messages-quick-reply-disclosure {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--messenger-text, inherit);
+}
+.messages-quick-reply-disclosure summary {
+  width: fit-content;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: 5px 2px;
+  cursor: pointer;
+}
+.messages-quick-reply-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 3px 0;
+}
+.messages-quick-reply-row button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  white-space: nowrap;
+}
+.messages-guest-overflow > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.messages-guest-overflow > summary::-webkit-details-marker { display: none; }
+.messages-guest-overflow .messages-guest-menu {
+  right: auto;
+  inset-inline-end: 0;
+  inset-inline-start: auto;
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+}
+.messages-guest-thread-head .msg-guest-back {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 40px;
+  justify-content: center;
+}

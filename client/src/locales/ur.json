@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "مہمان · منسلک ہونے پر ایپ میں براہ راست جوابات",
     "guestHeroAskedAbout": "{{name}} نے {{topic}} کے بارے میں پوچھا",
     "guestHeroAsked": "{{name}} نے درخواست بھیجی",
+    "draftPriceList": "قیمتوں کی فہرست کا مسودہ",
     "guestQuickPriceList": "قیمت کی فہرست بھیجیں",
     "guestQuickAskNeeds": "پوچھیں کہ انہیں کیا کروانا ہے",
     "guestQuickIntakeForm": "انٹیک فارم بھیجیں",
@@ -54854,6 +54855,7 @@
       "booked": "بک ہو گیا",
       "inProgress": "کام جاری ہے"
     },
+    "workTools": "کام کے اوزار",
     "dealTools": "ڈیل ٹولز",
     "writingTools": "تحریر",
     "detailsExceptions": "تفصیلات، {{count}} کو توجہ درکار ہے",

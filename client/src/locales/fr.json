@@ -6706,6 +6706,7 @@
     "guestHeroKicker": "Invité · les réponses arrivent en direct dans l’app quand l’invité est connecté",
     "guestHeroAskedAbout": "{{name}} a demandé {{topic}}",
     "guestHeroAsked": "{{name}} a envoyé une demande",
+    "draftPriceList": "Préparer la liste des prix",
     "guestQuickPriceList": "Envoyer la liste des prix",
     "guestQuickAskNeeds": "Demander ce qu’il faut faire",
     "guestQuickIntakeForm": "Envoyer le formulaire d’accueil",
@@ -59776,6 +59777,7 @@
       "booked": "Réservé",
       "inProgress": "Travail en cours"
     },
+    "workTools": "Outils de travail",
     "dealTools": "Outils de l’accord",
     "writingTools": "Écriture",
     "detailsExceptions": "Détails, {{count}} à traiter",

@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "Misafir · Bağlı olduğunda yanıtlar uygulamada canlı",
     "guestHeroAskedAbout": "{{name}}, {{topic}} hakkında sordu",
     "guestHeroAsked": "{{name}} bir soru gönderdi",
+    "draftPriceList": "Fiyat listesi taslağı",
     "guestQuickPriceList": "Fiyat listesini gönder",
     "guestQuickAskNeeds": "Ne yaptırmak istediklerini sor",
     "guestQuickIntakeForm": "Bilgi formunu gönder",
@@ -54947,6 +54948,7 @@
       "booked": "Rezerve edildi",
       "inProgress": "İş devam ediyor"
     },
+    "workTools": "İş araçları",
     "dealTools": "Anlaşma araçları",
     "writingTools": "Yazım",
     "detailsExceptions": "Detaylar, {{count}} tanesi dikkat gerektiriyor",

@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "Visitante · responde em tempo real no app quando estiver conectado",
     "guestHeroAskedAbout": "{{name}} perguntou sobre {{topic}}",
     "guestHeroAsked": "{{name}} enviou uma solicitação",
+    "draftPriceList": "Rascunhar lista de preços",
     "guestQuickPriceList": "Enviar a lista de preços",
     "guestQuickAskNeeds": "Perguntar o que precisa ser feito",
     "guestQuickIntakeForm": "Enviar formulário de cadastro",
@@ -54854,6 +54855,7 @@
       "booked": "Reservado",
       "inProgress": "Trabalho em andamento"
     },
+    "workTools": "Ferramentas de trabalho",
     "dealTools": "Ferramentas de negociação",
     "writingTools": "Escrita",
     "detailsExceptions": "Detalhes, {{count}} precisam de atenção",

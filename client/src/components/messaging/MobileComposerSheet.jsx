@@ -1,3 +1,4 @@
+import { closeDetailsOnEscape } from './popoverClamp';
 import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -235,8 +236,10 @@ export default function MobileComposerSheet({
         </div>
       )}
 
-      {expanded && quickReplies.length > 0 && !disabled && (
-        <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
+      {quickReplies.length > 0 && !disabled && (
+        <details className="messages-quick-reply-disclosure" onKeyDown={closeDetailsOnEscape}>
+          <summary>{t('messages.quickReplies.title')}</summary>
+          <div className="messages-quick-reply-row" role="group" aria-label={t('messages.quickReplies.title')}>
           {quickReplies.map((reply, index) => (
             <button
               key={`${index}-${reply}`}
@@ -247,7 +250,8 @@ export default function MobileComposerSheet({
               {reply}
             </button>
           ))}
-        </div>
+          </div>
+        </details>
       )}
 
       {pendingAttachment && (

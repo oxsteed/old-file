@@ -6706,6 +6706,7 @@
     "guestHeroKicker": "Guest · replies live in-app when connected",
     "guestHeroAskedAbout": "{{name}} asked about {{topic}}",
     "guestHeroAsked": "{{name}} sent an inquiry",
+    "draftPriceList": "Draft price list",
     "guestQuickPriceList": "Send the price list",
     "guestQuickAskNeeds": "Ask what they need done",
     "guestQuickIntakeForm": "Send intake form",
@@ -59776,6 +59777,7 @@
       "booked": "Booked",
       "inProgress": "Job in progress"
     },
+    "workTools": "Work tools",
     "dealTools": "Deal tools",
     "writingTools": "Writing",
     "detailsExceptions": "Details, {{count}} need attention",

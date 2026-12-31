@@ -3,7 +3,8 @@ import { useMemo, useState, useEffect, useLayoutEffect, useCallback, useRef, Fra
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Plus, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
+import { clampDetailsPopover, closeDetailsOnEscape } from './popoverClamp';
+import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
 import EmojiPicker from './EmojiPicker';
 import VoiceRecorder from './VoiceRecorder';
 import { voiceNoteFileName } from './msgComposerUtils';
@@ -97,8 +98,6 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
       return next;
     });
   };
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const bottomRef = useRef(null);
   const composerRef = useRef(null);
@@ -140,8 +139,6 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     setShowAgreementShare(false);
     setShowIntakeShare(false);
     setFollowUpIntakeId(null);
-    setMenuOpen(false);
-    setToolsOpen(false);
     setEmojiOpen(false);
     pendingMessageIdRef.current = null;
     return () => {
@@ -379,6 +376,11 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   // D-1653: composer quick actions insert text only; nothing sends until
   // the helper presses Send reply. The price-list action inserts a starter
   // line the helper completes: no price-list source is loaded in this panel.
+  const closeGuestMenu = (event) => {
+    const details = event.currentTarget.closest('details');
+    details?.removeAttribute('open');
+    details?.querySelector('summary')?.focus();
+  };
   const insertComposerText = (text) => {
     setDraft((prev) => (prev.trim() ? `${prev.replace(/\s+$/, '')}\n${text}` : text));
     composerRef.current?.focus();
@@ -455,7 +457,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
       {!embedded && (
         <button type="button" className="messages-back" onClick={goBack} data-track="ui.ad1a37c5b3.1">
           <ArrowLeft size={16} aria-hidden />
-          {t('messages.backToInbox')}
+          <span className="msg-a11y-sr-only">{t('messages.backToInbox')}</span>
         </button>
       )}
 
@@ -486,7 +488,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
             {embedded && onBack && (
               <button type="button" className="messages-back msg-guest-back" onClick={onBack} data-track-private>
                 <ArrowLeft size={16} aria-hidden />
-                {t('common.back')}
+                <span className="msg-a11y-sr-only">{t('common.back')}</span>
               </button>
             )}
             <span className="messages-guest-avatar" aria-hidden>
@@ -504,28 +506,67 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                   {t('messages.guestEmailButton')}
                 </a>
               )}
-              {(onTogglePin || onToggleStar) && (
-                <div className="messages-guest-overflow">
-                  <button
-                    type="button"
+                <details key={uploadScope} className="messages-guest-overflow" onToggle={clampDetailsPopover} onKeyDown={closeDetailsOnEscape}>
+                  <summary
                     className="messages-guest-action-btn messages-guest-action-btn--icon"
                     aria-haspopup="menu"
-                    aria-expanded={menuOpen}
                     aria-label={t('messages.guestMoreActions')}
                     title={t('messages.guestMoreActions')}
-                    onClick={() => setMenuOpen((value) => !value)}
                     data-track-private
                   >
                     <MoreHorizontal size={18} aria-hidden />
-                  </button>
-                  {menuOpen && (
-                    <div className="messages-guest-menu" role="menu">
+                  </summary>
+                    <div className="messages-guest-menu messages-thread-overflow-menu" role="menu">
+                      <div className="messages-work-tools" role="group" aria-label={t('msgShell.workTools')}>
+                        <h3>{t('msgShell.workTools')}</h3>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={sending}
+                          onClick={(event) => { closeGuestMenu(event); setShowIntakeShare(true); }} data-track="ui.ad1a37c5b3.9"
+                        >
+                          <ClipboardList size={14} aria-hidden />
+                          {t('messages.clientIntake.button')}
+                        </button>
+                        <button type="button" role="menuitem" disabled={sending} onClick={(event) => { closeGuestMenu(event); insertComposerText(t('messages.guestQuickPriceListText')); }} data-track="ui.ad1a37c5b3.12">
+                          <FileText size={14} aria-hidden />
+                          {t('messages.draftPriceList')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={sending}
+                          onClick={(event) => { closeGuestMenu(event); setShowQuoteShare(true); }} data-track="ui.ad1a37c5b3.6"
+                        >
+                          <FileText size={14} aria-hidden />
+                          {t('messages.quoteShare.title')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={sending}
+                          onClick={(event) => { closeGuestMenu(event); setShowAgreementShare(true); }} data-track="ui.ad1a37c5b3.8"
+                        >
+                          <ScrollText size={14} aria-hidden />
+                          {t('messages.agreementShare.title')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={sending}
+                          onClick={(event) => { closeGuestMenu(event); setShowPopShare(true); }} data-track="ui.ad1a37c5b3.7"
+                        >
+                          <Receipt size={14} aria-hidden />
+                          {t('messages.popShare.title')}
+                        </button>
+                      </div>
+
                       {onTogglePin && (
                         <button
                           type="button"
                           role="menuitem"
                           aria-pressed={isPinned}
-                          onClick={() => { setMenuOpen(false); onTogglePin(); }}
+                          onClick={(event) => { closeGuestMenu(event); onTogglePin(); }}
                           data-track-private
                         >
                           <Pin size={15} aria-hidden fill={isPinned ? 'currentColor' : 'none'} />
@@ -537,7 +578,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                           type="button"
                           role="menuitem"
                           aria-pressed={isStarred}
-                          onClick={() => { setMenuOpen(false); onToggleStar(); }}
+                          onClick={(event) => { closeGuestMenu(event); onToggleStar(); }}
                           data-track-private
                         >
                           <Star size={15} aria-hidden fill={isStarred ? 'currentColor' : 'none'} />
@@ -545,9 +586,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                         </button>
                       )}
                     </div>
-                  )}
-                </div>
-              )}
+                </details>
             </div>
           </header>
 
@@ -753,42 +792,6 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
           </div>
           </div>
 
-          {toolsOpen && (
-          <div className="messages-guest-composer-tools">
-            <button
-              type="button"
-              className="messages-quote-share-btn"
-              onClick={() => setShowQuoteShare(true)} data-track="ui.ad1a37c5b3.6"
-            >
-              <FileText size={14} aria-hidden />
-              {t('messages.quoteShare.button')}
-            </button>
-            <button
-              type="button"
-              className="messages-quote-share-btn"
-              onClick={() => setShowPopShare(true)} data-track="ui.ad1a37c5b3.7"
-            >
-              <Receipt size={14} aria-hidden />
-              {t('messages.popShare.button')}
-            </button>
-            <button
-              type="button"
-              className="messages-quote-share-btn"
-              onClick={() => setShowAgreementShare(true)} data-track="ui.ad1a37c5b3.8"
-            >
-              <ScrollText size={14} aria-hidden />
-              {t('messages.agreementShare.button')}
-            </button>
-            <button
-              type="button"
-              className="messages-quote-share-btn"
-              onClick={() => setShowIntakeShare(true)} data-track="ui.ad1a37c5b3.9"
-            >
-              <ClipboardList size={14} aria-hidden />
-              {t('messages.clientIntake.button')}
-            </button>
-          </div>
-          )}
           {showQuoteShare && (
             <QuoteSharePanel
               open={showQuoteShare}
@@ -856,25 +859,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 </button>
               </div>
             ) : null}
-            <div className="messages-guest-quick-actions" role="group" aria-label={t('messages.quickReplies.title')}>
-              <button
-                type="button"
-                className="messages-quote-share-btn"
-                onClick={() => insertComposerText(t('messages.guestQuickPriceListText'))}
-                disabled={sending} data-track="ui.ad1a37c5b3.12"
-              >
-                <FileText size={14} aria-hidden />
-                {t('messages.guestQuickPriceList')}
-              </button>
-              <button
-                type="button"
-                className="messages-quote-share-btn"
-                onClick={() => setShowIntakeShare(true)}
-                disabled={sending} data-track="ui.ad1a37c5b3.13"
-              >
-                <ClipboardList size={14} aria-hidden />
-                {t('messages.guestQuickIntakeForm')}
-              </button>
+            <details key={uploadScope} className="messages-quick-reply-disclosure" onKeyDown={closeDetailsOnEscape}>
+              <summary>{t('messages.quickReplies.title')}</summary>
+              <div className="messages-quick-reply-row" role="group" aria-label={t('messages.quickReplies.title')}>
               <button
                 type="button"
                 className="messages-quote-share-btn"
@@ -902,31 +889,10 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 <Check size={14} aria-hidden />
                 {t('msgShell.inbox.soundsGood')}
               </button>
-              <button
-                type="button"
-                className="messages-quote-share-btn"
-                aria-expanded={toolsOpen}
-                onClick={() => setToolsOpen((value) => !value)}
-                disabled={sending}
-                data-track-private
-              >
-                <Plus size={14} aria-hidden />
-                {t('messages.guestMoreActions')}
-              </button>
-            </div>
+              </div>
+            </details>
             <div className="messages-composer-row messages-guest-composer-row">
               <div className="messages-composer-tools" role="group" aria-label={t('helperProfile.chat.messageComposer')}>
-                <button
-                  type="button"
-                  aria-label={t('messages.shell.moreActions')}
-                  title={t('messages.shell.moreActions')}
-                  onClick={() => setToolsOpen((value) => !value)}
-                  disabled={sending}
-                  aria-expanded={toolsOpen}
-                  data-track-private
-                >
-                  <Plus size={18} aria-hidden />
-                </button>
                 <button
                   type="button"
                   aria-label={t('messages.attachImage')}

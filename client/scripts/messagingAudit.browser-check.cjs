@@ -50,7 +50,7 @@ before(async () => {
     } }],
   });
   js = files.outputFiles.find(f => f.path.endsWith('.js')).text;
-  css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}'
+  css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}.hidden{display:none!important}'
     + read('index.css').replace(/^@.*$/gm, line => /^@(import|config)/.test(line) ? '' : line)
     + files.outputFiles.find(f => f.path.endsWith('.css')).text;
   browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true });
@@ -75,7 +75,14 @@ async function open(t, route, width, height, rtl = false, pair = {}) {
   await page.locator('.messages-page').waitFor();
   return page;
 }
-const quoteButton = '.provider-messenger-toolbar button:first-child';
+const workMenu = '.messages-thread-overflow > summary';
+const guestMenu = '.messages-guest-overflow > summary';
+const providerAction = index => `.messages-work-tools-actions button[data-track$=".${index}"]`;
+const quoteButton = providerAction(1);
+async function openWorkAction(page, index = 1) {
+  await page.locator(workMenu).click();
+  await page.locator(providerAction(index)).click();
+}
 const send = '.quote-share-panel__send';
 async function visible(page, selector) {
   const result = await page.locator(selector).evaluate(el => {
@@ -101,13 +108,13 @@ test('two participants can minimize, send and open a quote', async t => {
   await input.fill('Test chat');
   await a.locator('.messages-composer button[type=submit]:visible').first().click();
   await b.locator('.messages-bubble').getByText('Test chat', { exact: true }).first().waitFor();
-  await a.locator(quoteButton).click();
+  await openWorkAction(a);
   await visible(a, send);
   await a.locator('dialog .inbox-call-controls button[aria-pressed]').first().click();
   assert.equal(await a.evaluate(() => tracks[0].enabled), false);
   await a.keyboard.press('Escape');
   await a.locator('dialog.chat-action-dialog').waitFor({ state: 'detached' });
-  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), quoteButton), true);
+  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), workMenu), true);
   await a.evaluate(() => go('/helper/messages'));
   await a.locator('.messages-row').first().waitFor();
   await a.evaluate(() => go('/helper/messages/two'));
@@ -124,13 +131,13 @@ test('two participants can minimize, send and open a quote', async t => {
 });
 test('portrait quote submit', async t => {
   const a = await open(t, '/helper/messages/one', 375, 667);
-  await a.locator(quoteButton).click();
+  await openWorkAction(a);
   await a.locator('.quote-share-panel__tabs button').last().click();
   await visible(a, send);
 });
 test('quote actions remain above a simulated keyboard', async t => {
   const page = await open(t, '/helper/messages/one', 320, 568);
-  await page.locator(quoteButton).click();
+  await openWorkAction(page);
   await page.locator('.quote-share-panel__tabs button').last().click();
   await page.locator('.quote-share-panel__line input').first().fill('test work');
   await page.evaluate(() => {
@@ -155,7 +162,7 @@ test('quote actions remain above a simulated keyboard', async t => {
 });
 test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t => {
   const page = await open(t, '/helper/messages/one', 375, 667, true);
-  await page.locator(quoteButton).click();
+  await openWorkAction(page);
   await page.locator('.quote-share-panel__tabs button').last().click();
   const input = page.locator('.quote-share-panel__line input').first();
   await input.fill('Synthetic draft');
@@ -169,13 +176,13 @@ test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t =
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await visible(page, send);
   await page.keyboard.press('Escape');
-  await page.locator(quoteButton).waitFor();
+  await page.locator(quoteButton).waitFor({ state: 'attached' });
 });
 test('guest inquiry uses scoped quote actions and no direct call action', async t => {
   const id = '11111111-1111-4111-8111-111111111111';
   const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
-  await page.locator('.messages-guest-composer-row button[aria-expanded]').first().click();
-  await page.locator('.messages-guest-composer-tools button').first().click();
+  await page.locator(guestMenu).click();
+  await page.locator('.messages-work-tools button[data-track="ui.ad1a37c5b3.6"]').click();
   await page.locator('.quote-share-panel__tabs button').last().click();
   await page.locator('.quote-share-panel__line input').first().fill('Test work');
   await page.locator('.quote-share-panel__line input').last().fill('12');
@@ -395,7 +402,7 @@ test('reconnect fills a history gap without dropping a newer socket message or o
 });
 
 async function showProof(page, verified) {
-  await page.locator(quoteButton).waitFor();
+  await page.locator(quoteButton).waitFor({ state: 'attached' });
   await page.evaluate(verified => {
     const get = api.get;
     api.get = async (url, options) => {
@@ -453,7 +460,7 @@ test('partial refund requires a posted receipt and retries only once per click w
 for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
   test(action + ' rejects a missing share result, keeps the draft and reconciles a confirmed message', async t => {
     const page = await open(t, '/helper/messages/one', 320, 568);
-    await page.locator('.provider-messenger-toolbar button[data-track$=".' + index + '"]').click();
+    await openWorkAction(page, index);
     const input = page.locator('dialog input').first();
     await input.fill(action === 'agreement' ? 'Test agreement' : '10');
     await page.evaluate(() => {
@@ -482,7 +489,7 @@ for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
 
 test('payment request rejects a fractional cent, focuses amount and preserves its retry key', async t => {
   const page = await open(t, '/helper/messages/one', 375, 667);
-  await page.locator('.provider-messenger-toolbar button[data-track$=".3"]').click();
+  await openWorkAction(page, 3);
   await page.evaluate(() => {
     window.paymentRequests = [];
     const post = api.post;
@@ -517,7 +524,7 @@ test('merchant viewer can inspect an authorized order without reply, quote or pe
   const rail = page.locator('.msg-order-rail');
   await rail.getByText(/Fixture plate/).waitFor();
   assert.match(await rail.innerText(), /HTG/);
-  assert.equal(await page.locator('.provider-messenger-toolbar, .messages-composer textarea, .msg-mobile-sheet textarea').count(), 0);
+  assert.equal(await page.locator('.messages-work-tools-actions, .provider-messenger-toolbar, .messages-composer textarea, .msg-mobile-sheet textarea').count(), 0);
   assert.equal(await page.locator('.msg-list-mark-read-btn').count(), 0);
   assert.equal(await page.evaluate(() => merchant.posts.length), 0);
 });
@@ -534,7 +541,7 @@ test('merchant active inbox can reach the 101st thread and send a team message o
   await page.locator('.msg-mobile-sheet button[type=submit]').click();
   await page.locator('#msg-shop-post').waitFor();
   assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
-  assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
+  assert.equal(await page.locator('.msg-order-rail, .messages-work-tools-actions, .provider-messenger-toolbar').count(), 0);
 });
 test('merchant order update clears stale details and never marks a background refresh read', async t => {
   const page = await open(t, shopRoute, 375, 667);
@@ -551,7 +558,7 @@ test('merchant order update clears stale details and never marks a background re
 test('merchant socket refresh ignores another business and removes controls after reply access changes', async t => {
   const page = await open(t, shopRoute, 1180, 640);
   await merchantRow(page).click();
-  await page.locator(quoteButton).waitFor();
+  await page.locator(quoteButton).waitFor({ state: 'attached' });
   await page.evaluate(() => receive('business_inbox:message', { business_id: 55, conversation_id: 'counter' }));
   await page.waitForTimeout(200); // exceed the business event coalescing window
   assert.equal(await page.evaluate(() => merchant.reads.length), 1);
@@ -946,4 +953,78 @@ test('a local delete survives an in-flight history snapshot without socket echo'
   await p.evaluate(()=>window.releaseDeleteSnapshot());
   await p.waitForTimeout(150);
   assert.equal(await p.locator('#msg-local-delete').count(),0);
+});
+
+test('single Work tools menu and quick replies keep guest and regular drafts on narrow screens', async t => {
+  const guestId = '123e4567-e89b-12d3-a456-426614174000';
+  for (const width of [320, 390, 430]) {
+    for (const guest of [false, true]) {
+      const page = await open(t, guest ? '/helper/messages/guest/' + guestId : '/helper/messages/one', width, 740);
+      const menu = page.locator(guest ? guestMenu : workMenu);
+      const input = page.locator(guest ? '.messages-guest-composer textarea' : '.msg-mobile-sheet textarea').filter({ visible: true });
+      if (guest) {
+        const info = page.locator('.messages-guest-infobar[aria-expanded="true"]');
+        if (await info.count()) await info.click();
+        await page.evaluate(id => receive('guest_chat:message', { guestSessionId: id, message: { id: 'fixture-guest-message', sender_name: 'Guest', content: 'Could you send me a quote?', created_at: new Date().toISOString() } }), guestId);
+      } else {
+        await page.evaluate(() => receive('message:new', { conversationId: 'one', message: { id: 'fixture-message', sender_id: 'customer', content: 'Could you send me a quote?', created_at: new Date().toISOString() } }));
+      }
+      await input.fill('Keep this draft');
+      await menu.click();
+      const group = page.locator('.messages-work-tools:visible');
+      await group.waitFor();
+      await page.keyboard.press('Escape');
+      assert.equal(await group.count(), 0);
+      assert.ok(await input.isVisible());
+      assert.equal(await menu.evaluate(el => el === document.activeElement), true);
+      await menu.click();
+      await group.waitFor();
+      assert.equal(await page.locator('.messages-back:visible').count(), 1);
+      assert.equal(await page.locator('.provider-messenger-toolbar:visible,.messages-guest-composer-tools:visible').count(), 0);
+      await visible(page, guest ? guestMenu : workMenu);
+      const actions = group.locator('button');
+      const names = await actions.allTextContents();
+      assert.ok(names.some(label => /Draft price list/.test(label)));
+      assert.ok(names.some(label => /quote/i.test(label)));
+      assert.ok(names.some(label => /agreement/i.test(label)));
+      assert.ok(names.some(label => /proof of payment/i.test(label)));
+      if (guest) {
+        assert.ok(names.some(label => /intake/i.test(label)));
+        assert.ok(!names.some(label => /request payment/i.test(label)));
+      } else {
+        assert.ok(!names.some(label => /intake/i.test(label)));
+        assert.ok(names.some(label => /payment request|request payment/i.test(label)));
+      }
+      if (process.env.OXSTEED_MESSAGES_PREVIEW_DIR) {
+        await page.screenshot({ path: path.join(process.env.OXSTEED_MESSAGES_PREVIEW_DIR, `${guest ? 'guest' : 'regular'}-work-tools-${width}.png`) });
+      }
+      await group.getByRole('menuitem', { name: 'Draft price list' }).click();
+      assert.match(await input.inputValue(), /Keep this draft[\s\S]*Here is my price list:/);
+      assert.equal(await group.count(), 0);
+      const disclosure = page.locator('.messages-quick-reply-disclosure:visible');
+      assert.equal(await disclosure.count(), 1);
+      await disclosure.locator('summary').click();
+      const positions = await disclosure.locator('button').evaluateAll(els => els.map(el => el.offsetTop));
+      assert.equal(new Set(positions).size, 1);
+      if (width === 390 && process.env.OXSTEED_MESSAGES_PREVIEW_DIR) {
+        await page.screenshot({ path: path.join(process.env.OXSTEED_MESSAGES_PREVIEW_DIR, `${guest ? 'guest' : 'regular'}-quick-replies-390.png`) });
+      }
+      await disclosure.locator('button').first().click();
+      assert.match(await input.inputValue(), /Keep this draft/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+      await page.close();
+    }
+  }
+  const switched = await open(t, '/helper/messages/guest/' + guestId, 390, 740);
+  await switched.locator('.messages-guest-composer textarea').fill('First guest only');
+  await switched.locator(guestMenu).click();
+  await switched.locator('.messages-quick-reply-disclosure summary').click();
+  await switched.evaluate(() => go('/helper/messages/guest/22222222-2222-4222-8222-222222222222'));
+  await switched.locator('.messages-guest-composer textarea').waitFor();
+  assert.equal(await switched.locator('.messages-guest-overflow[open], .messages-quick-reply-disclosure[open]').count(), 0);
+  assert.equal(await switched.locator('.messages-guest-composer textarea').inputValue(), '');
+  const customer = await open(t, '/messages/one', 390, 740);
+  await customer.locator(workMenu).click();
+  assert.equal(await customer.locator('.messages-work-tools button:visible').count(), 1);
+  assert.match(await customer.locator('.messages-work-tools button:visible').innerText(), /proof of payment/i);
 });

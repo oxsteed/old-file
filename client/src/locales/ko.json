@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "게스트 · 연결되면 앱에서 실시간으로 답장합니다",
     "guestHeroAskedAbout": "{{name}}님이 {{topic}}에 대해 문의했습니다",
     "guestHeroAsked": "{{name}}님이 문의를 보냈습니다",
+    "draftPriceList": "가격표 초안",
     "guestQuickPriceList": "가격표 보내기",
     "guestQuickAskNeeds": "어떤 작업이 필요한지 묻기",
     "guestQuickIntakeForm": "접수 양식 보내기",
@@ -54854,6 +54855,7 @@
       "booked": "예약됨",
       "inProgress": "작업 진행 중"
     },
+    "workTools": "작업 도구",
     "dealTools": "거래 도구",
     "writingTools": "작성",
     "detailsExceptions": "상세 정보, {{count}}건 확인 필요",

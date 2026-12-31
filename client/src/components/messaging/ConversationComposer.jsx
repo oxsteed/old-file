@@ -1,3 +1,4 @@
+import { closeDetailsOnEscape } from './popoverClamp';
 import { isImeComposing } from '../../utils/keyboardInput.js';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -92,8 +93,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const [altTexts, setAltTexts] = useState({});
   const [uploadingCount, setUploadingCount] = useState(0);
   const [popover, setPopover] = useState(null); // emoji | gif | templates | schedule | null
-  // Mobile refactor v2: quick replies and job (deal) tools live behind
-  // the + door, closed by default; attach stays pinned beside the field.
+  // The + door holds extra writing tools and context-only job actions.
+  // Quick replies have their own single compact disclosure.
   const [plusOpen, setPlusOpen] = useState(false);
   const [mention, setMention] = useState(null); // { query, start, activeIndex }
   const [members, setMembers] = useState(null);
@@ -646,14 +647,23 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {inbox && !plusOpen && !disabled && !showStarters && !(value || '').trim() && (
-        <div className="inbox-replies" role="group" aria-label={t('messages.quickReplies.title')}>
-          {['thanks', hasBooking ? 'gateCode' : 'update', 'soundsGood'].map((key) => (
-            <button type="button" key={key} onClick={() => insertQuickReply(t(`msgShell.inbox.${key}`).replace(/…$/, ' '))} data-track-private>
-              <Check size={12} aria-hidden />{t(`msgShell.inbox.${key}`)}
-            </button>
-          ))}
-        </div>
+      {!disabled && (inbox || quickReplies.length > 0) && (
+        <details className="messages-quick-reply-disclosure" onKeyDown={closeDetailsOnEscape}>
+          <summary>{t('messages.quickReplies.title')}</summary>
+          <div className="messages-quick-reply-row" role="group" aria-label={t('messages.quickReplies.title')}>
+            {inbox && ['thanks', hasBooking ? 'gateCode' : 'update', 'soundsGood'].map((key) => (
+              <button type="button" key={key} className="messages-quick-reply" onClick={() => insertQuickReply(t(`msgShell.inbox.${key}`).replace(/…$/, ' '))} data-track-private>
+                <Check size={12} aria-hidden />{t(`msgShell.inbox.${key}`)}
+              </button>
+            ))}
+            {quickReplies.filter(reply => !inbox || reply !== t('msgShell.inbox.thanks')).map((reply, index) => (
+              <button key={`${index}-${reply}`} type="button" className="messages-quick-reply"
+                onClick={() => insertQuickReply(reply)} data-track="ui.ed6bf3c432.2">
+                {reply}
+              </button>
+            ))}
+          </div>
+        </details>
       )}
       {plusOpen && !disabled && (
         <div className="msg-plus-panel" role="group" aria-label={t('messages.shell.moreActions')}>
@@ -666,19 +676,6 @@ const ConversationComposer = forwardRef(function ConversationComposer({
                     className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
                     onClick={() => onJobAction?.(action.id)} data-track-private>
                     {action.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          {quickReplies.length > 0 && (
-            <section className="msg-plus-section" aria-label={t('messages.quickReplies.title')}>
-              <h3>{t('messages.quickReplies.title')}</h3>
-              <div className="messages-quick-replies">
-                {quickReplies.map((reply, index) => (
-                  <button key={`${index}-${reply}`} type="button" className="messages-quick-reply"
-                    onClick={() => insertQuickReply(reply)} data-track="ui.ed6bf3c432.2">
-                    {reply}
                   </button>
                 ))}
               </div>

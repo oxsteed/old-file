@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "ゲスト · 接続中はアプリ内でリアルタイムに返信",
     "guestHeroAskedAbout": "{{name}}さんが{{topic}}について問い合わせました",
     "guestHeroAsked": "{{name}}さんが問い合わせを送信しました",
+    "draftPriceList": "価格表の下書き",
     "guestQuickPriceList": "料金表を送信",
     "guestQuickAskNeeds": "必要な作業を尋ねる",
     "guestQuickIntakeForm": "受付フォームを送信",
@@ -54854,6 +54855,7 @@
       "booked": "予約済み",
       "inProgress": "仕事進行中"
     },
+    "workTools": "作業ツール",
     "dealTools": "取引ツール",
     "writingTools": "ライティング",
     "detailsExceptions": "詳細、{{count}}件が要対応",

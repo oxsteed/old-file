@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'rea
 import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, Check, CheckCheck, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, Check, FileText, CheckCheck, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -85,7 +85,7 @@ import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
 import { MSG_THREAD_PANEL_EVENTS } from './messengerShellState';
-import { clampDetailsPopover } from './popoverClamp';
+import { clampDetailsPopover, closeDetailsOnEscape } from './popoverClamp';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
@@ -572,7 +572,9 @@ export default function ConversationThread({
     const current = newMessage || '';
     const next = current.trim() ? `${current.trimEnd()} ${text}` : text;
     handleInputChange({ target: { value: next } });
-    inputRef.current?.focus();
+    const desktopInput = inputRef.current;
+    const mobileInput = desktopInput?.closest('.messages-thread')?.querySelector('.msg-mobile-sheet textarea');
+    (desktopInput?.getClientRects().length ? desktopInput : mobileInput)?.focus();
   };
 
   // v2 slice 4: the helper hero's "Propose a time" picks the existing
@@ -658,11 +660,13 @@ export default function ConversationThread({
     if (id === 'onMyWay') return t('messages.quickReplies.onMyWay');
     return id;
   };
-  const jobActions = jobActionIds.map((id) => ({ id, label: jobActionLabel(id) }));
+  const jobActions = jobActionIds.filter(id => !canUseProviderTools || !['sendQuote', 'proposeTime'].includes(id)).map((id) => ({ id, label: jobActionLabel(id) }));
 
   // A menu item inside the header overflow <details> closes its own menu.
   const closeThreadMenu = (event) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
+    const details = event.currentTarget.closest('details');
+    details?.removeAttribute('open');
+    details?.querySelector('summary')?.focus();
   };
 
   // v2 slice 3 (D-1673): the right-hand context panel is a sibling of this
@@ -1130,7 +1134,7 @@ export default function ConversationThread({
       <header className="messages-thread-head">
         <button type="button" className="messages-back mobile-only" onClick={onBack} data-track="ui.5e3226263f.4">
           <ArrowLeft size={16} aria-hidden />
-          <span className={inbox ? 'msg-a11y-sr-only' : undefined}>{t('common.back')}</span>
+          <span className="msg-a11y-sr-only">{t('common.back')}</span>
         </button>
         <div className="messages-thread-person">
           <div className="msg-notify-avatar-wrap">
@@ -1285,11 +1289,46 @@ export default function ConversationThread({
             </button>
           )}
           {!inbox && threadTools}
-          <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>
+          <details key={conversationId} className="messages-thread-overflow" onToggle={clampDetailsPopover} onKeyDown={closeDetailsOnEscape}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
               <MoreHorizontal size={16} aria-hidden />
             </summary>
             <div className="messages-thread-overflow-menu" role="menu">
+              {(canUseProviderTools || (!isBusinessConversation && !isArchived)) && (
+                <div className="messages-work-tools" role="group" aria-label={t('msgShell.workTools')}>
+                  <h3>{t('msgShell.workTools')}</h3>
+                  {canUseProviderTools ? (
+                    <>
+                      <button type="button" role="menuitem" onClick={(event) => { closeThreadMenu(event); insertComposerText(t('messages.guestQuickPriceListText')); }} data-track-private>
+                        <FileText size={15} aria-hidden />
+                        {t('messages.draftPriceList')}
+                      </button>
+                      <ProviderMessengerToolbar
+                        menu
+                        onMenuAction={closeThreadMenu}
+                        onQuote={() => openThreadOverlay('quote')}
+                        onPartsList={() => openThreadOverlay('parts')}
+                        onPaymentRequest={() => openThreadOverlay('payment')}
+                        onAgreement={() => openThreadOverlay('agreement')}
+                        onPop={() => openThreadOverlay('pop')}
+                        onSchedule={() => { setProposingBookingId(null); setSchedulingQuote(schedulingQuote || { kind: businessId ? 'business' : 'helper', id: null }); openThreadOverlay('schedule'); }}
+                        onRefund={() => openThreadOverlay('refund')}
+                        showRefund={Boolean(refundTarget)}
+                      />
+                    </>
+                  ) : null}
+                  {!isBusinessConversation && !canUseProviderTools && !isArchived ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={(event) => { closeThreadMenu(event); openThreadOverlay('pop'); }} data-track="ui.5e3226263f.6"
+                    >
+                      <Receipt size={15} aria-hidden />
+                      {t('messages.popShare.title')}
+                    </button>
+                  ) : null}
+                </div>
+              )}
               {inbox && threadTools}
               {!isBusinessConversation && (
                 <button
@@ -1391,16 +1430,6 @@ export default function ConversationThread({
                 >
                   <Image size={15} aria-hidden />
                   {t('msgThread.gallery')}
-                </button>
-              ) : null}
-              {!isBusinessConversation && !canUseProviderTools && !isArchived ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={(event) => { openThreadOverlay('pop'); closeThreadMenu(event); }} data-track="ui.5e3226263f.6"
-                >
-                  <Receipt size={15} aria-hidden />
-                  {t('messages.popShare.button')}
                 </button>
               ) : null}
               <button
@@ -1542,18 +1571,7 @@ export default function ConversationThread({
         </div>
       )}
 
-      {canUseProviderTools ? (
-        <ProviderMessengerToolbar
-          onQuote={() => openThreadOverlay('quote')}
-          onPartsList={() => openThreadOverlay('parts')}
-          onPaymentRequest={() => openThreadOverlay('payment')}
-          onAgreement={() => openThreadOverlay('agreement')}
-          onPop={() => openThreadOverlay('pop')}
-          onSchedule={() => { setProposingBookingId(null); setSchedulingQuote(schedulingQuote || { kind: businessId ? 'business' : 'helper', id: null }); openThreadOverlay('schedule'); }}
-          onRefund={() => openThreadOverlay('refund')}
-          showRefund={Boolean(refundTarget)}
-        />
-      ) : null}
+
 
 
       {['trust', 'translatePrefs', 'replyStats', 'blocked'].map((section) => (

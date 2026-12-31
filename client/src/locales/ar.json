@@ -6706,6 +6706,7 @@
     "guestHeroKicker": "ضيف · تصل الردود مباشرة في التطبيق عندما يكون الضيف متصلاً",
     "guestHeroAskedAbout": "سأل {{name}} عن {{topic}}",
     "guestHeroAsked": "{{name}} أرسل استفساراً",
+    "draftPriceList": "مسودة قائمة الأسعار",
     "guestQuickPriceList": "إرسال قائمة الأسعار",
     "guestQuickAskNeeds": "اسأل عما يحتاج إلى إنجازه",
     "guestQuickIntakeForm": "إرسال نموذج الاستقبال",
@@ -59934,6 +59935,7 @@
       "booked": "تم الحجز",
       "inProgress": "العمل جارٍ"
     },
+    "workTools": "أدوات العمل",
     "dealTools": "أدوات الصفقة",
     "writingTools": "الكتابة",
     "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",

@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "ผู้เยี่ยมชม · ตอบกลับสดในแอปเมื่อเชื่อมต่อ",
     "guestHeroAskedAbout": "{{name}} สอบถามเกี่ยวกับ {{topic}}",
     "guestHeroAsked": "{{name}} ส่งคำถามเข้ามา",
+    "draftPriceList": "ร่างรายการราคา",
     "guestQuickPriceList": "ส่งรายการราคา",
     "guestQuickAskNeeds": "ถามว่าพวกเขาต้องการอะไร",
     "guestQuickIntakeForm": "ส่งแบบฟอร์มรับข้อมูล",
@@ -54947,6 +54948,7 @@
       "booked": "จองแล้ว",
       "inProgress": "งานกำลังดำเนินการ"
     },
+    "workTools": "เครื่องมือทำงาน",
     "dealTools": "เครื่องมือข้อตกลง",
     "writingTools": "การเขียน",
     "detailsExceptions": "รายละเอียด, {{count}} รายการต้องได้รับการดูแล",

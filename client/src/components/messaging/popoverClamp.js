@@ -17,3 +17,13 @@ export function clampDetailsPopover(event) {
     menu.style.transform = shift ? `translateX(${shift}px)` : '';
   });
 }
+
+/** Close a disclosure before the surrounding inbox interprets Escape as Back. */
+export function closeDetailsOnEscape(event) {
+  const details = event.currentTarget;
+  if (event.key !== 'Escape' || !details?.open || event.nativeEvent?.isComposing) return;
+  event.preventDefault();
+  event.stopPropagation();
+  details.open = false;
+  details.querySelector('summary')?.focus();
+}

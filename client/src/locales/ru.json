@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "Гость · отвечает прямо в приложении, когда на связи",
     "guestHeroAskedAbout": "{{name}} спрашивал о {{topic}}",
     "guestHeroAsked": "{{name}} отправил запрос",
+    "draftPriceList": "Черновик прайс-листа",
     "guestQuickPriceList": "Отправить прайс-лист",
     "guestQuickAskNeeds": "Спросить, что нужно сделать",
     "guestQuickIntakeForm": "Отправить форму запроса",
@@ -54947,6 +54948,7 @@
       "booked": "Забронировано",
       "inProgress": "Задание в работе"
     },
+    "workTools": "Рабочие инструменты",
     "dealTools": "Инструменты сделки",
     "writingTools": "Написание",
     "detailsExceptions": "Детали: {{count}} требуют внимания",

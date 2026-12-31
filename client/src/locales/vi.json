@@ -3561,6 +3561,7 @@
     "guestHeroKicker": "Khách · phản hồi trực tiếp trong ứng dụng khi đang kết nối",
     "guestHeroAskedAbout": "{{name}} đã hỏi về {{topic}}",
     "guestHeroAsked": "{{name}} đã gửi yêu cầu",
+    "draftPriceList": "Soạn bảng giá",
     "guestQuickPriceList": "Gửi bảng giá",
     "guestQuickAskNeeds": "Hỏi họ cần làm gì",
     "guestQuickIntakeForm": "Gửi biểu mẫu tiếp nhận",
@@ -54854,6 +54855,7 @@
       "booked": "Đã đặt lịch",
       "inProgress": "Công việc đang tiến hành"
     },
+    "workTools": "Công cụ làm việc",
     "dealTools": "Công cụ thỏa thuận",
     "writingTools": "Soạn thảo",
     "detailsExceptions": "Chi tiết, {{count}} cần chú ý",

@@ -3450,6 +3450,7 @@
     "guestHeroKicker": "Mgeni · hujibu moja kwa moja kwenye programu akiwa ameunganishwa",
     "guestHeroAskedAbout": "{{name}} aliuliza kuhusu {{topic}}",
     "guestHeroAsked": "{{name}} alituma swali",
+    "draftPriceList": "Andaa rasimu ya orodha ya bei",
     "guestQuickPriceList": "Tuma orodha ya bei",
     "guestQuickAskNeeds": "Uliza wanachohitaji kifanyiwe",
     "guestQuickIntakeForm": "Tuma fomu ya maelezo ya awali",
@@ -54854,6 +54855,7 @@
       "booked": "Imewekwa nafasi",
       "inProgress": "Kazi inaendelea"
     },
+    "workTools": "Zana za kazi",
     "dealTools": "Zana za makubaliano",
     "writingTools": "Kuandika",
     "detailsExceptions": "Maelezo, {{count}} yanahitaji uangalizi",

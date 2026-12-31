@@ -3555,6 +3555,7 @@
     "guestQuickAskNeeds": "पूछें कि उन्हें क्या करवाना है",
     "guestQuickAskNeedsText": "क्या आप मुझे थोड़ा और बता सकते हैं कि आपको क्या करवाना है?",
     "guestQuickIntakeForm": "इंटेक फ़ॉर्म भेजें",
+    "draftPriceList": "मूल्य सूची का मसौदा",
     "guestQuickPriceList": "मूल्य सूची भेजें",
     "guestQuickPriceListText": "यह रही मेरी मूल्य सूची:",
     "guestShowInfo": "अतिथि जानकारी और कार्रवाइयां दिखाएं",
@@ -54854,6 +54855,7 @@
       "booked": "बुक हो गया",
       "inProgress": "नौकरी प्रगति पर है"
     },
+    "workTools": "कार्य उपकरण",
     "dealTools": "सौदे के टूल",
     "writingTools": "लेखन",
     "detailsExceptions": "विवरण, {{count}} पर ध्यान देने की आवश्यकता है",
