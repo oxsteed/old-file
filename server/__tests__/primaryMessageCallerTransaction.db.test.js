@@ -128,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -146,7 +146,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -188,9 +188,11 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   }
   await q(migration('20261222234500_encryption_readback_public_tokens.sql').match(/ALTER TABLE public.shared_carts[\s\S]*?;/)[0]);
   const agreements=migration('534_chat_pop_agreements_admin.sql');
+  await q(agreements.slice(agreements.indexOf('CREATE TABLE IF NOT EXISTS chat_proof_of_payments'),agreements.indexOf('-- ── Agreements')));
+
   await q(agreements.slice(agreements.indexOf('CREATE TABLE IF NOT EXISTS chat_agreements'),agreements.indexOf('-- Append-only acceptance / response evidence')));
   await q(migration('20261202130100_proof_agreement_business_id_int.sql'));
-  await q(migration('545_chat_artifact_idempotency.sql').split('ALTER TABLE chat_proof_of_payments')[0]);
+  await q(migration('545_chat_artifact_idempotency.sql'));
   await q(migration('20261223034500_encryption_booking_chat_contact.sql').match(/ALTER TABLE public.chat_agreements[\s\S]*?;/)[0]);
   await q(migration('176_booking_requests.sql'));
   await q(migration('179_booking_requests_confirmation.sql'));
@@ -224,15 +226,19 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(migration('20261229125100_business_quote_currency_snapshot.sql'));
   await q(migration('20261123190300_business_operating_policies.sql').split('ALTER TABLE business_expenses')[0]);
   await q(migration('232_business_audit_log.sql'));
+  await q(migration('535_chat_oxsteed_credit_payments.sql'));
+  await q(migration('536_chat_credit_refunds.sql'));
+  await q(migration('831_chat_payment_request_expiry.sql'));
+
 
 
 
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log,chat_proof_of_payments TO caller_writer;
     GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
@@ -244,6 +250,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(id) ON booking_requests,business_services,helper_services TO caller_writer;
     GRANT UPDATE(id) ON business_members,chat_quote_shares TO caller_writer;
     GRANT UPDATE ON business_quotes,helper_quotes TO caller_writer;
+    GRANT UPDATE(message_id,updated_at,status,confirmed_by,confirmed_at,reject_reason) ON chat_proof_of_payments TO caller_writer;
+    GRANT UPDATE(status,paid_pop_id,paid_at,credit_txn_id,updated_at) ON chat_payment_requests TO caller_writer;
     GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq,business_quotes_id_seq,business_audit_log_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
@@ -1354,6 +1362,148 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await scheduledBody(167))[0].content_encrypted).toBeNull();
   // The OFF compatibility path keeps its historical permissive replay.
   expect((await shareQuote(167,personal,helper,{preface:'Different legacy text'})).status).toBe(200);
+
+
+  // Actual manual proof submission is unverified evidence, never a
+  // platform receipt/settlement. Fixture-only manual confirm below exposes
+  // the separate existing false-success on an expired payment request.
+  const popController=require('../controllers/chatProofOfPaymentController');
+  const [payRequest,expiredRequest,wrongRequest,closedRequest,foreignRequester]=[171,172,173,174,175].map(id);
+  await q(`INSERT INTO chat_payment_requests(id,conversation_id,business_id,helper_id,quote_kind,quote_id,amount_cents,currency,status,requested_by,expires_at)
+    VALUES($1,$2,4,$3,'business',$4,2650,'HTG','open',$5,NOW()+INTERVAL '1 day'),
+    ($6,$2,4,$3,'business',$4,2650,'HTG','open',$5,NOW()-INTERVAL '1 day'),
+    ($7,$2,5,$3,NULL,NULL,2650,'HTG','open',$5,NOW()+INTERVAL '1 day'),
+    ($8,$2,4,$3,'business',$4,2650,'HTG','paid',$5,NOW()+INTERVAL '1 day'),
+    ($9,$2,4,$3,'business',$4,2650,'HTG','open',$10,NOW()+INTERVAL '1 day')`,
+    [payRequest,linked,agent,businessQuote.body.quote.id,owner,expiredRequest,wrongRequest,closedRequest,foreignRequester,stranger]);
+  const popInsert=primary.insertMessage,popVerify=primary.verifyExistingPrimaryReplayShadow;
+  let popEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);
+   return popInsert(client,spec,t,values,{stage:true,env:popEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>popVerify(client,row,env));
+  async function sharePop(request,conv=personal,user=customer,extra={},file=null){
+   const res=response();let err;
+   await popController.sharePop({user:user?{id:user,first_name:'Synthetic',last_name:'Submitter'}:undefined,
+    body:{conversationId:conv,clientRequestId:request==null?null:id(request),amount_cents:2650,currency:conv===linked?'HTG':'USD',
+     payment_method:'Synthetic bank transfer',transaction_id:'fixture-reference',notes:'Unverified evidence only',paid_on:'2029-01-01',...extra},
+    file,headers:{},get:()=>undefined},res,e=>err=e);
+   return {status:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
+  }
+  const popCounts=async()=>({...await count(),pops:(await q('SELECT count(*)::int n FROM chat_proof_of_payments')).rows[0].n});
+  const payState=async()=>(await q('SELECT id,status,paid_pop_id,paid_at,credit_txn_id,refunded_amount_cents FROM chat_payment_requests ORDER BY id')).rows;
+  const quotePayState=async()=>(await q('SELECT id,amount_paid_cents,payment_status,last_payment_method,last_payment_at,last_credit_txn_id FROM business_quotes ORDER BY id')).rows;
+  const paymentBase=await payState(),quotePaymentBase=await quotePayState();
+  const popAt=writes.length;
+  const popShared=await sharePop(176,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id,bookingRequestId:bookingCreated.body.booking.id});
+  expect(popShared.status).toBe(201);
+  expect(popShared.body.pop).toMatchObject({status:'submitted',currency:'USD',amount_cents:2650,has_attachment:false,credit_refundable:false,
+   quote_kind:'helper',quote_id:helperQuote.body.quote.id,booking_request_id:bookingCreated.body.booking.id});
+  const {rows:[popDomain]}=await q('SELECT * FROM chat_proof_of_payments WHERE id=$1',[popShared.body.pop.id]);
+  expect(popDomain).toMatchObject({conversation_id:personal,submitted_by:customer,helper_id:helper,status:'submitted',message_id:popShared.body.message.id,credit_txn_id:null,confirmed_by:null});
+  const [popPrimary]=await scheduledBody(176);
+  expect(popPrimary).toMatchObject({id:popDomain.message_id,conversation_id:personal,sender_id:customer,encryption_version:2});
+  expect(primary.decrypt(popPrimary,env)).toBe(popPrimary.content);expect(popPrimary.content).toContain(popShared.body.marker);
+  const {rows:popIntents}=await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[popPrimary.id]);
+  expect(popIntents).toEqual([{recipient_id:helper,payload:expect.objectContaining({body:popPrimary.content,messageId:popPrimary.id})}]);
+  const popWrites=writes.slice(popAt);
+  expect(popWrites.filter(r=>/INSERT INTO chat_proof_of_payments|UPDATE chat_proof_of_payments|INSERT INTO messages|INSERT INTO message_content_envelopes|INSERT INTO message_notification_outbox/i.test(r.sql))).toHaveLength(5);
+  expect(new Set(popWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  const popBase=await popCounts(),popFanout=socket.broadcastToConversation.mock.calls.length;
+  expect((await sharePop(176,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id,bookingRequestId:bookingCreated.body.booking.id})).status).toBe(200);
+  expect((await sharePop(176,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id,bookingRequestId:bookingCreated.body.booking.id,notes:'Different details'})).status).toBe(409);
+  expect((await sharePop(176,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id,bookingRequestId:bookingCreated.body.booking.id,transaction_id:'different'})).status).toBe(409);
+  expect((await sharePop(176,linked,customer)).status).toBe(409);
+  expect((await sharePop(177,personal,stranger)).status).toBe(403);
+  expect((await sharePop(177,personal,null,{token:'not-an-authenticated-session'})).status).toBe(401);
+  expect((await sharePop(177,personal,customer,{businessId:4})).status).toBe(403);
+  expect((await sharePop(177,personal,customer,{helperId:stranger})).status).toBe(403);
+  expect((await sharePop(177,personal,customer,{quoteKind:'business',quoteId:businessQuote.body.quote.id})).status).toBe(409);
+  expect((await sharePop(177,personal,customer,{bookingRequestId:businessCustomerBooking.body.booking.id})).status).toBe(403);
+  expect((await sharePop(177,personal,customer,{payment_method:'OxSteEd_CrEdIt'})).status).toBe(400);
+  expect((await sharePop(177,personal,customer,{status:'confirmed'})).status).toBe(400);
+  expect((await sharePop(177,personal,customer,{credit_txn_id:'fake'})).status).toBe(400);
+  expect((await sharePop(177,personal,customer,{currency:'USDevil'})).status).toBe(400);
+
+  expect((await sharePop(177,personal,customer,{preface:'[pop:fake|confirmed]'})).status).toBe(400);
+  expect((await sharePop(177,personal,customer,{attachment_key:'chat-pop/c-'+personal+'/fake.pdf'})).status).toBe(503);
+  expect((await sharePop(177,personal,customer,{attachment_key:'chat-pop/c-'+foreign+'/fake.pdf'})).status).toBe(503);
+  expect((await sharePop(177,personal,customer,{}, {mimetype:'application/pdf'})).status).toBe(503);
+  expect(await popCounts()).toEqual(popBase);expect(socket.broadcastToConversation.mock.calls.length).toBe(popFanout);
+  expect(require('../utils/storage').uploadFile).not.toHaveBeenCalled();
+  expect(require('../utils/storage').deleteFile).not.toHaveBeenCalled();
+  await q('UPDATE chat_proof_of_payments SET message_id=$1 WHERE id=$2',[quotePrimary.id,popDomain.id]);
+  expect((await sharePop(176,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id,bookingRequestId:bookingCreated.body.booking.id})).status).toBe(409);
+  await q('UPDATE chat_proof_of_payments SET message_id=$1 WHERE id=$2',[popPrimary.id,popDomain.id]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',popPrimary.id]);
+  expect((await sharePop(176,personal,customer,{quoteKind:'helper',quoteId:helperQuote.body.quote.id,bookingRequestId:bookingCreated.body.booking.id})).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[popPrimary.content_encrypted,popPrimary.id]);
+  popEnv={};expect((await sharePop(177)).status).toBe(503);popEnv=env;
+  await q('ALTER TABLE messages ADD CONSTRAINT fixture_pop_original_deny CHECK(false) NOT VALID');
+  expect((await sharePop(177)).status).toBe(500);
+  await q('ALTER TABLE messages DROP CONSTRAINT fixture_pop_original_deny');
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_pop_shadow_deny CHECK(false) NOT VALID');
+  expect((await sharePop(177)).status).toBe(500);
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_pop_shadow_deny');
+  await q('ALTER TABLE chat_proof_of_payments ADD CONSTRAINT fixture_pop_link_deny CHECK(message_id IS NULL) NOT VALID');
+  expect((await sharePop(177)).status).toBe(500);
+  await q('ALTER TABLE chat_proof_of_payments DROP CONSTRAINT fixture_pop_link_deny');
+  await q('ALTER TABLE message_notification_outbox ADD CONSTRAINT fixture_pop_intent_deny CHECK(false) NOT VALID');
+  expect((await sharePop(177)).status).toBe(500);
+  await q('ALTER TABLE message_notification_outbox DROP CONSTRAINT fixture_pop_intent_deny');
+  const popLock=await ownerPool.connect();
+  try{
+   await popLock.query('BEGIN');await popLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customer]);
+   expect((await sharePop(177)).status).toBe(500);
+  }finally{await popLock.query('ROLLBACK');popLock.release();}
+  expect(await popCounts()).toEqual(popBase);
+  const linkedPop=await sharePop(178,linked,customer,{paymentRequestId:payRequest});
+  expect(linkedPop.status).toBe(201);
+  expect(linkedPop.body.pop).toMatchObject({status:'submitted',currency:'HTG',amount_cents:2650,payment_request_id:payRequest,
+   quote_kind:'business',quote_id:businessQuote.body.quote.id,credit_refundable:false});
+  expect(linkedPop.body.message.content).toContain('HTG 26.50');
+  expect((await sharePop(178,linked,customer,{paymentRequestId:payRequest})).status).toBe(200);
+  expect((await sharePop(179,linked,owner,{paymentRequestId:payRequest})).status).toBe(403);
+  expect((await sharePop(179,linked,agent,{paymentRequestId:payRequest})).status).toBe(403);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:payRequest,amount_cents:2651})).status).toBe(409);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:payRequest,currency:'USD'})).status).toBe(409);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:payRequest,quoteKind:'business',quoteId:draft.id})).status).toBe(409);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:expiredRequest})).status).toBe(410);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:closedRequest})).status).toBe(409);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:wrongRequest})).status).toBe(403);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:foreignRequester})).status).toBe(403);
+  expect((await sharePop(179,personal,customer,{paymentRequestId:payRequest})).status).toBe(403);
+  await q("UPDATE business_members SET status='inactive' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:payRequest})).status).toBe(403);
+  await q("UPDATE business_members SET status='active' WHERE business_id=4 AND member_id=$1",[agent]);
+  await q('UPDATE users SET is_active=false WHERE id=$1',[owner]);
+  expect((await sharePop(179,linked,customer,{paymentRequestId:payRequest})).status).toBe(403);
+  await q('UPDATE users SET is_active=true WHERE id=$1',[owner]);
+  // Unlinked manual evidence remains available to the legitimate provider,
+  // but is never attributed as a confirmed or Credit-ledger receipt.
+  const providerPop=await sharePop(179,personal,helper);
+  expect(providerPop.status).toBe(201);
+  expect(providerPop.body.pop).toMatchObject({status:'submitted',credit_refundable:false,payment_request_id:null});
+
+  const concurrentPop=await Promise.all([sharePop(180),sharePop(180)]);
+  expect(concurrentPop.map(r=>r.status).sort()).toEqual([200,201]);
+  expect((await popCounts()).pops).toBe(popBase.pops+3);
+  expect(await payState()).toEqual(paymentBase);expect(await quotePayState()).toEqual(quotePaymentBase);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  const legacyPop=await sharePop(181,linked,customer,{paymentRequestId:expiredRequest});
+  expect(legacyPop.status).toBe(201);
+  expect((await scheduledBody(181))[0].content_encrypted).toBeNull();
+  // Explicit legacy behavior bug reproducer, synthetic isolated DB only:
+  // even though closePaymentRequestAsPaid returns null on expired request,
+  // confirmPop returns confirmed. No actual payment or provider.
+  const confirmation=response();let confirmErr;
+  await popController.confirmPop({user:{id:owner,first_name:'Synthetic',last_name:'Provider'},params:{id:legacyPop.body.pop.id},body:{action:'confirm'},headers:{}},confirmation,e=>confirmErr=e);
+  expect(confirmErr).toBeUndefined();expect(confirmation.statusCode).toBe(200);
+  expect(confirmation.body.pop.status).toBe('confirmed');
+  expect(await payState()).toEqual(paymentBase);expect(await quotePayState()).toEqual(quotePaymentBase);
 
 
  }finally{

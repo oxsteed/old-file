@@ -552,3 +552,71 @@ remain separate unproven paths. The current marker carries some private
 quote information; domain line items/client data are still separately
 classified plaintext debt. Both structural authorization/fencing and eventual
 message-read/retirement phases remain OFF.
+
+### Actual manual proof-of-payment share (stage-only; fourth artifact variant)
+The ordinary sharePop commits the proof domain row before its separate chat
+message transaction, then updates message_id outside that transaction. Old
+same-request lookup can adopt another conversation's proof and changed payment
+details. The staged authenticated conversation TEXT lane commits the original
+manual submitted proof, body marker, verified envelope, returned exact
+message_id, conversation timestamp and scoped durable intent atomically. It
+requires the retained current actor/customer/helper, canonical reply-eligible
+thread, current business owner/member relationship (including linked request
+provider), and rejects caller business/helper overrides. The explicit legacy
+customer/helper notice set is intersected with current canonical message
+permissions. An unlinked current provider may still submit manual evidence;
+only the canonical payer can attach a proof to a payment request.
+
+For a linked request, lock it before the conversation, and verify exact
+scope/payee/requester, no guest scope, open/unexpired status, no inconsistent
+paid/credit fields, exact currency and cents. Pure existing chat money
+reference helpers bind the authoritative request quote tuple (or verify an
+explicit matching tuple), and the locked quote must match the thread/provider
+and native currency; linked booking must match the exact customer/helper/
+business/conversation. These are evidence-reference checks, NOT authorization
+to charge, confirm, refund, calculate a payable balance, or alter the quote
+payment metadata. Unlinked manual proof can report an erroneous/historic
+payment; it is submitted only. Explicit reserved platform Credit method or
+caller-supplied verified receipt/status fields refuse; unauthenticated token
+does not grant conversation scope. Unsupported/nonexact currency and injected
+POP markers refuse. Native non-USD default body labels the actual currency
+instead of showing a misleading dollar sign, with no conversion; the existing
+manual UI does not submit explicit currency for every quote, which is a
+compatibility/activation blocker for non-USD proof. The body marker alone is
+not settlement evidence and does not encode all domain fields.
+
+Same-request replay requires exact submitted domain scope, amount/currency,
+method, full transaction ID, note/date, linked request/quote/booking and
+attachment absence, exact same sender/body/UUID/message link/current key
+authenticated shadow. Changed, corrupt, resolved, overscoped or incomplete
+replay conflicts; no new socket or intent. Multiple distinct submissions
+continue to be unverified claims only, not ledger movements, and duplicate
+settlement protection remains a confirmation-lifecycle responsibility.
+The postcommit mirror and socket revocation/delivery gaps remain. Neither
+primary writer source flag nor any payment or crypto-read flag is activated.
+
+Mandatory native restricted PG16 fixture exercises actual sharePop controller,
+actual POP and payment-request migration definitions, amount/currency/TTL and
+idempotency columns, actual original/AEAD/outbox and exact same PID/XID on
+five domain/link/original/shadow/outbox writes. It proves current customer
+and legitimate unlinked-provider submitted evidence, synthetic native HTG
+2650 cents (26.50), request/quote/booking
+binding, wrong business/provider/requester/membership/currency/amount/quote/
+booking/expired/paid status/fake Credit/status/token/marker denial, corrupt
+shadow and foreign message replay rejection, same-key concurrent 201/200,
+key/original/sidecar/link/intent/lifecycle rollback, zero storage calls and
+unchanged payment-request and quote-payment rows. No external provider,
+transport, financial action or full HTTP mount.
+
+**Unresolved blockers:** stage explicitly refuses uploads and even
+same-conversation attachment keys: prefix is not authenticated object
+provenance and object lifecycle/unknown database COMMIT ACK needs separate
+proof. It does not write/delete any object. Actual provider confirmation
+is separately defective: native isolated literal-OFF reproducer shares a
+synthetic expired-but-open request, then confirmPop returns 200/confirmed
+even though closePaymentRequestAsPaid returns null and the actual request
+remains open with no paid_pop_id/paid_at/credit_txn_id, and quote amount-paid
+unchanged. This assignment does not alter that settlement behavior.
+Confirmation/rejection, guest paths, storage, historical replay and
+financial acceptance must be reviewed before any broad writer activation.
+Original literal-OFF direct manual share and confirmation remain unchanged.
