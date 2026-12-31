@@ -676,6 +676,9 @@ jobs:
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/identityVerifiedNamePrivate.native.test.cjs
+          # Real restricted socket-only PG16 send-caller transactions; stage injected only in fixture.
+          (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PRIMARY_MESSAGE_CALLER_PG_BIN=/usr/lib/postgresql/16/bin \
+            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/primaryMessageCallerTransaction.db.test.js)
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
           PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")

@@ -126,3 +126,51 @@ and deployed writer inventory, old-writer drain plus sole worker and poststage
 count-only coverage/reconciliation. Any missing or direct owner writer ends
 the limited scope proof. Owner-role bypass remains a blocker for structural
 fence, strict reads and retirement; no such activation is authorized.
+
+### Native actual-caller acceptance increment
+
+The source-only primaryMessageCallerTransaction.db.test.js is now mandatory
+in the hosted PG16 native job (explicit isolated fixture opt-in; ordinary
+server shards skip it). A private socket-only temporary PostgreSQL 16 cluster
+and genuine nonowner/NOSUPERUSER/NOBYPASSRLS LOGIN run the actual
+messageController.sendMessage direct personal thread and
+businessMessagingController.sendMessage linked customer workspace paths.
+The fixture applies the actual primary sidecar migration and durable outbox
+migration, uses actual shared conversation policy, actual route permission gate
+and SQL, transaction helper and durable notification-intent insert. Exact
+source writer flag remains false. A test spy passes stage:true plus a synthetic
+wrapped key into the existing insert helper, without replacing validation,
+locking, body write, crypto, shadow write or authentication. Controller
+entrypoints are invoked directly with synthetic authenticated request fixtures;
+HTTP middleware/session issuance, actual provider delivery/socket transport,
+away reply, and dependent complete production catalog are not certified.
+
+Local PG16 pass: normal text for each caller has one exact original and
+one authenticated v2 envelope and eligible durable recipient intent; the
+linked Hub copy points to the same primary ID. Same physical backend PID,
+transaction ID and restricted LOGIN observed for every relevant write; one
+commit per positive request. Returned DTO has no ciphertext, wrong sender
+AAD fails, replay same body yields existing row/no repeat intent or fanout,
+changed content or admitted other sender reusing the key fails. Foreign
+thread/reply, unassigned staff, missing reply permission, wrong business/link
+customer and offline expected-sender mismatch deny. Inject actual PostgreSQL
+CHECK denial at original, sidecar and outbox inserts and invalid synthetic
+key; both callers roll back all rows, parent timestamps and fanout. Real
+competing transaction non-key sender update causes SHARE NOWAIT denial in
+both, still no rows/side effects. Exact stage-OFF rollback fixture sends
+through both controllers without new sidecars, and unrelated SQLSTATE55P03 in
+legacy Hub remains prior generic500. No structural fence loaded.
+
+Narrow Hub correction: pinRetainedSender brands only its exact stage-on
+NOWAIT SQLSTATE55P03 Error in a module-private WeakSet; the caller preserves
+raw SQLSTATE and normal global middleware mapping for direct path. Linked
+Hub maps only that branded error after its existing transaction rollback to
+safe 503 primary_message_sender_busy, not arbitrary DB lock errors. No
+automatic retry/fanout, no SQL details sent and no legacy-mode status change.
+
+This closes representative two actual caller route transactions, not
+all 19 source sites or all variants. Canonical business-customer incoming
+message's postcommit mirror, attachment-only/card/max-byte variants, full
+HTTP session/authority path, actual sender lock/grants and current deployed
+catalog/key/recovery/old-writer drain remain distinct gates. Other caller
+acceptance requirements above remain unchanged; no production activation.

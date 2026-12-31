@@ -180,9 +180,21 @@ async function writeShadow(client,row,env){
 // fail/roll back instead of waiting while holding those earlier locks.
 // Ordinary deleted-but-not-pseudonymized accounts retain the existing
 // policy; the actual caller's admission rules remain authoritative.
+// Only errors from this exact stage-only lock are branded. Other SQL
+// lock failures and the legacy writer retain their existing handling.
+const senderContention = new WeakSet();
+function isPrimaryMessageSenderContention(error) {
+  return error != null && typeof error === 'object' && senderContention.has(error);
+}
 async function pinRetainedSender(client,userId){
-  const {rows}=await client.query(
-    'SELECT id FROM users WHERE id=$1 AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[userId]);
+  let rows;
+  try {
+    ({rows}=await client.query(
+      'SELECT id FROM users WHERE id=$1 AND pseudonymized_at IS NULL FOR SHARE NOWAIT',[userId]));
+  } catch (error) {
+    if(error && typeof error === 'object' && error.code==='55P03') senderContention.add(error);
+    throw error;
+  }
   assert(rows.length===1&&sameId(rows[0].id,userId),'primary_message_sender_not_retained');
 }
 
@@ -568,6 +580,6 @@ async function ownerBatch(options){
 }
 
 module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
-  insertMessage,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
+  insertMessage,isPrimaryMessageSenderContention,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
   hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED,
  ...(process.env.NODE_ENV==='test'&&ownerGates.exposeErasureV2Fixture===true?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};
