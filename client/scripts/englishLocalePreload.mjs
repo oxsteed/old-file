@@ -38,6 +38,14 @@ export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, home
       preferred: Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language],
       connection: navigator.connection || navigator.mozConnection || navigator.webkitConnection,
     };
+    try {
+    const previewLanguage = preloadLanguage(options);
+    if (browserHomepageBootCandidate() &&
+        [...new URLSearchParams(options.search).keys()].every(key => ['lang','lng','locale'].includes(key)) &&
+        !sessionStorage.getItem('oxsteed:join-draft:v1') && !sessionStorage.getItem('oxsteed:idle-signout') && !sessionStorage.getItem('oxs:preview_as')) {
+      document.documentElement.setAttribute('data-ox-preview-language',previewLanguage);
+    }
+    } catch (_) { /* preview eligibility does not affect ordinary hints */ }
     if (options.connection?.saveData || /^(slow-2g|2g|3g)$/.test(options.connection?.effectiveType || '')) return;
     const homeLocales = ${JSON.stringify(homepageLocaleHrefs)};
     const language = preloadLanguage(options);

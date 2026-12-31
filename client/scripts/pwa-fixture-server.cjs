@@ -16,8 +16,10 @@ const demoUser = {
   preferred_currency: 'USD',
   onboarding_completed: true,
 };
-exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), compressAssets = false } = {}) => {
+exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), compressAssets = false, publicStartupPreview = false, initialDocuments = {}, enforceCsp = publicStartupPreview } = {}) => {
   distDirectory = path.resolve(distDirectory);
+  const previewData=publicStartupPreview?JSON.parse(fs.readFileSync(path.join(distDirectory,'.vite/public-startup.json'),'utf8')):null;
+  const startupSources=enforceCsp?require('../../server/utils/startupScriptPolicy').startupScriptSources(distDirectory).join(' '):null;
   const state = {
     user: demoUser,
     release: 1,
@@ -33,6 +35,7 @@ exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), co
     const url = new URL(req.url, 'http://localhost');
     state.requests.push({ method: req.method, path: url.pathname, search: url.search });
     res.setHeader('Cache-Control', 'no-store');
+    if(startupSources)res.setHeader('Content-Security-Policy',`default-src 'self';script-src ${startupSources};script-src-elem ${startupSources};script-src-attr 'none';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self';object-src 'none';base-uri 'self';form-action 'self'`);
     const json = (data, status = 200) => {
       res.statusCode = status;
       res.setHeader('Content-Type', 'application/json');
@@ -168,6 +171,23 @@ exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), co
           '\n// isolated test release ' +
           state.release,
       );
+    if (ext==='.html' && initialDocuments[url.pathname]) {
+      const html=initialDocuments[url.pathname];
+      if(compressAssets&&/\bgzip\b/.test(req.headers['accept-encoding']||'')){
+        res.setHeader('Content-Encoding','gzip');return res.end(require('node:zlib').gzipSync(html));
+      }
+      return res.end(html);
+    }
+    if (previewData && ext==='.html' && ['/', '/login', '/join'].includes(url.pathname)) {
+      const {decoratePublicStartup}=require('../../server/middleware/publicStartupPreview');
+      const html=decoratePublicStartup(fs.readFileSync(target,'utf8'),url.pathname,{headers:req.headers,hostname:'127.0.0.1',query:Object.fromEntries(url.searchParams)},
+        {set:(key,value)=>res.setHeader(key,value)},previewData);
+      if(compressAssets&&/\bgzip\b/.test(req.headers['accept-encoding']||'')){
+        res.setHeader('Content-Encoding','gzip');
+        return res.end(require('node:zlib').gzipSync(html));
+      }
+      return res.end(html);
+    }
     if (compressAssets && ['.html', '.js', '.css', '.json', '.svg'].includes(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       res.setHeader('Content-Encoding', 'gzip');
       fs.createReadStream(target).pipe(require('node:zlib').createGzip()).pipe(res);

@@ -7,6 +7,7 @@ const prerenderPublicPages = require('../middleware/prerenderHelperProfile');
 
 function buildApp() {
   const app = express();
+  app.use(require('../middleware/securityHeaders'));
   app.use(prerenderPublicPages);
   return app;
 }
@@ -21,6 +22,106 @@ describe('localized marketing SEO shell', () => {
 
   afterEach(() => {
     process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  test('ordinary public startup previews preserve SEO and never serve a guest snapshot to uncertain sessions', async () => {
+    await require('../services/access/featureRegistry').getRegistry();
+    for (const route of ['/', '/login', '/join']) {
+      const result=await request(buildApp()).get(route+'?lang=fr');
+      expect(result.status).toBe(200);
+      expect(result.text).toContain('id="ox-public-preview" lang="fr"');
+      expect(result.text).toContain('aria-hidden="true" inert');
+      expect(result.text).toContain('id="ox-preview-css"');
+      const csp=result.headers['content-security-policy'];
+      const crypto=require('node:crypto');
+      const scripts=[...result.text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter(match=>/id="oxs-startup-/.test(match[1]));
+      expect(scripts).toHaveLength(4);
+      for(const [,attrs,source] of scripts){
+        const hash="'sha256-"+crypto.createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64')+"'";
+        for(const directive of ['script-src','script-src-elem'])expect(csp.split(';').find(part=>part.startsWith(directive+' '))).toContain(hash);
+      }
+      expect(csp.split(';').find(part=>part.startsWith('script-src '))).not.toContain("'unsafe-inline'");
+      expect(result.headers['cache-control']).toBe('private, no-store');
+      expect(result.headers.vary).toContain('Cookie');
+      expect(result.headers.vary).toContain('Accept-Language');
+      if(route==='/login')expect(result.headers['x-robots-tag']).toContain('noindex');
+      else expect(result.text).toContain('id="ssr-shell"');
+      for(const cookie of ['oxsteed_access=synthetic-expired','oxsteed_rt=synthetic-expired']){
+        const pending=await request(buildApp()).get(route).set('Cookie',cookie);
+        expect(pending.text).not.toContain('id="ox-public-preview"');
+        expect(pending.headers['cache-control']).toContain('no-store');
+      }
+    }
+    const invite=await request(buildApp()).get('/join?invite=synthetic');
+    expect(invite.text).not.toContain('id="ox-public-preview"');
+    const arabic=await request(buildApp()).get('/?lang=ar');
+    expect(arabic.text).toContain('id="ox-public-preview" lang="ar" dir="rtl"');
+  });
+
+  test('custom launch policies retain ordinary homepage SEO rather than flash a feature', async () => {
+    const registry=require('../services/access/featureRegistry');
+    await registry.getRegistry();
+    const original=registry.effectiveLevelSync;
+    const discover=require('../services/access/featureCatalog').featureKeyForLaunchKey('discoverEverything');
+    const spy=jest.spyOn(registry,'effectiveLevelSync').mockImplementation(key=>key===discover?'invite_only':original(key));
+    try {
+      const response=await request(buildApp()).get('/');
+      expect(response.status).toBe(200);
+      expect(response.text).toContain('id="ssr-shell"');
+      expect(response.text).not.toContain('id="ox-public-preview"');
+    } finally{spy.mockRestore()}
+  });
+
+  test('guest preview navbar respects actual starter-sector projection without hiding public content CTA', async () => {
+    const registry=require('../services/access/featureRegistry');
+    await registry.getRegistry();
+    const {sectors}=await registry.resolveSectors(null);
+    expect(sectors.learn.visible).toBe(false);
+    expect(sectors.direct_booking.allowed).toBe(true);
+    const result=await request(buildApp()).get('/?lang=en');
+    const preview=result.text.split('id="ox-public-preview"')[1]?.split('id="ox-preview-status"')[0];
+    expect(preview).toBeTruthy();
+    const nav=[...preview.matchAll(/<nav\b[^>]*>[\s\S]*?<\/nav>/g)].map(match=>match[0]).join('');
+    const locale=require('../../client/src/locales/en.json');
+    expect(nav).not.toContain(locale.nav.learnToDiy);
+    expect(nav).toContain(locale.nav.signIn);
+    expect(preview).toContain(locale.homePage.lanes.directCta);
+    expect(preview).not.toContain('data-ox-preview-nav=');
+  });
+
+  test('uncertain registry and failed page-visibility snapshots decline the optional preview', async () => {
+    const registry=require('../services/access/featureRegistry');
+    const visibility=require('../services/pageVisibility');
+    registry._resetForTests();
+    const uncertain=await request(buildApp()).get('/');
+    expect(uncertain.status).toBe(200);
+    expect(uncertain.text).not.toContain('id="ox-public-preview"');
+    expect(uncertain.text).toContain('id="ssr-shell"');
+    mockQuery.mockRejectedValueOnce(new Error('synthetic registry sector outage'));
+    await registry.getRegistry();
+    expect(registry.isPublicPreviewPolicySnapshotKnown()).toBe(false);
+    registry._resetForTests();
+    await registry.getRegistry();
+    visibility.invalidateCache();
+    mockQuery.mockRejectedValueOnce(new Error('synthetic visibility outage'));
+    try {
+      const login=await request(buildApp().use((_req,res)=>res.send('ordinary login'))).get('/login');
+      expect(login.status).toBe(200);
+      expect(login.text).not.toContain('id="ox-public-preview"');
+    } finally{visibility.invalidateCache()}
+  });
+
+  test('custom policy for a visible homepage content CTA suppresses snapshot as well as navbar policy', async () => {
+    const registry=require('../services/access/featureRegistry');
+    await registry.getRegistry();
+    const original=registry.sectorLevelOf;
+    const spy=jest.spyOn(registry,'sectorLevelOf').mockImplementation(key=>key==='direct_booking'?'off':original(key));
+    try {
+      const response=await request(buildApp()).get('/');
+      expect(response.status).toBe(200);
+      expect(response.text).toContain('id="ssr-shell"');
+      expect(response.text).not.toContain('id="ox-public-preview"');
+    } finally{spy.mockRestore()}
   });
 
   test('the support hub is served at /support, never redirected to the retired escalation door', async () => {
@@ -239,3 +340,25 @@ describe('localized marketing SEO shell', () => {
     expect(res.text).toContain('\\u003c/script>\\u003cimg src=x onerror=alert(1)>');
   });
 });
+
+// Opt-in local benchmark capture: uses the same disposable database mocks,
+// real production prerender and CSP middleware, never a live service.
+if(process.env.STARTUP_CAPTURE_DIR) {
+  test('capture exact public startup documents for local measurement',async()=>{
+    const fs=require('node:fs'),path=require('node:path');
+    const previous=process.env.NODE_ENV;
+    process.env.NODE_ENV='production';resetMocks();
+    await require('../services/access/featureRegistry').getRegistry();
+    try{
+      const app=buildApp();
+      app.use((_req,res)=>res.type('html').send(fs.readFileSync(path.join(__dirname,'../../client/dist/index.html'),'utf8')));
+      const out=process.env.STARTUP_CAPTURE_DIR;
+      fs.mkdirSync(out,{recursive:true});
+      for(const [route,file] of [['/','home'],['/login','login'],['/join','join']]){
+        const response=await request(app).get(route+'?lang=en').set('Accept-Language','en-US,en;q=0.9');
+        expect(response.status).toBe(200);
+        fs.writeFileSync(path.join(out,file+'.html'),response.text);
+      }
+    } finally {process.env.NODE_ENV=previous;}
+  });
+}

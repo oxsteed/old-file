@@ -507,7 +507,19 @@ function OrderIdRedirect() {
 
 function RouteLoadingFallback() {
   const { pathname } = useLocation();
-  const immersive = /^\/(?:media(?:\/|$)|(?:restaurants|food)\/(?:kitchen|queue|kiosk|screens|pos)(?:\/|$))/.test(pathname);
+  // While a real anonymous document preview is visible, avoid mounting a
+  // second expensive navigation/footer loading shell behind it. Keep a
+  // minimal honest fallback ready if the preview times out or is dismissed
+  // by a recovered account/error. Other routes retain their normal shell.
+  const [preview, setPreview] = useState(() => typeof window !== 'undefined' && Boolean(window.__oxFinishPreview));
+  useEffect(() => {
+    if (!preview) return;
+    const finish = () => setPreview(false);
+    window.addEventListener('oxsteed:preview-finished', finish);
+    if (!window.__oxFinishPreview) finish();
+    return () => window.removeEventListener('oxsteed:preview-finished', finish);
+  }, [preview]);
+  const immersive = preview || /^\/(?:media(?:\/|$)|(?:restaurants|food)\/(?:kitchen|queue|kiosk|screens|pos)(?:\/|$))/.test(pathname);
   return immersive
     ? <main id="main-content"><PageLoadingState /></main>
     : <PageShell><PageLoadingState /></PageShell>;

@@ -66,6 +66,7 @@ let seeded = false;
 let started = false;
 let sectorSnapshot = null; // Map sectorKey -> { level, updatedAt, updatedBy }
 let starterConfig = null; // { enabled, sectorKeys:string[], newUserDays, updatedAt, updatedBy }
+let snapshotVerified=false, sectorVerified=false, countryRulesVerified=false;
 let countryRules = new Map(); // featureKey -> string[] (empty / missing = everywhere), D-1554
 const userCache = new Map();
 const userContextInFlight = new Map(); // dedupe concurrent loads (Sentry 3Y N+1) // `${userId}` -> { at, grants:Set, sectorGrants:Set, pro, createdAt, role, bridges:Map }
@@ -79,6 +80,7 @@ function defaultStarter() {
 }
 
 async function loadSectors() {
+  sectorVerified=false;
   const nextSectors = defaultSectorSnapshot();
   let nextStarter = defaultStarter();
   try {
@@ -107,6 +109,7 @@ async function loadSectors() {
         updatedBy: st.updated_by || null,
       };
     }
+    sectorVerified=true;
   } catch (err) {
     // Keep the last good sector levels; with none, the catalog defaults.
     logger.warn?.('featureRegistry: sector load failed', { error: err.message });
@@ -140,6 +143,7 @@ async function seedMissing() {
 }
 
 async function loadSnapshot() {
+  snapshotVerified=false;
   const next = defaultSnapshot();
   await loadSectors();
   try {
@@ -179,6 +183,7 @@ async function loadSnapshot() {
         updatedBy: row.updated_by,
       });
     }
+    snapshotVerified=true;
   } catch (err) {
     // Fail closed to the catalog seed (licensed -> invite_only, intentionally
     // off -> off). Never fail open to public for a licensed feature.
@@ -206,6 +211,7 @@ async function loadSnapshot() {
 // everywhere. A failed read keeps the last good rules (never silently
 // widens a feature that was restricted on this instance).
 async function loadCountryRules() {
+  countryRulesVerified=false;
   try {
     const { rows } = await pool.query('SELECT feature_key, countries FROM platform_feature_countries');
     const next = new Map();
@@ -215,6 +221,7 @@ async function loadCountryRules() {
       if (list.length) next.set(row.feature_key, list);
     }
     countryRules = next;
+    countryRulesVerified=true;
   } catch (err) {
     logger.warn?.('featureRegistry: country rules load failed', { error: err.message });
   }
@@ -240,6 +247,14 @@ function getRegistrySync() {
     getRegistry().catch(() => {});
   }
   return snapshot || defaultSnapshot();
+}
+
+// A visual startup optimization may decline unsettled policy rather than
+// display a stale guest snapshot. This confidence flag changes neither the
+// normal registry fallback nor any enforcement decision.
+function isPublicPreviewPolicySnapshotKnown() {
+  getRegistrySync(); // refresh in background exactly as other sync readers
+  return Boolean(snapshotVerified&&sectorVerified&&countryRulesVerified&&Date.now()-snapshotAt<CACHE_TTL_MS);
 }
 
 /** Called once at server boot: loads the registry and keeps it warm. */
@@ -845,6 +860,7 @@ function _resetForTests() {
   sectorSnapshot = null;
   starterConfig = null;
   countryRules = new Map();
+  snapshotVerified=false;sectorVerified=false;countryRulesVerified=false;
   userCache.clear();
 }
 
@@ -853,6 +869,7 @@ module.exports = {
   PREVIEW_AS,
   getRegistry,
   getRegistrySync,
+  isPublicPreviewPolicySnapshotKnown,
   startRegistry,
   invalidate,
   invalidateUser,
