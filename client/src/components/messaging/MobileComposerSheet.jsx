@@ -1,5 +1,5 @@
 import { isImeComposing } from '../../utils/keyboardInput.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Image, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -72,6 +72,12 @@ export default function MobileComposerSheet({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, expanded ? 320 : 160)}px`;
   };
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el || el.getBoundingClientRect().height === 0) return;
+    autoResize(el);
+  }, [placeholder, expanded, conversationId]);
 
   const handleChange = (event) => {
     onChange(event);

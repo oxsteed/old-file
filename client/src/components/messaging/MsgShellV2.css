@@ -510,7 +510,7 @@ body:has(.messages-page.workspace) .support-contact-fab {
 .messages-page.workspace .messages-jump-latest {
   inset-inline-end: 16px;
   right: auto;
-  bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(148px + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
   max-width: calc(100% - 32px);
   background: var(--color-surface, #fff);
   color: var(--color-text, #0f172a);
@@ -597,7 +597,7 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 }
 @media (max-width: 640px) {
   .messages-page.workspace .messages-jump-latest {
-    bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(200px + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
   }
   .messages-page.workspace .msg-trust-scam-banner {
     flex-wrap: wrap;
@@ -795,10 +795,186 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
   cursor: pointer;
 }
 
-.messages-page.workspace .messages-composer {
+.messages-page.workspace .messages-composer,
+.messages-page.workspace .msg-mobile-sheet {
   position: sticky;
   bottom: 0;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+}
+
+/* Standalone /messages/: standalone shell already shrinks with --msg-visual-height. */
+@media (max-width: 1023px) {
+  .ox-main > .messages-page.workspace.has-thread .messages-composer,
+  .ox-main > .messages-page.workspace.has-thread .msg-mobile-sheet {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Provider deal tools stay above the sticky sheet; starters hide via MsgMobile.css */
+  .messages-page.workspace .provider-messenger-toolbar {
+    position: relative;
+    z-index: 6;
+    flex-shrink: 0;
+  }
+
+  .messages-page.workspace .msg-mobile-sheet {
+    z-index: 4;
+  }
+
+  .messages-page.workspace .messages-thread:has(.provider-messenger-toolbar) .messages-thread-scroll,
+  .messages-page.workspace .messages-thread:has(.msg-thread-hero) .messages-thread-scroll {
+    scroll-padding-block-end: 6rem;
+    padding-block-end: 0.35rem;
+  }
+
+  .messages-page.workspace .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    min-height: 50px;
+    field-sizing: content;
+  }
+}
+
+/* Narrow embedded hosts (Business Hub, etc.): keep thread scroll usable with keyboard up. */
+@media (max-width: 1023px) {
+  .messages-embedded-workspace .messages-page.workspace.has-thread .messages-thread-scroll {
+    flex: 1 1 auto;
+    min-height: max(
+      6.5rem,
+      calc(var(--msg-visual-height, 100dvh) - var(--msg-keyboard-inset, 0px) - 17rem)
+    );
+  }
+
+  html.msg-keyboard-open .messages-page.workspace.has-thread .msg-thread-hero--no-job .msg-thread-hero__line,
+  html.msg-keyboard-open .messages-page.workspace.has-thread .msg-thread-hero--no-job .msg-thread-hero__actions {
+    display: none;
+  }
+
+  html.msg-keyboard-open .messages-page.workspace.has-thread .provider-messenger-toolbar {
+    padding-block: 4px;
+  }
+
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet {
+    max-height: min(38vh, 12.5rem);
+    overflow-y: auto;
+  }
+
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    max-height: 4.5rem;
+    overflow-y: auto;
+    line-height: 1.35;
+  }
+
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace.has-thread .msg-thread-hero,
+  html.msg-keyboard-open .messages-embedded-workspace .messages-page.workspace.has-thread .provider-messenger-toolbar {
+    display: none;
+  }
+
+  .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet,
+  .messages-embedded-workspace .messages-page.workspace .messages-composer {
+    background-color: var(--messenger-surface, var(--color-surface));
+    backdrop-filter: none;
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.14);
+  }
+
+  html.dark .messages-embedded-workspace .messages-page.workspace .msg-mobile-sheet,
+  html.dark .messages-embedded-workspace .messages-page.workspace .messages-composer {
+    box-shadow: 0 -6px 24px rgba(2, 6, 23, 0.55);
+  }
+
+  .messages-embedded-workspace .messages-page.workspace .messages-thread-scroll {
+    scroll-padding-block-end: calc(10rem + var(--msg-keyboard-inset, 0px));
+    padding-block-end: 1rem;
+  }
+
+  .ox-main > .messages-page.workspace.has-thread .messages-thread-scroll {
+    scroll-padding-block-end: calc(10rem + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+    padding-block-end: 0.75rem;
+  }
+
+  .messages-page.workspace .messages-thread:has(.messages-jump-latest) .messages-thread-scroll {
+    scroll-padding-block-end: calc(11.5rem + env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 520px) {
+  .messages-embedded-workspace .messages-page.workspace.has-thread .messages-thread-scroll {
+    flex: 1 1 auto;
+    min-height: max(
+      6.5rem,
+      calc(var(--msg-visual-height, 100dvh) - var(--msg-keyboard-inset, 0px) - 17rem)
+    );
+  }
+}
+
+@media (max-width: 1023px) {
+  .messages-page--inbox .msg-thread-hero--no-job {
+    position: relative;
+    z-index: 0;
+    flex-shrink: 0;
+  }
+  .messages-page--inbox .messages-thread-scroll {
+    position: relative;
+    z-index: 1;
+  }
+  .messages-page--inbox .msg-thread-hero--no-job:not(.is-collapsed) {
+    max-height: min(26vh, 10.5rem);
+    overflow-y: auto;
+  }
+}
+
+/* Embedded workspaces in narrow shells: Details is a sheet, not a third column. */
+.messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel,
+.messages-embedded-workspace .messages-page.workspace .messages-workspace.has-context-panel.messages-workspace--panel-collapsed {
+  grid-template-columns: minmax(180px, 34%) minmax(0, 1fr);
+}
+
+.messages-embedded-workspace .messages-workspace {
+  max-width: none;
+  width: 100%;
+}
+
+.messages-embedded-workspace .messages-thread-pane {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .messages-embedded-workspace .msg-details-pane {
+    display: none;
+  }
+
+  .messages-embedded-workspace .msg-details-pane.is-open {
+    display: block;
+    position: fixed;
+    inset-inline-end: 0;
+    top: 0;
+    bottom: 0;
+    width: min(380px, 92vw);
+    z-index: 90;
+    background: var(--messenger-surface, var(--color-surface));
+    box-shadow: -12px 0 32px rgba(2, 6, 23, 0.35);
+    overflow-y: auto;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .messages-embedded-workspace .msg-details-pane.is-open .msg-money-panel {
+    display: block;
+    height: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .messages-page.workspace.has-thread {
+    max-height: var(--msg-visual-height, 100dvh);
+    overflow: hidden;
+  }
+  .ox-page:has(> .ox-main > .messages-page.workspace.has-thread) {
+    overflow: hidden;
+    height: var(--msg-visual-height, 100dvh);
+    max-height: var(--msg-visual-height, 100dvh);
+  }
 }
 
 @media (max-width: 1279px) {
@@ -869,4 +1045,6 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 .messages-page.workspace .msg-reactions-add { min-width: 44px; min-height: 44px; opacity: 0; }
 .messages-bubble-wrap:hover .msg-reactions-add,
 .messages-bubble-wrap:focus-within .msg-reactions-add { opacity: 1; }
-@media (hover: none) { .messages-page.workspace .msg-reactions-add { opacity: 1; } }
+@media (hover: none) {
+  .messages-page.workspace .msg-reactions-add { opacity: 1; }
+}

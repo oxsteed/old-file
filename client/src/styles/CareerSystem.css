@@ -378,8 +378,38 @@ html:not(.dark) .ox-careers-tabs a.ox-careers-tab:hover,
 /* Marketplace (docs/careers/marketplace.md) — logical properties only, RTL-safe */
 .ox-careers-link { background: none; border: 0; padding: 0; color: #fb923c; text-decoration: underline; cursor: pointer; font: inherit; text-align: start; }
 .ox-careers-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.ox-careers-panel .messages-aux-thread-scroll {
+  scroll-padding-block-start: 0.65rem;
+  scroll-padding-block-end: 5rem;
+  padding-block-start: 0.35rem;
+  padding-block-end: 1rem;
+}
+
+@media (max-width: 640px) {
+  .ox-careers-panel .messages-aux-thread-scroll {
+    scroll-padding-block-end: 7.5rem;
+    padding-block-end: 1.25rem;
+  }
+
+  .ox-careers-panel .messages-bubble-wrap:last-of-type .messages-bubble-meta {
+    margin-block-end: 0.35rem;
+  }
+}
 .ox-careers-message { border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 0.6rem; padding: 0.5rem 0.75rem; max-inline-size: 85%; justify-self: start; }
-.ox-careers-message.mine { justify-self: end; border-color: rgba(249, 115, 22, 0.45); }
+.ox-careers-message.mine {
+  justify-self: end;
+  border-color: rgba(249, 115, 22, 0.45);
+  background: #1c2638;
+  color: #fff;
+}
+
+/* Hiring threads render shared messenger bubbles, not .ox-careers-message. */
+.ox-careers-panel .messages-bubble.mine,
+.ox-careers-panel .messages-bubble.mine p,
+.ox-careers-panel .messages-bubble.mine .auto-translated-message,
+.ox-careers-panel .messages-bubble.mine .messages-edited {
+  color: #f8fafc;
+}
 .ox-careers-slots { border: 0; padding: 0; margin-block: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ox-careers-slots legend { font-weight: 600; margin-block-end: 0.35rem; }
 .ox-careers-slot { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 999px; padding-block: 0.25rem; padding-inline: 0.65rem; cursor: pointer; }

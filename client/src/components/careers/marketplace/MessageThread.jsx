@@ -104,7 +104,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
   const titleId = `careers-thread-title-${applicationId}`;
   return (
     <AuxiliaryThreadPanel
-      className="ox-careers-section"
+      className="ox-careers-section ox-careers-panel"
       titleId={titleId}
       title={t('careers.mk.messages.thread')}
       subtitle={employer ? t('careers.mk.messages.teamHint') : t('careers.mk.messages.candidateHint')}

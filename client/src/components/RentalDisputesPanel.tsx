@@ -188,6 +188,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
   const escalationSection = (
     <>
       <AuxiliaryThreadPanel
+        className="booking-disputes-messages"
         titleId={`rental-escalation-${booking.id}`}
         title={t('toolRentals.escalationTitle') || 'Support escalation'}
         scrollMinHeight="240px"

@@ -15,6 +15,7 @@ import ReadAloudButton from './ReadAloudButton';
  */
 export default function MessageContextMenu({
   anchor,
+  touchOpened = false,
   onClose,
   onCopy,
   onEdit,
@@ -42,7 +43,9 @@ export default function MessageContextMenu({
   const items = buildMessageActionItems({ canEdit, canDelete, canModerate, canReply, canStar, showHistory, isStarred });
 
   useEffect(() => {
-    menuRef.current?.querySelector('button:not([disabled])')?.focus();
+    if (!touchOpened) {
+      menuRef.current?.querySelector('button:not([disabled])')?.focus();
+    }
     // Escape must close only the menu. The workspace thread handler
     // (useMessageKeyboardNav) also closes the thread on Escape, and the
     // portalled menu's key events still reach it, so this listener runs
@@ -57,7 +60,7 @@ export default function MessageContextMenu({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [onClose, touchOpened]);
 
   const run = (fn) => () => {
     fn();
@@ -96,8 +99,34 @@ export default function MessageContextMenu({
   const actionItems = items.filter((item) => item.kind === 'action');
   const menuWidth = 232;
   const estimatedHeight = (actionItems.length + 1) * 41 + 12;
-  const left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
-  const top = Math.max(8, Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
+  const coarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+  let left = Math.max(8, Math.min(anchor.x, window.innerWidth - menuWidth - 8));
+  const touchLike = touchOpened || coarsePointer;
+  const clampTop = (value) => Math.max(8, Math.min(value, window.innerHeight - estimatedHeight - 8));
+  const overlapsFinger = (menuTop) => menuTop + estimatedHeight > anchor.y - 10 && menuTop < anchor.y + 24;
+  let top;
+  if (touchLike) {
+    const above = clampTop(anchor.y - estimatedHeight - 16);
+    const below = clampTop(anchor.y + 28);
+    const aboveClear = !overlapsFinger(above);
+    const belowClear = !overlapsFinger(below);
+    if (aboveClear && !belowClear) top = above;
+    else if (belowClear && !aboveClear) top = below;
+    else if (aboveClear && belowClear) top = above;
+    else {
+      const farTop = anchor.y < window.innerHeight * 0.45
+        ? clampTop(window.innerHeight - estimatedHeight - 8)
+        : 8;
+      top = farTop;
+      if (overlapsFinger(farTop) && anchor.x + menuWidth + 24 < window.innerWidth) {
+        left = Math.max(8, anchor.x + 24);
+      } else if (overlapsFinger(farTop) && anchor.x - menuWidth - 24 > 8) {
+        left = Math.max(8, anchor.x - menuWidth - 24);
+      }
+    }
+  } else {
+    top = clampTop(Math.min(anchor.y, window.innerHeight - estimatedHeight - 8));
+  }
 
   // Read aloud sits with the everyday actions, right after star when the
   // message can be starred, otherwise after copy.

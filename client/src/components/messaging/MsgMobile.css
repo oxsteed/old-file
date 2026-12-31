@@ -332,10 +332,15 @@
   .msg-mobile-sheet {
     display: block;
     flex: 0 0 auto;
-    background: var(--messenger-surface);
+    background-color: var(--messenger-surface);
     border-top: 1px solid var(--messenger-border);
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12);
+    backdrop-filter: none;
+  }
+
+  .messages-page.workspace.has-thread .msg-mobile-sheet {
+    isolation: isolate;
   }
 
   .msg-mobile-sheet .msg-mobile-sheet-row {
@@ -386,6 +391,19 @@
   .msg-mobile-sheet .msg-mobile-sheet-row textarea {
     flex: 1 1 auto;
     min-width: 0;
+    height: auto;
+    min-height: 40px;
+    max-height: 160px;
+    field-sizing: content;
+    line-height: 1.4;
+    padding: 8px 10px;
+  }
+  .messages-page--inbox .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    font-size: 0.76rem;
+    border-radius: 7px;
+    border: 1px solid var(--messenger-border);
+    background: var(--messenger-surface);
+    color: var(--messenger-text);
   }
 
   .msg-mobile-sheet--expanded {
@@ -394,6 +412,12 @@
   }
 
   .msg-desktop-composer {
+    display: none;
+  }
+
+  /* Empty thread: mobile starters overlapped provider quote tools on short
+     viewports after the sheet gained sticky stacking (audit 2026-12-31). */
+  .messages-thread:has(.provider-messenger-toolbar) .msg-mobile-sheet .messages-starters {
     display: none;
   }
 

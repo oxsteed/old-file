@@ -81,6 +81,7 @@ import {
 import '../../pages/MessagesPage.css';
 import './SharedMessengerShell.css';
 import './MsgShellV2.css';
+import './MsgEmbeddedBubbles.css';
 import './MessagesInbox.css';
 import { isRateLimited, settleSections } from '../../lib/asyncState';
 
@@ -110,7 +111,7 @@ function normalizeBusinessConversation(conversation, labels = {}) {
   };
 }
 
-export default function MessagingWorkspace({ role = 'auto', businessId = null, embedded = false }) {
+export default function MessagingWorkspace({ role = 'auto', businessId = null, embedded = false, avatarRail = true }) {
   const { t, i18n } = useTranslation();
   const { user, hasHelperAccess } = useAuth();
   const shellUserKey = user?.id || 'anon';
@@ -347,6 +348,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const update = () => {
       const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       document.documentElement.style.setProperty('--msg-keyboard-inset', `${inset}px`);
+      document.documentElement.style.setProperty('--msg-visual-height', `${viewport.height}px`);
+      document.documentElement.classList.toggle('msg-keyboard-open', inset > 48);
     };
     update();
     viewport.addEventListener('resize', update);
@@ -355,6 +358,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       viewport.removeEventListener('resize', update);
       viewport.removeEventListener('scroll', update);
       document.documentElement.style.removeProperty('--msg-keyboard-inset');
+      document.documentElement.style.removeProperty('--msg-visual-height');
+      document.documentElement.classList.remove('msg-keyboard-open');
     };
   }, []);
 
@@ -1268,7 +1273,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && avatarRail && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>
 
           {showStandaloneEmpty ? (
             loadError ? (
@@ -1290,7 +1295,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
           ) : (
             <>
-          {embedded && conversations.length > 0 && (
+          {embedded && avatarRail && conversations.length > 0 && (
             <ConversationAvatarRail
               items={conversations}
               selectedId={selectedId}

@@ -381,9 +381,11 @@ test('stage context derives one primary from facts only', () => {
   assert.equal(resolveStageContext({ job: {}, booking: {} }).stage, 'booked');
   const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
   assert.match(ws, /--msg-keyboard-inset/);
+  assert.match(ws, /--msg-visual-height/);
   const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
   assert.match(css, /msg-stage-primary/);
   assert.match(css, /var\(--msg-keyboard-inset/);
+  assert.match(css, /var\(--msg-visual-height/);
   for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
     const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert.equal(Object.keys(catalog.msgShell.stage).length, 5, lang);  }

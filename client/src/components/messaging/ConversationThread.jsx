@@ -185,29 +185,70 @@ export default function ConversationThread({
   // Per-message actions live in one context menu (long-press, right-click,
   // or the bubble overflow button); ctxMenu holds the open message + anchor.
   const [ctxMenu, setCtxMenu] = useState(null);
+  const [touchReactionArmId, setTouchReactionArmId] = useState(null);
   const longPressRef = useRef(null);
+  const touchMenuOpenTimerRef = useRef(null);
+  const touchMenuPendingIdRef = useRef(null);
+  const clearTouchMenuOpenTimer = useCallback(() => {
+    if (touchMenuOpenTimerRef.current) {
+      window.clearTimeout(touchMenuOpenTimerRef.current);
+      touchMenuOpenTimerRef.current = null;
+    }
+    touchMenuPendingIdRef.current = null;
+  }, []);
   useEffect(() => () => {
     if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    clearTouchMenuOpenTimer();
     stopReadAloud();
-  }, []);
-  const openMessageMenu = useCallback((id, x, y) => {
-    setCtxMenu({ id, x, y });
-  }, []);
+  }, [clearTouchMenuOpenTimer]);
+  useEffect(() => {
+    clearTouchMenuOpenTimer();
+    setCtxMenu(null);
+  }, [conversationId, clearTouchMenuOpenTimer]);
+  useEffect(() => {
+    const cancelPendingTouchMenu = (event) => {
+      if (!touchMenuOpenTimerRef.current) return;
+      if (event.target?.closest?.('.messages-bubble-stack')) return;
+      clearTouchMenuOpenTimer();
+    };
+    document.addEventListener('pointerdown', cancelPendingTouchMenu, true);
+    return () => document.removeEventListener('pointerdown', cancelPendingTouchMenu, true);
+  }, [clearTouchMenuOpenTimer]);
+  const openMessageMenu = useCallback((id, x, y, opts = {}) => {
+    clearTouchMenuOpenTimer();
+    setCtxMenu({ id, x, y, touch: Boolean(opts.touch) });
+    if (!isBusinessConversation) setTouchReactionArmId(id);
+  }, [clearTouchMenuOpenTimer, isBusinessConversation]);
   const cancelLongPress = useCallback(() => {
-    if (longPressRef.current) {
+    if (longPressRef.current?.timer) {
       window.clearTimeout(longPressRef.current.timer);
-      longPressRef.current = null;
     }
+    longPressRef.current = null;
   }, []);
   const startLongPress = useCallback((id, x, y) => {
+    if (touchMenuPendingIdRef.current && touchMenuPendingIdRef.current !== id) {
+      clearTouchMenuOpenTimer();
+    }
     cancelLongPress();
     const timer = window.setTimeout(() => {
-      longPressRef.current = null;
+      if (!longPressRef.current || longPressRef.current.id !== id) return;
+      longPressRef.current.ready = true;
       try { navigator.vibrate?.(10); } catch { /* ignore */ }
-      openMessageMenu(id, x, y);
     }, 500);
-    longPressRef.current = { timer, x, y };
-  }, [cancelLongPress, openMessageMenu]);
+    longPressRef.current = { timer, x, y, id, ready: false };
+  }, [cancelLongPress, clearTouchMenuOpenTimer]);
+  const finishLongPress = useCallback((id, x, y) => {
+    const ref = longPressRef.current;
+    cancelLongPress();
+    if (!ref || ref.id !== id || !ref.ready) return;
+    clearTouchMenuOpenTimer();
+    touchMenuPendingIdRef.current = id;
+    touchMenuOpenTimerRef.current = window.setTimeout(() => {
+      touchMenuOpenTimerRef.current = null;
+      touchMenuPendingIdRef.current = null;
+      openMessageMenu(id, x, y, { touch: true });
+    }, 300);
+  }, [cancelLongPress, clearTouchMenuOpenTimer, openMessageMenu]);
   const [scamDismissed, setScamDismissed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
 
@@ -342,13 +383,18 @@ export default function ConversationThread({
     const viewport = window.visualViewport;
     let wasKeyboardOpen = false;
     let settleTimer = null;
+    let lastViewportHeight = viewport?.height ?? window.innerHeight;
     const onViewportResize = () => {
       const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
       const keyboardOpen = inset > 150;
-      if (keyboardOpen && !wasKeyboardOpen && document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet')) {
-        settleTimer = window.setTimeout(() => scrollToLatest('auto'), 250);
+      const viewportHeight = viewport?.height ?? window.innerHeight;
+      const heightShrunk = viewportHeight < lastViewportHeight - 40;
+      const composerFocused = document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet');
+      if (composerFocused && ((keyboardOpen && !wasKeyboardOpen) || heightShrunk)) {
+        settleTimer = window.setTimeout(() => scrollToLatest('auto'), heightShrunk ? 80 : 250);
       }
       wasKeyboardOpen = keyboardOpen;
+      lastViewportHeight = viewportHeight;
     };
     viewport?.addEventListener('resize', onViewportResize);
     return () => {
@@ -1122,7 +1168,7 @@ export default function ConversationThread({
                 the customer hiring, or the helper working a lead.
                 Business-workspace threads carry no badge: the counterpart is
                 a business customer, neither hiring nor a lead. */}
-            {!isBusinessConversation && (!inbox || !helperBusiness) && (
+            {inbox && !isBusinessConversation && !helperBusiness && (
               <span className="msg-thread-context-badge">
                 {role === 'helper' ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
               </span>
@@ -1650,7 +1696,10 @@ export default function ConversationThread({
                   const touch = event.touches[0];
                   if (touch && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) cancelLongPress();
                 }}
-                onTouchEnd={cancelLongPress}
+                onTouchEnd={(event) => {
+                  const touch = event.changedTouches[0];
+                  finishLongPress(msg.id, touch?.clientX ?? 0, touch?.clientY ?? 0);
+                }}
                 onTouchCancel={cancelLongPress}
               >
                 {!isMe && index === 0 && msg.sender_name && (
@@ -1684,6 +1733,9 @@ export default function ConversationThread({
                 </div>
               ) : (
                 <>
+                  <div
+                    className={`messages-bubble-stack${touchReactionArmId === msg.id ? ' messages-bubble-stack--touch-armed' : ''}${(msg.reactions || []).length > 0 ? ' messages-bubble-stack--has-reactions' : ''}`}
+                  >
                   <div className={`messages-bubble ${isMe ? 'mine' : 'theirs'}${msg._failed ? ' failed' : ''}${msg._pending ? ' pending' : ''}`}>
                     {(() => {
                       const quoteParsed = parseQuoteMarker(msg.content);
@@ -1832,6 +1884,7 @@ export default function ConversationThread({
                       onReactionsUpdate={(reactions) => applyReactions(msg.id, reactions)}
                     />
                   )}
+                  </div>
                   <div className="messages-bubble-meta">
                     {msg._pending && <span>{t('messages.sending')}</span>}
                     {msg._failed && (
@@ -1886,6 +1939,7 @@ export default function ConversationThread({
                     {ctxMenu?.id === msg.id && (
                       <MessageContextMenu
                         anchor={{ x: ctxMenu.x, y: ctxMenu.y }}
+                        touchOpened={Boolean(ctxMenu.touch)}
                         onClose={() => setCtxMenu(null)}
                         onCopy={async () => {
                           try {
@@ -2302,6 +2356,7 @@ export default function ConversationThread({
           hasBooking={Boolean(customerHero?.booking)}
           ref={composerRef}
           conversationId={conversationId}
+          scheduledConversationId={artifactConversationId}
           value={newMessage}
           onChange={handleInputChange}
           onBlur={handleBlur}
