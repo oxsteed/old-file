@@ -19,10 +19,21 @@ const mod=process.env.PGLITE_MODULE;
   resetMocks();jest.clearAllMocks();
   await pg.exec(`CREATE TABLE users(id uuid PRIMARY KEY,deleted_at timestamptz,first_name text,last_name text,email text);
     CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,is_hidden_by_admin bool);
-    CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,allow_guest_contact bool,is_hidden_by_admin bool);`);
+    CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,allow_guest_contact bool,is_hidden_by_admin bool);
+    CREATE TABLE conversations(id uuid PRIMARY KEY);
+    CREATE TABLE food_restaurant_reports(id uuid PRIMARY KEY);
+    CREATE TABLE disputes(id uuid PRIMARY KEY);
+    CREATE TABLE main_app_payment_disputes(id uuid PRIMARY KEY);
+    CREATE TABLE support_tickets(id uuid PRIMARY KEY);
+    CREATE TABLE business_members(id bigint PRIMARY KEY,business_id bigint,member_id uuid,role text,status text,access_valid_until timestamptz,expires_at timestamptz);
+    CREATE TABLE team_roles(id bigint PRIMARY KEY,code text);
+    CREATE TABLE team_permissions(id bigint PRIMARY KEY,code text);
+    CREATE TABLE team_role_permissions(role_id bigint,permission_id bigint,allow bool);
+    CREATE TABLE membership_permission_overrides(membership_id bigint,permission_id bigint,effect text,expires_at timestamptz);`);
   const file=n=>fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8');
   for(const n of ['085_allow_guest_contact_and_guest_chat.sql','098_guest_chat_enhanced.sql','099_guest_chat_constraints.sql',
-    '559_guest_profile_chat_schema_repair.sql','20261202122600_guest_chat_inbound_helper_nullable.sql','20261225000000_guest_profile_chat_attachments.sql','20261227030600_guest_profile_message_encryption.sql'])await pg.exec(file(n));
+    '559_guest_profile_chat_schema_repair.sql','20261202122600_guest_chat_inbound_helper_nullable.sql','20261225000000_guest_profile_chat_attachments.sql','20261227030600_guest_profile_message_encryption.sql',
+    '360_user_visible_case_links.sql','20261207140001_conversation_mutes.sql','20261207152000_msg_slice_i_a11y_prefs.sql','20261231171300_msg_v2_thread_preferences.sql'])await pg.exec(file(n));
   for(const id of [helper,other]){
     await pg.query("INSERT INTO users VALUES($1,NULL,'Fixture','Helper','fixture@example.invalid')",[id]);
     await pg.query('INSERT INTO helper_profiles VALUES($1,true,false)',[id]);

@@ -4101,5 +4101,14 @@
     "review": "Không thể tự động xác minh yêu cầu này. Liên hệ bộ phận hỗ trợ quyền riêng tư để được xem xét.",
     "reauth": "Không thể xác minh mật khẩu hoặc mã xác thực. Kiểm tra thông tin đăng nhập và thử lại.",
     "failed": "Không thể xác nhận kết quả xác minh. Đăng nhập và thử lại hoặc liên hệ bộ phận hỗ trợ quyền riêng tư."
+  },
+  "messagingV2": {
+    "quickThanks": "Cảm ơn",
+    "quickTalkTomorrow": "Nói chuyện ngày mai",
+    "messageTo": "Nhắn {{name}}…",
+    "pinConversation": "Ghim cuộc trò chuyện",
+    "unpinConversation": "Bỏ ghim cuộc trò chuyện",
+    "sharePartsList": "Chia sẻ danh sách linh kiện",
+    "attachPhotoVideo": "Đính kèm ảnh hoặc video"
   }
 }

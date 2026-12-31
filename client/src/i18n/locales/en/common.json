@@ -9732,5 +9732,14 @@
     "review": "This request cannot be verified automatically. Contact privacy support for review.",
     "reauth": "Your password or authentication code could not be verified. Check your credentials and try again.",
     "failed": "Verification could not be confirmed. Sign in and try again, or contact privacy support."
+  },
+  "messagingV2": {
+    "quickThanks": "Thanks",
+    "quickTalkTomorrow": "Talk tomorrow",
+    "messageTo": "Message {{name}}…",
+    "pinConversation": "Pin conversation",
+    "unpinConversation": "Unpin conversation",
+    "sharePartsList": "Share parts list",
+    "attachPhotoVideo": "Attach photo or video"
   }
 }

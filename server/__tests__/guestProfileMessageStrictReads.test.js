@@ -241,7 +241,8 @@ test('verified legacy delivery decrypts exact guest row for existing worker noti
   const req={body:{sessionId:session,guestEmail:'fixture@example.test',code:'000000'}};
   mockQuery.mockResolvedValueOnce({rows:[{guest_verified_at:null}]})
     .mockResolvedValueOnce({rows:[{guest_name:'Fixture',guest_email:'fixture@example.test',helper_id:helper,business_id:null}]})
-    .mockResolvedValueOnce({rows:[rows[0]]});
+    .mockResolvedValueOnce({rows:[rows[0]]})
+    .mockResolvedValueOnce({rows:[{level:'all',email_digest:false,muted:false}]});
   const res=response();
   await chatController.verifyGuestProfileChatCode(req,res,jest.fn());
   expect(res.json.mock.calls[0][0].success).toBe(true);

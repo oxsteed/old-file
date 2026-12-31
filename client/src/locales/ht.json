@@ -7196,6 +7196,17 @@
     "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj."
   },
   "msgA11y": {
+    "thisChat": "Chat sa a",
+    "allChats": "Tout chat yo",
+    "guestConversation": "Konvèsasyon ak envite",
+    "regularConversation": "Konvèsasyon nòmal",
+    "displayAccessibility": "Afichaj ak aksesibilite",
+    "autoTranslate": "Tradiksyon otomatik",
+    "translateOff": "Etenn",
+    "translateIncoming": "Sèlman mesaj k ap antre",
+    "translateEntire": "Tout chat la",
+    "translateTo": "Tradui an",
+    "displaySync": "Paramèt afichaj yo senkronize sou tout aparèy ou yo",
     "settingsTitle": "Anviwònman mesaj",
     "settingsButton": "Anviwònman mesaj",
     "displayTitle": "Afichaj",
@@ -58959,6 +58970,11 @@
     }
   },
   "msgNotify": {
+    "muteNotifications": "Fè notifikasyon yo rete an silans",
+    "desktopAlerts": "Alèt sou òdinatè",
+    "allActivity": "Tout aktivite yo",
+    "emailDigestTitle": "Rezime pa imèl",
+    "emailDigestHour": "Pou mesaj ki poko li apre 1 èdtan",
     "notifications": "Notifikasyon",
     "conversationNotifications": "Notifikasyon konvèsasyon an",
     "inboxSettings": "Anviwònman notifikasyon bwat resepsyon an",
@@ -61132,5 +61148,28 @@
     },
     "backToOxsteed": "Retounen sou OxSteed",
     "actionFailed": "Nou pa t ka fini aksyon sa a. Eseye ankò."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Gen yon rapò ki deja annatant pou konvèsasyon sa a.",
+    "title": "Aksyon konvèsasyon",
+    "workTools": "Zouti travay",
+    "findInChat": "Chèche nan chat la",
+    "conversation": "Konvèsasyon",
+    "safetyTrust": "Sekirite ak konfyans",
+    "providerView": "Vi founisè",
+    "customerView": "Vi kliyan",
+    "draftPriceList": "Prepare yon lis pri",
+    "priceListHint": "Ajoute pri ou anvan ou voye",
+    "searchInChat": "Chèche nan chat la",
+    "details": "Detay konvèsasyon",
+    "safetyPanel": "Poz, filtè ak sipò",
+    "media": "Medya, lyen ak fichye",
+    "shareAgreement": "Pataje yon akò",
+    "proposeTime": "Pwopoze yon lè",
+    "guestConversation": "Konvèsasyon ak envite",
+    "guestDetails": "Detay envite",
+    "safetyAndSupport": "Sekirite ak sipò",
+    "reportGuestConversation": "Rapòte konvèsasyon ak envite",
+    "askForDetails": "Mande plis detay"
   }
 }

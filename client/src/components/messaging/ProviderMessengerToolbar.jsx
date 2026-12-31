@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import {
   CalendarDays,
   FileText,
+  Pencil,
   Receipt,
   ScrollText,
   ShoppingCart,
@@ -9,6 +10,21 @@ import {
   UserRound,
   Wallet,
 } from 'lucide-react';
+
+// The regular header now exposes the same authorized provider work tools in
+// its conversation actions sheet; profile chat keeps the legacy toolbar.
+export function providerConversationActionItems(t, actions) {
+  return [
+    { id: 'draft-price-list', label: t('msgActions.draftPriceList'), description: t('msgActions.priceListHint'), icon: Pencil, wide: true, onSelect: actions.onDraftPriceList },
+    { id: 'quote', label: t('messages.quoteShare.title'), icon: FileText, onSelect: actions.onQuote },
+    { id: 'parts-list', label: t('common:messagingV2.sharePartsList'), icon: ShoppingCart, onSelect: actions.onPartsList },
+    { id: 'request-payment', label: t('messages.paymentRequestShare.title'), icon: Wallet, onSelect: actions.onPaymentRequest },
+    { id: 'agreement', label: t('msgActions.shareAgreement'), icon: ScrollText, onSelect: actions.onAgreement },
+    { id: 'proof-of-payment', label: t('messages.popShare.title'), icon: Receipt, onSelect: actions.onPop },
+    { id: 'propose-time', label: t('msgActions.proposeTime'), icon: CalendarDays, onSelect: actions.onSchedule },
+    { id: 'refund', label: t('messages.creditRefund.button'), icon: Undo2, onSelect: actions.onRefund },
+  ].filter(item => item.onSelect);
+}
 
 /**
  * Shared provider action bar. Parent owns panels; this only emits intents.

@@ -4099,5 +4099,14 @@
     "review": "Ombi hili haliwezi kuthibitishwa kiotomatiki. Wasiliana na huduma ya faragha kwa ukaguzi.",
     "reauth": "Nenosiri au msimbo wako wa uthibitishaji haukuweza kuthibitishwa. Angalia taarifa zako na ujaribu tena.",
     "failed": "Uthibitishaji haukuweza kukamilika. Ingia na ujaribu tena, au wasiliana na huduma ya faragha."
+  },
+  "messagingV2": {
+    "quickThanks": "Asante",
+    "quickTalkTomorrow": "Tuongee kesho",
+    "messageTo": "Ujumbe kwa {{name}}…",
+    "pinConversation": "Bandika mazungumzo",
+    "unpinConversation": "Ondoa mazungumzo yaliyobandikwa",
+    "sharePartsList": "Shiriki orodha ya vipuri",
+    "attachPhotoVideo": "Ambatisha picha au video"
   }
 }

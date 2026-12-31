@@ -6895,6 +6895,17 @@
     "archivedReadOnly": "Cette conversation est archivée. Restaurez-la pour continuer à échanger."
   },
   "msgA11y": {
+    "thisChat": "Ce chat",
+    "allChats": "Tous les chats",
+    "guestConversation": "Conversation avec un invité",
+    "regularConversation": "Conversation classique",
+    "displayAccessibility": "Affichage et accessibilité",
+    "autoTranslate": "Traduction automatique",
+    "translateOff": "Désactivée",
+    "translateIncoming": "Messages reçus uniquement",
+    "translateEntire": "Tout le chat",
+    "translateTo": "Traduire en",
+    "displaySync": "Les réglages d’affichage sont synchronisés sur vos appareils",
     "settingsTitle": "Paramètres des messages",
     "settingsButton": "Paramètres des messages",
     "displayTitle": "Affichage",
@@ -58959,6 +58970,11 @@
     }
   },
   "msgNotify": {
+    "muteNotifications": "Couper les notifications",
+    "desktopAlerts": "Alertes de bureau",
+    "allActivity": "Toute l’activité",
+    "emailDigestTitle": "Récapitulatif par e-mail",
+    "emailDigestHour": "Pour les messages non lus après 1 heure",
     "notifications": "Notifications",
     "conversationNotifications": "Notifications de la conversation",
     "inboxSettings": "Réglages des notifications de la boîte de réception",
@@ -61132,5 +61148,28 @@
     },
     "backToOxsteed": "Retour à OxSteed",
     "actionFailed": "Cette action n’a pas abouti. Veuillez réessayer."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Un signalement est déjà en attente pour cette conversation.",
+    "title": "Actions de conversation",
+    "workTools": "Outils de travail",
+    "findInChat": "Rechercher dans le chat",
+    "conversation": "Conversation",
+    "safetyTrust": "Sécurité et confiance",
+    "providerView": "Vue prestataire",
+    "customerView": "Vue client",
+    "draftPriceList": "Préparer une liste de prix",
+    "priceListHint": "Ajoutez vos prix avant l’envoi",
+    "searchInChat": "Rechercher dans le chat",
+    "details": "Détails de la conversation",
+    "safetyPanel": "Pause, filtres et assistance",
+    "media": "Médias, liens et fichiers",
+    "shareAgreement": "Partager un accord",
+    "proposeTime": "Proposer un créneau",
+    "guestConversation": "Conversation avec un invité",
+    "guestDetails": "Détails de l’invité",
+    "safetyAndSupport": "Sécurité et assistance",
+    "reportGuestConversation": "Signaler la conversation avec l’invité",
+    "askForDetails": "Demander des détails"
   }
 }

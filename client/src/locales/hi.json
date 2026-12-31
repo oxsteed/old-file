@@ -57214,6 +57214,11 @@
     "refundReferenceShown": "रिफ़ंड संदर्भ: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "सूचनाएँ म्यूट करें",
+    "desktopAlerts": "डेस्कटॉप अलर्ट",
+    "allActivity": "सभी गतिविधियाँ",
+    "emailDigestTitle": "ईमेल सारांश",
+    "emailDigestHour": "1 घंटे बाद भी अपठित संदेशों के लिए",
     "notifications": "सूचनाएं",
     "conversationNotifications": "बातचीत की सूचनाएं",
     "inboxSettings": "इनबॉक्स सूचना सेटिंग",
@@ -58364,6 +58369,17 @@
     "headline": "विश्वास कमाया जाता है, दावा नहीं किया जाता।"
   },
   "msgA11y": {
+    "thisChat": "यह चैट",
+    "allChats": "सभी चैट",
+    "guestConversation": "अतिथि बातचीत",
+    "regularConversation": "सामान्य बातचीत",
+    "displayAccessibility": "डिस्प्ले और सुलभता",
+    "autoTranslate": "स्वचालित अनुवाद",
+    "translateOff": "बंद",
+    "translateIncoming": "केवल आने वाले संदेश",
+    "translateEntire": "पूरी चैट",
+    "translateTo": "इस भाषा में अनुवाद करें",
+    "displaySync": "डिस्प्ले सेटिंग आपके सभी डिवाइस पर सिंक होती हैं",
     "settingsTitle": "संदेश सेटिंग्स",
     "settingsButton": "संदेश सेटिंग्स",
     "displayTitle": "प्रदर्शन",
@@ -60419,5 +60435,28 @@
     "review": "इस अनुरोध को स्वतः सत्यापित नहीं किया जा सकता। समीक्षा के लिए गोपनीयता सहायता से संपर्क करें।",
     "reauth": "पासवर्ड या प्रमाणीकरण कोड सत्यापित नहीं हो सका। अपने क्रेडेंशियल जाँचें और फिर प्रयास करें।",
     "failed": "सत्यापन की पुष्टि नहीं हो सकी। साइन इन करके फिर प्रयास करें या गोपनीयता सहायता से संपर्क करें।"
+  },
+  "msgActions": {
+    "reportAlreadyPending": "इस बातचीत के लिए एक रिपोर्ट पहले से लंबित है।",
+    "title": "बातचीत की कार्रवाइयाँ",
+    "workTools": "काम के उपकरण",
+    "findInChat": "चैट में खोजें",
+    "conversation": "बातचीत",
+    "safetyTrust": "सुरक्षा और भरोसा",
+    "providerView": "सेवा प्रदाता का दृश्य",
+    "customerView": "ग्राहक का दृश्य",
+    "draftPriceList": "मूल्य सूची का मसौदा बनाएँ",
+    "priceListHint": "भेजने से पहले अपने मूल्य जोड़ें",
+    "searchInChat": "चैट में खोजें",
+    "details": "बातचीत का विवरण",
+    "safetyPanel": "रोकें, फ़िल्टर और सहायता",
+    "media": "मीडिया, लिंक और फ़ाइलें",
+    "shareAgreement": "समझौता साझा करें",
+    "proposeTime": "समय सुझाएँ",
+    "guestConversation": "अतिथि बातचीत",
+    "guestDetails": "अतिथि का विवरण",
+    "safetyAndSupport": "सुरक्षा और सहायता",
+    "reportGuestConversation": "अतिथि बातचीत की रिपोर्ट करें",
+    "askForDetails": "विवरण माँगें"
   }
 }

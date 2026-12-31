@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { conversationMessageLimiter, userChatLimiter, messageTriageLimiter, userUploadLimiter, strictLimiter } = require('../middleware/rateLimiter');
+const { conversationMessageLimiter, userChatLimiter, messageTriageLimiter, userUploadLimiter, strictLimiter, reportLimiter } = require('../middleware/rateLimiter');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const pool = require('../db');
@@ -69,9 +69,16 @@ router.use(authenticate);
 // Slice I (items 83-85): server-persisted display prefs and per-conversation
 // translate prefs.
 router.get('/display-prefs', getDisplayPrefs);
-router.put('/display-prefs', userChatLimiter, putDisplayPrefs);
+router.put('/display-prefs', rejectImpersonated, userChatLimiter, putDisplayPrefs);
 router.get('/conversations/:conversationId/translate-prefs', getTranslatePrefs);
-router.put('/conversations/:conversationId/translate-prefs', userChatLimiter, putTranslatePrefs);
+router.put('/conversations/:conversationId/translate-prefs', rejectImpersonated, userChatLimiter, putTranslatePrefs);
+router.patch('/conversations/:conversationId/translate-prefs', rejectImpersonated, userChatLimiter, putTranslatePrefs);
+
+const guestInquiryPrefs = require('../controllers/guestInquiryPrefsController');
+router.get('/guest-inquiries/:id/translate-prefs', guestInquiryPrefs.getTranslatePrefs);
+router.patch('/guest-inquiries/:id/translate-prefs', rejectImpersonated, userChatLimiter, guestInquiryPrefs.patchTranslatePrefs);
+router.get('/guest-inquiries/:id/notification-prefs', guestInquiryPrefs.getNotificationPrefs);
+router.patch('/guest-inquiries/:id/notification-prefs', rejectImpersonated, userChatLimiter, guestInquiryPrefs.patchNotificationPrefs);
 
 // GET /api/messages/guest-inquiries - profile visitors without accounts (helper inbox)
 router.get('/guest-inquiries', getGuestInquiries);
@@ -84,6 +91,7 @@ router.get('/guest-inquiries/:id/messages', getGuestInquiryMessages);
 router.post('/guest-inquiries/:id/mark-read', userChatLimiter, markGuestInquiryRead);
 router.post('/guest-inquiries/:id/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadGuestInquiryAttachment);
 router.post('/guest-inquiries/:id/messages', userChatLimiter, conversationMessageLimiter, replyGuestInquiryMessage);
+router.post('/guest-inquiries/:id/report', rejectImpersonated, reportLimiter, require('../controllers/guestInquiryReportController').reportGuestInquiry);
 
 // GET /api/messages/conversations - Get all conversations
 router.get('/conversations', getConversations);

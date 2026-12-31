@@ -8,7 +8,7 @@ const { withChatTransaction, updateSessionStatus, logChatEvent, queueMessageIfTr
 const { broadcastGuestSessionUpdate, broadcastGuestChatMessage } = require('../services/socketService');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
-const { sendNotification } = require('../services/notificationService');
+const { deliverGuestInquiry } = require('../services/guestInquiryDelivery');
 const guestProfileVerify = require('../services/guestProfileChatVerification');
 
 const GUEST_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -357,7 +357,7 @@ async function sendGuestMessage(req, res, next) {
           createdAt: new Date().toISOString()
         });
         if (helperIdForNotification) {
-          void sendNotification({
+          await deliverGuestInquiry({ sessionId, messageId, body: message, notification: {
             userId: helperIdForNotification,
             type: 'new_message',
             title: 'New guest message',
@@ -368,7 +368,7 @@ async function sendGuestMessage(req, res, next) {
             },
             action_url: '/helper/messages',
             idempotencyKey: `guest-chat-message:${sessionId}:${messageId}:${helperIdForNotification}`,
-          }).catch((error) => {
+          } }).catch((error) => {
             logger.warn('Guest chat notification failed', {
               sessionId,
               messageId,

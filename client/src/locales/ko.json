@@ -57214,6 +57214,11 @@
     "refundReferenceShown": "환불 참조: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "알림 음소거",
+    "desktopAlerts": "데스크톱 알림",
+    "allActivity": "모든 활동",
+    "emailDigestTitle": "이메일 요약",
+    "emailDigestHour": "1시간 후에도 읽지 않은 메시지에 대해",
     "notifications": "알림",
     "conversationNotifications": "대화 알림",
     "inboxSettings": "받은편지함 알림 설정",
@@ -58364,6 +58369,17 @@
     "headline": "신뢰는 주장하는 것이 아니라 쌓아가는 것입니다."
   },
   "msgA11y": {
+    "thisChat": "이 채팅",
+    "allChats": "모든 채팅",
+    "guestConversation": "게스트 대화",
+    "regularConversation": "일반 대화",
+    "displayAccessibility": "디스플레이 및 접근성",
+    "autoTranslate": "자동 번역",
+    "translateOff": "끄기",
+    "translateIncoming": "수신 메시지만",
+    "translateEntire": "전체 채팅",
+    "translateTo": "번역할 언어",
+    "displaySync": "디스플레이 설정이 모든 기기에 동기화됩니다",
     "altTextLabel": "화면 읽기 프로그램용으로 이 이미지를 설명하세요",
     "altTextPlaceholder": "예: 싱크대 아래에서 물이 새는 파이프",
     "displayHint": "계정에 저장되어 모든 기기에 적용됩니다.",
@@ -60419,5 +60435,28 @@
     "review": "이 요청은 자동으로 확인할 수 없습니다. 개인정보 지원팀에 문의해 검토를 요청하세요.",
     "reauth": "비밀번호 또는 인증 코드를 확인할 수 없습니다. 인증 정보를 확인하고 다시 시도하세요.",
     "failed": "확인을 완료하지 못했습니다. 로그인하여 다시 시도하거나 개인정보 지원팀에 문의하세요."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "이 대화에 대한 신고가 이미 검토 대기 중입니다.",
+    "title": "대화 작업",
+    "workTools": "업무 도구",
+    "findInChat": "채팅에서 찾기",
+    "conversation": "대화",
+    "safetyTrust": "안전 및 신뢰",
+    "providerView": "서비스 제공자 보기",
+    "customerView": "고객 보기",
+    "draftPriceList": "가격표 작성",
+    "priceListHint": "보내기 전에 가격을 입력하세요",
+    "searchInChat": "채팅에서 검색",
+    "details": "대화 정보",
+    "safetyPanel": "일시 중지, 필터 및 지원",
+    "media": "미디어, 링크 및 파일",
+    "shareAgreement": "계약서 공유",
+    "proposeTime": "시간 제안",
+    "guestConversation": "게스트 대화",
+    "guestDetails": "게스트 정보",
+    "safetyAndSupport": "안전 및 지원",
+    "reportGuestConversation": "게스트 대화 신고",
+    "askForDetails": "세부 정보 요청"
   }
 }

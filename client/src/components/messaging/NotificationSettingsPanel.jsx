@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Bell, Moon, Volume2, VolumeX, X } from 'lucide-react';
@@ -44,28 +44,47 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const active = useRef(false);
+  const pending = useRef(false);
+  const confirmedDnd = useRef(null);
+  const confirmedAway = useRef(null);
+  const requestOptions = { timeout: 15000 };
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
 
   useEffect(() => {
     let cancelled = false;
+    setLoaded(false);
+    setSaveError(false);
     (async () => {
       try {
         if (isConversation && conversationId) {
-          const { data } = await api.get(`/messages/notify/conversations/${conversationId}/prefs`);
+          const { data } = await api.get(`/messages/notify/conversations/${conversationId}/prefs`, requestOptions);
           if (cancelled) return;
-          setLevel(data?.level || 'all');
-          setEmailDigest(Boolean(data?.email_digest));
+          if (!['all', 'mentions', 'none'].includes(data?.level) || typeof data?.email_digest !== 'boolean') throw Error('Unconfirmed preferences');
+          setLevel(data.level);
+          setEmailDigest(data.email_digest);
         } else {
           const settle = (promise) => promise
             .then((value) => ({ value, error: false }))
             .catch(() => ({ value: null, error: true }));
           const [dndSettled, awaySettled] = await Promise.all([
-            settle(api.get('/messages/notify/dnd')),
-            settle(api.get('/messages/notify/away')),
+            settle(api.get('/messages/notify/dnd', requestOptions)),
+            settle(api.get('/messages/notify/away', requestOptions)),
           ]);
           if (cancelled) return;
           setLoadError(dndSettled.error || awaySettled.error);
-          if (!dndSettled.error && dndSettled.value.data) setDnd((prev) => ({ ...prev, ...dndSettled.value.data }));
-          if (!awaySettled.error && awaySettled.value.data) setAway({ away: Boolean(awaySettled.value.data.away), message: awaySettled.value.data.message || '' });
+          const dndValue = dndSettled.value?.data;
+          const awayValue = awaySettled.value?.data;
+          if (typeof dndValue?.enabled === 'boolean') { confirmedDnd.current = dndValue; setDnd(dndValue); }
+          else setLoadError(true);
+          if (typeof awayValue?.away === 'boolean') { confirmedAway.current = awayValue; setAway(awayValue); }
+          else setLoadError(true);
           return;
         }
         if (!cancelled) setLoadError(false);
@@ -80,39 +99,41 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
     return () => { cancelled = true; };
   }, [isConversation, conversationId, t, retry]);
 
-  const savePrefs = async (nextLevel, nextDigest) => {
-    setLevel(nextLevel);
-    setEmailDigest(nextDigest);
+  const save = async (path, body, accept, rollback) => {
+    if (pending.current || loadError || saveError || !loaded) return;
+    pending.current = true;
+    setSaving(true);
+    setSaveError(false);
     try {
-      await api.put(`/messages/notify/conversations/${conversationId}/prefs`, {
-        level: nextLevel,
-        email_digest: nextDigest,
-      });
-    } catch (err) {
-      toast.error(t('msgNotify.saveFailed'));
+      const { data } = await api.put(path, body, requestOptions);
+      if (active.current && !accept(data)) throw Error('Unconfirmed preferences');
+    } catch {
+      if (active.current) {
+        rollback?.();
+        setSaveError(true);
+        toast.error(t('msgNotify.saveFailed'));
+      }
+    } finally {
+      pending.current = false;
+      if (active.current) setSaving(false);
     }
   };
-
-  const saveDnd = async (next) => {
-    setDnd(next);
-    try {
-      await api.put('/messages/notify/dnd', next);
-    } catch (err) {
-      toast.error(t('msgNotify.saveFailed'));
-    }
-  };
-
-  const saveAway = async (next) => {
-    setAway(next);
-    try {
-      await api.put('/messages/notify/away', {
-        away: next.away,
-        message: next.message,
-      });
-    } catch (err) {
-      toast.error(t('msgNotify.saveFailed'));
-    }
-  };
+  const savePrefs = (nextLevel, nextDigest) => save(
+    `/messages/notify/conversations/${conversationId}/prefs`,
+    { ...(nextLevel !== level && { level: nextLevel }), ...(nextDigest !== emailDigest && { email_digest: nextDigest }) },
+    (data) => {
+      if (!['all', 'mentions', 'none'].includes(data?.level) || typeof data?.email_digest !== 'boolean') return false;
+      setLevel(data.level); setEmailDigest(data.email_digest); return true;
+    },
+  );
+  const saveDnd = (next) => save('/messages/notify/dnd', next, (data) => {
+    if (typeof data?.enabled !== 'boolean') return false;
+    confirmedDnd.current = data; setDnd(data); return true;
+  }, () => { if (confirmedDnd.current) setDnd(confirmedDnd.current); });
+  const saveAway = (next) => save('/messages/notify/away', { away: next.away, message: next.message }, (data) => {
+    if (typeof data?.away !== 'boolean') return false;
+    confirmedAway.current = data; setAway(data); return true;
+  }, () => { if (confirmedAway.current) setAway(confirmedAway.current); });
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -139,12 +160,13 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
         </header>
       )}
 
-      {loadError ? <SectionLoadError compact onRetry={() => { setLoaded(false); setRetry((n) => n + 1); }} /> : null}
+      {loadError || saveError ? <SectionLoadError compact onRetry={() => { setLoaded(false); setRetry((n) => n + 1); }} /> : null}
+      {saving && <p role="status" className="msg-notify-panel-loading">{t('common.loading')}</p>}
       {!loaded ? (
         <p className="msg-notify-panel-loading">{t('common.loading')}</p>
       ) : loadError && isConversation ? null : isConversation ? (
         <div className="msg-notify-panel-body">
-          <fieldset className="msg-notify-fieldset">
+          <fieldset className="msg-notify-fieldset" disabled={saving || saveError}>
             <legend>{t('msgNotify.desktopNotifications')}</legend>
             {['all', 'mentions', 'none'].map((option) => (
               <label key={option} className="msg-notify-radio">
@@ -167,6 +189,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             <input
               type="checkbox"
               checked={emailDigest}
+              disabled={saving || saveError}
               onChange={(event) => savePrefs(level, event.target.checked)} data-track="ui.453a852546.3"
             />
             <span>
@@ -187,7 +210,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             {soundOn ? t('msgNotify.soundOn') : t('msgNotify.soundOff')}
           </button>
 
-          <fieldset className="msg-notify-fieldset" disabled={loadError}>
+          <fieldset className="msg-notify-fieldset" disabled={loadError || saving || saveError}>
             <legend>
               <Moon size={14} aria-hidden />
               {t('msgNotify.dnd')}
@@ -255,7 +278,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             ) : null}
           </fieldset>
 
-          <fieldset className="msg-notify-fieldset" disabled={loadError}>
+          <fieldset className="msg-notify-fieldset" disabled={loadError || saving || saveError}>
             <legend>{t('msgNotify.away')}</legend>
             <label className="msg-notify-check">
               <input

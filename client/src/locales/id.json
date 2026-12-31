@@ -57239,6 +57239,11 @@
     "unknownFiler": "Pengaju tidak diketahui"
   },
   "msgNotify": {
+    "muteNotifications": "Bisukan notifikasi",
+    "desktopAlerts": "Peringatan desktop",
+    "allActivity": "Semua aktivitas",
+    "emailDigestTitle": "Ringkasan email",
+    "emailDigestHour": "Untuk pesan yang belum dibaca setelah 1 jam",
     "away": "Balasan otomatis saat pergi",
     "awayDefaultMessage": "Terima kasih atas pesan Anda. Saya membalas dalam sehari.",
     "awayEnabled": "Saya sedang pergi",
@@ -58389,6 +58394,17 @@
     "headline": "Kepercayaan diraih, bukan sekadar diklaim."
   },
   "msgA11y": {
+    "thisChat": "Obrolan ini",
+    "allChats": "Semua obrolan",
+    "guestConversation": "Percakapan tamu",
+    "regularConversation": "Percakapan biasa",
+    "displayAccessibility": "Tampilan dan aksesibilitas",
+    "autoTranslate": "Terjemahan otomatis",
+    "translateOff": "Nonaktif",
+    "translateIncoming": "Hanya pesan masuk",
+    "translateEntire": "Seluruh obrolan",
+    "translateTo": "Terjemahkan ke",
+    "displaySync": "Pengaturan tampilan disinkronkan di seluruh perangkat Anda",
     "settingsTitle": "Pengaturan pesan",
     "settingsButton": "Pengaturan pesan",
     "displayTitle": "Tampilan",
@@ -60444,5 +60460,28 @@
     "review": "Permintaan ini tidak dapat diverifikasi secara otomatis. Hubungi dukungan privasi untuk peninjauan.",
     "reauth": "Kata sandi atau kode autentikasi tidak dapat diverifikasi. Periksa kredensial Anda dan coba lagi.",
     "failed": "Verifikasi tidak dapat dikonfirmasi. Masuk dan coba lagi, atau hubungi dukungan privasi."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Laporan untuk percakapan ini sudah menunggu peninjauan.",
+    "title": "Tindakan percakapan",
+    "workTools": "Alat kerja",
+    "findInChat": "Cari di obrolan",
+    "conversation": "Percakapan",
+    "safetyTrust": "Keamanan dan kepercayaan",
+    "providerView": "Tampilan penyedia",
+    "customerView": "Tampilan pelanggan",
+    "draftPriceList": "Buat draf daftar harga",
+    "priceListHint": "Tambahkan harga sebelum mengirim",
+    "searchInChat": "Cari di obrolan",
+    "details": "Detail percakapan",
+    "safetyPanel": "Jeda, filter, dan dukungan",
+    "media": "Media, tautan, dan file",
+    "shareAgreement": "Bagikan perjanjian",
+    "proposeTime": "Usulkan waktu",
+    "guestConversation": "Percakapan tamu",
+    "guestDetails": "Detail tamu",
+    "safetyAndSupport": "Keamanan dan dukungan",
+    "reportGuestConversation": "Laporkan percakapan tamu",
+    "askForDetails": "Minta detail"
   }
 }

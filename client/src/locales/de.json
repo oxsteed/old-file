@@ -57239,6 +57239,11 @@
     "unknownFiler": "Unbekannter Einreicher"
   },
   "msgNotify": {
+    "muteNotifications": "Benachrichtigungen stummschalten",
+    "desktopAlerts": "Desktop-Benachrichtigungen",
+    "allActivity": "Alle Aktivitäten",
+    "emailDigestTitle": "E-Mail-Zusammenfassung",
+    "emailDigestHour": "Für Nachrichten, die nach einer Stunde ungelesen sind",
     "away": "Automatische Abwesenheitsantwort",
     "awayDefaultMessage": "Vielen Dank für Ihre Nachricht. Ich antworte innerhalb eines Tages.",
     "awayEnabled": "Ich bin abwesend",
@@ -58389,6 +58394,17 @@
     "headline": "Vertrauen wird verdient, nicht behauptet."
   },
   "msgA11y": {
+    "thisChat": "Dieser Chat",
+    "allChats": "Alle Chats",
+    "guestConversation": "Gastkonversation",
+    "regularConversation": "Reguläre Konversation",
+    "displayAccessibility": "Anzeige und Barrierefreiheit",
+    "autoTranslate": "Automatische Übersetzung",
+    "translateOff": "Aus",
+    "translateIncoming": "Nur eingehende Nachrichten",
+    "translateEntire": "Ganzer Chat",
+    "translateTo": "Übersetzen in",
+    "displaySync": "Anzeigeeinstellungen werden auf deinen Geräten synchronisiert",
     "altTextLabel": "Beschreiben Sie dieses Bild für Screenreader",
     "altTextPlaceholder": "Beispiel: ein undichtes Rohr unter der Spüle",
     "displayHint": "Wird in Ihrem Konto gespeichert und auf jedem Gerät angewendet.",
@@ -60444,5 +60460,28 @@
     "review": "Dieser Antrag kann nicht automatisch verifiziert werden. Wenden Sie sich zur Prüfung an den Datenschutz-Support.",
     "reauth": "Passwort oder Authentifizierungscode konnte nicht verifiziert werden. Prüfen Sie Ihre Zugangsdaten und versuchen Sie es erneut.",
     "failed": "Die Verifizierung konnte nicht bestätigt werden. Melden Sie sich an und versuchen Sie es erneut oder wenden Sie sich an den Datenschutz-Support."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Für diese Konversation liegt bereits eine Meldung vor.",
+    "title": "Konversationsaktionen",
+    "workTools": "Arbeitstools",
+    "findInChat": "Im Chat suchen",
+    "conversation": "Konversation",
+    "safetyTrust": "Sicherheit und Vertrauen",
+    "providerView": "Anbieteransicht",
+    "customerView": "Kundenansicht",
+    "draftPriceList": "Preisliste entwerfen",
+    "priceListHint": "Füge vor dem Senden deine Preise hinzu",
+    "searchInChat": "Im Chat suchen",
+    "details": "Konversationsdetails",
+    "safetyPanel": "Pause, Filter und Support",
+    "media": "Medien, Links und Dateien",
+    "shareAgreement": "Vereinbarung teilen",
+    "proposeTime": "Zeit vorschlagen",
+    "guestConversation": "Gastkonversation",
+    "guestDetails": "Gastdetails",
+    "safetyAndSupport": "Sicherheit und Support",
+    "reportGuestConversation": "Gastkonversation melden",
+    "askForDetails": "Details erfragen"
   }
 }

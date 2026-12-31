@@ -9732,5 +9732,14 @@
     "review": "Cette demande ne peut pas être vérifiée automatiquement. Contactez le service de confidentialité pour examen.",
     "reauth": "Votre mot de passe ou code d’authentification n’a pas pu être vérifié. Vérifiez vos identifiants et réessayez.",
     "failed": "La vérification n’a pas pu être confirmée. Connectez-vous et réessayez, ou contactez le service de confidentialité."
+  },
+  "messagingV2": {
+    "quickThanks": "Merci",
+    "quickTalkTomorrow": "On se parle demain",
+    "messageTo": "Message à {{name}}…",
+    "pinConversation": "Épingler la conversation",
+    "unpinConversation": "Désépingler la conversation",
+    "sharePartsList": "Partager la liste de pièces",
+    "attachPhotoVideo": "Joindre une photo ou une vidéo"
   }
 }

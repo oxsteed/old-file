@@ -82,16 +82,15 @@ describe('PUT /messages/display-prefs (item 83)', () => {
     ]);
   });
 
-  test('coerces non-boolean values to false instead of storing them', async () => {
+  test('rejects non-boolean values instead of silently changing settings', async () => {
     mockQuery.mockResolvedValueOnce({
       rows: [{ larger_text: false, high_contrast_bubbles: false, reduced_motion: false }],
     });
     const res = await request(buildApp())
       .put('/messages/display-prefs')
       .send({ largerText: 'yes', highContrastBubbles: 1 });
-    expect(res.status).toBe(200);
-    expect(res.body.prefs.largerText).toBe(false);
-    expect(res.body.prefs.highContrastBubbles).toBe(false);
+    expect(res.status).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 });
 
@@ -115,7 +114,7 @@ describe('translate prefs (items 84-85)', () => {
       .mockResolvedValueOnce({ rows: [] });
     const res = await request(buildApp()).get(`/messages/conversations/${CONV_ID}/translate-prefs`);
     expect(res.status).toBe(200);
-    expect(res.body.prefs).toEqual({ targetLanguage: 'auto', translateAll: false });
+    expect(res.body.prefs).toEqual({ targetLanguage: 'auto', translateAll: false, mode: null });
   });
 
   test('PUT rejects an unsupported target language', async () => {
@@ -144,9 +143,9 @@ describe('translate prefs (items 84-85)', () => {
       .put(`/messages/conversations/${CONV_ID}/translate-prefs`)
       .send({ targetLanguage: 'ar', translateAll: true });
     expect(res.status).toBe(200);
-    expect(res.body.prefs).toEqual({ targetLanguage: 'ar', translateAll: true });
+    expect(res.body.prefs).toEqual({ targetLanguage: 'ar', translateAll: true, mode: null });
     expect(mockQuery.mock.calls[1][0]).toContain('ON CONFLICT (user_id, conversation_id)');
-    expect(mockQuery.mock.calls[1][1]).toEqual([USER_ID, CONV_ID, 'ar', true]);
+    expect(mockQuery.mock.calls[1][1]).toEqual([USER_ID, CONV_ID, 'ar', true, null]);
   });
 });
 

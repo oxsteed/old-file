@@ -67,6 +67,7 @@ async function updateConversationPrefs(req, res) {
     if (!isValidUuid(conversationId)) return res.status(400).json({ error: 'Invalid conversation id' });
     const { level, email_digest: emailDigestSnake, emailDigest: emailDigestCamel } = req.body || {};
     const emailDigest = emailDigestCamel ?? emailDigestSnake;
+    if (emailDigest !== undefined && typeof emailDigest !== 'boolean') return res.status(400).json({ error: 'Invalid digest preference' });
     if (level !== undefined && !svc.NOTIFICATION_LEVELS.has(level)) {
       return res.status(400).json({ error: 'Invalid notification level' });
     }
@@ -75,10 +76,9 @@ async function updateConversationPrefs(req, res) {
     }
     // Partial updates merge with the stored row so changing only the level
     // never silently resets the digest toggle (or vice versa).
-    const current = await svc.getConversationPrefs(pool, req.user.id, conversationId);
     res.json(await svc.upsertConversationPrefs(pool, req.user.id, conversationId, {
-      level: level ?? current.level,
-      emailDigest: emailDigest ?? current.email_digest,
+      level,
+      emailDigest,
     }));
   } catch (err) {
     logger.error('msgNotify updateConversationPrefs error', { error: err.message });

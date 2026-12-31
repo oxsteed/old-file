@@ -843,7 +843,7 @@ test('messaging secondary: panels fail named, stale kept, no raw English (D-3142
   for (const section of ['trust', 'translatePrefs', 'replyStats', 'blocked']) {
     assert.match(thread, new RegExp(`markSectionError\\('${section}'\\)`), section);
   }
-  assert.match(thread, /disabled=\{Boolean\(sectionErrors\.blocked\)\}/);
+  assert.match(thread, /disabled: Boolean\(sectionErrors\.blocked\)/);
   assert.doesNotMatch(thread, /Trust features degrade silently|menu keeps offering Block/);
   const context = read('src/components/messaging/MessageContextPanel.jsx');
   assert.match(context, /filesError \? <SectionLoadError/);
@@ -862,13 +862,25 @@ test('messaging secondary: panels fail named, stale kept, no raw English (D-3142
   assert.match(templates, /loadError \? <SectionLoadError compact onRetry=\{load\}/);
   assert.match(templates, /!loadError && templates\.length === 0/);
   const notify = read('src/components/messaging/NotificationSettingsPanel.jsx');
-  assert.match(notify, /loadError \? <SectionLoadError/);
+  assert.match(notify, /loadError \|\| saveError \? <SectionLoadError compact onRetry=\{\(\) => \{ setLoaded\(false\); setRetry/);
   assert.match(notify, /loadError && isConversation \? null/);
+  assert.match(notify, /disabled=\{loadError \|\| saving \|\| saveError\}/);
+  assert.match(notify, /if \(pending\.current \|\| loadError \|\| saveError \|\| !loaded\) return/);
+  assert.match(notify, /const \{ data \} = await api\.put\(path, body, requestOptions\)/);
+  assert.match(notify, /rollback\?\.\(\);\s*setSaveError\(true\)/);
   const settings = read('src/components/messaging/MessageSettingsPanel.jsx');
-  assert.match(settings, /translateLoadError \? <SectionLoadError/);
-  assert.match(settings, /displayPrefsError \? <SectionLoadError/);
+  assert.match(settings, /if \(preference\.error\) return[\s\S]*?<SectionLoadError compact onRetry=\{preference\.retry\}/);
+  assert.match(settings, /<PreferenceStatus preference=\{translation\}/);
+  assert.match(settings, /<PreferenceStatus preference=\{notification\}/);
+  assert.match(settings, /disabled=\{!translate \|\| translation\.saving \|\| translation\.error\}/);
+  assert.match(settings, /displayPrefsError \|\| displayError \? <SectionLoadError compact onRetry=/);
+  assert.match(settings, /if \(!active\.current\) return;\s*const confirmed = parse\(data\)/);
+  assert.match(settings, /if \(active\.current\) setError\(true\)/);
+  assert.doesNotMatch(settings, /setValue\(patch\)/);
   const prefs = read('src/components/messaging/useMessageDisplayPrefs.js');
-  assert.match(prefs, /loadError/);
+  assert.match(prefs, /if \(!confirmed\.current \|\| pending\.current\) return false/);
+  assert.match(prefs, /const next = confirmedPrefs\(data\)/);
+  assert.match(prefs, /if \(active\.current\) setLoadError\(true\)/);
   assert.doesNotMatch(prefs, /defaults apply/);
 });
 

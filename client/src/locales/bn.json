@@ -57239,6 +57239,11 @@
     "refundReferenceShown": "রিফান্ড রেফারেন্স: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "বিজ্ঞপ্তি নিঃশব্দ করুন",
+    "desktopAlerts": "ডেস্কটপ সতর্কতা",
+    "allActivity": "সব কার্যকলাপ",
+    "emailDigestTitle": "ইমেইল সারাংশ",
+    "emailDigestHour": "১ ঘণ্টা পরও অপঠিত বার্তার জন্য",
     "notifications": "বিজ্ঞপ্তি",
     "conversationNotifications": "কথোপকথনের বিজ্ঞপ্তি",
     "inboxSettings": "ইনবক্স বিজ্ঞপ্তির সেটিংস",
@@ -58389,6 +58394,17 @@
     "headline": "আস্থা দাবি করে নয়, অর্জন করতে হয়।"
   },
   "msgA11y": {
+    "thisChat": "এই চ্যাট",
+    "allChats": "সব চ্যাট",
+    "guestConversation": "অতিথির কথোপকথন",
+    "regularConversation": "সাধারণ কথোপকথন",
+    "displayAccessibility": "প্রদর্শন ও অভিগম্যতা",
+    "autoTranslate": "স্বয়ংক্রিয় অনুবাদ",
+    "translateOff": "বন্ধ",
+    "translateIncoming": "শুধু আগত বার্তা",
+    "translateEntire": "সম্পূর্ণ চ্যাট",
+    "translateTo": "অনুবাদ করুন",
+    "displaySync": "প্রদর্শন সেটিংস আপনার সব ডিভাইসে সিঙ্ক হয়",
     "settingsTitle": "বার্তা সেটিংস",
     "settingsButton": "বার্তা সেটিংস",
     "displayTitle": "প্রদর্শন",
@@ -60444,5 +60460,28 @@
     "review": "এই অনুরোধ স্বয়ংক্রিয়ভাবে যাচাই করা যাবে না। পর্যালোচনার জন্য গোপনীয়তা সহায়তায় যোগাযোগ করুন।",
     "reauth": "আপনার পাসওয়ার্ড বা প্রমাণীকরণ কোড যাচাই করা যায়নি। তথ্য পরীক্ষা করে আবার চেষ্টা করুন।",
     "failed": "যাচাই নিশ্চিত করা যায়নি। সাইন ইন করে আবার চেষ্টা করুন বা গোপনীয়তা সহায়তায় যোগাযোগ করুন।"
+  },
+  "msgActions": {
+    "reportAlreadyPending": "এই কথোপকথনের একটি রিপোর্ট ইতিমধ্যে মুলতুবি আছে।",
+    "title": "কথোপকথনের কার্যক্রম",
+    "workTools": "কাজের সরঞ্জাম",
+    "findInChat": "চ্যাটে খুঁজুন",
+    "conversation": "কথোপকথন",
+    "safetyTrust": "নিরাপত্তা ও আস্থা",
+    "providerView": "সেবা প্রদানকারীর দৃশ্য",
+    "customerView": "গ্রাহকের দৃশ্য",
+    "draftPriceList": "মূল্যতালিকার খসড়া তৈরি করুন",
+    "priceListHint": "পাঠানোর আগে আপনার দাম যোগ করুন",
+    "searchInChat": "চ্যাটে খুঁজুন",
+    "details": "কথোপকথনের বিবরণ",
+    "safetyPanel": "বিরতি, ফিল্টার ও সহায়তা",
+    "media": "মিডিয়া, লিঙ্ক ও ফাইল",
+    "shareAgreement": "চুক্তি শেয়ার করুন",
+    "proposeTime": "সময় প্রস্তাব করুন",
+    "guestConversation": "অতিথির কথোপকথন",
+    "guestDetails": "অতিথির বিবরণ",
+    "safetyAndSupport": "নিরাপত্তা ও সহায়তা",
+    "reportGuestConversation": "অতিথির কথোপকথনের রিপোর্ট করুন",
+    "askForDetails": "বিস্তারিত জানতে চান"
   }
 }

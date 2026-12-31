@@ -4101,5 +4101,14 @@
     "review": "Dieser Antrag kann nicht automatisch verifiziert werden. Wenden Sie sich zur Prüfung an den Datenschutz-Support.",
     "reauth": "Passwort oder Authentifizierungscode konnte nicht verifiziert werden. Prüfen Sie Ihre Zugangsdaten und versuchen Sie es erneut.",
     "failed": "Die Verifizierung konnte nicht bestätigt werden. Melden Sie sich an und versuchen Sie es erneut oder wenden Sie sich an den Datenschutz-Support."
+  },
+  "messagingV2": {
+    "quickThanks": "Danke",
+    "quickTalkTomorrow": "Bis morgen",
+    "messageTo": "Nachricht an {{name}}…",
+    "pinConversation": "Konversation anheften",
+    "unpinConversation": "Konversation lösen",
+    "sharePartsList": "Teileliste teilen",
+    "attachPhotoVideo": "Foto oder Video anhängen"
   }
 }

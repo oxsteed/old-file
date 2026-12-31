@@ -57239,6 +57239,11 @@
     "refundReferenceShown": "İade referansı: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "Bildirimleri sessize al",
+    "desktopAlerts": "Masaüstü bildirimleri",
+    "allActivity": "Tüm etkinlikler",
+    "emailDigestTitle": "E-posta özeti",
+    "emailDigestHour": "1 saat sonra okunmamış mesajlar için",
     "notifications": "Bildirimler",
     "conversationNotifications": "Konuşma bildirimleri",
     "inboxSettings": "Gelen kutusu bildirim ayarları",
@@ -58389,6 +58394,17 @@
     "headline": "Güven kazanılır, iddia edilmez."
   },
   "msgA11y": {
+    "thisChat": "Bu sohbet",
+    "allChats": "Tüm sohbetler",
+    "guestConversation": "Misafir sohbeti",
+    "regularConversation": "Normal sohbet",
+    "displayAccessibility": "Görünüm ve erişilebilirlik",
+    "autoTranslate": "Otomatik çeviri",
+    "translateOff": "Kapalı",
+    "translateIncoming": "Yalnızca gelenler",
+    "translateEntire": "Tüm sohbet",
+    "translateTo": "Çeviri dili",
+    "displaySync": "Görünüm ayarları cihazların arasında eşitlenir",
     "settingsTitle": "Mesaj ayarları",
     "settingsButton": "Mesaj ayarları",
     "displayTitle": "Görünüm",
@@ -60444,5 +60460,28 @@
     "review": "Bu talep otomatik olarak doğrulanamıyor. İnceleme için gizlilik destek birimiyle iletişime geçin.",
     "reauth": "Parolanız veya kimlik doğrulama kodunuz doğrulanamadı. Bilgilerinizi kontrol edip tekrar deneyin.",
     "failed": "Doğrulama onaylanamadı. Oturum açıp tekrar deneyin veya gizlilik destek birimiyle iletişime geçin."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Bu sohbet için zaten bekleyen bir bildirim var.",
+    "title": "Sohbet işlemleri",
+    "workTools": "İş araçları",
+    "findInChat": "Sohbette ara",
+    "conversation": "Sohbet",
+    "safetyTrust": "Güvenlik ve güven",
+    "providerView": "Sağlayıcı görünümü",
+    "customerView": "Müşteri görünümü",
+    "draftPriceList": "Fiyat listesi hazırla",
+    "priceListHint": "Göndermeden önce fiyatlarını ekle",
+    "searchInChat": "Sohbette ara",
+    "details": "Sohbet ayrıntıları",
+    "safetyPanel": "Duraklatma, filtreler ve destek",
+    "media": "Medya, bağlantılar ve dosyalar",
+    "shareAgreement": "Anlaşma paylaş",
+    "proposeTime": "Bir zaman öner",
+    "guestConversation": "Misafir sohbeti",
+    "guestDetails": "Misafir bilgileri",
+    "safetyAndSupport": "Güvenlik ve destek",
+    "reportGuestConversation": "Misafir sohbetini bildir",
+    "askForDetails": "Ayrıntı iste"
   }
 }

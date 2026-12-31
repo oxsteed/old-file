@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1813,
-   "columns": 21740,
+   "tables": 1815,
+   "columns": 21762,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15675,
+    "O1": 15697,
     "S1": 346,
     "S3": 4516,
     "S2": 1203
    },
    "byProtection": {
-    "plaintext-justified": 15675,
+    "plaintext-justified": 15697,
     "encrypted": 166,
     "plaintext-debt": 5600,
     "hashed": 291,
@@ -35307,6 +35307,11 @@
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
    ],
+   "translate_mode": [
+    "O1",
+    "plaintext-justified",
+    "Closed display mode enum, not chat text or identity; needed to honor authenticated viewer settings."
+   ],
    "updated_at": [
     "O1",
     "plaintext-justified",
@@ -55433,6 +55438,115 @@
     "O1",
     "plaintext-justified",
     "Operational shadow verification/rotation timestamp."
+   ]
+  },
+  "public.guest_inquiry_email_reminders": {
+   "attempts": [
+    "O1",
+    "plaintext-justified",
+    "Operational retry count."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational queue creation timestamp."
+   ],
+   "digest_batch_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque stable per-recipient/inquiry digest delivery identity, no message content or bearer credential."
+   ],
+   "event_key": [
+    "O1",
+    "plaintext-justified",
+    "Server-generated notification event identifier from inquiry/message/recipient IDs only."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random row identifier."
+   ],
+   "lease_token": [
+    "O1",
+    "plaintext-justified",
+    "Server-internal random concurrency marker, not bearer credential."
+   ],
+   "locked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational worker lease time."
+   ],
+   "mentioned": [
+    "O1",
+    "plaintext-justified",
+    "Boolean mention eligibility, no user content or name."
+   ],
+   "message_id": [
+    "O1",
+    "plaintext-justified",
+    "Guest timeline message identifier, never contents."
+   ],
+   "next_attempt_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational due timestamp."
+   ],
+   "session_id": [
+    "O1",
+    "plaintext-justified",
+    "Guest inquiry foreign key, not guest access credential."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Closed delivery status enum."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated provider recipient foreign key."
+   ]
+  },
+  "public.guest_inquiry_viewer_prefs": {
+   "email_digest": [
+    "O1",
+    "plaintext-justified",
+    "Boolean recipient email delivery preference."
+   ],
+   "level": [
+    "O1",
+    "plaintext-justified",
+    "Closed notification level enum, needed for delivery."
+   ],
+   "session_id": [
+    "O1",
+    "plaintext-justified",
+    "Guest inquiry UUID foreign key, not a guest access credential."
+   ],
+   "target_language": [
+    "O1",
+    "plaintext-justified",
+    "Closed translation target language code, no message contents."
+   ],
+   "translate_all": [
+    "O1",
+    "plaintext-justified",
+    "Legacy-compatible display flag, needed for viewer preferences."
+   ],
+   "translate_mode": [
+    "O1",
+    "plaintext-justified",
+    "Closed display mode enum, needed for viewer preference."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational preference update timestamp."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated recipient foreign key, scoped by guest inquiry authorization."
    ]
   },
   "public.guest_intake_jsonb_envelopes": {

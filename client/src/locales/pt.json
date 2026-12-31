@@ -57214,6 +57214,11 @@
     "refundReferenceShown": "Referência do reembolso: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "Silenciar notificações",
+    "desktopAlerts": "Alertas da área de trabalho",
+    "allActivity": "Todas as atividades",
+    "emailDigestTitle": "Resumo por e-mail",
+    "emailDigestHour": "Para mensagens não lidas após 1 hora",
     "notifications": "Notificações",
     "conversationNotifications": "Notificações da conversa",
     "inboxSettings": "Configurações de notificação da caixa de entrada",
@@ -58364,6 +58369,17 @@
     "headline": "Confiança se conquista, não se declara."
   },
   "msgA11y": {
+    "thisChat": "Esta conversa",
+    "allChats": "Todas as conversas",
+    "guestConversation": "Conversa com convidado",
+    "regularConversation": "Conversa normal",
+    "displayAccessibility": "Exibição e acessibilidade",
+    "autoTranslate": "Tradução automática",
+    "translateOff": "Desativada",
+    "translateIncoming": "Somente recebidas",
+    "translateEntire": "Conversa inteira",
+    "translateTo": "Traduzir para",
+    "displaySync": "As configurações de exibição são sincronizadas entre seus dispositivos",
     "altTextLabel": "Descreva esta imagem para leitores de tela",
     "altTextPlaceholder": "Exemplo: um cano vazando embaixo da pia",
     "displayHint": "Salvo na sua conta e aplicado em todos os dispositivos.",
@@ -60419,5 +60435,28 @@
     "review": "Não é possível verificar este pedido automaticamente. Contacte o apoio de privacidade para revisão.",
     "reauth": "Não foi possível verificar a palavra-passe ou o código de autenticação. Verifique as credenciais e tente novamente.",
     "failed": "Não foi possível confirmar a verificação. Inicie sessão e tente novamente ou contacte o apoio de privacidade."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Já existe uma denúncia pendente para esta conversa.",
+    "title": "Ações da conversa",
+    "workTools": "Ferramentas de trabalho",
+    "findInChat": "Buscar na conversa",
+    "conversation": "Conversa",
+    "safetyTrust": "Segurança e confiança",
+    "providerView": "Visão do prestador",
+    "customerView": "Visão do cliente",
+    "draftPriceList": "Preparar uma lista de preços",
+    "priceListHint": "Adicione seus preços antes de enviar",
+    "searchInChat": "Buscar na conversa",
+    "details": "Detalhes da conversa",
+    "safetyPanel": "Pausa, filtros e suporte",
+    "media": "Mídia, links e arquivos",
+    "shareAgreement": "Compartilhar acordo",
+    "proposeTime": "Propor um horário",
+    "guestConversation": "Conversa com convidado",
+    "guestDetails": "Detalhes do convidado",
+    "safetyAndSupport": "Segurança e suporte",
+    "reportGuestConversation": "Denunciar conversa com convidado",
+    "askForDetails": "Pedir detalhes"
   }
 }

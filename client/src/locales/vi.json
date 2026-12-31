@@ -57214,6 +57214,11 @@
     "refundReferenceShown": "Mã tham chiếu hoàn tiền: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "Tắt thông báo",
+    "desktopAlerts": "Cảnh báo trên máy tính",
+    "allActivity": "Tất cả hoạt động",
+    "emailDigestTitle": "Bản tóm tắt email",
+    "emailDigestHour": "Cho tin nhắn chưa đọc sau 1 giờ",
     "notifications": "Thông báo",
     "conversationNotifications": "Thông báo cuộc trò chuyện",
     "inboxSettings": "Cài đặt thông báo hộp thư đến",
@@ -58364,6 +58369,17 @@
     "headline": "Niềm tin phải được gây dựng, không thể tự nhận."
   },
   "msgA11y": {
+    "thisChat": "Cuộc trò chuyện này",
+    "allChats": "Mọi cuộc trò chuyện",
+    "guestConversation": "Cuộc trò chuyện với khách",
+    "regularConversation": "Cuộc trò chuyện thông thường",
+    "displayAccessibility": "Hiển thị và trợ năng",
+    "autoTranslate": "Tự động dịch",
+    "translateOff": "Tắt",
+    "translateIncoming": "Chỉ tin nhắn đến",
+    "translateEntire": "Toàn bộ cuộc trò chuyện",
+    "translateTo": "Dịch sang",
+    "displaySync": "Cài đặt hiển thị được đồng bộ trên các thiết bị của bạn",
     "settingsTitle": "Cài đặt tin nhắn",
     "settingsButton": "Cài đặt tin nhắn",
     "displayTitle": "Hiển thị",
@@ -60419,5 +60435,28 @@
     "review": "Không thể tự động xác minh yêu cầu này. Liên hệ bộ phận hỗ trợ quyền riêng tư để được xem xét.",
     "reauth": "Không thể xác minh mật khẩu hoặc mã xác thực. Kiểm tra thông tin đăng nhập và thử lại.",
     "failed": "Không thể xác nhận kết quả xác minh. Đăng nhập và thử lại hoặc liên hệ bộ phận hỗ trợ quyền riêng tư."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "Cuộc trò chuyện này đã có một báo cáo đang chờ xử lý.",
+    "title": "Thao tác cuộc trò chuyện",
+    "workTools": "Công cụ công việc",
+    "findInChat": "Tìm trong cuộc trò chuyện",
+    "conversation": "Cuộc trò chuyện",
+    "safetyTrust": "An toàn và tin cậy",
+    "providerView": "Giao diện nhà cung cấp",
+    "customerView": "Giao diện khách hàng",
+    "draftPriceList": "Soạn bảng giá",
+    "priceListHint": "Thêm giá của bạn trước khi gửi",
+    "searchInChat": "Tìm trong cuộc trò chuyện",
+    "details": "Chi tiết cuộc trò chuyện",
+    "safetyPanel": "Tạm dừng, bộ lọc và hỗ trợ",
+    "media": "Phương tiện, liên kết và tệp",
+    "shareAgreement": "Chia sẻ thỏa thuận",
+    "proposeTime": "Đề xuất thời gian",
+    "guestConversation": "Cuộc trò chuyện với khách",
+    "guestDetails": "Chi tiết khách",
+    "safetyAndSupport": "An toàn và hỗ trợ",
+    "reportGuestConversation": "Báo cáo cuộc trò chuyện với khách",
+    "askForDetails": "Hỏi thêm chi tiết"
   }
 }

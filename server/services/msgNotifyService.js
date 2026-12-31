@@ -176,14 +176,15 @@ async function getConversationPrefs(dbClient, userId, conversationId) {
 }
 
 async function upsertConversationPrefs(dbClient, userId, conversationId, { level, emailDigest }) {
-  const nextLevel = NOTIFICATION_LEVELS.has(level) ? level : 'all';
+  const nextLevel = NOTIFICATION_LEVELS.has(level) ? level : null;
   const { rows } = await dbClient.query(
     `INSERT INTO msg_notify_conversation_prefs (user_id, conversation_id, level, email_digest, updated_at)
-       VALUES ($1, $2, $3, $4, NOW())
+       VALUES ($1, $2, COALESCE($3::text, 'all'), COALESCE($4::boolean, FALSE), NOW())
      ON CONFLICT (user_id, conversation_id)
-       DO UPDATE SET level = EXCLUDED.level, email_digest = EXCLUDED.email_digest, updated_at = NOW()
+       DO UPDATE SET level = COALESCE($3, msg_notify_conversation_prefs.level),
+         email_digest = COALESCE($4, msg_notify_conversation_prefs.email_digest), updated_at = NOW()
      RETURNING level, email_digest`,
-    [userId, conversationId, nextLevel, Boolean(emailDigest)]
+    [userId, conversationId, nextLevel, emailDigest ?? null]
   );
   return { level: rows[0].level, email_digest: Boolean(rows[0].email_digest) };
 }

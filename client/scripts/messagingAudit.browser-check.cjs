@@ -19,7 +19,7 @@ before(async () => {
     preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
     mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
     plugins: [{ name: 'synthetic', setup(b) {
-      b.onLoad({ filter: /locales\/(en|ar)\.json$/ }, args => {
+      b.onLoad({ filter: /locales\/(en|ar|fr)\.json$/ }, args => {
         const all = JSON.parse(readFileSync(args.path, 'utf8'));
         const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
           /^(msg|messages|helperProfile|common|partsList|disputes|toolRentals)/.test(key)));
@@ -72,14 +72,28 @@ async function open(t, route, width, height, rtl = false, pair = {}) {
     if (other && !other.isClosed()) return other.evaluate(([e, d]) => window.receive(e, d), [event, data]);
   });
   await page.route('**/*', r => r.request().isNavigationRequest() && r.request().url() === 'https://fixture.invalid' + route
-    ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}" class="${rtl ? 'dark' : ''}"><meta name="viewport" content="width=device-width"><style>${css}</style><body><div id="root"></div></body></html>` })
+    ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="${rtl ? 'ar' : route.includes('?fr') ? 'fr' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}" class="${rtl ? 'dark' : ''}"><meta name="viewport" content="width=device-width"><style>${css}</style><body><div id="root"></div></body></html>` })
     : r.abort());
   await page.goto('https://fixture.invalid' + route);
   await page.addScriptTag({ content: js });
   await page.locator('.messages-page').waitFor();
   return page;
 }
-const quoteButton = '.provider-messenger-toolbar button:first-child';
+const actionTrigger = '.messages-thread-head [aria-haspopup="dialog"]';
+const quoteButton = '[data-conversation-action="quote"]';
+async function openActions(page, trigger = actionTrigger) {
+  await page.locator(trigger).click();
+  await page.locator('dialog.conversation-actions-sheet[open]').waitFor();
+}
+async function closeActions(page) {
+  await page.locator('dialog.conversation-actions-sheet .conversation-actions-close').click();
+  await page.locator('dialog.conversation-actions-sheet').waitFor({ state: 'detached' });
+}
+async function selectAction(page, id, trigger = actionTrigger) {
+  await openActions(page, trigger);
+  await page.locator(`[data-conversation-action="${id}"]`).click();
+}
+
 const send = '.quote-share-panel__send';
 async function visible(page, selector) {
   const result = await page.locator(selector).evaluate(el => {
@@ -105,13 +119,13 @@ test('two participants can minimize, send and open a quote', async t => {
   await input.fill('Test chat');
   await a.locator('.messages-composer button[type=submit]:visible').first().click();
   await b.locator('.messages-bubble').getByText('Test chat', { exact: true }).first().waitFor();
-  await a.locator(quoteButton).click();
+  await selectAction(a, 'quote');
   await visible(a, send);
   await a.locator('dialog .inbox-call-controls button[aria-pressed]').first().click();
   assert.equal(await a.evaluate(() => tracks[0].enabled), false);
   await a.keyboard.press('Escape');
   await a.locator('dialog.chat-action-dialog').waitFor({ state: 'detached' });
-  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), quoteButton), true);
+  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), actionTrigger), true);
   await a.evaluate(() => go('/helper/messages'));
   await a.locator('.messages-row').first().waitFor();
   await a.evaluate(() => go('/helper/messages/two'));
@@ -126,15 +140,106 @@ test('two participants can minimize, send and open a quote', async t => {
     assert.equal(await page.locator('.inbox-call-panel').count(), 0);
   }
 });
+test('closed V2 actions keep quick replies, drafts and keyboard-safe composer controls', async t => {
+  const page = await open(t, '/messages/one', 430, 900);
+  const tray = page.locator('.msg-mobile-quick-replies-v2');
+  const field = page.locator('.msg-mobile-sheet textarea:visible');
+  const disclosure = page.locator('.msg-mobile-quick-disclosure');
+  await tray.waitFor();
+  assert.equal(await tray.locator('button').count(), 3);
+  await field.fill('Preserve this draft');
+  await openActions(page);
+  await closeActions(page);
+  assert.equal(await field.inputValue(), 'Preserve this draft');
+  await tray.waitFor();
+  await disclosure.click();
+  assert.equal(await tray.isVisible(), false);
+  await disclosure.click();
+  await tray.waitFor();
+  await page.setViewportSize({width:430,height:390});
+  await tray.waitFor({state:'hidden'});
+  await visible(page, '.msg-mobile-sheet textarea:visible');
+  await visible(page, '.msg-mobile-sheet button[type=submit]:visible');
+  assert.equal(await field.inputValue(), 'Preserve this draft');
+  await page.setViewportSize({width:430,height:900});
+  await tray.waitFor();
+  assert.equal(await field.inputValue(), 'Preserve this draft');
+});
+test('V2 closed regular thread keeps compact hero, accessible theme colors and authorized PDF tile', async t => {
+  for (const route of ['/helper/messages/one','/messages/one']) {
+    const page = await open(t, route, 430, 900);
+    const hero = page.locator('.msg-thread-hero--no-job');
+    await hero.waitFor();
+    assert.equal(await hero.locator('.msg-thread-hero__toggle').getAttribute('aria-expanded'), 'false');
+    assert.equal(await hero.locator('.msg-thread-hero__line,.msg-thread-hero__actions').count(),0);
+    assert.ok((await hero.boundingBox()).height <= 60, 'default hero is one compact strip');
+    await hero.locator('.msg-thread-hero__toggle').click();
+    await hero.locator('.msg-thread-hero__line').waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:msg-nojob-hero-collapsed')), '0');
+    await hero.locator('.msg-thread-hero__toggle').click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:msg-nojob-hero-collapsed')), '1');
+    const signedPdf='https://fixture.invalid/synthetic/receipt.pdf?signature=fixture';
+    await page.evaluate(url=>{
+      const other=user.id==='provider'?'customer':'provider';
+      for(const row of [
+        {id:'color-incoming',content:'Incoming fixture',sender_id:other},
+        {id:'color-own',content:'Own fixture',sender_id:user.id},
+        {id:'receipt-file',content:'',sender_id:other,attachments:[{type:'application/pdf',filename:'Receipt.pdf',url,size:126976}]}
+      ])receive('message:new',{conversationId:'one',message:{...row,created_at:new Date().toISOString()}});
+    },signedPdf);
+    const incoming=page.locator('#msg-color-incoming .messages-bubble');
+    const mine=page.locator('#msg-color-own .messages-bubble');
+    const tile=page.locator('#msg-receipt-file .msg-media-pdf-tile');
+    await tile.waitFor();
+    const colors=el=>({bg:getComputedStyle(el).backgroundColor,ink:getComputedStyle(el).color});
+    assert.deepEqual(await incoming.evaluate(colors),{bg:'rgb(234, 240, 245)',ink:'rgb(23, 40, 62)'});
+    assert.deepEqual(await mine.evaluate(colors),{bg:'rgb(255, 237, 226)',ink:'rgb(96, 37, 0)'});
+    assert.match(await tile.innerText(),/Receipt.pdf/);
+    assert.match(await tile.innerText(),/PDF · 124 KB/i);
+    assert.equal(await page.locator('#msg-receipt-file embed,#msg-receipt-file iframe').count(),0);
+    const openFile=tile.locator('.msg-media-pdf-open');
+    const downloadFile=tile.locator('.msg-media-pdf-download');
+    assert.equal(await openFile.getAttribute('href'),signedPdf);
+    assert.equal(await openFile.getAttribute('target'),'_blank');
+    assert.match(await openFile.getAttribute('rel'),/noopener/);
+    assert.equal(await downloadFile.getAttribute('href'),signedPdf);
+    assert.equal(await downloadFile.getAttribute('download'),'Receipt.pdf');
+    await page.evaluate(()=>document.documentElement.classList.add('dark'));
+    assert.deepEqual(await mine.evaluate(colors),{bg:'rgb(28, 38, 56)',ink:'rgb(255, 255, 255)'});
+    await page.evaluate(()=>document.querySelector('.messages-page').classList.add('msg-a11y-high-contrast'));
+    assert.deepEqual(await mine.evaluate(colors),{bg:'rgb(29, 78, 216)',ink:'rgb(255, 255, 255)'});
+    assert.deepEqual(await incoming.evaluate(colors),{bg:'rgb(255, 255, 255)',ink:'rgb(17, 24, 39)'});
+  }
+});
+test('French 320px closed V2 thread keeps full receipt filename and compact localized hero', async t => {
+  const page=await open(t,'/messages/one?fr',320,640);
+  const hero=page.locator('.msg-thread-hero--no-job.is-collapsed');
+  await hero.waitFor();
+  assert.match(await hero.innerText(),/Aucune tâche liée/);
+  const noJob=await hero.boundingBox(),scroll=await page.locator('.messages-thread-scroll').boundingBox();
+  assert.ok(noJob.height<=64,JSON.stringify(noJob));
+  assert.ok(scroll.y>=noJob.y+noJob.height-2,JSON.stringify({noJob,scroll}));
+  await page.evaluate(()=>receive('message:new',{conversationId:'one',message:{id:'narrow-receipt',sender_id:'provider',created_at:new Date().toISOString(),content:'Hi! I’ve finished the shelves. Here’s the receipt.',attachments:[{type:'application/pdf',filename:'Receipt.pdf',url:'https://fixture.invalid/receipt.pdf',size:126976}]}}));
+  const tile=page.locator('#msg-narrow-receipt .msg-media-pdf-tile');
+  await tile.waitFor();
+  const metrics=await tile.evaluate(el=>{
+    const title=el.querySelector('strong'),meta=el.querySelector('.msg-media-pdf-info > span'),download=el.querySelector('.msg-media-pdf-download');
+    return {height:el.getBoundingClientRect().height,titleWidth:title.clientWidth,titleTextWidth:title.scrollWidth,metaWidth:meta.clientWidth,metaTextWidth:meta.scrollWidth,downloadWidth:download.getBoundingClientRect().width};
+  });
+  assert.ok(metrics.height<=68&&metrics.titleWidth>=metrics.titleTextWidth&&metrics.metaWidth>=metrics.metaTextWidth&&metrics.downloadWidth>=44,JSON.stringify(metrics));
+  await hero.locator('.msg-thread-hero__toggle').click();
+  assert.match(await page.locator('.msg-thread-hero--no-job').innerText(),/Aucune tâche liée/);
+  await page.locator('.msg-thread-hero__line').waitFor();
+});
 test('portrait quote submit', async t => {
   const a = await open(t, '/helper/messages/one', 375, 667);
-  await a.locator(quoteButton).click();
+  await selectAction(a, 'quote');
   await a.locator('.quote-share-panel__tabs button').last().click();
   await visible(a, send);
 });
 test('quote actions remain above a simulated keyboard', async t => {
   const page = await open(t, '/helper/messages/one', 320, 568);
-  await page.locator(quoteButton).click();
+  await selectAction(page, 'quote');
   await page.locator('.quote-share-panel__tabs button').last().click();
   await page.locator('.quote-share-panel__line input').first().fill('test work');
   await page.evaluate(() => {
@@ -159,7 +264,7 @@ test('quote actions remain above a simulated keyboard', async t => {
 });
 test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t => {
   const page = await open(t, '/helper/messages/one', 375, 667, true);
-  await page.locator(quoteButton).click();
+  await selectAction(page, 'quote');
   await page.locator('.quote-share-panel__tabs button').last().click();
   const input = page.locator('.quote-share-panel__line input').first();
   await input.fill('Synthetic draft');
@@ -173,13 +278,12 @@ test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t =
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await visible(page, send);
   await page.keyboard.press('Escape');
-  await page.locator(quoteButton).waitFor();
+  await page.locator(actionTrigger).waitFor();
 });
 test('guest inquiry uses scoped quote actions and no direct call action', async t => {
   const id = '11111111-1111-4111-8111-111111111111';
   const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
-  await page.locator('.messages-guest-composer-row button[aria-expanded]').first().click();
-  await page.locator('.messages-guest-composer-tools button').first().click();
+  await selectAction(page, 'quote', '.messages-guest-card [aria-haspopup="dialog"]');
   await page.locator('.quote-share-panel__tabs button').last().click();
   await page.locator('.quote-share-panel__line input').first().fill('Test work');
   await page.locator('.quote-share-panel__line input').last().fill('12');
@@ -192,7 +296,9 @@ test('decline, denial, audio retry, network recovery and lost permission', async
   const pair = {};
   const a = await open(t, '/helper/messages/one', 375, 667, false, pair);
   const b = await open(t, '/messages/one', 1100, 700, false, pair);
+  await openActions(b);
   assert.equal(await b.locator(quoteButton).count(), 0);
+  await closeActions(b);
   const call = a.locator('.inbox-call').first();
   await call.click();
   await b.locator('.inbox-end').click();
@@ -399,7 +505,9 @@ test('reconnect fills a history gap without dropping a newer socket message or o
 });
 
 async function showProof(page, verified) {
+  await openActions(page);
   await page.locator(quoteButton).waitFor();
+  await closeActions(page);
   await page.evaluate(verified => {
     const get = api.get;
     api.get = async (url, options) => {
@@ -454,10 +562,10 @@ test('partial refund requires a posted receipt and retries only once per click w
   await page.locator('dialog.credit-refund-panel, dialog .credit-refund-panel').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => refunds[2].idempotencyKey), results[0].idempotencyKey);
 });
-for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
+for (const [action, actionId] of [['agreement', 'agreement'], ['proof', 'proof-of-payment']]) {
   test(action + ' rejects a missing share result, keeps the draft and reconciles a confirmed message', async t => {
     const page = await open(t, '/helper/messages/one', 320, 568);
-    await page.locator('.provider-messenger-toolbar button[data-track$=".' + index + '"]').click();
+    await selectAction(page, actionId);
     const input = page.locator('dialog input').first();
     await input.fill(action === 'agreement' ? 'Test agreement' : '10');
     await page.evaluate(() => {
@@ -486,7 +594,7 @@ for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
 
 test('payment request rejects a fractional cent, focuses amount and preserves its retry key', async t => {
   const page = await open(t, '/helper/messages/one', 375, 667);
-  await page.locator('.provider-messenger-toolbar button[data-track$=".3"]').click();
+  await selectAction(page, 'request-payment');
   await page.evaluate(() => {
     window.paymentRequests = [];
     const post = api.post;
@@ -522,6 +630,7 @@ test('merchant viewer can inspect an authorized order without reply, quote or pe
   await rail.getByText(/Fixture plate/).waitFor();
   assert.match(await rail.innerText(), /HTG/);
   assert.equal(await page.locator('.provider-messenger-toolbar, .messages-composer textarea, .msg-mobile-sheet textarea').count(), 0);
+  if (await page.locator(actionTrigger).count()) { await openActions(page); assert.equal(await page.locator(quoteButton).count(), 0); await closeActions(page); }
   assert.equal(await page.locator('.msg-list-mark-read-btn').count(), 0);
   assert.equal(await page.evaluate(() => merchant.posts.length), 0);
 });
@@ -539,6 +648,7 @@ test('merchant active inbox can reach the 101st thread and send a team message o
   await page.locator('#msg-shop-post').waitFor();
   assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
   assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
+  if (await page.locator(actionTrigger).count()) { await openActions(page); assert.equal(await page.locator(quoteButton).count(), 0); await closeActions(page); }
 });
 test('merchant order update clears stale details and never marks a background refresh read', async t => {
   const page = await open(t, shopRoute, 375, 667);
@@ -555,6 +665,7 @@ test('merchant order update clears stale details and never marks a background re
 test('merchant socket refresh ignores another business and removes controls after reply access changes', async t => {
   const page = await open(t, shopRoute, 1180, 640);
   await merchantRow(page).click();
+  await openActions(page);
   await page.locator(quoteButton).waitFor();
   await page.evaluate(() => receive('business_inbox:message', { business_id: 55, conversation_id: 'counter' }));
   await page.waitForTimeout(200); // exceed the business event coalescing window
@@ -564,6 +675,9 @@ test('merchant socket refresh ignores another business and removes controls afte
     receive('business_inbox:message', { business_id: 41, conversation_id: 'counter' });
   });
   await page.locator(quoteButton).waitFor({ state: 'detached' });
+  await openActions(page);
+  assert.equal(await page.locator(quoteButton).count(), 0, 'lost reply access removes work tools even after reopening');
+  await closeActions(page);
   assert.equal(await page.locator('.messages-composer textarea:visible').count(), 0);
 });
 

@@ -6895,6 +6895,17 @@
     "archivedReadOnly": "This conversation is archived. Restore it to continue messaging."
   },
   "msgA11y": {
+    "thisChat": "This chat",
+    "allChats": "All chats",
+    "guestConversation": "Guest conversation",
+    "regularConversation": "Regular conversation",
+    "displayAccessibility": "Display & accessibility",
+    "autoTranslate": "Auto-translate",
+    "translateOff": "Off",
+    "translateIncoming": "Incoming only",
+    "translateEntire": "Entire chat",
+    "translateTo": "Translate to",
+    "displaySync": "Display settings sync across your devices",
     "settingsTitle": "Message settings",
     "settingsButton": "Message settings",
     "displayTitle": "Display",
@@ -58959,6 +58970,11 @@
     }
   },
   "msgNotify": {
+    "muteNotifications": "Mute notifications",
+    "desktopAlerts": "Desktop alerts",
+    "allActivity": "All activity",
+    "emailDigestTitle": "Email digest",
+    "emailDigestHour": "For messages unread after 1 hour",
     "notifications": "Notifications",
     "conversationNotifications": "Conversation notifications",
     "inboxSettings": "Inbox notification settings",
@@ -61132,5 +61148,28 @@
     },
     "backToOxsteed": "Back to OxSteed",
     "actionFailed": "We could not complete that action. Please try again."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "A report is already pending for this conversation.",
+    "title": "Conversation actions",
+    "workTools": "Work tools",
+    "findInChat": "Find in chat",
+    "conversation": "Conversation",
+    "safetyTrust": "Safety & trust",
+    "providerView": "Provider view",
+    "customerView": "Customer view",
+    "draftPriceList": "Draft a price list",
+    "priceListHint": "Add your prices before sending",
+    "searchInChat": "Search in chat",
+    "details": "Conversation details",
+    "safetyPanel": "Pause, filters & support",
+    "media": "Media, links & files",
+    "shareAgreement": "Share agreement",
+    "proposeTime": "Propose a time",
+    "guestConversation": "Guest conversation",
+    "guestDetails": "Guest details",
+    "safetyAndSupport": "Safety & support",
+    "reportGuestConversation": "Report guest conversation",
+    "askForDetails": "Ask for details"
   }
 }

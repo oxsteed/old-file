@@ -9732,5 +9732,14 @@
     "review": "Nou pa ka verifye demann sa a otomatikman. Kontakte sèvis konfidansyalite a pou revizyon.",
     "reauth": "Nou pa t ka verifye modpas oswa kòd otantifikasyon w lan. Tcheke enfòmasyon w epi eseye ankò.",
     "failed": "Nou pa t ka konfime verifikasyon an. Konekte epi eseye ankò, oswa kontakte sèvis konfidansyalite a."
+  },
+  "messagingV2": {
+    "quickThanks": "Mèsi",
+    "quickTalkTomorrow": "Pale demen",
+    "messageTo": "Mesaj pou {{name}}…",
+    "pinConversation": "Mete konvèsasyon an anlè",
+    "unpinConversation": "Retire konvèsasyon an anlè",
+    "sharePartsList": "Pataje lis pyès",
+    "attachPhotoVideo": "Tache foto oswa videyo"
   }
 }

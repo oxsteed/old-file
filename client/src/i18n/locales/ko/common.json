@@ -4101,5 +4101,14 @@
     "review": "이 요청은 자동으로 확인할 수 없습니다. 개인정보 지원팀에 문의해 검토를 요청하세요.",
     "reauth": "비밀번호 또는 인증 코드를 확인할 수 없습니다. 인증 정보를 확인하고 다시 시도하세요.",
     "failed": "확인을 완료하지 못했습니다. 로그인하여 다시 시도하거나 개인정보 지원팀에 문의하세요."
+  },
+  "messagingV2": {
+    "quickThanks": "감사합니다",
+    "quickTalkTomorrow": "내일 대화해요",
+    "messageTo": "{{name}}에게 메시지…",
+    "pinConversation": "대화 고정",
+    "unpinConversation": "대화 고정 해제",
+    "sharePartsList": "부품 목록 공유",
+    "attachPhotoVideo": "사진 또는 동영상 첨부"
   }
 }

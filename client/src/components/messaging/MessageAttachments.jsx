@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, FileText, Film, ImageOff, Paperclip, RotateCcw } from 'lucide-react';
+import { ChevronRight, Download, FileText, Film, ImageOff, Paperclip, RotateCcw } from 'lucide-react';
 import { isImageAttachment, attachmentLabel } from '../../utils/messageAttachments';
 import {
   attachmentTypeLabel,
@@ -15,7 +15,7 @@ import SharedCartCard from './SharedCartCard.jsx';
 import './MsgMedia.css';
 
 // Slice D (items 31-33, 38, 39): renders message attachments. Images open
-// in the lightbox, videos play inline, PDFs show an inline preview, and
+// in the lightbox, videos play inline, PDFs open from a compact file tile, and
 // every non-image file shows its type and size. Captions render under
 // their image. Voice notes (slice C, item 22) keep their audio player;
 // the duration comes from the message metadata.
@@ -150,18 +150,19 @@ export default function MessageAttachments({ attachments, metadata }) {
         }
         if (isPdfAttachment(att)) {
           return (
-            <figure key={key} className="msg-media-pdf-figure">
-              <embed className="msg-media-pdf-preview" src={att.url} type="application/pdf" title={attachmentLabel(att)} />
-              <div className="msg-media-file-meta">
-                <FileText size={14} aria-hidden />
-                <span className="msg-media-file-name">{attachmentLabel(att)}</span>
-                <span>{attachmentTypeLabel(att)}</span>
-                {att.size ? <span>{formatFileSize(att.size)}</span> : null}
-                <a href={att.url} download={att.filename || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })} data-track-private>
-                  <Download size={14} aria-hidden />
-                </a>
-              </div>
-            </figure>
+            <div key={key} className="msg-media-pdf-tile">
+              <a className="msg-media-pdf-open" href={att.url} target="_blank" rel="noopener noreferrer" data-track-private>
+                <span className="msg-media-pdf-icon" aria-hidden="true"><FileText size={22} /></span>
+                <span className="msg-media-pdf-info">
+                  <strong title={attachmentLabel(att)}>{attachmentLabel(att)}</strong>
+                  <span>PDF{att.size ? ` · ${formatFileSize(att.size)}` : ''}</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </a>
+              <a className="msg-media-pdf-download" href={att.url} target="_blank" rel="noopener noreferrer" download={att.filename || att.name || undefined} aria-label={t('msgMedia.download', { name: attachmentLabel(att) })} data-track-private>
+                <Download size={17} aria-hidden="true" />
+              </a>
+            </div>
           );
         }
         return (

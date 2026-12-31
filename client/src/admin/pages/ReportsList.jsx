@@ -203,7 +203,7 @@ export default function ReportsList() {
                         cls: 'bg-surf-red-900 text-fg-red hover:bg-surf-red-800' },
                       { action: 'escalate', label: t('adminReports.actionShort.escalate'),
                         cls: 'bg-surf-orange-900 text-fg-orange hover:bg-surf-orange-800' },
-                    ].map(({ action, label, cls }) => (
+                    ].filter(({ action }) => report.target_type !== 'guest_inquiry' || ['dismiss', 'escalate'].includes(action)).map(({ action, label, cls }) => (
                       <button
                         key={action}
                         onClick={() => handleAction(report.id, action)}

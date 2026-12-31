@@ -28,7 +28,8 @@ const { getLaunchVisibility } = require('../middleware/launchGate');
 const supportChatThreads = require('../services/supportChatThreads');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
-const { sendNotification } = require('../services/notificationService');
+const { deliverGuestInquiry } = require('../services/guestInquiryDelivery');
+const { getGuestViewerPrefs, notificationAllowed } = require('../services/guestInquiryPrefs');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const redis = require('../utils/redis');
 const { getCachedGuideReply, setCachedGuideReply } = require('../services/guideHelpCache');
@@ -1138,23 +1139,25 @@ exports.profileChatMessage = async (req, res, next) => {
       const providerTargets = new Set([resolvedHelperId, ...activeRepIds]);
       const socketTargets = new Set([resolvedHelperId, ...onlineRepIds]);
       if (!replayed) {
-        socketTargets.forEach((targetId) => {
-          socketService.broadcastToUser(targetId, 'profile_chat:new_message', socketPayload);
-        });
-        await Promise.allSettled([...providerTargets].map((targetId) => sendNotification({
-          userId: targetId,
-          type: 'new_message',
-          title: `New message from ${verifiedGuestSession.guest_name || 'a guest'}`,
-          body: content,
-          data: {
-            guestSessionId: String(verifiedGuestSession.id),
-            guestMessageId: String(guestMessageId),
-            businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+        await Promise.allSettled([...providerTargets].map((targetId) => deliverGuestInquiry({
+          sessionId: verifiedGuestSession.id, messageId: guestMessageId, body: content,
+          emit: socketTargets.has(targetId) ? notificationAllowed => socketService.broadcastToUser(
+            targetId, 'profile_chat:new_message', { ...socketPayload, notificationAllowed }) : null,
+          notification: {
+            userId: targetId,
+            type: 'new_message',
+            title: `New message from ${verifiedGuestSession.guest_name || 'a guest'}`,
+            body: content,
+            data: {
+              guestSessionId: String(verifiedGuestSession.id),
+              guestMessageId: String(guestMessageId),
+              businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+            },
+            action_url: resolvedBusinessId
+              ? `/business/${resolvedBusinessId}/workspace/messages`
+              : '/helper/messages',
+            idempotencyKey: `guest-profile-message:${verifiedGuestSession.id}:${guestMessageId}:${targetId}`,
           },
-          action_url: resolvedBusinessId
-            ? `/business/${resolvedBusinessId}/workspace/messages`
-            : '/helper/messages',
-          idempotencyKey: `guest-profile-message:${verifiedGuestSession.id}:${guestMessageId}:${targetId}`,
         })));
       }
       // Also emit into guest_session_* so multi-tab guests / parity listeners update.
@@ -1455,69 +1458,27 @@ exports.guestProfileChatSession = async (req, res, next) => {
         logger.warn('[GuestProfileChat] rep notify list failed', { error: e.message });
       }
     }
-    notifyTargets.forEach((uid) => {
-      socketService.broadcastToUser(uid, 'profile_chat:new_message', guestPayload);
-    });
-    await Promise.allSettled([...notifyTargets].map((uid) => sendNotification({
-      userId: uid,
-      type: 'new_message',
-      title: `New guest message from ${guestName}`,
-      body: message,
-      data: {
-        guestInquiryId: String(row.id),
-        businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+    await Promise.allSettled([...notifyTargets].map((uid) => deliverGuestInquiry({
+      sessionId: row.id, body: message,
+      emit: notificationAllowed => socketService.broadcastToUser(uid, 'profile_chat:new_message',
+        { ...guestPayload, notificationAllowed }),
+      notification: {
+        userId: uid,
+        type: 'new_message',
+        title: `New guest message from ${guestName}`,
+        body: message,
+        data: {
+          guestInquiryId: String(row.id),
+          businessId: resolvedBusinessId ? String(resolvedBusinessId) : null,
+        },
+        action_url: resolvedBusinessId
+          ? `/business/${resolvedBusinessId}/workspace/messages`
+          : '/helper/messages',
+        idempotencyKey: `guest-profile-inquiry:${row.id}:${uid}`,
       },
-      action_url: resolvedBusinessId
-        ? `/business/${resolvedBusinessId}/workspace/messages`
-        : '/helper/messages',
-      idempotencyKey: `guest-profile-inquiry:${row.id}:${uid}`,
     })));
-
-    // Email fallback when Resend is configured (helpers are not notified otherwise if offline)
-    try {
-      const helperUser = await pool.query(
-        `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, first_name FROM users WHERE id = $1 AND deleted_at IS NULL`,
-        [resolvedHelperId]
-      );
-      const helperEmail = contactRead.hydrate(helperUser.rows[0], ['email'])?.email;
-      if (helperEmail) {
-        const { sendEmailOrThrow } = require('../utils/email');
-        const siteUrl = process.env.APP_URL || process.env.CLIENT_URL || 'https://oxsteed.com';
-        const inboxUrl = `${String(siteUrl).replace(/\/$/, '')}/helper/messages`;
-        const bizNote = resolvedBusinessId
-          ? `\nBusiness context ID: ${resolvedBusinessId}\n`
-          : '\n';
-        const text = [
-          `Hi ${helperUser.rows[0]?.first_name || 'there'},`,
-          '',
-          `You have a new guest inquiry on your OxSteed profile from ${guestName} (${guestEmail}).${bizNote}`,
-          'Message:',
-          message,
-          '',
-          `Reply to the visitor at: ${guestEmail}`,
-          `Open your inbox: ${inboxUrl}`,
-          '',
-          '- OxSteed',
-        ].join('\n');
-        const safeName = String(guestName).replace(/</g, '&lt;');
-        const safeMsg = String(message)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/\n/g, '<br/>');
-        await sendEmailOrThrow({
-          to: helperEmail,
-          subject: `New guest message from ${guestName}`,
-          text,
-          html: `<p>Hi ${helperUser.rows[0]?.first_name || 'there'},</p>
-<p><strong>${safeName}</strong> (${guestEmail}) sent you a message from your public profile:</p>
-<p style="white-space:pre-wrap;border-left:3px solid #ea580c;padding-left:12px;margin:16px 0;">${safeMsg}</p>
-<p><a href="mailto:${guestEmail.replace(/"/g, '&quot;')}">Reply via email</a> · <a href="${inboxUrl.replace(/"/g, '&quot;')}">Open inbox</a></p>`,
-        });
-      }
-    } catch (mailErr) {
-      logger.warn('[GuestProfileChat] Email notify failed', { error: mailErr.message });
-    }
+    // The shared notification service handles account email preferences,
+    // mute/level, and the per-inquiry digest. No raw provider email bypass.
 
     // Generate guest token so they can return to check for replies
     const jwt = require('jsonwebtoken');
@@ -1970,7 +1931,7 @@ async function broadcastVerifiedLegacySession(sessionId) {
   );
   if (!session) return;
   const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
-  const fields = ['message','created_at'];
+  const fields = ['id','message','created_at'];
   const { rows } = await pool.query(
     `SELECT ${guestMessageEncryption.projection(fields,strict)} FROM guest_profile_chat_messages
       WHERE session_id = $1 AND sender_type = 'guest'
@@ -1999,7 +1960,7 @@ async function broadcastVerifiedLegacySession(sessionId) {
       guestInquiry: true,
       guestSessionId: sessionId,
       message: {
-        id: null,
+        id: firstMessage.id ?? null,
         content: firstMessage.message,
         sender_type: 'guest',
         sender_name: session.guest_name,
@@ -2009,22 +1970,24 @@ async function broadcastVerifiedLegacySession(sessionId) {
       guestName: session.guest_name,
       guestEmail: session.guest_email,
     };
-    providerTargets.forEach((targetId) => {
-      socketService.broadcastToUser(targetId, 'profile_chat:new_message', socketPayload);
-    });
-    await Promise.allSettled([...providerTargets].map((targetId) => sendNotification({
-      userId: targetId,
-      type: 'new_message',
-      title: `New message from ${session.guest_name || 'a guest'}`,
-      body: firstMessage.message,
-      data: {
-        guestSessionId: String(sessionId),
-        businessId: session.business_id ? String(session.business_id) : null,
+    await Promise.allSettled([...providerTargets].map((targetId) => deliverGuestInquiry({
+      sessionId, messageId: firstMessage.id ?? null, body: firstMessage.message,
+      emit: notificationAllowed => socketService.broadcastToUser(targetId, 'profile_chat:new_message',
+        { ...socketPayload, notificationAllowed }),
+      notification: {
+        userId: targetId,
+        type: 'new_message',
+        title: `New message from ${session.guest_name || 'a guest'}`,
+        body: firstMessage.message,
+        data: {
+          guestSessionId: String(sessionId),
+          businessId: session.business_id ? String(session.business_id) : null,
+        },
+        action_url: session.business_id
+          ? `/business/${session.business_id}/workspace/messages`
+          : '/helper/messages',
+        idempotencyKey: `guest-profile-verify:${sessionId}:${targetId}`,
       },
-      action_url: session.business_id
-        ? `/business/${session.business_id}/workspace/messages`
-        : '/helper/messages',
-      idempotencyKey: `guest-profile-verify:${sessionId}:${targetId}`,
     })));
   } else {
     socketService.broadcastNewGuestSession({
@@ -2143,7 +2106,9 @@ async function ensureGuestBookingMirror({ guest, booking, marker, clientRequestI
       return;
     }
     try {
-      socketService.broadcastToUser(booking.helper_id, 'profile_chat:new_message', {
+      const viewerPrefs = await getGuestViewerPrefs(pool, booking.helper_id, guest.id);
+      if (viewerPrefs) socketService.broadcastToUser(booking.helper_id, 'profile_chat:new_message', {
+        notificationAllowed: notificationAllowed(viewerPrefs, summary),
         conversationId:null, guestInquiry:true, guestSessionId:guest.id,
         message:{id:rows[0].id,content:summary,sender_type:'guest',sender_name:guestName || 'Guest'},
         senderName:guestName,guestName,guestEmail,bookingId:booking.id,

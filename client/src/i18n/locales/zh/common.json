@@ -4101,5 +4101,14 @@
     "review": "无法自动验证此请求。请联系隐私支持团队进行审核。",
     "reauth": "无法验证您的密码或身份验证代码。请检查凭据并重试。",
     "failed": "无法确认验证结果。请登录后重试，或联系隐私支持团队。"
+  },
+  "messagingV2": {
+    "quickThanks": "谢谢",
+    "quickTalkTomorrow": "明天聊",
+    "messageTo": "发消息给{{name}}…",
+    "pinConversation": "置顶会话",
+    "unpinConversation": "取消置顶会话",
+    "sharePartsList": "分享零件清单",
+    "attachPhotoVideo": "附加照片或视频"
   }
 }

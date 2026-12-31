@@ -57214,6 +57214,11 @@
     "refundReferenceShown": "رقم واپسی کا حوالہ: {{reference}}"
   },
   "msgNotify": {
+    "muteNotifications": "اطلاعات خاموش کریں",
+    "desktopAlerts": "ڈیسک ٹاپ الرٹس",
+    "allActivity": "تمام سرگرمیاں",
+    "emailDigestTitle": "ای میل خلاصہ",
+    "emailDigestHour": "ایک گھنٹے بعد بھی نہ پڑھے گئے پیغامات کے لیے",
     "notifications": "اطلاعات",
     "conversationNotifications": "گفتگو کی اطلاعات",
     "inboxSettings": "ان باکس اطلاعات کی ترتیبات",
@@ -58364,6 +58369,17 @@
     "headline": "اعتماد کمایا جاتا ہے، دعویٰ نہیں کیا جاتا۔"
   },
   "msgA11y": {
+    "thisChat": "یہ چیٹ",
+    "allChats": "تمام چیٹس",
+    "guestConversation": "مہمان سے گفتگو",
+    "regularConversation": "عام گفتگو",
+    "displayAccessibility": "ڈسپلے اور رسائی پذیری",
+    "autoTranslate": "خودکار ترجمہ",
+    "translateOff": "بند",
+    "translateIncoming": "صرف آنے والے پیغامات",
+    "translateEntire": "پوری چیٹ",
+    "translateTo": "اس زبان میں ترجمہ کریں",
+    "displaySync": "ڈسپلے کی ترتیبات آپ کے آلات پر مطابقت پذیر ہیں",
     "settingsTitle": "پیغام کی ترتیبات",
     "settingsButton": "پیغام کی ترتیبات",
     "displayTitle": "ڈسپلے",
@@ -60419,5 +60435,28 @@
     "review": "اس درخواست کی خودکار تصدیق ممکن نہیں۔ جائزے کے لیے رازداری کی معاونت سے رابطہ کریں۔",
     "reauth": "پاس ورڈ یا توثیقی کوڈ کی تصدیق نہ ہو سکی۔ اپنی معلومات چیک کریں اور دوبارہ کوشش کریں۔",
     "failed": "تصدیق مکمل نہ ہو سکی۔ سائن ان کر کے دوبارہ کوشش کریں یا رازداری کی معاونت سے رابطہ کریں۔"
+  },
+  "msgActions": {
+    "reportAlreadyPending": "اس گفتگو کے بارے میں ایک رپورٹ پہلے ہی زیر التوا ہے۔",
+    "title": "گفتگو کے اقدامات",
+    "workTools": "کام کے ٹولز",
+    "findInChat": "چیٹ میں تلاش کریں",
+    "conversation": "گفتگو",
+    "safetyTrust": "حفاظت اور اعتماد",
+    "providerView": "سروس فراہم کنندہ کا منظر",
+    "customerView": "صارف کا منظر",
+    "draftPriceList": "قیمت کی فہرست تیار کریں",
+    "priceListHint": "بھیجنے سے پہلے اپنی قیمتیں شامل کریں",
+    "searchInChat": "چیٹ میں تلاش کریں",
+    "details": "گفتگو کی تفصیلات",
+    "safetyPanel": "وقفہ، فلٹرز اور معاونت",
+    "media": "میڈیا، لنکس اور فائلیں",
+    "shareAgreement": "معاہدہ شیئر کریں",
+    "proposeTime": "وقت تجویز کریں",
+    "guestConversation": "مہمان سے گفتگو",
+    "guestDetails": "مہمان کی تفصیلات",
+    "safetyAndSupport": "حفاظت اور معاونت",
+    "reportGuestConversation": "مہمان کی گفتگو کی رپورٹ کریں",
+    "askForDetails": "تفصیلات پوچھیں"
   }
 }

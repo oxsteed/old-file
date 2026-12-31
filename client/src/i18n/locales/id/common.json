@@ -4101,5 +4101,14 @@
     "review": "Permintaan ini tidak dapat diverifikasi secara otomatis. Hubungi dukungan privasi untuk peninjauan.",
     "reauth": "Kata sandi atau kode autentikasi tidak dapat diverifikasi. Periksa kredensial Anda dan coba lagi.",
     "failed": "Verifikasi tidak dapat dikonfirmasi. Masuk dan coba lagi, atau hubungi dukungan privasi."
+  },
+  "messagingV2": {
+    "quickThanks": "Terima kasih",
+    "quickTalkTomorrow": "Bicara besok",
+    "messageTo": "Pesan untuk {{name}}…",
+    "pinConversation": "Sematkan percakapan",
+    "unpinConversation": "Lepas sematan percakapan",
+    "sharePartsList": "Bagikan daftar suku cadang",
+    "attachPhotoVideo": "Lampirkan foto atau video"
   }
 }

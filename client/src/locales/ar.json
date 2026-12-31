@@ -6895,6 +6895,17 @@
     "archivedReadOnly": "هذه المحادثة مؤرشفة. استعدها لمواصلة المراسلة."
   },
   "msgA11y": {
+    "thisChat": "هذه الدردشة",
+    "allChats": "كل الدردشات",
+    "guestConversation": "محادثة ضيف",
+    "regularConversation": "محادثة عادية",
+    "displayAccessibility": "العرض وإمكانية الوصول",
+    "autoTranslate": "الترجمة التلقائية",
+    "translateOff": "إيقاف",
+    "translateIncoming": "الواردة فقط",
+    "translateEntire": "الدردشة بالكامل",
+    "translateTo": "ترجمة إلى",
+    "displaySync": "تتم مزامنة إعدادات العرض عبر أجهزتك",
     "settingsTitle": "إعدادات الرسائل",
     "settingsButton": "إعدادات الرسائل",
     "displayTitle": "العرض",
@@ -59117,6 +59128,11 @@
     }
   },
   "msgNotify": {
+    "muteNotifications": "كتم الإشعارات",
+    "desktopAlerts": "تنبيهات سطح المكتب",
+    "allActivity": "كل النشاط",
+    "emailDigestTitle": "ملخص البريد الإلكتروني",
+    "emailDigestHour": "للرسائل غير المقروءة بعد ساعة واحدة",
     "notifications": "الإشعارات",
     "conversationNotifications": "إشعارات المحادثة",
     "inboxSettings": "إعدادات إشعارات البريد الوارد",
@@ -61290,5 +61306,28 @@
     },
     "backToOxsteed": "العودة إلى OxSteed",
     "actionFailed": "تعذر إكمال هذا الإجراء. يرجى المحاولة مرة أخرى."
+  },
+  "msgActions": {
+    "reportAlreadyPending": "يوجد بلاغ قيد المراجعة بالفعل لهذه المحادثة.",
+    "title": "إجراءات المحادثة",
+    "workTools": "أدوات العمل",
+    "findInChat": "البحث في الدردشة",
+    "conversation": "المحادثة",
+    "safetyTrust": "السلامة والثقة",
+    "providerView": "عرض مقدم الخدمة",
+    "customerView": "عرض العميل",
+    "draftPriceList": "إعداد قائمة أسعار",
+    "priceListHint": "أضف أسعارك قبل الإرسال",
+    "searchInChat": "البحث في الدردشة",
+    "details": "تفاصيل المحادثة",
+    "safetyPanel": "الإيقاف المؤقت والفلاتر والدعم",
+    "media": "الوسائط والروابط والملفات",
+    "shareAgreement": "مشاركة اتفاقية",
+    "proposeTime": "اقتراح وقت",
+    "guestConversation": "محادثة ضيف",
+    "guestDetails": "تفاصيل الضيف",
+    "safetyAndSupport": "السلامة والدعم",
+    "reportGuestConversation": "الإبلاغ عن محادثة الضيف",
+    "askForDetails": "اطلب التفاصيل"
   }
 }

@@ -93,8 +93,12 @@ test('visible doors: row overflow, thread More safety, details sheet', () => {
   const workspace = read('MessagingWorkspace.jsx');
   assert.match(list, /msg-list-row-overflow/);
   assert.match(list, /onToggleStar/);
-  assert.match(thread, /msgShell\.reportConversation/);
-  assert.match(thread, /msgShell\.muteConversation/);
+  assert.match(thread, /id: 'report', label: t\('messages\.reportMessage'\)/);
+  assert.match(thread, /setReportMessage\(\{ id: latestInbound\.id/);
+  assert.match(thread, /onMuteChange=\{onMuteChange\}/);
+  assert.match(thread, /<ConversationActionsSheet/);
+  assert.match(thread, /id: 'pin'/);
+  assert.match(thread, /id: 'star'/);
   assert.match(thread, /onOpenDetails/);
   assert.match(workspace, /msg-details-pane/);
 });
@@ -132,7 +136,8 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, \.\.\.fresh\]\)/);
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, incomingMessage\]\)/);
   assert.match(thread, /ChevronDown size=\{16\}[\s\S]*messages\.jumpToLatest/);
-  assert.equal((thread.match(/msgSearch\.inThreadSearch/g) || []).length, 1, 'one shared thread search label');
+  assert.equal((thread.match(/id: 'search', label: t\('msgActions\.searchInChat'\)/g) || []).length, 1, 'one shared thread search action');
+  assert.equal((thread.match(/<ConversationSearch\b/g) || []).length, 1, 'one mounted thread search panel');
   assert.equal((thread.match(/onOpenDetails/g) || []).length, 3, 'details prop, guard, and one shared action only');
   assert.ok(!workspace.includes("oxs:msg-open-help"), 'settings support duplicate deleted; footer Help is the home');
   assert.match(workspace, /detailsOpen \? ' has-context-panel'/);
@@ -144,10 +149,13 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(contextPanel, /aiAvailable \? \([\s\S]*Calculator/);
   assert.ok(!support.includes('PROACTIVE_PATHS'), 'support proactive auto-open deleted');
   assert.ok(!support.includes('proactivePostJob'), 'support proactive message deleted');
-  assert.match(thread, /clampDetailsPopover/);
+  assert.match(thread, /<ConversationActionsSheet/);
+  assert.match(read('ConversationActionsSheet.jsx'), /dialog\.showModal\(\)/);
+  assert.match(read('ConversationActionsSheet.css'), /max-height:min\(94dvh,var\(--pwa-viewport-height,100dvh\)\)/);
+  assert.match(read('ConversationActionsSheet.css'), /\.conversation-actions-content \{[^}]*overflow:auto/);
   assert.match(bubbleActions, /clampDetailsPopover/);
   assert.match(css, /messages-jump-latest[\s\S]*inset-inline-end: 16px/);
-  assert.match(css, /messages-thread-overflow-menu[\s\S]*max-width: min\(320px, calc\(100vw - 24px\)\)/);
+  assert.match(read('ConversationActionsSheet.css'), /width:100%;[\s\S]*max-width:620px/);
   assert.match(css, /msg-list-row-actions[\s\S]*background: var\(--color-surface/);
   assert.match(css, /button\[type="submit"\]:disabled[\s\S]*cursor: not-allowed/);
 });
@@ -175,11 +183,12 @@ test('live review expansion D-2413..D-2416: session, search truth, feedback, ove
   assert.match(thread, /messages\.copied/);
   assert.match(thread, /messages\.copyFailed/);
   assert.match(thread, /closeThreadOverlays/);
-  assert.match(thread, /openThreadOverlay\('notify', !showNotifyPanel\)/);
-  assert.match(thread, /openThreadOverlay\('files', !showSharedFiles\)/);
-  assert.match(thread, /openThreadOverlay\('gallery', !showGallery\)/);
+  assert.match(thread, /notify: setShowSettings/);
+  assert.match(thread, /openThreadOverlay\('files'\)/);
+  assert.match(thread, /<SharedFilesPanel/);
+  assert.match(thread, /openThreadOverlay\(isBusinessConversation \? 'files' : 'gallery'\)/);
   assert.match(thread, /MSG_THREAD_PANEL_EVENTS\.quote, \(\) => \{ if \(canUseProviderTools\) openThreadOverlay\('quote'\); \}/);
-  assert.match(thread, /onPartsList=\{\(\) => openThreadOverlay\('parts'\)\}/);
+  assert.match(thread, /onPartsList: \(\) => openThreadOverlay\('parts'\)/);
   assert.ok(!thread.includes('ConversationContactDrawer'), 'dead contact drawer deleted');
   assert.ok(!/setShow(QuoteShare|PartsList|PopShare|AgreementShare|PaymentRequestShare|SharedFiles|NotifyPanel|TrustPanel|Advisor|Settings|Gallery|Starred)\(true\)/.test(thread), 'no panel opener bypasses the overlay manager');
   assert.match(hook, /removeMessage/);
@@ -213,7 +222,8 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   assert.match(listController, /conversation:list_flag_updated/);
   assert.match(workspace, /setArchivedConversations\(apply\)/);
   assert.match(workspace, /const confirmed = typeof data\?\.pinned === 'boolean'/);
-  assert.match(workspace, /const confirmed = typeof data\?\.muted === 'boolean'/);
+  assert.match(workspace, /typeof data\?\.muted !== 'boolean' \|\| data\.muted !== next/);
+  assert.match(workspace, /patchConversation\(id, \{ is_muted: data\.muted \}\)/);
   assert.match(workspace, /socket\.on\('conversation:list_flag_updated'/);
 
   // D-2465 fetch truth: latest wins, URL re-drives list state.
@@ -235,13 +245,15 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   // D-2467 one overlay and support home, settings rollback, reactions
   // on tokens with button semantics.
   assert.ok(!/setShow(QuoteSchedule|HeaderPay|CreditRefund|ThreadSearch)\(true\)/.test(thread), 'no overlay opener bypasses the manager');
-  assert.match(thread, /openThreadOverlay\('search', !showThreadSearch\)/);
+  assert.match(thread, /openThreadOverlay\('search'\)/);
   // D-3122: messages suppression lives in the one shared predicate.
   assert.match(app, /isSupportWidgetSuppressedPath\(pathname\)/);
   const gate = readFileSync(join(here, '../supportWidgetState.js'), 'utf8');
   assert.match(gate, /messages\|helper\\\/messages/);
   assert.match(footer, /className="site-footer"/);
-  assert.match(settings, /setTranslate\(previous\)/);
+  assert.match(settings, /const confirmed = parse\(data\)/);
+  assert.match(settings, /if \(active.current\) setError\(true\)/);
+  assert.doesNotMatch(settings, /setValue\(patch\)/);
   assert.match(reactions, /msg-reaction-chip/);
   assert.ok(!reactions.includes('bg-gray-'), 'reactions carry no hardcoded gray surface');
 });
@@ -270,7 +282,8 @@ test('own-bubble colors: exactly one normal-path rule, in the shared shell style
   assert.equal(pageMatches.length, 0, 'MessagesPage.css must not define own-bubble colors');
   assert.equal(total, 1, 'exactly one normal-path own-bubble rule survives');
   const shell = read('SharedMessengerShell.css');
-  assert.match(shell, /\.messages-bubble\.mine\s*\{\s*background: #1c2638;\s*color: #fff;/);
+  assert.match(shell, /\.messages-bubble\.mine\s*\{\s*background: var\(--msg-own-bubble-bg, #1c2638\);\s*color: var\(--msg-own-bubble-ink, #fff\);/);
+  assert.match(shell, /html:not\(\.dark\) \.messages-thread--actions-v2,\s*html:not\(\.dark\) \.messages-guest-card--live \{[\s\S]*--msg-own-bubble-bg: #ffede2;[\s\S]*--msg-own-bubble-ink: #602500;[\s\S]*--msg-incoming-bubble-bg: #eaf0f5;/);
 });
 
 test('guest panel obeys the thread-pane height contract so the composer stays visible', () => {
@@ -356,6 +369,8 @@ test('no-job hero collapses to a slim bar and remembers it', () => {
   const hero = read('ThreadHero.jsx');
   assert.match(hero, /msg-thread-hero__toggle/);
   assert.match(hero, /oxs:msg-nojob-hero-collapsed/);
+  assert.match(hero, /getItem\(NO_JOB_HERO_COLLAPSED_KEY\) !== '0'/);
+  assert.match(hero, /!noJobCollapsed && noJob\.canSendQuote/);
   assert.match(hero, /msgMoney\.hero\.collapse/);
   assert.match(hero, /msgMoney\.hero\.expand/);
   const money = read('MsgMoney.css');

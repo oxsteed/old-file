@@ -9732,5 +9732,14 @@
     "review": "No se puede verificar esta solicitud automáticamente. Contacta con el servicio de privacidad para su revisión.",
     "reauth": "No se pudo verificar tu contraseña o código de autenticación. Comprueba tus credenciales e inténtalo de nuevo.",
     "failed": "No se pudo confirmar la verificación. Inicia sesión e inténtalo de nuevo o contacta con el servicio de privacidad."
+  },
+  "messagingV2": {
+    "quickThanks": "Gracias",
+    "quickTalkTomorrow": "Hablamos mañana",
+    "messageTo": "Mensaje a {{name}}…",
+    "pinConversation": "Fijar conversación",
+    "unpinConversation": "Desfijar conversación",
+    "sharePartsList": "Compartir lista de piezas",
+    "attachPhotoVideo": "Adjuntar foto o video"
   }
 }
