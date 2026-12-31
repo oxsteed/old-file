@@ -651,6 +651,8 @@ jobs:
             node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/identityVerifiedNamePrivate.native.test.cjs
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
           PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")
