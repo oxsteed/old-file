@@ -656,6 +656,17 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PAYROLL_WAGE_CONGRUENCE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/payrollWageCongruence.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test scripts/provision-internal-tls.test.cjs
+          # Synthetic TLS-only Redis/PG fixture: no production/network credentials.
+          if ! command -v redis-server >/dev/null; then
+            if [ ! -e /usr/sbin/policy-rc.d ]; then
+              printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/oxsteed-tls-policy-rc.d"
+              sudo install -m 755 "$RUNNER_TEMP/oxsteed-tls-policy-rc.d" /usr/sbin/policy-rc.d
+            fi
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends redis-server
+          fi
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test INTERNAL_TLS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin INTERNAL_TLS_NATIVE_REDIS_BIN="$(command -v redis-server)" \
+            node --test server/scripts/internal-transport-tls.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
