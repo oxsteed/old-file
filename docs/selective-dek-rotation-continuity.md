@@ -115,3 +115,121 @@ The fixture uses generated random wrapped material only, active bootstrap
 and historical retired rows, dedicated and derived TIN/BI roots, both
 supported ring representations, valid/forged wrapped credentials and
 stale/unapproved config. No production access, remote calls or DB.
+
+## Offline owner recovery adapter (source only)
+
+The source-only adapter `server/scripts/selectiveDekRotationOwnerAdapter.cjs`
+implements **prepare/verify only**. It does not discover or read a running
+configuration or arbitrary secret store. Both the original encrypted raw
+config file SHA-256 and independently authenticated raw plaintext SHA-256
+must be supplied from the owner-controlled snapshot record; calculating both
+from an unknown current file is not independent provenance. The operator
+also supplies the independently recorded X25519 age public recipient, exact
+private identity path, selected purposes/version and private output path.
+The pinned age-keygen derives the public recipient from the already-bound
+private identity; anything other than the single expected recipient refuses.
+Pinned age binary stdin and private identity FD are used, not secret command
+arguments, environment, plaintext staging files or stdout. Both inputs and
+destination parent must be canonical owner-controlled mode 0700 directories;
+input files must be regular, single-link, mode 0400/0600, and match exact
+independent digests. Symlink/hardlink, changed inode/stat, insecure directory,
+tamper, stale config, invalid generation or unknown/duplicate raw KEY names
+refuse. Keep this process and its directory under external exclusive owner
+control; fd/stat checks are not a defense against a privileged competing
+editor. No CLI is permitted to change file mode or relocate an existing
+owner recovery artifact.
+
+Package plaintext is binary length-framed, authenticated by real age, and
+contains metadata (selected ordered purposes, version, exact recipient) and
+the three original/compatibility/active raw configs. The single permitted
+change in each candidate is the existing `OXSTEED_DEK_KEYRING` assignment
+**value**: every other raw byte, UTF-8 character, ordering, whitespace and
+presence/absence of final newline is preserved. No shell/dotenv evaluation.
+The new package must have exactly one X25519 recipient stanza; callbacks
+re-authenticate before persistence and again on independent fsynced
+exclusive mode-0600 ciphertext file readback. Existing files are never
+overwritten. A failed write can leave an incomplete ciphertext artifact;
+inspect privately, do not blindly overwrite or retry under the same path.
+Decryption/derived secrets remain temporary buffers as far as practical.
+
+CLI shapes for a separately approved **offline** owner operation (placeholders
+only; never paste real keys or config values into chat):
+
+```sh
+node server/scripts/selectiveDekRotationOwnerAdapter.cjs prepare \
+  --current <absolute-encrypted-snapshot> \
+  --current-cipher-sha <pinned-cipher-digest> \
+  --current-plain-sha <independently-authenticated-raw-digest> \
+  --identity <absolute-owner-age-identity> --recipient <pinned-age-public-recipient> \
+  --purposes messaging,jsonb --version <reviewed-new-id-version> \
+  --output <new-absolute-private-recovery-package>
+node server/scripts/selectiveDekRotationOwnerAdapter.cjs verify \
+  --current <absolute-encrypted-snapshot> \
+  --current-cipher-sha <same-cipher-digest> --current-plain-sha <same-raw-digest> \
+  --identity <absolute-owner-age-identity> --recipient <pinned-age-public-recipient> \
+  --purposes messaging,jsonb --version <same-reviewed-version> \
+  --package <private-package> --package-sha <pinned-package-digest> \
+  --compatibility-sha <pinned-full-compatibility-config-digest> \
+  --active-sha <pinned-full-active-config-digest>
+```
+
+The receipt contains only private digest/count/flag metadata, including
+`ringDigests.{original,compatibility,active}` for the exact raw UTF-8 **value**
+of the existing ring assignment (without name, line terminator, or JSON
+reserialization). Full raw config digest remains authoritative. Keep these
+receipts private; no actual config/patch/key/credential or error causes print.
+Verifying an authentic already prepared artifact is safely repeatable;
+a second prepare cannot overwrite the package or reuse a selected ID already
+present in the source ring.
+
+### Private handoff seam; no production writer
+
+A separately installed, trusted local coordinator can construct
+`createSelectiveDekOwnerHandoff({verifyFence,readFencedCurrent})`. Those
+callbacks must independently authenticate the live exclusive one-use owner
+fence and durable coordinator journal against the exact supplied binding,
+not just trust a boolean or request-created evidence.
+`readFencedCurrent(binding,step)` must return a **freshly allocated** copy
+of the actual full raw config while the independently verified fence remains
+held. The helper verifies live fence again after reading. No such real
+callbacks are installed by this change.
+
+`issue(verifyArgs,{phase,expectedObservedCurrentSha256,fenceId})` authenticates
+the existing original age snapshot and the three-state recovery package,
+verifies the requested exact phase, raw current/candidate SHA, package SHA,
+assignment value digests, version and selected purposes, then privately
+checks the live fence and actual observed full raw config byte-for-byte.
+It returns a process-local branded one-use receipt. Valid phases:
+
+- `compatibility`: original → compatibility.
+- `active`: compatibility → active.
+- `rollback-compatibility`: active → compatibility.
+
+No original-ring rollback after a possible active selected-generation write.
+A forged/copy receipt, unknown phase, stale or wrong phase digest, revoked
+fence, changed current bytes, or reissued same package/phase refuses.
+`consume(verifyArgs,receipt,consumer)` repeats authentication and exact
+fence/current checks before passing two temporary full raw Buffers and
+private metadata to a synchronous in-process consumer. No async or generator
+consumer may start; its result must be undefined. The buffers are cleared on
+return. A callback error after entry is ambiguous: consume the receipt,
+retain recovery/fence, and require durable independent reconciliation.
+Never blindly retry. An independently authorized rollback-to-compatibility
+phase remains possible only if actual active config is proven exact.
+
+The receipt brand and once-only package/phase state are in-process defense
+only. A process restart loses them. The installed coordinator **must** enforce
+durable one-use approval, effect/receipt journaling, fencing, and recovery
+reconciliation across process/host restarts. This helper does not authorize
+generation/install, apply any live change, create the Coolify transaction,
+validate actual production readiness, or authenticate a real caller merely
+from a synthetic callback.
+
+Actual synthetic test: `env -i PATH="$PATH" NODE_ENV=test node --test
+server/scripts/selective-dek-rotation-continuity.test.cjs
+server/scripts/selective-dek-rotation-owner-adapter.test.cjs`.
+This uses disposable generated X25519 identities and synthetic ring values,
+actual age authenticated encryption/readback, byte-exact raw env/config
+comparisons, extra recipient/tampered package/stale config/invalid
+identity/path/reuse and one-use private phase callbacks including simulated
+ambiguous mutation. No production or external service accessed.
