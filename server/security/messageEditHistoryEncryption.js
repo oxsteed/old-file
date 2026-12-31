@@ -8,6 +8,7 @@ const EDIT_HISTORY_CUTOVER_APPROVED=false;
 if(READ_MESSAGE_EDIT_HISTORY&&(!STAGE_MESSAGE_EDIT_HISTORY||!EDIT_HISTORY_CUTOVER_APPROVED))
   throw new Error('message_edit_history_read_cutover_not_approved');
 
+const ownerGates=require('./messageOwnerMaintenanceGates');
 const keyring=require('../utils/encryptionKeyring');
 const {AppError}=require('../middleware/errorHandler');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -136,7 +137,7 @@ function parentState(row){
 
 // Explicit owner batches lock parent before history, same order as edit/
 // erase. Do not SELECT old previous_content for erased/ambiguous rows.
-async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
+async function ownerRunCore({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
   assert((afterId===null||UUID.test(afterId))&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100
     &&['backfill','verify','rotate','purge-erased'].includes(mode));
   const activeKeyId=keyId(env);
@@ -205,7 +206,13 @@ async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',en
   }
   return result;
 }
+async function ownerRun(options){
+  assert(ownerGates.editHistoryOwnerMaintenanceEnabled(),'message_edit_history_encryption_owner_maintenance_disabled');
+  return ownerRunCore(options);
+}
+
 async function ownerBatch(options){
+  assert(ownerGates.editHistoryOwnerMaintenanceEnabled(),'message_edit_history_encryption_owner_maintenance_disabled');
   assert(STAGE_MESSAGE_EDIT_HISTORY,'message_edit_history_encryption_stage_disabled');
   return ownerRun(options);
 }

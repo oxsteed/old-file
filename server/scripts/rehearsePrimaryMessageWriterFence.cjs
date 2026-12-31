@@ -1,4 +1,7 @@
 'use strict';
+// Explicit test-only substitution, limited to this disposable fixture process.
+const fixtureOwnerGate=require.resolve('../security/messageOwnerMaintenanceGates');
+require.cache[fixtureOwnerGate]={id:fixtureOwnerGate,filename:fixtureOwnerGate,loaded:true,exports:Object.freeze({primaryOwnerMaintenanceEnabled:()=>true,editHistoryOwnerMaintenanceEnabled:()=>true})};
 // Disposable native/PGlite proof only. No live DSN, credentials or providers.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 process.env.NODE_ENV='test';

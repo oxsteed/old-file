@@ -15,6 +15,7 @@ if (PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && !PRIMARY_MESSAGE_ERASURE_DISPOSITI
 if (READ_PRIMARY_MESSAGES && (!STAGE_PRIMARY_MESSAGES || !PRIMARY_MESSAGE_CUTOVER_APPROVED))
   throw new Error('primary_message_read_cutover_not_approved');
 
+const ownerGates = require('./messageOwnerMaintenanceGates');
 const keyring = require('../utils/encryptionKeyring');
 const editHistoryEncryption = require('./messageEditHistoryEncryption');
 const scheduledMessageEncryption = require('./scheduledMessageContentEncryption');
@@ -432,6 +433,7 @@ async function ownerRunV2({db,transaction,afterId=null,limit=50,mode='backfill',
   return result;
 }
 async function ownerRun(options){
+  assert(ownerGates.primaryOwnerMaintenanceEnabled(PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED),'primary_message_encryption_owner_maintenance_disabled');
   return PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2?ownerRunV2(options):ownerRunV1(options);
 }
 
@@ -560,6 +562,7 @@ async function censusPrimaryMessageBodies(pool,options){
   return censusPrimaryMessageBodiesInternal(pool,options,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2);
 }
 async function ownerBatch(options){
+  assert(ownerGates.primaryOwnerMaintenanceEnabled(PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED),'primary_message_encryption_owner_maintenance_disabled');
   assert(STAGE_PRIMARY_MESSAGES,'primary_message_encryption_stage_disabled');
   return ownerRun(options);
 }
@@ -567,4 +570,4 @@ async function ownerBatch(options){
 module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
   insertMessage,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
   hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED,
- ...(process.env.NODE_ENV==='test'?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};
+ ...(process.env.NODE_ENV==='test'&&ownerGates.exposeErasureV2Fixture===true?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};

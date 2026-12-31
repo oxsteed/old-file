@@ -1,6 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 process.env.NODE_ENV='test';
+const fixtureOwnerGate=require.resolve('../security/messageOwnerMaintenanceGates');
+require.cache[fixtureOwnerGate]={id:fixtureOwnerGate,filename:fixtureOwnerGate,loaded:true,exports:Object.freeze({exposeErasureV2Fixture:true})};
 const deny=()=>{throw Error('runtime dependency forbidden in isolated proof')};
 for(const [name,exports] of [['../db',{query:deny,connect:deny}],['../utils/email',{sendOTPEmail:deny}]])require.cache[require.resolve(name)]={id:require.resolve(name),filename:require.resolve(name),loaded:true,exports};
 const primary=require('../security/primaryMessageContentEncryption'),ring=require('../utils/encryptionKeyring');

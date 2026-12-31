@@ -51,3 +51,78 @@ Native restricted writer proves both erase-first and writer-first insert/edit co
 Scheduled own STAGE_SCHEDULED_MESSAGES not required for primary stage/Starred. Current default includes the exact scheduled alias/scope resolver and CI test-scheduled-alias-scope.sh; preserve both in this release; own create/edit sender lifecycle must prove serialization before schedule body mutation (primary insert guard protects delivery copy only). Scheduled strict READ currently explicitly requires primary global READ and STAGE plus its own stage/approval; do not bypass. Verify cancellation, retries and notification side effects separately.
 
 STAGE_MESSAGE_NOTIFICATION_OUTBOX reserves sequence then atomic original+per-key sidecar CTE with eligibility/recipient/mute/current subject proof; lease/retry and history independent. STAGE_NEW_MESSAGE_NOTIFICATIONS likewise reserves identity/atomic CTE with exact delivery key and sender/recipient proof; digest/provider copies remain separate. These are independent writer families, schema/sequence/role and lifecycle proof needed; neither required for primary stage or independent Starred. All read/digest gates remain OFF. Postcommit external delivery, historical mirror and retained FTS/plaintext are still debt; no claim of end-to-end encryption or retirement.
+
+## Explicit separation of maintenance from writer-only copies
+
+The prior primary and edit-history owner CLIs used the writer switch as their
+only source gate, and direct exported ownerRun bypassed that switch. Primary
+legacy ownerRun V1 enumerates all messages without the V2 erasure disposition,
+so a writer-only switch would unintentionally admit unsafe historical
+maintenance. The independent source approvals in
+`security/messageOwnerMaintenanceGates.js` remain false; the actual CLI
+refuses before importing the encryption module/keyring or DB, and public
+ownerRun/ownerBatch independently refuse before options/key access on the
+ordinary module. Actual primary owner maintenance additionally needs both V2
+disposition and approval literals. History owner maintenance is independently
+gated too. Ordinary writer staging, strict reads, erasure disposition, and
+cutover flags do not change. Neither env nor NODE_ENV=test enables these paths.
+Existing synthetic fixtures explicitly substitute the gate module in their own
+process/module loader to preserve exact old algorithm/native proofs; the
+former NODE_ENV-only V2 fixture export now also needs that explicit fixture
+module substitute. This is not a runtime option, production operator mode,
+or an alternative installed authority.
+
+The historical ten-family atomic backfill's signed private operator is
+separately refused before its live authority adapter or pool. Its original
+V1 receipt/denominator must not be claimed valid for V2; a new separately
+reviewed exact atomic V2 contract source approval and both family gates are
+required before it can operate again. Its ordinary socket-only synthetic
+fixture still exercises the ten-family legacy transaction and independent
+verification by explicit fixture gate substitution. Prior actual recovery
+receipts remain historical evidence, not authority to repeat the operation.
+
+Writer-only app copies can in principle be authorized before least-privilege
+role conversion, explicitly **without** enforcement against owner/direct
+SQL, without encrypted reads or plaintext/FTS retirement, and without active
+owner maintenance. The current stage flags stay OFF because exact current
+route proof is incomplete. Source census is 19 direct helper sites (including
+unreferenced legacy model) and 13 exact SQL specs; the native fixture covers
+all 13 specs with synthetic helper calls, one pool case, authenticated body
+and failure rollback, and native stage-on simulated **actual scheduled
+delivery** under concurrent lifecycle lock (no fanout, pending retry).
+That is not a successful stage-on scheduled delivery+fanout/commit proof.
+No other actual caller has an identified representative stage-on full
+transaction test in this source; existing tests use legacy/default OFF,
+mock the DB or helper, or call exact helper directly. In particular:
+
+| Actual source caller | Existing useful legacy regression examples; still missing stage-on mounted/actual transaction |
+| --- | --- |
+| conversationSendPolicy (canonical chat + Business Hub linked) | messageComposer.db.test.js, businessReplyTransaction.test.js; body and linked side effects atomic, both routes |
+| chatController (direct guest + claim) | profileChatIdempotency.test.js, guestInquiryReplayScope.test.js; guest and claimed actor scope/identity, claim and body rollback |
+| foodController | foodRestaurantMessaging.test.js; exact membership/food message and dedup transaction |
+| sharedCartsController | cartApprovalReviewRevision.test.js, chatInchatCommerceFixes.test.js; attachments/card/cart transactional scope |
+| chatAgreementsController | chatArtifactIdempotency.test.js, chatAgreementRecordsLink.test.js; agreement+body commit/rollback/replay |
+| chatBookingRequestsController | chatBookingRequests.test.js, bookingRequestIdempotency.test.js; booking artifact and body atomic |
+| chatQuotesController | chatQuoteShareAtomicity.test.js, chatQuoteShareIdempotency.test.js; quote and message transaction/card payload |
+| chatProofOfPaymentController | chatPopPaymentRequestLink.test.js; exact proof artifact, no live tender |
+| chatOxsteedCreditPaymentController | chatOxsteedCreditPayment.test.js, chatPaymentRequestIdempotency.test.js; supplied transaction and helper-owned branch, no real charge |
+| msgMoneyController | msgMoneyContext.db.test.js; helper-owned message transaction and later domain effects/failure policy |
+| adminMessageController | adminMessageIdempotency.test.js; system message and audit/dedupe exact owner scope |
+| superAdminController | adminMessageCounterpartyFilter.test.js is general admin legacy scope, not exact staged superadmin system send; explicit branch test needed |
+| supportChatController (two sites) | separate support intake and subsequent reply, exact actor and no body on failure; both stage-on path tests needed |
+| msgNotifyService | msgSliceHNotify.db.test.js; automatic away reply+away log same transaction, no duplicate |
+| scheduledMessageDelivery | prior native contention denial only; successful due-on-thread-load/worker commit and fanout, replay/rollback |
+| msgTrustController | msgTrustSliceF.db.test.js; short pool transaction and no-return system body |
+| messageModel | no active importer found; either retain and prove actual pool integration or retire after separate evidence |
+
+Also test representative largest real supported card/attachments/UTF-8 sizes,
+broken key, conflict/no-op, rejection before any artifact fanout, whole
+caller rollback on sidecar failure, canonical previous body on edit, sender
+pseudonymization lock ordering and asynchronous jobs. This list tracks
+missing positive/cross-domain tests, not defects in their existing legacy
+tests. Require exact fresh candidate protected CI and all-route acceptance,
+actual current wrapped messaging key and encrypted restore, complete catalog
+and deployed writer inventory, old-writer drain plus sole worker and poststage
+count-only coverage/reconciliation. Any missing or direct owner writer ends
+the limited scope proof. Owner-role bypass remains a blocker for structural
+fence, strict reads and retirement; no such activation is authorized.

@@ -1,4 +1,6 @@
 'use strict';
+// Explicit isolated legacy owner algorithm fixture; no production override.
+jest.mock('../security/messageOwnerMaintenanceGates',()=>Object.freeze({primaryOwnerMaintenanceEnabled:()=>true,editHistoryOwnerMaintenanceEnabled:()=>true}));
 const fs=require('fs'),path=require('path'),crypto=require('node:crypto');
 const history=require('../security/messageEditHistoryEncryption');
 const primary=require('../security/primaryMessageContentEncryption');

@@ -3,6 +3,7 @@
 // No route, CLI, policy installer, key generation or provider call.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),os=require('node:os');
 const keyring=require('../utils/encryptionKeyring');
+const LIVE_ATOMIC_ERASURE_V2_COHORT_APPROVED=false;
 const CONTRACT='atomic-message-shadow-v1',MAX_ROWS=500,MAX_SOURCE_BYTES=64*1024*1024;
 const SHA=/^[a-f0-9]{64}$/,SAFE_ID=/^[A-Za-z0-9_]{1,63}$/;
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
@@ -323,6 +324,16 @@ async function runAtomicCore(input,authority){
  }
 }
 async function runLiveAtomicMessageShadowBackfill(input){
+ // Historical atomic receipt semantics were V1; a general owner
+ // authorization may not reopen a now-disabled source maintenance cohort.
+ // Keep the private installed authority path closed until the exact V2
+ // reconciliation contract and both independent family gates are reviewed.
+ const gates=require('../security/messageOwnerMaintenanceGates');
+ const primary=modules.messages;
+ if(!LIVE_ATOMIC_ERASURE_V2_COHORT_APPROVED||!gates.PRIMARY_MESSAGE_OWNER_MAINTENANCE_APPROVED
+   ||!gates.MESSAGE_EDIT_HISTORY_OWNER_MAINTENANCE_APPROVED
+   ||!gates.primaryOwnerMaintenanceEnabled(primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2&&primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED))
+  throw Object.assign(Error('Atomic message owner operation refused'),{code:'atomic_message_owner_refused'});
  const adapter=require('./atomicMessageOwnerAuthority.cjs');
  return adapter.runInstalled(input,runAtomicCore);
 }
