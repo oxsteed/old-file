@@ -1,6 +1,6 @@
 'use strict';
 
-// Unmounted, source-only prerequisite. No environment or request turns
+// Source-only prerequisite; the transcript projection is wired hard OFF. No environment or request turns
 // on these paths. Originals require a separate verified retention policy.
 const STAGE_SUPPORT_CONVERSATION_BODIES = false;
 const READ_SUPPORT_CONVERSATION_BODIES = false;
@@ -126,7 +126,7 @@ async function stageMessage(db, scope, {
   transaction,
 } = {}) {
   // Overrides are for isolated synthetic rehearsal only. No production
-  // consumer imports this module or passes any override.
+  // consumer passes any staging override.
   assert(stage === true, 'support_conversation_body_stage_disabled');
   const values = scopeValues(scope);
   activeKey(env);
