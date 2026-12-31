@@ -74,3 +74,50 @@ canonical cascade. It does not touch a provider, application database,
 actual credentials or object bytes. Register both in protected hosted CI
 with the same isolated environment as existing staged upload proves before
 integration; no production schema or activation change.
+
+## Bounded encrypted-byte and authenticated-download proof
+
+The detached `bytes.cjs` extension uses only synthetic fixture adapters.
+It extends the committed reservation contract, not the live uploader. The
+existing explicit wrapped uploads-purpose v2 keyring encrypts exact binary
+bytes; AAD binds document/session/deliverable/uploader, exact canonical source
+and new reserved shadow key, size/hash and immutable filename/type. It
+deliberately accepts a conservative document MIME subset and refuses unsafe
+filenames, practice keys and legacy/bootstrap keys. Malware/content sniffing
+and support for any additional authorized file type remain existing route
+and future integration obligations.
+
+Read source with exact byte bound (10MiB maximum) and timeout; verify the
+stored SHA-256 and exact size. Conditionally put only ciphertext to a fresh
+canonical shadow key; independently fetch, compare the exact stored envelope,
+authenticate/decrypt and compare original bytes before returning a synthetic
+receipt with ciphertext hash/key ID. Collision, malformed/missing object,
+mismatch, corrupt readback, timeout or unknown provider acknowledgement
+refuse the receipt and retain any possible bytes. The fixture adapter has
+no deletion method. There is no durable shadow ownership or provider
+attestation in this proof, and no real storage namespace changes.
+
+The fixture authenticated content path requires a committed exact reservation,
+the synthetic receipt, active/nondeleted authenticated actor and current
+session authorization. It mirrors current admin/client/assigned-consultant
+and active named participant/limited-share visibility. Expiry uses the
+trusted fixture database clock and denies equality; current tombstone
+and receipt are rechecked after full bounded authenticated byte read and
+immediately before binary response. Revocation or context/ciphertext drift
+refuses; no bearer URL or plaintext fallback. Response is a fixture
+Readable, not an actual HTTP handler. Production needs a trusted loader
+bound to authenticated identity, transactional reauthorization/revocation,
+safe Content-Disposition, independently verified shadow ownership,
+provider conditional-create/readback guarantees, completed old-writer
+fences, client compatibility, recovery and owner-approved retention.
+The fixture uses bounded provider calls; a production loader needs
+separate query/transaction deadlines and authorization. No actual state
+is written and none of this authorizes source-object retirement.
+
+Run `node --test server/staging/consulting-document-retention/bytes.test.cjs`
+in protected CI in addition to the prior reservation/native proofs. The
+in-memory provider test exercises genuine v2 encryption, conditional
+write/readback and exact binary roundtrip, cross-row/context and wrong key,
+uncommitted/mismatched/tombstoned source, collision, corrupt readback,
+lost acknowledgement, missing object, stale share/actor/expiry after read,
+and oversize/delayed provider operations. All activation gates remain off.
