@@ -120,7 +120,7 @@
 | # | Item | Status | Evidence / notes |
 |---|------|--------|------------------|
 | 1 | Media desktop 1280: narrow thread, timeline mid-word breaks, list truncation | **Fixed (fixture)** | `MediaExperience.css` grid `minmax(240px,32%)` + `minmax(280px,1fr)`; timeline `nowrap` + horizontal scroll; list `text-overflow: ellipsis`. Compare Emile `uploads/r4-01-media-desktop1280.png` → agent `/opt/cursor/artifacts/r5-01-media-desktop1280.png` |
-| 2 | Business dock 412×500: Check availability overlaps | **Fixed (fixture)** | CSS `:focus-within` + `@max-height: 580px`; `ChatPanel` short-viewport keyboard flag; dock test requires chips hidden when focused. `r5-04-business-dock-412x500.png` |
+| 2 | Business dock 412×500: Check availability overlaps | **Fixed (fixture)** | Hide `messenger-availability-toggle` + `helper-chat-quick` when dock chrome ≤580px or composer focused (`dockShortChrome`); not only CSS max-height. `r5-04-business-dock-412x500.png` |
 | 3 | Business Hub phone: composer covers last message | **Fixed (fixture)** | Embedded `scroll-padding-block-end` 10rem + opaque sheet shadow; Maple Street seed overlap assert. `r5-08-business-hub-412-top.png` |
 | 4 | Arabic inbox: last message behind composer | **Fixed (fixture)** | Same scroll-padding + sheet chrome; `r5-inbox-ar-412.png` |
 | 5 | Inbox scrolled: New messages pill over bubble | **Fixed (fixture)** | Jump pill higher bottom + `:has(.messages-jump-latest)` scroll-padding; `r5-07-inbox-jump-pill.png` |
