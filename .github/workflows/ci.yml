@@ -651,7 +651,15 @@ jobs:
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
-          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test \
+          PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")
+          trap 'rm -rf -- "$PGLITE_PREFIX"' EXIT
+          printf '%s\n' '{"name":"pglite","private":true,"dependencies":{"@electric-sql/pglite":"0.6.4"}}' > "$PGLITE_PREFIX/package.json"
+          printf '%s\n' '{"name":"pglite","lockfileVersion":3,"requires":true,"packages":{"":{"dependencies":{"@electric-sql/pglite":"0.6.4"}},"node_modules/@electric-sql/pglite":{"version":"0.6.4","resolved":"https://registry.npmjs.org/@electric-sql/pglite/-/pglite-0.6.4.tgz","integrity":"sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==","license":"Apache-2.0"}}}' > "$PGLITE_PREFIX/package-lock.json"
+          npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
+          PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
+          test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" node --test \
             server/scripts/business-launch-upload-lifecycle.test.cjs \
             server/scripts/creditAuditJsonbRetirementBlocker.test.cjs \
             server/scripts/customer360ProfileJsonbStage.test.cjs \
