@@ -11,7 +11,11 @@ export function loadDraft(key) {
   try {
     const d=JSON.parse(sessionStorage.getItem(key));
     if (d && typeof d.terminal==='string' && ['USD','HTG'].includes(d.currencyCode)
-      && Number.isSafeInteger(d.amountMinor) && typeof d.id==='string') return d;
+      && Number.isSafeInteger(d.amountMinor) && d.amountMinor>0 && d.amountMinor<=2147483647
+      && typeof d.id==='string') {
+      const {id,terminal,currencyCode,amountMinor}=d;
+      return {id,terminal,currencyCode,amountMinor};
+    }
   } catch { /* Saving must succeed before scanning. */ }
   return null;
 }

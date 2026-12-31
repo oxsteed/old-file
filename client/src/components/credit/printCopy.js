@@ -61,7 +61,11 @@ const catalogs = {
     "from": "From",
     "to": "To",
     "gross": "Payments",
-    "returns": "Refunds"
+    "returns": "Refunds",
+    "lookup": "Find receipt",
+    "ref": "Sale reference",
+    "pad": "Scan this sale reference on the customer PIN pad",
+    "offline": "Offline. Save the amount and scan the card after reconnecting."
   },
   "ht": {
     "title": "Kat Kredi enprime",
@@ -124,7 +128,11 @@ const catalogs = {
     "from": "Depi",
     "to": "Jiska",
     "gross": "Peman",
-    "returns": "Ranbousman"
+    "returns": "Ranbousman",
+    "lookup": "Chèche resi",
+    "ref": "Referans lavant",
+    "pad": "Eskane referans sa a sou aparèy sekrè kliyan an",
+    "offline": "Pa gen koneksyon. Anrejistre montan an epi eskane kat la lè koneksyon an retounen."
   },
   "fr": {
     "title": "Carte Crédit imprimée",
@@ -187,7 +195,11 @@ const catalogs = {
     "from": "Du",
     "to": "Au",
     "gross": "Paiements",
-    "returns": "Remboursements"
+    "returns": "Remboursements",
+    "lookup": "Rechercher un reçu",
+    "ref": "Référence de vente",
+    "pad": "Scanner cette référence sur le clavier privé du client",
+    "offline": "Hors ligne. Enregistrez le montant puis scannez la carte une fois reconnecté."
   },
   "es": {
     "title": "Tarjeta de Crédito impresa",
@@ -250,7 +262,11 @@ const catalogs = {
     "from": "Desde",
     "to": "Hasta",
     "gross": "Pagos",
-    "returns": "Reembolsos"
+    "returns": "Reembolsos",
+    "lookup": "Buscar recibo",
+    "ref": "Referencia de venta",
+    "pad": "Escanea esta referencia en el teclado privado del cliente",
+    "offline": "Sin conexión. Guarda el importe y escanea la tarjeta al volver a conectarte."
   },
   "ar": {
     "title": "بطاقة الرصيد المطبوعة",
@@ -313,7 +329,11 @@ const catalogs = {
     "from": "من",
     "to": "إلى",
     "gross": "المدفوعات",
-    "returns": "المبالغ المستردة"
+    "returns": "المبالغ المستردة",
+    "lookup": "البحث عن إيصال",
+    "ref": "مرجع البيع",
+    "pad": "امسح المرجع على لوحة الرقم السري الخاصة بالعميل",
+    "offline": "لا يوجد اتصال. احفظ المبلغ وامسح البطاقة بعد عودة الاتصال."
   }
 };
 export const printCopy = language => catalogs[language?.split('-')[0]] || catalogs.en;

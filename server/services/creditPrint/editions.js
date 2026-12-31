@@ -1,6 +1,6 @@
 'use strict';
 
-const { randomUUID, randomInt, createHash } = require('node:crypto');
+const { randomInt, createHash } = require('node:crypto');
 const { encrypt, decrypt } = require('../../utils/encryption');
 const { requireThat, uuid, signEdition } = require('./rules');
 const { hasCreditWalletCapability } = require('../creditWalletCapability');

@@ -101,12 +101,12 @@ function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
       amountMinor:parsePrice(input.price)};
     if(!d.amountMinor) {setMessage(t.amount);return;}
     try {save(d);} catch {setMessage(t.error);return;}
-    if(!token || !navigator.onLine) {setMessage(t.draft);return;}
     form.current.elements.reader.value='';
+    if(!token || !navigator.onLine || data.offline) {setMessage(t.draft);return;}
     run('scan',{...d,token});
   }
   if(focused && (focused.photo || focused.state!=='photo')) return <>
-    <Receipt {...{t,run,lang,devices}} item={focused}/>
+    <Receipt {...{t,run,lang,devices}} item={focused} showCode/>
     {focused.photo && <>
       <p>{t.compare}</p><img className="pc-photo" alt={focused.name} src={focused.photo}/>
       <strong>{focused.name}</strong>
@@ -116,22 +116,33 @@ function Counter({t,data,run,lang,storageKey,view,setView,setMessage}) {
     {['cancelled','mismatch','paid','refunded','expired','reserved'].includes(focused.state) &&
       <button onClick={()=>{save(null);setView(null);}}>{t.close}</button>}
   </>;
-  return <form ref={form} key={draft?.id || 'new'} onSubmit={e=>{e.preventDefault();begin(fields(e).reader.trim());}}>
+  return <form ref={form} key={draft?.id || 'new'} onSubmit={e=>{e.preventDefault();begin(fields(e).reader?.trim());}}>
     <label>{t.merchant}<select disabled={!!draft} name="terminal" defaultValue={draft?.terminal}>
       {devices.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select></label>
     <label>{t.amount}<select name="currencyCode" disabled={!!draft} defaultValue={draft?.currencyCode || 'HTG'}>
       <option>HTG</option><option>USD</option></select>
       <input name="price" required inputMode="decimal" defaultValue={draft?(draft.amountMinor/100).toFixed(2):''} readOnly={!!draft}/></label>
-    <Camera read={begin} t={t}/>
-    <label>{t.reader}<input type="password" autoComplete="off" name="reader" maxLength={1024}/></label>
-    <button type="submit">{t.reader}</button>
+    {!data.offline && <Camera read={begin} t={t}/>}
+    <label>{t.reader}<input type="password" disabled={data.offline} autoComplete="off" name="reader" maxLength={1024}/></label>
+    <button type="submit" disabled={data.offline}>{t.reader}</button>
     {!draft && <button type="button" onClick={()=>begin(null)}>{t.save}</button>}
-    {draft && !pending && <button type="button" onClick={()=>save(null)}>{t.cancel}</button>}
+    {draft && !pending && <><bdi>{draft.id}</bdi>
+      <button type="button" onClick={()=>save(null)}>{t.cancel}</button></>}
     {pending && <button type="button" onClick={()=>run('decision',{...terms(pending),action:'cancel'})}>{t.cancel}</button>}
   </form>;
 }
 
-function Receipt({item:s,t,run,lang,devices}) {
+function SaleCode({id,label}) {
+  const target=useRef(null);
+  useEffect(()=>{
+    const node=target.current;
+    const qr=new QRCodeStyling({width:210,height:210,type:'canvas',margin:24,data:id});
+    qr.append(node);
+    return ()=>node.replaceChildren();
+  },[id]);
+  return <figure><div ref={target}/><figcaption>{label}</figcaption></figure>;
+}
+function Receipt({item:s,t,run,lang,devices,showCode=false}) {
   const canRefund=!s.mine && s.state==='paid' && devices.some(d=>d.id===s.terminal && d.refund);
   return <article className="pc-receipt">
     <div className="pc-slip">
@@ -142,6 +153,7 @@ function Receipt({item:s,t,run,lang,devices}) {
       {s.transactionId && <small>#{s.transactionId} {s.refundId && ' / #'+s.refundId}</small>}
     </div>
     {s.state==='confirm' && <p>{t.private}</p>}
+    {showCode && !s.mine && s.state==='confirm' && <SaleCode id={s.id} label={t.pad}/>} 
     {s.state==='confirm' && s.mine && <form onSubmit={e=>{
       e.preventDefault();const {pin}=fields(e);e.currentTarget.reset();run('approve',{...terms(s),pin});
     }}><Pin t={t}/><button>{t.pay} · {money(s,lang)}</button></form>}
@@ -228,7 +240,8 @@ function Desk({initial,cards,actor,lang}) {
     } catch(err) {
       if(!active.current || sequence.current!==id) return;
       if(err.response?.status===404) setHidden(true);
-      setData(null);
+      setData(previous=>!err.response && previous?.terminals.length
+        ? {terminals:previous.terminals,mine:[],jobs:[],stations:[],sales:[],offline:true} : null);
       setView(null);
       setMessage(t.error);
     }
@@ -265,7 +278,7 @@ function Desk({initial,cards,actor,lang}) {
           'print-dispute-'+body.id)
         : (await api.post(base+'/'+action,body,{timeout:25000})).data;
       if(!active.current) return;
-      if((result?.photo || result?.totals) && !document.hidden) setView(result);
+      if((result?.photo || result?.totals || result?.found) && !document.hidden) setView(result);
       if(action==='dispute') setMessage('✓ '+t.dispute);
       await load();
     } catch(err) {
@@ -290,9 +303,17 @@ function Desk({initial,cards,actor,lang}) {
       {message && <p role="status">{message}</p>}
       {view?.token?<><Paper data={view} t={t}/><button onClick={()=>setView(null)}>{t.close}</button></>:
         data && <>
-          {['holder','station'].includes(tab) && <Issuance {...{t,data,tab,cards,run,view}}/>}
+          {data.offline && <p role="alert">{t.offline}</p>}
+          {!data.offline && ['holder','station'].includes(tab) && <Issuance {...{t,data,tab,cards,run,view}}/>}
           {tab==='merchant' && <Counter {...{t,data,run,lang,storageKey,view,setView,setMessage}}/>}
-          {tab==='sales' && !!data.terminals.length &&
+          {tab==='sales' && !data.offline && <form onSubmit={event=>{
+            event.preventDefault();
+            run('receipt',{id:fields(event).id.trim()});
+          }}>
+            <label>{t.ref}<input required name="id" maxLength={36} dir="ltr" autoComplete="off"/></label>
+            <button>{t.lookup}</button>
+          </form>}
+          {tab==='sales' && !data.offline && !!data.terminals.length &&
             <details><summary>{t.closeout}</summary>
               <form onSubmit={event=>{
                 event.preventDefault();
@@ -309,7 +330,9 @@ function Desk({initial,cards,actor,lang}) {
                 {['gross','refunds','net'].map(k=><b key={k}>{k==='refunds'?t.returns:t[k]} · {money({currencyCode:row.currency,amountMinor:Number(row[k])},lang)}</b>)}
               </article>)}
             </details>}
-          {tab==='sales' && (!data.sales.length?<p>{t.empty}</p>:data.sales.map(item=>
+          {tab==='sales' && view?.found && <><Receipt {...{t,run,lang}} item={data.sales.find(s=>s.id===view.found.id)||view.found}
+            devices={data.terminals}/><button onClick={()=>setView(null)}>{t.close}</button></>}
+          {tab==='sales' && !view?.found && (!data.sales.length?<p>{t.empty}</p>:data.sales.map(item=>
             <Receipt key={item.id} {...{item,t,run,lang}} devices={data.terminals}/>))}
         </>}
     </fieldset>}

@@ -122,6 +122,26 @@ describe('POST /api/qr-payments/codes', () => {
     expect(res.body.code).toBe('connect_required');
   });
 
+  test('HTG creation requires separate opt-in and preserves the exact minor units', async () => {
+    const prior=process.env.QR_HTG_CREATION_ENABLED;
+    try {
+      const body={label:'Example',currency:'HTG',amount_cents:875};
+      delete process.env.QR_HTG_CREATION_ENABLED;
+      const denied=await request(buildApp()).post('/api/qr-payments/codes').send(body);
+      expect(denied.body.code).toBe('invalid_currency');
+      expect(mockQuery).not.toHaveBeenCalled();
+      process.env.QR_HTG_CREATION_ENABLED='true';
+      mockQuery.mockResolvedValueOnce({rows:[CONNECT_ROW],rowCount:1})
+        .mockResolvedValueOnce({rows:[{...CODE_ROW,currency:'htg',amount_cents:875}],rowCount:1});
+      const created=await request(buildApp()).post('/api/qr-payments/codes').send(body);
+      expect(created.status).toBe(201);
+      expect(mockQuery.mock.calls[1][1].slice(3)).toEqual([875,'htg']);
+    } finally {
+      if(prior===undefined) delete process.env.QR_HTG_CREATION_ENABLED;
+      else process.env.QR_HTG_CREATION_ENABLED=prior;
+    }
+  });
+
   test('creates an open-amount code and returns the pay URL', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [CONNECT_ROW], rowCount: 1 }) // connect lookup

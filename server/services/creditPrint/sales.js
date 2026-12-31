@@ -45,11 +45,21 @@ async function merchant(db,t,payer) {
   return {ref,currency:resolved.partner.settlement_currency_code,partner:String(resolved.partner.id)};
 }
 async function history(db,actor) {
-  const devices=terminals().filter(t=>t.cashierId===actor);
+  const devices=[];
+  for (const t of terminals().filter(d=>d.cashierId===actor)) {
+    try {
+      await merchant(db,t,null);
+      devices.push(t);
+    } catch(err) {
+      if(!err.isOperational) throw err;
+      // A revoked cashier must still be able to manage their own paper card.
+    }
+  }
   const {rows}=await db.query(projection+`
     WHERE (c.customer_id=$1 AND s.state<>'photo')
-      OR (s.cashier_id=$1 AND s.terminal_id=ANY($2::text[]))
-    ORDER BY s.created_at DESC LIMIT 100`,[actor,devices.map(t=>t.id)]);
+      OR (s.cashier_id=$1 AND (s.terminal_id,s.participant_id) IN
+        (SELECT * FROM unnest($2::text[],$3::uuid[])))
+    ORDER BY s.created_at DESC LIMIT 100`,[actor,devices.map(t=>t.id),devices.map(t=>t.participantId)]);
   return {terminals:devices.map(t=>({id:t.id,name:t.name,refund:t.refund===true})),
     sales:rows.map(s=>({...receipt(s),mine:s.customer_id===actor}))};
 }
@@ -58,8 +68,19 @@ async function sale(db,id,locked=true) {
   requireThat(s,'sale',404);
   return s;
 }
+async function lookup(db,actor,input) {
+  const s=await sale(db,input.id,false);
+  const mine=s.customer_id===actor;
+  if(mine) requireThat(s.state!=='photo','sale',404);
+  else {
+    const t=terminalFor(s.terminal_id,actor);
+    sameSale(s,receipt(s),t);
+    await merchant(db,t,null);
+  }
+  return {found:{...receipt(s),mine}};
+}
 function live(s,stage) {
-  requireThat(s.state===stage && Date.parse(s.expires_at)>Date.now(),'stage');
+  requireThat(s.state===stage && new Date(s.expires_at).getTime()>Date.now(),'stage');
 }
 async function scan(db,actor,input) {
   const t=terminalFor(input.terminal,actor);
@@ -70,7 +91,10 @@ async function scan(db,actor,input) {
   const {rows:[old]}=await db.query(projection+' WHERE s.id=$1 FOR UPDATE OF s',[id]);
   if(old) {
     sameSale(old,{...input,editionId:claims.ref,merchant:t.name},t);
-    if(receipt(old).state!=='photo') return receipt(old);
+    if(receipt(old).state!=='photo') {
+      await merchant(db,t,old.customer_id);
+      return receipt(old);
+    }
   }
   const {edition:e,card}=await current(db,claims.ref);
   canSpend(e,claims);
@@ -111,18 +135,19 @@ async function decide(db,actor,input) {
 async function padReview(db,t,id) {
   const s=await sale(db,id,false);
   sameSale(s,receipt(s),t);
-  if(!s.purchase_id) {
+  await merchant(db,t,s.customer_id);
+  if(!s.purchase_id && ['confirm','reserved'].includes(receipt(s).state)) {
     live(s,'confirm');
     const {edition}=await current(db,s.edition_id);
     canSpend(edition);
-    await merchant(db,t,s.customer_id);
   }
-  return s.hold_id && !s.purchase_id ? reservations.signed(s) : receipt(s);
+  requireThat(s.state!=='photo','stage');
+  return receipt(s).state==='reserved' ? reservations.signed(s) : receipt(s);
 }
 // Returning a refusal instead of throwing commits the attempt counter.
 // No payment side effects precede this check.
 async function pinConsent(db,s,e,pin,actor) {
-  requireThat(!e.locked_until || Date.parse(e.locked_until)<=Date.now(),'locked',423);
+  requireThat(!e.locked_until || new Date(e.locked_until).getTime()<=Date.now(),'locked',423);
   const correct=typeof pin==='string' && /^\d{6,8}$/.test(pin)
     && await cards.verifyScryptPinHash(e.pin_hash,pin);
   if(correct) return true;
@@ -137,11 +162,14 @@ async function approve(db,actor,input,pad=null,operation='pay') {
   const t=pad || terminalFor(s.terminal_id,s.cashier_id);
   if(!pad) requireThat(actor===s.customer_id,'holder',403);
   sameSale(s,input,t);
-  if(s.purchase_id) return receipt(s);
+  if(s.purchase_id) {
+    if(pad) await merchant(db,t,s.customer_id);
+    return receipt(s);
+  }
   live(s,'confirm');
   const {card,edition:e}=await current(db,s.edition_id);
   canSpend(e);
-  requireThat(!card.pin_locked_until || Date.parse(card.pin_locked_until)<=Date.now(),'locked',423);
+  requireThat(!card.pin_locked_until || new Date(card.pin_locked_until).getTime()<=Date.now(),'locked',423);
   const m=await merchant(db,t,card.customer_id);
   const cents=amount(Number(s.amount_minor),s.currency_code);
   requireThat(card.wallet_currency===s.currency_code && m.currency===s.currency_code,'currency');
@@ -170,6 +198,7 @@ async function approve(db,actor,input,pad=null,operation='pay') {
     : await spendWithCreditInTransaction(db,details);
   const tx=result.purchase?.transaction;
   requireThat(tx?.id && !tx.replayed && !result.purchase.replayed && tx.status==='posted'
+    && tx.referenceType==='credit_print_sale' && tx.referenceId===s.id && tx.transactionType==='purchase'
     && tx.debitAccountId===String(card.account_id) && tx.amountCents===cents
     && tx.currencyCode===s.currency_code && tx.partnerId===m.partner,'journal');
   const {rows:[paid]}=await db.query(`UPDATE credit_print_sales SET state='paid',
@@ -187,8 +216,8 @@ async function refund(db,actor,input) {
   const t=terminalFor(s.terminal_id,actor);
   sameSale(s,input,t);
   requireThat(t.refund===true && s.purchase_id,'refund',403);
-  if(s.refund_id) return receipt(s);
   await merchant(db,t,s.customer_id);
+  if(s.refund_id) return receipt(s);
   requireThat(typeof input.reason==='string' && input.reason.trim().length>=3,'reason',400);
   const {transaction:tx}=await credit.refundCreditInTransaction(db,{
     purchaseTransactionId:s.purchase_id,amountCents:Number(s.amount_minor),
@@ -220,4 +249,4 @@ async function closeout(db,actor,input) {
     [t.id,actor,t.participantId,new Date(from),new Date(to)]);
   return {totals:rows};
 }
-module.exports={history,scan,decide,padReview,approve,refund,closeout};
+module.exports={history,lookup,scan,decide,padReview,approve,refund,closeout};

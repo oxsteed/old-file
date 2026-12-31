@@ -262,9 +262,10 @@ function codeNotFound(res) {
 router.post('/codes', authenticate, requireQrPaymentOwner, paymentsLimiter, async (req, res, next) => {
   try {
     if (!hasAbsolutePublicUrl()) return publicUrlMissing(res);
-    const currency = String(req.body?.currency ?? 'USD').toLowerCase();
-    if (currency !== 'usd' && currency !== 'htg') {
-      return res.status(400).json({ code:'invalid_currency', error:'Select USD or HTG.' });
+    const rawCurrency = req.body?.currency ?? 'USD';
+    const currency = typeof rawCurrency === 'string' ? rawCurrency.toLowerCase() : '';
+    if (currency !== 'usd' && !(currency === 'htg' && process.env.QR_HTG_CREATION_ENABLED === 'true')) {
+      return res.status(400).json({ code:'invalid_currency', error:'Select an available currency.' });
     }
     const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
     if (!label) {
@@ -340,6 +341,7 @@ router.get('/codes', authenticate, async (req, res, next) => {
       [req.user.id]
     );
     return res.json({
+      ...(process.env.QR_HTG_CREATION_ENABLED === 'true' ? { htgEnabled: true } : {}),
       codes: rows.map((r) => ({
         ...r,
         pay_url: `${publicBaseUrl()}/pay/${r.code}`,

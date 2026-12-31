@@ -18,7 +18,7 @@ function terminals() {
   const rows = JSON.parse(process.env.OXSTEED_PRINT_TERMINALS || '[]');
   requireThat(Array.isArray(rows) && rows.every(t => t && typeof t.id === 'string'
     && /^[a-zA-Z0-9_-]{1,48}$/.test(t.id) && uuid(t.participantId) && uuid(t.cashierId)
-    && typeof t.name === 'string' && t.name.trim() && t.name.length <= 80
+    && typeof t.name === 'string' && t.name.trim() && t.name.length <= 80 && !/[\p{C}]/u.test(t.name)
     && (!t.padHash || /^[a-f0-9]{64}$/.test(t.padHash))), 'configuration', 503);
   const pads = rows.map(t => t.padHash).filter(Boolean);
   requireThat(new Set(rows.map(t => t.id)).size === rows.length
@@ -56,9 +56,9 @@ function decodeEdition(token) {
   return p;
 }
 function canSpend(e, claims) {
-  requireThat(e.state === 'active' && Date.parse(e.expires_at) > Date.now()
+  requireThat(e.state === 'active' && new Date(e.expires_at).getTime() > Date.now()
     && (!claims || (claims.ref === e.id && claims.version === e.version
-    && Date.parse(claims.exp) === Date.parse(e.expires_at))), 'card');
+    && Date.parse(claims.exp) === new Date(e.expires_at).getTime())), 'card');
 }
 function sameSale(s, input, terminal) {
   requireThat(s.terminal_id === terminal.id && s.cashier_id === terminal.cashierId &&
@@ -68,7 +68,7 @@ function sameSale(s, input, terminal) {
     && s.merchant_name === input.merchant, 'changed');
 }
 function receipt(s) {
-  const overdue = ['photo','confirm'].includes(s.state) && Date.parse(s.expires_at) <= Date.now();
+  const overdue = ['photo','confirm'].includes(s.state) && new Date(s.expires_at).getTime() <= Date.now();
   return { id:s.id, editionId:s.edition_id, state:overdue ? 'expired' : (s.hold_id && s.state==='confirm' ? 'reserved' : s.state),
     terminal:s.terminal_id, merchant:s.merchant_name, currencyCode:s.currency_code,
     amountMinor:Number(s.amount_minor), last4:s.last4, createdAt:s.created_at,

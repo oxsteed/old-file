@@ -79,7 +79,8 @@ async function main() {
   if(mode==='sync'||mode==='reserve') {
     check(queue && path.isAbsolute(queue));
     fs.mkdirSync(queue,{recursive:true,mode:0o700});
-    check(!fs.lstatSync(queue).isSymbolicLink());
+    const dir=fs.lstatSync(queue);
+    check(dir.isDirectory() && (dir.mode & 0o077)===0 && dir.uid===process.getuid());
     key=crypto.createPublicKey(fs.readFileSync(process.env.PAD_VERIFY_PUBLIC_KEY));
   }
   const show=s=>{
@@ -96,7 +97,10 @@ async function main() {
         check(s.id===file.slice(0,-5));
         const existing=await call('review',{id:s.id});
         if(existing.state==='paid'||existing.state==='refunded') show(existing);
-        else {
+        else if(['cancelled','expired','mismatch'].includes(existing.state)) {
+          console.error(t[6],s.id,existing.state);
+          process.exitCode=1;
+        } else {
           verifyReservation(s,terminal,key);
           show(await call('capture',s));
         }

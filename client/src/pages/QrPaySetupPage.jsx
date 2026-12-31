@@ -125,6 +125,7 @@ function QrPaySetupBody({user}) {
 
   const [label, setLabel] = useState('');
   const [currency,setCurrency]=useState('USD');
+  const [htgEnabled,setHtgEnabled]=useState(false);
   const [amountMode, setAmountMode] = useState('open'); // open | fixed
   const [amountDollars, setAmountDollars] = useState('');
   const [creating, setCreating] = useState(false);
@@ -163,7 +164,11 @@ function QrPaySetupBody({user}) {
     try {
       const { data } = await api.get('/qr-payments/codes');
       if(!Array.isArray(data?.codes))throw new Error('Codes unavailable');
-      if(current()&&seq===codeSequence.current)setCodes(data.codes);
+      if(current()&&seq===codeSequence.current) {
+        setCodes(data.codes);
+        setHtgEnabled(data.htgEnabled===true);
+        if(!data.htgEnabled) setCurrency('USD');
+      }
     } catch {
       if(current()&&seq===codeSequence.current)setCodesError(true);
     } finally {
@@ -561,7 +566,7 @@ function QrPaySetupBody({user}) {
                   </div>
                 </fieldset>
 
-                <label className="qrp-field">{t('qrPay.amountCurrency',{currency})}
+                {htgEnabled && <label className="qrp-field">{t('qrPay.amountCurrency',{currency})}
                   <select className="qrp-input" value={currency} disabled={creating} onChange={event=>{
                     setCurrency(event.target.value);
                     setAmountDollars('');
@@ -569,7 +574,7 @@ function QrPaySetupBody({user}) {
                     <option value="USD">USD</option>
                     <option value="HTG">HTG</option>
                   </select>
-                </label>
+                </label>}
                 {amountMode === 'fixed' && (
                   <div className="qrp-field">
                     <label htmlFor="qrp-amount">{t('qrPay.amountCurrency',{currency})}</label>

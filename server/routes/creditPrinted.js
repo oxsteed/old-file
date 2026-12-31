@@ -32,11 +32,12 @@ function pad(req) {
   return padFor(req.get('X-Oxsteed-Print-Pad'));
 }
 router.post('/pad/review',creditMutationLimiter,run((db,_,body,req)=>sales.padReview(db,pad(req),body.id)));
-router.post('/pad/approve',strictLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req))));
+router.post('/pad/approve',creditMutationLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req))));
 
-router.post('/pad/reserve',strictLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req),'reserve')));
+router.post('/pad/reserve',creditMutationLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req),'reserve')));
 router.post('/pad/capture',creditMutationLimiter,run((db,_,body,req)=>sales.approve(db,null,body,pad(req),'capture')));
 router.use(authenticate,rejectImpersonated);
+router.post('/receipt',authenticatedReadLimiter,run(sales.lookup));
 router.post('/closeout',authenticatedReadLimiter,run(sales.closeout));
 router.get('/',authenticatedReadLimiter,run(async(db,actor)=>({
   ...await editions.list(db,actor),...await sales.history(db,actor)
