@@ -371,3 +371,19 @@ test('literal OFF legacy self-profile PUT shape and historical verification beha
   assertCredentialBudget(before,after);assert.equal(after.contact_credential_generation,'1');
   assert(!queries.some(([q])=>q.includes('FOR UPDATE')));
 });
+
+test('literal OFF null blank and whitespace profile phone never clear or open a contact transaction',async()=>{
+  const before=await rowFor();
+  for(const phone of [null,'','   ',false,0]){
+    queries.length=0;
+    const result=await request(legacyActorApp).put(profilePath).set('Authorization','Bearer '+token(ids.admin)).send({phone});
+    assert.equal(result.status,200);
+    assert.equal(result.body.phone,before.phone);
+    assert(!queries.some(([q])=>/^(BEGIN|COMMIT|ROLLBACK)\b/.test(q.trim())));
+    const updated=await rowFor();
+    assert.equal(updated.phone,before.phone);
+    assert.equal(updated.phone_encrypted,before.phone_encrypted);
+    assert.equal(updated.phone_blind_index,before.phone_blind_index);
+    assert.equal(updated.contact_credential_generation,before.contact_credential_generation);
+  }
+});

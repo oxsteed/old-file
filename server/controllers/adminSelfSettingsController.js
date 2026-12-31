@@ -92,6 +92,10 @@ async function updateMyProfile(req, res, next) {
   try {
     const { first_name, last_name, phone, preferred_language } = req.body;
     const actorId = requireCurrentAdminProfileActor(req);
+    const prepareContact = nextPhone => nextPhone ? userContactColumns(req.user.id, { phone: nextPhone }) : null;
+    // Keep the literal-OFF canonical preparation and wrapper selection in
+    // their original order, including blank/whitespace contact behavior.
+    const legacyContact = contactRead.encrypted ? null : prepareContact(phone);
     const apply = async client => {
       let nextPhone = phone;
       let oldGeneration;
@@ -131,7 +135,7 @@ async function updateMyProfile(req, res, next) {
       }
       // One existing canonical writer and successor-hook site. In strict
       // mode its enclosing transaction owns the row lock and rollback.
-      const contact = nextPhone ? userContactColumns(req.user.id, { phone: nextPhone }) : null;
+      const contact = contactRead.encrypted ? prepareContact(nextPhone) : legacyContact;
       const params = [actorId, first_name || null, last_name || null,
         contact ? contact.phone : null, preferred_language || null,
         contact ? contact.phone_encrypted : null, contact ? contact.phone_blind_index : null];
@@ -163,7 +167,7 @@ async function updateMyProfile(req, res, next) {
       if (contact?.phone && rows[0]) await finishUserContactSuccessorWrite(client, contact, rows[0].id);
       return contactRead.encrypted ? strictProfile : contactRead.hydrate(rows[0], ['email', 'phone']);
     };
-    const profile = phone
+    const profile = (contactRead.encrypted ? phone : legacyContact?.phone)
       ? await runUserContactSourceWrite(db, apply, 'admin_profile_contact', { existingTransaction: contactRead.encrypted })
       : contactRead.encrypted ? await withTransaction(db, apply, 'admin_profile_contact') : await apply(db);
     res.json(profile);
