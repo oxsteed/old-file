@@ -1,4 +1,7 @@
 'use strict';
+jest.mock('../services/notificationService',()=>({sendNotification:jest.fn()}));
+jest.mock('../controllers/houseController',()=>({}));
+jest.mock('../controllers/lifePulseController',()=>({}));
 jest.mock('../security/savedLocationEncryption',()=>{
  const actual=jest.requireActual('../security/savedLocationEncryption');
  return {...actual,READ_SAVED_LOCATIONS:true,projection:options=>actual.projection({...options,read:true}),

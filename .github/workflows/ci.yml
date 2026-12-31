@@ -632,6 +632,12 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DIRECT_ADDRESS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/directSavedAddressEncryption.test.js
 
+      - name: Native PostgreSQL customer saved-location scope and census
+        working-directory: server
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test SAVED_LOCATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --forceExit --runTestsByPath __tests__/savedLocationNative.test.js
+
       - name: Native PostgreSQL primary message subject export
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"

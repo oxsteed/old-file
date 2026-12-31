@@ -80,3 +80,69 @@ tests also passed. Registry on isolated base: 20,759 columns, 51 encrypted,
 5,613 retained plaintext-debt, 263 hashed, 550 JSONB; four additive protected
 columns, three operational markers, no removed plaintext debt. Reconcile
 independent staged batch counts on integration rather than weaken the ratchet.
+
+## Current-source readiness correction (07ea800e)
+
+The isolated native PG16 fixture showed a previously unguarded bridge
+case: a legacy writer can change required plaintext without changing the
+ciphertext envelope shape. A strict edit previously trusted ciphertext and
+could silently overwrite the newer retained value. Strict and staged
+writes now authenticate the complete retained-row parity before any
+mutation, and verify both persisted representations before commit. The
+legacy OFF path and DTO semantics are unchanged. This is bridge integrity,
+not permanent authorization to read retained plaintext after retirement.
+
+Strict owner/delegate reads require the exact current address-key
+generation in the fields they are authorized to receive. They explicitly
+check the SQL-scoped owner binding; shared reads still never project or
+decrypt private notes. Dedicated explicit wrapped key validation rejects
+bootstrap active address keys, KEK/legacy material reuse, duplicate DEKs,
+noncanonical wrapped-key encodings and malformed text. An authenticated
+retired generation is eligible only for the bounded owner rotation; it is
+not strict-read readiness. A missing or corrupt key/scope fails closed.
+No new field, grant or schema migration is added.
+
+The owner-only full-table verifier is separately gated OFF. It uses
+read-only repeatable read with row_security=off (filtered roles fail
+instead of falsely attesting an empty view), exact public schema, PK/owner
+FK, validated envelope-check presence, protected column names/types/
+nullability, bounded field lengths, UUID keyset pagination and an extra-row
+exhaustion witness. It includes every owner and retained archived row and
+returns only counts, current key ID and complete/ready statuses. A single
+owner's exact page or a truncated global proof is not full success.
+The bounded per-owner maintenance retains its internal row-ID continuation;
+apply/rotate require the dual-write source gate and a separate owner
+maintenance gate. A verify-only role need not have UPDATE privileges.
+Repair needs UPDATE on ciphertext/markers and the parent users row lock;
+the synthetic test grants UPDATE(id) on users solely to exercise that lock,
+not as a recommended live privilege. Review an audited narrow lock procedure
+or operator arrangement before granting live repair access. Do not grant
+a general users-update capability by default.
+
+The native fixture applies canonical location and household delegation
+migrations, then encryption migration twice, uses separate non-superuser
+app, verify, repair and filtered logins, actual owner CRUD/list and actual
+household delegation lookup plus scope middleware inside the handler (not
+a synthetic permission answer). It proves shared-only/nonarchived projection
+and no private notes, denied wrong household/scope/owner writes, revoke
+between first read and second scope check, expired grant, exact UUID AAD,
+nullable vs empty, missing/retired/corrupt refusal, old-writer mismatch
+rollback, exact current rewrap, archived full census and bounded exhaustion,
+temp shadow resistance and RLS/constraint drift refusal. The authenticated
+actor is injected, and external providers are isolated. Mounted HTTP
+authentication/browser acceptance, post-recheck serialization of access
+revocation, and multi-client concurrency are not proven.
+
+Activation prerequisites remain actual schema/migration and envelope
+constraint definition checks (name and validation alone are not body
+integrity proof); exact ACLs and owner-listed runtime/writer scope; verified
+keyring/recovery with retained generations; old writer drain (the existing
+schema has no trigger tying raw address edits to successor updates); dual
+writer release before bounded owner maintenance; epoch-complete current
+census before strict reads and separately reviewed final plaintext retirement.
+No production data, keys, permissions, flags or deployment changed.
+
+Local focused run: all three suites passed (five tests passed, one optional
+PGlite test skipped). The required native socket-only PG16 integration
+passed, with the actual canonical migrations/route handlers and separate
+role logins. Protected CI runs the non-skipping native suite.
