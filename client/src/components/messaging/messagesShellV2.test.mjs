@@ -400,6 +400,8 @@ test('per-message actions live in one context menu, never a text row under the b
   assert.match(thread, /messages-bubble-menu-btn/);
   assert.match(thread, /onContextMenu=/);
   assert.match(thread, /startLongPress\(msg\.id/);
+  assert.match(thread, /touchMenuOpenTimerRef/);
+  assert.match(thread, /clearTouchMenuOpenTimer/);
   assert.match(thread, /onTouchMove=/);
 
   // The menu offers only model-approved actions and renders through a
@@ -417,6 +419,20 @@ test('per-message actions live in one context menu, never a text row under the b
   // Compact meta: sent and delivered are check icons, not text.
   assert.match(thread, /<Check size=\{13\}/);
   assert.match(thread, /<CheckCheck size=\{13\}/);
+});
+
+test('inbox workspace height is flex-driven on every breakpoint', () => {
+  const inbox = read('MessagesInbox.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(inbox, /messages-workspace\s*\{[^}]*height:\s*calc\(100dvh/);
+});
+
+test('thread scroll stays inside the message list, not the page', () => {
+  const chat = readFileSync(
+    join(here, '../../hooks/useConversationChat.js'),
+    'utf8',
+  );
+  assert.match(chat, /scrollThreadToEnd/);
+  assert.doesNotMatch(chat, /messagesEndRef\.current\?\.scrollIntoView/);
 });
 
 test('mobile thread: one-row sheet composer, no footer or persona bar under an open thread, focus settles at latest', () => {
@@ -438,6 +454,7 @@ test('mobile thread: one-row sheet composer, no footer or persona bar under an o
   // Composer focus and keyboard opening settle the thread at the latest
   // message.
   assert.match(thread, /addEventListener\('focusin', onFocusIn\)/);
+  assert.match(thread, /composerFocused/);
   assert.match(thread, /keyboardOpen && !wasKeyboardOpen/);
 });
 

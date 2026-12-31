@@ -369,11 +369,22 @@ export function useConversationChat(
     };
   }, [socket, connected, conversationId, workspaceBusinessId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const scrollThreadToEnd = useCallback((behavior = 'smooth') => {
+    const el = threadRef.current;
+    if (!el) return;
+    const top = Math.max(0, el.scrollHeight - el.clientHeight);
+    try {
+      el.scrollTo({ top, behavior });
+    } catch {
+      el.scrollTop = top;
+    }
+  }, []);
+
   const scrollToLatest = useCallback((behavior = 'smooth') => {
     stickToBottomRef.current = true;
     setStickToBottom(true);
-    messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
-  }, []);
+    scrollThreadToEnd(behavior);
+  }, [scrollThreadToEnd]);
 
   const handleThreadScroll = useCallback(() => {
     const el = threadRef.current;
@@ -386,8 +397,8 @@ export function useConversationChat(
   // ── Auto-scroll only when the reader is already at the latest messages
   useEffect(() => {
     if (!stickToBottomRef.current) return;
-    messagesEndRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth', block: 'end' });
-  }, [messages, otherTyping, loading]);
+    scrollThreadToEnd(loading ? 'auto' : 'smooth');
+  }, [messages, otherTyping, loading, scrollThreadToEnd]);
 
   // Helper: clear typing indicator + auto-clear timer
   const clearOtherTyping = useCallback(() => {

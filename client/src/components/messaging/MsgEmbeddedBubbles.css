@@ -1,0 +1,35 @@
+/* Embedded workspaces (business hub, media) skip messages-page--inbox
+   but still need the inbox bubble chrome from MessagesInbox.css. */
+.messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap {
+  position: relative;
+  margin-bottom: 2px;
+}
+
+.messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap.mine {
+  margin-inline-start: 42px;
+}
+
+.messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap.theirs {
+  margin-inline-start: 30px;
+}
+
+.messages-page.workspace:not(.messages-page--inbox) .messages-bubble {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 0.765rem;
+  line-height: 1.4;
+  box-shadow: none;
+}
+
+html .messages-page.workspace:not(.messages-page--inbox) .messages-bubble.theirs {
+  border-end-start-radius: 4px;
+  background: color-mix(in srgb, var(--messenger-text) 8%, var(--messenger-surface)) !important;
+  color: var(--messenger-text) !important;
+}
+
+.messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap .messages-bubble-meta {
+  margin-block: 2px 0;
+  font-size: 0.65rem;
+  color: var(--messenger-muted);
+}

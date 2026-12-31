@@ -17,8 +17,26 @@ import {
 import { dayKeyOf, describeDay } from '../../components/messaging/msgThreadHelpers';
 import '../../components/messaging/SharedMessengerShell.css';
 
+function DisputePartyAvatar({ name, avatar, className = '' }) {
+  const [broken, setBroken] = useState(false);
+  const initial = String(name || '?').trim().charAt(0).toUpperCase() || '?';
+  const src = typeof avatar === 'string' && avatar.trim() ? avatar.trim() : '';
+  const fallbackClass = `inline-flex items-center justify-center rounded-full border border-line-gray-800 bg-surf-gray-800/80 text-sm font-semibold text-fg-gray-strong ${className}`;
+  if (!src || broken) {
+    return <span className={fallbackClass} aria-hidden>{initial}</span>;
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      className={`rounded-full object-cover border border-line-gray-800 ${className}`}
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
 export default function DisputeDetail() {
-  const { disputeId }            = useParams();
+  const { id: disputeId }          = useParams();
   const { t, i18n }              = useTranslation();
   const { user }                 = useAuth();
   const { socket }               = useSocket();
@@ -284,11 +302,7 @@ export default function DisputeDetail() {
             ].map(({ label, name, avatar, role }) => (
               <div key={label}
                    className="flex items-center gap-3 bg-surf-gray-800/50 rounded-xl p-3">
-                <img
-                  src={avatar || '/default-avatar.png'}
-                  alt=""
-                  className="w-9 h-9 rounded-full object-cover border border-line-gray-800"
-                />
+                <DisputePartyAvatar name={name} avatar={avatar} className="w-9 h-9" />
                 <div>
                   <p className="text-xs text-fg-gray-muted">{label}</p>
                   <p className="text-sm font-semibold text-fg-gray-strong">{name}</p>
@@ -396,10 +410,10 @@ export default function DisputeDetail() {
                       : 'border-line-gray-800 bg-surf-gray-900/80'
                   }`}>
                     <div className="flex items-center gap-2 mb-2">
-                      <img
-                        src={item.submitted_by_avatar || '/default-avatar.png'}
-                        alt=""
-                        className="w-6 h-6 rounded-full object-cover"
+                      <DisputePartyAvatar
+                        name={item.submitted_by_name}
+                        avatar={item.submitted_by_avatar}
+                        className="w-6 h-6"
                       />
                       <p className="text-xs font-semibold text-fg-gray">
                         {item.submitted_by_name}

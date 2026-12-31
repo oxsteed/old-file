@@ -1176,6 +1176,11 @@ html:not(.dark) .messages-bubble-overflow[open] > summary {
   color: var(--color-primary);
 }
 
+body:has(.booking-disputes-messages) .support-contact-fab,
+body:has(.booking-disputes-messages) [data-pwa-support-launcher] {
+  display: none !important;
+}
+
 body:has(.messages-page.workspace) .support-contact-fab {
   border: 1px solid var(--color-border);
   background: var(--color-surface-2);
@@ -2432,12 +2437,17 @@ html:not(.dark) .quote-history-open {
   min-width: 36px;
   min-height: 36px;
   padding: 0 10px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 8px;
-  background: rgba(2, 6, 23, 0.28);
-  color: #9da8bb;
+  background: var(--messenger-surface-raised, rgba(30, 41, 59, 0.65));
+  color: var(--messenger-text, #e2e8f0);
   cursor: pointer;
   list-style: none;
+}
+
+.messages-thread-overflow > summary svg {
+  display: block;
+  opacity: 0.92;
 }
 
 .messages-thread-overflow > summary::-webkit-details-marker {
@@ -2562,7 +2572,8 @@ html:not(.dark) .msg-thread-context-badge {
 
 .messages-aux-thread-scroll {
   max-height: 420px;
-  padding: 0.35rem 0.15rem;
+  padding: 0.65rem 0.35rem 0.35rem;
+  scroll-padding-block-start: 0.5rem;
 }
 
 .messages-aux-load-earlier {
