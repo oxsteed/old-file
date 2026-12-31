@@ -22,8 +22,8 @@ test('hard OFF owner gate refuses before database connect, legacy SQL exact for 
   await expect(svc.runOwnerMaintenance({pool:db})).rejects.toThrow('Last login IP encryption unavailable');
   expect(db.connect).not.toHaveBeenCalled();
 });
-test('five existing source callsites preserve combined vs separate time and nonfatal semantics',()=>{
-  for(const [name,count,mode] of [['authController',2,false],['logisticsInternalAccessController',1,false],['passkeyController',1,true],['userPasskeyController',1,true]]){
+test('six source callsites preserve combined vs separate time and nonfatal semantics',()=>{
+  for(const [name,count,mode] of [['authController',2,false],['logisticsInternalAccessController',1,false],['passkeyController',1,true],['userPasskeyController',2,true]]){
     const s=read('controllers/'+name+'.js');
     const calls=s.match(/await writeLastLoginIp\([^\n]+\.catch\(\(\) => \{\}\);/g);
     expect(calls).toHaveLength(count);
@@ -32,6 +32,24 @@ test('five existing source callsites preserve combined vs separate time and nonf
     expect(s).toContain('INSERT INTO user_login_history');
     expect(s).not.toContain('UPDATE users SET last_login_ip = $1');
   }
+  const passkeys=read('controllers/userPasskeyController.js');
+  const strict=passkeys.slice(passkeys.indexOf('async function completeBoundDirectSession('),passkeys.indexOf('async function issueUserSession('));
+  const legacy=passkeys.slice(passkeys.indexOf('async function issueUserSession('),passkeys.indexOf('async function verifyAuthentication('));
+  const strictWrite='await writeLastLoginIp(db, req.ip || null, current.id, { touchTimestamp: true }).catch(() => {});';
+  const legacyWrite='await writeLastLoginIp(db, req.ip || null, user.id, { touchTimestamp: true }).catch(() => {});';
+  expect(strict).toContain(strictWrite);
+  expect(legacy).toContain(legacyWrite);
+  expect(strict.indexOf('if (!committed) return res.status(401)')).toBeGreaterThan(strict.indexOf('const committed = await commitVerifiedDirectPasskey(db,'));
+  expect(strict.indexOf(strictWrite)).toBeGreaterThan(strict.indexOf('const { user: current, tokens, issued } = committed;'));
+  expect(strict.indexOf(strictWrite)).toBeGreaterThan(strict.indexOf('if (!committed) return res.status(401)'));
+  expect(legacy.indexOf(legacyWrite)).toBeGreaterThan(legacy.indexOf('const issued = await insertSession(db, { user, tokens });'));
+  const commit=read('security/userPasskeyPostVerifyCommit.js');
+  expect(commit.indexOf("if (committed.command !== 'COMMIT')")).toBeGreaterThan(commit.indexOf("const committed = await client.query('COMMIT')"));
+  expect(commit.indexOf('return receipt;')).toBeGreaterThan(commit.indexOf("if (committed.command !== 'COMMIT')"));
+  expect(passkeys).toMatch(/if \(userPasskeyPostVerifyCommit === true\) \{[\s\S]*?return await completeBoundDirectSession\(user, generation, stored, counter, req, res\)/);
+  const activation=jest.requireActual('../security/userContactReadActivation');
+  expect(activation.userPasskeyPostVerifyCommit).toBe(false);
+  expect(Object.isFrozen(activation)).toBe(true);
 });
 test.each([{...env,OXSTEED_KEK:undefined},{...env,OXSTEED_DEK_KEYRING:undefined},{...env,OXSTEED_LAST_LOGIN_IP_HMAC_KEY:undefined},{...env,OXSTEED_LAST_LOGIN_IP_HMAC_KEY:env.OXSTEED_KEK},{...env,OXSTEED_IP_HMAC_KEY:env.OXSTEED_LAST_LOGIN_IP_HMAC_KEY},{...env,OXSTEED_LAST_LOGIN_IP_HMAC_KEY_ID:undefined}])('explicit dedicated wrapped and equality key required',bad=>{
   expect(()=>svc.testOnly.prepareKeys(bad)).toThrow('Last login IP encryption unavailable');

@@ -87,3 +87,118 @@ authorized production proof and monitored, compatibility rollback
 rehearsed, query/schema/registry and writer coverage reconciled, then a
 separate destructive schema release approved. The recovery gate and
 aggregate gate remain hard-off in this candidate.
+
+## Exact deployed 2d158a77 readiness follow-up (source-only; gate stays OFF)
+
+The source audit found two additional SMS/identity boundaries and one
+limiter boundary. The legacy SMS delivery wrapper passes noninternational
+numbers to the provider adapter's default-US normalizer, despite a matching
+last-verified alias; equality alone is not a proof of the actual destination.
+The new strict candidate only sends SMS to an explicitly international,
+normalized +E.164-shaped canonical number matching the already-verified
+alias, and only while the account email is **already verified**. Proving
+phone possession is not proof of a previously unverified email; otherwise
+the strict path sends to the authenticated email and permits the existing
+email verification/grant transaction only after that code is consumed.
+The locked SMS-claim predicate also rechecks email_verified. No caller
+phone, guessed country, provider lookup or legacy field fallback. Existing
+literal-OFF behavior remains unchanged.
+
+The forgot-password limiter previously lowercased but did not trim while
+the validation/lookup accepts trimmed emails. The strict gate now keys on
+the same trimmed/casefolded input; ordinary canonical keys are unchanged,
+whitespace/case variants cannot acquire a fresh budget. The actual Redis
+limiter storage model remains unchanged; raw email key privacy and
+distributed limiter availability are a separate operational review.
+
+### Critical rollout fence: outstanding legacy codes
+
+Current users.otp_code/otp_expires_at do not record delivery channel. An
+already-issued legacy SMS code on an unverified-email account is therefore
+indistinguishable from email verification; **do not turn on recoveryReads
+while such valid legacy codes can exist**. Native fixture demonstrates the
+actual legacy SMS issuance with the strict literal OFF, the outstanding
+count, and that a naturally expired code is refused. The owner-controlled
+activation procedure must fence old issuance across every origin/worker,
+allow the actual maximum outstanding expiry to pass, and independently
+verify zero eligible, nondeleted, unverified-email users with non-null OTP
+and future expiry immediately before switching. For clean credential
+generation provenance, also drain pre-cutover reset bearers (or independently
+prove every still-live bearer is bound to the current verified recipient
+and installed generation trigger; current schema alone does not show that).
+Prefer a short route-specific recovery maintenance fence while the site
+otherwise remains running; do not blindly clear codes/tokens or reset fraud
+attempt/lock/cooldown. Fence reissue until exact new release is healthy.
+No such production fence, count, read or mutation was performed here.
+
+### Exact evidence and limits
+
+Standalone native fixture now tests 19 scenarios against disposable PG16
+and actual current controller text, contact crypto, generation trigger,
+passkey migrations, bearer hashing, and native session/passkey mutation.
+Issuer/consumer exact rows; no guessed SMS or SMS-to-new-email verification;
+actual legacy-code drain; delayed postclaim contact change invalidates
+previous OTP/reset bearer while retaining fraud budget; same-row native
+password reset redeems only a valid hashed bearer once, revokes both passkey
+sets and the session row; malformed/leaked bearer cannot redeem. Native
+test extracts exact limiter key generator under synthetic scoped gate.
+Password hashing, delivery, distributed revocation and growth/invite grant
+effects in the standalone fixture are synthetic recorders.
+
+Full-module Jest native fixture now includes separately mounted actual
+Express auth router under ONLY the mocked recovery cohort (source remains
+false), actual limiter with isolated in-memory store, native SQL, actual
+password hash and token handling, documented alias/email proof, 3/hr
+whitespace/case budget, reset passkey/session revocation and replay. Provider,
+Redis revocation, growth/grant side effects remain mock boundaries; no
+actual external calls or full browser/Redis fleet proof. Hosted exact
+protected CI required; do not treat a synthetic send record as provider
+delivery or synthetic grant recorder as live authorization.
+
+Activation remains BLOCKED pending exact protected active candidate,
+fresh production count-only fully authenticated current-key contact proof
+incl retained and optional phone congruence, source/fleet fence and
+legacy-credential drain, recovery contract/provider/actual grant acceptance,
+authenticated current backup/recovery rehearsal, and separate owner
+approval. Delayed external delivery after a committed claim can still
+reach an old destination with an invalid credential; transaction-aware
+outbox/privacy and provider timing are not proven. No gate flip or plaintext
+retirement is proposed by this source patch.
+
+Additional downstream blocker identified during source review: feature invite
+auto-grant must explicitly distinguish an invite bound to the current account
+from email-only invites and never grant a recycled address's previous account-
+bound entitlement. Existing auto-grant SELECT matched email alone. The separate successor corrects this
+at both SELECT and claim UPDATE, requiring exact verified email and
+(user_id IS NULL OR user_id = current account), sent state and live expiry.
+No new grant or revoked state outside the claim transaction. Native PG16
+fixture now additionally executes exact actual inviteAutoGrant and grantAccess
+function bodies and real migration-derived invite/grant tables, proving
+wrong-bound/recycled-email denial, correct bound and genuinely email-only
+positive mint, concurrent OTP single grant, actual blocked invite-lock
+serialization, grant INSERT failure atomic rollback, and expired invite denial.
+The existing complete-migration hosted invite suite additionally receives
+an exact recycled-address regression using the actual createInvites and
+verifyOTP modules. Investor admission and provider delivery remain distinct
+and the mounted scoped fixture still uses synthetic grant boundaries.
+Current standalone native fixture is 26/26; protected hosted acceptance
+remains pending.
+
+Local full-module Jest invocation timed out before emitting any test results
+(60-second isolated dependency startup limit); no persistent fixture remained.
+Standalone native and writer projection tests passed; mounted exact protected
+CI remains required.
+
+## Future combined source integration
+
+The future additive branch preserves all ten authenticated/staff resend
+native assertions on top of the 26 scoped OTP/reset/actual feature-grant
+assertions (36/36 combined). Existing shared auth 12/12, user passkey 27/27,
+writer projection 6/6 and contact credential binding 2/2 remain exact source
+proofs. The post-retirement credential trigger fixture's independently rendered
+strict SMS SQL now includes the same current email_verified predicate; a
+native unverified-account claim with otherwise exact current generation,
+ciphertext, index and verified alias is denied. The independently staged
+classification/successor negative bridge remains unchanged and its native
+restricted-role lock/rollback proof passed. These are isolated native/source
+checks, not hosted mounted, live schema or source activation evidence.

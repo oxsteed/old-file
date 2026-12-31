@@ -617,8 +617,12 @@ jobs:
           bash server/scripts/test-user-contact-missing-pair-repair.sh
           bash server/scripts/test-private-owner-contact-repair.sh
           bash server/scripts/test-strict-user-contact-read.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test SHARED_AUTH_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/rehearse-shared-auth-contact.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-recovery-contact-cohort.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PASSKEY_BINDING_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/rehearse-user-passkey-challenge-binding.native.test.cjs
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node node_modules/jest/bin/jest.js __tests__/userContactRecoveryCohort.native.test.js --runInBand --forceExit)
 
@@ -627,6 +631,9 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-primary-message-subject-export.sh
           bash server/scripts/test-primary-message-body-census.sh
+          bash server/scripts/test-primary-message-writer-fence.sh
+          bash server/scripts/test-primary-message-erasure-v2.sh
+          bash server/scripts/test-scheduled-alias-scope.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test ATOMIC_MESSAGE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/atomic-message-shadow.native.test.cjs server/scripts/atomic-message-owner-worker-protocol.test.cjs
           bash server/scripts/test-contact-leg3-phone-bridge.sh
@@ -647,8 +654,28 @@ jobs:
             node --test server/scripts/siteVisitDeviceMinimization.native.test.cjs server/scripts/siteVisitIpGeneration.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test LENDER_BANK_METHOD_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/lenderBankMethodPrivate.test.cjs server/scripts/lenderBankMethodPrivate.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CREDIT_BANK_EXPORT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/creditBankExportCongruence.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PAYROLL_WAGE_CONGRUENCE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/payrollWageCongruence.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test scripts/provision-internal-tls.test.cjs
+          # Synthetic TLS-only Redis/PG fixture: no production/network credentials.
+          if ! command -v redis-server >/dev/null; then
+            if [ ! -e /usr/sbin/policy-rc.d ]; then
+              printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/oxsteed-tls-policy-rc.d"
+              sudo install -m 755 "$RUNNER_TEMP/oxsteed-tls-policy-rc.d" /usr/sbin/policy-rc.d
+            fi
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends redis-server
+          fi
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test INTERNAL_TLS_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin INTERNAL_TLS_NATIVE_REDIS_BIN="$(command -v redis-server)" \
+            node --test server/scripts/internal-transport-tls.native.test.cjs
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            sh "$PWD/server/scripts/redis-rdb-private-socket.native.sh" "$(command -v redis-server)" "$(command -v redis-cli)" "$(command -v redis-check-rdb)"
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/identityVerifiedNamePrivate.native.test.cjs
           # Fresh socket-only and in-memory fixtures for the isolated private
           # attachment, immutable audit, profile JSONB, and payout stages.
           PGLITE_PREFIX=$(mktemp -d "$RUNNER_TEMP/oxsteed-encryption-pglite.XXXXXX")
@@ -658,16 +685,29 @@ jobs:
           npm ci --prefix "$PGLITE_PREFIX" --ignore-scripts --no-audit --no-fund
           PGLITE_MODULE="$PGLITE_PREFIX/node_modules/@electric-sql/pglite"
           test "$(node -p "require('$PGLITE_MODULE/package.json').version")" = 0.6.4
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageWriterFence.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearsePrimaryMessageErasureV2.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PGLITE_TEST_MODULE="$PGLITE_MODULE" node server/scripts/rehearseScheduledAliasScope.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
-            PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" node --test \
+            PRIVATE_UPLOAD_PROOF_PGLITE_MODULE="$PGLITE_MODULE" CREDIT_AUDIT_RETIREMENT_PGLITE_MODULE="$PGLITE_MODULE" C360_PROFILE_PGLITE_MODULE="$PGLITE_MODULE" BUSINESS_MESSAGE_BODY_PGLITE_MODULE="$PGLITE_MODULE" node --test \
             server/scripts/business-launch-upload-lifecycle.test.cjs \
             server/scripts/creditAuditJsonbRetirementBlocker.test.cjs \
             server/scripts/customer360ProfileJsonbStage.test.cjs \
+            server/scripts/businessMessageBodyPreviewStage.test.cjs \
+            server/scripts/businessMessageThreadStage.test.cjs \
             server/staging/support-conversation-attachment-encryption/contract.test.cjs \
             server/staging/support-conversation-body-encryption/contract.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test DRIVER_PAYOUT_DESTINATION_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/driverPayoutDestination.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/consulting-document-retention/contract.test.cjs server/staging/consulting-document-retention/bytes.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test server/staging/credit-audit-archive/contract.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" CREDIT_AUDIT_ARCHIVE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin node --test server/staging/credit-audit-archive/native-verifier.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin bash server/staging/consulting-document-retention/native-lock-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONSULTING_DOCUMENT_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin node --test server/staging/consulting-document-retention/durable.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin node server/scripts/contact-leg3-credential-generation-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin node server/scripts/contact-leg3-classification-successor-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/customer360-profile-jsonb/native-acl.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/business-message-body-encryption/native-acl.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/business-launch-attachment-gateway-native-check.cjs
 

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const { X509Certificate } = require('node:crypto');
 
 const script = path.join(__dirname, 'provision-internal-tls.sh');
 const gate = path.join(__dirname, 'check-tls-posture.cjs');
@@ -76,4 +77,48 @@ test('tls posture gate: bridge passes non-strict, strict requires verified + REQ
   assert.match(strict, /mode=verified-tls/);
   assert.match(strict, /tls-posture: ok \(strict\)/);
   assert.ok(!strict.includes('u:p'), 'no credentials in gate output');
+});
+
+test('literal private IPv4 and bracketed IPv6 use exact IP SANs, including rotation', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oxsteed-tls-ip-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  run(['init', dir, '172.20.1.9', '[fd12:3456::1]', 'postgres-backup', '10.44.0.8', 'fd12:3456::2']);
+  const cert = name => new X509Certificate(fs.readFileSync(path.join(dir, name + '.crt')));
+  const postgres = cert('postgres'), redis = cert('redis');
+  assert.equal(postgres.checkIP('172.20.1.9'), '172.20.1.9');
+  assert.ok(redis.checkIP('fd12:3456::1'));
+  for (const leaf of [postgres, redis]) {
+    assert.equal(leaf.checkIP('10.44.0.8'), '10.44.0.8');
+    assert.ok(leaf.checkIP('fd12:3456::2'));
+    assert.equal(leaf.checkHost('postgres-backup', { subject: 'never', wildcards: false }), 'postgres-backup');
+    assert.equal(leaf.checkIP('10.44.0.9'), undefined);
+  }
+  run(['check', dir, '172.20.1.9', '[fd12:3456::1]']);
+  assert.throws(() => run(['check', dir, '172.20.1.8', 'fd12:3456::1'], { stdio: 'pipe' }));
+  const caBefore = fs.readFileSync(path.join(dir, 'ca.crt'));
+  run(['rotate', dir, '172.20.1.9', 'fd12:3456::1']);
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'ca.crt')), caBefore);
+  run(['check', dir, '172.20.1.9', 'fd12:3456::1']);
+  assert.ok(cert('redis').checkIP('fd12:3456::1'));
+});
+
+test('invalid host and SAN-list inputs fail before generating any key material', (t) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'oxsteed-tls-invalid-'));
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  const cases = [
+    ['https://postgres', 'redis'],
+    ['postgres', 'redis,DNS:other.invalid'],
+    ['postgres', 'redis', 'bad\nsubjectAltName=DNS:other.invalid'],
+    ['postgres', 'redis', '*.internal'],
+    ['postgres', 'redis', '[127.0.0.1]'],
+    ['postgres', 'redis', '999.0.0.1'],
+    ['postgres', 'redis', '0x7f000001'],
+    ['postgres', 'redis', 'fe80::1%eth0'],
+    ['postgres', 'redis', ''],
+  ];
+  for (const [index, hosts] of cases.entries()) {
+    const dir = path.join(parent, 'case-' + index);
+    assert.throws(() => run(['init', dir, ...hosts], { stdio: 'pipe' }));
+    assert.equal(fs.existsSync(dir), false, 'invalid identity must not create a key directory');
+  }
 });

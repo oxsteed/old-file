@@ -14,7 +14,7 @@ async function main(args){
   try{
     const result=await encryption.ownerBatch({db,transaction:withTransaction,afterId:rawId==='START'?null:rawId,limit,mode:operation.slice(2)});
     console.log(JSON.stringify({operation,...result,activationApproved:false}));
-    if(result.failed||result.missing||result.activeKeyMismatch)process.exitCode=1;
+    if(result.failed||result.missing||result.activeKeyMismatch||result.erasedBlocked||result.ambiguousErasure||result.gone)process.exitCode=1;
   }finally{await db.end();}
 }
 if(require.main===module)main(process.argv.slice(2)).catch(error=>{

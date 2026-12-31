@@ -95,8 +95,15 @@ async function assertPayRunWageIntegrity(client,payRunId,{strict=activation.stri
   if(!strict)return;
   // Caller already locks the exact parent run. Share-lock the immutable
   // line rows so a ciphertext rotation cannot race this approval/release.
-  const {rows}=await client.query(`SELECT id,${COLUMN} FROM restaurant_pay_run_lines WHERE pay_run_id=$1 ORDER BY id FOR SHARE`,[payRunId]);
-  for(const row of rows)decryptHourlyWage(row.id,row[COLUMN],env);
+  // Retained plaintext is the canonical migration source; authentication
+  // alone cannot detect a valid-AAD but stale or wrong wage. Use it only
+  // for exact signed-int/null congruence, never as a read fallback or DTO.
+  // Plaintext retirement requires a separate reviewed integrity protocol.
+  const {rows}=await client.query(`SELECT id,hourly_wage_cents,${COLUMN} FROM restaurant_pay_run_lines WHERE pay_run_id=$1 ORDER BY id FOR SHARE`,[payRunId]);
+  for(const row of rows){
+    const encrypted=decryptHourlyWage(row.id,row[COLUMN],env);
+    if(encrypted!==canonicalWage(row.hourly_wage_cents))throw unavailable();
+  }
 }
 module.exports={COLUMN,CONTEXT,BASE_COLUMNS,canonicalWage,explicitPayrollKey,encryptHourlyWage,decryptHourlyWage,
   payRunLineProjection,hydratePayRunLine,hydratePayRunLines,stagePayRunLineWage,assertPayRunWageIntegrity};

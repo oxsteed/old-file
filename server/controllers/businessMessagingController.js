@@ -5,6 +5,7 @@ const { messageScopeClause } = require('../middleware/requireBusinessMessageAcce
 
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const pool = require('../db');
+const businessBody = require('../security/businessMessageBodyEncryption');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusinessTeam } = require('../utils/businessOwnership');
@@ -124,10 +125,7 @@ async function getConversations(req, res, next) {
             AND bm_unread.sender_id IS DISTINCT FROM $2
             AND (bcp.last_read_at IS NULL OR bm_unread.created_at > bcp.last_read_at)
         ) AS unread_count
-        ,(SELECT bm_last.content FROM business_messages bm_last
-          WHERE bm_last.conversation_id = bc.id AND bm_last.deleted_at IS NULL
-          ORDER BY bm_last.created_at DESC LIMIT 1
-        ) AS last_message
+        ,${businessBody.previewProjection()}
       FROM business_conversations bc
       WHERE ${filters.join(' AND ')}${scope}
     `;
@@ -156,7 +154,7 @@ async function getConversations(req, res, next) {
     );
 
     res.json({
-      conversations: result.rows,
+      conversations: result.rows.map(row => businessBody.hydratePreview(row, businessId)),
       ...(req.messageAccess ? { permissions: req.messageAccess } : {}),
       total: parseInt(totalResult.rows[0].count, 10),
       limit: safeLimit,
@@ -185,7 +183,7 @@ async function getConversation(req, res, next) {
       return next(new AppError('Conversation not found', 404, 'not_found'));
     }
 
-    if (convCheck.rows[0].conversation_type === 'customer' && !convCheck.rows[0].legacy_conversation_id) {
+    if (!businessBody.READ_BUSINESS_MESSAGE_THREAD && convCheck.rows[0].conversation_type === 'customer' && !convCheck.rows[0].legacy_conversation_id) {
       await ensureLegacyConversationLink({ businessConversationId: conversationId, businessId });
       convCheck = await pool.query(
         `SELECT * FROM business_conversations WHERE id = $1 AND business_id = $2${conversationScope}`,
@@ -200,7 +198,12 @@ async function getConversation(req, res, next) {
     const markRead = !['false', '0'].includes(String(req.query.markRead ?? req.query.mark_read ?? 'true'));
     const messageParams = [conversationId,safeLimit,safeOffset,req.user.id,businessId];
     const messageScope = messageScopeClause(req,messageParams);
-    const messages = await pool.query(
+    const strictThread = businessBody.READ_BUSINESS_MESSAGE_THREAD
+      ? await withTransaction(pool, client => businessBody.readThreadStrict(client, {
+        req, businessId, conversationId, userId: req.user.id, limit: safeLimit, offset: safeOffset, markRead,
+      }), 'read_business_message_thread') : null;
+    if (strictThread) convCheck = { rows: [strictThread.conversation] };
+    const messages = strictThread || await pool.query(
       `WITH allowed_conversation AS (
          SELECT id FROM business_conversations WHERE id = $1 AND business_id = $5${messageScope} AND $4::uuid IS NOT NULL
        )${markRead ? `, latest_message AS (
@@ -423,6 +426,16 @@ async function sendMessage(req, res, next) {
       );
 
       if (!msgResult.rows.length) {
+        if (businessBody.READ_BUSINESS_MESSAGE_REPLAY) {
+          const args = { req, idempotencyId: clientMessageId, businessId, conversationId,
+            userId: req.user.id, linkedId: linked ? linkedId : null };
+          const previous = await businessBody.readReplayStrict(client, args);
+          const message = businessBody.authenticateReplay(previous, {
+            ...args, content: normalizedContent, messageType: message_type,
+            filesMatch: files => sameBusinessFiles(files, normalizedAttachments),
+          });
+          return { message, replayed: true };
+        }
         const replay = await client.query(
           `SELECT bm.*, ARRAY(SELECT json_build_array(a.file_url, a.file_name, a.file_size_bytes, a.file_type)
                               FROM business_message_attachments a WHERE a.message_id = bm.id) AS saved_files
@@ -462,7 +475,10 @@ async function sendMessage(req, res, next) {
       }
 
       const saved = msgResult.rows[0];
-      if (!linked) return { message: saved, replayed: false };
+      if (!linked) {
+        if (businessBody.STAGE_BUSINESS_MESSAGE_BODY) await businessBody.captureIfStaged(client, { id: saved.id, conversationId, businessId });
+        return { message: saved, replayed: false };
+      }
       const customerAttachments = normalizedAttachments.map(file => ({
         key: file.file_url.slice('private://'.length), filename: file.file_name,
         type: file.file_type, size: file.file_size_bytes, url: null,
@@ -476,6 +492,7 @@ async function sendMessage(req, res, next) {
       // adopt an existing primary message, even for the same sender.
       if (!primary) throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
       await client.query('UPDATE business_messages SET legacy_message_id = $1 WHERE id = $2', [primary.id, saved.id]);
+      if (businessBody.STAGE_BUSINESS_MESSAGE_BODY) await businessBody.captureIfStaged(client, { id: saved.id, conversationId, businessId });
       await client.query('UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1', [linkedId]);
       const senderName = linked.business_name || 'OxSteed';
       await enqueueMessageNotifications({

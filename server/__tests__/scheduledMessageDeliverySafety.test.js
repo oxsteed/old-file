@@ -62,6 +62,7 @@ const modulePath=process.env.PGLITE_MODULE;
    INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true),(2,1,true),(2,2,true),(2,4,true);
   `);
   await pg.exec(file('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  await pg.exec(file('219_business_messaging.sql'));await pg.exec(file('233_business_conversation_legacy_link.sql'));
   for(const id of [customer,helper,viewOnly,rep,inactive])await pg.query("INSERT INTO users(id,first_name,last_name) VALUES($1,'Fixture','User')",[id]);
   await pg.query('UPDATE users SET is_active=false WHERE id=$1',[inactive]);
   await pg.query("INSERT INTO businesses VALUES(1,$1,'Fixture business',true)",[helper]);
@@ -105,6 +106,31 @@ const modulePath=process.env.PGLITE_MODULE;
   expect((await request(a).get('/threads/'+viewConv+'/scheduled').set('x-fixture-user',viewOnly)).body).toHaveLength(1);
   expect((await request(a).put('/threads/'+viewConv+'/scheduled/'+oldView.id).set('x-fixture-user',viewOnly).send({content:'new'})).status).toBe(403);
   expect((await request(a).delete('/threads/'+viewConv+'/scheduled/'+oldView.id).set('x-fixture-user',viewOnly)).status).toBe(200);
+
+  // Workspace UUID is an alias only when the exact business/customer link
+  // and BOTH current assignment/canonical scopes authorize the actor.
+  await pg.query("INSERT INTO businesses VALUES(2,$1,'Other fixture business',true)",[rep]);
+  for(const [aliasId,business,aliasCustomer,assigned,type] of [
+   [uuid(201),1,customer,rep,'customer'],
+   [uuid(202),2,customer,rep,'customer'],
+   [uuid(203),1,helper,rep,'customer'],
+   [uuid(204),1,customer,helper,'customer'],
+   [uuid(205),1,null,rep,'team'],
+  ])await pg.query("INSERT INTO business_conversations(id,business_id,conversation_type,customer_id,customer_email,created_by_id,assigned_to_user_id,legacy_conversation_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+   [aliasId,business,type,aliasCustomer,aliasCustomer?'fixture@example.invalid':null,helper,assigned,repConv]);
+  for(const aliasId of [uuid(202),uuid(203),uuid(204),uuid(205)]){
+   expect((await post(aliasId,rep,{content:'wrong alias',scheduled_for:future()})).status).toBe(403);
+   expect((await request(a).get('/threads/'+aliasId+'/scheduled').set('x-fixture-user',rep)).status).toBe(403);
+  }
+  const aliasSchedule=await post(uuid(201),rep,{content:'alias & body',scheduled_for:future()});
+  expect(aliasSchedule.status).toBe(201);expect(aliasSchedule.body.conversation_id).toBe(repConv);
+  expect(aliasSchedule.body.content).toBe('alias &amp; body');
+  const aliasUrl='/threads/'+uuid(201)+'/scheduled/'+aliasSchedule.body.id;
+  expect((await request(a).put(aliasUrl).set('x-fixture-user',rep).send({scheduled_for:future()})).body.content).toBe('alias &amp; body');
+  await pg.query("UPDATE business_members SET role='view' WHERE member_id=$1",[rep]);
+  expect((await request(a).put(aliasUrl).set('x-fixture-user',rep).send({content:'no reply'})).status).toBe(403);
+  expect((await request(a).delete(aliasUrl).set('x-fixture-user',rep)).status).toBe(200);
+  await pg.query("UPDATE business_members SET role='reply' WHERE member_id=$1",[rep]);
 
   // First valid write followed by actual PG CHECK failure. Prior success
   // must survive the per-row rollback, and only committed row fans out.

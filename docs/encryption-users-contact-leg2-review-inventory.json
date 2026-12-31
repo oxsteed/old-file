@@ -1454,6 +1454,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/businessMessageBodyEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/careerJobAlertNotificationPrivate.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1618,6 +1623,16 @@
     "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": true
+  },
+  "security/userPasskeyChallengeBinding.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/userPasskeyPostVerifyCommit.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
   },
   "security/userProfileStreetEncryption.js": {
     "status": "not-contact-reader",
@@ -2978,6 +2993,16 @@
     "status": "staged",
     "contactHint": true,
     "wildcardHint": false
+  },
+  "staging/consulting-document-retention/durable.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/consulting-document-retention/durable.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",

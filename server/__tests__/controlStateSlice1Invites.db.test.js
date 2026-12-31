@@ -223,6 +223,26 @@ ddescribe('control-state slice 1 invites (real database)', () => {
     )).toBe(1);
   });
 
+  test('email recycled to another account cannot claim an existing account-bound invite', async () => {
+    const previous = await newUser('bound-original');
+    const { invites } = await featureService.createInvites({
+      key: 'templates', userIds: [previous.id], expiresInDays: 14, adminId,
+    });
+    const inviteId = invites[0].id;
+    const originalInvite = (await pool.query('SELECT user_id,email,status FROM platform_feature_invites WHERE id=$1',[inviteId])).rows[0];
+    expect(originalInvite).toEqual({user_id:previous.id,email:previous.email,status:'sent'});
+    await pool.query('UPDATE users SET email=$2 WHERE id=$1',[previous.id,emailFor('bound-original-changed')]);
+    const current = await newUser('bound-new-owner',{emailVerified:false});
+    await pool.query('UPDATE users SET email=$2 WHERE id=$1',[current.id,previous.email]);
+    await pool.query("UPDATE users SET otp_code=$2,otp_expires_at=NOW()+interval '15 minutes' WHERE id=$1",[current.id,hashOtp('111222')]);
+    const res=stubRes();
+    await auth.verifyOTP({body:{email:previous.email,otp:'111222'},headers:{},ip:'127.0.0.1'},res);
+    expect(res.json).toHaveBeenCalledWith({message:'Email verified'});
+    expect(await grantCount('SELECT COUNT(*)::int AS n FROM platform_feature_grants WHERE feature_key=$1 AND user_id=$2 AND revoked_at IS NULL',['templates',current.id])).toBe(0);
+    expect((await pool.query('SELECT user_id,email,status,redeemed_by FROM platform_feature_invites WHERE id=$1',[inviteId])).rows[0])
+      .toEqual({...originalInvite,redeemed_by:null});
+  });
+
   test('an expired invite mints nothing on verification', async () => {
     const user = await newUser('expired', { emailVerified: false });
     const deadCode = crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();

@@ -76,6 +76,7 @@ const REP = '44444444-4444-4444-8444-444444444444';
 const BUSINESS = '55555555-5555-4555-8555-555555555555';
 const CONV = '66666666-6666-4666-8666-666666666666';
 const ARCHIVED_CONV = '77777777-7777-4777-8777-777777777777';
+const WORKSPACE_CONV = '88888888-8888-4888-8888-888888888888';
 
 describeDb('message composer (slice C)', () => {
   beforeAll(async () => {
@@ -116,6 +117,14 @@ describeDb('message composer (slice C)', () => {
       status TEXT DEFAULT 'active', archived_at TIMESTAMPTZ,
       last_message_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
     )`);
+    // Workspace alias columns used by exact composer scope (219 + 233).
+    // This slice's existing business fixture uses UUID identifiers, unlike
+    // production; retain that fixture contract rather than apply full DDL.
+    await db.query(`CREATE TABLE business_conversations (
+      id UUID PRIMARY KEY, business_id UUID, customer_id UUID,
+      assigned_to_user_id UUID, legacy_conversation_id UUID,
+      conversation_type TEXT NOT NULL, status TEXT NOT NULL
+    )`);
     await db.query(`CREATE TABLE messages (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID, sender_id UUID,
       content TEXT, message_type TEXT, attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -143,6 +152,10 @@ describeDb('message composer (slice C)', () => {
     await db.query(`INSERT INTO conversations (id, customer_id, helper_id, business_id, status) VALUES
       ($1, $2, $3, $4, 'active'), ($5, $2, $3, NULL, 'archived')`,
     [CONV, CUSTOMER, HELPER, BUSINESS, ARCHIVED_CONV]);
+    await db.query(`INSERT INTO business_conversations
+      (id,business_id,customer_id,assigned_to_user_id,legacy_conversation_id,conversation_type,status)
+      VALUES ($1,$2,$3,$4,$5,'customer','active')`,
+      [WORKSPACE_CONV,BUSINESS,CUSTOMER,HELPER,CONV]);
     await db.query(`UPDATE conversations SET archived_at = NOW() WHERE id = $1`, [ARCHIVED_CONV]);
   });
 
@@ -247,6 +260,41 @@ describeDb('message composer (slice C)', () => {
       user: { id: HELPER }, params: { conversationId: CONV },
     });
     expect(listedAfter.res.body).toHaveLength(0);
+  });
+
+  test('exact workspace alias binds a schedule to the authorized canonical thread', async () => {
+    const req = { user: { id: HELPER }, params: { conversationId: WORKSPACE_CONV } };
+    const created = await call(controller.createScheduled, {
+      ...req, body: { content: 'Synthetic alias reminder', scheduled_for: new Date(Date.now() + 3600000).toISOString() },
+    });
+    expect(created.err).toBeNull();
+    expect(created.res.statusCode).toBe(201);
+    const scheduledId = created.res.body.id;
+    const { rows } = await db.query('SELECT conversation_id FROM scheduled_messages WHERE id=$1', [scheduledId]);
+    expect(rows[0].conversation_id).toBe(CONV);
+    const denied = await call(controller.listScheduled, {
+      ...req, user: { id: STRANGER },
+    });
+    expect(denied.err.status).toBe(403);
+    const members = await call(controller.listMembers, req);
+    expect(members.err).toBeNull();
+    expect(members.res.body.map(m => m.id)).toEqual(expect.arrayContaining([CUSTOMER, HELPER]));
+    await db.query('UPDATE business_conversations SET customer_id=$2 WHERE id=$1',[WORKSPACE_CONV, STRANGER]);
+    try {
+      const mismatched = await call(controller.cancelScheduled, {
+        ...req, params: { ...req.params, scheduledId },
+      });
+      expect(mismatched.err.status).toBe(403);
+      const stillPending = await db.query('SELECT status FROM scheduled_messages WHERE id=$1',[scheduledId]);
+      expect(stillPending.rows[0].status).toBe('pending');
+    } finally {
+      await db.query('UPDATE business_conversations SET customer_id=$2 WHERE id=$1',[WORKSPACE_CONV, CUSTOMER]);
+    }
+    const cancelled = await call(controller.cancelScheduled, {
+      ...req, params: { ...req.params, scheduledId },
+    });
+    expect(cancelled.err).toBeNull();
+    expect(cancelled.res.body.status).toBe('cancelled');
   });
 
   test('scheduled create rejects past times and non-participants', async () => {

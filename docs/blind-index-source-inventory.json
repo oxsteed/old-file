@@ -1285,6 +1285,37 @@
       "calls": {},
       "columns": []
     },
+    "scripts/contact-leg3-classification-successor-native-check.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/contact-leg3-credential-generation-native-check.cjs": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/contactCredentialBinding.native.test.cjs": {
       "imports": [],
       "env": [],
@@ -1437,6 +1468,33 @@
       "calls": {
         "userContactColumns": 3
       },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearse-shared-auth-contact.native.test.cjs": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearse-user-passkey-challenge-binding.native.test.cjs": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
       "columns": [
         "email_blind_index",
         "phone_blind_index"

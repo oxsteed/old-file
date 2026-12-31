@@ -3,6 +3,8 @@
 // no provider, and the only recovery activation is this synthetic Jest mock.
 jest.mock('../security/userContactReadActivation',()=>({...jest.requireActual('../security/userContactReadActivation'),recoveryReads:true}));
 jest.unmock('../utils/transaction');
+jest.mock('../utils/redis',()=>null);
+jest.mock('../services/auditLoggerService',()=>({...jest.requireActual('../services/auditLoggerService'),logSecurityEvent:jest.fn().mockResolvedValue(undefined)}));
 jest.mock('../growth/emit',()=>({emitDomainEvent:jest.fn().mockResolvedValue(undefined)}));
 jest.mock('../services/access/inviteAutoGrant',()=>({mintVerifiedInviteGrants:jest.fn().mockResolvedValue({feature:[],investor:[]})}));
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),cp=require('node:child_process');
@@ -11,6 +13,7 @@ const {generateExplicitKeyring}=require('../utils/encryptionKeyring'),{userConta
 const {sendOTPEmail,sendPasswordResetEmail}=require('../utils/email'),{sendOTPSMS}=require('../utils/sms');
 const {mintVerifiedInviteGrants}=require('../services/access/inviteAutoGrant');
 const {Pool}=jest.requireActual('pg');
+const express=require('express'),request=require('supertest'),revocation=require('../services/tokenRevocationService');
 const binEnv=process.env.CONTACT_RECOVERY_NATIVE_PG_BIN||'';
 const otp='123456',secret='synthetic-recovery-cohort-hmac-only';
 const hashOtp=x=>crypto.createHmac('sha256',secret).update(x).digest('hex');
@@ -30,7 +33,7 @@ test('source activation remains off for this cohort and aggregate; primary-sessi
 });
 const native=binEnv?describe:describe.skip;
 native('strict OTP and password recovery native authenticated contact/race parity',()=>{
- let root,data,socket,port,real,auth,bin,started=false,prior;
+ let root,data,socket,port,real,auth,app,bin,started=false,prior;
  const sql=(q,p)=>real.query(q,p);
  function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',LC_ALL:'C',HOME:root},stdio:'pipe',timeout:30000});}
  beforeAll(async()=>{
@@ -47,28 +50,31 @@ native('strict OTP and password recovery native authenticated contact/race parit
   await sql(`CREATE TABLE users(id uuid PRIMARY KEY,email text,phone text,email_blind_index text,phone_blind_index text,deleted_at timestamptz,is_active bool NOT NULL DEFAULT true,
      preferred_language text DEFAULT 'ht',phone_verified bool DEFAULT false,phone_number text,phone_verified_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,otp_code text,otp_expires_at timestamptz,otp_attempts int DEFAULT 0,
      otp_locked_until timestamptz,otp_last_sent_at timestamptz,email_verified bool DEFAULT false,role text DEFAULT 'customer',country text DEFAULT 'HT',membership_tier text DEFAULT 'starter',
-     reset_token text,reset_token_expires timestamptz,updated_at timestamptz DEFAULT NOW());CREATE UNIQUE INDEX uq_users_email_lower ON users(lower(email));`);
+     reset_token text,reset_token_expires timestamptz,updated_at timestamptz DEFAULT NOW(),password_hash text DEFAULT 'synthetic-old-password');CREATE TABLE sessions(user_id uuid,is_valid bool DEFAULT true,is_revoked bool DEFAULT false);CREATE UNIQUE INDEX uq_users_email_lower ON users(lower(email));`);
   await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
   await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8'));
+  await sql(fs.readFileSync(path.join(__dirname,'../migrations/643_user_passkeys.sql'),'utf8'));
+  await sql(fs.readFileSync(path.join(__dirname,'../migrations/410_admin_passkeys.sql'),'utf8'));
   prior=Object.fromEntries([...Object.keys(env),'OTP_HMAC_SECRET'].map(k=>[k,process.env[k]]));Object.assign(process.env,env,{OTP_HMAC_SECRET:secret});
   auth=require('../controllers/authController');
+  app=express();app.use(express.json());app.use('/api/auth',require('../routes/auth'));app.use(require('../middleware/errorHandler').errorHandler);
  },30000);
  afterAll(async()=>{
   if(prior)for(const [k,v] of Object.entries(prior))if(v===undefined)delete process.env[k];else process.env[k]=v;
   if(real)await real.end();if(started||(data&&fs.existsSync(path.join(data,'postmaster.pid'))))try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});
  });
  beforeEach(async()=>{
-  resetMocks();await sql('TRUNCATE users');
+  resetMocks();await sql('TRUNCATE users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges');revocation.revokeAllUserTokens.mockClear();
   mockQuery.mockImplementation(sql);
   require('pg').Pool.mockConnect.mockImplementation(()=>real.connect());
   for(const f of [sendOTPEmail,sendOTPSMS,sendPasswordResetEmail,mintVerifiedInviteGrants])f.mockClear();
   sendOTPEmail.mockResolvedValue({success:true});sendOTPSMS.mockResolvedValue({success:true});sendPasswordResetEmail.mockResolvedValue({success:true});
  });
- async function seed({deleted=false,active=true,corrupt=false,verifiedPhone=true}={}){
-  const id=crypto.randomUUID(),email='recovery-'+id+'@example.invalid',phone='+15550102222',x=userContactColumns(id,{email,phone},env),decoy='legacy-'+id+'@example.invalid';
-  await sql(`INSERT INTO users(id,email,phone,email_encrypted,phone_encrypted,email_blind_index,phone_blind_index,deleted_at,is_active,phone_number,phone_verified,otp_code,otp_expires_at,reset_token,reset_token_expires)
-    VALUES($1,$2,'+15559990000',$3,$4,$5,$6,CASE WHEN $7 THEN NOW() ELSE NULL END,$8,$9,$10,$11,NOW()+interval '15 minutes','synthetic-existing-token',NOW()+interval '15 minutes')`,
-    [id,decoy,corrupt?'invalid':x.email_encrypted,x.phone_encrypted,x.email_blind_index,x.phone_blind_index,deleted,active,phone,verifiedPhone,hashOtp(otp)]);
+ async function seed({deleted=false,active=true,corrupt=false,verifiedPhone=true,verifiedEmail=false,phone='+15550102222'}={}){
+  const id=crypto.randomUUID(),email='recovery-'+id+'@example.invalid',x=userContactColumns(id,{email,phone},env),decoy='legacy-'+id+'@example.invalid';
+  await sql(`INSERT INTO users(id,email,phone,email_encrypted,phone_encrypted,email_blind_index,phone_blind_index,deleted_at,is_active,phone_number,phone_verified,otp_code,otp_expires_at,reset_token,reset_token_expires,email_verified)
+    VALUES($1,$2,'+15559990000',$3,$4,$5,$6,CASE WHEN $7 THEN NOW() ELSE NULL END,$8,$9,$10,$11,NOW()+interval '15 minutes','synthetic-existing-token',NOW()+interval '15 minutes',$12)`,
+    [id,decoy,corrupt?'invalid':x.email_encrypted,x.phone_encrypted,x.email_blind_index,x.phone_blind_index,deleted,active,phone,verifiedPhone,hashOtp(otp),verifiedEmail]);
   return {id,email,phone,decoy,x};
  }
  async function read(u){return (await sql('SELECT otp_code,otp_attempts,otp_last_sent_at,email_verified,reset_token,contact_credential_generation FROM users WHERE id=$1',[u.id])).rows[0];}
@@ -97,7 +103,7 @@ native('strict OTP and password recovery native authenticated contact/race parit
   mockQuery.mockClear();r=res();await auth.forgotPassword(req({email:u.email}),r);assertStrictLookup(u);expect(r.json).toHaveBeenCalledWith(generic);expect(sendPasswordResetEmail).toHaveBeenCalledWith(u.email,expect.stringContaining('/reset-password/'),'ht');expect((await read(u)).reset_token).not.toBe('synthetic-existing-token');
  });
  test('SMS uses verified encrypted canonical number, ignores caller-supplied and poisoned legacy phone',async()=>{
-  const u=await seed(),r=res();await auth.requestOTP(req({email:u.email,channel:'sms',phone:'+15559997777'}),r);assertStrictLookup(u);expect(sendOTPSMS).toHaveBeenCalledWith(u.phone,expect.stringMatching(/^\d{6}$/));expect(sendOTPEmail).not.toHaveBeenCalled();
+  const u=await seed({verifiedEmail:true}),r=res();await auth.requestOTP(req({email:u.email,channel:'sms',phone:'+15559997777'}),r);assertStrictLookup(u);expect(sendOTPSMS).toHaveBeenCalledWith(u.phone,expect.stringMatching(/^\d{6}$/));expect(sendOTPEmail).not.toHaveBeenCalled();
  });
  test('valid code verified and invite grant bound to exact decrypted email; replay denied',async()=>{
   const u=await seed(),r=res();await auth.verifyOTP(req({email:u.email,otp}),r);assertStrictLookup(u);expect(r.json).toHaveBeenCalledWith({message:'Email verified'});expect((await read(u)).email_verified).toBe(true);expect(mintVerifiedInviteGrants).toHaveBeenCalledWith(expect.anything(),{userId:u.id,email:u.email});
@@ -114,9 +120,31 @@ native('strict OTP and password recovery native authenticated contact/race parit
   for(const u of [good,bad,inactive,deleted])expect(await read(u)).toMatchObject({otp_code:hashOtp(otp),email_verified:false,reset_token:'synthetic-existing-token'});
  });
  for(const [kind,action] of [['email','otp'],['email-cipher','otp'],['phone','sms'],['verification','sms'],['email','reset'],['email-cipher','reset'],['email','verify'],['email','attempt'],['inactive','reset']])test('real concurrent '+kind+' change defeats '+action+' claim',async()=>{
-  const u=await seed(),before=await read(u),r=res(),body={email:u.email,otp:action==='attempt'?'000000':otp,...(action==='sms'?{channel:'sms'}:{})};
+  const u=await seed({verifiedEmail:action==='sms'}),before=await read(u),r=res(),body={email:u.email,otp:action==='attempt'?'000000':otp,...(action==='sms'?{channel:'sms'}:{})};
   await concurrentChange(u,kind,()=>action==='reset'?auth.forgotPassword(req(body),r):['verify','attempt'].includes(action)?auth.verifyOTP(req(body),r):auth.requestOTP(req(body),r));
   expect(await read(u)).toEqual({...before,otp_code:null,reset_token:null,contact_credential_generation:String(BigInt(before.contact_credential_generation)+1n)});for(const f of [sendOTPEmail,sendOTPSMS,sendPasswordResetEmail,mintVerifiedInviteGrants])expect(f).not.toHaveBeenCalled();
   if(action==='reset')expect(r.json).toHaveBeenCalledWith(generic);else if(['verify','attempt'].includes(action)){expect(r.status).toHaveBeenCalledWith(400);expect(r.json).toHaveBeenCalledWith(invalid);}else expect(r.json).toHaveBeenCalledWith(neutral);
  },15000);
+ test('mounted exact strict recovery routes use native SQL, no SMS-to-new-email proof, one-time OTP grant',async()=>{
+  const u=await seed();const issued=await request(app).post('/api/auth/otp/request').send({email:u.email,channel:'sms',phone:'+15559997777'});
+  expect(issued.status).toBe(200);expect(issued.body).toEqual(neutral);expect(sendOTPSMS).not.toHaveBeenCalled();expect(sendOTPEmail).toHaveBeenCalledWith(u.email,expect.stringMatching(/^\d{6}$/),'ht');
+  const code=sendOTPEmail.mock.calls[0][1],verified=await request(app).post('/api/auth/verify-otp').send({email:u.email,otp:code});
+  expect(verified.status).toBe(200);expect(verified.body).toEqual({message:'Email verified'});expect(mintVerifiedInviteGrants).toHaveBeenCalledWith(expect.anything(),{userId:u.id,email:u.email});
+  expect((await request(app).post('/api/auth/otp/verify').send({email:u.email,otp:code})).status).toBe(400);expect(mintVerifiedInviteGrants).toHaveBeenCalledTimes(1);
+ });
+ test('mounted actual limiter shares trimmed/casefolded identity budget; issued reset redeems actual native session/passkey rows once',async()=>{
+  const u=await seed();
+  await sql('INSERT INTO sessions(user_id) VALUES($1)',[u.id]);
+  for(const table of ['user_passkeys','admin_passkeys'])await sql(`INSERT INTO ${table}(user_id,credential_id,public_key) VALUES($1,$2,$3)`,[u.id,'fixture-'+table,Buffer.from([1,2,3])]);
+  for(const email of [u.email,' '+u.email.toUpperCase(),u.email+'  ']){
+   const r=await request(app).post('/api/auth/forgot-password').send({email});expect(r.status).toBe(200);expect(r.body).toEqual(generic);
+  }
+  const blocked=await request(app).post('/api/auth/forgot-password').send({email:'  '+u.email.toUpperCase()+' '});expect(blocked.status).toBe(429);expect(sendPasswordResetEmail).toHaveBeenCalledTimes(3);
+  const latest=sendPasswordResetEmail.mock.calls.at(-1)[1].split('/').at(-1),r=await request(app).post('/api/auth/reset-password').send({token:latest,password:'NewPass123!'});
+  expect(r.status).toBe(200);expect(r.body).toEqual({message:'Password reset successful.'});expect(revocation.revokeAllUserTokens).toHaveBeenCalledWith(u.id);
+  expect((await sql('SELECT is_valid,is_revoked FROM sessions WHERE user_id=$1',[u.id])).rows).toEqual([{is_valid:false,is_revoked:true}]);
+  for(const table of ['user_passkeys','admin_passkeys'])expect((await sql(`SELECT revoked_at IS NOT NULL revoked FROM ${table} WHERE user_id=$1`,[u.id])).rows[0].revoked).toBe(true);
+  expect((await request(app).post('/api/auth/reset-password').send({token:latest,password:'NewPass123!'})).status).toBe(400);expect(revocation.revokeAllUserTokens).toHaveBeenCalledTimes(1);
+ },15000);
+
 });

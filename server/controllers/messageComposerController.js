@@ -16,6 +16,7 @@ const { sanitizeMessage, } = require('../utils/messageSanitizer');
 const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
 const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
 const { conversationParticipantSql } = require('../services/chatThreadAccess');
+const { resolveComposerConversationAlias } = require('../services/composerConversationAlias');
 
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const MAX_TEMPLATE_NAME = 120;
@@ -32,50 +33,28 @@ function badRequest(message, fields) {
 }
 
 /** D-2486: caller must pass canonical conversation access (expiry + scope). */
-async function requireConversationParticipant(conversationId, userId, { action = 'view', dbClient = pool } = {}) {
+async function requireConversationParticipant(conversationId, userId, { action = 'view', dbClient = pool, lock = false } = {}) {
+  if (lock && dbClient === pool) throw new TypeError('Composer scope lock requires a transaction client');
   const result = await dbClient.query(
     `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
        FROM conversations c
-      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action })}`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action })}${lock==='update'?' FOR UPDATE OF c':lock==='share'?' FOR SHARE OF c':''}`,
     [conversationId, userId],
   );
   if (result.rows.length > 0) return result.rows[0];
-
-  const business = await dbClient.query(
-    `SELECT bc.business_id, bc.legacy_conversation_id
-       FROM business_conversations bc
-      WHERE bc.id = $1
-      LIMIT 1`,
-    [conversationId],
-  );
-  if (business.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
-  const legacyId = business.rows[0].legacy_conversation_id;
-  if (!legacyId) throw new AppError('Access denied', 403, 'access_denied');
-  const legacy = await dbClient.query(
-    `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
-       FROM conversations c
-      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action })}`,
-    [legacyId, userId],
-  );
-  if (legacy.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
-  return {
-    ...legacy.rows[0],
-    business_id: legacy.rows[0].business_id ?? business.rows[0].business_id,
-    legacy_conversation_id: legacyId,
-    is_business: true,
-  };
+  const alias = await resolveComposerConversationAlias(dbClient,conversationId,userId,{action,lock});
+  if (!alias) throw new AppError('Access denied',403,'access_denied');
+  return alias;
 }
-
-async function resolveScheduledConversationId(
-  conversationId,
-  userId,
-  { action = 'reply', dbClient = pool } = {},
-) {
-  const conv = await requireConversationParticipant(conversationId, userId, { action, dbClient });
-  if (conv.is_business) {
-    return conv.legacy_conversation_id || null;
-  }
-  return conversationId;
+function canonicalScheduleId(conv, requestedId) {
+  return conv.is_business ? conv.legacy_conversation_id : requestedId;
+}
+function assertAliasWritable(conv) {
+  if (!conv.is_business) return;
+  if (conv.business_status==='archived'||conv.status==='archived'||conv.archived_at)
+    throw new AppError('Conversation is archived',409,'conversation_archived');
+  if (conv.business_status==='spam'||conv.status==='blocked')
+    throw new AppError('Conversation is blocked',409,'conversation_blocked');
 }
 
 function normalizeAttachments(value) {
@@ -192,39 +171,43 @@ async function createScheduled(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
-    const conv = await requireConversationParticipant(conversationId, req.user.id, { action: 'reply' });
-    if (conv.status === 'archived' || conv.archived_at) {
-      throw new AppError('Conversation is archived', 409, 'conversation_archived');
-    }
-    if (conv.status === 'blocked') {
-      throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
-    }
-    const scheduledConversationId = conv.is_business ? conv.legacy_conversation_id : conversationId;
-    if (!scheduledConversationId) {
-      badRequest('Scheduled messages are not available for this conversation');
-    }
-    const rawContent = typeof req.body.content === 'string' ? req.body.content.trim() : '';
-    const attachments = normalizeAttachments(req.body.attachments);
-    const metadata = sanitizeMessageMetadata(req.body.metadata);
-    const scheduledFor = parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor);
-    const fields = {};
-    if (!rawContent && attachments.length === 0 && metadata.kind !== 'location') {
-      fields.content = 'Message content or attachment is required';
-    }
-    if (rawContent.length > MAX_TEMPLATE_BODY) fields.content = 'Message too long (max 4000 characters)';
-    if (!scheduledFor) fields.scheduled_for = 'A valid send time is required';
-    else if (scheduledFor.getTime() <= Date.now() + 30 * 1000) {
-      fields.scheduled_for = 'Send time must be at least 30 seconds in the future';
-    } else if (scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_AHEAD_DAYS * 24 * 60 * 60 * 1000) {
-      fields.scheduled_for = 'Send time must be within 30 days';
-    }
-    if (Object.keys(fields).length) badRequest('Validation failed', fields);
-    const content = sanitizeMessage(rawContent);
-    const { rows } = await scheduledMessageEncryption.insertSchedule(pool,
-      [scheduledConversationId, req.user.id, content, JSON.stringify(attachments),
-        JSON.stringify(metadata), scheduledFor.toISOString()],
-    );
-    res.status(201).json(rows[0]);
+    const created = await withTransaction(pool, async client => {
+      const conv = await requireConversationParticipant(conversationId, req.user.id, { action: 'reply', dbClient: client, lock: 'update' });
+      assertAliasWritable(conv);
+      if (conv.status === 'archived' || conv.archived_at) {
+        throw new AppError('Conversation is archived', 409, 'conversation_archived');
+      }
+      if (conv.status === 'blocked') {
+        throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
+      }
+      const scheduledConversationId = canonicalScheduleId(conv,conversationId);
+      if (!scheduledConversationId) {
+        badRequest('Scheduled messages are not available for this conversation');
+      }
+      const rawContent = typeof req.body.content === 'string' ? req.body.content.trim() : '';
+      const attachments = normalizeAttachments(req.body.attachments);
+      const metadata = sanitizeMessageMetadata(req.body.metadata);
+      const scheduledFor = parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor);
+      const fields = {};
+      if (!rawContent && attachments.length === 0 && metadata.kind !== 'location') {
+        fields.content = 'Message content or attachment is required';
+      }
+      if (rawContent.length > MAX_TEMPLATE_BODY) fields.content = 'Message too long (max 4000 characters)';
+      if (!scheduledFor) fields.scheduled_for = 'A valid send time is required';
+      else if (scheduledFor.getTime() <= Date.now() + 30 * 1000) {
+        fields.scheduled_for = 'Send time must be at least 30 seconds in the future';
+      } else if (scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_AHEAD_DAYS * 24 * 60 * 60 * 1000) {
+        fields.scheduled_for = 'Send time must be within 30 days';
+      }
+      if (Object.keys(fields).length) badRequest('Validation failed', fields);
+      const content = sanitizeMessage(rawContent);
+      const { rows } = await scheduledMessageEncryption.insertSchedule(client,
+        [scheduledConversationId, req.user.id, content, JSON.stringify(attachments),
+          JSON.stringify(metadata), scheduledFor.toISOString()],{transactional:true},
+      );
+      return rows[0];
+    }, 'create_scheduled_message');
+    res.status(201).json(created);
   } catch (err) { next(err); }
 }
 
@@ -232,20 +215,17 @@ async function listScheduled(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
-    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id, {
-      action: 'view',
-    });
-    if (!scheduledConversationId) {
-      return res.json([]);
-    }
-    const { rows } = await pool.query(
-      `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
-        WHERE conversation_id = $1 AND sender_id = $2
-          AND status IN ('pending', 'failed')
-        ORDER BY scheduled_for ASC`,
-      [scheduledConversationId, req.user.id],
-    );
-    res.json(rows.map(row => scheduledMessageEncryption.present(row, scheduledConversationId, req.user.id)));
+    const items=await withTransaction(pool,async client=>{
+      const conv=await requireConversationParticipant(conversationId,req.user.id,{action:'view',dbClient:client,lock:'share'});
+      const scheduledConversationId=canonicalScheduleId(conv,conversationId);
+      const { rows } = await client.query(
+        `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
+          WHERE conversation_id = $1 AND sender_id = $2
+            AND status IN ('pending', 'failed')
+          ORDER BY scheduled_for ASC`,[scheduledConversationId,req.user.id]);
+      return rows.map(row=>scheduledMessageEncryption.present(row,scheduledConversationId,req.user.id));
+    },'list_scheduled_messages');
+    res.json(items);
   } catch (err) { next(err); }
 }
 
@@ -254,12 +234,21 @@ async function updateScheduled(req, res, next) {
     const { conversationId, scheduledId } = req.params;
     if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
     const updated = await withTransaction(pool, async client => {
-      const scheduledConversationId = await resolveScheduledConversationId(
-        conversationId, req.user.id, { action: 'reply', dbClient: client },
-      );
-      if (!scheduledConversationId) badRequest('Scheduled messages are not available for this conversation');
-      // Lock the exact owned pending schedule before using its prior
-      // body/time. A concurrent due worker/cancel cannot be overwritten.
+      const initial=await requireConversationParticipant(conversationId,req.user.id,{action:'reply',dbClient:client});
+      const scheduledConversationId=canonicalScheduleId(initial,conversationId);
+      if(!scheduledConversationId)badRequest('Scheduled messages are not available for this conversation');
+      // Schedule→parent lock order matches due worker. Reauthorize alias
+      // after the exact owned pending row is locked, before reading body.
+      if(initial.is_business){
+        const {rows:owned}=await client.query(
+          "SELECT id FROM scheduled_messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND status='pending' FOR UPDATE",
+          [scheduledId,scheduledConversationId,req.user.id]);
+        if(!owned.length)return null;
+        const current=await requireConversationParticipant(conversationId,req.user.id,{action:'reply',dbClient:client,lock:'update'});
+        if(!current.is_business||canonicalScheduleId(current,conversationId)!==scheduledConversationId)
+          throw new AppError('Access denied',403,'access_denied');
+        assertAliasWritable(current);
+      }
       const existing = await client.query(
         `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
           WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
@@ -302,25 +291,31 @@ async function cancelScheduled(req, res, next) {
   try {
     const { conversationId, scheduledId } = req.params;
     if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
-    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id, {
-      action: 'reply',
-    });
-    if (!scheduledConversationId) {
-      return res.status(404).json({ error: 'Scheduled message not found or already sent' });
-    }
-    const { rows } = await pool.query(
-      `UPDATE scheduled_messages
-          SET status = 'cancelled', updated_at = NOW()
-        WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
-        RETURNING ${scheduledMessageEncryption.READ_SCHEDULED_MESSAGES ? scheduledMessageEncryption.metadataProjection() : '*'}`,
-      [scheduledId, scheduledConversationId, req.user.id],
-    );
-    if (!rows.length) {
-      return res.status(404).json({ error: 'Scheduled message not found or already sent' });
-    }
+    const cancelledResult=await withTransaction(pool,async client=>{
+      const initial=await requireConversationParticipant(conversationId,req.user.id,{action:'view',dbClient:client});
+      const scheduledConversationId=canonicalScheduleId(initial,conversationId);
+      if(!scheduledConversationId)return null;
+      if(initial.is_business){
+        const {rows:owned}=await client.query(
+          "SELECT id FROM scheduled_messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND status='pending' FOR UPDATE",
+          [scheduledId,scheduledConversationId,req.user.id]);
+        if(!owned.length)return null;
+        const current=await requireConversationParticipant(conversationId,req.user.id,{action:'view',dbClient:client,lock:'update'});
+        if(!current.is_business||canonicalScheduleId(current,conversationId)!==scheduledConversationId)
+          throw new AppError('Access denied',403,'access_denied');
+      }
+      const {rows}=await client.query(
+        `UPDATE scheduled_messages SET status = 'cancelled', updated_at = NOW()
+          WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
+          RETURNING ${scheduledMessageEncryption.READ_SCHEDULED_MESSAGES ? scheduledMessageEncryption.metadataProjection() : '*'}`,
+        [scheduledId,scheduledConversationId,req.user.id]);
+      return rows.length?{rows,scheduledConversationId}:null;
+    },'cancel_scheduled_message');
+    if(!cancelledResult)return res.status(404).json({error:'Scheduled message not found or already sent'});
+    const {rows,scheduledConversationId}=cancelledResult;
     if (!scheduledMessageEncryption.READ_SCHEDULED_MESSAGES) return res.json(rows[0]);
     // The authorized pending cancellation is a metadata-only operation.
-    // Its autocommit must not depend on an available body DTO. Re-fetch
+    // Its commit must not depend on an available body DTO. Re-fetch
     // only the exact committed cancelled row; if unavailable, honestly
     // return null content and never roll back or expose plaintext.
     const cancelled = rows[0];
@@ -342,12 +337,11 @@ async function deliverDue(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
-    await requireConversationParticipant(conversationId, req.user.id);
-    const scheduledConversationId = await resolveScheduledConversationId(conversationId, req.user.id, {
-      action: 'reply',
-    });
-    if (!scheduledConversationId) badRequest('Scheduled messages are not available for this conversation');
-    const result = await deliverDueScheduledMessages(pool, { conversationId: scheduledConversationId, limit: 10 });
+    const result=await deliverDueScheduledMessages(pool,{limit:10,resolveConversationId:async client=>{
+      const conv=await requireConversationParticipant(conversationId,req.user.id,{action:'reply',dbClient:client,lock:'update'});
+      assertAliasWritable(conv);
+      return canonicalScheduleId(conv,conversationId);
+    }});
     res.json(result);
   } catch (err) { next(err); }
 }

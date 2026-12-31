@@ -19,6 +19,7 @@ const SENDER_CONTACT=[{alias:'u',prefix:'sender',fields:{email:'sender_email'},d
  */
 
 const pool = require('../db');
+const businessBody = require('../security/businessMessageBodyEncryption');
 const logger = require('../utils/logger');
 const socketService = require('./socketService');
 const { belongsTo } = require('./businessMessageFiles');
@@ -184,6 +185,7 @@ async function mirrorMessage(args) {
 
   try {
     const writeMessage = async (client) => {
+      const stageBusinessId = businessBody.STAGE_BUSINESS_MESSAGE_BODY ? await businessBody.lockParentIfStaged(client, businessConversationId) : null;
       // Legacy status messages can be retried by several artifact endpoints at
       // once. Keep the check and insert on one connection so only one wins.
       if (legacyMessageId) {
@@ -250,10 +252,11 @@ async function mirrorMessage(args) {
           })))],
         );
       }
+      if (messageId && !replayed && businessBody.STAGE_BUSINESS_MESSAGE_BODY) await businessBody.captureIfStaged(client, { id: messageId, conversationId: businessConversationId, businessId: stageBusinessId });
       return { messageId, replayed };
     };
 
-    const writeResult = legacyMessageId
+    const writeResult = legacyMessageId || businessBody.STAGE_BUSINESS_MESSAGE_BODY
       ? await withTransaction(pool, writeMessage, 'mirror_business_message')
       : await writeMessage(pool);
     const { messageId, replayed } = writeResult;

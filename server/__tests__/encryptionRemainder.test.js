@@ -107,6 +107,21 @@ describe('encryption remainder registry (spec sections 6-12)', () => {
     }
   });
 
+  test('verified legal-identity DOB remains S3 debt counted in the identity/tax phase', () => {
+    const registry = require('../security/dataClassificationRegistry.json');
+    const entry = registry.tables['public.identity_verifications'].verified_dob;
+    expect(entry.slice(0, 2)).toEqual(['S3', 'plaintext-debt']);
+    expect(registry.debtBaseline).toContain('public.identity_verifications.verified_dob');
+    const exact = summarizeRemainder({
+      tables: { 'public.identity_verifications': { verified_dob: entry } },
+    });
+    expect(exact.totals.plaintextDebtColumns).toBe(1);
+    expect(exact.untaggedDebt).toEqual([]);
+    expect(exact.phases.find(p => p.id === 'phase2-identity-tax')).toMatchObject({
+      debtColumns: 1, byClass: { S3: 1 },
+    });
+  });
+
   test('planted untagged debt is reported, not silently dropped', () => {
     const planted = summarizeRemainder({
       header: { summary: {} },

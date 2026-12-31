@@ -89,16 +89,17 @@ const UPDATE=`UPDATE scheduled_messages
             SET content = $1, scheduled_for = $2, updated_at = NOW()
           WHERE id = $3 AND conversation_id = $4 AND sender_id = $5 AND status = 'pending'
           RETURNING *`;
-async function insertSchedule(db,values,{stage=STAGE_SCHEDULED_MESSAGES,env=process.env}={}){
+async function insertSchedule(db,values,{stage=STAGE_SCHEDULED_MESSAGES,env=process.env,transactional=false}={}){
   if(!stage)return db.query(INSERT,values);
   body(values[2]);
-  return require('../utils/transaction').withTransaction(db,async client=>{
+  const inside=async client=>{
     const result=await client.query(INSERT,values);
     const row=result.rows[0];
     assert(result.rows.length===1&&sameId(row.conversation_id,values[0])&&sameId(row.sender_id,values[1])
       &&row.content===Buffer.from(values[2],'utf8').toString('utf8')&&row.status==='pending');
     await writeShadow(client,row,env);return result;
-  },'insert_scheduled_message_encrypted');
+  };
+  return transactional?inside(db):require('../utils/transaction').withTransaction(db,inside,'insert_scheduled_message_encrypted');
 }
 async function updateSchedule(client,values,{stage=STAGE_SCHEDULED_MESSAGES,env=process.env}={}){
   if(!stage)return client.query(UPDATE,values);

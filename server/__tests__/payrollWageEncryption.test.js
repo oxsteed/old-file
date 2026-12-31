@@ -77,7 +77,10 @@ test('actual getPayRunWithLines refuses corrupt row without returning the raw ci
 test.each([[null,'pay_run_missing_wages'],['corrupt','payroll_wage_encryption_unavailable']])('actual finalize fails closed for %s before payroll update',async(wage,code)=>{
  mockQuery.mockImplementation(async(sql)=>{
   if(sql.includes('FROM restaurant_pay_runs'))return{rows:[{id:17,restaurant_id:3,status:'draft'}]};
-  if(sql.includes('FROM restaurant_pay_run_lines'))return{rows:[wage==='corrupt'?line(7,0,{hourly_wage_cents_encrypted:'bad'}):line(7,wage)]};
+  if(sql.includes('FROM restaurant_pay_run_lines')){
+   if(/^SELECT id,hourly_wage_cents,/.test(sql))return{rows:[{id:'7',hourly_wage_cents:wage==='corrupt'?0:wage,hourly_wage_cents_encrypted:wage==='corrupt'?'bad':encrypt(7,wage)}]};
+   return{rows:[wage==='corrupt'?line(7,0,{hourly_wage_cents_encrypted:'bad'}):line(7,wage)]};
+  }
   return{rows:[]};
  });
  const next=jest.fn(),res={json:jest.fn()};await controller.finalizePayRun({params:{restaurantId:'3',payRunId:'17'},user:{id:'fixture-owner'}},res,next);
@@ -112,8 +115,25 @@ test.each(['linkPayRunPayout','recordPayRunDisbursement'])('strict %s rejects co
  expect(mockQuery.mock.calls.some(([sql])=>/^(?:INSERT INTO restaurant_pay_run_(?:payout_links|disbursements)|UPDATE restaurant_pay_runs)/i.test(sql.trim()))).toBe(false);
  expect(mockQuery.mock.calls.map(([sql])=>sql)).toContain('ROLLBACK');
 });
+test.each([[500,501],[null,0],[0,null],[-1,-2]])('strict approval rejects authenticated but noncongruent retained wage %s / %s',async(raw,cipher)=>{
+ const client={query:jest.fn().mockResolvedValueOnce({rows:[{id:17,status:'finalized',finalized_by:'maker'}]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:7,hourly_wage_cents:raw,hourly_wage_cents_encrypted:encrypt(7,cipher)}]})};
+ await expect(controller._approvePayRunTx(client,{restaurantId:3,payRunId:17,approverUserId:'checker'})).rejects.toMatchObject({code:'payroll_wage_encryption_unavailable'});
+ expect(client.query.mock.calls.at(-1)[0]).toContain('FOR SHARE');
+ expect(client.query.mock.calls.some(([sql])=>/^UPDATE restaurant_pay_runs/i.test(sql.trim()))).toBe(false);
+});
+test('actual finalize rejects authenticated stale rate before status mutation',async()=>{
+ mockQuery.mockImplementation(async(sql)=>{
+  if(sql.includes('FROM restaurant_pay_runs'))return{rows:[{id:17,restaurant_id:3,status:'draft'}]};
+  if(/^SELECT id,hourly_wage_cents,/.test(sql))return{rows:[{id:'7',hourly_wage_cents:500,hourly_wage_cents_encrypted:encrypt(7,501)}]};
+  if(sql.includes('FROM restaurant_pay_run_lines'))return{rows:[line(7,501)]};
+  return{rows:[]};
+ });
+ const next=jest.fn(),res={json:jest.fn()};await controller.finalizePayRun({params:{restaurantId:'3',payRunId:'17'},user:{id:'fixture-owner'}},res,next);
+ expect(next.mock.calls[0][0]).toMatchObject({code:'payroll_wage_encryption_unavailable'});
+ expect(mockQuery.mock.calls.some(([sql])=>sql.includes('UPDATE restaurant_pay_runs'))).toBe(false);
+});
 test('strict maker-checker still approves a correctly authenticated historic signed wage without changing any amounts',async()=>{
- const client={query:jest.fn().mockResolvedValueOnce({rows:[{id:17,status:'finalized',finalized_by:'maker'}]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:7,hourly_wage_cents_encrypted:encrypt(7,-1)}]}).mockResolvedValueOnce({rows:[{id:17,status:'finalized',approved_by:'checker'}]})};
+ const client={query:jest.fn().mockResolvedValueOnce({rows:[{id:17,status:'finalized',finalized_by:'maker'}]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:7,hourly_wage_cents:-1,hourly_wage_cents_encrypted:encrypt(7,-1)}]}).mockResolvedValueOnce({rows:[{id:17,status:'finalized',approved_by:'checker'}]})};
  expect(await controller._approvePayRunTx(client,{restaurantId:3,payRunId:17,approverUserId:'checker'})).toEqual({id:17,status:'finalized',approved_by:'checker'});
  expect(client.query.mock.calls.at(-1)[1]).toEqual([17,'checker']);
 });

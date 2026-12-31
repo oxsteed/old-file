@@ -51,9 +51,10 @@ function isMissingRelation(err) {
 }
 
 /**
- * Mint platform_feature_grants for every live invite addressed to this
- * email. Idempotent: only status='sent' rows are touched, and the grant
- * upsert is ON CONFLICT DO NOTHING, so a second call mints nothing.
+ * Mint platform_feature_grants for every live invite addressed to the
+ * verified email and either genuinely unbound or already bound to this
+ * exact account. A recycled address cannot inherit an earlier account's
+ * invite. The caller's verification transaction owns claim and grant.
  */
 async function mintFeatureInviteGrants(client, { userId, email }) {
   const normalized = normalizeEmail(email);
@@ -62,9 +63,10 @@ async function mintFeatureInviteGrants(client, { userId, email }) {
   try {
     ({ rows } = await client.query(
       `SELECT id, feature_key, created_by FROM platform_feature_invites
-        WHERE status = 'sent' AND expires_at > NOW() AND email = $1
-        FOR UPDATE`,
-      [normalized],
+        WHERE status = 'sent' AND expires_at > clock_timestamp() AND email = $1
+          AND (user_id IS NULL OR user_id = $2)
+        ORDER BY id FOR UPDATE`,
+      [normalized, userId],
     ));
   } catch (err) {
     // Deployments without the access-control tables yet must never break
@@ -75,13 +77,19 @@ async function mintFeatureInviteGrants(client, { userId, email }) {
   const minted = [];
   for (const invite of rows || []) {
     // eslint-disable-next-line no-await-in-loop
-    await client.query(
+    const claimed = await client.query(
       `UPDATE platform_feature_invites
-          SET status = 'redeemed', redeemed_by = $2, redeemed_at = NOW(),
+          SET status = 'redeemed', redeemed_by = $2, redeemed_at = clock_timestamp(),
               user_id = COALESCE(user_id, $2)
-        WHERE id = $1`,
-      [invite.id, userId],
+        WHERE id = $1 AND status = 'sent' AND expires_at > clock_timestamp()
+          AND email = $3 AND (user_id IS NULL OR user_id = $2)
+        RETURNING id`,
+      [invite.id, userId, normalized],
     );
+    // Expiry or a conflicting claim must never materialize a grant. The
+    // exact invite row is locked above and the mutation repeats its fence.
+    if (!claimed.rows.length) continue;
+    if (claimed.rows.length !== 1 || claimed.rows[0].id !== invite.id) throw new Error('Invite claim unavailable');
     // eslint-disable-next-line no-await-in-loop
     const grantId = await grantAccess(client, {
       key: invite.feature_key,

@@ -6,6 +6,12 @@
 const STAGE_PRIMARY_MESSAGES = false;
 const READ_PRIMARY_MESSAGES = false;
 const PRIMARY_MESSAGE_CUTOVER_APPROVED = false;
+// Independent future owner/census semantics. Legacy v1 receipt and exact
+// census schema stay untouched while this explicitly approved gate is OFF.
+const PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 = false;
+const PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED = false;
+if (PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2 && !PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED)
+  throw new Error('primary_message_erasure_disposition_not_approved');
 if (READ_PRIMARY_MESSAGES && (!STAGE_PRIMARY_MESSAGES || !PRIMARY_MESSAGE_CUTOVER_APPROVED))
   throw new Error('primary_message_read_cutover_not_approved');
 
@@ -292,7 +298,7 @@ async function eraseBodiesForUser(client,userId){
   return result;
 }
 
-async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
+async function ownerRunV1({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
   assert((afterId===null||UUID.test(afterId))&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100
     &&['backfill','verify','rotate'].includes(mode));
   const activeKeyId=keyId(env);
@@ -332,10 +338,91 @@ async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',en
   }
   return result;
 }
+// The only lawful no-shadow disposition is the same exact persisted
+// predicate used by the canonical privacy flow and proposed fence. No caller
+// boolean or literal marker, deleted record or ordinary account deletion alone.
+function erasureDisposition(row) {
+  assert(typeof row.subject_exists==='boolean'&&typeof row.subject_pseudonymized==='boolean'
+    &&typeof row.subject_deleted==='boolean'&&typeof row.erased_marker==='boolean'
+    &&typeof row.deleted==='boolean'&&typeof row.has_shadow==='boolean');
+  if(!row.subject_exists||row.subject_pseudonymized&&!row.subject_deleted)return 'ambiguousErasure';
+  if(!row.subject_pseudonymized)return 'retained';
+  return row.erased_marker&&row.deleted&&!row.has_shadow?'erasedRedacted':'erasedBlocked';
+}
+async function ownerRunV2({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
+  assert((afterId===null||UUID.test(afterId))&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100
+    &&['backfill','verify','rotate'].includes(mode));
+  const activeKeyId=keyId(env);
+  // All candidates, even already-shadowed rows, need an explicit disposition.
+  const {rows}=await db.query(
+    'SELECT m.id,m.sender_id FROM messages m WHERE ($1::uuid IS NULL OR m.id>$1) ORDER BY m.id LIMIT $2',[afterId,limit]);
+  const result={version:'primary-message-owner-v2',scanned:rows.length,retainedProcessed:0,
+    staged:0,verified:0,rotated:0,missing:0,failed:0,skipped:0,activeKeyMismatch:0,
+    erasedRedacted:0,erasedBlocked:0,ambiguousErasure:0,gone:0,nextAfterId:afterId,activeKeyId};
+  const retained=new Set(['staged','verified','rotated','missing','skipped','activeKeyMismatch']);
+  for(const candidate of rows){
+    const id=candidate.id, sender=candidate.sender_id;
+    result.nextAfterId=String(id);
+    try{
+      const status=await transaction(db,async client=>{
+        assert(UUID.test(id)&&UUID.test(sender));
+        // Pseudonymization locks accounts before their message rows. Take
+        // the same order, excluding concurrent erasure while resolving the
+        // exact canonical sender; then recheck the message binding.
+        const {rows:subjects}=await client.query(`
+          SELECT id,(pseudonymized_at IS NOT NULL) AS subject_pseudonymized,
+             (deleted_at IS NOT NULL) AS subject_deleted
+          FROM users WHERE id=$1 FOR SHARE`,[sender]);
+        const {rows:identities}=await client.query(`
+          SELECT m.id,m.conversation_id,m.sender_id,m.message_type,m.client_message_id,
+             (m.content='[erased]') AS erased_marker,(m.deleted_at IS NOT NULL) AS deleted,
+             EXISTS(SELECT 1 FROM message_content_envelopes e WHERE e.message_id=m.id) AS has_shadow
+          FROM messages m WHERE m.id=$1 FOR UPDATE`,[id]);
+        if(!identities.length)return 'gone';
+        assert(identities.length===1&&subjects.length<=1);
+        const identity=identities[0];
+        if(!sameId(identity.id,id)||!sameId(identity.sender_id,sender)
+          ||!subjects.length||!sameId(subjects[0].id,sender))return 'ambiguousErasure';
+        const state=erasureDisposition({...identity,...subjects[0],subject_exists:true});
+        if(state!=='retained')return state; // no content/cipher projection
+        context(identity);
+        if(mode==='backfill'&&identity.has_shadow)return 'skipped';
+        if(mode!=='backfill'&&!identity.has_shadow)return 'missing';
+        const {rows:raw}=await client.query(
+          'SELECT content FROM messages WHERE id=$1 AND sender_id=$2',[id,sender]);
+        assert(raw.length===1);
+        const row={...identity,content:raw[0].content};
+        if(mode==='backfill'){await writeShadow(client,row,env);return 'staged';}
+        const {rows:[shadow]}=await client.query(
+          'SELECT message_id,content_encrypted,encryption_version FROM message_content_envelopes WHERE message_id=$1',[id]);
+        assert(shadow&&sameId(shadow.message_id,row.id)&&decrypt({...row,...shadow},env)===row.content);
+        if(parts(shadow.content_encrypted)[1]===activeKeyId)return mode==='verify'?'verified':'skipped';
+        if(mode==='verify')return 'activeKeyMismatch';
+        const encrypted=seal(row,env);
+        const {rows:updated}=await client.query(
+          `UPDATE message_content_envelopes SET content_encrypted=$2,updated_at=NOW()
+             WHERE message_id=$1 AND encryption_version=2 AND content_encrypted=$3
+             RETURNING message_id,content_encrypted,encryption_version`,[id,encrypted,shadow.content_encrypted]);
+        assert(updated.length===1&&sameId(updated[0].message_id,row.id)
+          &&decrypt({...row,...updated[0]},env)===row.content&&parts(updated[0].content_encrypted)[1]===activeKeyId);
+        return 'rotated';
+      },'primary_message_v2_'+mode);
+      assert(retained.has(status)||['gone','erasedRedacted','erasedBlocked','ambiguousErasure'].includes(status));
+      result[status]++;
+      if(retained.has(status))result.retainedProcessed++;
+    }catch{result.failed++;}
+  }
+  assert(result.scanned===result.retainedProcessed+result.erasedRedacted+result.erasedBlocked+result.ambiguousErasure+result.gone+result.failed);
+  return result;
+}
+async function ownerRun(options){
+  return PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2?ownerRunV2(options):ownerRunV1(options);
+}
+
 // Private read-only inventory, separate from the mutating staged owner batch.
 // An operator supplies an independently authenticated key/config and exact
 // serving catalog scope; no CLI/runtime invocation is added by this proof.
-async function censusPrimaryMessageBodies(pool,{env,expectedScope,expectedMessagingKeyId,batchSize=100,maxRows=10000}={}){
+async function censusPrimaryMessageBodiesInternal(pool,{env,expectedScope,expectedMessagingKeyId,batchSize=100,maxRows=10000}={},erasureAware=false){
   const crypto=require('node:crypto');
   const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -358,6 +445,11 @@ async function censusPrimaryMessageBodies(pool,{env,expectedScope,expectedMessag
       (SELECT relkind FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass('public.message_content_envelopes')) AS shadow_kind`);
     need(rows.length===1&&rows[0].db===s.databaseName&&rows[0].role===s.roleName&&rows[0].login===s.roleName&&rows[0].recovery===false
       &&rows[0].ro==='on'&&rows[0].isolation==='repeatable read'&&rows[0].rls==='off'&&rows[0].source_kind==='r'&&rows[0].shadow_kind==='r');
+    if(erasureAware){
+      const {rows:owners}=await client.query(`SELECT relkind FROM pg_catalog.pg_class
+        WHERE oid=pg_catalog.to_regclass('public.users')`);
+      need(owners.length===1&&owners[0].relkind==='r');
+    }
     const migrations=(await client.query(`SELECT filename,status,checksum FROM public._migrations ORDER BY filename COLLATE "C" LIMIT $1`,[s.schemaMigrationCount+1])).rows;
     need(migrations.length===s.schemaMigrationCount&&new Set(migrations.map(r=>r.filename)).size===migrations.length
       &&migrations.every(r=>typeof r.filename==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,255}\.sql$/.test(r.filename)&&r.status==='applied'&&(r.checksum===null||/^[a-f0-9]{64}$/.test(r.checksum)))
@@ -376,9 +468,38 @@ async function censusPrimaryMessageBodies(pool,{env,expectedScope,expectedMessag
     const total=n(totals.total),deleted=n(totals.deleted),envelopes=n(totals.envelopes),orphan=n(totals.orphan);
     need(total<=maxRows&&deleted<=total&&orphan===0&&envelopes<=total);
     const counts={total,deletedRows:0,envelopeRows:0,deletedWithEnvelope:0,missing:0,oversizeBody:0,invalidContextOrBody:0,invalidEnvelope:0,mismatchedBody:0,nonCurrentKey:0,verified:0};
+    let proofTotals;
+    if(erasureAware){
+      const {rows:[p]}=await client.query(`SELECT
+        count(*) FILTER(WHERE u.id IS NOT NULL AND u.pseudonymized_at IS NULL)::bigint AS retained,
+        count(*) FILTER(WHERE u.id IS NULL OR (u.pseudonymized_at IS NOT NULL AND u.deleted_at IS NULL))::bigint AS ambiguous,
+        count(*) FILTER(WHERE u.pseudonymized_at IS NOT NULL AND u.deleted_at IS NOT NULL
+          AND m.content='[erased]' AND m.deleted_at IS NOT NULL AND e.message_id IS NULL)::bigint AS redacted,
+        count(*) FILTER(WHERE u.pseudonymized_at IS NOT NULL AND u.deleted_at IS NOT NULL
+          AND NOT (m.content='[erased]' AND m.deleted_at IS NOT NULL AND e.message_id IS NULL))::bigint AS blocked
+        FROM public.messages m LEFT JOIN public.users u ON u.id=m.sender_id
+        LEFT JOIN public.message_content_envelopes e ON e.message_id=m.id`);
+      proofTotals={retainedRows:n(p.retained),ambiguousErasure:n(p.ambiguous),erasedRedacted:n(p.redacted),erasedBlocked:n(p.blocked)};
+      need(Object.values(proofTotals).reduce((a,b)=>a+b,0)===total);
+      Object.assign(counts,{retainedRows:0,ambiguousErasure:0,erasedRedacted:0,erasedBlocked:0});
+    }
     let after=null,scanned=0;
     for(;;){
-      const {rows}=await client.query(`SELECT m.id::text,m.conversation_id::text,m.sender_id::text,m.message_type,m.client_message_id::text,
+      const {rows}=await client.query(erasureAware?`SELECT m.id::text,m.conversation_id::text,m.sender_id::text,m.message_type,m.client_message_id::text,
+        CASE WHEN u.id IS NOT NULL AND u.pseudonymized_at IS NULL THEN
+          CASE WHEN octet_length(m.content)<=$3 THEN m.content ELSE NULL END ELSE NULL END AS content,
+        CASE WHEN u.id IS NOT NULL AND u.pseudonymized_at IS NULL THEN octet_length(m.content) ELSE NULL END AS body_bytes,
+        (m.deleted_at IS NOT NULL) AS deleted,(m.content='[erased]') AS erased_marker,
+        (u.id IS NOT NULL) AS subject_exists,(u.pseudonymized_at IS NOT NULL) AS subject_pseudonymized,
+        (u.deleted_at IS NOT NULL) AS subject_deleted,(e.message_id IS NOT NULL) AS has_shadow,
+        e.message_id::text,
+        CASE WHEN u.id IS NOT NULL AND u.pseudonymized_at IS NULL THEN
+          CASE WHEN octet_length(e.content_encrypted)<=$4 THEN e.content_encrypted ELSE NULL END ELSE NULL END AS content_encrypted,
+        CASE WHEN u.id IS NOT NULL AND u.pseudonymized_at IS NULL THEN e.encryption_version ELSE NULL END AS encryption_version
+        FROM public.messages m LEFT JOIN public.users u ON u.id=m.sender_id
+        LEFT JOIN public.message_content_envelopes e ON e.message_id=m.id
+        WHERE ($1::uuid IS NULL OR m.id>$1::uuid) ORDER BY m.id LIMIT $2`:
+        `SELECT m.id::text,m.conversation_id::text,m.sender_id::text,m.message_type,m.client_message_id::text,
         CASE WHEN octet_length(m.content)<=$3 THEN m.content ELSE NULL END AS content,
         octet_length(m.content) AS body_bytes,(m.deleted_at IS NOT NULL) AS deleted,
         e.message_id::text,CASE WHEN octet_length(e.content_encrypted)<=$4 THEN e.content_encrypted ELSE NULL END AS content_encrypted,e.encryption_version
@@ -389,6 +510,16 @@ async function censusPrimaryMessageBodies(pool,{env,expectedScope,expectedMessag
         need(typeof row.id==='string'&&UUID.test(row.id)&&(!after||row.id>after)&&typeof row.deleted==='boolean');after=row.id;scanned++;need(scanned<=total);
         if(row.deleted)counts.deletedRows++;const hasShadow=row.message_id!==null;
         if(hasShadow){need(sameId(row.message_id,row.id));counts.envelopeRows++;if(row.deleted)counts.deletedWithEnvelope++;}
+        if(erasureAware){
+          need(typeof row.has_shadow==='boolean'&&row.has_shadow===hasShadow);
+          const state=erasureDisposition(row);
+          if(state!=='retained'){
+            // Even accidentally returned data is a failure; do not decrypt.
+            need(row.content===null&&row.body_bytes===null&&row.content_encrypted===null&&row.encryption_version===null);
+            counts[state]++;continue;
+          }
+          counts.retainedRows++;
+        }
         if(row.body_bytes!=null&&n(row.body_bytes)>MAX_BODY_BYTES){counts.oversizeBody++;continue;}
         try{context(row);body(row.content);}catch(_){counts.invalidContextOrBody++;continue;}
         if(!hasShadow){counts.missing++;continue;}
@@ -399,13 +530,18 @@ async function censusPrimaryMessageBodies(pool,{env,expectedScope,expectedMessag
       }
     }
     need(scanned===total&&counts.deletedRows===deleted&&counts.envelopeRows===envelopes
-      &&['missing','oversizeBody','invalidContextOrBody','invalidEnvelope','mismatchedBody','nonCurrentKey','verified'].reduce((sum,k)=>sum+counts[k],0)===total);
+      &&['missing','oversizeBody','invalidContextOrBody','invalidEnvelope','mismatchedBody','nonCurrentKey','verified'].reduce((sum,k)=>sum+counts[k],0)===(erasureAware?counts.retainedRows:total));
+    if(erasureAware)need(Object.keys(proofTotals).every(k=>counts[k]===proofTotals[k])
+      &&counts.retainedRows+counts.erasedRedacted+counts.erasedBlocked+counts.ambiguousErasure===total);
     await proveScope();need(same(pinned,Object.fromEntries(Object.keys(pinned).map(k=>[k,env[k]])))&&keyId(pinned)===expectedMessagingKeyId);
     await client.query('COMMIT');tx=false;
-    return Object.freeze({version:'primary-message-body-census-v1',readOnly:true,scopeVerified:true,censusComplete:true,counts:Object.freeze(counts),
+    return Object.freeze({version:erasureAware?'primary-message-body-census-v2':'primary-message-body-census-v1',readOnly:true,scopeVerified:true,censusComplete:true,counts:Object.freeze(counts),
       stageChanged:false,readChanged:false,strictReadiness:false,globalSweep:false});
   }catch(_){if(tx)try{await client.query('ROLLBACK');}catch(__){}throw refused();}
   finally{if(client)client.release();}
+}
+async function censusPrimaryMessageBodies(pool,options){
+  return censusPrimaryMessageBodiesInternal(pool,options,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2);
 }
 async function ownerBatch(options){
   assert(STAGE_PRIMARY_MESSAGES,'primary_message_encryption_stage_disabled');
@@ -414,4 +550,5 @@ async function ownerBatch(options){
 
 module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
   insertMessage,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
-  hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure};
+  hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2,PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED,
+ ...(process.env.NODE_ENV==='test'?{testOnlyErasureV2:Object.freeze({ownerRun:ownerRunV2,census:(pool,options)=>censusPrimaryMessageBodiesInternal(pool,options,true)})}:{})};

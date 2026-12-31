@@ -23,6 +23,7 @@
 
 const crypto = require('crypto');
 const payoutPrivateFields = require('../security/creditPayoutPrivateFields');
+const { normalizeAccountNumber, fingerprintInput } = require('../security/creditPayoutFingerprintInput');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -43,13 +44,6 @@ function clean(value, max) {
   return s ? s.slice(0, max) : '';
 }
 
-function normalizeAccountNumber(value) {
-  return String(value ?? '').replace(/[\s-]/g, '').toUpperCase();
-}
-
-function fingerprintInput({ countryCode, bankCode, accountNumber }) {
-  return `credit-payout-destination:v1:${countryCode}:${(bankCode || '').toUpperCase()}:${normalizeAccountNumber(accountNumber)}`;
-}
 function fingerprintFor(input) {
   return hashTIN(fingerprintInput(input));
 }
