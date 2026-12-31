@@ -6,3 +6,51 @@ Covered: authenticated `resendVerification` and staff Customer 360 helper `issue
 Native fixture executes exact current controller bodies and actual contact cryptography, PostgreSQL 16 leg1 and credential-generation migrations, disposable socket-only database, purely synthetic delivery recorders. Covers poisoned retained plaintext, corrupt/misbound/missing or ineligible contact, lock/cooldown, exact pair and generation, parallel customer/staff claim, lock-observed email/cipher/deactivation races; literal-off historical SQL and delivery path remain checked. In-flight external delivery after a committed claim cannot be atomically revoked; current generation trigger invalidates the old credentials if contact changes afterward, but transactional delivery privacy/outbox proof remains separately required.
 
 Activation requires independent production census/current key and ciphertext-index congruence proof, approved owner decision, exact protected CI, recovery gate and deployment alignment; no plaintext retirement. User/admin passkey login and registration remain separately gated. Current passkey options/verification have no contact generation binding across challenge issue and consumption; session issuance and credential mutation after asynchronous WebAuthn verification require a scoped race-safe review before strict passkey activation. Existing staff helper inactive-account handling under literal OFF is unchanged, not improved by this staged strict path.
+
+## Narrow follow-up based on f37bfd25 (source remains OFF)
+
+This correction is intentionally independent of the broader contact retirement
+work. The authenticated route keeps its existing auth and limiter; selected
+strict mode denies impersonation. The staff verification-help route keeps
+requireAdmin, rejectImpersonated, global manage_users and strict limiter.
+Only this particular workspace target uses the existing fail-closed internal
+classification instead of reading legacy email; current actor role, active
+status, deletion, TOTP, existing direct/delegated global grant, and target
+active/nondeleted/noninternal/role tier are freshly checked before the
+playbook, at its precheck, and before strict issue and delivery. The actual
+staff precheck now hydrates the exact target email ciphertext/index, without
+legacy email presence; decrypted internal addresses also deny. Other
+Customer360 playbooks, legacy OFF behavior and global reader remain unchanged.
+
+The selected customer and staff claims bind generation and current pair as
+before. A fresh autocommit SELECT FOR SHARE waits for a competing contact
+writer and rechecks exact account, generation, claimed code HMAC, exact
+millisecond expiry, DB expiry, pair, account eligibility, verification and
+lock state. The selected staff claim uses the exact same bound expiry
+instant for both SQL statements. No lock is held across provider delivery.
+Failure/mismatch suppresses delivery (and preserves cooldown/fraud budget);
+the selected paths require an explicit provider success acknowledgement
+rather than claiming provider failure is a successful send. No recipient,
+credential, or provider error detail is exposed in strict HTTP responses.
+
+These are separate current actor/grant/target and recipient statement
+snapshots, not an atomic cross-account/provider authorization protocol.
+A role, grant, eligibility or contact mutation after the final relevant read
+can race external acceptance; no guarantee of zero stale receipt is made.
+A generation-changing contact mutation invalidates the old credential. An
+operator must review and accept this bounded privacy behavior or introduce
+an independently reviewed revocable delivery/cancellation protocol before
+activation. No lock across actual provider delivery and no blind retry.
+
+Native standalone fixture exercises exact customer and staff controller
+bodies, exact workspace target, exact playbook precheck, existing grant query
+(predicate including revoked/expired/region/delegated issuer), actual migrated
+classification/generation and PostgreSQL rows, with synthetic provider only.
+Full mounted route/browser/provider production behavior is separate; local
+mounted dependency startup was previously blocked by iCloud dataless
+dependencies and was not retried for this narrow change. Fresh protected CI
+and actual mounted strict customer/staff acceptance, fresh current-key
+cipher/index/classification census, production backup and owner-approved
+rollout remain required. All activation literals stay unchanged; no plaintext
+retirement, contact schema migration, actual provider call, or production
+write is part of this candidate.

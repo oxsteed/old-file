@@ -2037,6 +2037,14 @@
         "plate_blind_index"
       ]
     },
+    "security/verificationResendDelivery.js": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
     "security/verifyBirthYearCoverage.js": {
       "imports": [
         "phase2IdentityFields"
