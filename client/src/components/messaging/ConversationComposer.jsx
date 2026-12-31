@@ -1,5 +1,5 @@
 import { isImeComposing } from '../../utils/keyboardInput.js';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
   CalendarClock, Check, Clock, Image, Loader2, Paperclip, Plus, Send, Smile, X,
 } from 'lucide-react';
@@ -190,6 +190,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   };
+
+  useLayoutEffect(() => {
+    autoResize(textareaRef.current);
+  }, [placeholder, conversationId]);
 
   const setValueAndCaret = (next, caret) => {
     onChange({ target: { value: next } });

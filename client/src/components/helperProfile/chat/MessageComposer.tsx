@@ -1,5 +1,5 @@
 import { isImeComposing } from '../../../utils/keyboardInput.js';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Send, Paperclip, Image, X, Loader2, Plus } from 'lucide-react';
 import VoiceRecorder from '../../messaging/VoiceRecorder.jsx';
 import { voiceNoteFileName } from '../../messaging/msgComposerUtils.js';
@@ -81,6 +81,10 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
     el.style.height = `${Math.min(el.scrollHeight, roomy ? 220 : 120)}px`;
   };
 
+  useLayoutEffect(() => {
+    autoResize();
+  }, [placeholder, roomy, conversationId]);
+
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setText(e.target.value);
     autoResize();
@@ -94,12 +98,8 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
     }
   };
 
-  // On mobile, when the keyboard opens it can push content off-screen.
-  // scrollIntoView ensures the textarea stays visible above the keyboard.
   const handleFocus = () => {
-    setTimeout(() => {
-      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 300);
+    autoResize();
   };
 
   const uploadFile = async (file: File, signal?: AbortSignal): Promise<boolean> => {

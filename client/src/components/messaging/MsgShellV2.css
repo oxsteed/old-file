@@ -795,10 +795,24 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
   cursor: pointer;
 }
 
-.messages-page.workspace .messages-composer {
+.messages-page.workspace .messages-composer,
+.messages-page.workspace .msg-mobile-sheet {
   position: sticky;
   bottom: 0;
+  z-index: 5;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+}
+
+@media (max-width: 1023px) {
+  .messages-page.workspace.has-thread {
+    max-height: var(--msg-visual-height, 100dvh);
+    overflow: hidden;
+  }
+  .ox-page:has(> .ox-main > .messages-page.workspace.has-thread) {
+    overflow: hidden;
+    height: var(--msg-visual-height, 100dvh);
+    max-height: var(--msg-visual-height, 100dvh);
+  }
 }
 
 @media (max-width: 1279px) {
@@ -869,4 +883,22 @@ html.dark .messages-page.workspace .messages-composer-row button[type="submit"]:
 .messages-page.workspace .msg-reactions-add { min-width: 44px; min-height: 44px; opacity: 0; }
 .messages-bubble-wrap:hover .msg-reactions-add,
 .messages-bubble-wrap:focus-within .msg-reactions-add { opacity: 1; }
-@media (hover: none) { .messages-page.workspace .msg-reactions-add { opacity: 1; } }
+@media (hover: none) {
+  .messages-page.workspace .msg-reactions-add { opacity: 1; }
+  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap {
+    position: relative;
+  }
+  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap > .msg-reactions-add,
+  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap .msg-reactions {
+    position: absolute;
+    inset-block-end: 2px;
+    inset-inline-end: -2px;
+    z-index: 2;
+    margin-block-start: 0;
+  }
+  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap.theirs > .msg-reactions-add,
+  .messages-page.workspace:not(.messages-page--inbox) .messages-bubble-wrap.theirs .msg-reactions {
+    inset-inline-end: auto;
+    inset-inline-start: -2px;
+  }
+}

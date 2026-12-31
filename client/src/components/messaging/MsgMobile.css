@@ -386,6 +386,19 @@
   .msg-mobile-sheet .msg-mobile-sheet-row textarea {
     flex: 1 1 auto;
     min-width: 0;
+    height: auto;
+    min-height: 40px;
+    max-height: 160px;
+    field-sizing: content;
+    line-height: 1.4;
+    padding: 8px 10px;
+  }
+  .messages-page--inbox .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    font-size: 0.76rem;
+    border-radius: 7px;
+    border: 1px solid var(--messenger-border);
+    background: var(--messenger-surface);
+    color: var(--messenger-text);
   }
 
   .msg-mobile-sheet--expanded {

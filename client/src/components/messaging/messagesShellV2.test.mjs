@@ -419,6 +419,20 @@ test('per-message actions live in one context menu, never a text row under the b
   assert.match(thread, /<CheckCheck size=\{13\}/);
 });
 
+test('inbox workspace height is flex-driven on every breakpoint', () => {
+  const inbox = read('MessagesInbox.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(inbox, /messages-workspace\s*\{[^}]*height:\s*calc\(100dvh/);
+});
+
+test('thread scroll stays inside the message list, not the page', () => {
+  const chat = readFileSync(
+    join(here, '../../hooks/useConversationChat.js'),
+    'utf8',
+  );
+  assert.match(chat, /scrollThreadToEnd/);
+  assert.doesNotMatch(chat, /messagesEndRef\.current\?\.scrollIntoView/);
+});
+
 test('mobile thread: one-row sheet composer, no footer or persona bar under an open thread, focus settles at latest', () => {
   const thread = read('ConversationThread.jsx');
   const sheet = read('MobileComposerSheet.jsx');
