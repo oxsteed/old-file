@@ -18,6 +18,15 @@ const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
 const settingsCache = require('../services/platformSettingsCache');
 const authRoutes = require('../routes/auth');
+const { userContactColumns } = require('../security/contactFields');
+const { primarySessionContactRead } = require('../security/userContactRead');
+function contactProjection(id,email) {
+  const contact=userContactColumns(id,{email,phone:null});
+  return primarySessionContactRead.encrypted
+    ? {id,email_encrypted:contact.email_encrypted,email_blind_index:contact.email_blind_index,
+      phone_encrypted:contact.phone_encrypted,phone_blind_index:contact.phone_blind_index}
+    : {id,email:contact.email,phone:contact.phone};
+}
 
 function buildApp() {
   const app = express();
@@ -37,8 +46,16 @@ describe('auth login contract', () => {
     const fs = require('fs');
     const src = fs.readFileSync(require.resolve('../controllers/authController'), 'utf8');
     expect(src).toMatch(/WHERE \${loginLookup\.where} AND u\.deleted_at IS NULL/);
-    const { userContactRead } = require('../security/userContactRead');
-    expect(userContactRead.emailLookup('test@example.com', { alias: 'u', legacyDual: true }).where).toBe('(u.email_blind_index = $2 OR u.email = $1)'); // D-2862 legacy dual-read remains until gated cutover
+    const email='test@example.com';
+    expect(primarySessionContactRead.encrypted).toBe(true);
+    const lookup=primarySessionContactRead.emailLookup(email,{alias:'u',legacyDual:true});
+    const index=userContactColumns('00000000-0000-4000-8000-000000000901',{email}).email_blind_index;
+    if(primarySessionContactRead.encrypted) {
+      expect(lookup).toEqual({where:'u.email_blind_index = $1 AND u.deleted_at IS NULL',params:[index]});
+      expect(primarySessionContactRead.project(['email','phone'],'u')).toBe('u.email_encrypted, u.email_blind_index, u.phone_encrypted, u.phone_blind_index');
+    } else {
+      expect(lookup).toEqual({where:'(u.email_blind_index = $2 OR u.email = $1)',params:[email,index]});
+    }
     expect(src).toMatch(/FROM users WHERE id = \$1 AND deleted_at IS NULL/);
     expect((src.match(/deleted_at IS NULL/g) || []).length).toBeGreaterThanOrEqual(4);
   });
@@ -51,10 +68,9 @@ describe('auth login contract', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ role: 'customer' }] })
       .mockResolvedValueOnce({ rows: [{
-        id: 1,
+        ...contactProjection('00000000-0000-4000-8000-000000000902','user@example.com'),
         first_name: 'Jane',
         last_name: 'Doe',
-        email: 'user@example.com',
         password_hash: passwordHash,
         is_active: true,
         totp_enabled: false,
@@ -67,16 +83,23 @@ describe('auth login contract', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('validation_failed');
+    if(primarySessionContactRead.encrypted){
+      const lookup=mockQuery.mock.calls.find(([sql])=>sql.includes('FROM users u')&&sql.includes('u.password_hash'));
+      expect(lookup[0]).toContain('u.email_blind_index = $1 AND u.deleted_at IS NULL');
+      expect(lookup[0]).not.toMatch(/u\.email\b/);
+      expect(lookup[1]).toEqual([userContactColumns('00000000-0000-4000-8000-000000000902',{email:'user@example.com'}).email_blind_index]);
+    }
   });
 
   test('rejects login when agreementName does not match account name', async () => {
-    mockQuery.mockResolvedValueOnce({
+    const bcrypt=require('bcrypt');
+    const passwordHash=await bcrypt.hash('SecurePass123!',4);
+    mockQuery.mockResolvedValueOnce({rows:[{role:'customer'}]}).mockResolvedValueOnce({
       rows: [{
-        id: 1,
+        ...contactProjection('00000000-0000-4000-8000-000000000903','jane@example.com'),
         first_name: 'Jane',
         last_name: 'Doe',
-        email: 'jane@example.com',
-        password_hash: '$2b$12$abcdefghijklmnopqrstuv', // not used — bcrypt will fail first
+        password_hash: passwordHash,
         role: 'customer',
         is_active: true,
       }],
@@ -86,15 +109,13 @@ describe('auth login contract', () => {
       .post('/api/auth/login')
       .send({
         email: 'jane@example.com',
-        password: 'wrong-password',
+        password: 'SecurePass123!',
         termsAgreed: true,
         agreementName: 'Wrong Name',
       });
 
-    // Wrong password is checked before name match in some paths; mock bcrypt failure path:
-    // Actually order is: validate -> preCheck -> fetch user -> bcrypt -> name match
-    // With wrong hash bcrypt fails with 401 before name check
-    expect([401, 400]).toContain(res.status);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('signature_name_mismatch');
   });
 });
 

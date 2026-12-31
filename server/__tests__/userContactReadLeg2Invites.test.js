@@ -1,5 +1,5 @@
 'use strict';
-
+jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
 const { mockQuery, resetMocks } = require('./setup');
 const express = require('express');
 const request = require('supertest');

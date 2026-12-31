@@ -1,5 +1,5 @@
 'use strict';
-
+jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
 jest.mock('../services/webPushService', () => ({ isConfigured: jest.fn().mockReturnValue(false), sendToUser: jest.fn() }));
 jest.mock('../services/mobilePushService', () => ({ isConfigured: jest.fn().mockReturnValue(false), sendToUser: jest.fn() }));
 jest.mock('expo-server-sdk', () => { const Expo = jest.fn(); Expo.isExpoPushToken = jest.fn().mockReturnValue(false); return { Expo }; });

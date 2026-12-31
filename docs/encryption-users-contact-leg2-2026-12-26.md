@@ -590,6 +590,29 @@ Integration review: security/legacyUserBackgroundArchive.js selects only user ID
 
 The disposable PostgreSQL 16 matrix `test-strict-user-contact-read.sh` exercises the real strict reader's parameterized pre-login, exact login, recovery receiver, administrator search, verified SMS target and joined-owner projections. It uses only synthetic data and an ephemeral authenticated local database, including deliberately poisoned legacy plaintext, deleted and absent owners, cross-row ciphertext, mismatched indexes and exact joined AAD failure. No actual account, provider, production gate, or session is used. This strengthens SQL/projection proof; it does not replace the mounted route and recovery acceptance gates, and cannot authorize plaintext retirement.
 
-### Strict-read release candidate (not deployed)
+### Primary-session source cohort candidate (not deployed)
 
-This draft flips only the fixed source reader switch. The dedicated root, contact pair repair, scoped contact verification, actual restored catalog and contact lookups, and full release-specific protected CI must independently pass before controlled rollout. All dual writes, legacy plaintext columns, physical schema and successor/leg3 gates remain unchanged. The route-specific suites exercise the actual strict source gate (provider and database route fixtures remain synthetic), and the native fixture verifies the frozen production reader with synthetic key configuration and an isolated PostgreSQL server. Remaining plaintext retirement is a distinct verified migration, not implied by strict reads. Do not merge or deploy this candidate solely because CI is green; the exact serving-release recovery, owner scope and rollout proof remain required.
+Global reader activation was evaluated on the exact candidate and found
+substantial unresolved test and workflow coverage. Do not activate all
+219 references simultaneously. This candidate selects a fixed immutable
+primary-session cohort: password login, MFA completion, refresh, and the
+login-specific mode switch result. It does not activate shared auth middleware,
+`/me`, passkeys, OTP, password reset, contact mutations, other mode switches,
+or downstream notification/administrative/financial readers. The aggregate
+strict-read flag remains OFF and all leg3/successor/writer gates remain OFF.
+
+Selection is through a fixed named reader and fixed projection wrapper, not
+environment flags, request parameters or error-based plaintext fallback.
+The login mode switch must return the same authenticated contact after
+mode mutation; it cannot silently rehydrate plaintext from the legacy helper.
+Corrupt/missing contact metadata on active paths fails closed. Existing
+legacy contracts retain their computations and fixture coverage; focused
+strict tests explicitly exercise future paths in isolation. Source-only
+changes are not actual activation. Exact current production proof and
+controlled release checks still required.
+
+OTP/reset issuance/consumption and canonical contact-change invalidation
+require independent generation-bound concurrency hardening before that
+cohort advances. Shared middleware and all other consumers require their
+own exact workflow proof; no plaintext retirement is authorized by this
+candidate.

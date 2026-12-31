@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/restaurantWorkforceScope',()=>({...jest.requireActual('../services/restaurantWorkforceScope'),context:jest.fn(async()=>null)}));
 const {userContactColumns,generateUserId}=require('../security/contactFields');
 const shifts=require('../controllers/businessStaffScheduleController'),messaging=require('../controllers/businessMessagingController'),moderation=require('../controllers/businessModerationController');

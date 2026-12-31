@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/scopeModel',()=>({...jest.requireActual('../services/scopeModel'),resolveRestaurantAccess:jest.fn(async()=>({effective_role:'owner'}))}));
 jest.unmock('../utils/transaction');
 const {userContactColumns,generateUserId}=require('../security/contactFields');

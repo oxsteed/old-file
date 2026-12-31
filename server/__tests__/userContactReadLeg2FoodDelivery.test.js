@@ -1,7 +1,7 @@
 'use strict';
 
 // Test-only gate override; all DB/provider effects use the repository mocks.
-
+jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
 const express = require('express');
 const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');

@@ -1,6 +1,6 @@
 'use strict';
 
-
+jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
 jest.mock('@simplewebauthn/server', () => ({
   generateRegistrationOptions: jest.fn().mockResolvedValue({ challenge: 'registration-challenge' }),
   verifyRegistrationResponse: jest.fn(),

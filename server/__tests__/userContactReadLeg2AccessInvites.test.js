@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 const features=require('../services/access/featureAccessService'),sectors=require('../services/access/sectorAccessService');
 const registry=require('../services/access/featureRegistry');
 const {userContactColumns,generateUserId}=require('../security/contactFields');

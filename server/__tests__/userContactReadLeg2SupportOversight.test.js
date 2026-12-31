@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 const {userContactColumns,generateUserId}=require('../security/contactFields');
 const {generateTokens}=require('../middleware/auth');
 const {requireSuperAdmin,requireAdmin,requirePermission}=require('../middleware/adminAuth');

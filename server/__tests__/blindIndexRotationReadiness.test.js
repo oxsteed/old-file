@@ -45,7 +45,7 @@ test('source literals hard OFF; synthetic reported successes and env flags canno
       currentRootComplete:true,successorCoverageComplete:true,freshEncryptedRestoreVerified:true,sourceCutoverApproved:true};
     expect(sourceReport(synthetic)).toMatchObject({ready:false,rotationAuthorized:false,legacyRootRetirementAuthorized:false,
       ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,sourceCutoverApproved:false,sourceRetirementApproved:false,
-      candidateGenerationEnabled:false,strictUserReadsEnabled:true,strictBackgroundReadsEnabled:false,
+      candidateGenerationEnabled:false,strictUserReadsEnabled:false,strictPrimarySessionReadsEnabled:true,strictBackgroundReadsEnabled:false,
       legacyTables:9,legacyColumns:11,stagedSuccessorColumns:8,candidateCacheColumns:1,
       allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,usersStagedLogicalWriters:21,usersKnownLogicalWriters:22});
     for(const f of FAMILIES){if(f.gates)expect(Object.values(f.gates).every(v=>v===false)).toBe(true);}

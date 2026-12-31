@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/supportChannelDeliveryService',()=>({...jest.requireActual('../services/supportChannelDeliveryService'),deliverSupportChannel:jest.fn()}));
 const {deliverSupportChannel}=require('../services/supportChannelDeliveryService');
 const ctrl=require('../controllers/supportConversationsController');

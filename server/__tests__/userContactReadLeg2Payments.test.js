@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 const payments=require('../controllers/paymentsAdminController');
 const disputes=require('../controllers/paymentDisputeAdminController');
 const {userContactColumns,generateUserId}=require('../security/contactFields');

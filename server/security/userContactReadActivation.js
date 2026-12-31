@@ -1,8 +1,12 @@
 'use strict';
 
-// Leg 2 strict-reader release candidate. This source belongs to a separately
-// controlled release: the owner must validate exact current scoped contact
-// verification, authenticated recovery, reader coverage, and rollout.
-// Dual writes and all leg3/successor gates remain unchanged. There is no
-// environment variable, request, dry-run, or test-based runtime switch.
-module.exports = Object.freeze({ encryptedReads: true });
+// Leg 2 is staged, NOT activated. A distinct reviewed source release may
+// change this constant only after the owner validates current production
+// sweep + full authenticated ciphertext/blind-index congruence evidence,
+// key continuity, all runtime reader inventory dispositions and rollout.
+// No environment variable, dry-run, request or local test can enable it.
+// Candidate 1: primary password login, MFA completion, refresh and login-mode
+// switch only. Shared auth middleware, OTP/recovery, passkey, phone/email
+// change, and other readers remain on the separately reviewed legacy paths.
+// The aggregate flag reports ALL readers and must stay false until then.
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true });

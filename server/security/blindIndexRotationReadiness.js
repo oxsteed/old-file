@@ -80,7 +80,7 @@ function sourceReport(){
     ready:false,rotationAuthorized:false,legacyRootRetirementAuthorized:false,
     sourceCutoverApproved:ROTATION_CUTOVER_APPROVED,sourceRetirementApproved:LEGACY_ROOT_RETIREMENT_APPROVED,
     candidateGenerationEnabled:generation.candidateGenerationEnabled,
-    strictUserReadsEnabled:strictUser.encryptedReads,strictBackgroundReadsEnabled:strictBackground.BACKGROUND_CHECK_STRICT_READ,
+    strictUserReadsEnabled:strictUser.encryptedReads,strictPrimarySessionReadsEnabled:strictUser.primarySessionReads===true,strictBackgroundReadsEnabled:strictBackground.BACKGROUND_CHECK_STRICT_READ,
     ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,
     legacyTables:new Set(legacy.map(c=>c.split('.').slice(0,2).join('.'))).size,
     legacyColumns:legacy.length,stagedSuccessorColumns:successor.length,candidateCacheColumns:1,

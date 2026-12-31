@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 const {blindIndex}=require('../utils/blindIndex');
 jest.mock('../services/creditCashbackService',()=>({...jest.requireActual('../services/creditCashbackService'),assertEnabled:jest.fn(async()=>({enabled:true}))}));
 const express=require('express'),request=require('supertest'),crypto=require('crypto');

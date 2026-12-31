@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.unmock('../utils/transaction');
 jest.mock('../utils/email',()=>({sendEmail:jest.fn()}));
 const {sendEmail}=require('../utils/email');

@@ -1,5 +1,5 @@
 'use strict';
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().mockResolvedValue({success:true,delivered:{inApp:true}})}));
 jest.mock('../services/smsNotificationService',()=>({sendSMSIfOptedIn:jest.fn().mockResolvedValue(true)}));
 jest.mock('../services/emailService',()=>({send:jest.fn().mockResolvedValue({id:'synthetic'})}));

@@ -1,6 +1,6 @@
 'use strict';
 const {resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/webPushService',()=>({sendToUser:jest.fn().mockResolvedValue({sent:0})}));
 jest.mock('../services/mobilePushService',()=>({isConfigured:()=>false}));
 const {userContactColumns,generateUserId}=require('../security/contactFields');

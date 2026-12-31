@@ -1,6 +1,6 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
-
+jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().mockResolvedValue(undefined)}));
 jest.mock('../services/businessConversationSync',()=>({ensureBusinessConversation:jest.fn().mockResolvedValue('fixture-business-conversation'),mirrorMessage:jest.fn().mockResolvedValue(undefined)}));
 const {userContactColumns,generateUserId}=require('../security/contactFields');
