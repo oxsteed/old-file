@@ -604,6 +604,8 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-primary-message-subject-export.sh
           bash server/scripts/test-primary-message-body-census.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test ATOMIC_MESSAGE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/atomic-message-shadow.native.test.cjs
           bash server/scripts/test-contact-leg3-phone-bridge.sh
           bash server/scripts/test-business-launch-upload-locks.sh
           bash server/staging/support-conversation-body-encryption/native-lock-acl.sh

@@ -1,0 +1,176 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),cp=require('node:child_process');
+const {Pool}=require('pg'),ring=require('../utils/encryptionKeyring');
+const {readAtomicMessageShadowFixtureCensus,runAtomicMessageShadowFixture,runLiveAtomicMessageShadowBackfill}=require('./atomicMessageShadowBackfill.cjs');
+const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+const MIGRATIONS=['20261227025504_restaurant_support_message_encryption.sql','20261227030600_guest_profile_message_encryption.sql',
+ '20261227034000_primary_message_content_envelopes.sql','20261227040000_message_edit_history_envelopes.sql',
+ '20261227040400_scheduled_message_content_envelopes.sql','20261227041200_message_notification_outbox_envelopes.sql',
+ '20261227042600_new_message_notification_envelopes.sql','20261227044200_support_transcript_content_envelopes.sql',
+ '20261227051000_guest_inbound_body_envelopes.sql','20261227051600_guest_message_queue_content_encryption.sql'];
+const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const DB='atomic_message_shadow_fixture';
+const DDL=`
+CREATE TABLE _migrations(filename text PRIMARY KEY,status text NOT NULL,checksum text);
+CREATE TABLE users(id uuid PRIMARY KEY,pseudonymized_at timestamptz,deleted_at timestamptz);
+CREATE TABLE messages(id uuid PRIMARY KEY,conversation_id uuid,sender_id uuid REFERENCES users(id),message_type text,client_message_id uuid,content text,deleted_at timestamptz,metadata jsonb);
+CREATE TABLE message_edit_history(id uuid PRIMARY KEY,message_id uuid REFERENCES messages(id),user_id uuid REFERENCES users(id),previous_content text);
+CREATE TABLE scheduled_messages(id uuid PRIMARY KEY,conversation_id uuid,sender_id uuid REFERENCES users(id),client_message_id uuid,content text,status text,updated_at timestamptz);
+CREATE TABLE message_notification_outbox(id bigint PRIMARY KEY,message_id uuid REFERENCES messages(id),conversation_id uuid,recipient_id uuid REFERENCES users(id),payload jsonb,status text,sent_at timestamptz,locked_at timestamptz,lease_token text,updated_at timestamptz);
+CREATE TABLE guest_profile_chat_inbound(id uuid PRIMARY KEY,client_request_id uuid,guest_id uuid REFERENCES users(id),claimed_user_id uuid REFERENCES users(id),message text);
+CREATE TABLE chat_message_queue(id bigint PRIMARY KEY,session_id uuid REFERENCES guest_profile_chat_inbound(id),sender_type text,sender_id uuid REFERENCES users(id),message text,processed_at timestamptz);
+CREATE TABLE guest_profile_chat_messages(id bigint PRIMARY KEY,session_id uuid REFERENCES guest_profile_chat_inbound(id),sender_type text,sender_name text,message text,client_message_id uuid,metadata jsonb);
+CREATE TABLE notifications(id bigint PRIMARY KEY,type text,user_id uuid REFERENCES users(id),delivery_key text,data jsonb,title text,body text);
+CREATE TABLE restaurant_support_case_messages(id bigint PRIMARY KEY,case_id bigint,sender_user_id uuid REFERENCES users(id),sender_type text,internal_note bool,language text,created_at timestamptz,client_message_id uuid,message text,translated_message text);
+CREATE TABLE msg_support_transcripts(id uuid PRIMARY KEY,conversation_id uuid,created_by uuid REFERENCES users(id),message_count int,expires_at timestamptz,redacted_text text);
+`;
+async function fixture(t){
+ const bin=fs.realpathSync(process.env.ATOMIC_MESSAGE_NATIVE_PG_BIN||'');
+ assert.match(cp.execFileSync(path.join(bin,'postgres'),['--version'],{encoding:'utf8'}),/^postgres \(PostgreSQL\) 16\./);
+ const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'ox-atomic-message-shadow-')));
+ const data=path.join(root,'data'),socket=path.join(root,'socket'),journalDirectory=path.join(root,'journal');
+ fs.mkdirSync(socket,{mode:0o700});fs.mkdirSync(journalDirectory,{mode:0o700});
+ const clean={PATH:bin+':/usr/bin:/bin',LC_ALL:'C',HOME:root},port=23000+process.pid%20000;
+ let pool,started=false;
+ function run(name,args){return cp.execFileSync(path.join(bin,name),args,{env:clean,stdio:'pipe',timeout:30000});}
+ t.after(async()=>{try{if(pool)await pool.end();}finally{if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}fs.rmSync(root,{recursive:true,force:true});}});
+ run('initdb',['-D',data,'-U','fixture','-A','trust','--no-locale','-E','UTF8']);
+ run('pg_ctl',['-D',data,'-l',path.join(root,'postgres.log'),'-o',`-c listen_addresses='' -c unix_socket_directories='${socket}' -c unix_socket_permissions=0700 -p ${port} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);started=true;
+ const options={host:socket,port,user:'fixture',database:DB,password:'',ssl:false,max:5,connectionTimeoutMillis:3000};
+ const bootstrap=new Pool({...options,database:'postgres'});try{await bootstrap.query('CREATE DATABASE '+DB);}finally{await bootstrap.end();}
+ pool=new Pool(options);
+ await pool.query(DDL);
+ for(const file of MIGRATIONS){const raw=fs.readFileSync(path.join(__dirname,'../migrations',file),'utf8');await pool.query(raw);await pool.query("INSERT INTO _migrations VALUES($1,'applied',$2)",[file,hash(raw)]);}
+ const user=uuid(1),recipient=uuid(2),conversation=uuid(3),msg=uuid(4),guest=uuid(5),guestNull=uuid(6);
+ await pool.query('INSERT INTO users(id) VALUES($1),($2)',[user,recipient]);
+ await pool.query("INSERT INTO messages VALUES($1,$2,$3,'text',NULL,'Synthetic retained primary body',NULL,'{\"flag\":true}')",[msg,conversation,user]);
+ await pool.query("INSERT INTO message_edit_history VALUES($1,$2,$3,'Prior synthetic body')",[uuid(7),msg,user]);
+ await pool.query("INSERT INTO scheduled_messages VALUES($1,$2,$3,$4,'Scheduled fixture','pending',NOW())",[uuid(8),conversation,user,uuid(9)]);
+ await pool.query("INSERT INTO message_notification_outbox(id,message_id,conversation_id,recipient_id,payload,status) VALUES(1,$1,$2,$3,$4,'pending')",
+ [msg,conversation,recipient,{body:'queued fixture',senderName:null,safe:'retained'}]);
+ await pool.query("INSERT INTO guest_profile_chat_inbound VALUES($1,NULL,NULL,NULL,'Guest fixture'),($2,NULL,NULL,NULL,NULL)",[guest,guestNull]);
+ await pool.query("INSERT INTO chat_message_queue VALUES(1,$1,'guest',NULL,'Queued guest fixture',NULL)",[guest]);
+ await pool.query("INSERT INTO guest_profile_chat_messages VALUES(1,$1,'helper','Fixture name','Profile reply',NULL,'{}')",[guest]);
+ await pool.query("INSERT INTO notifications VALUES(1,'new_message',$1,$2,$3,'Fixture subject','Fixture body'),(2,'other',$1,NULL,'{}','Other title','Untouched non-message')",
+ [recipient,'message:'+msg+':'+recipient,{messageId:msg,conversationId:conversation}]);
+ await pool.query("INSERT INTO restaurant_support_case_messages VALUES(1,1,$1,'restaurant',false,'ht',NOW(),NULL,'Restaurant fixture',NULL)",[user]);
+ await pool.query("INSERT INTO msg_support_transcripts VALUES($1,$2,$3,1,NOW()+interval '1 day','Already redacted fixture')",[uuid(10),conversation,user]);
+ const catalog=(await pool.query('SELECT filename,status,checksum FROM _migrations ORDER BY filename COLLATE "C"')).rows;
+ const scope={databaseName:DB,roleName:'fixture',dataDirectory:data,schemaMigrationCount:MIGRATIONS.length,migrationCatalogSha256:hash(JSON.stringify(catalog.map(r=>[r.filename,r.status,r.checksum])))};
+ const kek='b'.repeat(64),legacy='a'.repeat(64),env={ENCRYPTION_KEY:legacy,OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,oldEncryptionKeyHex:legacy,version:'atomicfixture'}))};
+ const expectedMessagingKeyId='messaging-atomicfixture';
+ const expectedCensus=await readAtomicMessageShadowFixtureCensus({pool,scope});
+ const input={pool,scope,expectedCensus,env,expectedMessagingKeyId,journalDirectory};
+ const journal=()=>fs.readdirSync(journalDirectory).filter(name=>name.endsWith('.jsonl')).map(name=>fs.readFileSync(path.join(journalDirectory,name),'utf8').trim().split('\n').map(line=>JSON.parse(line).state));
+ const census=()=>readAtomicMessageShadowFixtureCensus({pool,scope});
+ return {pool,scope,env,input,journal,census};
+}
+function rejects(p,code){return assert.rejects(p,e=>e.code==='atomic_message_shadow_'+code&&e.message==='Atomic message shadow operation refused');}
+function proxyPool(pool,intercept){
+ return {options:pool.options,connect:async()=>{const c=await pool.connect();return {query:(q,a)=>intercept(c,q,a),release:destroy=>c.release(destroy)};}};
+}
+test('real PG16 all ten families, same serializable transaction locks, one commit and distinct physical verify',async t=>{
+ assert(!Object.keys(require.cache).some(p=>p.endsWith('/server/db.js')),'No default application DB pool imported');
+ const f=await fixture(t);let writePid=null,commitCount=0,observedLocks=false;
+ const target=proxyPool(f.pool,async(c,q,a)=>{
+  if(/^COMMIT$/.test(q))commitCount++;
+  if(/^\s*(INSERT INTO|UPDATE)\b/.test(q)){
+   const {rows:[r]}=await c.query("SELECT pg_backend_pid() pid,current_setting('transaction_isolation') isolation");
+   assert.equal(r.isolation,'serializable');if(writePid===null)writePid=r.pid;assert.equal(r.pid,writePid);
+   if(!observedLocks){
+    const lock=(await c.query(`SELECT cls.relname,l.mode FROM pg_locks l JOIN pg_class cls ON cls.oid=l.relation
+      JOIN pg_namespace n ON n.oid=cls.relnamespace WHERE l.pid=pg_backend_pid() AND l.granted AND n.nspname='public'
+      AND l.mode IN ('ShareRowExclusiveLock','ShareLock')`)).rows;
+    assert.equal(lock.filter(x=>x.mode==='ShareRowExclusiveLock').length,17);assert.equal(lock.filter(x=>x.mode==='ShareLock'&&['users','_migrations'].includes(x.relname)).length,2);
+    const other=await f.pool.connect();try{
+     await other.query('BEGIN');await other.query("SET LOCAL lock_timeout='100ms'");
+     await assert.rejects(other.query("UPDATE msg_support_transcripts SET redacted_text='must not happen'"),e=>e.code==='55P03');
+     await other.query('ROLLBACK');
+    }finally{other.release(true);}
+    observedLocks=true;
+   }
+  }
+  return c.query(q,a);
+ });
+ const result=await runAtomicMessageShadowFixture({...f.input,pool:target});
+ assert.equal(result.reports.length,10);assert.equal(result.totalVerified,11);assert.equal(result.reports.reduce((n,r)=>n+r.staged,0),11);
+ assert.equal(commitCount,1);assert(observedLocks);assert.equal(result.independentPhysicalReadback,true);assert.equal(result.productionChanged,false);
+ assert(!JSON.stringify(result).includes('fixture body'));assert.deepEqual(f.journal(),[['reserved','commit-entering','committed','verified']]);
+ const after=await f.census();for(const [family,before] of Object.entries(f.input.expectedCensus)){
+  assert.equal(after[family].sourceDigest,before.sourceDigest);assert.equal(after[family].shadowRows,before.sourceRows);
+ }
+ assert.equal((await f.pool.query('SELECT body FROM notifications WHERE id=2')).rows[0].body,'Untouched non-message');
+ await rejects(runAtomicMessageShadowFixture(f.input),'journal_refused_or_replay');
+});
+test('late family trigger failure leaves all ten unmodified and cannot replay even known rollback',async t=>{
+ const f=await fixture(t);
+ await f.pool.query(`CREATE FUNCTION refuse_last_shadow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic fixture'; END $$;
+ CREATE TRIGGER refuse_last BEFORE INSERT ON support_transcript_content_envelopes FOR EACH ROW EXECUTE FUNCTION refuse_last_shadow()`);
+ await rejects(runAtomicMessageShadowFixture(f.input),'family_incomplete');
+ assert.deepEqual(await f.census(),f.input.expectedCensus);assert.deepEqual(f.journal(),[['reserved','aborted']]);
+ assert(!fs.existsSync(path.join(f.input.journalDirectory,'atomic-message-shadow.lock')));
+ await rejects(runAtomicMessageShadowFixture(f.input),'journal_refused_or_replay');
+});
+test('changed census, unsupported key state, source mutation and live entry refuse',async t=>{
+ const f=await fixture(t);
+ assert.throws(()=>runLiveAtomicMessageShadowBackfill({actualOwnerAuthorized:true}),{code:'atomic_message_shadow_live_owner_adapter_unavailable'});
+ await rejects(runAtomicMessageShadowFixture({...f.input,expectedMessagingKeyId:'messaging-bootstrap-1'}),'invalid_keyring');
+ assert.deepEqual(f.journal(),[]);
+ await f.pool.query("UPDATE messages SET metadata='{\"changed\":true}'");
+ await rejects(runAtomicMessageShadowFixture(f.input),'census_changed');assert((await f.census()).messages.shadowRows===0);
+ const expected=await f.census();
+ await f.pool.query(`CREATE FUNCTION fixture_side_effect() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+ UPDATE messages SET metadata='{"unapproved":true}' WHERE id=(SELECT id FROM messages LIMIT 1); RETURN NEW; END $$;
+ CREATE TRIGGER side_effect AFTER INSERT ON support_transcript_content_envelopes FOR EACH ROW EXECUTE FUNCTION fixture_side_effect()`);
+ await rejects(runAtomicMessageShadowFixture({...f.input,expectedCensus:expected}),'census_changed');
+ assert.deepEqual(await f.census(),expected);
+});
+test('actual COMMIT with lost acknowledgment leaves entering+ambiguous and refuses replay, no false rollback claim',async t=>{
+ const f=await fixture(t),p=proxyPool(f.pool,async(c,q,a)=>{
+  const result=await c.query(q,a);if(q==='COMMIT')throw Error('synthetic lost commit reply');return result;
+ });
+ await rejects(runAtomicMessageShadowFixture({...f.input,pool:p}),'reconciliation_required');
+ assert.deepEqual(f.journal(),[['reserved','commit-entering','ambiguous']]);
+ assert(fs.existsSync(path.join(f.input.journalDirectory,'atomic-message-shadow.lock')));
+ const after=await f.census();for(const [k,before] of Object.entries(f.input.expectedCensus)){
+  assert.equal(after[k].sourceDigest,before.sourceDigest);assert.equal(after[k].shadowRows,before.sourceRows);
+ }
+ await rejects(runAtomicMessageShadowFixture(f.input),'journal_refused_or_replay');
+});
+
+test('deferred unrelated trigger mutation is forced before commit and all families roll back',async t=>{
+ const f=await fixture(t);
+ await f.pool.query(`ALTER TABLE users ADD COLUMN fixture_marker text;
+ CREATE FUNCTION deferred_unrelated_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+ UPDATE users SET fixture_marker='synthetic side effect'; RETURN NEW; END $$;
+ CREATE CONSTRAINT TRIGGER deferred_side_effect AFTER INSERT ON support_transcript_content_envelopes
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION deferred_unrelated_write()`);
+ await rejects(runAtomicMessageShadowFixture(f.input),'unexpected_write');
+ assert.deepEqual(await f.census(),f.input.expectedCensus);
+ assert.equal((await f.pool.query('SELECT count(*)::int n FROM users WHERE fixture_marker IS NOT NULL')).rows[0].n,0);
+});
+test('capped census and partial existing shadow are not eligible for initial coordinator',async t=>{
+ const f=await fixture(t);
+ await f.pool.query("INSERT INTO messages SELECT ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,conversation_id,sender_id,message_type,client_message_id,content,deleted_at,metadata FROM messages CROSS JOIN generate_series(100,199) i");
+ await rejects(f.census(),'count_cap');
+ // Restore original one row; a synthetic valid shadow now needs separate
+ // reviewed reconciliation, never the initial-only coordinator.
+ await f.pool.query("DELETE FROM messages WHERE id<>$1",[uuid(4)]);
+ await f.pool.query("INSERT INTO message_content_envelopes VALUES($1,'synthetic fixture opaque',2,NOW())",[uuid(4)]);
+ const occupied=await f.census();assert.equal(occupied.messages.shadowRows,1);
+ await rejects(runAtomicMessageShadowFixture({...f.input,expectedCensus:occupied}),'invalid_census');
+ assert.deepEqual(f.journal(),[]);
+});
+test('reused physical readback session cannot claim verification after a real commit',async t=>{
+ const f=await fixture(t);let committed=false,first=null;
+ const p={options:f.pool.options,connect:async()=>{
+  const c=await f.pool.connect(),pid=(await c.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+  if(first===null)first=pid;else assert.equal(pid,first); // intentionally reuse same physical session
+  return {query:async(q,a)=>{const r=await c.query(q,a);if(q==='COMMIT')committed=true;return r;},
+   release:()=>c.release(false)};
+ }};
+ await rejects(runAtomicMessageShadowFixture({...f.input,pool:p}),'reconciliation_required');
+ assert(committed);assert.deepEqual(f.journal(),[['reserved','commit-entering','committed','ambiguous']]);
+ assert.equal((await f.census()).messages.shadowRows,1);
+});
