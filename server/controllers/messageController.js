@@ -1534,6 +1534,7 @@ const sendMessage = async (req, res, next) => {
         senderId: userId,
         customerId: conv.customer_id,
         helperId: conv.helper_id,
+        triggerMessageId: messagePayload.id,
       });
     } catch (autoReplyError) {
       logger.warn('away auto-reply failed', {

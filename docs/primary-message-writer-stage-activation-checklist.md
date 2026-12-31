@@ -788,3 +788,67 @@ crypto/read/retention gates. The business mirror and other realtime fanout
 remain postcommit and not certified here; actual least-privilege runtime role,
 structural fence, current corpus/envelope proof, old-writer drain and owner
 authorization remain unavoidable prerequisites.
+
+### Actual away/DND automatic reply (stage only; no added outbox)
+The previous postcommit trigger trusted caller participant arguments and
+pretransaction away/DND settings. Its setting writer also committed a new
+away period then separately deleted all cooldown logs: a reply between those
+steps could lose its new period dedupe row. DND overnight had two calendar
+date keys across midnight despite the documented once-per-night rule.
+
+Actual direct send now supplies its just-committed original message ID. Stage
+rechecks both exact retained active users, current direct (nonbusiness)
+thread and current participant identities under locks, archived/blocked and
+existing canonical directional block policy, authenticated current-key
+original trigger from the exact sender/thread and not an earlier generated
+away reply. Trigger must fall within the current authoritative away period
+or DND window after opt-in/settings update; an old or future trigger cannot
+start/replay a new period. Stage uses DB wall clock, not caller time.
+Actual staged away and DND setting writers acquire the same per-user
+row lock before reading/writing settings (even when previously absent);
+current setting rows, trigger and existing cooldown are read under locks.
+The away setting change and new period are committed together. Stage never
+deletes every old log: unique new away_since already starts a new period,
+and independent DND cooldown survives an away toggle. Historical log
+retention needs separate policy; mixed legacy setting writers can still
+delete logs, so old writer drain is mandatory. DND key uses the start date
+of the active window even after midnight; both legacy calendar-day and
+window-start keys conservatively suppress duplicate historical replies.
+Ambiguous legacy overlap may temporarily suppress a reply rather than
+recreate an uncertain prior body. No change to OFF scheduling/clearing logic.
+
+The existing cooldown insert, primary original/AEAD, exact log message ID
+and sender/recipient/period link, conversation timestamp commit together.
+Existing even incomplete/corrupt cooldown is never adopted as success or
+automatically replaced. Same-period concurrent/repeated attempts yield
+at most one reply; NOWAIT contention can safely omit the best-effort reply.
+There is intentionally **no durable notification intent for an automatic
+away reply** (unchanged product behavior); the actual inbound send still
+enqueues its existing notification. The logic remains postcommit and
+failure is not allowed to fail or roll back the already-delivered inbound
+message. There is no automatic retry on a replayed inbound request.
+Socket delivery is still separate and unverified against later room
+revocation; concurrent block writers outside this transaction and direct
+DB authority are not structural fences. Preference body sanitization/
+contact masking and preference-domain plaintext are separate existing
+policy/debt, not altered here.
+
+Mandatory actual direct controller and staged preference writers in
+restricted disposable native PG16 prove: current inbound original plus
+exact generated away body/current-key envelope and cooldown link, same
+PID/XID for away writes, only inbound durable intent; old trigger/pseudo/
+corrupt/blocked/cross-thread/business/generated reply/duplicate rejection,
+setting and retained-user lock contention, actual key/sidecar/link rollback,
+simultaneous one reply, new period retained old logs, native actual DND
+opt-in/once-period across away toggle and pure midnight anchored-key proof.
+A real injected away key failure after genuine direct send yields 201,
+original+envelope+inbound intent durable and no away log/reply; direct
+same-key 200 replay does not recreate it. Literal-OFF original auto-reply/
+settings path retains historical triggerless behavior and no sidecar.
+No real external I/O, full HTTP or provider activity. Static exact helper
+inventory unchanged (20). Existing dedicated legacy msgSliceHNotify Jest
+suite was attempted but local dependency hydration stalled at node-cron;
+stopped only the isolated test process before native resources were created.
+Integrated native and static tests passed; hosted full CI remains required.
+Representative coverage now 12 of 20 direct helper sites, two partial
+(opening support and old cart), six wholly unproven. All activation gates OFF.

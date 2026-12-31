@@ -128,7 +128,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -146,7 +146,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -235,6 +235,11 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(adminGrants.slice(adminGrantStart,adminGrants.indexOf(');',adminGrantStart)+2));
   await q(migration('115_super_admin_regions.sql'));
   await q(migration('646_delegation_grants.sql'));
+  await q(migration('20261207151100_msg_notify_dnd_away.sql'));
+  const blockMig=migration('20261207145000_msg_trust_safety.sql');
+  const blockStart=blockMig.indexOf('CREATE TABLE IF NOT EXISTS msg_conversation_blocks (');
+  await q(blockMig.slice(blockStart,blockMig.indexOf(');',blockStart)+2));
+
 
 
 
@@ -242,10 +247,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
 
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
-    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests,admin_permission_grants,delegation_grants TO caller_writer;
+    GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests,admin_permission_grants,delegation_grants,msg_notify_dnd_schedule,msg_notify_away_settings,msg_notify_away_reply_log,msg_conversation_blocks TO caller_writer;
     GRANT UPDATE(id) ON users TO caller_writer;
     GRANT UPDATE(content) ON messages TO caller_writer;
-    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log,chat_proof_of_payments TO caller_writer;
+    GRANT INSERT ON messages,message_content_envelopes,business_messages,business_message_attachments,message_notification_outbox,conversations,business_conversations,food_restaurant_customer_messages,shared_carts,chat_agreements,booking_requests,business_quotes,helper_quotes,chat_quote_shares,business_audit_log,chat_proof_of_payments,msg_notify_dnd_schedule,msg_notify_away_settings,msg_notify_away_reply_log TO caller_writer;
     GRANT UPDATE ON conversations,business_conversations,business_messages,scheduled_messages,guest_profile_chat_inbound TO caller_writer;
     GRANT UPDATE(id) ON businesses TO caller_writer;
     GRANT UPDATE(allow_live_chat) ON helper_profiles TO caller_writer;
@@ -256,10 +261,11 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE(message_id,updated_at) ON chat_agreements TO caller_writer;
     GRANT UPDATE(id) ON booking_requests,business_services,helper_services TO caller_writer;
     GRANT UPDATE(id) ON business_members,chat_quote_shares,admin_permission_grants,delegation_grants TO caller_writer;
-    GRANT UPDATE ON business_quotes,helper_quotes TO caller_writer;
+    GRANT UPDATE ON business_quotes,helper_quotes,msg_notify_dnd_schedule,msg_notify_away_settings TO caller_writer;
+    GRANT UPDATE(message_id),DELETE ON msg_notify_away_reply_log TO caller_writer;
     GRANT UPDATE(message_id,updated_at,status,confirmed_by,confirmed_at,reject_reason) ON chat_proof_of_payments TO caller_writer;
     GRANT UPDATE(status,paid_pop_id,paid_at,credit_txn_id,updated_at) ON chat_payment_requests TO caller_writer;
-    GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq,business_quotes_id_seq,business_audit_log_id_seq TO caller_writer;`);
+    GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq,business_quotes_id_seq,business_audit_log_id_seq,msg_notify_away_reply_log_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
   await q("INSERT INTO business_members VALUES(1,4,$1,'active','staff',null,null),(2,4,$2,'active','staff',null,null)",[agent,stranger]);
@@ -1786,6 +1792,142 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   // while the stage is OFF; this is a known activation blocker, not a claim.
   expect((await followSupport(199,personal,customer)).status).toBe(201);
   expect((await scheduledBody(199))[0].content_encrypted).toBeNull();
+
+
+  // Actual direct send -> postcommit automatic away reply. The synthetic
+  // flag covers actual preference writers as well as the discrete reply.
+  const notifySettings=require('../services/msgNotifyService'),notifyDb=require('../db');
+  const replyInsert=primary.insertMessage,replyVerify=primary.verifyExistingPrimaryReplayShadow;
+  let replyEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(['messageFull','awayFull']).toContain(spec);expect(t).toBe(true);
+   return replyInsert(client,spec,t,values,{stage:true,env:spec==='awayFull'?replyEnv:env});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>replyVerify(client,row,env));
+  const replyCounts=async()=>({...await count(),awayLogs:(await q('SELECT count(*)::int n FROM msg_notify_away_reply_log')).rows[0].n});
+  const replyCall=(triggerId,extra={})=>notifySettings.maybeSendAwayAutoReply({conversationId:personal,senderId:customer,customerId:customer,helperId:helper,triggerMessageId:triggerId,...extra});
+  const awayBase=await replyCounts();
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:false,message:''});
+  const idleSend=await invoke('direct',{user:customer,conv:personal,request:id(201),content:'Fixture before away'});
+  expect(idleSend.statusCode).toBe(201);
+  const [oldTrigger]=await scheduledBody(201);
+  expect((await replyCounts()).awayLogs).toBe(awayBase.awayLogs);
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:true,message:'Fixture current away reply'});
+  expect(await replyCall(oldTrigger.id)).toBeNull(); // pre-opt-in trigger
+  const awayAt=writes.length,awayBefore=await replyCounts();
+  const genuineTrigger=await invoke('direct',{user:customer,conv:personal,request:id(202),content:'Fixture genuine inbound'});
+  expect(genuineTrigger.statusCode).toBe(201);
+  const [awayTrigger]=await scheduledBody(202);
+  const {rows:[awayLog]}=await q('SELECT * FROM msg_notify_away_reply_log WHERE conversation_id=$1 AND sender_user_id=$2',[personal,helper]);
+  expect(awayLog).toMatchObject({conversation_id:personal,sender_user_id:helper,recipient_user_id:customer});
+  expect(awayLog.period_key).toMatch(/^away:/);
+  const {rows:[awayPrimary]}=await q('SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.id=$1',[awayLog.message_id]);
+  expect(awayPrimary).toMatchObject({conversation_id:personal,sender_id:helper,content:'Fixture current away reply',encryption_version:2});
+  expect(primary.decrypt(awayPrimary,env)).toBe(awayPrimary.content);
+  expect((await q('SELECT count(*)::int n FROM message_notification_outbox WHERE message_id=$1',[awayPrimary.id])).rows[0].n).toBe(0);
+  const awayAfter=await replyCounts();
+  expect(awayAfter).toEqual({...awayBefore,messages:awayBefore.messages+2,envelopes:awayBefore.envelopes+2,intents:awayBefore.intents+1,awayLogs:awayBefore.awayLogs+1});
+  const ownAwayTransaction=writes.slice(awayAt);
+  const logWrite=ownAwayTransaction.find(r=>/INSERT INTO msg_notify_away_reply_log/i.test(r.sql));
+  const replyWrites=ownAwayTransaction.filter(r=>r.pid===logWrite.pid&&r.xid===logWrite.xid);
+  expect(replyWrites.filter(r=>/INSERT INTO msg_notify_away_reply_log|INSERT INTO messages|INSERT INTO message_content_envelopes|UPDATE msg_notify_away_reply_log/i.test(r.sql))).toHaveLength(4);
+  expect(replyWrites.some(r=>/INSERT INTO message_notification_outbox/i.test(r.sql))).toBe(false);
+  expect(await replyCall(awayTrigger.id)).toBeNull();
+  expect(await replyCall(awayTrigger.id,{helperId:stranger})).toBeNull();
+  expect(await replyCall(awayTrigger.id,{conversationId:foreign})).toBeNull();
+  expect(await replyCall(awayPrimary.id,{senderId:helper})).toBeNull();
+  expect(await replyCall(null)).toBeNull();
+  expect((await invoke('direct',{user:customer,conv:personal,request:id(202),content:'Fixture genuine inbound'})).statusCode).toBe(200);
+  expect(await replyCounts()).toEqual(awayAfter);
+  // Actual staged settings transition retains historical cooldown evidence,
+  // and an old trigger is never replayed into the new away period.
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:false,message:''});
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:true,message:'Fixture new period'});
+  expect(await replyCall(awayTrigger.id)).toBeNull();
+  expect((await replyCounts()).awayLogs).toBe(awayAfter.awayLogs);
+  // Keep a current authenticated trigger in another direct thread for
+  // explicit rollback/races without the direct postcommit helper firing.
+  const freshConv=id(204);
+  await q("INSERT INTO conversations(id,customer_id,helper_id,status) VALUES($1,$2,$3,'active')",[freshConv,customer,helper]);
+  const rawTriggerId=id(205);
+  await require('../utils/transaction').withTransaction(notifyDb,async client=>{
+   await replyInsert(client,'messageFull',true,[freshConv,customer,'Fixture committed trigger','text',JSON.stringify([]),JSON.stringify({}),rawTriggerId,null],{stage:true,env});
+  },'fixture_committed_away_trigger');
+  const [freshTrigger]=await scheduledBody(205);
+  const emitFresh=extra=>replyCall(freshTrigger.id,{conversationId:freshConv,...extra});
+  const freshBase=await replyCounts();
+  await q("UPDATE conversations SET status='blocked' WHERE id=$1",[freshConv]);
+  expect(await emitFresh()).toBeNull();
+  await q("UPDATE conversations SET status='active' WHERE id=$1",[freshConv]);
+  await q('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES($1,$2)',[customer,helper]);
+  expect(await emitFresh()).toBeNull();
+  await q('DELETE FROM user_blocks WHERE blocker_id=$1 AND blocked_id=$2',[customer,helper]);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',freshTrigger.id]);
+  expect(await emitFresh()).toBeNull();
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[freshTrigger.content_encrypted,freshTrigger.id]);
+  const awaySettingLock=await ownerPool.connect();
+  try{
+   await awaySettingLock.query('BEGIN');await awaySettingLock.query("UPDATE msg_notify_away_settings SET message='Fixture stale edit' WHERE user_id=$1",[helper]);
+   await expect(emitFresh()).rejects.toMatchObject({code:'55P03'});
+  }finally{await awaySettingLock.query('ROLLBACK');awaySettingLock.release();}
+  const awayUserLock=await ownerPool.connect();
+  try{
+   await awayUserLock.query('BEGIN');await awayUserLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[helper]);
+   await expect(emitFresh()).rejects.toMatchObject({code:'55P03'});
+  }finally{await awayUserLock.query('ROLLBACK');awayUserLock.release();}
+  replyEnv={};await expect(emitFresh()).rejects.toMatchObject({statusCode:503});replyEnv=env;
+  await q('ALTER TABLE message_content_envelopes ADD CONSTRAINT fixture_away_shadow_deny CHECK(false) NOT VALID');
+  await expect(emitFresh()).rejects.toMatchObject({code:'23514'});
+  await q('ALTER TABLE message_content_envelopes DROP CONSTRAINT fixture_away_shadow_deny');
+  await q('ALTER TABLE msg_notify_away_reply_log ADD CONSTRAINT fixture_away_link_deny CHECK(message_id IS NULL) NOT VALID');
+  await expect(emitFresh()).rejects.toMatchObject({code:'23514'});
+  await q('ALTER TABLE msg_notify_away_reply_log DROP CONSTRAINT fixture_away_link_deny');
+  expect(await replyCounts()).toEqual(freshBase);
+  const concurrentReplies=await Promise.allSettled([emitFresh(),emitFresh()]);
+  expect(concurrentReplies.filter(r=>r.status==='fulfilled'&&r.value).length).toBe(1);
+  expect((await replyCounts()).awayLogs).toBe(freshBase.awayLogs+1);
+  expect(await emitFresh()).toBeNull();
+  const [crossBusinessTrigger]=await scheduledBody(156);
+  expect(await replyCall(crossBusinessTrigger.id,{conversationId:linked,helperId:agent})).toBeNull();
+  // A failed away artifact must not roll back the genuine inbound send,
+  // which committed before best-effort automatic response execution.
+  const bestEffortConv=id(209);
+  await q("INSERT INTO conversations(id,customer_id,helper_id,status) VALUES($1,$2,$3,'active')",[bestEffortConv,customer,helper]);
+  const bestEffortBefore=await replyCounts();
+  replyEnv={};
+  const stillDelivered=await invoke('direct',{user:customer,conv:bestEffortConv,request:id(210),content:'Fixture inbound survives away failure'});
+  expect(stillDelivered.statusCode).toBe(201);replyEnv=env;
+  const bestEffortAfter=await replyCounts();
+  expect(bestEffortAfter).toEqual({...bestEffortBefore,messages:bestEffortBefore.messages+1,envelopes:bestEffortBefore.envelopes+1,intents:bestEffortBefore.intents+1});
+  expect((await invoke('direct',{user:customer,conv:bestEffortConv,request:id(210),content:'Fixture inbound survives away failure'})).statusCode).toBe(200);
+  expect(await replyCounts()).toEqual(bestEffortAfter);
+  // DND canonical overnight period start, with conservative legacy key.
+  const overnight={enabled:true,auto_reply_enabled:true,start_time:'22:00',end_time:'08:00',timezone:'UTC'};
+  expect(notifySettings.stageDndPeriod(overnight,new Date('2030-04-20T23:00:00Z'))).toEqual({key:'dnd:2030-04-20',legacyKey:'dnd:2030-04-20'});
+  expect(notifySettings.stageDndPeriod(overnight,new Date('2030-04-21T01:00:00Z'))).toEqual({key:'dnd:2030-04-20',legacyKey:'dnd:2030-04-21'});
+  expect(notifySettings.stageDndPeriod(overnight,new Date('2030-04-21T22:30:00Z')).key).toBe('dnd:2030-04-21');
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:false,message:''});
+  const {rows:[fixtureNow]}=await q('SELECT clock_timestamp() AS now');
+  const utcClock=offset=>new Date(new Date(fixtureNow.now).getTime()+offset*60000).toISOString().slice(11,16);
+  await notifySettings.upsertDndSchedule(notifyDb,helper,{enabled:true,auto_reply_enabled:true,timezone:'UTC',start_time:utcClock(-10),end_time:utcClock(30),auto_reply_text:'Fixture active DND'});
+  expect(await emitFresh()).toBeNull(); // trigger preceded the new DND opt-in
+  const dndBefore=await replyCounts();
+  expect((await invoke('direct',{user:customer,conv:personal,request:id(206),content:'Fixture current DND input'})).statusCode).toBe(201);
+  expect((await replyCounts()).awayLogs).toBe(dndBefore.awayLogs+1);
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:true,message:'Fixture briefly away'});
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:false,message:''});
+  const dndCooldown=await replyCounts();
+  expect((await invoke('direct',{user:customer,conv:personal,request:id(207),content:'Fixture DND cooldown'})).statusCode).toBe(201);
+  expect((await replyCounts()).awayLogs).toBe(dndCooldown.awayLogs);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;
+  primary.STAGE_PRIMARY_MESSAGES=false;
+  // Original away lane remains unchanged: setup can clear old logs and the
+  // old internal call does not need a committed trigger or check shadow.
+  await notifySettings.upsertAwaySettings(notifyDb,helper,{away:true,message:'Fixture legacy reply'});
+  const legacyAway=await notifySettings.maybeSendAwayAutoReply({conversationId:personal,senderId:customer,customerId:customer,helperId:helper});
+  expect(legacyAway.message.content).toBe('Fixture legacy reply');
+  expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[legacyAway.message.id])).rows[0].n).toBe(0);
 
 
  }finally{
