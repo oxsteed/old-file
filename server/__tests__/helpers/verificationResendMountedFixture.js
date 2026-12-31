@@ -57,10 +57,10 @@ function verificationResendMountedSuite({strict}) {
     function customer(u,{bearer=token(u),address=newIP()}={}){
       return request(app).post('/api/auth/resend-verification').set('X-Forwarded-For',address).set('Authorization',`Bearer ${bearer}`).send({email:'ignored@example.invalid'});
     }
-    function staff(u,{adminUser=actor,bearer=token(adminUser),address=newIP(),confirm=true}={}){
+    function staff(u,{adminUser=actor,bearer=token(adminUser),address=newIP(),confirm=true,resumeRunId=null}={}){
       return request(app).post(`/api/admin/users/${u.id}/workspace/playbooks/verification_help/run`)
         .set('X-Forwarded-For',address).set('Authorization',`Bearer ${bearer}`)
-        .set('Idempotency-Key',crypto.randomUUID()).send({confirm});
+        .set('Idempotency-Key',crypto.randomUUID()).send({confirm,...(resumeRunId?{resumeRunId}:{})});
     }
     async function seed({role='customer',verified=false,internal=false,active=true,totp=true,corrupt=false,congruent=false}={}){
       const id=crypto.randomUUID(),domain=internal?'oxsteed.internal':'example.invalid';
@@ -130,6 +130,24 @@ function verificationResendMountedSuite({strict}) {
       expect(sendOTPEmail).toHaveBeenCalledTimes(2);
     });
     if(strict){
+      test('strict mounted resume rechecks current staff grant and sends once to authenticated current recipient',async()=>{
+        const u=await seed();
+        const requester=await seed({role:'admin',verified:true});
+        const run=(await query(
+          "INSERT INTO customer_playbook_runs(customer_id,playbook_key,playbook_version,started_by,client_request_id) VALUES($1,'verification_help',1,$2,$3) RETURNING id::text",
+          [u.id,actor.id,crypto.randomUUID()])).rows[0];
+        for(const [i,step] of [['check_unverified','check'],['resend_verification','safe_action'],['confirm_with_customer','manual']].entries())
+          await query("INSERT INTO customer_playbook_run_steps(run_id,step_key,position,kind) VALUES($1,$2,$3,$4)",[run.id,step[0],i,step[1]]);
+        const denied=await staff(u,{adminUser:requester,resumeRunId:run.id});
+        expect(denied.status).toBe(403);
+        expect(sendOTPEmail).not.toHaveBeenCalled();
+        const resumed=await staff(u,{resumeRunId:run.id});
+        expect(resumed.status).toBe(200);
+        expect(resumed.body.run.steps[1]).toMatchObject({key:'resend_verification',status:'done',result:{sent:true}});
+        expect(sendOTPEmail).toHaveBeenCalledWith(u.email,expect.stringMatching(/^\d{6}$/),'ht');
+        expect((await staff(u,{resumeRunId:run.id})).status).toBe(200);
+        expect(sendOTPEmail).toHaveBeenCalledTimes(1);
+      });
       test('actual strict resend code is accepted once by the still-legacy mounted verify-email consumer on congruent contact',async()=>{
         const u=await seed({congruent:true});
         expect((await customer(u)).status).toBe(200);

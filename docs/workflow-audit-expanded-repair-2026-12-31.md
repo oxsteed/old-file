@@ -248,21 +248,21 @@ PR #1665 combines the previous 92 code-action repairs and the 274 accepted addit
 | EXP-013 | P1 | Media draft reply/quote publishes after parent becomes inaccessible | Recheck parent/quote authoritative visibility and blocks with target row and user locks before publishing.; PG removed parent publication 409, child stays unlisted. Blocked-parent/quote permutations not separately executed. |
 | EXP-014 | P2 | Media engagement toggles undo successful bookmark/like/repost after lost response | Like/bookmark/repost are explicit desired-state writes; repeated same request preserves state/count; web callers updated.; PG all three true/true/false/false requests; focused contract tests. |
 | EXP-015 | P2 | Media nearby draft cannot be published after profile location is repaired | Resolve current authorized publisher profile location for Nearby update/publication; do not use stale missing snapshot.; PG repaired profile location, draft edit/publish succeeds with current city. |
-| MOB-001 | P2 (provisional) | Main Messages and helper inbox | Shared visible-bottom geometry, fixed keyboard-active standalone workspace, removes footer and lower spacing; synthetic production CSS fixture passed exact ±2px. |
+| MOB-001 | P2 (provisional) | Main Messages and helper inbox | Shared visible-bottom geometry, fixed keyboard-active standalone workspace, removes footer and lower spacing; synthetic production CSS fixture passed exact ±2px. Actual built route measured 1px, input/Send hit-tested and draft retained. |
 | MOB-002 | P2 (provisional) | Guest inquiry replies | Guest form included in same keyboard-active shell and removes redundant padding; synthetic guest fixture with visual viewport top offset passed. |
-| MOB-003 | P2 (provisional) | Helper and business profile chat | Profile disclaimer moved above body; dock uses shared keyboard inset/visible height and one geometry event; source/fixture coverage, physical phone pending. |
-| MOB-004 | P2 (provisional) | Support and AI chat widget | Support footer reordered above composer; active support panel fills visible viewport, not keyboard-overlay layout; source coverage, actual widget device test pending. |
+| MOB-003 | P2 (provisional) | Helper and business profile chat | Profile disclaimer moved above body; dock uses shared keyboard inset/visible height and one geometry event. Actual built helper and business profile docks both 1px, controls hittable and draft retained; physical phone pending. |
+| MOB-004 | P2 (provisional) | Support and AI chat widget | Support footer reordered above composer; active support panel fills visible viewport, not keyboard-overlay layout. Actual built widget opened via fixture launcher handler: 0px, footer ends above form, input/Send hit-tested; physical device pending. |
 | MOB-005 | P2 (provisional) | Media post replies | Media reply form explicitly keyboard-docks, clears nav offset; shared inline bar fixture passed, exact Media post route device pending. |
-| MOB-006 | P2 (provisional) | Business Hub messages | Embedded messages become keyboard-sized overlay; removes 520px minimum and duplicate padding, test short landscape. |
+| MOB-006 | P2 (provisional) | Business Hub messages | Embedded messages become keyboard-sized overlay; removes 520px minimum and duplicate padding. Actual built Business Hub portrait and landscape both 2px, input/Send hit-tested, footer out, draft retained. |
 | MOB-007 | P2 (provisional) | Media messages from 701 to 1023px wide | Shared embedded rules extend through 1023px; 700/701/1023 synthetic width cases passed. |
 | MOB-008 | P2 (provisional) | Financial advisor inside Messages | Financial advisor panel anchored to visible bottom only when active; source coverage, exact mounted panel pending. |
 | MOB-009 | P2 (provisional) | Admin messages | Admin message form opt-in dock; shared inline geometry verified, actual admin route keyboard pending. |
 | MOB-010 | P2 (provisional) | Message a restaurant | Restaurant message sheet docks to actual keyboard edge; subject/body/send still in sheet; exact mounted route/device pending. |
-| MOB-011 | P2 (provisional) | Media messages through 700px wide | Media narrow viewport uses shared geometry rather than different detectors; 700px and layout-resize fixture passed. |
+| MOB-011 | P2 (provisional) | Media messages through 700px wide | Media narrow viewport uses shared geometry rather than different detectors; keyboard-active embedded CSS no longer subtracts normal header height twice. Actual built 320, 390, 412, 701 and 1023px width route checks each measured 2px, with field/Send hit-tested and draft preserved; physical keyboard/device validation pending. |
 | MOB-012 | P2 (provisional) | Careers candidate and hiring messages | Careers shared auxiliary composer opts into dock without altering message request; shared inline fixture passed, exact careers typing device pending. |
 | MOB-013 | P2 (provisional) | General and rental disputes | Disputes and rental use the same auxiliary dock; exact routes pending physical keyboard. |
-| MOB-014 | P2 (provisional) | Support replies for customers and guests | Support signed-in and guest reply form opt-in; source contract, exact device test pending. |
-| MOB-015 | P2 (provisional) | Support agent and admin conversation workspace | Agent support conversation typing row opt-in; source contract, exact device test pending. |
+| MOB-014 | P2 (provisional) | Support replies for customers and guests | Support signed-in and guest reply form opt-in; actual built case routes both 0px, input/Send hit-tested and draft retained; physical device pending. |
+| MOB-015 | P2 (provisional) | Support agent and admin conversation workspace | Agent support conversation typing row opt-in; actual built shared agent workspace 0px, field/Send hit-tested. Separate admin-auth shell and physical keyboard pending. |
 | MOB-016 | P2 (provisional) | Restaurant support replies | Restaurant customer/merchant/admin reply sections opt-in; attachment controls remain reachable via scroll; actual route device pending. |
 | MOB-017 | P2 (provisional) | Direct support and job support | Direct and job support reply groups opt-in; same scoped inline fixture, actual device pending. |
 | MOB-018 | P2 (provisional) | Statement cases and audit requests | Statement and audit case forms opt-in; active form scrolls if tall, send control remains in form; exact device pending. |
@@ -287,6 +287,10 @@ PR #1665 combines the previous 92 code-action repairs and the 274 accepted addit
 | UP-B04 | P2 | Render supported .m4v/.3gp/.3g2 job clips as video with open/download fallback; mounted job detail verified controls and 90 viewport/theme/actor variations. Actual codec playback on physical devices pending. |
 
 The two conditional audit risks (200 MB video memory pressure; worker configuration that can leave restaurant videos quarantined indefinitely) are not counted as fixed production defects: no memory/load measurement or deployment worker health was assumed, and no safety gate was bypassed.
+
+## Default branch reconciliation
+
+The latest default advanced to `ea15ab60` via PR #1664. Its exact tree was mirrored and merged into this branch. The scoped verification resend activation remains true; broader contact read activation remains false. Both prior and #1664 required native fixture lists are preserved. Merged security/contact gate checks passed 68 assertions; staged writer inventory exact line references refreshed and six staged tests passed. Native verification resend strict and legacy passed 16/16 without skips, and combined Customer360 playbook + strict/legacy suites passed 25/25 including unauthorized resume denial, one current-recipient synthetic send and exact replay. No verification/provider email was sent externally.
 
 ## Integrated acceptance
 
