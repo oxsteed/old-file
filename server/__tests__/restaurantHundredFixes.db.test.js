@@ -872,14 +872,36 @@ if (url) {
       });
       expect(linked.error).toBeUndefined();
       expect(Number(linked.data.seating.order_id)).toBe(Number(ticket.id));
-      expect(
-        (
-          await call(hosting.setSeating, {
-            params: { tableId: t.id },
-            body: { action: "release" },
-          })
-        ).error,
-      ).toBeUndefined();
+      const warning = await call(hosting.setSeating, {
+        params: { tableId: t.id }, body: { action: "release" },
+      });
+      expect(warning.status).toBe(409);
+      expect(warning.error.code).toBe("table_has_open_tickets");
+      expect(warning.error.fields).toMatchObject({
+        openTicketIds: [Number(ticket.id)], openTicketCount: 1,
+        openTotalCents: 1000, currencyCode: "USD",
+        releaseRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
+      });
+      const stale = await call(hosting.setSeating, {
+        params: { tableId: t.id },
+        body: { action: "release", confirm: true, releaseRevision: "stale" },
+      });
+      expect(stale.status).toBe(409);
+      expect(stale.error.code).toBe("table_has_open_tickets");
+      const activeCount = async () => (await pool.query(
+        "SELECT COUNT(*)::int AS n FROM restaurant_table_seatings WHERE restaurant_id=$1 AND table_id=$2 AND closed_at IS NULL",
+        [restaurantId, t.id],
+      )).rows[0].n;
+      expect(await activeCount()).toBe(1);
+      const released = await call(hosting.setSeating, {
+        params: { tableId: t.id },
+        body: { action: "release", confirm: true, releaseRevision: warning.error.fields.releaseRevision },
+      });
+      expect(released.error).toBeUndefined();
+      expect(await activeCount()).toBe(0);
+      expect((await pool.query("SELECT status,payment_status,total_cents FROM food_orders WHERE id=$1", [ticket.id])).rows[0]).toMatchObject({
+        status: ticket.status, payment_status: ticket.payment_status, total_cents: ticket.total_cents,
+      });
     });
     test("the same guest cannot occupy two tables through concurrent requests", async () => {
       const entry = await walk(),
@@ -935,6 +957,10 @@ if (url) {
         user: staff,
       });
       expect(started.error).toBeUndefined();
+      const attemptId = started.data.assignment.current_attempt_id;
+      const moduleVersion = started.data.assignment.started_version;
+      expect(attemptId).toBeTruthy();
+      expect(moduleVersion).toBe(1);
       expect(
         started.data.assignment.module.questions[0].correct_index,
       ).toBeUndefined();
@@ -955,14 +981,14 @@ if (url) {
           await call(training.submitQuiz, {
             params: { assignmentId: a.id },
             user: staff,
-            body: { answers: [1], moduleVersion: 99 },
+            body: { answers: [1], moduleVersion: 99, attemptId },
           })
         ).error.code,
       ).toBe("training_version_conflict");
       const result = await call(training.submitQuiz, {
         params: { assignmentId: a.id },
         user: staff,
-        body: { answers: [1], moduleVersion: 1 },
+        body: { answers: [1], moduleVersion, attemptId },
       });
       expect(result.error).toBeUndefined();
       expect(result.data.passed).toBe(true);
