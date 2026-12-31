@@ -9,8 +9,9 @@ const {encryptWithKeyring,decryptWithKeyring}=ring._internals;
 const REVIEWED_PURPOSES=Object.freeze(['messaging','jsonb']);
 const RING='OXSTEED_DEK_KEYRING';
 const FIELD_NAMES=['keyId','purpose','status','wrapped'];
-function refuse(code){const e=Error('Selective DEK continuity refused');e.code='selective_dek_'+code;throw e;}
-function scoped(fn){try{return fn();}catch(e){if(e?.code?.startsWith('selective_dek_'))throw e;refuse('verification_failed');}}
+const refusals=new WeakSet();
+function refuse(code){const e=Error('Selective DEK continuity refused');e.code='selective_dek_'+code;refusals.add(e);throw e;}
+function scoped(fn){try{return fn();}catch(e){if(refusals.has(e))throw e;refuse('verification_failed');}}
 function same(a,b){return Buffer.isBuffer(a)&&Buffer.isBuffer(b)&&a.length===b.length&&crypto.timingSafeEqual(a,b);}
 function wipe(buf){if(Buffer.isBuffer(buf))buf.fill(0);}
 function wipeRing(r){if(r)for(const k of r.keys.values())wipe(k.dek);}
@@ -73,7 +74,7 @@ function parse(env){
   loaded=ring.loadKeyring(env);
   if(loaded.mode!=='explicit-wrapped'||loaded.kekSource!=='OXSTEED_KEK'||loaded.keys.size!==entries.length)refuse('wrong_mode');
   return {array,entries,loaded};
- }catch(e){wipeRing(loaded);if(e?.code?.startsWith('selective_dek_'))throw e;refuse('invalid_ring');}
+ }catch(e){wipeRing(loaded);if(refusals.has(e))throw e;refuse('invalid_ring');}
  finally{wipe(kek);wipe(legacy);}
 }
 function serialize(array,entries){return JSON.stringify(array?entries:{keys:entries});}

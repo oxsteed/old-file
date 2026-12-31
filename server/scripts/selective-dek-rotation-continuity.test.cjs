@@ -82,6 +82,10 @@ test('reject stale snapshot, duplicate/unsupported selection, malformed version,
  rejects(()=>prepareSelectiveDekRotation({...x,actualOwnerEvidenceVerified:true}),'invalid_request');
  const getter={...x};Object.defineProperty(getter,'version',{get(){throw Error('must not run');},enumerable:true});
  rejects(()=>prepareSelectiveDekRotation(getter),'invalid_request');
+ // An untrusted object throwing a lookalike refusal must not propagate a
+ // raw value/error even if it pretends to be this helper's own error code.
+ const hostile=new Proxy({}, {getPrototypeOf(){throw Object.assign(new Error('nonpublic fixture detail'),{code:'selective_dek_invalid_request'});}});
+ rejects(()=>prepareSelectiveDekRotation({...x,currentEnv:hostile}),'verification_failed');
 });
 test('reject unwrapped, invalid, duplicate, partial, unknown-entry, or noncanonical current keyring',()=>{
  const env=fixture();
