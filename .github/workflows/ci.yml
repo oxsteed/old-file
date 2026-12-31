@@ -741,6 +741,16 @@ jobs:
             env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" \
             "$PWD/server/scripts/media-verification-owner-details-native-check.cjs"
 
+      - name: Native Customer360 in-place private profile readiness (source only)
+        run: |
+          set -euo pipefail
+          test -x /usr/lib/postgresql/16/bin/initdb
+          test -x /usr/lib/postgresql/16/bin/postgres
+          test -x /usr/lib/postgresql/16/bin/pg_ctl
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            env LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin "$(command -v node)" \
+            "$PWD/server/scripts/customer360-profile-inplace-native-check.cjs"
+
       - name: Native Station counter reconciliation evidence (source-only)
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"

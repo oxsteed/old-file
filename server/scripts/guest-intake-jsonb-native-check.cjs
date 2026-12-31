@@ -7,13 +7,13 @@ process.env.NODE_ENV='test';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFileSync}=require('node:child_process'),{randomBytes}=require('node:crypto');
 const net=require('node:net'),{setTimeout:delay}=require('node:timers/promises');
-const {Client}=require('pg');
+const {Client,Pool}=require('pg');
 const family=require('../security/guestIntakeJsonbEncryption');
-const {capture,open,parity}=family.testOnly;
+const {capture,open,parity,readCurrent,proveExactOneIntake}=family.testOnly;
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'32'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'intakefixture'}));
-const OWNER='synthetic_intake_owner',WRITER='synthetic_intake_stage',LEGACY='synthetic_intake_legacy',DB='synthetic_guest_intake_fixture';
+const OWNER='synthetic_intake_owner',WRITER='synthetic_intake_stage',LEGACY='synthetic_intake_legacy',MAINT='synthetic_intake_maintenance',DB='synthetic_guest_intake_fixture';
 const id='00000000-0000-4000-8000-000000000001',parent='00000000-0000-4000-8000-000000000002',helper='00000000-0000-4000-8000-000000000003',other='00000000-0000-4000-8000-000000000004';
 const fields=[{id:'Case',label:'Synthetic private field',type:'text',required:false,options:[]},{id:'case',label:'Synthetic followup',type:'text',required:false,options:[]}];
 function executable(name){const bin=process.env.PG16_BIN_DIR;assert(bin&&path.isAbsolute(bin),'Provide absolute PG16_BIN_DIR');return path.join(bin,name);}
@@ -43,7 +43,7 @@ async function main(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-native-guest-intake.'));
  fs.chmodSync(root,0o700);
  const dir=path.join(root,'data'),pwfile=path.join(root,'synthetic-pw'),port=await freePort();
- const secrets={[OWNER]:password(),[WRITER]:password(),[LEGACY]:password()};
+ const secrets={[OWNER]:password(),[WRITER]:password(),[LEGACY]:password(),[MAINT]:password()};
  fs.writeFileSync(pwfile,secrets[OWNER]+'\n',{mode:0o600});
  let startAttempted=false,stopped=false;const connections=[];
  async function connect(role,database){
@@ -57,19 +57,19 @@ async function main(){
   command('pg_ctl',['-D',dir,'-l',path.join(root,'log'),'-o',`-h 127.0.0.1 -p ${port} -k ${root} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);
   const admin=await connect(OWNER,'postgres');
   await admin.query('CREATE DATABASE '+DB);
-  for(const role of [WRITER,LEGACY])await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${secrets[role]}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`);
+  for(const role of [WRITER,LEGACY,MAINT])await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${secrets[role]}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT`);
   const owner=await connect(OWNER,DB),stage=await connect(WRITER,DB),legacy=await connect(LEGACY,DB);
   const {rows:actualRoles}=await owner.query('SELECT pid,usename,datname FROM pg_stat_activity WHERE pid=ANY($1::int[]) ORDER BY usename',[[stage.processID,legacy.processID]]);
   assert.deepEqual(actualRoles,[{pid:legacy.processID,usename:LEGACY,datname:DB},{pid:stage.processID,usename:WRITER,datname:DB}]);
   await owner.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
-  await owner.query('CREATE TABLE users(id uuid PRIMARY KEY);CREATE TABLE businesses(id int PRIMARY KEY);CREATE TABLE guest_profile_chat_inbound(id uuid PRIMARY KEY,helper_id uuid REFERENCES users(id),business_id int REFERENCES businesses(id))');
+  await owner.query('CREATE TABLE users(id uuid PRIMARY KEY,is_active boolean DEFAULT true,deleted_at timestamptz,pseudonymized_at timestamptz);CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active boolean DEFAULT true,deleted_at timestamptz);CREATE TABLE guest_profile_chat_inbound(id uuid PRIMARY KEY,helper_id uuid REFERENCES users(id),business_id int REFERENCES businesses(id))');
   await owner.query(migration('562_guest_chat_client_intakes.sql'));
   await owner.query(migration('20261231004120_guest_intake_jsonb_envelopes.sql'));
   for(const role of [WRITER,LEGACY]){
     await owner.query(`GRANT USAGE ON SCHEMA public TO ${role};GRANT SELECT,UPDATE ON guest_profile_chat_inbound,guest_profile_chat_intakes TO ${role}`);
   }
   await owner.query(`GRANT SELECT,INSERT,UPDATE ON guest_intake_jsonb_envelopes TO ${WRITER}`);
-  await owner.query('INSERT INTO users VALUES($1),($2)',[helper,other]);
+  await owner.query('INSERT INTO users(id) VALUES($1),($2)',[helper,other]);
   await owner.query('INSERT INTO guest_profile_chat_inbound VALUES($1,$2,NULL)',[parent,helper]);
   await owner.query('INSERT INTO guest_profile_chat_intakes(id,session_id,helper_id,title,fields,responses) VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb)',[id,parent,helper,'Synthetic title',JSON.stringify(fields),JSON.stringify({Case:'0',case:''})]);
   const shadow=async()=>(await owner.query('SELECT * FROM guest_intake_jsonb_envelopes WHERE intake_id=$1',[id])).rows[0];
@@ -78,7 +78,7 @@ async function main(){
   async function recapture(){
    await stage.query('BEGIN');try{await parentLock(stage);await capture(stage,id,parent,env);await stage.query('COMMIT');}catch(e){await stage.query('ROLLBACK');throw e;}
   }
-  assert.equal(family.STAGE_GUEST_INTAKE_JSONB,false);
+  assert.deepEqual([family.STAGE_GUEST_INTAKE_JSONB,family.STRICT_GUEST_INTAKE_JSONB_READS,family.EXACT_GUEST_INTAKE_MAINTENANCE],[false,false,false]);
   await family.captureIfStaged(stage,id,parent);assert.equal(await shadow(),undefined);
   await recapture();assert(parity(await source(),await shadow(),env));
   const initial=await shadow();
@@ -139,8 +139,64 @@ async function main(){
   await stage.query('BEGIN');await parentLock(stage);
   await stage.query("UPDATE guest_profile_chat_intakes SET responses='null'::jsonb WHERE id=$1",[id]);await capture(stage,id,parent,env);
   await stage.query('COMMIT');assert.equal(open(await source(),await shadow(),env).responses_text,'null');
+  // Real-shaped single row has a response object. Old writer invalidates
+  // the sidecar, so one-shot must create both envelopes atomically.
+  await legacy.query('UPDATE guest_profile_chat_intakes SET responses=$2::jsonb WHERE id=$1',[id,JSON.stringify({Case:'0',case:''})]);
+  assert.equal(await shadow(),undefined);
+  const unchanged=await source();
+  await owner.query(`GRANT USAGE ON SCHEMA public TO ${MAINT};GRANT SELECT,UPDATE ON guest_profile_chat_inbound,guest_profile_chat_intakes TO ${MAINT};
+   GRANT SELECT,INSERT,UPDATE ON guest_intake_jsonb_envelopes TO ${MAINT};GRANT SELECT,UPDATE(id) ON users,businesses TO ${MAINT}`);
+  const poolFor=role=>new Pool({host:'127.0.0.1',port,user:role,password:secrets[role],database:DB,ssl:false,max:1});
+  const maint=poolFor(MAINT),filtered=poolFor(LEGACY);
+  try{
+   for(const [pool,role] of [[maint,MAINT],[filtered,LEGACY]]){
+    const client=await pool.connect();try{await verifyConnection(client,dir,role,DB);}finally{client.release();}
+   }
+   await assert.rejects(family.exactGuestIntakeMaintenance({connect(){throw Error('must not connect')}},{apply:true}),/unavailable/);
+   await assert.rejects(proveExactOneIntake(filtered,{apply:true,env}),/unavailable/);
+   const trial=await proveExactOneIntake(maint,{apply:false,env});
+   assert.deepEqual(trial,{total:1,converted:0,authenticatedCurrent:0,pending:1,activeKeyId:'jsonb-intakefixture',strictReady:false});
+   assert.equal(await shadow(),undefined);assert.deepEqual(await source(),unchanged);
+   await legacy.query('UPDATE guest_profile_chat_inbound SET helper_id=$2 WHERE id=$1',[parent,other]);
+   await assert.rejects(proveExactOneIntake(maint,{apply:true,env}),/unavailable/);
+   await legacy.query('UPDATE guest_profile_chat_inbound SET helper_id=$2 WHERE id=$1',[parent,helper]);
+   await owner.query('UPDATE users SET is_active=false WHERE id=$1',[helper]);
+   await assert.rejects(proveExactOneIntake(maint,{apply:true,env}),/unavailable/);
+   await owner.query('UPDATE users SET is_active=true WHERE id=$1',[helper]);
+   await owner.query('INSERT INTO businesses VALUES(9,$1,true,NULL)',[other]);
+   await legacy.query('UPDATE guest_profile_chat_inbound SET business_id=9 WHERE id=$1',[parent]);
+   await legacy.query('UPDATE guest_profile_chat_intakes SET business_id=9 WHERE id=$1',[id]);
+   await assert.rejects(proveExactOneIntake(maint,{apply:true,env}),/unavailable/);
+   await legacy.query('UPDATE guest_profile_chat_inbound SET business_id=NULL WHERE id=$1',[parent]);
+   await legacy.query('UPDATE guest_profile_chat_intakes SET business_id=NULL WHERE id=$1',[id]);
+   await legacy.query('UPDATE guest_profile_chat_intakes SET fields=$2::jsonb WHERE id=$1',[id,JSON.stringify([{...fields[0],id:'toString'}])]);
+   await assert.rejects(proveExactOneIntake(maint,{apply:true,env}),/unavailable/);
+   await legacy.query('UPDATE guest_profile_chat_intakes SET fields=$2::jsonb WHERE id=$1',[id,JSON.stringify(fields)]);
+   // A synthetic trigger corrupting the new shadow cannot produce a
+   // strict-ready receipt or partial conversion.
+   await owner.query(`CREATE FUNCTION synthetic_bad_intake_cipher() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+    NEW.responses_encrypted='v2.'||repeat('a',100);RETURN NEW;END$$;
+    CREATE TRIGGER synthetic_bad_intake_cipher BEFORE INSERT ON guest_intake_jsonb_envelopes FOR EACH ROW EXECUTE FUNCTION synthetic_bad_intake_cipher()`);
+   await assert.rejects(proveExactOneIntake(maint,{apply:true,env}),/unavailable/);
+   assert.equal(await shadow(),undefined);assert.deepEqual(await source(),unchanged);
+   await owner.query('DROP TRIGGER synthetic_bad_intake_cipher ON guest_intake_jsonb_envelopes;DROP FUNCTION synthetic_bad_intake_cipher()');
+   const receipt=await proveExactOneIntake(maint,{apply:true,env});
+   assert.deepEqual(receipt,{total:1,converted:1,authenticatedCurrent:1,pending:0,activeKeyId:'jsonb-intakefixture',strictReady:true});
+   const replay=await proveExactOneIntake(maint,{apply:true,env});
+   assert.equal(replay.converted,0);assert.equal(replay.strictReady,true);
+   await stage.query('BEGIN');await parentLock(stage);
+   const current=await readCurrent(stage,id,parent,env);
+   assert.deepEqual(current.decoded,{fields_text:unchanged.fields_text,responses_text:unchanged.responses_text});
+   await assert.rejects(readCurrent(stage,id,other,env),/unavailable/);
+   await stage.query('ROLLBACK');
+   const rotated={OXSTEED_KEK:env.OXSTEED_KEK,OXSTEED_DEK_KEYRING:JSON.stringify([
+    ...generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'fixture2'}),
+    ...JSON.parse(env.OXSTEED_DEK_KEYRING).map(k=>({...k,status:'retired'}))])};
+   await assert.rejects(proveExactOneIntake(maint,{apply:true,env:rotated}),/unavailable/);
+   assert.deepEqual(await source(),unchanged);
+  }finally{await maint.end();await filtered.end();}
   await owner.query('DELETE FROM guest_profile_chat_inbound WHERE id=$1',[parent]);assert.equal(await shadow(),undefined);
-  console.log('PASS native PostgreSQL16: exact migrations, actual restricted LOGIN ACLs, two observed concurrent lock waits, old writer/parent scope invalidation, null parity, wrong owner/key, prototype IDs quarantined, rollback, cascade, source off');
+  console.log('PASS native PostgreSQL16: exact migrations, actual restricted LOGIN ACLs, two observed concurrent lock waits, old writer/parent scope invalidation, null parity, wrong owner/key, prototype IDs quarantined, rollback, cascade, exact-one maintenance receipt, unknown owner and malformed shadow rollback, idempotence, retired-key refusal, source off');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
   // A timed-out startup can still have launched a daemon. Never remove a

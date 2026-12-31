@@ -100,3 +100,64 @@ authorized reader integration and retirement of every marker copy in guest
 and claimed messages, including history, retention and erasure; (5) a
 verified backup/recovery receipt and full protected CI. No new migration,
 production operation, registry-debt adjustment, key access or gate change.
+
+## Exact one-row owner-only copy and strict reader readiness (hard OFF)
+
+The source-only candidate still uses the exact existing sidecar migration
+20261231004120, with original fields and responses preserved. The three
+actual writer transactions retain their staged capture hook before marker
+write/commit. Strict candidate hydration authenticates source and current
+shadow from one parent-bound snapshot after the existing provider or
+guest authorization, before relying on saved fields/responses; newly
+captured updates verify the exact snapshot before composing the
+historical marker. DTO absence and typed SQL/JSON null are preserved,
+operational title/status/time fields untouched. A separate strict GET
+branch first discovers only the parent ID; then locks the parent and
+rechecks the exact current guest token or provider reply scope using
+existing helpers, only afterwards reading private values. No secret
+or envelope is exposed. Legacy GET and controller output remain
+unchanged while STRICT_GUEST_INTAKE_JSONB_READS=false, and strict read
+requires the actual staged writer. No runtime activation in this proof.
+
+A read-only count-only query is exposed as EXACT_INTAKE_CENSUS_SQL:
+total, expected fields-array/responses-object count, solo-helper and
+business-scoped row counts; no identities or content. Exact owner-only
+maintenance is separately literal OFF. The test-only one-shot first
+proves explicit dedicated wrapped JSONB generation and full-table role
+visibility, sets bounded timeouts, and holds parent -> intake -> sidecar
+table locks with application writers drained. Exactly one matching source
+row, equal parent/helper/business identity, active nonerased helper and
+either solo helper or current business owner are required. Delegated
+business assignments need separate historical authority proof and
+conservatively refuse. It never reveals actor or source values. Unknown
+field shape, wrong owner, malformed shadow or retired generation blocks
+the entire transaction. Existing exact source bytes and all status/time
+metadata are matched, both authenticated current-key envelopes read back
+together before the count-only strictReady receipt; dry trial cannot
+claim persisted coverage. Original source fields, responses and metadata
+are unchanged.
+
+This is copy/strict-read staging, **not full guest intake encryption**:
+original JSONB columns remain plaintext, and historical guest/helper
+marker messages plus claimed primary copies, titles/descriptions, other
+export/search paths and legal retention require their own coordinated
+read/write retirement proof. Strict hydration relies on canonical
+plaintext comparison and cannot retire those columns until separately
+reviewed read/write representation changes. An old compatibility
+binary can still read original fields; old writer changes deliberately
+invalidate sidecar. A rollback must either stay in maintenance or
+reprove/repair complete current sidecars before resuming strict mode.
+No claim of encrypting real content, no source/registry retirement.
+
+Native PostgreSQL16 proof extends the already mandatory CI native
+script using exact migrations, actual restricted LOGINs and a separate
+fixture-only exact maintenance role. It passes exact-one dry/apply
+receipt, idempotent retry, old writer invalidation, owner mismatch/
+inactive helper/delegated business rejection, malformed prototype
+fields, synthetic corrupt-shadow trigger rollback, same source parity,
+current-generation proof, retired-key refusal, scope read denial and
+retention cascade. Existing source-off, ACL and lock-wait tests remain.
+Before activation separately review actual count-only shape/solo scope,
+existing protected role permissions, key/recovery, strict guest/provider
+mounted ACL workflows, real historical markers/claimed copies, and
+controlled rollout with compatibility rollback.

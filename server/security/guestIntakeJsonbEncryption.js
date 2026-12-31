@@ -3,7 +3,10 @@
 // Additive derived snapshot only. No runtime read switch, no cutover,
 // no external provider, and no maintenance entrypoint while source OFF.
 const {MARKER,encryptStrictJsonbPayload,decryptStrictJsonbPayload}=require('./jsonbStrictEncryption');
+const {keyringStatus,classifyCiphertext}=require('../utils/encryptionKeyring');
 const STAGE_GUEST_INTAKE_JSONB=false;
+const STRICT_GUEST_INTAKE_JSONB_READS=false;
+const EXACT_GUEST_INTAKE_MAINTENANCE=false;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FIELD_KEYS=['id','label','type','required','options'];
 const TYPES=new Set(['text','textarea','number','date','select']);
@@ -89,7 +92,107 @@ async function capture(client,intakeId,sessionId,env=process.env){
 async function captureIfStaged(client,intakeId,sessionId){
   if(STAGE_GUEST_INTAKE_JSONB)await capture(client,intakeId,sessionId);
 }
-// An offline synthetic seam only. A future owner-approved maintenance runner
-// must lock parent then intake, verify authorized scope and report counts.
-module.exports={STAGE_GUEST_INTAKE_JSONB,captureIfStaged,
-  ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({capture,seal,open,parity,validate})}:{})};
+// All callers must already hold the authorized parent lock in their
+// transaction. Snapshot current canonical source + shadow in one statement.
+async function readCurrent(client,intakeId,sessionId,env=process.env){
+ const {rows}=await client.query(`SELECT i.id,i.session_id,i.helper_id,i.business_id,i.fields::text AS fields_text,i.responses::text AS responses_text,
+ e.fields_encrypted,e.responses_encrypted
+ FROM public.guest_profile_chat_intakes i JOIN public.guest_profile_chat_inbound g ON g.id=i.session_id
+ JOIN public.guest_intake_jsonb_envelopes e ON e.intake_id=i.id
+ WHERE i.id=$1 AND i.session_id=$2 AND g.helper_id=i.helper_id AND g.business_id IS NOT DISTINCT FROM i.business_id
+ FOR UPDATE OF i`,[uuid(intakeId),uuid(sessionId)]);
+ requireOk(rows.length===1);
+ const row=rows[0],decoded=open(row,row,env);
+ requireOk(decoded.fields_text===row.fields_text&&decoded.responses_text===row.responses_text);
+ return {row,decoded};
+}
+async function hydrateIfStrict(client,intake){
+ if(!STRICT_GUEST_INTAKE_JSONB_READS)return intake;
+ requireOk(STAGE_GUEST_INTAKE_JSONB);
+ const {row,decoded}=await readCurrent(client,intake.id,intake.session_id);
+ requireOk(uuid(intake.helper_id)===uuid(row.helper_id)&&intake.business_id===row.business_id);
+ // Preserve the original DTO, including absence of responses in the
+ // create response and SQL versus JSON null behavior at the JS boundary.
+ return {...intake,...(Object.hasOwn(intake,'fields')?{fields:parse(decoded.fields_text)}:{}),
+ ...(Object.hasOwn(intake,'responses')?{responses:decoded.responses_text===null?null:parse(decoded.responses_text)}:{})};
+}
+async function verifyIfStrict(client,intakeId,sessionId){
+ if(!STRICT_GUEST_INTAKE_JSONB_READS)return;
+ requireOk(STAGE_GUEST_INTAKE_JSONB);
+ await readCurrent(client,intakeId,sessionId);
+}
+function currentGeneration(row,activeKeyId){
+ return ['fields_encrypted','responses_encrypted'].every(k=>classifyCiphertext(row[k]).keyId===activeKeyId);
+}
+// One cohort only; exact current-generation proof under maintenance fence.
+const EXACT_INTAKE_CENSUS_SQL=`SELECT count(*)::int total,
+ count(*) FILTER(WHERE jsonb_typeof(fields)='array' AND jsonb_typeof(responses)='object')::int expected_shape,
+ count(*) FILTER(WHERE business_id IS NULL)::int solo,
+ count(*) FILTER(WHERE business_id IS NOT NULL)::int business
+ FROM public.guest_profile_chat_intakes`;
+async function proveExactOneIntake(pool,{apply=false,env=process.env}={}){
+ const status=keyringStatus(env),activeKeyId=status.activeKeyIds?.jsonb;
+ requireOk(status.configured&&status.mode==='explicit-wrapped'&&status.kekSource==='OXSTEED_KEK'&&activeKeyId&&!activeKeyId.includes('bootstrap')&&(!env.ENCRYPTION_KEY||String(env.ENCRYPTION_KEY).trim().toLowerCase()!==String(env.OXSTEED_KEK).trim().toLowerCase()));
+ requireOk(typeof apply==='boolean'&&pool&&typeof pool.connect==='function');
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  await client.query("SET LOCAL row_security=off; SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='10s'");
+  const {rows:[visibility]}=await client.query(`SELECT row_security_active('public.guest_profile_chat_inbound'::regclass)
+    OR row_security_active('public.guest_profile_chat_intakes'::regclass)
+    OR row_security_active('public.guest_intake_jsonb_envelopes'::regclass) AS filtered`);
+  requireOk(visibility?.filtered===false);
+  // Existing operational lock order parent -> intake -> sidecar. This
+  // single-row maintenance requires all application writers drained.
+  await client.query('LOCK TABLE public.guest_profile_chat_inbound, public.guest_profile_chat_intakes, public.guest_intake_jsonb_envelopes IN SHARE ROW EXCLUSIVE MODE');
+  const {rows:[census]}=await client.query(EXACT_INTAKE_CENSUS_SQL);
+  requireOk(census.total===1&&census.expected_shape===1&&census.solo+census.business===1);
+  const {rows}=await client.query(`SELECT i.id,i.session_id,i.helper_id,i.business_id,i.fields::text AS fields_text,i.responses::text AS responses_text,
+   i.status,i.created_at::text,i.completed_at::text,i.updated_at::text
+   FROM public.guest_profile_chat_intakes i JOIN public.guest_profile_chat_inbound g ON g.id=i.session_id
+   WHERE g.helper_id=i.helper_id AND g.business_id IS NOT DISTINCT FROM i.business_id FOR UPDATE OF i,g`);
+  requireOk(rows.length===1);
+  const row=rows[0];
+  // A known active helper is required. Business delegates need a separately
+  // reviewed historical assignment proof; exact one-shot conservatively
+  // accepts a solo helper or that business's current owner, never guesses.
+  const helper=await client.query('SELECT 1 FROM public.users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE',[row.helper_id]);
+  requireOk(helper.rowCount===1);
+  if(row.business_id!==null){
+   const business=await client.query('SELECT 1 FROM public.businesses WHERE id=$1 AND user_id=$2 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE',[row.business_id,row.helper_id]);
+   requireOk(business.rowCount===1);
+  }
+  validate(row.fields_text,row.responses_text);
+  const {rows:[scopeCount]}=await client.query('SELECT count(*)::int n FROM public.guest_intake_jsonb_envelopes');
+  requireOk(scopeCount.n===0||scopeCount.n===1);
+  let converted=0,authenticatedCurrent=0;
+  if(scopeCount.n===1){
+   const current=await readCurrent(client,row.id,row.session_id,env);
+   requireOk(currentGeneration(current.row,activeKeyId));authenticatedCurrent=1;
+  }else{
+   const synthetic=seal(row,env);requireOk(parity(row,synthetic,env)&&currentGeneration(synthetic,activeKeyId));
+   if(apply){
+    await capture(client,row.id,row.session_id,env);converted=1;
+    const current=await readCurrent(client,row.id,row.session_id,env);
+    requireOk(currentGeneration(current.row,activeKeyId));authenticatedCurrent=1;
+   }
+  }
+  const {rows:[after]}=await client.query(`SELECT id,session_id,helper_id,business_id,fields::text AS fields_text,responses::text AS responses_text,
+   status,created_at::text,completed_at::text,updated_at::text FROM public.guest_profile_chat_intakes WHERE id=$1`,[row.id]);
+  requireOk(after&&Object.keys(row).every(k=>after[k]===row[k]));
+  const {rows:[finalCount]}=await client.query('SELECT count(*)::int n FROM public.guest_intake_jsonb_envelopes');
+  requireOk(finalCount.n===authenticatedCurrent);
+  await client.query('COMMIT');
+  return {total:1,converted,authenticatedCurrent,pending:authenticatedCurrent?0:1,activeKeyId,strictReady:authenticatedCurrent===1};
+ }catch{
+  await client.query('ROLLBACK').catch(()=>{});
+  throw fail();
+ }finally{client.release();}
+}
+async function exactGuestIntakeMaintenance(pool,options){
+ if(!EXACT_GUEST_INTAKE_MAINTENANCE)throw fail();
+ return proveExactOneIntake(pool,options);
+}
+module.exports={STAGE_GUEST_INTAKE_JSONB,STRICT_GUEST_INTAKE_JSONB_READS,EXACT_GUEST_INTAKE_MAINTENANCE,
+ captureIfStaged,hydrateIfStrict,verifyIfStrict,EXACT_INTAKE_CENSUS_SQL,exactGuestIntakeMaintenance,
+ ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({capture,seal,open,parity,validate,readCurrent,proveExactOneIntake})}:{})};

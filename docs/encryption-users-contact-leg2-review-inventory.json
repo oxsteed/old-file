@@ -1479,6 +1479,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/customer360ProfileJsonbInPlace.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/customerPolicyIpProof.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1503,6 +1508,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "security/guestIntakeJsonbEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "security/guestMessageQueueEncryption.js": {
     "status": "not-contact-reader",
