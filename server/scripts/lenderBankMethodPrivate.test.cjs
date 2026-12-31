@@ -95,7 +95,7 @@ test('actual controller bank completion, fallback link and agreement response bo
 });
 test('registry preserves exact old debt and labels only additive sidecar ciphertext; migration has scoped private invalidation',()=>{
  const registry=require('../security/dataClassificationRegistry.json');
- assert.equal(registry.debtBaseline.length,5612);
+ assert.equal(registry.debtBaseline.length,5599); // exact 13 public-reference dispositions, no new debt or private-field reclassification
  assert(!registry.debtBaseline.includes('public.oxsteed_credit_cards.pin_salt'));
  assert.equal(registry.tables['public.lender_profiles'].stripe_bank_payment_method_id[1],'plaintext-debt');
  const sidecar=registry.tables['public.lender_bank_method_private'];
