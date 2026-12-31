@@ -7,7 +7,8 @@
  * be marked handed_off. Safe actions are idempotent and rate-limited:
  * resend email verification, requeue dead-lettered notifications.
  */
-const { userContactRead } = require('../security/userContactRead');
+const { userContactRead, verificationResendContactRead } = require('../security/userContactRead');
+const { verificationStaffAuthorized } = require('../security/verificationResendDelivery');
 const { withTransaction } = require('../utils/transaction');
 const db = require("../db");
 const AppError = require("../utils/appError");
@@ -43,7 +44,18 @@ const PLAYBOOKS = Object.freeze({
   verification_help: {
     version: 1,
     steps: [
-      { key: "check_unverified", kind: "check", async run({ customerId }) {
+      { key: "check_unverified", kind: "check", async run({ customerId, adminId }) {
+        if (verificationResendContactRead.encrypted) {
+          if (!(await verificationStaffAuthorized(db, adminId, customerId, require('../middleware/adminAuth').hasGlobalGrant))) return { stop: "not_eligible", result: { hasEmail: false } };
+          try {
+            const {rows}=await db.query(`SELECT id, email_verified, ${verificationResendContactRead.project(['email'])} FROM users WHERE id=$1 AND is_active IS TRUE AND deleted_at IS NULL AND is_internal_contact_domain IS FALSE`, [customerId]);
+            if(rows.length!==1||rows[0].id!==customerId) return { stop: "no_email", result: { hasEmail: false } };
+            const current=verificationResendContactRead.hydrate(rows[0], ['email'], {rowId:customerId});
+            if(current.email.toLowerCase().endsWith('@oxsteed.internal')) return { stop: "not_eligible", result: { hasEmail: false } };
+            if(current.email_verified===true) return { stop: "already_verified", result: { verified: true } };
+            return { result: { verified: false } };
+          } catch (_) { return { stop: "no_email", result: { hasEmail: false } }; }
+        }
         const current = userContactRead.encrypted ? await strictRecipient(db, customerId) : null;
         const { rows: [u] } = userContactRead.encrypted
           ? { rows: [current && { has_email: !!current.email, verified: current.email_verified === true }] }
@@ -52,13 +64,13 @@ const PLAYBOOKS = Object.freeze({
         if (u.verified) return { stop: "already_verified", result: { verified: true } };
         return { result: { verified: false } };
       } },
-      { key: "resend_verification", kind: "safe_action", async run({ customerId }) {
+      { key: "resend_verification", kind: "safe_action", async run({ customerId, adminId }) {
         const { rows: [recent] } = await db.query(
           `SELECT 1 FROM customer_playbook_run_steps s JOIN customer_playbook_runs r ON r.id = s.run_id
             WHERE r.customer_id = $1 AND s.step_key = 'resend_verification' AND s.status = 'done'
               AND s.completed_at > NOW() - ($2::int * interval '1 minute') LIMIT 1`, [customerId, RESEND_COOLDOWN_MINUTES]);
         if (recent) return { status: "skipped", result: { reason: "cooldown", minutes: RESEND_COOLDOWN_MINUTES } };
-        const out = await require("../controllers/authController").issueEmailVerificationCode(customerId);
+        const out = await require("../controllers/authController").issueEmailVerificationCode(customerId, adminId);
         return out.sent ? { result: { sent: true } } : { status: out.reason === "delivery_failed" ? "failed" : "skipped", result: { reason: out.reason } };
       } },
       { key: "confirm_with_customer", kind: "manual" },
@@ -207,7 +219,7 @@ async function start({ customerId, key, adminId, clientRequestId, confirm, can, 
       result = { reason: "no_access", grant: s.grant };
     } else {
       try {
-        const out = (await s.run({ customerId })) || {};
+        const out = (await s.run({ customerId, adminId })) || {};
         result = out.result || {};
         if (out.status) status = out.status;
         if (out.stop) stopped = out.stop;

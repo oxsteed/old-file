@@ -1,8 +1,9 @@
 "use strict";
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userContactRead: contactRead, verificationResendContactRead } = require('../security/userContactRead');
 const db = require("../db");
 const { sources } = require("./customer360Sources");
 const { hasGlobalGrant } = require("../middleware/adminAuth");
+const { verificationStaffAuthorized } = require('../security/verificationResendDelivery');
 const { logAdminAction } = require("./auditService");
 const {
   deriveHelperOnboarding,
@@ -67,14 +68,14 @@ function filters(query = {}) {
     status: String(query.status || "").slice(0, 60),
   };
 }
-async function target(req) {
+async function target(req, { verificationResend = false } = {}) {
   const id = req.params.userId;
   if (!UUID.test(String(id)))
     throw new AppError("Invalid user id", 400, "invalid_user_id");
   const {
     rows: [user],
   } = await db.query(
-    `SELECT ${ONBOARDING_COLUMNS}, didit_enforcement_required, didit_verified_at, is_active, is_suspended, is_restricted, w9_completed, deleted_at, ${contactRead.encrypted ? '(is_internal_contact_domain IS NOT FALSE)' : "(lower(email) LIKE '%@oxsteed.internal')"} AS is_internal, membership_tier, last_login_at FROM users WHERE id=$1::uuid`,
+    `SELECT ${ONBOARDING_COLUMNS}, didit_enforcement_required, didit_verified_at, is_active, is_suspended, is_restricted, w9_completed, deleted_at, ${(contactRead.encrypted || (verificationResend && verificationResendContactRead.encrypted)) ? '(is_internal_contact_domain IS NOT FALSE)' : "(lower(email) LIKE '%@oxsteed.internal')"} AS is_internal, membership_tier, last_login_at FROM users WHERE id=$1::uuid`,
     [id],
   );
   if (
@@ -93,6 +94,10 @@ async function target(req) {
       403,
       "permission_denied",
     );
+  if (verificationResend && verificationResendContactRead.encrypted &&
+      (req.isImpersonated || !(await verificationStaffAuthorized(db, req.user?.id, user.id, hasGlobalGrant)))) {
+    throw new AppError("Permission denied", 403, "permission_denied");
+  }
   return user;
 }
 function access(req) {

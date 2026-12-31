@@ -1,6 +1,6 @@
 'use strict';
 
-const { userContactRead, primarySessionContactRead, primarySessionUserProjection, createUserContactReader, authUserProjection } = require('../security/userContactRead');
+const { userContactRead, primarySessionContactRead, verificationResendContactRead, recoveryContactRead, sharedAuthContactRead, primarySessionUserProjection, createUserContactReader, authUserProjection } = require('../security/userContactRead');
 const { userContactColumns, generateUserId } = require('../security/contactFields');
 const { auditUserContactRows } = require('../security/userContactReadAudit');
 const env = { ENCRYPTION_KEY: 'a'.repeat(64), OXSTEED_BLIND_INDEX_KEY: 'b'.repeat(64) };
@@ -9,11 +9,14 @@ const strict = createUserContactReader({ encrypted: true, env });
 const makeRow = (contact = {}) => ({ ...userContactColumns(generateUserId(), { email: 'contact@example.test', phone: '+1 555 0100', ...contact }, env), deleted_at: null });
 
 test('aggregate gate stays off and primary session cohort is immutable', () => {
-  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });
+  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });
   process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS = 'true';
   expect(userContactRead.encrypted).toBe(false);
   expect(authUserProjection()).toBe('*');
   expect(primarySessionContactRead.encrypted).toBe(true);
+  expect(verificationResendContactRead.encrypted).toBe(true);
+  expect(recoveryContactRead.encrypted).toBe(false);
+  expect(sharedAuthContactRead.encrypted).toBe(false);
   expect(primarySessionUserProjection()).toContain('email_encrypted, email_blind_index');
   expect(primarySessionUserProjection()).not.toBe('*');
   delete process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS;

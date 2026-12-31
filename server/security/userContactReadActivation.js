@@ -17,4 +17,4 @@
 // activation of a contact reader or the completed passkey flow. Direct
 // post-WebAuthn commit is a separate disabled prerequisite and does not
 // include the MFA/admin continuation.
-module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: false, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });
+module.exports = Object.freeze({ encryptedReads: false, primarySessionReads: true, recoveryReads: false, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false });

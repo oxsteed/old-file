@@ -4,6 +4,7 @@
 // Only delivery/growth/grant side effects are synthetic, no app DB import.
 const {test,before,after,beforeEach}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),crypto=require('node:crypto'),vm=require('node:vm');
+const {verificationStaffAuthorized,recheckVerificationResend}=require('../security/verificationResendDelivery');
 const {Pool}=require('pg'),{userContactColumns}=require('../security/contactFields'),{generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const {createUserContactReader,recoveryContactRead,primarySessionContactRead,userContactRead,verificationResendContactRead}=require('../security/userContactRead'),{issueBearerToken,bearerTokenCandidates}=require('../security/bearerTokens'),{validate,rules}=require('../utils/validate');
 const env={ENCRYPTION_KEY:'11'.repeat(32),OXSTEED_KEK:'22'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'33'.repeat(32)};
@@ -13,8 +14,8 @@ const neutral={message:'OTP sent'},generic={message:'If that email exists, a res
 const source=fs.readFileSync(path.join(__dirname,'../controllers/authController.js'),'utf8');
 function slice(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert(a>=0&&b>a);return source.slice(a,b);}
 const bodies=slice('async function requestOTP(', '// Hard cap on a refresh-token family')+'\n'+slice('async function forgotPassword(', '// ===== SETTINGS PAGE ENDPOINTS =====')+'\n'+slice('async function resendVerification(', '// Switch a user\'s account-type');
-const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,false);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
-let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint;
+const strict=createUserContactReader({encrypted:true,env});assert.equal(recoveryContactRead.encrypted,false);assert.equal(verificationResendContactRead.encrypted,true);assert.equal(userContactRead.encrypted,false);assert.equal(primarySessionContactRead.encrypted,true);Object.assign(process.env,env);
+let root,data,socket,port,bin,real,started=false,auth,legacy,legacyResend,deliveries,grants,queries,revocations,deliveryHook,actualGrants,actualInviteMint,adminId,hasGlobalGrant,claimHook,providerResult,playbookCheck,workspaceTarget;
 function run(tool,args){return cp.execFileSync(path.join(bin,tool),args,{env:{PATH:bin+':/usr/bin:/bin',HOME:root,LC_ALL:'C'},stdio:'pipe',timeout:30000});}
 const sql=(q,a)=>real.query(q,a);
 function res(){return {code:200,body:null,status(code){this.code=code;return this;},json(body){this.body=JSON.parse(JSON.stringify(body));return this;}};}
@@ -28,9 +29,17 @@ before(async()=>{
  real=new Pool({...opts,database:'recovery_cohort_fixture'});
  assert.deepEqual((await sql("SELECT current_database() db,host(inet_server_addr()) addr,current_setting('data_directory') dir,current_setting('listen_addresses') listen")).rows[0],{db:'recovery_cohort_fixture',addr:null,dir:data,listen:''});
  await sql(`CREATE TABLE users(id uuid PRIMARY KEY,email text,phone text,email_blind_index text,phone_blind_index text,deleted_at timestamptz,is_active bool NOT NULL DEFAULT true,
- preferred_language text DEFAULT 'ht',phone_verified bool DEFAULT true,phone_number text,phone_verified_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,otp_code text,otp_expires_at timestamptz,otp_attempts int DEFAULT 0,otp_locked_until timestamptz,otp_last_sent_at timestamptz,email_verified bool DEFAULT false,role text DEFAULT 'customer',country text DEFAULT 'HT',membership_tier text DEFAULT 'starter',reset_token text,reset_token_expires timestamptz,updated_at timestamptz DEFAULT NOW(),password_hash text DEFAULT 'synthetic-old-password');CREATE TABLE sessions(user_id uuid,is_valid bool DEFAULT true,is_revoked bool DEFAULT false);CREATE UNIQUE INDEX uq_users_email_lower ON users(lower(email));`);
+ preferred_language text DEFAULT 'ht',phone_verified bool DEFAULT true,phone_number text,phone_verified_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,otp_code text,otp_expires_at timestamptz,otp_attempts int DEFAULT 0,otp_locked_until timestamptz,otp_last_sent_at timestamptz,email_verified bool DEFAULT false,role text DEFAULT 'customer',totp_enabled bool DEFAULT false,country text DEFAULT 'HT',membership_tier text DEFAULT 'starter',reset_token text,reset_token_expires timestamptz,updated_at timestamptz DEFAULT NOW(),password_hash text DEFAULT 'synthetic-old-password');CREATE TABLE sessions(user_id uuid,is_valid bool DEFAULT true,is_revoked bool DEFAULT false);CREATE UNIQUE INDEX uq_users_email_lower ON users(lower(email));`);
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8'));
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261227025501_user_internal_system_classification.sql'),'utf8'));
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/049_admin_search_and_permissions.sql'),'utf8'));
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/646_delegation_grants.sql'),'utf8'));
+ await sql(fs.readFileSync(path.join(__dirname,'../migrations/115_super_admin_regions.sql'),'utf8'));
+ const grantAuth=fs.readFileSync(path.join(__dirname,'../middleware/adminAuth.js'),'utf8');
+ const grantBody=grantAuth.slice(grantAuth.indexOf('const GRANT_LOOKUP_SQL'),grantAuth.indexOf('exports.hasGlobalGrant ='));
+ hasGlobalGrant=vm.runInNewContext(grantBody+'\nhasGlobalGrant;',{db:{query:sql},exports:{}});
+
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/643_user_passkeys.sql'),'utf8'));
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/410_admin_passkeys.sql'),'utf8'));
  // Exact migration subsets for the feature grant+invite contract; no seed
@@ -48,20 +57,31 @@ before(async()=>{
  const inviteText=inviteSource.slice(inviteSource.indexOf('function normalizeEmail('),inviteSource.indexOf('async function mintInvestorGrant('))+
   inviteSource.slice(inviteSource.indexOf('async function mintVerifiedInviteGrants('),inviteSource.indexOf('module.exports ='));
  actualInviteMint=vm.runInNewContext(inviteText+'\n({mintFeatureInviteGrants,mintVerifiedInviteGrants});',{grantAccess,mintInvestorInviteGrants(){throw Error('investor fixture must remain empty');}});
- const pool={query:(q,a)=>{queries.push([q,a]);return sql(q,a);},connect:()=>real.connect()};
+ const pool={query:async(q,a)=>{queries.push([q,a]);const result=await sql(q,a);if(claimHook&&/UPDATE users SET otp_code/.test(q)&&result.rows.length) await claimHook();return result;},connect:()=>real.connect()};
  const withTransaction=async(p,fn)=>{const c=await p.connect();try{await c.query('BEGIN');const r=await fn({query:(q,a)=>{queries.push([q,a]);return c.query(q,a);}});await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
- const deliver=kind=>async(...a)=>{deliveries.push({kind,args:a});if(deliveryHook)await deliveryHook(kind,a);return {success:true};};
- const context={pool,contactNormalizers:require('../utils/blindIndex').NORMALIZERS,recoveryContactRead:strict,verificationResendContactRead:strict,contactRead:userContactRead,crypto,Buffer,Date,hashOtp,OTP_RESEND_COOLDOWN_MS:60000,validate,rules,issueBearerToken,bearerTokenCandidates,withTransaction,
+ const deliver=kind=>async(...a)=>{deliveries.push({kind,args:a});if(deliveryHook)await deliveryHook(kind,a);return providerResult;};
+ const context={pool,verificationStaffAuthorized,recheckVerificationResend,contactNormalizers:require('../utils/blindIndex').NORMALIZERS,recoveryContactRead:strict,verificationResendContactRead:strict,contactRead:userContactRead,crypto,Buffer,Date,hashOtp,OTP_RESEND_COOLDOWN_MS:60000,validate,rules,issueBearerToken,bearerTokenCandidates,withTransaction,
   isSignupPasswordValid:p=>typeof p==='string'&&p.length>=8,bcrypt:{async hash(p){return 'fixture-hash-'+crypto.createHash('sha256').update(p).digest('hex');}},SALT_ROUNDS:10,
   tokenRevocationService:{async revokeAllUserTokens(id){revocations.push(id);}},extractRequestDetails:()=>({ipAddress:null,userAgent:null}),logSecurityEvent:async()=>{},
   process:{env:{APP_URL:'https://fixture.invalid'}},logger:{info(){},warn(){},error(){}},sendOTPEmail:deliver('email'),sendOTPSMS:deliver('sms'),sendPasswordResetEmail:deliver('reset'),
-  require(name){if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return actualGrants?actualInviteMint.mintVerifiedInviteGrants(c,x):{feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
+  require(name){if(name==='../middleware/adminAuth')return {hasGlobalGrant};if(name==='../growth/emit')return {emitDomainEvent:async()=>{}};if(name==='../services/access/inviteAutoGrant')return {mintVerifiedInviteGrants:async(c,x)=>{grants.push(JSON.parse(JSON.stringify(x)));return actualGrants?actualInviteMint.mintVerifiedInviteGrants(c,x):{feature:[],investor:[]};}};throw Error('unexpected fixture dependency');}};
  auth=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword,resendVerification,issueEmailVerificationCode});',context,{filename:'exact-recovery-controller-bodies.js'});
  legacy=vm.runInNewContext(bodies+'\n({requestOTP,verifyOTP,forgotPassword,resetPassword});',{...context,recoveryContactRead},{filename:'exact-legacy-recovery-controller-bodies.js'});
- legacyResend=vm.runInNewContext(bodies+'\n({resendVerification,issueEmailVerificationCode});',{...context,verificationResendContactRead},{filename:'exact-legacy-verification-controller-bodies.js'});
+ const workspaceSource=fs.readFileSync(path.join(__dirname,'../services/customer360Workspace.js'),'utf8');
+ const onboardingSource=fs.readFileSync(path.join(__dirname,'../services/helperOnboarding.js'),'utf8');
+ const onboardingColumns=onboardingSource.match(/const ONBOARDING_COLUMNS = `([^`]+)`;/)[1];
+ const existing=new Set((await sql("SELECT column_name FROM information_schema.columns WHERE table_name='users'")).rows.map(r=>r.column_name));
+ const fixtureColumns=[...onboardingColumns.split(',').map(x=>x.trim()),'didit_enforcement_required','didit_verified_at','is_suspended','is_restricted','w9_completed','last_login_at'];
+ for(const name of fixtureColumns)if(!existing.has(name)){assert.match(name,/^[a-z_][a-z0-9_]*$/);await sql('ALTER TABLE users ADD COLUMN '+name+' text');}
+ const body=workspaceSource.slice(workspaceSource.indexOf('async function target('),workspaceSource.indexOf('function access(req)'));
+ workspaceTarget=vm.runInNewContext(body+'\ntarget;',{ONBOARDING_COLUMNS:onboardingColumns,UUID:/^[0-9a-f-]{36}$/i,db:pool,verificationResendContactRead:strict,contactRead:userContactRead,verificationStaffAuthorized,hasGlobalGrant,AppError:class extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}});
+ const playbookSource=fs.readFileSync(path.join(__dirname,'../services/customer360Playbooks.js'),'utf8');
+ const checkBody=playbookSource.slice(playbookSource.indexOf('async run({ customerId, adminId })'),playbookSource.indexOf('{ key: "resend_verification"'));
+ playbookCheck=vm.runInNewContext('({'+checkBody.replace(/}\s*,\s*$/, '')+'}).run',{db:pool,verificationStaffAuthorized,verificationResendContactRead:strict,userContactRead,require:context.require});
+ legacyResend=vm.runInNewContext(bodies+'\n({resendVerification,issueEmailVerificationCode});',{...context,verificationResendContactRead:createUserContactReader({encrypted:false,env})},{filename:'exact-legacy-verification-controller-bodies.js'});
 });
 after(async()=>{if(real)await real.end();if(started)try{run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);}catch(_){}if(root)fs.rmSync(root,{recursive:true,force:true});});
-beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;actualGrants=false;await sql('TRUNCATE users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges,platform_features,platform_feature_grants,platform_feature_invites,investor_admissions,investor_invitations');await sql("INSERT INTO platform_features(key,sector,access_level) VALUES('templates','fixture','invite_only')");});
+beforeEach(async()=>{deliveries=[];grants=[];queries=[];revocations=[];deliveryHook=null;actualGrants=false;claimHook=null;providerResult={success:true};await sql('TRUNCATE admin_search_log,admin_permission_grants,admin_regions,delegation_grants,users,sessions,user_passkeys,user_passkey_challenges,admin_passkeys,admin_passkey_challenges,platform_features,platform_feature_grants,platform_feature_invites,investor_admissions,investor_invitations');await sql("INSERT INTO platform_features(key,sector,access_level) VALUES('templates','fixture','invite_only')");adminId=(await seed({verified:true})).id;await sql("UPDATE users SET role='super_admin',totp_enabled=true WHERE id=$1",[adminId]);});
 async function seed({corrupt=false,active=true,deleted=false,verified=false,phone='+15550102222'}={}){
  const id=crypto.randomUUID(),email='recovery-'+id+'@example.invalid',x=userContactColumns(id,{email,phone},env),decoy='legacy-'+id+'@example.invalid';
  await sql(`INSERT INTO users(id,email,phone,email_encrypted,phone_encrypted,email_blind_index,phone_blind_index,is_active,deleted_at,phone_number,otp_code,otp_expires_at,reset_token,reset_token_expires,email_verified) VALUES($1,$2,'+15559990000',$3,$4,$5,$6,$7,CASE WHEN $8 THEN NOW() ELSE NULL END,$9,$10,NOW()+interval '10 minutes','old-synthetic-reset',NOW()+interval '10 minutes',$11)`,[id,decoy,corrupt?'invalid':x.email_encrypted,x.phone_encrypted,x.email_blind_index,x.phone_blind_index,active,deleted,phone,hashOtp(otp),verified]);
@@ -207,26 +227,26 @@ test('strict customer and staff resend share one generation-bound cooldown, curr
  await auth.resendVerification(resendReq(u),r);assert.equal(r.code,200);assert.equal(deliveries.length,1);assert.equal(deliveries[0].args[0],u.email);assert.equal(deliveries[0].args[2],'ht');
  assert.match(queries[0][0],/email_encrypted, email_blind_index/);assert.doesNotMatch(queries[0][0],/\bemail\s*[,=]/);assert.deepEqual(Array.from(queries[0][1]),[u.id]);
  assert.match(queries[1][0],/contact_credential_generation = \$5/);assert.equal(queries[1][1][5],u.x.email_blind_index);assert.equal(queries[1][1][6],u.x.email_encrypted);
- assert.deepEqual(JSON.parse(JSON.stringify(await auth.issueEmailVerificationCode(u.id))),{sent:false,reason:'not_eligible_or_cooldown'});
+ assert.deepEqual(JSON.parse(JSON.stringify(await auth.issueEmailVerificationCode(u.id,adminId))),{sent:false,reason:'not_eligible_or_cooldown'});
  await sql('UPDATE users SET otp_last_sent_at=NULL WHERE id=$1',[u.id]);queries=[];
- assert.deepEqual(JSON.parse(JSON.stringify(await auth.issueEmailVerificationCode(u.id))),{sent:true});assert.equal(deliveries.length,2);assert.equal(deliveries[1].args[0],u.email);
- assert.match(queries[1][0],/contact_credential_generation = \$4/);assert.equal(queries[1][1][4],u.x.email_blind_index);assert.equal(queries[1][1][5],u.x.email_encrypted);
+ assert.deepEqual(JSON.parse(JSON.stringify(await auth.issueEmailVerificationCode(u.id,adminId))),{sent:true});assert.equal(deliveries.length,2);assert.equal(deliveries[1].args[0],u.email);
+ const claim=queries.find(([q])=>/UPDATE users SET otp_code/.test(q));assert.match(claim[0],/contact_credential_generation = \$4/);assert.equal(claim[1][4],u.x.email_blind_index);assert.equal(claim[1][5],u.x.email_encrypted);
  const cooldown=res();await auth.resendVerification(resendReq(u),cooldown);assert.equal(cooldown.code,429);assert.equal(deliveries.length,2);
 });
 test('strict resend rejects corrupt, inactive, deleted, mismatched, verified and locked without mutating any credential or budget',async()=>{
  const good=await seed(),bad=await seed({corrupt:true}),inactive=await seed({active:false}),deleted=await seed({deleted:true}),wrong=await seed(),verified=await seed(),locked=await seed();
  await sql('UPDATE users SET email_encrypted=$1 WHERE id=$2',[good.x.email_encrypted,wrong.id]);await sql('UPDATE users SET email_verified=true WHERE id=$1',[verified.id]);await sql("UPDATE users SET otp_locked_until=NOW()+interval '10 minutes' WHERE id=$1",[locked.id]);
- for(const [u,code] of [[bad,500],[inactive,404],[deleted,404],[wrong,500],[verified,400],[locked,429]]){const before=await read(u),r=res();await auth.resendVerification(resendReq(u),r);assert.equal(r.code,code);assert.equal((await auth.issueEmailVerificationCode(u.id)).sent,false);assert.deepEqual(await read(u),before);}
+ for(const [u,code] of [[bad,500],[inactive,404],[deleted,404],[wrong,500],[verified,400],[locked,429]]){const before=await read(u),r=res();await auth.resendVerification(resendReq(u),r);assert.equal(r.code,code);assert.equal((await auth.issueEmailVerificationCode(u.id,adminId)).sent,false);assert.deepEqual(await read(u),before);}
  assert.deepEqual(deliveries,[]);
 });
 for(const kind of ['email','email-cipher','inactive'])for(const action of ['customer','staff'])test('native locked '+kind+' wins against '+action+' resend, no send or budget claim',async()=>{
  const u=await seed(),before=await read(u),r=res();let result;
- await race(u,kind,async()=>{result=action==='customer'?await auth.resendVerification(resendReq(u),r):await auth.issueEmailVerificationCode(u.id);});
+ await race(u,kind,async()=>{result=action==='customer'?await auth.resendVerification(resendReq(u),r):await auth.issueEmailVerificationCode(u.id,adminId);});
  assert.deepEqual(await read(u),{...before,otp_code:null,reset_token:null,contact_credential_generation:String(BigInt(before.contact_credential_generation)+1n)});assert.deepEqual(deliveries,[]);
  if(action==='customer')assert.equal(r.code,429);else assert.equal(result.sent,false);
 });
 test('customer and staff parallel claims serialize to exactly one delivery',async()=>{
- const u=await seed(),r=res();const [,staff]=await Promise.all([auth.resendVerification(resendReq(u),r),auth.issueEmailVerificationCode(u.id)]);
+ const u=await seed(),r=res();const [,staff]=await Promise.all([auth.resendVerification(resendReq(u),r),auth.issueEmailVerificationCode(u.id,adminId)]);
  assert.equal(deliveries.length,1);assert.equal(Number(r.code===200)+Number(staff.sent),1);assert.equal(deliveries[0].args[0],u.email);
 });
 
@@ -235,4 +255,52 @@ test('literal OFF keeps historical customer and staff plaintext behavior and que
  assert.match(queries[0][0],/SELECT id, email,/);assert.doesNotMatch(queries[0][0],/email_encrypted|email_blind_index/);assert.equal(queries[1][1].length,5);
  await sql('UPDATE users SET otp_last_sent_at=NULL WHERE id=$1',[u.id]);queries=[];
  assert.equal((await legacyResend.issueEmailVerificationCode(u.id)).sent,true);assert.equal(deliveries[1].args[0],u.decoy);assert.equal(queries.length,1);assert.match(queries[0][0],/RETURNING email, preferred_language/);
+});
+
+test('actual native staff precheck uses encrypted email and current actor/target authorization',async()=>{
+ const u=await seed();assert.equal((await workspaceTarget({params:{userId:u.id},user:{id:adminId,role:'super_admin'}},{verificationResend:true})).id,u.id);
+ await assert.rejects(workspaceTarget({params:{userId:u.id},user:{id:adminId,role:'super_admin'},isImpersonated:true},{verificationResend:true}),{code:'permission_denied'});
+ assert.deepEqual(JSON.parse(JSON.stringify(await playbookCheck({customerId:u.id,adminId}))),{result:{verified:false}});
+ assert(!queries.some(([q])=>/email IS NOT NULL|lower\(email\)/.test(q)));
+ const actor=(await seed()).id;await sql("UPDATE users SET role='admin',totp_enabled=true WHERE id=$1",[actor]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),false);
+ const region=(await sql("INSERT INTO admin_regions(name,boundary_definition,created_by) VALUES('fixture','{}',$1) RETURNING id",[adminId])).rows[0].id;
+ await sql("INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at,region_id) VALUES($1,$2,'[\"manage_users\"]',NOW()+interval '1 hour',$3)",[adminId,actor,region]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),false);
+ await sql("UPDATE admin_permission_grants SET region_id=NULL WHERE grantee_id=$1",[actor]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),true);
+ await sql("UPDATE users SET role='admin' WHERE id=$1",[u.id]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),false);
+ await sql("UPDATE users SET role='customer' WHERE id=$1",[u.id]);
+ await sql("UPDATE admin_permission_grants SET revoked_at=NOW() WHERE grantee_id=$1",[actor]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),false);
+ await sql("INSERT INTO delegation_grants(grantor_admin_id,grantee_admin_id,scopes,expires_at) VALUES($1,$2,ARRAY['manage_users'],NOW()+interval '1 hour')",[adminId,actor]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),true);
+ await sql("UPDATE users SET totp_enabled=false WHERE id=$1",[actor]);
+ assert.equal(await verificationStaffAuthorized({query:sql},actor,u.id,hasGlobalGrant),false);
+});
+for(const staff of [false,true])test('postclaim changed generation suppresses '+(staff?'staff':'customer')+' send, provider result not forged',async()=>{
+ const u=await seed(),r=res();claimHook=async()=>{claimHook=null;await sql("UPDATE users SET phone_verified=false WHERE id=$1",[u.id]);};
+ if(staff)assert.equal((await auth.issueEmailVerificationCode(u.id,adminId)).sent,false);else{await auth.resendVerification(resendReq(u),r);assert.equal(r.code,409);}
+ assert.equal(deliveries.length,0);assert.equal((await read(u)).otp_code,null);
+});
+test('staff actor deactivation after claim denies provider delivery',async()=>{
+ const u=await seed();claimHook=async()=>{claimHook=null;await sql("UPDATE users SET is_active=false WHERE id=$1",[adminId]);};
+ assert.equal((await auth.issueEmailVerificationCode(u.id,adminId)).sent,false);assert.equal(deliveries.length,0);
+});
+test('explicit provider failure is not reported as success by selected customer/staff path',async()=>{
+ const u=await seed(),v=await seed(),r=res();providerResult={success:false};await auth.resendVerification(resendReq(u),r);assert.equal(r.code,503);
+ assert.deepEqual(JSON.parse(JSON.stringify(await auth.issueEmailVerificationCode(v.id,adminId))),{sent:false,reason:'delivery_failed'});assert.equal(deliveries.length,2);
+});
+
+test('selected customer impersonation is denied before a recipient query or claim',async()=>{
+ const u=await seed(),r=res();await auth.resendVerification({...resendReq(u),isImpersonated:true},r);assert.equal(r.code,403);assert.deepEqual(queries,[]);assert.deepEqual(deliveries,[]);
+});
+for(const field of ['otp_code','otp_expires_at','otp_locked_until','email_verified'])test('exact postclaim '+field+' mismatch suppresses delivery',async()=>{
+ const u=await seed(),r=res();claimHook=async()=>{claimHook=null;const change={otp_code:"otp_code='synthetic-other-hash'",otp_expires_at:"otp_expires_at=NOW()-interval '1 second'",otp_locked_until:"otp_locked_until=NOW()+interval '1 minute'",email_verified:"email_verified=true"}[field];await sql('UPDATE users SET '+change+' WHERE id=$1',[u.id]);};
+ await auth.resendVerification(resendReq(u),r);assert.equal(r.code,409);assert.deepEqual(deliveries,[]);
+});
+test('provider boundary does not hold row lock; subsequent contact change invalidates already accepted OTP',async()=>{
+ const u=await seed(),r=res();deliveryHook=async()=>sql("UPDATE users SET phone_verified=false WHERE id=$1",[u.id]);await auth.resendVerification(resendReq(u),r);
+ assert.equal(r.code,200);assert.equal(deliveries.length,1);assert.equal((await read(u)).otp_code,null);
 });
