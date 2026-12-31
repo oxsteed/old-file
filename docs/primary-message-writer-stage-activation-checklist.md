@@ -1019,3 +1019,91 @@ explicitly denied in fixture, no actual mounted HTTP/real sends/keys/data or
 schema activation. Exact helper call inventory still 20; representative
 coverage now 15/20, two partial, three wholly unproven (Credit artifact,
 tip artifact, and messageModel with no located active importer).
+
+### Actual non-spending payment request, shared Credit artifact (stage only)
+
+The real POST /api/chat/payments/request conversation path previously committed
+the request row, independently inserted a message, then linked it; legacy
+replay could adopt an ID without authenticated body or repair an orphan.
+Stage only takes the existing normalized explicitly scoped payment request
+key and derived deterministic message UUID; no raw key alias after
+normalizer truncation, no injected financial artifact marker, denomination
+must be in the existing two-minor-unit currency registry (no FX, no new
+pricing). Current retained active actor, actual current provider (direct
+helper or business member with scoped reply), canonical retained recipient
+and assigned helper, business/member/parent locks and existing fresh
+business scope. Caller-provided business/helper overrides remain ignored;
+exact thread establishes payee. A booking site contact is not thereby a
+provider. Request-before-parent lock matches existing financial path;
+missing same-key requests serialize on scoped advisory. Current quote and
+its existing publication approval policy are locked, exact thread/provider/
+client/currency, nonexpired unsuperseded payable status and remaining
+balance are required. Quote values, approval, payment metadata and ledger
+are never changed. There is no reservation of remaining quote quota against
+multiple separately keyed open request cards; existing charge settlement
+authority and its recheck remain a separate product contract.
+
+The exact new open, unexpired, nonsettled request row (type payment, not
+tip), original, current authenticated primary envelope, existing scoped
+outbox, timestamp and exact persisted message_id link commit together using
+the same actual caller-owned TX. Existing canonical recipient policy limits
+the supplied customer/assigned helper list (honors notification mute logic).
+Postcommit sockets and legacy Hub mirror retain their existing best-effort
+semantics; no premature fanout or mirror before the transaction commits.
+Replay validates exact current canonical open row, actor, payee, immutable
+quote tuple, amount/currency/memo, same stored scoped key, exact message
+identity/author/type/body/current-key authenticated envelope. Changed
+preface or memo, old raw/legacy key, prior orphan/missing/wrong linked
+message or envelope, expired/resolved/refunded request deny rather than
+inventing delivery or regenerating the former open marker. No new messages
+or intent on replay. Current request status remains available through the
+existing read endpoint; legacy resolved retry UI compatibility is a gate.
+
+The shared helper also serves the **actual Credit pay and refund paths**.
+Those paths currently invoke the helper before their owning ledger
+transaction commits, and their full exact financial side-effects, replay,
+refund authority and postcommit delivery proofs are unreviewed. Stage
+refuses them with 503 before any spending/refund/provider call and rejects
+an unapproved shared-helper use. This is an explicit **activation blocker**
+for enabling the broad primary writer gate, not a production switch or claim
+that charge/refund coverage is complete. Literal OFF leaves the entire
+existing financial and guest request flows unchanged (guest primary is a
+distinct encryption family). No real charge, refund, ledger mutation,
+quote mutation, supplier, or provider invocation.
+
+Restricted disposable native PG16 actual controller proves direct helper
+USD and business owner HTG exact references/currency and existing
+quote publication policy, canonical recipient/outbox/current AEAD, one
+PID/XID for domain + primary + envelope + intent + link, postcommit socket
+and separate best-effort business mirror. Actual same-key concurrency
+201/200, changed amount/memo/preface/wrong actor/impersonation/quote/
+denomination/overbalance/expiry/approval revision/revocation/resolved state,
+corrupt/wrong/missing link and old plaintext replay denial; real native
+key/domain/original/shadow/intent/link rollback, trigger-substituted link
+refusal and sender contention. No changed quote settlements, payment proof
+or refund rows; explicit staged pay/refund refusal before external services.
+Literal-OFF original request and changed-preface legacy replay still
+demonstrated. Native+static passed; no full mounted HTTP, actual data, keys,
+provider calls or active migrations. Exact helper inventory remains 20.
+The shared payment artifact is now partial: 15 representative prior covered
+sites, three partial sites (support opening, old cart, shared Credit
+artifact), two wholly unproven (tips and legacy model). No gate activation.
+
+### Legacy messageModel static importer census (do not retire)
+
+Read-only `git grep -in 'messagemodel' <sha>` across all tracked files
+excluding the model itself, docs, and static primary inventory assertion,
+then `git grep -n 'createMessage(' <sha> -- server` excluding this model,
+tests and primary helper, plus dynamic model-loading patterns
+`readdir(Sync)?(...models|modelDir)`, `require/import(...modelPath|modelName)`
+returned zero matches on 07ea800e169b81dae5d8159f1edcd0292c618a3f,
+local current tracked upstream ea15ab60c8194aacf1b50653aff5d36dc88516db,
+and stage base 3da3b2f172b16b69cd7c3eaaec398f4790d795b2. Enumerated
+server/models contains no barrel index; observed explicit other model
+imports only. This is bounded exact tracked-source evidence, not a
+production call-trace, external consumer proof or retirement authority.
+modelFull remains an exported path whose short staged helper transaction
+does not verify caller-specific participant authorization, and whose
+parent timestamp is updated separately. Preserve source and gate OFF
+until explicit caller/cold compatibility and deletion review. No claim
+that unlocated importer is proven unreachable in runtime.

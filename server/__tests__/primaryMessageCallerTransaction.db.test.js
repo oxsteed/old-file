@@ -133,7 +133,7 @@ async function invoke(which,{user,conv,request,content,body={},perms=['business.
  return {statusCode:err?.statusCode||err?.status||(err?500:res.statusCode),body:res.body,code:err?.code};
 }
 const runNative=nativeBin?test:test.skip;
-runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message callers use restricted stage-on native transactions',async()=>{
+runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-cart, agreement share and booking create and quote share and manual POP share/confirm and support followup and away reply and trust action and admin send and super user-message and non-spending payment request callers use restricted stage-on native transactions',async()=>{
  expect(jest.requireActual('../security/primaryMessageContentEncryption').STAGE_PRIMARY_MESSAGES).toBe(false);
  expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
  expect(primary.isPrimaryMessageSenderContention(Object.assign(Error('unbranded fixture'),{code:'55P03'}))).toBe(false);
@@ -151,7 +151,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
  const writes=[],commits=[],transactionsSql=[];
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves|admin_audit_log)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
+ const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves|admin_audit_log|chat_payment_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -242,6 +242,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q(migration('535_chat_oxsteed_credit_payments.sql'));
   await q(migration('536_chat_credit_refunds.sql'));
   await q(migration('831_chat_payment_request_expiry.sql'));
+  const requestType=migration('20261207144000_msg_slice_e_checklist_and_tip.sql');
+  await q(requestType.slice(requestType.indexOf('ALTER TABLE chat_payment_requests')));
   await q(migration('549_legacy_support_chat_idempotency.sql'));
   const adminGrants=migration('049_admin_search_and_permissions.sql');
   const adminGrantStart=adminGrants.indexOf('CREATE TABLE IF NOT EXISTS admin_permission_grants (');
@@ -284,7 +286,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     GRANT UPDATE ON business_quotes,helper_quotes,msg_notify_dnd_schedule,msg_notify_away_settings TO caller_writer;
     GRANT UPDATE(message_id),DELETE ON msg_notify_away_reply_log TO caller_writer;
     GRANT UPDATE(message_id,updated_at,status,confirmed_by,confirmed_at,reject_reason) ON chat_proof_of_payments TO caller_writer;
-    GRANT UPDATE(status,paid_pop_id,paid_at,credit_txn_id,updated_at) ON chat_payment_requests TO caller_writer;
+    GRANT INSERT,UPDATE(status,paid_pop_id,paid_at,credit_txn_id,message_id,updated_at) ON chat_payment_requests TO caller_writer;
     GRANT USAGE ON SEQUENCE business_message_attachments_id_seq,message_notification_outbox_id_seq,food_restaurant_customer_messages_id_seq,business_quotes_id_seq,business_audit_log_id_seq,msg_notify_away_reply_log_id_seq TO caller_writer;`);
   await q('INSERT INTO users(id,first_name,last_name,role) SELECT x,\'Synthetic\',\'Actor\',\'customer\' FROM unnest($1::uuid[]) x',[[customer,helper,agent,owner,stranger]]);
   await q("INSERT INTO businesses(id,user_id,is_active,business_name) VALUES(4,$1,true,'Synthetic Business')",[owner]);
@@ -2323,6 +2325,145 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>actualInsert(client,spec,t,values,{stage:true,env}));
   replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
   expect((await superCall(superGrantor,superTargetOld,460)).statusCode).toBe(409);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+
+  const requestController=require('../controllers/chatOxsteedCreditPaymentController');
+  const requestTools=require('../services/chatOxsteedCreditPayment');
+  let requestEnv=env;
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>{
+   expect(spec).toBe('artifact');expect(t).toBe(true);return actualInsert(client,spec,t,values,{stage:true,env:requestEnv});
+  });
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  const paymentCall=async(key,conv=personal,actor=helper,extra={},requestExtra={})=>{
+   const res=response();let err;
+   await requestController.requestPayment({user:{id:actor,first_name:'Synthetic',last_name:'Provider'},
+    body:{conversationId:conv,amount_cents:2650,currency:conv===linked?'HTG':'USD',memo:'Fixture payment memo',
+      preface:'Fixture request only',idempotencyKey:key==null?null:'fixture-pay-request-'+key,...extra},
+    headers:{},get:()=>undefined,...requestExtra},res,e=>err=e);
+   return {status:err?.status||err?.statusCode||(err?500:res.statusCode),code:err?.code||res.body?.code,body:res.body};
+  };
+  const paymentCounts=async()=>({...await count(),
+   requests:(await q('SELECT count(*)::int n FROM chat_payment_requests')).rows[0].n,
+   proofs:(await q('SELECT count(*)::int n FROM chat_proof_of_payments')).rows[0].n,
+   refunds:(await q('SELECT count(*)::int n FROM chat_credit_refunds')).rows[0].n});
+  const quoteSettlements=async()=> (await q(`SELECT 'helper' AS kind,id::text,amount_paid_cents,payment_status,last_credit_txn_id FROM helper_quotes
+    UNION ALL SELECT 'business',id::text,amount_paid_cents,payment_status,last_credit_txn_id FROM business_quotes ORDER BY kind,id`)).rows;
+  const moneyBefore=await quoteSettlements();
+  const requestBase=await paymentCounts(),requestAt=writes.length,requestSignal=socket.broadcastToConversation.mock.calls.length,requestCommit=commits.length;
+  let requestAfterCommit=false;
+  socket.broadcastToConversation.mockImplementationOnce(()=>{requestAfterCommit=commits.length===requestCommit+1});
+  const helperRequest=await paymentCall(501,personal,helper,{quoteKind:'helper',quoteId:helperQuote.body.quote.id});
+  expect(helperRequest.status).toBe(201);expect(requestAfterCommit).toBe(true);
+  expect(helperRequest.body.paymentRequest).toMatchObject({status:'open',amount_cents:2650,currency:'USD',helper_id:helper,business_id:null,quote_kind:'helper',quote_id:helperQuote.body.quote.id,paid_pop_id:null,credit_txn_id:null});
+  const {rows:[requestRow]}=await q('SELECT * FROM chat_payment_requests WHERE id=$1',[helperRequest.body.paymentRequest.id]);
+  const expectedRequestKey=requestTools.chatRequestStoredKey('payment',helper,personal,'fixture-pay-request-501');
+  const expectedMessageKey=requestTools.chatRequestMessageClientId('payment',helper,personal,'fixture-pay-request-501');
+  expect(requestRow).toMatchObject({idempotency_key:expectedRequestKey,requested_by:helper,request_type:'payment',message_id:helperRequest.body.message.id,refunded_amount_cents:0});
+  const {rows:[requestPrimary]}=await q('SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.id=$1',[requestRow.message_id]);
+  expect(requestPrimary).toMatchObject({sender_id:helper,conversation_id:personal,client_message_id:expectedMessageKey,message_type:'text',encryption_version:2,content:'Fixture request only\n'+helperRequest.body.marker});
+  expect(primary.decrypt(requestPrimary,env)).toBe(requestPrimary.content);
+  expect((await q('SELECT recipient_id,payload FROM message_notification_outbox WHERE message_id=$1',[requestPrimary.id])).rows).toEqual([{recipient_id:customer,payload:expect.objectContaining({body:requestPrimary.content,messageId:requestPrimary.id})}]);
+  const requestWrites=writes.slice(requestAt);
+  expect(requestWrites.filter(r=>/INSERT INTO (messages|message_content_envelopes|message_notification_outbox|chat_payment_requests)|UPDATE chat_payment_requests/i.test(r.sql))).toHaveLength(5);
+  expect(new Set(requestWrites.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
+  expect(await paymentCounts()).toEqual({...requestBase,requests:requestBase.requests+1,messages:requestBase.messages+1,envelopes:requestBase.envelopes+1,intents:requestBase.intents+1});
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(requestSignal+2);
+  const stablePayment=await paymentCounts(),stablePaymentSignals=socket.broadcastToConversation.mock.calls.length;
+  const helperFields={quoteKind:'helper',quoteId:helperQuote.body.quote.id};
+  expect((await paymentCall(501,personal,helper,helperFields)).status).toBe(200);
+  expect((await paymentCall(501,personal,helper,{...helperFields,amount_cents:1000})).status).toBe(409);
+  expect((await paymentCall(501,personal,helper,{...helperFields,memo:'Changed memo'})).status).toBe(409);
+  expect((await paymentCall(501,personal,helper,{...helperFields,preface:'Changed preface'})).status).toBe(409);
+  expect((await paymentCall(502,personal,customer)).status).toBe(403);
+  expect((await paymentCall(502,personal,stranger)).status).toBe(403);
+  expect((await paymentCall(502,personal,helper,{}, {isImpersonated:true})).status).toBe(403);
+  expect((await paymentCall(null)).status).toBe(400);
+  expect((await paymentCall(502,personal,helper,{currency:'USDX'})).status).toBe(400);
+  expect((await paymentCall(502,personal,helper,{currency:'JPY'})).status).toBe(400);
+  expect((await paymentCall(502,personal,helper,{preface:'[payment_req:fake]'})).status).toBe(400);
+  expect((await paymentCall(502,personal,helper,{memo:'[pop:fake]'})).status).toBe(400);
+  expect((await paymentCall(502,foreign,helper,helperFields)).status).toBe(409);
+  expect((await paymentCall(502,personal,helper,{quoteKind:'business',quoteId:businessQuote.body.quote.id})).status).toBe(409);
+  expect((await paymentCall(502,personal,helper,{...helperFields,currency:'HTG'})).status).toBe(409);
+  expect((await paymentCall(502,personal,helper,{...helperFields,amount_cents:2651})).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',['corrupt',requestPrimary.id]);
+  expect((await paymentCall(501,personal,helper,helperFields)).status).toBe(409);
+  await q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[requestPrimary.content_encrypted,requestPrimary.id]);
+  await q('UPDATE chat_payment_requests SET message_id=$1 WHERE id=$2',[quotePrimary.id,requestRow.id]);
+  expect((await paymentCall(501,personal,helper,helperFields)).status).toBe(409);
+  await q('UPDATE chat_payment_requests SET message_id=NULL WHERE id=$1',[requestRow.id]);
+  expect((await paymentCall(501,personal,helper,helperFields)).status).toBe(409);
+  await q('UPDATE chat_payment_requests SET message_id=$1 WHERE id=$2',[requestPrimary.id,requestRow.id]);
+  await q("UPDATE chat_payment_requests SET status='paid' WHERE id=$1",[requestRow.id]);
+  expect((await paymentCall(501,personal,helper,helperFields)).status).toBe(409);
+  await q("UPDATE chat_payment_requests SET status='open',expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1",[requestRow.id]);
+  expect((await paymentCall(501,personal,helper,helperFields)).status).toBe(410);
+  await q("UPDATE chat_payment_requests SET expires_at=$2 WHERE id=$1",[requestRow.id,requestRow.expires_at]);
+  await q('UPDATE helper_quotes SET amount_paid_cents=1 WHERE id=$1',[helperQuote.body.quote.id]);
+  expect((await paymentCall(502,personal,helper,helperFields)).status).toBe(409);
+  await q("UPDATE helper_quotes SET amount_paid_cents=0,valid_until=NOW()-INTERVAL '1 minute' WHERE id=$1",[helperQuote.body.quote.id]);
+  expect((await paymentCall(502,personal,helper,helperFields)).status).toBe(409);
+  await q("UPDATE helper_quotes SET valid_until=NULL WHERE id=$1",[helperQuote.body.quote.id]);
+  expect(await paymentCounts()).toEqual(stablePayment);expect(socket.broadcastToConversation.mock.calls.length).toBe(stablePaymentSignals);
+  requestEnv={};expect((await paymentCall(503,personal,helper,helperFields)).status).toBe(503);requestEnv=env;
+  for(const [table,constraint,expression] of [
+    ['chat_payment_requests','fixture_request_domain_deny','false'],
+    ['messages','fixture_request_original_deny','false'],
+    ['message_content_envelopes','fixture_request_shadow_deny','false'],
+    ['message_notification_outbox','fixture_request_intent_deny','false'],
+    ['chat_payment_requests','fixture_request_link_deny','message_id IS NULL']
+  ]){
+   await q(`ALTER TABLE ${table} ADD CONSTRAINT ${constraint} CHECK(${expression}) NOT VALID`);
+   expect((await paymentCall(503,personal,helper,helperFields)).status).toBe(500);
+   await q(`ALTER TABLE ${table} DROP CONSTRAINT ${constraint}`);
+  }
+  await q(`CREATE FUNCTION fixture_wrong_request_link() RETURNS trigger LANGUAGE plpgsql AS $$
+     BEGIN IF NEW.message_id IS NOT NULL THEN NEW.message_id := '${quotePrimary.id}'; END IF; RETURN NEW; END;$$;
+     CREATE TRIGGER fixture_wrong_request_link BEFORE UPDATE ON chat_payment_requests FOR EACH ROW EXECUTE FUNCTION fixture_wrong_request_link()`);
+  expect((await paymentCall(503,personal,helper,helperFields)).status).toBe(409);
+  await q('DROP TRIGGER fixture_wrong_request_link ON chat_payment_requests; DROP FUNCTION fixture_wrong_request_link()');
+  expect(await paymentCounts()).toEqual(stablePayment);expect(socket.broadcastToConversation.mock.calls.length).toBe(stablePaymentSignals);
+  const payLock=await ownerPool.connect();
+  try{
+   await payLock.query('BEGIN');await payLock.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[helper]);
+   expect((await paymentCall(503,personal,helper,helperFields)).status).toBe(503);
+  }finally{await payLock.query('ROLLBACK');payLock.release();}
+  const paymentConcurrent=await Promise.all([paymentCall(504,personal,helper,helperFields),paymentCall(504,personal,helper,helperFields)]);
+  expect(paymentConcurrent.map(r=>r.status).sort()).toEqual([200,201]);
+  const businessFields={quoteKind:'business',quoteId:businessQuote.body.quote.id,businessId:999};
+  const businessAt=writes.length;
+  const businessRequest=await paymentCall(505,linked,owner,businessFields);
+  expect(businessRequest.status).toBe(201);
+  expect(businessRequest.body.paymentRequest).toMatchObject({amount_cents:2650,currency:'HTG',business_id:'4',helper_id:agent,status:'open',credit_txn_id:null});
+  const businessWrites=writes.slice(businessAt).filter(r=>!/^(?:INSERT INTO business_messages|UPDATE business_conversations|UPDATE business_messages)\b/i.test(r.sql.trim()));
+  expect(new Set(businessWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
+  expect((await q('SELECT recipient_id FROM message_notification_outbox WHERE message_id=$1 ORDER BY recipient_id',[businessRequest.body.message.id])).rows.map(r=>r.recipient_id)).toEqual([customer,agent].sort());
+  expect((await paymentCall(506,linked,stranger,businessFields)).status).toBe(403);
+  await q("UPDATE business_members SET status='inactive' WHERE business_id=4 AND member_id=$1",[agent]);
+  expect((await paymentCall(506,linked,owner,businessFields)).status).toBe(403);
+  await q("UPDATE business_members SET status='active' WHERE business_id=4 AND member_id=$1",[agent]);
+  await q('UPDATE business_operating_policies SET version=8 WHERE business_id=4');
+  expect((await paymentCall(506,linked,owner,businessFields)).code).toBe('quote_approval_required');
+  await q('UPDATE business_operating_policies SET version=7 WHERE business_id=4');
+  // Neither unreviewed financial handler reaches a ledger/provider in the
+  // stage-on fixture; literal OFF product path is not changed or exercised.
+  const financialBefore=await paymentCounts();
+  for(const handler of [requestController.payWithOxsteedCredit,requestController.refundChatCreditPayment]){
+   const res=response();await handler({user:{id:customer},body:{},params:{},headers:{}},res,e=>{throw e});
+   expect(res.statusCode).toBe(503);expect(res.body.code).toBe('payment_message_stage_unavailable');
+  }
+  expect(await paymentCounts()).toEqual(financialBefore);
+  expect(await quoteSettlements()).toEqual(moneyBefore);
+  primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
+  const legacyPayment=await paymentCall(507);
+  expect(legacyPayment.status).toBe(201);
+  expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[legacyPayment.body.message.id])).rows[0].n).toBe(0);
+  expect((await paymentCall(507,personal,helper,{preface:'Changed legacy preface'})).status).toBe(200);
+  primary.STAGE_PRIMARY_MESSAGES=true;
+  primarySpy=jest.spyOn(primary,'insertMessage').mockImplementation((client,spec,t,values)=>actualInsert(client,spec,t,values,{stage:true,env}));
+  replaySpy=jest.spyOn(primary,'verifyExistingPrimaryReplayShadow').mockImplementation((client,row)=>supportVerify(client,row,env));
+  expect((await paymentCall(507)).status).toBe(409);
   primarySpy.mockRestore();primarySpy=null;replaySpy.mockRestore();replaySpy=null;primary.STAGE_PRIMARY_MESSAGES=false;
 
  }finally{
