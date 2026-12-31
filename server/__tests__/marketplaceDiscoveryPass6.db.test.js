@@ -1,4 +1,5 @@
 'use strict';
+const { fixtureContactParams } = require('./helpers/canonicalFixtureContact');
 // MP51–53: real migrated PostgreSQL and actual public/admin routes. The
 // only destructive setup is explicitly confined to a disposable audit DB.
 jest.unmock('pg');
@@ -30,14 +31,25 @@ describeDb('marketplace discovery on migrated PostgreSQL (MP51/52/53)', () => {
   const reviews = (id, query = '') => request(app).get(`/api/marketplace/products/${id}/reviews${query}`);
   async function user(role) {
     const id = crypto.randomUUID(), email = `${id}@example.invalid`;
-    await pool.query(`INSERT INTO users (id,email,password_hash,first_name,last_name,role,email_verified,is_active,totp_enabled,onboarding_completed)
-      VALUES ($1,$2,'synthetic','Public','Fixture',$3,TRUE,TRUE,TRUE,TRUE)`,[id,email,role]);
+    await pool.query(`INSERT INTO users (id,email,password_hash,first_name,last_name,role,email_verified,is_active,totp_enabled,onboarding_completed,
+        email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
+      VALUES ($1,$2,'synthetic','Public','Fixture',$3,TRUE,TRUE,TRUE,TRUE,$4,$5,$6,$7)`,[id,email,role,...fixtureContactParams(id,email)]);
     return {id,email,role};
   }
   async function product(name, category, price, rating, count, carts) {
-    const {rows}=await pool.query(`INSERT INTO marketplace_products (name,category,price_cents,currency,avg_rating,rating_count,in_carts_count,is_active,is_available)
+    const {rows,rowCount}=await pool.query(`INSERT INTO marketplace_products (name,category,price_cents,currency,avg_rating,rating_count,in_carts_count,is_active,is_available)
       VALUES ($1,$2,$3,'USD',$4,$5,$6,TRUE,TRUE) RETURNING id`,[name,category,price,rating,count,carts]);
+    expect(rowCount).toBe(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     return rows[0].id;
+  }
+  // MP51 and MP52 must have valid product fixtures even if a previous
+  // MP53 assertion fails before creating them. Never hide a seed error.
+  async function ensureProducts() {
+    if (!productA) productA=await product('Public drill','tools',1000,5,1,2);
+    if (!productB) productB=await product('Public supplies','materials',2000,3,3,5);
+    expect(productA).not.toBe(productB);
   }
   beforeAll(async () => {
     pool=require('../db');
@@ -60,11 +72,11 @@ describeDb('marketplace discovery on migrated PostgreSQL (MP51/52/53)', () => {
 
   test('MP53 empty and weighted rating summary preserve other aggregates and auth',async()=>{
     expect((await request(app).get('/api/admin/products/stats')).status).toBe(401);
+    expect((await auth(request(app).get('/api/admin/products/stats'),first)).status).toBe(403);
     const empty=await stats();expect(empty.status).toBe(200);
     expect(Number(empty.body.data.total_products)).toBe(0);
     expect(empty.body.data.avg_rating).toBeNull();expect(empty.body.data.avg_price_cents).toBeNull();
-    productA=await product('Public drill','tools',1000,5,1,2);
-    productB=await product('Public supplies','materials',2000,3,3,5);
+    await ensureProducts();
     const filled=await stats();expect(filled.status).toBe(200);
     expect(Number(filled.body.data.total_products)).toBe(2);
     expect(Number(filled.body.data.avg_price_cents)).toBe(1500);
@@ -74,6 +86,7 @@ describeDb('marketplace discovery on migrated PostgreSQL (MP51/52/53)', () => {
   });
 
   test('MP51 recommendations use canonical active name mapping, isolated per actor',async()=>{
+    await ensureProducts();
     const tag=crypto.randomUUID().slice(0,8);
     const [a,b,disabled]=await Promise.all([
       pool.query(`INSERT INTO skills_lookup (name,is_active) VALUES ($1,TRUE) RETURNING id`,[`Audit ${tag} Alpha`]),
@@ -90,6 +103,7 @@ describeDb('marketplace discovery on migrated PostgreSQL (MP51/52/53)', () => {
   });
 
   test('MP52 empty, profiled and unprofiled reviews preserve public shape and paging',async()=>{
+    await ensureProducts();
     const empty=await reviews(productB);expect(empty.status).toBe(200);expect(empty.body.data).toEqual([]);expect(empty.body.pagination.total).toBe(0);
     await pool.query('INSERT INTO helper_profiles (user_id,completed_jobs_count) VALUES ($1,9)',[first.id]);
     // Preserve the verified-purchase trigger: give each synthetic reviewer
