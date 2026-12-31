@@ -1919,6 +1919,15 @@
         "plate_blind_index"
       ]
     },
+    "security/recoveryDeliveryRecheck.js": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "security/sessionDeviceContextEncryption.js": {
       "imports": [],
       "env": [
