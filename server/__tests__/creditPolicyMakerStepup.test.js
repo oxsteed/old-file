@@ -14,6 +14,9 @@
 // action type.
 
 const { mockQuery, resetMocks } = require('./setup');
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+const ADMIN = '11111111-1111-4111-8111-111111111111';
+const adminIdentity = () => ({ ...canonicalFixtureContact(ADMIN, 'admin@example.invalid'), role: 'super_admin', is_active: true, totp_enabled: true });
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -39,7 +42,7 @@ const reserveService = require('../services/oxsteedCreditReserveService');
 const conversionService = require('../services/oxsteedCreditRestaurantConversionPolicyService');
 
 function bearer() {
-  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: 'admin-1' }, SECRET, { algorithm: 'HS256' })}`;
+  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: ADMIN }, SECRET, { algorithm: 'HS256' })}`;
 }
 
 let app;
@@ -57,7 +60,7 @@ beforeEach(() => {
     const sql = String(text);
     // requireSuperAdmin's admin lookup (TOTP-enrolled super-admin).
     if (sql.includes('COALESCE(totp_enabled')) {
-      return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+      return { rows: [adminIdentity()] };
     }
     return { rows: [] };
   });
@@ -125,7 +128,7 @@ describe('finding 5: the three credit-policy PUTs require a maker step-up', () =
     expect(res.status).toBe(403);
     expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
       challengeId: 'ch-1',
-      actorUserId: 'admin-1',
+      actorUserId: ADMIN,
       actionType: 'pending_action_request',
       code: '123456',
     }));
@@ -146,7 +149,7 @@ describe('finding 5: the three credit-policy PUTs require a maker step-up', () =
     expect(pendingActions.requestPendingAction).toHaveBeenCalledTimes(1);
     expect(pendingActions.requestPendingAction).toHaveBeenCalledWith(expect.objectContaining({
       actionType,
-      requestedBy: 'admin-1',
+      requestedBy: ADMIN,
     }));
   });
 

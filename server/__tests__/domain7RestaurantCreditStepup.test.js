@@ -12,6 +12,9 @@
  */
 
 const { mockQuery, resetMocks } = require('./setup');
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+const ADMIN = '11111111-1111-4111-8111-111111111111';
+const adminIdentity = () => ({ ...canonicalFixtureContact(ADMIN, 'admin@example.invalid'), role: 'super_admin', is_active: true, totp_enabled: true });
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -39,7 +42,7 @@ const restaurantCreditAdminCtrl = require('../controllers/restaurantCreditAdminC
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 
 function bearer(claims) {
-  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: 'admin-1', ...claims }, SECRET, { algorithm: 'HS256' })}`;
+  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session', id: ADMIN, ...claims }, SECRET, { algorithm: 'HS256' })}`;
 }
 
 function buildApp() {
@@ -62,7 +65,7 @@ function mockDbForPreReads() {
   mockQuery.mockImplementation(async (sql) => {
     const text = String(sql);
     if (text.includes('COALESCE(totp_enabled')) {
-      return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+      return { rows: [adminIdentity()] };
     }
     if (text.includes('FROM food_customer_wallet_holds')) {
       return { rows: [{ amount_cents: 2500 }] };
@@ -125,7 +128,7 @@ describe('Domain 7 #2: hold release requires a fresh amount-bound step-up', () =
     expect(res.status).toBe(200);
     expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
       challengeId: 'ch-1',
-      actorUserId: 'admin-1',
+      actorUserId: ADMIN,
       actionType: 'restaurant_credit_hold_release',
       code: '123456',
       expectedAmountCents: 2500,
@@ -137,7 +140,7 @@ describe('Domain 7 #2: hold release requires a fresh amount-bound step-up', () =
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       if (text.includes('FROM food_customer_wallet_holds')) throw new Error('db down');
       return { rows: [], rowCount: 0 };
@@ -169,7 +172,7 @@ describe('Domain 7 #2: wallet-status update requires a fresh step-up', () => {
     expect(res.status).toBe(200);
     expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
       actionType: 'restaurant_credit_wallet_status_update',
-      actorUserId: 'admin-1',
+      actorUserId: ADMIN,
       expectedAmountCents: 7500,
     }));
     expect(restaurantCreditAdminCtrl.updateWalletStatus).toHaveBeenCalledTimes(1);
@@ -179,7 +182,7 @@ describe('Domain 7 #2: wallet-status update requires a fresh step-up', () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       if (text.includes('FROM food_customer_wallet_accounts')) throw new Error('db down');
       return { rows: [], rowCount: 0 };
@@ -237,7 +240,7 @@ describe('Domain 7 #2: load-request decline requires a fresh step-up', () => {
     expect(res.status).toBe(200);
     expect(stepup.verifyStepupChallenge).toHaveBeenCalledWith(expect.objectContaining({
       actionType: 'restaurant_credit_load_decline',
-      actorUserId: 'admin-1',
+      actorUserId: ADMIN,
       expectedAmountCents: 5000,
     }));
     expect(restaurantCreditAdminCtrl.declineLoadRequest).toHaveBeenCalledTimes(1);
@@ -247,7 +250,7 @@ describe('Domain 7 #2: load-request decline requires a fresh step-up', () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       if (text.includes('FROM food_customer_wallet_load_requests')) throw new Error('db down');
       return { rows: [], rowCount: 0 };

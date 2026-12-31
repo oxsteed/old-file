@@ -16,6 +16,9 @@
  */
 
 const { mockQuery, resetMocks } = require('./setup');
+const { canonicalFixtureContact } = require('./helpers/canonicalFixtureContact');
+const ADMIN = '11111111-1111-4111-8111-111111111111';
+const adminIdentity = () => ({ ...canonicalFixtureContact(ADMIN, 'admin@example.invalid'), role: 'super_admin', is_active: true, totp_enabled: true });
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -33,7 +36,7 @@ function routeHasMiddleware(router, method, routePath, name) {
 }
 
 function bearer(claims) {
-  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session',  id: 'admin-1', ...claims }, SECRET, { algorithm: 'HS256' })}`;
+  return `Bearer ${jwt.sign({ typ: 'access', sid: 'test-session',  id: ADMIN, ...claims }, SECRET, { algorithm: 'HS256' })}`;
 }
 
 function mockRes() {
@@ -56,7 +59,7 @@ describe('item 1: password-set route mounts the fresh-auth middleware', () => {
     const mw = requireFreshAuth('super_admin_password_set');
     const res = mockRes();
     const next = jest.fn();
-    await mw({ user: { id: 'admin-1' } }, res, next);
+    await mw({ user: { id: ADMIN } }, res, next);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'fresh_auth_required' }));
     expect(next).not.toHaveBeenCalled();
@@ -90,7 +93,7 @@ describe('item 1: behavior through the admin router', () => {
       const sql = String(text);
       // requireSuperAdmin's admin lookup (TOTP-enrolled super-admin).
       if (sql.includes('COALESCE(totp_enabled')) {
-        return { rows: [{ id: 'admin-1', role: 'super_admin', is_active: true, totp_enabled: true }] };
+        return { rows: [adminIdentity()] };
       }
       // Fresh-auth step-up event lookup, purpose-filtered like the real table.
       if (sql.includes('logistics_fresh_auth_events')) {
