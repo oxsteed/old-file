@@ -50,7 +50,7 @@ const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
-const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
+const { userContactRead: contactRead, primarySessionContactRead: sessionContactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -460,13 +460,13 @@ async function login(req, res, next) {
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    const precheckLookup = contactRead.emailLookup(normalizedEmail);
+    const precheckLookup = sessionContactRead.emailLookup(normalizedEmail);
     const preCheckUser = await pool.query(`SELECT role FROM users WHERE ${precheckLookup.where}`, precheckLookup.params);
     const isAdminUser = preCheckUser.rows.length > 0 && ['admin', 'super_admin'].includes(preCheckUser.rows[0].role);
 
-    const loginLookup = contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true });
+    const loginLookup = sessionContactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true });
     const { rows } = await pool.query(
-      `SELECT u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.password_hash, u.role, u.is_active,
+      `SELECT u.id, u.first_name, u.last_name, ${sessionContactRead.project(['email', 'phone'], 'u')}, u.password_hash, u.role, u.is_active,
               u.email_verified, u.is_verified,
               COALESCE(u.is_suspended, FALSE) AS is_suspended,
               u.suspended_until,
@@ -494,7 +494,7 @@ async function login(req, res, next) {
       throw new AppError('Invalid email or password', 401, 'auth_failed');
     }
 
-    let user = contactRead.hydrate(rows[0], ['email', 'phone'], { matchedEmail: normalizedEmail });
+    let user = sessionContactRead.hydrate(rows[0], ['email', 'phone'], { matchedEmail: normalizedEmail });
     // Pentest fix: a distinct 403 for deactivated accounts let an
     // unauthenticated caller confirm an account exists and is deactivated.
     // Return the same generic 401 as for an unknown email or wrong
@@ -603,8 +603,8 @@ async function login(req, res, next) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const updatedUser = await modeRoleUtil.applyModeSwitch(client, user.id, requestedOperatingMode);
-        if (!updatedUser) {
+        const updatedUser = await modeRoleUtil.applyModeSwitchForLogin(client, user.id, requestedOperatingMode);
+        if (!updatedUser || (sessionContactRead.encrypted && (updatedUser.id !== user.id || updatedUser.email !== user.email))) {
           await client.query('ROLLBACK');
           throw new AppError('Mode changed during sign in. Please try again.', 409, 'state_conflict');
         }
@@ -721,7 +721,7 @@ async function login(req, res, next) {
       ...bodyTokens(req, tokens)
     });
   } catch (err) {
-    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') {
+    if (sessionContactRead.encrypted && err.code === 'user_contact_read_unavailable') {
       return next(new AppError('Invalid email or password', 401, 'auth_failed'));
     }
     next(err);
@@ -732,7 +732,7 @@ async function login(req, res, next) {
 // the MFA session. Legacy mode keeps the historical read ordering.
 async function loadMfaUserProjection(userId) {
   const { rows: rawFullRows } = await pool.query(
-     `SELECT u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.role, u.email_verified, u.is_verified,
+     `SELECT u.id, u.first_name, u.last_name, ${sessionContactRead.project(['email', 'phone'], 'u')}, u.role, u.email_verified, u.is_verified,
        u.onboarding_status, u.onboarding_completed, u.contact_completed, u.profile_completed,
        u.tier_selected, u.w9_completed, u.terms_accepted,
        u.tier, u.membership_tier, u.subscription_status, u.id_verified,
@@ -748,10 +748,10 @@ async function loadMfaUserProjection(userId) {
        ca.onboarding_complete AS connect_onboarding_complete
        FROM users u
        LEFT JOIN connect_accounts ca ON ca.user_id = u.id
-       WHERE u.id = $1${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`,
+       WHERE u.id = $1${sessionContactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`,
       [userId]
     );
-  return rawFullRows.map(row => contactRead.hydrate(row, ['email', 'phone']));
+  return rawFullRows.map(row => sessionContactRead.hydrate(row, ['email', 'phone']));
 }
 
 // Complete login after 2FA verification
@@ -798,13 +798,13 @@ async function loginWith2FA(req, res, next) {
     }
 
     const { rows } = await pool.query(
-      `SELECT id, ${contactRead.project(['email'])}, role, is_active, totp_secret, totp_enabled, backup_codes FROM users WHERE id = $1 AND deleted_at IS NULL`,
+      `SELECT id, ${sessionContactRead.project(['email'])}, role, is_active, totp_secret, totp_enabled, backup_codes FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [userId]
     );
     if (!rows[0] || !rows[0].totp_enabled) {
       return res.status(400).json({ error: 'Invalid request' });
     }
-    const user = contactRead.hydrate(rows[0], ['email']);
+    const user = sessionContactRead.hydrate(rows[0], ['email']);
     if (!user.is_active) return res.status(403).json({ error: 'Account deactivated' });
 
     if (req.internalAccessId && req.internalAccessRoute) {
@@ -877,7 +877,7 @@ async function loginWith2FA(req, res, next) {
     }
     // B6 (D-1013): allow-list gate, same as the password login path.
     await assertAdminSessionAllowed(user, req);
-    const strictFullRows = contactRead.encrypted ? await loadMfaUserProjection(user.id) : null;
+    const strictFullRows = sessionContactRead.encrypted ? await loadMfaUserProjection(user.id) : null;
     if (strictFullRows && (!strictFullRows[0] || strictFullRows[0].id !== user.id || strictFullRows[0].email !== user.email || strictFullRows[0].role !== user.role)) {
       return res.status(401).json({ error: 'Invalid or expired MFA token' });
     }
@@ -932,7 +932,7 @@ async function loginWith2FA(req, res, next) {
       ...bodyTokens(req, tokens)
     });
   } catch (err) {
-    logger.error('Login 2FA error', { error: err.message, stack: err.stack });
+    if (sessionContactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.status(401).json({ error: 'Invalid or expired MFA token' }); logger.error('Login 2FA error', { error: err.message, stack: err.stack });
     next(err);
   }
 }
@@ -1258,7 +1258,7 @@ async function refreshToken(req, res, next) {
     // the rotation insert below, after every check has passed.
 
     const { rows: userRows } = await pool.query(
-      `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, role,
+      `SELECT id, first_name, last_name, ${sessionContactRead.project(['email', 'phone'])}, role,
               email_verified, is_verified,
               onboarding_status, onboarding_completed,
               contact_completed, profile_completed,
@@ -1278,7 +1278,7 @@ async function refreshToken(req, res, next) {
     if (!userRows[0]) {
       throw new AppError('User not found', 401, 'user_not_found');
     }
-    const user = contactRead.hydrate(userRows[0], ['email', 'phone']);
+    const user = sessionContactRead.hydrate(userRows[0], ['email', 'phone']);
     // A refresh token must not be able to mint a new session after an account
     // has been deactivated or while an active suspension is in effect. Keep
     // the default values permissive for older test fixtures and installations
@@ -1381,7 +1381,7 @@ async function refreshToken(req, res, next) {
       ...bodyTokens(req, tokens)
     });
   } catch (err) {
-    next(err);
+    if (sessionContactRead.encrypted && err.code === 'user_contact_read_unavailable') return next(new AppError('Your session has expired. Please log in again.', 401, 'token_expired')); next(err);
   }
 }
 

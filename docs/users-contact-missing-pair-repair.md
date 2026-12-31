@@ -160,3 +160,74 @@ the scope/census gate, malformed/retired/unknown generations, missing pairs,
 strict count-only output, refusal before user SQL on unexpected target and
 failure without writes. Actual owner invocation remains a distinct approval
 and trusted adapter review; the source does not implement production writes.
+
+## Scoped operator transaction fixture, not an installed operator
+
+The exact-source prototype adds an unmounted synthetic transaction fixture
+inside the same canonical census/CAS service. The public production
+repairMissingUserContacts entrypoint still refuses unconditionally. Do not
+load NODE_ENV=test or its test-only fixture against a real database. The
+fixture does not authenticate actual owner evidence, provide a durable
+journal, install a private operator, provision a role, or establish a fleet
+fence. No source activation gate changes.
+
+The future private Mac operator must independently authenticate and bind
+one-use owner approval to exact serving source and reviewed tool digests,
+authoritative local DB identity and session role, exact migration ledger
+fingerprint, current authenticated owner package/config/key continuity,
+fresh encrypted recovery proof, stopped old application/worker and all
+writer exclusion, and the exact complete approved count plan. The source
+fixture binds equivalent synthetic digests to one nonce and rejects
+unclassified/lifecycle-invalid users or any other census blocker. A
+classification-only repair is distinct and not implemented here; do not
+skip classification or infer its result. Require zero successor rows and
+preserve present contact pairs. All other BI families and actual key
+provisioning/rotation remain separate approvals.
+
+The transaction uses SERIALIZABLE READ WRITE, local bounded statement,
+lock and idle timeouts, fixed search path and RLS-fail-closed scope,
+exact role/catalog before and after, NOWAIT users and successor table lock,
+and the existing canonical ciphertext/index derivation and complete CAS.
+It will not write against a count mismatch, incorrect identity, or any
+existing successor rows. It commits only after a complete zero-missing-pair
+post-census in the same transaction. The private real adapter must retain
+its external writer fence across commit and independent readback; the SQL
+lock alone is not a substitute.
+
+Durably record exclusive one-use intent, fsynced commit-pending before
+COMMIT, acknowledged commit and final independent readback receipt in a
+private owner-controlled journal. Never automatically retry after uncertain
+COMMIT, readback, journal or rollback. A lost ACK may mean the write
+committed. Use a distinct read-only database backend (writer remains checked
+out, reader PID must differ; pool capacity at least two), prove the scope
+twice, independently verify complete resulting counts and fresh encrypted
+backup, then separately approve reopening the fleet. A reconciliation
+state never makes it safe to replay or activate readers. Synthetic fixture
+callbacks do not constitute actual durable journal or operator authority.
+
+Focused Node fixtures reproduce 16 synthetic active users with 16 missing
+email pairs and 9 missing phone pairs, exact 25 total; scope/classification/
+count/successor mismatch before DML, CAS rollback, lost commit ACK and
+failed independent readback. These are mocked transaction tests with actual
+canonical crypto, not native DB proof; next required work is native PG
+fault injection with true backend PIDs and real durable journal rehearsal,
+then independent protected review and explicit owner-approved local
+adapter commissioning. No live data, keys, commands or production writes.
+
+### Durable local journal rehearsal
+
+The source-only `server/scripts/contactRepairDurableJournal.cjs` filesystem
+primitive creates a nonce directory exclusively in a pre-created, canonical,
+owner-only local directory, fsyncs its parent, and writes each allowed state
+as a new exclusive 0600 file, fsyncing file and directory before acknowledgment.
+The directory is never removed or reclaimed by the primitive, including after
+an interrupted or rolled-back transaction. A new process cannot take over the
+same nonce. Truncated or incomplete claims remain consumed. Mismatched counts,
+state, intent or additional payloads fail closed; the independent readback
+must match the commit-pending counts. This module accepts synthetic evidence
+only. It does not authorize DB or key operations or prove hardware durability
+on remote storage. The native fixture now uses it in the disposable socket
+cluster, including the lost-acknowledgment/readback cases; separate tests prove
+filesystem crash/restart behavior and another process cannot claim a held nonce.
+The future installed operator still requires independently authenticated owner
+intent, private local durable storage and actual externally fenced writer proof.

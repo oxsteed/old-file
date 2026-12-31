@@ -180,6 +180,9 @@ function createUserContactReader({ encrypted, env = process.env }) {
 }
 
 const userContactRead = createUserContactReader(activation.encryptedReads ? { encrypted: true } : { encrypted: false });
+// Fixed source cohort only: never accepts request, environment, or mutable
+// per-user selection. Global activation eventually supersedes the cohort.
+const primarySessionContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.primarySessionReads === true });
 
 // Explicit auth DTO columns for strict RETURNING/re-fetch. The unchanged
 // legacy branch still requests its historical row shape; no contact metadata
@@ -192,9 +195,11 @@ const AUTH_USER_COLUMNS = Object.freeze([
   'id_verified', 'background_check_passed', 'city', 'state', 'zip_code', 'address_line1', 'address_line2',
   'country', 'country_confirmed', 'display_name_preference', 'default_mode', 'logistics_role', 'is_active',
 ]);
-function authUserProjection(alias = '') {
-  if (!userContactRead.encrypted) return alias ? `${alias}.*` : '*';
-  return [...AUTH_USER_COLUMNS.map(f => column(alias, f)), userContactRead.project(['email', 'phone'], alias)].join(', ');
+function authProjectionFor(reader, alias) {
+  if (!reader.encrypted) return alias ? `${alias}.*` : '*';
+  return [...AUTH_USER_COLUMNS.map(f => column(alias, f)), reader.project(['email', 'phone'], alias)].join(', ');
 }
+function authUserProjection(alias = '') { return authProjectionFor(userContactRead, alias); }
+function primarySessionUserProjection(alias = '') { return authProjectionFor(primarySessionContactRead, alias); }
 
-module.exports = { userContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection };
+module.exports = { userContactRead, primarySessionContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection };

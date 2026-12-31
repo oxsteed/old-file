@@ -34,6 +34,26 @@ describe('mode role policy', () => {
     expect(modeRole.roleForMode('customer', { currentRole: 'super_admin' })).toBe('super_admin');
   });
 
+  test('login mode switch uses the fixed strict primary-session projection, not legacy contact fields', async () => {
+    const { userContactColumns, generateUserId } = require('../security/contactFields');
+    const id = generateUserId(), contact = userContactColumns(id, { email:'login-mode@example.invalid', phone:null });
+    const encrypted = { id, email_encrypted:contact.email_encrypted, email_blind_index:contact.email_blind_index,
+      phone_encrypted:contact.phone_encrypted, phone_blind_index:contact.phone_blind_index };
+    const client = { query:jest.fn()
+      .mockResolvedValueOnce({ rows:[{id,role:'customer',default_mode:'customer'}] })
+      .mockResolvedValueOnce({ rows:[{id}] })
+      .mockResolvedValueOnce({ rows:[{...encrypted, role:'customer',default_mode:'investor',email:'poison@example.invalid'}] }) };
+    const user = await modeRole.applyModeSwitchForLogin(client,id,'investor');
+    expect(user).toMatchObject({ id, email:contact.email, phone:null, default_mode:'investor' });
+    expect(user).not.toHaveProperty('email_encrypted');
+    expect(client.query.mock.calls[2][0]).toContain('u.email_encrypted, u.email_blind_index');
+    expect(client.query.mock.calls[2][0]).not.toContain('u.*');
+    const wrong = { query:jest.fn().mockResolvedValueOnce({ rows:[{id,role:'customer',default_mode:'customer'}] })
+      .mockResolvedValueOnce({ rows:[{id}] })
+      .mockResolvedValueOnce({ rows:[{...encrypted,id:generateUserId(),role:'customer'}] }) };
+    await expect(modeRole.applyModeSwitchForLogin(wrong,id,'investor')).rejects.toMatchObject({ code:'user_contact_read_unavailable' });
+  });
+
   test('rejects invalid modes before touching the database', async () => {
     const client = { query: jest.fn() };
 

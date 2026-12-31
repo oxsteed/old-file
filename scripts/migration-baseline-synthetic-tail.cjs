@@ -7,11 +7,29 @@ const {classifyDatabase}=require('../server/services/migrationBaselineRuntimePla
 const H=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function need(ok,code){if(!ok)throw Object.assign(Error('Synthetic tail refused: '+code),{code});}
+// Only these already-reviewed source-byte-exact migrations use a plain
+// outer BEGIN/COMMIT pair. Run their exact body inside the journal's own
+// atomic transaction, preserving the ORIGINAL file checksum in the marker.
+// Unknown wrappers remain refused, not silently rewritten.
+const REVIEWED_OUTER_TRANSACTIONS=Object.freeze({
+ '20261230174831_calendar_proposal_delivery.sql':'3090f43c678519587fed176aaa356016bf19e8f35cad826a1d3659524e1f4d44',
+ '20261230174832_consulting_reminder_revision.sql':'ebb87228e05e0823927c8741fe8458e862e4da541610b68dc0b3322c3fd414a4',
+ '20261230174833_business_reminder_claim.sql':'dd100ccbfcbf928966f2a233d6db9593c92fc7ca449cbe5989893ad8283e9578',
+ '20261230174834_direct_reminder_revision.sql':'f5c80dc2e8c34fad0b08a266890a249c6b3c2cc1d5e1633c7d37adf7d274d908'
+});
+function atomicBody(sql,unit){
+ if(Object.hasOwn(REVIEWED_OUTER_TRANSACTIONS,unit.filename)){
+  need(unit.sha256===REVIEWED_OUTER_TRANSACTIONS[unit.filename]&&require('node:crypto').createHash('sha256').update(sql).digest('hex')===unit.sha256,'TAIL_REVIEWED_WRAPPER_HASH');
+  need(sql.startsWith('BEGIN;\n')&&sql.endsWith('COMMIT;\n'),'TAIL_REVIEWED_WRAPPER_SHAPE');
+  sql=sql.slice('BEGIN;\n'.length,-'COMMIT;\n'.length);
+ }
+ need(!/^\\|^\s*(BEGIN(?: TRANSACTION)?|COMMIT|ROLLBACK|START TRANSACTION)\s*;/gmi.test(sql),'TAIL_TRANSACTION_BOUNDARY');
+ return sql;
+}
 function sqlUnit(layout,unit,operationId){
  assertLayout(layout);
  need(layout.tail.some(x=>x===unit)&&/^\d{14}_[a-z0-9_]+\.sql$/.test(unit.filename)&&H.test(unit.sha256)&&UUID.test(operationId),'TAIL_IDENTITY');
- const sql=layout.readSql(unit.filename);
- need(!/^\\|^\s*(BEGIN(?: TRANSACTION)?|COMMIT|ROLLBACK|START TRANSACTION)\s*;/gmi.test(sql),'TAIL_TRANSACTION_BOUNDARY');
+ const sql=atomicBody(layout.readSql(unit.filename),unit);
  const guard=`SELECT pg_catalog.pg_advisory_xact_lock(88421931);
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM oxsteed_baseline_control.epoch WHERE state='complete' AND authority='synthetic-only' AND operation_id='${operationId}' FOR UPDATE) THEN RAISE EXCEPTION 'baseline tail epoch not complete'; END IF; END $$;`;
  const predicate=`filename='${unit.filename}' AND checksum='${unit.sha256}' AND status='applying'`;
@@ -47,4 +65,4 @@ async function runSyntheticTail({layout,unitManifest,adapter}){
  need(plan.classification==='baseline-synthetic-proof-only'&&plan.tail.tailComplete&&plan.genuineHistoricalMarkers===0,'TAIL_FINAL_READBACK');
  return {syntheticOnly:true,genuineTailApplied:plan.tail.genuineTailApplied,newTailUnitsApplied:completed,genuineHistoricalMarkers:0,activeFreshUnits:plan.activeFreshUnits,baselineActivationAuthorized:false};
 }
-module.exports={__testOnly:{sqlUnit,runSyntheticTail}};
+module.exports={__testOnly:{sqlUnit,runSyntheticTail,atomicBody}};

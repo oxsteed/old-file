@@ -1,4 +1,5 @@
 'use strict';
+const {userContactColumns}=require('../security/contactFields');
 
 // Uploads audit AD-P1-5 / email-audit B6 (D-1013): admin session hardening.
 // - Admin logins mint a 12h session with an explicit 12h absolute deadline
@@ -48,10 +49,11 @@ dbDescribe('admin session hardening', () => {
     const id = crypto.randomUUID();
     const email = `b6-${id}@example.invalid`;
     const hash = await bcrypt.hash(PASSWORD, 4);
+    const c=userContactColumns(id,{email,phone:null});
     await pool.query(
-      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, terms_accepted)
-       VALUES ($1, $2, $3, $4, $5, $6, TRUE, TRUE, $7, TRUE)`,
-      [id, email, hash, firstName, lastName, role, totp],
+      `INSERT INTO users (id, email, password_hash, first_name, last_name, role, email_verified, is_active, totp_enabled, terms_accepted, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+       VALUES ($1, $2, $3, $4, $5, $6, TRUE, TRUE, $7, TRUE, $8,$9,$10,$11)`,
+      [id,c.email,hash,firstName,lastName,role,totp,c.email_encrypted,c.email_blind_index,c.phone_encrypted,c.phone_blind_index],
     );
     return { id, email, first_name: firstName, last_name: lastName, role };
   }
