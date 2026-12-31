@@ -36,8 +36,8 @@ test('corrupt joined record becomes unavailable, never leaks storage metadata or
  const r=await request(app()).get('/api/admin/search').query({q:email,types:'users'}).set('Authorization',token());expect(r.status).toBe(200);expect(r.body.results.users).toEqual([]);expect(r.body.source_status.users).toBe('unavailable');expect(JSON.stringify(r.body)).not.toContain('legacy-leak');
 });
 test('self profile uses current actor binding and never returns storage metadata',async()=>{
- mockQuery.mockResolvedValueOnce(actor()).mockResolvedValueOnce({rows:[{...admin,first_name:'Fixture'}]});
- const r=await request(app()).get('/api/admin/settings/me').set('Authorization',token());expect(r.status).toBe(200);expect(r.body.email).toBe(admin.email);expect(r.body.phone).toBeNull();expect(r.body).not.toHaveProperty('email_encrypted');expect(mockQuery.mock.calls[1][0]).toContain('deleted_at IS NULL');expect(mockQuery.mock.calls[1][1]).toEqual([adminId]);
+ mockQuery.mockResolvedValueOnce(actor()).mockResolvedValueOnce({rows:[{...admin,first_name:'Fixture',role:'super_admin',totp_enabled:true}]});
+ const r=await request(app()).get('/api/admin/settings/me').set('Authorization',token());expect(r.status).toBe(200);expect(r.body.email).toBe(admin.email);expect(r.body.phone).toBeNull();expect(r.body).not.toHaveProperty('email_encrypted');expect(r.body).not.toHaveProperty('totp_enabled');expect(mockQuery.mock.calls[1][0]).toContain('deleted_at IS NULL');expect(mockQuery.mock.calls[1][0]).toContain('totp_enabled IS TRUE');expect(mockQuery.mock.calls[1][1]).toEqual([adminId]);
 });
 test('TOTP enrollment binds decrypted email after password verification and refuses corrupt contact before secret write',async()=>{
  const password='fixture-password', password_hash=await bcrypt.hash(password,4);

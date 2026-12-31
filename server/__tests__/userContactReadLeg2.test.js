@@ -9,7 +9,7 @@ const strict = createUserContactReader({ encrypted: true, env });
 const makeRow = (contact = {}) => ({ ...userContactColumns(generateUserId(), { email: 'contact@example.test', phone: '+1 555 0100', ...contact }, env), deleted_at: null });
 
 test('aggregate gate stays off and primary session cohort is immutable', () => {
-  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: false });
+  expect(require('../security/userContactReadActivation')).toEqual({ encryptedReads: false, primarySessionReads: true, recoveryReads: true, sharedAuthReads: false, verificationResendReads: true, userPasskeyChallengeBinding: false, userPasskeyPostVerifyCommit: false, adminAuthReads: false, adminProfileReads: false });
   process.env.OXSTEED_USERS_CONTACT_ENCRYPTED_READS = 'true';
   expect(userContactRead.encrypted).toBe(false);
   expect(authUserProjection()).toBe('*');

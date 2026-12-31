@@ -69,6 +69,7 @@
     },
     "controllers/adminSelfSettingsController.js": {
       "imports": [
+        "blindIndex",
         "contactFields",
         "userContactRead",
         "userContactSuccessor"
@@ -1458,14 +1459,16 @@
     },
     "scripts/rehearse-admin-actor-contact.native.test.cjs": {
       "imports": [
+        "blindIndex",
         "contactFields",
-        "userContactRead"
+        "userContactRead",
+        "userContactSuccessor"
       ],
       "env": [
         "OXSTEED_BLIND_INDEX_KEY"
       ],
       "calls": {
-        "userContactColumns": 1
+        "userContactColumns": 3
       },
       "columns": [
         "email_blind_index",
