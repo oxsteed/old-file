@@ -88,14 +88,47 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
       // be visible. Wait for the actual PageShell containing BOTH navigation
       // and loading; if the route fallback never renders navigation this
       // wait fails while the chunk is still blocked, not after Home mounts.
-      const fallbackShell = page.locator('.ox-page:visible')
-        .filter({ has: page.locator('.ox-navbar:visible') })
-        .filter({ has: page.getByRole('main').filter({ has: page.locator('.ox-loading-state:visible') }) });
-      await fallbackShell.waitFor({ state: 'visible', timeout: 15000 });
-      assert.equal(await page.getByRole('heading', { name: catalogs.en.hero.title.replace(/\s+/g, ' '), exact: true }).count(), 0, 'discovery is still held');
-      assert.equal(await page.getByRole('main').count(), 1, 'fallback keeps one accessible main landmark');
-      assert.equal(await page.locator('.ox-loading-state:visible').count(), 1, 'one visible loading announcement');
-      assert.equal(await page.locator('.ox-navbar:visible').count(), 1, 'navigation remains available during loading');
+      // Sample all assertions in the same browser turn. Nested Suspense
+      // boundaries can replace one loading shell with another while the
+      // discovery chunk remains blocked; sequential locator RPCs can read
+      // different commits. Do not wait for the asserted counts themselves:
+      // a visible fallback containing duplicate landmarks/status still fails.
+      const snapshot = await (await page.waitForFunction(title => {
+        const visible = element => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility === 'visible';
+        };
+        // Role visibility does not require a non-zero rectangle: a
+        // visually empty but accessible duplicate landmark still counts.
+        const accessible = element => {
+          if (getComputedStyle(element).visibility !== 'visible' ||
+              element.closest('[aria-hidden="true"],[inert]')) return false;
+          for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+            if (getComputedStyle(ancestor).display === 'none') return false;
+          }
+          return true;
+        };
+        const text = value => String(value || '').trim().replace(/\s+/g, ' ');
+        const accessibleName = element => {
+          const ids = element.getAttribute('aria-labelledby');
+          if (ids) return text(ids.split(/\s+/).map(id => document.getElementById(id)?.textContent).join(' '));
+          return text(element.getAttribute('aria-label') || element.textContent);
+        };
+        const loading = [...document.querySelectorAll('.ox-loading-state')].filter(visible);
+        const navigation = [...document.querySelectorAll('.ox-navbar')].filter(visible);
+        const main = [...document.querySelectorAll('main,[role="main"]')].filter(accessible);
+        const renderedShell = [...document.querySelectorAll('.ox-page')].filter(visible).some(shell =>
+          navigation.some(nav => shell.contains(nav)) &&
+          main.some(landmark => shell.contains(landmark) && loading.some(status => landmark.contains(status))));
+        if (!renderedShell) return false;
+        const discoveryHeadings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')]
+          .filter(element => accessible(element) && accessibleName(element) === title).length;
+        return { discoveryHeadings, main: main.length, loading: loading.length, navigation: navigation.length };
+      }, catalogs.en.hero.title.replace(/\s+/g, ' '), { timeout: 15000 })).jsonValue();
+      assert.equal(snapshot.discoveryHeadings, 0, 'discovery is still held');
+      assert.equal(snapshot.main, 1, 'fallback keeps one accessible main landmark');
+      assert.equal(snapshot.loading, 1, 'one visible loading announcement');
+      assert.equal(snapshot.navigation, 1, 'navigation remains available during loading');
       releaseChunk();
       await page.getByRole('heading', { name: catalogs.en.hero.title.replace(/\s+/g, ' '), exact: true }).waitFor();
       assert.equal(await page.locator('.ox-loading-state:visible').count(), 0, 'loading clears when discovery is ready');
