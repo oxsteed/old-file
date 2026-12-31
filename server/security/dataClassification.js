@@ -567,6 +567,7 @@ const OVERRIDES = {
   'public.booking_update_email_successor_indexes.email_blind_index': ['S2', 'hashed', 'Staged generation-bound update email HMAC; unique only per booking/link-kind/generation'],
   'public.booking_link_deliveries.delivered_to_email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext only; new deliveries record delivered_to_email_blind_index and never the address (D-2862), sweeper nulls this column'],
   'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
+  'public.users.contact_credential_generation': ['O1', 'plaintext-justified', 'Database-managed monotonic revision binding OTP/reset claims to the current contact tuple; no secret or contact value'],
   'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
   'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
   // Additive source-disabled users-contact successor generation. Keep hashes

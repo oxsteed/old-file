@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1803,
-   "columns": 21653,
+   "columns": 21654,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15594,
+    "O1": 15595,
     "S1": 342,
     "S3": 4515,
     "S2": 1202
    },
    "byProtection": {
-    "plaintext-justified": 15594,
+    "plaintext-justified": 15595,
     "encrypted": 156,
     "plaintext-debt": 5612,
     "hashed": 283,
@@ -115235,6 +115235,11 @@
     "O1",
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
+   ],
+   "contact_credential_generation": [
+    "O1",
+    "plaintext-justified",
+    "Database-managed monotonic revision binding OTP/reset claims to the current contact tuple; no secret or contact value"
    ],
    "country": [
     "O1",
