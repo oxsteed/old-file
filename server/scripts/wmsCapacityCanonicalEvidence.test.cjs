@@ -15,7 +15,8 @@ const foreign = id();
 const tenant = id();
 const client = id();
 const custody = id();
-const now = new Date().toISOString();
+// Exercise an explicit fixture instant; this contract must not expire with the CI calendar.
+const fixtureAt = '2026-06-01T00:00:00.000Z';
 
 before(async () => {
   await pool.query(`
@@ -71,7 +72,7 @@ test('deactivated operator and inactive merchant cannot discover authority despi
 
 test('existing pricing registry has no capacity rental channel, so pricing fails closed', async () => {
   await assert.rejects(readPricingAnchor(pool, {
-    channel: 'pallet_rental', country: 'HT', currency: 'HTG', at: now,
+    channel: 'pallet_rental', country: 'HT', currency: 'HTG', at: fixtureAt,
   }), error => error.code === 'wms_capacity_pricing_unavailable' && error.status === 409);
 });
 
@@ -80,10 +81,23 @@ test('a future scoped capacity rule would preserve effective country, currency a
     VALUES ('pallet_rental','active',4,'HT','HTG',$1,$2)`, [
     '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z',
   ]);
-  const anchor = await readPricingAnchor(pool, { channel: 'pallet_rental', country: 'HT', currency: 'HTG', at: now });
+  const anchor = await readPricingAnchor(pool, { channel: 'pallet_rental', country: 'HT', currency: 'HTG', at: fixtureAt });
   assert.deepEqual(anchor, {
     pricingRuleId: anchor.pricingRuleId, pricingRuleVersion: 4, channel: 'pallet_rental',
     country: 'HT', currency: 'HTG', effectiveFrom: '2026-01-01T00:00:00.000Z',
     effectiveTo: '2027-01-01T00:00:00.000Z', capacityAmountMinor: null, requiresCapacityRateContract: true,
   });
+  // Preserve inclusive start / exclusive end, independent of wall clock.
+  const rule = { channel: 'pallet_rental', country: 'HT', currency: 'HTG' };
+  assert.deepEqual(await readPricingAnchor(pool, { ...rule, at: anchor.effectiveFrom }), anchor);
+  for (const input of [
+    { at: '2025-12-31T23:59:59.999Z' },
+    { at: anchor.effectiveTo },
+    { at: fixtureAt, country: 'US' },
+    { at: fixtureAt, currency: 'USD' },
+  ]) {
+    await assert.rejects(readPricingAnchor(pool, { ...rule, ...input }), {
+      code: 'wms_capacity_pricing_unavailable', status: 409,
+    });
+  }
 });

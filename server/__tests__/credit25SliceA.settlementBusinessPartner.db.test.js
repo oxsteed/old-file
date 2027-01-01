@@ -41,6 +41,7 @@ if (permitted) process.env.DATABASE_URL = databaseUrl;
 const dbDescribe = permitted ? describe : describe.skip;
 
 const crypto = require('crypto');
+const { settlementFixtureClock } = require('./helpers/settlementFixtureClock');
 
 // Stripe is stubbed at the module level: transfers.create mints a distinct
 // transfer per call and records it; retrieve returns the recorded transfer
@@ -92,6 +93,7 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
   let businessId;
   let partnerId;
   let agreementId;
+  let settlementWindows;
   let settlementId;
   let stripeTransferId;
   let secondSettlementId;
@@ -160,10 +162,14 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
 
   afterAll(async () => {
     if (pool) {
-      if (railRowExisted) {
-        await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
-      } else {
-        await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+      try {
+        if (railRowExisted === true) {
+          await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
+        } else if (railRowExisted === false) {
+          await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+        }
+      } finally {
+        await pool.end();
       }
     }
   });
@@ -219,10 +225,12 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
     );
     partnerId = partner.id;
 
+    const clock = await settlementFixtureClock(pool);
+    settlementWindows = clock.windows;
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', '2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z', $2, $2) RETURNING id`,
-      [partnerId, ADMIN_ID],
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id`,
+      [partnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
     agreementId = agreement.id;
 
@@ -270,8 +278,8 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
     const { settlement } = await createSettlement({
       partnerId,
       agreementId,
-      periodStart: '2026-09-01T00:00:00Z',
-      periodEnd: '2026-10-01T00:00:00Z',
+      periodStart: settlementWindows[0],
+      periodEnd: settlementWindows[1],
       idempotencyKey: `slice-a-settle-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice A RC-17 fixture settlement',
@@ -330,8 +338,8 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
     const { settlement } = await createSettlement({
       partnerId,
       agreementId,
-      periodStart: '2026-10-01T00:00:00Z',
-      periodEnd: '2026-11-01T00:00:00Z',
+      periodStart: settlementWindows[1],
+      periodEnd: settlementWindows[2],
       idempotencyKey: `slice-a-settle-2-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice A RC-17 reversal fixture',

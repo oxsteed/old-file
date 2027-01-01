@@ -41,6 +41,7 @@ if (permitted) process.env.DATABASE_URL = databaseUrl;
 const dbDescribe = permitted ? describe : describe.skip;
 
 const crypto = require('crypto');
+const { settlementFixtureClock } = require('./helpers/settlementFixtureClock');
 
 jest.setTimeout(60000);
 
@@ -60,6 +61,8 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
   let businessId;
   let partnerId;
   let agreementId;
+  let settlementWindows;
+  let depositDate;
   let settlementId;
   let invoiceId;
 
@@ -81,10 +84,14 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
 
   afterAll(async () => {
     if (pool) {
-      if (railRowExisted) {
-        await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
-      } else {
-        await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+      try {
+        if (railRowExisted === true) {
+          await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
+        } else if (railRowExisted === false) {
+          await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+        }
+      } finally {
+        await pool.end();
       }
     }
   });
@@ -130,10 +137,13 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
     );
     partnerId = partner.id;
 
+    const clock = await settlementFixtureClock(pool);
+    settlementWindows = clock.windows;
+    depositDate = clock.depositDate;
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', '2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z', $2, $2) RETURNING id`,
-      [partnerId, ADMIN_ID],
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id`,
+      [partnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
     agreementId = agreement.id;
 
@@ -185,8 +195,8 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
     const { settlement } = await createSettlement({
       partnerId,
       agreementId,
-      periodStart: '2026-09-01T00:00:00Z',
-      periodEnd: '2026-10-01T00:00:00Z',
+      periodStart: settlementWindows[0],
+      periodEnd: settlementWindows[1],
       idempotencyKey: `slice-c-rev-settle-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice C BO-15 fixture settlement',
@@ -266,7 +276,7 @@ dbDescribe('BO-15: business Credit revenue + reconciliation', () => {
   test('a deposit can match the paid settlement', async () => {
     const deposit = await finance.recordDeposit(businessId, ADMIN_ID, {
       amount_cents: NET_CENTS,
-      deposited_on: '2026-12-03',
+      deposited_on: depositDate,
       reference: `STL-${runId}`,
       note: 'Settlement payout deposit',
       items: [{ source: 'settlement', source_id: String(settlementId) }],

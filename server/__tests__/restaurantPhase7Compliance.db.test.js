@@ -79,6 +79,7 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
   let entryId;
   let waivedEntryId;
   let payRunId;
+  let currentMinorUntil;
   let orderId;
   let menuItemId;
   let itemId;
@@ -273,11 +274,14 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
         WHERE id = $1`,
       [entryId],
     );
-    await pool.query(
+    // Use the database clock, also used by the retention predicate. A
+    // fixed calendar date silently changes this fixture into an expired band.
+    ({ rows: [{ minor_until: currentMinorUntil }] } = await pool.query(
       `INSERT INTO business_staff_labor_profiles (business_id, user_id, minor_band, minor_until)
-       VALUES ($1, $2, 'age_16_17', '2027-01-01')`,
+       VALUES ($1, $2, 'age_16_17', CURRENT_DATE + 30)
+       RETURNING minor_until::text AS minor_until`,
       [businessId, staffId],
-    );
+    ));
     await pool.query(
       `INSERT INTO staff_offboarding_records
          (business_id, user_id, removed_by, reason, retain_until)
@@ -577,8 +581,8 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
     expect(outcome.skipped).toBe(false);
     expect(outcome.documents_deleted).toBe(1);
     expect(outcome.time_entry_notes_cleared).toBe(1);
-    // Finding 60: the fixture minor band runs to 2027-01-01, still
-    // current, so the labor profile stays.
+    // Finding 60: the fixture minor band is still current (30 days
+    // after the database date), so the labor profile stays.
     expect(outcome.labor_profile_removed).toBe(0);
     // Finding 13: the name comes off the retained rows; amounts stay.
     expect(outcome.pay_run_labels_cleared).toBe(1);
@@ -602,7 +606,7 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
       [businessId, staffId],
     );
     expect(profiles).toHaveLength(1);
-    expect(profiles[0].minor_until).toBe('2027-01-01');
+    expect(profiles[0].minor_until).toBe(currentMinorUntil);
     const { rows: [line] } = await pool.query(
       'SELECT staff_label, total_pay_cents FROM restaurant_pay_run_lines WHERE pay_run_id = $1',
       [payRunId],
@@ -668,7 +672,7 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
     );
     await pool.query(
       `INSERT INTO business_staff_labor_profiles (business_id, user_id, minor_band, minor_until)
-       VALUES ($1, $2, 'age_16_17', '2020-01-01')`,
+       VALUES ($1, $2, 'age_16_17', CURRENT_DATE - 1)`,
       [businessId, formerMinorId],
     );
     const outcome = await retention.anonymizeFormerStaff(pool, {
