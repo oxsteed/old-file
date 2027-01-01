@@ -2,9 +2,10 @@
 
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
-const {randomUUID:id}=require('node:crypto');
+const {randomUUID:id,randomBytes}=require('node:crypto');
+const {tokenHash}=require('../../services/restaurantDeviceCredentials');
 const {Pool}=require('pg');
-const {record}=require('./desk');
+const {record,verifiedDesk}=require('./desk');
 const socket=process.env.STATION_TEST_SOCKET;
 assert.ok(process.env.NODE_ENV==='test' && /^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]{8}$/.test(socket));
 const pool=new Pool({host:socket,user:'synthetic',port:5432,database:'staffed_station_test',
@@ -37,10 +38,12 @@ const command=(action,previousId=null,fields={})=>({action,previousId,requestId:
 const act=(actor,c)=>record(pool,actor,c);
 const reject=(promise,code='scope')=>assert.rejects(promise,err=>err.code===code);
 let counter=0;
-async function fixture(){
+async function fixture({separateNextDevice=false}={}){
   const n=++counter*100;
   const [owner,facility,station,town,operator,link,binding,tenant,client,custody]=Array.from({length:10},()=>id());
+  const token=randomBytes(32).toString('hex'),nextToken=separateNextDevice?randomBytes(32).toString('hex'):token;
   const business=n,restaurant=n+1,location=n+2,device=n+3,app=n+4,training=n+5;
+  const nextDevice=separateNextDevice?n+30:device,nextApp=separateNextDevice?n+31:app,nextBinding=separateNextDevice?id():binding;
   const db=await pool.connect();
   try {
     const q=(s,...p)=>db.query(s,p);
@@ -55,7 +58,7 @@ async function fixture(){
     await q("INSERT INTO restaurant_locations VALUES($1,$2,'HT','active')",location,restaurant);
     await q('INSERT INTO restaurant_training_modules VALUES($1,$2)',training,restaurant);
     await q("INSERT INTO restaurant_devices VALUES($1,$2,$3,$4,'pos','app_device','active')",device,restaurant,location,app);
-    await q("INSERT INTO restaurant_app_devices VALUES($1,$2,$3,'pos','paired',now()+interval '2 hours')",app,restaurant,location);
+    await q("INSERT INTO restaurant_app_devices VALUES($1,$2,$3,'pos','paired',now()+interval '2 hours',$4)",app,restaurant,location,tokenHash(token));
     await q("INSERT INTO warehouses VALUES($1,'HT',true)",n);
     await q("INSERT INTO wms_tenants VALUES($1,$2,true)",tenant,business);
     await q("INSERT INTO wms_clients VALUES($1,$2,true)",client,tenant);
@@ -63,7 +66,14 @@ async function fixture(){
     await q('INSERT INTO staffed_station.links VALUES($1,$2,$3,$4,$5,$6,$7,'+span+')',
       link,facility,business,owner,station,location,training);
     await q("INSERT INTO staffed_station.bindings VALUES($1,$2,$3,$4,now()+interval '2 hours',"+span+")",binding,link,device,app);
+    if(separateNextDevice){
+      await q("INSERT INTO restaurant_devices VALUES($1,$2,$3,$4,'pos','app_device','active')",nextDevice,restaurant,location,nextApp);
+      await q("INSERT INTO restaurant_app_devices VALUES($1,$2,$3,'pos','paired',now()+interval '2 hours',$4)",nextApp,restaurant,location,tokenHash(nextToken));
+      await q("INSERT INTO staffed_station.bindings VALUES($1,$2,$3,$4,now()+interval '2 hours',"+span+")",nextBinding,link,nextDevice,nextApp);
+    }
     async function worker(num,lead,role,copy){
+      const separate=num===11&&separateNextDevice;
+      const workerBinding=separate?nextBinding:binding,workerDevice=separate?nextDevice:device,workerApp=separate?nextApp:app;
       const who=id(),duty=id(),k=n+num,manager=n+lead;
       await q('INSERT INTO users(id) VALUES($1)',who);
       await q("INSERT INTO business_members VALUES($1,$2,$3,$4,$5,'active',1)",k,business,who,owner,role);
@@ -74,9 +84,9 @@ async function fixture(){
       await q("INSERT INTO restaurant_training_assignments VALUES($1,$2,$3,$4,'completed')",k,training,who,restaurant);
       await q('INSERT INTO restaurant_training_completions VALUES($1,$1,true,1,now(),NULL)',k);
       await q('INSERT INTO staffed_station.duties VALUES($1,$2,$3,$4,1,$4,$5,$4,$6,$4,$7,$8,'+range+')',
-        duty,link,binding,k,who,manager,num===lead,copy);
+        duty,link,workerBinding,k,who,manager,num===lead,copy);
       return {authenticated:true,impersonated:false,userId:who,businessId:business,linkId:link,
-        dutyId:duty,bindingId:binding,deviceId:String(device),sourceDeviceId:String(app)};
+        dutyId:duty,bindingId:workerBinding,deviceId:String(workerDevice),sourceDeviceId:String(workerApp)};
     }
     const lead=await worker(10,10,'manager',true);
     await q('INSERT INTO wms_assignments VALUES($1,$2)',custody,lead.userId);
@@ -90,7 +100,7 @@ async function fixture(){
     await q("INSERT INTO logistics_shipments SELECT gen_random_uuid(),NULL,$1,'at_dest_station',NULL FROM generate_series(1,3)",station);
     await q("INSERT INTO credit_station_transactions VALUES(gen_random_uuid(),$1,'cash_out','flagged')",station);
     await q('COMMIT');
-    return {n,lead,next,clerk,kitchen,helper,link,owner,station,custody,device,app,location,facility,operator,binding};
+    return {n,lead,next,clerk,kitchen,helper,link,owner,station,custody,device,app,location,facility,operator,binding,token,nextToken,nextBinding,nextDevice,nextApp};
   } catch(err){await db.query('ROLLBACK');throw err;}
   finally{db.release();}
 }
@@ -422,3 +432,159 @@ test('No staged data access for an unrelated PostgreSQL role',async()=>{
 });
 
 require('./continuityChecks.cjs')({test,assert,id,pool,sql,opened,act,command,reject,observations});
+
+// The mounted router is itself staged and disabled. The auth middleware
+// below is a synthetic signed-session adapter; never a production issuer.
+const {createFixtureRouter,enabled:verifiedEnabled}=require('./verifiedDeskRouter');
+const express=require('express'),request=require('supertest'),jwt=require('jsonwebtoken');
+const fixtureSigningKey=randomBytes(32);
+const session=(actor,flags={})=>jwt.sign({sub:actor.userId,role:'customer',...flags},fixtureSigningKey,{algorithm:'HS256',issuer:'station-fixture',audience:'station-fixture'});
+const authFixture=(req,res,next)=>{
+  try {
+    const value=jwt.verify(req.get('Authorization').replace(/^Bearer /,''),fixtureSigningKey,
+      {algorithms:['HS256'],issuer:'station-fixture',audience:'station-fixture'});
+    req.user={id:value.sub,role:value.role,internal_access_id:value.internalAccess};
+    req.isImpersonated=value.impersonated===true;
+    next();
+  }catch{res.sendStatus(401);}
+};
+const mounted=express();
+mounted.use(express.json());
+mounted.use(createFixtureRouter({pool,authenticate:authFixture}));
+const endpoint=(actor)=>'/links/'+actor.linkId+'/duties/'+actor.dutyId+'/desk';
+const send=(actor,deviceToken,command,authToken=session(actor))=>{
+  const req=request(mounted)[command===undefined?'get':'post'](endpoint(actor))
+    .set('Authorization','Bearer '+authToken).set('X-Device-Token',deviceToken);
+  return command===undefined?req:req.send(command);
+};
+const deniedBody={error:'Station evidence unavailable',code:'scope'};
+test('S03/S06 mounted scoped session/device proof: no caller auth boolean or cross-site/duty spoof',async()=>{
+  assert.equal(verifiedEnabled(),false);
+  const f=await fixture(),g=await fixture(),open=command('open');
+  await send(f.lead,f.token,open,session(g.lead)).expect(403,deniedBody);
+  await send(f.lead,g.token,open).expect(403,deniedBody);
+  await send(f.lead,f.token,open,session(f.lead,{impersonated:true})).expect(403,deniedBody);
+  await send(f.lead,f.token,open,session(f.lead,{internalAccess:'fixture'})).expect(403,deniedBody);
+  await send(f.lead,f.token,open,session(f.lead,{role:'helper'})).expect(403,deniedBody);
+  await send(f.lead,f.token,{...open,authenticated:true}).expect(400);
+  assert.equal(await count(f.link),0);
+  await send(f.lead,f.token,open).expect(200,{recorded:open.requestId,replay:false});
+  await send(f.lead,f.token,open).expect(200,{recorded:open.requestId,replay:true});
+  await send(f.lead,f.token).expect(200,{revisionId:open.requestId,phase:'ready'}).expect('Cache-Control','no-store');
+  assert.equal(await count(f.link),1);
+});
+test('S06 same-expiry credential replacement refuses both old token and new token on old binding, no replay',async()=>{
+  const f=await fixture(),open=command('open');
+  await send(f.lead,f.token,open).expect(200);
+  const replacement=randomBytes(32).toString('hex');
+  await sql('UPDATE restaurant_app_devices SET device_token_hash=$2 WHERE id=$1',[f.app,tokenHash(replacement)]);
+  for(const token of [f.token,replacement]){
+    await send(f.lead,token,open).expect(403,deniedBody);
+    await send(f.lead,token).expect(403,deniedBody);
+  }
+  assert.equal(await count(f.link),1);
+  // Fingerprint is append-only; no source re-enrollment or opportunistic adoption.
+  await assert.rejects(sql('UPDATE staffed_station.binding_generations SET credential_fingerprint=$2 WHERE binding_id=$1',[f.binding,'0'.repeat(64)]),/immutable Station evidence/);
+});
+test('S03/S05 scoped reconnect never hands off private guest evidence; named lead accepts once and old shift loses new work',async()=>{
+  const f=await fixture(),open=command('open'),guest=command('guest_start',open.requestId);
+  await send(f.lead,f.token,open).expect(200);
+  await send(f.clerk,f.token,guest).expect(200);
+  await send(f.helper,f.token).expect(403,deniedBody);
+  await send(f.clerk,f.token).expect(200,{revisionId:guest.requestId,phase:'private'});
+  const reset=command('guest_reset',guest.requestId);
+  await send(f.clerk,f.token,reset).expect(200);
+  const offer=command('offer',reset.requestId,{nextDutyId:f.next.dutyId});
+  await send(f.lead,f.token,offer).expect(200);
+  await send(f.next,f.token).expect(200,{revisionId:offer.requestId,phase:'pending'});
+  const accept=command('accept',offer.requestId);
+  await send(f.next,f.token,accept).expect(200,{recorded:accept.requestId,replay:false});
+  await send(f.next,f.token,accept).expect(200,{recorded:accept.requestId,replay:true});
+  await send(f.lead,f.token).expect(403,deniedBody);
+  await send(f.lead,f.token,command('close',accept.requestId)).expect(403,deniedBody);
+  const close=command('close',accept.requestId);
+  await send(f.next,f.token,close).expect(200);
+  assert.equal(await count(f.link),6);
+});
+test('S03/S06 lost device revocation wins against queued exact retry; restricted or erased employee also denied',async()=>{
+  const f=await fixture(),open=command('open');
+  await send(f.lead,f.token,open).expect(200);
+  const direct=(db)=>verifiedDesk(db,{user:{id:f.lead.userId,role:'customer'}},
+    {linkId:f.link,dutyId:f.lead.dutyId},f.token,open);
+  const writer=await pool.connect(),reader=await pool.connect();
+  let attempt;
+  try {
+    assert.notEqual(writer.processID,reader.processID);
+    await writer.query('BEGIN');
+    await writer.query('INSERT INTO staffed_station.revocations(binding_id) VALUES($1)',[f.binding]);
+    const pinned={connect:async()=>({query:reader.query.bind(reader),release(){}})};
+    attempt=reject(direct(pinned));
+    const start=Date.now();let blocked=false;
+    while(!blocked&&Date.now()-start<2000){
+      blocked=(await pool.query('SELECT $1::int=ANY(pg_blocking_pids($2)) AS waiting',[writer.processID,reader.processID])).rows[0].waiting;
+      if(!blocked)await new Promise(r=>setTimeout(r,5));
+    }
+    assert.ok(blocked);await writer.query('COMMIT');await attempt;
+    await send(f.lead,f.token).expect(403,deniedBody);
+    assert.equal(await count(f.link),1);
+  } finally {await writer.query('ROLLBACK');if(attempt)await attempt;writer.release();reader.release();}
+  const g=await fixture();
+  await sql('UPDATE users SET is_restricted=true WHERE id=$1',[g.lead.userId]);
+  await send(g.lead,g.token,command('open')).expect(403,deniedBody);
+  await sql('UPDATE users SET is_restricted=false,pseudonymized_at=now() WHERE id=$1',[g.lead.userId]);
+  await send(g.lead,g.token,command('open')).expect(403,deniedBody);
+  assert.equal(await count(g.link),0);
+});
+test('S06 missing canonical token refuses new binding; unrelated role cannot view or alter generation evidence',async()=>{
+  const f=await fixture();
+  const freshDevice=f.n+50,freshApp=f.n+51,freshBinding=id();
+  await sql("INSERT INTO restaurant_devices VALUES($1,$2,$3,$4,'pos','app_device','active')",[freshDevice,f.n+1,f.location,freshApp]);
+  await sql("INSERT INTO restaurant_app_devices VALUES($1,$2,$3,'pos','paired',now()+interval '2 hours',NULL)",[freshApp,f.n+1,f.location]);
+  await assert.rejects(sql(`INSERT INTO staffed_station.bindings
+    SELECT $1,$2,$3,$4,device_token_expires_at,${range}
+    FROM restaurant_app_devices WHERE id=$4`,[freshBinding,f.link,freshDevice,freshApp]),/invalid device generation/);
+  assert.equal((await sql('SELECT count(*) FROM staffed_station.bindings WHERE id=$1',[freshBinding])).rows[0].count,'0');
+  await sql('UPDATE restaurant_app_devices SET device_token_hash=NULL WHERE id=$1',[f.app]);
+  await send(f.lead,f.token,command('open')).expect(403,deniedBody);
+  const role=await pool.connect();
+  try{
+    await role.query('SET ROLE fixture_bystander');
+    await reject(role.query('SELECT * FROM staffed_station.binding_generations'),'42501');
+    await reject(role.query('INSERT INTO staffed_station.binding_generations VALUES(gen_random_uuid(),$1)',['0'.repeat(64)]),'42501');
+  }finally{await role.query('RESET ROLE');role.release();}
+});
+
+test('S05/S06 a named persisted offer survives outgoing lost device, only the pre-reviewed independent device can accept',async()=>{
+  const f=await fixture({separateNextDevice:true}),open=command('open');
+  await send(f.lead,f.token,open).expect(200);
+  const offer=command('offer',open.requestId,{nextDutyId:f.next.dutyId});
+  await send(f.lead,f.token,offer).expect(200);
+  await sql('INSERT INTO staffed_station.revocations(binding_id) VALUES($1)',[f.binding]);
+  await send(f.lead,f.token).expect(403,deniedBody);
+  const accept=command('accept',offer.requestId);
+  await send(f.next,f.token,accept).expect(403,deniedBody);
+  await send(f.next,f.nextToken).expect(200,{revisionId:offer.requestId,phase:'pending'});
+  await send(f.next,f.nextToken,accept).expect(200,{recorded:accept.requestId,replay:false});
+  await send(f.next,f.nextToken,accept).expect(200,{recorded:accept.requestId,replay:true});
+  await send(f.lead,f.token,command('close',accept.requestId)).expect(403,deniedBody);
+  await send(f.next,f.nextToken,command('close',accept.requestId)).expect(200);
+  assert.equal(await count(f.link),4);
+});
+test('S06 concurrent same-expiry canonical credential rotation fences queued desk command before write',async()=>{
+  const f=await fixture(),open=command('open'),writer=await pool.connect(),reader=await pool.connect();
+  let attempt;
+  try{
+    assert.notEqual(writer.processID,reader.processID);
+    await writer.query('BEGIN');
+    await writer.query('UPDATE restaurant_app_devices SET device_token_hash=$2 WHERE id=$1',[f.app,tokenHash(randomBytes(32).toString('hex'))]);
+    const pinned={connect:async()=>({query:reader.query.bind(reader),release(){}})};
+    attempt=reject(verifiedDesk(pinned,{user:{id:f.lead.userId,role:'customer'}},{linkId:f.link,dutyId:f.lead.dutyId},f.token,open));
+    const start=Date.now();let blocked=false;
+    while(!blocked&&Date.now()-start<2000){
+      blocked=(await pool.query('SELECT $1::int=ANY(pg_blocking_pids($2)) AS waiting',[writer.processID,reader.processID])).rows[0].waiting;
+      if(!blocked)await new Promise(r=>setTimeout(r,5));
+    }
+    assert.ok(blocked);await writer.query('COMMIT');await attempt;
+    assert.equal(await count(f.link),0);
+  }finally{await writer.query('ROLLBACK');if(attempt)await attempt;writer.release();reader.release();}
+});

@@ -1,6 +1,7 @@
 'use strict';
 
 const { AppError } = require('../middleware/errorHandler');
+const {MIXED_RECEIPTS_ACTIVE}=require('./hubMixedReceiving');
 
 // The caller holds the operator's canonical custody lock. Keep this check
 // and the receipt in the same transaction. A historic arrival alone cannot
@@ -23,8 +24,9 @@ async function receivingGrant(db, scope, appointmentId, palletId) {
       AND r.tenant_id=$5 AND r.client_id=$6 AND r.warehouse_id=$7
       AND r.currency='HTG' AND r.resource_kind='pallet' AND r.status='occupied'
       AND r.starts_at<=clock_timestamp() AND clock_timestamp()<r.ends_at
-      AND (SELECT count(DISTINCT h.lpn_id) FROM hub_ops_intakes h
+      AND (SELECT count(DISTINCT ${MIXED_RECEIPTS_ACTIVE?"CASE WHEN g.id IS NULL THEN 'l:'||h.lpn_id::text ELSE 'g:'||g.id::text END":"h.lpn_id"}) FROM hub_ops_intakes h
            JOIN wms_line_balances l ON l.lpn_id=h.lpn_id AND l.custody_id=h.custody_id
+           ${MIXED_RECEIPTS_ACTIVE?'LEFT JOIN hub_ops_mixed_receipts g ON g.custody_id=h.custody_id AND (g.good_lpn_id=h.lpn_id OR g.damaged_lpn_id=h.lpn_id)':''}
            WHERE h.pallet_id=r.id AND h.custody_id=r.custody_id AND l.on_hand>0)<r.units
     FOR UPDATE OF r`, [scope.id, appointmentId, palletId, scope.owner_id,
     scope.tenant_id, scope.client_id, scope.warehouse_id]);

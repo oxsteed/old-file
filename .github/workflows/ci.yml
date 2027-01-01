@@ -896,6 +896,8 @@ jobs:
           bash server/scripts/test-wms-capacity-reservations.sh
           bash server/scripts/test-wms-canonical-capacity-evidence.sh
           bash server/scripts/test-wms-assembly-qa-evidence.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/hub-mixed-receipt-native-check.cjs --mounted
           bash scripts/test-wms-foundation.sh
           bash scripts/test-wms-foundation.sh --outbound
           bash scripts/test-wms-foundation.sh --client
@@ -906,6 +908,11 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-yard
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-dock-operational.sh
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-quality-disposition.sh
+          # W06 requires its own freshly initialized isolated native 55497
+          # cluster, after the earlier quality harness has stopped.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/scripts/test-hub-depositor-pickup.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test HUB_MULTIBOX_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/staging/hub-multibox/native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-rework-successor.sh
           bash scripts/test-wms-foundation.sh --dock-driver-request
           bash scripts/test-wms-foundation.sh --dock-scorecard
@@ -939,6 +946,8 @@ jobs:
             test "$?" -eq 1
           fi
           bash server/staging/staffed-station/test.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/staging/station-printed-pickup/proof.native.test.cjs
 
       - name: Parcel depot native evidence (source only)
         run: |

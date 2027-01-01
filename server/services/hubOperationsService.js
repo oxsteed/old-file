@@ -11,6 +11,7 @@ const {recordAssemblyOutput}=require('../staging/wms/assemblyOutputRepository');
 const {reviewAssemblyOutput,releaseAssemblyOutput}=require('../staging/wms/assemblyQualityRepository');
 const floor=require('./warehouseCustodyService');
 const {receivingGrant,assertStockRelease}=require('./hubReceiving');
+const {MIXED_RECEIPTS_ACTIVE,receiveMixedIfActive}=require('./hubMixedReceiving');
 const portal=require('./warehouseClient');
 function check(ok,code='changed',status=409){if(!ok)throw new AppError('Hub operations refused',status,'hub_'+code);}
 function amount(x,zero=false){check(typeof x==='string'&&/^(0|[1-9][0-9]{0,11})$/.test(x)&&(zero||x!=='0'),'amount',400);return x;}
@@ -89,7 +90,9 @@ async function inbound(ctx,v){const {site,actor,pool,db,requestId,kind}=ctx;
  if(kind==='invite'){shape(v,['windowId','grantId']);const r=await one(db,`INSERT INTO dock_invitations(window_id,grant_id,active)
  SELECT w.id,g.id,true FROM wms_inbound_windows w JOIN dock_scopes g ON g.custody_id=w.custody_id JOIN dock_scopes a ON a.custody_id=g.custody_id AND a.mode='operator' AND a.user_id=$1 WHERE w.id=$2 AND w.custody_id=$3 AND g.id=$4 AND g.mode='carrier' RETURNING window_id`,[ctx.user,uuid(v.windowId),site,uuid(v.grantId)],'scope',404);return [r.window_id,'invited'];}
  if(kind==='window'){shape(v,['asnId','startsAt','endsAt']);const r=await portal.requestWindow(pool,actor,site,{...v,requestId});return [r.id,'requested'];}
- if(kind==='receive'){shape(v,['appointmentId','palletId','receipt']);
+ if(kind==='receive'){
+ if(Object.hasOwn(v,'mixedReceipt'))return receiveMixedIfActive(ctx,v,{receivingGrant,floor});
+ shape(v,['appointmentId','palletId','receipt']);
  const {allowed}=await one(db,'SELECT hub_ops_receiving_at_dock($1,$2,$3) allowed',[site,ctx.user,uuid(v.appointmentId)]);
  check(allowed,'arrival');
  const grant=await receivingGrant(db,ctx.s,uuid(v.appointmentId),uuid(v.palletId));
@@ -161,6 +164,8 @@ async function workspace(pool,actor,site,mode){return withTransaction(pool,async
   const byId=new Map(summaries.map(s=>[s.id,s]));
   result.inbound=result.inbound.map(r=>({...r,...byId.get(r.id)}));
  }
+ if(mode==='operator'&&MIXED_RECEIPTS_ACTIVE)result.mixedReceipts=await rows(`SELECT id,pallet_code,good_lpn_id,damaged_lpn_id,asn_id,sku_id,received::text,good_units::text,damaged_units::text
+    FROM hub_ops_mixed_receipts WHERE custody_id=$1 ORDER BY id LIMIT 100`);
  const assembly=(await rows('SELECT * FROM wms_assembly_grants WHERE custody_id=$1 AND user_id=$2 AND actor_mode=$3',[site,ctx.user,mode]))[0]||{};
  const rentGrant=(await rows('SELECT * FROM wms_capacity_operator_grants WHERE custody_id=$1 AND user_id=$2',[site,ctx.user]))[0]||{};
  result.grants=mode==='merchant'?{recipe:assembly.can_draft_bom===true,plan:assembly.can_plan_batch===true}:{

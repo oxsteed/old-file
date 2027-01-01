@@ -5,6 +5,7 @@
 // Only the disposable harness may supply verified actor/device context.
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const positive = value => typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value);
+const VERIFIED_DEVICE=Symbol('verified-device');
 const validId = id => typeof id === 'string' && uuid.test(id);
 const profiles = {
   open: [], close: [], offer: ['nextDutyId'], withdraw: [], accept: [],
@@ -101,6 +102,28 @@ async function resolve(db,actor,dutyId) {
     check(x.user_id===actor.userId && x.binding_id===actor.bindingId
       && x.device_id===actor.deviceId && x.source_device_id===actor.sourceDeviceId);
   }
+  if (actor[VERIFIED_DEVICE]) {
+    // The canonical app row is already held FOR SHARE by staffSql. Pin the
+    // exact token generation even if the upstream expiry was reused.
+    const eligibility=await db.query(`SELECT 1 FROM public.users
+      WHERE id IN ($1,$2) AND is_active AND deleted_at IS NULL
+        AND is_restricted IS NOT TRUE AND pseudonymized_at IS NULL
+        AND deletion_finalized_at IS NULL
+        AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until<=clock_timestamp()))
+        AND (id<>$1 OR (role NOT IN ('admin','super_admin') AND ($3::text IS NULL OR role=$3)))
+      FOR SHARE`,[x.user_id,x.owner_id,dutyId===actor.dutyId?actor[VERIFIED_DEVICE].role:null]);
+    check(eligibility.rowCount===2);
+    const proof=await db.query(`SELECT 1
+      FROM staffed_station.binding_generations g
+      JOIN staffed_station.bindings b ON b.id=g.binding_id
+      JOIN public.restaurant_app_devices a ON a.id=b.source_device_id
+      WHERE g.binding_id=$1 AND a.id=$2
+        AND a.device_token_hash ~ '^[0-9a-f]{64}$'
+        AND g.credential_fingerprint=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(a.device_token_hash,'UTF8')),'hex')
+        AND ($3::text IS NULL OR a.device_token_hash=$3)`,
+      [x.binding_id,x.source_device_id,dutyId===actor.dutyId?actor[VERIFIED_DEVICE].tokenHash:null]);
+    check(proof.rowCount===1);
+  }
   const scope=await getLocationScope({id:x.restaurant_id,business_id:x.business_id,
     effective_membership_id:x.membership_id,effective_role:x.role},x.user_id,db);
   check(scope.mode==='assigned' && scope.assignments.some(row=>
@@ -183,8 +206,8 @@ async function lockedDesk(db,actor) {
   return {staff,last};
 }
 
-async function append(db,actor,c) {
-  const {staff,last}=await lockedDesk(db,actor);
+async function append(db,actor,c,locked=null) {
+  const {staff,last}=locked||await lockedDesk(db,actor);
   const {rows:[prior]}=await db.query('SELECT * FROM staffed_station.events WHERE request_id=$1',[c.requestId]);
   if (prior) {
     check(sameRequest(prior,actor,c),'conflict');
@@ -288,6 +311,72 @@ async function execute(pool,actor,command,continuity) {
     throw error;
   } finally { db.release(); }
 }
+// Test-only mounted adapter. No application bootstrap import and no public
+// authority to mint a duty. Accept only the authenticated middleware's
+// ordinary account plus untrusted selectors; derive all scope IDs in SQL.
+function verifiedPrincipal(req) {
+  const u=req?.user;
+  check(u && validId(u.id) && typeof u.role==='string' && u.role.length>0 && !req.isImpersonated && req.impersonatedBy==null
+    && req.impersonationJti==null && u.internal_access_route==null && u.internal_access_id==null
+    && u.practice_world_id==null && u.practice_persona==null
+    && u.role!=='admin' && u.role!=='super_admin');
+  return {id:u.id,role:u.role};
+}
+async function verifiedDesk(pool,req,selectors,token,command=null) {
+  check(process.env.NODE_ENV==='test');
+  check(/^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]{8}$/.test(process.env.STATION_TEST_SOCKET||''));
+  const principal=verifiedPrincipal(req),userId=principal.id;
+  check(selectors && Object.keys(selectors).length===2 && validId(selectors.linkId)&&validId(selectors.dutyId),'input');
+  const request=command===null?null:{...command};
+  if (request) validate(request);
+  // Canonical verifier accepts the raw token only in memory, no body/log or
+  // output. Explicit empty/invalid credentials are generic scope failures.
+  const {tokenHash}=require('../../services/restaurantDeviceCredentials');
+  let fingerprint;
+  try {fingerprint=tokenHash(token);} catch {check(false);}
+  check(typeof fingerprint==='string'&&/^[0-9a-f]{64}$/.test(fingerprint));
+  const db=await pool.connect();
+  try {
+    await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    const {rows:[target]}=await db.query(`SELECT current_database()='staffed_station_test'
+      AND inet_server_addr() IS NULL AS disposable,current_setting('unix_socket_directories') AS socket`);
+    check(target.disposable && target.socket===process.env.STATION_TEST_SOCKET);
+    await db.query('SET LOCAL join_collapse_limit=1');
+    const {rows}=await db.query(`SELECT l.business_id,d.binding_id,b.device_id,b.source_device_id
+      FROM staffed_station.links l
+      JOIN staffed_station.duties d ON d.link_id=l.id
+      JOIN staffed_station.bindings b ON b.id=d.binding_id AND b.link_id=l.id
+      WHERE l.id=$1 AND d.id=$2 AND d.user_id=$3 FOR UPDATE OF l`,[selectors.linkId,selectors.dutyId,userId]);
+    check(rows.length===1);
+    const row=rows[0], actor={authenticated:true,impersonated:false,userId,businessId:row.business_id,
+      linkId:selectors.linkId,dutyId:selectors.dutyId,bindingId:row.binding_id,
+      deviceId:row.device_id,sourceDeviceId:row.source_device_id,[VERIFIED_DEVICE]:{tokenHash:fingerprint,role:principal.role}};
+    validateActor(actor);
+    const locked=await lockedDesk(db,actor);
+    let result;
+    if (request) result=await append(db,actor,request,locked);
+    else {
+      // A reconnect never returns snapshots, guests, other actor IDs or
+      // device credentials. Named current/incoming leads may resume their
+      // own phase; a clerk needs the current live supervisor.
+      const {staff,last}=locked;
+      if (!last || last.phase==='closed') check(staff.can_lead);
+      else if (last.phase==='pending') check(staff.can_lead&&(last.lead_id===actor.dutyId||last.next_duty_id===actor.dutyId));
+      else if (staff.can_lead) check(last.lead_id===actor.dutyId);
+      else {
+        const supervisor=await resolve(db,actor,last.lead_id);
+        check(supervisor.can_lead&&supervisor.punch_id===staff.lead_punch_id);
+        if(last.phase==='private')check(last.duty_id===actor.dutyId);
+      }
+      result={revisionId:last?.request_id??null,phase:last?.phase??'unopened'};
+    }
+    await db.query('COMMIT');
+    return result;
+  } catch(error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally {db.release();}
+}
 const record=(pool,actor,command)=>execute(pool,actor,command,null);
 const review=(pool,actor,command)=>execute(pool,actor,command,require('./continuity'));
-module.exports={record,review};
+module.exports={record,review,verifiedDesk};

@@ -72,6 +72,7 @@ const reviewedReferences={
   "services/hubFinanceService.js": "wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_seals wms_capacity_reservations",
   "services/hubMaterialProcurementService.js": "wms_assembly_issue_seals wms_assembly_plan_inputs wms_assembly_plans",
   "services/hubMeterInvoiceService.js": "wms_capacity_rate_terms wms_capacity_resources",
+  "services/hubMixedReceiving.js": "wms_capacity_reservations",
   "services/hubOnboarding.js": "wms_capacity_resources",
   "services/hubOperationsRuntime.js": "dock_active dock_arrivals dock_invitations wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_assembly_quality_checks wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_reservations wms_capacity_resources",
   "services/hubOperationsService.js": "assemblyIssueRepository assemblyOutputRepository assemblyPlanRepository assemblyQualityRepository capacityRateTerms capacityReservationRepository dock_active dock_arrivals dock_invitations wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issues wms_assembly_outputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_reservations wms_capacity_resources",
@@ -255,4 +256,12 @@ test('checkout grouping, successor rework, supplier funding and fee preview are 
   }
   assert.doesNotMatch(feeService,/postJournalTransaction|spendWithCredit|captureCreditHold/);
   assert.match(source('migrations/20261231195240_hub_merchant_fee_previews.sql'),/CHECK\(fee_bps=0 AND fee_minor=0 AND fee_state='not_due' AND fee_transaction_id IS NULL\)/);
+});
+
+test('mixed physical pallet stays hard off and outside active migrations/registry',()=>{
+  assert.match(fs.readFileSync(path.join(root,'services/hubMixedReceiving.js'),'utf8'),/const MIXED_RECEIPTS_ACTIVE=false;/);
+  assert.equal(Object.hasOwn(registry.tables,'public.hub_ops_mixed_receipts'),false);
+  for(const m of fs.readdirSync(path.join(root,'migrations')).filter(f=>f.endsWith('.sql')))
+    assert.doesNotMatch(fs.readFileSync(path.join(root,'migrations',m),'utf8'),/hub_ops_mixed_receipts/);
+  assert.match(fs.readFileSync(path.join(stage,'hub-mixed-receipt.sql'),'utf8'),/CREATE TABLE public\.hub_ops_mixed_receipts/);
 });
