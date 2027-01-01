@@ -10,7 +10,7 @@ import fr from '../src/locales/fr.json';
 import { buildQuoteMarker } from '../src/components/helperProfile/chat/messengerQuotes';
 import routes from 'mounted-message-routes';
 
-const helper = location.pathname.startsWith('/helper/') || location.pathname.startsWith('/business/');
+const helper = location.pathname.startsWith('/helper/') || location.pathname.startsWith('/business/') || new URLSearchParams(location.search).has('lead');
 window.user = { id: helper ? 'provider' : 'customer' };
 const first = { id: 'one', customer_id: 'customer', helper_id: 'provider',
   other_user_id: helper ? 'customer' : 'provider', other_user_name: helper ? 'Jamie' : 'Morgan',
@@ -30,20 +30,38 @@ const merchant = {
 const staff = { ...merchant, id: 'staff', conversation_type: 'team', subject: 'Staff huddle',
   customer_id: null, customer_name: null, legacy_conversation_id: null, unread_count: 0 };
 window.merchant = {
-  reads: [], offsets: [], canReply: !location.search.includes('viewer'), posts: [],
+  reads: [], offsets: [], regularRequests: [], guestRequests: [], canReply: !location.search.includes('viewer'), posts: [],
   rail: { state: 'single', order: { id: 'order1', status: 'preparing', paymentStatus: 'paid',
     queueNumber: 7, fulfillmentType: 'pickup', pickupCodeState: 'pending', totalCents: 2599, currencyCode: 'HTG',
     items: [{ name: 'Fixture plate', quantity: 2, lineTotalCents: 2599 }] } },
 };
+window.deliveryInboxReads=[];
+window.deliveryInboxData=location.search.includes('delivery-chat-only')||location.search.includes('delivery-chat')
+ ? {enabled:true,hasMore:false,assignments:[{jobId:'21',reservationId:'42',reference:'DLV-FIXTURE',status:'assigned',role:helper?'driver':'customer'}]}
+ : {enabled:false,assignments:[],hasMore:false};
 window.api = {
   async get(url, { params = {} } = {}) {
+    if(url==='/delivery/assignment-chats'){
+      window.deliveryInboxReads.push(params.side);return {data:window.deliveryInboxData};
+    }
     const shop = window.merchant;
     const permissions = { canReply: shop.canReply, all: false, canAssign: false };
     if (url === '/businesses/41/messages') {
       shop.offsets.push(params.offset);
+      shop.regularRequests.push(params);
       const list = location.search.includes('pages') ? [merchant, ...Array.from({ length: 99 }, (_, i) =>
         ({ ...staff, id: 'row' + i, subject: 'Fixture ' + i })), staff] : [merchant, staff];
       return { data: { permissions, conversations: list.slice(params.offset, params.offset + params.limit), total: list.length } };
+    }
+    if (url === '/messages/guest-inquiries') {
+      const list = location.search.includes('guestPages') && String(params.business_id) === '41'
+        ? Array.from({length: 51}, (_, i) => ({
+            id: 'guest-inquiry-' + i, is_guest_inquiry: true, business_id: 41,
+            helper_id: user.id, status: 'active', other_user_name: 'Guest fixture ' + i,
+            last_message_at: '2026-01-03', last_message: 'Guest inquiry', unread_count: 0,
+          })) : [];
+      shop.guestRequests.push(params);
+      return {data: list.slice(params.offset || 0, (params.offset || 0) + (params.limit || 100))};
     }
     if (url.startsWith('/businesses/41/messages/')) {
       shop.reads.push(params);
@@ -52,7 +70,7 @@ window.api = {
     }
     let data = {};
     if (url === '/chat/payments/credit-hint') data = { partnerEligible: true, canPay: !!window.eligible };
-    if (url === '/messages/conversations') data = { conversations };
+    if (url === '/messages/conversations') data = { conversations:location.search.includes('delivery-chat-only')?[]:conversations };
     if (url.endsWith('/meta')) data = conversations.find(c => url.includes('/' + c.id + '/'));
     if (url === '/messages/conversations/one') data = messages.map(m => ({...m, ...(window.enableReactionFixture ? {reactions:forViewer(reactionRows.get(m.id)||[])} : {})}));
     if (url.includes('guest-inquiries/')) data = url.endsWith('/messages') ? [] : { other_user_name: 'Guest' };

@@ -54,7 +54,7 @@ function scopeFilter(access, params) {
     return ` AND o.posted_by_agency_id = $${params.length}`;
   }
   params.push(access.scope.locationIds || []);
-  return ` AND (cardinality(o.location_ids) = 0 OR o.location_ids && $${params.length}::bigint[])`;
+  return ` AND cardinality(o.location_ids) > 0 AND o.location_ids <@ $${params.length}::bigint[]`;
 }
 
 // ── Openings ─────────────────────────────────────────────────────────────────

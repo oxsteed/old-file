@@ -174,6 +174,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/businessContentController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "controllers/businessController.js": {
     "status": "not-contact-reader",
     "contactHint": true,
@@ -2384,6 +2389,16 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/deliveryAssignmentChatService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/deliveryAssignmentRetentionService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/deliveryDriverApprovalService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2705,6 +2720,11 @@
     "wildcardHint": true
   },
   "services/logisticsRefundService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/marketplaceSlaService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
@@ -3298,6 +3318,11 @@
     "status": "writer-or-audit-only",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "staging/parcel-claim-outcomes/native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": false
   },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",

@@ -241,6 +241,7 @@ async function assertNoRestrictReferences(userId, db = pool) {
 async function assertErasureSafe(userId, client, recheckClaim) {
   const guard = require('./accountDeletionGuard');
   const blockers = await guard.findFinancialBlockers(userId, client);
+  if (blockers.some(require('./deliveryCustodyDeletionGuard').isCustodyBlocker)) throw new AppError('Active delivery or parcel custody requires review',409,'ccpa_active_custody');
   if (blockers.length) throw new AppError('Stored value or pending money requires review', 409, 'ccpa_financial_review');
   await assertNoRestrictReferences(userId, client);
   const { ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');

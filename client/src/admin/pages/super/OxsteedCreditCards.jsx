@@ -308,8 +308,8 @@ function CardManager({ currencyOptions = ['USD'], currencyOptionsReady=true, ref
     }
   };
 
-  return <section className="credit-admin-experience ca-policy-page ca-card rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
+  return <section className="credit-admin-experience ca-policy-page ca-card ca-card-manager rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+    <div className="ca-card-manager-heading flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('cards.adminTitle')}</p>
         <h2 className="mt-1 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white"><CreditCard className="h-4 w-4 text-fg-orange-muted" /> {t('cards.adminSubtitle')}</h2>
@@ -414,7 +414,7 @@ function CardManager({ currencyOptions = ['USD'], currencyOptionsReady=true, ref
       </button>
     </form>}
 
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="ca-card-manager-filters mt-5 flex flex-wrap items-center justify-between gap-3">
       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('cards.allCards')}</h3>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <input aria-label={t('cards.filterCustomer')} disabled={saving||busy} value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setAppliedCustomerFilter(customerFilter.trim()); setOffset(0); } }} placeholder={t('cards.filterCustomer')} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />

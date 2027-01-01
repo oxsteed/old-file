@@ -16,13 +16,13 @@ before(async () => {
   assert.ok(workspace && read('App.jsx').includes('path="/business/:businessId/workspace/:tab"'));
   const files = await build({
     entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
-    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': JSON.stringify({VITE_DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED:'true'}) },
     mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
     plugins: [{ name: 'synthetic', setup(b) {
       b.onLoad({ filter: /locales\/(en|ar|fr)\.json$/ }, args => {
         const all = JSON.parse(readFileSync(args.path, 'utf8'));
         const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
-          /^(msg|messages|helperProfile|common|partsList|disputes|toolRentals)/.test(key)));
+          /^(msg|messages|helperProfile|common|partsList|disputes|toolRentals|delivery)/.test(key)));
         return { loader: 'json', contents: JSON.stringify(selected) };
       });
       b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useAuth|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
@@ -46,7 +46,7 @@ before(async () => {
           AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
           useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
           axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
-          Navbar: 'export default () => <nav style={{flex:"0 0 56px"}}/>',
+          Navbar: 'export default () => <nav className="ox-navbar" style={{flex:"0 0 56px"}}/>',
           Footer: 'export default () => <footer className="site-footer">Footer</footer>',
           PageMeta: 'export default () => null',
         })[id],
@@ -104,6 +104,235 @@ async function visible(page, selector) {
   });
   assert.ok(result.reachable, selector + JSON.stringify(result));
 }
+test('mobile lead overflow anchors to the actual visible viewport with browser chrome, keyboard and long actions', async t => {
+  const page=await open(t,'/messages/one?lead',375,640);
+  const sheet='dialog.conversation-actions-sheet[open]';
+  await page.locator(actionTrigger).waitFor();
+  // Headless mobile emulation has no real Android browser toolbar. Simulate
+  // its large vh being 90px taller than the fixed positioning containing
+  // block, while the app publishes measured viewport CSS coordinates.
+  // Only substitute the legacy large-vh calculation if it still exists.
+  await page.evaluate(()=>{
+    for(const style of document.querySelectorAll('style')){
+      if(style.textContent.includes('100vh - var(--pwa-viewport-bottom,100vh)')){
+        style.textContent=style.textContent.replace('100vh - var(--pwa-viewport-bottom,100vh)','(100vh + 90px) - var(--pwa-viewport-bottom,100vh)');
+      }
+      // Bundled CSS may remove whitespace and the default 100vh.
+      style.textContent=style.textContent.replace(/100vh\s*-\s*var\(--pwa-viewport-bottom,\s*100vh\)/g,'(100vh + 90px) - var(--pwa-viewport-bottom,100vh)');
+    }
+    const root=document.documentElement.style;
+    root.setProperty('--pwa-viewport-top','0px');
+    root.setProperty('--pwa-viewport-height','640px');
+    root.setProperty('--pwa-viewport-bottom','640px');
+  });
+  await openActions(page);
+  await page.locator(sheet+' [data-conversation-action="draft-price-list"]').waitFor();
+  const measure=()=>page.locator(sheet).evaluate(el=>{
+    const r=el.getBoundingClientRect(),head=el.querySelector('.conversation-actions-header').getBoundingClientRect(),body=el.querySelector('.conversation-actions-content'),style=getComputedStyle(document.documentElement);
+    return {top:r.top,bottom:r.bottom,headerTop:head.top,headerBottom:head.bottom,visibleTop:parseFloat(style.getPropertyValue('--pwa-viewport-top')),visibleBottom:parseFloat(style.getPropertyValue('--pwa-viewport-bottom')),scrollHeight:body.scrollHeight,clientHeight:body.clientHeight};
+  });
+  for(const [top,bottom] of [[0,640],[37,510],[10,280]]){
+    await page.evaluate(([top,bottom])=>{
+      const root=document.documentElement.style;
+      root.setProperty('--pwa-viewport-top',top+'px');root.setProperty('--pwa-viewport-bottom',bottom+'px');
+      root.setProperty('--pwa-viewport-height',(bottom-top)+'px');
+    },[top,bottom]);
+    const r=await measure();
+    assert.ok(r.top>=r.visibleTop-1&&Math.abs(r.bottom-r.visibleBottom)<=1&&r.headerTop>=r.visibleTop&&r.headerBottom<=r.visibleBottom,JSON.stringify(r));
+    if(top===0&&process.env.OXSTEED_LEAD_SCREENSHOT)await page.screenshot({path:process.env.OXSTEED_LEAD_SCREENSHOT});
+    await page.locator(sheet+' .conversation-actions-content').evaluate(el=>el.scrollTop=el.scrollHeight);
+    const last=await page.locator(sheet+' [data-conversation-action="block"]').boundingBox();
+    assert.ok(last.y+last.height<=r.visibleBottom+1,'last safety action must scroll fully into view');
+    const close=await page.locator(sheet+' .conversation-actions-close').boundingBox();
+    assert.ok(close.y>=r.visibleTop&&close.y+close.height<=r.visibleBottom,'close remains reachable');
+  }
+  await closeActions(page);
+  assert.equal(await page.evaluate(()=>document.activeElement.matches('.messages-thread-head [aria-haspopup="dialog"]')),true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:1180,height:700});
+  await page.evaluate(()=>{const r=document.documentElement.style;r.setProperty('--pwa-viewport-top','0px');r.setProperty('--pwa-viewport-bottom','700px');r.setProperty('--pwa-viewport-height','700px');});
+  await openActions(page);
+  const desktop=await page.locator(sheet).evaluate(el=>{const b=el.getBoundingClientRect();return {transform:getComputedStyle(el).transform,x:b.x,y:b.y,w:b.width,h:b.height};});
+  assert.equal(desktop.transform,'none');
+  assert.ok(Math.abs(desktop.x+desktop.w/2-590)<=1&&Math.abs(desktop.y+desktop.h/2-350)<=1,JSON.stringify(desktop));
+  await closeActions(page);
+});
+test('mobile overflow remains within measured viewport for Hiring, Guest and Business team/customer', async t=>{
+  const guest='11111111-1111-4111-8111-111111111111';
+  const cases=[
+    ['/messages/one',actionTrigger,null],
+    ['/helper/messages/guest/'+guest,'.messages-guest-card [aria-haspopup="dialog"]',null],
+    ['/business/41/workspace/messages',actionTrigger,'Jamie'],
+    ['/business/41/workspace/messages',actionTrigger,'Staff huddle'],
+  ];
+  for(const [route,trigger,row] of cases){
+    const page=await open(t,route,375,640,route.includes('/guest/'));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    if(row)await page.locator('.messages-row').filter({hasText:row}).first().click();
+    await page.locator(trigger).waitFor();
+    await openActions(page,trigger);
+    // Open in normal layout before synthesizing an app viewport update,
+    // just as browser chrome/keyboard can resize an already open sheet.
+    await page.evaluate(()=>{
+      Object.defineProperty(visualViewport,'height',{value:446,configurable:true});
+      Object.defineProperty(visualViewport,'offsetTop',{value:24,configurable:true});
+      const root=document.documentElement.style;
+      root.setProperty('--pwa-viewport-top','24px');root.setProperty('--pwa-viewport-bottom','470px');
+      root.setProperty('--pwa-viewport-height','446px');
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await page.waitForFunction(()=>Math.abs(document.querySelector('dialog.conversation-actions-sheet[open]').getBoundingClientRect().bottom-470)<=1);
+    const rect=await page.locator('dialog.conversation-actions-sheet[open]').evaluate(el=>{
+      const b=el.getBoundingClientRect(),c=el.querySelector('.conversation-actions-close').getBoundingClientRect();
+      return {top:b.top,bottom:b.bottom,closeTop:c.top,closeBottom:c.bottom};
+    });
+    assert.ok(rect.top>=23&&Math.abs(rect.bottom-470)<=1&&rect.closeTop>=24&&rect.closeBottom<=470,route+' '+JSON.stringify(rect));
+    await page.locator('.conversation-actions-content').evaluate(el=>el.scrollTop=el.scrollHeight);
+    const last=await page.locator('.conversation-actions-content [data-conversation-action]').last().boundingBox();
+    assert.ok(last.y+last.height<=471,route+' last action scrolls into view');
+    if(row==='Staff huddle')assert.equal(await page.locator(quoteButton).count(),0,'team must not receive provider quote action');
+    await closeActions(page);
+    await page.close();
+  }
+});
+async function installTypingViewport(page) {
+  const source = read('utils/mobileViewport.js').replace(/^export /gm, '');
+  await page.addScriptTag({content:'(()=>{'+source+'\nwindow.stopMobileViewport=observeMobileViewport();})();'});
+}
+async function keyboardViewport(page, height, offsetTop = 0) {
+  await page.evaluate(({height,offsetTop})=>{
+    Object.defineProperty(visualViewport,'height',{value:height,configurable:true});
+    Object.defineProperty(visualViewport,'offsetTop',{value:offsetTop,configurable:true});
+    visualViewport.dispatchEvent(new Event('resize'));
+  },{height,offsetTop});
+}
+async function restoreKeyboardViewport(page) {
+  await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'));});
+}
+test('typing focus fills the mobile keyboard viewport, restores the normal header and preserves drafts across roles', async t=>{
+  const guest='11111111-1111-4111-8111-111111111111';
+  for (const scenario of [
+    {route:'/messages/one?lead',width:320,offset:0,height:410},
+    {route:'/helper/messages/one',width:390,offset:22,height:420},
+    {route:'/helper/messages/guest/'+guest,width:430,offset:32,height:450,guest:true,rtl:true},
+    {route:'/business/41/workspace/messages',width:390,offset:0,height:320,row:'Staff huddle'},
+    {route:'/business/41/workspace/messages',width:430,offset:0,height:350,row:'Jamie'},
+  ]) {
+    const page=await open(t,scenario.route,scenario.width,850,scenario.rtl);
+    if(scenario.row) await page.locator('.messages-row').filter({hasText:scenario.row}).first().click();
+    const header=page.locator(scenario.guest?'.messages-guest-thread-head':'.messages-thread-head');
+    const composer=page.locator(scenario.guest?'.messages-guest-composer':'.msg-mobile-sheet:visible');
+    const input=composer.locator('textarea:visible').first();
+    const exit=header.locator('.msg-typing-focus-exit');
+    const tray=page.locator(scenario.guest?'.messages-guest-quick-section':'.msg-mobile-quick-disclosure');
+    await input.waitFor();
+    await installTypingViewport(page);
+    assert.equal(await exit.isVisible(),false);
+    const calls=await header.locator('.inbox-call').count();
+    if(scenario.guest||scenario.row)assert.equal(calls,0);
+    const controlsBefore=await composer.locator('button[type=submit],input[type=file]').count();
+    await input.fill('Keep this unsent draft');
+    assert.equal(await exit.isVisible(),false,'hardware keyboard/focus alone must not compact layout');
+    await keyboardViewport(page,scenario.height,scenario.offset);
+    await exit.waitFor({state:'visible'});
+    const g=await composer.evaluate((el)=>{
+      const header=el.closest('.messages-thread,.messages-guest-card').querySelector('.messages-thread-head,.messages-guest-thread-head');
+      const bar=el.getBoundingClientRect(),h=header.getBoundingClientRect(),field=el.querySelector('textarea').getBoundingClientRect();
+      const history=el.closest('.messages-thread,.messages-guest-card').querySelector('.messages-thread-scroll,.messages-guest-scroll').getBoundingClientRect();
+      return {top:h.top,headerHeight:h.height,bottom:bar.bottom,fieldTop:field.top,fieldBottom:field.bottom,history:history.height,viewportBottom:visualViewport.offsetTop+visualViewport.height,viewportTop:visualViewport.offsetTop,
+        children:[...el.closest('.messages-thread,.messages-guest-card').children].map(x=>[x.className,x.getBoundingClientRect().height]), composerChildren:[...el.children].map(x=>[x.className,x.getBoundingClientRect().height]),controls:[...header.querySelectorAll('button,a')].filter(x=>x.getClientRects().length).map(x=>({left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right,width:x.getBoundingClientRect().width}))};
+    });
+    assert.ok(Math.abs(g.top-g.viewportTop)<=2&&g.headerHeight<=54,JSON.stringify({scenario,g}));
+    assert.ok(Math.abs(g.bottom-g.viewportBottom)<=2&&g.fieldBottom<=g.viewportBottom+2&&g.history>45,JSON.stringify({scenario,g}));
+    assert.ok(g.controls.every(x=>x.left>=-1&&x.right<=scenario.width+1),JSON.stringify({scenario,g}));
+    assert.equal(await tray.isVisible(),false);
+    if(scenario.guest) assert.equal(await header.locator('.msg-typing-guest-label').isVisible(),true);
+    if(!scenario.row)assert.equal(await page.locator('.ox-navbar').isVisible(),false);
+    assert.equal(await header.locator('.inbox-call').count(),calls,'no changed call authorization');
+    assert.equal(await composer.locator('button[type=submit],input[type=file]').count(),controlsBefore);
+    await exit.click();
+    await restoreKeyboardViewport(page);
+    await exit.waitFor({state:'hidden'});
+    assert.equal(await input.inputValue(),'Keep this unsent draft');
+    assert.equal(await tray.isVisible(),true);
+    if(scenario.guest) assert.equal(await header.locator('.msg-typing-guest-label').isVisible(),false);
+    if(!scenario.row)assert.equal(await page.locator('.ox-navbar').isVisible(),true);
+    assert.equal(await page.evaluate(()=>document.activeElement?.matches?.('textarea')),false);
+    // A second keyboard session and normal OS dismissal restore everything too.
+    await input.focus();
+    await keyboardViewport(page,scenario.height,scenario.offset);
+    await exit.waitFor({state:'visible'});
+    await restoreKeyboardViewport(page);
+    await exit.waitFor({state:'hidden'});
+    assert.equal(await input.inputValue(),'Keep this unsent draft');
+    await page.close();
+  }
+});
+test('typing focus requests native fullscreen once when permitted, and releases it on exit or keyboard dismissal',async t=>{
+  const page=await open(t,'/messages/one?lead',390,850);
+  const input=page.locator('.msg-mobile-sheet textarea:visible');
+  const exit=page.locator('.messages-thread-head .msg-typing-focus-exit');
+  await input.waitFor();
+  // Stub browser capability and ownership; the app uses the real observer.
+  // This exercises requested/rejected/exited API lifecycles, not physical OS behavior.
+  await page.evaluate(()=>{
+    const original=window.matchMedia.bind(window);
+    window.matchMedia=(query)=>query==='(pointer: coarse)'?{matches:true}:original(query);
+    Object.defineProperty(navigator,'userActivation',{configurable:true,value:{isActive:true}});
+    let element=null;window.fullscreenRequests=0;window.fullscreenExits=0;window.rejectFullscreen=false;
+    Object.defineProperty(document,'fullscreenEnabled',{configurable:true,get:()=>true});
+    Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>element});
+    document.documentElement.requestFullscreen=async ()=>{
+      window.fullscreenRequests++;if(window.rejectFullscreen)throw new Error('Not allowed');
+      element=document.documentElement;document.dispatchEvent(new Event('fullscreenchange'));
+    };
+    document.exitFullscreen=async ()=>{window.fullscreenExits++;element=null;document.dispatchEvent(new Event('fullscreenchange'));};
+  });
+  await installTypingViewport(page);
+  await input.fill('draft stays');
+  await keyboardViewport(page,450);
+  await exit.waitFor();
+  await page.waitForFunction(()=>window.fullscreenRequests===1&&document.fullscreenElement===document.documentElement);
+  await keyboardViewport(page,430);
+  assert.equal(await page.evaluate(()=>window.fullscreenRequests),1);
+  await exit.click();
+  await restoreKeyboardViewport(page);
+  await page.waitForFunction(()=>window.fullscreenExits===1&&!document.fullscreenElement);
+  assert.equal(await input.inputValue(),'draft stays');
+  await input.focus();
+  await keyboardViewport(page,450);
+  await page.waitForFunction(()=>window.fullscreenRequests===2);
+  // A completed typing session, not a browser that collapses its keyboard on entry.
+  await page.waitForTimeout(400);
+  await restoreKeyboardViewport(page);
+  await page.waitForFunction(()=>window.fullscreenExits===2&&!document.fullscreenElement);
+  await input.focus();
+  await keyboardViewport(page,450);
+  await page.waitForFunction(()=>window.fullscreenRequests===3);
+  // Browser's own Back/Escape exits fullscreen, and typing mode exits with it.
+  await page.evaluate(()=>document.exitFullscreen());
+  await restoreKeyboardViewport(page);
+  await exit.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement?.matches?.('textarea')),false);
+  await page.evaluate(()=>{window.rejectFullscreen=true;});
+  await input.focus();
+  await keyboardViewport(page,450);
+  await exit.waitFor();
+  await page.waitForFunction(()=>window.fullscreenRequests===4);
+  assert.equal(await page.evaluate(()=>document.fullscreenElement),null);
+  await keyboardViewport(page,430);
+  assert.equal(await page.evaluate(()=>window.fullscreenRequests),4);
+  await exit.click();
+  await restoreKeyboardViewport(page);
+  await exit.waitFor({state:'hidden'});
+  await input.focus();
+  await keyboardViewport(page,450);
+  await exit.waitFor();
+  assert.equal(await page.evaluate(()=>window.fullscreenRequests),4);
+  await exit.click();
+  await restoreKeyboardViewport(page);
+  assert.equal(await input.inputValue(),'draft stays');
+});
 test('two participants can minimize, send and open a quote', async t => {
   const pair = {};
   const a = await open(t, '/helper/messages/one', 1160, 650, false, pair);
@@ -639,9 +868,20 @@ test('merchant active inbox can reach the 101st thread and send a team message o
   await merchantRow(page).waitFor();
   const more = page.locator('.messages-archive-more');
   assert.equal(await more.count(), 1);
+  const last = page.locator('.messages-row').filter({ hasText: 'Staff huddle' });
+  assert.equal(await page.locator('.messages-row').count(), 50);
+  assert.equal(await last.count(), 0);
   await more.click();
-  await page.waitForFunction(() => merchant.offsets.includes(100));
-  await page.locator('.messages-row').filter({ hasText: 'Staff huddle' }).first().click();
+  await page.waitForFunction(() => document.querySelectorAll('.messages-row').length === 100);
+  assert.equal(await last.count(), 0);
+  assert.equal(await more.isEnabled(), true);
+  await more.click();
+  await last.waitFor();
+  assert.equal(await page.locator('.messages-row').count(), 101);
+  await more.waitFor({state: 'detached'});
+  assert.deepEqual(await page.evaluate(() => merchant.regularRequests.map(({offset,limit})=>[offset,limit])), [[0,50],[50,50],[100,50]]);
+  assert.deepEqual(await page.evaluate(() => merchant.guestRequests.map(({business_id,offset,limit})=>[String(business_id),offset,limit])), [['41',0,50]]);
+  await last.click();
   const composer = page.locator('.msg-mobile-sheet textarea:visible');
   await composer.fill('Staff fixture');
   await page.locator('.msg-mobile-sheet button[type=submit]').click();
@@ -649,6 +889,21 @@ test('merchant active inbox can reach the 101st thread and send a team message o
   assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
   assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
   if (await page.locator(actionTrigger).count()) { await openActions(page); assert.equal(await page.locator(quoteButton).count(), 0); await closeActions(page); }
+});
+test('merchant scoped guest inbox keeps an independent page cursor after regular threads are exhausted', async t => {
+  const page = await open(t, shopRoute + '?guestPages', 375, 667);
+  const first = page.locator('.messages-row').filter({ hasText: 'Guest fixture 0' });
+  const last = page.locator('.messages-row').filter({ hasText: 'Guest fixture 50' });
+  const more = page.locator('.messages-archive-more');
+  await first.waitFor();
+  assert.equal(await page.locator('.messages-row').count(), 52);
+  assert.equal(await last.count(), 0);
+  await more.click();
+  await last.waitFor();
+  assert.equal(await page.locator('.messages-row').count(), 53);
+  await more.waitFor({state: 'detached'});
+  assert.deepEqual(await page.evaluate(() => merchant.regularRequests.map(({offset,limit})=>[offset,limit])), [[0,50]]);
+  assert.deepEqual(await page.evaluate(() => merchant.guestRequests.map(({business_id,offset,limit})=>[String(business_id),offset,limit])), [['41',0,50],['41',50,50]]);
 });
 test('merchant order update clears stale details and never marks a background refresh read', async t => {
   const page = await open(t, shopRoute, 375, 667);
@@ -1252,4 +1507,22 @@ test('RD61/RD62 mounted rental reply is single-flight and keeps newer text',asyn
   await p.getByText('First rental reply',{exact:true}).waitFor();
   assert.equal(await input.inputValue(),'Next rental reply');
   assert.ok(await p.evaluate(()=>rentalPosts[0].clientMessageId));
+});
+
+
+test('active Delivery assignment is separate in the real standalone inbox and never copied into chat rows', async t => {
+ const page=await open(t,'/messages?delivery-chat-only',390,760);
+ const label=page.getByRole('region',{name:'Delivery chats'});
+ await label.getByText('DLV-FIXTURE',{exact:true}).waitFor();
+ assert.equal(await page.locator('.messages-row').count(),0,'no generic conversation is invented');
+ assert.equal(await label.getByRole('link').first().getAttribute('href'),'/delivery/jobs/21?chatAssignment=42#delivery-assignment-chat');
+ assert.equal(await page.evaluate(()=>window.deliveryInboxReads[0]),'all');
+ await page.evaluate(()=>{window.deliveryInboxData={enabled:true,hasMore:false,assignments:[]};window.dispatchEvent(new Event('focus'));});
+ await label.waitFor({state:'detached'});
+ const driver=await open(t,'/helper/messages?delivery-chat',1280,800);
+ await driver.getByRole('region',{name:'Delivery chats'}).getByText('DLV-FIXTURE',{exact:true}).waitFor();
+ assert.ok(await driver.locator('.messages-row').count()>0,'ordinary conversations remain independent');
+ const embedded=await open(t,'/business/41/workspace/messages?delivery-chat',1280,800);
+ assert.equal(await embedded.getByRole('region',{name:'Delivery chats'}).count(),0);
+ assert.equal(await embedded.evaluate(()=>window.deliveryInboxReads.length),0,'no personal assignment query in a business inbox');
 });

@@ -6,16 +6,16 @@ import { useBizG56 } from './useBizG56';
 import './g56.css';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-const blank = { name: '', address_street: '', address_city: '', address_state: '', address_zip: '', phone: '', timezone: '', open: '09:00', close: '17:00', days: [], manager_user_id: '', member_ids: [], service_ids: [] };
+const blank = { name: '', address_street: '', address_city: '', address_state: '', address_zip: '', phone: '', timezone: '', hours:{}, days: [], manager_user_id: '', member_ids: [], service_ids: [] };
 const pct = v => (v == null ? '—' : `${Math.round(v * 100)}%`);
 
 function toForm(l) {
   const days = Object.keys(l.hours || {});
-  const first = days.length ? l.hours[days[0]] : ['09:00', '17:00'];
-  return { ...blank, ...Object.fromEntries(Object.entries(l).filter(([k]) => k in blank && l[k] != null)), open: first[0], close: first[1], days, member_ids: l.member_ids || [], service_ids: (l.service_ids || []).map(Number) };
+
+  return { ...blank, ...Object.fromEntries(Object.entries(l).filter(([k]) => k in blank && l[k] != null)), hours:l.hours||{}, days, member_ids: l.member_ids || [], service_ids: (l.service_ids || []).map(Number) };
 }
 function toBody(f) {
-  const hours = Object.fromEntries(f.days.map(d => [d, [f.open, f.close]]));
+  const hours = Object.fromEntries(f.days.map(d => [d, f.hours[d]||['09:00','17:00']]));
   return { name: f.name, address_street: f.address_street, address_city: f.address_city, address_state: f.address_state, address_zip: f.address_zip, phone: f.phone, timezone: f.timezone, hours, manager_user_id: f.manager_user_id || null, member_ids: f.member_ids, service_ids: f.service_ids };
 }
 
@@ -37,8 +37,7 @@ function LocationForm({ p, data, initial, onSave, onCancel }) {
       <div className="g56-row">
         <span>{p.tr('hours')}</span>
         {DAYS.map(d => <label key={d}><span><input type="checkbox" checked={f.days.includes(d)} onChange={() => toggle('days', d)} data-track="ui.b7e2c41d08.1" /> {p.tr(`day.${d}`)}</span></label>)}
-        <label>{p.tr('opens')}<input type="time" value={f.open} onChange={set('open')} /></label>
-        <label>{p.tr('closes')}<input type="time" value={f.close} onChange={set('close')} /></label>
+        {f.days.map(d=><div className="g56-row" key={d}><span>{p.tr(`day.${d}`)}</span>{[0,1].map(i=><label key={i}>{p.tr(i===0?'opens':'closes')}<input type="time" value={(f.hours[d]||['09:00','17:00'])[i]} onChange={e=>{const hours=[...(f.hours[d]||['09:00','17:00'])];hours[i]=e.target.value;setF(prev=>({...prev,hours:{...prev.hours,[d]:hours}}));}}/></label>)}</div>)}
       </div>
       <div className="g56-row">
         <label>{p.tr('manager')}<select value={f.manager_user_id || ''} onChange={set('manager_user_id')}><option value="">—</option>{data.staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -53,7 +52,7 @@ function LocationForm({ p, data, initial, onSave, onCancel }) {
   );
 }
 
-function Locations({ businessId }) {
+function Locations({ businessId,canWrite }) {
   const base = `/businesses/${businessId}/owner/locations`;
   const p = useBizG56(base, 'expansion');
   const [editing, setEditing] = useState(null);
@@ -67,8 +66,8 @@ function Locations({ businessId }) {
     <div>
       <h4>{p.tr('locations')}</h4>
       <p>{p.tr('locationsHelp')}</p>
-      {editing ? <LocationForm p={p} data={p.data} initial={editing === 'new' ? blank : toForm(editing)} onSave={save} onCancel={() => setEditing(null)} />
-        : <button type="button" onClick={() => setEditing('new')} data-track="ui.b7e2c41d08.6">{p.tr('addLocation')}</button>}
+      {canWrite&&(editing ? <LocationForm p={p} data={p.data} initial={editing === 'new' ? blank : toForm(editing)} onSave={save} onCancel={() => setEditing(null)} />
+        : <button type="button" onClick={() => setEditing('new')} data-track="ui.b7e2c41d08.6">{p.tr('addLocation')}</button>)}
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
       <ul className="g56-list">
         {p.data.locations.map(l => (
@@ -81,19 +80,19 @@ function Locations({ businessId }) {
                   {l.checklist.computed.map(c => <li key={c.key} className={c.done ? 'g56-ok' : 'g56-miss'}>{c.done ? '✓' : '•'} {p.tr(`check.${c.key}`)}</li>)}
                   {l.checklist.items.map(i => (
                     <li key={i.id} className={i.done_at ? 'g56-ok' : 'g56-miss'}>
-                      <label><span><input type="checkbox" checked={!!i.done_at} disabled={p.busy} onChange={e => p.send('patch', `${base}/${l.id}/checklist/${i.id}`, { done: e.target.checked })} data-track="ui.b7e2c41d08.7" /> {i.label}{!i.required && ` (${p.tr('optional')})`}</span></label>
-                      {' '}<button type="button" disabled={p.busy} onClick={() => p.send('patch', `${base}/${l.id}/checklist/${i.id}`, { remove: true })} data-track="ui.b7e2c41d08.8">{p.tr('remove')}</button>
+                      <label><span><input type="checkbox" checked={!!i.done_at} disabled={!canWrite||p.busy} onChange={e => p.send('patch', `${base}/${l.id}/checklist/${i.id}`, { done: e.target.checked })} data-track="ui.b7e2c41d08.7" /> {i.label}{!i.required && ` (${p.tr('optional')})`}</span></label>
+                      {' '}{canWrite&&<button type="button" disabled={p.busy} onClick={() => p.send('patch', `${base}/${l.id}/checklist/${i.id}`, { remove: true })} data-track="ui.b7e2c41d08.8">{p.tr('remove')}</button>}
                     </li>
                   ))}
                 </ul>
-                <div className="g56-row">
+                {canWrite&&<div className="g56-row">
                   <label>{p.tr('newItem')}<input maxLength={120} value={item[l.id] || ''} onChange={e => setItem({ ...item, [l.id]: e.target.value })} /></label>
                   <button type="button" disabled={p.busy || !(item[l.id] || '').trim()} onClick={async () => { if (await p.send('post', `${base}/${l.id}/checklist`, { label: item[l.id] })) setItem({ ...item, [l.id]: '' }); }} data-track="ui.b7e2c41d08.9">{p.tr('addItem')}</button>
                   <button type="button" disabled={p.busy} onClick={() => setEditing(l)} data-track="ui.b7e2c41d08.10">{p.tr('edit')}</button>
                   {['setup', 'paused'].includes(l.status) && <button type="button" disabled={p.busy || !l.checklist.ready} onClick={() => p.send('post', `${base}/${l.id}/launch`, { expectedVersion: l.version })} data-track="ui.b7e2c41d08.11">{p.tr('launch')}</button>}
                   {l.status === 'active' && <button type="button" disabled={p.busy} onClick={() => p.send('post', `${base}/${l.id}/pause`, { expectedVersion: l.version })} data-track="ui.b7e2c41d08.12">{p.tr('pause')}</button>}
                   <button type="button" disabled={p.busy} onClick={() => window.confirm(p.tr('closeConfirm')) && p.send('post', `${base}/${l.id}/close`, { expectedVersion: l.version })} data-track="ui.b7e2c41d08.13">{p.tr('close')}</button>
-                </div>
+                </div>}
               </>
             )}
           </li>
@@ -160,12 +159,12 @@ function Forecast({ businessId }) {
   );
 }
 
-export default function OwnerExpansion({ businessId }) {
+export default function OwnerExpansion({ businessId,role,permissions=[] }) {
   const p = useBizG56(`/businesses/${businessId}/owner/locations`, 'expansion');
   return (
     <section className="g56-panel">
       <h3>{p.tr('title')}</h3>
-      <Locations businessId={businessId} />
+      <Locations businessId={businessId} canWrite={role==='owner'||permissions.includes('business.manage_locations')}/>
       <Territory businessId={businessId} />
       <Capacity businessId={businessId} locations={p.data?.locations?.filter(l => l.status !== 'closed')} />
       <Forecast businessId={businessId} />

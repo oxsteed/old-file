@@ -4,13 +4,14 @@ import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import BusinessWorkspaceDialog from './BusinessWorkspaceDialog';
 import '../../styles/StaffCreateAppointmentModal.css';
+import {wallInput,wallInstant} from '../../utils/businessCalendarTime.mjs';
 
 // Staff-facing walk-in / phone booking form for the business hub calendar.
 // Posts to the staff-create endpoint (no customer booking-rule middleware:
 // staff may book walk-ins inside the normal advance-notice window).
 // P3-8-F10: the hub calendar was list + status only; this is the staff
 // booking UI.
-export function StaffCreateAppointmentModal({ businessId, services, currency, onClose, onCreated }) {
+export function StaffCreateAppointmentModal({ businessId, services, currency, timezone='UTC', onClose, onCreated }) {
   const { t } = useTranslation();
   const [serviceId, setServiceId] = useState('');
   const [staffId, setStaffId] = useState('');
@@ -18,7 +19,7 @@ export function StaffCreateAppointmentModal({ businessId, services, currency, on
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [notes, setNotes] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => wallInput(new Date(),timezone).slice(0,10));
   const initialDate = useRef(date);
   const [time, setTime] = useState('09:00');
   const [confirmImmediately, setConfirmImmediately] = useState(true);
@@ -49,7 +50,7 @@ export function StaffCreateAppointmentModal({ businessId, services, currency, on
     submitLock.current = true;
     setSubmitting(true);
     try {
-      const start = new Date(`${date}T${time}:00`);
+      const start = new Date(wallInstant(`${date}T${time}`,timezone));
       const end = new Date(start.getTime() + (service.duration_minutes || 60) * 60000);
 
       // Fail closed on price: the server requires base_price_cents and there

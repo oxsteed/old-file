@@ -354,8 +354,8 @@ export const getRestaurantLocationAccess = (restaurantId) =>
 export const replaceRestaurantLocationAccess = (restaurantId, membershipId, payload) =>
   api.put(`/restaurants/${restaurantId}/location-access/${membershipId}`, payload).then((r) => r.data);
 
-export const clearRestaurantLocationAccess = (restaurantId, membershipId) =>
-  api.delete(`/restaurants/${restaurantId}/location-access/${membershipId}`).then((r) => r.data);
+export const clearRestaurantLocationAccess = (restaurantId, membershipId, payload, authEpoch) =>
+  api.delete(`/restaurants/${restaurantId}/location-access/${membershipId}`, {data:payload,_authEpoch:authEpoch}).then((r) => r.data);
 
 export const getInventoryReport = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/reports/inventory`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);

@@ -39,3 +39,12 @@
 .credit-admin-experience.ca-station-admin h3{font-size:1.05rem;font-weight:700}
 .credit-admin-experience.ca-station-admin :is(.ca-policy-list li,label){overflow-wrap:anywhere}
 .credit-admin-experience.ca-station-admin div:has(>label){display:grid;gap:.65rem}
+
+/* Keep the card manager's intrinsic filter input/title width from expanding
+   the grid beyond the viewport at large text and RTL. The table retains its
+   existing independent scroll/card layout. */
+.credit-admin-experience.ca-card-manager {grid-template-columns:minmax(0,1fr)}
+.credit-admin-experience.ca-card-manager :is(.ca-card-manager-heading,.ca-card-manager-filters),
+.credit-admin-experience.ca-card-manager :is(.ca-card-manager-heading,.ca-card-manager-filters)>div,
+.credit-admin-experience.ca-card-manager .ca-card-manager-filters :is(input,select,button) {min-inline-size:0;max-inline-size:100%}
+.credit-admin-experience.ca-card-manager .ca-card-manager-heading h2 svg {flex-shrink:0}

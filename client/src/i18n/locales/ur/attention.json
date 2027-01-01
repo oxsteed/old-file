@@ -60,6 +60,12 @@
     "title": "توجہ ان باکس"
   },
   "reasons": {
+    "marketplaceAcceptance": "مارکیٹ پلیس آرڈر #{{order}} قبول کریں",
+    "marketplaceDispatch": "آرڈر #{{order}} کے باقی سامان تیار کریں",
+    "marketplaceReportedDelay": "آرڈر #{{order}} کی تاخیر رپورٹ ہوئی",
+    "marketplaceReturnReview": "آرڈر #{{order}} کی واپسی کا جائزہ لیں",
+    "marketplaceReturnReceipt": "آرڈر #{{order}} کی واپسی کی حقیقی وصولی درج کریں",
+    "marketplaceRefundEvidence": "آرڈر #{{order}} کی بیرونی ادائیگی کی رقم واپسی کا ثبوت درج کریں",
     "amendmentRequest": "ترمیم کی درخواست",
     "approvalRestricted": "منظوری محدود",
     "atCapacity": "گنجائش مکمل",

@@ -14,7 +14,8 @@ export const requestId = () => createMessageRequestId();
 // the business has no currency set, show the plain amount instead of
 // inventing USD (global-first; a wrong currency label is worse than none).
 export function moneyFmt(cents, currency, lang) {
-  const value = (Number(cents) || 0) / 100;
+  if(cents == null || !Number.isFinite(Number(cents))) return "—";
+  const value = Number(cents) / 100;
   if (currency) {
     try { return new Intl.NumberFormat(lang, { style: 'currency', currency }).format(value); } catch { /* fall through */ }
   }
@@ -91,6 +92,14 @@ export function useBizG56(url, section) {
     });
     return () => { cancelled = true; };
   }, [url, reload, scoped]);
+  useEffect(()=>{
+    if(!scoped||!url)return;
+    const biz=/^\/businesses\/([^/]+)\//.exec(url)?.[1];
+    if(!biz)return;
+    const changed=event=>{if(String(event.detail?.businessId)===String(biz)&&event.detail?.source!==url)refresh();};
+    window.addEventListener('business:operations-changed',changed);
+    return()=>window.removeEventListener('business:operations-changed',changed);
+  },[scoped,url,refresh]);
   useEffect(() => {
     const revoke = () => { gen.current++; if (scoped) scope.current.version++; setData(null); refresh(); };
     window.addEventListener(ACCESS_CHANGED_EVENT, revoke);
@@ -105,7 +114,7 @@ export function useBizG56(url, section) {
     try {
       const { data: value } = await api[method](path, body);
       if (!current()) return null;
-      if (isCurrentAuthEpoch(epoch.current)) { setNotice('saved'); refresh(); }
+      if (isCurrentAuthEpoch(epoch.current)) { setNotice('saved'); refresh();const biz=/^\/businesses\/([^/]+)\//.exec(url||path)?.[1];if(biz)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId:biz,source:url}})); }
       return value ?? true;
     } catch (err) {
       if (current() && isCurrentAuthEpoch(epoch.current)) {

@@ -14,7 +14,7 @@ function orderSearch(term, params) {
 }
 const pool = require('../db');
 const logger = require('../utils/logger');
-const { sendError, sendValidationError } = require('../utils/apiError');
+const { AppError, sendError, sendValidationError } = require('../utils/apiError');
 const { withTransaction } = require('../utils/transaction');
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
@@ -241,9 +241,11 @@ async function getOrder(req, res) {
           itemStatus: i.status
         })),
         suborders: reconciliation.children || [],
+        fulfillmentSuborders: order.hub_marketplace_order_id?[]:await require('../services/marketplaceFulfillment').readFulfillment(pool,orderId),
         creditAllocations: reconciliation.allocations || [],
         allocationDiscrepancies: reconciliation.discrepancies || [],
         manualPayment,
+        manualRefunds: manualPayment ? await require('../services/marketplaceManualRefundService').listAdminEvidence(orderId) : [],
         paymentGuaranteed: manualPayment ? false : null,
         transaction: transactionResult.rows[0] ? {
           id: transactionResult.rows[0].id,
@@ -282,25 +284,30 @@ async function getOrder(req, res) {
 async function markShipped(req, res) {
   try {
     const { orderId } = req.params;
-    const { trackingNumber, carrier } = req.body;
+    const { trackingNumber, carrier } = req.body || {};
     const adminId = req.user?.id;
 
-    if (!orderId || isNaN(orderId)) {
+    if (!/^[1-9]\d{0,18}$/.test(orderId) || BigInt(orderId) > 9223372036854775807n) {
       return sendValidationError(res, { orderId: 'Invalid order ID' });
+    }
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return sendValidationError(res, { shipment: 'Invalid shipment details' });
     }
 
     const order = await withTransaction(pool, async (client) => {
       const orderResult = await client.query(
-        'SELECT * FROM marketplace_orders WHERE id = $1',
+        'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE',
         [orderId]
       );
 
       if (!orderResult.rows.length) {
-        throw new Error('Order not found');
+        throw new AppError('Order not found', 404, 'order_not_found');
       }
 
       const order = orderResult.rows[0];
       if(order.hub_marketplace_order_id)throw Object.assign(new Error('Use Hub Station workflow'),{status:409,code:'hub_commerce_order'});
+      const managed=await require('../services/marketplaceFulfillment').adminShipLocked(client,order,adminId,req.body||{});
+      if(managed)return {...order,status:managed.duplicate?order.status:'processing',shipment:managed.shipment,duplicate:managed.duplicate};
       // ADM-063: only paid orders can be shipped (processing is idempotent
       // for tracking updates). Unpaid (pending) orders, completed orders,
       // and terminal cancelled/refunded orders are rejected with 409.
@@ -316,6 +323,7 @@ async function markShipped(req, res) {
       // Update order with tracking info. A pickup order is not
       // shipped: this leg marks it ready for pickup instead (MK-04).
       const isPickup = order.fulfillment_method === 'pickup';
+      if(isPickup)throw Object.assign(new Error('Historical pickup requires exact seller reconciliation'),{status:409,code:'marketplace_pickup_verification_required'});
       const updateResult = await client.query(
         isPickup
           ? `UPDATE marketplace_orders
@@ -331,6 +339,8 @@ async function markShipped(req, res) {
         [trackingNumber || null, orderId]
       );
 
+      // Legacy administrator shipment explicitly prepares its physical lines.
+      await client.query("UPDATE marketplace_order_items SET fulfilled_quantity=quantity,status='fulfilled' WHERE order_id=$1",[orderId]);
       // Log action
       await client.query(
         `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
@@ -341,7 +351,7 @@ async function markShipped(req, res) {
       return updateResult.rows[0];
     }, 'mark_order_shipped');
 
-    logger.info('Order marked as shipped', { orderId, trackingNumber });
+    logger.info('Order marked as shipped', { orderId, shipmentId:order.shipment?.id||null });
 
     res.json({
       success: true,
@@ -349,10 +359,13 @@ async function markShipped(req, res) {
         orderId: order.id,
         status: order.status,
         shippedAt: order.shipped_at,
-        trackingNumber: order.tracking_number
+        trackingNumber: order.tracking_number,shipment:order.shipment||null
       }
     });
   } catch (error) {
+    if (error instanceof AppError && [400, 404].includes(error.status)) {
+      return sendError(res, error.status, error.message, error.code);
+    }
     logger.error('Error marking order as shipped', { error, orderId: req.params.orderId });
     // ADM-063: surface invalid transitions as 409, including violations of
     // the migration-603 database guard (ERRCODE 23514) as a second line of
@@ -371,7 +384,7 @@ async function processRefund(req, res) {
     // ADM-009: the client must send an explicit amount in cents, or declare
     // fullRefund: true. A missing/NaN amount is rejected by the service
     // (fail closed) instead of silently becoming a full refund.
-    const { reason, refundAmount, fullRefund } = req.body;
+    const { reason, refundAmount, fullRefund, returnId } = req.body;
     const adminId = req.user?.id;
 
     if (!orderId || isNaN(orderId)) {
@@ -385,6 +398,7 @@ async function processRefund(req, res) {
       orderId,
       requestedAmountCents: refundAmount,
       fullRefund: fullRefund === true,
+      returnId: returnId || null,
       reason,
       actorUserId: adminId,
       requestId: req.get('Idempotency-Key') || req.body?.idempotencyKey,
@@ -400,6 +414,7 @@ async function processRefund(req, res) {
           orderId,
           requestedAmountCents: refundAmount,
           fullRefund: fullRefund === true,
+          returnId: returnId || null,
           reason,
           makerAdminId: adminId,
           requestId: req.get('Idempotency-Key') || req.body?.idempotencyKey,
@@ -433,6 +448,7 @@ async function processRefund(req, res) {
         cumulativeRefundedAmount: Number(result.transaction.refunded_amount_cents || 0),
         reason: result.refund.reason,
         stripeRefundId: result.refund.provider_refund_id || null,
+        manualRefund: result.manualRefund || null,
         idempotent: !!result.replay,
       },
     });

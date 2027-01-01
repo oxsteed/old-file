@@ -27,7 +27,7 @@ const { getSupportAccountSnapshot, formatSnapshotForAI, invalidateSupportSnapsho
 const { getLaunchVisibility } = require('../middleware/launchGate');
 const supportChatThreads = require('../services/supportChatThreads');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
-const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
+const { ensureBusinessConversation, mirrorMessage, mirrorExactPrimaryMessage,enqueueBusinessMessageSync,clearBusinessMessageSync } = require('../services/businessConversationSync');
 const { deliverGuestInquiry } = require('../services/guestInquiryDelivery');
 const { getGuestViewerPrefs, notificationAllowed } = require('../services/guestInquiryPrefs');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
@@ -1059,6 +1059,7 @@ exports.profileChatMessage = async (req, res, next) => {
         }
 
         if (!replayed) {
+          if(resolvedBusinessId)await enqueueBusinessMessageSync(client,{businessId:resolvedBusinessId,conversationId,messageId:message.id});
           await client.query(
           `UPDATE conversations SET last_message_at = NOW() WHERE id = $1`,
           [conversationId]
@@ -1077,41 +1078,11 @@ exports.profileChatMessage = async (req, res, next) => {
         return { message, replayed, profileRecipientIds:recipientIds };
       }, 'profile_chat_message');
 
-      // Phase 1a: mirror into business_conversations / business_messages so the
-      // business workspace inbox shows the same thread. Fire-and-forget.
-      if (resolvedBusinessId && (!stagePrimary || !replayed)) {
-        try {
-          const senderRowRes = await pool.query(
-            contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1',
-            [userId]
-          );
-          if (contactRead.encrypted && !senderRowRes.rows[0]) throw new AppError('Sender contact unavailable',503,'contact_unavailable');
-          const sRow = contactRead.hydrate(senderRowRes.rows[0], ['email']) || {};
-          const senderDisplay = [sRow.first_name, sRow.last_name].filter(Boolean).join(' ') || sRow.email || null;
-          const bcId = await ensureBusinessConversation({
-            businessId: resolvedBusinessId,
-            legacyConversationId: conversationId,
-            customerId: userId,
-            customerName: senderDisplay,
-            customerEmail: sRow.email || `${userId}@user.local`,
-          });
-          if (bcId) {
-            await mirrorMessage({
-              businessConversationId: bcId,
-              senderId: userId,
-              senderName: senderDisplay,
-              senderEmail: sRow.email || null,
-              senderType: 'customer',
-              content,
-              messageType: 'text',
-              legacyMessageId: message?.id || null,
-              ...(stagePrimary?{legacyConversationId:conversationId}:{}),
-              clientMessageId,
-            });
-          }
-        } catch (mirrorErr) {
-          logger.warn('chat business inbox mirror failed', { err: mirrorErr && mirrorErr.message });
-        }
+      // Retry exact scoped primary rows as well, so a lost copy can heal
+      // after a committed profile-chat message without duplicate delivery.
+      if(resolvedBusinessId){
+        try{if(await mirrorExactPrimaryMessage({businessId:resolvedBusinessId,conversationId,message,allowCreate:true}))await clearBusinessMessageSync(pool,{businessId:resolvedBusinessId,conversationId,messageId:message.id});}
+        catch(err){logger.warn('profile business mirror unavailable',{conversationId,businessId:resolvedBusinessId});}
       }
 
       // Fetch sender info once for all socket emissions
@@ -1779,6 +1750,11 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
             [conversationId, senderId, content,JSON.stringify(attachments),msg.created_at||session.created_at]
           );
           lastMessageId = insertedMessages[0]?.id || lastMessageId;
+          if(session.business_id&&insertedMessages[0]?.id){
+            const source={...insertedMessages[0],conversation_id:conversationId,sender_id:senderId,content,attachments,created_at:msg.created_at||session.created_at,message_type:'text'};
+            const mirrored=await mirrorExactPrimaryMessage({businessId:session.business_id,conversationId,message:source,allowCreate:true},client);
+            if(!mirrored)throw new AppError('Business conversation unavailable',503,'business_mirror_unavailable');
+          }
         }
 
         await client.query(

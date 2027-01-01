@@ -30,11 +30,11 @@ if(socket&&!native)throw Error('Explicit private synthetic stop fixture socket r
  const side=async()=>(await query('SELECT * FROM delivery_stop_address_private ORDER BY stop_id')).rows;
  const proof=(opts={})=>testOnly.prove(pool,{env,batchSize:2,...opts}),insert=s=>testOnly.insertMissing(pool,s,env);
  const res=()=>({json:jest.fn(),status:jest.fn().mockReturnThis()});
- const req=(id,user,body={})=>({params:{id:String(id)},user:{id:user},body});
+ const req=(id,user,body={})=>({params:{id:String(id)},user:{id:user},body:{clientRequestId:crypto.randomUUID(),...body}});
  beforeEach(async()=>{
   resetMocks();jest.clearAllMocks();activation.dualWrite=false;priorEnv=process.env;process.env={...priorEnv,...env};
   const {Pool}=jest.requireActual('pg');pool=new Pool({host:socket,port:55495,user:'fixture',database:'stop_address_fixture',max:5,statement_timeout:10000,lock_timeout:5000});query=(q,a)=>pool.query(q,a);
-  await query('DROP TABLE IF EXISTS delivery_stop_address_private,delivery_job_stops,delivery_jobs,booking_request_audit_log,booking_requests,jobs,users CASCADE; DROP TYPE IF EXISTS local_delivery_status');
+  await query('DROP TABLE IF EXISTS delivery_action_idempotency,delivery_stop_address_private,delivery_job_stops,delivery_jobs,booking_request_audit_log,booking_requests,jobs,users CASCADE; DROP TYPE IF EXISTS local_delivery_status');
   await query(`CREATE TABLE users(id uuid PRIMARY KEY,is_active bool DEFAULT TRUE,deleted_at timestamptz,pseudonymized_at timestamptz,deletion_scheduled_at timestamptz);
     INSERT INTO users(id) VALUES('${owner}'),('${driver}'),('${other}');`);
   await query(read('migrations/566_local_delivery_mvp.sql'));
@@ -43,7 +43,7 @@ if(socket&&!native)throw Error('Explicit private synthetic stop fixture socket r
    ADD COLUMN destination_contact_name text,ADD COLUMN destination_contact_phone text,ADD COLUMN destination_instructions text,
    ADD COLUMN pickup_window_start timestamptz,ADD COLUMN pickup_window_end timestamptz,ADD COLUMN delivery_window_start timestamptz,ADD COLUMN delivery_window_end timestamptz;`);
   const ddl=read('migrations/20261120120000_group9_driver_stops.sql').match(/CREATE TABLE IF NOT EXISTS delivery_job_stops \([\s\S]*?\n\);/)[0];
-  await query(ddl);await query('ALTER TABLE delivery_job_stops ADD COLUMN is_core BOOLEAN NOT NULL DEFAULT FALSE');
+  await query(ddl);await query(read('migrations/571_local_delivery_integrity.sql').match(/CREATE TABLE IF NOT EXISTS delivery_action_idempotency \([\s\S]*?\n\);/)[0]);await query('ALTER TABLE delivery_job_stops ADD COLUMN is_core BOOLEAN NOT NULL DEFAULT FALSE');
   await query(read('migrations/'+migration));await query(read('migrations/'+migration));
   await query(`INSERT INTO delivery_jobs(id,reference,customer_user_id,helper_user_id,status,dispatch_state,fulfillment_source,
   origin_address,origin_city,origin_lat,origin_lng,destination_address,destination_city,destination_lat,destination_lng,
@@ -74,9 +74,10 @@ if(socket&&!native)throw Error('Explicit private synthetic stop fixture socket r
  test('actual reorder and completion preserve AAD/sidecar, terminal driver policy unchanged, rollback on stage failure',async()=>{
   activation.dualWrite=true;let r=res(),next=jest.fn();await controller.addStop(req(1,owner,{stopType:'dropoff',address:'Extra'}),r,next);expect(next).not.toHaveBeenCalled();
   const old=await side(),stored=await stops.loadJobStops({query},await job(1));
-  await controller.reorderStops(req(1,driver,{stopIds:stored.map(s=>s.id).reverse()}),res(),next);expect(next).not.toHaveBeenCalled();expect(await side()).toEqual(old);
-  await controller.completeStop({...req(1,driver),params:{id:'1',stopId:String(stored[2].id)}},res(),next);
-  expect(next).not.toHaveBeenCalled();expect(await side()).toEqual(old);expect((await job(1)).status).toBe('assigned');
+  await controller.reorderStops(req(1,driver,{stopIds:[...stored].sort((a,b)=>a.stop_order-b.stop_order).map(s=>s.id)}),res(),next);expect(next).not.toHaveBeenCalled();expect(await side()).toEqual(old);
+  await query("UPDATE delivery_jobs SET status='in_transit',picked_up_at=NOW() WHERE id=1");
+  await controller.completeStop({...req(1,driver),params:{id:'1',stopId:String(stored.find(s=>!s.is_core).id)}},res(),next);
+  expect(next).not.toHaveBeenCalled();expect(await side()).toEqual(old);expect((await job(1)).status).toBe('in_transit');
   await query("ALTER TABLE delivery_stop_address_private ADD CHECK(stop_id<="+old.at(-1).stop_id+")");
   const fail=jest.fn();await controller.addStop(req(2,owner,{stopType:'dropoff',address:'Rollback'}),res(),fail);expect(fail).toHaveBeenCalled();
   expect((await query('SELECT COUNT(*)::int AS n FROM delivery_job_stops WHERE delivery_job_id=2')).rows[0].n).toBe(0);expect(await side()).toEqual(old);

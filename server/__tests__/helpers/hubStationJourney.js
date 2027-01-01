@@ -6,7 +6,7 @@
 const express = require('express');
 const request = require('supertest');
 
-async function stationJourney({ pool, user, shipment, orderId, buyer, operator, merchant, station, site, packageCode = 'BOX1', reverse = false }) {
+async function stationJourney({ pool, user, shipment, orderId, buyer, operator, merchant, station, site, packageCode = 'BOX1', reverse = false, beforeCollection }) {
   const driver = await user();
   const otherDriver = await user();
   const auth = require('../../middleware/auth');
@@ -73,6 +73,8 @@ async function stationJourney({ pool, user, shipment, orderId, buyer, operator, 
   expect(shelves.map(r => r.status)).toEqual([200,200]);
   expect(shelves.filter(r => r.body.data.replayed)).toHaveLength(1);
   await expectCode(shelf(operator, 'A2'), 409);
+  // Optional fixture-specific assertion after real Station arrival/shelf, before PIN or funds release.
+  if (beforeCollection) await beforeCollection();
   await expectCode(parcel(merchant, 'pickup-code'), 403);
   const {pickupCode} = await expectCode(parcel(buyer, 'pickup-code'), 200);
   expect(/^\d{6}$/.test(pickupCode)).toBe(true);

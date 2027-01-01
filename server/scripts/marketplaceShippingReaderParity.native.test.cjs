@@ -40,6 +40,7 @@ test('native scoped actual buyer and supplier readers, typed encrypted reconstru
   await q(`CREATE TABLE users(id uuid PRIMARY KEY,first_name text);
     CREATE TABLE marketplace_orders(id bigint PRIMARY KEY,customer_id uuid NOT NULL REFERENCES users(id),cart_id uuid,total_cents int,subtotal_cents int,tax_cents int,shipping_cents int,discount_cents int,status text,shipping_address jsonb,fulfillment_method text,pickup_code text,bonus_paid_minor int,credit_paid_minor int,pickup_window_start timestamptz,pickup_window_end timestamptz,pickup_ready_at timestamptz,created_at timestamptz DEFAULT NOW(),updated_at timestamptz,completed_at timestamptz,shipped_at timestamptz,tracking_number text,delivered_at timestamptz,notes text,currency_code text DEFAULT 'USD',payment_method text,hub_marketplace_order_id uuid UNIQUE);
     CREATE TABLE marketplace_products(id int PRIMARY KEY,name text);
+    CREATE TABLE marketplace_suborders(id bigint PRIMARY KEY,order_id bigint NOT NULL REFERENCES marketplace_orders(id),seller_owner_id uuid,seller_business_id int);
     CREATE TABLE affiliate_programs(id int PRIMARY KEY,program_type text);
     CREATE TABLE marketplace_order_items(id int PRIMARY KEY,order_id bigint,product_id int,affiliate_program_id int,affiliate_helper_id uuid,quantity int,fulfilled_quantity int,total_price_cents int,unit_price_cents int,status text);
     CREATE TABLE affiliate_commissions(id int PRIMARY KEY,order_id bigint,affiliate_program_id int,product_id int,created_at timestamptz);
@@ -67,6 +68,9 @@ test('native scoped actual buyer and supplier readers, typed encrypted reconstru
   }
   // Actual existing staged repair only in this fresh fixture.
   const proof=await s.repairBatch(client,{env,mode:'apply',limit:20});a.equal(proof.changed,7);a.equal(proof.invalid,1);
+  // Independently fulfilled order: only its actual seller can see shipping data;
+  // an attributed affiliate's unrelated line never grants custody.
+  await q('INSERT INTO marketplace_suborders VALUES(1,5,$1,100)',[SA]);
   let shadowReads=0;
   // Candidate congruence helper for an already-authorized same-snapshot row.
   // This is not a production read adapter, and never accepts arbitrary order ID.
@@ -107,6 +111,10 @@ test('native scoped actual buyer and supplier readers, typed encrypted reconstru
    const projected=await reconstructed({id:detail.order.id,customer_id:detail.buyerId});a.deepEqual(projected.value,detail.order.shipping_address);
    a(!JSON.stringify(detail.order).includes(A));
   }
+  const managed=await supplier.getSupplierOrderDetail(client,programA,5);
+  a.deepEqual(managed.order.shipping_address,addresses[4]);
+  const affiliateOnly=await supplier.getSupplierOrderDetail(client,programB,5);
+  a.equal(affiliateOnly.order.shipping_address,null);a.equal(affiliateOnly.lines.length,1);
   const before=shadowReads;
   a.equal(await supplier.getSupplierOrderDetail(client,unrelated,1),null);
   a.equal(await supplier.getSupplierOrderDetail(client,{...programA,helper_id:SB},1),null);

@@ -51,6 +51,8 @@ const errorHandler = (err, req, res, next) => {
         : 'db_pool_saturated';
     message = 'Service temporarily unavailable. Please retry shortly.';
     if (typeof res.set === 'function') res.set('Retry-After', '5');
+  } else if (err.code === '23514' && ['delivery_subject_active_custody','delivery_subject_unavailable','delivery_subject_lifecycle_retry'].includes(err.constraint)) {
+    status=409;code=err.constraint;message=err.constraint==='delivery_subject_active_custody'?'Active delivery or parcel custody requires resolution before deletion.':err.constraint==='delivery_subject_lifecycle_retry'?'Retry this account operation.':'A newly admitted custody participant is unavailable.';
   } else if (err.code === '23514' && err.constraint === 'equipment_calendar_conflict') {
     status=409;code='equipment_calendar_conflict';message='Equipment dates conflict with another booking.';
   } else if (err.code === '23514' && err.constraint === 'equipment_previous_rental_overdue') {

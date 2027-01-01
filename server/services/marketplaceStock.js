@@ -28,6 +28,7 @@
 // committed sales from catalog stock.
 
 const logger = require('../utils/logger');
+const variantStock = require('./marketplaceVariants');
 
 class OutOfStockError extends Error {
   constructor(productId) {
@@ -161,7 +162,30 @@ async function restockCatalogStock(client, orderId, marketplaceProductId, quanti
  * any line cannot be fully reserved; the caller's transaction rolls
  * back, so a partial reservation never survives.
  */
+async function assertReusableStockHold(client,{orderId,cartId,userId,paymentIntentId,lines}){
+ const {rows:owners}=await client.query(`SELECT o.id FROM marketplace_orders o
+   WHERE o.id=$1 AND o.cart_id=$2 AND o.customer_id=$3 AND o.status='pending'
+    AND o.created_at > clock_timestamp()-interval '30 minutes' FOR UPDATE OF o`,[orderId,cartId,userId]);
+ if(owners.length!==1)throw new OutOfStockError(null);
+ const {rows:payments}=await client.query(`SELECT id FROM marketplace_transactions WHERE order_id=$1 AND payment_intent_id=$2
+    AND status IN ('requires_payment_method','requires_confirmation','requires_action') FOR UPDATE`,[orderId,paymentIntentId]);
+ if(payments.length!==1)throw new OutOfStockError(null);
+ const expected=aggregateLines(lines);
+ const {rows:holds}=await client.query(`SELECT r.product_id,r.quantity,r.status,p.quantity_available,p.reserved_quantity
+   FROM marketplace_stock_reservations r JOIN marketplace_products p ON p.id=r.product_id
+   WHERE r.order_id=$1 ORDER BY r.product_id FOR UPDATE OF r,p`,[orderId]);
+ if(holds.length!==expected.length)throw new OutOfStockError(null);
+ for(const line of expected){
+   const held=holds.find(h=>String(h.product_id)===String(line.product_id));
+   if(!held||held.status!=='reserved'||Number(held.quantity)!==line.quantity||Number(held.reserved_quantity)<line.quantity||
+      Number(held.quantity_available)<Number(held.reserved_quantity))throw new OutOfStockError(line.product_id);
+ }
+ if((lines||[]).some(l=>l.business_variant_id!=null))await variantStock.assertReservedVariants(client,orderId);
+ return true;
+}
+
 async function reserveStockForOrder(client, orderId, lines) {
+  if ((lines || []).some(line => line.business_variant_id != null)) await variantStock.reserveVariants(client, orderId);
   for (const line of aggregateLines(lines)) {
     // Review fix (LOW 6): insert the idempotency row FIRST. A retry
     // of the same reservation finds its row already there and must
@@ -214,6 +238,7 @@ async function reserveStockForOrder(client, orderId, lines) {
  * shortfall is logged for ops instead of inventing stock.
  */
 async function commitStockForOrder(client, orderId) {
+  const exactVariants = await variantStock.transitionVariants(client, orderId, 'committed');
   const { rows: reserved } = await client.query(
     `UPDATE marketplace_stock_reservations
         SET status = 'committed', updated_at = NOW()
@@ -231,7 +256,7 @@ async function commitStockForOrder(client, orderId) {
         WHERE id = $1`,
       [row.product_id, row.quantity]
     );
-    if (await decrementCatalogStock(client, orderId, row.product_id, row.quantity)) {
+    if (exactVariants.has(String(row.product_id)) || await decrementCatalogStock(client, orderId, row.product_id, row.quantity)) {
       await client.query(
         `UPDATE marketplace_stock_reservations
             SET catalog_stock_applied_at = NOW()
@@ -298,6 +323,7 @@ async function commitStockForOrder(client, orderId) {
  * Idempotent for the same reason as commit.
  */
 async function releaseStockForOrder(client, orderId) {
+  await variantStock.transitionVariants(client, orderId, 'released');
   const { rows: released } = await client.query(
     `UPDATE marketplace_stock_reservations
         SET status = 'released', updated_at = NOW()
@@ -317,6 +343,50 @@ async function releaseStockForOrder(client, orderId) {
   return { released: released.length };
 }
 
+// Physical return receipt, not money state, authorizes sellable stock.
+// The order row is already locked by the return transaction; each
+// reservation caps aggregate restored units. Catalog variants require
+// the exact purchased variant or a proven original stock-history debit.
+async function restockPhysicalReturnUnits(client,{orderId,orderItemId,quantity,variantId=null}){
+ const { AppError }=require('../middleware/errorHandler');
+ const fail=(message)=>{throw new AppError(message,409,'return_restock_unverified');};
+ if(!Number.isSafeInteger(quantity)||quantity<1)fail('Invalid restock quantity');
+ const {rows:[line]}=await client.query(
+   `SELECT oi.*,mp.business_product_id,mp.quantity_sold FROM marketplace_order_items oi
+     JOIN marketplace_products mp ON mp.id=oi.product_id WHERE oi.id=$1 AND oi.order_id=$2 FOR UPDATE OF mp`,
+   [orderItemId,orderId]);
+ if(!line)fail('Purchased item was not found');
+ const {rows:[reservation]}=await client.query(
+   'SELECT * FROM marketplace_stock_reservations WHERE order_id=$1 AND product_id=$2 FOR UPDATE',[orderId,line.product_id]);
+ if(!reservation||reservation.status!=='committed'||Number(reservation.quantity)-Number(reservation.restocked_quantity||0)<quantity
+    ||Number(line.quantity_sold)<quantity)fail('Original committed stock for this return cannot be verified');
+ if(line.business_variant_id){
+   if(variantId&&String(variantId)!==String(line.business_variant_id))fail('Returned variant differs from the purchased variant');
+   const result=await require('./marketplaceVariants').restockVariantLine(client,orderItemId,quantity);
+   if(!result?.handled||result.restocked!==quantity)fail('Exact variant restoration could not be verified');
+ }else if(line.business_product_id){
+   if(!reservation.catalog_stock_applied_at)fail('Original catalog stock decrement was not recorded');
+   const {rows:net}=await client.query(
+     `SELECT h.variant_id,(-SUM(h.quantity_change))::int AS outstanding
+      FROM business_product_stock_history h JOIN business_product_variants v ON v.id=h.variant_id
+      WHERE h.reference_type='marketplace_order' AND h.reference_id=$1 AND h.change_type IN('sale','return')
+        AND v.product_id=$2 GROUP BY h.variant_id HAVING -SUM(h.quantity_change)>0 ORDER BY h.variant_id`,
+     [String(orderId),line.business_product_id]);
+   const chosen=variantId?net.find(v=>String(v.variant_id)===String(variantId)):net.length===1?net[0]:null;
+   if(!chosen||Number(chosen.outstanding)<quantity)fail('Confirm an exact sold variant before restocking');
+   const updated=await client.query('UPDATE business_product_inventory SET stock_quantity=stock_quantity+$2,updated_at=NOW() WHERE variant_id=$1 RETURNING variant_id',[chosen.variant_id,quantity]);
+   if(!updated.rows.length)fail('Original variant inventory is unavailable');
+   await client.query(`INSERT INTO business_product_stock_history(variant_id,change_type,quantity_change,reason,reference_type,reference_id)
+     VALUES($1,'return',$2,'Physically received marketplace return','marketplace_order',$3)`,[chosen.variant_id,quantity,String(orderId)]);
+ }else if(variantId)fail('This marketplace item has no catalog variant');
+ await client.query(`UPDATE marketplace_products SET quantity_available=COALESCE(quantity_available,0)+$2,
+   quantity_sold=quantity_sold-$2,updated_at=NOW() WHERE id=$1`,[line.product_id,quantity]);
+ await client.query(`UPDATE marketplace_stock_reservations SET restocked_quantity=restocked_quantity+$3,
+   status=CASE WHEN restocked_quantity+$3=quantity THEN 'restocked' ELSE status END,updated_at=NOW()
+   WHERE order_id=$1 AND product_id=$2`,[orderId,line.product_id,quantity]);
+ return {restocked:quantity};
+}
+
 /**
  * Review fix (MED 2, D-2211): a full refund restocks. Committed
  * reservations return their units to quantity_available and unwind
@@ -330,19 +400,20 @@ async function releaseStockForOrder(client, orderId) {
  * itemized and the buyer may keep the goods.
  */
 async function restockStockForOrder(client, orderId) {
+  const exactVariants = await variantStock.transitionVariants(client, orderId, 'restocked');
   const { rows: moved } = await client.query(
     `WITH prior AS (
-       SELECT order_id, product_id, quantity, status AS prior_status
+       SELECT order_id, product_id, quantity-restocked_quantity AS quantity, status AS prior_status
          FROM marketplace_stock_reservations
         WHERE order_id = $1 AND status IN ('committed', 'reserved')
         FOR UPDATE
      ), moved AS (
        UPDATE marketplace_stock_reservations r
-          SET status = 'restocked', updated_at = NOW()
+          SET status = 'restocked', restocked_quantity=r.quantity, updated_at = NOW()
          FROM prior
         WHERE r.order_id = prior.order_id AND r.product_id = prior.product_id
           AND r.status = prior.prior_status
-       RETURNING r.product_id, r.quantity, prior.prior_status
+       RETURNING r.product_id, prior.quantity, prior.prior_status
      )
      SELECT product_id, quantity, prior_status FROM moved`,
     [orderId]
@@ -350,6 +421,7 @@ async function restockStockForOrder(client, orderId) {
   let restocked = 0;
   for (const row of moved) {
     if (row.prior_status === 'committed') {
+      if(exactVariants.has(String(row.product_id))&&exactVariants.get(String(row.product_id))!==Number(row.quantity))throw new OutOfStockError(row.product_id);
       // Units had left quantity_available and entered quantity_sold
       // at payment; a full refund returns both.
       await client.query(
@@ -358,9 +430,9 @@ async function restockStockForOrder(client, orderId) {
                 quantity_sold = GREATEST(0, COALESCE(quantity_sold, 0) - $2),
                 updated_at = NOW()
           WHERE id = $1`,
-        [row.product_id, row.quantity]
+        [row.product_id, exactVariants.has(String(row.product_id)) ? exactVariants.get(String(row.product_id)) : row.quantity]
       );
-      await restockCatalogStock(client, orderId, row.product_id, row.quantity);
+      if (!exactVariants.has(String(row.product_id))) await restockCatalogStock(client, orderId, row.product_id, row.quantity);
     } else {
       // Still only a hold: releasing it makes the units sellable
       // again without inventing stock or unwinding a sale.
@@ -389,8 +461,8 @@ async function restockStockForOrder(client, orderId) {
   );
   for (const line of lines) {
     const { rows: inserted } = await client.query(
-      `INSERT INTO marketplace_stock_reservations (order_id, product_id, quantity, status)
-       VALUES ($1, $2, $3, 'restocked')
+      `INSERT INTO marketplace_stock_reservations (order_id, product_id, quantity, status,restocked_quantity)
+       VALUES ($1, $2, $3, 'restocked',$3)
        ON CONFLICT (order_id, product_id) DO NOTHING
        RETURNING order_id`,
       [orderId, line.product_id, line.quantity]
@@ -470,56 +542,20 @@ async function reconcileOrderPaymentBeforeCancel(pool, stripe, orderId) {
         'Payment state cannot be verified right now. Please try again shortly.'
       );
     }
+    if(!intent||intent.id!==row.payment_intent_id)throw new PaymentReconciliationError('Payment identity could not be verified.');
     if (intent.status === 'succeeded') {
-      const paidAmount = Number(intent.amount_received ?? intent.amount ?? 0);
-      const metadataOrderId = String(intent.metadata?.orderId || intent.metadata?.order_id || '');
-      if (paidAmount !== Number(row.amount_cents)
-        || String(intent.currency || '').toLowerCase() !== String(row.currency || 'usd').toLowerCase()
-        || (metadataOrderId && metadataOrderId !== String(orderId))) {
-        throw new PaymentReconciliationError(
-          'Payment evidence does not match this order and needs reconciliation.'
-        );
+      let settled;
+      try {
+        settled=await require('./marketplacePaymentSettlement').settleCard(pool,{orderId,paymentIntent:intent});
+      } catch(error){
+        throw new PaymentReconciliationError('Payment evidence does not match this order and needs reconciliation.',error.code==='order_not_payable'?'order_already_paid':'payment_reconciliation_required');
       }
-      if (['cancelled', 'refunded'].includes(row.order_status)) {
-        // Paid money against a terminal order: never resurrect it
-        // and never pretend it was cancelled cleanly. A refund or
-        // support reconciliation is required.
-        throw new PaymentReconciliationError(
-          'This order was already paid and needs a refund, not a cancellation.',
-          'order_already_paid'
-        );
+      const transitioned=settled.transitioned;
+      if(transitioned){
+        await require('../controllers/cartCheckoutController').processAffiliateCommissions(orderId,settled.order.customer_id);
+        const {sendOrderConfirmationEmail,sendPaymentReceivedEmail}=require('./orderNotificationService');
+        setImmediate(async()=>{try{await sendOrderConfirmationEmail(orderId);await sendPaymentReceivedEmail(orderId);}catch(error){logger.warn('Marketplace paid reconcile email failed',{orderId,error:error.message});}});
       }
-      const { withTransaction } = require('../utils/transaction');
-      const transitioned = await withTransaction(pool, async (client) => {
-        const { rows: updated } = await client.query(
-          `UPDATE marketplace_orders
-              SET status = 'paid', updated_at = CURRENT_TIMESTAMP,
-                  completed_at = CURRENT_TIMESTAMP
-            WHERE id = $1 AND status = 'pending'
-            RETURNING id`,
-          [orderId]
-        );
-        await client.query(
-          `UPDATE marketplace_transactions
-              SET status = 'succeeded', updated_at = CURRENT_TIMESTAMP,
-                  completed_at = CURRENT_TIMESTAMP
-            WHERE order_id = $1 AND payment_intent_id = $2`,
-          [orderId, row.payment_intent_id]
-        );
-        if (updated.length) {
-          await commitStockForOrder(client, orderId);
-          // D-3167: capture the main Credit hold with paid.
-          await require('./marketplaceCreditTender')
-            .captureCreditTenderInTransaction(client, {
-              orderId,
-              amountMinor: Math.max(0, Number(row.credit_paid_minor) || 0),
-            });
-        }
-        // D-2478: a payment proven succeeded redeems the promo.
-        await require('./promoRedemptionService').markRedeemed(
-          client, { surface: 'marketplace', referenceId: orderId });
-        return updated.length > 0;
-      }, 'marketplace_paid_reconcile_before_cancel');
       logger.warn('Marketplace order was already paid at cancel time; transitioned to paid', {
         orderId, paymentIntentId: row.payment_intent_id, transitioned,
       });
@@ -562,14 +598,14 @@ async function reconcileOrderPaymentBeforeCancel(pool, stripe, orderId) {
           'order_already_paid'
         );
       }
-      if (!rechecked || rechecked.status !== 'canceled') {
+      if (!rechecked || rechecked.status !== 'canceled'||rechecked.id!==row.payment_intent_id) {
         throw new PaymentReconciliationError(
           'Payment cancellation could not be confirmed. Please try again shortly.'
         );
       }
       cancelledIntent = rechecked;
     }
-    if (cancelledIntent.status !== 'canceled') {
+    if (cancelledIntent.status !== 'canceled'||cancelledIntent.id!==row.payment_intent_id) {
       throw new PaymentReconciliationError(
         'Payment cancellation could not be confirmed. Please try again shortly.'
       );
@@ -599,12 +635,13 @@ async function cancelOpenPaymentIntents(pool, stripe, orderId) {
 module.exports = {
   OutOfStockError,
   aggregateLines,
+  assertReusableStockHold,
   decrementCatalogStock,
   restockCatalogStock,
   reserveStockForOrder,
   commitStockForOrder,
   releaseStockForOrder,
-  restockStockForOrder,
+  restockStockForOrder,restockPhysicalReturnUnits,
   PaymentReconciliationError,
   reconcileOrderPaymentBeforeCancel,
   cancelOpenPaymentIntents,

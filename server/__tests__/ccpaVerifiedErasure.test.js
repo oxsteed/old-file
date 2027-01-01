@@ -101,6 +101,14 @@ test('worker maintains existing money and role blockers even when proof exists',
  let db=workerFixture({role:'super_admin'});await service.processErasureJobs({db});expect(db.query.mock.calls[1][1][2]).toBe('needs_review');expect(deletion.hardDeleteUser).not.toHaveBeenCalled();
  resetMocks();guard.findFinancialBlockers.mockResolvedValue(['pending_money']);db=workerFixture();await service.processErasureJobs({db});expect(db.query.mock.calls[1][1][3]).toBe('ccpa_financial_review');expect(deletion.hardDeleteUser).not.toHaveBeenCalled();expect(guard.cancelSubscriptionsForDeletion).not.toHaveBeenCalled();
 });
+test('verified rights request parks current parcel custody before provider or data erasure',async()=>{
+ guard.findFinancialBlockers.mockResolvedValue(['active_parcel_custody']);
+ const db=workerFixture();await service.processErasureJobs({db});
+ expect(db.query.mock.calls[1][1][2]).toBe('needs_review');
+ expect(db.query.mock.calls[1][1][3]).toBe('ccpa_active_custody');
+ expect(deletion.hardDeleteUser).not.toHaveBeenCalled();
+ expect(guard.cancelSubscriptionsForDeletion).not.toHaveBeenCalled();
+});
 test('right proof permits existing execution guard but a changed proof at final callback blocks before deletion',async()=>{
  const db=workerFixture({changedAtFinal:true});let executed=false;
  deletion.hardDeleteUser.mockImplementation(async(_user,{beforeErase})=>{await beforeErase({query:mockQuery});executed=true;});

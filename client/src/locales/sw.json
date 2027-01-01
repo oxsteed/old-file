@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Makataa ya Marketplace ya rejareja",
+    "description": "Hakuna makataa bila idhini huru. Dakika ni muda uliopita; acha sehemu tupu ili kuzima makataa yake. Hutumika kwa mabadiliko mapya tu. Kuzima husimamisha otomatiki inayoendelea. Ukiukaji huunda kesi za ndani, si ujumbe au malipo.",
+    "refresh": "Onyesha upya",
+    "error": "Matokeo hayajathibitishwa; onyesha upya kabla ya kujaribu tena.",
+    "active": "Sera iliyoidhinishwa inatumika",
+    "disabled": "Imezimwa",
+    "enabled": "Imewashwa",
+    "acceptance_minutes": "Dakika za kukubali",
+    "shipment_minutes": "Dakika za kuandaa usafirishaji",
+    "return_review_minutes": "Dakika za kukagua rejesho lililopokelewa",
+    "refund_evidence_minutes": "Dakika za ushahidi wa rejesho la malipo ya nje",
+    "confirm": "Thibitisha sera halisi",
+    "draft": "Hifadhi rasimu",
+    "history": "Historia ya ukaguzi",
+    "reviewed": "Imekaguliwa",
+    "independent": "Msimamizi mwingine lazima aidhinishe.",
+    "approve": "Idhinisha sera"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Kagua bidhaa zilizorejeshwa na urekodi hali yake halisi.",
+    "remainingUnits": "Vipande {{count}} vilivyobaki",
+    "receivedQuantity": "Kiasi kilichopokelewa",
+    "disposition": "Hatua",
+    "restock": "Rudisha bidhaa zinazoweza kuuzwa kwenye hisa",
+    "repair": "Rekebisha",
+    "discard": "Tupa",
+    "retryReceipt": "Jaribu kurekodi mapokezi yale yale tena",
+    "receiptRejected": "Imeshindikana kuthibitisha. Kagua rejesho na ujaribu tena.",
+    "confirmReceipt": "Thibitisha mapokezi halisi",
+    "merchantQueue": "Marejesho ya Marketplace",
+    "noReturns": "Hakuna marejesho.",
+    "decisionNote": "Dokezo la uamuzi au ukaguzi",
+    "approve": "Idhinisha",
+    "decline": "Kataa",
+    "receivedAwaitingRefund": "Bidhaa zimepokelewa; kurejesha pesa kunahitaji idhini tofauti.",
+    "selectReceived": "Chagua angalau bidhaa moja iliyopokelewa.",
+    "singleSellerHint": "Chagua bidhaa za muuzaji mmoja kwa kila rejesho.",
+    "loading": "Inapakia…",
+    "refresh": "Onyesha upya"
+  },
   "signupUpgrade": {
     "title": "Unda akaunti yako",
     "subtitle": "Akaunti moja. Chaguo lako.",
@@ -3459,7 +3500,9 @@
     "unblockUser": "Ondoa kizuizi",
     "userUnblocked": "Mtumiaji amefunguliwa.",
     "unblockFailed": "Haikuweza kumfungua mtumiaji huyu.",
-    "unblockConfirm": "Mfungue mtu huyu ili muweze kutumiana ujumbe tena?"
+    "unblockConfirm": "Mfungue mtu huyu ili muweze kutumiana ujumbe tena?",
+    "businessEmptyTitle": "Hakuna mazungumzo ya biashara bado",
+    "businessEmptyDescription": "Ujumbe wa wateja na maulizo ya wageni yaliyopangiwa biashara hii yataonekana hapa. Mazungumzo binafsi yanabaki kwenye kisanduku chako cha ujumbe binafsi."
   },
   "dashboard": {
     "welcome": "Karibu tena, {{name}}!",
@@ -6385,6 +6428,7 @@
       "queueAhead": "{{count}} ziko wazi katika foleni hii",
       "medianWait": "Jibu la kwanza la kawaida: takriban dakika {{minutes}}",
       "slaTarget": "Lengo la jibu la kwanza: ndani ya saa {{hours}}",
+      "slaTargetMinutes": "Lengo la jibu la kwanza: ndani ya dakika {{minutes}}",
       "chooseArea": "Chagua eneo kwanza",
       "areasUnavailable": "Hatukuweza kupakia ni nani anayepatikana kwa sasa. Bado unaweza kutuma ujumbe na utasubiri kwenye foleni.",
       "name": "Jina lako",
@@ -7031,6 +7075,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Eneo la kazi",
+      "commerce": "Biashara",
+      "people": "Timu",
+      "management": "Usimamizi"
+    },
     "invoiceAmountsLocked": "Vipengee na jumla ya ankara haziwezi kubadilishwa baada ya kutumwa.",
     "financialAmountUnavailable": "Sarafu au kiasi hakikuweza kuthibitishwa. Onyesha upya kabla ya kufanya mabadiliko.",
     "procurement": {
@@ -7501,7 +7551,9 @@
       "showGallery": "Onyesha matunzio",
       "showHours": "Onyesha masaa ya biashara",
       "showPolicies": "Onyesha sera",
-      "showFaqs": "Onyesha Maswali"
+      "showFaqs": "Onyesha Maswali",
+      "photosSavedTextFailed": "Picha zilihifadhiwa, lakini maelezo ya wasifu hayakuhifadhiwa. Rasimu iliyobaki imehifadhiwa.",
+      "reloadDiscard": "Pakia upya wasifu uliohifadhiwa kwa sasa na utupe mabadiliko yako ambayo hayajahifadhiwa?"
     },
     "kpiMtdRevenue": "Mapato ya Mwezi Hadi Sasa",
     "kpiMtdProfit": "Faida ya Mwezi Hadi Sasa",
@@ -8299,7 +8351,11 @@
       "testStatusFailed": "Jaribio limeshindwa",
       "testStatusUntestable": "Haliwezi kujaribiwa",
       "webhookEnvironment": "Mazingira",
-      "webhookEnvironmentHint": "Webhook za jaribio hupokea tu uwasilishaji wa jaribio. Webhook za uzalishaji hupokea matukio halisi."
+      "webhookEnvironmentHint": "Webhook za jaribio hupokea tu uwasilishaji wa jaribio. Webhook za uzalishaji hupokea matukio halisi.",
+      "rotationUncertain": "Huenda ubadilishaji umekamilika. Pakia upya na ukague kipokezi kabla ya kubadilisha tena.",
+      "setupPending": "Usanidi umeombwa",
+      "enabledUnverified": "Imewashwa / uwasilishaji haujathibitishwa",
+      "calendarRequestOnly": "Omba usanidi wa Google Calendar. Hii haiunganishi wala kusawazisha kalenda."
     },
     "pricingRules": {
       "title": "Sheria za Bei",
@@ -9968,7 +10024,25 @@
       "visit_in_progress": "ziara inaendelea",
       "clocked_in": "ameingia kazini",
       "none": "hakuna"
-    }
+    },
+    "people": {
+      "allStatuses": "Hali zote",
+      "otherHiringTools": "Zana zaidi za kuajiri",
+      "store": "Duka",
+      "allStores": "Maduka yote",
+      "selectStore": "Chagua duka",
+      "employeePortal": "Fungua tovuti ya wafanyakazi",
+      "planningTools": "Zana za kupanga ratiba",
+      "readFailed": "Sehemu hii haikuweza kupakiwa. Jaribu tena kabla ya kufanya mabadiliko.",
+      "assignedRoster": "Inaonyesha wafanyakazi wa maduka uliyopangiwa. Mabadiliko ya ufikiaji wa biashara nzima yanahitaji msimamizi wa maduka yote.",
+      "noMatchingMembers": "Hakuna washiriki wa timu wanaolingana."
+    },
+    "invoiceResend": "Tuma ankara tena",
+    "invoiceReplaceLink": "Tuma ankara hii tena na ubadilishe kiungo chake cha awali cha umma?",
+    "invoiceVoid": "Batilisha ankara",
+    "invoiceVoidReason": "Sababu ya kubatilisha ankara (haitoi marejesho ya fedha)",
+    "invoiceTermsInvalid": "Weka idadi, bei na kodi halali katika sarafu ya ankara.",
+    "invoiceRetryOriginal": "Huenda ankara hii tayari imeundwa. Jaribu tena kwa maelezo ya awali kabla ya kuunda ankara nyingine."
   },
   "plans": {
     "free": "Bure",
@@ -22530,6 +22604,16 @@
     "responseTime": "Tunalenga kujibu maoni ya ufikiaji ndani ya siku 2 za kazi."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Uhifadhi wa nafasi na malipo ya mjumbe ni tofauti na agizo au ukodishaji wa awali. Uthibitisho wa uwasilishaji haukamilishi agizo au ukodishaji huo.",
+      "reviewOrders": "Kagua maagizo kwa ajili ya uwasilishaji wa mjumbe",
+      "noEligibleOrders": "Hakuna maagizo ya kukagua.",
+      "sellerOrder": "Agizo la muuzaji",
+      "toolOutbound": "Kagua uwasilishaji wa kwenda",
+      "toolReturn": "Kagua uwasilishaji wa kurudisha",
+      "linkedSource": "Ombi la uwasilishaji lililounganishwa",
+      "unavailable": "Uhifadhi wa nafasi wa mjumbe uliounganishwa haupatikani kwa rekodi hii."
+    },
     "captcha": {
       "label": "Ukaguzi wa haraka wa usalama",
       "required": "Kamilisha ukaguzi wa usalama ili upate makadirio.",
@@ -23607,6 +23691,8 @@
         "other": "Nyingine"
       },
       "stopsTitle": "Vituo",
+      "remainingStops": "Vituo vya ziada vilivyosalia: {{count}}",
+      "finishStopsBeforeProof": "Kamilisha au ruka kwa uwazi kila kituo cha ziada na uthibitishe uchukuaji kabla ya kuwasilisha uthibitisho wa mwisho.",
       "stopTypes": {
         "pickup": "Kuchukua",
         "dropoff": "Kuwasilisha"
@@ -25717,7 +25803,24 @@
     "toastBlockSaved": "Muda umezuiwa.",
     "toastBlockRemoved": "Zuio limeondolewa.",
     "toastBlockFailed": "Imeshindwa kuhifadhi mabadiliko haya.",
-    "toastBlockInvalid": "Weka tarehe halali yenye muda wa mwisho baada ya muda wa mwanzo."
+    "toastBlockInvalid": "Weka tarehe halali yenye muda wa mwisho baada ya muda wa mwanzo.",
+    "confirmReactivate": "Washa huduma hii tena?",
+    "quickAddDisplayOnly": "Ongeza haraka huduma ya kuonyesha pekee",
+    "cancellationHours": "Notisi ya kughairi (saa)",
+    "statusInactive": "Haitumiki",
+    "statusPaused": "Imesitishwa",
+    "statusBookable": "Kuhifadhi nafasi mtandaoni kumewashwa",
+    "statusDisplayOnly": "Kuonyesha pekee",
+    "timeOffEndDate": "Tarehe ya mwisho",
+    "weeklyAvailability": "Saa za huduma kwa wiki",
+    "inheritBusinessHours": "Tumia saa za kazi za biashara",
+    "assignStaff": "Pangia wafanyakazi",
+    "scheduleSaved": "Saa za wiki zimehifadhiwa",
+    "staffAssignedSuccess": "Ugawaji wa wafanyakazi umehifadhiwa",
+    "confirmRemoveStaff": "Ondoa {{name}} kwenye {{service}}? Kazi na historia zilizopo zitahifadhiwa.",
+    "staffRemovalBlocked": "Pangia mfanyakazi mwingine au suluhisha nafasi zilizowekwa za mfanyakazi huyu kabla ya kumwondoa.",
+    "staffLastOnline": "Pangia mfanyakazi wa badala au zima uwekaji nafasi mtandaoni kabla ya kumwondoa mfanyakazi wa mwisho aliyepangiwa.",
+    "staffRemoved": "Ugawaji wa mfanyakazi umeondolewa."
   },
   "businessClients": {
     "modalEdit": "Hariri mteja",
@@ -25822,7 +25925,8 @@
     "avgJobValue": "Thamani ya wastani ya kazi",
     "expenses": "Gharama",
     "profit": "Faida",
-    "month": "Mwezi"
+    "month": "Mwezi",
+    "invoiceOnlyNote": "Mapato ya ankara zilizolipwa pekee. Gharama, faida na jumla ya malipo ya kazi za biashara nzima hazipatikani hadi sarafu na uhusiano na biashara vithibitishwe."
   },
   "businessMessaging": {
     "title": "Mazungumzo",
@@ -25938,7 +26042,10 @@
       "copyLink": "Nakili kiungo kipya cha umma"
     },
     "toastSentLinkCopied": "Nukuu imetumwa. Kiungo kimenakiliwa.",
-    "toastLinkRotated": "Kiungo kipya kimenakiliwa. Kiungo cha zamani hakifanyi kazi tena."
+    "toastLinkRotated": "Kiungo kipya kimenakiliwa. Kiungo cha zamani hakifanyi kazi tena.",
+    "confirmReplaceLink": "Badilisha kiungo hiki? Kiungo cha mteja cha awali kitaacha kufanya kazi.",
+    "linkReady": "Kiungo cha nukuu kiko tayari kushirikiwa. Bado hakijanakiliwa wala kuwasilishwa.",
+    "discardDraft": "Tupa mabadiliko ya nukuu ambayo hayajahifadhiwa?"
   },
   "investorDashboard": {
     "header": {
@@ -39234,6 +39341,12 @@
     "failedMessage": "Haikuweza kupakia vipimo vya usaidizi."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Uzingatiaji wa muda wa jibu la kwanza",
+    "storedDeadlines": "Hupimwa kulingana na muda uliorekodiwa kwa kila mazungumzo.",
+    "excludedOutcomes": "{{pending}} zinasubiri · {{unknown}} muda au matokeo hayajulikani (zimeondolewa)",
+    "completedOnly": "Hatua zilizokamilika pekee, siku 30 zilizopita",
+    "allTimeCompliance": "Tangu mwanzo (ufafanuzi huo huo): {{value}}",
+    "allTimeViolations": "Tangu mwanzo: {{count}} ukiukaji wa muda wa jibu la kwanza",
     "title": "Dashibodi ya SLA",
     "subtitle": "Ufuatiliaji wa kufuata makubaliano ya kiwango cha huduma.",
     "refresh": "Onyesha upya data ya SLA",
@@ -43656,7 +43769,10 @@
     "sku": "SKU",
     "variantCreated": "Lahaja imeundwa",
     "variantName": "Jina la Tofauti",
-    "variants": "Lahaja"
+    "variants": "Lahaja",
+    "publishMarketplace": "Chapisha kwenye Soko",
+    "unpublishMarketplace": "Ondoa tangazo kwenye Soko",
+    "sourceManagedWarehouse": "Inasimamiwa na mfumo wa usimamizi wa ghala (WMS)"
   },
   "inventory": {
     "initialStock": "Hisa ya Kwanza",
@@ -45784,7 +45900,16 @@
     "postFailed": "Haikuweza kuchapisha",
     "post": "Chapisha",
     "composePlaceholder": "Shiriki sasisho kutoka biashara yako…",
-    "empty": "Hakuna machapisho bado. Shiriki sasisho lako la kwanza hapo juu."
+    "empty": "Hakuna machapisho bado. Shiriki sasisho lako la kwanza hapo juu.",
+    "retryOriginal": "Chapisho la awali huenda lilihifadhiwa. Jaribu tena sasisho hilohilo kabla ya kuweka chapisho jingine.",
+    "verificationRequired": "Uthibitishaji wa biashara na hali inayotumika zinahitajika ili kuchapisha. Bado unaweza kukagua machapisho yaliyopo.",
+    "notPublic": "Haionekani hadharani",
+    "newest": "Machapisho mapya zaidi",
+    "status_draft": "Rasimu",
+    "status_quarantine": "Ukaguzi wa usalama unasubiri",
+    "status_failed": "Uchakataji umeshindwa",
+    "status_blocked": "Imezuiwa",
+    "status_ready": "Tayari"
   },
   "profileMedia": {
     "posted": "Iliyotumwa",
@@ -48042,7 +48167,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Miadi",
-      "order": "Oda"
+      "order": "Oda",
+      "message": "Ujumbe"
     },
     "appointmentStatus": {
       "pending": "Inasubiri",
@@ -48713,7 +48839,10 @@
       "vendor_insurance_expired": "Bima ya muuzaji huyu imekwisha muda wake.",
       "assignee_not_team_member": "Aliyepewa kazi lazima awe mmiliki au mwanatimu wa sasa.",
       "unit_contact_scope": "Unaweza kufanya hivi kwa kitengo chako mwenyewe tu.",
-      "request_closed": "Ombi hili limefungwa."
+      "request_closed": "Ombi hili limefungwa.",
+      "approval_terms_changed": "Masharti ya kuidhinisha yamebadilika. Pakia upya na ukague maelezo ya sasa.",
+      "expense_currency_unverified": "Sarafu ya gharama haijathibitishwa.",
+      "deposit_currency_unverified": "Sarafu ya amana haijathibitishwa."
     },
     "launch": {
       "title": "Launch status",
@@ -49006,7 +49135,8 @@
         "stripe": "Kadi mtandaoni",
         "credit": "OxSteed Credit",
         "unknown": "Mbinu haijarekodiwa"
-      }
+      },
+      "currency": "Sarafu ya amana"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49159,7 +49289,9 @@
       "setAccess": "Weka mwisho wa ufikiaji",
       "revokeAccess": "Batilisha ufikiaji sasa",
       "revokeConfirm": "Maliza ufikiaji wa kumbukumbu wa mwanatimu huyu wa zamani sasa? Kumbukumbu zake zinabaki zimehifadhiwa.",
-      "accessRevoked": "Ufikiaji umemalizika"
+      "accessRevoked": "Ufikiaji umemalizika",
+      "revealSecrets": "Onyesha siri",
+      "hideSecrets": "Ficha siri"
     },
     "former": {
       "title": "Past workplaces",
@@ -57964,7 +58096,8 @@
       "confirmBookings": "Nafasi zinazosubiri uthibitisho: {{count}}",
       "replyToMessages": "Mazungumzo ya wateja yanayosubiri jibu: {{count}}",
       "followUpInvoices": "Ankara zilizochelewa za kufuatilia: {{count}}",
-      "reviewSetup": "Kamilisha usanidi wa biashara yako"
+      "reviewSetup": "Kamilisha usanidi wa biashara yako",
+      "reviewBookingRequests": "Maombi ya kuhifadhi yanayosubiri kukaguliwa: {{count}}"
     },
     "startBooking": "Anza huduma",
     "inProgress": "Inaendelea",
@@ -60506,6 +60639,15 @@
     "deliveryPreference": "Chaguo la uwasilishaji",
     "deliveryPreferenceHelp": "Chagua muda uliopangwa na idhinisha ada iliyotangazwa kwa mizigo ya baadaye. Mtumaji hataona eneo lako binafsi la kupeleka.",
     "deliveryWindow": "Muda wa uwasilishaji",
+    "rebookWindow": "Chagua muda mwingine wa kupeleka",
+    "rebookNoRoutes": "Hakuna muda wa kupeleka unaolingana unaopatikana.",
+    "rebookConfirm": "Thibitisha muda mpya kwa ada ileile iliyolipwa",
+    "releaseDriver": "Ondoa mgawo wa dereva kabla ya kutuma",
+    "returnToStation": "Rudisha kifurushi kwenye Kituo cha mwisho",
+    "releaseDriverSplit": "Kubali mgawanyo wa malipo na uondoe mgawo",
+    "releaseLastMileDriver": "Ondoa mgawo wa hatua ya mwisho kabla ya makabidhiano",
+    "driverSplitTerms": "Baada ya kufikisha kifurushi kwa mafanikio: malipo yako ya usafiri mkuu {{linehaul}}, ya mjumbe mbadala {{lastMile}}. Hakuna ada mpya.",
+    "lastMileOnly": "Uwasilishaji wa hatua ya mwisho",
     "noDeliveryRoutes": "Hakuna vipindi vya uwasilishaji vilivyoidhinishwa kwa kituo chako.",
     "routeFee": "Ada ya uwasilishaji",
     "routeWeight": "Uzito wa juu wa kifurushi",

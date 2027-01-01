@@ -1,3 +1,4 @@
+const {verifiedPurchaseSql}=require('../services/marketplaceVerifiedPurchase');
 const { resolvePublicDisplayName }=require('../utils/publicDisplayName');
 const pool = require('../db');
 const { sendError, sendSuccess } = require('../utils/apiError');
@@ -239,7 +240,13 @@ const getProductDetail = async (req, res) => {
       return sendError(res, 404, 'Product not found');
     }
 
-    sendSuccess(res, result.rows[0]);
+    const product=result.rows[0];
+    const variantService=require('../services/marketplaceVariants');
+    if(variantService.enabled()&&product.source==='business'){
+      product.business_variants=await variantService.catalogVariants(pool,productId);
+      product.business_variant_selection_required=product.business_variants.length>0;
+    }
+    sendSuccess(res, product);
   } catch (err) {
     logger.error('Error fetching product details', err);
     sendError(res, 500, 'Failed to fetch product');
@@ -618,7 +625,7 @@ const getProductReviews = async (req, res) => {
     const query = `
       SELECT
         pr.id, pr.rating, pr.review_text, pr.helpful_count,
-        pr.is_verified_purchase, pr.created_at,
+        ${verifiedPurchaseSql('pr.product_id','pr.helper_id')} AS is_verified_purchase, pr.created_at,
         u.first_name,u.last_name,u.display_name_preference,pb.business_name AS primary_business_name,
         json_build_object('id', hp.id, 'avg_rating', hp.avg_rating, 'jobs_completed', hp.completed_jobs_count)
           as helper_info
@@ -664,7 +671,7 @@ const submitProductReview = async (req, res) => {
     const { rating, reviewText } = req.body;
     const userId = req.user.id;
 
-    if (!rating || rating < 1 || rating > 5) {
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return sendError(res, 400, 'Rating must be between 1 and 5');
     }
 
@@ -678,12 +685,12 @@ const submitProductReview = async (req, res) => {
 
     const query = `
       INSERT INTO product_reviews (product_id,helper_id,rating,review_text,is_verified_purchase,verified_purchase)
-      VALUES ($1,$2,$3,$4,TRUE,TRUE)
+      SELECT $1,$2,$3,$4,v.verified,v.verified FROM (SELECT ${verifiedPurchaseSql('$1','$2')} AS verified) v
       ON CONFLICT (product_id, helper_id)
       DO UPDATE SET
         rating = EXCLUDED.rating,
         review_text = EXCLUDED.review_text,
-        is_verified_purchase=TRUE,verified_purchase=TRUE,
+        is_verified_purchase=EXCLUDED.is_verified_purchase,verified_purchase=EXCLUDED.verified_purchase,
         updated_at = CURRENT_TIMESTAMP
       RETURNING *
     `;

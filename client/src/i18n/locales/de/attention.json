@@ -60,6 +60,12 @@
     "title": "Aufgaben-Posteingang"
   },
   "reasons": {
+    "marketplaceAcceptance": "Marketplace-Bestellung #{{order}} annehmen",
+    "marketplaceDispatch": "Restliche Artikel für Bestellung #{{order}} vorbereiten",
+    "marketplaceReportedDelay": "Gemeldete Verzögerung für Bestellung #{{order}}",
+    "marketplaceReturnReview": "Rückgabe für Bestellung #{{order}} prüfen",
+    "marketplaceReturnReceipt": "Physischen Rückgabeempfang für Bestellung #{{order}} erfassen",
+    "marketplaceRefundEvidence": "Externen Erstattungsnachweis für Bestellung #{{order}} erfassen",
     "amendmentRequest": "Änderungsanfrage",
     "approvalRestricted": "Genehmigung eingeschränkt",
     "atCapacity": "Kapazitätsgrenze erreicht",

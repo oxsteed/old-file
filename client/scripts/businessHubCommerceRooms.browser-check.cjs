@@ -52,7 +52,7 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  const owned=[biz(301,'Fixture Merchant'),biz(401,'Fixture Other Merchant')],managed=[biz(202,'Fixture Assigned CRM','representative')];
  const client=(id,display_name)=>({id,display_name,email:'fixture@example.test',status:'active',total_jobs:1,lifetime_value_cents:1200,tags:[],internal_notes:'Initial note'});
  let crmRows=[client('c1','Fixture Client Alpha'),client('c2','Fixture Client Beta')];
- let productRows=[{id:'p1',name:'Fixture Product Alpha',sku:'ALPHA',category:'Fixture',price:'12.00',totalStock:4,variants:[{id:'v1',name:'Fixture Variant',sku:'V1',stock:4,reorderLevel:5}]}];
+ let productRows=[{id:'p1',name:'Fixture Product Alpha',sku:'ALPHA',category:'Fixture',price:'12.00',currencyCode:'USD',inventorySource:'catalog',isActive:true,editVersion:'1',availableStock:4,totalStock:4,variants:[{id:'v1',name:'Fixture Variant',sku:'V1',stock:4,reorderLevel:5}]}];
  let quoteRows=[{id:'q1',title:'Fixture Draft Quote',client_name:'Fixture Client',status:'draft',currency_code:'USD',total_cents:2400,tax_rate:0,line_items:[{description:'Fixture line',quantity:2,unit_price_cents:1200}]},{id:'q2',title:'Fixture Sent Quote',client_name:'Fixture Client',status:'sent',currency_code:'USD',total_cents:1000,tokenOnFile:true}];
  let crmState='error',filterState='ready',productState='error',alertsState='error',historyState='error',quoteState='error';
  let crmFail=true,productFail=true,variantFail=true,quoteFail=true;
@@ -77,11 +77,11 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
    }
    if(m==='POST'&&p==='/api/businesses/301/products'){
     if(productFail)return fail('Fixture product create failed');
-    const row={id:'p2',...payload,totalStock:0,variants:[]};productRows=[row,...productRows];return json({data:row});
+    const row={id:'p2',...payload,inventorySource:'catalog',isActive:true,availableStock:0,totalStock:0,variants:[]};productRows=[row,...productRows];return json({data:row});
    }
    if(m==='POST'&&p==='/api/businesses/301/products/p1/variants'){
     if(variantFail)return fail('Fixture variant create failed');
-    productRows=productRows.map(row=>row.id==='p1'?{...row,totalStock:row.totalStock+payload.stock,variants:[...row.variants,{id:'v2',name:payload.variantName,sku:payload.sku,stock:payload.stock,reorderLevel:payload.reorderLevel}]}:row);
+    productRows=productRows.map(row=>row.id==='p1'?{...row,availableStock:row.availableStock+payload.stock,totalStock:row.totalStock+payload.stock,variants:[...row.variants,{id:'v2',name:payload.variantName,sku:payload.sku,stock:payload.stock,reorderLevel:payload.reorderLevel}]}:row);
     return json({data:{id:'v2'}});
    }
    if(m==='PUT'&&p==='/api/businesses/301/quotes/q1'){
@@ -114,17 +114,18 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
   if(p==='/api/businesses/301/products'){
    if(productState==='error')return fail();
    if(productState==='malformed')return json({unexpected:true});
-   return json({data:productRows});
+   return json({data:productRows,total:productRows.length});
   }
   if(p==='/api/businesses/301/products/alerts/low-stock'){
-   if(alertsState==='error')return fail();return json({data:[{variantId:'v1',productName:'Fixture Product Alpha',variantName:'Fixture Variant',sku:'V1',currentStock:4,reorderLevel:5}]});
+   if(alertsState==='error')return fail();return json({data:[{variantId:'v1',productId:'p1',productName:'Fixture Product Alpha',variantName:'Fixture Variant',sku:'V1',currentStock:4,reorderLevel:5}]});
   }
+  if(p==='/api/businesses/301/products/p1')return json({data:productRows.find(row=>row.id==='p1')});
   if(p==='/api/businesses/301/products/p1/stock-history'){
    if(historyState==='error')return fail();
    if(historyState==='malformed')return json({unexpected:true});
    return json({data:[{id:'h1',variantName:'Fixture Variant',sku:'V1',changeType:'initial',quantityChange:4,reason:'Synthetic stock history',createdAt:'2026-12-27T12:00:00Z'}]});
   }
-  if(p==='/api/businesses/401/products')return json({data:[{id:'other-product',name:'Fixture Other Tenant Product',category:'Fixture',sku:'OTHER',price:3,totalStock:1,variants:[]}]});
+  if(p==='/api/businesses/401/products')return json({data:[{id:'other-product',name:'Fixture Other Tenant Product',category:'Fixture',sku:'OTHER',price:3,currencyCode:'USD',inventorySource:'catalog',availableStock:1,totalStock:1,variants:[]}],total:1});
   if(p==='/api/businesses/401/products/alerts/low-stock')return json({data:[]});
   if(p==='/api/businesses/301/quotes'){
    if(quoteState==='error')return fail();
@@ -191,7 +192,7 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  await page.locator('.pm-products').getByRole('button',{name:'Retry',exact:true}).waitFor();assert.equal(await page.locator('.pm-table').count(),0);
  productState='ready';await page.locator('.pm-products').getByRole('button',{name:'Retry',exact:true}).click();
  await page.getByRole('button',{name:'View Fixture Product Alpha',exact:true}).waitFor();
- assert.equal(await page.locator('.pm-table').getByText('$12.00',{exact:true}).count(),1);
+ assert.equal(await page.locator('.pm-table').getByText('USD 12.00',{exact:true}).count(),1);
  alertsState='ready';await page.locator('section[aria-label="Low Stock Alerts"]').getByRole('button',{name:'Retry',exact:true}).click();
  await page.locator('.pm-alerts').waitFor();
  await page.getByRole('button',{name:'View Fixture Product Alpha',exact:true}).click();
@@ -203,17 +204,17 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  await pDialog.getByLabel('Name',{exact:true}).fill('Fixture Product Created');
  await pDialog.getByLabel('Category',{exact:true}).fill('Fixture');
  await pDialog.getByLabel('SKU',{exact:true}).fill('CREATED');
- await pDialog.getByLabel('Price',{exact:true}).fill('8.50');
+ await pDialog.getByLabel('Price · USD',{exact:true}).fill('8.50');
  await pDialog.getByRole('button',{name:'Create',exact:true}).click();await pDialog.getByRole('alert').getByText('Fixture product create failed',{exact:true}).waitFor();
  productFail=false;await pDialog.getByRole('button',{name:'Create',exact:true}).click();await pDialog.waitFor({state:'hidden'});
  await page.getByText('Fixture Product Created',{exact:true}).waitFor();
- assert.deepEqual(writes.filter(w=>w.p==='/api/businesses/301/products').map(w=>[w.payload.name,w.payload.price,w.payload.cost]),[['Fixture Product Created',8.5,0],['Fixture Product Created',8.5,0]]);
- await page.getByRole('button',{name:'Add Variant Fixture Product Alpha',exact:true}).click();await pDialog.waitFor();
+ assert.deepEqual(writes.filter(w=>w.p==='/api/businesses/301/products').map(w=>[w.payload.name,w.payload.price,w.payload.cost]),[['Fixture Product Created',8.5,undefined],['Fixture Product Created',8.5,undefined]]);
+ await detail.getByRole('button',{name:'Add Variant',exact:true}).click();await pDialog.waitFor();
  await pDialog.getByLabel('Variant Name',{exact:true}).fill('Fixture New Variant');
  await pDialog.getByLabel('SKU',{exact:true}).fill('NEWV');
  await pDialog.getByLabel('Initial Stock',{exact:true}).fill('3');
- await pDialog.getByRole('button',{name:'Create',exact:true}).click();await pDialog.getByRole('alert').getByText('Fixture variant create failed',{exact:true}).waitFor();
- variantFail=false;await pDialog.getByRole('button',{name:'Create',exact:true}).click();await pDialog.waitFor({state:'hidden'});
+ await pDialog.getByRole('button',{name:'Save',exact:true}).click();await pDialog.getByRole('alert').getByText('Fixture variant create failed',{exact:true}).waitFor();
+ variantFail=false;await pDialog.getByRole('button',{name:'Save',exact:true}).click();await pDialog.waitFor({state:'hidden'});
  await detail.getByText('Fixture New Variant',{exact:true}).waitFor();
  assert.deepEqual(writes.filter(w=>w.p.endsWith('/p1/variants')).map(w=>[w.payload.variantName,w.payload.stock,w.payload.reorderLevel]),[['Fixture New Variant',3,10],['Fixture New Variant',3,10]]);
  await navigate('/business/401/workspace/products');await page.getByText('Fixture Other Tenant Product',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture New Variant',{exact:true}).count(),0);
@@ -226,7 +227,7 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  await draftQuote.getByRole('button',{name:'Edit Quote',exact:true}).click();await page.getByRole('heading',{name:'Edit Quote',exact:true}).waitFor();
  await page.getByLabel('Quote Title *',{exact:true}).fill('Fixture Updated Quote');
  assert.equal(await page.locator('.bq-totals').getByText(/24.00/).count(),2);
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.locator('.bq-workspace .bh-error').getByText('Could not save quote',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.locator('.bq-workspace .bh-error').getByText('Fixture quote save failed',{exact:true}).waitFor();
  quoteFail=false;await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.getByText('Fixture Updated Quote',{exact:true}).waitFor();
  assert.deepEqual(writes.filter(w=>w.p.endsWith('/quotes/q1')).map(w=>[w.payload.title,w.payload.line_items[0].unit_price_cents,w.payload.line_items[0].quantity]),[['Fixture Updated Quote',1200,2],['Fixture Updated Quote',1200,2]]);
  await page.getByRole('button',{name:'New Quote',exact:true}).click();
@@ -279,7 +280,10 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  assert.ok(await page.locator('.bq-workspace :is(input,textarea,select,button)').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length).every(el=>{const r=el.getBoundingClientRect();return r.width>=43.9&&r.height>=43.9})));
  assert.equal(await page.locator('.bq-heading h2').evaluate(el=>el===document.activeElement),true);
  if(process.env.MERCHANT_SCREENSHOTS){await page.locator('.bq-heading').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/business-quotes-ar-320.png'});await page.locator('.bq-line').first().scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/business-quotes-lines-ar-320.png'});}
- await page.locator('.bq-workspace .bh-modal-actions .bh-btn').first().click();await page.locator('.bq-list').waitFor();
+ // Make the draft explicitly dirty, and accept the newly required discard confirmation.
+ await page.locator('.bq-fields input').first().fill('Discarded synthetic quote');
+ const discard=page.waitForEvent('dialog').then(async d=>{assert.equal(d.type(),'confirm');await d.accept();});
+ await Promise.all([discard,page.locator('.bq-workspace .bh-modal-actions .bh-btn').first().click()]);await page.locator('.bq-list').waitFor();
  assert.equal(writes.length,before);assert.equal(writes.length,11);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });

@@ -202,17 +202,8 @@ export function buildOutboxExecutors(jobId, api) {
       await api.reportDeliveryIssue(jobId, { ...(entry.payload || {}), idempotencyKey: replayKey(entry) });
     },
     async stop_complete(entry) {
-      // Stops carry no idempotency key server-side: completing an
-      // already-completed stop 409s (delivery_stop_conflict). A flush
-      // retry after an ambiguous failure lands exactly there, and
-      // the stop IS done, so the conflict is the success signal,
-      // not a failure to surface.
-      try {
-        await api.completeDeliveryStop(jobId, entry.payload?.stopId);
-      } catch (error) {
-        if (error?.response?.data?.code === 'delivery_stop_conflict') return;
-        throw error;
-      }
+      // A skipped/invalid stop is NOT success. Replay the exact action key.
+      await api.completeDeliveryStop(jobId, entry.payload?.stopId, { idempotencyKey: replayKey(entry) });
     },
     async proof(entry, persist) {
       const payload = entry.payload || {};

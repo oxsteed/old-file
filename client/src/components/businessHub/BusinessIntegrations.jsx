@@ -23,7 +23,7 @@ const INTEGRATIONS = [
   {
     id: 'calendar',
     nameKey: 'calendar',
-    description: 'Sync appointments to Google Calendar or Outlook',
+    description: 'Request Google Calendar connection',
     icon: '📅',
     status_field: 'calendar_sync_enabled'
   }
@@ -76,6 +76,16 @@ function ScopedBusinessIntegrations({ businessId }) {
   const [integrations, setIntegrations] = useState({});
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState(false);
+  const [webhookReadError,setWebhookReadError]=useState(false);
+  const [webhooksLoading,setWebhooksLoading]=useState(true);
+  const [membersReadError,setMembersReadError]=useState(false);
+  const [mutationBusy,setMutationBusy]=useState(false);
+  const mutation=useRef(false);
+  const runMutation=async operation=>{
+    if(mutation.current||!mounted.current)return;
+    mutation.current=true;setMutationBusy(true);
+    try{await operation();}finally{mutation.current=false;if(mounted.current)setMutationBusy(false);}
+  };
   const [webhooks, setWebhooks] = useState([]);
   const [showWebhookForm, setShowWebhookForm] = useState(false);
   const [webhookForm, setWebhookForm] = useState({
@@ -153,36 +163,28 @@ function ScopedBusinessIntegrations({ businessId }) {
   }, [businessId]);
 
   const loadIntegrations = async () => {
-    if (!mounted.current) return;
-    const current = startRead('integrations');
-    setLoading(true); setReadError(false);
-    try {
-      const [intRes, webhookRes] = await Promise.all([
-        api.get(`/businesses/${businessId}/integrations`),
-        api.get(`/businesses/${businessId}/webhooks`)
-      ]);
-      if (!current()) return;
-      if (!integrationShape(intRes.data) || !webhookShape(webhookRes.data)) throw new Error('Invalid integration response');
-      setIntegrations(intRes.data); setWebhooks(webhookRes.data);
-      // Existing best-effort member picker retains its manual user-id fallback.
-      try {
-        const memberRes = await api.get(`/businesses/${businessId}/memberships`);
-        if (current()) setMembers(records(memberRes.data?.data) ? memberRes.data.data : []);
-      } catch { if (current()) setMembers([]); }
-    } catch {
-      if (current()) {
-        setReadError(true); setIntegrations({}); setWebhooks([]); setMembers([]);
-        for (const name of ['deliveries','receipt','versions','compare','checklist']) invalidateRead(name);
-        setShowHistory(false); setDeliveries([]); setSelectedDelivery(null); setReceiptId(null);
-        setVersionsType(''); setVersions([]); setCompareResult(null); setCompareError(null); setComparing(false);
-        setChecklist(null); setChecklistError(null); setChecklistLoading(false);
-      }
-    } finally { if (current()) setLoading(false); }
+    if(!mounted.current)return;
+    const current=startRead('integrations');
+    setLoading(true);setReadError(false);setWebhookReadError(false);setWebhooksLoading(true);setMembersReadError(false);
+    const path='/businesses/'+businessId;
+    const core=api.get(path+'/integrations')
+      .then(res=>{if(!integrationShape(res.data))throw Error('Invalid integration response');if(current())setIntegrations(res.data);})
+      .catch(()=>{if(current()){setReadError(true);setIntegrations({});
+        for(const name of ['deliveries','receipt','versions','compare','checklist'])invalidateRead(name);
+        setShowHistory(false);setDeliveries([]);setSelectedDelivery(null);setReceiptId(null);setVersionsType('');setVersions([]);setCompareResult(null);setChecklist(null);}})
+      .finally(()=>{if(current())setLoading(false);});
+    const hooks=api.get(path+'/webhooks')
+      .then(res=>{if(!webhookShape(res.data))throw Error('Invalid webhook response');if(current())setWebhooks(res.data);})
+      .catch(()=>{if(current()){setWebhookReadError(true);setWebhooks([]);}}).finally(()=>{if(current())setWebhooksLoading(false);});
+    void api.get(path+'/memberships')
+      .then(res=>{if(!records(res.data?.data))throw Error('Invalid member response');if(current())setMembers(res.data.data);})
+      .catch(()=>{if(current()){setMembersReadError(true);setMembers([]);}});
+    await Promise.allSettled([core,hooks]);
   };
 
   const handleAddWebhook = async () => {
     if (!webhookForm.url || webhookForm.events.length === 0) {
-      toast.error(t('businessHub.integrations.toastWebhookFieldsRequired'));
+      if(mounted.current)toast.error(t('businessHub.integrations.toastWebhookFieldsRequired'));
       return;
     }
 
@@ -193,33 +195,39 @@ function ScopedBusinessIntegrations({ businessId }) {
       );
       // The webhook secret is shown once, like the API key: the server
       // never returns it again, so keep it in state until dismissed.
-      setNewWebhookSecret(response.data?.webhook_secret || '');
+      if(!mounted.current)return;
+      if(!response.data?.webhook_secret||!response.data?.id)throw Error('Unconfirmed webhook creation');
+      setNewWebhookSecret(response.data.webhook_secret);
       toast.success(t('businessHub.integrations.toastWebhookCreated'));
       setShowWebhookForm(false);
       setWebhookForm({ url: '', events: [] });
       loadIntegrations();
     } catch (error) {
       if (error.response?.data?.code === 'webhook_duplicate') {
-        toast.error(t('businessHub.integrations.webhookDuplicate'));
+        if(mounted.current)toast.error(t('businessHub.integrations.webhookDuplicate'));
       } else {
-        toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookCreateFail'));
+        if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookCreateFail'));
       }
     }
   };
 
   const handleRotateWebhookSecret = async (webhookId) => {
+    const version=webhooks.find(w=>w.id===webhookId)?.rotation_version;
+    if(!version||webhookReadError||webhooksLoading)return;
     if (!window.confirm(t('businessHub.integrations.confirmRotateWebhookSecret'))) return;
 
     try {
       setRotatingWebhookId(webhookId);
       const response = await api.post(
-        `/businesses/${businessId}/webhooks/${webhookId}/rotate`
+        `/businesses/${businessId}/webhooks/${webhookId}/rotate`,{expectedVersion:version}
       );
-      setNewWebhookSecret(response.data?.webhook_secret || '');
+      if(!mounted.current)return;
+      if(response.data?.success!==true||!response.data?.webhook_secret)throw Error('Unconfirmed webhook rotation');
+      setNewWebhookSecret(response.data.webhook_secret);
       toast.success(t('businessHub.integrations.webhookSecretRotated'));
       loadIntegrations();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.toastWebhookRotateFail'));
+      if(mounted.current){toast.error(error.response?.data?.error || t('businessHub.integrations.rotationUncertain'));await loadIntegrations();}
     } finally {
       setRotatingWebhookId(null);
     }
@@ -232,10 +240,10 @@ function ScopedBusinessIntegrations({ businessId }) {
       await api.delete(
         `/businesses/${businessId}/webhooks/${webhookId}`
       );
-      toast.success(t('businessHub.integrations.toastWebhookDeleted'));
+      if(mounted.current)toast.success(t('businessHub.integrations.toastWebhookDeleted'));
       loadIntegrations();
     } catch (error) {
-      toast.error(t('businessHub.integrations.toastWebhookDeleteFail'));
+      if(mounted.current)toast.error(t('businessHub.integrations.toastWebhookDeleteFail'));
     }
   };
 
@@ -245,10 +253,10 @@ function ScopedBusinessIntegrations({ businessId }) {
       await api.post(
         `/businesses/${businessId}/webhooks/${webhookId}/test`
       );
-      toast.success(t('businessHub.integrations.testWebhookSent'));
+      if(mounted.current)toast.success(t('businessHub.integrations.testWebhookSent'));
       loadIntegrations();
     } catch (error) {
-      toast.error(t('businessHub.integrations.testWebhookFailed'));
+      if(mounted.current)toast.error(t('businessHub.integrations.testWebhookFailed'));
     } finally {
       setTestingWebhookId(null);
     }
@@ -313,7 +321,7 @@ function ScopedBusinessIntegrations({ businessId }) {
       setReplayingDeliveryId(deliveryId);
       await api.post(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}/replay`);
       if (!mounted.current) return;
-      toast.success(t('businessHub.integrations.deliveryReplayed'));
+      if(mounted.current)toast.success(t('businessHub.integrations.deliveryReplayed'));
       // Re-read the receipt so it shows the fresh attempt, signature
       // headers, and status instead of the replay response, which
       // carries no headers.
@@ -324,7 +332,7 @@ function ScopedBusinessIntegrations({ businessId }) {
         loadDeliveries(visibleDelivery.current.deliveryPage, visibleDelivery.current.deliveryFilters);
       }
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.deliveryReplayFailed'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.deliveryReplayFailed'));
     } finally {
       setReplayingDeliveryId(null);
     }
@@ -332,7 +340,7 @@ function ScopedBusinessIntegrations({ businessId }) {
 
   // Last sync / last error for one business_integrations row (963).
   const syncLineFor = (type) => {
-    const row = (integrations.integrations_health || []).find((item) => item.integration_type === type);
+    const row = (integrations.integrations_health || []).find((item) => item.integration_type === type && item.environment === 'production');
     if (!row) return null;
     const synced = row.last_sync_at
       ? new Date(row.last_sync_at).toLocaleDateString()
@@ -351,10 +359,10 @@ function ScopedBusinessIntegrations({ businessId }) {
         `/businesses/${businessId}/integrations/sms_notifications`,
         { enabled: nextEnabled }
       );
-      toast.success(nextEnabled ? t('businessHub.integrations.smsEnabled') : t('businessHub.integrations.smsDisabled'));
+      if(mounted.current)toast.success(nextEnabled ? t('businessHub.integrations.smsEnabled') : t('businessHub.integrations.smsDisabled'));
       await loadIntegrations();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.smsUpdateFailed'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.smsUpdateFailed'));
     } finally {
       setSavingIntegration(null);
     }
@@ -367,10 +375,10 @@ function ScopedBusinessIntegrations({ businessId }) {
         `/businesses/${businessId}/integrations/google_calendar`,
         { enabled: true, setup_requested: true }
       );
-      toast.success(t('businessHub.integrations.calendarSetupSaved'));
+      if(mounted.current)toast.success(t('businessHub.integrations.calendarSetupSaved'));
       await loadIntegrations();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.calendarSetupFailed'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.calendarSetupFailed'));
     } finally {
       setSavingIntegration(null);
     }
@@ -403,13 +411,13 @@ function ScopedBusinessIntegrations({ businessId }) {
       if (response.data?.idempotent_replay) {
         // The first attempt already rotated; its key was shown only
         // once and cannot be shown again.
-        toast.success(t('businessHub.integrations.apiKeyRegenerateReplayed'));
+        if(mounted.current)toast.success(t('businessHub.integrations.apiKeyRegenerateReplayed'));
       } else {
-        toast.success(t('businessHub.integrations.apiKeyRegenerated'));
+        if(mounted.current)toast.success(t('businessHub.integrations.apiKeyRegenerated'));
       }
       loadIntegrations();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.apiKeyRegenerateFailed'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.apiKeyRegenerateFailed'));
     } finally {
       setSavingIntegration(null);
     }
@@ -435,7 +443,7 @@ function ScopedBusinessIntegrations({ businessId }) {
       const response = await api.post(`/businesses/${businessId}/integrations/stripe/continue-setup`);
       if (!mounted.current) return;
       if (response.data?.already_ready) {
-        toast.success(t('businessHub.integrations.stripeReady'));
+        if(mounted.current)toast.success(t('businessHub.integrations.stripeReady'));
         await loadIntegrations();
         return;
       }
@@ -445,7 +453,7 @@ function ScopedBusinessIntegrations({ businessId }) {
       }
       window.location.href = url;
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.toastStripeStartFail'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.toastStripeStartFail'));
     } finally {
       setSavingIntegration(null);
     }
@@ -462,7 +470,7 @@ function ScopedBusinessIntegrations({ businessId }) {
       }
       window.location.href = url;
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.toastStripeStartFail'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.toastStripeStartFail'));
     } finally {
       setSavingIntegration(null);
     }
@@ -473,10 +481,10 @@ function ScopedBusinessIntegrations({ businessId }) {
     try {
       setSavingIntegration('stripe');
       await api.post(`/businesses/${businessId}/integrations/stripe/disconnect`);
-      toast.success(t('businessHub.integrations.toastStripeDisconnected'));
+      if(mounted.current)toast.success(t('businessHub.integrations.toastStripeDisconnected'));
       await loadIntegrations();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.toastStripeDisconnectFail'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.toastStripeDisconnectFail'));
     } finally {
       setSavingIntegration(null);
     }
@@ -509,10 +517,10 @@ function ScopedBusinessIntegrations({ businessId }) {
     try {
       setCreatingTestType(type);
       await api.patch(`/businesses/${businessId}/integrations/${type}`, { enabled: true, environment: 'test', config: {} });
-      toast.success(t('businessHub.integrations.testWorkspaceCreated'));
+      if(mounted.current)toast.success(t('businessHub.integrations.testWorkspaceCreated'));
       await loadIntegrations();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.testWorkspaceCreateFailed'));
+      if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.testWorkspaceCreateFailed'));
     } finally {
       setCreatingTestType(null);
     }
@@ -567,16 +575,16 @@ function ScopedBusinessIntegrations({ businessId }) {
     try {
       setPromotingType(type);
       await api.post(`/businesses/${businessId}/integrations/${type}/promote`);
-      toast.success(t('businessHub.integrations.promoted'));
+      if(mounted.current)toast.success(t('businessHub.integrations.promoted'));
       invalidateRead('checklist'); setChecklistLoading(false); setChecklistError(null); setChecklist(null);
       await loadIntegrations();
     } catch (error) {
       if (error.response?.data?.code === 'promotion_checklist_failed') {
         invalidateRead('checklist'); setChecklistLoading(false); setChecklistError(null);
         setChecklist({ type, checks: error.response.data.checks || [], promotable: false });
-        toast.error(t('businessHub.integrations.promoteBlocked'));
+        if(mounted.current)toast.error(t('businessHub.integrations.promoteBlocked'));
       } else {
-        toast.error(error.response?.data?.error || t('businessHub.integrations.promoteFailed'));
+        if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.promoteFailed'));
       }
     } finally {
       setPromotingType(null);
@@ -585,20 +593,20 @@ function ScopedBusinessIntegrations({ businessId }) {
 
   const handleSetProductionOwner = async (type) => {
     if (!ownerUserId) {
-      toast.error(t('businessHub.integrations.productionOwnerRequired'));
+      if(mounted.current)toast.error(t('businessHub.integrations.productionOwnerRequired'));
       return;
     }
     try {
       setSettingOwnerType(type);
       await api.post(`/businesses/${businessId}/integrations/${type}/production-owner`, { user_id: ownerUserId });
-      toast.success(t('businessHub.integrations.productionOwnerSet'));
+      if(mounted.current)toast.success(t('businessHub.integrations.productionOwnerSet'));
       setOwnerUserId('');
       await loadIntegrations();
     } catch (error) {
       if (error.response?.data?.code === 'production_owner_already_set') {
-        toast.error(t('businessHub.integrations.productionOwnerAlreadySet'));
+        if(mounted.current)toast.error(t('businessHub.integrations.productionOwnerAlreadySet'));
       } else {
-        toast.error(error.response?.data?.error || t('businessHub.integrations.productionOwnerFailed'));
+        if(mounted.current)toast.error(error.response?.data?.error || t('businessHub.integrations.productionOwnerFailed'));
       }
     } finally {
       setSettingOwnerType(null);
@@ -606,7 +614,7 @@ function ScopedBusinessIntegrations({ businessId }) {
   };
 
   if (loading || readError) {
-    return <section className="bi-container" aria-busy={loading}>
+    return <section className="bi-container" aria-busy={loading} data-private>
       <h3>{t('businessHub.integrations.title')}</h3>
       {loading ? <div className="bi-loading" role="status">{t('businessHub.integrations.loading')}</div> :
         <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.toastLoadFail')}</p>
@@ -623,7 +631,7 @@ function ScopedBusinessIntegrations({ businessId }) {
   }
 
   return (
-    <div className="bi-container">
+    <fieldset className="bi-container bi-control-fieldset" disabled={mutationBusy} aria-busy={mutationBusy} data-private>
       <div className="bi-header">
         <h3>{t('businessHub.integrations.title')}</h3>
       </div>
@@ -666,7 +674,7 @@ function ScopedBusinessIntegrations({ businessId }) {
             <button
               type="button"
               className="bi-btn-danger"
-              onClick={handleDisconnectStripe}
+              onClick={()=>runMutation(handleDisconnectStripe)}
               disabled={savingIntegration === 'stripe'} data-track="ui.f5d8f073bf.1"
             >
               {savingIntegration === 'stripe' ? t('businessHub.integrations.saving') : t('businessHub.integrations.disconnectStripe')}
@@ -675,7 +683,7 @@ function ScopedBusinessIntegrations({ businessId }) {
             <button
               type="button"
               className="bi-btn-primary"
-              onClick={handleFinishStripeSetup}
+              onClick={()=>runMutation(handleFinishStripeSetup)}
               disabled={savingIntegration === 'stripe'} data-track="ui.f5d8f073bf.2"
             >
               {savingIntegration === 'stripe' ? t('businessHub.integrations.saving') : t('businessHub.integrations.stripeFinishInStripe')}
@@ -684,7 +692,7 @@ function ScopedBusinessIntegrations({ businessId }) {
             <button
               type="button"
               className="bi-btn-primary"
-              onClick={handleConnectStripe}
+              onClick={()=>runMutation(handleConnectStripe)}
               disabled={savingIntegration === 'stripe'} data-track="ui.f5d8f073bf.3"
             >
               {savingIntegration === 'stripe' ? t('businessHub.integrations.saving') : t('businessHub.integrations.connectStripe')}
@@ -696,22 +704,24 @@ function ScopedBusinessIntegrations({ businessId }) {
       <div className="bi-integrations-grid">
         {INTEGRATIONS.map(integration => {
           const isEnabled = integrations[integration.status_field];
+          const connected=integration.id==='calendar'?integrations.calendar_connected===true:false;
+          const badgeText=integration.id==='calendar'?(connected?t('businessHub.integrations.connected'):integrations.calendar_setup_status==='setup_requested'?t('businessHub.integrations.setupPending'):t('businessHub.integrations.notConnected')):isEnabled?t('businessHub.integrations.enabledUnverified'):t('businessHub.integrations.notConnected');
           const syncLine = integration.id === 'sms'
             ? syncLineFor('sms_notifications')
             : integration.id === 'calendar'
               ? syncLineFor('google_calendar')
               : null;
           return (
-            <div key={integration.id} className={`bi-integration-card ${isEnabled ? 'enabled' : 'disabled'}`}>
+            <div key={integration.id} className={`bi-integration-card ${connected ? 'enabled' : isEnabled ? 'pending' : 'disabled'}`}>
               <div className="bi-integration-header">
                 <span className="bi-integration-icon">{integration.icon}</span>
                 <h4>{t(`businessHub.integrations.cardNames.${integration.nameKey}`)}</h4>
-                <span className={`bi-status-badge ${isEnabled ? 'active' : 'inactive'}`}>
-                  {isEnabled ? <Check size={14} /> : <X size={14} />}
-                  {isEnabled ? t('businessHub.integrations.connected') : t('businessHub.integrations.notConnected')}
+                <span className={`bi-status-badge ${connected ? 'active' : 'inactive'}`}>
+                  {connected ? <Check size={14} /> : null}
+                  {badgeText}
                 </span>
               </div>
-              <p className="bi-integration-desc">{t(`businessHub.integrations.cards.${integration.id}.description`, { defaultValue: integration.description })}</p>
+              <p className="bi-integration-desc">{integration.id==='calendar'?t('businessHub.integrations.calendarRequestOnly'):t(`businessHub.integrations.cards.${integration.id}.description`, { defaultValue: integration.description })}</p>
               {syncLine && (
                 <p className="bi-status-text">{syncLine}</p>
               )}
@@ -719,7 +729,7 @@ function ScopedBusinessIntegrations({ businessId }) {
               {integration.id === 'webhooks' && (
                 <div className="bi-integration-actions">
                   <p className="bi-status-text">
-                    {t('businessHub.integrations.webhooksConfigured', { count: webhooks.length })}
+                    {webhooksLoading?t('common.loading'):webhookReadError?t('common.sectionLoadFailed'):t('businessHub.integrations.webhooksConfigured', {count:webhooks.filter(w=>w.environment!=='test').length})}
                   </p>
                   {integrations.webhook_health && (
                     <p className="bi-status-text">
@@ -742,7 +752,7 @@ function ScopedBusinessIntegrations({ businessId }) {
                   </p>
                   <button type="button"
                     className={isEnabled ? 'bi-btn-danger' : 'bi-btn-primary'}
-                    onClick={handleToggleSms}
+                    onClick={()=>runMutation(handleToggleSms)}
                     disabled={savingIntegration === 'sms'} data-track="ui.f5d8f073bf.5"
                   >
                     {savingIntegration === 'sms' ? t('businessHub.integrations.saving') : (isEnabled ? t('businessHub.integrations.disableSms') : t('businessHub.integrations.enableSms'))}
@@ -759,8 +769,8 @@ function ScopedBusinessIntegrations({ businessId }) {
                   </p>
                   <button type="button"
                     className="bi-btn-primary"
-                    onClick={handleRequestCalendarSetup}
-                    disabled={savingIntegration === 'calendar'} data-track="ui.f5d8f073bf.6"
+                    onClick={()=>runMutation(handleRequestCalendarSetup)}
+                    disabled={savingIntegration === 'calendar'||integrations.calendar_setup_status==='setup_requested'||connected} data-track="ui.f5d8f073bf.6"
                   >
                     <Settings size={16} /> {savingIntegration === 'calendar' ? t('businessHub.integrations.saving') : t('businessHub.integrations.requestSetup')}
                   </button>
@@ -803,7 +813,7 @@ function ScopedBusinessIntegrations({ businessId }) {
                   {row.environment === 'production' && !testRowFor(row.integration_type) && (
                     <button
                       type="button"
-                      onClick={() => handleCreateTestWorkspace(row.integration_type)}
+                      onClick={()=>runMutation(()=>handleCreateTestWorkspace(row.integration_type))}
                       disabled={creatingTestType === row.integration_type}
                       className="bi-btn-secondary" data-track="ui.f5d8f073bf.24"
                     >
@@ -830,7 +840,7 @@ function ScopedBusinessIntegrations({ businessId }) {
                       )}
                       <button
                         type="button"
-                        onClick={() => handleSetProductionOwner(row.integration_type)}
+                        onClick={()=>runMutation(()=>handleSetProductionOwner(row.integration_type))}
                         disabled={settingOwnerType === row.integration_type || !ownerUserId}
                         className="bi-btn-secondary" data-track="ui.f5d8f073bf.25"
                       >
@@ -857,7 +867,7 @@ function ScopedBusinessIntegrations({ businessId }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handlePromote(row.integration_type)}
+                        onClick={()=>runMutation(()=>handlePromote(row.integration_type))}
                         disabled={promotingType === row.integration_type}
                         className="bi-btn-primary" data-track="ui.f5d8f073bf.28"
                       >
@@ -1024,7 +1034,7 @@ function ScopedBusinessIntegrations({ businessId }) {
             <button type="button" onClick={() => setShowWebhookForm(false)} className="bi-btn-cancel" data-track="ui.f5d8f073bf.8">
               {t('common.cancel')}
             </button>
-            <button type="button" onClick={handleAddWebhook} className="bi-btn-save" data-track="ui.f5d8f073bf.9">
+            <button type="button" onClick={()=>runMutation(handleAddWebhook)} className="bi-btn-save" data-track="ui.f5d8f073bf.9">
               {t('businessHub.integrations.createWebhook')}
             </button>
           </div>
@@ -1055,8 +1065,10 @@ function ScopedBusinessIntegrations({ businessId }) {
 
       <div className="bi-webhooks-list">
           <h4>{t('businessHub.integrations.activeWebhooks')}</h4>
-          {!webhooks.length && <p className="bi-empty">{t('businessHub.integrations.webhooksConfigured',{count:0})}</p>}
-          {webhooks.map(webhook => (
+          {webhooksLoading&&<p role="status">{t('common.loading')}</p>}
+          {webhookReadError&&<div role="alert"><p>{t('common.sectionLoadFailed')}</p><button type="button" onClick={loadIntegrations} data-track-private>{t('common.retry')}</button></div>}
+          {!webhooksLoading&&!webhookReadError&&!webhooks.length && <p className="bi-empty">{t('businessHub.integrations.webhooksConfigured',{count:0})}</p>}
+          {!webhookReadError&&!webhooksLoading&&webhooks.map(webhook => (
             <div key={webhook.id} className="bi-webhook-item">
               <div className="bi-webhook-info">
                 <p className="bi-webhook-url">
@@ -1099,15 +1111,15 @@ function ScopedBusinessIntegrations({ businessId }) {
                 )}
               </div>
               <button type="button"
-                onClick={() => handleRotateWebhookSecret(webhook.id)}
+                onClick={()=>runMutation(()=>handleRotateWebhookSecret(webhook.id))}
                 className="bi-btn-test"
-                disabled={rotatingWebhookId === webhook.id}
+                disabled={rotatingWebhookId === webhook.id || !webhook.rotation_version}
                 aria-label={t('businessHub.integrations.rotateWebhookSecret')} data-track="ui.f5d8f073bf.16"
               >
                 <RefreshCw size={14} /> {t('businessHub.integrations.rotateWebhookSecret')}
               </button>
               <button type="button"
-                onClick={() => handleTestWebhook(webhook.id)}
+                onClick={()=>runMutation(()=>handleTestWebhook(webhook.id))}
                 className="bi-btn-test"
                 disabled={testingWebhookId === webhook.id}
                 aria-label={t('businessHub.integrations.testWebhook')} data-track="ui.f5d8f073bf.11"
@@ -1115,7 +1127,7 @@ function ScopedBusinessIntegrations({ businessId }) {
                 {t('businessHub.integrations.testWebhook')}
               </button>
               <button type="button"
-                onClick={() => handleDeleteWebhook(webhook.id)}
+                onClick={()=>runMutation(()=>handleDeleteWebhook(webhook.id))}
                 className="bi-btn-delete"
                 aria-label={t('businessHub.integrations.deleteWebhook')} data-track="ui.f5d8f073bf.12"
               >
@@ -1295,7 +1307,7 @@ function ScopedBusinessIntegrations({ businessId }) {
                         </button>
                         {selectedDelivery.status !== 'delivered' && (
                           <button type="button"
-                            onClick={() => handleReplayDelivery(selectedDelivery.id)}
+                            onClick={()=>runMutation(()=>handleReplayDelivery(selectedDelivery.id))}
                             className="bi-btn-save"
                             disabled={replayingDeliveryId === selectedDelivery.id} data-track="ui.f5d8f073bf.23"
                           >
@@ -1356,7 +1368,7 @@ function ScopedBusinessIntegrations({ businessId }) {
               )}
           </div>
           <button type="button"
-            onClick={handleRegenerateApiKey}
+            onClick={()=>runMutation(handleRegenerateApiKey)}
             className="bi-btn-secondary"
             disabled={savingIntegration === 'api-key'} data-track="ui.f5d8f073bf.13"
           >
@@ -1364,6 +1376,6 @@ function ScopedBusinessIntegrations({ businessId }) {
           </button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }

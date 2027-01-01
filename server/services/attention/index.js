@@ -93,7 +93,7 @@ async function effectivePermissions(business, userId) {
   try {
     return (await require('../permissionsService').getEffectivePermissions({
       businessId: business.id, userId, role: business.role, membershipId: business.membership_id || null,
-    })).permissions || new Set();
+    },{fresh:true})).permissions || new Set();
   } catch {
     return new Set();
   }

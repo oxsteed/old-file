@@ -60,6 +60,12 @@
     "title": "待办收件箱"
   },
   "reasons": {
+    "marketplaceAcceptance": "接受市场订单 #{{order}}",
+    "marketplaceDispatch": "准备订单 #{{order}} 的剩余商品",
+    "marketplaceReportedDelay": "订单 #{{order}} 已报告延迟",
+    "marketplaceReturnReview": "审核订单 #{{order}} 的退货",
+    "marketplaceReturnReceipt": "记录订单 #{{order}} 退货的实物收货",
+    "marketplaceRefundEvidence": "记录订单 #{{order}} 外部支付退款凭证",
     "amendmentRequest": "修改请求",
     "approvalRestricted": "审批受限",
     "atCapacity": "已达上限",

@@ -60,6 +60,7 @@ if (CAN_RUN_DB) {
 }
 
 const pool = require('../db');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 const localDelivery = require('../controllers/localDeliveryController');
 const dispatchService = require('../services/localDeliveryDispatchService');
 const { customerSafeJob } = require('../services/localDeliveryIntegrity');
@@ -161,11 +162,7 @@ ddescribe('Group 9 Slice B: driver accept work (456-460)', () => {
       [`DLV-G9B-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, originState, destinationState, start, pickupEnd, deliveryEnd,
         offerExpiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9b-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 
@@ -189,11 +186,7 @@ ddescribe('Group 9 Slice B: driver accept work (456-460)', () => {
        RETURNING *`,
       [`DLV-G9B-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, start, pickupEnd, deliveryEnd],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9b-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 

@@ -1262,6 +1262,12 @@ const MyBookingsPageContent = () => {
   const renderBookingCard = (booking: Booking, isOwner: boolean = false) => (
     <div key={booking.id} id={`booking-${booking.id}`} className={`booking-card${deepLinkedBookingId === String(booking.id) ? ' booking-card--deep-linked' : ''}`}>
       <EquipmentBookingPanel bookingId={booking.id}/>
+      {import.meta.env.VITE_DELIVERY_SOURCE_BINDINGS_ENABLED==='true' && booking.agreement_snapshot?.rental?.fulfillment==='delivery' && booking.status==='payment_confirmed' && (
+        <div className="booking-card-actions" data-track-private>
+          <Link className="booking-action-btn" to={'/delivery?sourceType=tool_booking&sourceId='+encodeURIComponent(String(booking.id))+'&leg=outbound'}>{t('delivery.source.toolOutbound')}</Link>
+          <Link className="booking-action-btn" to={'/delivery?sourceType=tool_booking&sourceId='+encodeURIComponent(String(booking.id))+'&leg=return'}>{t('delivery.source.toolReturn')}</Link>
+        </div>
+      )}
       <div className="booking-card-header">
         <div className="booking-card-info">
           <h3 className="booking-card-title">{booking.name || t('myBookings.unknownTool')}</h3>

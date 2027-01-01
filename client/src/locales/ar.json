@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "مواعيد سوق التجزئة",
+    "description": "لا يسري أي موعد دون اعتماد مستقل. الدقائق هي زمن منقضٍ؛ اترك الحقل فارغًا لتعطيله. ينطبق على الانتقالات الجديدة فقط. يؤدي التعطيل إلى إيقاف الأتمتة القائمة. ينشئ التجاوز حالات داخلية لا رسائل أو مدفوعات.",
+    "refresh": "تحديث",
+    "error": "النتيجة غير مؤكدة؛ حدّث قبل إعادة المحاولة.",
+    "active": "السياسة المعتمدة نافذة",
+    "disabled": "معطّل",
+    "enabled": "مفعّل",
+    "acceptance_minutes": "دقائق القبول",
+    "shipment_minutes": "دقائق تجهيز الشحنة",
+    "return_review_minutes": "دقائق مراجعة المرتجع المستلم",
+    "refund_evidence_minutes": "دقائق إثبات رد الدفع الخارجي",
+    "confirm": "تأكيد السياسة بالضبط",
+    "draft": "حفظ المسودة",
+    "history": "سجل المراجعة",
+    "reviewed": "تمت المراجعة",
+    "independent": "يجب أن يعتمد مسؤول آخر.",
+    "approve": "اعتماد السياسة"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "افحص البضائع المرتجعة وسجّل حالتها الفعلية.",
+    "remainingUnits": "الوحدات المتبقية: {{count}}",
+    "receivedQuantity": "الكمية المستلمة",
+    "disposition": "الإجراء",
+    "restock": "إعادة المنتجات الصالحة للبيع إلى المخزون",
+    "repair": "إصلاح",
+    "discard": "إتلاف",
+    "retryReceipt": "إعادة محاولة تسجيل الاستلام نفسه",
+    "receiptRejected": "تعذّر التأكيد. تحقق من المرتجع وحاول مجددًا.",
+    "confirmReceipt": "تأكيد الاستلام الفعلي",
+    "merchantQueue": "مرتجعات السوق",
+    "noReturns": "لا توجد مرتجعات.",
+    "decisionNote": "ملاحظة القرار أو الفحص",
+    "approve": "موافقة",
+    "decline": "رفض",
+    "receivedAwaitingRefund": "تم استلام البضائع؛ يتطلب رد المبلغ موافقة منفصلة.",
+    "selectReceived": "اختر منتجًا مستلمًا واحدًا على الأقل.",
+    "singleSellerHint": "اختر منتجات بائع واحد لكل مرتجع.",
+    "loading": "جارٍ التحميل…",
+    "refresh": "تحديث"
+  },
   "supportInfo": {
     "safetyGuidance": "إرشادات السلامة",
     "expandGuidance": "افتح كل قسم للاطلاع على خطوات عملية وما يجب فعله عند حدوث مشكلة.",
@@ -6892,7 +6933,9 @@
     "unblockConfirm": "هل تريد إلغاء حظر هذا الشخص لتتمكنا من المراسلة مجددًا؟",
     "blockConfirm": "حظر هذا الشخص من مراسلتك؟",
     "businessReadOnly": "يمكنك قراءة هذه المحادثة، لكن ليس لديك إذن بالرد.",
-    "archivedReadOnly": "هذه المحادثة مؤرشفة. استعدها لمواصلة المراسلة."
+    "archivedReadOnly": "هذه المحادثة مؤرشفة. استعدها لمواصلة المراسلة.",
+    "businessEmptyTitle": "لا توجد محادثات للشركة بعد",
+    "businessEmptyDescription": "ستظهر هنا رسائل العملاء واستفسارات الضيوف المخصصة لهذه الشركة. تبقى المحادثات الشخصية في صندوق الوارد الشخصي."
   },
   "msgA11y": {
     "thisChat": "هذه الدردشة",
@@ -9520,6 +9563,7 @@
       "queueAhead": "{{count}} مفتوحة في هذه القائمة",
       "medianWait": "أول رد معتاد: حوالي {{minutes}} دقيقة",
       "slaTarget": "هدف أول رد: خلال {{hours}} ساعة",
+      "slaTargetMinutes": "هدف أول رد: خلال {{minutes}} دقيقة",
       "chooseArea": "اختر مجالا أولا",
       "areasUnavailable": "تعذر تحميل من هو متاح الآن. ما زال بإمكانك إرسال رسالة وستنتظر في قائمة الانتظار.",
       "name": "اسمك",
@@ -10629,6 +10673,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "مساحة العمل",
+      "commerce": "التجارة",
+      "people": "الفريق",
+      "management": "الإدارة"
+    },
     "invoiceAmountsLocked": "لا يمكن تعديل بنود الفاتورة أو مبالغها بعد إرسالها.",
     "financialAmountUnavailable": "تعذر التحقق من العملة أو المبلغ. حدّث الصفحة قبل إجراء التغييرات.",
     "raiseCapital": "جمع رأس المال",
@@ -11181,7 +11231,9 @@
       "showGallery": "إظهار معرض الصور",
       "showHours": "إظهار ساعات العمل",
       "showPolicies": "إظهار السياسات",
-      "showFaqs": "إظهار الأسئلة الشائعة"
+      "showFaqs": "إظهار الأسئلة الشائعة",
+      "photosSavedTextFailed": "تم حفظ الصور، لكن تفاصيل الملف التعريفي لم تُحفظ. تم الاحتفاظ ببقية المسودة.",
+      "reloadDiscard": "هل تريد إعادة تحميل الملف التعريفي المحفوظ حاليًا وتجاهل تغييراتك غير المحفوظة؟"
     },
     "kpiMtdRevenue": "إيرادات مليون دينار",
     "kpiMtdProfit": "ربح مليون دينار",
@@ -12026,7 +12078,11 @@
       "testStatusFailed": "فشل الاختبار",
       "testStatusUntestable": "غير قابل للاختبار",
       "webhookEnvironment": "البيئة",
-      "webhookEnvironmentHint": "تتلقى ويبهوكات الاختبار عمليات تسليم الاختبار فقط. وتتلقى ويبهوكات الإنتاج الأحداث المباشرة."
+      "webhookEnvironmentHint": "تتلقى ويبهوكات الاختبار عمليات تسليم الاختبار فقط. وتتلقى ويبهوكات الإنتاج الأحداث المباشرة.",
+      "rotationUncertain": "ربما اكتمل التدوير. أعد التحميل وراجع المستقبِل قبل التدوير مرة أخرى.",
+      "setupPending": "تم طلب الإعداد",
+      "enabledUnverified": "مفعّل / التسليم غير متحقق منه",
+      "calendarRequestOnly": "اطلب إعداد تقويم Google. هذا لا يربط التقويم ولا يزامنه."
     },
     "pricingRules": {
       "title": "قواعد التسعير",
@@ -13574,7 +13630,25 @@
       "visit_in_progress": "زيارة جارية",
       "clocked_in": "مسجَّل حضوره",
       "none": "لا يوجد"
-    }
+    },
+    "people": {
+      "allStatuses": "جميع الحالات",
+      "otherHiringTools": "المزيد من أدوات التوظيف",
+      "store": "المتجر",
+      "allStores": "جميع المتاجر",
+      "selectStore": "اختر متجرًا",
+      "employeePortal": "فتح بوابة الموظفين",
+      "planningTools": "أدوات تخطيط الجداول",
+      "readFailed": "تعذّر تحميل هذا القسم. أعد المحاولة قبل إجراء أي تغييرات.",
+      "assignedRoster": "يُعرض موظفو المتاجر الموكلة إليك. تتطلب تغييرات الوصول على مستوى الشركة مديرًا لجميع المتاجر.",
+      "noMatchingMembers": "لا يوجد أعضاء فريق مطابقون."
+    },
+    "invoiceResend": "إعادة إرسال الفاتورة",
+    "invoiceReplaceLink": "هل تريد إعادة إرسال هذه الفاتورة واستبدال رابطها العام السابق؟",
+    "invoiceVoid": "إلغاء الفاتورة",
+    "invoiceVoidReason": "سبب إلغاء الفاتورة (لا يصدر استردادًا ماليًا)",
+    "invoiceTermsInvalid": "أدخل الكميات والأسعار والضريبة الصحيحة بعملة الفاتورة.",
+    "invoiceRetryOriginal": "ربما تم إنشاء هذه الفاتورة بالفعل. أعد المحاولة بالتفاصيل الأصلية قبل إنشاء فاتورة مختلفة."
   },
   "plans": {
     "free": "حر",
@@ -26974,6 +27048,16 @@
     "responseTime": "اذكر الصفحة والمهمة والجهاز والمتصفح والتقنية المساعدة عند الحاجة. أخبرنا بالتنسيق البديل أو المساعدة المطلوبة. نراجع البلاغات ونعطي أولوية لعوائق الوصول."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "حجز خدمة التوصيل ودفعها منفصلان عن الطلب أو الإيجار الأصلي. لا يؤدي إثبات التسليم إلى إكمال ذلك الطلب أو الإيجار.",
+      "reviewOrders": "مراجعة الطلبات للتوصيل عبر مندوب",
+      "noEligibleOrders": "لا توجد طلبات للمراجعة.",
+      "sellerOrder": "طلب البائع",
+      "toolOutbound": "مراجعة توصيل الذهاب",
+      "toolReturn": "مراجعة توصيل الإرجاع",
+      "linkedSource": "طلب توصيل مرتبط",
+      "unavailable": "لا يتوفر حجز توصيل مرتبط لهذا السجل."
+    },
     "captcha": {
       "label": "تحقق أمني سريع",
       "required": "أكمل التحقق الأمني للحصول على تقدير.",
@@ -28253,6 +28337,8 @@
         "other": "أخرى"
       },
       "stopsTitle": "محطات",
+      "remainingStops": "المحطات الإضافية المتبقية: {{count}}",
+      "finishStopsBeforeProof": "أكمل كل محطة إضافية أو تجاوزها صراحةً وأكّد الاستلام قبل إرسال إثبات التسليم النهائي.",
       "stopTypes": {
         "pickup": "استلام",
         "dropoff": "تسليم"
@@ -30152,7 +30238,24 @@
     "toastBlockSaved": "تم حظر الوقت.",
     "toastBlockRemoved": "تمت إزالة الحظر.",
     "toastBlockFailed": "تعذر حفظ هذا التغيير.",
-    "toastBlockInvalid": "أدخل تاريخًا صالحًا مع وقت انتهاء بعد وقت البدء."
+    "toastBlockInvalid": "أدخل تاريخًا صالحًا مع وقت انتهاء بعد وقت البدء.",
+    "confirmReactivate": "هل تريد إعادة تفعيل هذه الخدمة؟",
+    "quickAddDisplayOnly": "إضافة سريعة لخدمة للعرض فقط",
+    "cancellationHours": "مهلة الإلغاء (بالساعات)",
+    "statusInactive": "غير نشط",
+    "statusPaused": "متوقف مؤقتًا",
+    "statusBookable": "الحجز عبر الإنترنت مفعّل",
+    "statusDisplayOnly": "للعرض فقط",
+    "timeOffEndDate": "تاريخ الانتهاء",
+    "weeklyAvailability": "ساعات الخدمة الأسبوعية",
+    "inheritBusinessHours": "استخدام ساعات عمل الشركة",
+    "assignStaff": "تعيين الموظفين",
+    "scheduleSaved": "تم حفظ الساعات الأسبوعية",
+    "staffAssignedSuccess": "تم حفظ تعيين الموظفين",
+    "confirmRemoveStaff": "هل تريد إزالة {{name}} من {{service}}؟ سيتم الاحتفاظ بالأعمال والسجل الحاليين.",
+    "staffRemovalBlocked": "أعد تعيين الحجوزات الحالية لهذا الموظف أو عالجها قبل إزالته.",
+    "staffLastOnline": "عيّن موظفًا بديلًا أو عطّل الحجز عبر الإنترنت قبل إزالة آخر موظف معيّن.",
+    "staffRemoved": "تمت إزالة تعيين الموظف."
   },
   "businessClients": {
     "modalEdit": "تعديل العميل",
@@ -30257,7 +30360,8 @@
     "avgJobValue": "متوسط قيمة المهمة",
     "expenses": "المصروفات",
     "profit": "الربح",
-    "month": "الشهر"
+    "month": "الشهر",
+    "invoiceOnlyNote": "إيرادات الفواتير المدفوعة فقط. لا تتوفر نفقات الشركة ككل وأرباحها وإجمالي مدفوعات الأعمال حتى يتم التحقق من العملة ونسبة المبالغ إلى الشركة."
   },
   "businessMessaging": {
     "title": "المحادثات",
@@ -30373,7 +30477,10 @@
       "delete": "حذف",
       "convertToInvoice": "تحويل إلى فاتورة",
       "copyLink": "نسخ رابط عام جديد"
-    }
+    },
+    "confirmReplaceLink": "هل تريد استبدال هذا الرابط؟ سيتوقف رابط العميل السابق عن العمل.",
+    "linkReady": "رابط عرض السعر جاهز للمشاركة. لم يُنسخ أو يُسلّم بعد.",
+    "discardDraft": "هل تريد تجاهل تغييرات عرض السعر غير المحفوظة؟"
   },
   "invest": {
     "workspace": {
@@ -45389,6 +45496,12 @@
     "failedMessage": "تعذر تحميل مقاييس الدعم."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "الالتزام بموعد الرد الأول",
+    "storedDeadlines": "يُقاس وفق الموعد النهائي المسجل لكل محادثة.",
+    "excludedOutcomes": "{{pending}} قيد الانتظار · {{unknown}} موعد أو نتيجة غير معروفة (مستبعدة)",
+    "completedOnly": "المراحل المكتملة فقط، آخر 30 يومًا",
+    "allTimeCompliance": "كل الوقت (التعريف نفسه): {{value}}",
+    "allTimeViolations": "كل الوقت: {{count}} تجاوزًا لموعد الرد الأول",
     "governedWindow": "آخر 30 يومًا: {{met}} من {{eligible}} ردود أولى في الوقت المحدد (مؤشر معتمد)",
     "legacyAllTime": "التعريف السابق (طوال الفترة): {{value}}",
     "viewEvidence": "عرض المحادثات الأساسية",
@@ -50187,7 +50300,10 @@
     "sku": "SKU",
     "variantCreated": "Variant created",
     "variantName": "Variant Name",
-    "variants": "Variants"
+    "variants": "Variants",
+    "publishMarketplace": "النشر في السوق",
+    "unpublishMarketplace": "إزالة العرض من السوق",
+    "sourceManagedWarehouse": "يديره نظام إدارة المستودعات (WMS)"
   },
   "inventory": {
     "initialStock": "Initial Stock",
@@ -52598,7 +52714,16 @@
     "postFailed": "تعذر النشر",
     "post": "نشر",
     "composePlaceholder": "شارك تحديثاً من عملك...",
-    "empty": "لا توجد منشورات بعد. شارك أول تحديث لك أعلاه."
+    "empty": "لا توجد منشورات بعد. شارك أول تحديث لك أعلاه.",
+    "retryOriginal": "ربما تم حفظ منشور سابق. أعد محاولة التحديث نفسه قبل نشر شيء آخر.",
+    "verificationRequired": "يلزم التحقق من الشركة وأن يكون وضعها نشطًا للنشر. لا يزال بإمكانك مراجعة المنشورات الحالية.",
+    "notPublic": "غير مرئي للعامة",
+    "newest": "أحدث المنشورات",
+    "status_draft": "مسودة",
+    "status_quarantine": "مراجعة السلامة قيد الانتظار",
+    "status_failed": "فشلت المعالجة",
+    "status_blocked": "محظور",
+    "status_ready": "جاهز"
   },
   "profileMedia": {
     "posted": "تم النشر",
@@ -53783,7 +53908,8 @@
       "confirmBookings": "حجوزات بانتظار التأكيد: {{count}}",
       "replyToMessages": "محادثات عملاء بانتظار الرد: {{count}}",
       "followUpInvoices": "فواتير متأخرة تحتاج إلى متابعة: {{count}}",
-      "reviewSetup": "أكمل إعداد نشاطك التجاري"
+      "reviewSetup": "أكمل إعداد نشاطك التجاري",
+      "reviewBookingRequests": "طلبات الحجز التي تنتظر المراجعة: {{count}}"
     },
     "startBooking": "بدء الخدمة",
     "inProgress": "قيد التنفيذ",
@@ -54655,7 +54781,8 @@
     "via": {
       "crm": "إدارة العلاقات",
       "appointment": "حجز",
-      "order": "طلب"
+      "order": "طلب",
+      "message": "رسائل"
     },
     "appointmentStatus": {
       "pending": "قيد الانتظار",
@@ -55832,7 +55959,10 @@
       "vendor_insurance_expired": "انتهت صلاحية تأمين هذا المورّد.",
       "assignee_not_team_member": "يجب أن يكون المكلَّف هو المالك أو عضوًا حاليًا في الفريق.",
       "unit_contact_scope": "يمكنك القيام بذلك لوحدتك فقط.",
-      "request_closed": "هذا الطلب مغلق."
+      "request_closed": "هذا الطلب مغلق.",
+      "approval_terms_changed": "تغيّرت شروط الموافقة. أعد التحميل وراجع التفاصيل الحالية.",
+      "expense_currency_unverified": "لم يتم التحقق من عملة المصروف.",
+      "deposit_currency_unverified": "لم يتم التحقق من عملة الإيداع."
     },
     "launch": {
       "title": "حالة الإطلاق",
@@ -56126,7 +56256,8 @@
       "archive": "أرشفة",
       "restore": "استعادة",
       "archived": "مؤرشفة",
-      "customCategory": "فئتك (اختياري)"
+      "customCategory": "فئتك (اختياري)",
+      "currency": "عملة الإيداع"
     },
     "expansion": {
       "title": "النمو والمواقع",
@@ -56279,7 +56410,9 @@
       "setAccess": "تعيين نهاية الوصول",
       "revokeAccess": "إلغاء الوصول الآن",
       "revokeConfirm": "هل تريد إنهاء وصول هذا العضو السابق إلى سجلاته الآن؟ ستبقى سجلاته محفوظة.",
-      "accessRevoked": "انتهى الوصول"
+      "accessRevoked": "انتهى الوصول",
+      "revealSecrets": "إظهار الأسرار",
+      "hideSecrets": "إخفاء الأسرار"
     },
     "former": {
       "title": "أماكن العمل السابقة",
@@ -61377,6 +61510,15 @@
     "deliveryPreference": "تفضيل التسليم",
     "deliveryPreferenceHelp": "اختر فترة مجدولة ووافق على رسوم التسليم المنشورة للشحنات المستقبلية. لن يرى المرسل وجهتك الخاصة.",
     "deliveryWindow": "فترة التسليم",
+    "rebookWindow": "اختر فترة تسليم أخرى",
+    "rebookNoRoutes": "لا توجد فترات تسليم مطابقة متاحة.",
+    "rebookConfirm": "أكّد هذه الفترة الجديدة بنفس الرسوم المدفوعة",
+    "releaseDriver": "ألغِ تكليف السائق قبل الإرسال",
+    "returnToStation": "أعد الطرد إلى محطة الوجهة",
+    "releaseDriverSplit": "اقبل تقسيم الأجر وألغِ التكليف",
+    "releaseLastMileDriver": "ألغِ تكليف الميل الأخير قبل تسليم العهدة",
+    "driverSplitTerms": "عند نجاح التسليم: أجرك للنقل الرئيسي {{linehaul}}، وأجر المندوب البديل {{lastMile}}. لا رسوم جديدة.",
+    "lastMileOnly": "تسليم الميل الأخير",
     "noDeliveryRoutes": "لا تتوفر فترات تسليم معتمدة لمحطتك.",
     "routeFee": "رسوم التسليم",
     "routeWeight": "الوزن الأقصى للطرد",

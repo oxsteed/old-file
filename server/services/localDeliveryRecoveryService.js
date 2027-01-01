@@ -106,6 +106,7 @@ function createRecoveryService(deps = {}) {
         updated = (await client.query(`UPDATE delivery_jobs SET pickup_window_start = $1, pickup_window_end = $2,
           delivery_window_start = $3, delivery_window_end = $4, updated_at = NOW() WHERE id = $5 RETURNING *`,
         [proposed.pickup_window_start || null, proposed.pickup_window_end || null, proposed.delivery_window_start || null, proposed.delivery_window_end || null, job.id])).rows[0];
+        await require('./deliveryJobStopsService').updateCoreStopWindows(client,updated);
       }
       const reviewed = (await client.query('UPDATE delivery_reschedule_requests SET status = $1, reviewed_by_user_id = $2, reviewed_at = NOW() WHERE id = $3 RETURNING *', [decision, req.user.id, request.id])).rows[0];
       await activity(client, job.id, req.user.id, `delivery_reschedule_${decision}`, { requestId: request.id });
@@ -163,6 +164,7 @@ function createRecoveryService(deps = {}) {
         await client.query('UPDATE delivery_proofs SET metadata = metadata || $2::jsonb WHERE id = $1', [proofId, JSON.stringify({ purpose: 'return', returnId: request.id })]);
         await lockResources(client, assignmentOf(job));
         await client.query("UPDATE delivery_jobs SET status = 'returned', dispatch_state = 'returned', returned_at = NOW(), exception_code = NULL, proof_verified_at = NOW(), proof_verified_by_user_id = $2, updated_at = NOW() WHERE id = $1", [job.id, req.user.id]);
+        await require('./deliveryJobStopsService').closePendingStops(client,job.id,req.user.id);
         await client.query("UPDATE delivery_assignment_reservations SET status = 'completed' WHERE delivery_job_id = $1 AND status = 'active'", [job.id]);
         // S-G1 (D-641): the live tracking session ends with the job, in
         // this same transaction — the same rule updateStatus applies for

@@ -219,4 +219,38 @@ describeDb('support pass 6 native PostgreSQL entrypoints', () => {
     }
     expect((await sql("SELECT status FROM support_email_outbox WHERE idempotency_key=$1",[key]))[0].status).toBe('sent');
   });
+  test('business SLA policy saves are versioned, audited, and apply only to future case cycles', async()=>{
+    const oldCase=(await sql("INSERT INTO support_conversations(business_id,customer_id,subject,status,priority,area) VALUES($1,$2,'Synthetic policy case','open','low','business') RETURNING id,sla_due_at,sla_first_response_target,sla_resolution_target",[biz,user]))[0];
+    const created=await run(settings.setSLATarget,{priority:'low',firstResponseTargetMinutes:125,resolutionTargetHours:3,expectedTarget:null});
+    expect(created.code).toBe(200);
+    expect(created.data.data).toMatchObject({priority:'low',first_response_target_minutes:125,resolution_target_hours:3,active:true});
+    const original=created.data.data;
+    expect(original.version_token).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$/);
+    const listed=await run(settings.getSLATargets);
+    expect(listed.data.data.find(row=>row.priority==='low')).toEqual(original);
+    expect((await run(settings.setSLATarget,{priority:'low',firstResponseTargetMinutes:140,resolutionTargetHours:4,expectedTarget:null})).code).toBe(409);
+    const updated=await run(settings.setSLATarget,{priority:'low',firstResponseTargetMinutes:95,resolutionTargetHours:2,
+      expectedTarget:{id:original.id,versionToken:original.version_token}});
+    expect(updated.code).toBe(200);
+    expect(updated.data.data.version_token).not.toBe(original.version_token);
+    expect((await run(settings.setSLATarget,{priority:'low',firstResponseTargetMinutes:30,resolutionTargetHours:1,
+      expectedTarget:{id:original.id,versionToken:original.version_token}})).code).toBe(409);
+    const current=(await sql("SELECT id,sla_due_at,sla_first_response_target,sla_resolution_target FROM support_conversations WHERE id=$1",[oldCase.id]))[0];
+    expect(current).toEqual(oldCase);
+    const fresh=(await sql(`INSERT INTO support_conversations(business_id,customer_id,subject,status,priority,area)
+      VALUES($1,$2,'Synthetic future case','open','low','business')
+      RETURNING (EXTRACT(epoch FROM (sla_first_response_target-created_at))/60)::int AS reply_minutes,
+        (EXTRACT(epoch FROM (sla_resolution_target-created_at))/3600)::int AS resolution_hours,
+        (EXTRACT(epoch FROM (sla_due_at-(created_at AT TIME ZONE 'UTC')))/60)::int AS claim_minutes`,[biz,user]))[0];
+    expect(fresh).toMatchObject({reply_minutes:95,resolution_hours:2});
+    expect(fresh.claim_minutes).toBeLessThanOrEqual(95);
+    const audit=await sql(`SELECT before_state,after_state FROM business_audit_log
+      WHERE business_id=$1 AND action='business.support.sla_target.updated' AND target_id=$2 ORDER BY created_at,id`,[biz,original.id]);
+    expect(audit).toHaveLength(2);
+    expect(audit[0].before_state).toBeNull();
+    expect(audit[0].after_state.first_response_target_minutes).toBe(125);
+    expect(audit[1].before_state.first_response_target_minutes).toBe(125);
+    expect(audit[1].after_state.first_response_target_minutes).toBe(95);
+  });
+
 });

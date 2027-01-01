@@ -677,3 +677,5 @@
  .bi-container .bi-webhook-info { flex-basis:100%; }
  .bi-container .bi-integration-actions { width:100%; }
 }
+.bi-control-fieldset { border:0; margin:0; min-inline-size:0; }
+.bi-control-fieldset[disabled] button { opacity:.65; cursor:wait; }

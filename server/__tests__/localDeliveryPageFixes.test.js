@@ -289,7 +289,7 @@ describe('claiming is gated on availability (item 1, D-536)', () => {
         if (sql.includes('SELECT * FROM delivery_jobs WHERE id')) return { rows: [jobRow] };
         if (sql.includes('SELECT id FROM delivery_jobs WHERE id')) return { rows: [{ id: 7 }] };
         if (sql.includes('SELECT request_hash')) return { rows: [] };
-        if (sql.includes('FROM delivery_payments')) return { rows: [{ captured_at: iso(-60000), status: 'paid' }] };
+        if (sql.includes(' AS funded')) return { rows: [{ funded: true }] };
         if (sql.includes('FROM delivery_returns') || sql.includes('FROM delivery_issues')) return { rows: [] };
         if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
         if (sql.includes('FROM delivery_assignment_reservations WHERE status')) return { rows: [] };

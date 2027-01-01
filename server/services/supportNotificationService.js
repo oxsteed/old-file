@@ -91,7 +91,9 @@ async function notifySupportStaff({
     ...(beforeDispatch ? { beforeDispatch: () => beforeDispatch(userId) } : {}),
   })));
   const notified = results.filter(
-    (result) => result.status === 'fulfilled' && result.value?.success !== false,
+    (result) => result.status === 'fulfilled' && result.value?.success !== false
+      && (type !== 'support_sla_breach' || (result.value?.success === true
+        && Boolean(result.value.delivered?.inApp || result.value.delivered?.push || result.value.delivered?.email || result.value.delivered?.emailQueued))),
   ).length;
   const failed = results.length - notified;
   if (failed > 0) {

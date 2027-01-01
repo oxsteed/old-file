@@ -4,7 +4,9 @@
 
 const router = require('express').Router();
 const { scopeExempt } = require('../middleware/scopeGates');
+const requireBusinessAccess = require('../middleware/requireBusinessAccess');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
+const requirePermission = require('../middleware/requirePermission');
 const { mediaEngagementLimiter } = require('../middleware/rateLimiter');
 const { requireLaunch } = require('../middleware/launchGate');
 const rateLimit = require('express-rate-limit');
@@ -55,6 +57,7 @@ router.post('/communities/suggestions', requireAuth, ctrl.createCommunitySuggest
 router.get('/communities/:slug', ctrl.getCommunity);
 router.post('/communities/:id/join', requireAuth, ctrl.joinCommunity);
 router.delete('/communities/:id/join', requireAuth, ctrl.leaveCommunity);
+router.get('/business/:businessId/workspace-posts', requireAuth, requireBusinessAccess({minRole:'manager'}), requirePermission('business.edit_profile'), ctrl.getBusinessWorkspacePosts);
 router.get('/business/:businessId/posts', scopeExempt('public-storefront'), ctrl.getBusinessPosts);
 router.get('/posts/:id/draft', requireAuth, ctrl.getDraft);
 router.get('/posts/:id/moderation', requireAuth, ctrl.getModerationStatus);

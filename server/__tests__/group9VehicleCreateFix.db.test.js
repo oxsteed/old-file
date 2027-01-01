@@ -53,6 +53,7 @@ if (CAN_RUN_DB) {
 }
 
 const pool = require('../db');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 const localDelivery = require('../controllers/localDeliveryController');
 
 jest.setTimeout(60000);
@@ -164,6 +165,7 @@ ddescribe('Group 9 follow-up: createVehicle persists capacity fields', () => {
         proofPreference === 'pin' ? require('../services/localDeliveryIntegrity').pinDigest('123456', reference) : null,
         pickupStart, pickupEnd, deliveryStart, deliveryEnd, etaAt],
     );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 

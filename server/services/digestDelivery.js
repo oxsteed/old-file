@@ -254,7 +254,7 @@ async function revalidateSupportSlaDigestRows(queryable, queueIds) {
               CASE n.type
                 WHEN 'support_sla_breach' THEN EXISTS (
                   SELECT 1 FROM support_conversations sc
-                   WHERE sc.status = 'open' AND sc.agent_id IS NULL
+                   WHERE sc.status IN ('open','reopened','waiting_for_agent') AND sc.agent_id IS NULL
                      AND sc.case_number IS NOT NULL AND sc.sla_due_at <= NOW()
                      -- A reopened case restarts its SLA clock. A notice
                      -- created before that episode belongs to history.

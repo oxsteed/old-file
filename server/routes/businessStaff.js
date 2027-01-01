@@ -6,6 +6,7 @@ const requirePermission = require('../middleware/requirePermission');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const ctrl = require('../controllers/businessStaffScheduleController');
 
+router.get('/:businessId/staff/locations', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission(['calendar.view_all','calendar.view_self']), ctrl.listStaffLocations);
 router.get   ('/:businessId/staff/shifts',               requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission(['calendar.view_all', 'calendar.view_self']),     ctrl.listShifts);
 router.post  ('/:businessId/staff/shifts',               requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), ctrl.createShift);
 router.put   ('/:businessId/staff/shifts/:shiftId',      requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), ctrl.updateShift);

@@ -203,7 +203,7 @@ export default function ShoppingCartPage() {
           rows={items.map((item) => ({
             id: item.id,
             imageUrl: item.product_image_url,
-            title: item.product_name,
+            title: item.variant_label ? `${item.product_name} · ${item.variant_label}` : item.product_name,
             note: item.notes || null,
             statusLabel: item.is_available === false ? t('partsList.unavailable') : t('partsList.available'),
             statusTone: item.is_available === false ? 'bad' : 'good',

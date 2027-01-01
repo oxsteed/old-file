@@ -40,6 +40,11 @@ describeDb('Groups 5-6: business policies', () => {
     await pool.end();
   });
 
+  async function token(kind,id){
+    const r=await request(app).get(`/api/businesses/${bizId}/owner/policies`).set(as(owner)).expect(200);
+    return r.body.pending.find(x=>x.kind===kind&&String(x.id)===String(id)).reviewToken;
+  }
+
   test('owner-only, versioned policy edits with history; managers can read', async () => {
     const base = { quote_approval_cents: 50000, expense_approval_cents: 10000, refund_approval_cents: 5000, work_start_requires: 'confirmed_booking', work_start_min_role: 'employee', default_cancellation_fee_percent: 25, no_show_fee_percent: 50, cancellation_notice_hours: 48, allow_customer_reschedule: true };
     expect((await request(app).put(`/api/businesses/${bizId}/owner/policies`).set(as(manager)).send({ ...base, expectedVersion: 0 })).status).toBe(403);
@@ -59,7 +64,10 @@ describeDb('Groups 5-6: business policies', () => {
     await expect(policy.assertQuoteSendAllowed(pool, bizId, q.id, 'representative', new Set(['quotes.create']))).rejects.toMatchObject({ code: 'quote_approval_required' });
     await expect(policy.assertQuoteSendAllowed(pool, bizId, q.id, 'owner', new Set())).resolves.toBeUndefined();
     expect((await request(app).get(`/api/businesses/${bizId}/owner/policies`).set(as(owner))).body.pending.map(p => p.kind)).toEqual(['quote']);
-    await request(app).post(`/api/businesses/${bizId}/owner/quotes/${q.id}/approve`).set(as(owner)).expect(200);
+    const stale=await token('quote',q.id);
+    await pool.query("UPDATE business_quotes SET title='Changed same amount' WHERE id=$1",[q.id]);
+    await request(app).post(`/api/businesses/${bizId}/owner/quotes/${q.id}/approve`).set(as(owner)).send({reviewToken:stale}).expect(409);
+    await request(app).post(`/api/businesses/${bizId}/owner/quotes/${q.id}/approve`).set(as(owner)).send({reviewToken:await token('quote',q.id)}).expect(200);
     await expect(policy.assertQuoteSendAllowed(pool, bizId, q.id, 'representative', new Set())).resolves.toBeUndefined();
     await pool.query('UPDATE business_quotes SET total_cents=70000 WHERE id=$1', [q.id]);
     await expect(policy.assertQuoteSendAllowed(pool, bizId, q.id, 'representative', new Set())).rejects.toMatchObject({ code: 'quote_approval_required' });
@@ -70,7 +78,7 @@ describeDb('Groups 5-6: business policies', () => {
     expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(owner)).send({ decision: 'approved' })).status).toBe(409);
     await pool.query('UPDATE business_expenses SET created_by=$2 WHERE id=$1', [e.id, manager]);
     expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(manager)).send({ decision: 'approved' })).status).toBe(403);
-    expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(owner)).send({ decision: 'approved' })).body.approval_status).toBe('approved');
+    expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(owner)).send({ decision: 'approved',reviewToken:await token('expense',e.id) })).body.approval_status).toBe('approved');
     await expect(policy.assertRefundRequestAllowed(bizId, 'manager', 6000, false)).rejects.toMatchObject({ code: 'refund_owner_approval_required' });
     await expect(policy.assertRefundRequestAllowed(bizId, 'manager', 4000, false)).resolves.toBeUndefined();
     await expect(policy.assertRefundRequestAllowed(bizId, 'manager', null, true)).rejects.toMatchObject({ code: 'refund_owner_approval_required' });
@@ -96,15 +104,15 @@ describeDb('Groups 5-6: business policies', () => {
     expect(Number(pending.detail.subtotal_cents)).toBe(60000);
     // Decline requires a reason, then records it and leaves the inbox.
     expect((await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote}/decline`).set(as(owner)).send({})).status).toBe(400);
-    const declined = await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote}/decline`).set(as(owner)).send({ reason: 'Margin too thin' });
+    const declined = await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote}/decline`).set(as(owner)).send({ reason: 'Margin too thin',reviewToken:pending.reviewToken });
     expect(declined.status).toBe(200);
     expect(declined.body.status).toBe('declined');
     expect(declined.body.decline_reason).toBe('Margin too thin');
     // Approving another quote with a note, and an expense with a note.
     const mgrQuote2 = await mkQuote(manager, 'Manager quote two');
-    expect((await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote2}/approve`).set(as(owner)).send({ note: 'Checked against rate card' })).status).toBe(200);
+    expect((await request(app).post(`/api/businesses/${bizId}/owner/quotes/${mgrQuote2}/approve`).set(as(owner)).send({ note: 'Checked against rate card',reviewToken:await token('quote',mgrQuote2) })).status).toBe(200);
     const { rows: [e] } = await pool.query("INSERT INTO business_expenses(business_id,category,description,amount_cents,expense_date,created_by,approval_status) VALUES($1,'materials','Grout',20000,CURRENT_DATE,$2,'pending') RETURNING id", [bizId, manager]);
-    expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(owner)).send({ decision: 'rejected', note: 'Use stock on hand' })).body.approval_note).toBe('Use stock on hand');
+    expect((await request(app).post(`/api/businesses/${bizId}/owner/expenses/${e.id}/decision`).set(as(owner)).send({ decision: 'rejected', note: 'Use stock on hand',reviewToken:await token('expense',e.id) })).body.approval_note).toBe('Use stock on hand');
     // History read-back: dedicated endpoint and the policies payload agree.
     const hist = await request(app).get(`/api/businesses/${bizId}/owner/approval-decisions`).set(as(owner));
     expect(hist.status).toBe(200);
@@ -156,7 +164,7 @@ describeDb('Groups 5-6: business policies', () => {
     expect(pending.some(q=>String(q.id)===String(quoteId))).toBe(true);
     const pick={kind:'business',businessId:bizId,conversationId:thread.id,quoteId:String(quoteId)};
     expect((await invoke(ctl.shareQuote,manager,{...pick,clientRequestId:crypto.randomUUID()})).statusCode).toBe(409);
-    await request(app).post(`/api/businesses/${bizId}/owner/quotes/${quoteId}/approve`).set(as(owner)).expect(200);
+    await request(app).post(`/api/businesses/${bizId}/owner/quotes/${quoteId}/approve`).set(as(owner)).send({reviewToken:await token('quote',quoteId)}).expect(200);
     const shared=await invoke(ctl.shareQuote,manager,{...pick,clientRequestId:crypto.randomUUID()});
     expect(shared.statusCode).toBe(201);
     const revision=await invoke(ctl.reviseQuote,manager,{line_items:[{description:'New terms',quantity:1,unit_price_cents:2000}]},{kind:'business',id:quoteId});

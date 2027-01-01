@@ -13,6 +13,7 @@ const { attachScope, requireBrand } = require('../services/restaurantReviewScope
 const { withTransaction } = require('../utils/transaction');
 const { logBusinessAction } = require('../services/businessAuditLog');
 const { bumpProjection } = require('../services/access/accessService');
+const { strictInteger } = require('../utils/strictInteger');
 const { normalizeLocationIds, normalizeId, getLocationScope } = require('../services/restaurantLocationAccessService');
 
 // WP-061: a store-scoped operator administers only inside their own stores.
@@ -102,7 +103,7 @@ exports.replace = async (req, res, next) => {
     if (!membershipId) throw new AppError('A valid membership is required', 400, 'invalid_membership_id');
     const locationIds = normalizeLocationIds(req.body?.locationIds ?? req.body?.location_ids);
     if (!locationIds || locationIds.length === 0) {
-      throw new AppError('At least one store is required; use scope=all to clear the boundary', 400, 'validation_failed');
+      throw new AppError('At least one store is required; granting all stores requires explicit confirmation', 400, 'validation_failed');
     }
     const roleOverride = req.body?.roleOverride ?? req.body?.role_override ?? null;
     if (roleOverride !== null && !['manager', 'representative', 'employee', 'support_agent'].includes(String(roleOverride))) {
@@ -113,7 +114,7 @@ exports.replace = async (req, res, next) => {
         `SELECT id, member_id, role, status
            FROM business_members
           WHERE id = $1 AND business_id = $2 AND status = 'active'
-          LIMIT 1`,
+          FOR UPDATE`,
         [membershipId, restaurant.business_id]
       );
       if (!member || !member.member_id) throw new AppError('Staff member not found', 404, 'staff_not_found');
@@ -180,9 +181,31 @@ exports.clear = async (req, res, next) => {
     if (!membershipId) throw new AppError('A valid membership is required', 400, 'invalid_membership_id');
     const rows = await withTransaction(pool, async (client) => {
       const { rows: [member] } = await client.query(
-        'SELECT id, member_id, role FROM business_members WHERE id = $1 AND business_id = $2', [membershipId, restaurant.business_id]);
+        "SELECT id, member_id, role FROM business_members WHERE id = $1 AND business_id = $2 AND status = 'active' FOR UPDATE", [membershipId, restaurant.business_id]);
       if (!member) throw new AppError('Staff member not found', 404, 'staff_not_found');
       await assertWithinCallerScope(restaurant, req.user.id, { membership: member, clearing: true });
+      // An empty assignment set intentionally means all stores for old and
+      // intentionally unscoped members. Never mistake deleting a boundary
+      // for revoking access: demand an affirmative grant-all action and the
+      // exact current assignments which the manager reviewed.
+      if (req.body?.scope !== 'all' || req.body?.confirm !== true) {
+        throw new AppError('Confirm that this member may access all stores', 409, 'all_store_confirmation_required');
+      }
+      const wire = req.body.expectedLocationIds;
+      const expected=Array.isArray(wire)?wire.map(id=>strictInteger(id)):[];
+      if (!expected.length || expected.some(id=>id===null) || new Set(expected).size!==expected.length) {
+        throw new AppError('Reload the member’s current store assignments before confirming', 409, 'store_scope_changed');
+      }
+      const {rows: prior} = await client.query(
+        `SELECT location_id, role_override FROM restaurant_location_memberships
+           WHERE restaurant_id=$1 AND membership_id=$2 AND status='active'
+           ORDER BY location_id FOR UPDATE`, [restaurant.id,membershipId]
+      );
+      const actual = prior.map(row=>strictInteger(row.location_id)).sort((a,b)=>a-b);
+      expected.sort((a,b)=>a-b);
+      if (actual.length!==expected.length || actual.some((id,i)=>id!==expected[i])) {
+        throw new AppError('Store assignments changed. Reload before granting all-store access.', 409, 'store_scope_changed');
+      }
       const { rows } = await client.query(
         `UPDATE restaurant_location_memberships lm
           SET status = 'revoked', updated_at = NOW()
@@ -203,6 +226,7 @@ exports.clear = async (req, res, next) => {
         action: 'restaurant.location_memberships.cleared',
         target_type: 'business_membership',
         target_id: membershipId,
+        before_state: { scope: 'assigned', assignments: prior },
         after_state: { scope: 'all' },
         throwOnError: true,
       });

@@ -874,6 +874,12 @@ export default function MerchantHomeV2({
                                       : t(`food.merchantHome.queue.actions.${action.key}`)}
                                   </button>
                                 ))}
+                                {restaurant.effective_role === 'owner' && order.courierFallbackReview === true && (
+                                  <Link className="mh-btn mh-btn--ghost" data-track-private
+                                    to={`/delivery?sourceType=restaurant_order&sourceId=${encodeURIComponent(order.id)}&leg=dispatch`}>
+                                    {t('delivery.source.reviewOrders')}
+                                  </Link>
+                                )}
                                 {canGo('orders') && (
                                   <button type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('orders')} data-track="ui.fcaf0acc5f.9">
                                     {t('food.merchantHome.queue.openInOrders')}

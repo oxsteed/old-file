@@ -272,7 +272,7 @@ test('markPayoutPaid fails closed without a payment reference', async () => {
 
 test('approvePayout rejects illegal transitions', async () => {
   const client = { query: mockQuery };
-  mockQuery.mockResolvedValueOnce({ rows: [{ id: 10, status: 'paid', payout_cents: 450 }] });
+  mockQuery.mockResolvedValueOnce({ rows: [{id: 1,status:'delivered',picked_up_at:'2026-12-01T00:00:00Z'}] }).mockResolvedValueOnce({ rows: [{ id: 10, status: 'paid', payout_cents: 450 }] });
 
   await expect(payoutService.approvePayout(client, 10, USER_ID, null))
     .rejects.toMatchObject({ code: 'driver_payout_transition_invalid' });
@@ -281,7 +281,9 @@ test('approvePayout rejects illegal transitions', async () => {
 test('approvePayout moves accrued to approved', async () => {
   const client = { query: mockQuery };
   mockQuery
+    .mockResolvedValueOnce({rows:[{id:1,status:'delivered',picked_up_at:'2026-12-01T00:00:00Z'}]})
     .mockResolvedValueOnce({ rows: [{ id: 10, status: 'accrued', payout_cents: 450 }] })
+    .mockResolvedValueOnce({rows:[{eligible:true}]})
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{ id: 10, status: 'approved', payout_cents: 450 }] });
 
@@ -292,7 +294,9 @@ test('approvePayout moves accrued to approved', async () => {
 test('approvePayout refuses the operator who adjusted the amount (D-2)', async () => {
   const client = { query: mockQuery };
   mockQuery
+    .mockResolvedValueOnce({rows:[{id:1,status:'delivered',picked_up_at:'2026-12-01T00:00:00Z'}]})
     .mockResolvedValueOnce({ rows: [{ id: 10, status: 'accrued', payout_cents: 450 }] })
+    .mockResolvedValueOnce({rows:[{eligible:true}]})
     .mockResolvedValueOnce({ rows: [{ adjusted_by_user_id: USER_ID }] });
 
   await expect(payoutService.approvePayout(client, 10, USER_ID, 'ok'))

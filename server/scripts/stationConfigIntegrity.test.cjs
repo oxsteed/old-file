@@ -217,6 +217,12 @@ test('S07 actual mounted owner session and customer reservation handlers preserv
  const {mountStationEligibility}=require('./stationEligibilityRouterFixture.cjs');
  const fixture=(actor,impersonated=false)=>mountStationEligibility('creditCashbackStations','/api/credit-cashback',actor,{'../services/creditCashbackService':cashback,'../services/creditStationsService':stations},impersonated);
  const session='/api/credit-cashback/stations/'+f.station+'/sessions',reservation='/api/credit-cashback/stations/'+f.station+'/reserve';
+ // The same mounted router now contains privileged settlement review routes.
+ // A synthetic ordinary Station actor must be denied before touching any review service.
+ const review='/api/credit-cashback/admin/retail-settlement-reviews';
+ assert.equal((await fixture(f.owner).get(review)).status,403);
+ assert.equal((await fixture(f.owner).post(review+'/'+f.station+'/propose').send({})).status,403);
+ assert.equal((await fixture(f.owner).post(review+'/'+f.station+'/decide').send({})).status,403);
  const denied=await fixture(f.customer).post(session).send(f.session);assert.equal(denied.status,403);
  const impersonated=await fixture(f.owner,true).post(session).send(f.session);assert.equal(impersonated.status,403);assert.equal(impersonated.body.code,'impersonation_blocked');
  await put('enabled',false);

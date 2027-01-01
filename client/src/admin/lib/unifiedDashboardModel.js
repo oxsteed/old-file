@@ -175,6 +175,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   supportEscalations: 'support',
   supportTeamHierarchy: 'support',
   supportSettings: 'settings',
+  supportSlaPolicy: 'settings',
   supportAudit: 'support',
   learnProductLinks: 'content',
   learnAiSuggestions: 'content',

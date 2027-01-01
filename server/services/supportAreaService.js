@@ -63,11 +63,32 @@ function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+// Intake displays the same policy lookup that persists case deadlines.
+// It is a global/public estimate, not access to any business's private
+// policy. Existing slaHours stays the first-reply value for old clients.
+async function firstReplyPolicies(query) {
+  const { rows } = await query(`
+    SELECT a.area, p.priority, policy.first_response_minutes
+      FROM unnest($1::text[]) AS a(area)
+      CROSS JOIN unnest(ARRAY['urgent','high','normal','low']::text[]) AS p(priority)
+      CROSS JOIN LATERAL support_sla_policy(NULL::integer, a.area, a.area, p.priority) policy`,
+    [SUPPORT_AREAS.map(area => area.id)]);
+  const policies = new Map();
+  for (const row of rows) {
+    const minutes = Number(row.first_response_minutes);
+    if (!Number.isSafeInteger(minutes) || minutes <= 0 || !SUPPORT_AREAS.some(area=>area.id===row.area)) continue;
+    if (!policies.has(row.area)) policies.set(row.area, {});
+    policies.get(row.area)[row.priority] = minutes;
+  }
+  return policies;
+}
+
 async function getSupportAreas(query = db.query.bind(db)) {
-  const [generalStaff, skillCounts, byCategory] = await Promise.all([
+  const [generalStaff, skillCounts, byCategory, replyPolicies] = await Promise.all([
     generalStaffCount(query),
     areaStaffCounts(query),
     queueAndWaits(query),
+    firstReplyPolicies(query),
   ]);
   const areas = SUPPORT_AREAS.map((area) => {
     const staffedCount = area.id === 'general'
@@ -77,10 +98,12 @@ async function getSupportAreas(query = db.query.bind(db)) {
     const openQueue = rows.reduce((sum, row) => sum + (row.open_queue || 0), 0);
     const waits = rows.flatMap((row) => (row.wait_minutes || []).map(Number));
     const staffed = staffedCount > 0;
+    const firstReplyMinutes = replyPolicies.get(area.id) || {};
     return {
       id: area.id,
       skills: area.skills,
-      slaHours: area.slaHours,
+      firstReplyMinutes,
+      slaHours: Object.fromEntries(Object.entries(firstReplyMinutes).map(([priority, minutes]) => [priority, minutes / 60])),
       macroCategory: area.id,
       escalation: area.id === 'general' ? 'admin_sla' : 'general',
       staffed,

@@ -28,7 +28,7 @@ const request = (body = {}, params = { id: '1' }, user = operator, key = 'reques
 // Tests exercise handlers/actions and state, never read service source files.
 function fixture(jobPatch = {}, options = {}) {
   let state = { job: { ...baseJob(), ...jobPatch }, reservations: options.reservations || [], attempts: [], activity: [], idempotency: [],
-    reschedules: options.reschedules || [], returns: options.returns || [], issues: options.issues || [], proofs: [] };
+    reschedules: options.reschedules || [], returns: options.returns || [], issues: options.issues || [], proofs: [], stops: options.stops || [] };
   let transaction;
   let savepoint;
   const calls = [];
@@ -81,6 +81,12 @@ function fixture(jobPatch = {}, options = {}) {
           && Date.parse(row.starts_at) < Date.parse(args[4]) && Date.parse(row.ends_at) > Date.parse(args[3])));
         return rows(db().reservations.filter((row) => String(row.delivery_job_id) === String(args[0]) && row.status === 'active'));
       }
+      if (q.startsWith('SELECT * FROM delivery_job_stops'))return rows(db().stops.filter(s=>String(s.delivery_job_id)===String(args[0])));
+      if (q.startsWith('UPDATE delivery_job_stops')) {
+        if(q.includes('window_start=$3')){for(const stop of db().stops)if(String(stop.delivery_job_id)===String(args[0])&&String(stop.id)===String(args[1])&&stop.status==='pending'&&(stop.window_start!==args[2]||stop.window_end!==args[3]))Object.assign(stop,{window_start:args[2],window_end:args[3],window_closing_notice_sent_at:null});return rows();}
+        for(const stop of db().stops)if(String(stop.delivery_job_id)===String(args[0])&&stop.status==='pending')Object.assign(stop,{status:'skipped',completed_by_user_id:args[1]});
+        return rows();
+      }
       if (q.startsWith('UPDATE delivery_assignment_reservations')) {
         for (const row of db().reservations) if (String(row.delivery_job_id) === String(args[0]) && row.status === 'active') row.status = q.includes("'completed'") ? 'completed' : 'released';
         return rows();
@@ -124,7 +130,7 @@ function fixture(jobPatch = {}, options = {}) {
       // driver document. The fixture drivers hold no documents, so the
       // lookup finds nothing and the gate passes.
       if (q.startsWith('SELECT 1 FROM driver_documents')) return rows([]);
-      if (q.startsWith('SELECT captured_at, status FROM delivery_payments')) return rows([{ captured_at: new Date().toISOString(), status: 'paid' }]);
+      if (q.includes(' AS funded FROM delivery_jobs j')) return rows([{ funded: options.funded !== false }]);
       if (q.startsWith('UPDATE delivery_jobs')) {
         const job = db().job;
         if (q.includes("fulfillment_source = 'internal'")) Object.assign(job, { fulfillment_source: 'internal', dispatch_state: 'internal_assigned', status: 'assigned', internal_driver_user_id: args[0], vehicle_id: args[1], helper_user_id: null });
@@ -252,6 +258,14 @@ describe('transactional dispatch', () => {
   // the job to an internal driver before pickup. The old refusal
   // (assignInternal 409s a helper-claimed job) is replaced by the
   // pull-back: the claim clears and the replacement is recorded.
+  test('unfunded or fully refunded offer refuses assignment and claim before any reservation', async () => {
+    const f = fixture({status:'posted',dispatch_state:'marketplace_posted',fulfillment_source:'marketplace'}, {funded:false});
+    await expect(f.dispatch.actions.claim(request({}, {id:'1'}, {id:DRIVER,role:'helper'}, 'claim-refunded-1')))
+      .rejects.toMatchObject({code:'delivery_unpaid'});
+    expect(f.state.job.status).toBe('posted');
+    expect(f.state.reservations).toHaveLength(0);
+  });
+
   test('release clears assignment and a helper claim can be pulled back by reassigning', async () => {
     const f = fixture({ status: 'assigned', dispatch_state: 'internal_assigned', internal_driver_user_id: OTHER, vehicle_id: '10' },
       { reservations: [{ delivery_job_id: '1', driver_user_id: OTHER, vehicle_id: '10', starts_at: START, ends_at: END, status: 'active' }] });
@@ -306,12 +320,14 @@ describe('recovery transactions', () => {
     expect(f.state.job.pickup_window_start).toBe(START);
   });
   test('reschedule approval moves reservation and request state atomically', async () => {
-    const f = fixture(assigned, { reschedules: [schedule], reservations: [{ delivery_job_id: '1', driver_user_id: DRIVER, vehicle_id: '10', starts_at: START, ends_at: END, status: 'active' }] });
+    const f = fixture(assigned, { reschedules: [schedule], reservations: [{ delivery_job_id: '1', driver_user_id: DRIVER, vehicle_id: '10', starts_at: START, ends_at: END, status: 'active' }],stops:[{id:'1',delivery_job_id:'1',status:'pending',stop_type:'pickup',is_core:true,window_start:START,window_end:END,window_closing_notice_sent_at:START},{id:'2',delivery_job_id:'1',status:'pending',stop_type:'dropoff',is_core:true,window_start:START,window_end:END},{id:'3',delivery_job_id:'1',status:'pending',stop_type:'dropoff',window_start:START,window_end:END}] });
     await f.recovery.actions.reviewReschedule(review('approved'));
     expect(f.state.job.pickup_window_start).toBe(NEW_START);
     expect(f.state.reschedules[0].status).toBe('approved');
     expect(f.state.reservations.map((row) => row.status)).toEqual(['released', 'active']);
     expect(f.state.reservations[1].starts_at).toBe(NEW_START);
+    expect(f.state.stops.map(s=>s.window_start)).toEqual([NEW_START,NEW_START,START]);
+    expect(f.state.stops[0].window_closing_notice_sent_at).toBeNull();
   });
   test('reschedule conflict leaves original window, reservation and pending request intact', async () => {
     const f = fixture(assigned, { reschedules: [schedule], reservations: [
@@ -378,7 +394,7 @@ describe('recovery transactions', () => {
     expect(rejected.state.proofs).toHaveLength(0);
   });
   test('completion verifies origin recipient and commits proof and reservation release once', async () => {
-    const f = fixture(custody, { returns: [{ ...returnRow, status: 'approved' }], reservations: [{ delivery_job_id: '1', status: 'active' }] });
+    const f = fixture(custody, { returns: [{ ...returnRow, status: 'approved' }], reservations: [{ delivery_job_id: '1', status: 'active' }], stops:[{delivery_job_id:'1',status:'completed'},{delivery_job_id:'1',status:'pending'},{delivery_job_id:'1',status:'pending'}] });
     const req = review('completed', 'returnId', '30', { confirmed: true });
     await f.recovery.actions.reviewReturn(req);
     await f.recovery.actions.reviewReturn(req);
@@ -387,6 +403,7 @@ describe('recovery transactions', () => {
     expect(f.state.job.status).toBe('returned');
     expect(f.state.returns[0].status).toBe('completed');
     expect(f.state.reservations[0].status).toBe('completed');
+    expect(f.state.stops.map(s=>s.status)).toEqual(['completed','skipped','skipped']);
   });
   test('failed proof attempts persist and replay without incrementing again', async () => {
     const f = fixture(custody, { returns: [{ ...returnRow, status: 'approved' }] });

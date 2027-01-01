@@ -45,6 +45,11 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
           return { data: { data: session } };
         },
         post: async (url,body) => {
+          if(url.endsWith('/courier-estimate')){
+            window.courierCalls=(window.courierCalls||0)+1;
+            if(body.shippingAddress.street!=='1200 Main Street'||body.packageType!=='small'||body.weightLbs!==5||body.serviceLevel!=='standard')throw Error('Unexpected estimate body');
+            return {data:{success:true,data:{mode:'estimate_only',currency:'USD',amountCents:1799,bookable:false,charged:false,separateSellerBooking:true,packageType:'small',weightLbs:5,serviceLevel:'standard'}}};
+          }
           if(scenario()==='shipping-conflict'){
             if(url.endsWith('/payment-intent/cancel')){
               if(String(body?.orderId)!=='98')throw Error('Wrong pending order');
@@ -124,7 +129,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     format: 'esm',
     jsx: 'automatic',
     loader: { '.css': 'empty' },
-    define: { 'import.meta.env': '{}' },
+    define: { 'import.meta.env': JSON.stringify({VITE_MARKETPLACE_COURIER_ESTIMATE_ENABLED:'true',VITE_DELIVERY_SOURCE_BINDINGS_ENABLED:'true'}) },
     plugins: [{
       name: 'checkout-fixture',
       setup(p) {
@@ -189,6 +194,18 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     await page.getByLabel(/^Country/).selectOption('US');
     assert.doesNotMatch(await page.locator('body').textContent(), /APPLE PAY|GOOGLE PAY/, 'wallets not advertised when not offered');
     await page.waitForFunction(() => !document.querySelector('.ox-checkout__pay-btn')?.disabled);
+    const courier=page.getByRole('region',{name:translation.delivery.estimate.title});
+    await courier.waitFor();
+    assert.equal(await page.evaluate(()=>window.courierCalls||0),0,'no automatic estimate request');
+    const payableBefore=await prepare.textContent();
+    await courier.getByLabel(translation.delivery.customer.weight).fill('5');
+    await courier.getByRole('button',{name:translation.delivery.estimate.get}).click();
+    await courier.getByText('$17.99',{exact:true}).waitFor();
+    assert.equal(await prepare.textContent(),payableBefore,'courier estimate never changes checkout total');
+    assert.match(await courier.textContent(),/No delivery is booked or guaranteed here/);
+    await page.getByLabel(/ZIP or postal code/).fill('45502');
+    assert.equal(await courier.getByText('$17.99',{exact:true}).count(),0,'destination edit clears estimate');
+    await page.getByLabel(/ZIP or postal code/).fill('45501');
     await prepare.click();
     await page.waitForTimeout(1500);
     assert.match(await page.locator('body').textContent(), /Pay \$164\.10/, `intent did not attach: ${errors.join(' | ')} :: ${await page.locator('body').textContent()}`);

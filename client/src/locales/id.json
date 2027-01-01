@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Tenggat Marketplace ritel",
+    "description": "Tidak ada tenggat tanpa persetujuan independen. Menit adalah waktu berlalu; kosongkan kolom untuk menonaktifkannya. Hanya berlaku untuk transisi baru. Menonaktifkan menghentikan otomatisasi berjalan. Pelanggaran membuat kasus internal, bukan pesan atau pembayaran.",
+    "refresh": "Muat ulang",
+    "error": "Hasil belum dikonfirmasi; muat ulang sebelum mencoba lagi.",
+    "active": "Kebijakan ditinjau berlaku",
+    "disabled": "Nonaktif",
+    "enabled": "Aktif",
+    "acceptance_minutes": "Menit penerimaan",
+    "shipment_minutes": "Menit persiapan pengiriman",
+    "return_review_minutes": "Menit peninjauan retur diterima",
+    "refund_evidence_minutes": "Menit bukti refund eksternal",
+    "confirm": "Konfirmasi kebijakan tepat",
+    "draft": "Simpan draf",
+    "history": "Riwayat tinjauan",
+    "reviewed": "Ditinjau",
+    "independent": "Administrator lain harus menyetujui.",
+    "approve": "Setujui kebijakan"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Periksa barang yang dikembalikan dan catat kondisi sebenarnya.",
+    "remainingUnits": "{{count}} unit tersisa",
+    "receivedQuantity": "Jumlah diterima",
+    "disposition": "Penanganan",
+    "restock": "Kembalikan barang layak jual ke stok",
+    "repair": "Perbaiki",
+    "discard": "Buang",
+    "retryReceipt": "Ulangi penerimaan yang sama",
+    "receiptRejected": "Konfirmasi gagal. Periksa pengembalian dan coba lagi.",
+    "confirmReceipt": "Konfirmasi penerimaan fisik",
+    "merchantQueue": "Pengembalian Marketplace",
+    "noReturns": "Tidak ada pengembalian.",
+    "decisionNote": "Catatan keputusan atau pemeriksaan",
+    "approve": "Setujui",
+    "decline": "Tolak",
+    "receivedAwaitingRefund": "Barang diterima; pengembalian dana memerlukan persetujuan terpisah.",
+    "selectReceived": "Pilih minimal satu barang yang diterima.",
+    "singleSellerHint": "Pilih barang dari satu penjual per pengembalian.",
+    "loading": "Memuat…",
+    "refresh": "Muat ulang"
+  },
   "attention": {
     "onboarding": {
       "title": "Siapkan {{name}}",
@@ -3570,7 +3611,9 @@
     "unblockUser": "Buka blokir",
     "userUnblocked": "Pengguna telah dibuka blokirnya.",
     "unblockFailed": "Tidak dapat membuka blokir pengguna ini.",
-    "unblockConfirm": "Buka blokir orang ini agar Anda dapat saling mengirim pesan lagi?"
+    "unblockConfirm": "Buka blokir orang ini agar Anda dapat saling mengirim pesan lagi?",
+    "businessEmptyTitle": "Belum ada percakapan bisnis",
+    "businessEmptyDescription": "Pesan pelanggan dan pertanyaan tamu yang ditetapkan ke bisnis ini akan muncul di sini. Percakapan pribadi tetap berada di kotak masuk pribadi Anda."
   },
   "dashboard": {
     "welcome": "Selamat datang kembali, {{name}}!",
@@ -6496,6 +6539,7 @@
       "queueAhead": "{{count}} terbuka dalam antrean ini",
       "medianWait": "Balasan pertama umumnya: sekitar {{minutes}} menit",
       "slaTarget": "Target balasan pertama: dalam {{hours}} jam",
+      "slaTargetMinutes": "Target balasan pertama: dalam {{minutes}} menit",
       "chooseArea": "Pilih area terlebih dahulu",
       "areasUnavailable": "Kami tidak dapat memuat siapa yang tersedia saat ini. Anda tetap dapat mengirim pesan dan pesan itu akan menunggu dalam antrean.",
       "name": "Nama Anda",
@@ -7142,6 +7186,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Ruang kerja",
+      "commerce": "Perdagangan",
+      "people": "Tim",
+      "management": "Pengelolaan"
+    },
     "invoiceAmountsLocked": "Item dan total tidak dapat diubah setelah faktur dikirim.",
     "financialAmountUnavailable": "Mata uang atau jumlah tidak dapat diverifikasi. Segarkan sebelum membuat perubahan.",
     "procurement": {
@@ -7612,7 +7662,9 @@
       "showGallery": "Tampilkan galeri",
       "showHours": "Tampilkan jam bisnis",
       "showPolicies": "Tampilkan kebijakan",
-      "showFaqs": "Tampilkan FAQ"
+      "showFaqs": "Tampilkan FAQ",
+      "photosSavedTextFailed": "Foto telah disimpan, tetapi detail profil belum. Draf yang tersisa tetap tersimpan.",
+      "reloadDiscard": "Muat ulang profil yang saat ini tersimpan dan buang perubahan Anda yang belum disimpan?"
     },
     "kpiMtdRevenue": "Pendapatan Bulan Ini",
     "kpiMtdProfit": "Laba Bulan Ini",
@@ -8410,7 +8462,11 @@
       "testStatusFailed": "Tes gagal",
       "testStatusUntestable": "Tidak dapat diuji",
       "webhookEnvironment": "Lingkungan",
-      "webhookEnvironmentHint": "Webhook tes hanya menerima pengiriman tes. Webhook produksi menerima peristiwa langsung."
+      "webhookEnvironmentHint": "Webhook tes hanya menerima pengiriman tes. Webhook produksi menerima peristiwa langsung.",
+      "rotationUncertain": "Rotasi mungkin telah selesai. Muat ulang dan tinjau penerima sebelum merotasi lagi.",
+      "setupPending": "Penyiapan diminta",
+      "enabledUnverified": "Diaktifkan / pengiriman belum terverifikasi",
+      "calendarRequestOnly": "Minta penyiapan Google Calendar. Ini tidak menghubungkan atau menyinkronkan kalender."
     },
     "pricingRules": {
       "title": "Aturan Harga",
@@ -10079,7 +10135,25 @@
       "visit_in_progress": "kunjungan sedang berlangsung",
       "clocked_in": "sudah absen masuk",
       "none": "tidak ada"
-    }
+    },
+    "people": {
+      "allStatuses": "Semua status",
+      "otherHiringTools": "Alat perekrutan lainnya",
+      "store": "Toko",
+      "allStores": "Semua toko",
+      "selectStore": "Pilih toko",
+      "employeePortal": "Buka portal karyawan",
+      "planningTools": "Alat perencanaan jadwal",
+      "readFailed": "Bagian ini tidak dapat dimuat. Coba lagi sebelum melakukan perubahan.",
+      "assignedRoster": "Menampilkan staf di toko yang ditugaskan kepada Anda. Perubahan akses seluruh bisnis memerlukan manajer semua toko.",
+      "noMatchingMembers": "Tidak ada anggota tim yang cocok."
+    },
+    "invoiceResend": "Kirim ulang faktur",
+    "invoiceReplaceLink": "Kirim ulang faktur ini dan ganti tautan publik sebelumnya?",
+    "invoiceVoid": "Batalkan faktur",
+    "invoiceVoidReason": "Alasan pembatalan faktur (tidak mengeluarkan pengembalian dana)",
+    "invoiceTermsInvalid": "Masukkan jumlah, harga, dan pajak yang valid dalam mata uang faktur.",
+    "invoiceRetryOriginal": "Faktur ini mungkin sudah dibuat. Coba kembali dengan rincian asli sebelum membuat faktur lain."
   },
   "plans": {
     "free": "Gratis",
@@ -22671,6 +22745,16 @@
     "responseTime": "Kami bertujuan merespons umpan balik aksesibilitas dalam 2 hari kerja."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Pemesanan dan pembayaran kurir terpisah dari pesanan atau sewa awal. Bukti pengiriman tidak menyelesaikan pesanan atau sewa tersebut.",
+      "reviewOrders": "Tinjau pesanan untuk pengiriman kurir",
+      "noEligibleOrders": "Tidak ada pesanan untuk ditinjau.",
+      "sellerOrder": "Pesanan penjual",
+      "toolOutbound": "Tinjau pengiriman pergi",
+      "toolReturn": "Tinjau pengiriman kembali",
+      "linkedSource": "Permintaan pengiriman terkait",
+      "unavailable": "Pemesanan kurir terkait tidak tersedia untuk sumber ini."
+    },
     "captcha": {
       "label": "Pemeriksaan keamanan singkat",
       "required": "Selesaikan pemeriksaan keamanan untuk mendapatkan perkiraan.",
@@ -23748,6 +23832,8 @@
         "other": "Lainnya"
       },
       "stopsTitle": "Pemberhentian",
+      "remainingStops": "Pemberhentian tambahan tersisa: {{count}}",
+      "finishStopsBeforeProof": "Selesaikan atau lewati secara eksplisit setiap pemberhentian tambahan dan konfirmasi pengambilan sebelum mengirim bukti akhir.",
       "stopTypes": {
         "pickup": "Penjemputan",
         "dropoff": "Pengantaran"
@@ -25858,7 +25944,24 @@
     "toastBlockSaved": "Waktu diblokir.",
     "toastBlockRemoved": "Blokir dihapus.",
     "toastBlockFailed": "Tidak dapat menyimpan perubahan ini.",
-    "toastBlockInvalid": "Masukkan tanggal yang valid dengan waktu berakhir setelah waktu mulai."
+    "toastBlockInvalid": "Masukkan tanggal yang valid dengan waktu berakhir setelah waktu mulai.",
+    "confirmReactivate": "Aktifkan kembali layanan ini?",
+    "quickAddDisplayOnly": "Tambahkan cepat layanan hanya tampilan",
+    "cancellationHours": "Pemberitahuan pembatalan (jam)",
+    "statusInactive": "Tidak aktif",
+    "statusPaused": "Dijeda",
+    "statusBookable": "Pemesanan daring diaktifkan",
+    "statusDisplayOnly": "Hanya tampilan",
+    "timeOffEndDate": "Tanggal berakhir",
+    "weeklyAvailability": "Jam layanan mingguan",
+    "inheritBusinessHours": "Gunakan jam operasional bisnis",
+    "assignStaff": "Tetapkan staf",
+    "scheduleSaved": "Jam mingguan disimpan",
+    "staffAssignedSuccess": "Penugasan staf disimpan",
+    "confirmRemoveStaff": "Hapus {{name}} dari {{service}}? Pekerjaan dan riwayat yang ada akan dipertahankan.",
+    "staffRemovalBlocked": "Alihkan atau selesaikan pemesanan staf ini yang masih berlangsung sebelum menghapus penugasannya.",
+    "staffLastOnline": "Tetapkan staf pengganti atau nonaktifkan pemesanan online sebelum menghapus staf terakhir yang ditugaskan.",
+    "staffRemoved": "Penugasan staf dihapus."
   },
   "businessClients": {
     "modalEdit": "Ubah klien",
@@ -25963,7 +26066,8 @@
     "avgJobValue": "Rata-rata nilai pekerjaan",
     "expenses": "Pengeluaran",
     "profit": "Keuntungan",
-    "month": "Bulan"
+    "month": "Bulan",
+    "invoiceOnlyNote": "Hanya pendapatan dari faktur yang telah dibayar. Total pengeluaran, laba, dan pembayaran pekerjaan seluruh bisnis tidak tersedia sampai mata uang dan atribusi bisnis dapat diverifikasi."
   },
   "businessMessaging": {
     "title": "Percakapan",
@@ -26079,7 +26183,10 @@
       "copyLink": "Salin tautan publik baru"
     },
     "toastSentLinkCopied": "Penawaran terkirim. Tautan disalin.",
-    "toastLinkRotated": "Tautan baru disalin. Tautan lama tidak lagi berfungsi."
+    "toastLinkRotated": "Tautan baru disalin. Tautan lama tidak lagi berfungsi.",
+    "confirmReplaceLink": "Ganti tautan ini? Tautan pelanggan sebelumnya tidak akan berfungsi lagi.",
+    "linkReady": "Tautan penawaran siap dibagikan. Tautan belum disalin atau dikirim.",
+    "discardDraft": "Buang perubahan penawaran yang belum disimpan?"
   },
   "investorDashboard": {
     "header": {
@@ -39375,6 +39482,12 @@
     "failedMessage": "Tidak dapat memuat metrik dukungan."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Kepatuhan tenggat respons pertama",
+    "storedDeadlines": "Diukur berdasarkan tenggat yang tercatat untuk setiap percakapan.",
+    "excludedOutcomes": "{{pending}} tertunda · {{unknown}} tenggat atau hasil tidak diketahui (dikecualikan)",
+    "completedOnly": "Hanya tahapan selesai, 30 hari terakhir",
+    "allTimeCompliance": "Sepanjang waktu (definisi sama): {{value}}",
+    "allTimeViolations": "Sepanjang waktu: {{count}} pelanggaran tenggat respons pertama",
     "title": "Dasbor SLA",
     "subtitle": "Pelacakan kepatuhan perjanjian tingkat layanan.",
     "refresh": "Muat ulang data SLA",
@@ -43857,7 +43970,10 @@
     "sku": "SKU",
     "variantCreated": "Varian dibuat",
     "variantName": "Nama Varian",
-    "variants": "Varian"
+    "variants": "Varian",
+    "publishMarketplace": "Publikasikan ke Marketplace",
+    "unpublishMarketplace": "Hapus daftar di Marketplace",
+    "sourceManagedWarehouse": "Dikelola sistem manajemen gudang (WMS)"
   },
   "inventory": {
     "initialStock": "Stok Awal",
@@ -45985,7 +46101,16 @@
     "postFailed": "Gagal memposting",
     "post": "Posting",
     "composePlaceholder": "Bagikan kabar terbaru dari bisnis Anda...",
-    "empty": "Belum ada postingan. Bagikan pembaruan pertama Anda di atas."
+    "empty": "Belum ada postingan. Bagikan pembaruan pertama Anda di atas.",
+    "retryOriginal": "Kiriman sebelumnya mungkin telah disimpan. Coba ulang pembaruan yang sama persis sebelum membuat kiriman lain.",
+    "verificationRequired": "Verifikasi bisnis dan status aktif diperlukan untuk memublikasikan. Anda masih dapat meninjau kiriman yang ada.",
+    "notPublic": "Tidak terlihat oleh publik",
+    "newest": "Kiriman terbaru",
+    "status_draft": "Draf",
+    "status_quarantine": "Peninjauan keamanan tertunda",
+    "status_failed": "Pemrosesan gagal",
+    "status_blocked": "Diblokir",
+    "status_ready": "Siap"
   },
   "profileMedia": {
     "posted": "Dipasang",
@@ -48135,7 +48260,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Pemesanan",
-      "order": "Pesanan"
+      "order": "Pesanan",
+      "message": "Pesan"
     },
     "appointmentStatus": {
       "pending": "Menunggu",
@@ -48806,7 +48932,10 @@
       "vendor_insurance_expired": "Asuransi vendor ini telah kedaluwarsa.",
       "assignee_not_team_member": "Penerima tugas harus pemilik atau anggota tim saat ini.",
       "unit_contact_scope": "Anda hanya dapat melakukan ini untuk unit Anda sendiri.",
-      "request_closed": "Permintaan ini ditutup."
+      "request_closed": "Permintaan ini ditutup.",
+      "approval_terms_changed": "Ketentuan persetujuan berubah. Muat ulang dan tinjau rincian saat ini.",
+      "expense_currency_unverified": "Mata uang pengeluaran belum terverifikasi.",
+      "deposit_currency_unverified": "Mata uang setoran belum terverifikasi."
     },
     "launch": {
       "title": "Launch status",
@@ -49099,7 +49228,8 @@
         "stripe": "Kartu online",
         "credit": "OxSteed Credit",
         "unknown": "Metode tidak tercatat"
-      }
+      },
+      "currency": "Mata uang setoran"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49252,7 +49382,9 @@
       "setAccess": "Atur akhir akses",
       "revokeAccess": "Cabut akses sekarang",
       "revokeConfirm": "Akhiri akses catatan mantan anggota ini sekarang? Catatannya tetap tersimpan.",
-      "accessRevoked": "Akses diakhiri"
+      "accessRevoked": "Akses diakhiri",
+      "revealSecrets": "Tampilkan rahasia",
+      "hideSecrets": "Sembunyikan rahasia"
     },
     "former": {
       "title": "Past workplaces",
@@ -57989,7 +58121,8 @@
       "confirmBookings": "Pemesanan yang menunggu konfirmasi: {{count}}",
       "replyToMessages": "Percakapan pelanggan yang menunggu balasan: {{count}}",
       "followUpInvoices": "Faktur jatuh tempo untuk ditindaklanjuti: {{count}}",
-      "reviewSetup": "Selesaikan penyiapan bisnis Anda"
+      "reviewSetup": "Selesaikan penyiapan bisnis Anda",
+      "reviewBookingRequests": "Permintaan pemesanan menunggu peninjauan: {{count}}"
     },
     "startBooking": "Mulai layanan",
     "inProgress": "Sedang berlangsung",
@@ -60531,6 +60664,15 @@
     "deliveryPreference": "Preferensi pengantaran",
     "deliveryPreferenceHelp": "Pilih rentang waktu terjadwal dan setujui tarif pengantarannya yang dipublikasikan untuk kiriman mendatang. Pengirim tidak akan melihat tujuan pribadi Anda.",
     "deliveryWindow": "Rentang waktu pengantaran",
+    "rebookWindow": "Pilih waktu pengiriman lain",
+    "rebookNoRoutes": "Tidak ada waktu pengiriman yang sesuai.",
+    "rebookConfirm": "Konfirmasikan waktu baru dengan biaya yang sama seperti yang sudah dibayar",
+    "releaseDriver": "Lepaskan penugasan pengemudi sebelum pengiriman",
+    "returnToStation": "Kembalikan paket ke Stasiun tujuan",
+    "releaseDriverSplit": "Setujui pembagian dan lepaskan penugasan",
+    "releaseLastMileDriver": "Lepaskan penugasan tahap akhir sebelum serah terima",
+    "driverSplitTerms": "Setelah pengiriman berhasil: bayaran angkutan utama Anda {{linehaul}}, kurir pengganti {{lastMile}}. Tanpa biaya baru.",
+    "lastMileOnly": "Pengiriman tahap akhir",
     "noDeliveryRoutes": "Tidak ada rentang waktu pengantaran yang disetujui untuk stasiun Anda.",
     "routeFee": "Biaya pengantaran",
     "routeWeight": "Berat maksimum paket",

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { currentAuthEpoch } from '../../api/authSessionEpoch';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
@@ -115,10 +116,11 @@ function publisherVerificationHref(publisher) {
 
 export default function MediaComposePage() {
   const { user } = useAuth();
-  return <MediaComposeEditor key={user?.id || 'anonymous'} user={user} />;
+  const {search}=useLocation();
+  return <MediaComposeEditor key={JSON.stringify([user?.id||'anonymous',currentAuthEpoch(),search])} user={user} search={search} />;
 }
 
-function MediaComposeEditor({ user }) {
+function MediaComposeEditor({ user, search }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   // Dec 2 audit batch (B15, P2-11): destructive guards go through the app's
@@ -263,13 +265,34 @@ function MediaComposeEditor({ user }) {
       publishersRef.current = options;
       setPublishers(options);
       const pending = creationPayloadRef.current;
+      const query=new URLSearchParams(search);
+      const requestedBusiness=query.get('business');
+      const requestedDraft=query.get('draft');
+      const businessPublisher=requestedBusiness&&options.find(option=>option.actor_type==='business'&&String(option.entity_id)===requestedBusiness);
+      const draftMatchesBusiness=draft=>Boolean(businessPublisher&&draft?.actor_type==='business'&&String(draft.actor_id)===String(businessPublisher.actor_id));
       const pendingPublisher = pending && options.find(option => option.actor_type === pending.publisher_type
         && (!pending.actor_id || String(option.actor_id) === String(pending.actor_id))
         && (!pending.business_id || String(option.entity_id) === String(pending.business_id))
         && (!pending.restaurant_id || String(option.entity_id) === String(pending.restaurant_id)));
-      setPublisherKey(current => current || (pending ? pendingPublisher?.key || 'unavailable:pending' : options[0]?.key) || '');
+      setPublisherKey(current => current || (pending ? pendingPublisher?.key || 'unavailable:pending' : requestedBusiness ? businessPublisher?.key || 'unavailable:business' : options[0]?.key) || '');
       setDrafts(draftData.drafts || []);
       setDraftCursor(draftData.has_more ? draftData.next_cursor : null);
+      if(requestedBusiness&&!pending){
+        if(!businessPublisher){setPublisherStatus('error');return;}
+        if(requestedDraft){
+          const session=sessionRef.current;
+          const current=()=>!cancelled&&mountedRef.current&&session===sessionRef.current;
+          getDraft(requestedDraft).then(result=>{
+            if(!current())return;
+            if(!draftMatchesBusiness(result.draft)){setPublisherStatus('error');return;}
+            applyDraft(result.draft);setPublisherStatus('ready');
+          }).catch(()=>{if(current())setPublisherStatus('error');});
+          return;
+        }
+        // Open a new business draft. Existing saved drafts remain in the
+        // sidebar and uncertain creation recovery always takes precedence.
+        setPublisherStatus('ready');return;
+      }
       const storedId = window.localStorage.getItem(draftStorageKey);
       const stored = (draftData.drafts || []).find(item => item.id === storedId);
       if (stored) { applyDraft(stored); setPublisherStatus('ready'); }
@@ -286,7 +309,7 @@ function MediaComposeEditor({ user }) {
       } else setPublisherStatus('ready');
     }).catch(() => { if (!cancelled) setPublisherStatus('error'); });
     return () => { cancelled = true; };
-  }, [applyDraft, draftStorageKey]);
+  }, [applyDraft, draftStorageKey,search]);
 
   useEffect(() => {
     let cancelled = false;

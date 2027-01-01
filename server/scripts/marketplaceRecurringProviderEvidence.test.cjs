@@ -1,0 +1,72 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {randomUUID}=require('node:crypto');
+const service=require('../services/marketplaceRecurringReconciliation');
+test('exact original line, provider identity, renewal, refund, cancellation and event replay',async()=>{
+ const {PGlite}=require('@electric-sql/pglite'),db=new PGlite();
+ const query=async(...args)=>{const result=await db.query(...args);return {...result,rowCount:result.affectedRows??result.rows.length};};
+ const pool={query,connect:async()=>({query,release(){}})};
+ const oldFlag=process.env.MARKETPLACE_RECURRING_RECONCILIATION_ENABLED,oldPolicy=process.env.MARKETPLACE_RECURRING_PROVIDER_POLICIES;
+ try{
+ await db.exec(`CREATE TABLE businesses(id integer primary key,user_id uuid,is_active boolean,stripe_account_id text,stripe_charges_enabled boolean,stripe_account_status text);
+ CREATE TABLE business_products(id uuid primary key,business_id integer,marketplace_product_id uuid,deleted_at timestamptz);
+ CREATE TABLE marketplace_products(id uuid primary key,source text,is_digital boolean,source_business_id integer,business_product_id uuid,currency text);
+ CREATE TABLE marketplace_orders(id bigint primary key,customer_id uuid,status text,total_cents bigint,currency_code text,credit_paid_minor bigint,bonus_paid_minor bigint,completed_at timestamptz);
+ CREATE TABLE marketplace_order_items(id bigint primary key,order_id bigint,product_id uuid,quantity int);
+ CREATE TABLE marketplace_transactions(order_id bigint,status text,payment_intent_id text,currency text,amount_cents bigint,refunded_amount_cents bigint);
+ CREATE TABLE order_return_requests(id bigint primary key,order_id bigint,user_id uuid,status text);
+ CREATE TABLE order_return_request_lines(return_request_id bigint,order_item_id bigint);
+ CREATE TABLE api_products(id bigint primary key,creator_id uuid,pricing_type text,monthly_price_cents bigint,status text);
+ CREATE TABLE api_product_subscriptions(id bigint primary key,api_product_id bigint,customer_id uuid,order_id bigint,subscription_id text);`);
+ await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20270101113025_marketplace_recurring_provider_reconciliation.sql'),'utf8'));
+ const [customer,outsider,seller,product,bp]=Array.from({length:5},randomUUID),revision='a'.repeat(64);
+ await db.query("INSERT INTO businesses VALUES(1,$1,true,'acct_fixture',true,'active')",[seller]);
+ await db.query('INSERT INTO business_products VALUES($1,1,$2,NULL)',[bp,product]);
+ await db.query("INSERT INTO marketplace_products VALUES($1,'business',true,1,$2,'USD')",[product,bp]);
+ await db.query("INSERT INTO marketplace_orders VALUES(21,$1,'paid',1000,'USD',0,0,NOW())",[customer]);
+ await db.query('INSERT INTO marketplace_order_items VALUES(31,21,$1,1)',[product]);
+ await db.query("INSERT INTO marketplace_transactions VALUES(21,'succeeded','pi_setup','usd',1000,0)");
+ await db.query("INSERT INTO api_products VALUES(11,$1,'recurring',800,'published')",[seller]);
+ await db.query("INSERT INTO api_product_subscriptions VALUES(41,11,$1,21,'sub_fixture')",[customer]);
+ const input={apiProductId:11,actorId:customer,orderItemId:31,subscriptionRowId:41};
+ process.env.MARKETPLACE_RECURRING_RECONCILIATION_ENABLED='false';
+ const fake={subscriptions:{retrieve:async()=>assert.fail('provider called while disabled')}};
+ await assert.rejects(service.reconcile(pool,input,fake),{code:'marketplace_recurring_unavailable'});
+ process.env.MARKETPLACE_RECURRING_RECONCILIATION_ENABLED='true';
+ process.env.MARKETPLACE_RECURRING_PROVIDER_POLICIES=JSON.stringify({11:{marketplaceProductId:product,accountId:'acct_fixture',priceId:'price_fixture',currency:'USD',monthlyMinor:800,contractRevision:revision}});
+ const start=Math.floor(Date.now()/1000)-60,end=start+2592000;
+ const subscription={id:'sub_fixture',status:'active',customer:'cus_fixture',cancel_at_period_end:false,current_period_start:start,current_period_end:end,metadata:{oxsteed_kind:'marketplace_api_recurring',api_product_id:'11',order_id:'21',order_item_id:'31',customer_id:customer,marketplace_product_id:product,contract_revision:revision},items:{data:[{quantity:1,price:{id:'price_fixture',unit_amount:800,currency:'usd',recurring:{interval:'month',interval_count:1}}}],has_more:false},latest_invoice:{id:'in_fixture',subscription:'sub_fixture',customer:'cus_fixture',billing_reason:'subscription_cycle',status:'paid',currency:'usd',amount_paid:800,lines:{data:[{price:{id:'price_fixture'},quantity:1,period:{start,end}}],has_more:false},payment_intent:{id:'pi_renewal',status:'succeeded',amount_received:800,currency:'usd',latest_charge:{id:'ch_renewal',payment_intent:'pi_renewal',paid:true,amount:800,currency:'usd',refunded:false,disputed:false,amount_refunded:0}}}};
+ let reads=0,writes=0;
+ fake.subscriptions.retrieve=async(id,params,options)=>{assert.equal(id,'sub_fixture');assert.equal(options.stripeAccount,'acct_fixture');reads++;return structuredClone(subscription);};
+ fake.subscriptions.update=async(id,params,options)=>{assert.equal(id,'sub_fixture');assert.equal(options.stripeAccount,'acct_fixture');assert.equal(params.cancel_at_period_end,true);assert.match(options.idempotencyKey,/^marketplace-recurring-cancel-/);writes++;subscription.cancel_at_period_end=true;return structuredClone(subscription);};
+ await assert.rejects(service.reconcile(pool,{...input,actorId:outsider},fake),{code:'marketplace_recurring_not_found'});
+ await assert.rejects(service.reconcile(pool,{...input,orderItemId:32},fake),{code:'marketplace_recurring_not_found'});
+ assert.equal(reads,0);
+ subscription.metadata.order_item_id='32';
+ await assert.rejects(service.reconcile(pool,input,fake),{code:'marketplace_recurring_provider_unverified'});
+ subscription.metadata.order_item_id='31';
+ const first=await service.reconcile(pool,input,fake);assert.equal(first.status,'paid_current');assert.equal(first.entitlementGranted,false);assert.equal(first.enrollmentAvailable,false);
+ // Exact event ID is one durable effect, retries and other merchants do not mutate it.
+ const ev={id:'evt_fixture',type:'invoice.paid',account:'acct_fixture',data:{object:{subscription:'sub_fixture'}}};
+ assert.equal((await service.handleVerifiedEvent(pool,{...ev,account:'acct_other'},fake)).handled,false);
+ assert.deepEqual(await service.handleVerifiedEvent(pool,ev,fake),{handled:true});
+ const before=reads;assert.equal((await service.handleVerifiedEvent(pool,ev,fake)).duplicate,true);assert.equal(reads,before);
+ subscription.latest_invoice.payment_intent.latest_charge.amount_refunded=100;
+ assert.equal((await service.handleVerifiedEvent(pool,{...ev,id:'evt_refund',type:'charge.refunded',data:{object:{invoice:'in_fixture'}}},fake)).handled,true);
+ assert.equal((await db.query('SELECT state FROM marketplace_api_recurring_reconciliations')).rows[0].state,'refunded');
+ // An older signed event re-reads current provider truth and cannot resurrect paid status.
+ await service.handleVerifiedEvent(pool,{...ev,id:'evt_old'},fake);
+ assert.equal((await db.query('SELECT state FROM marketplace_api_recurring_reconciliations')).rows[0].state,'refunded');
+ const cancellation=await service.cancel(pool,input,fake);assert.equal(cancellation.cancelAtPeriodEnd,true);
+ await service.cancel(pool,input,fake);assert.equal(writes,1);
+ await db.query('UPDATE marketplace_transactions SET refunded_amount_cents=10 WHERE order_id=21');
+ assert.equal((await service.reconcile(pool,input,fake)).status,'review_required');
+ await db.query("UPDATE marketplace_api_recurring_reconciliations SET binding_digest=$1",['b'.repeat(64)]);
+ const readsBefore=reads;await assert.rejects(service.cancel(pool,input,fake),{code:'marketplace_recurring_binding_changed'});
+ assert.equal(reads,readsBefore);assert.equal(writes,1);
+ }finally{
+ if(oldFlag===undefined)delete process.env.MARKETPLACE_RECURRING_RECONCILIATION_ENABLED;else process.env.MARKETPLACE_RECURRING_RECONCILIATION_ENABLED=oldFlag;
+ if(oldPolicy===undefined)delete process.env.MARKETPLACE_RECURRING_PROVIDER_POLICIES;else process.env.MARKETPLACE_RECURRING_PROVIDER_POLICIES=oldPolicy;
+ await db.close();
+ }
+});

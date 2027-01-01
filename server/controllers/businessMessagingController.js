@@ -11,6 +11,7 @@ const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusinessTeam } = require('../utils/businessOwnership');
 const { getClientRequestId } = require('../utils/idempotency');
+const { likeContains } = require('../utils/likeEscape');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const { messageRecipientsSql } = require('../services/businessMemberScope');
@@ -87,11 +88,19 @@ async function getConversations(req, res, next) {
       archived_only: archivedOnly = 'false',
     } = req.query;
     await assertBusinessAccess(req, businessId);
+    // Only full authorized business readers can recover new queued links;
+    // assigned-only readers reconcile solely their own linked conversation.
+    // No historical unlinked or personal chat is admitted by this queue.
+    let syncStatus=null;
+    if(req.messageAccess?.all===true){
+      try{syncStatus=await require('../services/businessConversationSync').recoverPendingBusinessMessages(pool,{businessId,limit:20});}
+      catch{syncStatus={unavailable:true};}
+    }
 
     const requestedLimit = Number.parseInt(limit, 10);
     const requestedOffset = Number.parseInt(offset, 10);
     const safeLimit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
-    const safeOffset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
+    const safeOffset = Number.isSafeInteger(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
     const statusFilter = archivedOnly === 'true'
       ? "bc.status = 'archived'"
       : includeArchived === 'true'
@@ -103,9 +112,10 @@ async function getConversations(req, res, next) {
       filters.push(`bc.conversation_type = $${filterParams.length + 1}`);
       filterParams.push(type);
     }
-    if (search) {
-      filters.push(`(bc.subject ILIKE $${filterParams.length + 1} OR bc.customer_name ILIKE $${filterParams.length + 1})`);
-      filterParams.push(`%${search}%`);
+    const searchPattern = search ? likeContains(search) : null;
+    if (searchPattern) {
+      filters.push(`(bc.subject ILIKE $${filterParams.length + 1} ESCAPE '\\' OR bc.customer_name ILIKE $${filterParams.length + 1} ESCAPE '\\')`);
+      filterParams.push(searchPattern);
     }
 
     const scope = messageScopeClause(req, filterParams, 'bc');
@@ -143,9 +153,9 @@ async function getConversations(req, res, next) {
       totalFilters.push(`conversation_type = $${totalParams.length + 1}`);
       totalParams.push(type);
     }
-    if (search) {
-      totalFilters.push(`(subject ILIKE $${totalParams.length + 1} OR customer_name ILIKE $${totalParams.length + 1})`);
-      totalParams.push(`%${search}%`);
+    if (searchPattern) {
+      totalFilters.push(`(subject ILIKE $${totalParams.length + 1} ESCAPE '\\' OR customer_name ILIKE $${totalParams.length + 1} ESCAPE '\\')`);
+      totalParams.push(searchPattern);
     }
     const totalScope = messageScopeClause(req, totalParams);
     const totalResult = await pool.query(
@@ -155,7 +165,7 @@ async function getConversations(req, res, next) {
     );
 
     res.json({
-      conversations: result.rows.map(row => businessBody.hydratePreview(row, businessId)),
+      syncStatus, conversations: result.rows.map(row => businessBody.hydratePreview(row, businessId)),
       ...(req.messageAccess ? { permissions: req.messageAccess } : {}),
       total: parseInt(totalResult.rows[0].count, 10),
       limit: safeLimit,
@@ -193,6 +203,19 @@ async function getConversation(req, res, next) {
     }
 
     if (!convCheck.rows.length) return next(new AppError('Conversation not found',404,'not_found'));
+    // Repair only uniquely linked explicit business threads, under the
+    // same assignment scope and transaction lock as ordinary reads.
+    // A missing/unlinked/ambiguous thread never imports personal history.
+    let reconciliation=null;
+    if(convCheck.rows[0].legacy_conversation_id && convCheck.rows[0].conversation_type==='customer'){
+      reconciliation=await withTransaction(pool,async client=>{
+        const args=[conversationId,businessId],scope=messageScopeClause(req,args);
+        const {rows}=await client.query(`SELECT id FROM business_conversations WHERE id=$1 AND business_id=$2${scope} FOR UPDATE`,args);
+        if(!rows.length)throw new AppError('Conversation not found',404,'not_found');
+        return require('../services/businessConversationSync').reconcileLinkedBusinessConversation(client,{businessId,businessConversationId:conversationId,limit:50});
+      },'reconcile_linked_business_thread');
+    }
+
     const requestedLimit = Number.parseInt(limit,10), requestedOffset = Number.parseInt(offset,10);
     const safeLimit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit,1),100) : 50;
     const safeOffset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset,0) : 0;
@@ -332,6 +355,7 @@ async function getConversation(req, res, next) {
       || Boolean(conversation.customer_id && conversation.legacy_conversation_id);
     res.json({
       ...conversation,
+      reconciliation,
       assigned_name: assignedName,
       order_rail: orderRail,
       messages: hydratedMessages.reverse(),

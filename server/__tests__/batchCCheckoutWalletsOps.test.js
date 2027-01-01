@@ -192,8 +192,10 @@ describe('express checkout marketplace wiring', () => {
 
   test('server confirm recomputes ledger equality before paid', () => {
     const controller = read('server/controllers/cartCheckoutController.js');
-    expect(controller).toContain('ledgerChargeTotal');
-    expect(controller).toContain('checkout_ledger_mismatch');
+    expect(controller).toContain('settlement.settleCard');
+    const canonical=read('server/services/marketplacePaymentSettlement.js');
+    expect(canonical).toContain('total-bonus-credit');
+    expect(canonical).toContain('checkout_ledger_mismatch');
     expect(controller).toContain("payment_method_types: ['card']");
   });
 

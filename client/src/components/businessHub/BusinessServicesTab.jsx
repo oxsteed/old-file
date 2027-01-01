@@ -1,13 +1,16 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import useWorkspaceResource from '../../hooks/useWorkspaceResource';
 import WorkspaceRoomState from './WorkspaceRoomState';
+import BusinessWorkspaceDialog from './BusinessWorkspaceDialog';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Edit2, Trash2, Plus, Clock, DollarSign } from 'lucide-react';
 import '../../styles/BusinessServicesTab.css';
 import { ServiceBlockedTimes } from './ServiceBlockedTimes';
+import ServiceScheduleControls from './ServiceScheduleControls';
 import QuickAddRow from '../quick/QuickAddRow';
+import { businessServiceCurrency } from '../../lib/businessServiceMoney';
 
 // Helper: normalise a service row regardless of DB schema version
 function normaliseService(s) {
@@ -26,13 +29,15 @@ function normaliseService(s) {
     max_capacity: s.max_capacity ?? 1,
     min_notice_hours: s.min_notice_hours ?? 24,
     cancellation_policy_hours: s.cancellation_policy_hours ?? 24,
-    allow_online_booking: s.allow_online_booking !== false,
+    allow_online_booking: s.allow_online_booking === true,
     is_active: s.is_active !== false, // default true if missing
-    staff_count: s.staff_count ?? 0,
+    staff_count: s.staff_count ?? null,
+    paused_at:s.paused_at,paused_until:s.paused_until,price_unit:s.price_unit||'flat',popular:!!s.popular,
+    availability:s.availability||[],assigned_staff:s.assigned_staff||[],currency_code:s.currency_code,
   };
 }
 
-export function BusinessServicesTab({ businessId, scopeKey }) {
+export function BusinessServicesTab({ businessId, scopeKey, timezone,currency, canManageCalendar=false, canAssignStaff=false }) {
   const { t } = useTranslation();
   const read = useCallback(async () => {
     const response = await api.get(`/businesses/${businessId}/services/manage`);
@@ -42,9 +47,14 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
   }, [businessId]);
   const resource = useWorkspaceResource({ scopeKey: JSON.stringify([scopeKey, businessId, 'bookable-services']), enabled: Boolean(businessId), read });
   const services = resource.data || [];
+  const operatingCurrency=businessServiceCurrency(currency);
+  const serviceCurrency=service=>service?.currency_code===undefined?operatingCurrency:businessServiceCurrency(service.currency_code);
   const loadServices = resource.reload;
   const [showForm, setShowForm] = useState(false);
+  const [busy,setBusy]=useState(false),lock=useRef(false);
   const [selectedService, setSelectedService] = useState(null);
+  const formCurrency=serviceCurrency(selectedService);
+  const baseline=useRef('');const [saveError,setSaveError]=useState('');
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -54,19 +64,21 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
     max_capacity: 1,
     min_notice_hours: 24,
     cancellation_policy_hours: 24,
-    allow_online_booking: true,
-    preparation_minutes: 0
+    allow_online_booking: false,
+    preparation_minutes: 0, price_unit:'flat',popular:false
   });
 
   const handleSaveService = async () => {
-    if (!formData.name || formData.duration_minutes < 15) {
+    if(lock.current||!formCurrency)return;
+    if (!formData.name?.trim() || formData.duration_minutes < 15 || !Number.isSafeInteger(formData.base_price_cents) || formData.base_price_cents<0) {
       toast.error(t('businessServices.toastInvalidFields'));
       return;
     }
     // Review P1-5-F04: the buffer is server-clamped to 0..240 as well.
     const buffer = Math.max(0, Math.min(240, parseInt(formData.preparation_minutes, 10) || 0));
-    const payload = { ...formData, preparation_minutes: buffer };
+    const payload = { ...formData, preparation_minutes: buffer,currency_code:formCurrency };
 
+    lock.current=true;setBusy(true);setSaveError('');
     try {
       if (selectedService) {
         await api.put(
@@ -89,31 +101,33 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
         max_capacity: 1,
         min_notice_hours: 24,
         cancellation_policy_hours: 24,
-        allow_online_booking: true,
-        preparation_minutes: 0
+        allow_online_booking: false,
+        preparation_minutes: 0, price_unit:'flat',popular:false
       });
       loadServices();
     } catch (error) {
+      setSaveError(error?.response?.data?.error||t('businessServices.toastSaveFailed'));
       toast.error(t('businessServices.toastSaveFailed'));
-    }
+    }finally{lock.current=false;setBusy(false);}
   };
 
-  const handleDeleteService = async (serviceId) => {
-    if (!window.confirm(t('businessServices.confirmDeactivate'))) return;
+  const handleDeleteService = async (serviceId,active) => {
+    if(lock.current || !window.confirm(t(active?'businessServices.confirmDeactivate':'businessServices.confirmReactivate'))) return;
+    lock.current=true;setBusy(true);
     try {
       await api.put(`/businesses/${businessId}/services/${serviceId}`, {
-        is_active: false
+        is_active: !active
       });
-      toast.success(t('businessServices.toastDeactivated'));
+      toast.success(t(active?'businessServices.toastDeactivated':'businessServices.toastUpdated'));
       loadServices();
     } catch (error) {
       toast.error(t('businessServices.toastDeleteFailed'));
-    }
+    }finally{lock.current=false;setBusy(false);}
   };
 
   const handleEditService = (service) => {
     setSelectedService(service);
-    setFormData({
+    const next={
       name: service.name,
       description: service.description || '',
       category: service.category || '',
@@ -122,15 +136,16 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
       max_capacity: service.max_capacity,
       min_notice_hours: service.min_notice_hours,
       cancellation_policy_hours: service.cancellation_policy_hours,
-      allow_online_booking: service.allow_online_booking !== false,
-      preparation_minutes: service.preparation_minutes ?? 0
-    });
+      allow_online_booking: service.allow_online_booking === true,
+      preparation_minutes: service.preparation_minutes ?? 0,price_unit:service.price_unit,popular:service.popular
+    };
+    setFormData(next);baseline.current=JSON.stringify(next);setSaveError('');
     setShowForm(true);
   };
 
   const resetForm = () => {
     setSelectedService(null);
-    setFormData({
+    const next={
       name: '',
       description: '',
       category: '',
@@ -139,9 +154,10 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
       max_capacity: 1,
       min_notice_hours: 24,
       cancellation_policy_hours: 24,
-      allow_online_booking: true,
-      preparation_minutes: 0
-    });
+      allow_online_booking: false,
+      preparation_minutes: 0, price_unit:'flat',popular:false
+    };
+    setFormData(next);baseline.current=JSON.stringify(next);setSaveError('');
     setShowForm(true);
   };
 
@@ -154,19 +170,21 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
     <div className="bst-services-container">
       <div className="bst-header">
         <h3>{t('businessServices.title')}</h3>
-        <button onClick={resetForm} className="bst-btn-new" data-track="ui.b1627ffe61.1">
+        <button onClick={resetForm} disabled={busy||!operatingCurrency} className="bst-btn-new" data-track="ui.b1627ffe61.1">
           <Plus size={18} /> {t('businessServices.btnNew')}
         </button>
       </div>
-      {!showForm && (
-        <QuickAddRow
+      {!operatingCurrency&&<p role="status">{t('businessServices.fieldPrice')}: {t('common.unavailable')}</p>}
+      {!showForm && operatingCurrency && (
+        <details><summary>{t('businessServices.quickAddDisplayOnly')}</summary><QuickAddRow
           label={t('quickAdd.service')}
           withCategory
           onAdd={async ({ name, price, category }) => {
+            if(lock.current)return false;lock.current=true;setBusy(true);
             try {
               await api.post(`/businesses/${businessId}/services`, {
                 name, description: '', category, duration_minutes: 60, base_price_cents: Math.round(price * 100),
-                max_capacity: 1, min_notice_hours: 24, cancellation_policy_hours: 24, allow_online_booking: true, preparation_minutes: 0,
+                max_capacity: 1, min_notice_hours: 24, cancellation_policy_hours: 24, allow_online_booking: false, preparation_minutes: 0,currency_code:operatingCurrency,
               });
               toast.success(t('businessServices.toastCreated'));
               loadServices();
@@ -174,18 +192,19 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
             } catch (error) {
               toast.error(error?.response?.data?.error || t('quickAdd.failed'));
               return false;
-            }
+            }finally{lock.current=false;setBusy(false);}
           }}
-        />
+        /></details>
       )}
       {showForm ? (
+        <BusinessWorkspaceDialog title={selectedService?t('businessServices.formTitleEdit'):t('businessServices.formTitleCreate')} busy={busy} dirty={JSON.stringify(formData)!==baseline.current} onClose={()=>setShowForm(false)}>
         <div className="bst-form-container">
-          <h4>{selectedService ? t('businessServices.formTitleEdit') : t('businessServices.formTitleCreate')}</h4>
+          {saveError&&<p role="alert">{saveError}</p>}
           <div className="bst-form-row">
             <div className="bst-form-group">
               <label>{t('businessServices.fieldServiceName')}</label>
               <input
-                type="text"
+                type="text" name="name"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder={t('businessServices.placeholderServiceName')}
@@ -226,12 +245,13 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
             <div className="bst-form-group">
               <label>{t('businessServices.fieldPrice')}</label>
               <input
-                type="number"
+                type="number" disabled={!formCurrency}
                 min="0"
-                value={formData.base_price_cents}
-                onChange={(e) => setFormData({ ...formData, base_price_cents: parseInt(e.target.value) || 0 })}
+                step="0.01"
+                value={formData.base_price_cents==null?'':formData.base_price_cents/100}
+                onChange={(e) => {const amount=e.target.valueAsNumber;setFormData({ ...formData, base_price_cents:Number.isFinite(amount)?Math.round(amount*100):null });}}
               />
-              <small>${(formData.base_price_cents / 100).toFixed(2)}</small>
+              <small>{formCurrency?formCurrency+' '+(formData.base_price_cents==null?'—':(formData.base_price_cents / 100).toFixed(2)):t('common.unavailable')}</small>
             </div>
           </div>
           <div className="bst-form-row">
@@ -265,6 +285,13 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
               <small>{t('businessServices.bufferHint')}</small>
             </div>
           </div>
+          <div className="bst-form-row">
+            <div className="bst-form-group"><label>{t('businessHub.fieldPriceUnit')}<select value={formData.price_unit||'flat'} onChange={e=>setFormData({...formData,price_unit:e.target.value})}>
+              {Object.entries({flat:'priceUnitFlat',hour:'priceUnitHour',starting_at:'priceUnitStarting',quote:'priceUnitQuote'}).map(([value,key])=><option key={value} value={value}>{t('businessHub.'+key)}</option>)}
+            </select></label></div>
+            <div className="bst-form-group"><label><input type="checkbox" checked={!!formData.popular} onChange={e=>setFormData({...formData,popular:e.target.checked})} data-track-private data-track="ui.b1627ffe61.8"/>{t('businessHub.fieldPopular')}</label></div>
+          </div>
+          <div className="bst-form-group"><label>{t('businessServices.cancellationHours')}<input type="number" min="0" step="1" value={formData.cancellation_policy_hours} onChange={e=>setFormData({...formData,cancellation_policy_hours:Number(e.target.value)})}/></label></div>
           <div className="bst-form-group">
             <label>
               <input
@@ -276,16 +303,17 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
             </label>
           </div>
           <div className="bst-form-buttons">
-            <button onClick={() => setShowForm(false)} className="bst-btn-cancel" data-track="ui.b1627ffe61.2">{t('businessServices.btnCancel')}</button>
-            <button onClick={handleSaveService} className="bst-btn-save" data-track="ui.b1627ffe61.3">{t('businessServices.btnSave')}</button>
+            <button type="button" data-workspace-dialog-cancel className="bst-btn-cancel" data-track="ui.b1627ffe61.2">{t('businessServices.btnCancel')}</button>
+            <button onClick={handleSaveService} className="bst-btn-save" disabled={!formCurrency} data-track="ui.b1627ffe61.3">{t('businessServices.btnSave')}</button>
           </div>
         </div>
+        </BusinessWorkspaceDialog>
       ) : (
         <div className="bst-services-grid">
           {services.length === 0 ? (
             <div className="bst-empty">
               <p>{t('businessServices.emptyTitle')}</p>
-              <button onClick={resetForm} className="bst-btn-new-large" data-track="ui.b1627ffe61.4">
+              <button onClick={resetForm} disabled={!operatingCurrency} className="bst-btn-new-large" data-track="ui.b1627ffe61.4">
                 {t('businessServices.btnCreateFirst')}
               </button>
             </div>
@@ -296,7 +324,7 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
                 className={`bst-service-card${service.is_active ? '' : ' inactive'}`}
               >
                 <div className="bst-service-header">
-                  <h4>{service.name}</h4>
+                  <h4>{service.name}</h4><span className="bst-category">{t(!service.is_active?'businessServices.statusInactive':service.paused_at&&(!service.paused_until||new Date(service.paused_until)>new Date())?'businessServices.statusPaused':service.allow_online_booking?'businessServices.statusBookable':'businessServices.statusDisplayOnly')}</span>
                   <div className="bst-service-actions">
                     <button
                       onClick={() => handleEditService(service)}
@@ -306,9 +334,9 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
                       <Edit2 size={16} />
                     </button>
                     <button
-                      onClick={() => handleDeleteService(service.id)}
+                      disabled={busy} onClick={() => handleDeleteService(service.id,service.is_active)}
                       className="bst-btn-action delete"
-                      aria-label={t('businessServices.ariaDelete')} data-track="ui.b1627ffe61.6"
+                      aria-label={t(service.is_active?'businessServices.confirmDeactivate':'businessServices.confirmReactivate')} data-track="ui.b1627ffe61.6"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -325,7 +353,7 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
                   </div>
                   <div className="bst-detail">
                     <DollarSign size={14} />
-                    <span>${(service.base_price_cents / 100).toFixed(2)}</span>
+                    <span>{serviceCurrency(service)?serviceCurrency(service)+' '+(service.base_price_cents / 100).toFixed(2):t('common.unavailable')}</span>
                   </div>
                   <div className="bst-detail">
                     <span className="bst-capacity">{t('businessServices.capacityPrefix')} {service.max_capacity}</span>
@@ -336,12 +364,13 @@ export function BusinessServicesTab({ businessId, scopeKey }) {
                     </div>
                   ) : null}
                 </div>
-                {service.staff_count > 0 ? (
+                {service.staff_count != null ? (
                   <div className="bst-staff-info">
                     {service.staff_count} {t('businessServices.staffAssigned')}
                   </div>
                 ) : null}
-                <ServiceBlockedTimes businessId={businessId} serviceId={service.id} />
+                <ServiceScheduleControls key={`${businessId}:${service.id}`} businessId={businessId} service={service} timezone={timezone} canAssignStaff={canAssignStaff} canManageCalendar={canManageCalendar} onSaved={loadServices}/>
+                {canManageCalendar && <ServiceBlockedTimes businessId={businessId} serviceId={service.id} timezone={timezone} />}
               </div>
             ))
           )}

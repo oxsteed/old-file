@@ -114,6 +114,26 @@ describe('Stripe destination isolation and modern snapshots', () => {
     }
   });
 
+  test('connected recurring invoice event never enters the platform invoice handler', async () => {
+    const previous=process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    process.env.STRIPE_CONNECT_WEBHOOK_SECRET='whsec_connected_recurring_fixture';
+    const reconcile=jest.spyOn(require('../services/marketplaceRecurringReconciliation'),'handleVerifiedEvent').mockResolvedValueOnce({handled:true});
+    try{
+      const event={id:'evt_connected_recurring',account:'acct_connected',type:'invoice.paid',data:{object:{id:'in_recurring',subscription:'sub_recurring'}}};
+      mockQuery.mockResolvedValueOnce({rows:[{id:88}]});
+      stripe.webhooks.constructEvent.mockReturnValueOnce(event);
+      const response=await request(buildApp()).post('/api/webhooks/stripe/connect')
+        .set('stripe-signature','fixture').set('Content-Type','application/json').send('{}');
+      expect(response.status).toBe(200);
+      expect(reconcile).toHaveBeenCalledWith(expect.anything(),event,expect.anything());
+      expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled();
+      expect(mockQuery.mock.calls[1][0]).toContain("SET status = 'processed'");
+    }finally{
+      reconcile.mockRestore();
+      if(previous===undefined)delete process.env.STRIPE_CONNECT_WEBHOOK_SECRET;else process.env.STRIPE_CONNECT_WEBHOOK_SECRET=previous;
+    }
+  });
+
   test('invoice.paid recognizes the Clover parent subscription and item billing period', async () => {
     stripe.subscriptions.retrieve.mockResolvedValueOnce({ id: 'sub_clover', status: 'active', cancel_at_period_end: false,
       items: { data: [{ current_period_start: 1700000000, current_period_end: 1702678400 }] } });
@@ -581,23 +601,34 @@ describe('payment_intent.succeeded', () => {
     expect(mockQuery.mock.calls.some(([sql]) => /UPDATE food_orders/.test(sql))).toBe(true);
   });
 
-  test('marks a marketplace order paid only when the stored transaction matches', async () => {
-    const event = {
-      type: 'payment_intent.succeeded',
-      data: { object: {
-        id: 'pi_market_999', amount: 2400, amount_received: 2400, currency: 'usd',
-        metadata: { orderId: '91', userId: 'customer-91' },
-      } },
-    };
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{
-        id: 91, status: 'pending', customer_id: 'customer-91', cart_id: 'cart-91',
-        transaction_id: 12, payment_intent_id: 'pi_market_999', amount_cents: 2400,
-        transaction_currency: 'usd',
-      }] })
-      .mockResolvedValueOnce({ rows: [{ id: 91, status: 'paid', cart_id: 'cart-91' }] })
-      .mockResolvedValueOnce({ rows: [] });
+  function marketFixture(intentId,{total=2400}={}){
+    const order={id:91,status:'pending',customer_id:'customer-91',cart_id:'cart-91',currency_code:'USD',total_cents:total,bonus_paid_minor:0,credit_paid_minor:0};
+    const transaction={id:12,payment_intent_id:intentId,amount_cents:2400,currency:'usd',status:'requires_payment_method'};
+    mockQuery.mockImplementation(async(sql,args)=>{
+      if(sql.includes('INSERT INTO webhook_event_receipts'))return {rows:[{id:99}]};
+      if(sql.includes('INSERT INTO webhook_event_watermarks'))return {rows:[{event_id:'evt_market_fixture'}]};
+      if(sql.includes('SELECT order_id FROM marketplace_transactions WHERE payment_intent_id'))return {rows:[{order_id:91}]};
+      if(sql.includes('SELECT * FROM marketplace_orders')&&sql.includes('FOR UPDATE'))return {rows:[{...order}]};
+      if(sql.includes('SELECT id,payment_intent_id,amount_cents,currency,status FROM marketplace_transactions'))return {rows:[{...transaction}]};
+      if(sql.includes('SELECT product_id,SUM(quantity)'))return {rows:[{product_id:'prod',quantity:2}]};
+      if(sql.includes('FROM marketplace_stock_reservations r'))return {rows:[{product_id:'prod',quantity:2,status:'reserved',quantity_available:2,reserved_quantity:2}]};
+      if(sql.includes("UPDATE marketplace_orders SET status='paid'")){order.status='paid';return {rows:[{...order}]};}
+      if(sql.includes("UPDATE marketplace_transactions SET status='succeeded'")){transaction.status='succeeded';return {rows:[]};}
+      if(sql.includes('UPDATE marketplace_stock_reservations'))return {rows:[{product_id:'prod',quantity:2}]};
+      if(sql.includes('SELECT business_product_id'))return {rows:[{business_product_id:null}]};
+      if(sql.includes('SET checkout_cart_cleaned_at'))return {rows:[{id:91}]};
+      if(sql.includes('SELECT id FROM shopping_carts'))return {rows:[{id:'cart-91'}]};
+      if(sql.includes('INSERT INTO reconciliation_exceptions'))return {rows:[{id:'recon-fixture'}]};
+      return {rows:[],rowCount:1};
+    });
+  }
 
+  test('marks a marketplace order paid only when the stored transaction and order ledger match', async () => {
+    const event={id:'evt_market_fixture',created:1702678400,type:'payment_intent.succeeded',data:{object:{
+      object:'payment_intent',id:'pi_market_999',status:'succeeded',amount:2400,amount_received:2400,currency:'usd',
+      metadata:{orderId:'91',userId:'customer-91'},
+    }}};
+    marketFixture('pi_market_999');
     const res = await sendEvent(buildApp(), event);
     expect(res.status).toBe(200);
     expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_orders/.test(sql))).toBe(true);
@@ -605,25 +636,33 @@ describe('payment_intent.succeeded', () => {
     expect(mockQuery.mock.calls.some(([sql]) => /DELETE FROM shopping_cart_items/.test(sql))).toBe(true);
   });
 
-  test('does not mark a marketplace order paid when Stripe evidence mismatches', async () => {
-    const event = {
-      type: 'payment_intent.succeeded',
-      data: { object: {
-        id: 'pi_market_bad', amount: 2399, amount_received: 2399, currency: 'eur',
-        metadata: { orderId: '91', userId: 'customer-91' },
-      } },
-    };
-    mockQuery.mockResolvedValueOnce({ rows: [{
-      id: 91, status: 'pending', customer_id: 'customer-91', cart_id: 'cart-91',
-      transaction_id: 12, payment_intent_id: 'pi_market_bad', amount_cents: 2400,
-      transaction_currency: 'usd',
-    }] });
-
-    const res = await sendEvent(buildApp(), event);
-    expect(res.status).toBe(500);
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_orders/.test(sql))).toBe(false);
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_transactions/.test(sql))).toBe(false);
+  test('does not mark a marketplace order paid when Stripe evidence or order ledger mismatches', async () => {
+    for(const [total,currency,amount] of [[2400,'eur',2399],[2401,'usd',2400]]){
+      mockQuery.mockClear();marketFixture('pi_market_bad',{total});
+      const event={id:'evt_market_bad_'+total,created:1702678400,type:'payment_intent.succeeded',data:{object:{
+        object:'payment_intent',id:'pi_market_bad',status:'succeeded',amount,amount_received:amount,currency,
+        metadata:{orderId:'91',userId:'customer-91'},
+      }}};
+      const res = await sendEvent(buildApp(), event);
+      expect(res.status).toBe(500);
+      expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_orders/.test(sql))).toBe(false);
+      expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_transactions/.test(sql))).toBe(false);
+      expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO reconciliation_exceptions/.test(sql))).toBe(true);
+      expect(mockQuery.mock.calls.some(([sql]) => /SET status = 'failed'/.test(sql))).toBe(true);
+    }
   });
+
+  test('a signed payment without order metadata resolves only the exact stored marketplace transaction',async()=>{
+    marketFixture('pi_market_stamp_failed');
+    const res=await sendEvent(buildApp(),{id:'evt_market_stamp_failed',created:1702678400,type:'payment_intent.succeeded',data:{object:{
+      object:'payment_intent',id:'pi_market_stamp_failed',status:'succeeded',amount:2400,amount_received:2400,currency:'usd',
+      metadata:{userId:'customer-91',cartId:'cart-91'},
+    }}});
+    expect(res.status).toBe(200);
+    expect(mockQuery.mock.calls.find(([sql])=>sql.includes('SELECT order_id FROM marketplace_transactions'))[1]).toEqual(['pi_market_stamp_failed']);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes("UPDATE marketplace_orders SET status='paid'"))).toBe(true);
+  });
+
 });
 
 describe('payment_intent.payment_failed', () => {
