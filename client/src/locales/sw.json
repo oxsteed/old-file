@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "Makataa ya Marketplace ya rejareja",
+    "description": "Hakuna makataa bila idhini huru. Dakika ni muda uliopita; acha sehemu tupu ili kuzima makataa yake. Hutumika kwa mabadiliko mapya tu. Kuzima husimamisha otomatiki inayoendelea. Ukiukaji huunda kesi za ndani, si ujumbe au malipo.",
+    "refresh": "Onyesha upya",
+    "error": "Matokeo hayajathibitishwa; onyesha upya kabla ya kujaribu tena.",
+    "active": "Sera iliyoidhinishwa inatumika",
+    "disabled": "Imezimwa",
+    "enabled": "Imewashwa",
+    "acceptance_minutes": "Dakika za kukubali",
+    "shipment_minutes": "Dakika za kuandaa usafirishaji",
+    "return_review_minutes": "Dakika za kukagua rejesho lililopokelewa",
+    "refund_evidence_minutes": "Dakika za ushahidi wa rejesho la malipo ya nje",
+    "confirm": "Thibitisha sera halisi",
+    "draft": "Hifadhi rasimu",
+    "history": "Historia ya ukaguzi",
+    "reviewed": "Imekaguliwa",
+    "independent": "Msimamizi mwingine lazima aidhinishe.",
+    "approve": "Idhinisha sera"
+  },
   "marketplaceReturn": {
     "inspectGoods": "Kagua bidhaa zilizorejeshwa na urekodi hali yake halisi.",
     "remainingUnits": "Vipande {{count}} vilivyobaki",

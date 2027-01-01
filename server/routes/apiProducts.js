@@ -22,6 +22,8 @@ router.post('/:keyId/revoke', requireAuth, apiProductsController.revokeApiKey);
 router.get('/:productId/usage', requireAuth, apiProductsController.getApiProductUsage);
 
 // Subscriptions
+router.post('/:productId/recurring/reconcile', strictLimiter, requireAuth, rejectImpersonated, apiProductsController.reconcileRecurring);
+router.post('/:productId/recurring/cancel', strictLimiter, requireAuth, rejectImpersonated, apiProductsController.cancelRecurring);
 router.post('/:productId/subscribe', strictLimiter, requireAuth, rejectImpersonated, apiProductsController.subscribeToApiProduct);
 
 module.exports = router;

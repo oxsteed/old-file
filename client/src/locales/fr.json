@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "Délais Marketplace de détail",
+    "description": "Aucun délai sans approbation indépendante. Les minutes sont du temps écoulé ; un champ vide désactive son délai. Seules les nouvelles transitions sont concernées. La désactivation arrête l’automatisation en cours. Les dépassements créent des dossiers internes, sans message ni paiement.",
+    "refresh": "Actualiser",
+    "error": "Résultat non confirmé ; actualisez avant de réessayer.",
+    "active": "Politique approuvée en vigueur",
+    "disabled": "Désactivé",
+    "enabled": "Activé",
+    "acceptance_minutes": "Minutes pour accepter",
+    "shipment_minutes": "Minutes pour préparer l’expédition",
+    "return_review_minutes": "Minutes pour examiner le retour reçu",
+    "refund_evidence_minutes": "Minutes pour la preuve de remboursement externe",
+    "confirm": "Confirmer la politique exacte",
+    "draft": "Enregistrer le projet",
+    "history": "Historique des révisions",
+    "reviewed": "Approuvé",
+    "independent": "Un autre administrateur doit approuver.",
+    "approve": "Approuver la politique"
+  },
   "marketplaceReturn": {
     "inspectGoods": "Inspectez les articles retournés et enregistrez leur état réel.",
     "remainingUnits": "{{count}} unités restantes",

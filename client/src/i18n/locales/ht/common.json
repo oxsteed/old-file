@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "Delè Marketplace an detay",
+    "description": "Pa gen delè san apwobasyon endepandan. Minit yo se tan ki pase; kite yon chan vid pou dezaktive delè li. Sa aplike sèlman pou nouvo tranzisyon. Dezaktive sispann automatisation k ap fèt. Depasman kreye dosye entèn, pa mesaj ni peman.",
+    "refresh": "Rafrechi",
+    "error": "Rezilta pa konfime; rafrechi anvan ou eseye ankò.",
+    "active": "Règleman apwouve an vigè",
+    "disabled": "Dezaktive",
+    "enabled": "Aktive",
+    "acceptance_minutes": "Minit pou aksepte",
+    "shipment_minutes": "Minit pou prepare ekspedisyon",
+    "return_review_minutes": "Minit pou revize retou resevwa",
+    "refund_evidence_minutes": "Minit pou prèv ranbousman ekstèn",
+    "confirm": "Konfime règleman egzak",
+    "draft": "Anrejistre pwojè",
+    "history": "Istwa revizyon",
+    "reviewed": "Apwouve",
+    "independent": "Yon lòt administratè dwe apwouve.",
+    "approve": "Apwouve règleman"
+  },
   "marketplaceReturn": {
     "inspectGoods": "Enspekte machandiz ki retounen yo epi anrejistre kondisyon reyèl yo.",
     "remainingUnits": "{{count}} inite ki rete",

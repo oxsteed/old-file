@@ -102,6 +102,7 @@ router.post('/guest/cases/:caseId/resolve', conversationMessageLimiter, supportC
 
 // All routes require authentication
 router.use(requireAuth);
+router.use('/marketplace-sla-policy',require('./marketplaceSlaPolicy'));
 
 // Authenticated customer case lifecycle (One Case, Phase 2).
 router.get('/my-cases', supportCasesController.listMyCases);

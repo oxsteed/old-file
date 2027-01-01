@@ -17,7 +17,9 @@ async function collectFulfillment(business,ctx){
  for(const table of ['marketplace_suborders','marketplace_orders','marketplace_order_items','marketplace_shipment_lines','affiliate_supplier_order_delays','marketplace_transaction_refunds']){
    if(!(await ctx.tableExists(table))){track.done(true,'retail fulfillment source unavailable');return {items,freshness};}
  }
- const {rows}=await ctx.pool.query(`SELECT s.id,s.order_id,s.created_at,s.updated_at,s.fulfillment_state,
+ const hasSla=await ctx.tableExists('marketplace_sla_obligations');
+ const target=hasSla?"(SELECT due_at FROM marketplace_sla_obligations x WHERE x.suborder_id=s.id AND x.resolved_at IS NULL AND x.stage=CASE WHEN s.fulfillment_state='awaiting_acceptance' THEN 'acceptance' ELSE 'shipment' END ORDER BY due_at LIMIT 1)":'NULL::timestamptz';
+ const {rows}=await ctx.pool.query(`SELECT s.id,s.order_id,s.created_at,s.updated_at,s.fulfillment_state,${target} AS due_at,
    EXISTS(SELECT 1 FROM marketplace_order_items i WHERE i.order_id=s.order_id AND i.suborder_id=s.id
      AND i.quantity>COALESCE((SELECT SUM(l.quantity) FROM marketplace_shipment_lines l WHERE l.order_item_id=i.id AND l.suborder_id=s.id),0)) AS unallocated,
    EXISTS(SELECT 1 FROM affiliate_supplier_order_delays d JOIN affiliate_programs p ON p.id=d.affiliate_program_id
@@ -36,8 +38,8 @@ async function collectFulfillment(business,ctx){
   const reason=row.explicit_delay?'marketplaceReportedDelay':row.fulfillment_state==='awaiting_acceptance'?'marketplaceAcceptance':row.unallocated?'marketplaceDispatch':null;
   if(!reason)continue; // The buyer/carrier now owns the next step.
   items.push(buildItem({business,category:'orders_fulfillment',sourceType:'marketplace_suborder',sourceId:row.id,
-   reason:'attention.reasons.'+reason,reasonParams:{order:row.order_id},urgency:row.explicit_delay?'high':'normal',
-   createdAt:row.created_at,deadlineAt:null,taskDestination:dest(business,{marketplaceOrder:row.order_id})},ctx));
+   reason:'attention.reasons.'+reason,reasonParams:{order:row.order_id},urgency:row.due_at&&new Date(row.due_at)<ctx.now?'urgent':row.explicit_delay?'high':'normal',
+   createdAt:row.created_at,deadlineAt:row.due_at||null,taskDestination:dest(business,{marketplaceOrder:row.order_id})},ctx));
  }
  track.done(false);
  return {items,freshness};
@@ -68,7 +70,9 @@ async function collectRefunds(business,ctx){
  if(await ctx.tableExists('marketplace_manual_refund_evidence')){
   // Only the actual immutable original payee can attest. A role alone
   // cannot authorize this action and no generic refund is attributed.
-  const {rows}=await ctx.pool.query(`SELECT e.refund_id,r.order_id,e.created_at
+  const hasSla=await ctx.tableExists('marketplace_sla_obligations');
+  const target=hasSla?"(SELECT due_at FROM marketplace_sla_obligations x WHERE x.refund_id=e.refund_id AND x.stage='refund_evidence' AND x.resolved_at IS NULL LIMIT 1)":'NULL::timestamptz';
+  const {rows}=await ctx.pool.query(`SELECT e.refund_id,r.order_id,e.created_at,${target} AS due_at
     FROM marketplace_manual_refund_evidence e
     JOIN marketplace_transaction_refunds r ON r.id=e.refund_id
     JOIN marketplace_orders o ON o.id=r.order_id
@@ -83,8 +87,8 @@ async function collectRefunds(business,ctx){
   for(const row of rows){
    manual.touch(row.created_at);
    items.push(buildItem({business,category:'refunds_disputes',sourceType:'marketplace_manual_refund',sourceId:row.refund_id,
-    reason:'attention.reasons.marketplaceRefundEvidence',reasonParams:{order:row.order_id},urgency:'normal',
-    createdAt:row.created_at,deadlineAt:null,taskDestination:dest(business,{marketplaceOrder:row.order_id})},ctx));
+    reason:'attention.reasons.marketplaceRefundEvidence',reasonParams:{order:row.order_id},urgency:row.due_at&&new Date(row.due_at)<ctx.now?'urgent':'normal',
+    createdAt:row.created_at,deadlineAt:row.due_at||null,taskDestination:dest(business,{marketplaceOrder:row.order_id})},ctx));
   }
   manual.done(false);
  }else manual.done(true,'retail outside refund evidence source unavailable');

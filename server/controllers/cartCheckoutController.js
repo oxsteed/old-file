@@ -1078,6 +1078,10 @@ async function createPaymentIntentLocked(req, res) {
         );
       }
 
+      // A reviewed return policy can pin exact original tender/components
+      // while this checkout transaction still owns the priced lines.
+      await require('../services/marketplaceLineRefundAllocations').pinOrderLineRefundAllocations(client,orderId);
+
       // MK-02: reserve the stock in the same transaction. The
       // conditional update refuses oversell atomically; a refusal
       // rolls the whole order back and surfaces as out_of_stock.
@@ -1432,27 +1436,7 @@ async function confirmPayment(req, res) {
         logger.error('Marketplace order audit write failed', { orderId, error: auditErr.message });
         return sendError(res, 500, 'Order was paid but could not be audited; contact support');
       }
-      // Review P2-9-F13: franchise royalties accrue on marketplace sales too,
-      // not just job completion. Non-blocking; the royalty service is
-      // idempotent per order.
-      try {
-        const { accrueTerritoryRoyalty } = require('../services/franchiseRoyaltyService');
-        const shipAddr = order.rows[0].shipping_address || {};
-        await accrueTerritoryRoyalty({
-          client: pool,
-          amountCents: Number(order.rows[0].total_cents || 0),
-          city: shipAddr.city || null,
-          region: shipAddr.state || null,
-          // FRA-03: the shipping address country scopes the match; the
-          // service fails closed on a missing or non-ISO-2 value.
-          country: shipAddr.country || null,
-          sourceType: 'marketplace_sale',
-          sourceId: String(orderId),
-          description: `Territory royalty — marketplace order #${orderId}`,
-        });
-      } catch (royaltyErr) {
-        logger.warn('Failed to accrue franchise royalty for marketplace order (non-fatal)', { error: royaltyErr.message, orderId });
-      }
+      // Franchise royalty is captured in canonical settlement, including webhook and zero-card transitions.
 
       // Send confirmation and payment emails (async, don't block response).
       // Only when this call transitioned the order (see the guard above):

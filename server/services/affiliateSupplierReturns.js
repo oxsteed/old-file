@@ -902,7 +902,7 @@ async function deliverReplacement({ pool, program, returnId, replacementId, user
 // Financial intent is anchored to a received seller-bound physical return
 // before provider dispatch. A refund merely equal to a return's value is
 // never enough to close it. No cash moves in these helpers.
-async function getReturnRefundPlan(client,{orderId,returnId}){
+async function getReturnRefundPlan(client,{orderId,returnId,excludeRefundId=null}){
  const {rows:[r]}=await client.query(
    'SELECT * FROM order_return_requests WHERE id=$1 AND order_id=$2 FOR UPDATE',[returnId,orderId]);
  if(!r)fail('Return not found','return_not_found',404);
@@ -923,6 +923,8 @@ async function getReturnRefundPlan(client,{orderId,returnId}){
  const {rows:[replacement]}=await client.query(
    "SELECT id FROM order_return_replacements WHERE return_request_id=$1 LIMIT 1",[returnId]);
  if(replacement)fail('A replacement already resolves these goods','return_replacement_exists');
+ const exact=await require('./marketplaceLineRefundAllocations').getExactReturnPlan(client,{order,suborder:sub,returnId,lines,excludeRefundId});
+ if(exact)return exact;
  const lookup=new Map(items.map(i=>[String(i.id),i]));
  const allocations=lines.map(l=>{
    const item=lookup.get(String(l.order_item_id)),quantity=Number(l.quantity),unit=Number(item?.unit_price_cents);
@@ -958,12 +960,13 @@ async function getReturnRefundPlan(client,{orderId,returnId}){
    bonusShareMinor,creditShareMinor,totalApprovalCents:value,lines:allocations};
 }
 async function reserveReturnRefund(client,{orderId,returnId,refundId,plan}){
- const expected=await getReturnRefundPlan(client,{orderId,returnId});
+ const expected=await getReturnRefundPlan(client,{orderId,returnId,excludeRefundId:refundId});
  const pinned=plan.returnPlan||plan;
  if(Number(pinned.cashAmountCents??pinned.amountCents)!==expected.cashAmountCents
     ||Number(pinned.bonusShareMinor||0)!==expected.bonusShareMinor
     ||Number(pinned.creditShareMinor||0)!==expected.creditShareMinor
-    ||Number(pinned.totalApprovalCents)!==expected.totalApprovalCents)
+    ||Number(pinned.totalApprovalCents)!==expected.totalApprovalCents
+    ||(expected.policyVersion!=null&&JSON.stringify(pinned)!==JSON.stringify(expected)))
    fail('Return amount changed before reservation','return_refund_changed');
  const {rows:[prior]}=await client.query('SELECT * FROM marketplace_return_refund_links WHERE return_request_id=$1 FOR UPDATE',[returnId]);
  if(prior){
@@ -974,9 +977,15 @@ async function reserveReturnRefund(client,{orderId,returnId,refundId,plan}){
    `INSERT INTO marketplace_return_refund_links(refund_id,return_request_id,order_id,suborder_id,amount_minor,cash_minor,bonus_minor,credit_minor)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
    [refundId,returnId,orderId,expected.suborderId,expected.totalApprovalCents,expected.cashAmountCents,expected.bonusShareMinor,expected.creditShareMinor]);
- for(const line of expected.lines)await client.query(
-   `INSERT INTO marketplace_refund_item_allocations(refund_id,order_item_id,quantity,gross_merchandise_minor,buyer_portion_minor)
+ for(const line of expected.lines) {
+   if(expected.policyVersion!=null)await client.query(
+     `INSERT INTO marketplace_refund_item_allocations(refund_id,order_item_id,quantity,gross_merchandise_minor,buyer_portion_minor,
+       allocation_start,discount_minor,tax_minor,freight_minor,cash_minor,bonus_minor,credit_minor)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+     [refundId,line.orderItemId,line.quantity,line.grossMinor,line.amountMinor,line.allocationStart,line.discountMinor,line.taxMinor,line.freightMinor,line.cashMinor,line.bonusMinor,line.creditMinor]);
+   else await client.query(`INSERT INTO marketplace_refund_item_allocations(refund_id,order_item_id,quantity,gross_merchandise_minor,buyer_portion_minor)
     VALUES($1,$2,$3,$4,$5)`,[refundId,line.orderItemId,line.quantity,line.grossMinor,line.amountMinor]);
+ }
  return link;
 }
 async function findReturnRefundLink(client,{refundId}){

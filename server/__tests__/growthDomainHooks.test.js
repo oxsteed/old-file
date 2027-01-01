@@ -85,7 +85,7 @@ const REQUIRED_HOOKS = {
     "controllers/authController.js": 1,
     "controllers/helperRegistrationController.js": 1,
   },
-  "marketplace.order_paid": { "controllers/cartCheckoutController.js": 1 },
+  "marketplace.order_paid": { "services/marketplacePaymentSettlement.js": 1 },
   "marketplace.cart_shared": { "controllers/sharedCartsController.js": 1 },
   "planned_need.created": { "controllers/plannedNeedsController.js": 1 },
   "saved_search.created": { "routes/savedSearches.js": 1 },

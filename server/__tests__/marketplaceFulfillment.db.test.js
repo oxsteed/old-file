@@ -86,6 +86,35 @@ test('native marketplace fulfillment targets only disposable loopback database',
   const result=await receipt(f,shipment);expect(result.order.status).toBe('refunded');
   const [child]=await fulfillment.readFulfillment(pool,f.order,{buyer:true});expect(child.status).toBe('refunded');expect(child.fulfillment_state).toBe('received');
  });
+ test('buyer delivery address is available only to fresh unrestricted fulfillment managers/owners',async()=>{
+  const f=await fixture('shipping',1),[a]=f.sellers;
+  const address={street:'Synthetic buyer delivery',city:'Springfield',state:'OH',zip:'45501',country:'US'};
+  await pool.query('UPDATE marketplace_orders SET shipping_address=$2 WHERE id=$1',[f.order,JSON.stringify(address)]);
+  const employee=await user(),manager=await user();
+  async function membership(actor,role){
+   const {rows:[row]}=await pool.query("INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status,accepted_at) VALUES($1,$2,$3,$4,$5,'active',now()) RETURNING id",[a.business,a.owner,actor,actor+'@example.invalid',role]);return row.id;
+  }
+  await membership(employee,'employee');
+  const managerMembership=await membership(manager,'manager');
+  const read=userId=>fulfillment.listSellerOrders(pool,{businessId:a.business,userId,marketplaceOrder:f.order,includeAuthorization:true});
+  const owner=await read(a.owner);expect(owner.canManage).toBe(true);expect(owner.orders[0].shipping_address).toEqual(address);
+  const viewer=await read(employee);expect(viewer.canManage).toBe(false);expect(viewer.orders[0].shipping_address).toBeNull();
+  expect(viewer.orders[0].suborders[0].id).toBe(a.child);
+  const editable=await read(manager);expect(editable.canManage).toBe(true);expect(editable.orders[0].shipping_address).toEqual(address);
+  const {rows:[restaurant]}=await pool.query("INSERT INTO food_restaurants(business_id,owner_user_id,display_name,timezone,slug,status) VALUES($1,$2,'Synthetic marketplace restaurant','UTC',$3,'active') RETURNING id",[a.business,a.owner,'market-scope-'+a.business]);
+  try{
+   const {rows:[location]}=await pool.query("INSERT INTO restaurant_locations(restaurant_id,name,status) VALUES($1,'Scoped store','active') RETURNING id",[restaurant.id]);
+   await pool.query("INSERT INTO restaurant_location_memberships(restaurant_id,location_id,membership_id,status) VALUES($1,$2,$3,'active')",[restaurant.id,location.id,managerMembership]);
+   const scoped=await read(manager);expect(scoped.canManage).toBe(false);expect(scoped.orders[0].shipping_address).toBeNull();
+   await expect(fulfillment.accept(pool,{orderId:f.order,suborderId:a.child,userId:manager,businessId:a.business})).rejects.toMatchObject({statusCode:403});
+   // An expired/revoked store assignment need not permanently disable the member.
+   await pool.query("UPDATE restaurant_location_memberships SET status='revoked' WHERE membership_id=$1",[managerMembership]);
+   expect((await read(manager)).canManage).toBe(true);
+   const {rows:[permission]}=await pool.query("SELECT id FROM team_permissions WHERE code='products.manage'");
+   await pool.query("INSERT INTO membership_permission_overrides(membership_id,permission_id,effect) VALUES($1,$2,'deny')",[managerMembership,permission.id]);
+   const denied=await read(manager);expect(denied.canManage).toBe(false);expect(denied.orders[0].shipping_address).toBeNull();
+  }finally{await pool.query('DELETE FROM food_restaurants WHERE id=$1',[restaurant.id]);}
+ });
  test('pickup is buyer-visible encrypted code, exact seller staff verification, wrong attempts throttled, replay safe',async()=>{
   const f=await fixture('pickup',1),[a]=f.sellers;await accept(f,a);
   const p=await parcel(f,a,'synthetic-pickup-parcel',2);expect(p.shipment.pickup_code).toBeNull();

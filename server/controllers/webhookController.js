@@ -25,6 +25,7 @@ const {
 } = require('../services/restaurantPosPaymentLedgerService');
 const { releaseInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const socketService = require('../services/socketService');
+const marketplaceRecurring = require('../services/marketplaceRecurringReconciliation');
 const localDeliveryPayments = require('../services/localDeliveryPaymentService');
 const topupService = require('../services/oxsteedCreditTopupService');
 const restaurantTopupService = require('../services/restaurantTopupService');
@@ -844,6 +845,16 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
     if (!receipt.shouldProcess) {
       logger.info('Duplicate Stripe webhook ignored', { eventId: event.id, eventType: event.type });
       return res.json({ received: true, duplicate: true, stale: receipt.stale === true });
+    }
+
+    // Connected recurring evidence is strictly isolated from platform plans.
+    // No recurring order/subscription creation or automatic money mutation.
+    if (destination === 'connect') {
+      const recurring = await marketplaceRecurring.handleVerifiedEvent(db,event,stripe);
+      if (recurring.handled || event.type.startsWith('customer.subscription.') || event.type.startsWith('invoice.')) {
+        await markWebhookEventProcessed(receiptId);
+        return res.json({ received: true });
+      }
     }
 
     // Delivery collection uses the same verified webhook/retry envelope, but

@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "Fristen im Einzelhandels-Marktplatz",
+    "description": "Keine Frist ohne unabhängige Genehmigung. Minuten sind verstrichene Zeit; ein leeres Feld deaktiviert die Frist. Gilt nur für neue Übergänge. Deaktivierung stoppt laufende Automatisierung. Fristverletzungen erzeugen interne Fälle, keine Nachrichten oder Zahlungen.",
+    "refresh": "Aktualisieren",
+    "error": "Ergebnis unbestätigt; vor erneutem Versuch aktualisieren.",
+    "active": "Genehmigte Richtlinie in Kraft",
+    "disabled": "Deaktiviert",
+    "enabled": "Aktiviert",
+    "acceptance_minutes": "Minuten für Annahme",
+    "shipment_minutes": "Minuten für Versandvorbereitung",
+    "return_review_minutes": "Minuten für Prüfung der erhaltenen Rückgabe",
+    "refund_evidence_minutes": "Minuten für externen Erstattungsnachweis",
+    "confirm": "Genaue Richtlinie bestätigen",
+    "draft": "Entwurf speichern",
+    "history": "Prüfverlauf",
+    "reviewed": "Geprüft",
+    "independent": "Ein anderer Administrator muss genehmigen.",
+    "approve": "Richtlinie genehmigen"
+  },
   "marketplaceReturn": {
     "inspectGoods": "Prüfen Sie die zurückgesandte Ware und erfassen Sie ihren tatsächlichen Zustand.",
     "remainingUnits": "{{count}} Einheiten verbleibend",

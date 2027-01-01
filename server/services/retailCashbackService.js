@@ -241,11 +241,26 @@ async function reconcileRetailRefund(orderId) {
   const cumulativeMinor = Math.min(originalMinor, intOrNull(transaction.refunded_amount_cents) || 0);
   // Bonus-only orders have a zero charge; a refunded status is a
   // full refund of the bonus portion.
-  const bps = originalMinor <= 0
+  let bps = originalMinor <= 0
     ? (order.status === 'refunded'
       && (Math.max(0, Number(order.bonus_paid_minor) || 0) > 0
         || Math.max(0, Number(order.credit_paid_minor) || 0) > 0) ? 10000 : 0)
     : fractionBps(cumulativeMinor, originalMinor);
+  const exact=await require('./marketplaceLineRefundAllocations').exactSettledTargets(pool,orderId);
+  // Reviewed return allocations already restore original wallets atomically.
+  // Never sweep a cash-ratio-based restoration over these exact allocations.
+  if(exact) {
+    if(order.status==='refunded') bps=10000;
+    else if(exact.unlinked||exact.cash!==cumulativeMinor) return {reconciliationRequired:true,reason:'refund_allocation_required'};
+    else if(exact.count>0) {
+      const original=retailEarnInputs({order,transaction}).eligibleBaseMinor;
+      const returned=retailEarnInputs({order:{...order,subtotal_cents:exact.gross,discount_cents:exact.discount,
+        bonus_paid_minor:exact.bonus,credit_paid_minor:exact.credit,total_cents:exact.cash+exact.bonus+exact.credit},
+        transaction:{...transaction,amount_cents:exact.cash}}).eligibleBaseMinor;
+      bps=original>0?fractionBps(Math.min(returned,original),original):0;
+    } else if(cumulativeMinor>0) return {reconciliationRequired:true,reason:'refund_allocation_required'};
+    else bps=0;
+  }
   if (bps <= 0) return { skipped: 'no_refund' };
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
     || money.normalizeCurrency(String(transaction.currency || '').toUpperCase()) || 'USD';
@@ -257,7 +272,7 @@ async function reconcileRetailRefund(orderId) {
   // same cumulative fraction (internal refunds already restored
   // in-transaction; cumulative target makes this a no-op then).
   const creditPaidMinor = Math.max(0, Number(order.credit_paid_minor) || 0);
-  if (creditPaidMinor > 0) {
+  if (!exact && creditPaidMinor > 0) {
     const {rows:[scope]}=await pool.query('SELECT COUNT(*)::int AS n FROM marketplace_credit_allocations WHERE order_id=$1',[orderId]);
     if(bps<10000&&Number(scope?.n)!==1) {
       return {fractionBps:bps,adjusted,reconciliationRequired:true,reason:'credit_allocation_required'};
@@ -271,7 +286,7 @@ async function reconcileRetailRefund(orderId) {
       logger.warn('[retailCashback] credit tender restore failed', { orderId, error: err.message });
     });
   }
-  const restored = await cashback.restoreSpentBonus({
+  const restored = exact?null:await cashback.restoreSpentBonus({
     userId: order.customer_id, currencyCode, fractionBps: bps,
     referenceType: 'marketplace_order', referenceId: String(orderId),
     idempotencyKey: `restore:marketplace_order:${orderId}:${bps}`,
@@ -333,6 +348,11 @@ async function applyExternalStripeRetailRefund({
     const cumulative = Math.max(
       intOrNull(tx.refunded_amount_cents) || 0,
       Math.min(intOrNull(tx.amount_cents) || 0, refunded));
+    const exact=await require('./marketplaceLineRefundAllocations').exactSettledTargets(client,tx.order_id);
+    if(exact&&cumulative===Number(tx.refunded_amount_cents||0))return {orderId:tx.order_id,cumulativeRefundedMinor:cumulative};
+    if(exact&&cumulative<Number(tx.amount_cents)) {
+      const error=new Error('External partial refund requires exact line allocation');error.code='refund_reconciliation_required';error.status=503;throw error;
+    }
     const charge=Number(tx.amount_cents),bonus=Number(orderLock.bonus_paid_minor||0),credit=Number(orderLock.credit_paid_minor||0);
     const exactTarget=(value)=>Number(BigInt(value)*BigInt(cumulative)/BigInt(charge));
     if(![charge,bonus,credit,Number(orderLock.total_cents)].every(n=>Number.isSafeInteger(n)&&n>=0)
@@ -484,6 +504,7 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
       JOIN marketplace_orders mo ON mo.id = mt.order_id
       WHERE mt.updated_at >= NOW() - make_interval(days => $1)
         AND (COALESCE(mt.refunded_amount_cents, 0) > 0
+          OR EXISTS (SELECT 1 FROM marketplace_transaction_refunds r WHERE r.order_id=mo.id AND r.status='succeeded' AND r.settlement_kind='wallet')
           OR (mo.status = 'refunded' AND (COALESCE(mo.bonus_paid_minor, 0) > 0 OR COALESCE(mo.credit_paid_minor, 0) > 0)))
         AND (EXISTS (SELECT 1 FROM credit_bonus_lots l
                      WHERE l.reference_type = 'marketplace_order' AND l.reference_id = mt.order_id::text

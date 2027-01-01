@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "Perakende pazaryeri süreleri",
+    "description": "Bağımsız onay olmadan süre uygulanmaz. Dakikalar geçen zamandır; süreyi kapatmak için alanı boş bırakın. Yalnız yeni geçişler için geçerlidir. Kapatma mevcut otomasyonu durdurur. İhlaller iç destek kaydı oluşturur, mesaj veya ödeme değil.",
+    "refresh": "Yenile",
+    "error": "Sonuç doğrulanmadı; tekrar denemeden yenileyin.",
+    "active": "Onaylı politika yürürlükte",
+    "disabled": "Kapalı",
+    "enabled": "Açık",
+    "acceptance_minutes": "Kabul süresi dakika",
+    "shipment_minutes": "Gönderi hazırlama süresi dakika",
+    "return_review_minutes": "Teslim alınan iade inceleme süresi dakika",
+    "refund_evidence_minutes": "Harici para iadesi kanıtı süre dakika",
+    "confirm": "Tam politikayı onayla",
+    "draft": "Taslağı kaydet",
+    "history": "İnceleme geçmişi",
+    "reviewed": "İncelendi",
+    "independent": "Başka bir yönetici onaylamalı.",
+    "approve": "Politikayı onayla"
+  },
   "marketplaceReturn": {
     "inspectGoods": "İade edilen ürünleri inceleyin ve gerçek durumlarını kaydedin.",
     "remainingUnits": "{{count}} ürün kaldı",

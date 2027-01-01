@@ -11,6 +11,8 @@ jest.mock('../services/marketplaceStock',()=>({restockStockForOrder:jest.fn().mo
 jest.mock('../services/affiliatePayoutVoidOnRefund',()=>({voidClaimedCommissionsForRefund:jest.fn().mockResolvedValue(null)}));
 jest.mock('../services/promoRedemptionService',()=>({applyPromoValueReturn:jest.fn().mockResolvedValue(null),reversePromo:jest.fn().mockResolvedValue(null)}));
 jest.mock('../services/affiliateSupplierReturns',()=>({findReturnRefundLink:jest.fn().mockResolvedValue(null)}));
+// This legacy fixture has no independently reviewed allocation policy.
+jest.mock('../services/marketplaceLineRefundAllocations',()=>({exactSettledTargets:jest.fn().mockResolvedValue(null)}));
 jest.mock('../services/retailCashbackService',()=>({hookRetailCashback:jest.fn()}));
 jest.mock('../services/refundNotification',()=>({notifyRefundIssued:jest.fn().mockResolvedValue(null)}));
 const {processMarketplaceRefund}=require('../services/marketplaceRefundService');
@@ -43,6 +45,7 @@ describeDb('marketplace refund and outside payment evidence native',()=>{
   const manualDDL=read('20261223150000_marketplace_suborders_manual_order.sql');
   await mockNative.query(manualDDL.slice(manualDDL.indexOf('CREATE TABLE IF NOT EXISTS marketplace_manual_payments'),manualDDL.indexOf('-- Parent status is authoritative')));
   for(const f of ['596_marketplace_refund_reconciliation.sql','603_marketplace_order_state_integrity.sql','20270101113011_marketplace_refund_evidence.sql'])await mockNative.query(read(f));
+  await mockNative.query('ALTER TABLE marketplace_transaction_refunds ADD COLUMN settlement_kind TEXT');
  },60000);
  afterAll(async()=>{if(mockNative)await mockNative.end();});
  beforeEach(()=>{

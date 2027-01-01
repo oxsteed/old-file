@@ -44,7 +44,7 @@ test('webhook destination contracts have distinct secrets and bounded event list
   expect(new Set(Object.values(contract).map(item => item.secretEnv)).size).toBe(3);
   expect(contract.platform.events).toContain('invoice.paid');
   expect(contract.platform.events).toContain('checkout.session.expired');
-  expect(contract.connect.events).not.toContain('invoice.paid');
+  expect(contract.connect.events).toContain('invoice.paid'); // scoped connected Marketplace reconciliation, not platform plans
   expect(contract.identity.events.every(event => event.startsWith('identity.'))).toBe(true);
   for (const destination of Object.values(contract)) {
     expect(destination.events).not.toContain('*');

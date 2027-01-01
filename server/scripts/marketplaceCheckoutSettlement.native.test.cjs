@@ -24,16 +24,26 @@ test('native source cart identity, exact stock holds, competing sessions and pai
  const q=(sql,args)=>admin.query(sql,args);
  await q(`
  CREATE TABLE shopping_carts(id uuid PRIMARY KEY,helper_id uuid);
- CREATE TABLE marketplace_orders(id bigserial PRIMARY KEY,customer_id uuid,cart_id uuid,status text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),completed_at timestamptz,total_cents bigint,currency_code char(3),bonus_paid_minor bigint,credit_paid_minor bigint,payment_method text,hub_marketplace_order_id uuid);
- CREATE TABLE marketplace_transactions(id bigserial PRIMARY KEY,order_id bigint,payment_intent_id text UNIQUE,amount_cents bigint,currency text,status text,updated_at timestamptz,completed_at timestamptz);
+ CREATE TABLE marketplace_orders(id bigserial PRIMARY KEY,customer_id uuid,cart_id uuid,status text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),completed_at timestamptz,total_cents bigint,currency_code char(3),bonus_paid_minor bigint,credit_paid_minor bigint,payment_method text,hub_marketplace_order_id uuid,shipping_address jsonb,fulfillment_method text);
+ CREATE TABLE marketplace_transactions(id bigserial PRIMARY KEY,order_id bigint,payment_intent_id text UNIQUE,amount_cents bigint,currency text,status text,updated_at timestamptz,completed_at timestamptz,refunded_amount_cents bigint default 0);
  CREATE TABLE marketplace_products(id uuid PRIMARY KEY,quantity_available int,reserved_quantity int,quantity_sold int,updated_at timestamptz,business_product_id int);
  CREATE TABLE shopping_cart_items(id uuid PRIMARY KEY,cart_id uuid,product_id uuid,quantity int CHECK(quantity>0),updated_at timestamptz);
  CREATE TABLE marketplace_order_items(id bigserial PRIMARY KEY,order_id bigint,product_id uuid,quantity int);
  CREATE TABLE marketplace_stock_reservations(order_id bigint,product_id uuid,quantity int,status text,catalog_stock_applied_at timestamptz,updated_at timestamptz,PRIMARY KEY(order_id,product_id));
  CREATE TABLE promo_redemptions(id bigserial PRIMARY KEY,user_id uuid,status text,surface text,reference_id text,provider_reference text,discount_cents int,currency_code char(3),reversed_cents int,final_reversed_cents int,held_reversed_cents int,redeemed_at timestamptz);
  CREATE TABLE credit_bonus_spend_allocations(id bigserial PRIMARY KEY,user_id uuid,currency_code char(3),reference_type text,reference_id text,amount_minor bigint,restored_minor bigint);
+ CREATE TABLE users(id uuid primary key);
+ CREATE TABLE franchise_applications(id uuid primary key,owner_user_id uuid,desired_city text,desired_region text,desired_country text,status text);
+ CREATE TABLE franchise_territory_areas(application_id uuid,area_type text,city text,region text,country text);
+ CREATE TABLE franchise_agreements(id uuid primary key,application_id uuid,royalty_bps int,marketing_fee_bps int,currency char(3),agreement_version text,signed_at timestamptz,countersigned_at timestamptz,marketing_fee_accrued_cents int default 0,updated_at timestamptz default now());
+ CREATE TABLE platform_ledger(id bigserial primary key,user_id uuid,type text,amount_cents int,currency char(3),description text,metadata jsonb,source_type text,idempotency_key text unique);
+ CREATE RULE ledger_no_update AS ON UPDATE TO platform_ledger DO INSTEAD NOTHING;
+ CREATE RULE ledger_no_delete AS ON DELETE TO platform_ledger DO INSTEAD NOTHING;
+ CREATE TABLE franchise_marketing_fee_accruals(id bigserial primary key,agreement_id uuid,source_type text,source_id text,marketing_cents int,UNIQUE(agreement_id,source_type,source_id));
+
  `);
  await q(fs.readFileSync(path.join(__dirname,'../migrations/20270101113012_marketplace_checkout_cart_cleanup.sql'),'utf8'));
+ await q(fs.readFileSync(path.join(__dirname,'../migrations/20270101113026_marketplace_franchise_royalty_evidence.sql'),'utf8'));
  async function make({qty=2,total=1000,amount=1000,available=2,cartItem=true,bonus=0}={}){
   const buyer=id(),cart=id(),product=id(),item=id();
   await q('INSERT INTO shopping_carts VALUES($1,$2)',[cart,buyer]);
@@ -94,6 +104,33 @@ test('native source cart identity, exact stock holds, competing sessions and pai
  await assert.rejects(tx(c=>settle.settleCardInTransaction(c,{orderId:bonus.orderId,paymentIntent:bonus.payment})),/reconciliation/);
  await q("INSERT INTO credit_bonus_spend_allocations(user_id,currency_code,reference_type,reference_id,amount_minor,restored_minor) VALUES($1,'USD','marketplace_order',$2,300,0)",[bonus.buyer,String(bonus.orderId)]);
  await tx(c=>settle.settleCardInTransaction(c,{orderId:bonus.orderId,paymentIntent:bonus.payment}));
+ // Real card and no-card settlement entry points share exact royalty
+ // evidence, even when the webhook wins or a confirmation replays.
+ const franchiseOwner=id(),application=id(),agreement=id();
+ await q('INSERT INTO users VALUES($1)',[franchiseOwner]);
+ await q("INSERT INTO franchise_applications VALUES($1,$2,'FixtureCity','FixtureRegion','US','launched')",[application,franchiseOwner]);
+ await q("INSERT INTO franchise_agreements(id,application_id,royalty_bps,marketing_fee_bps,currency,agreement_version,signed_at,countersigned_at) VALUES($1,$2,500,200,'USD','fixture-v1',now(),now())",[agreement,application]);
+ const ship=async f=>{await q("UPDATE marketplace_orders SET shipping_address=$2,fulfillment_method='shipping' WHERE id=$1",[f.orderId,JSON.stringify({city:'FixtureCity',state:'FixtureRegion',country:'US'})]);await tx(c=>stock.reserveStockForOrder(c,f.orderId,[{product_id:f.product,quantity:2}]));};
+ const cardRoyalty=await make();await ship(cardRoyalty);
+ await tx(c=>settle.settleCardInTransaction(c,{orderId:cardRoyalty.orderId,paymentIntent:cardRoyalty.payment}));
+ await tx(c=>settle.settleCardInTransaction(c,{orderId:cardRoyalty.orderId,customerId:cardRoyalty.buyer,paymentIntent:cardRoyalty.payment}));
+ const walletRoyalty=await make({total:1000,amount:0,bonus:1000});await ship(walletRoyalty);
+ await q("INSERT INTO credit_bonus_spend_allocations(user_id,currency_code,reference_type,reference_id,amount_minor,restored_minor) VALUES($1,'USD','marketplace_order',$2,1000,0)",[walletRoyalty.buyer,String(walletRoyalty.orderId)]);
+ await tx(c=>settle.settleZeroInTransaction(c,{orderId:walletRoyalty.orderId,customerId:walletRoyalty.buyer}));
+ const accrued=await q('SELECT state,royalty_minor,marketing_minor FROM marketplace_franchise_royalty_evidence ORDER BY order_id');
+ assert.deepEqual(accrued.rows.map(r=>[r.state,Number(r.royalty_minor),Number(r.marketing_minor)]),[['accrued',50,20],['accrued',50,20]]);
+ assert.equal((await q("SELECT count(*)::int n FROM platform_ledger WHERE type='franchise_royalty'")).rows[0].n,2);
+ assert.equal((await q('SELECT marketing_fee_accrued_cents FROM franchise_agreements WHERE id=$1',[agreement])).rows[0].marketing_fee_accrued_cents,40);
+ await q('UPDATE marketplace_transactions SET refunded_amount_cents=100 WHERE order_id=$1',[cardRoyalty.orderId]);
+ await q("UPDATE marketplace_orders SET status='refunded' WHERE id=$1",[walletRoyalty.orderId]);
+ const observed=(await q('SELECT refunded_card_minor,refund_review_required,order_refunded_status FROM marketplace_franchise_royalty_evidence ORDER BY order_id')).rows;
+ assert.deepEqual(observed.map(r=>[Number(r.refunded_card_minor),r.refund_review_required,r.order_refunded_status]),[[100,true,false],[0,true,true]]);
+ assert.equal((await q('SELECT sum(amount_cents)::int n FROM platform_ledger')).rows[0].n,100); // no invented reversal
+ await assert.rejects(q("INSERT INTO franchise_marketing_fee_accruals(agreement_id,source_type,source_id,marketing_cents) VALUES($1,'marketplace_sale','999999',1)",[agreement]),{code:'23514'});
+ const badCurrency=await make();await ship(badCurrency);await q("UPDATE franchise_agreements SET currency='HTG' WHERE id=$1",[agreement]);
+ await tx(c=>settle.settleCardInTransaction(c,{orderId:badCurrency.orderId,paymentIntent:badCurrency.payment}));
+ assert.equal((await q('SELECT review_reason FROM marketplace_franchise_royalty_evidence WHERE order_id=$1',[badCurrency.orderId])).rows[0].review_reason,'currency_mismatch');
+ assert.equal((await q('SELECT sum(amount_cents)::int n FROM platform_ledger')).rows[0].n,100);
  // Competing buyer cannot reserve the last units concurrently.
  const f=await make(),other=await make({available:0});
  const outcomes=await Promise.allSettled([tx(c=>stock.reserveStockForOrder(c,f.orderId,[{product_id:f.product,quantity:2}])),tx(c=>stock.reserveStockForOrder(c,other.orderId,[{product_id:f.product,quantity:2}]))]);

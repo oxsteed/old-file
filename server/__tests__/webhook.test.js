@@ -114,6 +114,26 @@ describe('Stripe destination isolation and modern snapshots', () => {
     }
   });
 
+  test('connected recurring invoice event never enters the platform invoice handler', async () => {
+    const previous=process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    process.env.STRIPE_CONNECT_WEBHOOK_SECRET='whsec_connected_recurring_fixture';
+    const reconcile=jest.spyOn(require('../services/marketplaceRecurringReconciliation'),'handleVerifiedEvent').mockResolvedValueOnce({handled:true});
+    try{
+      const event={id:'evt_connected_recurring',account:'acct_connected',type:'invoice.paid',data:{object:{id:'in_recurring',subscription:'sub_recurring'}}};
+      mockQuery.mockResolvedValueOnce({rows:[{id:88}]});
+      stripe.webhooks.constructEvent.mockReturnValueOnce(event);
+      const response=await request(buildApp()).post('/api/webhooks/stripe/connect')
+        .set('stripe-signature','fixture').set('Content-Type','application/json').send('{}');
+      expect(response.status).toBe(200);
+      expect(reconcile).toHaveBeenCalledWith(expect.anything(),event,expect.anything());
+      expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled();
+      expect(mockQuery.mock.calls[1][0]).toContain("SET status = 'processed'");
+    }finally{
+      reconcile.mockRestore();
+      if(previous===undefined)delete process.env.STRIPE_CONNECT_WEBHOOK_SECRET;else process.env.STRIPE_CONNECT_WEBHOOK_SECRET=previous;
+    }
+  });
+
   test('invoice.paid recognizes the Clover parent subscription and item billing period', async () => {
     stripe.subscriptions.retrieve.mockResolvedValueOnce({ id: 'sub_clover', status: 'active', cancel_at_period_end: false,
       items: { data: [{ current_period_start: 1700000000, current_period_end: 1702678400 }] } });

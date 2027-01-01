@@ -142,10 +142,39 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   // Even after merchant acknowledgment, real checkout and canonical
   // collection stay zero-fee: no proposed amount is charged.
   const q=await svc.getQuote({userId:buyer,productId:marketId,stationId:station,quantity:10});expect(q.totalMinor).toBe(5000);expect(q.taxMinor).toBe(0);
-  const input={userId:buyer,requestId:id(),productId:marketId,stationId:station,quantity:10,offerId:offer,totalMinor:5000,confirmed:true};
+  // Ordinary retail inventory is intentionally a distinct product/variant.
+  // Never relax the existing WMS exclusivity fence to manufacture an alias.
+  const ordinary=(await row("INSERT INTO business_products(business_id,name,sku,price_cents,is_active) VALUES($1,'Synthetic soap retail','SOAP-RETAIL',777,true) RETURNING id",[business])).id;
+  const ordinaryVariant=(await row("INSERT INTO business_product_variants(product_id,variant_name,sku) VALUES($1,'Retail bar','SOAP-RETAIL-BAR') RETURNING id",[ordinary])).id;
+  const published=await require('../services/businessProductMarketplaceSync').publishBusinessProduct(ordinary,{businessId:business});
+  const ordinaryId=published.marketplaceProductId,ordinaryBefore=await row('SELECT quantity_available,reserved_quantity,price_cents,currency FROM marketplace_products WHERE id=$1',[ordinaryId]);
+  const retailArgs={userId:buyer,productId:ordinaryId,variantId:ordinaryVariant,quantity:10};
+  await expect(svc.retailStationOptions(retailArgs)).rejects.toMatchObject({code:'hub_commerce_retail_station_unavailable'});
+  const bridgeArgs={userId:merchant,requestId:id(),retailProductId:ordinaryId,retailVariantId:ordinaryVariant,hubProductId:marketId,hubVariantId:variant,confirmed:true};
+  await expect(svc.proposeRetailBridge({...bridgeArgs,userId:buyer})).rejects.toMatchObject({code:'hub_commerce_scope'});
+  const bridge=await svc.proposeRetailBridge(bridgeArgs);
+  expect((await svc.proposeRetailBridge(bridgeArgs)).replayed).toBe(true);
+  await expect(svc.retailStationOptions(retailArgs)).rejects.toMatchObject({code:'hub_commerce_retail_station_unavailable'});
+  await expect(svc.decideRetailBridge({userId:merchant,bridgeId:bridge.id,decision:'approved',confirmed:true})).rejects.toMatchObject({code:'hub_commerce_scope'});
+  await svc.decideRetailBridge({userId:feeAdmin,bridgeId:bridge.id,decision:'approved',confirmed:true,admin:true});
+  await expect(svc.retailStationOptions({...retailArgs,variantId:id()})).rejects.toMatchObject({code:'hub_commerce_retail_station_unavailable'});
+  await pool.query("UPDATE logistics_parcel_config SET value='true'::jsonb WHERE key IN ('enabled','station_parcels_enabled','mail_boxes_enabled')");
+  const mail=require('../services/oxsteedMailService');
+  const own=(await mail.saveMine({userId:buyer,stationId:station,revision:0})).box;
+  const options=await svc.retailStationOptions(retailArgs);
+  expect(options).toMatchObject({productId:marketId,retailSourceProductId:ordinaryId,retailVariantId:ordinaryVariant,retailBridgeId:bridge.id,currency:'HTG',mailBoxStation:{stationId:station,revision:own.revision}});
+  expect(options.mailBoxStation).not.toHaveProperty('code');expect(options.mailBoxStation).not.toHaveProperty('id');
+  const choice={retailSourceProductId:ordinaryId,retailVariantId:ordinaryVariant,retailBridgeId:bridge.id,mailBoxPickup:true,mailBoxRevision:own.revision};
+  await expect(svc.getQuote({userId:buyer,productId:marketId,stationId:station,quantity:10,...choice,mailBoxRevision:own.revision+1})).rejects.toMatchObject({code:'hub_commerce_mail_box_changed'});
+  await expect(svc.getQuote({userId:buyer,productId:marketId,stationId:station,quantity:10,...choice,retailBridgeId:id()})).rejects.toMatchObject({code:'hub_commerce_retail_station_unavailable'});
+  const alternateQuote=await svc.getQuote({userId:buyer,productId:marketId,stationId:station,quantity:10,...choice});
+  expect(alternateQuote.totalMinor).toBe(5000);expect(alternateQuote.currency).toBe('HTG');expect(alternateQuote).not.toHaveProperty('mailBoxId');
+  const input={userId:buyer,requestId:id(),productId:marketId,stationId:station,quantity:10,offerId:offer,totalMinor:5000,confirmed:true,...choice};
   await expect(svc.requestOrder({...input,totalMinor:1})).rejects.toMatchObject({code:'hub_commerce_quote'});
   const order=await svc.requestOrder(input);orderId=order.id;
   expect((await svc.requestOrder(input)).replayed).toBe(true);
+  const pinned=await row('SELECT retail_bridge_id_snapshot,mail_box_revision_snapshot FROM hub_marketplace_orders WHERE id=$1',[orderId]);expect(pinned).toMatchObject({retail_bridge_id_snapshot:bridge.id,mail_box_revision_snapshot:own.revision});
+  await expect(svc.requestOrder({...input,mailBoxRevision:own.revision+1})).rejects.toMatchObject({code:'hub_commerce_conflict'});
   await expect(svc.allocate({userId:buyer,orderId})).rejects.toMatchObject({code:'hub_commerce_scope'});
   expect((await svc.allocate({userId:operator,orderId})).state).toBe('allocated');
   expect((await row('SELECT available FROM hub_marketplace_catalog WHERE marketplace_product_id=$1',[marketId])).available).toBe('90');
@@ -164,15 +193,15 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   await pool.query("UPDATE logistics_parcel_config SET value='true'::jsonb WHERE key IN ('enabled','station_parcels_enabled')");
   await pool.query("INSERT INTO credit_station_fx_rates(base_currency,quote_currency,rate_micros,spread_bps,updated_by) VALUES('USD','HTG',130000000,0,$1) ON CONFLICT(base_currency,quote_currency) DO UPDATE SET rate_micros=EXCLUDED.rate_micros,spread_bps=0",[admin]);
   const parcelArgs={userId:merchant,orderId,weightGrams:100};
-  const parcelQuote=await svc.quoteParcel(parcelArgs);expect(parcelQuote.currency).toBe('HTG');expect(parcelQuote.totalMinor).toBeGreaterThan(0);
+  const parcelQuote=await svc.quoteParcel(parcelArgs);expect(parcelQuote.currency).toBe('HTG');expect(parcelQuote.totalMinor).toBeGreaterThan(0);expect(parcelQuote.mailQuoteHash).toMatch(/^[a-f0-9]{64}$/);const mailQuote={mailQuoteHash:parcelQuote.mailQuoteHash,mailBoxRevision:parcelQuote.mailBoxRevision};
   const merchantBalance=()=>row("SELECT balance_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[merchant]);
   const mb=await merchantBalance();
-  await expect(svc.createParcel({...parcelArgs,expectedMinor:parcelQuote.totalMinor-1,confirmed:true})).rejects.toMatchObject({code:'hub_commerce_quote'});
-  const created=await svc.createParcel({...parcelArgs,expectedMinor:parcelQuote.totalMinor,confirmed:true});
+  await expect(svc.createParcel({...parcelArgs,...mailQuote,expectedMinor:parcelQuote.totalMinor-1,confirmed:true})).rejects.toMatchObject({code:'hub_commerce_quote'});
+  const created=await svc.createParcel({...parcelArgs,...mailQuote,expectedMinor:parcelQuote.totalMinor,confirmed:true});
   shipment=created.shipment.id;
-  expect((await svc.createParcel({...parcelArgs,expectedMinor:parcelQuote.totalMinor,confirmed:true})).replayed).toBe(true);
+  expect((await svc.createParcel({...parcelArgs,...mailQuote,expectedMinor:parcelQuote.totalMinor,confirmed:true})).replayed).toBe(true);
   expect(Number((await merchantBalance()).balance_cents)).toBe(Number(mb.balance_cents)-parcelQuote.totalMinor);
-  const parcelRow=await row("SELECT escrow_state,hub_marketplace_order_id,total_minor FROM logistics_shipments WHERE id=$1",[shipment]);expect(parcelRow).toMatchObject({escrow_state:'held',hub_marketplace_order_id:orderId});expect(Number(parcelRow.total_minor)).toBe(parcelQuote.totalMinor);
+  const parcelRow=await row("SELECT escrow_state,hub_marketplace_order_id,total_minor,mail_box_id,dest_station_id,recipient_user_id FROM logistics_shipments WHERE id=$1",[shipment]);expect(parcelRow).toMatchObject({escrow_state:'held',hub_marketplace_order_id:orderId,dest_station_id:station,recipient_user_id:buyer});expect(parcelRow.mail_box_id).toBe(mail.idFor(own.code));expect(Number(parcelRow.total_minor)).toBe(parcelQuote.totalMinor);
   expect((await svc.dispatch({userId:operator,orderId,action:'stage',requestId:id(),input:{packageCode:'BOX1',lane:binPath}})).state).toBe('staged');
   expect((await svc.dispatch({userId:operator,orderId,action:'ship',requestId:id(),input:{packageCode:'BOX1',lane:binPath}})).state).toBe('shipped');
   // Physical transit is out of scope for this fixture; only the arrival
@@ -192,6 +221,10 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   expect(Number(after.balance_cents)).toBe(Number(before.balance_cents)-5000);expect(Number(after.reserved_cents)).toBe(Number(before.reserved_cents)-5000);
   expect((await row('SELECT state FROM hub_marketplace_orders WHERE id=$1',[orderId])).state).toBe('collected');
   expect((await row('SELECT status FROM marketplace_orders WHERE hub_marketplace_order_id=$1',[orderId])).status).toBe('completed');
+  expect(await row('SELECT quantity_available,reserved_quantity,price_cents,currency FROM marketplace_products WHERE id=$1',[ordinaryId])).toEqual(ordinaryBefore);
+  expect((await svc.listingOrders({userId:buyer,orderId}))[0]).toMatchObject({id:orderId,mail_box_pickup:true,retail_source:true,shipment_id:shipment,state:'collected'});
+  expect(await svc.listingOrders({userId:merchant,orderId})).toEqual([]);
+  expect((await row('SELECT count(*)::int n FROM oxsteed_mail_station_placements WHERE shipment_id=$1',[shipment])).n).toBe(0);
   expect((await row("SELECT count(*)::int n FROM hub_financial_orders WHERE order_id=$1 AND state='captured'",[orderId])).n).toBe(1);
   expect(await row('SELECT fee_bps,fee_minor,fee_state,fee_transaction_id FROM hub_financial_orders WHERE order_id=$1',[orderId])).toMatchObject({fee_bps:0,fee_minor:'0',fee_state:'not_due',fee_transaction_id:null});
   await expect(pool.query("UPDATE hub_financial_orders SET fee_state='accrued' WHERE order_id=$1",[orderId])).rejects.toMatchObject({code:'23514'});

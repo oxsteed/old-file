@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import api from '../../../api/axios';
+import {retailStationCopy,retailBridgeCopy} from './retailStationCopy';
 import {formatMoney} from '../../../shared/money.js';
 const root='/logistics/hub-commerce';
 const labels={
@@ -25,22 +26,26 @@ const post=async(path,payload)=>(await api.post(root+path,payload)).data.data;
 const read=async path=>(await api.get(root+path)).data.data;
 const id=()=>crypto.randomUUID();
 const money=(minor,l)=>formatMoney(Number(minor),'HTG',l);
-export function HubStationCheckout({product,quantity=1,onClose,onAddToGroup}){
- const {text:t,language}=useText(),[stations,setStations]=useState([]),[station,setStation]=useState(''),[qty,setQty]=useState(quantity),[quote,setQuote]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[saved,setSaved]=useState(false);
+export function HubStationCheckout({product,quantity=1,onClose,onAddToGroup,retailOption}){
+ const {text:t,language}=useText(),[stations,setStations]=useState([]),[station,setStation]=useState(''),[mailBoxPickup,setMailBoxPickup]=useState(false),[qty,setQty]=useState(quantity),[quote,setQuote]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[saved,setSaved]=useState(false);
  const request=useRef(null),running=useRef(false),alive=useRef(true);
+ const retailCopy=retailStationCopy(language),mailStation=retailOption?.mailBoxStation;
+ const canUseMail=Boolean(mailStation&&stations.some(st=>st.id===mailStation.stationId));
  useEffect(()=>{alive.current=true;read('/products/'+product.id+'/stations').then(s=>{if(alive.current)setStations(s);}).catch(()=>{if(alive.current)setError(true);});return()=>{alive.current=false;};},[product.id]);
  function clear(){setQuote(null);setConfirmed(false);request.current=null;}
  async function run(fn){if(running.current)return;running.current=true;setBusy(true);setError(false);try{await fn();}catch{if(alive.current)setError(true);}finally{running.current=false;if(alive.current)setBusy(false);}}
  return <section className="ox-explore-panel" data-track-private aria-label={t('title')}>
  <h2>{t('title')}</h2><p>{product.name}</p><p>{t('sellerShipping')}</p>
  {error&&<p role="alert">{t('error')}</p>}{saved?<p role="status">{t('saved')}</p>:<>
- <form onSubmit={e=>{e.preventDefault();run(async()=>{const q=await post('/quote',{productId:product.id,stationId:station,quantity:Number(qty)});if(alive.current){setQuote(q);setConfirmed(false);request.current=null;}});}} data-track-private>
- <label>{t('station')}<select value={station} required disabled={busy} onChange={e=>{setStation(e.target.value);clear();}}><option value="">{t('station')}</option>{stations.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label>
+ <form onSubmit={e=>{e.preventDefault();run(async()=>{const q=await post('/quote',{productId:product.id,stationId:station,quantity:Number(qty),...(retailOption?{retailSourceProductId:retailOption.retailSourceProductId,retailVariantId:retailOption.retailVariantId,retailBridgeId:retailOption.retailBridgeId}:{}),...(mailBoxPickup?{mailBoxPickup:true,mailBoxRevision:mailStation.revision}:{})});if(alive.current){setQuote(q);setConfirmed(false);request.current=null;}});}} data-track-private>
+ <label>{t('station')}<select value={station} required disabled={busy} onChange={e=>{setStation(e.target.value);setMailBoxPickup(false);clear();}}><option value="">{t('station')}</option>{stations.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label>
+ {canUseMail&&<label><input type="checkbox" checked={mailBoxPickup} disabled={busy} onChange={e=>{setMailBoxPickup(e.target.checked);if(e.target.checked)setStation(mailStation.stationId);clear();}} data-track-private/>{retailCopy.mailBox} · {mailStation.name}</label>}
+ {mailBoxPickup&&<p>{retailCopy.stationOnly}</p>}
  <label>{t('quantity')}<input type="number" min="1" max="10000" required value={qty} disabled={busy} onChange={e=>{setQty(e.target.value);clear();}}/></label>
  <button disabled={busy} data-track-private>{t('quote')}</button>{onAddToGroup&&<button type="button" disabled={busy||!Number.isSafeInteger(Number(qty))||Number(qty)<1||Number(qty)>10000} onClick={()=>onAddToGroup(product,Number(qty))} data-track-private>{groupCopy(language).add}</button>}</form>
  {quote&&<div><p>{quote.stationName} · {quote.quantity}</p><p>{t('tax')}: {money(quote.taxMinor,language)}</p><p>{t('total')}: <strong>{money(quote.totalMinor,language)}</strong></p>
  <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)} data-track-private/>{t('confirm')}</label>
- <button disabled={busy||!confirmed} onClick={()=>run(async()=>{request.current||=id();await post('/orders',{productId:quote.productId,offerId:quote.offerId,stationId:quote.stationId,quantity:quote.quantity,totalMinor:quote.totalMinor,requestId:request.current,confirmed:true});if(alive.current)setSaved(true);})} data-track-private>{t('confirmRequest')}</button>
+ <button disabled={busy||!confirmed} onClick={()=>run(async()=>{request.current||=id();await post('/orders',{productId:quote.productId,offerId:quote.offerId,stationId:quote.stationId,quantity:quote.quantity,totalMinor:quote.totalMinor,requestId:request.current,confirmed:true,...(quote.retailSourceProductId?{retailSourceProductId:quote.retailSourceProductId,retailVariantId:quote.retailVariantId,retailBridgeId:quote.retailBridgeId}:{}),...(quote.mailBoxPickup?{mailBoxPickup:true,mailBoxRevision:quote.mailBoxRevision}:{})});if(alive.current)setSaved(true);})} data-track-private>{t('confirmRequest')}</button>
  </div>}</>}
  <button type="button" disabled={busy} onClick={onClose} data-track-private>{t('close')}</button></section>;
 }
@@ -59,7 +64,7 @@ function ParcelForm({order,t,language,run,reverse=false}){
  return <div><p>{reverse?t('returnShipping'):t('sellerShipping')}</p>
  <form onSubmit={e=>{e.preventDefault();run(async()=>{setQuote(await post('/orders/'+order.id+'/parcel/quote',{weightGrams:Number(weight),reverse}));setConfirmed(false);});}} data-track-private>
  <label>{t('weight')}<input type="number" min="1" max="500000" required value={weight} onChange={e=>{setWeight(e.target.value);setQuote(null);setConfirmed(false);}}/></label><button data-track-private>{t(reverse?'returnQuote':'parcelQuote')}</button></form>
- {quote&&<><p>{money(quote.totalMinor,language)}</p><p>{t('confirmParcel')}</p><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} data-track-private/>{t('confirm')}</label><button disabled={!confirmed} onClick={()=>run(()=>post('/orders/'+order.id+'/parcel',{weightGrams:Number(weight),reverse,expectedMinor:quote.totalMinor,confirmed:true}))} data-track-private>{t(reverse?'returnCreate':'parcelCreate')}</button></>}
+ {quote&&<><p>{money(quote.totalMinor,language)}</p><p>{t('confirmParcel')}</p><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} data-track-private/>{t('confirm')}</label><button disabled={!confirmed} onClick={()=>run(()=>post('/orders/'+order.id+'/parcel',{weightGrams:Number(weight),reverse,expectedMinor:quote.totalMinor,confirmed:true,...(quote.mailQuoteHash?{mailQuoteHash:quote.mailQuoteHash,mailBoxRevision:quote.mailBoxRevision}:{})}))} data-track-private>{t(reverse?'returnCreate':'parcelCreate')}</button></>}
  </div>;
 }
 const cancelCopy={
@@ -69,18 +74,49 @@ const cancelCopy={
  es:['Cancelar solicitud de pedido','Aquí solo se puede cancelar una solicitud no asignada. Si se inició la asignación, actualiza y verifica el pedido.','Confirmo la cancelación de esta solicitud sin asignar.'],
  ar:['إلغاء طلب الشراء','يمكن إلغاء الطلب غير المخصص فقط هنا. إذا بدأ التخصيص، حدّث الحالة وتحقق من الطلب.','أؤكد إلغاء هذا الطلب غير المخصص.'],
 };
-export function HubCommerceDesk({operatorTools=false}){
+function RetailBridgeManager({admin=false}){
+ const {text:t,language}=useText(),{t:common}=useTranslation(),copy=retailBridgeCopy(language);
+ const [rows,setRows]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const alive=useRef(true),running=useRef(false),request=useRef(null);
+ async function load(){const data=await read(admin?'/admin/retail-bridges':'/retail-bridges');if(!Array.isArray(data))throw Error('Invalid bridge list');if(alive.current)setRows(data);}
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ async function run(operation){if(running.current)return;running.current=true;setBusy(true);setError(false);try{await operation();await load();}catch{if(alive.current)setError(true);}finally{running.current=false;if(alive.current)setBusy(false);}}
+ const submit=(e,operation)=>{e.preventDefault();const form=e.currentTarget,values=Object.fromEntries(new FormData(form));run(async()=>{try{await operation(values);}finally{delete values.currentPassword;delete values.totpCode;form.querySelectorAll('input[type=password]').forEach(el=>el.value='');}});};
+ return <details onToggle={e=>{if(e.currentTarget.open&&rows===null&&!busy)run(async()=>{});}} data-track-private><summary>{copy.title}</summary>
+ {error&&<p role="alert">{t('error')}</p>}
+ <button type="button" disabled={busy} onClick={()=>run(async()=>{})} data-track-private>{t('reload')}</button>
+ {!admin&&<form onSubmit={e=>submit(e,async v=>{
+  const tuple=JSON.stringify([v.retailProductId,v.retailVariantId,v.hubProductId,v.hubVariantId]);
+  if(!request.current||request.current.tuple!==tuple)request.current={tuple,id:id()};
+  await post('/retail-bridges',{...v,confirmed:v.confirm==='on',requestId:request.current.id});request.current=null;
+ })} data-track-private>
+ {['retailProductId','retailVariantId','hubProductId','hubVariantId'].map((key,i)=><label key={key}>{i<2?'Marketplace':'Hub'} · {t(i%2?'variant':'product')}<input name={key} required disabled={busy}/></label>)}
+ <label><input name="confirm" type="checkbox" required disabled={busy} data-track-private/>{copy.attest}</label>
+ <button disabled={busy} data-track-private>{copy.propose}</button></form>}
+ {rows?.map(row=><article key={row.id}><strong>{row.business_name}</strong><p>Marketplace: {row.retail_name} · {row.retail_variant_name}</p><p>Hub: {row.hub_name} · {row.hub_variant_name}</p><p>{copy[row.status]}</p>
+ {row.status!=='revoked'&&<form onSubmit={e=>submit(e,v=>post(admin?'/admin/retail-bridges/'+row.id+'/decision':'/retail-bridges/'+row.id+'/revoke',
+  {...(admin?{decision:v.decision,currentPassword:v.currentPassword,totpCode:v.totpCode}:{}),confirmed:v.confirm==='on'}))} data-track-private>
+ {admin&&row.status==='proposed'&&<label>{common('common.review')}<select name="decision"><option value="approved">{copy.approve}</option><option value="revoked">{copy.revoke}</option></select></label>}
+ {admin&&row.status==='approved'&&<input type="hidden" name="decision" value="revoked"/>}
+ {admin&&<><label>{common('common.password')}<input type="password" name="currentPassword" autoComplete="current-password"/></label><label>2FA<input type="password" name="totpCode" autoComplete="off" inputMode="numeric"/></label></>}
+ <label><input type="checkbox" name="confirm" required disabled={busy} data-track-private/>{copy.attest}</label><button disabled={busy} data-track-private>{admin?common('common.confirm'):copy.revoke}</button>
+ </form>}</article>)}
+ </details>;
+}
+export function HubCommerceDesk({operatorTools=false,focusOrderId}){
  const {text:t,language}=useText(),[rows,setRows]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[checks,setChecks]=useState({}),[cancelChecks,setCancelChecks]=useState({}),[historyEpoch,setHistoryEpoch]=useState(0),alive=useRef(true),running=useRef(false),publishId=useRef(id());
- async function load(){const data=await read('/orders');if(alive.current){setRows(data);setChecks({});setCancelChecks({});setHistoryEpoch(x=>x+1);}}
- useEffect(()=>{alive.current=true;load().catch(()=>{if(alive.current)setError(true);});return()=>{alive.current=false;};},[]);
+ async function load(){const data=await read('/orders'+(focusOrderId?'?orderId='+encodeURIComponent(focusOrderId):''));if(alive.current){setRows(data);setChecks({});setCancelChecks({});setHistoryEpoch(x=>x+1);}}
+ useEffect(()=>{alive.current=true;setRows(null);load().catch(()=>{if(alive.current)setError(true);});return()=>{alive.current=false;};},[focusOrderId]);
  async function run(fn){if(running.current)return;running.current=true;setBusy(true);setError(false);try{await fn();await load();}catch{if(alive.current)setError(true);}finally{running.current=false;if(alive.current)setBusy(false);}}
  const cancellation=cancelCopy[language]||cancelCopy.en;
  function cancelRequested(o){if(!o.mine||o.state!=='requested'||o.can_cancel_request!==true||!cancelChecks[o.id]||error)return;
   setCancelChecks(c=>({...c,[o.id]:false}));run(async()=>{try{await post('/orders/'+o.id+'/cancel',{confirmed:true});}catch(e){await load().catch(()=>{});throw e;}});
  }
  return <section className="ox-explore-panel" data-track-private aria-label={t('orders')}><h2>{t('orders')}</h2>
+ {focusOrderId&&<a href="/products?hubOrders=1" data-track-private>{retailStationCopy(language).allOrders}</a>}
  <button disabled={busy} onClick={()=>run(async()=>{})} data-track-private>{t('reload')}</button>{error&&<p role="alert">{t('error')}</p>}
  <HubGroupHistory key={historyEpoch} ids={[...new Set((rows||[]).filter(o=>o.mine&&o.checkout_group_id).map(o=>o.checkout_group_id))]}/>
+ {operatorTools&&<RetailBridgeManager/>}
  {operatorTools&&<details><summary>{t('publishTitle')}</summary><form onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await post('/publish',{...v,unitMinor:Number(v.unitMinor),expectedRevision:Number(v.expectedRevision),requestId:publishId.current});publishId.current=id();});}} data-track-private>
  {['custodyId','productId','variantId','planId','unitMinor','expectedRevision'].map((k,i)=><label key={k}>{t(['custody','product','variant','plan','price','revision'][i])}<input required name={k} type={i>3?'number':'text'} min={i===4?1:0} disabled={busy} onChange={()=>{publishId.current=id();}}/></label>)}<button disabled={busy} data-track-private>{t('publish')}</button></form></details>}
  {rows?.map(o=><article key={o.id} className="ox-explore-panel"><h3>{o.product_name} × {o.quantity}</h3><p>{t('reference')}: {o.id}</p><p>{o.station_name} · {money(o.total_minor,language)} · {t('status')}: {statusText(o.state,language)}</p>
@@ -91,8 +127,10 @@ export function HubCommerceDesk({operatorTools=false}){
  {o.mine&&['allocated','funds_held','picking','picked','packed','staged','shipped','at_station'].includes(o.state)&&<>
  <p>{t(o.state==='allocated'?'saved':'held')}</p><p>{t('expires')}: {new Date(o.expires_at).toLocaleString(language)}</p><label><input type="checkbox" checked={!!checks[o.id]} onChange={e=>setChecks(c=>({...c,[o.id]:e.target.checked}))} data-track-private/>{t('confirm')}</label>
  <button disabled={!checks[o.id]||(o.state!=='allocated'&&new Date(o.expires_at)>new Date())} onClick={()=>run(()=>post('/orders/'+o.id+(o.state==='allocated'?'/authorize':'/renew'),{totalMinor:Number(o.total_minor),confirmed:true}))} data-track-private>{t(o.state==='allocated'?'authorize':'renew')}</button></>}
- {o.mine&&o.shipment_id&&<p>{t('privatePickup')} <a href="/parcels" data-track-private>{t('pickup')}</a></p>}
+ {o.mine&&/^[1-9]\d{0,18}$/.test(String(o.canonical_marketplace_order_id||''))&&<a href={`/marketplace/orders/${encodeURIComponent(o.canonical_marketplace_order_id)}`} data-track-private>{t('orderReference')} #{o.canonical_marketplace_order_id}</a>}
+ {o.mine&&o.shipment_id&&<p>{t('privatePickup')} <a href={(o.mail_box_pickup?'/parcels/mail':'/parcels')+'?shipment='+encodeURIComponent(o.shipment_id)} data-track-private>{t('pickup')}</a></p>}
  {o.mine&&o.state==='collected'&&!o.dispute_state&&<form onSubmit={e=>{e.preventDefault();const reasonCode=new FormData(e.currentTarget).get('reasonCode');run(()=>post('/orders/'+o.id+'/return',{reasonCode}));}} data-track-private><select name="reasonCode" aria-label={t('return')}>{['damaged','not_as_described','wrong_item','other'].map(k=><option key={k} value={k}>{statusText(k,language)}</option>)}</select><button data-track-private>{t('return')}</button></form>}
+ {o.mine&&o.return_shipment_id&&<p><a href={'/parcels?shipment='+encodeURIComponent(o.return_shipment_id)} data-track-private>{t('return')}</a></p>}
  {o.mine&&o.state==='return_requested'&&!o.return_shipment_id&&<ParcelForm order={o} t={t} language={language} run={run} reverse/>}
  {operatorTools&&o.operator_role&&o.state==='requested'&&<button onClick={()=>run(()=>post('/orders/'+o.id+'/allocate',{}))} data-track-private>{t('allocate')}</button>}
  {operatorTools&&o.operator_role&&['allocated','funds_held'].includes(o.state)&&<OrderCommand action="cancel" order={o} t={t} run={run}/>}
@@ -125,6 +163,7 @@ export function HubCommerceAdmin(){
  <label>{t('custody')}<input name="custodyId" required/></label><label>{a(1)}<input name="originStationId" required/></label><label>{a(2)}<input name="stationId" required/></label><label>{a(3)}<input name="capacity" required type="number" min="1" max="10000"/></label>{authFields}<button data-track-private>{a(4)}</button></form></fieldset>
  <h3>{a(5)}</h3><fieldset disabled={busy}><form onSubmit={e=>submit(e,v=>post('/admin/grants',{custodyId:v.custodyId,actorId:v.actorId,kind:v.kind,enabled:v.enabled==='true',confirmed:true,currentPassword:v.currentPassword,totpCode:v.totpCode}))} data-track-private>
  <label>{t('custody')}<input name="custodyId" required/></label><label>{a(6)}<input name="actorId" required/></label><label>{a(7)}<select name="kind"><option value="merchant">{statusText('merchant',language)}</option><option value="operator">{statusText('operator',language)}</option></select></label><select name="enabled" aria-label={a(7)}><option value="true">{a(8)}</option><option value="false">{a(9)}</option></select>{authFields}<button data-track-private>{t('confirm')}</button></form></fieldset>
+ <RetailBridgeManager admin/>
  <h3>{a(10)}</h3><button disabled={busy} onClick={()=>run(async()=>{})} data-track-private>{t('reload')}</button>
  {rows.map(d=><fieldset key={d.order_id} disabled={busy}><legend>{d.order_id}</legend><p>{statusText(d.reason_code,language)} · {statusText(d.state,language)} · {statusText(d.order_state,language)} · {money(d.total_minor,language)}</p>
  {d.state==='open'&&<form onSubmit={e=>submit(e,v=>post('/disputes/'+d.order_id+'/review',{decision:v.decision,currentPassword:v.currentPassword,totpCode:v.totpCode}))} data-track-private><select name="decision" aria-label={a(10)}><option value="authorize_return">{a(11)}</option><option value="dismiss">{a(12)}</option></select>{authFields}<button data-track-private>{t('confirm')}</button></form>}

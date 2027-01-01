@@ -236,8 +236,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
   async function makeOrder({ customerId, cartId, status, totalCents, createdAt, shippedAt }) {
     const { rows: [o] } = await pool.query(
       `INSERT INTO marketplace_orders(customer_id, cart_id, total_cents, subtotal_cents, tax_cents,
-           shipping_cents, discount_cents, status, payment_method, created_at, shipped_at)
-       VALUES ($1, $2, $3, $3, 0, 0, 0, $4, 'card', $5, $6) RETURNING id`,
+           shipping_cents, discount_cents, status, payment_method, created_at, shipped_at, currency_code)
+       VALUES ($1, $2, $3, $3, 0, 0, 0, $4, 'card', $5, $6, 'USD') RETURNING id`,
       [customerId, cartId, totalCents, status, createdAt, shippedAt || null]
     );
     return o;
@@ -455,8 +455,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
     ({ orderId: partialOrderId, returnId: partialReturnId } = await makeNoticeFixture('Notice partial refund case'));
     for (const orderId of [refundOrderId, partialOrderId]) {
       await pool.query(
-        `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, status)
-         VALUES ($1, $2, 1000, 'succeeded')`,
+        `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, status, currency)
+         VALUES ($1, $2, 1000, 'succeeded', 'usd')`,
         [orderId, `pi_affret_${tag}_${orderId}`]
       );
     }
@@ -1194,7 +1194,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     });
     expect(Number(reservation.refund.amount_cents)).toBe(1000);
     const result = await settleRefund(reservation, {
-      id: `re_affret_full_${tag}`, status: 'succeeded', amount: 1000, currency: 'usd',
+      id: `re_affret_full_${tag}`, payment_intent: reservation.transaction.payment_intent_id, status: 'succeeded', amount: 1000, currency: 'usd',
     });
     expect(result.refund.status).toBe('succeeded');
     expect(result.returnRefunded).toBeNull();
@@ -1216,7 +1216,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(notice.data.params.outcome).toBe('approved');
     // A replay settles nothing and notifies nobody.
     const replay = await settleRefund(reservation, {
-      id: `re_affret_full_${tag}`, status: 'succeeded', amount: 1000, currency: 'usd',
+      id: `re_affret_full_${tag}`, payment_intent: reservation.transaction.payment_intent_id, status: 'succeeded', amount: 1000, currency: 'usd',
     });
     expect(replay.replay).toBe(true);
     expect(replay.returnRefunded).toBeUndefined();
@@ -1247,7 +1247,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       requestId: `refund-partial-${tag}`,
     });
     const result = await settleRefund(reservation, {
-      id: `re_affret_partial_${tag}`, status: 'succeeded', amount: 400, currency: 'usd',
+      id: `re_affret_partial_${tag}`, payment_intent: reservation.transaction.payment_intent_id, status: 'succeeded', amount: 400, currency: 'usd',
     });
     expect(result.refund.status).toBe('succeeded');
     expect(result.returnRefunded).toBeNull();

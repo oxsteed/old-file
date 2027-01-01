@@ -1,3 +1,4 @@
+import {retailStationCopy} from './logistics/hub/retailStationCopy';
 import { lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
 import { useNavigate,useSearchParams,Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -254,6 +255,18 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
     }catch{return fail(t('productExplore.productUnavailable'));}
     finally{lock.current=false;if(current())setBusy(false);}
   };
+  const openRetailStation=async(product,quantity)=>{
+    if(!actor||!operationalHub||!product?.selectedBusinessVariantId||lock.current)return false;
+    lock.current=true;setBusy(true);setActionError('');
+    try{
+      const response=await api.get('/logistics/hub-commerce/retail/'+encodeURIComponent(product.id)+'/options',{params:{variantId:product.selectedBusinessVariantId,quantity}});
+      if(!current())return false;
+      const option=response.data?.data;
+      if(!option||option.retailSourceProductId!==product.id||option.retailVariantId!==product.selectedBusinessVariantId||option.quantity!==quantity||option.currency!=='HTG'||!validId(option.productId)||!Array.isArray(option.stations)||!option.stations.length)throw Error('Station option unavailable');
+      setHubCheckout({product:{id:option.productId,name:option.productName},quantity,retailOption:option});return true;
+    }catch{if(current())fail(retailStationCopy(locale).unavailable);return false;}
+    finally{lock.current=false;if(current())setBusy(false);}
+  };
   const submitCart=async(create=false)=>{
     if(!cartDialog||!actor||lock.current)return;
     const pending=cartDialog,selected=cartChoice||createdCart?.id;
@@ -345,10 +358,10 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
         </section>
       </div>
       {filtersOpen&&<ProductExploreDialog title={t('marketplace.filters')} drawer onClose={()=>setFiltersOpen(false)} footer={<button type="button" className="ox-explore-action ox-explore-action--primary" onClick={()=>setFiltersOpen(false)} data-track="ui.038c715468.4">{t('marketplace.showResults')}</button>}><FilterPanel {...filterProps}/></ProductExploreDialog>}
-      {hubCheckout&&<ProductExploreDialog title={hubCheckout.product.name} onClose={()=>setHubCheckout(null)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubStationCheckout key={hubCheckout.product.id} {...hubCheckout} onAddToGroup={addGroupItem} onClose={()=>{setHubCheckout(null);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
+      {hubCheckout&&<ProductExploreDialog title={hubCheckout.product.name} onClose={()=>setHubCheckout(null)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubStationCheckout key={hubCheckout.product.id} {...hubCheckout} onAddToGroup={hubCheckout.retailOption?undefined:addGroupItem} onClose={()=>{setHubCheckout(null);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
       {actor&&operationalHub&&hubGroupOpen&&<ProductExploreDialog title={t('marketplace.myCart')+' · Hub (HTG)'} wide onClose={()=>setHubGroupOpen(false)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubGroupCheckout basket={hubBasket} onBasketChange={setHubBasket} pending={hubPending} onPending={saveGroupPending} onSaved={()=>{saveGroupPending(null);setHubBasket([]);setHubOrdersOpen(true);}} onClose={()=>{setHubGroupOpen(false);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
-      {actor&&hubOrdersOpen&&<Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubCommerceDesk/></Suspense>}
-      {detail&&!cartDialog&&!hubCheckout&&!hubGroupOpen&&<ProductDetailModal key={`${detail.id}:${detailRevision}`} product={detail} onClose={backDetail} onAddToCart={addToCart} onOpenRelated={openRelated} signedIn={!!actor} actionBusy={busy} actionError={actionError} />}
+      {actor&&hubOrdersOpen&&<Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubCommerceDesk key={params.get('hubOrder')||'all'} focusOrderId={params.get('hubOrder')||undefined}/></Suspense>}
+      {detail&&!cartDialog&&!hubCheckout&&!hubGroupOpen&&<ProductDetailModal key={`${detail.id}:${detailRevision}`} product={detail} onClose={backDetail} onAddToCart={addToCart} onStationCheckout={operationalHub?openRetailStation:undefined} onOpenRelated={openRelated} signedIn={!!actor} actionBusy={busy} actionError={actionError} />}
       {cartDialog&&<ProductExploreDialog title={t('productExplore.addToShoppingCart')} busy={busy} onClose={onCartClose}>
         <div className="ox-explore-panel ox-products-pending"><strong>{cartDialog.product.name}</strong><span>{t('marketplace.quantity')}: {cartDialog.quantity} · <bdi>{productPriceLabel(cartDialog.product,locale)||t('productExplore.priceUnavailable')}</bdi></span></div>
         {cartError&&<p className="ox-products-error" role="alert">{cartError}</p>}

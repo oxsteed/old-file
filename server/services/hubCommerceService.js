@@ -31,8 +31,98 @@ async function scoped(db,id,userId,mode='buyer',lock=false){
  else need((mode==='buyer'?o.buyer_user_id:o.merchant_user_id)===userId,'scope',404);
  return o;
 }
-async function quoteTerms(db,{productId,stationId,quantity,userId}){
+// Legacy and WMS are intentionally mutually exclusive for the same
+// business product ID. This reviewed bridge matches a separately-stocked
+// alternative exact variant of the same merchant; never infer equivalence
+// from a name, price or SKU alone.
+async function bridgeTerms(db,{retailProductId,retailVariantId,hubProductId,hubVariantId}){
+ const {rows}=await db.query(`SELECT r.id retail_product_id,r.name retail_name,rv.id retail_variant_id,rv.variant_name retail_variant_name,
+   c.marketplace_product_id hub_product_id,h.name hub_name,c.variant_id hub_variant_id,hv.variant_name hub_variant_name,
+   c.seller_business_id,c.merchant_user_id,c.custody_id,c.available
+ FROM marketplace_products r JOIN business_products rp ON rp.id=r.business_product_id AND rp.business_id=r.source_business_id AND rp.is_active AND rp.deleted_at IS NULL
+ JOIN business_product_variants rv ON rv.product_id=rp.id AND rv.id=$2
+ JOIN hub_marketplace_catalog c ON c.seller_business_id=rp.business_id AND c.business_product_id<>rp.id AND c.marketplace_product_id=$3 AND c.variant_id=$4
+ JOIN marketplace_products h ON h.id=c.marketplace_product_id AND h.source='hub_wms' AND h.is_active
+ JOIN business_product_variants hv ON hv.id=c.variant_id
+ WHERE r.id=$1 AND r.is_active AND r.source='business' LIMIT 2`,[uuid(retailProductId),uuid(retailVariantId),uuid(hubProductId),uuid(hubVariantId)]);
+ need(rows.length===1,'retail_station_unavailable',409);return rows[0];
+}
+async function proposeRetailBridge({userId,retailProductId,retailVariantId,hubProductId,hubVariantId,requestId,confirmed}){
+ gate();need(confirmed===true,'terms',400);
+ return withTransaction(pool,async db=>{
+  await actor(db,userId);const terms=await bridgeTerms(db,{retailProductId,retailVariantId,hubProductId,hubVariantId});
+  need(terms.merchant_user_id===userId,'scope',403);const bridgeId=uuid(requestId);
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`hub-retail-bridge-request:${bridgeId}`]);
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`hub-retail-bridge:${retailProductId}:${retailVariantId}`]);
+  const prior=(await db.query('SELECT * FROM marketplace_hub_variant_bridges WHERE id=$1',[bridgeId])).rows[0];
+  if(prior){need(prior.merchant_approved_by===userId&&prior.retail_product_id===terms.retail_product_id&&prior.retail_variant_id===terms.retail_variant_id&&prior.hub_product_id===terms.hub_product_id&&prior.hub_variant_id===terms.hub_variant_id,'conflict');return {id:prior.id,status:prior.status,replayed:true};}
+  const active=(await db.query("SELECT id FROM marketplace_hub_variant_bridges WHERE retail_product_id=$1 AND retail_variant_id=$2 AND status IN('proposed','approved')",[retailProductId,retailVariantId])).rows[0];need(!active,'retail_bridge_exists');
+  await db.query('INSERT INTO marketplace_hub_variant_bridges(id,seller_business_id,retail_product_id,retail_variant_id,hub_product_id,hub_variant_id,merchant_approved_by) VALUES($1,$2,$3,$4,$5,$6,$7)',[bridgeId,terms.seller_business_id,terms.retail_product_id,terms.retail_variant_id,terms.hub_product_id,terms.hub_variant_id,userId]);
+  return {id:bridgeId,status:'proposed'};
+ },'hub_retail_bridge_propose');
+}
+async function listRetailBridges({userId,admin=false}){
+ gate();if(admin)await one(pool,"SELECT id FROM users WHERE id=$1 AND role='super_admin' AND is_active AND deleted_at IS NULL AND NOT coalesce(is_banned,false)",[userId],'scope',403);else await actor(pool,userId);
+ const {rows}=await pool.query(`SELECT l.id,l.status,l.retail_product_id,l.retail_variant_id,l.hub_product_id,l.hub_variant_id,
+   r.name retail_name,rv.variant_name retail_variant_name,h.name hub_name,hv.variant_name hub_variant_name,b.business_name,
+   l.merchant_approved_at,l.ops_approved_at,l.revoked_at FROM marketplace_hub_variant_bridges l
+   JOIN businesses b ON b.id=l.seller_business_id JOIN marketplace_products r ON r.id=l.retail_product_id JOIN business_product_variants rv ON rv.id=l.retail_variant_id
+   JOIN marketplace_products h ON h.id=l.hub_product_id JOIN business_product_variants hv ON hv.id=l.hub_variant_id
+   WHERE $2::boolean OR b.user_id=$1 ORDER BY l.merchant_approved_at DESC,l.id DESC LIMIT 100`,[userId,admin]);
+ return rows;
+}
+async function decideRetailBridge({userId,bridgeId,decision,confirmed,admin=false}){
+ gate();need(confirmed===true&&['approved','revoked'].includes(decision),'terms',400);
+ return withTransaction(pool,async db=>{
+  if(admin)await one(db,"SELECT id FROM users WHERE id=$1 AND role='super_admin' AND is_active AND deleted_at IS NULL AND NOT coalesce(is_banned,false) FOR SHARE",[userId],'scope',403);else await actor(db,userId);
+  const l=await one(db,'SELECT l.*,b.user_id merchant_user_id FROM marketplace_hub_variant_bridges l JOIN businesses b ON b.id=l.seller_business_id WHERE l.id=$1 FOR UPDATE OF l',[uuid(bridgeId)]);
+  need(admin||l.merchant_user_id===userId,'scope',403);
+  if(l.status===decision)return {id:l.id,status:l.status,replayed:true};
+  if(decision==='approved'){
+   need(admin&&l.status==='proposed'&&l.merchant_approved_by!==userId&&l.merchant_approved_by===l.merchant_user_id,'scope',403);
+   const terms=await bridgeTerms(db,{retailProductId:l.retail_product_id,retailVariantId:l.retail_variant_id,hubProductId:l.hub_product_id,hubVariantId:l.hub_variant_id});
+   need(terms.seller_business_id===l.seller_business_id&&terms.merchant_user_id===l.merchant_approved_by,'retail_station_unavailable');
+   await db.query("UPDATE marketplace_hub_variant_bridges SET status='approved',ops_approved_by=$2,ops_approved_at=now() WHERE id=$1",[l.id,userId]);
+  }else{
+   need(l.status!=='revoked','state');await db.query("UPDATE marketplace_hub_variant_bridges SET status='revoked',revoked_by=$2,revoked_at=now() WHERE id=$1",[l.id,userId]);
+  }
+  return {id:l.id,status:decision};
+ },'hub_retail_bridge_decide');
+}
+async function resolveRetailStationProduct(db,{userId,retailSourceProductId,retailVariantId,quantity,lock=false}){
  await actor(db,userId);integer(quantity,10000);
+ const {rows}=await db.query(`SELECT c.marketplace_product_id,c.custody_id,c.variant_id,m.name AS product_name,c.seller_business_id,c.available,l.id AS bridge_id
+ FROM marketplace_hub_variant_bridges l
+ JOIN marketplace_products r ON r.id=l.retail_product_id AND r.source='business' AND r.is_active AND r.source_business_id=l.seller_business_id
+ JOIN business_products rp ON rp.id=r.business_product_id AND rp.business_id=l.seller_business_id AND rp.is_active AND rp.deleted_at IS NULL
+ JOIN business_product_variants rv ON rv.id=l.retail_variant_id AND rv.product_id=rp.id
+ JOIN hub_marketplace_catalog c ON c.marketplace_product_id=l.hub_product_id AND c.seller_business_id=l.seller_business_id AND c.variant_id=l.hub_variant_id AND c.business_product_id<>rp.id AND c.merchant_user_id=l.merchant_approved_by
+ JOIN marketplace_products m ON m.id=c.marketplace_product_id AND m.source='hub_wms' AND m.is_active
+ WHERE l.retail_product_id=$1 AND l.retail_variant_id=$2 AND l.status='approved' AND c.merchant_user_id<>$3 AND c.available>=$4 LIMIT 2${lock?' FOR SHARE OF l':''}`,
+ [uuid(retailSourceProductId),uuid(retailVariantId),userId,quantity]);
+ need(rows.length===1,'retail_station_unavailable',409);
+ return rows[0];
+}
+async function retailStationOptions({userId,productId,variantId,quantity}){
+ gate();const p=await resolveRetailStationProduct(pool,{userId,retailSourceProductId:productId,retailVariantId:variantId,quantity});
+ const stations=await getStations({userId,productId:p.marketplace_product_id});
+ need(stations.length>0,'retail_station_unavailable');
+ const box=await require('./oxsteedMailService').ownCheckoutBox(pool,userId);
+ const ownBox=box&&stations.find(st=>st.id===box.station_id);
+ return {productId:p.marketplace_product_id,productName:p.product_name,retailSourceProductId:productId,retailVariantId:variantId,retailBridgeId:p.bridge_id,
+   quantity,currency:'HTG',stations,mailBoxStation:ownBox?{stationId:ownBox.id,name:ownBox.name,revision:box.revision}:null};
+}
+async function quoteTerms(db,{productId,stationId,quantity,userId,retailSourceProductId,retailVariantId,retailBridgeId,mailBoxPickup=false,mailBoxRevision}){
+ await actor(db,userId);integer(quantity,10000);
+ need((retailSourceProductId==null)===(retailVariantId==null)&&(retailSourceProductId==null)===(retailBridgeId==null),'retail_source',400);
+ if(retailSourceProductId!=null){const retail=await resolveRetailStationProduct(db,{userId,retailSourceProductId,retailVariantId,quantity,lock:true});need(retail.marketplace_product_id===uuid(productId)&&retail.bridge_id===uuid(retailBridgeId),'retail_station_unavailable');}
+ need(mailBoxPickup===true||mailBoxPickup===false,'input',400);
+ let box=null;
+ if(mailBoxPickup){
+   need(Number.isInteger(mailBoxRevision)&&mailBoxRevision>0,'mail_box_changed');
+   box=await require('./oxsteedMailService').ownCheckoutBox(db,userId,{lock:true});
+   need(box&&box.revision===mailBoxRevision&&box.station_id===uuid(stationId),'mail_box_changed');
+ }else need(mailBoxRevision==null,'input',400);
  const p=await one(db,`SELECT c.*,m.name,b.business_name AS seller_name FROM hub_marketplace_catalog c JOIN marketplace_products m ON m.id=c.marketplace_product_id AND m.is_active AND m.source='hub_wms' JOIN businesses b ON b.id=c.seller_business_id WHERE c.marketplace_product_id=$1`,[uuid(productId)],'product');
  need(p.merchant_user_id!==userId&&BigInt(p.available)>=BigInt(quantity),'stock');
  const dest=await station(db,p.custody_id,stationId);
@@ -42,9 +132,9 @@ async function quoteTerms(db,{productId,stationId,quantity,userId}){
  const taxKeys=['version','kind','destinationCountry','destinationState','sellerCountries','rateBp','grossSubtotalCents','netSubtotalCents','promoDiscountCents','promoFundedBy','collectGross','reimbursedGrossCents','taxableBaseCents','taxCents','isEstimate','collectible','dutiesExcluded','mixedFranchise','hasDigital','bonusPaidMinor','bonusFundingSource','creditPaidMinor','creditFundingSource','tenderReducesTaxBase','lineBasesCents'];
  need(Object.keys(tax).length===taxKeys.length&&taxKeys.every(k=>Object.hasOwn(tax,k))&&tax.kind==='haiti_tca_domestic'&&tax.destinationCountry==='HT'&&tax.destinationState===null&&tax.sellerCountries.length===1&&tax.sellerCountries[0]==='HT'&&tax.lineBasesCents.length===1&&tax.lineBasesCents[0]===subtotal,'tax');
  const total=integer(subtotal+tax.taxCents);
- return {productId:p.marketplace_product_id,offerId:p.offer_id,custodyId:p.custody_id,sellerBusinessId:p.seller_business_id,sellerName:p.seller_name,skuId:p.sku_id,planId:p.plan_id,lot:p.lot,stationId:dest.id,stationName:dest.name,productName:p.name,quantity,unitMinor:Number(p.unit_minor),subtotalMinor:subtotal,taxMinor:tax.taxCents,taxSnapshot:tax,totalMinor:total,currency:'HTG',shippingMinor:0};
+ return {productId:p.marketplace_product_id,offerId:p.offer_id,custodyId:p.custody_id,sellerBusinessId:p.seller_business_id,sellerName:p.seller_name,skuId:p.sku_id,planId:p.plan_id,lot:p.lot,stationId:dest.id,stationName:dest.name,productName:p.name,quantity,unitMinor:Number(p.unit_minor),subtotalMinor:subtotal,taxMinor:tax.taxCents,taxSnapshot:tax,totalMinor:total,currency:'HTG',shippingMinor:0,...(retailSourceProductId?{retailSourceProductId:uuid(retailSourceProductId),retailVariantId:uuid(retailVariantId),retailBridgeId:uuid(retailBridgeId)}:{}),...(box?{mailBoxPickup:true,mailBoxRevision:box.revision,mailBoxId:box.id}:{})};
 }
-const publicQuote=q=>{const {skuId,planId,...visible}=q;return visible;};
+const publicQuote=q=>{const {skuId,planId,mailBoxId,...visible}=q;return visible;};
 async function getQuote(args){gate();return publicQuote(await quoteTerms(pool,args));}
 async function getStations({userId,productId}){
  gate();await actor(pool,userId);
@@ -74,20 +164,20 @@ async function publish({userId,custodyId,productId,variantId,planId,unitMinor,ex
  },'hub_marketplace_publish');
 }
 async function createRequestedOrder(db,id,q){
-  await db.query(`INSERT INTO hub_marketplace_orders(id,custody_id,buyer_user_id,seller_business_id,marketplace_product_id,offer_id,station_id,quantity,unit_minor,tax_minor,tax_snapshot,total_minor,expires_at,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW()+interval '24 hours','requested')`,[id,q.custodyId,q.buyerUserId,q.sellerBusinessId,q.productId,q.offerId,q.stationId,q.quantity,q.unitMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),q.totalMinor]);
+  await db.query(`INSERT INTO hub_marketplace_orders(id,custody_id,buyer_user_id,seller_business_id,marketplace_product_id,offer_id,station_id,quantity,unit_minor,tax_minor,tax_snapshot,total_minor,expires_at,state,retail_source_product_id,retail_source_variant_id,mail_box_id_snapshot,mail_box_revision_snapshot,retail_bridge_id_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW()+interval '24 hours','requested',$13,$14,$15,$16,$17)`,[id,q.custodyId,q.buyerUserId,q.sellerBusinessId,q.productId,q.offerId,q.stationId,q.quantity,q.unitMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),q.totalMinor,q.retailSourceProductId||null,q.retailVariantId||null,q.mailBoxId||null,q.mailBoxRevision||null,q.retailBridgeId||null]);
   const m=await one(db,`INSERT INTO marketplace_orders(customer_id,total_cents,subtotal_cents,tax_cents,shipping_cents,currency_code,status,payment_method,fulfillment_method,tax_snapshot,hub_marketplace_order_id) VALUES($1,$2,$3,$4,0,'HTG','pending','hub_credit_hold','pickup',$5,$6) RETURNING id`,[q.buyerUserId,q.totalMinor,q.subtotalMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),id]);
   await db.query('INSERT INTO marketplace_order_items(order_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES($1,$2,$3,$4,$5)',[m.id,q.productId,q.quantity,q.unitMinor,q.subtotalMinor]);
   await db.query('UPDATE hub_marketplace_orders SET canonical_marketplace_order_id=$2 WHERE id=$1',[id,m.id]);
   await queueHubOrderNotice(db,id,'requested');
   return {id,state:'requested'};
 }
-async function requestOrder({userId,requestId,productId,stationId,quantity,offerId,totalMinor,confirmed}){
+async function requestOrder({userId,requestId,productId,stationId,quantity,offerId,totalMinor,confirmed,retailSourceProductId,retailVariantId,retailBridgeId,mailBoxPickup=false,mailBoxRevision}){
  gate();const id=uuid(requestId);need(confirmed===true,'terms',400);
  return withTransaction(pool,async db=>{
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`hub-order:${id}`]);
   const prior=(await db.query('SELECT * FROM hub_marketplace_orders WHERE id=$1',[id])).rows[0];
-  if(prior){need(prior.buyer_user_id===userId&&prior.marketplace_product_id===productId&&prior.station_id===stationId&&prior.offer_id===offerId&&prior.quantity===quantity&&Number(prior.total_minor)===totalMinor,'conflict');return {id,state:prior.state,replayed:true};}
-  const q=await quoteTerms(db,{productId,stationId,quantity,userId});
+  if(prior){need(prior.buyer_user_id===userId&&prior.marketplace_product_id===productId&&prior.station_id===stationId&&prior.offer_id===offerId&&prior.quantity===quantity&&Number(prior.total_minor)===totalMinor&&(prior.retail_source_product_id||null)===(retailSourceProductId||null)&&(prior.retail_source_variant_id||null)===(retailVariantId||null)&&(prior.retail_bridge_id_snapshot||null)===(retailBridgeId||null)&&Boolean(prior.mail_box_id_snapshot)===mailBoxPickup&&(prior.mail_box_revision_snapshot||null)===(mailBoxRevision||null),'conflict');return {id,state:prior.state,replayed:true};}
+  const q=await quoteTerms(db,{productId,stationId,quantity,userId,retailSourceProductId,retailVariantId,retailBridgeId,mailBoxPickup,mailBoxRevision});
   need(q.offerId===offerId&&q.totalMinor===totalMinor,'quote');
   return createRequestedOrder(db,id,{...q,buyerUserId:userId});
  },'hub_marketplace_order_request');
@@ -197,6 +287,19 @@ async function requestGroup({userId,requestId,items,quoteFingerprint,totalMinor,
   return {...await groupDetail(db,userId,gid),replayed:false};
  },'hub_marketplace_group_request');
 }
+async function recheckUnfundedChoice(db,o){
+ if(o.retail_bridge_id_snapshot){
+  const link=await one(db,"SELECT * FROM marketplace_hub_variant_bridges WHERE id=$1 AND status='approved' FOR SHARE",[o.retail_bridge_id_snapshot],'retail_station_unavailable',409);
+  need(link.retail_product_id===o.retail_source_product_id&&link.retail_variant_id===o.retail_source_variant_id&&link.hub_product_id===o.marketplace_product_id&&link.seller_business_id===o.seller_business_id,'retail_station_unavailable');
+  const terms=await bridgeTerms(db,{retailProductId:link.retail_product_id,retailVariantId:link.retail_variant_id,hubProductId:link.hub_product_id,hubVariantId:link.hub_variant_id});
+  need(terms.merchant_user_id===link.merchant_approved_by&&terms.custody_id===o.custody_id,'retail_station_unavailable');
+  await one(db,'SELECT * FROM hub_marketplace_catalog WHERE marketplace_product_id=$1 AND offer_id=$2',[o.marketplace_product_id,o.offer_id],'quote');
+ }
+ if(o.mail_box_id_snapshot){
+  const box=await require('./oxsteedMailService').ownCheckoutBox(db,o.buyer_user_id,{lock:true});
+  need(box&&box.id===o.mail_box_id_snapshot&&box.revision===o.mail_box_revision_snapshot&&box.station_id===o.station_id,'mail_box_changed');
+ }
+}
 async function allocate({userId,orderId}){
  gate();
  const selected=await withTransaction(pool,async db=>{
@@ -206,7 +309,7 @@ async function allocate({userId,orderId}){
   need(!o.allocation_actor_id||o.allocation_actor_id===userId,'conflict');
   const recovered=(await db.query('SELECT order_id FROM wms_commerce_order_holds WHERE custody_id=$1 AND request_id=$2 AND actor_id=$3',[o.custody_id,o.id,userId])).rows[0];
   const c=recovered?await one(db,'SELECT l.plan_id,l.lot,l.business_product_id,b.variant_id FROM hub_marketplace_listings l JOIN wms_commerce_bindings b USING(business_product_id) WHERE l.marketplace_product_id=$1 AND l.offer_id=$2',[o.marketplace_product_id,o.offer_id],'offer'):await one(db,'SELECT * FROM hub_marketplace_catalog WHERE marketplace_product_id=$1 AND offer_id=$2',[o.marketplace_product_id,o.offer_id],'offer');
-  if(!recovered)need(BigInt(c.available)>=BigInt(o.quantity),'stock');
+  if(!recovered){await recheckUnfundedChoice(db,o);need(BigInt(c.available)>=BigInt(o.quantity),'stock');}
   await db.query('UPDATE hub_marketplace_orders SET allocation_actor_id=$2 WHERE id=$1',[o.id,userId]);return {o,c};
  },'hub_allocation_intent');
  if(selected.replayed)return {id:orderId,state:selected.o.state,replayed:true};
@@ -228,6 +331,7 @@ async function authorize({userId,orderId,totalMinor,confirmed,renew=false}){
  need(Number(o.total_minor)===totalMinor&&o.wms_order_id,'quote');
  if(!renew)need(['allocated','funds_held'].includes(o.state)&&new Date(o.expires_at)>new Date(),'expired');
  else need(['funds_held','picking','picked','packed','staged','shipped','at_station'].includes(o.state),'state');
+ if(!renew&&o.state==='allocated')await recheckUnfundedChoice(db,o);
  const input={orderId:o.id,custodyId:o.custody_id,buyerUserId:userId,expiresAt:new Date(Date.now()+23*3600000)};
  const result=renew?await finance().renewOrder(db,input):await finance().holdOrder(db,input);
  if(!renew&&o.state==='allocated')await db.query("UPDATE hub_marketplace_orders SET state='funds_held',expires_at=$2,updated_at=NOW() WHERE id=$1",[o.id,result.expiresAt]);
@@ -369,7 +473,7 @@ async function reconcileExpiredReservations({fence,limit=25}={}){
  }
  return {cancelled,pending};
 }
-async function listingOrders({userId}){
+async function listingOrders({userId,orderId}){
  gate();await actor(pool,userId);
  const {rows}=await pool.query(`SELECT o.id,o.state,o.quantity,o.unit_minor,o.tax_minor,o.total_minor,o.expires_at,o.station_id,o.marketplace_product_id,p.name product_name,s.name station_name,o.buyer_user_id=$1 AS mine,b.user_id=$1 AS merchant,EXISTS(SELECT 1 FROM wms_assignments a WHERE a.custody_id=o.custody_id AND a.user_id=$1) AS operator_role,st.owner_user_id=$1 AS station_clerk,
  (o.buyer_user_id=$1 AND o.state='requested' AND o.allocation_actor_id IS NULL AND o.wms_order_id IS NULL AND o.shipment_id IS NULL
@@ -377,15 +481,15 @@ async function listingOrders({userId}){
  AND NOT EXISTS(SELECT 1 FROM hub_financial_orders f WHERE f.order_id=o.id)
  AND NOT EXISTS(SELECT 1 FROM hub_marketplace_dispatch_permits p WHERE p.order_id=o.id)) AS can_cancel_request,
  CASE WHEN o.buyer_user_id=$1 THEN gi.group_id END AS checkout_group_id,
- o.shipment_id,o.return_shipment_id,d.state dispute_state,CASE WHEN b.user_id=$1 OR st.owner_user_id=$1 OR a.user_id IS NOT NULL THEN o.package_code END AS package_code,
+ o.shipment_id,o.return_shipment_id,d.state dispute_state,o.canonical_marketplace_order_id,(o.mail_box_id_snapshot IS NOT NULL) AS mail_box_pickup,(o.retail_source_product_id IS NOT NULL) AS retail_source,CASE WHEN b.user_id=$1 OR st.owner_user_id=$1 OR a.user_id IS NOT NULL THEN o.package_code END AS package_code,
  CASE WHEN a.user_id IS NOT NULL THEN w.task_id END AS task_id,CASE WHEN a.user_id IS NOT NULL THEN w.path END AS path,CASE WHEN a.user_id IS NOT NULL THEN w.lot END AS lot,CASE WHEN a.user_id IS NOT NULL THEN w.pick_units END AS pick_units
  FROM hub_marketplace_orders o JOIN businesses b ON b.id=o.seller_business_id JOIN marketplace_products p ON p.id=o.marketplace_product_id JOIN credit_stations s ON s.id=o.station_id JOIN credit_stations st ON st.id=o.station_id
  LEFT JOIN hub_marketplace_disputes d ON d.order_id=o.id
  LEFT JOIN hub_marketplace_checkout_group_items gi ON gi.order_id=o.id
  LEFT JOIN wms_assignments a ON a.custody_id=o.custody_id AND a.user_id=$1
  LEFT JOIN LATERAL (SELECT id task_id,path,lot,units::text pick_units FROM wms_next_pick WHERE order_id=o.wms_order_id LIMIT 1) w ON true
- WHERE o.buyer_user_id=$1 OR b.user_id=$1 OR st.owner_user_id=$1 OR EXISTS(SELECT 1 FROM wms_assignments a WHERE a.custody_id=o.custody_id AND a.user_id=$1)
- ORDER BY o.created_at DESC LIMIT 100`,[userId]);
+ WHERE (($2::uuid IS NULL AND (o.buyer_user_id=$1 OR b.user_id=$1 OR st.owner_user_id=$1 OR EXISTS(SELECT 1 FROM wms_assignments a WHERE a.custody_id=o.custody_id AND a.user_id=$1))) OR ($2::uuid IS NOT NULL AND o.id=$2 AND o.buyer_user_id=$1))
+ ORDER BY o.created_at DESC LIMIT 100`,[userId,orderId==null?null:uuid(orderId)]);
  return rows;
 }
 async function parcelDraft({userId,orderId,weightGrams,reverse=false,allowReplay=false}){
@@ -393,14 +497,26 @@ async function parcelDraft({userId,orderId,weightGrams,reverse=false,allowReplay
  const o=await scoped(pool,orderId,userId,reverse?'buyer':'merchant');
  const s=await site(pool,o.custody_id);await station(pool,o.custody_id,o.station_id);
  need((allowReplay&&(reverse?o.return_shipment_id:o.shipment_id))||(reverse?o.state==='return_requested':o.state==='packed'||o.state==='staged'),'state');
- return {hubOrderId:o.id,hubReturn:reverse,senderUserId:userId,recipientUserId:reverse?o.merchant_user_id:o.buyer_user_id,recipientName:'Hub order recipient',
+ const draft={hubOrderId:o.id,hubReturn:reverse,senderUserId:userId,recipientUserId:reverse?o.merchant_user_id:o.buyer_user_id,recipientName:'Hub order recipient',
  originStationId:reverse?o.station_id:s.origin_station_id,destStationId:reverse?s.origin_station_id:o.station_id,
  weightGrams,declaredValueMinor:Number(o.total_minor),currency:'HTG',serviceType:'station_station',contentsCategory:'merchant_stock',paymentMode:'credit_escrow',insurance:true};
+ if(!reverse&&o.mail_box_id_snapshot){
+  const mail=require('./oxsteedMailService');
+  if(!(allowReplay&&o.shipment_id)){
+   const box=await mail.ownCheckoutBox(pool,o.buyer_user_id);
+   need(box&&box.id===o.mail_box_id_snapshot&&box.revision===o.mail_box_revision_snapshot&&box.station_id===o.station_id,'mail_box_changed');
+  }
+  Object.assign(draft,{mailBoxCode:mail.codeFor(o.mail_box_id_snapshot),mailBoxRevision:o.mail_box_revision_snapshot,mailDeliveryMode:'station'});
+ }
+ return draft;
 }
-async function quoteParcel(args){const d=await parcelDraft(args);const q=await logistics().quote(d,args.userId);need(q.distanceKnown&&q.currency==='HTG','quote');return {totalMinor:q.totalMinor,currency:q.currency};}
-async function createParcel({userId,orderId,weightGrams,reverse=false,expectedMinor,confirmed}){
+async function quoteParcel(args){const d=await parcelDraft(args);const q=await logistics().quote(d,args.userId);need(q.distanceKnown&&q.currency==='HTG','quote');return {totalMinor:q.totalMinor,currency:q.currency,...(q.mailBox?{mailQuoteHash:q.mailBox.quoteHash,mailBoxRevision:q.mailBox.revision}: {})};}
+async function createParcel({userId,orderId,weightGrams,reverse=false,expectedMinor,confirmed,mailQuoteHash,mailBoxRevision}){
  gate();integer(expectedMinor);need(confirmed===true,'terms',400);
- const d=await parcelDraft({userId,orderId,weightGrams,reverse,allowReplay:true});return logistics().createShipment({...d,hubExpectedMinor:expectedMinor,hubConfirmed:true,idempotencyKey:`hub-${reverse?'return':'ship'}:${orderId}`,prohibitedAttested:true});
+ const d=await parcelDraft({userId,orderId,weightGrams,reverse,allowReplay:true});
+ if(d.mailBoxCode){need(typeof mailQuoteHash==='string'&&/^[a-f0-9]{64}$/.test(mailQuoteHash)&&mailBoxRevision===d.mailBoxRevision,'quote');d.mailQuoteHash=mailQuoteHash;}
+ else need(mailQuoteHash==null&&mailBoxRevision==null,'quote');
+ return logistics().createShipment({...d,hubExpectedMinor:expectedMinor,hubConfirmed:true,idempotencyKey:`hub-${reverse?'return':'ship'}:${orderId}`,prohibitedAttested:true});
 }
 // Called only inside the canonical parcel-create transaction. HTTP callers
 // cannot forge linkage, parties, route, amount, idempotency or state.
@@ -408,7 +524,18 @@ async function assertParcelInTransaction(db,{senderUserId,input,quote,existing})
  gate();const reverse=input.hubReturn===true;
  const o=await scoped(db,input.hubOrderId,senderUserId,reverse?'buyer':'merchant',true);
  const s=await site(db,o.custody_id);await station(db,o.custody_id,o.station_id);
- need(input.idempotencyKey===`hub-${reverse?'return':'ship'}:${o.id}`&&input.currency==='HTG'&&input.serviceType==='station_station'&&input.paymentMode==='credit_escrow'&&input.recipientUserId===(reverse?o.merchant_user_id:o.buyer_user_id)&&input.originStationId===(reverse?o.station_id:s.origin_station_id)&&input.destStationId===(reverse?s.origin_station_id:o.station_id)&&input.hubConfirmed===true&&input.prohibitedAttested===true&&input.declaredValueMinor===Number(o.total_minor),'shipment',403);
+ const addressed=!reverse&&Boolean(o.mail_box_id_snapshot);
+ const recipientId=reverse?o.merchant_user_id:o.buyer_user_id,destId=reverse?s.origin_station_id:o.station_id;
+ need(input.idempotencyKey===`hub-${reverse?'return':'ship'}:${o.id}`&&input.currency==='HTG'&&input.serviceType==='station_station'&&input.paymentMode==='credit_escrow'&&input.originStationId===(reverse?o.station_id:s.origin_station_id)&&input.hubConfirmed===true&&input.prohibitedAttested===true&&input.declaredValueMinor===Number(o.total_minor),'shipment',403);
+ if(addressed){
+  const mail=require('./oxsteedMailService');
+  need(input.mailBoxCode&&mail.idFor(input.mailBoxCode)===o.mail_box_id_snapshot&&input.mailBoxRevision===o.mail_box_revision_snapshot&&(input.mailDeliveryMode||'station')==='station','shipment',403);
+  if(existing)need(existing.mail_box_id===o.mail_box_id_snapshot&&existing.dest_station_id===destId&&existing.recipient_user_id===recipientId,'shipment');
+  else {
+   const box=await mail.ownCheckoutBox(db,o.buyer_user_id,{lock:true});
+   need(box&&box.id===o.mail_box_id_snapshot&&box.revision===o.mail_box_revision_snapshot&&box.station_id===destId&&input.recipientUserId===recipientId,'mail_box_changed');
+  }
+ }else need(input.mailBoxCode==null&&input.recipientUserId===recipientId&&input.destStationId===destId,'shipment',403);
  if(existing){need((reverse?o.return_shipment_id:o.shipment_id)===existing.id,'shipment');return;}
  need(reverse?o.state==='return_requested'&&!o.return_shipment_id:['packed','staged'].includes(o.state)&&!o.shipment_id,'state');
  need(Number.isSafeInteger(input.hubExpectedMinor)&&input.hubExpectedMinor===quote.totalMinor,'quote');
@@ -538,4 +665,4 @@ async function grantCommerce({userId,custodyId,actorId,kind,enabled,confirmed}){
   return {custodyId,actorId,kind,enabled};
  },'hub_commerce_grant');
 }
-module.exports={getGroupQuote,requestGroup,getGroup,listGroups,reconcileExpiredReservations,cancelRequested,publish,getQuote,getStations,requestOrder,allocate,authorize,dispatch,listingOrders,quoteParcel,createParcel,assertParcelInTransaction,linkParcelInTransaction,assertHubIntakeInTransaction,shelve,confirmHubCollectionInTransaction,requestReturn,acceptReturn,reviewDispute,refundReturn,listDisputes,configureSite,grantCommerce};
+module.exports={proposeRetailBridge,listRetailBridges,decideRetailBridge,retailStationOptions,getGroupQuote,requestGroup,getGroup,listGroups,reconcileExpiredReservations,cancelRequested,publish,getQuote,getStations,requestOrder,allocate,authorize,dispatch,listingOrders,quoteParcel,createParcel,assertParcelInTransaction,linkParcelInTransaction,assertHubIntakeInTransaction,shelve,confirmHubCollectionInTransaction,requestReturn,acceptReturn,reviewDispute,refundReturn,listDisputes,configureSite,grantCommerce};

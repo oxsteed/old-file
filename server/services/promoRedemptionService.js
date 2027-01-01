@@ -337,7 +337,7 @@ const VALUE_RETURN_KINDS = Object.freeze(['refund', 'dispute_hold', 'dispute_los
 async function applyPromoValueReturn(db, args) {
   const {
     surface = null, referenceId = null, providerReference = null,
-    kind, cumulativeValueCents = null, originalValueCents = null,
+    kind, cumulativeValueCents = null, originalValueCents = null, exactMarketplaceDiscountCents = null,
     currencyCode = null, reason = null, sourceReference = null,
     actorUserId = null, idempotencyKey,
   } = args || {};
@@ -378,7 +378,15 @@ async function applyPromoValueReturn(db, args) {
   if (kind === 'dispute_reinstate') {
     heldReversed = finalReversed;
   } else {
-    target = proRatedReversalCents(discount, cumulativeValueCents, originalValueCents);
+    if(exactMarketplaceDiscountCents!=null) {
+      // Only internally derived reviewed line evidence can select the exact
+      // original discount. Recompute from immutable successful refund rows;
+      // never trust a caller-supplied amount independently.
+      if(kind!=='refund'||surface!=='marketplace'||!referenceId)throw promoError('promo_adjustment_ambiguous','Exact promo return evidence is invalid',409);
+      const exact=await require('./marketplaceLineRefundAllocations').exactSettledTargets(db,referenceId);
+      if(!exact?.count||exact.unlinked||exact.discount!==exactMarketplaceDiscountCents||exact.discount>discount)throw promoError('promo_adjustment_ambiguous','Exact promo return evidence is invalid',409);
+      target=exact.discount;
+    } else target = proRatedReversalCents(discount, cumulativeValueCents, originalValueCents);
     if (kind === 'dispute_hold') heldReversed = Math.max(heldReversed, target);
     else {
       finalReversed = Math.max(finalReversed, target);

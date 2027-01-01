@@ -33,7 +33,13 @@ async function authorizeSeller(client,businessId,userId,write) {
   role=member.role;membershipId=member.id;
  }
  const {permissions:allowed}=await permissions.getEffectivePermissions({businessId,userId,role,membershipId},{client,fresh:true});
- if(!allowed.has(write?'products.manage':'products.view')||(write&&!['owner','manager'].includes(role)))throw fail('Insufficient business permissions',403,'business_role_required');
+ // A retail child has no authoritative store assignment. Do not infer
+ // business-wide fulfillment authority from a manager's restaurant store.
+ const {rows:[locationScope]}=membershipId==null?{rows:[{restricted:false}]}:await client.query(
+  "SELECT EXISTS(SELECT 1 FROM restaurant_location_memberships WHERE membership_id=$1 AND status='active') AS restricted",[membershipId]);
+ const canManage=['owner','manager'].includes(role)&&allowed.has('products.manage')&&locationScope?.restricted===false;
+ if(!allowed.has(write?'products.manage':'products.view')||(write&&!canManage))throw fail('Insufficient business permissions',403,'business_role_required');
+ return {canManage};
 }
 async function lockChild(client,orderId,suborderId,{businessId}={}) {
  const {rows:[child]}=await client.query('SELECT * FROM marketplace_suborders WHERE id=$1 AND order_id=$2 FOR UPDATE',[id(suborderId),id(orderId)]);
@@ -217,15 +223,15 @@ async function readFulfillment(client,orderId,{businessId,buyer=false}={}) {
  }
  return result;
 }
-async function listSellerOrders(pool,{businessId,userId,limit=30,offset=0,marketplaceOrder=null}) {
+async function listSellerOrders(pool,{businessId,userId,limit=30,offset=0,marketplaceOrder=null,includeAuthorization=false}) {
  return withTransaction(pool,async client=>{
-  await authorizeSeller(client,businessId,userId,false);
+  const {canManage}=await authorizeSeller(client,businessId,userId,false);
   const {rows}=await client.query(`SELECT s.order_id,o.fulfillment_method,o.created_at,o.status AS order_status,o.payment_method,
-  o.pickup_window_start,o.pickup_window_end,CASE WHEN o.fulfillment_method='shipping' AND s.status IN ('paid','processing') THEN o.shipping_address ELSE NULL END AS shipping_address FROM marketplace_suborders s JOIN marketplace_orders o ON o.id=s.order_id
-  WHERE s.seller_business_id=$1 AND s.status<>'pending' AND o.hub_marketplace_order_id IS NULL AND ($4::bigint IS NULL OR s.order_id=$4) ORDER BY o.created_at DESC,s.id DESC LIMIT $2 OFFSET $3`,[businessId,Math.min(50,Math.max(1,Number(limit)||30)),Math.max(0,Number(offset)||0),marketplaceOrder]);
+  o.pickup_window_start,o.pickup_window_end,CASE WHEN $5::boolean AND o.fulfillment_method='shipping' AND s.status IN ('paid','processing') THEN o.shipping_address ELSE NULL END AS shipping_address FROM marketplace_suborders s JOIN marketplace_orders o ON o.id=s.order_id
+  WHERE s.seller_business_id=$1 AND s.status<>'pending' AND o.hub_marketplace_order_id IS NULL AND ($4::bigint IS NULL OR s.order_id=$4) ORDER BY o.created_at DESC,s.id DESC LIMIT $2 OFFSET $3`,[businessId,Math.min(50,Math.max(1,Number(limit)||30)),Math.max(0,Number(offset)||0),marketplaceOrder,canManage]);
   const out=[];
   for(const order of rows)out.push({...order,suborders:await readFulfillment(client,order.order_id,{businessId})});
-  return out;
+  return includeAuthorization?{orders:out,canManage}:out;
  },'marketplace-seller-orders');
 }
 module.exports={authorizeSeller,acceptLocked,assertNoCancellation,parcelProjection,accept,createParcel,confirmParcel,readFulfillment,listSellerOrders,lockOrder,lockChild,createParcelLocked,adminShipLocked,cancelSettledSuborder,aggregate};

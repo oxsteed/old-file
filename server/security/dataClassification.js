@@ -114,6 +114,18 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.marketplace_franchise_royalty_evidence.review_reason':['O1','plaintext-justified','Closed database-constrained royalty reconciliation reason enum; contains no address or free-text.'],
+  'public.marketplace_return_allocation_orders.policy_key':['O1','plaintext-justified','Closed independently reviewed pricing-policy key; contains no personal narrative.'],
+  'public.marketplace_sla_obligations.resolution':['O1','plaintext-justified','Database-constrained operational SLA closure enum, not case content.'],
+  'public.marketplace_sla_obligations.stage':['O1','plaintext-justified','Database-constrained seller obligation stage enum, no customer text.'],
+  'public.marketplace_sla_policies.approved_by':['O1','plaintext-justified','Opaque UUID reference to independent administrative policy reviewer.'],
+  'public.marketplace_sla_policies.created_by':['O1','plaintext-justified','Opaque UUID reference to authorized administrative policy author.'],
+  'public.hub_marketplace_orders.mail_box_id_snapshot':['O1','plaintext-justified','Pinned recipient-owned Mail Box row reference; no bearer credential, code or residence address, not projected to merchant.'],
+  'public.hub_marketplace_orders.retail_bridge_id_snapshot':['O1','plaintext-justified','Pinned approved retail-to-Hub bridge row identifier; no user content.'],
+  'public.marketplace_hub_variant_bridges.merchant_approved_by':['O1','plaintext-justified','Internal merchant approval actor FK for independently stocked variant bridge.'],
+  'public.marketplace_hub_variant_bridges.ops_approved_by':['O1','plaintext-justified','Internal independent operations approval actor FK.'],
+  'public.marketplace_hub_variant_bridges.revoked_by':['O1','plaintext-justified','Internal bridge revocation actor FK.'],
+
   'public.marketplace_order_items.variant_label_snapshot':['O1','plaintext-justified','Exact buyer-selected public catalog variant label, constrained to the existing catalog at order insertion.'],
   'public.marketplace_order_items.variant_sku_snapshot':['O1','plaintext-justified','Exact existing public catalog variant SKU, constrained at order insertion and immutable.'],
   'public.marketplace_return_receipt_lines.disposition':['O1','plaintext-justified','Database-constrained goods disposition enum; no personal narrative.'],

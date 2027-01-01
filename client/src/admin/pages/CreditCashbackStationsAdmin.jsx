@@ -7,6 +7,7 @@ import '../../styles/CreditAdminPolicyPages.css';
 import api from '../../api/axios';
 import '../../pages/CreditCashbackStationsPage.css';
 import SectionLoadError from '../../components/SectionLoadError';
+import RetailSettlementReviewPanel from '../../components/businessHub/RetailSettlementReviewPanel';
 import {sellerEvidenceText,sellerEvidenceComponents} from './retail/sellerEvidenceText';
 
 // Admin: bonus liability, config/kill switch, stations, AML, complaints,
@@ -22,9 +23,9 @@ function toMinor(amount,currencyCode,allowZero=false){
 const emptyVerification=()=>({bondAmount:'',bondCurrency:'',tier:'',trainingCompleted:false,identityVerified:false});
 const emptyOutcome=()=>({parPricingHonored:null,receiptGiven:null,pinNotRequested:null,availabilityHonest:null});
 export default function CreditCashbackStationsAdmin(){
- const {user}=useAuth();return <StationsAdminBody key={creditAdminScopeKey(user)}/>;
+ const {user}=useAuth();return <StationsAdminBody key={creditAdminScopeKey(user)} canReviewRetail={user?.role==='super_admin'}/>;
 }
-function StationsAdminBody(){
+function StationsAdminBody({canReviewRetail}){
   const { t, i18n } = useTranslation('credit');
   const [report, setReport] = useState(null);
   const [stations, setStations] = useState(null);
@@ -364,6 +365,7 @@ function StationsAdminBody(){
         ))}
       </ul>
 
+      {canReviewRetail&&<RetailSettlementReviewPanel admin/>}
       <h3>AML</h3>
       <ul className="ca-policy-list">{(stations?.amlFlags || []).map((f) => <li key={f.id}>{f.reason_code}</li>)}</ul>
       <ul className="ca-policy-list">{(stations?.complaints || []).map((c) => <li key={c.id}>{c.category}: {c.body || ''}</li>)}</ul>

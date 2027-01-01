@@ -206,9 +206,16 @@ describe('sector review fix round (HIGH 1, MED 2-5, LOW 6/9)', () => {
     expect(src).toMatch(/settleCard/);
     expect(src).not.toMatch(/already-succeeded or already-canceled intent rejects/);
   });
-  test('full refund restocks, partial does not (D-2211)', () => {
+  test('only proven prefulfillment cancellation or physical receipt restocks (D-2211)', () => {
     const src = readSource('services/marketplaceRefundService.js');
-    expect(src).toMatch(/if \(fullRefund\) \{\s+const \{ restockStockForOrder \}/);
+    expect(src).toMatch(/if \(fullRefund && refund\.cancellation_requested===true && lockedOrder\.status==='paid' && !lockedOrder\.shipped_at && !lockedOrder\.delivered_at\) \{\s+const \{ restockStockForOrder \}/);
+    expect(src).toMatch(/marketplace_order_items WHERE order_id=\$1 AND fulfilled_quantity>0/);
+    expect(src).toMatch(/if\(progress\?\.fulfilled===false\)await restockStockForOrder/);
+    expect(src).not.toMatch(/if \(fullRefund\) \{\s+const \{ restockStockForOrder \}/);
+    const returns = readSource('services/affiliateSupplierReturns.js');
+    expect(returns).toMatch(/if\(locked\.status!=='return_shipped'\)fail/);
+    expect(returns).toMatch(/sum\+Number\(target\.received\)>Number\(target\.quantity\)/);
+    expect(returns).toMatch(/if\(line\.disposition==='restock'\)await restockPhysicalReturnUnits/);
     const stock = readSource('services/marketplaceStock.js');
     expect(stock).toMatch(/status = 'restocked'/);
   });

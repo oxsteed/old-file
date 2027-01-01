@@ -3,7 +3,6 @@ const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const ordersController = require('../controllers/ordersController');
-const {rejectImpersonated}=require('../middleware/rejectImpersonated');
 const { strictLimiter } = require('../middleware/rateLimiter');
 
 router.get('/', requireAuth, ordersController.getOrders);

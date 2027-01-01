@@ -975,7 +975,7 @@ async function getShipment({ shipmentId, userId, isAdmin = false }) {
   const privileged = roles.some(
     (r) => ['admin', 'sender', 'recipient'].includes(r));
   return {
-    shipment: presentShipment(shipment, cfg, roles, userId), role: roles[0], roles,
+    shipment: presentShipment(shipment, cfg, roles, userId), userId, role: roles[0], roles,
     // Custodians get the timeline shape, not customer notes, and
     // never the money ledger.
     custody: privileged ? events.rows : events.rows.map((e) => ({

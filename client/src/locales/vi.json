@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "Thời hạn Marketplace bán lẻ",
+    "description": "Không áp dụng thời hạn nếu chưa được phê duyệt độc lập. Phút là thời gian đã trôi qua; để trống để tắt thời hạn. Chỉ áp dụng cho chuyển trạng thái mới. Tắt sẽ dừng tự động hóa đang chạy. Quá hạn tạo hồ sơ nội bộ, không gửi tin hay thanh toán.",
+    "refresh": "Làm mới",
+    "error": "Kết quả chưa xác nhận; làm mới trước khi thử lại.",
+    "active": "Chính sách đã duyệt có hiệu lực",
+    "disabled": "Đã tắt",
+    "enabled": "Đã bật",
+    "acceptance_minutes": "Phút chấp nhận",
+    "shipment_minutes": "Phút chuẩn bị giao hàng",
+    "return_review_minutes": "Phút xem xét hàng trả đã nhận",
+    "refund_evidence_minutes": "Phút cung cấp bằng chứng hoàn tiền ngoài hệ thống",
+    "confirm": "Xác nhận chính sách chính xác",
+    "draft": "Lưu bản nháp",
+    "history": "Lịch sử xét duyệt",
+    "reviewed": "Đã duyệt",
+    "independent": "Quản trị viên khác phải phê duyệt.",
+    "approve": "Duyệt chính sách"
+  },
   "marketplaceReturn": {
     "inspectGoods": "Kiểm tra hàng trả lại và ghi nhận tình trạng thực tế.",
     "remainingUnits": "Còn {{count}} đơn vị",

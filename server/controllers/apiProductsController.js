@@ -4,6 +4,7 @@ const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError, AppError } = require('../utils/apiError');
 const digital=require('../services/marketplaceDigitalEntitlement');
+const recurring=require('../services/marketplaceRecurringReconciliation');
 
 function hashKey(key) {
   return crypto.createHash('sha256').update(key).digest('hex');
@@ -308,7 +309,8 @@ async function subscribeToApiProduct(req, res) {
   try {
     const userId = req.user?.id;
     const { productId } = req.params;
-    const { orderId, orderItemId } = req.body;
+    const { orderId, orderItemId, billingType } = req.body;
+    if(billingType==='recurring')return sendError(res,503,'Recurring enrollment is unavailable','marketplace_recurring_enrollment_unavailable');
     if (!userId) return sendError(res, 401, 'Unauthorized');
     if (!orderId || !orderItemId) return sendValidationError(res,{orderItemId:'Exact paid product line required'});
     const entitlement=await withTransaction(pool,client=>digital.activate(client,{apiProductId:productId,orderId,orderItemId,customerId:userId}),'marketplace_digital_entitlement');
@@ -321,7 +323,26 @@ async function subscribeToApiProduct(req, res) {
   }
 }
 
+async function recurringAction(req,res,action){
+  try{
+    const actorId=req.user?.id;
+    if(!actorId)return sendError(res,401,'Unauthorized');
+    const result=await recurring[action](pool,{actorId,apiProductId:req.params.productId,
+      subscriptionRowId:req.body?.subscriptionRowId,orderItemId:req.body?.orderItemId});
+    res.set('Cache-Control','no-store');
+    return res.json({success:true,data:result});
+  }catch(error){
+    if(error instanceof AppError)return sendError(res,error.status,error.message,error.code);
+    logger.error('Marketplace recurring provider reconciliation failed',{code:error?.code||'provider_error'});
+    return sendError(res,503,'Recurring provider state could not be verified','marketplace_recurring_provider_unavailable');
+  }
+}
+const reconcileRecurring=(req,res)=>recurringAction(req,res,'reconcile');
+const cancelRecurring=(req,res)=>recurringAction(req,res,'cancel');
+
 module.exports = {
+  reconcileRecurring,
+  cancelRecurring,
   createApiProduct,
   publishApiProduct,
   getApiProduct,

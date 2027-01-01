@@ -73,6 +73,7 @@ async function createSupportCase(client, {
   clientMessageId = null,
   channel = 'web_chat',
   now = new Date(),
+  systemInitiated = false,
 } = {}) {
   const content = String(message || '').trim().slice(0, 10000);
   if (!content) throw new Error('A case needs a first message');
@@ -91,7 +92,10 @@ async function createSupportCase(client, {
   const guestEmail = userId
     ? null
     : (String(email || '').trim().toLowerCase().slice(0, 320) || null);
-  const slaDueAt = new Date(now.getTime() + SLA_WINDOW_MS[safePriority]);
+  // Only the internal Marketplace SLA scheduler can originate this kind
+  // of case. It must not appear as a guest/customer-authored request.
+  if (systemInitiated && (linkedType !== 'marketplace_sla_obligation' || userId || businessId || name || email)) throw new Error('Invalid internal SLA case');
+  const slaDueAt = systemInitiated ? null : new Date(now.getTime() + SLA_WINDOW_MS[safePriority]);
 
   const safeMetadata = metadata && typeof metadata === 'object' ? metadata : {};
   const insert = await client.query(
@@ -146,7 +150,9 @@ async function createSupportCase(client, {
 
   let messageId = null;
   if (!replayed) {
-    const messageInsert = await client.query(
+    const messageInsert = systemInitiated ? await client.query(
+      `INSERT INTO support_conversation_messages (conversation_id,sender_id,sender_name,content,is_agent,message_type,created_at,updated_at)
+       VALUES($1,NULL,'OxSteed',$2,FALSE,'system',$3,$3) RETURNING id`,[supportCase.id,content,now]) : await client.query(
       clientMessageId
         ? `INSERT INTO support_conversation_messages
              (conversation_id, sender_id, sender_name, sender_email,
@@ -167,7 +173,7 @@ async function createSupportCase(client, {
     );
     messageId = messageInsert.rows[0]?.id || null;
     await client.query(
-      `UPDATE support_conversations
+      systemInitiated ? 'UPDATE support_conversations SET message_count=1,customer_message_count=0,sla_due_at=NULL,sla_first_response_target=NULL,sla_resolution_target=NULL WHERE id=$1' : `UPDATE support_conversations
           SET message_count = 1, customer_message_count = 1
         WHERE id = $1`,
       [supportCase.id],

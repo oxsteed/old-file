@@ -279,7 +279,7 @@ function MarketplaceOrderContent() {
 
             {isHubOrder&&<section className="rounded-xl border border-border p-5" data-track-private aria-label={hubText[0]}>
               <h2 className="text-lg font-semibold mb-3">{hubText[0]}</h2><p>{hubText[1]}</p>
-              {hubDeskAvailable?<Link to="/products?hubOrders=1" className="text-fg-orange-muted underline" data-track-private>{hubText[2]}</Link>:<p role="status">{hubText[3]}</p>}
+              {hubDeskAvailable?<Link to={`/products?hubOrders=1&hubOrder=${encodeURIComponent(order.hub_marketplace_order_id)}`} className="text-fg-orange-muted underline" data-track-private>{hubText[2]}</Link>:<p role="status">{hubText[3]}</p>}
             </section>}
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.items')}</h2>

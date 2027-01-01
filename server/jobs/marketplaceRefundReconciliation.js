@@ -64,7 +64,7 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
          JOIN marketplace_orders o ON o.id = r.order_id
          JOIN marketplace_transactions t ON t.id = r.transaction_id
         WHERE r.status = 'pending'
-          AND t.payment_intent_id ~ '^pi_[A-Za-z0-9_]+$'
+          AND (r.settlement_kind='wallet' OR t.payment_intent_id ~ '^pi_[A-Za-z0-9_]+$')
           AND r.updated_at < CURRENT_TIMESTAMP - INTERVAL '30 seconds'
           AND NOT EXISTS (
             SELECT 1 FROM money_movement_approvals a

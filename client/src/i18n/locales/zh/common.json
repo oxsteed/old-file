@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "零售市场处理时限",
+    "description": "未经独立批准不应用时限。分钟为实际经过时间；留空即停用对应时限。仅适用于新的状态变更。停用将停止未完成的自动化。逾期仅创建内部工单，不发送消息或付款。",
+    "refresh": "刷新",
+    "error": "结果未确认，请刷新后重试。",
+    "active": "已审核政策生效",
+    "disabled": "已停用",
+    "enabled": "已启用",
+    "acceptance_minutes": "接单分钟数",
+    "shipment_minutes": "发货准备分钟数",
+    "return_review_minutes": "已收退货审核分钟数",
+    "refund_evidence_minutes": "外部退款凭证分钟数",
+    "confirm": "确认准确政策",
+    "draft": "保存草稿",
+    "history": "审核历史",
+    "reviewed": "已审核",
+    "independent": "须由另一位管理员批准。",
+    "approve": "批准政策"
+  },
   "marketplaceReturn": {
     "inspectGoods": "检查退回商品并记录实际状况。",
     "remainingUnits": "剩余 {{count}} 件",

@@ -6,6 +6,7 @@ import AdminErrorState from '../lib/AdminErrorState';
 import { Clock, AlertCircle, TrendingUp, CheckCircle, RefreshCw, Target } from 'lucide-react';
 import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import SupportSubNav from '../components/SupportSubNav';
+import MarketplaceSlaPolicy from './MarketplaceSlaPolicy';
 import { analyticsEvidenceHref } from '../../utils/analyticsEvidenceLink';
 
 export default function SupportSLADashboard() {
@@ -102,6 +103,7 @@ export default function SupportSLADashboard() {
         </button>
       </div>
 
+      {!businessId&&<MarketplaceSlaPolicy/>}
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
         <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">

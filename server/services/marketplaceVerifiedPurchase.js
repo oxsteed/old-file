@@ -7,10 +7,12 @@
 // A return for another line without a refund does not invalidate this item;
 // a return for this item or a whole-order return does. No outside-payment
 // proof is represented as verified platform payment.
-function verifiedPurchaseSql(product,payer){
+function verifiedPurchaseSql(product,payer,{order=null,line=null}={}){
  if(!['$1','pr.product_id'].includes(product)||!['$2','pr.helper_id'].includes(payer))throw new Error('Invalid verified purchase scope');
+ if((order!==null||line!==null)&&(order!=='$3'||line!=='$4'||product!=='$1'||payer!=='$2'))throw new Error('Invalid exact purchase scope');
  return `EXISTS(SELECT 1 FROM marketplace_order_items vi JOIN marketplace_orders vo ON vo.id=vi.order_id
   WHERE vi.product_id=${product} AND vo.customer_id=${payer} AND vi.quantity>0
+   ${order?'AND vo.id=$3 AND vi.id=$4':''}
    AND vo.status IN ('paid','processing','completed') AND vo.completed_at IS NOT NULL
    AND EXISTS(SELECT 1 FROM marketplace_transactions vt WHERE vt.order_id=vo.id AND vt.status='succeeded'
       AND UPPER(vt.currency)=UPPER(COALESCE(vo.currency_code,'USD')) AND vt.payment_intent_id NOT LIKE 'manual:%'

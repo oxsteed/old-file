@@ -1,4 +1,23 @@
 {
+  "marketplaceSla": {
+    "title": "小売マーケットプレイスの期限",
+    "description": "独立した承認まで期限は適用されません。分は経過時間です。空欄でその期限を無効にします。新しい状態遷移にのみ適用します。無効化すると進行中の自動処理が停止します。期限超過は内部ケースを作成し、メッセージや支払いは行いません。",
+    "refresh": "更新",
+    "error": "結果を確認できません。再試行前に更新してください。",
+    "active": "承認済みポリシー適用中",
+    "disabled": "無効",
+    "enabled": "有効",
+    "acceptance_minutes": "注文承認までの分数",
+    "shipment_minutes": "出荷準備までの分数",
+    "return_review_minutes": "受領済み返品の審査分数",
+    "refund_evidence_minutes": "外部返金証拠の分数",
+    "confirm": "正確なポリシーを確認",
+    "draft": "下書き保存",
+    "history": "審査履歴",
+    "reviewed": "承認済み",
+    "independent": "別の管理者の承認が必要です。",
+    "approve": "ポリシー承認"
+  },
   "marketplaceReturn": {
     "inspectGoods": "返品された商品を検品し、実際の状態を記録してください。",
     "remainingUnits": "残り{{count}}点",

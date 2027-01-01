@@ -381,6 +381,13 @@ async function retryFailedRoyalties(client, { limit = 100 } = {}) {
   const result = { attempted: 0, resolved: 0, failed: 0, parked: 0, errors: [] };
   for (const failure of failures) {
     result.attempted += 1;
+    // Historical Marketplace failures lack the exact paid-time agreement
+    // revision. Never reprice them against a changed territory or refund.
+    if (failure.source_type === 'marketplace_sale') {
+      await client.query("UPDATE franchise_royalty_failures SET parked_at=NOW(),updated_at=NOW(),error='Marketplace paid-time terms require manual reconciliation' WHERE id=$1 AND resolved_at IS NULL",[failure.id]);
+      result.parked += 1;
+      continue;
+    }
     try {
       await accrueTerritoryRoyalty({
         client,

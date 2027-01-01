@@ -15,13 +15,13 @@ export default function ApprovedJobMaterials({jobId}){
  if(!error&&(!rows||!rows.length))return null;
  return <section className="jdp-card" data-track-private aria-label={text.title}>
   <h3 className="jdp-sidebar-title">{text.title}</h3>
-  {error?<p role="alert">{text.unavailable} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t('common.retry')}</button></p>:rows.map(row=><div key={row.id}>
+  {error?<p role="alert">{text.unavailable} <button type="button" className="jdp-btn-ghost" onClick={()=>setRetry(n=>n+1)}>{t('common.retry')}</button></p>:rows.map(row=><div key={row.id}>
    <p>{text.payer}: {t(row.payerRole==='customer'?'common.customer':'common.helper')}</p>
    <p>{t('common.status')}: {row.status&&['pending','paid','processing','completed','cancelled','refunded'].includes(row.status)?t(`lifePages.order.statuses.${row.status}`):t('marketplace.approvalPending')}</p>
    {row.ordered>0&&<p>{text.remaining}: {Math.max(0,row.ordered-row.fulfilled)}</p>}
    {row.delayed&&<p role="status">{text.delayed}</p>}
    {row.status&&!row.deliveredAt&&<p>{text.arrival}</p>}
-   {row.orderId&&<Link to={`/marketplace/orders/${encodeURIComponent(row.orderId)}`}>{t('checkout.viewOrder')}</Link>}
+   {row.orderId&&<Link className="jdp-btn-ghost" to={`/marketplace/orders/${encodeURIComponent(row.orderId)}`}>{t('checkout.viewOrder')}</Link>}
   </div>)}
  </section>;
 }

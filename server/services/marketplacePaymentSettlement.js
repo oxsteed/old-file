@@ -124,6 +124,7 @@ async function transitionPaid(client,order,terms,req){
  await require('./marketplaceCreditTender').captureCreditTenderInTransaction(client,{orderId:order.id,amountMinor:terms.credit});
  await require('./promoRedemptionService').markRedeemed(client,{surface:'marketplace',referenceId:order.id});
  await clearOrderedCartItems(client,updated);
+ await require('./marketplaceFranchiseRoyalty').recordPaidMarketplaceRoyalty(client,{order:updated,terms});
  const {emitDomainEvent,commerceEventProps}=require('../growth/emit');
  await emitDomainEvent(client,'marketplace.order_paid',commerceEventProps({id:order.id,amount_minor:terms.card,currency:'USD'}),{userId:order.customer_id,...(req?{req}:{})});
  return updated;
