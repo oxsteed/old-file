@@ -25,6 +25,15 @@ function exact(obj, keys) {
 }
 function own(obj, prop) { return Object.hasOwn(obj, prop); }
 function flag(value) { return /^(1|true|yes|on)$/i.test(String(value || '').trim()); }
+// Legacy mode is available only with an unrequested rotation. Accept the
+// exact absent/empty/false flag spellings and absent/empty keyring, not
+// arbitrary false-like/invalid values or a silently ignored keyring.
+function requireUnrequestedRotation(env) {
+  const off=value=>value===undefined||value===''||value==='false';
+  need(off(env[VERIFY_FLAG])&&off(env[SIGN_FLAG]));
+  const raw=env[KEYRING_ENV];
+  need(raw===undefined||raw==='');
+}
 
 function readiness(env = {}) {
   // Only the named switches are examined; never read a JWT or key value.
@@ -49,6 +58,7 @@ let runtime;
 function getRuntimeAccessSigningAdapter(legacySecret,env=process.env){
   if(!SOURCE_ACCESS_SIGNING_ROTATION_ENABLED){
     need(!SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED&&!SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED);
+    requireUnrequestedRotation(env);
     return null;
   }
   need(!SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED||SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED);
@@ -61,7 +71,8 @@ function getRuntimeAccessSigningAdapter(legacySecret,env=process.env){
   // mixed access/refresh world-context verifier. No standard keyring there.
   let adapter;
   if(String(env.OXSTEED_APP_MODE||'standard').trim().toLowerCase()==='practice'){
-    need(!env[KEYRING_ENV]&&!flag(env[VERIFY_FLAG])&&!flag(env[SIGN_FLAG])&&legacySecret===env.JWT_SECRET);
+    requireUnrequestedRotation(env);
+    need(legacySecret===env.JWT_SECRET);
     adapter=null;
   }else adapter=createRuntimeAccessSigningAdapter({legacySecret,env});
   runtime=Object.freeze({fingerprint,adapter});return adapter;

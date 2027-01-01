@@ -1509,7 +1509,17 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/careerApplicationCoverLetter.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/careerJobAlertNotificationPrivate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/careerScreenerAnswers.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
@@ -1598,6 +1608,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "security/mobileProfileContactCohort.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
   },
   "security/newMessageNotificationEncryption.js": {
     "status": "not-contact-reader",

@@ -708,6 +708,14 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/career-guest-private-text-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/career-confirmed-screener-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node server/scripts/career-confirmed-screener-present-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/career-confirmed-cover-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node server/scripts/career-confirmed-cover-present-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node --test server/scripts/business-client-address-full-scope.native.test.cjs server/scripts/business-client-address-route.native.test.cjs
@@ -738,6 +746,10 @@ jobs:
             node --test server/scripts/privateRecordOwnerScope.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node --test server/scripts/mail-digital-uploads-key-policy.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/access-request-conditional-uploads.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node --test server/staging/access-request-attachment-conditional/remote-conditional.command.test.cjs server/staging/access-request-attachment-conditional/remote-conditional.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test scripts/provision-internal-tls.test.cjs
           # Synthetic TLS-only Redis/PG fixture: no production/network credentials.
           if ! command -v redis-server >/dev/null; then

@@ -1,4 +1,5 @@
 'use strict';
+const usersOtpPurpose=require('./usersOtpPurpose');
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HEX=/^[0-9a-f]{64}$/;
@@ -24,7 +25,9 @@ async function recheckRecoveryDelivery(pool, claim) {
       AND reset_token = $3 AND reset_token_expires = $4::timestamptz AND reset_token_expires > clock_timestamp()
       AND email_blind_index = $5 AND email_encrypted = $6 AND is_active IS TRUE AND deleted_at IS NULL FOR SHARE`;
   }else if(claim.kind==='otp_email'||claim.kind==='otp_sms'){
-    if(!validIndex(claim.stored))return false;
+    const purposeMode=usersOtpPurpose.enabled();
+    if(purposeMode?!usersOtpPurpose.storedMatches(claim.stored,claim.purpose,claim.kind==='otp_sms'?'sms':'email'):!validIndex(claim.stored))return false;
+    if(purposeMode&&claim.kind==='otp_sms'&&claim.purpose!==usersOtpPurpose.CONTACT)return false;
     query=`SELECT id FROM users WHERE id = $1 AND contact_credential_generation = $2
       AND otp_code = $3 AND otp_expires_at = $4::timestamptz AND otp_expires_at > clock_timestamp()
       AND email_blind_index = $5 AND email_encrypted = $6 AND is_active IS TRUE AND deleted_at IS NULL
@@ -34,6 +37,7 @@ async function recheckRecoveryDelivery(pool, claim) {
       query+=' AND phone_blind_index = $7 AND phone_encrypted = $8 AND phone_verified IS TRUE AND email_verified IS TRUE AND phone_number IS NOT DISTINCT FROM $9';
       args.push(claim.phoneIndex,claim.phoneCipher,claim.verifiedAlias);
     }
+    if(purposeMode)query+=usersOtpPurpose.statePredicate(claim.purpose);
     query+=' FOR SHARE';
   }else return false;
   try{

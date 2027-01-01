@@ -26,8 +26,16 @@ function sqlWithin(start,end,fragment){
  const found=tokens.filter(s=>s.includes(fragment)&&s.includes('UPDATE users'));
  assert.equal(found.length,1,fragment);return found[0];
 }
-const issueTemplate=sqlWithin('async function requestOTP(', 'async function verifyOTP(', 'SET otp_code = $1');
-const consumeTemplate=sqlWithin('async function verifyOTP(', '// Hard cap on a refresh-token','SET email_verified = true');
+// Purpose mode remains source-OFF. Render only the exact reviewed optional
+// fragments and refuse missing/extra interpolation in these rollback proofs.
+assert.equal(require('../security/usersOtpPurpose').enabled(),false);
+function renderPurposeOff(template,consume=false){
+ const fragments=["${purposeMode?usersOtpPurpose.statePredicate(purpose):''}", ...(consume?["${purposeMode?', role, country, membership_tier':''}"]:[])];
+ for(const fragment of fragments){assert.equal(template.split(fragment).length,2);template=template.replace(fragment,'');}
+ return template;
+}
+const issueTemplate=renderPurposeOff(sqlWithin('async function requestOTP(', 'async function verifyOTP(', 'SET otp_code = $1'));
+const consumeTemplate=renderPurposeOff(sqlWithin('async function verifyOTP(', '// Hard cap on a refresh-token','SET email_verified = true'),true);
 const resetTemplate=sqlWithin('async function forgotPassword(', 'async function resetPassword(', 'SET reset_token = $1');
 function replaceExact(template,fragment,replacement){
  assert.equal(template.split(fragment).length,2);const out=template.replace(fragment,replacement);assert(!out.includes('${'));return out;

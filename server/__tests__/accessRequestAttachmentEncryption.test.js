@@ -21,7 +21,8 @@ const key='private/encrypted-access-request-attachments/'+'b'.repeat(64)+'.enc';
 const sealedRow={...row,encrypted_storage_key:key,encrypted_payload_format:encryption.FORMAT,encrypted_at:new Date()};
 function provider(initial=[[row.storage_key,bytes]]) {
   const objects=new Map(initial);
-  return {objects, uploadFile:jest.fn(async(k,value)=>{objects.set(k,Buffer.from(value));return k;}),
+  return {objects, putObjectIfAbsent:jest.fn(async(k,value)=>{if(objects.has(k))return {stored:false};objects.set(k,Buffer.from(value));return {stored:true};}),
+    readExact:jest.fn(async k=>objects.has(k)?Buffer.from(objects.get(k)):null),
     getObjectStream:jest.fn(async k=>objects.has(k)?Readable.from([objects.get(k)]):null)};
 }
 async function collect(stream){const out=[];for await(const chunk of stream)out.push(chunk);return Buffer.concat(out);}
@@ -64,20 +65,22 @@ test('actual 10 MiB bytes and canonical full envelope bound',()=>{
 test.each(['source','queue','reservation','put','corrupt','cas','success'])('strict staged writer tracks compensation and verifies retained bytes before CAS: %s',async type=>{
   const storage=provider(type==='source'?[[row.storage_key,Buffer.alloc(bytes.length)]]:undefined);
   const queued=new Set();
-  const queue=jest.fn(async k=>{queued.add(k);return type!=='queue';});
-  storage.uploadFile.mockImplementation(async(k,value)=>{
+  const queue=jest.fn(async k=>{queued.add(k);return true;});
+  const reserve=jest.fn(async k=>{queued.add(k);return type!=='queue';});
+  storage.putObjectIfAbsent.mockImplementation(async(k,value)=>{
     expect(queued.has(k)).toBe(true);
     if(type==='put')throw new Error('synthetic put failure');
-    storage.objects.set(k,type==='corrupt'?Buffer.from('corrupt'):value);
-    return k;
+    storage.objects.set(k,type==='corrupt'?Buffer.from('corrupt'):Buffer.from(value));
+    return {stored:true};
   });
   const client={query:jest.fn(async(sql,p)=>{
     if(sql.startsWith('SET LOCAL'))return {};
     if(sql.includes('SELECT id FROM storage_deletion_queue')){expect(sql).toContain('FOR UPDATE');return {rows:type==='reservation'?[]:[{id:1}]};}
+    if(sql.includes('UPDATE storage_deletion_queue'))return {rows:[{id:1}]};
     expect(p.slice(2)).toEqual([encryption.FORMAT,row.request_id,row.uploaded_by,row.storage_key]);
     return {rows:type==='cas'?[]:[{...row,encrypted_storage_key:p[1],encrypted_payload_format:p[2],encrypted_at:new Date()}]};
   })};
-  const staged=encryption.stageShadow({row,bytes,client,storage,queue,env});
+  const staged=encryption.stageShadow({row,bytes,client,storage,queue,reserve,env});
   if(type==='success'){
     const result=await staged;
     expect(result.storage_key).toBe(row.storage_key);
@@ -86,7 +89,7 @@ test.each(['source','queue','reservation','put','corrupt','cas','success'])('str
     expect(authorized).toHaveBeenCalledTimes(1);
     expect(await collect(stream)).toEqual(bytes);
   }else await expect(staged).rejects.toThrow();
-  if(['source','queue','reservation'].includes(type))expect(storage.uploadFile).not.toHaveBeenCalled();
+  if(['source','queue','reservation'].includes(type))expect(storage.putObjectIfAbsent).not.toHaveBeenCalled();
   if(['source','queue'].includes(type))expect(client.query).toHaveBeenCalledTimes(1);
   if(['reservation','put','corrupt'].includes(type))expect(client.query).toHaveBeenCalledTimes(2);
   expect(storage.objects.has(row.storage_key)).toBe(true);
@@ -130,7 +133,8 @@ const pglite=process.env.PGLITE_MODULE;
     const queued=new Set();let activeTx;
     const queue=async(key,reason)=>{queued.add(key);await activeTx.query("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,$2,NOW()+interval '24 hours') ON CONFLICT(storage_key) DO UPDATE SET reason=EXCLUDED.reason",[key,reason]);return true;};
     const tx=(database,action)=>database.transaction(async client=>{activeTx=client;try{return await action(client);}finally{activeTx=null;}});
-    const opts={db,transaction:tx,storage:objects,queue,env};
+    const reserve=async k=>{queued.add(k);return encryption.reserveConditionalKey(activeTx,k);};
+    const opts={db,transaction:tx,storage:objects,queue,reserve,env};
     expect(await encryption.runBatch({...opts,limit:1})).toMatchObject({scanned:1,staged:1,nextAfterId:'1'});
     expect(await encryption.runBatch({...opts,afterId:'1'})).toMatchObject({scanned:2,staged:1,failed:1});
     expect(await encryption.runBatch({...opts,mode:'verify'})).toMatchObject({scanned:3,verified:2,missing:1});

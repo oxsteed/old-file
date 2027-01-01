@@ -60,7 +60,7 @@ function assertGatesOff(){
 // no fixture flag, supplied approval bool, environment or DBA role authorizes it.
 function fixtureScope(input){
  const s=exactObject(input,['databaseName','roleName','dataDirectory','schemaMigrationCount','migrationCatalogSha256']);
- need(s.databaseName==='atomic_message_shadow_fixture'&&s.roleName==='fixture'&&SAFE_ID.test(s.roleName)&&
+ need(s.databaseName==='atomic_message_shadow_fixture'&&['fixture','fixture_tls'].includes(s.roleName)&&SAFE_ID.test(s.roleName)&&
   typeof s.dataDirectory==='string'&&path.isAbsolute(s.dataDirectory)&&path.basename(s.dataDirectory)==='data'&&
   /^ox-atomic-message-shadow-[A-Za-z0-9]+$/.test(path.basename(path.dirname(s.dataDirectory)))&&
   Number.isSafeInteger(s.schemaMigrationCount)&&s.schemaMigrationCount>0&&s.schemaMigrationCount<=10000&&SHA.test(s.migrationCatalogSha256),'fixture_scope');
@@ -81,10 +81,10 @@ function verifyPoolTarget(pool,s){
 }
 async function proveIdentity(c,s,isolation,readOnly,target){
  const {rows}=await c.query(`SELECT current_database() db,current_user role,session_user login,pg_backend_pid() pid,
-  host(inet_server_addr()) addr,inet_server_port() port,current_setting('listen_addresses') listen,current_setting('data_directory') datadir,
+  host(inet_server_addr()) addr,inet_server_port() port,(SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()) tls_in_use,(SELECT version FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()) tls_version,current_setting('listen_addresses') listen,current_setting('data_directory') datadir,
   current_setting('transaction_isolation') isolation,current_setting('transaction_read_only') ro,current_setting('row_security') rls,
   pg_is_in_recovery() recovery,current_setting('server_version_num')::int version,current_setting('search_path') path,pg_my_temp_schema()::int temp_schema`);
- need(rows.length===1&&rows[0].db===s.databaseName&&rows[0].role===s.roleName&&rows[0].login===s.roleName&&(target?.transport==='private-docker-tcp'||target?.transport==='synthetic-loopback-tcp'?rows[0].addr===target.host&&rows[0].port===target.port:rows[0].addr===null&&rows[0].listen==='')&&
+ need(rows.length===1&&rows[0].db===s.databaseName&&rows[0].role===s.roleName&&rows[0].login===s.roleName&&(target?.transport==='private-docker-tls'||target?.transport==='synthetic-loopback-tls'?rows[0].addr===target.host&&rows[0].port===target.port&&rows[0].tls_in_use===true&&['TLSv1.2','TLSv1.3'].includes(rows[0].tls_version):rows[0].addr===null&&rows[0].listen===''&&rows[0].tls_in_use===false&&rows[0].tls_version===null)&&
   rows[0].datadir===s.dataDirectory&&rows[0].recovery===false&&rows[0].version>=160000&&rows[0].version<170000&&rows[0].temp_schema===0&&
   (!isolation||(rows[0].isolation===isolation&&rows[0].rls==='off'&&rows[0].ro===(readOnly?'on':'off')&&rows[0].path==='pg_catalog, public, pg_temp'))&&
   Number.isSafeInteger(rows[0].pid)&&rows[0].pid>0,'fixture_scope');

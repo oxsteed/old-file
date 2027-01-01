@@ -229,11 +229,22 @@ describe('P1-297 connected-account QR checkout', () => {
 describe('P3-914 storage deletion queue', () => {
   test('replaced files are queued by key and the drain runs by default', async () => {
     const svc = require('../services/storageCleanupService');
+    // A normal INSERT/UPDATE affects one row; zero means the protected
+    // conditional-uncertainty hold prevented the UPSERT from replacing it.
+    mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
     await expect(svc.enqueueStorageDeletion('business-covers/a.jpg', 'business_cover_replaced')).resolves.toBe(true);
     expect(mockQuery.mock.calls[0][1].slice(0, 2)).toEqual(['business-covers/a.jpg', 'business_cover_replaced']);
     // P3-6-F03: the drain is on by default now; only an explicit opt-out pauses it.
     await expect(svc.processStorageDeletionQueue()).resolves.toMatchObject({ scanned: 0, deleted: 0, failed: 0 });
     await expect(svc.enqueueStorageDeletion('data:image/png;base64,xx', 'x')).resolves.toBe(false);
+  });
+
+  test('an unverified conditional attachment hold is not accepted as an ordinary enqueue', async () => {
+    const svc = require('../services/storageCleanupService');
+    mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    await expect(svc.enqueueStorageDeletion('access-requests/1/' + 'a'.repeat(32) + '.pdf',
+      'access-request-attachment-detach')).resolves.toBe(false);
+    expect(mockQuery.mock.calls[0][0]).toContain("WHERE storage_deletion_queue.reason <> 'access-request-attachment-conditional-unverified'");
   });
 
   test('drain and orphan sweep pause when STORAGE_CLEANUP_ENABLED=false', async () => {

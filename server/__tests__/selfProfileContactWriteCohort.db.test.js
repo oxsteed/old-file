@@ -2,6 +2,8 @@
 // Full actual Express routes/auth and migrated disposable PostgreSQL.
 // Only the new independent source selection is overridden in this test.
 jest.mock('../security/userContactReadActivation',()=>({...jest.requireActual('../security/userContactReadActivation'),selfProfileContactWrites:true}));
+let mockMobileStrict=true;
+jest.mock('../security/mobileProfileContactCohort',()=>({...jest.requireActual('../security/mobileProfileContactCohort'),enabled:()=>mockMobileStrict}));
 jest.unmock('pg');
 const {disposableDatabaseOptIn,isDisposableDatabase}=require('./helpers/statementTestDatabase');
 const url=disposableDatabaseOptIn('STATEMENT_TEST_DATABASE_URL');
@@ -14,6 +16,7 @@ jest.setTimeout(60000);
 test('self profile write literal remains off outside the isolated route proof',()=>{
  expect(jest.requireActual('../security/userContactReadActivation').selfProfileContactWrites).toBe(false);
  expect(require('../security/userContactRead').selfProfileContactRead.encrypted).toBe(true);
+ expect(jest.requireActual('../security/mobileProfileContactCohort').enabled()).toBe(false);
 });
 (canRun?describe:describe.skip)('actual self profile write aliases on disposable DB',()=>{
  let pool,app;
@@ -27,10 +30,10 @@ test('self profile write literal remains off outside the isolated route proof',(
    [id,legacy,phone,...fixtureContactParams(id,email,phone)]);
   return {id,email,legacy,role:'customer'};
  }
- const invoke=(actor,path,method,body)=>request(app)[method](path).set('Authorization','Bearer '+generateTokens(actor).accessToken).send(body);
+ const invoke=(actor,path,method,body)=>{const req=request(app)[method](path).set('Authorization','Bearer '+generateTokens(actor).accessToken);return body===undefined?req:req.send(body);};
  beforeAll(()=>{
   pool=require('../db');app=express();app.use(express.json());app.use(parseAuthIdentity);
-  app.use('/api/auth',require('../routes/auth'));app.use('/api/users',require('../routes/users'));
+  app.use('/api/auth',require('../routes/auth'));app.use('/api/users',require('../routes/users'));app.use('/api/mobile',require('../routes/mobile'));
   app.use(require('../middleware/errorHandler').errorHandler);
  });
  afterAll(async()=>{if(pool)await pool.end();});
@@ -41,6 +44,49 @@ test('self profile write literal remains off outside the isolated route proof',(
   expect(result.body.user).not.toHaveProperty('profile_generation');expect(result.body.user).not.toHaveProperty('phone_encrypted');
   const {rows:[row]}=await pool.query('SELECT phone,phone_number,phone_verified,phone_verified_at,contact_credential_generation FROM users WHERE id=$1',[actor.id]);
   expect(row).toEqual({phone:changed,phone_number:phone,phone_verified:false,phone_verified_at:null,contact_credential_generation:'1'});
+ });
+ test('actual mobile GET/PATCH canonical pair, verification reset and literal-OFF rollback proof',async()=>{
+  const actor=await seed(),changed='+15550102222';
+  const read=await invoke(actor,'/api/mobile/profile','get');
+  expect(read.status).toBe(200);expect(read.body.data.profile).toMatchObject({id:actor.id,email:actor.email,phone});
+  const write=await invoke(actor,'/api/mobile/profile','patch',{phone:changed,preferredLanguage:'fr'});
+  expect(write.status).toBe(200);expect(write.body.data.profile).toMatchObject({id:actor.id,email:actor.email,phone:changed,preferences:{language:'fr'}});
+  expect(write.body.data.profile).not.toHaveProperty('phone_encrypted');
+  const {rows:[row]}=await pool.query('SELECT phone,phone_number,phone_verified,phone_verified_at,contact_credential_generation FROM users WHERE id=$1',[actor.id]);
+  expect(row).toEqual({phone:changed,phone_number:phone,phone_verified:false,phone_verified_at:null,contact_credential_generation:'1'});
+  const old=await seed();
+  try {
+   mockMobileStrict=false;
+   const result=await invoke(old,'/api/mobile/profile','get');
+   expect(result.status).toBe(200);expect(result.body.data.profile).toMatchObject({id:old.id,email:old.legacy,phone:'+19999999999'});
+  }finally{mockMobileStrict=true;}
+ });
+ test('actual mobile GET/PATCH deny corrupted current tuple and restricted actor, no contact disclosure or mutation',async()=>{
+  const actor=await seed(),pair=fixtureContactParams(actor.id,actor.email,phone),wrongIndex=(pair[3][0]==='0'?'1':'0')+pair[3].slice(1);
+  try {
+   await pool.query('UPDATE users SET phone_blind_index=$2 WHERE id=$1',[actor.id,wrongIndex]);
+   for(const [method,body] of [['get',undefined],['patch',{phone:'+15550102222'}]]){
+    const denied=await invoke(actor,'/api/mobile/profile',method,body);
+    expect(denied.status).toBe(500);expect(denied.body.data?.profile).toBeUndefined();
+   }
+  }finally{await pool.query('UPDATE users SET phone_blind_index=$2 WHERE id=$1',[actor.id,pair[3]]);}
+  await pool.query('UPDATE users SET is_restricted=TRUE WHERE id=$1',[actor.id]);
+  const contactSnapshot=async()=>(await pool.query(
+   'SELECT email,phone,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index,phone_number,phone_verified,phone_verified_at,contact_credential_generation FROM users WHERE id=$1',
+   [actor.id])).rows[0];
+  const before=await contactSnapshot();
+  for(const method of ['get','patch']){
+   const denied=await invoke(actor,'/api/mobile/profile',method,method==='patch'?{phone:'+15550102222'}:undefined);
+   // The mounted non-auth mobile route deliberately stops a restricted
+   // account in authenticate before the profile controller. The native
+   // controller proof separately covers a restriction after admission (409).
+   expect(denied.status).toBe(403);
+   expect(denied.body).toEqual({error:'Your account is restricted.',code:'ACCOUNT_RESTRICTED',restrictionReason:null});
+   expect(denied.body.data?.profile).toBeUndefined();
+   expect(denied.body).not.toHaveProperty('user');
+   expect(await contactSnapshot()).toEqual(before);
+  }
+  expect(before).toMatchObject({phone:'+19999999999',phone_number:phone,phone_verified:true});
  });
  test('actual auth profile rejects corrupted current contact and restricted write, leaving existing phone untouched',async()=>{
   const actor=await seed();
