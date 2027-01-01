@@ -3,9 +3,9 @@
  * Handles product listing, inventory, variants, and stock management per business.
  *
  * Endpoints (all under /api/businesses/:businessId/products):
- *   GET    /                              – list products (public)
+ *   GET    /                              – list products (authorized business members)
  *   GET    /alerts/low-stock             – low-stock alerts (owner)
- *   GET    /:productId                   – get single product (public)
+ *   GET    /:productId                   – get single product (authorized business members)
  *   POST   /                             – create product (owner)
  *   PUT    /:productId                   – update product (owner)
  *   DELETE /:productId                   – soft-delete product (owner)
@@ -18,6 +18,31 @@ const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const marketplaceSync = require('../services/businessProductMarketplaceSync');
+const { hubOperationsEnabled } = require('../services/hubOperationsGate');
+
+// The binding marker remains visible to the scoped merchant even while Hub
+// intake is paused, so legacy zero stock is never presented as available.
+// Only the canonical released, active marketplace listing is operational.
+function catalogProjection() {
+  const enabled=hubOperationsEnabled()&&process.env.OXSTEED_HUB_COMMERCE_ENABLED==='true';
+  return `LEFT JOIN LATERAL (
+    SELECT bool_or(c.available>0) AS in_stock,CASE WHEN count(*)=1 THEN max(c.available) ELSE NULL END AS available,min(c.unit_minor) AS min_price,max(c.unit_minor) AS max_price,count(c.marketplace_product_id) AS listing_count
+    FROM hub_marketplace_catalog c
+    JOIN marketplace_products m ON m.id=c.marketplace_product_id AND m.is_active AND m.source='hub_wms' AND m.source_business_id=c.seller_business_id
+    WHERE c.business_product_id=p.id AND c.seller_business_id=p.business_id AND ${enabled?'TRUE':'FALSE'}
+  ) hub ON true`;
+}
+
+// Serialize legacy writes with actual binding creation. The separate binding
+// check takes its snapshot after acquiring the same product lock as WMS.
+// DB fences remain authoritative even if another legacy caller bypasses this.
+async function lockCatalogProduct(client,productId,businessId) {
+  const {rows}=await client.query('SELECT id FROM business_products WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL FOR UPDATE',[productId,businessId]);
+  if(!rows.length)throw new AppError('Product not found',404,'not_found');
+  const {rows:[binding]}=await client.query('SELECT EXISTS(SELECT 1 FROM wms_commerce_bindings WHERE business_product_id=$1) AS managed_inventory',[productId]);
+  if(binding?.managed_inventory)throw new AppError('Warehouse manages this product inventory',409,'warehouse_managed_product');
+}
+
 const validMajor = n => typeof n === 'number' && Number.isFinite(n) && /^-?\d+(?:\.\d{1,2})?$/.test(String(n));
 
 // ── List products ────────────────────────────────────────────────────────────
@@ -63,13 +88,10 @@ async function listProducts(req, res, next) {
         SELECT count(*) AS review_count,round(avg(r.rating)::numeric,1) AS avg_rating
         FROM business_product_reviews r WHERE r.product_id=p.id AND r.is_approved=true
       ) reviews ON true
-      LEFT JOIN LATERAL (
-        SELECT bool_or(c.available>0) AS in_stock,CASE WHEN count(*)=1 THEN max(c.available) ELSE NULL END AS available,min(c.unit_minor) AS min_price,max(c.unit_minor) AS max_price,count(c.marketplace_product_id) AS listing_count
-        FROM hub_marketplace_catalog c WHERE c.business_product_id=p.id AND c.seller_business_id=p.business_id
-      ) hub ON true ${filters}`;
+      ${catalogProjection()} ${filters}`;
     const countRow=await pool.query(`SELECT count(*) AS total ${from}`,params);
     const rows=await pool.query(`SELECT p.id,p.name,p.category,p.sku,p.thumbnail_url,p.is_active,p.created_at,
-      p.price_cents, p.marketplace_product_id,mp.currency AS mirror_currency,mp.is_active AS mirror_active,wb.custody_id,
+      p.price_cents, p.marketplace_product_id,mp.currency AS mirror_currency,mp.is_active AS mirror_active,(wb.business_product_id IS NOT NULL) AS managed_inventory,
       stock.variant_count,stock.total_stock,stock.reserved,stock.available,reviews.review_count,reviews.avg_rating,
       hub.available AS hub_available,hub.min_price,hub.max_price,hub.listing_count
       ${from} ORDER BY ${orderBy},p.id LIMIT $${params.push(safeLimit)} OFFSET $${params.push(safeOffset)}`,params);
@@ -80,18 +102,17 @@ async function listProducts(req, res, next) {
         id:           p.id,
         name:         p.name,
         category:     p.category,
-        price: p.custody_id || (p.marketplace_product_id && p.mirror_currency!=='USD') ? null : p.price_cents / 100,
-        currencyCode:p.custody_id?'HTG':p.marketplace_product_id&&p.mirror_currency!=='USD'?null:'USD',
-        inventorySource:p.custody_id?'wms':'catalog',
-        custodyId:p.custody_id||null,
-        isPublished:p.mirror_active===true||Number(p.listing_count)>0,
-        priceRangeMinor:p.custody_id&&p.min_price!=null&&p.max_price!=null?{min:String(p.min_price),max:String(p.max_price)}:null,
-        availableStock:p.custody_id ? (p.hub_available==null?null:Number(p.hub_available)) : Number(p.available),
-        reservedStock:p.custody_id?null:Number(p.reserved),
+        price: p.managed_inventory || (p.marketplace_product_id && p.mirror_currency!=='USD') ? null : p.price_cents / 100,
+        currencyCode:p.managed_inventory?'HTG':p.marketplace_product_id&&p.mirror_currency!=='USD'?null:'USD',
+        inventorySource:p.managed_inventory?'wms':'catalog',
+        isPublished:p.managed_inventory?Number(p.listing_count)>0:p.mirror_active===true,
+        priceRangeMinor:p.managed_inventory&&p.min_price!=null&&p.max_price!=null?{min:String(p.min_price),max:String(p.max_price)}:null,
+        availableStock:p.managed_inventory ? (p.hub_available==null?null:Number(p.hub_available)) : Number(p.available),
+        reservedStock:p.managed_inventory?null:Number(p.reserved),
         sku:          p.sku,
         thumbnailUrl: p.thumbnail_url,
         variantCount: parseInt(p.variant_count),
-        totalStock: p.custody_id?null:parseInt(p.total_stock),
+        totalStock: p.managed_inventory?null:parseInt(p.total_stock),
         avgRating:    p.avg_rating ? parseFloat(p.avg_rating) : null,
         reviewCount:  parseInt(p.review_count),
         isActive:     p.is_active,
@@ -114,15 +135,15 @@ async function getProduct(req, res, next) {
 
     const productResult = await pool.query(
       `SELECT p.*,p.xmin::text AS edit_version,
-              ROUND(AVG(pr.rating)::NUMERIC, 1) AS avg_rating,
-              COUNT(DISTINCT pr.id) AS review_count,
-              (SELECT b.custody_id FROM wms_commerce_bindings b WHERE b.business_product_id=p.id) AS custody_id,
+              reviews.avg_rating,reviews.review_count,
+              EXISTS(SELECT 1 FROM wms_commerce_bindings b WHERE b.business_product_id=p.id) AS managed_inventory,
+              hub.available AS hub_available,hub.min_price,hub.max_price,hub.listing_count,
               (SELECT m.currency FROM marketplace_products m WHERE m.id=p.marketplace_product_id AND m.business_product_id=p.id) AS mirror_currency,
               (SELECT m.is_active FROM marketplace_products m WHERE m.id=p.marketplace_product_id AND m.business_product_id=p.id) AS mirror_active
        FROM business_products p
-       LEFT JOIN business_product_reviews pr ON p.id = pr.product_id AND pr.is_approved = true
-       WHERE p.id = $1 AND p.business_id = $2 AND p.deleted_at IS NULL
-       GROUP BY p.id`,
+       LEFT JOIN LATERAL (SELECT round(avg(pr.rating)::numeric,1) AS avg_rating,count(*) AS review_count FROM business_product_reviews pr WHERE pr.product_id=p.id AND pr.is_approved=true) reviews ON true
+       ${catalogProjection()}
+       WHERE p.id = $1 AND p.business_id = $2 AND p.deleted_at IS NULL`,
       [productId, businessId]
     );
     if (!productResult.rows.length) throw new AppError('Product not found', 404, 'not_found');
@@ -161,10 +182,13 @@ async function getProduct(req, res, next) {
         name:         product.name,
         description:  product.description,
         category:     product.category,
-        price:product.custody_id||product.marketplace_product_id&&product.mirror_currency!=='USD'?null:product.price_cents/100,
-        currencyCode:product.custody_id?'HTG':product.marketplace_product_id&&product.mirror_currency!=='USD'?null:'USD',
-        inventorySource:product.custody_id?'wms':'catalog',custodyId:product.custody_id||null,isPublished:product.mirror_active===true,
-        ...(canViewPrivateInventory && !product.custody_id ? { cost: product.cost_cents / 100 } : {}),
+        price:product.managed_inventory||product.marketplace_product_id&&product.mirror_currency!=='USD'?null:product.price_cents/100,
+        currencyCode:product.managed_inventory?'HTG':product.marketplace_product_id&&product.mirror_currency!=='USD'?null:'USD',
+        inventorySource:product.managed_inventory?'wms':'catalog',
+        isPublished:product.managed_inventory?Number(product.listing_count)>0:product.mirror_active===true,
+        priceRangeMinor:product.managed_inventory&&product.min_price!=null&&product.max_price!=null?{min:String(product.min_price),max:String(product.max_price)}:null,
+        availableStock:product.managed_inventory&&product.hub_available!=null?Number(product.hub_available):null,
+        ...(canViewPrivateInventory && !product.managed_inventory ? { cost: product.cost_cents / 100 } : {}),
         sku:          product.sku,
         thumbnailUrl: product.thumbnail_url,
         isActive:     product.is_active,
@@ -176,9 +200,9 @@ async function getProduct(req, res, next) {
           id:             v.id,
           sku:            v.sku,
           name:           v.variant_name,
-          priceAdjustment: v.price_adjustment_cents / 100,
-          stock:product.custody_id?null:parseInt(v.stock),
-          ...(canViewPrivateInventory ? {
+          priceAdjustment: product.managed_inventory?null:v.price_adjustment_cents / 100,
+          stock:product.managed_inventory?null:parseInt(v.stock),
+          ...(canViewPrivateInventory && !product.managed_inventory ? {
             reorderLevel: v.reorder_level,
             lastRestocked: v.last_restocked,
           } : {}),
@@ -272,11 +296,13 @@ async function updateProduct(req, res, next) {
 
     if (!sets.length) throw new AppError('No updates provided', 400, 'validation_failed');
 
-    const result = await pool.query(
+    const result = await withTransaction(pool,async client=>{
+      await lockCatalogProduct(client,productId,businessId);
+      return client.query(
       `UPDATE business_products SET ${sets.join(', ')}, updated_at = now()
        WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM wms_commerce_bindings b WHERE b.business_product_id=business_products.id) ${expectedEditVersion===undefined?'':`AND xmin::text=$${params.push(String(expectedEditVersion))}`} RETURNING *`,
       params
-    );
+    );});
     if (!result.rows.length) throw new AppError(expectedEditVersion===undefined?'Product not found':'Product changed; reload before editing', expectedEditVersion===undefined?404:409, expectedEditVersion===undefined?'not_found':'stale_edit');
 
     // Keep a published mirror honest: name/price edits republish,
@@ -310,12 +336,14 @@ async function deleteProduct(req, res, next) {
     // Scoped delete with a checked result (D-2423): a manager of another
     // business gets the same 404 as a missing product, and the mirror
     // unpublish below only runs for a product this business owns.
-    const { rows: deleted } = await pool.query(
+    const { rows: deleted } = await withTransaction(pool,async client=>{
+      await lockCatalogProduct(client,productId,businessId);
+      return client.query(
       `UPDATE business_products SET deleted_at = now()
         WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM wms_commerce_bindings b WHERE b.business_product_id=business_products.id)
         RETURNING id`,
       [productId, businessId]
-    );
+    );});
     if (!deleted.length) throw new AppError('Product not found', 404, 'not_found');
     // A deleted catalog product must stop selling through its
     // marketplace mirror in the same request, not at the next sync.
@@ -338,13 +366,8 @@ async function createVariant(req, res, next) {
       !validMajor(priceAdjustment)||Math.abs(priceAdjustment)>1000000||
       !Number.isSafeInteger(stock)||stock<0||stock>100000000||!Number.isSafeInteger(reorderLevel)||reorderLevel<0||reorderLevel>100000000)
       throw new AppError('Invalid variant terms',400,'validation_failed');
-    const productCheck = await pool.query(
-      'SELECT id FROM business_products WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL',
-      [productId, businessId]
-    );
-    if (!productCheck.rows.length) throw new AppError('Product not found', 404, 'not_found');
-
     const variant = await withTransaction(pool, async (client) => {
+      await lockCatalogProduct(client,productId,businessId);
       const varResult = await client.query(
         `INSERT INTO business_product_variants (product_id, variant_name, sku, price_adjustment_cents)
          VALUES ($1,$2,$3,$4) RETURNING *`,
@@ -384,6 +407,7 @@ async function updateVariantInventory(req, res, next) {
       throw new AppError('Quantity change required', 400, 'validation_failed');
 
     const inventory = await withTransaction(pool, async (client) => {
+      await lockCatalogProduct(client,productId,businessId);
       const cur = await client.query(
         `SELECT pi.stock_quantity,pi.reserved_quantity
            FROM business_product_inventory pi
