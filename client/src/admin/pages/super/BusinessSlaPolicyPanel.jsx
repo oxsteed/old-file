@@ -68,7 +68,7 @@ export default function BusinessSlaPolicyPanel(){
     <label className="flex gap-2"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{w[12]}</label>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><label>{supportSlaPolicyText(i18n.resolvedLanguage||i18n.language)[14]}<input className={input} type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} data-track-private/></label>
     <label>{supportSlaPolicyText(i18n.resolvedLanguage||i18n.language)[15]}<input className={input} type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totp} onChange={e=>setTotp(e.target.value)} data-track-private/></label></div>
-    <button type="button" disabled={!confirmed||!valid||saving||!/^\d{6,8}$/.test(totp)} className="rounded bg-orange-600 px-4 py-2 text-white disabled:opacity-50" onClick={save}>{w[11]}</button>
+    <button type="button" disabled={!confirmed||!valid||saving||!/^\d{6,8}$/.test(totp)} className="rounded bg-solid-orange hover:bg-solid-orange-hover px-4 py-2 text-on-solid disabled:opacity-85" onClick={save}>{w[11]}</button>
    </fieldset>}
  </section>;
 }

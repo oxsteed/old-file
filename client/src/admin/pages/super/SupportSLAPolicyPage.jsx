@@ -65,8 +65,8 @@ function Workspace(){
        <label>{w[14]}<input className={input} type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} data-track-private/></label>
        <label>{w[15]}<input className={input} type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totp} onChange={e=>setTotp(e.target.value)} data-track-private/></label>
      </div>
-     <div className="flex flex-wrap gap-3"><button type="button" className="rounded bg-orange-600 px-4 py-2 text-white disabled:opacity-50" disabled={!confirmed||!valid||busy||!/^\d{6,8}$/.test(totp)} onClick={()=>save(false)}>{w[11]}</button>
-     <button type="button" className="rounded border px-4 py-2 disabled:opacity-50" disabled={!confirmed||!row.version||busy||!/^\d{6,8}$/.test(totp)} onClick={()=>save(true)}>{w[12]}</button></div>
+     <div className="flex flex-wrap gap-3"><button type="button" className="rounded bg-solid-orange hover:bg-solid-orange-hover px-4 py-2 text-on-solid disabled:opacity-85" disabled={!confirmed||!valid||busy||!/^\d{6,8}$/.test(totp)} onClick={()=>save(false)}>{w[11]}</button>
+     <button type="button" className="rounded border px-4 py-2 disabled:opacity-85" disabled={!confirmed||!row.version||busy||!/^\d{6,8}$/.test(totp)} onClick={()=>save(true)}>{w[12]}</button></div>
    </fieldset>}
    <BusinessSlaPolicyPanel/>
  </main>;
