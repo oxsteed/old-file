@@ -16,13 +16,13 @@ before(async () => {
   assert.ok(workspace && read('App.jsx').includes('path="/business/:businessId/workspace/:tab"'));
   const files = await build({
     entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
-    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': JSON.stringify({VITE_DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED:'true'}) },
     mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
     plugins: [{ name: 'synthetic', setup(b) {
       b.onLoad({ filter: /locales\/(en|ar|fr)\.json$/ }, args => {
         const all = JSON.parse(readFileSync(args.path, 'utf8'));
         const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
-          /^(msg|messages|helperProfile|common|partsList|disputes|toolRentals)/.test(key)));
+          /^(msg|messages|helperProfile|common|partsList|disputes|toolRentals|delivery)/.test(key)));
         return { loader: 'json', contents: JSON.stringify(selected) };
       });
       b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useAuth|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
@@ -1252,4 +1252,22 @@ test('RD61/RD62 mounted rental reply is single-flight and keeps newer text',asyn
   await p.getByText('First rental reply',{exact:true}).waitFor();
   assert.equal(await input.inputValue(),'Next rental reply');
   assert.ok(await p.evaluate(()=>rentalPosts[0].clientMessageId));
+});
+
+
+test('active Delivery assignment is separate in the real standalone inbox and never copied into chat rows', async t => {
+ const page=await open(t,'/messages?delivery-chat-only',390,760);
+ const label=page.getByRole('region',{name:'Delivery chats'});
+ await label.getByText('DLV-FIXTURE',{exact:true}).waitFor();
+ assert.equal(await page.locator('.messages-row').count(),0,'no generic conversation is invented');
+ assert.equal(await label.getByRole('link').first().getAttribute('href'),'/delivery/jobs/21?chatAssignment=42#delivery-assignment-chat');
+ assert.equal(await page.evaluate(()=>window.deliveryInboxReads[0]),'all');
+ await page.evaluate(()=>{window.deliveryInboxData={enabled:true,hasMore:false,assignments:[]};window.dispatchEvent(new Event('focus'));});
+ await label.waitFor({state:'detached'});
+ const driver=await open(t,'/helper/messages?delivery-chat',1280,800);
+ await driver.getByRole('region',{name:'Delivery chats'}).getByText('DLV-FIXTURE',{exact:true}).waitFor();
+ assert.ok(await driver.locator('.messages-row').count()>0,'ordinary conversations remain independent');
+ const embedded=await open(t,'/business/41/workspace/messages?delivery-chat',1280,800);
+ assert.equal(await embedded.getByRole('region',{name:'Delivery chats'}).count(),0);
+ assert.equal(await embedded.evaluate(()=>window.deliveryInboxReads.length),0,'no personal assignment query in a business inbox');
 });

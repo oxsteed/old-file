@@ -63,7 +63,7 @@ test('payout writes require the previously locked source status', async () => {
   // Stripe, so the mock answers the rail-gate queries and returns a
   // matching transfer; the UPDATE itself returns no rows, which is the
   // concurrent-change failure this test pins.
-  const stripe = { transfers: { retrieve: jest.fn().mockResolvedValue({ id: 'tr_1a2b3c', amount: 5000, currency: 'usd', reversed: false, destination: 'acct_driver' }) } };
+  const stripe = { transfers: { retrieve: jest.fn().mockResolvedValue({ id: 'tr_1a2b3c', amount: 5000, currency: 'usd', reversed: false, amount_reversed: 0, destination: 'acct_driver' }) } };
   const client = { query: jest.fn(async (sql) => {
     // ADMIN-B4: the reuse pre-check answers empty (no other payout holds
     // the reference); D-2115: the driver has a recorded destination and

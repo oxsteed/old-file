@@ -28,6 +28,8 @@ export const quoteDelivery = (payload) => mutate('post', '/delivery/quote', payl
 // two stops and the size only. No quote row is created and it cannot be
 // booked; booking still goes through quoteDelivery with the full intake form.
 export const estimateDelivery = (payload) => api.post('/delivery/estimate', payload).then((response) => response.data);
+export const getHaitiDeliveryPlanningStatus = (signal) => api.get('/delivery/haiti/planning-status',{signal}).then(response=>response.data);
+export const estimateHaitiDelivery = (payload,signal) => api.post('/delivery/haiti/planning-quote',payload,{signal}).then(response=>response.data);
 // Public instant estimate for the signed-out /delivery page: same pricing,
 // strict per-IP limit on the server, nothing stored.
 // Public bot-check config (verifyCaptcha): { enabled, provider, siteKey }.
@@ -67,6 +69,7 @@ export const requestDeliveryRedelivery = (id, payload) => mutate('post', `/deliv
 export const reviewDeliveryRedelivery = (id, requestId, decision) => mutate('patch', `/delivery/jobs/${id}/redelivery-requests/${requestId}`, { decision });
 export const reviewInternalDeliveryRedelivery = (requestId, decision) => mutate('patch', `/delivery/internal/redelivery-requests/${requestId}`, { decision });
 export const updateDeliveryStatus = (id, status, details = {}) => mutate('patch', `/delivery/jobs/${id}/status`, { status, ...details });
+export const getDeliveryCreditReadiness = (id, signal) => api.get(`/delivery/jobs/${encodeURIComponent(id)}/credit-readiness`, { signal }).then((response) => response.data);
 export const getDelivery = (id) => api.get(`/delivery/jobs/${id}`).then((response) => response.data);
 export const reportDeliveryIssue = (id, payload) => mutate('post', `/delivery/jobs/${id}/issues`, payload);
 export const requestDeliveryExtra = (id, payload) => mutate('post', `/delivery/jobs/${id}/extras`, payload);

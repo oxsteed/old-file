@@ -28,6 +28,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 
 const crypto = require('crypto');
+const { seedCapturedDeliveryPayment } = require('./helpers/seedCapturedDeliveryPayment');
 
 const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
 
@@ -153,11 +154,7 @@ ddescribe('Group 9 partials Wave 2 Batch P: dispatch (481, 482, 485)', () => {
         pickupStart, pickupEnd, deliveryStart, deliveryEnd,
         etaAt, pickedUp ? new Date(now - 30 * 60 * 1000) : null],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 2500, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9p-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool, job);
     return job;
   }
 

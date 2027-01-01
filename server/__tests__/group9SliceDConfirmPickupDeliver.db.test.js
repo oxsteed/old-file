@@ -65,6 +65,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 
 const crypto = require('crypto');
+const { seedCapturedDeliveryPayment } = require('./helpers/seedCapturedDeliveryPayment');
 
 const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
 
@@ -143,7 +144,7 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
   }
 
   async function makeJob(customerId, options = {}) {
-    const { status = 'assigned', driverId = null, pieces = 3, proofPreference = 'pin' } = options;
+    const { status = 'assigned', driverId = null, pieces = 3, proofPreference = 'pin', captured = true } = options;
     const reference = `DLV-G9D-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const now = Date.now();
     const pickupStart = new Date(now - 60 * 60 * 1000);
@@ -177,11 +178,7 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
         proofPreference === 'pin' ? pinDigest('123456', reference) : null,
         pickupStart, pickupEnd, deliveryStart, deliveryEnd],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 2500, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9d-pay-${job.id}`],
-    );
+    if (captured) await seedCapturedDeliveryPayment(pool, job);
     return job;
   }
 
@@ -202,6 +199,19 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
 
   afterAll(async () => {
     await pool.end().catch(() => {});
+  });
+
+  test('paid-looking legacy row without exact capture journal cannot authorize pickup', async () => {
+    const driverId = await makeUser('helper', { defaultMode: 'helper' });
+    const customerId = await makeUser('customer');
+    const job = await makeJob(customerId, { driverId, captured: false });
+    await pool.query(`INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
+      VALUES ($1, NULL, $2, $3, 'paid', NOW(), $4)`,[job.id,customerId,job.customer_total_cents,key('legacy-unproven')]);
+    const refused=await pickUp(job,driverId);
+    expect(refused.next.error).toMatchObject({code:'delivery_unpaid',status:409});
+    const {rows:[current]}=await pool.query('SELECT status,picked_up_at FROM delivery_jobs WHERE id=$1',[job.id]);
+    expect(current).toMatchObject({status:'assigned',picked_up_at:null});
+    expect((await pool.query("SELECT id FROM delivery_activity WHERE delivery_job_id=$1 AND event_type='delivery_pickup_funding_verified'",[job.id])).rowCount).toBe(0);
   });
 
   test('466 (verify): the detail read returns the pickup reference', async () => {

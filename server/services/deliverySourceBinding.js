@@ -2,6 +2,7 @@
 const {createHash}=require('node:crypto');
 const AppError = require('../utils/appError');
 const restaurantSource = require('./restaurantDeliverySource');
+const procurementSource = require('./procurementDeliverySource');
 const unavailable = () => new AppError('Source is unavailable for a separate local courier booking',409,'delivery_source_ineligible');
 const absent = () => new AppError('Source not found',404,'delivery_source_not_found');
 const enabled = () => process.env.DELIVERY_SOURCE_BINDINGS_ENABLED === 'true';
@@ -13,7 +14,7 @@ function normalizeSource(input) {
   const id=String(input.id??'');
   if (!/^[1-9]\d{0,18}$/.test(id)||BigInt(id)>9223372036854775807n||
       !((input.type==='marketplace_suborder'&&input.leg==='dispatch')||
-        (input.type==='tool_booking'&&['outbound','return'].includes(input.leg))||(input.type==='restaurant_order'&&input.leg==='dispatch'))) throw unavailable();
+        (input.type==='tool_booking'&&['outbound','return'].includes(input.leg))||(input.type==='restaurant_order'&&input.leg==='dispatch')||(input.type==='procurement_delivery_order'&&input.leg==='dispatch'))) throw unavailable();
   return {type:input.type,id,leg:input.leg};
 }
 const clean=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase();
@@ -27,6 +28,7 @@ function sameCoordinates(a,b) {
 async function loadSource(db,source,actor,{lock=false,read=false}={}) {
   let row;
   if (source.type==='restaurant_order') return restaurantSource.loadSource(db,source,actor,{lock,read});
+  if (source.type==='procurement_delivery_order') return procurementSource.loadSource(db,source,actor,{lock,read});
   if(source.type==='marketplace_suborder'){
     // Parent first: refund/cancellation writers and the suborder status trigger
     // serialize under this same order lock. No caller-provided seller or amount.
@@ -72,11 +74,12 @@ async function loadSource(db,source,actor,{lock=false,read=false}={}) {
     destination:{address:outbound.origin_address,city:outbound.origin_city,state:outbound.origin_state,country:outbound.origin_country,lat:outbound.origin_lat,lng:outbound.origin_lng}};
 }
 function sourceRevision(source,context,inputHash){
-  return createHash('sha256').update(JSON.stringify([source,context.origin?.postalCode??null,context.destination?.postalCode??null,inputHash])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([source,context.origin?.postalCode??null,context.destination?.postalCode??null,inputHash,...(source.type==='procurement_delivery_order'?[context.procurementRevision]:[])])).digest('hex');
 }
 async function authorizeSource(db,source,actor,{lock=false,origin,destination,operational}={}) {
   const context=await loadSource(db,source,actor,{lock});
   if(source.type==='restaurant_order')restaurantSource.assertOperational(context,operational);
+  if(source.type==='procurement_delivery_order')procurementSource.assertOperational(context,operational);
   if(context.toolOrigin?!sameCoordinates(origin,context.toolOrigin):
       !samePlace(origin,context.origin)||!samePlace(destination,context.destination)||
       context.origin.lat!=null&&(!sameCoordinates(origin,context.origin)||!sameCoordinates(destination,context.destination)))throw unavailable();

@@ -6,6 +6,7 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import SectionLoadError from '../components/SectionLoadError';
 import DeliveryTrackingCard from '../components/delivery/DeliveryTrackingCard';
+import DeliveryCreditReadiness from '../components/delivery/DeliveryCreditReadiness';
 import DeliverySupportCaseLink from '../components/delivery/DeliverySupportCaseLink';
 import DeliveryAssignmentChat from '../components/delivery/DeliveryAssignmentChat';
 import DriverTrackingControls from '../components/delivery/DriverTrackingControls';
@@ -607,6 +608,8 @@ function DeliveryJobDetail() {
           each payment below is untouched; this is in addition. */}
         {payments.length > 0 && <p><button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(async () => { await downloadDeliveryReceipt(id, job.reference); }, 'delivery.detail.receiptDownloaded', 'delivery.errors.detail')} data-track="ui.4c1e141977.31">{t('delivery.detail.receiptDownload')}</button></p>}
         {!['cancelled', 'returned'].includes(job.status) && !['paid', 'captured', 'refunded'].includes(basePayment?.status) && <button className="delivery-button delivery-button--primary" disabled={busy} onClick={() => checkout()} data-track="ui.4c1e141977.14">{t('delivery.ui.payDelivery')}</button>}
+        {import.meta.env.VITE_DELIVERY_CREDIT_READINESS_ENABLED==='true' && !basePayment && ['posted','assigned'].includes(job.status) &&
+          <DeliveryCreditReadiness key={JSON.stringify([id,user.id,job.customer_total_cents,job.status])} jobId={id} expectedAmount={job.customer_total_cents}/>}
         <div className="delivery-extra-list">{payments.map((payment) => <div key={payment.id}><span>{t(payment.delivery_extra_id == null ? 'delivery.ui.basePayment' : 'delivery.ui.extraPayment')}</span><strong>{money(payment.amount_cents, payment.currency)}</strong><span>{label('ui.paymentStates', payment.status)}</span>
           {Number(payment.refunded_amount_cents) > 0 && <span>{t('delivery.ui.refundedAmount', { amount: money(payment.refunded_amount_cents, payment.currency) })}</span>}
           {payment.receipt_url?.startsWith('https://') && <a href={payment.receipt_url} target="_blank" rel="noreferrer" data-track="ui.4c1e141977.15">{t('delivery.detail.receipt')}</a>}
@@ -647,7 +650,7 @@ function DeliveryJobDetail() {
       {(rescheduleRequests.length > 0 || returns.length > 0 || redeliveryRequests.length > 0) && <section className="delivery-panel"><h2>{t('delivery.ui.requests')}</h2>{rescheduleRequests.map((item) => <p key={item.id}>{t('delivery.detail.requestReschedule')} · {label('ui.requestStates', item.status)} · {date(item.delivery_window_start || item.pickup_window_start)} · {item.reason}</p>)}{returns.map((item) => <p key={item.id}>{t('delivery.detail.requestReturn')} · {label('ui.requestStates', item.status)} · {item.reason}</p>)}{redeliveryRequests.map((item) => <p key={item.id}>{t('delivery.detail.requestRedelivery')} · {label('ui.requestStates', item.status)} · {date(item.delivery_window_start)} – {date(item.delivery_window_end)}{item.reason ? ` · ${item.reason}` : ''}
         {isCustomer && item.status === 'pending' && <><button key="approved" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(() => reviewDeliveryRedelivery(id, item.id, 'approved'), 'delivery.ui.saved', 'delivery.errors.redelivery')} data-track="ui.4c1e141977.41">{t('delivery.detail.approve')}</button><button key="rejected" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(() => reviewDeliveryRedelivery(id, item.id, 'rejected'), 'delivery.ui.saved', 'delivery.errors.redelivery')} data-track="ui.4c1e141977.42">{t('delivery.detail.reject')}</button></>}
       </p>)}</section>}
-      {participant && active && <DeliveryAssignmentChat key={`${user?.id}:${id}`} jobId={id}/>}
+      {participant && active && <DeliveryAssignmentChat key={JSON.stringify([user?.id,id,searchParams.get('chatAssignment')])} jobId={id} expectedReservationId={searchParams.get('chatAssignment')}/>}
       <section className="delivery-panel"><h2>{t('delivery.detail.supportTitle')}</h2><p>{t('delivery.detail.supportHint')}</p>
         {issues.map((item) => <p key={item.id}>{label('ui.issueCodes', item.code)} · {item.description} · {label('ui.requestStates', item.status)} {item.resolution}
           {/* Group 9 Slice D (items 470/475): the structured metadata,

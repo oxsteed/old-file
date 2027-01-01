@@ -497,6 +497,7 @@ router.get('/export', authenticate, async (req, res) => {
     // because disabling chat must not orphan previously written text.
     const deliveryMessages=await require('../services/deliveryAssignmentChatService').exportSubject(pool,String(userId),{impersonated:Boolean(req.isImpersonated||req.impersonatedBy)});
     if(deliveryMessages.length)exportData.delivery_messages=deliveryMessages;
+    if(deliveryMessages.retentionErasedCount)exportData.delivery_message_retention={erased_count:deliveryMessages.retentionErasedCount};
     Object.assign(exportData,await require('../services/privacyActivityData').exportData(pool,userId));
     Object.assign(exportData,await require('../growth/rights').exportData(pool,userId));
     Object.assign(exportData,await require('../services/careers/privacy').exportData(pool,userId));

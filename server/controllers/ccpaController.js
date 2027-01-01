@@ -732,6 +732,7 @@ async function compileUserData(userId, requestType, expectedEmail,{impersonated=
       }
       const deliveryMessages=await require('../services/deliveryAssignmentChatService').exportSubject(pool,String(userId),{allowReceived:false,impersonated});
       if(deliveryMessages.length)userData.delivery_messages=deliveryMessages;
+      if(deliveryMessages.retentionErasedCount)userData.delivery_message_retention={erased_count:deliveryMessages.retentionErasedCount};
 
       // Payments
       const paymentsResult = await pool.query(

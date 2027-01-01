@@ -105,6 +105,7 @@ function mockStripe(overrides = {}) {
     amount: 5000,
     currency: 'usd',
     reversed: false,
+    amount_reversed: 0,
     destination: 'acct_driver',
     ...overrides,
   };
@@ -196,6 +197,18 @@ describe('driver payout mark-paid rail verification (G9-B8)', () => {
     await expect(
       markPayoutPaid(client, 'payout-1', 'operator-b', 'tr_1a2b3c4d5e6f7g8h9i0j', null, { stripe: mockStripe({ reversed: true }) })
     ).rejects.toMatchObject({ code: 'driver_payout_reference_reversed', statusCode: 409 });
+    expect(client.getRow().status).toBe('approved');
+  });
+
+  test.each([
+    [{reversed:false,amount_reversed:1},'driver_payout_reference_reversed',409],
+    [{id:'tr_otherTransfer'},'driver_payout_reference_unverifiable',503],
+    [{amount_reversed:undefined},'driver_payout_reference_unverifiable',503],
+    [{amount_reversed:-1},'driver_payout_reference_unverifiable',503],
+  ])('refuses incomplete, partially reversed or mismatched transfer proof (%j)',async(overrides,code,statusCode)=>{
+    const client=makeClient(approvedRow);
+    await expect(markPayoutPaid(client,'payout-1','operator-b','tr_1a2b3c4d5e6f7g8h9i0j',null,{stripe:mockStripe(overrides)}))
+      .rejects.toMatchObject({code,statusCode});
     expect(client.getRow().status).toBe('approved');
   });
 

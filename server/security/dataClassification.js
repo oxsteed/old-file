@@ -112,6 +112,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.delivery_assignment_messages.retention_document_id': ['O1','plaintext-justified','Opaque reviewed retention legal document reference; no message text.'],
+  'public.delivery_assignment_messages.retention_document_version': ['O1','plaintext-justified','Immutable retention policy version metadata.'],
+  'public.delivery_assignment_messages.retention_days': ['O1','plaintext-justified','Immutable retention period in days; operational policy metadata.'],
+  'public.delivery_assignment_messages.retention_erased_at': ['O1','plaintext-justified','Timestamp of retention tombstone, contains no message text.'],
   'public.delivery_assignment_messages.binding_context': ['O1','plaintext-justified','Generated immutable cryptographic binding from exact opaque assignment, participant and request IDs; no message text.'],
   'public.delivery_source_bindings.leg': ['O1','plaintext-justified','Database-constrained dispatch, outbound or return route leg; no user text.'],
   'public.restaurant_credit_funding_submissions.reviewed_transfer_at': ['O1','plaintext-justified','Independently attested operational transfer timestamp, not evidence content or bank credentials.'],

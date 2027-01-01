@@ -53,6 +53,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 
 const crypto = require('crypto');
+const { seedCapturedDeliveryPayment } = require('./helpers/seedCapturedDeliveryPayment');
 
 const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
 
@@ -183,11 +184,7 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
         pickupStart, pickupEnd, deliveryStart, deliveryEnd,
         etaAt, pickedUp ? new Date(now - 30 * 60 * 1000) : null],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 2500, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9e-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool, job);
     return job;
   }
 
@@ -370,22 +367,33 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       VALUES($1,$2,$3,$4) RETURNING id`,[job.id,driverId,job.pickup_window_start,job.delivery_window_end]);
     const chat=require('../controllers/deliveryAssignmentChatController'),service=require('../services/deliveryAssignmentChatService'),ring=require('../utils/encryptionKeyring');
     const {ENCRYPTED_COLUMNS,contextFor}=require('../security/encryptedColumns');
-    const flagNames=['DELIVERY_ASSIGNMENT_CHAT_ENABLED','OXSTEED_KEK','OXSTEED_DEK_KEYRING'];
+    const flagNames=['DELIVERY_ASSIGNMENT_CHAT_ENABLED','DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED','OXSTEED_KEK','OXSTEED_DEK_KEYRING'];
     const originals=Object.fromEntries(flagNames.map(name=>[name,process.env[name]]));
     const kek=crypto.randomBytes(32).toString('hex'),keys=ring.generateExplicitKeyring({newKekHex:kek,version:'dlvtest1'});
     const read=(user,query={})=>call(chat.read,{params:{id:String(job.id)},user,query});
+    const inbox=(user,side='all')=>call(chat.listInbox,{user,query:{side}});
     const msg=(user,content,clientMessageId=crypto.randomUUID(),expectedReservationId=String(reservation.id))=>call(chat.send,{params:{id:String(job.id)},user,body:{content,clientMessageId,expectedReservationId}});
     try{
       process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='false';
       expect((await read(customerUser(customerId))).res.payload).toEqual({enabled:false,available:false});
       process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='true';process.env.OXSTEED_KEK=kek;process.env.OXSTEED_DEK_KEYRING=JSON.stringify(keys);ring.resetKeyringCacheForTests();
       expect((await read(customerUser(customerId))).res.payload).toMatchObject({available:true,reservationId:String(reservation.id),messages:[]});
+      process.env.DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED='false';
+      expect((await inbox(customerUser(customerId))).res.payload).toEqual({enabled:false,assignments:[],hasMore:false});
+      process.env.DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED='true';
+      const expectedInbox={jobId:String(job.id),reservationId:String(reservation.id),reference:job.reference,status:job.status};
+      expect((await inbox(customerUser(customerId))).res.payload).toEqual({enabled:true,hasMore:false,assignments:[{...expectedInbox,role:'customer'}]});
+      expect((await inbox(helperUser(driverId))).res.payload.assignments).toEqual([{...expectedInbox,role:'driver'}]);
+      expect((await inbox(customerUser(customerId),'driver')).res.payload.assignments).toEqual([]);
+      expect((await inbox(customerUser(strangerId))).res.payload.assignments).toEqual([]);
       expect((await read(customerUser(strangerId))).next.error).toMatchObject({code:'delivery_not_found',status:404});
       const clientId=crypto.randomUUID(),text='Synthetic delivery message';
       const sent=await msg(customerUser(customerId),text,clientId);expect(sent.next).not.toHaveBeenCalled();expect(sent.res.payload.message).toMatchObject({content:text,mine:true,clientMessageId:clientId});
       expect((await msg(customerUser(customerId),text,clientId)).res.payload.duplicate).toBe(true);
       expect((await msg(customerUser(customerId),'Changed',clientId)).next.error).toMatchObject({code:'delivery_chat_retry_conflict',status:409});
       expect((await read(helperUser(driverId))).res.payload.messages[0]).toMatchObject({content:text,mine:false});
+      expect((await inbox(helperUser(driverId))).res.payload.assignments).toEqual([{...expectedInbox,role:'driver'}]);
+      expect(JSON.stringify((await inbox(helperUser(driverId))).res.payload)).not.toContain(text);
       const {rows:[stored]}=await pool.query('SELECT * FROM delivery_assignment_messages WHERE delivery_job_id=$1',[job.id]);
       expect(stored.body_encrypted).toMatch(/^v2\.messaging-dlvtest1\./);
       expect(stored.body_encrypted).not.toContain(text);
@@ -400,6 +408,8 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       expect(await service.exportSubject(pool,strangerId)).toEqual([]);
       await pool.query('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES($1,$2)',[driverId,customerId]);
       expect((await read(helperUser(driverId))).res.payload.available).toBe(false);
+      expect((await inbox(helperUser(driverId))).res.payload.assignments).toEqual([]);
+      expect((await inbox(customerUser(customerId))).res.payload.assignments).toEqual([]);
       expect((await msg(customerUser(customerId),'Cannot send while blocked')).next.error).toMatchObject({code:'delivery_chat_assignment_changed'});
       await pool.query('DELETE FROM user_blocks WHERE blocker_id=$1 AND blocked_id=$2',[driverId,customerId]);
       const conn=await pool.connect();
@@ -411,9 +421,16 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       }catch(error){await conn.query('ROLLBACK');throw error;}finally{conn.release();}
       expect((await read(helperUser(driverId))).next.error).toMatchObject({code:'delivery_not_found'});
       expect((await read(helperUser(replacementId))).res.payload.messages).toEqual([]);
+      expect((await inbox(helperUser(driverId))).res.payload.assignments).toEqual([]);
+      const replacement=(await inbox(helperUser(replacementId))).res.payload.assignments[0];
+      expect(replacement).toMatchObject({jobId:String(job.id),role:'driver'});
+      expect(replacement.reservationId).not.toBe(String(reservation.id));
+      expect((await read(customerUser(customerId),{expectedReservationId:String(reservation.id)})).next.error).toMatchObject({code:'delivery_chat_assignment_changed'});
+      expect((await inbox(customerUser(customerId))).res.payload.assignments[0].reservationId).toBe(replacement.reservationId);
       expect((await msg(customerUser(customerId),'Stale reviewed assignment')).next.error).toMatchObject({code:'delivery_chat_assignment_changed'});
       await expect(service.exportSubject(pool,driverId)).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
       process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='false';expect((await service.exportSubject(pool,customerId))[0].content).toBe(text);
+      expect((await inbox(helperUser(replacementId))).res.payload).toEqual({enabled:false,assignments:[],hasMore:false});
       await pool.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[customerId]);
       expect((await pool.query('SELECT body_encrypted FROM delivery_assignment_messages WHERE id=$1',[stored.id])).rows[0].body_encrypted).toBe(rotated);
       await pool.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customerId]);
@@ -423,6 +440,64 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
     }finally{
       await pool.query('DELETE FROM delivery_assignment_messages WHERE delivery_job_id=$1',[job.id]);
       for(const name of flagNames){if(originals[name]===undefined)delete process.env[name];else process.env[name]=originals[name];}
+      ring.resetKeyringCacheForTests();
+    }
+  });
+
+  test('reviewed delivery retention permits only exact direct completed-scope rights and preserves holds',async()=>{
+    const customerId=await makeUser('customer'),driverId=await makeUser('helper',{defaultMode:'helper'}),reviewer=await makeUser('admin'),unrelated=await makeUser('customer');
+    const doc=crypto.randomUUID(),job=await makeJob(customerId,{driverId}),kek=crypto.randomBytes(32).toString('hex');
+    const ring=require('../utils/encryptionKeyring'),chat=require('../services/deliveryAssignmentChatService'),retention=require('../services/deliveryAssignmentRetentionService');
+    const env={...process.env,DELIVERY_ASSIGNMENT_CHAT_ENABLED:'true',DELIVERY_ASSIGNMENT_RETENTION_ENABLED:'true',
+      DELIVERY_ASSIGNMENT_RETENTION_DOCUMENT_ID:doc,DELIVERY_ASSIGNMENT_RETENTION_DOCUMENT_VERSION:'1',DELIVERY_ASSIGNMENT_RETENTION_DAYS:'1',
+      OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'retentionnative'}))};
+    const off={...env,DELIVERY_ASSIGNMENT_RETENTION_ENABLED:'false'};
+    const {rows:[reservation]}=await pool.query(`INSERT INTO delivery_assignment_reservations(delivery_job_id,driver_user_id,starts_at,ends_at) VALUES($1,$2,$3,$4) RETURNING id`,[job.id,driverId,job.pickup_window_start,job.delivery_window_end]);
+    try{
+      await pool.query(`INSERT INTO legal_documents(id,category,title,current_content,current_version,status,effective_date,created_by,reviewed_by,reviewed_at,published_by,published_at)
+        VALUES($1,'data_retention','Synthetic delivery policy','Synthetic test only',1,'live',now()-interval '1 day',$2,$3,now(),$3,now())`,[doc,unrelated,reviewer]);
+      await pool.query(`INSERT INTO legal_document_versions(document_id,version_number,title,content,status,effective_date,created_by,published_by,published_at)
+        VALUES($1,1,'Synthetic policy','Synthetic test only','live',now()-interval '1 day',$2,$3,now())`,[doc,unrelated,reviewer]);
+      const client=await pool.connect();let sent;
+      try{await client.query('BEGIN');sent=await chat.send(client,{jobId:String(job.id),actorId:customerId,expectedReservationId:String(reservation.id),clientMessageId:crypto.randomUUID(),content:'Retained exact delivery',env});await client.query('COMMIT');}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+      expect((await pool.query('SELECT retention_document_id,retention_days FROM delivery_assignment_messages WHERE id=$1',[sent.message.id])).rows[0]).toEqual({retention_document_id:doc,retention_days:1});
+      const aged=crypto.randomUUID(),requestId=crypto.randomUUID(),binding=[aged,job.id,reservation.id,customerId,driverId,customerId,requestId].join(':');
+      const cipher=ring.encryptValue('Expired synthetic delivery',{purpose:'messaging',table:'delivery_assignment_messages',column:'body_encrypted',rowId:binding},env);
+      await pool.query(`INSERT INTO delivery_assignment_messages(id,delivery_job_id,reservation_id,customer_user_id,driver_user_id,sender_user_id,client_message_id,body_encrypted,created_at,retention_document_id,retention_document_version,retention_days)
+        VALUES($1,$2,$3,$4,$5,$4,$6,$7,now()-interval '2 days',$8,1,1)`,[aged,job.id,reservation.id,customerId,driverId,requestId,cipher,doc]);
+      expect(await retention.sweep(pool,{env})).toBe(0);
+      // The historical scope is reached through the real funding/custody
+      // controller, not a synthetic illegal assigned→delivered shortcut.
+      const picked=await pickUp(job,driverId);expect(picked.next.error).toBeUndefined();expect(picked.res.payload.job.status).toBe('picked_up');
+      const transit=await call(localDelivery.updateStatus,{params:{id:String(job.id)},user:helperUser(driverId),headers:{'idempotency-key':key('g9e-retention-transit')},body:{status:'in_transit'}});
+      expect(transit.next.error).toBeUndefined();expect(transit.res.payload.job.status).toBe('in_transit');
+      expect((await pool.query('SELECT status FROM delivery_assignment_reservations WHERE id=$1',[reservation.id])).rows[0].status).toBe('active');
+      const delivered=await call(localDelivery.updateStatus,{params:{id:String(job.id)},user:helperUser(driverId),headers:{'idempotency-key':key('g9e-retention-deliver')},body:{status:'delivered',proofType:'pin',proofValue:'123456'}});
+      expect(delivered.next.error).toBeUndefined();expect(delivered.res.payload.job.status).toBe('delivered');
+      const {rows:[custody]}=await pool.query('SELECT status,picked_up_at,delivered_at,proof_verified_at FROM delivery_jobs WHERE id=$1',[job.id]);
+      expect(custody).toMatchObject({status:'delivered',picked_up_at:expect.any(Date),delivered_at:expect.any(Date),proof_verified_at:expect.any(Date)});
+      expect((await pool.query('SELECT status FROM delivery_assignment_reservations WHERE id=$1',[reservation.id])).rows[0].status).toBe('completed');
+      expect((await pool.query('SELECT proof_type,verification_status FROM delivery_proofs WHERE delivery_job_id=$1',[job.id])).rows).toEqual([{proof_type:'pin',verification_status:'verified'}]);
+      await expect(chat.exportSubject(pool,driverId,{env})).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
+      await pool.query("INSERT INTO delivery_issues(delivery_job_id,code,description,status) VALUES($1,'delay','Synthetic hold','open')",[job.id]);
+      expect(await retention.sweep(pool,{env})).toBe(0);
+      await pool.query("UPDATE delivery_issues SET status='resolved' WHERE delivery_job_id=$1",[job.id]);
+      await pool.query("INSERT INTO privacy_erasure_requests(user_id,status) VALUES($1,'requested')",[customerId]);
+      expect(await retention.sweep(pool,{env})).toBe(0);
+      await pool.query("UPDATE privacy_erasure_requests SET status='completed' WHERE user_id=$1",[customerId]);
+      expect(await retention.sweep(pool,{env:off})).toBe(0);
+      expect(await retention.sweep(pool,{env})).toBe(1);expect(await retention.sweep(pool,{env})).toBe(0);
+      const direct=await chat.exportSubject(pool,driverId,{env});expect(direct.map(r=>r.content)).toEqual(['Retained exact delivery']);expect(direct.retentionErasedCount).toBe(1);
+      await expect(chat.exportSubject(pool,driverId,{env:off})).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
+      await expect(chat.exportSubject(pool,driverId,{env,allowReceived:false})).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
+      expect(await chat.exportSubject(pool,unrelated,{env})).toEqual([]);
+      await pool.query("UPDATE legal_documents SET status='archived' WHERE id=$1",[doc]);
+      await expect(chat.exportSubject(pool,driverId,{env})).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
+    }finally{
+      await pool.query('DELETE FROM delivery_assignment_messages WHERE delivery_job_id=$1',[job.id]);
+      await pool.query('DELETE FROM legal_document_versions WHERE document_id=$1',[doc]);
+      await pool.query('DELETE FROM legal_documents WHERE id=$1',[doc]);
+      await pool.query('DELETE FROM privacy_erasure_requests WHERE user_id=$1',[customerId]);
       ring.resetKeyringCacheForTests();
     }
   });
@@ -507,7 +582,7 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const customerId = await makeUser('customer');
     const adminId = await makeUser('admin');
-    const job = await makeJob(customerId, { driverId });
+    const job = await makeJob(customerId, { driverId, proofPreference: 'recipient_confirmation' });
     const picked = await pickUp(job, driverId);
     expect(picked.next).not.toHaveBeenCalled();
 
@@ -529,10 +604,16 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       expect(reviewed.res.payload.returnRequest.status).toBe(decision);
     }
 
+    const wrongContact = await call(localDelivery.reviewReturn, {
+      params: { returnId: String(returnId) }, user: operatorUser(adminId),
+      headers: { 'idempotency-key': key('g9e-review-return') },
+      body: { decision: 'completed', proofType: 'recipient_confirmation', recipientName: 'Dan Destination', recipientContact: '5550102000', confirmed: true },
+    });
+    expect(wrongContact.next.error).toMatchObject({code:'delivery_recipient_confirmation_required',status:400});
     const completed = await call(localDelivery.reviewReturn, {
       params: { returnId: String(returnId) }, user: operatorUser(adminId),
       headers: { 'idempotency-key': key('g9e-review-return') },
-      body: { decision: 'completed', proofType: 'pin', proofValue: '123456' },
+      body: { decision: 'completed', proofType: 'recipient_confirmation', recipientName: 'Olivia Origin', recipientContact: '5550101000', confirmed: true },
     });
     expect(completed.next).not.toHaveBeenCalled();
     expect(completed.res.payload.returnRequest.status).toBe('completed');
@@ -544,7 +625,7 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       [job.id],
     );
     expect(proofs.rows).toHaveLength(1);
-    expect(proofs.rows[0].proof_type).toBe('pin');
+    expect(proofs.rows[0].proof_type).toBe('recipient_confirmation');
   });
 
   test('480: reassigning an already-assigned job records a replacement event with who replaced whom', async () => {

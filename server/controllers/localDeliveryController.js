@@ -307,6 +307,12 @@ function requestInput(body = {}) {
     throw new AppError('This delivery service supports local point-to-point shipments only. Freight, international, customs, warehouse, and hazmat requests are not supported.', 400, 'delivery_scope_unsupported');
   }
   const countries = [origin.country, destination.country];
+  // Reject a Haiti-area point even if the caller relabels it as US. This
+  // broad conservative envelope includes the reviewed planning coordinates;
+  // it is not a country polygon or proof of general US service coverage.
+  if([origin,destination].some(stop=>stop.lat!==null&&stop.lng!==null&&stop.lat>=17&&stop.lat<=21&&stop.lng>=-76&&stop.lng<=-71)) {
+    throw new AppError('Haiti planning is not a paid delivery booking',400,'delivery_domestic_only');
+  }
   if (countries.some((country) => !['US', 'USA'].includes(country))) {
     throw new AppError('This delivery service is currently limited to domestic shipments.', 400, 'delivery_domestic_only');
   }
@@ -781,7 +787,7 @@ exports.create = async (req, res, next) => {
 };
 
 exports.listMarketplaceSources=async(req,res,next)=>{
-  try{res.set('Cache-Control','no-store');return res.json({success:true,sources:await sourceBinding.listMarketplaceSources(pool,req.params.businessId,req.user.id)});}
+  try{res.set('Cache-Control','no-store');return res.json({success:true,sources:await sourceBinding.listMarketplaceSources(pool,req.business.id,req.user.id)});}
   catch(error){return next(error);}
 };
 exports.getSourceDelivery=async(req,res,next)=>{
@@ -1459,7 +1465,8 @@ exports.updateStatus = async (req,res,next) => {
     }
     if (coreStop) await completeCoreStop(client,job,coreStop,req.user.id);
     if (requested === 'delivered' && job.source_binding_required === true) {
-      const result = await completeRestaurantSource(client,updated,req.user.id,{sourceRevision:sourceBinding.sourceRevision});
+      const result = await completeRestaurantSource(client,updated,req.user.id,{sourceRevision:sourceBinding.sourceRevision})
+        || await require('../services/procurementDeliverySource').completeProcurementSource(client,updated,req.user.id);
       if (result?.reconciliationRequired) await recordActivity(client,job.id,req.user.id,'delivery_source_reconciliation_required',{},false);
     }
     if (requested === 'cancelled') await closePendingStops(client,job.id,req.user.id);

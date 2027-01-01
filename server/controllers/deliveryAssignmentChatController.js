@@ -30,3 +30,20 @@ async function execute(req,res,next,write){
 }
 exports.read=(req,res,next)=>execute(req,res,next,false);
 exports.send=(req,res,next)=>execute(req,res,next,true);
+
+exports.listInbox=async(req,res,next)=>{
+  let client;
+  try{
+    res.set('Cache-Control','private, no-store');
+    if(!chat.inboxEnabled())return res.json({enabled:false,assignments:[],hasMore:false});
+    client=await pool.connect();
+    await client.query('BEGIN READ ONLY');
+    await client.query("SET LOCAL statement_timeout='10s'");
+    const result=await chat.listInbox(client,{actorId:req.user.id,side:req.query?.side??'all'});
+    await client.query('COMMIT');
+    return res.json(result);
+  }catch(error){
+    try{if(client)await client.query('ROLLBACK');}catch{/* preserve original */}
+    return next(error);
+  }finally{client?.release();}
+};

@@ -39,7 +39,7 @@ test('native exact scoped catalog and one snapshot: bounded, restricted, fail-cl
     CREATE TABLE w9_records(id serial PRIMARY KEY,user_id uuid,year_applicable integer NOT NULL,signed_at timestamptz NOT NULL,legal_name varchar(255) NOT NULL,business_name varchar(255),tax_classification varchar(50) NOT NULL,ssn_last4 varchar(4));
     CREATE TABLE payout_methods(id uuid PRIMARY KEY,helper_id uuid NOT NULL,method_type varchar(50) NOT NULL,account_holder_name varchar(255),account_last_four varchar(4),paypal_email varchar(255));
     CREATE TABLE unrelated_sensitive(id integer PRIMARY KEY,value text);`);
-   await admin.query(fs.readFileSync(path.resolve(__dirname,'../staging/clinic-w9-payout-private/20270101113100_clinic_w9_payout_private.sql'),'utf8'));
+   await admin.query(fs.readFileSync(path.resolve(__dirname,'../staging/clinic-w9-payout-private/20270101113200_clinic_w9_payout_private.sql'),'utf8'));
    await admin.query(`GRANT SELECT ON clinic_patients,clinic_invoices,clinic_invoice_lines,w9_records,payout_methods,clinic_invoice_line_private,w9_filing_private,payout_method_owner_private TO fixture_private;`);
    runner=new Pool({host:socket,port,user:'fixture_private',database:'postgres',max:1});
    await admin.query('INSERT INTO clinic_patients(id,clinic_id) VALUES($1,$2)',[id(101),owner]);

@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1938,
-   "columns": 22876,
+   "columns": 22880,
    "jsonbColumns": 562,
    "byClass": {
-    "O1": 16776,
+    "O1": 16780,
     "S1": 376,
     "S3": 4517,
     "S2": 1207
    },
    "byProtection": {
-    "plaintext-justified": 16776,
+    "plaintext-justified": 16780,
     "encrypted": 172,
     "plaintext-debt": 5600,
     "hashed": 320,
@@ -42973,6 +42973,26 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "retention_days": [
+    "O1",
+    "plaintext-justified",
+    "Immutable retention period in days; operational policy metadata."
+   ],
+   "retention_document_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque reviewed retention legal document reference; no message text."
+   ],
+   "retention_document_version": [
+    "O1",
+    "plaintext-justified",
+    "Immutable retention policy version metadata."
+   ],
+   "retention_erased_at": [
+    "O1",
+    "plaintext-justified",
+    "Timestamp of retention tombstone, contains no message text."
    ],
    "sender_user_id": [
     "O1",

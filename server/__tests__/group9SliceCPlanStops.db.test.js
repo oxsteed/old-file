@@ -62,6 +62,7 @@ if (CAN_RUN_DB) {
 }
 
 const pool = require('../db');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 const localDelivery = require('../controllers/localDeliveryController');
 const { sweepDeliveryWindowWarnings } = require('../services/deliveryWindowWarningService');
 const { WINDOW_CLOSING_MINUTES } = require('../services/deliveryJobStopsService');
@@ -152,6 +153,7 @@ ddescribe('Group 9 Slice C: driver plan stops (461-465)', () => {
         originLat, originLng, destinationLat, destinationLng,
         pickupStart, pickupEnd, deliveryStart, deliveryEnd],
     );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 
@@ -180,6 +182,7 @@ ddescribe('Group 9 Slice C: driver plan stops (461-465)', () => {
        RETURNING *`,
       [`DLV-G9C-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, pickupStart, pickupEnd, deliveryStart, deliveryEnd],
     );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 

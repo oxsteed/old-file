@@ -48,6 +48,7 @@ if (CAN_RUN_DB) {
 }
 
 const pool = require('../db');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 const localDelivery = require('../controllers/localDeliveryController');
 const dispatchService = require('../services/localDeliveryDispatchService');
 const claimAction = dispatchService.createDispatchService().actions.claim;
@@ -133,11 +134,7 @@ ddescribe('Group 9 driver batch 2026-12-12 (D-2060 to D-2063)', () => {
        RETURNING *`,
       [`DLV-G9D-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, start, pickupEnd, deliveryEnd],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9d-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 

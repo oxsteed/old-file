@@ -68,8 +68,17 @@ async function verifyDriverPayoutTransfer({ stripeClient, reference, payout, exp
     }
     throw new AppError('The payment reference could not be verified against Stripe', 503, 'driver_payout_reference_unverifiable');
   }
-  if (transfer.reversed === true) {
-    fail('The Stripe transfer for this payment reference was reversed', 'driver_payout_reference_reversed', 409);
+  // Stripe reports reversed=false for a partially reversed transfer.
+  // An exact paid payout requires the requested object and zero reversed
+  // minor units, not just the full-reversal boolean.
+  if (!transfer || transfer.id !== reference) {
+    fail('The returned Stripe transfer does not match this payment reference', 'driver_payout_reference_unverifiable', 503);
+  }
+  if (transfer.reversed === true || (Number.isSafeInteger(transfer.amount_reversed) && transfer.amount_reversed > 0)) {
+    fail('The Stripe transfer for this payment reference was wholly or partially reversed', 'driver_payout_reference_reversed', 409);
+  }
+  if (transfer.reversed !== false || transfer.amount_reversed !== 0) {
+    fail('Stripe transfer reversal evidence could not be verified', 'driver_payout_reference_unverifiable', 503);
   }
   if (Number(transfer.amount) !== Number(payout.payout_cents)) {
     fail('The Stripe transfer amount does not match this payout', 'driver_payout_reference_amount_mismatch', 409);

@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
+import {Link} from 'react-router-dom';
 import {getDeliveryAssignmentMessages,sendDeliveryAssignmentMessage,deliveryDate} from '../../api/delivery';
 import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import {createMessageRequestId} from '../../lib/messageRequestId';
@@ -8,24 +9,27 @@ const validPage=response=>response&&typeof response.enabled==='boolean'&&typeof 
   &&(!response.available||(/^[1-9]\d*$/.test(String(response.reservationId))&&Array.isArray(response.messages)&&response.messages.every(m=>typeof m.id==='string'&&typeof m.mine==='boolean'&&(m.erased===true||typeof m.content==='string'))));
 const sort=rows=>[...new Map(rows.map(row=>[row.id,row])).values()].sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))||String(a.id).localeCompare(String(b.id)));
 
-export default function DeliveryAssignmentChat({jobId}){
+export default function DeliveryAssignmentChat({jobId,expectedReservationId=null}){
   const {t,i18n}=useTranslation();
   const [state,setState]=useState(null),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false),[sendError,setSendError]=useState(false),[uncertain,setUncertain]=useState(false);
-  const alive=useRef(true),sequence=useRef(0),scope=useRef(null),pending=useRef(null),inFlight=useRef(false),loadLock=useRef(false),everEnabled=useRef(false);
+  const alive=useRef(true),sequence=useRef(0),scope=useRef(null),pending=useRef(null),inFlight=useRef(false),loadLock=useRef(false),everEnabled=useRef(expectedReservationId!=null);
+  const sectionRef=useRef(null),scrolled=useRef(false);
   const epoch=useRef(currentAuthEpoch()).current;
   const current=()=>alive.current&&isCurrentAuthEpoch(epoch);
   const clear=useCallback(()=>{scope.current=null;pending.current=null;setDraft('');setUncertain(false);setState(null);},[]);
   const load=useCallback(async (older=null)=>{
     if(!current()||loadLock.current||inFlight.current)return;
     loadLock.current=true;const seq=++sequence.current;
-    const expected=scope.current;
+    const expected=expectedReservationId??scope.current;
     try{
-      const page=await getDeliveryAssignmentMessages(jobId,older?{beforeId:older,expectedReservationId:expected}:{});
+      if(expectedReservationId!=null&&(!/^[1-9]\d{0,18}$/.test(String(expectedReservationId))||BigInt(expectedReservationId)>9223372036854775807n))throw Error();
+      const page=await getDeliveryAssignmentMessages(jobId,older?{beforeId:older,expectedReservationId:expected}:expectedReservationId!=null?{expectedReservationId}:{});
       if(!current()||seq!==sequence.current)return;
       if(!validPage(page))throw Error();
       everEnabled.current ||= page.enabled;
       if(!page.available){clear();setState(page);setError(false);return;}
       const reservationId=String(page.reservationId);
+      if(expectedReservationId!=null&&reservationId!==String(expectedReservationId)){clear();setError(true);return;}
       if(expected&&expected!==reservationId){clear();setSendError(true);}
       scope.current=reservationId;
       setState(previous=>{
@@ -44,7 +48,7 @@ export default function DeliveryAssignmentChat({jobId}){
   // The parent keys this component by authenticated actor+delivery, and
   // the captured auth epoch fences every late response.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[jobId,epoch,clear]);
+  },[jobId,epoch,clear,expectedReservationId]);
   useEffect(()=>{
     alive.current=true;load();
     const timer=setInterval(()=>{if(document.visibilityState==='visible')load();},10000);
@@ -52,6 +56,11 @@ export default function DeliveryAssignmentChat({jobId}){
     document.addEventListener('visibilitychange',visible);
     return()=>{alive.current=false;sequence.current++;clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
   },[load]);
+  useEffect(()=>{
+    if(expectedReservationId!=null&&!scrolled.current&&sectionRef.current&&(state||error)){
+      scrolled.current=true;sectionRef.current.scrollIntoView({block:'start'});
+    }
+  },[expectedReservationId,state,error]);
   async function send(event){
     event.preventDefault();
     if(!current()||inFlight.current||!state?.available||!draft.trim()||!scope.current)return;
@@ -75,8 +84,9 @@ export default function DeliveryAssignmentChat({jobId}){
     }
   }
   if(!state?.enabled&&!everEnabled.current)return null;
-  return <section className="delivery-panel" data-track-private aria-label={t('messages.title')}>
+  return <section id="delivery-assignment-chat" ref={sectionRef} className="delivery-panel" data-track-private aria-label={t('messages.title')}>
     <h2>{t('messages.title')}</h2>
+    {expectedReservationId!=null&&(error||!state?.available)&&<p><Link to={`/delivery/jobs/${jobId}`} data-track-private>{t('delivery.operations.viewDelivery')}</Link></p>}
     {error?<p role="alert">{t('messages.loadFailed')} <button type="button" className="delivery-button delivery-button--secondary" onClick={()=>load()} data-track-private>{t('common.retry')}</button></p>:!state?.available?<p>{t('common.unavailable')}</p>:<>
       {state.nextBeforeId&&<button type="button" className="delivery-button delivery-button--secondary" onClick={()=>load(state.nextBeforeId)} data-track-private>{t('messages.loadOlderMessages')}</button>}
       {!state.messages.length&&<p>{t('messages.noMessages')}</p>}

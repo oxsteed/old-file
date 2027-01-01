@@ -6,6 +6,7 @@ const {withTransaction}=require('../utils/transaction');
 const {AppError}=require('../middleware/errorHandler');
 const factories={
  local_delivery:()=>require('./operationalPolicySpecs/local_delivery'),
+ local_delivery_haiti:()=>require('./operationalPolicySpecs/local_delivery_haiti'),
  retail_shipping:()=>require('./operationalPolicySpecs/retail_shipping'),
  job_cancellation:()=>require('./operationalPolicySpecs/job_cancellation'),
  qr_export:()=>require('./operationalPolicySpecs/qr_export'),

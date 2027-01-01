@@ -75,7 +75,7 @@ describeDb('Sunday integrity against the full production migration history', () 
     // from earlier runs and the reuse guard would refuse a fixed id.
     const firstRef = `tr_first${crypto.randomUUID().replace(/-/g, '')}`;
     const secondRef = `tr_second${crypto.randomUUID().replace(/-/g, '')}`;
-    const stripe = { transfers: { retrieve: async () => ({ id: firstRef, amount: 50, currency: 'usd', reversed: false, destination: 'acct_sunday_fixture' }) } };
+    const stripe = { transfers: { retrieve: async () => ({ id: firstRef, amount: 50, currency: 'usd', reversed: false, amount_reversed: 0, destination: 'acct_sunday_fixture' }) } };
     try {
       await a.query('BEGIN'); await b.query('BEGIN');
       await markPayoutPaid(a,payoutId,owner,firstRef, undefined, { stripe });
