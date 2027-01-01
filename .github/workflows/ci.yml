@@ -434,6 +434,11 @@ jobs:
           NODE_ENV: test
         run: npm run migrate
 
+      - name: Clone migrated schema for isolated checkout Credit lifecycle
+        working-directory: server
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE credit_statement_test_checkout_credit TEMPLATE credit_statement_test'
+
       - name: Mail assisted and Station native custody verification
         if: matrix.shard == 1
         working-directory: server
@@ -489,6 +494,7 @@ jobs:
           # no LOW changes); local full suites already run at 4 GB.
           NODE_OPTIONS: --max-old-space-size=4096
           STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          CHECKOUT_CREDIT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_checkout_credit?sslmode=disable
           STATEMENT_JOB_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           STATEMENT_INVESTIGATION_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           ADMIN_GRANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable

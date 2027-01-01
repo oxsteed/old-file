@@ -11,9 +11,20 @@ jest.unmock('../db');
 jest.unmock('../utils/transaction');
 const { isDisposableDatabase } = require('./helpers/statementTestDatabase');
 
+function isCheckoutCreditDatabase(value) {
+  try {
+    const url = new URL(value);
+    if (url.pathname !== '/credit_statement_test_checkout_credit') return false;
+    url.pathname = '/credit_statement_test';
+    return isDisposableDatabase(url.toString());
+  } catch { return false; }
+}
 const database = process.env.CHECKOUT_CREDIT_TEST_DATABASE_URL || '';
-if (database && !isDisposableDatabase(database)) {
+if (database && !isCheckoutCreditDatabase(database)) {
   throw new Error('Checkout credit requires its own explicit disposable database URL');
+}
+if (!database && process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') {
+  throw new Error('Required checkout credit DB tests have no dedicated disposable database opt-in');
 }
 if (database) {
   process.env.DATABASE_URL = database;
@@ -31,7 +42,10 @@ const tender = require('../services/marketplaceCreditTender');
 jest.setTimeout(180000);
 
 test('checkout credit DB tests require an explicit disposable database opt-in', () => {
-  expect(database === '' || database.includes('/credit_statement_test')).toBe(true);
+  expect(database === '' || isCheckoutCreditDatabase(database)).toBe(true);
+  expect(isCheckoutCreditDatabase('postgresql://localhost/credit_statement_test_checkout_credit')).toBe(true);
+  expect(isCheckoutCreditDatabase('postgresql://localhost/credit_statement_test')).toBe(false);
+  expect(isCheckoutCreditDatabase('postgresql://example.invalid/credit_statement_test_checkout_credit')).toBe(false);
 });
 
 describeDatabase('marketplace credit tender lifecycle', () => {
@@ -53,7 +67,9 @@ describeDatabase('marketplace credit tender lifecycle', () => {
   });
 
   afterAll(async () => {
-    await pool.query(`UPDATE feature_flags SET is_enabled = FALSE WHERE key = 'oxsteed_credit_enabled'`);
+    try {
+      await pool.query(`UPDATE feature_flags SET is_enabled = FALSE WHERE key = 'oxsteed_credit_enabled'`);
+    } finally { await pool.end(); }
   });
 
   async function createUser(role, suffix) {
