@@ -258,9 +258,14 @@ async function reconcileRetailRefund(orderId) {
   // in-transaction; cumulative target makes this a no-op then).
   const creditPaidMinor = Math.max(0, Number(order.credit_paid_minor) || 0);
   if (creditPaidMinor > 0) {
+    const {rows:[scope]}=await pool.query('SELECT COUNT(*)::int AS n FROM marketplace_credit_allocations WHERE order_id=$1',[orderId]);
+    if(bps<10000&&Number(scope?.n)!==1) {
+      return {fractionBps:bps,adjusted,reconciliationRequired:true,reason:'credit_allocation_required'};
+    }
+    const target=originalMinor>0?Number(BigInt(creditPaidMinor)*BigInt(cumulativeMinor)/BigInt(originalMinor)):creditPaidMinor;
     await require('./marketplaceCreditTender').restoreCreditTender({
       orderId, creditPaidMinor,
-      targetMinor: Math.floor((creditPaidMinor * bps) / 10000),
+      targetMinor:target,
       reason: 'external_refund_reconcile',
     }).catch((err) => {
       logger.warn('[retailCashback] credit tender restore failed', { orderId, error: err.message });
@@ -306,16 +311,51 @@ async function applyExternalStripeRetailRefund({
   if (refunded == null || refunded <= 0) return { skipped: 'no_refund' };
   const { withTransaction } = require('../utils/transaction');
   const stamped = await withTransaction(pool, async (client) => {
+    // Parent lock first matches reservation/settlement. An echoed
+    // charge.refunded event may arrive while an internally reserved
+    // refund is waiting on provider evidence. Do not stamp the same
+    // cumulative refund ahead of that settlement (which would double
+    // count it). The verified webhook retries after the reservation.
+    const {rows:[located]}=await client.query('SELECT order_id FROM marketplace_transactions WHERE payment_intent_id=$1',[paymentIntentId]);
+    if(!located)return null;
+    const {rows:[orderLock]}=await client.query('SELECT * FROM marketplace_orders WHERE id=$1 FOR UPDATE',[located.order_id]);
+    if(!orderLock)return null;
     const { rows } = await client.query(
       'SELECT * FROM marketplace_transactions WHERE payment_intent_id = $1 FOR UPDATE',
       [paymentIntentId]);
     const tx = rows[0];
     if (!tx) return null;
-    if (currencyCode && String(tx.currency || '').toUpperCase()
-      !== String(currencyCode).toUpperCase()) return { skipped: 'currency_mismatch' };
+    if (tx.currency && currencyCode && String(tx.currency).toUpperCase()!==String(currencyCode).toUpperCase()) return { skipped: 'currency_mismatch' };
+    const {rows:pending}=await client.query("SELECT id FROM marketplace_transaction_refunds WHERE order_id=$1 AND status='pending' FOR UPDATE",[tx.order_id]);
+    if(pending.length) {
+      const error=new Error('Marketplace refund is awaiting internal settlement');error.code='refund_reconciliation_required';error.status=503;throw error;
+    }
     const cumulative = Math.max(
       intOrNull(tx.refunded_amount_cents) || 0,
       Math.min(intOrNull(tx.amount_cents) || 0, refunded));
+    const charge=Number(tx.amount_cents),bonus=Number(orderLock.bonus_paid_minor||0),credit=Number(orderLock.credit_paid_minor||0);
+    const exactTarget=(value)=>Number(BigInt(value)*BigInt(cumulative)/BigInt(charge));
+    if(![charge,bonus,credit,Number(orderLock.total_cents)].every(n=>Number.isSafeInteger(n)&&n>=0)
+      ||charge<=0||Number(orderLock.total_cents)!==charge+bonus+credit)throw new Error('Marketplace refund tender requires reconciliation');
+    if(bonus>0) {
+      const restored=await cashback.restoreSpentBonusInTransaction(client,{userId:orderLock.customer_id,currencyCode:String(tx.currency).toUpperCase(),
+        referenceType:'marketplace_order',referenceId:String(tx.order_id),targetRestoredMinor:exactTarget(bonus),
+        idempotencyKey:`marketplace-external-refund:${tx.order_id}:${cumulative}:bonus`});
+      if(Number(restored.totalSpentMinor)!==bonus||Number(restored.cumulativeRestoredMinor)<exactTarget(bonus))throw new Error('Marketplace Bonus return requires reconciliation');
+    }
+    if(credit>0) {
+      const c=require('./marketplaceCreditTender');
+      const target=exactTarget(credit);
+      // The shared legacy pro-rata path cannot represent a line-specific
+      // external partial refund across several sellers. Hold for explicit
+      // reconciliation rather than assign money to another seller.
+      if(cumulative<charge) {
+        const {rows:[count]}=await client.query('SELECT count(*)::int AS n FROM marketplace_credit_allocations WHERE order_id=$1',[tx.order_id]);
+        if(Number(count?.n)!==1)throw new Error('Marketplace external refund allocation requires reconciliation');
+      }
+      await c.restoreCreditTenderInTransaction(client,{orderId:tx.order_id,creditPaidMinor:credit,targetMinor:target,reason:'external_refund_reconcile'});
+      if(await c.creditRestoredMinor(client,tx.order_id)<target)throw new Error('Marketplace Credit return requires reconciliation');
+    }
     await client.query(
       `UPDATE marketplace_transactions
           SET refunded_amount_cents = $2,
@@ -337,7 +377,7 @@ async function applyExternalStripeRetailRefund({
     // echo converge instead of double-reversing.
     {
       const { rows: [order] } = await client.query(
-        'SELECT total_cents, bonus_paid_minor FROM marketplace_orders WHERE id = $1', [tx.order_id]);
+        'SELECT total_cents, bonus_paid_minor,credit_paid_minor FROM marketplace_orders WHERE id = $1', [tx.order_id]);
       const orderTotal = Number(order?.total_cents || 0);
       const charge = intOrNull(tx.amount_cents) || 0;
       const bonusPaid = Math.max(0, Number(order?.bonus_paid_minor) || 0);
@@ -345,7 +385,7 @@ async function applyExternalStripeRetailRefund({
       if (orderTotal > 0) {
         await require('./promoRedemptionService').applyPromoValueReturn(client, {
           surface: 'marketplace', referenceId: tx.order_id, kind: 'refund',
-          cumulativeValueCents: Math.min(orderTotal, cumulative + bonusReturned),
+          cumulativeValueCents: Math.min(orderTotal, cumulative + bonusReturned + exactTarget(Number(order?.credit_paid_minor||0))),
           originalValueCents: orderTotal, currencyCode: tx.currency || null,
           reason: 'order_refunded_external', sourceReference: paymentIntentId,
           idempotencyKey: `marketplace-external-refund:${tx.order_id}:${cumulative}:promo`,

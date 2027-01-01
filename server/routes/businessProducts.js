@@ -16,6 +16,22 @@ const { logBusinessAction } = require('../services/businessAuditLog');
 const { businessEnforcement } = require('../services/access/flags');
 const { checkPublish, gateMessage } = require('../services/access/businessGate');
 
+const {rejectImpersonated}=require('../middleware/rejectImpersonated');
+const {strictLimiter}=require('../middleware/rateLimiter');
+const marketplaceFulfillment=require('../services/marketplaceFulfillment');
+router.get('/:businessId/marketplace-orders',requireAuth,requireBusinessAccess({minRole:'any'}),requirePermission('products.view'),async(req,res,next)=>{
+ try{const filter=req.query.marketplaceOrder;if(filter!=null&&(typeof filter!=='string'||! /^[1-9]\d{0,18}$/.test(filter)||BigInt(filter)>9223372036854775807n))return res.status(400).json({error:'Invalid Marketplace order'});res.json({success:true,canManage:['owner','manager'].includes(req.businessRole)&&req.permissions.has('products.manage'),data:await marketplaceFulfillment.listSellerOrders(db,{businessId:req.business.id,userId:req.user.id,limit:req.query.limit,offset:req.query.offset,marketplaceOrder:filter||null})});}catch(error){next(error);}
+});
+router.post('/:businessId/marketplace-orders/:orderId/suborders/:suborderId/accept',strictLimiter,requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'manager'}),requirePermission('products.manage'),async(req,res,next)=>{
+ try{const data=await marketplaceFulfillment.accept(db,{businessId:req.business.id,userId:req.user.id,...req.params});res.json({success:true,data:{id:data.id,fulfillment_state:data.fulfillment_state}});}catch(error){next(error);}
+});
+router.post('/:businessId/marketplace-orders/:orderId/suborders/:suborderId/shipments',strictLimiter,requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'manager'}),requirePermission('products.manage'),async(req,res,next)=>{
+ try{const data=await marketplaceFulfillment.createParcel(db,{businessId:req.business.id,userId:req.user.id,...req.params,input:req.body});res.json({success:true,data});}catch(error){next(error);}
+});
+router.post('/:businessId/marketplace-orders/:orderId/shipments/:shipmentId/pickup',strictLimiter,requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'manager'}),requirePermission('products.manage'),async(req,res,next)=>{
+ try{const data=await marketplaceFulfillment.confirmParcel(db,{businessId:req.business.id,userId:req.user.id,...req.params,code:req.body?.code});res.json({success:true,data});}catch(error){next(error);}
+});
+
 // List / create products
 router.get ('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.view'),     ctrl.listProducts);
 router.post('/:businessId/products',                          requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.createProduct);

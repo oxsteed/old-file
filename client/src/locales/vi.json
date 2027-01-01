@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Kiểm tra hàng trả lại và ghi nhận tình trạng thực tế.",
+    "remainingUnits": "Còn {{count}} đơn vị",
+    "receivedQuantity": "Số lượng đã nhận",
+    "disposition": "Cách xử lý",
+    "restock": "Nhập kho lại hàng có thể bán",
+    "repair": "Sửa chữa",
+    "discard": "Loại bỏ",
+    "retryReceipt": "Thử lại cùng một lần nhận hàng",
+    "receiptRejected": "Không thể xác nhận. Kiểm tra hàng trả và thử lại.",
+    "confirmReceipt": "Xác nhận nhận hàng thực tế",
+    "merchantQueue": "Trả hàng Marketplace",
+    "noReturns": "Không tìm thấy lượt trả hàng.",
+    "decisionNote": "Ghi chú quyết định hoặc kiểm tra",
+    "approve": "Chấp thuận",
+    "decline": "Từ chối",
+    "receivedAwaitingRefund": "Đã nhận hàng; hoàn tiền cần phê duyệt riêng.",
+    "selectReceived": "Chọn ít nhất một mặt hàng đã nhận.",
+    "singleSellerHint": "Chỉ chọn hàng của một người bán cho mỗi lượt trả.",
+    "loading": "Đang tải…",
+    "refresh": "Làm mới"
+  },
   "attention": {
     "onboarding": {
       "title": "Thiết lập {{name}}",

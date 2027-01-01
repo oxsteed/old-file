@@ -145,7 +145,7 @@ dbDescribe('payout claim fraud screen blocks a self-purchase commission (G15-A8,
   });
 });
 
-dbDescribe('payout calculate pro-rates partially refunded orders on the kept share', () => {
+dbDescribe('payout calculate holds legacy unallocated partial refunds', () => {
   let customerId;
   let helperId;
   let programId;
@@ -263,7 +263,7 @@ dbDescribe('payout calculate pro-rates partially refunded orders on the kept sha
     // and ends it in its own afterAll.
   });
 
-  test('partial pays on kept share, clean pays in full, refunded and uncomputable stay pending', async () => {
+  test('unallocated partial remains held, only clean pays, refunded and uncomputable stay pending', async () => {
     const res = { json: jest.fn() };
     const next = jest.fn();
     await calculateAndCreatePayout(
@@ -275,8 +275,8 @@ dbDescribe('payout calculate pro-rates partially refunded orders on the kept sha
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     const payout = res.json.mock.calls[0][0].data;
     // 600 (partial kept share) + 1000 (clean) = 1600 across 2 claimed rows.
-    expect(Number(payout.total_commission_cents)).toBe(1600);
-    expect(Number(payout.commission_count)).toBe(2);
+    expect(Number(payout.total_commission_cents)).toBe(1000);
+    expect(Number(payout.commission_count)).toBe(1);
 
     const { rows } = await pool.query(
       `SELECT id, status, payout_id, commission_cents FROM affiliate_commissions
@@ -284,8 +284,8 @@ dbDescribe('payout calculate pro-rates partially refunded orders on the kept sha
       [partialCommissionId, cleanCommissionId, fullCommissionId, nullGuardCommissionId]
     );
     const byId = Object.fromEntries(rows.map((r) => [String(r.id), r]));
-    expect(byId[String(partialCommissionId)].status).toBe('confirmed');
-    expect(String(byId[String(partialCommissionId)].payout_id)).toBe(String(payout.id));
+    expect(byId[String(partialCommissionId)].status).toBe('pending');
+    expect(byId[String(partialCommissionId)].payout_id).toBeNull();
     // Claimed rows keep their original stored commission; the payout row
     // carries the pro-rated total actually paid.
     expect(Number(byId[String(partialCommissionId)].commission_cents)).toBe(1000);
@@ -342,9 +342,9 @@ dbDescribe('payout calculate recomputes the kept share from current fulfillment 
         [customerId, total]
       );
       await pool.query(
-        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [o.id, productId, quantity, Math.round(total / quantity), total, fulfilled]
+        `INSERT INTO marketplace_order_items(order_id, product_id, quantity, unit_price_cents, total_price_cents, fulfilled_quantity,affiliate_program_id)
+         VALUES ($1, $2, $3, $4, $5, $6,$7)`,
+        [o.id, productId, quantity, Math.round(total / quantity), total, fulfilled,programId]
       );
       return o.id;
     }
@@ -352,8 +352,8 @@ dbDescribe('payout calculate recomputes the kept share from current fulfillment 
       const { rows: [c] } = await pool.query(
         `INSERT INTO affiliate_commissions
            (order_id, affiliate_program_id, product_id, commission_cents, commission_rate,
-            product_sale_amount_cents, status)
-         VALUES ($1, $2, $3, $4, 10, $5, 'pending')
+            product_sale_amount_cents, status,order_item_id)
+         VALUES ($1, $2, $3, $4, 10, $5, 'pending',(SELECT id FROM marketplace_order_items WHERE order_id=$1 AND affiliate_program_id=$2 AND product_id=$3))
          RETURNING id`,
         [orderId, programId, productId, stored, sale]
       );
@@ -431,8 +431,8 @@ dbDescribe('payout calculate recomputes the kept share from current fulfillment 
     // G15-A4 (D-902): the zero-kept row contributes 0 AND is excluded
     // from the claim, so commission_count is 3 and the row stays pending
     // for a later claim (fulfillment may still grow).
-    expect(Number(payout.total_commission_cents)).toBe(4300);
-    expect(Number(payout.commission_count)).toBe(3);
+    expect(Number(payout.total_commission_cents)).toBe(3300);
+    expect(Number(payout.commission_count)).toBe(2);
 
     const { rows } = await pool.query(
       `SELECT id, status, payout_id, commission_cents, claimed_kept_cents FROM affiliate_commissions
@@ -449,8 +449,8 @@ dbDescribe('payout calculate recomputes the kept share from current fulfillment 
     expect(Number(byId[String(partialCommissionId)].claimed_kept_cents)).toBe(300);
     expect(byId[String(grewCommissionId)].status).toBe('confirmed');
     expect(Number(byId[String(grewCommissionId)].claimed_kept_cents)).toBe(3000);
-    expect(byId[String(refundCommissionId)].status).toBe('confirmed');
-    expect(Number(byId[String(refundCommissionId)].claimed_kept_cents)).toBe(1000);
+    expect(byId[String(refundCommissionId)].status).toBe('pending');
+    expect(byId[String(refundCommissionId)].claimed_kept_cents).toBeNull();
     // Zero-kept rows are excluded from the claim (G15-A4): still pending,
     // no payout attached, no kept share stamped.
     expect(byId[String(zeroCommissionId)].status).toBe('pending');

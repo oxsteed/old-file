@@ -60,6 +60,12 @@
     "title": "Входящие «Внимание»"
   },
   "reasons": {
+    "marketplaceAcceptance": "Принять заказ Marketplace №{{order}}",
+    "marketplaceDispatch": "Подготовить оставшиеся товары заказа №{{order}}",
+    "marketplaceReportedDelay": "Сообщено о задержке заказа №{{order}}",
+    "marketplaceReturnReview": "Рассмотреть возврат заказа №{{order}}",
+    "marketplaceReturnReceipt": "Зафиксировать фактическую приёмку возврата заказа №{{order}}",
+    "marketplaceRefundEvidence": "Зафиксировать подтверждение возврата внешнего платежа по заказу №{{order}}",
     "amendmentRequest": "Запрос на изменение",
     "approvalRestricted": "Одобрение ограничено",
     "atCapacity": "Загрузка полная",

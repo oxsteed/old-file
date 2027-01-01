@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Осмотрите возвращённые товары и запишите их фактическое состояние.",
+    "remainingUnits": "Осталось {{count}} ед.",
+    "receivedQuantity": "Полученное количество",
+    "disposition": "Обработка",
+    "restock": "Вернуть пригодные товары в запас",
+    "repair": "Ремонт",
+    "discard": "Утилизация",
+    "retryReceipt": "Повторить ту же запись приёмки",
+    "receiptRejected": "Не удалось подтвердить. Проверьте возврат и повторите попытку.",
+    "confirmReceipt": "Подтвердить фактическую приёмку",
+    "merchantQueue": "Возвраты Marketplace",
+    "noReturns": "Возвратов нет.",
+    "decisionNote": "Примечание к решению или осмотру",
+    "approve": "Одобрить",
+    "decline": "Отклонить",
+    "receivedAwaitingRefund": "Товары получены; возврат денег требует отдельного одобрения.",
+    "selectReceived": "Выберите хотя бы один полученный товар.",
+    "singleSellerHint": "Выбирайте товары одного продавца на один возврат.",
+    "loading": "Загрузка…",
+    "refresh": "Обновить"
+  },
   "attention": {
     "onboarding": {
       "title": "Настройка {{name}}",

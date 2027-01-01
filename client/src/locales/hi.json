@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "लौटाए गए सामान का निरीक्षण करें और उसकी वास्तविक स्थिति दर्ज करें।",
+    "remainingUnits": "{{count}} इकाइयाँ बाकी",
+    "receivedQuantity": "प्राप्त मात्रा",
+    "disposition": "निपटान",
+    "restock": "बेचने योग्य सामान स्टॉक में वापस रखें",
+    "repair": "मरम्मत",
+    "discard": "त्यागें",
+    "retryReceipt": "उसी प्राप्ति को फिर आज़माएँ",
+    "receiptRejected": "पुष्टि नहीं हो सकी। वापसी जाँचें और फिर कोशिश करें।",
+    "confirmReceipt": "वास्तविक सामान प्राप्ति की पुष्टि करें",
+    "merchantQueue": "मार्केटप्लेस वापसी",
+    "noReturns": "कोई वापसी नहीं मिली।",
+    "decisionNote": "निर्णय या निरीक्षण टिप्पणी",
+    "approve": "स्वीकृत करें",
+    "decline": "अस्वीकृत करें",
+    "receivedAwaitingRefund": "सामान मिला; रिफंड के लिए अलग स्वीकृति चाहिए।",
+    "selectReceived": "कम से कम एक प्राप्त सामान चुनें।",
+    "singleSellerHint": "हर वापसी के लिए एक ही विक्रेता के सामान चुनें।",
+    "loading": "लोड हो रहा है…",
+    "refresh": "रीफ़्रेश करें"
+  },
   "attention": {
     "onboarding": {
       "title": "{{name}} सेटअप करें",

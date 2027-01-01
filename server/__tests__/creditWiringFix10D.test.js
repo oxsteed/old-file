@@ -35,7 +35,7 @@ const { withFencedJobLock } = require('../jobs/jobLockingService');
 const USER = '00000000-0000-4000-8000-000000000123';
 const refundRow = {
   id: 9, order_id: 77, transaction_id: 5, amount_cents: 1000,
-  status: 'pending', provider_refund_id: null, reason: 'admin refund',
+  status: 'pending', provider_refund_id: null, reason: 'admin refund', created_at:new Date(Date.now()-1000),
   actor_user_id: USER, idempotency_key: 'marketplace:77:refund-77',
 };
 const txRow = {
@@ -72,6 +72,7 @@ function routes(history) {
     if (/UPDATE marketplace_transactions/.test(text)) {
       return { rows: [{ ...txRow, refunded_amount_cents: 1000 }], rowCount: 1 };
     }
+    if (/SELECT \* FROM marketplace_orders WHERE id=\$1 FOR UPDATE/.test(text)) return {rows:[{id:77,customer_id:USER,status:'paid',total_cents:10000,currency_code:'USD'}]};
     if (/UPDATE marketplace_orders/.test(text)) {
       return { rows: [{ id: 77, customer_id: USER, status: 'paid' }], rowCount: 1 };
     }

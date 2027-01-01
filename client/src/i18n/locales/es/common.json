@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Inspecciona los productos devueltos y registra su estado real.",
+    "remainingUnits": "{{count}} unidades restantes",
+    "receivedQuantity": "Cantidad recibida",
+    "disposition": "Destino",
+    "restock": "Reponer artículos aptos para la venta",
+    "repair": "Reparar",
+    "discard": "Desechar",
+    "retryReceipt": "Reintentar la misma recepción",
+    "receiptRejected": "No se pudo confirmar. Comprueba la devolución e inténtalo de nuevo.",
+    "confirmReceipt": "Confirmar recepción física",
+    "merchantQueue": "Devoluciones de Marketplace",
+    "noReturns": "No hay devoluciones.",
+    "decisionNote": "Nota de decisión o inspección",
+    "approve": "Aprobar",
+    "decline": "Rechazar",
+    "receivedAwaitingRefund": "Productos recibidos; el reembolso requiere una aprobación independiente.",
+    "selectReceived": "Selecciona al menos un artículo recibido.",
+    "singleSellerHint": "Elige artículos de un solo vendedor por devolución.",
+    "loading": "Cargando…",
+    "refresh": "Actualizar"
+  },
   "businessHub": {
     "paymentReview": "Revisar pago",
     "paymentSubmit": "Enviar comprobante",

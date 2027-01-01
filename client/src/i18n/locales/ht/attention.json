@@ -60,6 +60,12 @@
     "title": "Bwat atansyon"
   },
   "reasons": {
+    "marketplaceAcceptance": "Aksepte kòmann Marketplace #{{order}}",
+    "marketplaceDispatch": "Prepare atik ki rete nan kòmann #{{order}}",
+    "marketplaceReportedDelay": "Reta rapòte pou kòmann #{{order}}",
+    "marketplaceReturnReview": "Revize retou pou kòmann #{{order}}",
+    "marketplaceReturnReceipt": "Anrejistre resepsyon fizik retou pou kòmann #{{order}}",
+    "marketplaceRefundEvidence": "Anrejistre prèv ranbousman peman ekstèn pou kòmann #{{order}}",
     "amendmentRequest": "Demann modifikasyon",
     "approvalRestricted": "Apwobasyon restriksyon",
     "atCapacity": "Rive nan kapasite maksimòm",

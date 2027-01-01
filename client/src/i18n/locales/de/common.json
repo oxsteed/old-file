@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Prüfen Sie die zurückgesandte Ware und erfassen Sie ihren tatsächlichen Zustand.",
+    "remainingUnits": "{{count}} Einheiten verbleibend",
+    "receivedQuantity": "Erhaltene Menge",
+    "disposition": "Verwendung",
+    "restock": "Verkaufsfähige Ware einlagern",
+    "repair": "Reparieren",
+    "discard": "Entsorgen",
+    "retryReceipt": "Denselben Empfang erneut versuchen",
+    "receiptRejected": "Bestätigung fehlgeschlagen. Prüfen Sie die Rückgabe und versuchen Sie es erneut.",
+    "confirmReceipt": "Physischen Empfang bestätigen",
+    "merchantQueue": "Marketplace-Rückgaben",
+    "noReturns": "Keine Rückgaben gefunden.",
+    "decisionNote": "Entscheidungs- oder Prüfnotiz",
+    "approve": "Genehmigen",
+    "decline": "Ablehnen",
+    "receivedAwaitingRefund": "Ware erhalten; die Erstattung erfordert eine separate Genehmigung.",
+    "selectReceived": "Wählen Sie mindestens einen erhaltenen Artikel aus.",
+    "singleSellerHint": "Wählen Sie pro Rückgabe Artikel eines Verkäufers aus.",
+    "loading": "Laden…",
+    "refresh": "Aktualisieren"
+  },
   "helperOnboarding": {
     "background": "Hintergrundprüfung (kann für bestimmte Tätigkeiten erforderlich sein oder von manchen Kunden gewünscht werden)"
   },

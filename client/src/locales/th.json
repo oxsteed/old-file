@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "ตรวจสอบสินค้าที่ส่งคืนและบันทึกสภาพจริง",
+    "remainingUnits": "เหลือ {{count}} หน่วย",
+    "receivedQuantity": "จำนวนที่ได้รับ",
+    "disposition": "วิธีจัดการ",
+    "restock": "นำสินค้าที่ขายได้กลับเข้าสต็อก",
+    "repair": "ซ่อมแซม",
+    "discard": "ทิ้ง",
+    "retryReceipt": "ลองบันทึกการรับเดิมอีกครั้ง",
+    "receiptRejected": "ยืนยันไม่ได้ ตรวจสอบรายการคืนแล้วลองอีกครั้ง",
+    "confirmReceipt": "ยืนยันการรับสินค้าจริง",
+    "merchantQueue": "การคืนสินค้า Marketplace",
+    "noReturns": "ไม่พบรายการคืน",
+    "decisionNote": "หมายเหตุการตัดสินใจหรือการตรวจสอบ",
+    "approve": "อนุมัติ",
+    "decline": "ปฏิเสธ",
+    "receivedAwaitingRefund": "ได้รับสินค้าแล้ว การคืนเงินต้องได้รับอนุมัติแยกต่างหาก",
+    "selectReceived": "เลือกสินค้าที่ได้รับอย่างน้อยหนึ่งรายการ",
+    "singleSellerHint": "เลือกสินค้าจากผู้ขายรายเดียวต่อการคืนหนึ่งครั้ง",
+    "loading": "กำลังโหลด…",
+    "refresh": "รีเฟรช"
+  },
   "attention": {
     "onboarding": {
       "title": "ตั้งค่า {{name}}",

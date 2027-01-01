@@ -26,7 +26,7 @@ router.post('/returns/:returnId/decision', adminOrdersController.decideReturnReq
 router.get('/:orderId', adminOrdersController.getOrder);
 
 // Mark order as shipped
-router.post('/:orderId/mark-shipped', adminOrdersController.markShipped);
+router.post('/:orderId/mark-shipped',strictLimiter,rejectImpersonated,adminOrdersController.markShipped);
 
 // Process refund - issues real Stripe refunds, requires the issue_refunds grant
 // ADM-040: impersonated sessions cannot issue refunds.

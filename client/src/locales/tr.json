@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "İade edilen ürünleri inceleyin ve gerçek durumlarını kaydedin.",
+    "remainingUnits": "{{count}} ürün kaldı",
+    "receivedQuantity": "Teslim alınan miktar",
+    "disposition": "İşlem",
+    "restock": "Satılabilir ürünleri stoka alın",
+    "repair": "Onar",
+    "discard": "At",
+    "retryReceipt": "Aynı teslim kaydını yeniden dene",
+    "receiptRejected": "Onaylanamadı. İadeyi kontrol edip yeniden deneyin.",
+    "confirmReceipt": "Fiziksel teslim almayı onayla",
+    "merchantQueue": "Pazaryeri iadeleri",
+    "noReturns": "İade bulunamadı.",
+    "decisionNote": "Karar veya muayene notu",
+    "approve": "Onayla",
+    "decline": "Reddet",
+    "receivedAwaitingRefund": "Ürünler teslim alındı; para iadesi ayrı onay gerektirir.",
+    "selectReceived": "En az bir teslim alınmış ürün seçin.",
+    "singleSellerHint": "Her iadede tek satıcının ürünlerini seçin.",
+    "loading": "Yükleniyor…",
+    "refresh": "Yenile"
+  },
   "attention": {
     "onboarding": {
       "title": "{{name}} kurulumu",

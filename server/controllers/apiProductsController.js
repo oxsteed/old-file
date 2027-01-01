@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
-const { sendError, sendValidationError } = require('../utils/apiError');
+const { sendError, sendValidationError, AppError } = require('../utils/apiError');
+const digital=require('../services/marketplaceDigitalEntitlement');
 
 function hashKey(key) {
   return crypto.createHash('sha256').update(key).digest('hex');
@@ -28,7 +29,7 @@ async function createApiProduct(req, res) {
       max_requests_per_month,
       documentation_url,
       support_email,
-      terms_url
+      terms_url, marketplaceProductId
     } = req.body;
 
     // Validation
@@ -41,15 +42,15 @@ async function createApiProduct(req, res) {
       return sendValidationError(res, { monthly_price_cents: 'Required for recurring pricing' });
     }
 
-    const product = await pool.query(
-      `INSERT INTO api_products
+    const listing=marketplaceProductId==null?null:await digital.validateListing(pool,{productId:marketplaceProductId,creatorId:userId,priceCents:price_cents,pricingType:pricing_type});
+    const product = await pool.query(`INSERT INTO api_products
        (creator_id, name, description, category, pricing_type, price_cents, monthly_price_cents,
-        webhook_url, max_requests_per_month, documentation_url, support_email, terms_url, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        webhook_url, max_requests_per_month, documentation_url, support_email, terms_url, status,marketplace_product_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,$14)
        RETURNING *`,
       [
         userId, name, description, category, pricing_type, price_cents || null, monthly_price_cents || null,
-        webhook_url, max_requests_per_month, documentation_url, support_email, terms_url, 'draft'
+        webhook_url, max_requests_per_month, documentation_url, support_email, terms_url, 'draft',listing
       ]
     );
 
@@ -60,6 +61,7 @@ async function createApiProduct(req, res) {
       data: product.rows[0]
     });
   } catch (error) {
+    if(error instanceof AppError)return sendError(res,error.status,error.message,error.code);
     logger.error('Error creating API product', { error });
     sendError(res, 500, 'Failed to create API product');
   }
@@ -79,7 +81,8 @@ async function publishApiProduct(req, res) {
     );
 
     if (!product.rows.length) return sendError(res, 404, 'Product not found');
-
+    const row=product.rows[0];
+    if(row.marketplace_product_id)await digital.validateListing(pool,{productId:row.marketplace_product_id,creatorId:userId,priceCents:row.price_cents,pricingType:row.pricing_type});
     const updated = await pool.query(
       `UPDATE api_products SET status = $1, published_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *`,
       ['published', productId]
@@ -92,6 +95,7 @@ async function publishApiProduct(req, res) {
       data: updated.rows[0]
     });
   } catch (error) {
+    if(error instanceof AppError)return sendError(res,error.status,error.message,error.code);
     logger.error('Error publishing API product', { error });
     sendError(res, 500, 'Failed to publish API product');
   }
@@ -171,6 +175,7 @@ async function generateApiKey(req, res) {
 
     if (!product.rows.length) return sendError(res, 404, 'Product not found');
 
+    if(product.rows[0].marketplace_product_id&&!await digital.mayGenerateKey(pool,{apiProductId:productId,customerId:userId}))return sendError(res,403,'Matching paid entitlement required','digital_entitlement_unavailable');
     const apiKey = generateKey();
     const keyHash = hashKey(apiKey);
     const keyPrefix = apiKey.substring(0, 20);
@@ -303,35 +308,14 @@ async function subscribeToApiProduct(req, res) {
   try {
     const userId = req.user?.id;
     const { productId } = req.params;
-    const { orderId } = req.body;
-
+    const { orderId, orderItemId } = req.body;
     if (!userId) return sendError(res, 401, 'Unauthorized');
-    if (!orderId) return sendValidationError(res, { orderId: 'Required' });
+    if (!orderId || !orderItemId) return sendValidationError(res,{orderItemId:'Exact paid product line required'});
+    const entitlement=await withTransaction(pool,client=>digital.activate(client,{apiProductId:productId,orderId,orderItemId,customerId:userId}),'marketplace_digital_entitlement');
+    return res.status(entitlement.replayed?200:201).json({success:true,data:entitlement});
 
-    // Verify order exists and belongs to user
-    const order = await pool.query(
-      'SELECT * FROM marketplace_orders WHERE id = $1 AND customer_id = $2 AND status = $3',
-      [orderId, userId, 'paid']
-    );
-
-    if (!order.rows.length) return sendError(res, 404, 'Valid paid order not found');
-
-    // Create subscription
-    const subscription = await pool.query(
-      `INSERT INTO api_product_subscriptions
-       (api_product_id, customer_id, order_id, status, current_period_start, current_period_end)
-       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days')
-       RETURNING *`,
-      [productId, userId, orderId, 'active']
-    );
-
-    logger.info('API product subscription created', { productId, userId });
-
-    res.json({
-      success: true,
-      data: subscription.rows[0]
-    });
   } catch (error) {
+    if(error instanceof AppError)return sendError(res,error.status,error.message,error.code);
     logger.error('Error subscribing to API product', { error });
     sendError(res, 500, 'Failed to subscribe');
   }

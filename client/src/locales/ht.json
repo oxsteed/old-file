@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Enspekte machandiz ki retounen yo epi anrejistre kondisyon reyèl yo.",
+    "remainingUnits": "{{count}} inite ki rete",
+    "receivedQuantity": "Kantite resevwa",
+    "disposition": "Tretman",
+    "restock": "Remete machandiz ki ka vann nan stok",
+    "repair": "Repare",
+    "discard": "Jete",
+    "retryReceipt": "Eseye menm resi a ankò",
+    "receiptRejected": "Nou pa ka konfime. Tcheke retou a epi eseye ankò.",
+    "confirmReceipt": "Konfime resepsyon fizik",
+    "merchantQueue": "Retou Marketplace",
+    "noReturns": "Pa gen retou.",
+    "decisionNote": "Nòt desizyon oswa enspeksyon",
+    "approve": "Apwouve",
+    "decline": "Refize",
+    "receivedAwaitingRefund": "Machandiz resevwa; ranbousman bezwen apwobasyon apa.",
+    "selectReceived": "Chwazi omwen yon atik ou resevwa.",
+    "singleSellerHint": "Chwazi atik yon sèl vandè pou chak retou.",
+    "loading": "Ap chaje…",
+    "refresh": "Rafrechi"
+  },
   "supportInfo": {
     "safetyGuidance": "Konsèy sekirite",
     "expandGuidance": "Louvri chak seksyon pou jwenn konsèy pratik ak sa pou w fè si gen yon pwoblèm.",

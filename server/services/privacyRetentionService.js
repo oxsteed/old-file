@@ -89,6 +89,9 @@ async function creditBalancesFor(db, userId) {
 
 async function blockerFor(client, userId) {
   const checks = [
+    ['marketplace_open_orders', `SELECT 1 FROM marketplace_orders WHERE customer_id=$1 AND status IN ('paid','processing') LIMIT 1`],
+    ['marketplace_open_seller_orders', `SELECT 1 FROM marketplace_suborders s JOIN marketplace_orders o ON o.id=s.order_id LEFT JOIN businesses b ON b.id=s.seller_business_id WHERE (s.seller_owner_id=$1 OR b.user_id=$1) AND s.status IN ('paid','processing') AND o.status IN ('paid','processing') LIMIT 1`],
+    ['marketplace_parcel_custody', `SELECT 1 FROM marketplace_shipments p JOIN marketplace_orders o ON o.id=p.order_id JOIN marketplace_suborders s ON s.id=p.suborder_id LEFT JOIN businesses b ON b.id=s.seller_business_id WHERE (o.customer_id=$1 OR s.seller_owner_id=$1 OR b.user_id=$1) AND p.received_at IS NULL LIMIT 1`],
     ['active_jobs', `SELECT 1 FROM jobs WHERE (client_id = $1 OR assigned_helper_id = $1) AND status::text IN ('accepted', 'in_progress') LIMIT 1`],
     ['held_payments', `SELECT 1 FROM payments WHERE (payer_id = $1 OR payee_id = $1) AND status IN ('pending', 'authorized') LIMIT 1`],
     ['held_credit', `SELECT 1 FROM job_credit_payments WHERE (customer_id = $1 OR helper_id = $1) AND status = 'held' LIMIT 1`],
@@ -122,6 +125,7 @@ function stripSql(column) {
 
 async function eraseUser(client, userId) {
   const summary = await require('./privacyActivityData').erase(client,userId);
+  Object.assign(summary,await require('./marketplaceFulfillmentPrivacy').erase(client,userId));
   Object.assign(summary, await require('./careers/privacy').erase(client,userId));
   summary.customer360 = await require('./customer360Privacy').erase(client, userId);
   if(process.env.GROWTH_SUBJECT_PEPPER) {

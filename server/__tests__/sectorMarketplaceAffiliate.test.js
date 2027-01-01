@@ -75,15 +75,19 @@ describe('MK-04 fulfillment parsing', () => {
 describe('MK-02/MK-03 stock and confirm guards in source', () => {
   test('confirm transitions only from pending and commits stock', () => {
     const src = readSource('controllers/cartCheckoutController.js');
-    expect(src).toMatch(/WHERE id = \$2 AND status = 'pending'/);
-    expect(src).toMatch(/commitStockForOrder\(client, orderId\)/);
+    expect(src).toMatch(/settlement\.settleCard/);
+    const canonical=readSource('services/marketplacePaymentSettlement.js');
+    expect(canonical).toMatch(/WHERE id=\$1 AND status='pending'/);
+    expect(canonical).toMatch(/commitStockForOrder\(client,order.id\)/);
     expect(src).toMatch(/reserveStockForOrder\(client, orderId, lineItems\)/);
     expect(src).not.toMatch(/status IS DISTINCT FROM \$1/);
   });
   test('webhook transitions only from pending and commits stock', () => {
     const src = readSource('controllers/webhookController.js');
-    expect(src).toMatch(/WHERE id = \$1 AND status = 'pending'/);
-    expect(src).toMatch(/commitStockForOrder\(client, order\.id\)/);
+    expect(src).toMatch(/settleCard/);
+    const canonical=readSource('services/marketplacePaymentSettlement.js');
+    expect(canonical).toMatch(/WHERE id=\$1 AND status='pending'/);
+    expect(canonical).toMatch(/commitStockForOrder\(client,order.id\)/);
   });
   test('buyer and admin cancel reconcile payment before cancelling and release stock', () => {
     for (const file of ['controllers/ordersController.js', 'controllers/adminOrdersController.js']) {
@@ -199,7 +203,7 @@ describe('sector review fix round (HIGH 1, MED 2-5, LOW 6/9)', () => {
     const src = readSource('services/marketplaceStock.js');
     expect(src).toMatch(/reconcileOrderPaymentBeforeCancel/);
     expect(src).toMatch(/order_already_paid/);
-    expect(src).toMatch(/commitStockForOrder\(client, orderId\)/);
+    expect(src).toMatch(/settleCard/);
     expect(src).not.toMatch(/already-succeeded or already-canceled intent rejects/);
   });
   test('full refund restocks, partial does not (D-2211)', () => {

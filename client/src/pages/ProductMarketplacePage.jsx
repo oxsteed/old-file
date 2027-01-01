@@ -190,7 +190,12 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
   };
   const onCartClose=()=>{if(lock.current)return;const pending=cartDialog;setCartDialog(null);setCartError('');if(pending?.fromDetail){openDetail(pending.product);}};
   const freshProduct=async(product,dialog=false)=>{
-    const latest=(await marketplaceApi.getProduct(product.id)).data;
+    let latest=(await marketplaceApi.getProduct(product.id)).data;
+    if(latest?.business_variant_selection_required){
+      const chosen=(latest.business_variants||[]).find(v=>v.variantId===product.selectedBusinessVariantId);
+      if(!chosen||!chosen.unitPriceCents||!chosen.available){if(current()){openDetail(latest);setCartDialog(null);}return null;}
+      latest={...latest,price_cents:chosen.unitPriceCents,selectedBusinessVariantId:chosen.variantId,selectedVariantLabel:chosen.variantLabel};
+    }
     if(!current())return null;
     if(!latest||latest.id!==product.id||!productAvailable(latest)||!productPrice(latest)){fail(t('productExplore.productUnavailable'),dialog);return null;}
     if(!matchingProductPrice(product,latest)){
@@ -213,10 +218,10 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
     if(!current()||!validCart(cart,actor)||!price||price.currency!==normalizeCurrency(cart.currency))return fail(t('productExplore.cartCurrencyMismatch'),dialog);
     if(uncertain===cart.id)return fail(t('productExplore.cartAddUncertain'),dialog);
     try{
-      const row=(await cartApi.addItem(cart.id,product.id,quantity)).data;
+      const row=(await cartApi.addItem(cart.id,product.id,quantity,undefined,product.selectedBusinessVariantId)).data;
       if(!current())return false;
       const writtenPrice=exactProductMinor(row?.unit_price_cents);
-      if(!validId(row?.id)||row?.product_id!==product.id||Number(row?.quantity)!==quantity||writtenPrice===null){
+      if(!validId(row?.id)||row?.product_id!==product.id||(product.selectedBusinessVariantId&&row?.business_variant_id!==product.selectedBusinessVariantId)||Number(row?.quantity)!==quantity||writtenPrice===null){
         setUncertain(cart.id);return fail(t('productExplore.cartAddUncertain'),dialog);
       }
       chooseCart(cart.id);

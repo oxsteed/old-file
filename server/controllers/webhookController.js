@@ -510,112 +510,9 @@ async function applyFoodOrderPaymentState(client, {
 // customer never returns to the browser. Keep that path as strict as the
 // browser confirmation path: a metadata order id alone is not evidence that
 // this PaymentIntent belongs to the local transaction or has the right value.
-async function applyMarketplaceOrderPaymentState(client, { orderId, paymentIntent }) {
+async function applyMarketplaceOrderPaymentState(pool, { orderId, paymentIntent }) {
   if (!orderId || !paymentIntent?.id) return null;
-  const { rows } = await client.query(
-    `SELECT mo.id, mo.status, mo.customer_id, mo.cart_id, mo.credit_paid_minor,
-            mt.id AS transaction_id, mt.payment_intent_id,
-            mt.amount_cents, mt.currency AS transaction_currency
-       FROM marketplace_orders mo
-       JOIN marketplace_transactions mt ON mt.order_id = mo.id
-      WHERE mo.id = $1 AND mt.payment_intent_id = $2
-      FOR UPDATE OF mo, mt`,
-    [orderId, paymentIntent.id]
-  );
-  const order = rows[0];
-  if (!order) {
-    throw new AppError(
-      'The Stripe marketplace payment is not linked to this order',
-      409,
-      'marketplace_payment_verification_failed',
-    );
-  }
-
-  const expectedAmountCents = Number(order.amount_cents);
-  const receivedAmountCents = Number(paymentIntent.amount_received ?? paymentIntent.amount);
-  const expectedCurrency = String(order.transaction_currency || '').toLowerCase();
-  const receivedCurrency = String(paymentIntent.currency || '').toLowerCase();
-  const metadataOrderId = String(paymentIntent.metadata?.orderId || paymentIntent.metadata?.order_id || '');
-  const metadataUserId = String(paymentIntent.metadata?.userId || paymentIntent.metadata?.user_id || '');
-  if (!Number.isSafeInteger(expectedAmountCents)
-      || expectedAmountCents <= 0
-      || !Number.isSafeInteger(receivedAmountCents)
-      || receivedAmountCents !== expectedAmountCents
-      || !expectedCurrency
-      || receivedCurrency !== expectedCurrency
-      || (metadataOrderId && metadataOrderId !== String(order.id))
-      || (metadataUserId && metadataUserId !== String(order.customer_id))) {
-    logger.error('[Stripe] marketplace payment evidence mismatch; order NOT marked paid', {
-      orderId: order.id,
-      paymentIntentId: paymentIntent.id,
-      expectedAmountCents,
-      receivedAmountCents,
-      expectedCurrency,
-      receivedCurrency,
-      metadataOrderId,
-      metadataUserId,
-    });
-    throw new AppError(
-      'The Stripe marketplace payment does not match the order transaction',
-      409,
-      'marketplace_payment_verification_failed',
-    );
-  }
-
-  // Never resurrect a refunded order on a late/replayed success event. A
-  // settled paid row is idempotent and still gets its transaction watermark.
-  if (order.status === 'refunded' || order.status === 'cancelled' || order.status === 'completed') {
-    logger.warn('[Stripe] marketplace payment succeeded for terminal order; ignored', {
-      orderId: order.id,
-      paymentIntentId: paymentIntent.id,
-      status: order.status,
-    });
-    return { order, transitioned: false };
-  }
-
-  // MK-03: only a pending order transitions to paid; cancelled and
-  // refunded orders returned above, and an already-paid order is an
-  // idempotent replay that still gets its transaction watermark.
-  const { rows: updatedRows } = await client.query(
-    `UPDATE marketplace_orders
-        SET status = 'paid', updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-      WHERE id = $1 AND status = 'pending'
-      RETURNING *`,
-    [order.id]
-  );
-  await client.query(
-    `UPDATE marketplace_transactions
-        SET status = 'succeeded', updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-      WHERE order_id = $1 AND payment_intent_id = $2`,
-    [order.id, paymentIntent.id]
-  );
-  if (updatedRows[0]) {
-    // MK-02: commit the stock reservation with the paid transition.
-    const { commitStockForOrder } = require('../services/marketplaceStock');
-    await commitStockForOrder(client, order.id);
-    // D-3167: capture the main Credit hold atomically with paid.
-    await require('../services/marketplaceCreditTender')
-      .captureCreditTenderInTransaction(client, {
-        orderId: order.id,
-        amountMinor: Math.max(0, Number(order.credit_paid_minor) || 0),
-      });
-  }
-  // D-2478: redeem the marketplace promo with the paid state (also
-  // heals a reserved row when this event replays an already-paid
-  // order; terminal orders returned above and never redeem).
-  await promoRedemption.markRedeemed(client, { surface: 'marketplace', referenceId: order.id });
-  if (updatedRows[0] && order.status !== 'paid') {
-    const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
-    await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({
-      id: order.id,
-      amount_minor: expectedAmountCents,
-      currency: expectedCurrency.toUpperCase(),
-    }), { userId: order.customer_id });
-  }
-  return {
-    order: updatedRows[0] || order,
-    transitioned: Boolean(updatedRows[0] && order.status !== 'paid'),
-  };
+  return require('../services/marketplacePaymentSettlement').settleCard(pool,{orderId,paymentIntent});
 }
 
 async function syncBusinessStripeAccountState(account) {
@@ -1639,8 +1536,13 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
         }
         // Capture completed - money is on its way to the helper or order is complete.
         const jobId = pi.metadata?.job_id;
-        const orderId = pi.metadata?.orderId;
+        let orderId = pi.metadata?.orderId || pi.metadata?.order_id;
         let foodOrderId = extractFoodOrderId(pi.metadata);
+        if(!foodOrderId&&!jobId&&!orderId&&pi?.id){
+          const {rows:[linked]}=await db.query('SELECT order_id FROM marketplace_transactions WHERE payment_intent_id=$1',[pi.id]);
+          if(linked)orderId=linked.order_id;
+          else await require('../services/marketplaceCheckoutAttempts').findUnboundSuccess(db,pi);
+        }
         if (!foodOrderId && !jobId && !orderId && pi?.id) {
           // Card-payment intents are stamped with food_order_id when the order
           // is created, but the succeeded event can arrive first (or the stamp
@@ -1790,35 +1692,16 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
           // Marketplace order payment succeeded. The webhook is authoritative
           // when the browser never calls confirmPayment, so verify the local
           // transaction and provider evidence before moving either row.
-          const marketplaceSettlement = await withTransaction(db, (client) => applyMarketplaceOrderPaymentState(client, {
+          const marketplaceSettlement = await applyMarketplaceOrderPaymentState(db, {
             orderId,
             paymentIntent: pi,
-          }));
+          });
           if (marketplaceSettlement?.order) {
             logger.info(`[Stripe] PaymentIntent ${pi.id} succeeded - order ${orderId} marked as paid`);
             // Cashback earn at paid (slice C); idempotent, sweep-backed.
             require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
             if (marketplaceSettlement.transitioned) {
-              const cartId = marketplaceSettlement.order.cart_id;
-              if (cartId) {
-                // Ordered lines only: items added while paying stay.
-                await db.query(
-                  `UPDATE shopping_cart_items sci SET quantity = sci.quantity - oi.quantity
-                     FROM marketplace_order_items oi
-                    WHERE oi.order_id = $2 AND sci.cart_id = $1
-                      AND sci.product_id = oi.product_id AND sci.quantity > oi.quantity`,
-                  [cartId, orderId],
-                ).then(() => db.query(
-                  `DELETE FROM shopping_cart_items sci USING marketplace_order_items oi
-                    WHERE oi.order_id = $2 AND sci.cart_id = $1
-                      AND sci.product_id = oi.product_id AND sci.quantity <= oi.quantity`,
-                  [cartId, orderId],
-                )).catch((cleanupError) => logger.warn('[Stripe] failed to clear marketplace cart after payment', {
-                  orderId,
-                  cartId,
-                  error: cleanupError.message,
-                }));
-              }
+              await require('./cartCheckoutController').processAffiliateCommissions(orderId,marketplaceSettlement.order.customer_id);
               // The webhook is the only completion path when the browser is
               // closed during payment. Keep customer confirmation connected
               // to that signed settlement, but never make email delivery a

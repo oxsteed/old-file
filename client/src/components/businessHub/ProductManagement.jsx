@@ -4,6 +4,8 @@
  * Used as a tab inside BusinessHubPage.
  */
 
+import MarketplaceFulfillmentPanel from '../marketplace/MarketplaceFulfillmentPanel';
+import MarketplaceMerchantReturns from '../business/MarketplaceMerchantReturns';
 import React, { useState, useCallback } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
@@ -30,7 +32,7 @@ function requireRows(data) {
   return data;
 }
 
-export function ProductManagement({ businessId, scopeKey }) {
+export function ProductManagement({ businessId, scopeKey, canManageMarketplace=false }) {
   const { t } = useTranslation();
   const [showNewProductModal, setShowNewProductModal] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState(null);
@@ -190,6 +192,8 @@ export function ProductManagement({ businessId, scopeKey }) {
       </WorkspaceRoomState>
       </section>
 
+      <MarketplaceFulfillmentPanel key={scopeKey||businessId} businessId={businessId} scopeKey={scopeKey} canManage={canManageMarketplace}/>
+      <MarketplaceMerchantReturns businessId={businessId} canManage={canManageMarketplace}/>
       {/* Products Table */}
       <div className="pm-products">
         <WorkspaceRoomState resource={productsResource} loadingLabel={t('common.loading')}>

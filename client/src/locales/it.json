@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Ispeziona i prodotti restituiti e registrane lo stato effettivo.",
+    "remainingUnits": "{{count}} unità rimanenti",
+    "receivedQuantity": "Quantità ricevuta",
+    "disposition": "Destinazione",
+    "restock": "Rimettere in stock i prodotti vendibili",
+    "repair": "Riparare",
+    "discard": "Smaltire",
+    "retryReceipt": "Riprova la stessa ricezione",
+    "receiptRejected": "Impossibile confermare. Verifica il reso e riprova.",
+    "confirmReceipt": "Conferma ricezione fisica",
+    "merchantQueue": "Resi Marketplace",
+    "noReturns": "Nessun reso trovato.",
+    "decisionNote": "Nota di decisione o ispezione",
+    "approve": "Approva",
+    "decline": "Rifiuta",
+    "receivedAwaitingRefund": "Prodotti ricevuti; il rimborso richiede un'approvazione separata.",
+    "selectReceived": "Seleziona almeno un articolo ricevuto.",
+    "singleSellerHint": "Scegli articoli di un solo venditore per reso.",
+    "loading": "Caricamento…",
+    "refresh": "Aggiorna"
+  },
   "attention": {
     "onboarding": {
       "title": "Configura {{name}}",

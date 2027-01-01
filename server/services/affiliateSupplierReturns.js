@@ -17,7 +17,11 @@
 // a return belongs to a program exactly when its order is attributable
 // to that program, through the durable commission row or the live
 // batch rule. A stranger gets the same 404 as a missing return.
+const crypto = require('crypto');
 const { itemAttributableSql } = require('./affiliateSupplierOrders');
+const { restockPhysicalReturnUnits } = require('./marketplaceStock');
+const { AppError } = require('../middleware/errorHandler');
+const fail=(message,code,status=409)=>{throw new AppError(message,status,code);};
 
 const RETURN_STATUSES = new Set([
   'requested', 'approved', 'declined', 'refunded', 'cancelled',
@@ -57,6 +61,8 @@ function serializeReturn(row) {
     id: String(row.id),
     order_id: String(row.order_id),
     user_id: row.user_id,
+    seller_suborder_id: row.seller_suborder_id == null ? null : String(row.seller_suborder_id),
+    scope_version: Number(row.scope_version||0),
     reason: row.reason,
     status: row.status,
     tracking_state: trackingState(row.status),
@@ -77,6 +83,10 @@ function serializeReturnLine(row) {
     product_id: row.product_id,
     product_name: row.product_name || null,
     quantity: Number(row.quantity || 0),
+    received_quantity: Number(row.received_quantity || 0),
+    dispositions:row.dispositions||[],
+    catalog_mirror: Boolean(row.business_product_id),
+    business_variant_id: row.business_variant_id||null,
     ordered_quantity: Number(row.ordered_quantity || 0),
     fulfilled_quantity: Number(row.fulfilled_quantity || 0),
     unit_price_cents: Number(row.unit_price_cents || 0),
@@ -137,6 +147,20 @@ async function recordReturnEvent(client, { returnId, event, actorId, note }) {
 // fulfilled_quantity — the 6f partial-fulfillment record — never an
 // invented number. An order-level return (no lines) skips this whole
 // check and keeps the G1 behavior.
+// Modern seller children count only buyer-confirmed shipment lines.
+const receivedQuantitySql=(oi='oi',so='so',mo='mo')=>`CASE
+ WHEN ${so}.id IS NOT NULL AND ${so}.fulfillment_state<>'legacy_unverified' THEN
+  COALESCE((SELECT SUM(sl.quantity) FROM marketplace_shipment_lines sl JOIN marketplace_shipments sh ON sh.id=sl.shipment_id
+    WHERE sl.order_item_id=${oi}.id AND sl.suborder_id=${oi}.suborder_id AND sh.received_at IS NOT NULL),0)
+ WHEN ${mo}.status='completed' AND ${mo}.delivered_at IS NOT NULL THEN COALESCE(${oi}.fulfilled_quantity,0)
+ ELSE 0 END`;
+async function returnableLines(client,orderId){
+ const {rows}=await client.query(`SELECT oi.id,(${receivedQuantitySql()})::int AS fulfilled_quantity
+    FROM marketplace_order_items oi JOIN marketplace_orders mo ON mo.id=oi.order_id
+    LEFT JOIN marketplace_suborders so ON so.id=oi.suborder_id
+    WHERE oi.order_id=$1 ORDER BY oi.id`,[orderId]);
+ return rows.filter(l=>l.fulfilled_quantity>0);
+}
 async function validateReturnLines(client, { orderId, lines }) {
   if (lines === undefined || lines === null) return [];
   if (!Array.isArray(lines)) {
@@ -174,10 +198,12 @@ async function validateReturnLines(client, { orderId, lines }) {
   const normalized = [];
   for (const [itemId, quantity] of wanted) {
     const { rows: [line] } = await client.query(
-      `SELECT oi.id, oi.product_id, oi.quantity, oi.fulfilled_quantity,
-              mp.name AS product_name
+      `SELECT oi.id, oi.product_id, oi.quantity,(${receivedQuantitySql()})::int AS fulfilled_quantity, oi.suborder_id, oi.affiliate_program_id, oi.affiliate_helper_id, oi.attribution_kind,
+              so.seller_business_id, mp.name AS product_name
          FROM marketplace_order_items oi
          JOIN marketplace_products mp ON oi.product_id = mp.id
+         JOIN marketplace_orders mo ON mo.id=oi.order_id
+         LEFT JOIN marketplace_suborders so ON so.id=oi.suborder_id
         WHERE oi.id = $1 AND oi.order_id = $2`,
       [itemId, orderId]
     );
@@ -213,6 +239,9 @@ async function validateReturnLines(client, { orderId, lines }) {
       product_name: line.product_name,
       ordered_quantity: Number(line.quantity || 0),
       fulfilled_quantity: fulfilled,
+      suborderId:line.suborder_id==null?null:String(line.suborder_id),
+      sellerBusinessId:line.seller_business_id==null?null:String(line.seller_business_id),
+      supplierProgramId:line.attribution_kind==null&&line.affiliate_program_id&&line.affiliate_helper_id?String(line.affiliate_program_id):null,
     });
   }
   return normalized;
@@ -233,7 +262,9 @@ async function getReturnReceipt(pool, { orderId, userId, returnId }) {
   const { rows: lineRows } = await pool.query(
     `SELECT l.*, oi.product_id, oi.quantity AS ordered_quantity,
             oi.fulfilled_quantity, oi.unit_price_cents, oi.total_price_cents,
-            mp.name AS product_name
+            mp.name AS product_name, mp.business_product_id,
+            (SELECT COALESCE(SUM(a.quantity),0)::int FROM marketplace_return_receipt_lines a WHERE a.return_line_id=l.id) AS received_quantity,
+            (SELECT COALESCE(jsonb_agg(jsonb_build_object('quantity',a.quantity,'disposition',a.disposition)),'[]'::jsonb) FROM marketplace_return_receipt_lines a WHERE a.return_line_id=l.id) AS dispositions
        FROM order_return_request_lines l
        JOIN marketplace_order_items oi ON oi.id = l.order_item_id
        JOIN marketplace_products mp ON oi.product_id = mp.id
@@ -263,131 +294,114 @@ async function getReturnReceipt(pool, { orderId, userId, returnId }) {
   return ret;
 }
 
-// Supplier scoping for the review queue: the return belongs to the
-// program exactly when its order is attributable to the program under
-// the D-833 rule (durable commission row or the live batch rule).
-// Order-level returns have no lines, so attribution runs on the order,
-// never on the return's lines.
-async function listSupplierReturns(pool, program, { status, limit = 50, offset = 0 } = {}) {
-  const attributable = itemAttributableSql();
-  const params = [program.id, program.program_type, program.helper_id];
-  const statusList = status ? [status] : [...RETURN_STATUSES];
-  const { rows } = await pool.query(
-    `SELECT r.*, mo.status AS order_status, mo.total_cents AS order_total_cents,
-            u.first_name AS customer_first_name,
-            COUNT(l.id)::int AS line_count,
-            COALESCE(SUM(l.quantity), 0)::int AS returned_units
-       FROM order_return_requests r
-       JOIN marketplace_orders mo ON mo.id = r.order_id
-       JOIN marketplace_order_items oi ON oi.order_id = mo.id
-       JOIN marketplace_products mp ON oi.product_id = mp.id
-       JOIN users u ON u.id = r.user_id
-       LEFT JOIN order_return_request_lines l ON l.return_request_id = r.id
-      WHERE mo.status = ANY($${params.length + 1}::text[])
-        AND r.status = ANY($${params.length + 2}::text[])
-      GROUP BY r.id, mo.status, mo.total_cents, u.first_name
-     HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0
-      ORDER BY r.created_at DESC
-      LIMIT $${params.length + 3} OFFSET $${params.length + 4}`,
-    [...params, ['paid', 'processing', 'completed', 'refunded'], statusList, limit, offset]
-  );
-  const { rows: [countRow] } = await pool.query(
-    `SELECT COUNT(*)::int AS total FROM (
-       SELECT r.id
-         FROM order_return_requests r
-         JOIN marketplace_orders mo ON mo.id = r.order_id
-         JOIN marketplace_order_items oi ON oi.order_id = mo.id
-         JOIN marketplace_products mp ON oi.product_id = mp.id
-        WHERE r.status = ANY($4::text[])
-          -- G15-B6 (D-920): the count carries the same mo.status filter
-          -- as the list above, so the total never overstates the page.
-          AND mo.status = ANY($5::text[])
-        GROUP BY r.id
-       HAVING COUNT(oi.id) FILTER (WHERE ${itemAttributableSql()}) > 0
-     ) attributable_returns`,
-    [...params, statusList, ['paid', 'processing', 'completed', 'refunded']]
-  );
-  return {
-    rows: rows.map((row) => ({
-      // AFF-06: no buyer id or email for the supplier; first name only.
-      ...serializeReturn(row),
-      user_id: undefined,
-      order_status: row.order_status,
-      order_total_cents: Number(row.order_total_cents || 0),
-      customer_first_name: row.customer_first_name || null,
-      line_count: Number(row.line_count || 0),
-      returned_units: Number(row.returned_units || 0),
-    })),
-    total: countRow ? countRow.total : rows.length,
-  };
+// Return authority is the intersection of the purchased seller and
+// the *returned* lines. Referral attribution cannot authorize another
+// merchant's physical goods or disclose the rest of a multi-seller order.
+function affiliateReturnScopeSql(){
+ return `EXISTS (SELECT 1 FROM affiliate_programs ap WHERE ap.id=$1 AND ap.program_type=$2 AND ap.helper_id=$3)
+   AND EXISTS (SELECT 1 FROM order_return_request_lines l WHERE l.return_request_id=r.id)
+   AND NOT EXISTS (
+     SELECT 1 FROM order_return_request_lines l
+       JOIN marketplace_order_items oi ON oi.id=l.order_item_id
+       LEFT JOIN marketplace_suborders so ON so.id=oi.suborder_id
+     WHERE l.return_request_id=r.id AND NOT ((
+       oi.order_id=r.order_id
+       AND (r.seller_suborder_id IS NULL OR r.seller_suborder_id=oi.suborder_id)
+       AND (
+         (so.seller_business_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM businesses b WHERE b.id=so.seller_business_id AND b.user_id=$3 AND b.deleted_at IS NULL
+         ) AND ${itemAttributableSql()})
+         OR (so.seller_business_id IS NULL AND oi.affiliate_program_id=$1 AND oi.affiliate_helper_id=$3
+              AND oi.attribution_kind IS NULL)
+       )
+     ) IS TRUE)
+   )`;
 }
-
-async function getSupplierReturnDetail(pool, program, returnId) {
-  const attributable = itemAttributableSql();
-  const { rows } = await pool.query(
-    `SELECT r.*, mo.status AS order_status, mo.total_cents AS order_total_cents,
-            mo.shipped_at AS order_shipped_at, mo.tracking_number AS order_tracking_number,
-            mo.delivered_at AS order_delivered_at,
-            u.first_name AS customer_first_name
-       FROM order_return_requests r
-       JOIN marketplace_orders mo ON mo.id = r.order_id
-       JOIN marketplace_order_items oi ON oi.order_id = mo.id
-       JOIN marketplace_products mp ON oi.product_id = mp.id
-       JOIN users u ON u.id = r.user_id
-      WHERE r.id = $4
-      GROUP BY r.id, mo.status, mo.total_cents, mo.shipped_at, mo.tracking_number,
-               mo.delivered_at, u.first_name
-     HAVING COUNT(oi.id) FILTER (WHERE ${attributable}) > 0`,
-    [program.id, program.program_type, program.helper_id, returnId]
-  );
-  if (!rows.length) return null;
-  const row = rows[0];
-  const ret = serializeReturn(row);
-  delete ret.user_id; // AFF-06: supplier never sees the buyer account id
-  // Nested like the 6e supplier-order detail: the return, the order
-  // facts the eligibility review reads, the lines, the timeline, and
-  // the replacement (null until one is recorded). The buyer receipt
-  // (getReturnReceipt) stays flat; this is the supplier review shape.
-  const order = {
-    id: String(row.order_id),
-    status: row.order_status,
-    total_cents: Number(row.order_total_cents || 0),
-    shipped_at: row.order_shipped_at || null,
-    delivered_at: row.order_delivered_at || null,
-    tracking_number: row.order_tracking_number || null,
-    customer_first_name: row.customer_first_name || null,
-  };
-  const { rows: lineRows } = await pool.query(
-    `SELECT l.*, oi.product_id, oi.quantity AS ordered_quantity,
-            oi.fulfilled_quantity, oi.unit_price_cents, oi.total_price_cents,
-            mp.name AS product_name
-       FROM order_return_request_lines l
-       JOIN marketplace_order_items oi ON oi.id = l.order_item_id
-       JOIN marketplace_products mp ON oi.product_id = mp.id
-      WHERE l.return_request_id = $1
-      ORDER BY oi.id ASC`,
-    [returnId]
-  );
-  const lines = lineRows.map(serializeReturnLine);
-  const { rows: eventRows } = await pool.query(
-    `SELECT * FROM order_return_request_events
-      WHERE return_request_id = $1
-      ORDER BY created_at ASC, id ASC`,
-    [returnId]
-  );
-  const events = eventRows.map(serializeReturnEvent);
-  const { rows: replacementRows } = await pool.query(
-    `SELECT rep.*, mp.name AS product_name, k.name AS kit_name
-       FROM order_return_replacements rep
-       LEFT JOIN marketplace_products mp ON mp.id = rep.product_id
-       LEFT JOIN affiliate_supplier_kits k ON k.id = rep.kit_id
-      WHERE rep.return_request_id = $1
-      ORDER BY rep.created_at DESC, rep.id DESC
-      LIMIT 1`,
-    [returnId]
-  );
-  const replacement = serializeReplacement(replacementRows[0] || null);
-  return { return: ret, order, lines, events, replacement, buyerId: row.user_id };
+function merchantReturnScopeSql(){
+ return `EXISTS (SELECT 1 FROM marketplace_suborders so WHERE so.id=r.seller_suborder_id
+       AND so.order_id=r.order_id AND so.seller_business_id=$1)
+   AND EXISTS (SELECT 1 FROM order_return_request_lines l WHERE l.return_request_id=r.id)
+   AND NOT EXISTS (SELECT 1 FROM order_return_request_lines l
+      JOIN marketplace_order_items oi ON oi.id=l.order_item_id
+      WHERE l.return_request_id=r.id
+        AND (oi.order_id<>r.order_id OR oi.suborder_id IS DISTINCT FROM r.seller_suborder_id))`;
+}
+const returnScope=(scope)=>scope.businessId!=null
+ ? {sql:merchantReturnScopeSql(),args:[scope.businessId]}
+ : {sql:affiliateReturnScopeSql(),args:[scope.id,scope.program_type,scope.helper_id]};
+async function listScopedReturns(pool,scope,{status,limit=50,offset=0}={}){
+ const guard=returnScope(scope),p=guard.args.length;
+ const statusList=status?[status]:[...RETURN_STATUSES];
+ const base=`FROM order_return_requests r JOIN marketplace_orders mo ON mo.id=r.order_id
+   JOIN users u ON u.id=r.user_id
+   WHERE (${guard.sql}) AND r.status=ANY($${p+1}::text[])
+     AND mo.status IN ('paid','processing','completed','refunded')`;
+ const args=[...guard.args,statusList];
+ const {rows}=await pool.query(`SELECT r.*, mo.status AS order_status,
+   (SELECT COALESCE(SUM(l.quantity*oi.unit_price_cents),0) FROM order_return_request_lines l
+      JOIN marketplace_order_items oi ON oi.id=l.order_item_id WHERE l.return_request_id=r.id) AS return_value_cents,
+   (SELECT COUNT(*)::int FROM order_return_request_lines l WHERE l.return_request_id=r.id) AS line_count,
+   (SELECT COALESCE(SUM(l.quantity),0)::int FROM order_return_request_lines l WHERE l.return_request_id=r.id) AS returned_units,
+   u.first_name AS customer_first_name
+   ${base} ORDER BY r.created_at DESC,r.id DESC LIMIT $${p+2} OFFSET $${p+3}`,[...args,limit,offset]);
+ const {rows:[count]}=await pool.query(`SELECT COUNT(*)::int AS total ${base}`,args);
+ return {rows:rows.map(row=>({...serializeReturn(row),user_id:undefined,order_status:row.order_status,
+   order_total_cents:Number(row.return_value_cents),return_value_cents:Number(row.return_value_cents),
+   customer_first_name:row.customer_first_name||null,line_count:Number(row.line_count),returned_units:Number(row.returned_units)})),total:count?.total||0};
+}
+async function scopedReturnDetail(pool,scope,returnId){
+ const guard=returnScope(scope),p=guard.args.length;
+ const {rows:[row]}=await pool.query(`SELECT r.*,mo.status AS order_status,u.first_name AS customer_first_name
+   FROM order_return_requests r JOIN marketplace_orders mo ON mo.id=r.order_id JOIN users u ON u.id=r.user_id
+   WHERE r.id=$${p+1} AND (${guard.sql})`,[...guard.args,returnId]);
+ if(!row)return null;
+ const ret=serializeReturn(row);delete ret.user_id;
+ const {rows:lineRows}=await pool.query(`SELECT l.*,oi.product_id,oi.quantity AS ordered_quantity,oi.fulfilled_quantity,
+   oi.unit_price_cents,oi.total_price_cents,to_jsonb(oi)->>'business_variant_id' AS business_variant_id,mp.name AS product_name,mp.business_product_id,
+   (SELECT COALESCE(SUM(a.quantity),0)::int FROM marketplace_return_receipt_lines a WHERE a.return_line_id=l.id) AS received_quantity,
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('quantity',a.quantity,'disposition',a.disposition)),'[]'::jsonb) FROM marketplace_return_receipt_lines a WHERE a.return_line_id=l.id) AS dispositions
+   FROM order_return_request_lines l JOIN marketplace_order_items oi ON oi.id=l.order_item_id
+   JOIN marketplace_products mp ON mp.id=oi.product_id WHERE l.return_request_id=$1 ORDER BY oi.id`,[returnId]);
+ const {rows:eventRows}=await pool.query('SELECT * FROM order_return_request_events WHERE return_request_id=$1 ORDER BY created_at,id',[returnId]);
+ const {rows:replacementRows}=await pool.query(`SELECT rep.*,mp.name AS product_name,k.name AS kit_name
+   FROM order_return_replacements rep LEFT JOIN marketplace_products mp ON mp.id=rep.product_id
+   LEFT JOIN affiliate_supplier_kits k ON k.id=rep.kit_id WHERE rep.return_request_id=$1 ORDER BY rep.created_at DESC LIMIT 1`,[returnId]);
+ const lines=lineRows.map(serializeReturnLine);
+ const total=lines.reduce((n,l)=>n+l.quantity*l.unit_price_cents,0);
+ return {return:ret,order:{id:String(row.order_id),status:row.order_status,total_cents:total,
+   customer_first_name:row.customer_first_name||null,tracking_number:null,shipped_at:null,delivered_at:null},
+   lines,events:eventRows.map(serializeReturnEvent),replacement:serializeReplacement(replacementRows[0]),buyerId:row.user_id};
+}
+const listSupplierReturns=(pool,program,options)=>listScopedReturns(pool,program,options);
+const getSupplierReturnDetail=(pool,program,returnId)=>scopedReturnDetail(pool,program,returnId);
+const listMerchantReturns=(pool,businessId,options)=>listScopedReturns(pool,{businessId},options);
+const getMerchantReturnDetail=(pool,businessId,returnId)=>scopedReturnDetail(pool,{businessId},returnId);
+function scopeRequestLines(lines){
+ if(!lines.length)fail('Select the received items to return','return_lines_required',400);
+ const first=lines[0];
+ if(lines.some(l=>l.suborderId!==first.suborderId||l.sellerBusinessId!==first.sellerBusinessId
+   ||(!first.sellerBusinessId&&l.supplierProgramId!==first.supplierProgramId)))
+   fail('Request a separate return for each seller','return_seller_scope_mixed',409);
+ return {suborderId:first.suborderId,supplierProgramId:first.sellerBusinessId?null:first.supplierProgramId};
+}
+async function authorizedReturnActors(client,returnId){
+ const {rows}=await client.query(`SELECT DISTINCT owner_id,actor_path,business_id FROM (
+    SELECT b.user_id AS owner_id,'merchant'::text AS actor_path,b.id AS business_id
+    FROM order_return_requests r JOIN marketplace_suborders so ON so.id=r.seller_suborder_id AND so.order_id=r.order_id
+      JOIN businesses b ON b.id=so.seller_business_id AND b.is_active AND b.deleted_at IS NULL
+    WHERE r.id=$1
+    UNION
+    SELECT ap.helper_id AS owner_id,'affiliate'::text AS actor_path,NULL::integer AS business_id
+    FROM order_return_requests r JOIN affiliate_programs ap ON ap.id=r.supplier_program_id
+    WHERE r.id=$1 AND EXISTS (SELECT 1 FROM order_return_request_lines l WHERE l.return_request_id=r.id)
+      AND NOT EXISTS(SELECT 1 FROM order_return_request_lines l JOIN marketplace_order_items oi ON oi.id=l.order_item_id
+        LEFT JOIN marketplace_suborders so ON so.id=oi.suborder_id
+        WHERE l.return_request_id=r.id AND (
+          so.seller_business_id IS NOT NULL OR oi.attribution_kind IS NOT NULL
+          OR oi.affiliate_program_id IS DISTINCT FROM ap.id OR oi.affiliate_helper_id IS DISTINCT FROM ap.helper_id))
+   ) eligible JOIN users u ON u.id=eligible.owner_id WHERE u.is_active AND u.deleted_at IS NULL
+   AND NOT COALESCE(u.is_banned,FALSE)`,[returnId]);
+ return rows;
 }
 
 // Eligibility review (787, D-867): the supplier approves or declines
@@ -403,6 +417,17 @@ async function getSupplierReturnDetail(pool, program, returnId) {
 // decline is terminal and resolves the return (the 790 notice fires
 // from the caller); an approval moves it to the tracking flow. The
 // order row is never touched.
+async function assertMerchantMutation(client,program,userId){
+ if(program.businessId==null)return;
+ const {rows:[business]}=await client.query('SELECT id,user_id FROM businesses WHERE id=$1 AND is_active AND deleted_at IS NULL FOR SHARE',[program.businessId]);
+ if(!business)fail('Business not found','business_not_found',404);
+ if(String(business.user_id)===String(userId))return;
+ const {rows:[member]}=await client.query(`SELECT id,role FROM business_members WHERE business_id=$1 AND member_id=$2
+   AND role='manager' AND status='active' AND (access_valid_until IS NULL OR access_valid_until>NOW()) FOR SHARE`,[program.businessId,userId]);
+ if(!member)fail('Business not found','business_not_found',404);
+ const {permissions}=await require('./permissionsService').getEffectivePermissions({businessId:program.businessId,userId,role:member.role,membershipId:member.id},{client,fresh:true});
+ if(!permissions.has('products.manage'))fail('Merchant permission required','permission_denied',403);
+}
 async function decideSupplierReturn({ pool, program, returnId, userId, decision, note }) {
   if (!['approved', 'declined'].includes(decision)) {
     const err = new Error('Decision must be approved or declined');
@@ -420,20 +445,16 @@ async function decideSupplierReturn({ pool, program, returnId, userId, decision,
     err.statusCode = 400;
     throw err;
   }
-  const detail = await getSupplierReturnDetail(pool, program, returnId);
-  if (!detail) {
-    const err = new Error('Return not found');
-    err.statusCode = 404;
-    throw err;
-  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+  await assertMerchantMutation(client,program,userId);
     const { rows: [locked] } = await client.query(
       `SELECT * FROM order_return_requests WHERE id = $1 FOR UPDATE`,
       [returnId]
     );
-    if (!locked) {
+    const detail=locked?await scopedReturnDetail(client,program,returnId):null;
+    if (!locked||!detail) {
       const err = new Error('Return not found');
       err.statusCode = 404;
       throw err;
@@ -525,54 +546,63 @@ async function shipReturnBack({ pool, orderId, userId, returnId, trackingNumber 
 // The supplier confirms receipt of the shipped-back item. Only a
 // return_shipped return can be received; the receipt opens the
 // replacement/refund finish — it never moves money itself.
-async function receiveSupplierReturn({ pool, program, returnId, userId, note }) {
-  const cleanNote = typeof note === 'string' ? note.trim() : '';
-  if (cleanNote.length > 1000) {
-    const err = new Error('A receipt note is at most 1000 characters');
-    err.statusCode = 400;
-    throw err;
-  }
-  const detail = await getSupplierReturnDetail(pool, program, returnId);
-  if (!detail) {
-    const err = new Error('Return not found');
-    err.statusCode = 404;
-    throw err;
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const { rows: [locked] } = await client.query(
-      `SELECT * FROM order_return_requests WHERE id = $1 FOR UPDATE`,
-      [returnId]
-    );
-    if (!locked) {
-      const err = new Error('Return not found');
-      err.statusCode = 404;
-      throw err;
-    }
-    if (locked.status !== 'return_shipped') {
-      const err = new Error(`A return in ${locked.status} status cannot be received`);
-      err.statusCode = 409;
-      throw err;
-    }
-    const { rows: [updated] } = await client.query(
-      `UPDATE order_return_requests
-          SET status = 'received', updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1
-        RETURNING *`,
-      [returnId]
-    );
-    await recordReturnEvent(client, {
-      returnId, event: 'received', actorId: userId, note: cleanNote || null,
-    });
+async function receiveSupplierReturn({ pool, program, returnId, userId, note, receiptId, lines }){
+ const cleanNote=typeof note==='string'?note.trim():'';
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(!uuid.test(String(receiptId||''))||!Array.isArray(lines)||!lines.length||lines.length>200||cleanNote.length>1000)
+   fail('A receipt id and explicit received quantities and dispositions are required','return_receipt_invalid',400);
+ const normalized=[];
+ for(const entry of lines){
+   const itemId=String(entry?.orderItemId||''),quantity=entry?.quantity,disposition=entry?.disposition,variantId=entry?.variantId||null;
+   if(!/^[1-9]\d*$/.test(itemId)||!Number.isSafeInteger(quantity)||quantity<1
+     ||!['restock','repair','discard'].includes(disposition)||(variantId&&(!uuid.test(variantId)||disposition!=='restock')))
+      fail('Each receipt line needs a purchased item, quantity and physical disposition','return_receipt_invalid',400);
+   const existing=normalized.find(l=>l.itemId===itemId&&l.disposition===disposition&&l.variantId===variantId);
+   if(existing){existing.quantity+=quantity;if(!Number.isSafeInteger(existing.quantity))fail('Quantity invalid','return_receipt_invalid',400);}
+   else normalized.push({itemId,quantity,disposition,variantId});
+ }
+ normalized.sort((a,b)=>a.itemId.localeCompare(b.itemId)||a.disposition.localeCompare(b.disposition)||String(a.variantId).localeCompare(String(b.variantId)));
+ const fingerprint=crypto.createHash('sha256').update(JSON.stringify({returnId,userId,normalized,cleanNote})).digest('hex');
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  await assertMerchantMutation(client,program,userId);
+  const {rows:[ref]}=await client.query('SELECT order_id FROM order_return_requests WHERE id=$1',[returnId]);
+  if(!ref)fail('Return not found','return_not_found',404);
+  await client.query('SELECT id FROM marketplace_orders WHERE id=$1 FOR UPDATE',[ref.order_id]);
+  const {rows:[locked]}=await client.query('SELECT * FROM order_return_requests WHERE id=$1 FOR UPDATE',[returnId]);
+  const detail=locked?await scopedReturnDetail(client,program,returnId):null;
+  if(!detail)fail('Return not found','return_not_found',404);
+  const {rows:[old]}=await client.query('SELECT * FROM marketplace_return_receipts WHERE id=$1',[receiptId]);
+  if(old){
+    if(old.return_request_id!==returnId||old.input_fingerprint!==fingerprint)fail('Receipt key was already used for different goods','return_receipt_conflict');
     await client.query('COMMIT');
-    return { return: { ...serializeReturn(updated), user_id: undefined }, buyerId: detail.buyerId, orderId: detail.return.order_id };
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch {}
-    throw err;
-  } finally {
-    client.release();
+    return {return:{...serializeReturn(locked),user_id:undefined},buyerId:detail.buyerId,orderId:detail.return.order_id,replayed:true};
   }
+  if(locked.status!=='return_shipped')fail('Only a shipped-back return can be physically received','return_receipt_invalid_state');
+  const {rows:requested}=await client.query(
+    'SELECT l.*, (SELECT COALESCE(SUM(a.quantity),0)::int FROM marketplace_return_receipt_lines a WHERE a.return_line_id=l.id) AS received FROM order_return_request_lines l WHERE return_request_id=$1 ORDER BY order_item_id FOR UPDATE OF l',[returnId]);
+  const byItem=new Map(requested.map(l=>[String(l.order_item_id),l]));
+  const totals=new Map();
+  for(const line of normalized){
+    const target=byItem.get(line.itemId),sum=(totals.get(line.itemId)||0)+line.quantity;
+    if(!target||sum+Number(target.received)>Number(target.quantity))fail('Receipt exceeds the exact requested return units','return_receipt_quantity_invalid');
+    totals.set(line.itemId,sum);
+  }
+  await client.query('INSERT INTO marketplace_return_receipts(id,return_request_id,received_by,input_fingerprint) VALUES($1,$2,$3,$4)',[receiptId,returnId,userId,fingerprint]);
+  for(const line of normalized){
+    const target=byItem.get(line.itemId);
+    if(line.disposition==='restock')await restockPhysicalReturnUnits(client,{orderId:ref.order_id,orderItemId:line.itemId,quantity:line.quantity,variantId:line.variantId});
+    await client.query('INSERT INTO marketplace_return_receipt_lines(receipt_id,return_line_id,quantity,disposition,variant_id) VALUES($1,$2,$3,$4,$5)',
+      [receiptId,target.id,line.quantity,line.disposition,line.variantId]);
+  }
+  const complete=requested.every(l=>Number(l.received)+(totals.get(String(l.order_item_id))||0)===Number(l.quantity));
+  const {rows:[updated]}=await client.query(
+    'UPDATE order_return_requests SET status=$2,updated_at=CURRENT_TIMESTAMP WHERE id=$1 RETURNING *',[returnId,complete?'received':'return_shipped']);
+  await recordReturnEvent(client,{returnId,event:complete?'received':'receipt_recorded',actorId:userId,note:cleanNote||null});
+  await client.query('COMMIT');
+  return {return:{...serializeReturn(updated),user_id:undefined},buyerId:detail.buyerId,orderId:detail.return.order_id,partial:!complete};
+ }catch(err){try{await client.query('ROLLBACK');}catch{}throw err;}finally{client.release();}
 }
 
 // Replacement coordination (788, D-868): the supplier records the
@@ -608,11 +638,13 @@ async function recordReplacement({ pool, program, returnId, userId, type, produc
       `SELECT * FROM order_return_requests WHERE id = $1 FOR UPDATE`,
       [returnId]
     );
-    if (!locked) {
+    if (!locked||!(await scopedReturnDetail(client,program,returnId))) {
       const err = new Error('Return not found');
       err.statusCode = 404;
       throw err;
     }
+    const {rows:[refundLink]}=await client.query('SELECT refund_id FROM marketplace_return_refund_links WHERE return_request_id=$1',[returnId]);
+    if(refundLink)fail('Refund is already reserved for these returned goods','return_refund_already_reserved');
     if (locked.status !== 'received') {
       const err = new Error(`A replacement can only be recorded for a received return, not a ${locked.status} return`);
       err.statusCode = 409;
@@ -642,8 +674,8 @@ async function recordReplacement({ pool, program, returnId, userId, type, produc
       );
       returnedUnits = Number(orderRow?.units || 0);
     }
-    if (quantity > returnedUnits) {
-      const err = new Error(`Cannot replace ${quantity} units when ${returnedUnits} were returned`);
+    if (quantity !== returnedUnits) {
+      const err = new Error(`Replacement must resolve all ${returnedUnits} received units; use separate return requests for separate resolutions`);
       err.statusCode = 409;
       throw err;
     }
@@ -660,9 +692,11 @@ async function recordReplacement({ pool, program, returnId, userId, type, produc
       }
       const { rows: [live] } = await client.query(
         `SELECT id FROM marketplace_products
-          WHERE id = $1 AND is_active = true AND is_available = true
+          WHERE id = $1 AND (EXISTS (SELECT 1 FROM order_return_request_lines l JOIN marketplace_order_items oi ON oi.id=l.order_item_id WHERE l.return_request_id=$2 AND oi.product_id=marketplace_products.id)
+             OR EXISTS (SELECT 1 FROM order_return_requests r JOIN marketplace_suborders so ON so.id=r.seller_suborder_id WHERE r.id=$2 AND so.seller_business_id IS NOT NULL AND so.seller_business_id=marketplace_products.source_business_id))
+            AND is_active = true AND is_available = true
             AND price_cents IS NOT NULL AND price_cents > 0`,
-        [productId]
+        [productId,returnId]
       );
       if (!live) {
         const err = new Error('Replacement product is not available');
@@ -738,6 +772,8 @@ async function shipReplacement({ pool, program, returnId, replacementId, userId,
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const {rows:[scopedLock]}=await client.query('SELECT * FROM order_return_requests WHERE id=$1 FOR UPDATE',[returnId]);
+    if(!scopedLock||!(await scopedReturnDetail(client,program,returnId)))fail('Return not found','return_not_found',404);
     const { rows: [rep] } = await client.query(
       `SELECT * FROM order_return_replacements
         WHERE id = $1 AND return_request_id = $2 AND affiliate_program_id = $3
@@ -816,6 +852,8 @@ async function deliverReplacement({ pool, program, returnId, replacementId, user
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const {rows:[scopedLock]}=await client.query('SELECT * FROM order_return_requests WHERE id=$1 FOR UPDATE',[returnId]);
+    if(!scopedLock||!(await scopedReturnDetail(client,program,returnId)))fail('Return not found','return_not_found',404);
     const { rows: [rep] } = await client.query(
       `SELECT * FROM order_return_replacements
         WHERE id = $1 AND return_request_id = $2 AND affiliate_program_id = $3
@@ -861,30 +899,108 @@ async function deliverReplacement({ pool, program, returnId, replacementId, user
   }
 }
 
-// Refund linkage (790, D-870): runs inside the refund settlement's
-// transaction. A successful FULL refund moves an approved (or
-// in-flight) return to 'refunded' with its event, in the same
-// transaction as the money, so the return and the refund can never
-// disagree. Partial refunds leave the return alone: the buyer is
-// still owed the remainder or a replacement. A second settlement of
-// the same refund finds no approved return and returns null — the
-// transition is idempotent, and no double-refund is possible because
-// the refund service itself is idempotent on its reservation key.
-async function markReturnRefunded(client, { orderId, actorId }) {
-  const { rows } = await client.query(
-    `UPDATE order_return_requests
-        SET status = 'refunded', updated_at = CURRENT_TIMESTAMP
-      WHERE order_id = $1 AND status IN ('approved', 'return_shipped', 'received')
-      RETURNING *`,
-    [orderId]
-  );
-  if (!rows.length) return null;
-  const updated = rows[0];
-  await recordReturnEvent(client, {
-    returnId: updated.id, event: 'refunded', actorId: actorId || null,
-    note: 'Refund issued through the marketplace refund path',
-  });
-  return serializeReturn(updated);
+// Financial intent is anchored to a received seller-bound physical return
+// before provider dispatch. A refund merely equal to a return's value is
+// never enough to close it. No cash moves in these helpers.
+async function getReturnRefundPlan(client,{orderId,returnId}){
+ const {rows:[r]}=await client.query(
+   'SELECT * FROM order_return_requests WHERE id=$1 AND order_id=$2 FOR UPDATE',[returnId,orderId]);
+ if(!r)fail('Return not found','return_not_found',404);
+ if(r.status!=='received'||!r.seller_suborder_id)fail('A fully received seller-scoped return is required','return_not_refundable');
+ const {rows:[order]}=await client.query('SELECT * FROM marketplace_orders WHERE id=$1',[orderId]);
+ const {rows:[sub]}=await client.query('SELECT * FROM marketplace_suborders WHERE id=$1 AND order_id=$2',[r.seller_suborder_id,orderId]);
+ if(!order||!sub||order.hub_marketplace_order_id)fail('Return has no authoritative retail seller allocation','return_refund_unverified');
+ const {rows:items}=await client.query(
+   `SELECT id,quantity,unit_price_cents,total_price_cents FROM marketplace_order_items WHERE order_id=$1 AND suborder_id=$2 ORDER BY id`,
+   [orderId,sub.id]);
+ const {rows:lines}=await client.query(
+   `SELECT l.order_item_id,l.quantity,oi.suborder_id,
+      (SELECT COALESCE(SUM(a.quantity),0)::int FROM marketplace_return_receipt_lines a WHERE a.return_line_id=l.id) AS received_quantity
+    FROM order_return_request_lines l JOIN marketplace_order_items oi ON oi.id=l.order_item_id
+    WHERE l.return_request_id=$1 AND oi.order_id=$2 ORDER BY l.order_item_id`,[returnId,orderId]);
+ if(!lines.length||lines.some(l=>String(l.suborder_id)!==String(sub.id)||Number(l.received_quantity)!==Number(l.quantity)))
+   fail('Received quantities or seller scope cannot be verified','return_refund_unverified');
+ const {rows:[replacement]}=await client.query(
+   "SELECT id FROM order_return_replacements WHERE return_request_id=$1 LIMIT 1",[returnId]);
+ if(replacement)fail('A replacement already resolves these goods','return_replacement_exists');
+ const lookup=new Map(items.map(i=>[String(i.id),i]));
+ const allocations=lines.map(l=>{
+   const item=lookup.get(String(l.order_item_id)),quantity=Number(l.quantity),unit=Number(item?.unit_price_cents);
+   if(!item||!Number.isSafeInteger(unit)||unit<0||!Number.isSafeInteger(quantity)||quantity<1
+     ||quantity>Number(item.quantity)||unit*Number(item.quantity)!==Number(item.total_price_cents)
+     ||!Number.isSafeInteger(unit*quantity))fail('Purchased line amount cannot be reconciled','return_refund_unverified');
+   return {orderItemId:String(l.order_item_id),quantity,grossMinor:unit*quantity,amountMinor:unit*quantity};
+ });
+ const gross=allocations.reduce((n,l)=>n+l.grossMinor,0);
+ if(!Number.isSafeInteger(gross)||gross<=0)fail('Return amount is unavailable','return_refund_unverified');
+ const fullChild=items.length===allocations.length&&items.every(i=>allocations.some(a=>a.orderItemId===String(i.id)&&a.quantity===Number(i.quantity)));
+ const {rows:[total]}=await client.query('SELECT COUNT(*)::int AS n FROM marketplace_order_items WHERE order_id=$1',[orderId]);
+ const fullOrder=fullChild&&total.n===items.length;
+ const bonus=Math.max(0,Number(order.bonus_paid_minor)||0),credit=Math.max(0,Number(order.credit_paid_minor)||0);
+ if(!fullOrder&&(bonus||credit))fail('Partial mixed-tender return requires exact approved tender allocation','return_refund_tender_unverified');
+ const tax=Number(sub.tax_cents||0),discount=Number(sub.discount_cents||0),shipping=Number(sub.shipping_cents||0);
+ if(!fullChild&&(tax||discount||shipping))fail('Partial freight, tax or promotion allocation requires explicit reviewed settlement','return_refund_component_unverified');
+ if(!fullOrder&&shipping)fail('Partial freight return policy is not configured','return_refund_component_unverified');
+ const value=fullChild?Number(sub.total_cents):gross;
+ if(!Number.isSafeInteger(value)||value<=0||value>Number(order.total_cents))fail('Return total cannot be reconciled','return_refund_unverified');
+ // The full seller allocation is already stored; allocate its exact
+ // aggregate across included lines using the established checkout split.
+ // A partial taxed/discounted/freight child is deliberately not guessed.
+ if(fullChild){
+   if(gross!==Number(sub.subtotal_cents)||value!==gross+tax+shipping-discount)fail('Seller totals do not reconcile','return_refund_unverified');
+   const shares=require('./marketplaceSuborders').allocateMinor(value,allocations.map(a=>a.grossMinor));
+   allocations.forEach((a,i)=>{a.amountMinor=shares[i]});
+ }
+ const bonusShareMinor=fullOrder?bonus:0,creditShareMinor=fullOrder?credit:0;
+ const cashAmountCents=value-bonusShareMinor-creditShareMinor;
+ if(cashAmountCents<=0)fail('Zero-card physical return requires a durable tender settlement reference','return_refund_tender_unverified');
+ return {orderId:String(orderId),returnId,suborderId:String(sub.id),cashAmountCents,
+   bonusShareMinor,creditShareMinor,totalApprovalCents:value,lines:allocations};
+}
+async function reserveReturnRefund(client,{orderId,returnId,refundId,plan}){
+ const expected=await getReturnRefundPlan(client,{orderId,returnId});
+ const pinned=plan.returnPlan||plan;
+ if(Number(pinned.cashAmountCents??pinned.amountCents)!==expected.cashAmountCents
+    ||Number(pinned.bonusShareMinor||0)!==expected.bonusShareMinor
+    ||Number(pinned.creditShareMinor||0)!==expected.creditShareMinor
+    ||Number(pinned.totalApprovalCents)!==expected.totalApprovalCents)
+   fail('Return amount changed before reservation','return_refund_changed');
+ const {rows:[prior]}=await client.query('SELECT * FROM marketplace_return_refund_links WHERE return_request_id=$1 FOR UPDATE',[returnId]);
+ if(prior){
+   if(String(prior.refund_id)===String(refundId)&&Number(prior.amount_minor)===expected.totalApprovalCents)return prior;
+   fail('A refund is already linked to this return','return_refund_already_reserved');
+ }
+ const {rows:[link]}=await client.query(
+   `INSERT INTO marketplace_return_refund_links(refund_id,return_request_id,order_id,suborder_id,amount_minor,cash_minor,bonus_minor,credit_minor)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+   [refundId,returnId,orderId,expected.suborderId,expected.totalApprovalCents,expected.cashAmountCents,expected.bonusShareMinor,expected.creditShareMinor]);
+ for(const line of expected.lines)await client.query(
+   `INSERT INTO marketplace_refund_item_allocations(refund_id,order_item_id,quantity,gross_merchandise_minor,buyer_portion_minor)
+    VALUES($1,$2,$3,$4,$5)`,[refundId,line.orderItemId,line.quantity,line.grossMinor,line.amountMinor]);
+ return link;
+}
+async function findReturnRefundLink(client,{refundId}){
+ if(refundId==null)return null;
+ const {rows:[row]}=await client.query('SELECT * FROM marketplace_return_refund_links WHERE refund_id=$1',[refundId]);
+ return row||null;
+}
+async function markReturnRefunded(client,{orderId,returnId,actorId,refundId,amountMinor}){
+ // Old callers/whole-order goodwill: do not close a physical return.
+ if(!returnId||refundId==null)return null;
+ const link=await findReturnRefundLink(client,{refundId});
+ if(!link||String(link.return_request_id)!==String(returnId)||String(link.order_id)!==String(orderId)
+    ||Number(link.cash_minor)!==Number(amountMinor))fail('Refund is not linked to this physical return','return_refund_link_required');
+ const {rows:[refund]}=await client.query(
+   "SELECT id FROM marketplace_transaction_refunds WHERE id=$1 AND order_id=$2 AND status='succeeded' AND amount_cents=$3",
+   [refundId,orderId,link.cash_minor]);
+ if(!refund)fail('Refund is not confirmed settled','return_refund_unsettled');
+ const {rows:[r]}=await client.query('SELECT * FROM order_return_requests WHERE id=$1 AND order_id=$2 FOR UPDATE',[returnId,orderId]);
+ if(r?.status==='refunded')return null;
+ if(r?.status!=='received')fail('Return is not physically received','return_not_refundable');
+ const {rows:[updated]}=await client.query(
+   "UPDATE order_return_requests SET status='refunded',updated_at=CURRENT_TIMESTAMP WHERE id=$1 RETURNING *",[returnId]);
+ await recordReturnEvent(client,{returnId,event:'refunded',actorId:actorId||null,note:'Exact return refund confirmed'});
+ return serializeReturn(updated);
 }
 
 module.exports = {
@@ -898,6 +1014,9 @@ module.exports = {
   serializeReplacement,
   recordReturnEvent,
   validateReturnLines,
+  scopeRequestLines,authorizedReturnActors,returnableLines,receivedQuantitySql,
+  listMerchantReturns,getMerchantReturnDetail,
+  getReturnRefundPlan,reserveReturnRefund,findReturnRefundLink,
   getReturnReceipt,
   listSupplierReturns,
   getSupplierReturnDetail,

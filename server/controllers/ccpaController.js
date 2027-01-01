@@ -725,6 +725,7 @@ async function compileUserData(userId, requestType, expectedEmail) {
       }
       // Messages
       userData.messages = await exportPrimaryMessages(pool,String(userId));
+      Object.assign(userData,await require('../services/marketplaceFulfillmentPrivacy').exportData(pool,String(userId)));
 
       // Payments
       const paymentsResult = await pool.query(

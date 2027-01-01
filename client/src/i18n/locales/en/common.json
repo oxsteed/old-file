@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Inspect the returned goods and record their actual condition.",
+    "remainingUnits": "{{count}} units remaining",
+    "receivedQuantity": "Received quantity",
+    "disposition": "Disposition",
+    "restock": "Restock sellable goods",
+    "repair": "Repair",
+    "discard": "Discard",
+    "retryReceipt": "Retry the same receipt",
+    "receiptRejected": "Could not confirm. Check the return and try again.",
+    "confirmReceipt": "Confirm physical receipt",
+    "merchantQueue": "Marketplace returns",
+    "noReturns": "No returns found.",
+    "decisionNote": "Decision or inspection note",
+    "approve": "Approve",
+    "decline": "Decline",
+    "receivedAwaitingRefund": "Goods received; refund requires separate approval.",
+    "selectReceived": "Select at least one received item.",
+    "singleSellerHint": "Choose items from one seller per return.",
+    "loading": "Loading…",
+    "refresh": "Refresh"
+  },
   "businessHub": {
     "paymentReview": "Review payment",
     "paymentSubmit": "Submit proof",

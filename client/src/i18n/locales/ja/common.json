@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "返品された商品を検品し、実際の状態を記録してください。",
+    "remainingUnits": "残り{{count}}点",
+    "receivedQuantity": "受領数量",
+    "disposition": "処理方法",
+    "restock": "販売可能な商品を在庫に戻す",
+    "repair": "修理",
+    "discard": "廃棄",
+    "retryReceipt": "同じ受領記録を再試行",
+    "receiptRejected": "確認できませんでした。返品を確認して再試行してください。",
+    "confirmReceipt": "現物の受領を確認",
+    "merchantQueue": "マーケットプレイスの返品",
+    "noReturns": "返品はありません。",
+    "decisionNote": "判断・検品メモ",
+    "approve": "承認",
+    "decline": "拒否",
+    "receivedAwaitingRefund": "商品を受領しました。返金には別途承認が必要です。",
+    "selectReceived": "受領済みの商品を1点以上選択してください。",
+    "singleSellerHint": "返品ごとに1人の販売者の商品を選択してください。",
+    "loading": "読み込み中…",
+    "refresh": "更新"
+  },
   "helperOnboarding": {
     "background": "身元調査（一部の活動で必要となる場合や、一部の顧客から要求される場合があります）"
   },

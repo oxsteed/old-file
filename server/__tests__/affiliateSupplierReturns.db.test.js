@@ -294,7 +294,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     // depot lines, 3/3 and 2/1 fulfilled.
     const cart = await makeCart(owner.id);
     const o = await makeOrder({
-      customerId: customer.id, cartId: cart.id, status: 'processing', totalCents: 5000,
+      customerId: customer.id, cartId: cart.id, status: 'completed', totalCents: 5000,
       createdAt: twoDaysAgo, shippedAt: twoDaysAgo,
     });
     returnOrderId = o.id;
@@ -305,13 +305,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
       ['RET-TRACK-1', returnOrderId]
     );
-    const confirmed = await callWithNext(confirmDelivery, {
-      user: { id: customer.id },
-      params: { orderId: String(returnOrderId) },
-      body: {},
-      get: () => undefined,
-    });
-    expect(confirmed.statusCode).toBe(200);
+    // Synthetic historical partial receipt imported before the new proof guard.
+    await pool.query("UPDATE marketplace_orders SET delivered_at=$2 WHERE id=$1",[returnOrderId,twoDaysAgo]);
 
     // Completed order for the order-level (no lines) path.
     const cartP = await makeCart(owner.id);
@@ -608,7 +603,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(res.statusCode).toBe(409);
   });
 
-  test('order-level return without lines keeps the G1 behavior', async () => {
+  test('legacy whole-order request expands to exact received lines', async () => {
     const res = await openReturn({
       orderId: plainOrderId, userId: customer.id, reason: 'Wrong item',
     });
@@ -619,7 +614,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
       params: { orderId: String(plainOrderId), returnId: String(res.body.data.id) },
     });
     expect(receipt.statusCode).toBe(200);
-    expect(receipt.body.data.lines).toHaveLength(0);
+    expect(receipt.body.data.lines).toHaveLength(1);
+    expect(receipt.body.data.lines[0].quantity).toBe(2);
     expect(receipt.body.data.tracking_state).toBe('requested');
   });
 
@@ -679,8 +675,8 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(d.return.status).toBe('requested');
     expect(d.return.reason).toBe('Wrong size');
     expect(d.order.status).toBe('completed');
-    expect(d.order.delivered_at).toBeTruthy();
-    expect(d.order.shipped_at).toBeTruthy();
+    expect(d.order.delivered_at).toBeNull();
+    expect(d.order.shipped_at).toBeNull();
     expect(d.lines).toHaveLength(1);
     expect(d.lines[0].quantity).toBe(1);
     expect(d.lines[0].fulfilled_quantity).toBe(2);
@@ -814,6 +810,10 @@ dbDescribe('supplier-handled returns against the real database', () => {
   // ── CP3 (788): replacement coordination ────────────────────────────
   // Walks a requested return to 'received' through the real legs:
   // supplier approve, buyer ship-back, supplier receive.
+  async function receiptIntent(returnId,note){
+    const {rows}=await pool.query('SELECT order_item_id,quantity FROM order_return_request_lines WHERE return_request_id=$1',[returnId]);
+    return {receiptId:crypto.randomUUID(),lines:rows.map(l=>({orderItemId:String(l.order_item_id),quantity:Number(l.quantity),disposition:'repair'})),note};
+  }
   async function walkToReceived({ orderId, returnId }) {
     const approved = await call(approveSupplierReturn, {
       user: { id: owner.id },
@@ -832,7 +832,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     const received = await call(receiveSupplierReturn, {
       user: { id: owner.id },
       params: { programId: String(program.id), returnId: String(returnId) },
-      body: { note: 'Goods in hand, as described.' },
+      body: await receiptIntent(returnId,'Goods in hand, as described.'),
     });
     expect(received.statusCode).toBe(200);
     expect(received.body.data.status).toBe('received');
@@ -1020,7 +1020,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       params: { programId: String(program.id), returnId: String(returnId) },
       body: {},
     });
-    expect(earlyRecv.statusCode).toBe(409);
+    expect(earlyRecv.statusCode).toBe(400); // note-only cannot represent a physical receipt
     // Approve, then ship back with a tracking number.
     const approved = await call(approveSupplierReturn, {
       user: { id: owner.id },
@@ -1060,7 +1060,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     const received = await call(receiveSupplierReturn, {
       user: { id: owner.id },
       params: { programId: String(program.id), returnId: String(returnId) },
-      body: { note: 'Box arrived sealed.' },
+      body: await receiptIntent(returnId,'Box arrived sealed.'),
     });
     expect(received.statusCode).toBe(200);
     expect(received.body.data.status).toBe('received');
@@ -1077,7 +1077,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
       params: { programId: String(program.id), returnId: String(returnId) },
       body: {},
     });
-    expect(reRecv.statusCode).toBe(409);
+    expect(reRecv.statusCode).toBe(400); // no explicit quantities or replay identity
     // The buyer receipt shows the stored tracking number, the state,
     // and the full trail with the receive note.
     const receipt = await callWithNext(getReturnReceiptById, {
@@ -1099,7 +1099,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     });
     expect(detail.statusCode).toBe(200);
     expect(detail.body.data.return.return_tracking_number).toBe('RET-BACK-9');
-    expect(detail.body.data.order.delivered_at).toBeTruthy();
+    expect(detail.body.data.order.delivered_at).toBeNull();
     expect(detail.body.data.order.status).toBe('completed');
   });
 
@@ -1186,7 +1186,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
     expect(notice.data.params.outcome).toBe('approved');
   });
 
-  test('a full refund settles the return to refunded and notifies once; a replay notifies nobody', async () => {
+  test('an unlinked full goodwill refund neither closes a physical return nor notifies a resolution', async () => {
     const reservation = await reserveRefund({
       orderId: refundOrderId, fullRefund: true,
       reason: 'Full refund for the notice test', actorUserId: admin.id,
@@ -1197,25 +1197,23 @@ dbDescribe('supplier-handled returns against the real database', () => {
       id: `re_affret_full_${tag}`, status: 'succeeded', amount: 1000, currency: 'usd',
     });
     expect(result.refund.status).toBe('succeeded');
-    expect(result.returnRefunded).toBeTruthy();
-    expect(result.returnRefunded.status).toBe('refunded');
+    expect(result.returnRefunded).toBeNull();
     const { rows: [ret] } = await pool.query(
       `SELECT status FROM order_return_requests WHERE id = $1`,
       [refundReturnId]
     );
-    expect(ret.status).toBe('refunded');
+    expect(ret.status).toBe('approved');
     const { rows: events } = await pool.query(
       `SELECT event FROM order_return_request_events
         WHERE return_request_id = $1 ORDER BY created_at ASC`,
       [refundReturnId]
     );
-    expect(events.map((e) => e.event)).toEqual(['requested', 'approved', 'refunded']);
+    expect(events.map((e) => e.event)).toEqual(['requested', 'approved']);
     await notifyReturnRefundResolved(result);
     const notice = await latestReturnNotice(refundReturnId);
     expect(notice).toBeTruthy();
     expect(notice.user_id).toBe(customer.id);
-    expect(notice.body).toContain('resolved with a refund. The refund was issued');
-    expect(notice.data.params.outcome).toBe('refunded');
+    expect(notice.data.params.outcome).toBe('approved');
     // A replay settles nothing and notifies nobody.
     const replay = await settleRefund(reservation, {
       id: `re_affret_full_${tag}`, status: 'succeeded', amount: 1000, currency: 'usd',
@@ -1233,7 +1231,7 @@ dbDescribe('supplier-handled returns against the real database', () => {
           AND data::jsonb -> 'params' ->> 'outcome' = 'refunded'`,
       [String(refundReturnId)]
     );
-    expect(count.n).toBe(1);
+    expect(count.n).toBe(0);
   });
 
   test('a partial refund leaves the return alone and notifies nobody', async () => {
@@ -1320,12 +1318,12 @@ dbDescribe('supplier-handled returns against the real database', () => {
     // underneath it. processing -> cancelled is a legal transition
     // under migration 603; completed -> cancelled is not.
     const cancelled = await makeProcessingOrder({ lineProductId: depotProductId, lineQty: 1, fulfilledQty: 1 });
-    const cancelledRes = await openReturn({
-      orderId: cancelled.orderId, userId: customer.id, reason: 'Cancelled-order return',
-      lines: [{ itemId: cancelled.lineId, quantity: 1 }],
-    });
-    expect(cancelledRes.statusCode).toBe(201);
-    const cancelledReturnId = cancelledRes.body.data.id;
+    // Legacy stored request has exact line evidence, but current intake
+    // would reject the unreceived processing order.
+    const {rows:[legacy]}=await pool.query(`INSERT INTO order_return_requests(order_id,user_id,reason,status,supplier_program_id)
+      VALUES($1,$2,'Historical cancelled-order return','requested',$3) RETURNING id`,[cancelled.orderId,customer.id,program.id]);
+    await pool.query('INSERT INTO order_return_request_lines(return_request_id,order_item_id,quantity) VALUES($1,$2,1)',[legacy.id,cancelled.lineId]);
+    const cancelledReturnId=legacy.id;
     await pool.query(
       `UPDATE marketplace_orders SET status = 'cancelled' WHERE id = $1`,
       [cancelled.orderId]

@@ -1,4 +1,26 @@
 {
+  "marketplaceReturn": {
+    "inspectGoods": "Periksa barang yang dikembalikan dan catat kondisi sebenarnya.",
+    "remainingUnits": "{{count}} unit tersisa",
+    "receivedQuantity": "Jumlah diterima",
+    "disposition": "Penanganan",
+    "restock": "Kembalikan barang layak jual ke stok",
+    "repair": "Perbaiki",
+    "discard": "Buang",
+    "retryReceipt": "Ulangi penerimaan yang sama",
+    "receiptRejected": "Konfirmasi gagal. Periksa pengembalian dan coba lagi.",
+    "confirmReceipt": "Konfirmasi penerimaan fisik",
+    "merchantQueue": "Pengembalian Marketplace",
+    "noReturns": "Tidak ada pengembalian.",
+    "decisionNote": "Catatan keputusan atau pemeriksaan",
+    "approve": "Setujui",
+    "decline": "Tolak",
+    "receivedAwaitingRefund": "Barang diterima; pengembalian dana memerlukan persetujuan terpisah.",
+    "selectReceived": "Pilih minimal satu barang yang diterima.",
+    "singleSellerHint": "Pilih barang dari satu penjual per pengembalian.",
+    "loading": "Memuat…",
+    "refresh": "Muat ulang"
+  },
   "attention": {
     "onboarding": {
       "title": "Siapkan {{name}}",
