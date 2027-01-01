@@ -1,4 +1,5 @@
 import { copyOrSelect } from '../utils/copyOrSelect.mjs';
+import MarketplaceCourierSources from '../components/delivery/MarketplaceCourierSources';
 import { Fragment, lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -1197,6 +1198,7 @@ function BusinessHubInner() {
               )}
             </div>
 
+            {currentBiz?.id && currentRole === 'owner' && !isRestaurantBusiness && tab === 'overview' && <MarketplaceCourierSources key={String(currentBiz.id)} businessId={currentBiz.id}/> }
             {currentBiz && currentRole === 'owner' && currentBiz.setup_status !== 'active' && (isRestaurantBusiness || tab !== 'overview') && (
               <section className="bh-setup-banner" aria-label={t('businessCreation.setupStatus', 'Business setup status')}>
                 <div>
@@ -1739,7 +1741,7 @@ function BusinessHubInner() {
 
             {/* ── Products tab ─────────────────────────────────────── */}
             {tab === 'products' && bizId && canEditBizProfile && LAUNCH_VISIBILITY.businessHubProductCommerce && (
-              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} />
+              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} canViewRetailEvidence={currentRole==='owner'&&hasPermission('payouts.view')} canManageMarketplace={['owner','manager'].includes(currentRole)&&hasPermission('products.manage')} />
             )}
 
             {/* ── Service Pricing tab ──────────────────────────────── */}

@@ -65,6 +65,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 
 const crypto = require('crypto');
+const { seedCapturedDeliveryPayment } = require('./helpers/seedCapturedDeliveryPayment');
 
 const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
 
@@ -143,7 +144,7 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
   }
 
   async function makeJob(customerId, options = {}) {
-    const { status = 'assigned', driverId = null, pieces = 3, proofPreference = 'pin' } = options;
+    const { status = 'assigned', driverId = null, pieces = 3, proofPreference = 'pin', captured = true } = options;
     const reference = `DLV-G9D-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const now = Date.now();
     const pickupStart = new Date(now - 60 * 60 * 1000);
@@ -177,11 +178,7 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
         proofPreference === 'pin' ? pinDigest('123456', reference) : null,
         pickupStart, pickupEnd, deliveryStart, deliveryEnd],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 2500, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9d-pay-${job.id}`],
-    );
+    if (captured) await seedCapturedDeliveryPayment(pool, job);
     return job;
   }
 
@@ -202,6 +199,19 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
 
   afterAll(async () => {
     await pool.end().catch(() => {});
+  });
+
+  test('paid-looking legacy row without exact capture journal cannot authorize pickup', async () => {
+    const driverId = await makeUser('helper', { defaultMode: 'helper' });
+    const customerId = await makeUser('customer');
+    const job = await makeJob(customerId, { driverId, captured: false });
+    await pool.query(`INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
+      VALUES ($1, NULL, $2, $3, 'paid', NOW(), $4)`,[job.id,customerId,job.customer_total_cents,key('legacy-unproven')]);
+    const refused=await pickUp(job,driverId);
+    expect(refused.next.error).toMatchObject({code:'delivery_unpaid',status:409});
+    const {rows:[current]}=await pool.query('SELECT status,picked_up_at FROM delivery_jobs WHERE id=$1',[job.id]);
+    expect(current).toMatchObject({status:'assigned',picked_up_at:null});
+    expect((await pool.query("SELECT id FROM delivery_activity WHERE delivery_job_id=$1 AND event_type='delivery_pickup_funding_verified'",[job.id])).rowCount).toBe(0);
   });
 
   test('466 (verify): the detail read returns the pickup reference', async () => {
@@ -460,6 +470,12 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     const customerId = await makeUser('customer');
     const job = await makeJob(customerId, { driverId });
 
+    const added=await call(localDelivery.addStop,{
+      params:{id:String(job.id)},user:customerUser(customerId),
+      headers:{'idempotency-key':key('g9d-stop')},body:{stopType:'dropoff',address:'3 Extra Office'},
+    });
+    expect(added.next.error).toBeUndefined();
+    const addedStop=added.res.payload.stop;
     const picked = await pickUp(job, driverId);
     expect(picked.next).not.toHaveBeenCalled();
     const inTransit = await call(localDelivery.updateStatus, {
@@ -469,6 +485,21 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     });
     expect(inTransit.next).not.toHaveBeenCalled();
 
+    const earlyProof=await call(localDelivery.updateStatus,{
+      params:{id:String(job.id)},user:helperUser(driverId),
+      headers:{'idempotency-key':key('g9d-status')},
+      body:{status:'delivered',proofType:'pin',proofValue:'123456'},
+    });
+    expect(earlyProof.next.error?.code).toBe('delivery_stops_pending');
+    const rejected=await pool.query('SELECT status FROM delivery_jobs WHERE id=$1',[job.id]);
+    expect(rejected.rows[0].status).toBe('in_transit');
+    expect((await pool.query('SELECT * FROM delivery_proofs WHERE delivery_job_id=$1',[job.id])).rowCount).toBe(0);
+    expect((await pool.query('SELECT * FROM delivery_driver_payouts WHERE delivery_job_id=$1',[job.id])).rowCount).toBe(0);
+    const completed=await call(localDelivery.completeStop,{
+      params:{id:String(job.id),stopId:String(addedStop.id)},user:helperUser(driverId),
+      headers:{'idempotency-key':key('g9d-stop')},
+    });
+    expect(completed.next.error).toBeUndefined();
     const noProof = await call(localDelivery.updateStatus, {
       params: { id: String(job.id) }, user: helperUser(driverId),
       headers: { 'idempotency-key': key('g9d-status') },
@@ -486,6 +517,8 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     expect(res.payload.job.status).toBe('delivered');
 
     const detail = await call(localDelivery.get, { params: { id: String(job.id) }, user: customerUser(customerId) });
+    expect(detail.res.payload.stops).toHaveLength(3);
+    expect(detail.res.payload.stops.every(stop=>stop.status==='completed')).toBe(true);
     expect(detail.res.payload.proofs).toHaveLength(1);
     expect(detail.res.payload.proofs[0].proof_type).toBe('pin');
     expect(detail.res.payload.proofs[0].verification_status).toBe('verified');

@@ -60,6 +60,12 @@
     "title": "Hộp thư cần xử lý"
   },
   "reasons": {
+    "marketplaceAcceptance": "Chấp nhận đơn Marketplace #{{order}}",
+    "marketplaceDispatch": "Chuẩn bị hàng còn lại cho đơn #{{order}}",
+    "marketplaceReportedDelay": "Đơn #{{order}} được báo chậm",
+    "marketplaceReturnReview": "Xem xét trả hàng cho đơn #{{order}}",
+    "marketplaceReturnReceipt": "Ghi nhận hàng trả thực tế cho đơn #{{order}}",
+    "marketplaceRefundEvidence": "Ghi bằng chứng hoàn tiền thanh toán bên ngoài cho đơn #{{order}}",
     "amendmentRequest": "Yêu cầu sửa đổi",
     "approvalRestricted": "Phê duyệt bị hạn chế",
     "atCapacity": "Đã đạt giới hạn",

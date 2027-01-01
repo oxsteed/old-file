@@ -60,6 +60,12 @@
     "title": "Kisanduku cha umakini"
   },
   "reasons": {
+    "marketplaceAcceptance": "Kubali oda ya Marketplace #{{order}}",
+    "marketplaceDispatch": "Andaa bidhaa zilizobaki za oda #{{order}}",
+    "marketplaceReportedDelay": "Ucheleweshaji ulioripotiwa wa oda #{{order}}",
+    "marketplaceReturnReview": "Kagua rejesho la oda #{{order}}",
+    "marketplaceReturnReceipt": "Rekodi mapokezi halisi ya rejesho la oda #{{order}}",
+    "marketplaceRefundEvidence": "Rekodi ushahidi wa kurejesha malipo ya nje ya oda #{{order}}",
     "amendmentRequest": "Ombi la marekebisho",
     "approvalRestricted": "Idhini imezuiwa",
     "atCapacity": "Uwezo umejaa",

@@ -45,6 +45,8 @@ function fixture(cart, items) {
     if (sql.includes('FROM shopping_cart_items sci')) return { rows: items };
     if (/^(SET lock_timeout|SELECT pg_advisory_|RESET lock_timeout)/.test(sql)) return { rows: [] };
     if (sql.includes('FROM main_app_payment_requests')) return { rows: [] };
+    if (sql.includes('FROM marketplace_shared_cart_checkouts WHERE payer_cart_id=$1') ||
+        sql.includes('FROM shared_carts WHERE cart_id=$1 AND customer_id IS NOT NULL')) return { rows: [] };
     throw new Error('Unexpected side effect in checkout fixture: ' + sql);
   });
 }

@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Retail Marketplace deadlines",
+    "description": "No deadline is applied until independently approved. Minutes measure elapsed time; leave a field blank to disable its clock. Applies only to new transitions. Disabling stops outstanding automation. Breaches create internal cases, not messages or payments.",
+    "refresh": "Refresh",
+    "error": "Outcome unconfirmed; refresh before retrying.",
+    "active": "Reviewed policy in effect",
+    "disabled": "Disabled",
+    "enabled": "Enabled",
+    "acceptance_minutes": "Acceptance minutes",
+    "shipment_minutes": "Shipment preparation minutes",
+    "return_review_minutes": "Received return review minutes",
+    "refund_evidence_minutes": "Outside-refund evidence minutes",
+    "confirm": "Confirm exact policy",
+    "draft": "Save draft",
+    "history": "Review history",
+    "reviewed": "Reviewed",
+    "independent": "A different administrator must approve.",
+    "approve": "Approve policy"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Inspect the returned goods and record their actual condition.",
+    "remainingUnits": "{{count}} units remaining",
+    "receivedQuantity": "Received quantity",
+    "disposition": "Disposition",
+    "restock": "Restock sellable goods",
+    "repair": "Repair",
+    "discard": "Discard",
+    "retryReceipt": "Retry the same receipt",
+    "receiptRejected": "Could not confirm. Check the return and try again.",
+    "confirmReceipt": "Confirm physical receipt",
+    "merchantQueue": "Marketplace returns",
+    "noReturns": "No returns found.",
+    "decisionNote": "Decision or inspection note",
+    "approve": "Approve",
+    "decline": "Decline",
+    "receivedAwaitingRefund": "Goods received; refund requires separate approval.",
+    "selectReceived": "Select at least one received item.",
+    "singleSellerHint": "Choose items from one seller per return.",
+    "loading": "Loading…",
+    "refresh": "Refresh"
+  },
   "supportInfo": {
     "safetyGuidance": "Safety guidance",
     "expandGuidance": "Open each section for practical steps and what to do if something goes wrong.",
@@ -9520,6 +9561,7 @@
       "queueAhead": "{{count}} open in this queue",
       "medianWait": "Typical first reply: about {{minutes}} minutes",
       "slaTarget": "First reply target: within {{hours}} hours",
+      "slaTargetMinutes": "First reply target: within {{minutes}} minutes",
       "chooseArea": "Choose an area first",
       "areasUnavailable": "We could not load who is available right now. You can still send a message and it will wait in the queue.",
       "name": "Your name",
@@ -26963,6 +27005,16 @@
     "responseTime": "Please include the page, task, device, browser, and assistive technology if relevant. Tell us the alternative format or assistance you need. We review reports and prioritize barriers affecting access."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Courier booking and payment are separate from the original order or rental. Delivery proof does not complete that order or rental.",
+      "reviewOrders": "Review orders for courier delivery",
+      "noEligibleOrders": "No orders available to review.",
+      "sellerOrder": "Seller order",
+      "toolOutbound": "Review outbound courier delivery",
+      "toolReturn": "Review return courier delivery",
+      "linkedSource": "Linked delivery request",
+      "unavailable": "A linked courier booking is unavailable for this source."
+    },
     "captcha": {
       "label": "Quick security check",
       "required": "Complete the security check to get an estimate.",
@@ -28242,6 +28294,8 @@
         "other": "Other"
       },
       "stopsTitle": "Stops",
+      "remainingStops": "Additional stops remaining: {{count}}",
+      "finishStopsBeforeProof": "Finish or explicitly skip every additional stop and confirm pickup before submitting final proof.",
       "stopTypes": {
         "pickup": "Pickup",
         "dropoff": "Drop-off"
@@ -45274,6 +45328,12 @@
     "failedMessage": "Could not load support metrics."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "First-response compliance",
+    "storedDeadlines": "Measured against each conversation’s recorded deadline.",
+    "excludedOutcomes": "{{pending}} pending · {{unknown}} unknown deadline or outcome (excluded)",
+    "completedOnly": "Completed milestones only, last 30 days",
+    "allTimeCompliance": "All time (same definition): {{value}}",
+    "allTimeViolations": "All time: {{count}} first-response breaches",
     "governedWindow": "Last 30 days: {{met}} of {{eligible}} first responses on time (governed metric)",
     "legacyAllTime": "Previous definition (all time): {{value}}",
     "viewEvidence": "View underlying conversations",
@@ -61219,6 +61279,15 @@
     "deliveryPreference": "Delivery preference",
     "deliveryPreferenceHelp": "Choose a scheduled window and approve its posted delivery fee for future shipments. The sender never sees your private destination.",
     "deliveryWindow": "Delivery window",
+    "rebookWindow": "Choose another delivery window",
+    "rebookNoRoutes": "No matching delivery windows are available.",
+    "rebookConfirm": "Confirm this new window at the same paid fee",
+    "releaseDriver": "Release driver assignment before dispatch",
+    "returnToStation": "Return parcel to destination Station",
+    "releaseDriverSplit": "Accept split and release assignment",
+    "releaseLastMileDriver": "Release last-mile assignment before handoff",
+    "driverSplitTerms": "On successful delivery: your linehaul pay {{linehaul}}, replacement courier {{lastMile}}. No new charge.",
+    "lastMileOnly": "Last-mile delivery",
     "noDeliveryRoutes": "No approved delivery windows are available for your Station.",
     "routeFee": "Delivery fee",
     "routeWeight": "Maximum parcel weight",

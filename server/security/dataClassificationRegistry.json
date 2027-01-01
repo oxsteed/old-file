@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1935,
-   "columns": 22854,
+   "tables": 1959,
+   "columns": 23098,
    "jsonbColumns": 562,
    "byClass": {
-    "O1": 16755,
-    "S1": 375,
+    "O1": 16984,
+    "S1": 388,
     "S3": 4517,
-    "S2": 1207
+    "S2": 1209
    },
    "byProtection": {
-    "plaintext-justified": 16755,
-    "encrypted": 171,
+    "plaintext-justified": 16984,
+    "encrypted": 175,
     "plaintext-debt": 5600,
-    "hashed": 320,
+    "hashed": 331,
     "never-stored": 8
    }
   }
@@ -8736,6 +8736,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "paid_at": [
     "O1",
     "plaintext-justified",
@@ -11116,6 +11121,33 @@
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
    ]
   },
+  "public.api_product_marketplace_entitlements": {
+   "activated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "api_product_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.api_product_subscriptions": {
    "api_product_id": [
     "O1",
@@ -11277,6 +11309,11 @@
     "phase5-uploads: storage keys random/unguessable; private media app-layer encrypted"
    ],
    "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "marketplace_product_id": [
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
@@ -42923,6 +42960,83 @@
     }
    ]
   },
+  "public.delivery_assignment_messages": {
+   "binding_context": [
+    "O1",
+    "plaintext-justified",
+    "Generated immutable cryptographic binding from exact opaque assignment, participant and request IDs; no message text."
+   ],
+   "body_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "client_message_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customer_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "delivery_job_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "driver_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "erased_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reservation_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "retention_days": [
+    "O1",
+    "plaintext-justified",
+    "Immutable retention period in days; operational policy metadata."
+   ],
+   "retention_document_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque reviewed retention legal document reference; no message text."
+   ],
+   "retention_document_version": [
+    "O1",
+    "plaintext-justified",
+    "Immutable retention policy version metadata."
+   ],
+   "retention_erased_at": [
+    "O1",
+    "plaintext-justified",
+    "Timestamp of retention tombstone, contains no message text."
+   ],
+   "sender_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.delivery_assignment_reservations": {
    "created_at": [
     "O1",
@@ -44749,6 +44863,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "source_binding_required": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
    "status": [
     "O1",
     "plaintext-justified",
@@ -45760,6 +45879,33 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.delivery_source_bindings": {
+   "bound_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "delivery_job_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "leg": [
+    "O1",
+    "plaintext-justified",
+    "Database-constrained dispatch, outbound or return route leg; no user text."
+   ],
+   "source_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "source_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
   "public.delivery_stop_address_private": {
@@ -59984,6 +60130,16 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "mail_box_id_snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Pinned recipient-owned Mail Box row reference; no bearer credential, code or residence address, not projected to merchant."
+   ],
+   "mail_box_revision_snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
    "marketplace_product_id": [
     "O1",
     "plaintext-justified",
@@ -60003,6 +60159,21 @@
     "O1",
     "plaintext-justified",
     "Bounded count of physical items ordered."
+   ],
+   "retail_bridge_id_snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Pinned approved retail-to-Hub bridge row identifier; no user content."
+   ],
+   "retail_source_product_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "retail_source_variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "return_shipment_id": [
     "O1",
@@ -73239,6 +73410,33 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.logistics_mail_driver_splits": {
+   "consented_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "last_mile_pay_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "linehaul_driver_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "linehaul_pay_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.logistics_parcel_claims": {
    "amount_minor": [
     "O1",
@@ -75051,6 +75249,117 @@
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
    ]
   },
+  "public.marketplace_api_recurring_events": {
+   "event_digest": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "event_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "recorded_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "subscription_row_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_api_recurring_reconciliations": {
+   "binding_digest": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "invoice_digest": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "period_end": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "period_start": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "refreshed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "subscription_row_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_checkout_attempts": {
+   "cart_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "provider_payment_intent_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "terms_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
   "public.marketplace_credit_allocations": {
    "amount_minor": [
     "O1",
@@ -75106,6 +75415,165 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.marketplace_franchise_royalty_evidence": {
+   "agreement_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "application_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "gross_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "marketing_bps": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "marketing_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_refunded_status": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "owner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "refund_review_required": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "refunded_card_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "review_reason": [
+    "O1",
+    "plaintext-justified",
+    "Closed database-constrained royalty reconciliation reason enum; contains no address or free-text."
+   ],
+   "royalty_bps": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "royalty_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "terms_digest": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.marketplace_hub_variant_bridges": {
+   "hub_product_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "hub_variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "merchant_approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "merchant_approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal merchant approval actor FK for independently stocked variant bridge."
+   ],
+   "ops_approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "ops_approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal independent operations approval actor FK."
+   ],
+   "retail_product_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "retail_variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "revoked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "revoked_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal bridge revocation actor FK."
+   ],
+   "seller_business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
   "public.marketplace_manual_payments": {
@@ -75190,6 +75658,115 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.marketplace_manual_refund_evidence": {
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "evidence_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "manual_payment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "merchant_attested_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "payee_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payer_confirmed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "payer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "refund_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_order_item_refund_basis": {
+   "bonus_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "cash_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "credit_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "discount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "freight_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "gross_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "tax_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ]
+  },
   "public.marketplace_order_items": {
    "affiliate_helper_id": [
     "O1",
@@ -75210,6 +75787,16 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "business_variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "checkout_cart_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "created_at": [
     "O1",
@@ -75265,6 +75852,16 @@
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "variant_label_snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Exact buyer-selected public catalog variant label, constrained to the existing catalog at order insertion."
+   ],
+   "variant_sku_snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Exact existing public catalog variant SKU, constrained at order insertion and immutable."
    ]
   },
   "public.marketplace_order_shipping_private": {
@@ -75299,6 +75896,16 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "checkout_cart_cleaned_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "checkout_tender_request_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
    "completed_at": [
     "O1",
@@ -75658,6 +76265,548 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.marketplace_refund_item_allocations": {
+   "allocation_start": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "bonus_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "buyer_portion_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "cash_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "credit_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "discount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "freight_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "gross_merchandise_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "refund_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "tax_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ]
+  },
+  "public.marketplace_retail_settlement_reviews": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "decided_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "evidence_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "observed_merchandise_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_return_allocation_orders": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "policy_key": [
+    "O1",
+    "plaintext-justified",
+    "Closed independently reviewed pricing-policy key; contains no personal narrative."
+   ],
+   "policy_revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "refund_original_freight": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ]
+  },
+  "public.marketplace_return_receipt_lines": {
+   "disposition": [
+    "O1",
+    "plaintext-justified",
+    "Database-constrained goods disposition enum; no personal narrative."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "receipt_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "return_line_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_return_receipts": {
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "input_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "received_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "received_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque UUID reference to authorized seller receiving actor; not personal content."
+   ],
+   "return_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_return_refund_links": {
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "bonus_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "cash_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "credit_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "refund_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "return_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_shared_cart_checkouts": {
+   "approval_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "helper_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "job_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payer_cart_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "review_revision": [
+    "S1",
+    "hashed",
+    "SHA-256 canonical approved-review digest; original text is not copied into this field."
+   ],
+   "shared_cart_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "source_cart_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_shipment_lines": {
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "shipment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_shipments": {
+   "carrier": [
+    "O1",
+    "plaintext-justified",
+    "Carrier company label, scoped to parcel participants."
+   ],
+   "client_key": [
+    "O1",
+    "plaintext-justified",
+    "Parcel mutation idempotency identifier; not an authentication credential."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal actor foreign key, no contact details."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "method": [
+    "O1",
+    "plaintext-justified",
+    "Database-constrained shipping or pickup enum, not user content."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "pickup_code_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "pickup_failed_attempts": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "pickup_location_encrypted": [
+    "S2",
+    "encrypted",
+    "Address-purpose v2 envelope bound to parcel ID; buyer and authorized seller only."
+   ],
+   "pickup_locked_until": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "received_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "received_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal receipt actor foreign key, no contact details."
+   ],
+   "request_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "tracking_encrypted": [
+    "S2",
+    "encrypted",
+    "Token-purpose v2 envelope bound to parcel ID; buyer and authorized seller only."
+   ]
+  },
+  "public.marketplace_sla_obligations": {
+   "case_linked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "case_reconciled_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "due_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "policy_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "refund_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "resolution": [
+    "O1",
+    "plaintext-justified",
+    "Database-constrained operational SLA closure enum, not case content."
+   ],
+   "resolved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "return_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "stage": [
+    "O1",
+    "plaintext-justified",
+    "Database-constrained seller obligation stage enum, no customer text."
+   ],
+   "started_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "support_case_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.marketplace_sla_policies": {
+   "acceptance_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "approval_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque UUID reference to independent administrative policy reviewer."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque UUID reference to authorized administrative policy author."
+   ],
+   "enabled": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "refund_evidence_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "return_review_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "shipment_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ]
+  },
   "public.marketplace_stock_reservations": {
    "catalog_stock_applied_at": [
     "O1",
@@ -75684,6 +76833,11 @@
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
+   "restocked_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
    "status": [
     "O1",
     "plaintext-justified",
@@ -75696,6 +76850,16 @@
    ]
   },
   "public.marketplace_suborders": {
+   "accepted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "accepted_by": [
+    "O1",
+    "plaintext-justified",
+    "Internal accepting actor foreign key."
+   ],
    "bonus_paid_minor": [
     "O1",
     "plaintext-justified",
@@ -75720,6 +76884,11 @@
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "fulfillment_state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ],
    "id": [
     "O1",
@@ -75788,6 +76957,11 @@
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
+   "cancellation_requested": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
@@ -75851,6 +77025,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "settlement_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ],
    "status": [
     "O1",
@@ -75951,6 +77130,43 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.marketplace_variant_reservations": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "restocked_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "state": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.markets": {
@@ -80784,6 +82000,16 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "scope_version": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
+   ],
+   "seller_suborder_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "status": [
     "O1",
     "plaintext-justified",
@@ -80793,6 +82019,11 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "supplier_program_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "updated_at": [
     "O1",
@@ -111381,6 +112612,11 @@
    ]
   },
   "public.shopping_cart_items": {
+   "business_variant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "cart_id": [
     "O1",
     "plaintext-justified",
@@ -116228,6 +117464,38 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.support_platform_sla_overrides": {
+   "area": [
+    "O1",
+    "plaintext-justified",
+    "Closed support department enum enforced by the table constraint; not customer content."
+   ],
+   "claim_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "first_response_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "priority": [
+    "O1",
+    "plaintext-justified",
+    "Closed support urgency enum enforced by the table constraint; not personal data."
+   ],
+   "resolution_hours": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
   "public.support_queue": {

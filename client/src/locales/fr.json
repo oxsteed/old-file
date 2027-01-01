@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Délais Marketplace de détail",
+    "description": "Aucun délai sans approbation indépendante. Les minutes sont du temps écoulé ; un champ vide désactive son délai. Seules les nouvelles transitions sont concernées. La désactivation arrête l’automatisation en cours. Les dépassements créent des dossiers internes, sans message ni paiement.",
+    "refresh": "Actualiser",
+    "error": "Résultat non confirmé ; actualisez avant de réessayer.",
+    "active": "Politique approuvée en vigueur",
+    "disabled": "Désactivé",
+    "enabled": "Activé",
+    "acceptance_minutes": "Minutes pour accepter",
+    "shipment_minutes": "Minutes pour préparer l’expédition",
+    "return_review_minutes": "Minutes pour examiner le retour reçu",
+    "refund_evidence_minutes": "Minutes pour la preuve de remboursement externe",
+    "confirm": "Confirmer la politique exacte",
+    "draft": "Enregistrer le projet",
+    "history": "Historique des révisions",
+    "reviewed": "Approuvé",
+    "independent": "Un autre administrateur doit approuver.",
+    "approve": "Approuver la politique"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Inspectez les articles retournés et enregistrez leur état réel.",
+    "remainingUnits": "{{count}} unités restantes",
+    "receivedQuantity": "Quantité reçue",
+    "disposition": "Destination",
+    "restock": "Remettre en stock les articles vendables",
+    "repair": "Réparer",
+    "discard": "Jeter",
+    "retryReceipt": "Réessayer la même réception",
+    "receiptRejected": "Confirmation impossible. Vérifiez le retour et réessayez.",
+    "confirmReceipt": "Confirmer la réception physique",
+    "merchantQueue": "Retours Marketplace",
+    "noReturns": "Aucun retour trouvé.",
+    "decisionNote": "Note de décision ou d’inspection",
+    "approve": "Approuver",
+    "decline": "Refuser",
+    "receivedAwaitingRefund": "Articles reçus ; le remboursement nécessite une approbation distincte.",
+    "selectReceived": "Sélectionnez au moins un article reçu.",
+    "singleSellerHint": "Choisissez les articles d’un seul vendeur par retour.",
+    "loading": "Chargement…",
+    "refresh": "Actualiser"
+  },
   "supportInfo": {
     "safetyGuidance": "Conseils de sécurité",
     "expandGuidance": "Ouvrez chaque section pour découvrir des conseils pratiques et savoir quoi faire en cas de problème.",
@@ -9520,6 +9561,7 @@
       "queueAhead": "{{count}} ouverts dans cette file",
       "medianWait": "Première réponse habituelle : environ {{minutes}} minutes",
       "slaTarget": "Objectif de première réponse : sous {{hours}} heures",
+      "slaTargetMinutes": "Objectif de première réponse : sous {{minutes}} minutes",
       "chooseArea": "Choisissez d'abord un domaine",
       "areasUnavailable": "Nous n'avons pas pu charger qui est disponible en ce moment. Vous pouvez tout de même envoyer un message, il attendra dans la file.",
       "name": "Votre nom",
@@ -26963,6 +27005,16 @@
     "responseTime": "Indiquez la page, la tâche, l’appareil, le navigateur et, le cas échéant, la technologie d’assistance. Précisez le format ou l’aide souhaitée. Nous examinons les signalements et priorisons les obstacles d’accès."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "La réservation et le paiement du coursier sont distincts de la commande ou location d’origine. La preuve de livraison ne clôture pas cette commande ou location.",
+      "reviewOrders": "Examiner les commandes à livrer par coursier",
+      "noEligibleOrders": "Aucune commande à examiner.",
+      "sellerOrder": "Commande du vendeur",
+      "toolOutbound": "Examiner la livraison aller par coursier",
+      "toolReturn": "Examiner le retour par coursier",
+      "linkedSource": "Demande de livraison liée",
+      "unavailable": "La réservation de coursier liée n’est pas disponible pour cette source."
+    },
     "captcha": {
       "label": "Vérification de sécurité rapide",
       "required": "Effectuez la vérification de sécurité pour obtenir une estimation.",
@@ -28242,6 +28294,8 @@
         "other": "Autre"
       },
       "stopsTitle": "Arrêts",
+      "remainingStops": "Arrêts supplémentaires restants : {{count}}",
+      "finishStopsBeforeProof": "Terminez ou ignorez explicitement chaque arrêt supplémentaire et confirmez le ramassage avant de soumettre la preuve finale.",
       "stopTypes": {
         "pickup": "Ramassage",
         "dropoff": "Dépôt"
@@ -45274,6 +45328,12 @@
     "failedMessage": "Les métriques d’assistance sont indisponibles."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Respect du délai de première réponse",
+    "storedDeadlines": "Mesuré selon le délai enregistré pour chaque conversation.",
+    "excludedOutcomes": "{{pending}} en attente · {{unknown}} délai ou résultat inconnu (exclus)",
+    "completedOnly": "Jalons accomplis uniquement, 30 derniers jours",
+    "allTimeCompliance": "Depuis le début (même définition) : {{value}}",
+    "allTimeViolations": "Depuis le début : {{count}} délais de première réponse dépassés",
     "governedWindow": "30 derniers jours : {{met}} premières réponses à temps sur {{eligible}} (indicateur gouverné)",
     "legacyAllTime": "Ancienne définition (depuis le début) : {{value}}",
     "viewEvidence": "Voir les conversations concernées",
@@ -61219,6 +61279,15 @@
     "deliveryPreference": "Préférence de livraison",
     "deliveryPreferenceHelp": "Choisissez un créneau planifié et approuvez son tarif affiché pour les futurs envois. L’expéditeur ne voit jamais votre destination privée.",
     "deliveryWindow": "Créneau de livraison",
+    "rebookWindow": "Choisir un autre créneau de livraison",
+    "rebookNoRoutes": "Aucun créneau de livraison correspondant n’est disponible.",
+    "rebookConfirm": "Confirmer ce nouveau créneau au même tarif payé",
+    "releaseDriver": "Libérer l’affectation du chauffeur avant l’expédition",
+    "returnToStation": "Retourner le colis à la Station de destination",
+    "releaseDriverSplit": "Accepter le partage et libérer l’affectation",
+    "releaseLastMileDriver": "Libérer l’affectation du dernier kilomètre avant la remise",
+    "driverSplitTerms": "Après livraison réussie : votre rémunération pour le transport principal {{linehaul}}, celle du coursier remplaçant {{lastMile}}. Aucun nouveau frais.",
+    "lastMileOnly": "Livraison du dernier kilomètre",
     "noDeliveryRoutes": "Aucun créneau approuvé n’est disponible pour votre Station.",
     "routeFee": "Frais de livraison",
     "routeWeight": "Poids maximal du colis",

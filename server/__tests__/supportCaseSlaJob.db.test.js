@@ -54,6 +54,7 @@ describeDb('support case SLA sweeper', () => {
       agent_id INTEGER,
       business_id INTEGER,
       subject TEXT,
+      linked_type TEXT,
       assigned_at TIMESTAMPTZ,
       reopened_at TIMESTAMPTZ,
       resolved_at TIMESTAMPTZ,
@@ -73,8 +74,8 @@ describeDb('support case SLA sweeper', () => {
       (42, '10000000-0000-4000-8000-000000000042'),
       (43, '10000000-0000-4000-8000-000000000043')`);
     // Minimal staff tables so the sweep's shared staff resolution runs
-    // its real SQL (no rows: zero staff, so the round stamps without a
-    // sendNotification fan-out that would need the notifications table).
+    // its real SQL. The tests seed an active scoped recipient before each run;
+    // delivery is mocked with explicit durable acknowledgement.
     await db.query(`CREATE TABLE ${schema}.users (
       id UUID PRIMARY KEY,
       role TEXT,
@@ -100,11 +101,13 @@ describeDb('support case SLA sweeper', () => {
   afterAll(async () => { await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await db.end(); });
   beforeEach(async () => {
     await db.query('DELETE FROM support_conversations');
+    await db.query("DELETE FROM users");
+    await db.query("INSERT INTO users(id,role,is_active) VALUES ('10000000-0000-4000-8000-000000000042','super_admin',TRUE)");
     broadcastToAdmins.mockClear();
     websocket.broadcastToAdmins.mockClear();
     staff.resolveSupportStaffIds.mockReset().mockImplementation(realStaff.resolveSupportStaffIds);
     staff.notifySupportStaff.mockReset().mockImplementation(realStaff.notifySupportStaff);
-    notification.sendNotification.mockReset().mockResolvedValue({ success: true });
+    notification.sendNotification.mockReset().mockResolvedValue({ success: true, delivered: { inApp: true } });
   });
 
   async function supportCase(overrides = {}) {
@@ -353,6 +356,25 @@ describeDb('support case SLA sweeper', () => {
     expect((await state(t.id)).sla_resolution_breached).toBe(false);
   });
 
+  test('Marketplace internal obligation cases bypass both general SLA alert workers', async () => {
+    const unclaimed = await supportCase();
+    const assigned = await generalConversation();
+    await db.query(
+      "UPDATE support_conversations SET linked_type='marketplace_sla_obligation' WHERE id IN ($1,$2)",
+      [unclaimed.id, assigned.id],
+    );
+    fakeStaff();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
+    expect((await state(unclaimed.id)).sla_escalated_at).toBeNull();
+    expect((await state(assigned.id)).sla_first_response_breached).toBe(false);
+    expect((await state(assigned.id)).sla_resolution_breached).toBe(false);
+    expect(staff.notifySupportStaff).not.toHaveBeenCalled();
+    expect(notification.sendNotification).not.toHaveBeenCalled();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+    expect(websocket.broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
   test('general monitor recalculates breach kind and assignee after selection', async () => {
     const t = await generalConversation();
     expect(await monitorWithAfterSelection(client => client.query(
@@ -371,7 +393,7 @@ describeDb('support case SLA sweeper', () => {
     const t = await generalConversation();
     notification.sendNotification.mockImplementationOnce(async () => {
       await db.query("UPDATE support_conversations SET agent_id=43, assigned_at=NOW() WHERE id=$1", [t.id]);
-      return { success: true };
+      return { success: true, delivered: { inApp: true } };
     });
     expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
     expect((await state(t.id)).sla_first_response_breached).toBe(false);
@@ -387,7 +409,7 @@ describeDb('support case SLA sweeper', () => {
     const t = await generalConversation();
     notification.sendNotification.mockImplementationOnce(async () => {
       await db.query("UPDATE support_conversations SET status='resolved', resolved_at=NOW(), sla_resolution_target=NOW()+INTERVAL '1 hour' WHERE id=$1", [t.id]);
-      return { success: true };
+      return { success: true, delivered: { inApp: true } };
     });
     expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
     expect((await state(t.id)).sla_first_response_breached).toBe(false);
@@ -438,6 +460,20 @@ describeDb('support case SLA sweeper', () => {
     ))).toEqual({ locked: true, updated: 0 });
     expect(notification.sendNotification).not.toHaveBeenCalled();
     expect(websocket.broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  test('no recipient keeps first escalation pending until authorized staff becomes available', async () => {
+    await db.query('DELETE FROM users');
+    const t = await supportCase({});
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 1, reescalated: 0 });
+    let row = await state(t.id);
+    expect(row.metadata.sla_first_notification_pending).toBe(true);
+    expect(row.metadata.sla_first_notified_at).toBeUndefined();
+    await db.query("INSERT INTO users(id,role,is_active) VALUES ('10000000-0000-4000-8000-000000000042','super_admin',TRUE)");
+    await sweepSupportCaseSla(db);
+    row = await state(t.id);
+    expect(row.metadata.sla_first_notification_pending).toBeUndefined();
+    expect(row.metadata.sla_first_notified_at).toBeTruthy();
   });
 
   test('bumpPriority ladder', () => {

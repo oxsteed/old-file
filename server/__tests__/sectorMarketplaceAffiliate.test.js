@@ -75,15 +75,19 @@ describe('MK-04 fulfillment parsing', () => {
 describe('MK-02/MK-03 stock and confirm guards in source', () => {
   test('confirm transitions only from pending and commits stock', () => {
     const src = readSource('controllers/cartCheckoutController.js');
-    expect(src).toMatch(/WHERE id = \$2 AND status = 'pending'/);
-    expect(src).toMatch(/commitStockForOrder\(client, orderId\)/);
+    expect(src).toMatch(/settlement\.settleCard/);
+    const canonical=readSource('services/marketplacePaymentSettlement.js');
+    expect(canonical).toMatch(/WHERE id=\$1 AND status='pending'/);
+    expect(canonical).toMatch(/commitStockForOrder\(client,order.id\)/);
     expect(src).toMatch(/reserveStockForOrder\(client, orderId, lineItems\)/);
     expect(src).not.toMatch(/status IS DISTINCT FROM \$1/);
   });
   test('webhook transitions only from pending and commits stock', () => {
     const src = readSource('controllers/webhookController.js');
-    expect(src).toMatch(/WHERE id = \$1 AND status = 'pending'/);
-    expect(src).toMatch(/commitStockForOrder\(client, order\.id\)/);
+    expect(src).toMatch(/settleCard/);
+    const canonical=readSource('services/marketplacePaymentSettlement.js');
+    expect(canonical).toMatch(/WHERE id=\$1 AND status='pending'/);
+    expect(canonical).toMatch(/commitStockForOrder\(client,order.id\)/);
   });
   test('buyer and admin cancel reconcile payment before cancelling and release stock', () => {
     for (const file of ['controllers/ordersController.js', 'controllers/adminOrdersController.js']) {
@@ -199,12 +203,19 @@ describe('sector review fix round (HIGH 1, MED 2-5, LOW 6/9)', () => {
     const src = readSource('services/marketplaceStock.js');
     expect(src).toMatch(/reconcileOrderPaymentBeforeCancel/);
     expect(src).toMatch(/order_already_paid/);
-    expect(src).toMatch(/commitStockForOrder\(client, orderId\)/);
+    expect(src).toMatch(/settleCard/);
     expect(src).not.toMatch(/already-succeeded or already-canceled intent rejects/);
   });
-  test('full refund restocks, partial does not (D-2211)', () => {
+  test('only proven prefulfillment cancellation or physical receipt restocks (D-2211)', () => {
     const src = readSource('services/marketplaceRefundService.js');
-    expect(src).toMatch(/if \(fullRefund\) \{\s+const \{ restockStockForOrder \}/);
+    expect(src).toMatch(/if \(fullRefund && refund\.cancellation_requested===true && lockedOrder\.status==='paid' && !lockedOrder\.shipped_at && !lockedOrder\.delivered_at\) \{\s+const \{ restockStockForOrder \}/);
+    expect(src).toMatch(/marketplace_order_items WHERE order_id=\$1 AND fulfilled_quantity>0/);
+    expect(src).toMatch(/if\(progress\?\.fulfilled===false\)await restockStockForOrder/);
+    expect(src).not.toMatch(/if \(fullRefund\) \{\s+const \{ restockStockForOrder \}/);
+    const returns = readSource('services/affiliateSupplierReturns.js');
+    expect(returns).toMatch(/if\(locked\.status!=='return_shipped'\)fail/);
+    expect(returns).toMatch(/sum\+Number\(target\.received\)>Number\(target\.quantity\)/);
+    expect(returns).toMatch(/if\(line\.disposition==='restock'\)await restockPhysicalReturnUnits/);
     const stock = readSource('services/marketplaceStock.js');
     expect(stock).toMatch(/status = 'restocked'/);
   });

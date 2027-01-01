@@ -20,14 +20,8 @@ const CASE_AREAS = [
   'other',
 ];
 
-// Claim windows, unchanged from the ticket SLA era (migration 828 and
-// supportCaseSlaJob): the case must be claimed before sla_due_at.
-const SLA_WINDOW_MS = {
-  urgent: 60 * 60 * 1000,
-  high: 4 * 60 * 60 * 1000,
-  normal: 24 * 60 * 60 * 1000,
-  low: 72 * 60 * 60 * 1000,
-};
+// Deadline intervals live in the canonical support_sla_policy SQL resolver.
+const VALID_PRIORITIES = new Set(['urgent','high','normal','low']);
 
 function normalizeArea(area, category) {
   const raw = String(area || category || '')
@@ -39,9 +33,10 @@ function normalizeArea(area, category) {
   // Hub registry ids (validation/supportAreas) name the same nine
   // areas with shorter ids; fold them onto the case spellings so a
   // hub submission keeps its area instead of landing in 'other'.
-  if (raw === 'jobs') return 'jobs_bookings';
-  if (raw === 'account_verify' || raw === 'account' || raw === 'verification') return 'account_verification';
+  if (raw === 'jobs' || raw === 'dispute') return 'jobs_bookings';
+  if (raw === 'account_verify' || raw === 'account' || raw === 'verification' || raw === 'accessibility') return 'account_verification';
   if (raw === 'logistics_station') return 'logistics_stations';
+  if (raw === 'sales') return 'business';
   if (raw === 'general') return 'other';
   return 'other';
 }
@@ -73,11 +68,12 @@ async function createSupportCase(client, {
   clientMessageId = null,
   channel = 'web_chat',
   now = new Date(),
+  systemInitiated = false,
 } = {}) {
   const content = String(message || '').trim().slice(0, 10000);
   if (!content) throw new Error('A case needs a first message');
 
-  const safePriority = Object.prototype.hasOwnProperty.call(SLA_WINDOW_MS, priority)
+  const safePriority = VALID_PRIORITIES.has(priority)
     ? priority
     : 'normal';
   const safeArea = normalizeArea(area, category);
@@ -91,7 +87,10 @@ async function createSupportCase(client, {
   const guestEmail = userId
     ? null
     : (String(email || '').trim().toLowerCase().slice(0, 320) || null);
-  const slaDueAt = new Date(now.getTime() + SLA_WINDOW_MS[safePriority]);
+  // SLA timestamps are materialized in the canonical database insert trigger.
+  // Only the internal Marketplace SLA scheduler can originate this kind
+  // of case. It must not appear as a guest/customer-authored request.
+  if (systemInitiated !== (linkedType === 'marketplace_sla_obligation') || (systemInitiated && (userId || businessId || name || email))) throw new Error('Invalid internal SLA case');
 
   const safeMetadata = metadata && typeof metadata === 'object' ? metadata : {};
   const insert = await client.query(
@@ -117,13 +116,13 @@ async function createSupportCase(client, {
     clientRequestId
       ? [
           businessId, userId, guestName, guestEmail, safeSubject,
-          safeCategory, safeArea, safePriority, slaDueAt,
+          safeCategory, safeArea, safePriority, null,
           linkedType, linkedId == null ? null : String(linkedId),
           JSON.stringify(safeMetadata), clientRequestId, channel, now,
         ]
       : [
           businessId, userId, guestName, guestEmail, safeSubject,
-          safeCategory, safeArea, safePriority, slaDueAt,
+          safeCategory, safeArea, safePriority, null,
           linkedType, linkedId == null ? null : String(linkedId),
           JSON.stringify(safeMetadata), channel, now,
         ],
@@ -146,7 +145,9 @@ async function createSupportCase(client, {
 
   let messageId = null;
   if (!replayed) {
-    const messageInsert = await client.query(
+    const messageInsert = systemInitiated ? await client.query(
+      `INSERT INTO support_conversation_messages (conversation_id,sender_id,sender_name,content,is_agent,message_type,created_at,updated_at)
+       VALUES($1,NULL,'OxSteed',$2,FALSE,'system',$3,$3) RETURNING id`,[supportCase.id,content,now]) : await client.query(
       clientMessageId
         ? `INSERT INTO support_conversation_messages
              (conversation_id, sender_id, sender_name, sender_email,
@@ -167,7 +168,7 @@ async function createSupportCase(client, {
     );
     messageId = messageInsert.rows[0]?.id || null;
     await client.query(
-      `UPDATE support_conversations
+      systemInitiated ? 'UPDATE support_conversations SET message_count=1,customer_message_count=0,sla_due_at=NULL,sla_first_response_target=NULL,sla_resolution_target=NULL WHERE id=$1' : `UPDATE support_conversations
           SET message_count = 1, customer_message_count = 1
         WHERE id = $1`,
       [supportCase.id],
@@ -200,7 +201,6 @@ function hashCaseAccessToken(token) {
 module.exports = {
   createSupportCase,
   CASE_AREAS,
-  SLA_WINDOW_MS,
   normalizeArea,
   generateCaseAccessToken,
   hashCaseAccessToken,

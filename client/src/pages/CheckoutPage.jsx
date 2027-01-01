@@ -14,6 +14,7 @@ import { resolveCheckoutCurrency } from '../utils/checkoutCurrency';
 import { checkoutErrorMessage, checkoutCurrencyError } from '../utils/checkoutErrors.js';
 import BonusTenderToggle from '../components/BonusTenderToggle.jsx';
 import AddressAutocomplete from '../components/AddressAutocomplete';
+import MarketplaceCourierEstimate from '../components/MarketplaceCourierEstimate';
 import {
   attachCheckoutIntent,
   cancelCheckoutIntent,
@@ -867,6 +868,12 @@ function CheckoutPageContent() {
                             <i style={{ width: String((derived.prerequisites.completedFields / derived.prerequisites.requiredFields) * 100) + '%' }} />
                           </span>
                         </div>
+                        {import.meta.env.VITE_MARKETPLACE_COURIER_ESTIMATE_ENABLED==='true' &&
+                          import.meta.env.VITE_DELIVERY_SOURCE_BINDINGS_ENABLED==='true' &&
+                          user?.id && derived.prerequisites.complete && !intent && !cardPaid &&
+                          pickupAvailable && pickupLocations.length===1 && !orderDetails?.unavailableItems?.length &&
+                          <MarketplaceCourierEstimate key={JSON.stringify([cartId,user.id,address,items.map(i=>[i.id,i.quantity,i.business_variant_id])])}
+                            cartId={cartId} shippingAddress={shippingAddressPayload(inputs).shippingAddress}/>}
                       </div>
                     ) : (
                       <div className="ox-checkout__panel">

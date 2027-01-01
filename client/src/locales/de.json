@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Fristen im Einzelhandels-Marktplatz",
+    "description": "Keine Frist ohne unabhängige Genehmigung. Minuten sind verstrichene Zeit; ein leeres Feld deaktiviert die Frist. Gilt nur für neue Übergänge. Deaktivierung stoppt laufende Automatisierung. Fristverletzungen erzeugen interne Fälle, keine Nachrichten oder Zahlungen.",
+    "refresh": "Aktualisieren",
+    "error": "Ergebnis unbestätigt; vor erneutem Versuch aktualisieren.",
+    "active": "Genehmigte Richtlinie in Kraft",
+    "disabled": "Deaktiviert",
+    "enabled": "Aktiviert",
+    "acceptance_minutes": "Minuten für Annahme",
+    "shipment_minutes": "Minuten für Versandvorbereitung",
+    "return_review_minutes": "Minuten für Prüfung der erhaltenen Rückgabe",
+    "refund_evidence_minutes": "Minuten für externen Erstattungsnachweis",
+    "confirm": "Genaue Richtlinie bestätigen",
+    "draft": "Entwurf speichern",
+    "history": "Prüfverlauf",
+    "reviewed": "Geprüft",
+    "independent": "Ein anderer Administrator muss genehmigen.",
+    "approve": "Richtlinie genehmigen"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Prüfen Sie die zurückgesandte Ware und erfassen Sie ihren tatsächlichen Zustand.",
+    "remainingUnits": "{{count}} Einheiten verbleibend",
+    "receivedQuantity": "Erhaltene Menge",
+    "disposition": "Verwendung",
+    "restock": "Verkaufsfähige Ware einlagern",
+    "repair": "Reparieren",
+    "discard": "Entsorgen",
+    "retryReceipt": "Denselben Empfang erneut versuchen",
+    "receiptRejected": "Bestätigung fehlgeschlagen. Prüfen Sie die Rückgabe und versuchen Sie es erneut.",
+    "confirmReceipt": "Physischen Empfang bestätigen",
+    "merchantQueue": "Marketplace-Rückgaben",
+    "noReturns": "Keine Rückgaben gefunden.",
+    "decisionNote": "Entscheidungs- oder Prüfnotiz",
+    "approve": "Genehmigen",
+    "decline": "Ablehnen",
+    "receivedAwaitingRefund": "Ware erhalten; die Erstattung erfordert eine separate Genehmigung.",
+    "selectReceived": "Wählen Sie mindestens einen erhaltenen Artikel aus.",
+    "singleSellerHint": "Wählen Sie pro Rückgabe Artikel eines Verkäufers aus.",
+    "loading": "Laden…",
+    "refresh": "Aktualisieren"
+  },
   "attention": {
     "onboarding": {
       "title": "{{name}} einrichten",
@@ -6496,6 +6537,7 @@
       "queueAhead": "{{count}} offen in dieser Warteschlange",
       "medianWait": "Typische erste Antwort: etwa {{minutes}} Minuten",
       "slaTarget": "Ziel für die erste Antwort: innerhalb von {{hours}} Stunden",
+      "slaTargetMinutes": "Ziel für die erste Antwort: innerhalb von {{minutes}} Minuten",
       "chooseArea": "Wählen Sie zuerst einen Bereich",
       "areasUnavailable": "Wir konnten gerade nicht laden, wer verfügbar ist. Sie können trotzdem eine Nachricht senden; sie wartet in der Warteschlange.",
       "name": "Ihr Name",
@@ -22671,6 +22713,16 @@
     "responseTime": "Wir bemühen uns, innerhalb von 2 Werktagen auf Feedback zur Barrierefreiheit zu antworten."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Kurierbuchung und Zahlung sind von der ursprünglichen Bestellung oder Miete getrennt. Der Liefernachweis schließt diese Bestellung oder Miete nicht ab.",
+      "reviewOrders": "Bestellungen für Kurierlieferung prüfen",
+      "noEligibleOrders": "Keine Bestellungen zur Prüfung vorhanden.",
+      "sellerOrder": "Verkäuferbestellung",
+      "toolOutbound": "Kurier-Hinlieferung prüfen",
+      "toolReturn": "Kurier-Rücklieferung prüfen",
+      "linkedSource": "Verknüpfte Lieferanfrage",
+      "unavailable": "Für diesen Vorgang ist keine verknüpfte Kurierbuchung verfügbar."
+    },
     "captcha": {
       "label": "Kurze Sicherheitsprüfung",
       "required": "Schließe die Sicherheitsprüfung ab, um eine Schätzung zu erhalten.",
@@ -23748,6 +23800,8 @@
         "other": "Sonstiges"
       },
       "stopsTitle": "Stopps",
+      "remainingStops": "Verbleibende zusätzliche Stopps: {{count}}",
+      "finishStopsBeforeProof": "Schließen Sie jeden zusätzlichen Stopp ab oder überspringen Sie ihn ausdrücklich und bestätigen Sie die Abholung vor dem endgültigen Nachweis.",
       "stopTypes": {
         "pickup": "Abholung",
         "dropoff": "Zustellung"
@@ -39375,6 +39429,12 @@
     "failedMessage": "Support-Kennzahlen konnten nicht geladen werden."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Einhaltung der Erstantwortfrist",
+    "storedDeadlines": "Gemessen an der gespeicherten Frist jedes Gesprächs.",
+    "excludedOutcomes": "{{pending}} ausstehend · {{unknown}} unbekannte Frist oder Ergebnis (ausgeschlossen)",
+    "completedOnly": "Nur abgeschlossene Meilensteine, letzte 30 Tage",
+    "allTimeCompliance": "Gesamtzeit (gleiche Definition): {{value}}",
+    "allTimeViolations": "Gesamtzeit: {{count}} versäumte Erstantwortfristen",
     "title": "SLA-Dashboard",
     "subtitle": "Verfolgung der Service-Level-Agreement-Einhaltung.",
     "refresh": "SLA-Daten aktualisieren",
@@ -60531,6 +60591,15 @@
     "deliveryPreference": "Zustellpräferenz",
     "deliveryPreferenceHelp": "Wählen Sie ein geplantes Zeitfenster und genehmigen Sie dessen veröffentlichtes Zustellentgelt für zukünftige Sendungen. Der Absender sieht niemals Ihr privates Zustellziel.",
     "deliveryWindow": "Zustellzeitfenster",
+    "rebookWindow": "Anderes Lieferzeitfenster wählen",
+    "rebookNoRoutes": "Keine passenden Lieferzeitfenster verfügbar.",
+    "rebookConfirm": "Neues Zeitfenster zum gleichen bereits bezahlten Preis bestätigen",
+    "releaseDriver": "Fahrerzuweisung vor dem Versand aufheben",
+    "returnToStation": "Paket zur Zielstation zurückbringen",
+    "releaseDriverSplit": "Aufteilung akzeptieren und Zuweisung aufheben",
+    "releaseLastMileDriver": "Zuweisung für die letzte Meile vor der Übergabe aufheben",
+    "driverSplitTerms": "Nach erfolgreicher Zustellung: Ihre Vergütung für den Haupttransport {{linehaul}}, die des Ersatzkuriers {{lastMile}}. Keine neue Gebühr.",
+    "lastMileOnly": "Zustellung auf der letzten Meile",
     "noDeliveryRoutes": "Für Ihre Station sind keine genehmigten Zustellzeitfenster verfügbar.",
     "routeFee": "Zustellgebühr",
     "routeWeight": "Maximales Paketgewicht",

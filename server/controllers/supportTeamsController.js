@@ -1,3 +1,4 @@
+const {slaOutcomeSql,slaCycleStartSql}=require('../analytics/metricsRegistry');
 const { query } = require('../db');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -220,10 +221,13 @@ async function getTeamMetrics(req, res) {
         SUM(conversations_handled) as total_conversations,
         SUM(conversations_resolved) as total_resolved,
         ROUND(AVG(avg_csat_score), 2) as avg_csat,
-        ROUND(100.0 * AVG(sla_compliance_percent), 2) as sla_compliance
+        (SELECT ROUND(100.0*COUNT(*) FILTER(WHERE ${slaOutcomeSql('first_response','sc')}='met') / NULLIF(COUNT(*) FILTER(WHERE ${slaOutcomeSql('first_response','sc')} IN ('met','violated')),0),2)
+          FROM support_conversations sc WHERE sc.business_id=$3 AND sc.status<>'merged'
+            AND ${slaCycleStartSql('sc')}>CURRENT_DATE-INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()
+            AND EXISTS(SELECT 1 FROM team_members tm WHERE tm.agent_id=sc.agent_id AND tm.team_id=$1 AND tm.joined_at<=${slaCycleStartSql('sc')} AND (tm.left_at IS NULL OR tm.left_at>=${slaCycleStartSql('sc')}))) AS sla_compliance
       FROM team_daily_performance
       WHERE team_id = $1 AND performance_date > CURRENT_DATE - INTERVAL '1 day' * $2`,
-      [teamId, boundedDays]
+      [teamId,boundedDays,businessId]
     );
 
     res.json({

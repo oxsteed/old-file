@@ -13,6 +13,8 @@ jest.mock('../middleware/auth', () => ({
 }));
 jest.mock('../middleware/adminAuth', () => ({
   requireAdmin: (req, res, next) => next(),
+  // This fixture exercises customer PIN routes, never the retail admin queue.
+  requireSuperAdmin: (req, res) => res.sendStatus(403),
   requirePermission: () => (req, res, next) => next(),
 }));
 jest.mock('../middleware/rejectImpersonated', () => ({

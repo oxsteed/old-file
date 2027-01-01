@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import {fulfillmentCopy} from '../components/marketplace/fulfillmentCopy';
+import ManualRefundEvidence from '../components/marketplace/ManualRefundEvidence';
+import { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
@@ -54,6 +56,7 @@ function MarketplaceOrderContent() {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
+  const [suborders,setSuborders]=useState([]);
   const [fulfillment, setFulfillment] = useState(null);
   const [delays, setDelays] = useState([]);
   const [confirming, setConfirming] = useState(false);
@@ -64,6 +67,18 @@ function MarketplaceOrderContent() {
   const [failed, setFailed] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [cancelOpen,setCancelOpen]=useState(false),[cancelBusy,setCancelBusy]=useState(false),[cancelOutcome,setCancelOutcome]=useState('');
+  const cancelLock=useRef(false);
+  async function cancelMarketplaceOrder(){
+    if(cancelLock.current||!cancelOpen)return;cancelLock.current=true;setCancelBusy(true);setCancelOutcome('');
+    try{
+      const response=await api.post(`/orders/${orderId}/cancel`,{});
+      if(response.status===202&&response.data?.pending===true)setCancelOutcome('pending');
+      else if(response.data?.success===true&&['cancelled','refunded'].includes(response.data?.data?.status))setCancelOutcome('complete');
+      else throw Error();
+      setCancelOpen(false);setAttempt(n=>n+1);
+    }catch{setCancelOutcome('error');}finally{cancelLock.current=false;setCancelBusy(false);}
+  }
   const [returnRequests, setReturnRequests] = useState([]);
   const [showReturnForm, setShowReturnForm] = useState(false);
   const [returnReason, setReturnReason] = useState('');
@@ -166,9 +181,10 @@ function MarketplaceOrderContent() {
         itemId: Number(itemId),
         quantity: Number(quantity),
       }));
+      if(!lines.length){setReturnError(t('marketplaceReturn.selectReceived'));return;}
       await api.post(`/orders/${orderId}/return`, {
         reason: returnReason.trim(),
-        ...(lines.length ? { lines } : {}),
+        lines,
       });
       setReturnReason('');
       setSelectedReturnLines({});
@@ -194,11 +210,11 @@ function MarketplaceOrderContent() {
   // Slice 6f (D-842): confirm delivery. State change + audit record
   // only; it moves no money. The order is reloaded after confirming
   // so the delivered stamp and the resolved delay show at once.
-  const confirmDelivery = async () => {
+  const confirmDelivery = async (shipmentId) => {
     setConfirming(true);
     setConfirmError('');
     try {
-      await api.post(`/orders/${orderId}/confirm-delivery`, {});
+      await api.post(shipmentId?`/orders/${orderId}/shipments/${shipmentId}/confirm`:`/orders/${orderId}/confirm-delivery`, {});
       setAttempt((a) => a + 1);
     } catch (err) {
       setConfirmError(err?.response?.status === 409
@@ -218,6 +234,7 @@ function MarketplaceOrderContent() {
       .then((r) => {
         if (cancelled) return;
         setOrder(r.data?.data?.order || null);
+        setSuborders(Array.isArray(r.data?.data?.suborders)?r.data.data.suborders:[]);
         setItems(Array.isArray(r.data?.data?.items) ? r.data.data.items : []);
         setFulfillment(r.data?.data?.fulfillment || null);
         setDelays(Array.isArray(r.data?.data?.delays) ? r.data.data.delays : []);
@@ -262,7 +279,7 @@ function MarketplaceOrderContent() {
 
             {isHubOrder&&<section className="rounded-xl border border-border p-5" data-track-private aria-label={hubText[0]}>
               <h2 className="text-lg font-semibold mb-3">{hubText[0]}</h2><p>{hubText[1]}</p>
-              {hubDeskAvailable?<Link to="/products?hubOrders=1" className="text-fg-orange-muted underline" data-track-private>{hubText[2]}</Link>:<p role="status">{hubText[3]}</p>}
+              {hubDeskAvailable?<Link to={`/products?hubOrders=1&hubOrder=${encodeURIComponent(order.hub_marketplace_order_id)}`} className="text-fg-orange-muted underline" data-track-private>{hubText[2]}</Link>:<p role="status">{hubText[3]}</p>}
             </section>}
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.items')}</h2>
@@ -311,6 +328,13 @@ function MarketplaceOrderContent() {
             </section>
 
             {!isHubOrder&&<>
+            {!order.hub_marketplace_order_id&&['pending','paid'].includes(order.status)&&cancelOutcome!=='pending'&&<section className="space-y-2" data-track-private>
+              {!cancelOpen?<button type="button" className="border border-line-red-500 rounded px-3 py-2 text-fg-red" onClick={()=>setCancelOpen(true)} data-track-private>{t('orders.cancelOrder')}</button>:<div className="border border-border rounded p-3 space-y-2"><p>{t('orders.confirmCancel')}</p><button type="button" className="rounded bg-solid-red text-on-solid px-3 py-2 disabled:opacity-85" disabled={cancelBusy} onClick={cancelMarketplaceOrder} data-track-private>{t('common.confirm')}</button>{' '}<button type="button" disabled={cancelBusy} onClick={()=>setCancelOpen(false)} data-track-private>{t('common.cancel')}</button></div>}
+            </section>}
+            {cancelOutcome==='pending'&&<p role="status">{t('common.processing')} <button type="button" onClick={()=>{setAttempt(n=>n+1);setCancelOutcome('');}} data-track-private>{t('common.retry')}</button></p>}
+            {cancelOutcome==='complete'&&<p role="status">{t('orders.cancelSuccess')}</p>}
+            {cancelOutcome==='error'&&<p role="alert">{t('orders.cancelError')}</p>}
+            {order.payment_method==='manual_direct'&&<ManualRefundEvidence orderId={orderId} onChanged={()=>setAttempt(n=>n+1)}/>}
             {/* Slice 6f (D-840): fulfillment state, derived from the
                 stored per-line fulfilled quantities. The summary says
                 none, partial, or full; the per-line counts above say
@@ -331,7 +355,7 @@ function MarketplaceOrderContent() {
             {/* Slice 6f (D-838/D-839): shipment state, stored on the
                 order row. A null tracking number means none was
                 provided, never an invented one. */}
-            {order.fulfillment_method === 'pickup' && (
+            {!suborders.length && order.fulfillment_method === 'pickup' && (
               <section className="rounded-xl border border-border p-5">
                 <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.pickupTitle')}</h2>
                 <div className="text-sm space-y-1">
@@ -350,7 +374,7 @@ function MarketplaceOrderContent() {
 
             <section className="rounded-xl border border-border p-5">
               <h2 className="text-lg font-semibold mb-3">{t('lifePages.order.shipmentTitle')}</h2>
-              {order.shipped_at ? (
+              {suborders.length ? suborders.map(child=>{const c=fulfillmentCopy(i18n.language);return <article key={child.id} className="space-y-2 border-b border-border pb-3 mb-3"><h3>{c.sellerOrder} #{child.id}{child.seller_name&&<> · {child.seller_name}</>} · {c[child.fulfillment_state]||child.fulfillment_state}</h3>{child.items.map(item=><p key={item.id}>{item.product_name}{item.variant_label_snapshot&&<> · {item.variant_label_snapshot}</>}{item.variant_sku_snapshot&&<> · <bdi>{item.variant_sku_snapshot}</bdi></>} · {c.received}: {item.received_quantity}/{item.quantity}</p>)}{child.shipments.map(parcel=><div className="space-y-1 border border-border rounded p-2" key={parcel.id}><p>{c.parcel} · {parcel.received_at?c.received:parcel.method==='pickup'?t('lifePages.order.pickupTitle'):c.shipping}</p>{parcel.tracking_number&&<p>{parcel.carrier} · <bdi>{parcel.tracking_number}</bdi></p>}{parcel.method==='pickup'&&order.pickup_window_start&&order.pickup_window_end&&<p>{t('lifePages.order.pickupWindow')}: {date(order.pickup_window_start)} – {date(order.pickup_window_end)}</p>}{parcel.pickup_location&&<address className="not-italic">{Object.values(parcel.pickup_location).filter(Boolean).join(', ')}</address>}{parcel.pickup_code&&<p>{t('lifePages.order.pickupCode')}: <strong><bdi>{parcel.pickup_code}</bdi></strong></p>}{parcel.received_at&&<p>{date(parcel.received_at)}</p>}{parcel.method==='shipping'&&!parcel.received_at&&(['paid','processing'].includes(child.status)||(['refunded','cancelled'].includes(child.status)&&child.fulfillment_state==='shipping'))&&<button type="button" disabled={confirming} onClick={()=>confirmDelivery(parcel.id)}>{c.confirmReceipt}</button>}</div>)}</article>;}) : order.shipped_at ? (
                 <div className="text-sm space-y-1">
                   <div className="flex justify-between"><span>{t('lifePages.order.shippedOnClear', { date: date(order.shipped_at) })}</span></div>
                   <div className="flex justify-between"><span>{t('lifePages.order.trackingNumber')}</span><span>{order.tracking_number || t('lifePages.order.noTracking')}</span></div>
@@ -369,12 +393,13 @@ function MarketplaceOrderContent() {
               )}
               {/* Slice 6f (D-842): confirm delivery once the order has
                   shipped. The delivered stamp shows once confirmed. */}
-              {order.status === 'processing' && (
+              {suborders.length>0&&confirmError&&<p role="alert">{confirmError}</p>}
+              {!suborders.length && order.fulfillment_method!=='pickup' && order.status === 'processing' && order.shipped_at && (
                 <div className="mt-4 space-y-2">
                   {confirmError && (
                     <p className="text-sm text-fg-red-muted">{confirmError}</p>
                   )}
-                  <button onClick={confirmDelivery} disabled={confirming} className="text-sm font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-fg-gray">
+                  <button onClick={()=>confirmDelivery()} disabled={confirming} className="text-sm font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-fg-gray">
                     {t('lifePages.order.confirmDelivery')}
                   </button>
                 </div>
@@ -518,7 +543,7 @@ function MarketplaceOrderContent() {
                 </ul>
               )}
               {['paid', 'processing', 'completed'].includes(order.status)
-                && !returnRequests.some((rr) => ['requested', 'approved', 'return_shipped', 'received'].includes(rr.status)) && (
+                && items.some(it=>Number(it.returnable_quantity||0)>0) && (
                 <>
                   {!showReturnForm ? (
                     <button
@@ -540,17 +565,18 @@ function MarketplaceOrderContent() {
                         placeholder={t('lifePages.order.returnReasonPlaceholder')}
                         className="rounded-lg border border-border p-2 text-sm bg-transparent"
                       />
-                      {items.some((it) => Number(it.fulfilled_quantity || 0) > 0) && (
+                      {items.some((it) => Number(it.returnable_quantity || 0) > 0) && (
                         <div>
                           <p className="text-sm font-medium mb-1">{t('lifePages.order.returnLinesTitle')}</p>
                           <ul className="space-y-2">
-                            {items.filter((it) => Number(it.fulfilled_quantity || 0) > 0).map((it) => (
+                            {items.filter((it) => Number(it.returnable_quantity || 0) > 0).map((it) => (
                               <li key={it.id} className="flex items-center gap-2 text-sm">
                                 <input
                                   type="checkbox"
                                   id={`return-line-${it.id}`}
                                   checked={Boolean(selectedReturnLines[it.id])}
-                                  onChange={() => toggleReturnLine(it.id, it.fulfilled_quantity)}
+                                  disabled={Object.keys(selectedReturnLines).some(id=>{const other=items.find(x=>String(x.id)===id);return other&&(String(other.suborder_id||'')!==String(it.suborder_id||'')||(!it.seller_business_id&&String(other.affiliate_program_id||'')!==String(it.affiliate_program_id||'')));})}
+                                  onChange={() => toggleReturnLine(it.id, it.returnable_quantity)}
                                 />
                                 <label htmlFor={`return-line-${it.id}`} className="flex-1 min-w-0 truncate">
                                   {it.product_name} · {t('lifePages.order.fulfilledLine', { fulfilled: it.fulfilled_quantity ?? 0, quantity: it.quantity })}
@@ -559,9 +585,9 @@ function MarketplaceOrderContent() {
                                   <input
                                     type="number"
                                     min={1}
-                                    max={Number(it.fulfilled_quantity) || 1}
+                                    max={Number(it.returnable_quantity) || 1}
                                     value={selectedReturnLines[it.id]}
-                                    onChange={(e) => setReturnLineQuantity(it.id, it.fulfilled_quantity, e.target.value)}
+                                    onChange={(e) => setReturnLineQuantity(it.id, it.returnable_quantity, e.target.value)}
                                     aria-label={t('lifePages.order.returnLineQuantityLabel')}
                                     className="w-16 rounded-lg border border-border p-1 text-sm bg-transparent"
                                   />
@@ -569,7 +595,7 @@ function MarketplaceOrderContent() {
                               </li>
                             ))}
                           </ul>
-                          <p className="text-xs text-muted mt-1">{t('lifePages.order.returnLinesHint')}</p>
+                          <p className="text-xs text-muted mt-1">{t('marketplaceReturn.singleSellerHint')}</p>
                         </div>
                       )}
                       <p className="text-xs text-muted">

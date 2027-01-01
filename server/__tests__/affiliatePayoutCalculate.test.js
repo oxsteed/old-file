@@ -103,21 +103,9 @@ test('calculate pro-rates partially refunded orders on the kept share only', asy
 
   const select = selectionSql();
   expect(select).toBeDefined();
-  // Pro-rate expression: kept base = sale minus succeeded refunds, same
-  // half-up shape as the batch math (rate_bps + 5000) / 10000.
-  expect(select).toMatch(/FROM marketplace_transaction_refunds r/);
-  expect(select).toMatch(/r\.status = 'succeeded'/);
-  expect(select).toMatch(/GREATEST\(/);
-  expect(select).toMatch(/product_sale_amount_cents/);
-  expect(select).toMatch(/commission_rate \* 100/);
-  expect(select).toMatch(/\+ 5000\s*\) \/ 10000/);
-  // Rows with no succeeded refund still contribute stored commission_cents.
-  expect(select).toMatch(/ELSE affiliate_commissions\.commission_cents/);
-  // Uncomputable rows (refunds exist but rate or sale unknown) stay
-  // unclaimed in both queries, never guessed.
-  expect(select).toMatch(/marketplace_transaction_refunds r/);
-  expect(select).toMatch(/commission_rate IS NULL/);
-  expect(select).toMatch(/product_sale_amount_cents IS NULL/);
+  expect(select).toMatch(/marketplace_affiliate_kept_minor\(affiliate_commissions.id\) AS kept_cents/);
+  expect(select).not.toMatch(/SUM\(r2.amount_cents\)/);
+
 });
 
 test('calculate excludes zero-kept rows from the claim (G15-A4, D-902)', async () => {

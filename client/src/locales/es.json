@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Plazos de Marketplace minorista",
+    "description": "No se aplica ningún plazo sin aprobación independiente. Los minutos son tiempo transcurrido; deja un campo vacío para desactivar su plazo. Solo se aplica a nuevas transiciones. Desactivar detiene la automatización pendiente. Los incumplimientos crean casos internos, sin mensajes ni pagos.",
+    "refresh": "Actualizar",
+    "error": "Resultado sin confirmar; actualiza antes de reintentar.",
+    "active": "Política revisada vigente",
+    "disabled": "Desactivado",
+    "enabled": "Activado",
+    "acceptance_minutes": "Minutos de aceptación",
+    "shipment_minutes": "Minutos de preparación del envío",
+    "return_review_minutes": "Minutos de revisión de devolución recibida",
+    "refund_evidence_minutes": "Minutos de prueba de reembolso externo",
+    "confirm": "Confirmar política exacta",
+    "draft": "Guardar borrador",
+    "history": "Historial de revisiones",
+    "reviewed": "Revisado",
+    "independent": "Debe aprobar otro administrador.",
+    "approve": "Aprobar política"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Inspecciona los productos devueltos y registra su estado real.",
+    "remainingUnits": "{{count}} unidades restantes",
+    "receivedQuantity": "Cantidad recibida",
+    "disposition": "Destino",
+    "restock": "Reponer artículos aptos para la venta",
+    "repair": "Reparar",
+    "discard": "Desechar",
+    "retryReceipt": "Reintentar la misma recepción",
+    "receiptRejected": "No se pudo confirmar. Comprueba la devolución e inténtalo de nuevo.",
+    "confirmReceipt": "Confirmar recepción física",
+    "merchantQueue": "Devoluciones de Marketplace",
+    "noReturns": "No hay devoluciones.",
+    "decisionNote": "Nota de decisión o inspección",
+    "approve": "Aprobar",
+    "decline": "Rechazar",
+    "receivedAwaitingRefund": "Productos recibidos; el reembolso requiere una aprobación independiente.",
+    "selectReceived": "Selecciona al menos un artículo recibido.",
+    "singleSellerHint": "Elige artículos de un solo vendedor por devolución.",
+    "loading": "Cargando…",
+    "refresh": "Actualizar"
+  },
   "supportInfo": {
     "safetyGuidance": "Guía de seguridad",
     "expandGuidance": "Abre cada sección para conocer pasos prácticos y qué hacer si algo sale mal.",
@@ -9520,6 +9561,7 @@
       "queueAhead": "{{count}} abiertos en esta cola",
       "medianWait": "Primera respuesta típica: unos {{minutes}} minutos",
       "slaTarget": "Objetivo de primera respuesta: dentro de {{hours}} horas",
+      "slaTargetMinutes": "Objetivo de primera respuesta: en un plazo de {{minutes}} minutos",
       "chooseArea": "Elige primero un área",
       "areasUnavailable": "No pudimos cargar quién está disponible ahora mismo. Aún puede enviar un mensaje y esperará en la cola.",
       "name": "Tu nombre",
@@ -26963,6 +27005,16 @@
     "responseTime": "Incluya página, tarea, dispositivo, navegador y tecnología de asistencia si corresponde. Indique el formato alternativo o ayuda que necesita. Revisamos informes y priorizamos barreras de acceso."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "La reserva y el pago del mensajero son independientes del pedido o alquiler original. La prueba de entrega no completa ese pedido o alquiler.",
+      "reviewOrders": "Revisar pedidos para entrega por mensajero",
+      "noEligibleOrders": "No hay pedidos para revisar.",
+      "sellerOrder": "Pedido del vendedor",
+      "toolOutbound": "Revisar envío de ida por mensajero",
+      "toolReturn": "Revisar devolución por mensajero",
+      "linkedSource": "Solicitud de entrega vinculada",
+      "unavailable": "No hay una reserva de mensajería vinculada disponible para este origen."
+    },
     "captcha": {
       "label": "Verificación de seguridad rápida",
       "required": "Completa la verificación de seguridad para obtener una estimación.",
@@ -28242,6 +28294,8 @@
         "other": "Otro"
       },
       "stopsTitle": "Paradas",
+      "remainingStops": "Paradas adicionales pendientes: {{count}}",
+      "finishStopsBeforeProof": "Complete u omita explícitamente cada parada adicional y confirme la recogida antes de enviar la prueba final.",
       "stopTypes": {
         "pickup": "Recogida",
         "dropoff": "Entrega"
@@ -45274,6 +45328,12 @@
     "failedMessage": "No se pudieron cargar las métricas de soporte."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Cumplimiento del plazo de primera respuesta",
+    "storedDeadlines": "Se mide según el plazo registrado para cada conversación.",
+    "excludedOutcomes": "{{pending}} pendientes · {{unknown}} plazo o resultado desconocido (excluidos)",
+    "completedOnly": "Solo hitos completados, últimos 30 días",
+    "allTimeCompliance": "Histórico (misma definición): {{value}}",
+    "allTimeViolations": "Histórico: {{count}} incumplimientos de primera respuesta",
     "governedWindow": "Últimos 30 días: {{met}} de {{eligible}} primeras respuestas a tiempo (métrica gobernada)",
     "legacyAllTime": "Definición anterior (todo el historial): {{value}}",
     "viewEvidence": "Ver conversaciones subyacentes",
@@ -61219,6 +61279,15 @@
     "deliveryPreference": "Preferencia de entrega",
     "deliveryPreferenceHelp": "Elige una franja programada y aprueba la tarifa publicada para futuros envíos. El remitente nunca ve tu destino privado.",
     "deliveryWindow": "Franja de entrega",
+    "rebookWindow": "Elegir otro horario de entrega",
+    "rebookNoRoutes": "No hay horarios de entrega que coincidan.",
+    "rebookConfirm": "Confirmar este nuevo horario con la misma tarifa pagada",
+    "releaseDriver": "Liberar la asignación del conductor antes del envío",
+    "returnToStation": "Devolver el paquete a la Estación de destino",
+    "releaseDriverSplit": "Aceptar el reparto y liberar la asignación",
+    "releaseLastMileDriver": "Liberar la asignación de última milla antes de la entrega",
+    "driverSplitTerms": "Tras completar la entrega: tu pago por el transporte principal {{linehaul}}, el del repartidor sustituto {{lastMile}}. Sin cargos nuevos.",
+    "lastMileOnly": "Entrega de última milla",
     "noDeliveryRoutes": "No hay franjas de entrega aprobadas disponibles en tu Estación.",
     "routeFee": "Tarifa de entrega",
     "routeWeight": "Peso máximo del paquete",

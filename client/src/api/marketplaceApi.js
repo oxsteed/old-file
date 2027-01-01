@@ -106,8 +106,8 @@ export const cartApi = {
   deleteCart: (cartId) => api.delete(`/carts/${cartId}`),
 
   // Cart items
-  addItem: (cartId, productId, quantity = 1, notes) =>
-    api.post(`/carts/${cartId}/items`, { productId, quantity, notes }),
+  addItem: (cartId, productId, quantity = 1, notes, businessVariantId = null) =>
+    api.post(`/carts/${cartId}/items`, { productId, quantity, notes, ...(businessVariantId ? {businessVariantId} : {}) }),
 
   updateItem: (cartId, itemId, quantity, notes) =>
     api.put(`/carts/${cartId}/items/${itemId}`, { quantity, notes }),
@@ -155,6 +155,10 @@ export const shareApi = {
   viewSharedCartById: (sharedCartId) => api.get(`/shared-carts/by-id/${sharedCartId}`),
   approveCartById: (sharedCartId, notes, reviewRevision) =>
     api.post(`/shared-carts/by-id/${sharedCartId}/approve`, { notes, reviewRevision }),
+
+  getApprovedCheckout: (sharedCartId) => api.get(`/shared-carts/by-id/${sharedCartId}/checkout`),
+  prepareApprovedCheckout: (sharedCartId,reviewRevision) => api.post(`/shared-carts/by-id/${sharedCartId}/checkout`,{reviewRevision}),
+  getJobMaterialOrders: (jobId) => api.get(`/shared-carts/material-orders/${jobId}`),
 
   // Analytics and management
   getShareAnalytics: (sharedCartId) =>

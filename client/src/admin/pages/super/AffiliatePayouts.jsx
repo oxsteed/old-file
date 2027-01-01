@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
+import {sellerEvidenceText} from '../retail/sellerEvidenceText';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
@@ -160,13 +161,14 @@ export default function AffiliatePayouts() {
                     {' – '}
                     {formatDate(p.period_end)}
                     {p.created_at ? ` · ${new Date(p.created_at).toLocaleString()}` : ''}
+                    {p.reconciliation_required===true&&<span className="text-fg-red-muted" role="status"> · {sellerEvidenceText(i18n?.language)[6]}</span>}
                     {p.failed_reason && <span className="text-fg-red-muted"> · {p.failed_reason}</span>}
                   </p>
                 </div>
                 {p.status === 'pending' && (
                   <button
                     onClick={() => setConfirm(p)}
-                    disabled={busyId !== null || !/^\d+$/.test(String(p.payable_cents)) || BigInt(p.payable_cents) <= 0n}
+                    disabled={p.reconciliation_required===true || busyId !== null || !/^\d+$/.test(String(p.payable_cents)) || BigInt(p.payable_cents) <= 0n}
                     className="ca-primary"
                   >
                     {busyId === p.id ? t('affiliatePayouts.processing') : t('affiliatePayouts.process')}

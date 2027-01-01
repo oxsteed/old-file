@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Prazos de Marketplace varejista",
+    "description": "Nenhum prazo é aplicado sem aprovação independente. Os minutos são tempo decorrido; deixe um campo vazio para desativar seu prazo. Aplica-se apenas a novas transições. Desativar interrompe a automação em andamento. Violações criam casos internos, sem mensagens ou pagamentos.",
+    "refresh": "Atualizar",
+    "error": "Resultado não confirmado; atualize antes de tentar novamente.",
+    "active": "Política revisada em vigor",
+    "disabled": "Desativado",
+    "enabled": "Ativado",
+    "acceptance_minutes": "Minutos para aceitar",
+    "shipment_minutes": "Minutos para preparar envio",
+    "return_review_minutes": "Minutos para revisar devolução recebida",
+    "refund_evidence_minutes": "Minutos para evidência de reembolso externo",
+    "confirm": "Confirmar política exata",
+    "draft": "Salvar rascunho",
+    "history": "Histórico de revisão",
+    "reviewed": "Revisado",
+    "independent": "Outro administrador deve aprovar.",
+    "approve": "Aprovar política"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Inspecione os produtos devolvidos e registre seu estado real.",
+    "remainingUnits": "{{count}} unidades restantes",
+    "receivedQuantity": "Quantidade recebida",
+    "disposition": "Destino",
+    "restock": "Repor itens próprios para venda",
+    "repair": "Reparar",
+    "discard": "Descartar",
+    "retryReceipt": "Tentar novamente o mesmo recebimento",
+    "receiptRejected": "Não foi possível confirmar. Verifique a devolução e tente novamente.",
+    "confirmReceipt": "Confirmar recebimento físico",
+    "merchantQueue": "Devoluções do Marketplace",
+    "noReturns": "Nenhuma devolução encontrada.",
+    "decisionNote": "Nota de decisão ou inspeção",
+    "approve": "Aprovar",
+    "decline": "Recusar",
+    "receivedAwaitingRefund": "Produtos recebidos; o reembolso exige aprovação separada.",
+    "selectReceived": "Selecione pelo menos um item recebido.",
+    "singleSellerHint": "Escolha itens de um único vendedor por devolução.",
+    "loading": "Carregando…",
+    "refresh": "Atualizar"
+  },
   "attention": {
     "onboarding": {
       "title": "Configurar {{name}}",
@@ -6496,6 +6537,7 @@
       "queueAhead": "{{count}} em aberto nesta fila",
       "medianWait": "Primeira resposta típica: cerca de {{minutes}} minutos",
       "slaTarget": "Meta de primeira resposta: dentro de {{hours}} horas",
+      "slaTargetMinutes": "Meta de primeira resposta: dentro de {{minutes}} minutos",
       "chooseArea": "Escolha uma área primeiro",
       "areasUnavailable": "Não foi possível carregar quem está disponível no momento. Você ainda pode enviar uma mensagem e ela aguardará na fila.",
       "name": "Seu nome",
@@ -22671,6 +22713,16 @@
     "responseTime": "Nosso objetivo é responder aos comentários sobre acessibilidade em até 2 dias úteis."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "A reserva e o pagamento do entregador são separados do pedido ou aluguel original. O comprovante de entrega não conclui esse pedido ou aluguel.",
+      "reviewOrders": "Revisar pedidos para entrega por entregador",
+      "noEligibleOrders": "Não há pedidos para revisar.",
+      "sellerOrder": "Pedido do vendedor",
+      "toolOutbound": "Revisar entrega de ida",
+      "toolReturn": "Revisar entrega de retorno",
+      "linkedSource": "Solicitação de entrega vinculada",
+      "unavailable": "A reserva de entrega vinculada não está disponível para esta origem."
+    },
     "captcha": {
       "label": "Verificação de segurança rápida",
       "required": "Conclua a verificação de segurança para obter uma estimativa.",
@@ -23748,6 +23800,8 @@
         "other": "Outro"
       },
       "stopsTitle": "Paradas",
+      "remainingStops": "Paradas adicionais restantes: {{count}}",
+      "finishStopsBeforeProof": "Conclua ou ignore explicitamente cada parada adicional e confirme a coleta antes de enviar o comprovante final.",
       "stopTypes": {
         "pickup": "Coleta",
         "dropoff": "Entrega"
@@ -39375,6 +39429,12 @@
     "failedMessage": "Não foi possível carregar as métricas de suporte."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Cumprimento do prazo da primeira resposta",
+    "storedDeadlines": "Medido em relação ao prazo registrado de cada conversa.",
+    "excludedOutcomes": "{{pending}} pendentes · {{unknown}} prazo ou resultado desconhecido (excluídos)",
+    "completedOnly": "Apenas etapas concluídas, últimos 30 dias",
+    "allTimeCompliance": "Todo o período (mesma definição): {{value}}",
+    "allTimeViolations": "Todo o período: {{count}} violações do prazo da primeira resposta",
     "title": "Painel de SLA",
     "subtitle": "Acompanhamento da conformidade do acordo de nível de serviço.",
     "refresh": "Atualizar dados de SLA",
@@ -60506,6 +60566,15 @@
     "deliveryPreference": "Preferência de entrega",
     "deliveryPreferenceHelp": "Escolha um horário agendado e aprove a tarifa publicada para envios futuros. O remetente nunca vê seu destino privado.",
     "deliveryWindow": "Horário de entrega",
+    "rebookWindow": "Escolher outro horário de entrega",
+    "rebookNoRoutes": "Não há horários de entrega compatíveis disponíveis.",
+    "rebookConfirm": "Confirmar este novo horário com a mesma tarifa paga",
+    "releaseDriver": "Liberar a atribuição do motorista antes do despacho",
+    "returnToStation": "Devolver o pacote à Estação de destino",
+    "releaseDriverSplit": "Aceitar a divisão e liberar a atribuição",
+    "releaseLastMileDriver": "Liberar a atribuição de última milha antes da transferência",
+    "driverSplitTerms": "Após a entrega bem-sucedida: seu pagamento pelo transporte principal {{linehaul}}, o do entregador substituto {{lastMile}}. Sem nova cobrança.",
+    "lastMileOnly": "Entrega de última milha",
     "noDeliveryRoutes": "Não há horários de entrega aprovados disponíveis para sua Estação.",
     "routeFee": "Tarifa de entrega",
     "routeWeight": "Peso máximo do pacote",

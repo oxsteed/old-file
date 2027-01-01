@@ -212,7 +212,7 @@ ddescribe('Group 9 Batch O: stops, notes, waiting notice, relay masking, excepti
     const { res, next } = await call(localDelivery.addStop, {
       params: { id: String(job.id) }, user: customerUser(customerId),
       body: {
-        stopType: 'dropoff', address: '9 Concierge Way', city: 'Columbus', state: 'OH', country: 'US',
+        clientRequestId:'batch-o-add-stop', stopType: 'dropoff', address: '9 Concierge Way', city: 'Columbus', state: 'OH', country: 'US',
         contactName: 'Casey Concierge', contactPhone: '5550103000',
         instructions: 'Leave with the concierge',
       },
@@ -250,7 +250,7 @@ ddescribe('Group 9 Batch O: stops, notes, waiting notice, relay masking, excepti
     expect(forbidden.next.error?.statusCode).toBe(403);
   });
 
-  test('462 (G9-A18): completing a virtual stop materializes it instead of 500ing; an unknown id 404s', async () => {
+  test('462 (G9-A18): manual virtual core completion is refused; an unknown id 404s', async () => {
     const customerId = await makeUser('customer');
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     // No stored stops: the job reads its two legacy virtual stops.
@@ -263,13 +263,11 @@ ddescribe('Group 9 Batch O: stops, notes, waiting notice, relay masking, excepti
     const completed = await call(localDelivery.completeStop, {
       params: { id: String(job.id), stopId: 'virtual-pickup' }, user: helperUser(driverId),
     });
-    expect(completed.next.error).toBeUndefined();
-    expect(completed.res.payload.stop.status).toBe('completed');
-    expect(completed.res.payload.stop.stop_type).toBe('pickup');
+    expect(completed.next.error?.code).toBe('delivery_stop_core_requires_status');
     const { rows: after } = await pool.query(
       'SELECT COUNT(*)::int AS n FROM delivery_job_stops WHERE delivery_job_id = $1', [job.id],
     );
-    expect(after[0].n).toBe(2);
+    expect(after[0].n).toBe(0);
 
     const unknown = await call(localDelivery.completeStop, {
       params: { id: String(job.id), stopId: 'not-a-stop' }, user: helperUser(driverId),

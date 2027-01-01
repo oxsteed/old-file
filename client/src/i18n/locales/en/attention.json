@@ -60,6 +60,12 @@
     "title": "Attention inbox"
   },
   "reasons": {
+    "marketplaceAcceptance": "Accept Marketplace order #{{order}}",
+    "marketplaceDispatch": "Prepare remaining items for order #{{order}}",
+    "marketplaceReportedDelay": "Reported delay for order #{{order}}",
+    "marketplaceReturnReview": "Review return for order #{{order}}",
+    "marketplaceReturnReceipt": "Record physical return receipt for order #{{order}}",
+    "marketplaceRefundEvidence": "Record outside-payment refund evidence for order #{{order}}",
     "amendmentRequest": "Amendment request",
     "approvalRestricted": "Approval restricted",
     "atCapacity": "At capacity",

@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import { Home, Receipt, UtensilsCrossed, Wallet, Settings, ClipboardList, ShoppingBag, Clock, ChefHat, Palette, UserCheck, MapPin, Tag, ClipboardCheck, Package, BookOpen, GraduationCap, ShieldCheck, BarChart3, HelpingHand, Tv, CalendarDays, CreditCard, Building2, Network, WifiOff, Monitor, Thermometer } from 'lucide-react';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
 import api from '../../api/axios';
+import {LAUNCH_VISIBILITY,isBusinessHubTabLaunched} from '../../utils/launchScope';
+import {businessWorkspacePath} from '../../utils/businessProfileForm';
 import {useAuth} from '../../context/AuthContext';
 import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import RestaurantOfflineCardQueue from './RestaurantOfflineCardQueue';
@@ -880,6 +882,11 @@ function OrdersTab({ t, restaurant }) {
           <Link to={`/restaurants/kiosk/${restaurant.id}`} className="fd-btn fd-btn-secondary fd-btn-sm">{t('food.merchant.openKiosk')}</Link>
           <Link to={`/restaurants/inventory/${restaurant.id}`} className="fd-btn fd-btn-secondary fd-btn-sm">{t('food.merchant.openInventory')}</Link>
           <Link to={`/restaurants/runner/${restaurant.id}`} className="fd-btn fd-btn-secondary fd-btn-sm">{t('food.merchant.openRunner')}</Link>
+          {restaurant.effective_role==='owner'&&(restaurant.business_id||restaurant.businessId)&&LAUNCH_VISIBILITY.businessHubProductCommerce&&isBusinessHubTabLaunched('products')&&(
+            <Link data-track-private to={businessWorkspacePath(restaurant.business_id||restaurant.businessId,'products')} className="fd-btn fd-btn-secondary fd-btn-sm">
+              {t('businessHub.tabProductsLabel')}
+            </Link>
+          )}
           <Link to={`/restaurants/${restaurant.id}/portal`} className="fd-btn fd-btn-secondary fd-btn-sm">{t('food.merchant.openEmployeePortal')}</Link>
           <Link to={`/restaurants/merchant/support?restaurantId=${restaurant.id}`} className="fd-btn fd-btn-secondary fd-btn-sm">{t('restaurantSupport.merchantSupportLink')}</Link>
         </nav>

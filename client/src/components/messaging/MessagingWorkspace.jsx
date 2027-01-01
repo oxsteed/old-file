@@ -1,5 +1,6 @@
 import { isImeComposing } from '../../utils/keyboardInput.js';
 import InboxNavigation from './InboxNavigation';
+import { DeliveryAssignmentInbox, useDeliveryAssignmentInbox } from './DeliveryAssignmentInbox';
 import NewMessagePicker from './NewMessagePicker.jsx';
 import { MessageCallProvider } from './MessageCalls';
 import useAppResume from '../../hooks/useAppResume';
@@ -1226,7 +1227,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     + (sideFilter !== 'all' ? 1 : 0)
     + (businessFilter !== 'all' ? 1 : 0)
     + (showArchived ? 1 : 0);
-  const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
+  const deliveryInboxEnabled = import.meta.env.VITE_DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED === 'true' &&
+    !embedded && !businessId && !showArchived && !showQuoteHistory && filter === 'all' &&
+    businessFilter === 'all' && !query.trim();
+  const deliveryInbox = useDeliveryAssignmentInbox({
+    enabled: deliveryInboxEnabled, userId, side: sideFilter === 'helper' ? 'driver' : sideFilter, socket,
+  });
+  const hasDeliveryInbox = deliveryInbox.assignments.length > 0 || deliveryInbox.hasMore || deliveryInbox.loading || deliveryInbox.error;
+  const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0 && !hasDeliveryInbox;
 
   const workspaceContent = (
     <div
@@ -1548,6 +1556,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 </div>
               )}
             </div>
+            {deliveryInboxEnabled && <DeliveryAssignmentInbox {...deliveryInbox} />}
             {showQuoteHistory ? (
               <QuoteHistoryPanel
                 mode="provider"
@@ -1635,7 +1644,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <Link to="/support/escalation">{t('messages.contactSupport')}</Link>
               </div>
             ) : conversations.length === 0 ? (
-              hasThread ? <ConversationRailEmpty t={t} onClose={closeThread} />
+              hasDeliveryInbox ? null : hasThread ? <ConversationRailEmpty t={t} onClose={closeThread} />
                 : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
             ) : filteredConversations.length === 0 ? (
               <div className="messages-empty compact">

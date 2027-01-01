@@ -73,6 +73,16 @@ async function stationJourney({ pool, user, shipment, orderId, buyer, operator, 
   expect(shelves.map(r => r.status)).toEqual([200,200]);
   expect(shelves.filter(r => r.body.data.replayed)).toHaveLength(1);
   await expectCode(shelf(operator, 'A2'), 409);
+  // Preserve the delivery last-mile prohibition independently of the stronger mounted physical chain.
+  const logistics = require('../../services/oxsteedLogisticsService');
+  await expect(logistics.outForDelivery({shipmentId:shipment,userId:operator})).rejects.toMatchObject({code:'hub_station_pickup_required'});
+  await pool.query("UPDATE logistics_shipments SET pending_handoff='last_mile_release',pending_handoff_by=$2,pending_handoff_at=NOW() WHERE id=$1",[shipment,merchant]);
+  try {
+    await expect(logistics.confirmHandoff({shipmentId:shipment,userId:operator})).rejects.toMatchObject({code:'hub_station_pickup_required'});
+  } finally {
+    await pool.query("UPDATE logistics_shipments SET pending_handoff=NULL,pending_handoff_by=NULL,pending_handoff_at=NULL WHERE id=$1",[shipment]);
+  }
+  expect((await select('SELECT status FROM logistics_shipments WHERE id=$1',[shipment]))[0].status).toBe('at_dest_station');
   await expectCode(parcel(merchant, 'pickup-code'), 403);
   const {pickupCode} = await expectCode(parcel(buyer, 'pickup-code'), 200);
   expect(/^\d{6}$/.test(pickupCode)).toBe(true);

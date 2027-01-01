@@ -5,6 +5,7 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { assertCartItemPrice } = require('../services/marketplaceCartItemPrice');
+const marketplaceVariants = require('../services/marketplaceVariants');
 
 // MK-08: cart quantities are whole units in the same range the
 // shared-cart paths enforce (sharedCartsController F-18). A
@@ -123,6 +124,9 @@ const getCart = async (req, res, next) => {
     const itemsQuery = `
       SELECT
         sci.id, sci.product_id, sci.quantity, sci.unit_price_cents, sci.notes, sci.sort_order,
+        to_jsonb(sci)->>'business_variant_id' AS business_variant_id,
+        (SELECT v.variant_name FROM business_product_variants v WHERE v.id::text=to_jsonb(sci)->>'business_variant_id') AS variant_label,
+        (SELECT v.sku FROM business_product_variants v WHERE v.id::text=to_jsonb(sci)->>'business_variant_id') AS variant_sku,
         mp.name as product_name, mp.category, mp.product_image_url, mp.price_cents, mp.source, (mp.is_active AND mp.is_available) AS is_available, mp.sku
       FROM shopping_cart_items sci
       JOIN marketplace_products mp ON sci.product_id = mp.id
@@ -265,7 +269,7 @@ const addItem = async (req, res, next) => {
   try {
     const { cartId } = req.params;
     const helperId = req.user.id;
-    const { productId, quantity = 1, notes } = req.body;
+    const { productId, quantity = 1, notes, businessVariantId = null } = req.body;
 
     const fields = {};
     if (!productId) fields.productId = 'Product ID is required';
@@ -295,7 +299,13 @@ const addItem = async (req, res, next) => {
       if (productCheck.rows.length === 0) {
         throw new AppError('Product not found or unavailable', 404, 'not_found');
       }
-      const productPrice = assertCartItemPrice(cartCheck.rows[0], productCheck.rows[0]);
+      const selected = await marketplaceVariants.resolveSelection(client, productId, businessVariantId, {quantity:parsedQuantity});
+      const productPrice = assertCartItemPrice(cartCheck.rows[0], selected ? {...productCheck.rows[0],price_cents:selected.unitPriceCents} : productCheck.rows[0]);
+      if (selected) {
+        const result=await client.query(`INSERT INTO shopping_cart_items(cart_id,product_id,quantity,unit_price_cents,notes,business_variant_id)
+          VALUES($1,$2,$3,$4,$5,$6) RETURNING id,product_id,quantity,unit_price_cents,notes,business_variant_id`,[cartId,productId,parsedQuantity,productPrice,notes?.trim()||null,selected.variantId]);
+        return {...productCheck.rows[0],price_cents:productPrice,...result.rows[0],variant_label:selected.variantLabel,variant_sku:selected.variantSku};
+      }
       const result = await client.query(
         `INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents, notes)
          VALUES ($1, $2, $3, $4, $5)
@@ -498,9 +508,10 @@ const createFromTemplate = async (req, res, next) => {
 
       const {rows:[template]}=await client.query('SELECT id,currency FROM shopping_carts WHERE id=$1 AND helper_id=$2 AND is_template=TRUE FOR UPDATE',[templateId,helperId]);
       if(!template)throw new AppError('Template no longer available',404,'not_found');
-      const {rows:items}=await client.query(`SELECT sci.product_id,mp.price_cents,mp.currency,mp.is_active,mp.is_available,sci.unit_price_cents
+      const {rows:items}=await client.query(`SELECT sci.product_id,mp.price_cents,mp.currency,mp.is_active,mp.is_available,sci.unit_price_cents,to_jsonb(sci)->>'business_variant_id' AS business_variant_id
          FROM shopping_cart_items sci JOIN marketplace_products mp ON mp.id=sci.product_id WHERE sci.cart_id=$1 FOR SHARE OF sci,mp`,[templateId]);
       for(const item of items){
+        if(item.business_variant_id)throw new AppError('Select the product variant in a new cart',409,'marketplace_variant_copy_unavailable');
         if(!item.is_active||!item.is_available)throw new AppError('Remove unavailable products from the template before copying',409,'cart_item_unavailable');
         assertCartItemPrice(template,item);
       }

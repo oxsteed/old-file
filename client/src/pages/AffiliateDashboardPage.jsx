@@ -14,6 +14,7 @@
  *  6. Referral link generator per program
  */
 
+import MarketplaceReturnReceiptForm from '../components/business/MarketplaceReturnReceiptForm';
 import { useState, useEffect, useCallback, useRef, useId, Fragment, Children, cloneElement, isValidElement } from 'react';
 import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
@@ -396,7 +397,6 @@ function AffiliateWorkspace({ programPreference, onProgramChange, view, setView,
 
   // Slice 6h (D-869): the supplier confirms receipt of a shipped-back
   // return. The note is optional and lands on the timeline event.
-  const [receiveDraft, setReceiveDraft] = useState({});
   const [receivingReturn, setReceivingReturn] = useState(false);
   const [receiveError, setReceiveError] = useState('');
 
@@ -1007,27 +1007,26 @@ function AffiliateWorkspace({ programPreference, onProgramChange, view, setView,
   // detail and the list are reloaded so the status badge and the
   // timeline render from the server. A 409 means the return was not
   // shipped back (or was already received).
-  const receiveSupplierReturn = useCallback(async (programId, returnId) => {
-    const draft = receiveDraft[returnId] || {};
+  const receiveSupplierReturn = useCallback(async (programId, returnId, payload) => {
     if (!acquireMutation()) return;
     setReceivingReturn(true);
     setReceiveError('');
     try {
       await api.post(`/affiliate/${programId}/supplier-returns/${returnId}/receive`, {
-        note: (draft.note || '').trim() || undefined,
+        ...payload,
       });
-      setReceiveDraft((d) => ({ ...d, [returnId]: {} }));
       await loadSupplierReturnDetail(programId, returnId);
       await loadSupplierReturns(programId, supplierReturnsStatus);
     } catch (e) {
       setReceiveError(e?.response?.status === 409
         ? t('affiliateDashboard.supplierReturns.receiveConflict')
         : t('affiliateDashboard.supplierReturns.receiveFailed'));
+      throw e;
     } finally {
       releaseMutation();
       setReceivingReturn(false);
     }
-  }, [receiveDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
+  }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
 
   // Slice 6f (D-838/D-839): ship the expanded order, or update the
   // tracking number on a processing order. The detail and the list are
@@ -3656,19 +3655,9 @@ function AffiliateWorkspace({ programPreference, onProgramChange, view, setView,
                                           {receiveError && (
                                             <p className="text-xs text-fg-red-muted">{receiveError}</p>
                                           )}
-                                          <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted">{t('affiliateDashboard.supplierReturns.receiveNoteLabel')}</label>
-                                          <input
-                                            value={(receiveDraft[supplierReturnDetail.return.id] || {}).note || ''}
-                                            onChange={(e) => setReceiveDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { note: e.target.value } }))}
-                                            placeholder={t('affiliateDashboard.supplierReturns.receiveNotePlaceholder')}
-                                            maxLength={1000}
-                                            className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
-                                          />
-                                          <div className="flex gap-3">
-                                            <button onClick={() => receiveSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id)} disabled={receivingReturn} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-fg-gray" data-track="ui.911eb77e84.56">
-                                              {t('affiliateDashboard.supplierReturns.receive')}
-                                            </button>
-                                          </div>
+                                          <MarketplaceReturnReceiptForm key={supplierReturnDetail.return.id}
+                                            lines={supplierReturnDetail.lines||[]} disabled={receivingReturn}
+                                            onSubmit={payload=>receiveSupplierReturn(selectedProgram.id,supplierReturnDetail.return.id,payload)}/>
                                         </div>
                                       )}
                                       {/* ── Replacement (Slice 6h, D-868) ── */}

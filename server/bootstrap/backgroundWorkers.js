@@ -54,6 +54,7 @@ const { startDeliveryOfferDigestJob } = require('../jobs/deliveryOfferDigest'); 
 const { startDeliveryWindowWarningsJob } = require('../jobs/deliveryWindowWarnings'); // Group 9 Slice C (463)
 const { startDeliveryDelayEscalationJob } = require('../jobs/deliveryDelayEscalation'); // Group 9 Slice E (485)
 const { startDeliveryWeeklyReportJob } = require('../jobs/deliveryWeeklyReport'); // Group 9 Slice F (495)
+const {startMarketplaceSlaJob}=require('../jobs/marketplaceSlaJob');
 const { startSupportCaseSlaJob } = require('../jobs/supportCaseSlaJob');
 const { startEscalationPolicySweeperJob } = require('../jobs/escalationPolicySweeper'); // Slice C item 30 (G18-A7)
 const { startPropertySlaBreachEscalationJob } = require('../jobs/propertySlaBreachEscalation'); // Batch J (341)
@@ -265,6 +266,7 @@ class BackgroundWorkers {
       startDeliveryDelayEscalationJob();
       startDeliveryWeeklyReportJob();
       startSupportCaseSlaJob();
+      startMarketplaceSlaJob();
       startEscalationPolicySweeperJob(); // Slice C item 30 (G18-A7)
       startPropertySlaBreachEscalationJob(); // Batch J (341)
       startPropertyVendorBookingJob(); // Groups 5+6 slice C (G6-R30)

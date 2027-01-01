@@ -170,6 +170,7 @@ async function readTrend(db, scope, { metric, days = 90, currency = 'USD', today
   const currencies = new Set(money ? [currency] : []);
   let lastComputedAt = null;
   const hashes = new Set();
+  const currentDefinition=definitionHash(metric);
   for (const { date, marker, row } of byDate.values()) {
     if (!marker) continue;
     for (const c of marker.components?.currencies || []) currencies.add(c);
@@ -178,7 +179,10 @@ async function readTrend(db, scope, { metric, days = 90, currency = 'USD', today
     // A computed money day with no row for this currency is zero, except a
     // ratio (take rate) which is undefined without volume.
     if (money && !row) value = metric === 'investor_take_rate_pct' ? null : '0';
-    points.push({ date, value, components: source ? source.components : {} });
+    // Old SLA rows were computed with inferred historical deadlines. Retain
+    // the archived record but never present it as a current-definition result.
+    const obsoleteSla=metric==='sla_first_response_compliance_pct'&&marker.definition_hash!==currentDefinition;
+    points.push({ date, value:obsoleteSla?null:value, components:obsoleteSla?{}:source?source.components:{},...(obsoleteSla?{definitionUnavailable:true}:{}) });
     hashes.add(marker.definition_hash);
     const at = new Date(marker.computed_at).toISOString();
     if (!lastComputedAt || at > lastComputedAt) lastComputedAt = at;
@@ -190,7 +194,7 @@ async function readTrend(db, scope, { metric, days = 90, currency = 'USD', today
     from, to: today, points,
     coverage: { expectedDays: valueKind(metric) === 'point_in_time' ? null : days, presentDays: points.length },
     lastComputedAt,
-    definitionChanged: hashes.size > 1 || (hashes.size === 1 && !hashes.has(definitionHash(metric))),
+    definitionChanged: hashes.size > 1 || (hashes.size === 1 && !hashes.has(currentDefinition)),
   };
 }
 

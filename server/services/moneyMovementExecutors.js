@@ -145,6 +145,7 @@ function registerMoneyMovementExecutors() {
       orderId: payload.orderId,
       requestedAmountCents: payload.requestedAmountCents,
       fullRefund: payload.fullRefund === true,
+      returnId: payload.returnId || null,
       reason: payload.reason,
       actorUserId: payload.makerAdminId,
       requestId: payload.requestId,
@@ -153,6 +154,9 @@ function registerMoneyMovementExecutors() {
         cashAmountCents: payload.cashAmountCents,
         bonusShareMinor: payload.bonusShareMinor,
         bonusPaidMinor: payload.bonusPaidMinor,
+        creditShareMinor: payload.creditShareMinor,
+        creditPaidMinor: payload.creditPaidMinor,
+        returnPlanHash: payload.returnPlanHash || null,
         alreadyRefundedCents: payload.alreadyRefundedCents,
         totalApprovalCents: payload.totalApprovalCents,
       },
@@ -166,7 +170,7 @@ function registerMoneyMovementExecutors() {
     try {
       await logAdminAction({
         adminId: approverId,
-        action: 'marketplace_refund_issued',
+        action: result.refund?.status==='succeeded'?'marketplace_refund_issued':'marketplace_refund_pending',
         targetType: 'marketplace_order',
         targetId: String(payload.orderId),
         description:
@@ -174,7 +178,9 @@ function registerMoneyMovementExecutors() {
           `(requested by ${payload.makerAdminId}, approved by ${approverId})`,
         before: { status: 'pending_approval' },
         after: {
-          refund_cents: Number(result.refund?.amount_cents),
+          refund_cents: result.refund?.status==='succeeded'?Number(result.refund?.amount_cents):0,
+          requested_refund_cents: Number(result.refund?.amount_cents),
+          refund_status: result.refund?.status,
           bonus_share_minor: Number(result.bonusShareMinor || 0),
           total_approved_cents: Number(result.totalApprovalCents || result.refund?.amount_cents),
           stripe_refund_id: result.refund?.provider_refund_id || null,
@@ -191,7 +197,8 @@ function registerMoneyMovementExecutors() {
     }
     return {
       refundId: result.refund?.provider_refund_id || null,
-      refundCents: Number(result.refund?.amount_cents),
+      refundCents: result.refund?.status==='succeeded'?Number(result.refund?.amount_cents):0,
+      requestedRefundCents:Number(result.refund?.amount_cents),refundStatus:result.refund?.status,manualRefund:result.manualRefund||null,
       bonusShareMinor: Number(result.bonusShareMinor || 0),
       totalApprovalCents: Number(result.totalApprovalCents || result.refund?.amount_cents),
       orderId: payload.orderId,

@@ -17,8 +17,7 @@
 // cadence until it is claimed or resolved, so the breach never goes
 // silent after the first alert.
 //
-// SLA windows (supportCaseService SLA_WINDOW_MS):
-//   urgent 1h, high 4h, normal 24h, low 72h.
+// Claim windows are snapshotted by support_sla_policy on each case cycle.
 
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -43,7 +42,8 @@ function bumpPriority(priority) {
 // The persisted round timestamp identifies the exact breach cycle. Reopens
 // restart the claim deadline and clear the escalation stamp; old selected
 // rows must never notify or update that new cycle.
-const CASE_ELIGIBLE = `status = 'open'
+const CASE_ELIGIBLE = `status IN ('open','reopened','waiting_for_agent')
+  AND linked_type IS DISTINCT FROM 'marketplace_sla_obligation'
   AND agent_id IS NULL
   AND case_number IS NOT NULL
   AND sla_due_at IS NOT NULL
@@ -115,7 +115,7 @@ async function sweepSupportCaseSla(db) {
         || supportCase.metadata?.sla_first_notified_at
         || isoDate(supportCase.sla_escalated_at)
       : isoDate(supportCase.sla_escalated_at);
-    if (!recipientIds.length) return supportCase;
+    if (!recipientIds.length) return null;
     try {
       const result = await notifySupportStaff({
         type: 'support_sla_breach',
@@ -141,7 +141,7 @@ async function sweepSupportCaseSla(db) {
           return Boolean(await freshRound(supportCase, reescalation));
         },
       });
-      return result?.failed === 0 ? supportCase : null;
+      return result?.failed === 0 && result?.notified > 0 ? supportCase : null;
     } catch (err) {
       logger.warn('Support case SLA breach notification failed', { caseId: supportCase.id, error: err.message });
       return null;

@@ -199,11 +199,17 @@ test('operator actual Dock/Yard panel records only explicit observed events and 
 
 test('canonical marketplace detail uses HTG and directs Hub pickup and returns to authenticated live desk, without generic controls',{timeout:90000},async()=>{
  const f=await fixture({hub:true});const {page,origin}=f,calls=[];
- const canonical=uid(80),standard=uid(81);
+ const canonical=uid(80),standard=uid(81);let retailReceived=false;
  try{await page.exposeFunction('hubRequest',async(method,path,body,actor)=>{
   calls.push([method,path,body,actor]);
   if(path==='/carts/orders/'+canonical)return ok({order:{id:canonical,currency_code:'HTG',hub_marketplace_order_id:order,status:'processing',total_cents:5125,subtotal_cents:5000,tax_cents:125,shipping_cents:0,fulfillment_method:'pickup',pickup_code:'STALE-PRIVATE-CODE'},items:[{id:1,product_name:'Fixture Soap',quantity:10,unit_price_cents:500,total_price_cents:5000}],fulfillment:{status:'none'},payment:null,delays:[],cashback:null});
-  if(path==='/carts/orders/'+standard)return ok({order:{id:standard,currency_code:'USD',status:'processing',total_cents:2500,subtotal_cents:2500,tax_cents:0,shipping_cents:0,fulfillment_method:'pickup'},items:[{id:2,product_name:'Fixture Widget',quantity:1,unit_price_cents:2500,total_price_cents:2500}],fulfillment:{status:'none'},payment:{status:'succeeded',currency:'USD',amount_cents:2500},delays:[],cashback:null});
+  if(path==='/carts/orders/'+standard){
+    const received=retailReceived?1:0,receivedAt=retailReceived?'2026-12-31T12:00:00Z':null;
+    const item={id:2,product_name:'Fixture Widget',quantity:1,unit_price_cents:2500,total_price_cents:2500,returnable_quantity:received,received_quantity:received,fulfilled_quantity:1,suborder_id:7,seller_business_id:7};
+    return ok({order:{id:standard,currency_code:'USD',status:retailReceived?'completed':'processing',total_cents:2500,subtotal_cents:2500,tax_cents:0,shipping_cents:0,fulfillment_method:'pickup',delivered_at:receivedAt},items:[item],
+      suborders:[{id:7,seller_name:'Fixture seller',status:retailReceived?'completed':'processing',fulfillment_state:retailReceived?'received':'shipping',items:[item],shipments:[{id:uid(82),method:'pickup',received_at:receivedAt,pickup_code:retailReceived?null:'123456'}]}],
+      fulfillment:{status:'full'},payment:{status:'succeeded',currency:'USD',amount_cents:2500},delays:[],cashback:null});
+  }
   if(path==='/orders/'+standard+'/return')return ok([]);
   if(path==='/logistics/hub-commerce/orders')return ok([{id:order,quantity:10,product_name:'Fixture Soap',station_name:'Fixture Station',state:'at_station',total_minor:'5125',mine:true,shipment_id:parcel,expires_at:new Date(Date.now()+3600000).toISOString()}]);
   throw Error('Unexpected endpoint '+path);
@@ -213,7 +219,16 @@ test('canonical marketplace detail uses HTG and directs Hub pickup and returns t
  assert.equal(await main.getByRole('button',{name:/confirm delivery|request (?:a )?return/i}).count(),0);assert.equal(await main.getByText(/payment reference/i).count(),0);assert.ok(!calls.some(c=>c[1].includes('/return')));
  await main.getByRole('link',{name:'Open Hub Orders'}).click();await page.getByRole('region',{name:'Hub orders'}).getByRole('heading',{name:'Fixture Soap × 10'}).waitFor();assert.match(page.url(),/\/products\?hubOrders=1/);
  await page.goto(origin+'/marketplace/orders/'+standard);await page.getByText('Fixture Widget',{exact:true}).waitFor();
- assert.match(await page.locator('main').innerText(),/\$25\.00/);assert.equal(await page.getByRole('button',{name:/confirm delivery/i}).count(),1);assert.equal(await page.getByRole('button',{name:/request (?:a )?return/i}).count(),1);assert.ok(calls.some(c=>c[1]==='/orders/'+standard+'/return'));
+ assert.match(await page.locator('main').innerText(),/\$25\.00/);
+ // Retail pickup is not buyer-confirmable: merchant PIN verification is
+ // the original proof authority. Prepared stock is not received stock.
+ assert.equal(await page.getByRole('button',{name:/confirm delivery|confirm receipt/i}).count(),0);
+ assert.equal(await page.getByRole('button',{name:/request (?:a )?return/i}).count(),0);
+ assert.ok(await page.getByText('123456',{exact:true}).count());
+ assert.ok(calls.some(c=>c[1]==='/orders/'+standard+'/return'));
+ retailReceived=true;await page.reload();await page.getByRole('button',{name:/request (?:a )?return/i}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/confirm delivery|confirm receipt/i}).count(),0);
+ assert.equal(await page.getByText('123456',{exact:true}).count(),0);
  assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);assert.ok(!calls.some(c=>c[0]==='POST'));
  }finally{await close(f);}
 });
@@ -281,6 +296,40 @@ test('pallet inspection requires explicit disposition, quarantines damage and re
   assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);
   assert.equal(calls[0].kind,'putaway');
   assert.deepEqual(calls[0].input,{lpnId:line.lpn_id,positionEvent:line.position_event,fromBin:receiving,toBin:qa,reason:'damaged'});
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
+ }finally{await close(f);}
+});
+
+test('ordinary retail variant opens approved separate HTG Mail Station checkout without cart writes',{timeout:90000},async()=>{
+ const f=await fixture({hub:true});const {page,origin}=f,calls=[];
+ const variant=uid(62), bridge=uid(63), hubProduct=uid(64), retailProduct=uid(11);
+ const approved={retailSourceProductId:retailProduct,retailVariantId:variant,retailBridgeId:bridge,productId:hubProduct,productName:'Separate Hub offer',currency:'HTG',quantity:1,stations:[{id:station,name:'Fixture Station'}],mailBoxStation:{stationId:station,name:'Fixture Station',revision:7}};
+ try{
+  await page.exposeFunction('hubRequest',async(method,path,body)=>{
+   calls.push([method,path,body]);
+   if(path.includes('/retail/')&&path.endsWith('/options'))return ok(approved);
+   if(path.endsWith('/stations'))return ok(approved.stations);
+   if(path.endsWith('/quote'))return ok({...approved,offerId:offer,stationId:station,stationName:'Fixture Station',unitMinor:500,subtotalMinor:500,taxMinor:0,totalMinor:500,mailBoxPickup:body.mailBoxPickup,mailBoxRevision:body.mailBoxRevision});
+   if(method==='POST'&&path.endsWith('/orders'))return ok({id:order,state:'requested'});
+   if(method==='GET'&&path.endsWith('/orders'))return ok([]);
+   throw Error('Unexpected endpoint '+path);
+  });
+  await page.setViewportSize({width:390,height:844});await page.goto(origin+'/products');
+  await page.getByRole('heading',{name:'Fixture Drill',exact:true}).waitFor();
+  await page.evaluate(({variant})=>{window.fixtureRetailVariant={source:'business',business_product_id:window.fixtureUuid(65),business_variant_selection_required:true,business_variants:[{variantId:variant,variantLabel:'Fixture size',variantSku:'X',unitPriceCents:1299,available:0}]};},{variant});
+  await page.getByRole('button',{name:'View Fixture Drill',exact:true}).click();
+  const detail=page.getByRole('dialog',{name:'Fixture Drill',exact:true});await detail.locator('select').selectOption(variant);
+  await detail.getByRole('button',{name:'Haiti Station checkout (HTG)'}).click();
+  const checkout=page.getByRole('region',{name:'Station checkout (HTG)'});await checkout.getByText('Separate Hub offer',{exact:true}).waitFor();
+  await checkout.getByLabel(/Use my Mail Box Station/).check();
+  await checkout.getByRole('button',{name:'Review exact quote'}).click();
+  await checkout.getByText(/5[.,]00/).waitFor();
+  await checkout.getByRole('checkbox').last().check();
+  await checkout.getByRole('button',{name:'Confirm order request (no charge yet)'}).click();
+  await checkout.getByRole('status').waitFor();
+  const quote=calls.find(c=>c[1].endsWith('/quote'))[2],request=calls.find(c=>c[0]==='POST'&&c[1].endsWith('/orders'))[2];
+  for(const body of [quote,request])assert.deepEqual({productId:body.productId,retailSourceProductId:body.retailSourceProductId,retailVariantId:body.retailVariantId,retailBridgeId:body.retailBridgeId,mailBoxPickup:body.mailBoxPickup,mailBoxRevision:body.mailBoxRevision},{productId:hubProduct,retailSourceProductId:retailProduct,retailVariantId:variant,retailBridgeId:bridge,mailBoxPickup:true,mailBoxRevision:7});
+  assert.equal(request.totalMinor,500);assert.deepEqual(await page.evaluate(()=>window.reads.find(r=>r.path.includes('/retail/')).query),{variantId:variant,quantity:'1'});assert.equal(await checkout.getByRole('button',{name:/add.*basket/i}).count(),0);assert.deepEqual(await page.evaluate(()=>window.writes.filter(w=>w.url.startsWith('/carts'))),[]);await noOverflow(page);
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
  }finally{await close(f);}
 });

@@ -5,7 +5,7 @@
 // on writes; station session confirm is the no-SMS webpage flow.
 const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
-const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { requireAdmin, requireSuperAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter, authenticatedLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
@@ -14,6 +14,7 @@ const cashback = require('../services/creditCashbackService');
 const bonusNotify = require('../services/creditBonusNotifications');
 const stations = require('../services/creditStationsService');
 const creditLegs = require('../services/creditLegsService');
+const retailReview = require('../services/marketplaceRetailSettlementReview');
 const pool = require('../db');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -316,6 +317,13 @@ router.post('/admin/mystery-checks/:id/record', requireAdmin, requirePermission(
   }))));
 router.get('/admin/retail-seller-payables', requireAdmin, requirePermission('manage_operations'),
   wrap(async (req, res) => res.json(await creditLegs.adminRetailSellerPayables({}))));
+// Platform-wide review-only evidence scope; never a payout or fee activation.
+router.get('/admin/retail-settlement-reviews',requireSuperAdmin,requirePermission('view_financials'),rejectImpersonated,
+ wrap(async(req,res)=>{res.set('Cache-Control','no-store');res.json(await retailReview.listReviews({limit:req.query.limit,offset:req.query.offset}));}));
+router.post('/admin/retail-settlement-reviews/:suborderId/propose',strictLimiter,requireSuperAdmin,requirePermission('manage_financials'),rejectImpersonated,requireSensitiveReauth,
+ wrap(async(req,res)=>{res.set('Cache-Control','no-store');res.status(201).json({review:await retailReview.propose(req,req.params.suborderId,req.body)});}));
+router.post('/admin/retail-settlement-reviews/:reviewId/decide',strictLimiter,requireSuperAdmin,requirePermission('manage_financials'),rejectImpersonated,requireSensitiveReauth,
+ wrap(async(req,res)=>{res.set('Cache-Control','no-store');res.json({review:await retailReview.decide(req,req.params.reviewId,req.body)});}));
 router.post('/admin/expire-claim-codes', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.json(await creditLegs.expireClaimCodes({}))));
 

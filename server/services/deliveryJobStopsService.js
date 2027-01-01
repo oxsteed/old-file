@@ -18,6 +18,7 @@
 
 const { roundCoord, maskPhone } = require('./localDeliveryIntegrity');
 const AppError = require('../utils/appError');
+const {withTransaction}=require('../utils/transaction');
 const relayService = require('./deliveryPhoneRelayService');
 const addressActivation=require('../security/deliveryStopAddressActivation');
 const {preparePinnedStopMaterialization,afterStopAddressWrite}=require('../security/deliveryStopAddressEncryption');
@@ -51,7 +52,9 @@ function isoOrNull(value) {
 // reordered until materialized).
 function virtualStops(job) {
   const pickedUp = Boolean(job.picked_up_at);
-  const delivered = job.status === 'delivered' || job.status === 'returned';
+  const delivered = job.status === 'delivered';
+  const closedWithoutDelivery = ['cancelled','returned'].includes(job.status);
+  const closedAt = job.cancelled_at || job.returned_at || null;
   return [
     {
       id: 'virtual-pickup',
@@ -69,8 +72,8 @@ function virtualStops(job) {
       instructions: job.origin_instructions,
       window_start: job.pickup_window_start,
       window_end: job.pickup_window_end,
-      status: delivered || pickedUp ? 'completed' : 'pending',
-      completed_at: delivered ? job.delivered_at : pickedUp ? job.picked_up_at : null,
+      status: delivered || pickedUp ? 'completed' : closedWithoutDelivery ? 'skipped' : 'pending',
+      completed_at: pickedUp ? job.picked_up_at : closedWithoutDelivery ? closedAt : null,
       is_core: true,
       virtual: true,
     },
@@ -90,8 +93,8 @@ function virtualStops(job) {
       instructions: job.destination_instructions,
       window_start: job.delivery_window_start,
       window_end: job.delivery_window_end,
-      status: delivered ? 'completed' : 'pending',
-      completed_at: delivered ? job.delivered_at : null,
+      status: delivered ? 'completed' : closedWithoutDelivery ? 'skipped' : 'pending',
+      completed_at: delivered ? job.delivered_at : closedWithoutDelivery ? closedAt : null,
       is_core: true,
       virtual: true,
     },
@@ -133,6 +136,77 @@ async function ensureJobStops(client, job, { pinned=false, actor=null }={}) {
     if(stage&&saved.rows[0])await afterStopAddressWrite(client,job,saved.rows[0],actor);
   }
   return true;
+}
+
+// Core endpoints are separate from optional added stops. The latter are
+// operational work; a final delivery proof may complete only the booked
+// destination, never all other outstanding stops.
+function coreStopIds(stops) {
+  const ids = new Set();
+  for (const type of ['pickup','dropoff']) {
+    const rows = stops.filter(stop=>stop.stop_type===type);
+    const marked=rows.filter(stop=>stop.is_core===true);
+    const ordered=rows.slice().sort((a,b)=>{const x=BigInt(/^\d+$/.test(String(a.id))?a.id:0),y=BigInt(/^\d+$/.test(String(b.id))?b.id:0);return x<y?-1:x>y?1:0;});
+    if (marked.length>1 || (!marked.length&&!ordered.length)) throw new AppError('Delivery stop sequence needs operations review',409,'delivery_stop_order_invalid');
+    ids.add(String((marked[0]||ordered[0]).id));
+  }
+  return ids;
+}
+function remainingExtraStops(stops) {
+  const ids=coreStopIds(stops);
+  return stops.filter(stop=>!ids.has(String(stop.id))&&stop.status==='pending');
+}
+function assertStopSequence(stops,requested) {
+  const ids=coreStopIds(stops);
+  const endpoint=stops.find(stop=>ids.has(String(stop.id))&&stop.stop_type===(requested==='picked_up'?'pickup':'dropoff'));
+  if(endpoint?.status==='skipped')throw new AppError('The main stop was skipped. Resolve it with operations before continuing.',409,'delivery_stop_core_skipped');
+  if(requested==='delivered'&&stops.some(stop=>ids.has(String(stop.id))&&stop.stop_type==='pickup'&&stop.status!=='completed'))throw new AppError('The main pickup is not confirmed. Resolve it with operations before continuing.',409,'delivery_stop_core_requires_status');
+  if(requested==='delivered'&&remainingExtraStops(stops).length)throw new AppError('Complete or explicitly skip every remaining additional stop before marking delivered',409,'delivery_stops_pending');
+  return endpoint;
+}
+async function reconcileConfirmedPickup(client,job,stops) {
+  const core=coreStopIds(stops),pickup=stops.find(stop=>core.has(String(stop.id))&&stop.stop_type==='pickup');
+  if(pickup?.status==='pending'&&job.picked_up_at) {
+    const {rowCount}=await client.query(`UPDATE delivery_job_stops SET status='completed',completed_at=$3,completed_by_user_id=$4,updated_at=NOW()
+      WHERE id=$1 AND delivery_job_id=$2 AND status='pending'`,[pickup.id,job.id,job.picked_up_at,job.pickup_confirmed_by_user_id||null]);
+    if(rowCount!==1)throw new AppError('Delivery stop changed',409,'delivery_stop_conflict');
+    pickup.status='completed';
+  }
+}
+async function completeCoreStop(client,job,stop,userId) {
+  if(!stop||stop.status==='completed')return;
+  const {rowCount}=await client.query(
+    `UPDATE delivery_job_stops SET status='completed',completed_at=NOW(),completed_by_user_id=$3,updated_at=NOW()
+     WHERE id=$1 AND delivery_job_id=$2 AND status='pending'`,[stop.id,job.id,userId]);
+  if(rowCount!==1)throw new AppError('Delivery stop changed',409,'delivery_stop_conflict');
+}
+async function updateCoreStopWindows(client,job) {
+  const {rows}=await client.query('SELECT * FROM delivery_job_stops WHERE delivery_job_id=$1 ORDER BY stop_order,id',[job.id]);
+  // Virtual-only jobs derive windows from the newly updated job itself.
+  if(!rows.length)return;
+  const core=coreStopIds(rows);
+  for(const stop of rows.filter(s=>core.has(String(s.id)))) {
+    const prefix=stop.stop_type==='pickup'?'pickup':'delivery';
+    await client.query(`UPDATE delivery_job_stops SET window_start=$3,window_end=$4,
+      window_closing_notice_sent_at=NULL,window_expired_notice_sent_at=NULL,
+      window_closing_notice_recipient_id=NULL,window_expired_notice_recipient_id=NULL,updated_at=NOW()
+      WHERE delivery_job_id=$1 AND id=$2 AND status='pending'
+        AND (window_start IS DISTINCT FROM $3::timestamptz OR window_end IS DISTINCT FROM $4::timestamptz)`,
+    [job.id,stop.id,job[prefix+'_window_start']||null,job[prefix+'_window_end']||null]);
+  }
+}
+async function closePendingStops(client,jobId,userId) {
+  // Cancellation or a proof-backed return abandons unfinished work. It
+  // must not fake a successful customer drop-off or erase completed stops.
+  await client.query(`UPDATE delivery_job_stops SET status='skipped',completed_at=NOW(),completed_by_user_id=$2,updated_at=NOW()
+    WHERE delivery_job_id=$1 AND status='pending'`,[jobId,userId]);
+}
+function assertExtraStopAction(job,stops,stop,{skip=false}={}) {
+  const ids=coreStopIds(stops);
+  if(ids.has(String(stop.id)))throw new AppError(skip?'The main pickup or drop-off stop cannot be skipped. Report an issue instead.':'Use the pickup confirmation or delivery proof action for the main stop.',409,skip?'delivery_stop_core_unskippable':'delivery_stop_core_requires_status');
+  if(!(skip?['assigned','picked_up','in_transit']:['picked_up','in_transit']).includes(job.status)||job.dispatch_state==='exception')throw new AppError('Confirm pickup or resolve the exception before working additional stops',409,'delivery_stop_unavailable');
+  const first=remainingExtraStops(stops)[0];
+  if(!first||String(first.id)!==String(stop.id))throw new AppError('Work the next pending stop first',409,'delivery_stop_order_invalid');
 }
 
 // A marketplace driver opening a posted offer read-only (D-65) sees the
@@ -195,8 +269,18 @@ async function safeStopsWithRelay(db, job, user, stops) {
   const needsMaterialize = stops.some((stop) => stop.virtual && stop.contact_phone
     && relayService.relayNumberFor(stop.stop_type));
   if (needsMaterialize) {
-    await ensureJobStops(db, job);
-    effectiveStops = await loadJobStops(db, job);
+    // Materialization must share the job lock with cancellation, return,
+    // reassignment and stop edits. Never insert pending rows using an
+    // earlier read of a job that has since ended.
+    const current=await withTransaction(db,async client=>{
+      const {rows:[locked]}=await client.query('SELECT * FROM delivery_jobs WHERE id=$1 FOR UPDATE',[job.id]);
+      if(!locked || ![locked.helper_user_id,locked.internal_driver_user_id].some(id=>id&&String(id)===String(user.id)))throw new AppError('Delivery stop access denied',403,'delivery_stop_forbidden');
+      if(TERMINAL_STATUSES.has(locked.status)) return {job:locked,stops:await loadJobStops(client,locked)};
+      await ensureJobStops(client,locked);
+      return {job:locked,stops:await loadJobStops(client,locked)};
+    },'delivery-stop-relay-materialize');
+    job=current.job;
+    effectiveStops=current.stops;
   }
   const base = safeStops(job, user, effectiveStops);
   return Promise.all(base.map(async (stop) => {
@@ -295,6 +379,7 @@ function computeWindowWarnings(stops, now = new Date()) {
 }
 
 module.exports = {
+  coreStopIds, remainingExtraStops, assertStopSequence, reconcileConfirmedPickup, completeCoreStop, closePendingStops, updateCoreStopWindows, assertExtraStopAction,
   WINDOW_CLOSING_MINUTES,
   ACTIVE_STATUSES,
   TERMINAL_STATUSES,

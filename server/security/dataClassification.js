@@ -27,6 +27,10 @@ const { inventoryFromMigrations } = require('./schemaInventory');
 
 /** Columns already field-encrypted through utils/encryption (Phase 1 v2). */
 const ENCRYPTED_COLUMNS = new Set([
+  'public.delivery_assignment_messages.body_encrypted',
+  'public.marketplace_shipments.tracking_encrypted',
+  'public.marketplace_shipments.pickup_code_encrypted',
+  'public.marketplace_shipments.pickup_location_encrypted',
   'public.business_lead_notes.note_ciphertext',
   'public.users.totp_secret',
   'public.users.didit_session_payload_ciphertext',
@@ -111,6 +115,41 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Platform SLA policy is a closed enum and bounded operational deadlines.
+  // The administrative actor is recorded in the existing audit log only.
+  'public.support_platform_sla_overrides.area': ['O1','plaintext-justified','Closed support department enum enforced by the table constraint; not customer content.'],
+  'public.support_platform_sla_overrides.priority': ['O1','plaintext-justified','Closed support urgency enum enforced by the table constraint; not personal data.'],
+  'public.delivery_assignment_messages.retention_document_id': ['O1','plaintext-justified','Opaque reviewed retention legal document reference; no message text.'],
+  'public.delivery_assignment_messages.retention_document_version': ['O1','plaintext-justified','Immutable retention policy version metadata.'],
+  'public.delivery_assignment_messages.retention_days': ['O1','plaintext-justified','Immutable retention period in days; operational policy metadata.'],
+  'public.delivery_assignment_messages.retention_erased_at': ['O1','plaintext-justified','Timestamp of retention tombstone, contains no message text.'],
+  'public.delivery_assignment_messages.binding_context': ['O1','plaintext-justified','Generated immutable cryptographic binding from exact opaque assignment, participant and request IDs; no message text.'],
+  'public.delivery_source_bindings.leg': ['O1','plaintext-justified','Database-constrained dispatch, outbound or return route leg; no user text.'],
+  'public.marketplace_franchise_royalty_evidence.review_reason':['O1','plaintext-justified','Closed database-constrained royalty reconciliation reason enum; contains no address or free-text.'],
+  'public.marketplace_return_allocation_orders.policy_key':['O1','plaintext-justified','Closed independently reviewed pricing-policy key; contains no personal narrative.'],
+  'public.marketplace_sla_obligations.resolution':['O1','plaintext-justified','Database-constrained operational SLA closure enum, not case content.'],
+  'public.marketplace_sla_obligations.stage':['O1','plaintext-justified','Database-constrained seller obligation stage enum, no customer text.'],
+  'public.marketplace_sla_policies.approved_by':['O1','plaintext-justified','Opaque UUID reference to independent administrative policy reviewer.'],
+  'public.marketplace_sla_policies.created_by':['O1','plaintext-justified','Opaque UUID reference to authorized administrative policy author.'],
+  'public.hub_marketplace_orders.mail_box_id_snapshot':['O1','plaintext-justified','Pinned recipient-owned Mail Box row reference; no bearer credential, code or residence address, not projected to merchant.'],
+  'public.hub_marketplace_orders.retail_bridge_id_snapshot':['O1','plaintext-justified','Pinned approved retail-to-Hub bridge row identifier; no user content.'],
+  'public.marketplace_hub_variant_bridges.merchant_approved_by':['O1','plaintext-justified','Internal merchant approval actor FK for independently stocked variant bridge.'],
+  'public.marketplace_hub_variant_bridges.ops_approved_by':['O1','plaintext-justified','Internal independent operations approval actor FK.'],
+  'public.marketplace_hub_variant_bridges.revoked_by':['O1','plaintext-justified','Internal bridge revocation actor FK.'],
+
+  'public.marketplace_order_items.variant_label_snapshot':['O1','plaintext-justified','Exact buyer-selected public catalog variant label, constrained to the existing catalog at order insertion.'],
+  'public.marketplace_order_items.variant_sku_snapshot':['O1','plaintext-justified','Exact existing public catalog variant SKU, constrained at order insertion and immutable.'],
+  'public.marketplace_return_receipt_lines.disposition':['O1','plaintext-justified','Database-constrained goods disposition enum; no personal narrative.'],
+  'public.marketplace_return_receipts.received_by':['O1','plaintext-justified','Opaque UUID reference to authorized seller receiving actor; not personal content.'],
+  'public.marketplace_shared_cart_checkouts.review_revision':['S1','hashed','SHA-256 canonical approved-review digest; original text is not copied into this field.'],
+  'public.marketplace_shipments.client_key':['O1','plaintext-justified','Parcel mutation idempotency identifier; not an authentication credential.'],
+  'public.marketplace_shipments.carrier':['O1','plaintext-justified','Carrier company label, scoped to parcel participants.'],
+  'public.marketplace_shipments.method':['O1','plaintext-justified','Database-constrained shipping or pickup enum, not user content.'],
+  'public.marketplace_shipments.pickup_location_encrypted':['S2','encrypted','Address-purpose v2 envelope bound to parcel ID; buyer and authorized seller only.'],
+  'public.marketplace_shipments.tracking_encrypted':['S2','encrypted','Token-purpose v2 envelope bound to parcel ID; buyer and authorized seller only.'],
+  'public.marketplace_shipments.created_by':['O1','plaintext-justified','Internal actor foreign key, no contact details.'],
+  'public.marketplace_shipments.received_by':['O1','plaintext-justified','Internal receipt actor foreign key, no contact details.'],
+  'public.marketplace_suborders.accepted_by':['O1','plaintext-justified','Internal accepting actor foreign key.'],
   'public.restaurant_credit_funding_submissions.reviewed_transfer_at': ['O1','plaintext-justified','Independently attested operational transfer timestamp, not evidence content or bank credentials.'],
   'public.restaurant_credit_funding_quotes.request_id': ['O1','plaintext-justified','Opaque idempotency UUID for an exact funding quote.'],
   'public.restaurant_credit_funding_quotes.operator_user_id': ['O1','plaintext-justified','Opaque authorized restaurant operator UUID reference, not contact or payment credentials.'],

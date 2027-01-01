@@ -489,7 +489,7 @@ const viewSharedCart = async (req, res) => {
       SELECT
         sci.id, sci.product_id, sci.quantity, sci.unit_price_cents, sci.notes,
         mp.name as product_name, mp.category, mp.product_image_url, mp.affiliate_url,
-        mp.is_active, mp.is_available
+        mp.is_active, mp.is_available,to_jsonb(sci)->>'business_variant_id' AS business_variant_id
       FROM shopping_cart_items sci
       JOIN marketplace_products mp ON sci.product_id = mp.id
       WHERE sci.cart_id = $1 AND mp.is_active = TRUE AND mp.is_available = TRUE
@@ -531,7 +531,8 @@ const viewSharedCart = async (req, res) => {
       expiresAt: sharedCart.expires_at,
       cart: sharedCart.cart,
       items: itemsResult.rows,
-      reviewRevision: cartApprovalRevision(buildCartApprovalSnapshot(sharedCart.cart, itemsResult.rows), sharedCart.id, req.user?.id),
+      reviewRevision: itemsResult.rows.some(row=>row.business_variant_id!=null)?null:cartApprovalRevision(buildCartApprovalSnapshot(sharedCart.cart, itemsResult.rows), sharedCart.id, req.user?.id),
+      unsupportedVariants:itemsResult.rows.some(row=>row.business_variant_id!=null),
       viewCount: sharedCart.view_count + 1,
     });
   } catch (err) {
@@ -791,10 +792,11 @@ const approveCart = async (req, res) => {
       // exact review snapshot is committed.
       const { rows: allItems } = await client.query(
         `SELECT sci.id, sci.product_id, sci.quantity, sci.unit_price_cents, sci.notes,
-                mp.name AS product_name, mp.is_active, mp.is_available
+                mp.name AS product_name, mp.is_active, mp.is_available,to_jsonb(sci)->>'business_variant_id' AS business_variant_id
            FROM shopping_cart_items sci JOIN marketplace_products mp ON mp.id = sci.product_id
           WHERE sci.cart_id = $1
           ORDER BY sci.id FOR SHARE OF sci, mp`, [cart.id]);
+      if(allItems.some(row=>row.business_variant_id!=null))throw new AppError('Review of selected variants is unavailable for shared checkout',409,'shared_cart_variant_review_required');
       const snapshot = buildCartApprovalSnapshot(cart, allItems);
       const revision = cartApprovalRevision(snapshot, current.row.id, customerId);
       if (!snapshot.items.length || revision !== reviewRevision) {
@@ -929,6 +931,25 @@ const revokeShare = async (req, res) => {
   }
 };
 
+const materialCheckout = require('../services/sharedCartCheckout');
+async function materialCheckoutStatus(req,res){
+  try{
+    const data=await materialCheckout.statusForShare(pool,{shareId:req.params.sharedCartId,actorId:req.user.id});
+    res.set('Cache-Control','private, no-store');return sendSuccess(res,data);
+  }catch(err){return sendError(res,err instanceof AppError?err.status:500,err instanceof AppError?err.message:'Could not read materials checkout',err.code);}
+}
+async function prepareMaterialCheckout(req,res){
+  try{
+    const result=await withTransaction(pool,client=>materialCheckout.createPayerCart(client,{shareId:req.params.sharedCartId,actorId:req.user.id,reviewRevision:req.body?.reviewRevision}),'shared_cart_checkout');
+    res.set('Cache-Control','private, no-store');return sendSuccess(res,result,result.replayed?200:201);
+  }catch(err){return sendError(res,err instanceof AppError?err.status:500,err instanceof AppError?err.message:'Could not prepare materials checkout',err.code);}
+}
+async function jobMaterialsCheckout(req,res){
+  try{
+    const materials=await materialCheckout.listJobMaterials(pool,{jobId:req.params.jobId,actorId:req.user.id});
+    res.set('Cache-Control','private, no-store');return sendSuccess(res,{materials});
+  }catch(err){return sendError(res,err instanceof AppError?err.status:500,err instanceof AppError?err.message:'Could not read materials orders',err.code);}
+}
 module.exports = {
   _isValidQuantity: isValidQuantity,
   _mayActOnSharedCart: mayActOnSharedCart,
@@ -941,4 +962,5 @@ module.exports = {
   approveCart,
   getShareAnalytics,
   revokeShare,
+  materialCheckoutStatus,prepareMaterialCheckout,jobMaterialsCheckout,
 };

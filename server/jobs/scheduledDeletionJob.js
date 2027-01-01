@@ -298,6 +298,7 @@ async function hardDeleteUser(user, { throwOnError = false, beforeErase = null }
       throw error;
     }
     await require('../services/privacyActivityData').erase(client,userId);
+    await require('../services/marketplaceFulfillmentPrivacy').erase(client,userId);
     await require('../services/careers/privacy').erase(client,userId);
     if (process.env.GROWTH_SUBJECT_PEPPER) {
       await require('../growth/rights').erase(client,userId);

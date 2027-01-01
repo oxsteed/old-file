@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "小売マーケットプレイスの期限",
+    "description": "独立した承認まで期限は適用されません。分は経過時間です。空欄でその期限を無効にします。新しい状態遷移にのみ適用します。無効化すると進行中の自動処理が停止します。期限超過は内部ケースを作成し、メッセージや支払いは行いません。",
+    "refresh": "更新",
+    "error": "結果を確認できません。再試行前に更新してください。",
+    "active": "承認済みポリシー適用中",
+    "disabled": "無効",
+    "enabled": "有効",
+    "acceptance_minutes": "注文承認までの分数",
+    "shipment_minutes": "出荷準備までの分数",
+    "return_review_minutes": "受領済み返品の審査分数",
+    "refund_evidence_minutes": "外部返金証拠の分数",
+    "confirm": "正確なポリシーを確認",
+    "draft": "下書き保存",
+    "history": "審査履歴",
+    "reviewed": "承認済み",
+    "independent": "別の管理者の承認が必要です。",
+    "approve": "ポリシー承認"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "返品された商品を検品し、実際の状態を記録してください。",
+    "remainingUnits": "残り{{count}}点",
+    "receivedQuantity": "受領数量",
+    "disposition": "処理方法",
+    "restock": "販売可能な商品を在庫に戻す",
+    "repair": "修理",
+    "discard": "廃棄",
+    "retryReceipt": "同じ受領記録を再試行",
+    "receiptRejected": "確認できませんでした。返品を確認して再試行してください。",
+    "confirmReceipt": "現物の受領を確認",
+    "merchantQueue": "マーケットプレイスの返品",
+    "noReturns": "返品はありません。",
+    "decisionNote": "判断・検品メモ",
+    "approve": "承認",
+    "decline": "拒否",
+    "receivedAwaitingRefund": "商品を受領しました。返金には別途承認が必要です。",
+    "selectReceived": "受領済みの商品を1点以上選択してください。",
+    "singleSellerHint": "返品ごとに1人の販売者の商品を選択してください。",
+    "loading": "読み込み中…",
+    "refresh": "更新"
+  },
   "attention": {
     "onboarding": {
       "title": "{{name}}を設定",
@@ -6496,6 +6537,7 @@
       "queueAhead": "このキューで対応待ち {{count}} 件",
       "medianWait": "通常の初回返信：約{{minutes}}分",
       "slaTarget": "初回返信の目標：{{hours}}時間以内",
+      "slaTargetMinutes": "初回返信の目標：{{minutes}}分以内",
       "chooseArea": "まずカテゴリを選択してください",
       "areasUnavailable": "現在、対応可能な担当者を読み込めませんでした。それでもメッセージを送信でき、キューで順次対応します。",
       "name": "お名前",
@@ -22671,6 +22713,16 @@
     "responseTime": "アクセシビリティに関するお問い合わせには、2営業日以内のご返信を目指しています。"
   },
   "delivery": {
+    "source": {
+      "separatePayment": "配達の予約と支払いは元の注文・レンタルとは別です。配達証明によって元の注文やレンタルが完了することはありません。",
+      "reviewOrders": "配達対象の注文を確認",
+      "noEligibleOrders": "確認する注文がありません。",
+      "sellerOrder": "販売者の注文",
+      "toolOutbound": "往路の配達を確認",
+      "toolReturn": "返却の配達を確認",
+      "linkedSource": "関連する配達リクエスト",
+      "unavailable": "この取引に関連する配達は予約できません。"
+    },
     "captcha": {
       "label": "簡単なセキュリティ確認",
       "required": "見積もりを取得するにはセキュリティ確認を完了してください。",
@@ -23748,6 +23800,8 @@
         "other": "その他"
       },
       "stopsTitle": "停車地点",
+      "remainingStops": "残りの追加停留地点：{{count}}",
+      "finishStopsBeforeProof": "最終証明を送信する前に、すべての追加停留地点を完了するか明示的にスキップし、集荷を確認してください。",
       "stopTypes": {
         "pickup": "集荷",
         "dropoff": "お届け"
@@ -39375,6 +39429,12 @@
     "failedMessage": "サポートの指標を読み込めませんでした。"
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "初回応答期限の遵守率",
+    "storedDeadlines": "各会話に記録された期限に基づいて測定します。",
+    "excludedOutcomes": "保留 {{pending}} 件 · 期限または結果不明 {{unknown}} 件（除外）",
+    "completedOnly": "完了した段階のみ、過去30日間",
+    "allTimeCompliance": "全期間（同一定義）：{{value}}",
+    "allTimeViolations": "全期間：初回応答期限超過 {{count}} 件",
     "title": "SLAダッシュボード",
     "subtitle": "サービスレベル合意の遵守状況を追跡します。",
     "refresh": "SLAデータを更新",
@@ -60506,6 +60566,15 @@
     "deliveryPreference": "配送設定",
     "deliveryPreferenceHelp": "予定時間帯を選択し、今後の荷物に対する公示配送料に同意してください。発送元に非公開の配送先が表示されることはありません。",
     "deliveryWindow": "配送時間帯",
+    "rebookWindow": "別の配達時間帯を選択",
+    "rebookNoRoutes": "条件に合う配達時間帯がありません。",
+    "rebookConfirm": "支払済みの同じ料金で新しい時間帯を確定",
+    "releaseDriver": "発送前にドライバーの割り当てを解除",
+    "returnToStation": "荷物を到着先ステーションに戻す",
+    "releaseDriverSplit": "報酬の分割に同意して割り当てを解除",
+    "releaseLastMileDriver": "引き渡し前に最終区間の割り当てを解除",
+    "driverSplitTerms": "配達完了時：幹線輸送の報酬 {{linehaul}}、代替配達員の報酬 {{lastMile}}。追加料金はありません。",
+    "lastMileOnly": "最終区間の配達",
     "noDeliveryRoutes": "選択したステーションで利用可能な承認済み配送時間帯がありません。",
     "routeFee": "配送料",
     "routeWeight": "小包の最大重量",

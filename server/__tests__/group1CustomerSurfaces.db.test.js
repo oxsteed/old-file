@@ -342,10 +342,12 @@ ddescribe('Group 1 customer surfaces', () => {
 
   test('item 35: return requests record the request and never refund', async () => {
     const { rows: [order] } = await pool.query(
-      `INSERT INTO marketplace_orders (customer_id, total_cents, subtotal_cents, status)
-       VALUES ($1, 2500, 2500, 'paid') RETURNING id`,
+      `INSERT INTO marketplace_orders (customer_id, total_cents, subtotal_cents, status,delivered_at)
+       VALUES ($1, 2500, 2500, 'completed',now()) RETURNING id`,
       [customer],
     );
+    const {rows:[sku]}=await pool.query("INSERT INTO marketplace_products(source,name,price_cents) VALUES('internal','Synthetic delivered item',2500) RETURNING id");
+    await pool.query("INSERT INTO marketplace_order_items(order_id,product_id,quantity,fulfilled_quantity,unit_price_cents,total_price_cents) VALUES($1,$2,1,1,2500,2500)",[order.id,sku.id]);
     const { res, nextErr } = await callWithNext(ordersCtrl.createReturnRequest, {
       user: { id: customer },
       params: { orderId: String(order.id) },
@@ -391,7 +393,7 @@ ddescribe('Group 1 customer surfaces', () => {
 
     // The request itself never moves money: the order is untouched.
     const { rows: [after] } = await pool.query('SELECT status FROM marketplace_orders WHERE id = $1', [order.id]);
-    expect(after.status).toBe('paid');
+    expect(after.status).toBe('completed');
 
     // A pending order is cancelled, not returned.
     const { rows: [pending] } = await pool.query(

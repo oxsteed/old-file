@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SUPPORT_DESTINATIONS, supportCasePath } from '../../shared/supportDestinations';
+import { activeSupportSlaTargets } from './supportSlaPresentation.mjs';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 
 // One Case thread (Phase 2): the shared conversation surface for a
@@ -144,6 +145,14 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
           )}
         </div>
       </div>
+
+      {activeSupportSlaTargets(caseData).length > 0 && (
+        <ul className="mt-3 text-sm text-fg-slate">
+          {activeSupportSlaTargets(caseData).map(({kind,target}) => (
+            <li key={kind} data-sla-obligation={kind}>{t(`support.workspace.${kind}`)} · {t('support.workspace.dueAt')}: <time dateTime={target}>{formatDateTime(target)}</time></li>
+          ))}
+        </ul>
+      )}
 
       {caseData.linked_id && (
         <p className="mt-3 text-sm text-fg-slate">

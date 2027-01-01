@@ -30,6 +30,27 @@ async function tableExists(db, table) {
 
 const CHECKS = [
   {
+    code:'marketplace_open_orders',
+    table:'marketplace_orders',
+    sql:"SELECT COUNT(*)::int AS n FROM marketplace_orders WHERE customer_id=$1 AND status IN ('paid','processing')",
+    blocked:r=>Number(r.n)>0,
+  },
+  {
+    code:'marketplace_open_seller_orders',
+    table:'marketplace_suborders',
+    sql:`SELECT COUNT(*)::int AS n FROM marketplace_suborders s JOIN marketplace_orders o ON o.id=s.order_id LEFT JOIN businesses b ON b.id=s.seller_business_id
+    WHERE (s.seller_owner_id=$1 OR b.user_id=$1) AND s.status IN ('paid','processing') AND o.status IN ('paid','processing')`,
+    blocked:r=>Number(r.n)>0,
+  },
+  {
+    code:'marketplace_parcel_custody',
+    table:'marketplace_shipments',
+    sql:`SELECT COUNT(*)::int AS n FROM marketplace_shipments p JOIN marketplace_orders o ON o.id=p.order_id JOIN marketplace_suborders s ON s.id=p.suborder_id LEFT JOIN businesses b ON b.id=s.seller_business_id
+    WHERE (o.customer_id=$1 OR s.seller_owner_id=$1 OR b.user_id=$1) AND p.received_at IS NULL`,
+    blocked:r=>Number(r.n)>0,
+  },
+
+  {
     code: 'credit_balance',
     table: 'oxsteed_credit_accounts',
     sql: `SELECT COALESCE(SUM(balance_cents),0)::bigint AS balance,

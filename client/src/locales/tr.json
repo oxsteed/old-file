@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Perakende pazaryeri süreleri",
+    "description": "Bağımsız onay olmadan süre uygulanmaz. Dakikalar geçen zamandır; süreyi kapatmak için alanı boş bırakın. Yalnız yeni geçişler için geçerlidir. Kapatma mevcut otomasyonu durdurur. İhlaller iç destek kaydı oluşturur, mesaj veya ödeme değil.",
+    "refresh": "Yenile",
+    "error": "Sonuç doğrulanmadı; tekrar denemeden yenileyin.",
+    "active": "Onaylı politika yürürlükte",
+    "disabled": "Kapalı",
+    "enabled": "Açık",
+    "acceptance_minutes": "Kabul süresi dakika",
+    "shipment_minutes": "Gönderi hazırlama süresi dakika",
+    "return_review_minutes": "Teslim alınan iade inceleme süresi dakika",
+    "refund_evidence_minutes": "Harici para iadesi kanıtı süre dakika",
+    "confirm": "Tam politikayı onayla",
+    "draft": "Taslağı kaydet",
+    "history": "İnceleme geçmişi",
+    "reviewed": "İncelendi",
+    "independent": "Başka bir yönetici onaylamalı.",
+    "approve": "Politikayı onayla"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "İade edilen ürünleri inceleyin ve gerçek durumlarını kaydedin.",
+    "remainingUnits": "{{count}} ürün kaldı",
+    "receivedQuantity": "Teslim alınan miktar",
+    "disposition": "İşlem",
+    "restock": "Satılabilir ürünleri stoka alın",
+    "repair": "Onar",
+    "discard": "At",
+    "retryReceipt": "Aynı teslim kaydını yeniden dene",
+    "receiptRejected": "Onaylanamadı. İadeyi kontrol edip yeniden deneyin.",
+    "confirmReceipt": "Fiziksel teslim almayı onayla",
+    "merchantQueue": "Pazaryeri iadeleri",
+    "noReturns": "İade bulunamadı.",
+    "decisionNote": "Karar veya muayene notu",
+    "approve": "Onayla",
+    "decline": "Reddet",
+    "receivedAwaitingRefund": "Ürünler teslim alındı; para iadesi ayrı onay gerektirir.",
+    "selectReceived": "En az bir teslim alınmış ürün seçin.",
+    "singleSellerHint": "Her iadede tek satıcının ürünlerini seçin.",
+    "loading": "Yükleniyor…",
+    "refresh": "Yenile"
+  },
   "attention": {
     "onboarding": {
       "title": "{{name}} kurulumu",
@@ -6496,6 +6537,7 @@
       "queueAhead": "Bu kuyrukta {{count}} açık öğe var",
       "medianWait": "Tipik ilk yanıt süresi: yaklaşık {{minutes}} dakika",
       "slaTarget": "İlk yanıt hedefi: {{hours}} saat içinde",
+      "slaTargetMinutes": "İlk yanıt hedefi: {{minutes}} dakika içinde",
       "chooseArea": "Önce bir alan seçin",
       "areasUnavailable": "Şu anda kimin müsait olduğunu yükleyemedik. Yine de mesaj gönderebilirsiniz; mesajınız kuyrukta bekleyecek.",
       "name": "Adınız",
@@ -22671,6 +22713,16 @@
     "responseTime": "Erişilebilirlik geri bildirimine 2 iş günü içinde yanıt vermeyi hedefliyoruz."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Kurye rezervasyonu ve ödemesi asıl sipariş veya kiralamadan ayrıdır. Teslimat kanıtı bu siparişi veya kiralamayı tamamlamaz.",
+      "reviewOrders": "Kurye teslimatı için siparişleri incele",
+      "noEligibleOrders": "İncelenecek sipariş yok.",
+      "sellerOrder": "Satıcı siparişi",
+      "toolOutbound": "Gidiş kurye teslimatını incele",
+      "toolReturn": "İade kurye teslimatını incele",
+      "linkedSource": "Bağlantılı teslimat isteği",
+      "unavailable": "Bu kaynak için bağlantılı kurye rezervasyonu kullanılamıyor."
+    },
     "captcha": {
       "label": "Hızlı güvenlik kontrolü",
       "required": "Tahmin almak için güvenlik kontrolünü tamamlayın.",
@@ -23748,6 +23800,8 @@
         "other": "Diğer"
       },
       "stopsTitle": "Duraklar",
+      "remainingStops": "Kalan ek duraklar: {{count}}",
+      "finishStopsBeforeProof": "Nihai kanıtı göndermeden önce her ek durağı tamamlayın veya açıkça atlayın ve teslim almayı onaylayın.",
       "stopTypes": {
         "pickup": "Teslim alma",
         "dropoff": "Teslim etme"
@@ -39375,6 +39429,12 @@
     "failedMessage": "Destek ölçütleri yüklenemedi."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "İlk yanıt süresine uyum",
+    "storedDeadlines": "Her görüşme için kayıtlı son tarihe göre ölçülür.",
+    "excludedOutcomes": "{{pending}} beklemede · {{unknown}} son tarih veya sonuç bilinmiyor (hariç)",
+    "completedOnly": "Yalnızca tamamlanan aşamalar, son 30 gün",
+    "allTimeCompliance": "Tüm zamanlar (aynı tanım): {{value}}",
+    "allTimeViolations": "Tüm zamanlar: {{count}} ilk yanıt süresi ihlali",
     "title": "SLA Paneli",
     "subtitle": "Hizmet seviyesi anlaşması uyumluluk takibi.",
     "refresh": "SLA verilerini yenile",
@@ -60531,6 +60591,15 @@
     "deliveryPreference": "Teslimat tercihi",
     "deliveryPreferenceHelp": "Planlanmış bir zaman aralığı seçin ve gelecekteki gönderiler için yayımlanan teslimat ücretini onaylayın. Gönderen özel varış noktanızı asla göremez.",
     "deliveryWindow": "Teslimat zaman aralığı",
+    "rebookWindow": "Başka bir teslimat zamanı seçin",
+    "rebookNoRoutes": "Uygun teslimat zaman aralığı bulunmuyor.",
+    "rebookConfirm": "Yeni zamanı aynı ödenmiş ücretle onaylayın",
+    "releaseDriver": "Gönderimden önce sürücü atamasını kaldırın",
+    "returnToStation": "Paketi varış İstasyonuna geri götürün",
+    "releaseDriverSplit": "Ücret paylaşımını kabul edip atamayı bırakın",
+    "releaseLastMileDriver": "Devirden önce son kilometre atamasını bırakın",
+    "driverSplitTerms": "Başarılı teslimatta: ana taşıma ücretiniz {{linehaul}}, yedek kuryenin ücreti {{lastMile}}. Yeni ücret yok.",
+    "lastMileOnly": "Son kilometre teslimatı",
     "noDeliveryRoutes": "İstasyonunuz için onaylı teslimat zaman aralığı mevcut değil.",
     "routeFee": "Teslimat ücreti",
     "routeWeight": "Maksimum paket ağırlığı",

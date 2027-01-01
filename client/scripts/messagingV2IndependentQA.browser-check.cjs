@@ -123,6 +123,11 @@ async function openSheet(f){
  if(f.lang!=='en'){const locale=JSON.parse(fs.readFileSync(path.join(__dirname,'../src/locales/'+f.lang+'.json'),'utf8'));more=f.header.getByRole('button',{name:f.role==='guest'?locale.messages.guestMoreActions:locale.messages.shell.moreActions,exact:true});}
  if(!(await more.count()))more=f.header.getByRole('button',{name:/More/i});
  if(!(await more.count()))more=f.header.locator('summary[aria-label]').first();
+ // A transient toast can cover the top-right header and pauses while
+ // hovered. Move off it and wait for the actual hit target, never force.
+ await f.page.mouse.move(4,Math.max(100,f.height-120));
+ await more.waitFor({state:'visible'});
+ await f.page.waitForFunction(element=>{const r=element.getBoundingClientRect();return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},await more.elementHandle(),{timeout:45000});
  await more.click();
  const sheet=f.page.locator(sheetSelector);await sheet.waitFor({state:'visible'});return sheet;
 }

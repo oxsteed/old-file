@@ -56,6 +56,7 @@ if (CAN_RUN_DB) {
 }
 
 const pool = require('../db');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 const localDelivery = require('../controllers/localDeliveryController');
 const dispatchService = require('../services/localDeliveryDispatchService');
 const { hasServiceArea, serviceAreaCenter, haversineMiles } = dispatchService;
@@ -184,11 +185,7 @@ ddescribe('Group 9 Batch M: feed, geo, availability, offers (454/456/459/460)', 
         offerExpiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         releasedAt || new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString()],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9m-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 
@@ -212,11 +209,7 @@ ddescribe('Group 9 Batch M: feed, geo, availability, offers (454/456/459/460)', 
        RETURNING *`,
       [`DLV-G9M-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, start, pickupEnd, deliveryEnd],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9m-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 

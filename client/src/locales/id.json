@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Tenggat Marketplace ritel",
+    "description": "Tidak ada tenggat tanpa persetujuan independen. Menit adalah waktu berlalu; kosongkan kolom untuk menonaktifkannya. Hanya berlaku untuk transisi baru. Menonaktifkan menghentikan otomatisasi berjalan. Pelanggaran membuat kasus internal, bukan pesan atau pembayaran.",
+    "refresh": "Muat ulang",
+    "error": "Hasil belum dikonfirmasi; muat ulang sebelum mencoba lagi.",
+    "active": "Kebijakan ditinjau berlaku",
+    "disabled": "Nonaktif",
+    "enabled": "Aktif",
+    "acceptance_minutes": "Menit penerimaan",
+    "shipment_minutes": "Menit persiapan pengiriman",
+    "return_review_minutes": "Menit peninjauan retur diterima",
+    "refund_evidence_minutes": "Menit bukti refund eksternal",
+    "confirm": "Konfirmasi kebijakan tepat",
+    "draft": "Simpan draf",
+    "history": "Riwayat tinjauan",
+    "reviewed": "Ditinjau",
+    "independent": "Administrator lain harus menyetujui.",
+    "approve": "Setujui kebijakan"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Periksa barang yang dikembalikan dan catat kondisi sebenarnya.",
+    "remainingUnits": "{{count}} unit tersisa",
+    "receivedQuantity": "Jumlah diterima",
+    "disposition": "Penanganan",
+    "restock": "Kembalikan barang layak jual ke stok",
+    "repair": "Perbaiki",
+    "discard": "Buang",
+    "retryReceipt": "Ulangi penerimaan yang sama",
+    "receiptRejected": "Konfirmasi gagal. Periksa pengembalian dan coba lagi.",
+    "confirmReceipt": "Konfirmasi penerimaan fisik",
+    "merchantQueue": "Pengembalian Marketplace",
+    "noReturns": "Tidak ada pengembalian.",
+    "decisionNote": "Catatan keputusan atau pemeriksaan",
+    "approve": "Setujui",
+    "decline": "Tolak",
+    "receivedAwaitingRefund": "Barang diterima; pengembalian dana memerlukan persetujuan terpisah.",
+    "selectReceived": "Pilih minimal satu barang yang diterima.",
+    "singleSellerHint": "Pilih barang dari satu penjual per pengembalian.",
+    "loading": "Memuat…",
+    "refresh": "Muat ulang"
+  },
   "attention": {
     "onboarding": {
       "title": "Siapkan {{name}}",
@@ -6496,6 +6537,7 @@
       "queueAhead": "{{count}} terbuka dalam antrean ini",
       "medianWait": "Balasan pertama umumnya: sekitar {{minutes}} menit",
       "slaTarget": "Target balasan pertama: dalam {{hours}} jam",
+      "slaTargetMinutes": "Target balasan pertama: dalam {{minutes}} menit",
       "chooseArea": "Pilih area terlebih dahulu",
       "areasUnavailable": "Kami tidak dapat memuat siapa yang tersedia saat ini. Anda tetap dapat mengirim pesan dan pesan itu akan menunggu dalam antrean.",
       "name": "Nama Anda",
@@ -22671,6 +22713,16 @@
     "responseTime": "Kami bertujuan merespons umpan balik aksesibilitas dalam 2 hari kerja."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Pemesanan dan pembayaran kurir terpisah dari pesanan atau sewa awal. Bukti pengiriman tidak menyelesaikan pesanan atau sewa tersebut.",
+      "reviewOrders": "Tinjau pesanan untuk pengiriman kurir",
+      "noEligibleOrders": "Tidak ada pesanan untuk ditinjau.",
+      "sellerOrder": "Pesanan penjual",
+      "toolOutbound": "Tinjau pengiriman pergi",
+      "toolReturn": "Tinjau pengiriman kembali",
+      "linkedSource": "Permintaan pengiriman terkait",
+      "unavailable": "Pemesanan kurir terkait tidak tersedia untuk sumber ini."
+    },
     "captcha": {
       "label": "Pemeriksaan keamanan singkat",
       "required": "Selesaikan pemeriksaan keamanan untuk mendapatkan perkiraan.",
@@ -23748,6 +23800,8 @@
         "other": "Lainnya"
       },
       "stopsTitle": "Pemberhentian",
+      "remainingStops": "Pemberhentian tambahan tersisa: {{count}}",
+      "finishStopsBeforeProof": "Selesaikan atau lewati secara eksplisit setiap pemberhentian tambahan dan konfirmasi pengambilan sebelum mengirim bukti akhir.",
       "stopTypes": {
         "pickup": "Penjemputan",
         "dropoff": "Pengantaran"
@@ -39375,6 +39429,12 @@
     "failedMessage": "Tidak dapat memuat metrik dukungan."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Kepatuhan tenggat respons pertama",
+    "storedDeadlines": "Diukur berdasarkan tenggat yang tercatat untuk setiap percakapan.",
+    "excludedOutcomes": "{{pending}} tertunda · {{unknown}} tenggat atau hasil tidak diketahui (dikecualikan)",
+    "completedOnly": "Hanya tahapan selesai, 30 hari terakhir",
+    "allTimeCompliance": "Sepanjang waktu (definisi sama): {{value}}",
+    "allTimeViolations": "Sepanjang waktu: {{count}} pelanggaran tenggat respons pertama",
     "title": "Dasbor SLA",
     "subtitle": "Pelacakan kepatuhan perjanjian tingkat layanan.",
     "refresh": "Muat ulang data SLA",
@@ -60531,6 +60591,15 @@
     "deliveryPreference": "Preferensi pengantaran",
     "deliveryPreferenceHelp": "Pilih rentang waktu terjadwal dan setujui tarif pengantarannya yang dipublikasikan untuk kiriman mendatang. Pengirim tidak akan melihat tujuan pribadi Anda.",
     "deliveryWindow": "Rentang waktu pengantaran",
+    "rebookWindow": "Pilih waktu pengiriman lain",
+    "rebookNoRoutes": "Tidak ada waktu pengiriman yang sesuai.",
+    "rebookConfirm": "Konfirmasikan waktu baru dengan biaya yang sama seperti yang sudah dibayar",
+    "releaseDriver": "Lepaskan penugasan pengemudi sebelum pengiriman",
+    "returnToStation": "Kembalikan paket ke Stasiun tujuan",
+    "releaseDriverSplit": "Setujui pembagian dan lepaskan penugasan",
+    "releaseLastMileDriver": "Lepaskan penugasan tahap akhir sebelum serah terima",
+    "driverSplitTerms": "Setelah pengiriman berhasil: bayaran angkutan utama Anda {{linehaul}}, kurir pengganti {{lastMile}}. Tanpa biaya baru.",
+    "lastMileOnly": "Pengiriman tahap akhir",
     "noDeliveryRoutes": "Tidak ada rentang waktu pengantaran yang disetujui untuk stasiun Anda.",
     "routeFee": "Biaya pengantaran",
     "routeWeight": "Berat maksimum paket",
