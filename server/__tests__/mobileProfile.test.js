@@ -1,4 +1,7 @@
 'use strict';
+// Legacy SQL/DTO contract on the explicit mobile rollback selection.
+jest.mock('../security/mobileProfileContactCohort',()=>({...jest.requireActual('../security/mobileProfileContactCohort'),enabled:()=>false}));
+
 
 const express = require('express');
 const request = require('supertest');

@@ -1,4 +1,8 @@
 'use strict';
+// Preserve old UPDATE/RETURNING fixtures as an explicit rollback contract.
+// Actual strict profile routes have separate current-row/native proof.
+jest.mock('../security/userContactReadActivation',()=>({...jest.requireActual('../security/userContactReadActivation'),selfProfileContactWrites:false}));
+
 
 const { mockQuery, resetMocks } = require('./setup');
 

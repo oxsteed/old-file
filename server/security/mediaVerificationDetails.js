@@ -9,7 +9,7 @@
 const { encryptJsonbPayload, decryptJsonbPayload, isEncryptedValue } = require('./jsonbEncryption');
 const { keyringStatus, classifyCiphertext } = require('../utils/encryptionKeyring');
 const {MARKER,encryptStrictJsonbPayload,decryptStrictJsonbPayload}=require('./jsonbStrictEncryption');
-const WRITE_ACTIVE = false;
+const WRITE_ACTIVE = true;
 const STRICT_READ_ACTIVE = false;
 const BACKFILL_ACTIVE = false;
 // Exact single-cohort maintenance is independent of broad owner sweeps.

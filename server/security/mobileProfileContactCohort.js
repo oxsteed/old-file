@@ -3,7 +3,7 @@
 // Independent source-only cohort: cannot be enabled by environment, caller,
 // account, or owner maintenance. The shared auth and profile prerequisites
 // must be separately proved before a reviewed release changes this literal.
-const ENABLED = false;
+const ENABLED = true;
 const { selfProfileContactRead, selfProfileUserProjection, primarySessionContactRead } = require('./userContactRead');
 const { NORMALIZERS } = require('../utils/blindIndex');
 const { isPracticeMode } = require('../practice/runtime');

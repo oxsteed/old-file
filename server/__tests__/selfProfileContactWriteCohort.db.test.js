@@ -1,9 +1,12 @@
 'use strict';
 // Full actual Express routes/auth and migrated disposable PostgreSQL.
-// Only the new independent source selection is overridden in this test.
-jest.mock('../security/userContactReadActivation',()=>({...jest.requireActual('../security/userContactReadActivation'),selfProfileContactWrites:true}));
+// Strict routes select the real source literals. The mobile rollback case
+// explicitly selects OFF only after strict mounted read/write proof.
 let mockMobileStrict=true;
-jest.mock('../security/mobileProfileContactCohort',()=>({...jest.requireActual('../security/mobileProfileContactCohort'),enabled:()=>mockMobileStrict}));
+jest.mock('../security/mobileProfileContactCohort',()=>{
+ const actual=jest.requireActual('../security/mobileProfileContactCohort');
+ return {...actual,enabled:()=>mockMobileStrict&&actual.enabled()};
+});
 jest.unmock('pg');
 const {disposableDatabaseOptIn,isDisposableDatabase}=require('./helpers/statementTestDatabase');
 const url=disposableDatabaseOptIn('STATEMENT_TEST_DATABASE_URL');
@@ -13,10 +16,11 @@ const express=require('express'),request=require('supertest'),crypto=require('cr
 const {fixtureContactParams}=require('./helpers/canonicalFixtureContact');
 const {generateTokens,parseAuthIdentity}=require('../middleware/auth');
 jest.setTimeout(60000);
-test('self profile write literal remains off outside the isolated route proof',()=>{
- expect(jest.requireActual('../security/userContactReadActivation').selfProfileContactWrites).toBe(false);
+test('exact self profile write and mobile literals are selected; broader contact gates remain unchanged',()=>{
+ expect(jest.requireActual('../security/userContactReadActivation')).toMatchObject({selfProfileContactWrites:true,primarySessionReads:true,encryptedReads:false,sharedAuthReads:false,recoveryReads:true,verificationResendReads:true,userPasskeyChallengeBinding:false,userPasskeyPostVerifyCommit:false});
  expect(require('../security/userContactRead').selfProfileContactRead.encrypted).toBe(true);
- expect(jest.requireActual('../security/mobileProfileContactCohort').enabled()).toBe(false);
+ expect(jest.requireActual('../security/mobileProfileContactCohort').enabled()).toBe(true);
+ expect(jest.requireActual('../security/usersOtpPurpose').enabled()).toBe(false);
 });
 (canRun?describe:describe.skip)('actual self profile write aliases on disposable DB',()=>{
  let pool,app;
@@ -87,6 +91,21 @@ test('self profile write literal remains off outside the isolated route proof',(
    expect(await contactSnapshot()).toEqual(before);
   }
   expect(before).toMatchObject({phone:'+19999999999',phone_number:phone,phone_verified:true});
+ });
+ test('actual internal-access credentials never gain profile mutation or mobile contact disclosure',async()=>{
+  const actor=await seed();
+  const snapshot=async()=>(await pool.query('SELECT phone,phone_number,phone_verified,phone_verified_at,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index,contact_credential_generation FROM users WHERE id=$1',[actor.id])).rows[0];
+  const before=await snapshot();
+  const bearer=generateTokens(actor,{internalAccessId:crypto.randomUUID(),internalAccessRoute:'fixture'}).accessToken;
+  for(const [method,path] of [['put','/api/auth/profile'],['patch','/api/auth/me'],['patch','/api/users/me'],['get','/api/mobile/profile'],['patch','/api/mobile/profile']]){
+   let q=request(app)[method](path).set('Authorization','Bearer '+bearer);
+   if(method!=='get')q=q.send({phone:'+15550102222'});
+   const outcome=await q;
+   expect(outcome.status).toBe(403);
+   expect(outcome.body.data?.profile).toBeUndefined();
+   expect(outcome.body.user).toBeUndefined();
+   expect(await snapshot()).toEqual(before);
+  }
  });
  test('actual auth profile rejects corrupted current contact and restricted write, leaving existing phone untouched',async()=>{
   const actor=await seed();

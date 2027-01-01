@@ -1,4 +1,9 @@
 'use strict';
+// This isolated street-sidecar schema tests the historical contact path;
+// strict contact/address integration is explicit in the native cohort suite.
+jest.mock('../security/userContactReadActivation',()=>({...jest.requireActual('../security/userContactReadActivation'),selfProfileContactWrites:false}));
+jest.mock('../security/mobileProfileContactCohort',()=>({...jest.requireActual('../security/mobileProfileContactCohort'),enabled:()=>false}));
+
 const fs=require('node:fs'),path=require('node:path');
 const {mockQuery,resetMocks}=require('./setup'),mockConnect=require('pg').Pool.mockConnect;
 jest.unmock('../utils/transaction');
