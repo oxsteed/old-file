@@ -24,7 +24,7 @@ const AppError = require('../utils/appError');
 
 jest.mock('../services/stepupChallengeService', () => ({ verifyStepupChallenge: jest.fn() }));
 jest.mock('../services/oxsteedCreditPendingActionService', () => ({ requestPendingAction: jest.fn() }));
-jest.mock('../services/oxsteedCreditFeeScheduleService', () => ({ listFeeSchedule: jest.fn() }));
+jest.mock('../services/oxsteedCreditFeeScheduleService', () => ({ ...jest.requireActual('../services/oxsteedCreditFeeScheduleService'),listFeeSchedule: jest.fn() }));
 jest.mock('../services/oxsteedCreditReserveService', () => ({
   listReservePolicies: jest.fn(),
   validateReservePolicyInput: jest.fn(),
@@ -72,7 +72,7 @@ beforeEach(() => {
     replayed: false,
     pendingAction: { id: 'pa-1', status: 'pending' },
   });
-  feeScheduleService.listFeeSchedule.mockResolvedValue([{ id: 1 }]);
+  feeScheduleService.listFeeSchedule.mockResolvedValue([{ id: 1,operation_type:"transfer",currency_code:"USD",fixed_cents:0,percentage_bps:0,min_fee_cents:0,max_fee_cents:null,is_active:true,updated_at:"2026-12-31T00:00:00.000Z" }]);
   reserveService.validateReservePolicyInput.mockImplementation((input) => ({
     partnerId: input.partnerId ?? null,
     currencyCode: input.currencyCode,
@@ -157,4 +157,17 @@ describe('finding 5: the three credit-policy PUTs require a maker step-up', () =
     const router = require('../routes/admin');
     expect(routeHasMiddleware(router, 'put', routePath, 'rejectImpersonated')).toBe(true);
   });
+});
+
+
+test('new transfer currency proposal needs maker proof and queues exact absent version without inserting', async()=>{
+  const requestBody={create:true,operationType:'transfer',currencyCode:'HTG',expectedVersion:'absent',fixedCents:25,percentageBps:100,minFeeCents:0,maxFeeCents:null,isActive:false,reason:'Synthetic HTG pricing',stepupChallengeId:'ch-1',stepupCode:'123456'};
+  const url='/api/admin/super/oxsteed-credit/fee-schedule/drafts';
+  const refused=await request(app).post(url).set('Authorization',bearer()).set('Idempotency-Key','new-fee').send(requestBody);
+  expect(refused.status).toBe(403);expect(pendingActions.requestPendingAction).not.toHaveBeenCalled();
+  stepup.verifyStepupChallenge.mockResolvedValue({verified:true});
+  const queued=await request(app).post(url).set('Authorization',bearer()).set('Idempotency-Key','new-fee').send(requestBody);
+  expect(queued.status).toBe(202);
+  expect(pendingActions.requestPendingAction).toHaveBeenCalledWith(expect.objectContaining({actionType:'credit_fee_schedule_update',payload:expect.objectContaining({create:true,operationType:'transfer',currencyCode:'HTG',expectedVersion:'absent',isActive:false})}));
+  expect(mockQuery.mock.calls.some(([sql])=>String(sql).includes('INSERT INTO oxsteed_credit_fee_schedule'))).toBe(false);
 });

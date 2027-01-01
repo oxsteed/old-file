@@ -34,7 +34,7 @@ const PERMISSION_MATRIX = Object.freeze([
   { resource: 'paymentMethods', permission: 'PaymentMethods', access: 'write', operations: ['list', 'retrieve', 'detach'] },
   { resource: 'setupIntents', permission: 'SetupIntents', access: 'write', operations: ['create', 'retrieve'] },
   { resource: 'subscriptions', permission: 'Subscriptions', access: 'write', operations: ['retrieve', 'update', 'cancel'] },
-  { resource: 'prices', permission: 'Prices', access: 'write', operations: ['create', 'update'] },
+  { resource: 'prices', permission: 'Prices', access: 'write', operations: ['create', 'retrieve', 'update'] },
   { resource: 'invoices', permission: 'Invoices', access: 'read', operations: ['list'] },
   { resource: 'billingPortal.sessions', permission: 'Billing Portal', access: 'write', operations: ['create'] },
   { resource: 'accounts', permission: 'Connect Accounts', access: 'write', operations: ['create', 'retrieve', 'del', 'createLoginLink'], connect: true },

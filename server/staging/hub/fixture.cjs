@@ -119,7 +119,7 @@ async function fixture({operations=false,qualityDisposition=false,nativeQuality=
       CREATE TABLE IF NOT EXISTS oxsteed_credit_partner_agreements(id uuid PRIMARY KEY,partner_id bigint);
       CREATE TABLE IF NOT EXISTS credit_participants(id uuid PRIMARY KEY,partner_id bigint,participant_type text,business_id integer);`);
     for(const name of ['20261231194020_hub_rental_deposits.sql','20261231194021_hub_deposit_credit_evidence.sql'])await pg.exec(readFileSync(join(__dirname,'../../migrations',name),'utf8'));
-    if(qualityDisposition)await pg.exec(readFileSync(join(__dirname,'../../migrations/20261231194030_hub_quality_disposition_ledger.sql'),'utf8'));
+    if(qualityDisposition)for(const name of ['20261231194030_hub_quality_disposition_ledger.sql','20261231195220_hub_rework_successor.sql'])await pg.exec(readFileSync(join(__dirname,'../../migrations',name),'utf8'));
   }else await pg.exec("SET ROLE oxsteed_hub_trial");
   // Exercise mutually exclusive outcomes against the same prepared lot.
   // Savepoints keep the application's real transaction boundaries intact.

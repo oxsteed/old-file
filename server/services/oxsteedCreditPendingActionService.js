@@ -45,7 +45,7 @@ const {
   captureCreditHold,
 } = require('./oxsteedCreditService');
 const { approveWithdrawal } = require('./oxsteedCreditWithdrawalService');
-const { updateFeeScheduleRow } = require('./oxsteedCreditFeeScheduleService');
+const { updateFeeScheduleRow,prepareFeeChange,prepareNewFeeChange,insertNewFeeScheduleRow } = require('./oxsteedCreditFeeScheduleService');
 const { upsertReservePolicy } = require('./oxsteedCreditReserveService');
 const { upsertRestaurantConversionPolicy } = require('./oxsteedCreditRestaurantConversionPolicyService');
 const { recordPartnerFundingInTransaction } = require('./oxsteedCreditPartnerLedgerService');
@@ -343,22 +343,23 @@ const ACTION_EXECUTORS = {
       correlationId,
     }),
   credit_fee_schedule_update: async ({ client, payload, actorUserId, requestIp, correlationId }) => {
-    const row = await updateFeeScheduleRow(client, {
+    const row = payload.create===true?await insertNewFeeScheduleRow(client,payload):await updateFeeScheduleRow(client, {
       id: payload.id,
       fixedCents: payload.fixedCents,
       percentageBps: payload.percentageBps,
       minFeeCents: payload.minFeeCents,
       maxFeeCents: payload.maxFeeCents,
       isActive: payload.isActive,
+      expectedVersion:payload.expectedVersion,
     });
     if (!row) throw new AppError('Fee schedule row was not found', 404, 'credit_fee_schedule_not_found');
     // Preserve the audit event the old single-admin route emitted.
     await insertAudit(client, {
-      actionType: 'credit.fee_schedule.updated',
+      actionType: payload.create===true?'credit.fee_schedule.created':'credit.fee_schedule.updated',
       actorUserId,
       resourceType: 'fee_schedule',
       resourceId: String(row.id),
-      reason: payload.reason || 'Fee schedule updated',
+      reason: payload.reason || (payload.create===true?'Fee schedule created':'Fee schedule updated'),
       correlationId: correlationId || null,
       requestIp: requestIp || null,
       metadata: { approvedBy: actorUserId },
@@ -607,7 +608,16 @@ async function requestPendingAction({ actionType, payload, requestedBy, idempote
       throw new AppError('A settlement payout is already queued for this settlement', 409, 'credit_settlement_payout_already_queued');
     }
   }
-  const storedPayload = { ...(payload || {}), idempotencyKey: key };
+  let storedPayload = { ...(payload || {}), idempotencyKey: key };
+  if(normalizedType==='credit_fee_schedule_update'&&storedPayload.create===true){
+    if(typeof storedPayload.reason!=='string'||!storedPayload.reason.trim()||storedPayload.reason.trim().length>500)throw new AppError('Pricing change reason is required',400,'credit_fee_terms_invalid');
+    storedPayload.reason=storedPayload.reason.trim();
+    storedPayload={...storedPayload,...await prepareNewFeeChange(pool,storedPayload)};
+  }else if(normalizedType==='credit_fee_schedule_update'){
+    const {rows:[row]}=await pool.query('SELECT * FROM oxsteed_credit_fee_schedule WHERE id=$1',[storedPayload.id]);
+    if(!row)throw new AppError('Fee schedule row was not found',404,'credit_fee_schedule_not_found');
+    storedPayload={...storedPayload,...prepareFeeChange(row,storedPayload)};
+  }
   // Oversight executors may expose validate(payload) so a malformed request
   // is refused at maker time instead of waiting for the checker.
   const oversightExecutor = OVERSIGHT_EXECUTORS.get(normalizedType);
@@ -668,7 +678,7 @@ async function requestPendingAction({ actionType, payload, requestedBy, idempote
       // conflict, not a replay. The idempotency key is globally unique, so
       // silently returning another intent's receipt would misattribute money
       // movement. Fail closed.
-      if (row.action_type !== normalizedType || !payloadsEqual(stripStoredIdempotencyKey(row.payload), payload || {})) {
+      if (row.action_type !== normalizedType || !payloadsEqual(stripStoredIdempotencyKey(row.payload), payload || {}) && !(normalizedType==='credit_fee_schedule_update'&&payloadsEqual(stripStoredIdempotencyKey(row.payload),stripStoredIdempotencyKey(storedPayload)))) {
         throw new AppError(
           'This idempotency key was already used for a different pending action',
           409,

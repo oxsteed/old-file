@@ -99,7 +99,7 @@ describe('credit checkout audit', () => {
     try {
       mockQuery.mockImplementation(async (sql) => {
         const t = String(sql);
-        if (t.includes('FROM plans WHERE slug')) {
+        if (t.includes('FROM plans WHERE slug') || t.includes('FROM plans WHERE id')) {
           return { rows: [{ id: 3, slug: 'pro', amount_cents: 2500, currency: 'USD', interval: 'month' }] };
         }
         if (t.includes('information_schema.columns')) return { rows: [{ column_name: 'active' }] };
@@ -117,7 +117,7 @@ describe('credit checkout audit', () => {
 
       const res = await request(app(subCtrl.createCheckout, '/checkout'))
         .post('/checkout')
-        .send({ planSlug: 'pro', paymentMethod: 'credit' });
+        .send({ planSlug: 'pro', paymentMethod: 'credit', quoteVersion: subCtrl._subscriptionQuote({id:3,slug:'pro',amount_cents:2500,currency:'USD',interval:'month'},null,'credit').version });
 
       expect(res.status).toBe(200);
       expect(res.body.ok).toBe(true);

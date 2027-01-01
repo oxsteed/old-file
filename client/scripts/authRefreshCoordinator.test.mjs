@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withCrossTabRefreshLock } from '../src/api/authRefreshCoordinator.js';
 import { isTransientRefreshFailure } from '../src/api/authRefreshPolicy.js';
-import { startsAuthSessionTransition } from '../src/api/authSessionEpoch.js';
+import { startsAuthSessionTransition, currentAuthEpoch, advanceAuthEpoch, prepareRequestAuthEpoch } from '../src/api/authSessionEpoch.js';
 
 test('cookie-changing endpoints include supported sign-in aliases and mode-changing profile writes', () => {
   for (const url of ['/auth/login', '/auth/login/2fa', '/auth/login/passkey', '/auth/register/verify-otp',
@@ -82,4 +82,20 @@ test('unavailable browser storage retains the in-page refresh path without a lon
   let calls = 0;
   assert.equal(await withCrossTabRefreshLock(() => { calls++;return 'complete'; }), 'complete');
   assert.equal(calls, 1);
+});
+
+test('actual dispatch epoch rejects a queued old admin pricing mutation after account switch', () => {
+  const initial = currentAuthEpoch();
+  const request = { url:'/pricing/admin/drafts',method:'post',_authEpoch:initial };
+  assert.equal(prepareRequestAuthEpoch(request),false);
+  const next = {url:'/auth/switch-role',method:'post'};
+  assert.equal(prepareRequestAuthEpoch(next),true);
+  assert.notEqual(next._authEpoch,initial);
+  assert.throws(()=>prepareRequestAuthEpoch(request),{code:'AUTH_SESSION_CHANGED'});
+  assert.throws(()=>prepareRequestAuthEpoch({...request,_retry:true}),{code:'AUTH_SESSION_CHANGED'});
+  const current={url:'/pricing/admin/rules',method:'get'};
+  assert.equal(prepareRequestAuthEpoch(current),false);
+  assert.equal(current._authEpoch,currentAuthEpoch());
+  advanceAuthEpoch();
+  assert.throws(()=>prepareRequestAuthEpoch(current),{code:'AUTH_SESSION_CHANGED'});
 });

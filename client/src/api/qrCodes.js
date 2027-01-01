@@ -23,9 +23,10 @@ export const qrCodesApi = {
   download: (id, format = 'png') =>
     api.post(`/qr-codes/${id}/download`, null, { params: { format } }),
 
-  // Create and verify the one-time $1 watermark-removal checkout.
-  createExportCheckout: (payload) => api.post('/qr-codes/export-checkout', payload),
-  verifyExportCheckout: (payload) => api.post('/qr-codes/export-checkout/verify', payload),
+  // Exact server quote and one-time watermark-removal checkout.
+  quoteExportCheckout: (payload, options) => api.post('/qr-codes/export-checkout/quote', payload, options),
+  createExportCheckout: (payload, options) => api.post('/qr-codes/export-checkout', payload, options),
+  verifyExportCheckout: (payload, options) => api.post('/qr-codes/export-checkout/verify', payload, options),
 };
 
 export default qrCodesApi;

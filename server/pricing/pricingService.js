@@ -53,7 +53,9 @@ async function loadRules(db, { status = null } = {}) {
       return status && status !== 'active' ? [] : registry.SEED_RULES;
     }
     const rules = rows.map(rowToRule);
-    if (!status || status === 'active') registry.setActiveRules(rules);
+    // A status-filtered admin list omits the still-effective predecessor
+    // of a scheduled rate. Never let it replace the full money-rule cache.
+    if (!status) registry.setActiveRules(rules);
     return rules;
   } catch (err) {
     if (isMissingTable(err)) return status && status !== 'active' ? [] : registry.SEED_RULES;
@@ -170,6 +172,14 @@ function validateChanges(base, changes) {
   next.flatMinorUsd = intIn(next.flatMinorUsd, 0, 100000000, 'flatMinorUsd');
   next.minMinorUsd = intIn(next.minMinorUsd, 0, 100000000, 'minMinorUsd');
   next.maxMinorUsd = intIn(next.maxMinorUsd, 0, 100000000, 'maxMinorUsd');
+  // A scoped draft is planning-only, but its simulated denomination must
+  // still be explicit: USD minor-unit numerals cannot silently become HTG.
+  if (next.currency && next.currency !== 'USD' && next.currency !== base.currency) {
+    const monetary=next.feeType==='flat'?['flatMinorUsd']:next.feeType==='commission'?['minMinorUsd','maxMinorUsd']:[];
+    if (monetary.some(k=>base[k]!=null && !Object.hasOwn(changes,k))) {
+      throw invalid('Monetary values inherited into a new currency must be explicitly set or cleared');
+    }
+  }
   if (next.minMinorUsd != null && next.maxMinorUsd != null && next.minMinorUsd > next.maxMinorUsd) {
     throw invalid('minMinorUsd cannot exceed maxMinorUsd');
   }
@@ -198,21 +208,26 @@ async function createDraft(db, { channel, changes = {}, effectiveFrom = null, cr
     country: changes && 'country' in changes ? changes.country : null,
     currency: changes && 'currency' in changes ? changes.currency : null,
   };
-  const rules = await loadRules(db);
-  const base = registry.findRule(rules, { channel, ...scope })
-    || registry.findRule(rules, { channel });
-  if (!base) { const e = new Error(`Unknown channel: ${channel}`); e.code = 'pricing_rule_missing'; throw e; }
-  const next = validateChanges(base, changes);
-  if (effectiveFrom != null) {
-    const when = new Date(effectiveFrom).getTime();
-    if (!Number.isFinite(when)) throw invalid('effectiveFrom must be a valid date');
-    // Backdating a money rate would reprice in-flight work on paper.
-    if (when < Date.now() - 60000) throw invalid('effectiveFrom cannot be in the past');
-  }
-  const stripeTaxCode = registry.resolveStripeTaxCode(next.taxCategory);
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    // Rare administrative writes serialize before deriving the baseline,
+    // allocating a version, or selecting an approval cut. Ordinary readers
+    // continue to use the committed published book.
+    await client.query('LOCK TABLE pricing_rules IN SHARE ROW EXCLUSIVE MODE');
+    const {rows:published} = await client.query("SELECT * FROM pricing_rules WHERE status IN ('active','superseded') ORDER BY channel,version DESC");
+    const {rows:[clock]} = await client.query('SELECT clock_timestamp() AS now');
+    const rules = published.length ? published.map(rowToRule) : registry.SEED_RULES;
+    const base = registry.findRule(rules, { channel, ...scope, at:clock.now })
+      || registry.findRule(rules, { channel, at:clock.now });
+    if (!base) { const e = new Error(`Unknown channel: ${channel}`); e.code = 'pricing_rule_missing'; throw e; }
+    const next = validateChanges(base, changes);
+    if (effectiveFrom != null) {
+      const when = new Date(effectiveFrom).getTime();
+      if (!Number.isFinite(when)) throw invalid('effectiveFrom must be a valid date');
+      if (when < new Date(clock.now).getTime() - 60000) throw invalid('effectiveFrom cannot be in the past');
+    }
+    const stripeTaxCode = registry.resolveStripeTaxCode(next.taxCategory);
     const { rows: maxRows } = await client.query(
       `SELECT COALESCE(MAX(version),0) AS v FROM pricing_rules
         WHERE channel = $1 AND COALESCE(country,'') = COALESCE($2,'')
@@ -223,9 +238,9 @@ async function createDraft(db, { channel, changes = {}, effectiveFrom = null, cr
       `INSERT INTO pricing_rules
          (channel, persona, tax_category, stripe_tax_code, fee_type, rate_bps,
           max_rate_bps, flat_minor_usd, min_minor_usd, max_minor_usd, payer,
-          country, currency, invite_only, version, status, effective_from, created_by)
+          country, currency, invite_only, version, status, effective_from, created_by, created_at, updated_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'draft',
-               COALESCE($16::timestamptz, now()), $17) RETURNING *`,
+               COALESCE($16::timestamptz, clock_timestamp()), $17,clock_timestamp(),clock_timestamp()) RETURNING *`,
       [channel, next.persona, next.taxCategory, stripeTaxCode, next.feeType,
        next.rateBps, next.maxRateBps ?? null, next.flatMinorUsd, next.minMinorUsd,
        next.maxMinorUsd, next.payer, next.country, next.currency,
@@ -243,6 +258,7 @@ async function approveDraft(db, { ruleId, approvedBy }) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await client.query('LOCK TABLE pricing_rules IN SHARE ROW EXCLUSIVE MODE');
     const { rows } = await client.query(
       'SELECT * FROM pricing_rules WHERE id = $1 FOR UPDATE', [ruleId]);
     if (!rows.length) { const e = new Error('Draft not found'); e.code = 'pricing_draft_missing'; throw e; }
@@ -252,21 +268,45 @@ async function approveDraft(db, { ruleId, approvedBy }) {
       const e = new Error('A second admin must approve a pricing change');
       e.code = 'pricing_two_admin_required'; throw e;
     }
-    // The superseded rule stays quotable until the draft's effective
-    // date (effective_to), and the draft only quotes from that date:
-    // findRule resolves by window, so a future approval changes
-    // nothing today and in-flight quotes keep their snapshots.
+    if (draft.country != null || draft.currency != null) {
+      const e = new Error('Country pricing is planning-only until charge-path parity is verified');
+      e.code = 'pricing_scope_charge_parity_pending'; throw e;
+    }
+    // Use the database clock after taking the exclusive writer lock; a
+    // default or elapsed scheduled date is not permission to rewrite history.
+    // Preserve fractional precision by transmitting the cut as text.
+    const {rows:[clock]} = await client.query(`
+      SELECT clock_timestamp()::text AS approval_at`);
+    const {rows:[cut]} = await client.query(`
+      SELECT GREATEST(effective_from,$2::timestamptz)::text AS effective_at
+      FROM pricing_rules WHERE id=$1`,[ruleId,clock.approval_at]);
+    const {rows:conflicts} = await client.query(`
+      SELECT id FROM pricing_rules
+       WHERE channel=$1 AND country IS NULL AND currency IS NULL
+         AND status IN ('active','superseded')
+         AND (version >= $2 OR updated_at > (SELECT created_at FROM pricing_rules WHERE id=$3)
+              OR effective_from > (SELECT created_at FROM pricing_rules WHERE id=$3)
+              OR effective_from >= $4::timestamptz OR effective_from > $5::timestamptz)
+       LIMIT 1`,[draft.channel,draft.version,ruleId,cut.effective_at,clock.approval_at]);
+    if (conflicts.length) {
+      const e = new Error('A newer or scheduled published rate exists; review and create a fresh draft');
+      e.code = 'pricing_schedule_conflict'; throw e;
+    }
+    // Close only the prior interval that crosses the approved cut. Older
+    // closed intervals and future rules are never shortened retroactively.
     await client.query(
-      `UPDATE pricing_rules SET status = 'superseded', effective_to = $2, updated_at = now()
-        WHERE channel = $1 AND status IN ('active','superseded') AND id <> $3
-          AND COALESCE(country,'') = COALESCE($4,'')
-          AND COALESCE(currency,'') = COALESCE($5,'')
-          AND (effective_to IS NULL OR effective_to > $2)`,
-      [draft.channel, draft.effective_from, draft.id, draft.country, draft.currency]);
-    const { rows: updated } = await client.query(
-      `UPDATE pricing_rules SET status = 'active', approved_by = $2, updated_at = now()
-        WHERE id = $1 RETURNING *`, [ruleId, approvedBy]);
-    await audit(client, ruleId, 'approved', approvedBy, { channel: draft.channel, version: draft.version });
+      `UPDATE pricing_rules SET status='superseded', effective_to=$2, updated_at=$3::timestamptz
+        WHERE channel=$1 AND status IN ('active','superseded')
+          AND country IS NULL AND currency IS NULL
+          AND effective_from < $2::timestamptz
+          AND (effective_to IS NULL OR effective_to > $2::timestamptz)`,
+      [draft.channel,cut.effective_at,clock.approval_at]);
+    const {rows:updated}=await client.query(
+      `UPDATE pricing_rules SET status='active', approved_by=$2,
+         effective_from=$3::timestamptz, updated_at=$4::timestamptz
+       WHERE id=$1 RETURNING *`,[ruleId,approvedBy,cut.effective_at,clock.approval_at]);
+    await audit(client,ruleId,'approved',approvedBy,{channel:draft.channel,version:draft.version,
+      proposedEffectiveFrom:draft.effective_from,approvedEffectiveFrom:cut.effective_at,approvalAt:clock.approval_at});
     await client.query('COMMIT');
     await loadRules(db).catch(() => {});
     return rowToRule(updated[0]);
@@ -322,7 +362,13 @@ function impactPreview({ currentRules, draftRule }) {
     )),
     { ...draftRule, status: 'active', effectiveFrom: new Date(0).toISOString(), effectiveTo: null },
   ];
-  return IMPACT_BASKETS.map((basket) => {
+  // Ensure an explicitly requested planning scope receives a hypothetical
+  // basket, even when the fixed illustrative baskets do not cover it.
+  const baskets=[...IMPACT_BASKETS];
+  const example={channel:draftRule.channel,currency:draftRule.currency||'USD',country:draftRule.country||null,
+    amountMinor:IMPACT_BASKETS.find(b=>b.channel===draftRule.channel)?.amountMinor||10000};
+  if(!baskets.some(b=>b.channel===example.channel&&b.currency===example.currency&&(b.country||null)===example.country))baskets.push(example);
+  return baskets.map((basket) => {
     const quoteOrNull = (rules) => {
       try { return registry.quote({ ...basket, rules }); } catch { return null; }
     };

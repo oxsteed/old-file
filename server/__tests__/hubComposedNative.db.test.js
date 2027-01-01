@@ -283,6 +283,8 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   const result=await tx(finance.statement,{custodyId:site,actorUserId:merchant});
   expect(result.batches.find(b=>b.plan_id===plan)).toMatchObject({produced_units:'100',sold_units:'10',on_hand_units:'90',available_units:'90',material_minor:'2000',labor_minor:'1000',recognized_cost_minor:'300',remaining_cost_minor:'2700'});
   expect(result.totals).toMatchObject({grossMinor:'5000',netSaleEarningsMinor:'5000',rentalMinor:'500',laborMinor:'1000',materialsMinor:'2000',recognizedCostMinor:'300',remainingInventoryCostMinor:'2700',shippingMinor:String(parcelQuote.totalMinor),profitMinor:String(4200-parcelQuote.totalMinor)});
+  expect(result.totals).toMatchObject({linkedMaterialsAcquisitionMinor:'2000',linkedMaterialsAwaitingReceiptMinor:'0',linkedMaterialsIssuedMinor:'2000',linkedMaterialsRemainingRawMinor:'0'});
+  expect(result.rawMaterials).toMatchObject({basis:'verified_linked_sources_only',reconciliationRequired:false});
   expect(result.blockers).toEqual([]);
   // Synthetic numeric evidence only (no identifiers, secrets or contact data).
   console.info('Composed Hub verified synthetic totals', {grossMinor:result.totals.grossMinor,rentalMinor:result.totals.rentalMinor,

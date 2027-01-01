@@ -112,7 +112,7 @@ const QRCodeGeneratorPage = () => {
   return <QRGeneratorBody key={scopedCreditKey(user)} user={user}/>;
 };
 const QRGeneratorBody = ({user}) => {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
   const epoch=useRef(currentAuthEpoch()).current;
   const alive=useRef(true),savedSequence=useRef(0),saveLock=useRef(false),exportLock=useRef(false),dialogRef=useRef(null);
   const pendingKey=`${QR_PENDING_EXPORT_KEY}:${String(user?.id??'')}`;
@@ -160,6 +160,7 @@ const QRGeneratorBody = ({user}) => {
   const [rememberDownloadFormat, setRememberDownloadFormat] = useState(true);
   const [watermarkChoice, setWatermarkChoice] = useState('watermarked');
   const [paymentLoading, setPaymentLoading] = useState(false);
+  const [exportQuote,setExportQuote]=useState(null),[quoteRefresh,setQuoteRefresh]=useState(0),[quoteError,setQuoteError]=useState(false);
   const [templateKey, setTemplateKey] = useState('custom');
   const [mobileTemplatesOpen,setMobileTemplatesOpen]=useState(false);
   const [templateData, setTemplateData] = useState({});
@@ -644,6 +645,31 @@ const QRGeneratorBody = ({user}) => {
     cta: promoCta.trim(),
   });
 
+  // Server quote is tied to the exact immutable QR configuration key.
+  // Branded PNG/SVG use the corresponding existing server format tariff.
+  const exportFingerprint=JSON.stringify(buildExportPayload());
+  const checkoutFormat=downloadFormat.startsWith('branded-')?DOWNLOAD_FORMATS[downloadFormat].rawFormat:downloadFormat;
+  const latestExportFingerprint=useRef(exportFingerprint);latestExportFingerprint.current=exportFingerprint;
+  const selectedQuote=exportQuote?.fingerprint===exportFingerprint?exportQuote:null;
+  const cleanPrice=selectedQuote?.price
+    ?new Intl.NumberFormat(i18n?.language||'en',{style:'currency',currency:'USD',currencyDisplay:'code'}).format(selectedQuote.price.amountCents/100):'—';
+  useEffect(()=>{
+    if(!canUseQr||!previewReady)return undefined;
+    let cancelled=false;
+    const timer=setTimeout(async()=>{
+      try{
+        const qrKey=await createQrExportKey(JSON.parse(exportFingerprint));
+        if(cancelled||!current())return;
+        const {data}=await qrCodesApi.quoteExportCheckout({qrKey,format:checkoutFormat},{_authEpoch:epoch});
+        const price=data?.data;
+        if(!price||price.currency!=='usd'||!Number.isSafeInteger(price.amountCents)||price.amountCents<50||
+           !Number.isSafeInteger(price.policyVersion)||price.policyVersion<0||typeof price.paid!=='boolean')throw Error('Invalid export quote');
+        if(!cancelled&&current()){setExportQuote({fingerprint:exportFingerprint,qrKey,price});setQuoteError(false);}
+      }catch{if(!cancelled&&current()){setExportQuote(null);setQuoteError(true);}}
+    },250);
+    return()=>{cancelled=true;clearTimeout(timer);};
+  },[canUseQr,previewReady,exportFingerprint,checkoutFormat,quoteRefresh,epoch]);
+
   const handleDownloadQR = async () => {
     if(!current()||exportLock.current)return;
     exportLock.current=true;
@@ -659,14 +685,16 @@ const QRGeneratorBody = ({user}) => {
         return;
       }
       const rawBlob = await qrInstance.getRawData(selection.rawFormat);
-      if(!current())return;
+      if(!current()||latestExportFingerprint.current!==exportFingerprint)return;
       if (watermarkChoice === 'watermarked') {
         await performExportDownload({ rawBlob, formatKey: downloadFormat, watermark: true });
         return;
       }
 
+      // Never start paid checkout without the exact displayed quote.
+      if(!selectedQuote){setQuoteRefresh(v=>v+1);return;}
       setPaymentLoading(true);
-      const qrKey = await createQrExportKey(buildExportPayload());
+      const qrKey = selectedQuote.qrKey;
       const pending = {
         qrKey,
         ownerId:String(user?.id??''),
@@ -680,20 +708,26 @@ const QRGeneratorBody = ({user}) => {
         backgroundColor: formData.backgroundColor,
         accentColor: formData.dotColor || DEFAULT_QR_ORANGE,
       };
+      if(!current()||latestExportFingerprint.current!==exportFingerprint)return;
+      const {amountCents,currency,policyVersion}=selectedQuote.price;
+      window.sessionStorage.setItem(pendingKey,JSON.stringify(pending));
+      const { data } = await qrCodesApi.createExportCheckout({ qrKey, format: checkoutFormat, expectedPrice:{amountCents,currency,policyVersion} },{_authEpoch:epoch});
       if(!current())return;
-      const { data } = await qrCodesApi.createExportCheckout({ qrKey, format: downloadFormat });
       if (data.data?.paid || data.data?.alreadyPaid) {
         await performExportDownload({ rawBlob, formatKey: downloadFormat, watermark: false });
+        if(current())window.sessionStorage.removeItem(pendingKey);
         return;
       }
 
       if(!current())return;
-      if (!data.data?.url) throw new Error('Checkout URL is unavailable');
-      window.sessionStorage.setItem(pendingKey, JSON.stringify(pending));
+      if (!data.data?.url||data.data.amountCents!==amountCents||data.data.currency!==currency||data.data.policyVersion!==policyVersion)throw new Error('Checkout price is unavailable');
       window.location.assign(data.data.url);
     } catch (err) {
       logger.error('QRCodeGeneratorPage: download error', { err: err.message });
-      toast.error(err.response?.data?.error || t('qrGenerator.downloadError'));
+      if(current()){
+        if(err.response?.data?.code==='qr_export_price_changed'){setExportQuote(null);setQuoteRefresh(v=>v+1);}
+        toast.error(t('qrGenerator.downloadError'));
+      }
     } finally {
       exportLock.current=false;setPaymentLoading(false);
     }
@@ -730,8 +764,8 @@ const QRGeneratorBody = ({user}) => {
         const { data } = await qrCodesApi.verifyExportCheckout({
           sessionId: params.get('session_id'),
           qrKey: pending.qrKey,
-        });
-        if (!data.data?.paid) throw new Error(t('qrGenerator.paymentNotCompleted'));
+        },{_authEpoch:epoch});
+        if (!data.data?.paid) throw new Error(t('qrGenerator.paymentVerificationFailed'));
         if (cancelled||!current()) return;
         await performExportDownload({
           rawBlob: dataUrlToBlob(pending.rawImage),
@@ -1119,7 +1153,7 @@ const QRGeneratorBody = ({user}) => {
                   <span className="qrg-section-kicker">{t('qrGenerator.downloadKicker')}</span>
                   <h3>{t('qrGenerator.downloadTitle')}</h3>
                 </div>
-                <span className="qrg-price-pill">{watermarkChoice === 'clean' ? '$1' : t('qrGenerator.free')}</span>
+                <span className="qrg-price-pill">{watermarkChoice === 'clean' ? (selectedQuote?.price.paid?`${t('orders.statusLabels.paid')} · ${cleanPrice}`:cleanPrice) : t('qrGenerator.free')}</span>
               </div>
               <label htmlFor="downloadFormat">{t('qrGenerator.downloadFormat')}</label>
               <select
@@ -1180,7 +1214,7 @@ const QRGeneratorBody = ({user}) => {
                 >
                   <span className="qrg-choice-dot" aria-hidden="true" />
                   <span><strong>{t('qrGenerator.cleanOption')}</strong><small>{t('qrGenerator.cleanHelp')}</small></span>
-                  <b>$1</b>
+                  <b>{selectedQuote?.price.paid?`${t('orders.statusLabels.paid')} · ${cleanPrice}`:cleanPrice}</b>
                 </button>
               </div>
               <label className="qrg-default-format">
@@ -1199,14 +1233,15 @@ const QRGeneratorBody = ({user}) => {
               </label>
             </div>
 
+            {watermarkChoice==='clean'&&quoteError&&<button type="button" className="qrg-button" onClick={()=>{setQuoteError(false);setQuoteRefresh(v=>v+1);}} data-track="ui.9d2f611605.18">{t('qrGenerator.downloadError')}</button>}
             <div className="qrg-download-buttons">
               <button
                 onClick={handleDownloadQR}
-                disabled={!previewReady || paymentLoading}
+                disabled={!previewReady || paymentLoading || (watermarkChoice==='clean'&&!selectedQuote)}
                 className="qrg-button qrg-button-primary" data-track="ui.9d2f611605.9"
               >
                 <Download size={16} />
-                {paymentLoading ? t('qrGenerator.paymentProcessing') : watermarkChoice === 'clean' ? t('qrGenerator.payAndDownload') : t('qrGenerator.downloadSelected')}
+                {paymentLoading ? t('qrGenerator.paymentProcessing') : watermarkChoice === 'clean' && !selectedQuote?.price.paid ? `${t('qrGenerator.cleanOption')} · ${cleanPrice}` : t('qrGenerator.downloadSelected')}
               </button>
             </div>
             <p className="qrg-download-footnote">{t('qrGenerator.watermarkFootnote')}</p>

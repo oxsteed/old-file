@@ -93,6 +93,11 @@ function PendingActionQueue({ busy, setBusy, setNotice, setError, requestDialog,
 
   const payloadSummary = (action) => {
     const payload = action.payload || {};
+    if(action.actionType==='credit_fee_schedule_update'&&payload.create===true){
+      const currency=payload.currencyCode;
+      const money=value=>formatAdminMinor(value,currency,i18n.language);
+      return [currency,t('transactionTransfer'),t('moneyOut.fixedCents')+': '+money(payload.fixedCents),t('moneyOut.bps')+': '+payload.percentageBps,t('moneyOut.minCents')+': '+money(payload.minFeeCents),t('moneyOut.maxCents')+': '+(payload.maxFeeCents==null?'—':money(payload.maxFeeCents)),t(payload.isActive?'adminActive':'adminDisabled')].join(' · ');
+    }
     const parts = [];
     const amount = payloadAmountCents(action);
     if (amount !== null) parts.push(formatAdminMinor(amount, payloadCurrencyCode(action), i18n.language));

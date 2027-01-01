@@ -4,6 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { generalLimiter } = require('../middleware/rateLimiter');
 const checkRestrictions = require('../middleware/checkRestrictions');
 const { hasProAccess } = require('../utils/trial');
@@ -15,6 +16,7 @@ const {
   updateQRCode,
   deleteQRCode,
   downloadQRCode,
+  quoteQrExportCheckout,
   createQrExportCheckout,
   verifyQrExportCheckout,
 } = require('../controllers/qrCodesController');
@@ -44,8 +46,9 @@ router.use(generalLimiter);
 // One-time watermark removal purchase for a QR export. These routes must be
 // registered before /:id so "export-checkout" is not treated as a QR id.
 // Review P2-7-F07: creating a Stripe checkout session is a checkout surface.
-router.post('/export-checkout', checkRestrictions('checkout'), requireHelperCapability, createQrExportCheckout);
-router.post('/export-checkout/verify', verifyQrExportCheckout);
+router.post('/export-checkout/quote', rejectImpersonated, requireHelperCapability, quoteQrExportCheckout);
+router.post('/export-checkout', rejectImpersonated, checkRestrictions('checkout'), requireHelperCapability, createQrExportCheckout);
+router.post('/export-checkout/verify', rejectImpersonated, verifyQrExportCheckout);
 
 // Create new QR code
 router.post('/', requireHelperCapability, createQRCode);

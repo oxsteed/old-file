@@ -6,6 +6,10 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const crypto = require('crypto');
+const { AppError } = require('../middleware/errorHandler');
+const { withTransaction } = require('../utils/transaction');
+const { normalizeCurrency, isMinorAmount } = require('../validation/money');
 const { PRO_PLAN } = require('../validation/pricingPlans');
 
 // Cache pricing data to avoid DB hits
@@ -25,19 +29,19 @@ const DEFAULT_COUNTRY = 'US';
  * @param {string} countryCode - ISO 3166-1 alpha-2 country code (e.g., 'US', 'GB')
  * @returns {Promise<{price_cents: number, currency_code: string, country_code: string}>}
  */
-async function getPremiumPrice(countryCode) {
+async function getPremiumPrice(countryCode, { fresh = false } = {}) {
   if (!countryCode) {
     countryCode = DEFAULT_COUNTRY;
   }
 
   // Check cache first
-  if (isCacheValid() && priceCache.has(countryCode)) {
-    return priceCache.get(countryCode);
+  if (!fresh && isCacheValid() && priceCache.has(countryCode.toUpperCase())) {
+    return priceCache.get(countryCode.toUpperCase());
   }
 
   try {
     const { rows } = await pool.query(
-      `SELECT price_cents, currency_code, country_code, stripe_price_id
+      `SELECT price_cents, currency_code, country_code, stripe_price_id, updated_at
        FROM pricing_overrides
        WHERE country_code = $1 AND is_active = TRUE`,
       [countryCode.toUpperCase()]
@@ -51,10 +55,11 @@ async function getPremiumPrice(countryCode) {
 
     // Fallback to US pricing if country not found
     logger.warn('Country pricing not found, using default', { countryCode });
-    const defaultPricing = await getDefaultPrice();
+    const defaultPricing = await getDefaultPrice({ fresh });
     return defaultPricing;
   } catch (err) {
     logger.error('Error fetching pricing', { err: err.message, countryCode });
+    if (fresh) throw err;
     return getDefaultPricing();
   }
 }
@@ -107,6 +112,26 @@ async function getPremiumPricesBatch(countryCodes) {
  * @param {string} [options.productId] - Stripe Product ID for OxSteed Premium.
  * @returns {Promise<Object>}
  */
+function overrideVersion(row) {
+  return row ? crypto.createHash('sha256').update(JSON.stringify([
+    String(row.id ?? ''), row.country_code ?? '', String(row.price_cents), row.currency_code,
+    row.stripe_price_id ?? null, row.is_active ?? true,
+    row.updated_at ? new Date(row.updated_at).toISOString() : null,
+  ])).digest('hex') : 'absent';
+}
+
+function versioned(row) {
+  return { ...row, version: overrideVersion(row) };
+}
+
+function priceMatches(price, { amount, currency, interval, productId }) {
+  return !!price && price.active === true && price.unit_amount === Number(amount)
+    && String(price.currency).toUpperCase() === String(currency).toUpperCase()
+    && price.type === 'recurring' && price.recurring?.interval === interval
+    && price.recurring?.interval_count === 1
+    && (!productId || (typeof price.product === 'object' ? price.product.id : price.product) === productId);
+}
+
 async function updatePremiumPrice(
   countryCode,
   priceCents,
@@ -119,34 +144,39 @@ async function updatePremiumPrice(
   const normalizedCode = (countryCode || '').toUpperCase();
   const normalizedCurrency = (currencyCode || '').toUpperCase();
 
-  if (!normalizedCode || normalizedCode.length !== 2) {
+  if (!/^[A-Z]{2}$/.test(normalizedCode)) {
     throw new Error('Invalid country code');
   }
 
-  if (!Number.isSafeInteger(priceCents) || priceCents < 0) {
+  if (!isMinorAmount(priceCents)) {
     throw new Error('Invalid price');
   }
 
-  if (!normalizedCurrency || normalizedCurrency.length !== 3) {
+  if (!normalizeCurrency(normalizedCurrency)) {
     throw new Error('Invalid currency code');
   }
 
   const { stripeClient = null, productId = process.env.STRIPE_PREMIUM_PRODUCT_ID || null } = options;
 
   try {
+    const updated = await withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`regional-pricing:${normalizedCode}`]);
     // Get old price for audit log
-    const { rows: oldRows } = await pool.query(
-      `SELECT id, price_cents, currency_code, stripe_price_id
+    const { rows: oldRows } = await client.query(
+      `SELECT id, country_code, price_cents, currency_code, stripe_price_id, is_active, updated_at
          FROM pricing_overrides
-        WHERE country_code = $1`,
+        WHERE country_code = $1 FOR UPDATE`,
       [normalizedCode]
     );
 
     const oldRow = oldRows.length > 0 ? oldRows[0] : null;
+    if (options.expectedVersion !== overrideVersion(oldRow)) {
+      throw new AppError('Regional price changed; reload before saving', 409, 'pricing_version_changed');
+    }
     const oldPrice = oldRow ? oldRow.price_cents : null;
 
     // Log the change
-    await pool.query(
+    await client.query(
       `INSERT INTO pricing_override_log
         (country_code, old_price_cents, new_price_cents, currency_code, changed_by, reason, ip_hash)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -179,8 +209,8 @@ async function updatePremiumPrice(
             currencyCode: normalizedCurrency,
             overrideId: oldRow.id,
           });
-          stripePriceId = price.id;
-          logger.info('Stripe price recreated after pricing override change', {
+          stripePriceId = priceMatches(price, { amount: priceCents, currency: normalizedCurrency, interval: 'month', productId }) ? price.id : null;
+          logger.info('Stripe regional price linkage checked after pricing override change', {
             countryCode: normalizedCode,
             stripePriceId,
           });
@@ -202,7 +232,7 @@ async function updatePremiumPrice(
     }
 
     // Update or insert pricing
-    const { rows } = await pool.query(
+    const { rows } = await client.query(
       `INSERT INTO pricing_overrides
         (country_code, price_cents, currency_code, updated_by, updated_at, is_active, stripe_price_id)
        VALUES ($1, $2, $3, $4, NOW(), TRUE, $5)
@@ -218,8 +248,6 @@ async function updatePremiumPrice(
       [normalizedCode, priceCents, normalizedCurrency, updatedById, stripePriceId, refreshStripePriceId]
     );
 
-    // Invalidate cache
-    invalidateCache();
 
     logger.info('Premium price updated', {
       countryCode: normalizedCode,
@@ -230,11 +258,19 @@ async function updatePremiumPrice(
       stripePriceIdRefreshed: refreshStripePriceId
     });
 
-    return rows[0];
+    return versioned(rows[0]);
+    }, 'regional_pricing_update');
+    invalidateCache();
+    return updated;
   } catch (err) {
     logger.error('Error updating premium price', { err: err.message });
     throw err;
   }
+}
+
+async function getPricingOverride(countryCode) {
+  const { rows } = await pool.query('SELECT * FROM pricing_overrides WHERE country_code = $1', [String(countryCode).toUpperCase()]);
+  return rows[0] ? versioned(rows[0]) : null;
 }
 
 /**
@@ -249,10 +285,10 @@ async function getAllPricingOverrides() {
        WHERE is_active = TRUE
        ORDER BY country_code`
     );
-    return rows;
+    return rows.map(versioned);
   } catch (err) {
     logger.error('Error fetching all pricing overrides', { err: err.message });
-    return [];
+    throw err;
   }
 }
 
@@ -300,7 +336,7 @@ async function createRegionalStripePrice({ stripeClient, productId, countryCode,
 
   return stripeClient.prices.create({
     product: productId,
-    unit_amount: Math.round(Number(amountCents)),
+    unit_amount: Number(amountCents),
     currency: String(currencyCode).toLowerCase(),
     recurring: { interval: 'month' },
     nickname: `OxSteed Premium ${String(countryCode).toUpperCase()}`,
@@ -313,8 +349,8 @@ async function createRegionalStripePrice({ stripeClient, productId, countryCode,
 
 /**
  * Sync active regional prices to Stripe recurring Price objects.
- * Existing stripe_price_id values are treated as already synced to avoid
- * creating duplicate Stripe prices for the same regional subscription.
+ * Existing stripe_price_id values are verified against the provider before
+ * skipping; changed rows cannot accept a stale provider result.
  *
  * NOTE: an override whose price/currency changed has its stripe_price_id
  * cleared by updatePremiumPrice (or replaced with a fresh price), so the
@@ -341,47 +377,31 @@ async function syncRegionalPricesToStripe({ stripeClient, productId }) {
     const currency = String(override.currency_code || '').toLowerCase();
     const amount = Number(override.price_cents);
 
-    if (override.stripe_price_id) {
-      results.push({
-        country_code: countryCode,
-        status: 'skipped',
-        reason: 'already_synced',
-        stripe_price_id: override.stripe_price_id,
-      });
-      continue;
+    try {
+      if (!isMinorAmount(amount) || !normalizeCurrency(currency) || !countryCode) {
+        throw new Error('invalid_pricing');
+      }
+      if (override.stripe_price_id) {
+        const existing = await stripeClient.prices.retrieve(override.stripe_price_id);
+        if (priceMatches(existing, { amount, currency, interval: 'month', productId })) {
+          results.push({ country_code: countryCode, status: 'skipped', reason: 'already_synced', stripe_price_id: existing.id });
+          continue;
+        }
+      }
+      const price = await createRegionalStripePrice({ stripeClient, productId, countryCode, amountCents: amount, currencyCode: currency, overrideId: override.id });
+      if (!priceMatches(price, { amount, currency, interval: 'month', productId })) throw new Error('provider_price_mismatch');
+      // Never attach a provider price to terms that changed while the provider call was in flight.
+      const { rowCount } = await pool.query(
+        `UPDATE pricing_overrides SET stripe_price_id = $1, updated_at = NOW()
+           WHERE id = $2 AND price_cents = $3 AND currency_code = $4
+             AND stripe_price_id IS NOT DISTINCT FROM $5 AND updated_at = $6 AND is_active = TRUE`,
+        [price.id, override.id, override.price_cents, override.currency_code, override.stripe_price_id, override.updated_at]
+      );
+      results.push({ country_code: countryCode, status: rowCount === 1 ? 'synced' : 'failed', reason: rowCount === 1 ? undefined : 'pricing_version_changed', stripe_price_id: rowCount === 1 ? price.id : undefined });
+    } catch (err) {
+      logger.warn('Regional provider price not synced', { countryCode, error: err.message });
+      results.push({ country_code: countryCode, status: 'failed', reason: 'provider_price_unavailable' });
     }
-
-    if (!countryCode || !currency || !Number.isFinite(amount) || amount <= 0) {
-      results.push({
-        country_code: countryCode,
-        status: 'failed',
-        reason: 'invalid_pricing',
-      });
-      continue;
-    }
-
-    const price = await createRegionalStripePrice({
-      stripeClient,
-      productId,
-      countryCode,
-      amountCents: amount,
-      currencyCode: currency,
-      overrideId: override.id,
-    });
-
-    await pool.query(
-      `UPDATE pricing_overrides
-          SET stripe_price_id = $1,
-              updated_at = NOW()
-        WHERE id = $2`,
-      [price.id, override.id]
-    );
-
-    results.push({
-      country_code: countryCode,
-      status: 'synced',
-      stripe_price_id: price.id,
-    });
   }
 
   invalidateCache();
@@ -411,15 +431,16 @@ function getDefaultPricing() {
  * Get default price from DB or fallback
  * @returns {Promise<Object>}
  */
-async function getDefaultPrice() {
+async function getDefaultPrice({ fresh = false } = {}) {
   try {
     const { rows } = await pool.query(
-      `SELECT price_cents, currency_code, country_code
+      `SELECT price_cents, currency_code, country_code, stripe_price_id, updated_at
        FROM pricing_overrides
        WHERE country_code = 'US' AND is_active = TRUE`
     );
     return rows[0] || getDefaultPricing();
   } catch (err) {
+    if (fresh) throw err;
     return getDefaultPricing();
   }
 }
@@ -455,6 +476,9 @@ async function getPricingForUser(user) {
 
 module.exports = {
   getPremiumPrice,
+  getPricingOverride,
+  overrideVersion,
+  priceMatches,
   getPremiumPricesBatch,
   updatePremiumPrice,
   getAllPricingOverrides,

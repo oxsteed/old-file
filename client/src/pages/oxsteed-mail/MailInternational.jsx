@@ -1,15 +1,19 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 import api from '../../api/axios';
+import {useAuth} from '../../context/AuthContext';
+import MailSettlement,{MailSettlementAdmin} from './MailSettlement';
 
 const BASE='/parcels/mail/international';
 const CATEGORIES=['general','clothing','electronics','food_nonperishable','merchant_stock','other'];
 const initial={weight:'',value:'',category:'general',insured:false,attested:false};
 export default function MailInternational({enabled=true,mode='customer'}){
+ const {user}=useAuth();
+ if(!user?.id)return null;
  if(mode==='admin')return <MailInternationalAdmin/>;
- return <MailInternationalPanel enabled={enabled} mode={mode}/>;
+ return <MailInternationalPanel key={user.id+':'+mode} enabled={enabled} mode={mode}/>;
 }
-export function MailInternationalCarrier({enabled=true}){return <MailInternationalPanel enabled={enabled} mode="carrier"/>;}
+export function MailInternationalCarrier({enabled=true}){return <MailInternational enabled={enabled} mode="carrier"/>;}
 function MailInternationalPanel({enabled,mode}){
  const {t}=useTranslation();const tr=(key,params)=>t('mailInternational.'+key,params);
  const [directory,setDirectory]=useState(null),[carriers,setCarriers]=useState([]),[route,setRoute]=useState(''),[form,setForm]=useState(initial),[quote,setQuote]=useState(null),[handoff,setHandoff]=useState(null),[detail,setDetail]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -35,7 +39,7 @@ function MailInternationalPanel({enabled,mode}){
  const submitQuote=()=>{if(!valid)return;const [whole,fraction='']=form.value.split('.');const declaredMinor=Number(whole)*100+Number(fraction.padEnd(2,'0'));
   if(!requestKey.current)requestKey.current=crypto.randomUUID();
   perform(()=>api.post(BASE+'/quotes',{requestKey:requestKey.current,weightGrams:Number(form.weight),declaredMinor,category:form.category,insured:form.insured,prohibitedAttested:form.attested}),setQuote);};
- const confirm=()=>perform(()=>api.post(BASE+'/manifests/'+quote.id+'/accept',{totalMinor:quote.totalMinor}),q=>{setQuote(q);requestKey.current=null;setDirectory(old=>({...old,manifests:[q,...old.manifests.filter(m=>m.id!==q.id)]}));});
+ const confirm=()=>perform(()=>api.post(BASE+'/manifests/'+quote.id+'/accept',{totalMinor:quote.totalMinor}),q=>{setQuote(q);setDetail(q);requestKey.current=null;setDirectory(old=>({...old,manifests:[q,...old.manifests.filter(m=>m.id!==q.id)]}));});
  const format=v=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(v/100);
  const status=m=>tr('state_'+m.status);
  const show=m=>perform(()=>api.get(BASE+'/manifests/'+m.id),setDetail);
@@ -61,13 +65,16 @@ function MailInternationalPanel({enabled,mode}){
  </>}
  {carriers.length>0&&<><h3>{tr('carrierManifests')}</h3>{carriers.map(m=><div key={m.id}>{status(m)} <button disabled={busy} onClick={()=>show(m)}>{tr('details')}</button>{m.status==='arrived_entry'&&m.customsStatus==='cleared'&&<button disabled={busy} onClick={()=>perform(()=>api.get(BASE+'/manifests/'+m.id+'/handoff-quote'),q=>setHandoff({id:m.id,q}))}>{tr('handoffQuote')}</button>}</div>)}</>}
  {handoff&&<div><p>{tr('domesticTotal')}: {format(handoff.q.totalMinor)}</p><p>{tr('carrierPay')}</p><button disabled={busy} onClick={()=>perform(()=>api.post(BASE+'/manifests/'+handoff.id+'/handoff',{mailQuoteHash:handoff.q.mailBox?.quoteHash}),m=>{setCarriers(old=>old.map(v=>v.id===m.id?m:v));setHandoff(null);setDetail(m);})}>{tr('fundHandoff')}</button><button disabled={busy} onClick={()=>setHandoff(null)}>{t('common.cancel')}</button></div>}
- {detail&&<div><h3>{tr('details')}</h3><p>{status(detail)} · {tr('customs_'+detail.customsStatus)}</p>{detail.events?.map((v,i)=><p key={i}>{tr('state_'+v.kind)} · {new Date(v.occurred_at).toLocaleString()}</p>)}{detail.shipmentId&&<p>{tr('canonicalParcel')}: <bdi>{detail.shipmentId}</bdi></p>}<button onClick={()=>setDetail(null)}>{t('common.close')}</button></div>}
+ {detail&&<div><h3>{tr('details')}</h3><p>{status(detail)} · {tr('customs_'+detail.customsStatus)}</p>{detail.events?.map((v,i)=><p key={i}>{tr('state_'+v.kind)} · {new Date(v.occurred_at).toLocaleString()}</p>)}{detail.shipmentId&&<p>{tr('canonicalParcel')}: <bdi>{detail.shipmentId}</bdi></p>}<MailSettlement manifestId={detail.id} mode={mode} onChanged={state=>{if(state)setDetail(old=>({...old,status:state}));load();}}/><button onClick={()=>setDetail(null)}>{t('common.close')}</button></div>}
  </section>;
 }
 
 export function MailInternationalAdmin(){
+ const {user}=useAuth();return user?.id?<InternationalAdminDesk key={user.id}/>:null;
+}
+function InternationalAdminDesk(){
  const {t}=useTranslation();const tr=s=>t('mailInternational.'+s);
- const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[carrier,setCarrier]=useState({code:'',name:'',carrierUserId:''}),[route,setRoute]=useState({carrierId:'',originCountry:'',facilityName:'',facilityAddress:'',entryStationId:'',baseMinor:'',perKgMinor:'',insuranceBps:'',maxWeightGrams:'',maxValueMinor:''}),[refs,setRefs]=useState({});
+ const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[carrier,setCarrier]=useState({code:'',name:'',carrierUserId:''}),[route,setRoute]=useState({carrierId:'',originCountry:'',facilityName:'',facilityAddress:'',entryStationId:'',baseMinor:'',perKgMinor:'',insuranceBps:'',maxWeightGrams:'',maxValueMinor:''}),[refs,setRefs]=useState({}),[paymentDetail,setPaymentDetail]=useState(null);
  const epoch=useRef(0);
  const load=async()=>{const n=++epoch.current;setBusy(true);setError(false);try{const {data}=await api.get(BASE+'/admin');if(n===epoch.current)setData(data);}catch{if(n===epoch.current)setError(true);}finally{if(n===epoch.current)setBusy(false);}};
  useEffect(()=>{load();return()=>{epoch.current++;};},[]);
@@ -76,7 +83,7 @@ export function MailInternationalAdmin(){
  const numeric=['baseMinor','perKgMinor','insuranceBps','maxWeightGrams','maxValueMinor'];
  return <section className="verify-card logistics-panel"><h2>{tr('adminTitle')}</h2><p>{tr('adminHelp')}</p>
  {error&&<div role="alert">{tr('failed')} <button onClick={load} disabled={busy}>{tr('retry')}</button></div>}{busy&&<p role="status">{t('common.loading')}</p>}
- {data&&<><h3>{tr('addCarrier')}</h3>{Object.keys(carrier).map(k=>control(carrier,setCarrier,k))}
+ {data&&<><MailSettlementAdmin/><h3>{tr('addCarrier')}</h3>{Object.keys(carrier).map(k=>control(carrier,setCarrier,k))}
  <button disabled={busy||Object.values(carrier).some(v=>!v)} onClick={()=>run(()=>api.post(BASE+'/admin/carriers',carrier))}>{tr('addCarrier')}</button>
  {data.carriers.map(c=><p key={c.id}>{c.name} ({c.code}) · {tr('availability_'+c.status)} <button disabled={busy} onClick={()=>run(()=>api.put(BASE+'/admin/carriers/'+c.id+'/status',{active:c.status!=='active'}))}>{tr(c.status==='active'?'pause':'activate')}</button></p>)}
  <h3>{tr('addRoute')}</h3><label>{tr('carrierId')}<select value={route.carrierId} disabled={busy} onChange={e=>setRoute(old=>({...old,carrierId:e.target.value}))}><option value="">{tr('choose')}</option>{data.carriers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -84,7 +91,7 @@ export function MailInternationalAdmin(){
  <button disabled={busy||Object.values(route).some(v=>!v)} onClick={()=>run(()=>api.post(BASE+'/admin/routes',{...route,...Object.fromEntries(numeric.map(k=>[k,Number(route[k])]))}))}>{tr('addRoute')}</button>
  {data.routes.map(r=><p key={r.id}>{r.origin_country} · {r.facility_name} · {tr('availability_'+r.status)} <button disabled={busy} onClick={()=>run(()=>api.put(BASE+'/admin/routes/'+r.id+'/status',{active:r.status!=='active'}))}>{tr(r.status==='active'?'pause':'activate')}</button></p>)}
  <h3>{tr('manifests')}</h3>{data.manifests.map(m=><div key={m.id}><bdi>{m.id}</bdi> · {tr('state_'+m.status)} · {tr('customs_'+m.customsStatus)}
- {m.status==='arrived_entry'&&<div><label>{tr('customsReference')}<input value={refs[m.id]||''} disabled={busy} onChange={e=>setRefs(x=>({...x,[m.id]:e.target.value}))}/></label>
+ <button type="button" aria-expanded={paymentDetail===m.id} onClick={()=>setPaymentDetail(old=>old===m.id?null:m.id)}>{tr('details')}</button>{paymentDetail===m.id&&<MailSettlement manifestId={m.id} mode="admin"/>}{m.status==='arrived_entry'&&<div><label>{tr('customsReference')}<input value={refs[m.id]||''} disabled={busy} onChange={e=>setRefs(x=>({...x,[m.id]:e.target.value}))}/></label>
  {['held','cleared'].map(decision=><button key={decision} disabled={busy||!/^[A-Z0-9][A-Z0-9._:-]{2,96}$/.test(refs[m.id]||'')} onClick={()=>run(()=>api.post(BASE+'/admin/manifests/'+m.id+'/customs',{decision,reference:refs[m.id]}))}>{tr('customs_'+decision)}</button>)}</div>}</div>)}
  </>}
  </section>;

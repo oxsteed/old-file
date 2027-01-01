@@ -11,9 +11,7 @@ const crypto = require('crypto');
 const { QR_UPLOAD_DIR } = require('../utils/qrCodeStorage');
 const { resolveStripeTaxCode } = require('../pricing/pricingRegistry');
 
-const QR_EXPORT_PRICE_CENTS = 100;
-const QR_EXPORT_CURRENCY = 'usd';
-const QR_EXPORT_FORMATS = new Set(['png', 'svg', 'promo-png', 'promo-svg']);
+const exportPricing = require('../services/qrExportPricing');
 const QR_WORKSPACES = new Set(['custom', 'warehouse', 'restaurant']);
 // Uploaded logo images: only PNG is accepted. SVG must never be accepted here
 // because the decoded bytes are written to disk and served same-origin via
@@ -55,11 +53,11 @@ function isValidQrKey(value) {
 }
 
 function isValidQrExportFormat(value) {
-  return QR_EXPORT_FORMATS.has(value);
+  return typeof value === 'string' && exportPricing.isFormat(value);
 }
 
 function sendQrExportError(res, error, fallbackMessage = 'Unable to process QR export payment') {
-  const status = error.statusCode || (error.code === 'stripe_not_configured' ? 503 : 500);
+  const status = error.statusCode || error.status || (error.code === 'stripe_not_configured' ? 503 : 500);
   return res.status(status).json({
     error: status >= 500 ? fallbackMessage : error.message,
     code: error.code || 'qr_export_payment_failed',
@@ -538,199 +536,86 @@ exports.downloadQRCode = async (req, res, next) => {
 // ────────────────────────────────────────────────────────────────────────────
 // EXPORT CHECKOUT - Create a verified one-time watermark-removal purchase
 // ────────────────────────────────────────────────────────────────────────────
-exports.createQrExportCheckout = async (req, res) => {
-  const userId = req.user.id;
-  const { qrKey, format } = req.body || {};
+function validateExportInput(req,res){
+  const {qrKey,format}=req.body||{};
+  if(!isValidQrKey(qrKey)){res.status(400).json({error:'qrKey must be a SHA-256 hex digest',code:'invalid_qr_key'});return null;}
+  if(!isValidQrExportFormat(format)){res.status(400).json({error:'Unsupported QR export format',code:'invalid_qr_export_format'});return null;}
+  return {qrKey,format};
+}
 
-  if (!isValidQrKey(qrKey)) {
-    return res.status(400).json({ error: 'qrKey must be a SHA-256 hex digest', code: 'invalid_qr_key' });
-  }
-  if (!isValidQrExportFormat(format)) {
-    return res.status(400).json({ error: 'Unsupported QR export format', code: 'invalid_qr_export_format' });
-  }
-
-  try {
-    const existing = await db.query(
-      `SELECT stripe_checkout_session_id, status, stripe_payment_intent_id
-         FROM qr_export_purchases
-        WHERE user_id = $1 AND qr_key = $2
-        LIMIT 1`,
-      [userId, qrKey]
-    );
-
-    if (existing.rows[0]?.status === 'paid') {
-      return res.json({
-        success: true,
-        data: {
-          alreadyPaid: true,
-          paid: true,
-          amountCents: QR_EXPORT_PRICE_CENTS,
-          currency: QR_EXPORT_CURRENCY,
-        },
-      });
-    }
-
-    const stripe = getStripeClient();
-    if (existing.rows[0]?.status === 'pending' && existing.rows[0].stripe_checkout_session_id) {
-      try {
-        const session = await stripe.checkout.sessions.retrieve(existing.rows[0].stripe_checkout_session_id);
-        if (session.status === 'open') {
-          const checkout = requireQrExportCheckout(session);
-          return res.json({
-            success: true,
-            data: {
-              url: checkout.url,
-              sessionId: checkout.id,
-              amountCents: QR_EXPORT_PRICE_CENTS,
-              currency: QR_EXPORT_CURRENCY,
-            },
-          });
-        }
-      } catch (err) {
-        if (err?.code === 'qr_export_checkout_unavailable') throw err;
-        logger.warn('qrCodesController.createQrExportCheckout: stale checkout session', {
-          userId,
-          qrKey,
-          error: err.message,
-        });
-      }
-    }
-
-    const session = requireQrExportCheckout(await stripe.checkout.sessions.create(
-      {
-        mode: 'payment',
-        payment_method_types: ['card'],
-        customer_email: req.user.email || undefined,
-        line_items: [{
-          price_data: {
-            currency: QR_EXPORT_CURRENCY,
-            unit_amount: QR_EXPORT_PRICE_CENTS,
-            product_data: {
-              tax_code: resolveStripeTaxCode('verify'),
-              name: 'OxSteed QR watermark removal',
-              description: 'One-time watermark-free export for one QR configuration',
-            },
-          },
-          quantity: 1,
-        }],
-        metadata: {
-          userId: String(userId),
-          qrKey,
-          format,
-          product: 'qr_export_watermark_removal',
-        },
-        success_url: `${getQrExportBaseUrl()}/qr-generator?qr_payment=success&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${getQrExportBaseUrl()}/qr-generator?qr_payment=cancelled`,
-      },
-      // Reuse the first attempt while it is open, but allow a fresh Stripe
-      // session after an expired or cancelled attempt.
-      { idempotencyKey: `qr-export:${userId}:${qrKey}:${existing.rows[0]?.stripe_checkout_session_id || 'new'}` }
-    ));
-
-    await db.query(
-      `INSERT INTO qr_export_purchases
-        (user_id, qr_key, format, stripe_checkout_session_id, amount_cents, currency, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pending')
-       ON CONFLICT (user_id, qr_key)
-       DO UPDATE SET
-         format = EXCLUDED.format,
-         stripe_checkout_session_id = EXCLUDED.stripe_checkout_session_id,
-         amount_cents = EXCLUDED.amount_cents,
-         currency = EXCLUDED.currency,
-         status = 'pending',
-         updated_at = NOW()`,
-      [userId, qrKey, format, session.id, QR_EXPORT_PRICE_CENTS, QR_EXPORT_CURRENCY]
-    );
-
-    return res.json({
-      success: true,
-      data: {
-        url: session.url,
-        sessionId: session.id,
-        amountCents: QR_EXPORT_PRICE_CENTS,
-        currency: QR_EXPORT_CURRENCY,
-      },
-    });
-  } catch (err) {
-    logger.error('qrCodesController.createQrExportCheckout: error', {
-      userId,
-      qrKey,
-      error: err.message,
-    });
-    return sendQrExportError(res, err);
-  }
+exports.quoteQrExportCheckout=async(req,res)=>{
+ const input=validateExportInput(req,res);if(!input)return;
+ res.set('Cache-Control','private, no-store');
+ try{return res.json({success:true,data:await exportPricing.quote(db,req.user.id,input.qrKey,input.format)});}
+ catch(err){return sendQrExportError(res,err,'QR export pricing is temporarily unavailable');}
 };
 
-// ────────────────────────────────────────────────────────────────────────────
-// EXPORT CHECKOUT VERIFY - Confirm payment before removing the watermark
-// ────────────────────────────────────────────────────────────────────────────
-exports.verifyQrExportCheckout = async (req, res) => {
-  const userId = req.user.id;
-  const { sessionId, qrKey } = req.body || {};
-
-  if (!sessionId || !isValidQrKey(qrKey)) {
-    return res.status(400).json({ error: 'sessionId and qrKey are required', code: 'invalid_qr_export_verification' });
+exports.createQrExportCheckout = async (req, res) => {
+ const input=validateExportInput(req,res);if(!input)return;
+ const userId=req.user.id,{qrKey,format}=input;
+ res.set('Cache-Control','private, no-store');
+ const send=data=>res.json({success:true,data});
+ try{
+  let row=await exportPricing.find(db,userId,qrKey);
+  if(row?.status==='paid')return send(exportPricing.publicTerms(row));
+  const stripe=getStripeClient();
+  row=await exportPricing.pin(db,userId,qrKey,format,req.body?.expectedPrice);
+  // At most one verified expired-session rotation per request. A concurrent
+  // retry that won the CAS owns the durable new attempt.
+  if(row.status==='paid')return send(exportPricing.publicTerms(row));
+  if(row.stripe_checkout_session_id){
+   const session=await stripe.checkout.sessions.retrieve(row.stripe_checkout_session_id);
+   exportPricing.requireMatch(row,session);
+   if(session.payment_status==='paid')return send(exportPricing.publicTerms(await exportPricing.markPaid(db,row,session)));
+   if(session.status==='open'){
+    const checkout=requireQrExportCheckout(session);
+    return send({...exportPricing.publicTerms(row),url:checkout.url,sessionId:checkout.id});
+   }
+   if(session.status!=='expired'||session.payment_status!=='unpaid')throw Object.assign(new Error('Existing QR checkout requires reconciliation'),{code:'qr_export_checkout_unavailable',statusCode:503});
+   row=await exportPricing.rotateExpired(db,row);
+   if(row?.status==='paid')return send(exportPricing.publicTerms(row));
+   if(!row||row.stripe_checkout_session_id)throw Object.assign(new Error('Existing QR checkout is being reconciled'),{code:'qr_export_checkout_unavailable',statusCode:503});
   }
+  await exportPricing.assertAttemptLive(db,row);
+  const price=exportPricing.terms(row);
+  // Exact replay of the pinned attempt survives a lost Stripe-response or
+  // database bind acknowledgement. Do not include mutable email/form data.
+  const session=await stripe.checkout.sessions.create({
+   mode:'payment',payment_method_types:['card'],
+   line_items:[{price_data:{currency:price.currency,unit_amount:price.amountCents,product_data:{
+    tax_code:resolveStripeTaxCode('verify'),name:'OxSteed QR watermark removal',description:'One-time watermark-free export for one QR configuration'}},quantity:1}],
+   metadata:{userId:String(userId),qrKey,format:row.format,product:'qr_export_watermark_removal',
+    checkoutAttemptId:row.checkout_attempt_id,policyVersion:String(price.policyVersion)},
+   success_url:`${getQrExportBaseUrl()}/qr-generator?qr_payment=success&session_id={CHECKOUT_SESSION_ID}`,
+   cancel_url:`${getQrExportBaseUrl()}/qr-generator?qr_payment=cancelled`,
+  },{idempotencyKey:`qr-export:${row.checkout_attempt_id}`});
+  const bound=await exportPricing.bindSession(db,row,session);
+  if(session.payment_status==='paid')return send(exportPricing.publicTerms(await exportPricing.markPaid(db,bound,session)));
+  if(session.status!=='open')throw Object.assign(new Error('Existing QR checkout requires reconciliation'),{code:'qr_export_checkout_unavailable',statusCode:503});
+  const checkout=requireQrExportCheckout(session);
+  return send({...exportPricing.publicTerms(bound),url:checkout.url,sessionId:checkout.id});
+ }catch(err){
+  logger.error('qrCodesController.createQrExportCheckout: error',{userId,qrKey,error:err.message});
+  return sendQrExportError(res,err);
+ }
+};
 
-  try {
-    const stripe = getStripeClient();
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    const metadata = session.metadata || {};
-    const isExpectedPurchase = metadata.product === 'qr_export_watermark_removal'
-      && String(metadata.userId) === String(userId)
-      && metadata.qrKey === qrKey;
-
-    if (!isExpectedPurchase) {
-      return res.status(403).json({ error: 'This payment does not belong to the requested QR export', code: 'qr_export_payment_mismatch' });
-    }
-
-    if (session.payment_status !== 'paid') {
-      return res.json({
-        success: true,
-        data: {
-          paid: false,
-          status: session.payment_status || session.status || 'pending',
-        },
-      });
-    }
-
-    const paymentIntentId = typeof session.payment_intent === 'string'
-      ? session.payment_intent
-      : session.payment_intent?.id || null;
-
-    const updated = await db.query(
-      `UPDATE qr_export_purchases
-          SET status = 'paid',
-              stripe_payment_intent_id = COALESCE($3, stripe_payment_intent_id),
-              paid_at = COALESCE(paid_at, NOW()),
-              updated_at = NOW()
-        WHERE user_id = $1
-          AND qr_key = $2
-          AND stripe_checkout_session_id = $4
-        RETURNING format, amount_cents, currency`,
-      [userId, qrKey, paymentIntentId, sessionId]
-    );
-
-    if (!updated.rows.length) {
-      return res.status(404).json({ error: 'QR export purchase was not found', code: 'qr_export_purchase_not_found' });
-    }
-
-    return res.json({
-      success: true,
-      data: {
-        paid: true,
-        format: updated.rows[0].format,
-        amountCents: Number(updated.rows[0].amount_cents),
-        currency: updated.rows[0].currency,
-      },
-    });
-  } catch (err) {
-    logger.error('qrCodesController.verifyQrExportCheckout: error', {
-      userId,
-      sessionId,
-      qrKey,
-      error: err.message,
-    });
-    return sendQrExportError(res, err, 'Unable to verify QR export payment');
-  }
+exports.verifyQrExportCheckout = async (req,res)=>{
+ const userId=req.user.id,{sessionId,qrKey}=req.body||{};
+ if(typeof sessionId!=='string'||!sessionId||sessionId.length>255||!isValidQrKey(qrKey))return res.status(400).json({error:'sessionId and qrKey are required',code:'invalid_qr_export_verification'});
+ res.set('Cache-Control','private, no-store');
+ try{
+  // Load only the owner's pinned record, never a provider session supplied
+  // by a different user or a superseded attempt.
+  const row=await exportPricing.find(db,userId,qrKey);
+  if(!row||row.stripe_checkout_session_id!==sessionId)return res.status(403).json({error:'This payment does not belong to the requested QR export',code:'qr_export_payment_mismatch'});
+  const session=await getStripeClient().checkout.sessions.retrieve(sessionId);
+  exportPricing.requireMatch(row,session);
+  if(session.payment_status!=='paid')return res.json({success:true,data:{paid:false,status:session.payment_status||session.status||'pending'}});
+  const paid=await exportPricing.markPaid(db,row,session);
+  return res.json({success:true,data:{...exportPricing.publicTerms(paid),format:paid.format}});
+ }catch(err){
+  logger.error('qrCodesController.verifyQrExportCheckout: error',{userId,sessionId,qrKey,error:err.message});
+  return sendQrExportError(res,err,'Unable to verify QR export payment');
+ }
 };

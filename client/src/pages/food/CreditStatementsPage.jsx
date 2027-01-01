@@ -1,7 +1,10 @@
 import '../../styles/FoodExperience.css';
 import '../../styles/FoodFinanceExperience.css';
 import './StatementFinanceExperience.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { scopedCreditKey, sessionCurrent } from '../creditQrSurface';
+import { currentAuthEpoch } from '../../api/authSessionEpoch';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Download, FileText, LockKeyhole } from 'lucide-react';
@@ -205,7 +208,13 @@ function compareEntries(a, b, key, dir) {
   return dir === 'desc' ? -result : result;
 }
 
-export default function CreditStatementsPage({ product = 'oxsteed', embedded = false, accountScope = null }) {
+export default function CreditStatementsPage(props) {
+  const {user}=useAuth();
+  return user?.id?<CreditStatementsBody key={scopedCreditKey(user)} {...props}/>:null;
+}
+function CreditStatementsBody({ product = 'oxsteed', embedded = false, accountScope = null }) {
+  const epoch=useRef(currentAuthEpoch()).current;
+
   const { t, i18n } = useTranslation('credit');
   const [searchParams, setSearchParams] = useSearchParams();
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split(/[-_]/)[0];
@@ -227,6 +236,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
   const [filterError, setFilterError] = useState(null);
   const requestRef = useRef(null);
   const downloadRef = useRef(null);
+  useLayoutEffect(()=>()=>{requestRef.current?.abort();downloadRef.current?.abort();},[]);
   const entries = (accounts.product === product ? accounts.entries : []).filter(entry => !accountScope
     || (entry.currencyCode === accountScope.currency
       && (product !== 'restaurant' || String(entry.restaurantId) === String(accountScope.restaurantId))));
@@ -252,7 +262,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
     setAccounts({ product, entries: [], status: 'loading' });
     const list = product === 'restaurant' ? listMyFoodRestaurantWallets : listOxsteedCreditAccounts;
     list().then(result => {
-      if (!active) return;
+      if (!active||!sessionCurrent(epoch)) return;
       if (!Array.isArray(result)) throw new Error('Invalid account response');
       const seen = new Set();
       const valid = result.filter(entry => {
@@ -263,7 +273,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
         return true;
       });
       setAccounts({ product, entries: valid, status: 'ready' });
-    }).catch(() => { if (active) setAccounts({ product, entries: [], status: 'error' }); });
+    }).catch(() => { if (active&&sessionCurrent(epoch)) setAccounts({ product, entries: [], status: 'error' }); });
     return () => { active = false; };
   }, [product, accountRetry]);
 
@@ -372,7 +382,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
 
   async function apply(event) {
     event?.preventDefault();
-    if (!selected) return;
+    if (!selected||!sessionCurrent(epoch)) return;
     if (!validStatementPeriod(dates.from, dates.to)) {
       setError('invalidPeriod');
       return;
@@ -386,7 +396,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
     const controller = new AbortController();
     requestRef.current = controller;
     const requestIdentity = identity;
-    const current = () => !controller.signal.aborted && identityRef.current === requestIdentity && requestRef.current === controller;
+    const current = () => sessionCurrent(epoch) && !controller.signal.aborted && identityRef.current === requestIdentity && requestRef.current === controller;
     const params = { ...dates, currencyCode: selected.currencyCode, language };
     setLoading(true);
     setReport(null);
@@ -419,11 +429,11 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
   }
 
   async function download(format) {
-    if (!statement || !selected || downloadRef.current && !downloadRef.current.signal.aborted && downloadState === 'busy') return;
+    if (!sessionCurrent(epoch) || !statement || !selected || downloadRef.current && !downloadRef.current.signal.aborted && downloadState === 'busy') return;
     const controller = new AbortController();
     downloadRef.current = controller;
     const requestIdentity = identity;
-    const current = () => !controller.signal.aborted && identityRef.current === requestIdentity && downloadRef.current === controller;
+    const current = () => sessionCurrent(epoch) && !controller.signal.aborted && identityRef.current === requestIdentity && downloadRef.current === controller;
     setDownloadState('busy');
     try {
       // Applied dates, never the unsubmitted form values, identify this report.

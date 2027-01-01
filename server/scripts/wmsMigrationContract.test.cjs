@@ -47,10 +47,11 @@ test('WMS schema introduces classified operational fields and no plaintext debt 
     n+Object.keys(fields).filter(col=>!evidence[name]?.includes(col)).length,0),310);
   assert.equal(hub.length,25);
   const dispositionFlags=['can_approve_disposition','can_execute_disposition','can_recheck_disposition'];
-  for(const flag of dispositionFlags)assert.ok(Object.hasOwn(registry.tables['public.wms_assembly_grants'],flag),flag);
+  const successorFlags=['can_plan_rework_successor','can_execute_rework_successor'];
+  for(const flag of [...dispositionFlags,...successorFlags])assert.ok(Object.hasOwn(registry.tables['public.wms_assembly_grants'],flag),flag);
   assert.equal(hub.reduce((n,[name,fields])=>n+Object.keys(fields)
-    .filter(col=>name!=='public.wms_assembly_grants'||!dispositionFlags.includes(col)).length,0),168);
-  assert.equal(hub.reduce((n,[,fields])=>n+Object.keys(fields).length,0),168+dispositionFlags.length);
+    .filter(col=>name!=='public.wms_assembly_grants'||![...dispositionFlags,...successorFlags].includes(col)).length,0),168);
+  assert.equal(hub.reduce((n,[,fields])=>n+Object.keys(fields).length,0),168+3+2);
   for(const [name,columns] of tables)for(const [col,[classification,protection,note]] of Object.entries(columns)){
     assert.ok((classification==='O1'&&protection==='plaintext-justified')||(classification==='S1'&&protection==='hashed'),name+'.'+col);
     assert.ok(note,name+'.'+col);

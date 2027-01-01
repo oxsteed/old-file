@@ -33,19 +33,21 @@ function itemRow(extra = {}) {
 }
 
 // D-3170 query sequence: cart lock, cart, items, open manual check,
-// bonus quote (3), credit balance, pending orders, then order tx.
-function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item = itemRow(), pendings = [] } = {}) {
+// pending orders, bonus quote (3), credit balance, then order tx.
+function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item = itemRow(), pendings = [], pendingLineRows = null, policyRows=null } = {}) {
   mockQuery
     .mockResolvedValueOnce({ rows: [] }) // SET lock_timeout
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [cart] }) // cart
     .mockResolvedValueOnce({ rows: [item] }) // items
     .mockResolvedValueOnce({ rows: [] }) // open manual record
-    .mockResolvedValueOnce({ rows: [{ key: 'enabled', value: true }] }) // bonus config
+    .mockResolvedValueOnce({ rows: pendings }); // pending orders
+  if(pendingLineRows)mockQuery.mockResolvedValueOnce({rows:pendingLineRows});
+  if(policyRows)mockQuery.mockResolvedValueOnce({rows:policyRows});
+  mockQuery.mockResolvedValueOnce({ rows: [{ key: 'enabled', value: true }] }) // bonus config
     .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus lots
     .mockResolvedValueOnce({ rows: [] }) // bonus account
-    .mockResolvedValueOnce({ rows: [] }) // credit balance
-    .mockResolvedValueOnce({ rows: pendings }); // pending orders
+    .mockResolvedValueOnce({ rows: [] }); // credit balance
 }
 
 beforeEach(() => {
@@ -281,4 +283,58 @@ test('resumes a valid same-terms USD pending order without creating a second ten
   expect(response.body.data).toMatchObject({ orderId: 92, resumed: true, total: 3144, paymentIntentId: 'pi-usd-existing' });
   expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
   expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_orders|UPDATE marketplace_orders/.test(sql))).toBe(false);
+});
+
+test('existing accepted shipping snapshot resumes unchanged even when reviewed pricing is enabled',async()=>{
+ const old=process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED='true';
+ try{
+  const lines=[{product_id:'product-1',quantity:1,unit_price_cents:2500}];
+  queueThroughPendings({pendingLineRows:lines,pendings:[{
+   id:93,total_cents:3144,shipping_cents:500,shipping_policy_version:0,discount_cents:0,bonus_paid_minor:0,
+   tax_cents:144,tax_snapshot:quoteCheckoutTax({lines:[{amountCents:2500,sellerCountry:null}],destination:{country:'US',state:'OH'}}),
+   credit_paid_minor:0,fulfillment_method:'shipping',shipping_address:{city:'Springfield',state:'OH',zip:'45501',country:'US',street:'1 Main St',unit:null},
+   created_at:new Date().toISOString(),payment_intent_id:'pi-locked',transaction_status:'requires_payment_method',promo_code:null
+  }]});
+  stripeMock.paymentIntents.retrieve.mockResolvedValueOnce({id:'pi-locked',status:'requires_payment_method',client_secret:'fixture',amount:3144,currency:'usd'});
+  const response=res();await controller.createPaymentIntent({user:{id:'customer-1'},body:SHIPPING_BODY},response);
+  expect(response.body.data).toMatchObject({orderId:93,resumed:true,shipping:500,total:3144});
+  expect(mockQuery.mock.calls.some(([sql])=>sql.includes('pricing_operational_policies'))).toBe(false);
+  expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
+ }finally{if(old===undefined)delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;else process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED=old;}
+});
+
+test('new card intent uses reviewed retail shipping and persists the exact policy revision/amount',async()=>{
+ const old=process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED='true';
+ try{
+  const {defaults}=require('../pricing/operationalPolicySpecs/retail_shipping');
+  queueThroughPendings({policyRows:[{revision:9,terms:{...defaults,continental_us_base:750}}]});
+  mockQuery.mockResolvedValueOnce({rows:[{id:94,cart_id:'cart-1',status:'pending'}]})
+   .mockResolvedValueOnce({rows:[{id:900,status:'pending'}]})
+   .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]})
+   .mockResolvedValueOnce({rows:[{order_id:1}]}).mockResolvedValueOnce({rows:[],rowCount:1})
+   .mockResolvedValueOnce({rows:[]});
+  const pi={id:'pi-reviewed',client_secret:'fixture',status:'requires_payment_method',amount:3394};
+  stripeMock.paymentIntents.create.mockResolvedValueOnce(pi);stripeMock.paymentIntents.update.mockResolvedValueOnce(pi);
+  const response=res();await controller.createPaymentIntent({user:{id:'customer-1'},body:SHIPPING_BODY},response);
+  expect(response.body.data).toMatchObject({orderId:94,shipping:750,total:3394});
+  expect(stripeMock.paymentIntents.create.mock.calls[0][0].amount).toBe(3394);
+  const insert=mockQuery.mock.calls.find(([sql])=>sql.includes('INSERT INTO marketplace_orders'));
+  expect(insert[0]).toContain('shipping_policy_version');expect(insert[1][5]).toBe(750);expect(insert[1].at(-1)).toBe(9);
+ }finally{if(old===undefined)delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;else process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED=old;}
+});
+test('changed other pending terms plus changed shipping preserve original order and return explicit scoped cancellation recovery',async()=>{
+ const old=process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED='true';
+ try{
+  const {defaults}=require('../pricing/operationalPolicySpecs/retail_shipping');
+  queueThroughPendings({pendingLineRows:[{product_id:'product-1',quantity:1,unit_price_cents:2500}],pendings:[{
+   id:95,total_cents:3144,shipping_cents:500,shipping_policy_version:0,discount_cents:0,bonus_paid_minor:100 /* differs from currently authorized tender */,tax_cents:144,
+   tax_snapshot:quoteCheckoutTax({lines:[{amountCents:2500,sellerCountry:null}],destination:{country:'US',state:'OH'}}),credit_paid_minor:0,fulfillment_method:'shipping',
+   shipping_address:{city:'Springfield',state:'OH',zip:'45501',country:'US',street:'1 Main St',unit:null},created_at:new Date().toISOString(),
+   payment_intent_id:'pi-existing',transaction_status:'requires_payment_method',promo_code:null
+  }]});
+  mockQuery.mockResolvedValueOnce({rows:[{revision:9,terms:{...defaults,continental_us_base:750}}]});
+  const response=res();await controller.createPaymentIntent({user:{id:'customer-1'},body:SHIPPING_BODY},response);
+  expect(response.statusCode).toBe(409);expect(response.body).toMatchObject({code:'checkout_shipping_terms_changed',pendingOrderId:95});
+  expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();expect(mockQuery.mock.calls.some(([sql])=>/INSERT INTO marketplace_orders|UPDATE marketplace_orders/.test(sql))).toBe(false);
+ }finally{if(old===undefined)delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;else process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED=old;}
 });

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getCsrfToken } from './csrfToken';
 import { existingPromotionVisitorId, isPromotionConversionRequest } from '../utils/promotionVisitor';
-import { currentAuthEpoch, advanceAuthEpoch, assertCurrentAuthEpoch, startsAuthSessionTransition } from './authSessionEpoch';
+import { prepareRequestAuthEpoch } from './authSessionEpoch';
 import { withCrossTabRefreshLock } from './authRefreshCoordinator';
 import { readSessionStorage } from '../utils/sessionStorage';
 import { readLocalStorage } from '../utils/localStorage';
@@ -51,11 +51,9 @@ function getDeviceFingerprint() {
 // (XSS vector). Impersonation sessions store a short-lived token in
 // sessionStorage so the admin's normal session is never disturbed.
 api.interceptors.request.use((config) => {
-  if (config._retry) assertCurrentAuthEpoch(config._authEpoch);
-  // Fence earlier work before a credential-changing response can set cookies.
-  const sessionTransition = startsAuthSessionTransition(config.url, config.method);
-  if (sessionTransition) config._authEpoch = advanceAuthEpoch();
-  else config._authEpoch ??= currentAuthEpoch();
+  // Fence earlier work before a credential-changing response can set cookies,
+  // and refuse explicitly stale admin mutations at dispatch.
+  const sessionTransition = prepareRequestAuthEpoch(config);
   if (sessionTransition && !config._authCookieCoordinated) {
     const adapter = axios.getAdapter(config.adapter || api.defaults.adapter);
     config._authCookieCoordinated = true;

@@ -50,7 +50,7 @@ test('actual mounted Station, parcel and business invoice router aliases preserv
  const unused=()=>express.Router().use((_q,r)=>r.sendStatus(404));
  const international=unused();international.webhookRouter=unused();
  const parcelRouter=load('routes/oxsteedLogistics.js',{...common,'../services/oxsteedLogisticsService':logistics,'../services/oxsteedMailService':mail,
-  '../middleware/errorHandler':{AppError},'./oxsteedMailInternational':international,
+  '../middleware/errorHandler':{AppError},'../pricing/mailRateFields':require('../pricing/mailRateFields'),'./oxsteedMailInternational':international,
   './oxsteedMailCapabilities':unused(),'./oxsteedMailDelivery':unused(),'./oxsteedMailStation':unused(),
   './oxsteedMailAssisted':unused(),'./oxsteedMailBusiness':unused(),'./oxsteedMailDigital':unused()});
  const businessDeps={
@@ -77,7 +77,7 @@ test('actual mounted Station, parcel and business invoice router aliases preserv
  app.use(express.json());app.get('/ready',(_q,r)=>r.json({status:'ready'}));
  app.use('/api/credit-cashback',stRouter);app.use('/api/parcels',parcelRouter);app.use('/api/businesses',businessRouter);app.use(errorHandler);
  const server=await new Promise(r=>{const s=http.createServer(app).listen(0,'127.0.0.1',()=>r(s));});
- const request=(method,p)=>fetch('http://127.0.0.1:'+server.address().port+p,{method,headers:{'Content-Type':'application/json','x-origin-auth':'isolated-synthetic-origin-header'},...(method==='GET'?{}:{body:'{}'}),signal:AbortSignal.timeout(3000)});
+ const request=(method,p,body={})=>fetch('http://127.0.0.1:'+server.address().port+p,{method,headers:{'Content-Type':'application/json','x-origin-auth':'isolated-synthetic-origin-header'},...(method==='GET'?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(3000)});
  try{
   for(const endpoint of ['/internal/release/station-parcel-fence','/internal/release/business-invoice-manual-fence']){
    const url='http://127.0.0.1:'+server.address().port+endpoint;
@@ -89,6 +89,10 @@ test('actual mounted Station, parcel and business invoice router aliases preserv
   for(const [method,url] of [['POST','/API/CREDIT-CASHBACK/stations/sessions/confirm/'],['PUT','/api/credit-cashback/admin/config'],['POST','/api/parcels/quote'],['POST','/api/parcels/shipments/'],['PUT','/api/parcels/admin/config'],['PUT','/api/parcels/mail/box']]){
    const r=await request(method,url);assert.equal(r.status,503,url);assert.equal(r.headers.get('cache-control'),'no-store');const body=await r.json();assert.equal(body.code,'station_parcel_release_fenced',url);assert.equal(body.error,'This Station or parcel operation is temporarily unavailable during an update.');
   }
+  for(const key of ['base_minor_usd','storage_free_days','storage_fee_per_day_minor_usd','urgent_multiplier_bps']){
+   const r=await request('PUT','/api/parcels/admin/config',{key,value:100});assert.equal(r.status,409);assert.equal((await r.json()).code,'mail_pricing_review_required');
+  }
+  const fencedSwitch=await request('PUT','/api/parcels/admin/config',{key:'enabled',value:false});assert.equal(fencedSwitch.status,503);
   assert.equal(calls,0);
   const pay=await request('POST','/api/businesses/1/invoices/2/pay');assert.equal(pay.status,200);assert.equal(calls,1);
   b={state:'closed',generation:I};
@@ -100,5 +104,6 @@ test('actual mounted Station, parcel and business invoice router aliases preserv
   a={state:'open',generation:G};
   assert.equal((await request('POST','/api/parcels/quote')).status,200);assert.equal(calls,2);
   assert.equal((await request('PUT','/api/parcels/mail/box')).status,200);assert.equal(calls,3);
+  assert.equal((await request('PUT','/api/parcels/admin/config',{key:'enabled',value:false})).status,200);assert.equal(calls,4);
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

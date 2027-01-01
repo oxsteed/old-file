@@ -73,12 +73,25 @@ async function main(){
  const legacyRead=await request(app).get('/api/food/admin/credit-funding/submissions/'+legacy.id+'/proof').auth(reviewer.token,{type:'bearer'});assert.equal(legacyRead.status,409);
  const injection=await request(app).post(submitUrl).auth(owner.token,{type:'bearer'}).send({restaurantId:r.id,amountCents:1000,currencyCode:'HTG',reference:'TEST',proofUrl:signed,idempotencyKey:randomUUID()});assert.equal(injection.status,400);
  const keyInjection=await request(app).post(submitUrl).auth(owner.token,{type:'bearer'}).send({restaurantId:r.id,amountCents:1000,currencyCode:'HTG',reference:'TEST',proofStorageKey:stored.proof_storage_key,idempotencyKey:randomUUID()});assert.equal(keyInjection.status,400);
- // Even a spoofed row binding to another owner/restaurant cannot mint a URL.
- await q('UPDATE restaurant_credit_funding_submissions SET proof_submitted_by=$2 WHERE id=$1',[sid,other.id]);
+ // The pricing snapshot now seals the proof submitter. A tamper attempt is
+ // rejected by PostgreSQL; the authentic attachment remains readable.
+ await assert.rejects(q('UPDATE restaurant_credit_funding_submissions SET proof_submitted_by=$2 WHERE id=$1',[sid,other.id]),{code:'23514'});
+ assert.equal((await one('SELECT proof_submitted_by FROM restaurant_credit_funding_submissions WHERE id=$1',[sid])).proof_submitted_by,owner.id);
+ assert.equal((await request(app).get(proof).auth(reviewer.token,{type:'bearer'})).status,200);
+ // Independently prove that a malformed historical object binding cannot
+ // mint a URL. Keep the actor fixed and spoof the key's owner component.
+ const wrongOwnerKey=stored.proof_storage_key.replace('/'+owner.id+'/','/'+other.id+'/');
+ assert.notEqual(wrongOwnerKey,stored.proof_storage_key);
+ await q('UPDATE restaurant_credit_funding_submissions SET proof_storage_key=$2 WHERE id=$1',[sid,wrongOwnerKey]);
  assert.equal((await request(app).get(proof).auth(reviewer.token,{type:'bearer'})).status,409);
+ // Seed a separate malformed legacy row at insertion, instead of bypassing
+ // immutable submitter protection. The existing object's submission ID
+ // does not match the new row, even with the correct restaurant and owner.
  await q('UPDATE restaurant_credit_funding_submissions SET proof_storage_key=NULL WHERE id=$1',[sid]);
- await q('UPDATE restaurant_credit_funding_submissions SET proof_submitted_by=$2,proof_storage_key=$3 WHERE id=$1',[legacy.id,owner.id,stored.proof_storage_key]);
- assert.equal((await request(app).get('/api/food/admin/credit-funding/submissions/'+legacy.id+'/proof').auth(reviewer.token,{type:'bearer'})).status,409);
- console.log('PASS UP-B02 mounted merchant/reviewer routes, local object, exact replay, wrong owner, denied grants, regional denial, >900s remint, legacy recovery and no money movement');
+ await assert.rejects(q('UPDATE restaurant_credit_funding_submissions SET proof_submitted_by=$2 WHERE id=$1',[legacy.id,owner.id]),{code:'23514'});
+ const wrongSubmission=await one("INSERT INTO restaurant_credit_funding_submissions(restaurant_id,amount_cents,currency_code,proof_submitted_by,proof_storage_key,idempotency_key) VALUES($1,1000,'HTG',$2,$3,$4) RETURNING id",[r.id,owner.id,stored.proof_storage_key,randomUUID()]);
+ assert.notEqual(wrongSubmission.id,sid);
+ assert.equal((await request(app).get('/api/food/admin/credit-funding/submissions/'+wrongSubmission.id+'/proof').auth(reviewer.token,{type:'bearer'})).status,409);
+ console.log('PASS UP-B02 mounted merchant/reviewer routes, local object, exact replay, immutable submitter, wrong owner and row binding, denied grants, regional denial, >900s remint, legacy recovery and no money movement');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await db.end();fs.rmSync(temp,{recursive:true,force:true})});

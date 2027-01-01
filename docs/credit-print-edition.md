@@ -90,6 +90,24 @@ deduplication. This setup check does not call or certify external email, push or
 payment providers. Independent provider approval and actual device/Station
 acceptance remain launch gates.
 
+### Authenticated workspace continuity
+
+The authenticated Credit cards, wallet, statement and transaction receipt
+workspaces are keyed by the current authenticated user, role and session
+epoch. A session change removes old card credentials, account data, pending
+forms, statement downloads and receipt print access. Late requests cannot
+initiate follow-up wallet reads or notify the successor account. An ambiguous
+session on a protected route retains its recovery action rather than treating
+the visitor as signed out.
+
+Mounted Chromium regression tests use explicitly synthetic principals and
+isolated transport, including actual protected Cards → Mail → Cards route
+navigation on a 320 px Arabic screen; delayed card issuance and wallet reads;
+same-user role switch; delayed PDF download; and same-path receipt account
+change. Existing device calibration, PIN-pad, refund and reconciliation tests
+remain separate. These tests do not authenticate real people, move money,
+exercise real providers or certify physical devices.
+
 ## Verification record
 
 Source review and an isolated JavaScript harness exercised 18 checks against the branch. They cover eight sale and reservation cases, three issuance and replacement cases, one route-access case, three kiosk cases and three client cases. These used synthetic data, simulated service dependencies and test adapters. JavaScript parsing and a lightweight JSX structure check also ran. No live funds moved.

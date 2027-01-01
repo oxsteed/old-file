@@ -4,14 +4,19 @@ jest.unmock('pg');
 const fs=require('fs'),path=require('path');
 let mockDb,mockTx;
 const mockQuote=jest.fn(),mockCreate=jest.fn();
-const mockGate=jest.fn();
+const mockGate=jest.fn(),mockSpend=jest.fn(),mockRefund=jest.fn();
 jest.mock('../db',()=>({query:(...args)=>(mockTx||mockDb).query(...args)}));
 jest.mock('../utils/transaction',()=>({withTransaction:(_p,fn)=>mockDb.transaction(async tx=>{mockTx=tx;try{return await fn(tx);}finally{mockTx=null;}})}));
 jest.mock('../services/oxsteedMailCapabilities',()=>({requireCapability:(...args)=>mockGate(...args)}));
 jest.mock('../services/oxsteedMailService',()=>({codeFor:id=>'OXB-'+id.replace(/-/g,'').toUpperCase(),getStation:async(c,id)=>{const {rows}=await c.query("SELECT * FROM credit_stations WHERE id=$1 AND status='active'",[id]);if(!rows[0])throw Error('station unavailable');return rows[0];}}));
 jest.mock('../utils/encryption',()=>({encrypt:(v,ctx)=>JSON.stringify([ctx.rowId,Buffer.from(v).toString('base64')]),decrypt:(v,ctx)=>{const [id,body]=JSON.parse(v);if(id!==ctx.rowId)throw Error('scope');return Buffer.from(body,'base64').toString();}}));
 jest.mock('../services/oxsteedLogisticsService',()=>({quote:(...args)=>mockQuote(...args),createShipment:(...args)=>mockCreate(...args)}));
+jest.mock('../services/access/featureRegistry',()=>({resolveAccess:async()=>({allowed:true})}));
+jest.mock('../services/creditSpendAdapter',()=>({spendWithCreditInTransaction:(...args)=>mockSpend(...args)}));
+jest.mock('../services/oxsteedCreditService',()=>({refundCreditInTransaction:(...args)=>mockRefund(...args)}));
+jest.mock('../services/creditParticipantService',()=>({resolveParticipant:async()=>({participant:{id:'fixture'},partner:{settlement_currency_code:'USD'},agreement:{allowed_order_types:['logistics']}}),assertParticipantActive:()=>{},assertSurfaceAllowed:()=>{}}));
 const svc=require('../services/oxsteedMailInternationalService');
+const settlement=require('../services/oxsteedMailSettlementService');
 const code='TEST_CARRIER',key='a'.repeat(64),id=()=>crypto.randomUUID();
 const stamp=()=>String(Math.floor(Date.now()/1000));
 function sign(body,t=stamp(),carrier=code){return {code:carrier,body,timestamp:t,signature:'sha256='+crypto.createHmac('sha256',Buffer.from(key,'hex')).update(carrier+'\n'+t+'\n'+svc.eventPayload(body)).digest('hex')};}
@@ -34,15 +39,24 @@ if(!PGLITE&&!NATIVE&&process.env.STATEMENT_REQUIRE_DB_TESTS==="true")throw Error
 (PGLITE||NATIVE?test:test.skip)('actual migrated SQL forwarding quote/grants, approval, replay, cross-carrier denial and custody ordering',async()=>{
  mockDb=NATIVE?await require("../scripts/mailNativeFixture.cjs").openMailNativeFixture(NATIVE):new (require(PGLITE).PGlite)();
  const original=process.env.OXSTEED_MAIL_CARRIER_TEST_CARRIER_HMAC_SECRET;
+ const paymentKey='c'.repeat(64),paymentEnv='OXSTEED_MAIL_CARRIER_TEST_CARRIER_PAYMENT_HMAC_SECRET',checkoutEnv='OXSTEED_MAIL_CARRIER_TEST_CARRIER_PAYMENT_CHECKOUT_URL';
+ const savedKey=process.env[paymentEnv],savedURL=process.env[checkoutEnv];
+ process.env[paymentEnv]=paymentKey;process.env[checkoutEnv]='https://payments.example.com/forward';
  process.env.OXSTEED_MAIL_CARRIER_TEST_CARRIER_HMAC_SECRET=key;
  try{
- await mockDb.exec(`CREATE TABLE users(id uuid PRIMARY KEY,deleted_at timestamptz,is_active bool DEFAULT true,is_banned bool DEFAULT false,role text DEFAULT 'customer');
+ await mockDb.exec(`CREATE TABLE users(id uuid PRIMARY KEY,deleted_at timestamptz,is_active bool DEFAULT true,is_banned bool DEFAULT false,role text DEFAULT 'customer',country text DEFAULT 'US',country_confirmed bool DEFAULT true,didit_status text,didit_document_country text,is_restricted bool DEFAULT false);
  CREATE TABLE admin_permission_grants(grantee_id uuid,permissions jsonb,region_id uuid,revoked_at timestamptz,expires_at timestamptz);
+ CREATE TABLE businesses(id integer PRIMARY KEY,user_id uuid,is_active bool DEFAULT true,deleted_at timestamptz);
+ CREATE TABLE oxsteed_credit_accounts(id bigint PRIMARY KEY,account_type text,customer_id uuid,partner_id bigint,currency_code text);
+ CREATE TABLE credit_participants(partner_id bigint,participant_type text,business_id integer);
+ CREATE TABLE oxsteed_credit_transactions(id uuid PRIMARY KEY,amount_cents bigint,debit_account_id bigint,credit_account_id bigint,partner_id bigint,status text,transaction_type text,reference_type text,reference_id text,currency_code text,created_at timestamptz DEFAULT now());
+ CREATE TABLE oxsteed_credit_transaction_entries(transaction_id uuid,account_id bigint,entry_side text,amount_cents bigint);
  CREATE TABLE credit_stations(id uuid PRIMARY KEY,status text DEFAULT 'active');
  CREATE TABLE oxsteed_mail_boxes(id uuid PRIMARY KEY,user_id uuid,station_id uuid,revision int DEFAULT 1);
  CREATE TABLE logistics_shipments(id uuid PRIMARY KEY,sender_user_id uuid,recipient_user_id uuid,origin_station_id uuid,dest_station_id uuid,mail_box_id uuid,idempotency_key text,payment_mode text,weight_grams int,declared_value_minor bigint,contents_category text,UNIQUE(sender_user_id,idempotency_key));
  `);
  await mockDb.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261231171550_oxsteed_mail_international.sql'),'utf8'));
+ await mockDb.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261231195010_mail_forward_settlement.sql'),'utf8'));
  const [admin,carrier,customer,stranger,entry,dest,box,otherBox]=Array.from({length:8},id);
  for(const u of [admin,carrier,customer,stranger])await mockDb.query('INSERT INTO users(id,role) VALUES($1,$2)',[u,u===admin?'super_admin':'customer']);
  for(const s of [entry,dest])await mockDb.query('INSERT INTO credit_stations(id) VALUES($1)',[s]);
@@ -95,6 +109,74 @@ if(!PGLITE&&!NATIVE&&process.env.STATEMENT_REQUIRE_DB_TESTS==="true")throw Error
  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({senderUserId:carrier,mailBoxRevision:1,mailQuoteHash:quoteHash,idempotencyKey:'mail-forward:'+q.id,paymentMode:'credit_escrow'}));
  expect((await svc.handoff({userId:carrier,id:q.id,mailQuoteHash:quoteHash})).shipmentId).toBe(shipment);
  expect(mockCreate).toHaveBeenCalledTimes(1);
+ // No provider connection is made. Approve a synthetic fixed checkout
+ // and use the real signed-event/custody service entrypoints and SQL.
+ const policyInput={carrierId:p.id,revision:0,mode:'external_signed',enabled:true,readinessRef:'FIXTURE-REVIEW',confirmed:true};
+ await expect(settlement.configure({...policyInput,actor:carrier})).rejects.toThrow();
+ await settlement.configure({...policyInput,actor:admin});
+ const signPayment=body=>{const timestamp=stamp();return {code,body,timestamp,signature:'sha256='+crypto.createHmac('sha256',Buffer.from(paymentKey,'hex')).update('mail-forward-payment-v1\n'+code+'\n'+timestamp+'\n'+settlement.eventPayload(body)).digest('hex')};};
+ const createPaidQuote=async()=>{const q=await svc.quote({...input,requestKey:id()});expect(q.settlementManaged).toBe(true);await svc.accept({userId:customer,id:q.id,totalMinor:181});return q;};
+ const terms={userId:customer,totalMinor:181,currency:'USD',confirmed:true};
+ const managed=await createPaidQuote();
+ await expect(settlement.pay({...terms,id:managed.id,userId:carrier})).rejects.toThrow();
+ await expect(settlement.pay({...terms,id:managed.id,totalMinor:180})).rejects.toThrow();
+ const pending=await settlement.pay({...terms,id:managed.id});
+ expect(pending.state).toBe('pending');expect(new URL(pending.checkoutUrl).origin).toBe('https://payments.example.com');
+ expect((await settlement.pay({...terms,id:managed.id})).id).toBe(pending.id);
+ const managedEvent=kind=>({eventId:id(),manifestId:managed.id,kind,occurredAt:new Date().toISOString()});
+ await svc.ingest(sign(managedEvent('carrier_received')));
+ await expect(svc.ingest(sign(managedEvent('in_transit')))).rejects.toThrow();
+ const body={eventId:id(),intentId:pending.id,kind:'collected',amountMinor:181,currency:'USD',providerReference:'SYNTHETIC-REF-01',occurredAt:new Date().toISOString()};
+ const signed=signPayment(body);
+ await expect(settlement.ingest({...signed,body:{...body,amountMinor:180}})).rejects.toThrow();
+ await settlement.ingest(signed);
+ expect((await settlement.ingest(signed)).replayed).toBe(true);
+ expect((await settlement.details({userId:customer,id:managed.id})).state).toBe('external_paid');
+ await svc.ingest(sign(managedEvent('in_transit')));
+ await expect(settlement.cancel({userId:customer,id:managed.id,confirmed:true})).rejects.toThrow();
+ const cancelQuote=await createPaidQuote();
+ const pending2=await settlement.pay({...terms,id:cancelQuote.id});
+ await expect(settlement.ingest(signPayment({...body,eventId:id(),intentId:pending2.id,occurredAt:new Date().toISOString()}))).rejects.toThrow();
+ const second={...body,eventId:id(),intentId:pending2.id,providerReference:'SYNTHETIC-REF-02',occurredAt:new Date().toISOString()};
+ await settlement.ingest(signPayment(second));
+ expect((await settlement.cancel({userId:customer,id:cancelQuote.id,confirmed:true})).payment.state).toBe('refund_requested');
+ await settlement.ingest(signPayment({...second,eventId:id(),kind:'refunded',occurredAt:new Date().toISOString()}));
+ expect((await svc.getManifest({userId:customer,id:cancelQuote.id})).status).toBe('cancelled');
+ expect((await settlement.details({userId:customer,id:cancelQuote.id})).state).toBe('external_refunded');
+ const badQuote=await createPaidQuote(),badIntent=await settlement.pay({...terms,id:badQuote.id});
+ const bad={...body,eventId:id(),intentId:badIntent.id,providerReference:'SYNTHETIC-REF-03',amountMinor:200,occurredAt:new Date().toISOString()};
+ await settlement.ingest(signPayment(bad));
+ await settlement.cancel({userId:customer,id:badQuote.id,confirmed:true});
+ await settlement.ingest(signPayment({...bad,eventId:id(),kind:'refunded',amountMinor:181,occurredAt:new Date().toISOString()}));
+ expect((await settlement.details({userId:customer,id:badQuote.id})).state).toBe('review');
+ expect((await svc.getManifest({userId:customer,id:badQuote.id})).status).toBe('accepted');
+ await expect(mockDb.query('UPDATE oxsteed_mail_forward_payments SET amount_minor=99 WHERE id=$1',[badIntent.id])).rejects.toThrow();
+ await settlement.configure({...policyInput,revision:1,enabled:false,actor:admin});
+ await expect(svc.quote({...input,requestKey:id()})).rejects.toThrow();
+ // Canonical adapter contract at this isolated service boundary: mock
+ // only the Credit writer, prove its real SQL row/entry binding/replay.
+ // The canonical Credit engine has its own native test coverage.
+ await mockDb.query('INSERT INTO businesses(id,user_id) VALUES(1,$1)',[carrier]);
+ await mockDb.query("INSERT INTO credit_participants VALUES(7,'logistics',1)");
+ await mockDb.query("INSERT INTO oxsteed_credit_accounts VALUES(1,'customer_wallet',$1,NULL,'USD'),(2,'partner_payable',NULL,7,'USD')",[customer]);
+ await settlement.configure({...policyInput,revision:2,mode:'credit',payeeBusinessId:1,actor:admin});
+ const creditQuote=await createPaidQuote();
+ const purchaseId=id(),refundId=id();
+ const journal=async(db,txId,txType,refType,refId,from,to,count)=>{
+   await db.query("INSERT INTO oxsteed_credit_transactions(id,amount_cents,debit_account_id,credit_account_id,partner_id,status,transaction_type,reference_type,reference_id,currency_code) VALUES($1,$2,$3,$4,7,'posted',$5,$6,$7,'USD')",[txId,count,from,to,txType,refType,refId]);
+   await db.query("INSERT INTO oxsteed_credit_transaction_entries VALUES($1,$2,'debit',$4),($1,$3,'credit',$4)",[txId,from,to,count]);
+ };
+ mockSpend.mockImplementation(async(db,args)=>{expect(args).toMatchObject({participantRef:{type:'logistics',subjectId:'1'},customerId:customer,actorUserId:customer,amountCents:181,currency:'USD',referenceType:'mail_forward_charge',referenceId:creditQuote.id,idempotencyKey:'mail-forward-charge:'+creditQuote.id});await journal(db,purchaseId,'purchase',args.referenceType,args.referenceId,1,2,args.amountCents);return {purchase:{transaction:{id:purchaseId,status:'posted',transactionType:'purchase',currencyCode:'USD',amountCents:181}}};});
+ await expect(mockDb.query("INSERT INTO oxsteed_mail_forward_payments(manifest_id,policy_id,carrier_id,payer_user_id,amount_minor,state) SELECT id,settlement_policy_id,$2,$3,total_minor,'pending' FROM oxsteed_mail_forward_manifests WHERE id=$1",[creditQuote.id,p.id,stranger])).rejects.toThrow();
+ const paid=await settlement.pay({...terms,id:creditQuote.id});
+ expect(paid).toMatchObject({state:'credit_paid',purchaseId});
+ expect((await settlement.pay({...terms,id:creditQuote.id})).purchaseId).toBe(purchaseId);
+ expect(mockSpend).toHaveBeenCalledTimes(1);
+ mockRefund.mockImplementation(async(db,args)=>{expect(args).toMatchObject({purchaseTransactionId:purchaseId,amountCents:181,idempotencyKey:'mail-forward-refund:'+creditQuote.id,actorUserId:null,actorType:'system',metadata:{mailForwardManifestId:creditQuote.id,customerConfirmedCancellation:true}});await journal(db,refundId,'refund','oxsteed_credit_purchase',purchaseId,2,1,181);return {transaction:{id:refundId,status:'posted'}};});
+ expect((await settlement.cancel({userId:customer,id:creditQuote.id,confirmed:true})).payment).toMatchObject({state:'credit_refunded',refundId});
+ await settlement.cancel({userId:customer,id:creditQuote.id,confirmed:true});expect(mockRefund).toHaveBeenCalledTimes(1);
 
- }finally{if(original===undefined)delete process.env.OXSTEED_MAIL_CARRIER_TEST_CARRIER_HMAC_SECRET;else process.env.OXSTEED_MAIL_CARRIER_TEST_CARRIER_HMAC_SECRET=original;await mockDb.close();}
+
+
+ }finally{if(savedKey===undefined)delete process.env[paymentEnv];else process.env[paymentEnv]=savedKey;if(savedURL===undefined)delete process.env[checkoutEnv];else process.env[checkoutEnv]=savedURL;if(original===undefined)delete process.env.OXSTEED_MAIL_CARRIER_TEST_CARRIER_HMAC_SECRET;else process.env.OXSTEED_MAIL_CARRIER_TEST_CARRIER_HMAC_SECRET=original;await mockDb.close();}
 },60000);

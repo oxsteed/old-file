@@ -76,3 +76,44 @@ test('portable Mail Box and send-by-address use the real parcel UI without discl
   await page.setViewportSize({width:320,height:720});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'small-screen address stays within viewport');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
+
+test('forwarding charge panel requires explicit confirmation, parks uncertain responses, and displays approved-provider readiness without secrets',async()=>{
+ const fixture=`
+ const pending={mode:'external_signed',state:'pending',amountMinor:151,currency:'USD',canPay:true,canCancel:true};
+ let state={...pending,state:'unpaid'},rows=[{id:'carrier',name:'Synthetic carrier',code:'FIXTURE',revision:0,enabled:false,providerConfigured:true,providerMatchesApproval:false,creditReady:false}];
+ export default {
+ async get(url){if(url.endsWith('/admin/settlement'))return {data:{carriers:rows}};if(url.endsWith('/payment'))return {data:state};throw Error('unexpected read');},
+ async post(url,body){window.writes.push({url,body});if(window.writes.length===1){state={...pending};throw Error('uncertain response');}return {data:{...pending,checkoutUrl:'https://checkout.example.com/pay?intent=opaque&signature=synthetic'}};},
+ async put(url,body){window.approvals.push(body);rows=[{...rows[0],revision:1,enabled:true,mode:'external_signed',providerMatchesApproval:true}];return {data:{}};}
+ };
+ `;
+ const mocks={'../../api/axios':fixture,'../../context/AuthContext':"export const useAuth=()=>({user:{id:'synthetic',role:'customer'}})"};
+ const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:`import React from 'react';import {createRoot} from 'react-dom/client';import i18n from 'i18next';import {initReactI18next} from 'react-i18next';import MailSettlement,{MailSettlementAdmin} from './src/pages/oxsteed-mail/MailSettlement.jsx';i18n.use(initReactI18next).init({lng:'en',resources:{en:{translation:{}}}}).then(()=>createRoot(document.getElementById('root')).render(<><MailSettlement manifestId="manifest"/><MailSettlementAdmin/></>));`},bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'settlement-fixture',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));}}]});
+ const server=http.createServer((req,res)=>{if(req.url==='/app.js'){res.setHeader('Content-Type','text/javascript');return res.end(bundle.outputFiles[0].contents);}res.setHeader('Content-Type','text/html;charset=utf-8');res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script>window.writes=[];window.approvals=[]</script><script type="module" src="/app.js"></script></html>');});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
+ try{
+   browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']}:{channel:'chrome',headless:true});
+   const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
+   const origin='http://127.0.0.1:'+server.address().port;await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+   await page.goto(origin+'/');
+   const panel=page.getByRole('region',{name:'Overseas forwarding charges'});
+   await panel.getByRole('checkbox').first().waitFor();
+   const pay=panel.getByRole('button',{name:/checkout/i});assert.equal(await pay.isDisabled(),true);
+   await panel.getByRole('checkbox').first().check();await pay.click();await panel.getByRole('alert').waitFor();
+   assert.equal(await panel.getByRole('link').count(),0);assert.equal(await page.evaluate(()=>window.writes.length),1);
+   await panel.getByRole('button',{name:'Refresh payment status'}).click();
+   await panel.getByRole('checkbox').first().check();await pay.click();
+   const link=panel.getByRole('link');await link.waitFor();
+   assert.equal(await link.getAttribute('href'),'https://checkout.example.com/pay?intent=opaque&signature=synthetic');
+   assert.match(await link.getAttribute('rel'),/noreferrer/);
+   assert.deepEqual((await page.evaluate(()=>window.writes)).map(x=>x.body),[{totalMinor:151,currency:'USD',confirmed:true},{totalMinor:151,currency:'USD',confirmed:true}]);
+   const admin=page.locator('section').last();await admin.getByRole('combobox').selectOption('external_signed');
+   await admin.getByRole('textbox').fill('REVIEW-001');await admin.getByRole('checkbox').check();
+   await admin.getByRole('button',{name:/approve/i}).click();
+   await page.waitForFunction(()=>window.approvals.length===1);
+   assert.deepEqual(await page.evaluate(()=>window.approvals[0]),{revision:0,enabled:true,mode:'external_signed',payeeBusinessId:null,readinessRef:'REVIEW-001',confirmed:true});
+   assert.equal(await admin.getByRole('textbox').count(),1);
+   await page.setViewportSize({width:320,height:720});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
+});

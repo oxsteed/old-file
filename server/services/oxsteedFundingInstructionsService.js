@@ -55,10 +55,10 @@ function formatInstructions(row) {
  * Returns null when none are configured (caller falls back to a generic
  * "contact support" message; never fabricates instructions).
  */
-async function getFundingInstructions(countryCode, currencyCode) {
+async function getFundingInstructions(countryCode, currencyCode,db=pool) {
   const country = normalizeCountryCode(countryCode);
   const currency = normalizeCurrencyCode(currencyCode);
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `SELECT * FROM oxsteed_funding_instructions
       WHERE country_code = $1 AND currency_code = $2 AND is_active = true
       LIMIT 1`,

@@ -819,6 +819,8 @@ export const getMerchantCreditApproval = () =>
 export const getCreditFundingPath = (restaurantId) =>
   api.get('/food/merchant/credit-approval/funding-path', { params: { restaurantId } }).then((r) => r.data || null);
 
+export const createCreditFundingQuote = (payload)=>api.post('/food/merchant/credit-approval/funding-quote',payload).then(r=>r.data?.quote||null);
+
 export const submitCreditFundingProof = ({proofFile,...payload}) => {
   const formData=new FormData();
   for(const [name,value] of Object.entries(payload)) if(value!=null) formData.append(name,String(value));

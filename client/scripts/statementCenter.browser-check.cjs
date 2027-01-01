@@ -59,9 +59,7 @@ async function fixture() {
   } };`;
   const mocks = {
     '../../api/axios': apiMock, './axios': apiMock,
-    '../../context/AuthContext': `import { useState } from 'react'; export function useAuth() {
-      const [user, setUser] = useState({ id: '${userId}' }); window.switchUser = setUser; return { user };
-    }`,
+    '../../context/AuthContext': `import React,{createContext,useContext,useState}from'react';import{advanceAuthEpoch}from'./src/api/authSessionEpoch';const Auth=createContext();export function AuthProvider({children}){const[user,setUser]=useState({id:'${userId}'});window.switchUser=next=>{advanceAuthEpoch();setUser(next);};return <Auth.Provider value={{user}}>{children}</Auth.Provider>;}export const useAuth=()=>useContext(Auth);`,
     '../../components/Navbar': 'export default () => <nav>Fixture navigation</nav>;',
     '../../components/Footer': 'export default () => <footer>Fixture footer</footer>;',
     '../../components/PageMeta': 'export default () => null;',
@@ -71,10 +69,10 @@ async function fixture() {
     }, i18n: { resolvedLanguage: document.documentElement.lang, dir: () => document.documentElement.lang === 'ar' ? 'rtl' : 'ltr' } });`,
   };
   const bundled = await build({
-    stdin: { resolveDir: root, loader: 'jsx', contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { BrowserRouter } from 'react-router-dom'; import StatementCenterPage from './src/pages/food/StatementCenterPage'; createRoot(document.getElementById('root')).render(<BrowserRouter><StatementCenterPage /></BrowserRouter>);` },
+    stdin: { resolveDir: root, loader: 'jsx', contents: `import React from 'react'; import { createRoot } from 'react-dom/client'; import { BrowserRouter } from 'react-router-dom'; import StatementCenterPage from './src/pages/food/StatementCenterPage';import{AuthProvider}from'../../context/AuthContext'; createRoot(document.getElementById('root')).render(<AuthProvider><BrowserRouter><StatementCenterPage /></BrowserRouter></AuthProvider>);` },
     bundle: true, write: false, jsx: 'automatic', loader: { '.css': 'empty' },
     plugins: [{ name: 'fixtures', setup(plugin) {
-      plugin.onResolve({ filter: /.*/ }, args => mocks[args.path] ? { path: args.path, namespace: 'fixture' } : undefined);
+      plugin.onResolve({ filter: /.*/ }, args => mocks[args.path==='../../hooks/useAuth'?'../../context/AuthContext':args.path] ? { path: args.path==='../../hooks/useAuth'?'../../context/AuthContext':args.path, namespace: 'fixture' } : undefined);
       plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
     } }],
   });

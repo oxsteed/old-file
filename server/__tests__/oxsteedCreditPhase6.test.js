@@ -147,6 +147,40 @@ describe('fee schedule quotes', () => {
   });
 });
 
+describe('versioned fee policy and exact arithmetic',()=>{
+  const {feeVersion,prepareFeeChange,updateFeeScheduleRow,computeFeeFromSchedule}=require('../services/oxsteedCreditFeeScheduleService');
+  const row={id:'fixture-fee',operation_type:'transfer',currency_code:'USD',fixed_cents:'10',percentage_bps:100,min_fee_cents:'0',max_fee_cents:'1000',is_active:true,updated_at:'2026-12-31T00:00:00Z'};
+  test('draft clears cap explicitly and rejects invalid rate or stale version',()=>{
+    expect(prepareFeeChange(row,{expectedVersion:feeVersion(row),maxFeeCents:null}).maxFeeCents).toBeNull();
+    expect(()=>prepareFeeChange(row,{expectedVersion:'a'.repeat(64)})).toThrow(expect.objectContaining({code:'credit_fee_schedule_changed'}));
+    expect(()=>prepareFeeChange(row,{percentageBps:10001})).toThrow(expect.objectContaining({code:'credit_fee_terms_invalid'}));
+    expect(()=>prepareFeeChange(row,{minFeeCents:1001})).toThrow(expect.objectContaining({code:'credit_fee_terms_invalid'}));
+    expect(computeFeeFromSchedule({fixedCents:0,percentageBps:9999},9007199254740991)).toBe(Number((9007199254740991n*9999n+5000n)/10000n));
+  });
+  test('new supported transfer currency preview is read-only and checker insertion locks absence',async()=>{
+    const svc=require('../services/oxsteedCreditFeeScheduleService');
+    const supported=require('../services/oxsteedCreditService').SUPPORTED_CREDIT_CURRENCIES;
+    const currency=supported.find(c=>c==='HTG')||supported[0];
+    const draft={create:true,operationType:'transfer',currencyCode:currency,expectedVersion:'absent',fixedCents:25,percentageBps:100,minFeeCents:0,maxFeeCents:500,isActive:false,amountCents:5000};
+    const client={query:jest.fn().mockResolvedValue({rows:[]})};
+    expect(await svc.previewNewFeeChange(client,draft)).toMatchObject({proposedFeeCents:75,effectiveAfterApprovalCents:0,current:{feeCents:0}});
+    expect(client.query.mock.calls.every(([sql])=>/^SELECT/.test(sql.trim()))).toBe(true);
+    await expect(svc.prepareNewFeeChange(client,{...draft,currencyCode:'XXX'})).rejects.toMatchObject({code:'credit_currency_not_supported'});
+    await expect(svc.prepareNewFeeChange(client,{...draft,operationType:'conversion'})).rejects.toMatchObject({code:'credit_fee_operation_invalid'});
+    client.query.mockReset().mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:'new',is_active:false}]});
+    expect(await svc.insertNewFeeScheduleRow(client,draft)).toMatchObject({id:'new',is_active:false});
+    expect(client.query.mock.calls[0][0]).toMatch(/pg_advisory_xact_lock/);
+    expect(client.query.mock.calls[2][1]).toEqual([currency,25,100,0,500,false]);
+    client.query.mockReset().mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:'existing'}]});
+    await expect(svc.insertNewFeeScheduleRow(client,draft)).rejects.toMatchObject({code:'credit_fee_schedule_changed'});
+    expect(client.query).toHaveBeenCalledTimes(2);
+  });
+  test('checker locks and compares current row before any UPDATE',async()=>{
+    const client={query:jest.fn().mockResolvedValue({rows:[{...row,fixed_cents:'20'}]})};
+    await expect(updateFeeScheduleRow(client,{id:row.id,expectedVersion:feeVersion(row),fixedCents:11})).rejects.toMatchObject({code:'credit_fee_schedule_changed'});
+    expect(client.query).toHaveBeenCalledTimes(1);expect(client.query.mock.calls[0][0]).toMatch(/FOR UPDATE/);
+  });
+});
 describe('step-up money-out coverage', () => {
   test('registers withdrawal, customer_transfer, and restaurant_conversion action types', () => {
     expect(stepupService.STEPUP_ACTION_TYPES).toEqual(
@@ -279,6 +313,17 @@ describe('customer transfers', () => {
     expect(mockQuery).not.toHaveBeenCalledWith(expect.stringContaining('INSERT INTO oxsteed_credit_transactions'), expect.anything());
   });
 
+  test('a stale reviewed transfer fee refuses before any money journal posts',async()=>{
+    stubQueries([
+      {match:'FROM feature_flags',rows:[{is_enabled:true}]},
+      {match:'SELECT pg_advisory_xact_lock',rows:[]},
+      {match:'FROM users WHERE id',rows:[{id:OTHER_CUSTOMER_ID}]},
+      {match:'WITH lock AS',rows:[{transfer_count:0,total_cents:'0'}]},
+      {match:'FROM oxsteed_credit_fee_schedule',rows:[feeScheduleRow('transfer')]},
+    ]);
+    await expect(oxsteedCreditService.transferCredit({senderCustomerId:CUSTOMER_ID,recipientCustomerId:OTHER_CUSTOMER_ID,amountCents:5000,currencyCode:'USD',idempotencyKey:'stale-fee',actorUserId:CUSTOMER_ID,expectedFeeCents:0})).rejects.toMatchObject({code:'credit_fee_quote_changed'});
+    expect(mockQuery.mock.calls.some(([sql])=>String(sql).includes('INSERT INTO oxsteed_credit_transactions'))).toBe(false);
+  });
   test('the success path posts a transfer leg and a transfer_fee leg with the quoted fee', async () => {
     const senderWallet = { id: 11, account_type: 'customer_wallet', customer_id: CUSTOMER_ID, currency_code: 'USD', balance_cents: 10000, reserved_cents: 0, status: 'active', ledger_version: 1, last_entry_hash: 'h1' };
     const recipientWallet = { id: 12, account_type: 'customer_wallet', customer_id: OTHER_CUSTOMER_ID, currency_code: 'USD', balance_cents: 100, reserved_cents: 0, status: 'active', ledger_version: 1, last_entry_hash: 'h2' };
@@ -334,6 +379,7 @@ describe('customer transfers', () => {
       recipientCustomerId: OTHER_CUSTOMER_ID,
       amountCents: 5000,
       currencyCode: 'USD',
+      expectedFeeCents:75,
       idempotencyKey: 'idem-t2',
       actorUserId: CUSTOMER_ID,
     });

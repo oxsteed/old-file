@@ -1,0 +1,36 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID:id}=require('node:crypto');
+const {fixture}=require('./fixture.cjs');
+const rates=require('../../pricing/warehouseRates');
+test('warehouse rate admin: exact site/resource drafts, immutable independent approval and replay',async t=>{
+ const f=await fixture({operations:true});t.after(()=>f.pool.end());
+ const {pool,query,site,pallet,workstation}=f,drafter=id(),reviewer=id(),outsider=id();
+ await query("INSERT INTO users(id,country,role,totp_enabled) VALUES($1,'HT','super_admin',true),($2,'HT','super_admin',true),($3,'HT','super_admin',true)",[drafter,reviewer,outsider]);
+ await query('INSERT INTO wms_rate_reviewers(custody_id,user_id,can_draft,can_approve) VALUES($1,$2,true,true),($1,$3,false,true)',[site,drafter,reviewer]);
+ assert.deepEqual((await rates.sites(pool,outsider)).records,[]);
+ assert.deepEqual((await rates.sites(pool,drafter)).records.map(x=>x.id),[site]);
+ await assert.rejects(rates.list(pool,outsider,site));
+ const day=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+ const spec={requestId:id(),country:'HT',currency:'HTG',validFrom:day(10),validUntil:day(40),rates:{receive_lpn:'10000',putaway_lpn:'0',pick_unit:'0',pack_order:'3000',ship_order:'0',on_hand_lpn_day:'0'},capacityTerms:[{resourceId:pallet,unitMinor:'13000',periodSeconds:86400},{resourceId:workstation,unitMinor:'15000',periodSeconds:3600}]};
+ assert.equal((await rates.list(pool,drafter,site)).resources.length,2);
+ await assert.rejects(rates.draft(pool,reviewer,site,spec));
+ await assert.rejects(async()=>rates.draft(pool,drafter,site,{...spec,capacityTerms:[...spec.capacityTerms,spec.capacityTerms[0]]}));
+ await assert.rejects(rates.draft(pool,drafter,site,{...spec,capacityTerms:[{resourceId:id(),unitMinor:'13000',periodSeconds:86400}]}));
+ assert.equal((await query('SELECT count(*)::int n FROM wms_rate_drafts WHERE request_id=$1',[spec.requestId])).rows[0].n,0);
+ const draft=await rates.draft(pool,drafter,site,spec);
+ assert.equal(draft.replay,false);
+ assert.deepEqual(await rates.draft(pool,drafter,site,{...spec,capacityTerms:[...spec.capacityTerms].reverse()}),{id:draft.id,replay:true});
+ await assert.rejects(rates.draft(pool,drafter,site,{...spec,capacityTerms:[{...spec.capacityTerms[0],unitMinor:'14000'},spec.capacityTerms[1]]}));
+ const record=(await rates.list(pool,reviewer,site)).records.find(x=>x.id===draft.id);
+ assert.equal(record.version,null);assert.equal(record.capacity_terms.length,2);assert.equal(record.receive_lpn,'10000');
+ const approval={requestId:id()};
+ await assert.rejects(rates.approve(pool,drafter,site,approval,draft.id));
+ const approved=await rates.approve(pool,reviewer,site,approval,draft.id);
+ assert.equal(approved.replay,false);assert.equal((await rates.approve(pool,reviewer,site,approval,draft.id)).replay,true);
+ const current=(await rates.list(pool,drafter,site)).records.find(x=>x.id===draft.id);
+ assert.equal(current.version,approved.version);assert.equal(current.approved_by,reviewer);
+ assert.deepEqual((await query('SELECT resource_id,unit_minor::text FROM wms_approved_capacity_rates WHERE draft_id=$1 ORDER BY resource_id',[draft.id])).rows.map(x=>x.unit_minor).sort(),['13000','15000']);
+ await assert.rejects(query('UPDATE wms_capacity_rate_terms SET unit_minor=999 WHERE draft_id=$1',[draft.id]));
+ // Drafts do not rewrite accepted previous card.
+ assert.equal((await query('SELECT count(*)::int n FROM wms_approved_capacity_rates WHERE draft_id<>$1',[draft.id])).rows[0].n,2);
+});

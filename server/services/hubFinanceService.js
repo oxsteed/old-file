@@ -6,7 +6,7 @@ const {spendWithCreditInTransaction}=require('./creditSpendAdapter');
 const {AppError}=require('../middleware/errorHandler');
 const {resolveAccess}=require('./access/featureRegistry');
 const {assertHubOperationsEnabled}=require('./hubOperationsGate');
-const {batchMaterialCost}=require('./hubMaterialProcurementService');
+const {batchMaterialCost,linkedMaterialInventory}=require('./hubMaterialProcurementService');
 
 function check(ok,reason='conflict',status=409){if(!ok)throw new AppError('Hub financial operation unavailable',status,'hub_finance_'+reason);}
 function minor(value,zero=false){const n=Number(value);check(Number.isSafeInteger(n)&&n>=(zero?0:1)&&String(n)===String(value),'amount',400);return n;}
@@ -211,6 +211,31 @@ function verifiedSafeguardExpenses({meter,deposit}){
   return {meterPaid,meterUnpaid,meterUnbilled,depositReserved,depositDeducted,meterUnknown,depositUnknown,
     expense:meterUnknown||depositUnknown?null:meterPaid+meterUnpaid+depositDeducted};
 }
+// Rework does not manufacture new value. Validate a one-to-one, fully
+// conserved executed lineage, and carry the original cost only to its
+// current successor. Missing cost evidence or a fork/cycle blocks margin.
+function verifiedReworkLineage(batches,edges,directMaterials){
+  const batch=new Map(batches.map(b=>[b.plan_id,b])),incoming=new Map(),outgoing=new Map(),resolved=new Map(),visiting=new Set();
+  const count=v=>typeof v==='string'&&/^\d+$/.test(v)?BigInt(v):null;
+  let valid=batch.size===batches.length;
+  for(const e of edges){
+    const from=batch.get(e.source_plan_id),to=batch.get(e.successor_plan_id),q=count(e.quantity);
+    if(!from||!to||from===to||incoming.has(e.successor_plan_id)||outgoing.has(e.source_plan_id)||e.verified!==true||q===null||q<=0n||
+       count(from.produced_units)!==q||count(to.produced_units)!==q||count(from.sold_units)!==0n||count(from.in_transit_units)!==0n||count(from.on_hand_units)!==0n||from.has_return||from.inventory_state==='released'||from.inventory_state==='disposed')valid=false;
+    incoming.set(e.successor_plan_id,e.source_plan_id);outgoing.set(e.source_plan_id,e.successor_plan_id);
+  }
+  function walk(id){
+    if(resolved.has(id))return resolved.get(id);
+    if(visiting.has(id)||!batch.has(id)){valid=false;return {material:null,labor:null};}
+    visiting.add(id);const b=batch.get(id),prior=incoming.get(id),ownLabor=count(b.labor_minor);
+    let material,labor;
+    if(prior){const origin=walk(prior);material=origin.material;labor=origin.labor===null||ownLabor===null?null:origin.labor+ownLabor;}
+    else{material=count(directMaterials.get(id));labor=ownLabor;}
+    const cost={material,labor};visiting.delete(id);resolved.set(id,cost);return cost;
+  }
+  for(const id of batch.keys())walk(id);
+  return {valid,incoming,outgoing,resolved};
+}
 async function statement(db,{custodyId,actorUserId}){
   // Statement queries must see one committed snapshot while sales, refunds
   // and warehouse receipts continue elsewhere. Invoke as first txn operation.
@@ -259,7 +284,7 @@ async function statement(db,{custodyId,actorUserId}){
       CASE WHEN a.plan_id IS NULL THEN 'not_produced' WHEN q.plan_id IS NOT NULL THEN 'released' WHEN disposal.verified THEN 'disposed' ELSE 'unreleased' END AS inventory_state,
       disposal.quantity::text disposed_units,coalesce(disposal.verified,false) disposition_verified,
       b.job_id,
-      CASE WHEN b.job_id IS NULL THEN '0' WHEN j.count=1 THEN j.cost::text ELSE NULL END AS labor_minor,
+      CASE WHEN b.job_id IS NULL THEN CASE WHEN EXISTS(SELECT 1 FROM hub_quality_rework_executions x WHERE x.successor_plan_id=p.id AND x.custody_id=p.custody_id) THEN NULL ELSE '0' END WHEN j.count=1 THEN j.cost::text ELSE NULL END AS labor_minor,
       (SELECT count(*)::int FROM wms_assembly_plan_inputs i WHERE i.plan_id=p.id) AS material_lines,
       (SELECT coalesce(sum(o.quantity),0)::text FROM hub_marketplace_orders o JOIN hub_marketplace_listings l ON l.offer_id=o.offer_id
          WHERE l.plan_id=p.id AND o.state='collected') sold_units,
@@ -323,30 +348,61 @@ async function statement(db,{custodyId,actorUserId}){
   }
   for(const s of shipping){const gross=BigInt(s.gross_minor),refund=BigInt(s.refunded_minor);if(s.currency!=='HTG'||refund>gross||gross<BigInt(s.sender_paid_minor))inconsistent++;else shippingCost+=gross-refund;}
   for(const r of rentals){if(!r.verified)inconsistent++;else rental+=BigInt(r.gross_minor)-BigInt(r.refunded_minor);}
+  const {rows:edges}=await db.query(`SELECT e.source_plan_id,e.successor_plan_id,e.quantity::text,
+    (e.quantity=p.quantity AND issue_mov.kind='assembly_issue' AND issue_mov.assembly_plan_id=e.successor_plan_id AND issue_mov.assembly_line_id=p.source_line_id AND issue_mov.assembly_units=e.quantity
+      AND output_mov.kind='assembly_output' AND o.plan_id=e.successor_plan_id AND o.operation_id=e.output_operation_id AND o.lpn_id=e.output_lpn_id
+      AND e.quantity=(SELECT -coalesce(sum(i.book_delta),0) FROM wms_inventory_ledger i WHERE i.id=e.source_operation_id AND i.custody_id=e.custody_id)
+      AND e.quantity=(SELECT coalesce(sum(i.book_delta),0) FROM wms_inventory_ledger i WHERE i.id=e.output_operation_id AND i.custody_id=e.custody_id)) AS verified
+    FROM hub_quality_rework_executions e JOIN hub_quality_rework_plans p ON p.successor_plan_id=e.successor_plan_id AND p.custody_id=e.custody_id AND p.source_plan_id=e.source_plan_id
+    JOIN wms_movements issue_mov ON issue_mov.id=e.source_operation_id AND issue_mov.custody_id=e.custody_id AND issue_mov.lpn_id=p.source_lpn_id
+    JOIN wms_movements output_mov ON output_mov.id=e.output_operation_id AND output_mov.custody_id=e.custody_id AND output_mov.lpn_id=e.output_lpn_id
+    JOIN wms_assembly_outputs o ON o.plan_id=e.successor_plan_id AND o.custody_id=e.custody_id
+    JOIN wms_assembly_plans source ON source.id=e.source_plan_id AND source.actor_id=$2
+    WHERE e.custody_id=$1`,[custodyId,actorUserId]);
+  const directMaterials=new Map(),incomingIds=new Set(edges.map(e=>e.successor_plan_id));
   let material=0n,cogs=0n,inventoryCost=0n,dispositionLoss=0n,inventoryUnknown=false;
   const materialBlockers=new Set();
+  // Only original material consumption contributes a new cost. A successor
+  // uses its predecessor's actual cost basis, never a second supplier charge.
+  for(const b of batches){
+    if(BigInt(b.produced_units)===0n||incomingIds.has(b.plan_id))continue;
+    const costs=await batchMaterialCost(db,{custodyId,planId:b.plan_id,merchantUserId:actorUserId});
+    directMaterials.set(b.plan_id,costs.complete?costs.materialMinor:null);b.cost_blockers=costs.blockers;
+    if(!costs.complete){missingMaterials=true;costs.blockers.forEach(x=>materialBlockers.add(x));}
+    else material+=BigInt(costs.materialMinor);
+  }
+  const lineage=verifiedReworkLineage(batches,edges,directMaterials);
+  if(!lineage.valid)inventoryUnknown=true;
   for(const b of batches){
     const produced=BigInt(b.produced_units),sold=BigInt(b.sold_units),onHand=BigInt(b.on_hand_units),inTransit=BigInt(b.in_transit_units);
     if(!produced){if(b.issued)inventoryUnknown=true;continue;}
     if(b.labor_minor===null)unknownLabor=true;else labor+=BigInt(b.labor_minor);
-    const costs=await batchMaterialCost(db,{custodyId,planId:b.plan_id,merchantUserId:actorUserId});
-    b.material_minor=costs.complete?costs.materialMinor:null;b.cost_blockers=costs.blockers;
-    if(!costs.complete){missingMaterials=true;costs.blockers.forEach(x=>materialBlockers.add(x));}
-    else material+=BigInt(costs.materialMinor);
+    const inherited=lineage.resolved.get(b.plan_id),source=lineage.incoming.get(b.plan_id),successor=lineage.outgoing.get(b.plan_id);
+    b.material_minor=inherited?.material==null?null:String(inherited.material);b.material_cost_inherited=Boolean(source);
+    b.rework_source_plan_id=source||null;b.rework_successor_plan_id=successor||null;
+    b.cumulative_labor_minor=inherited?.labor==null?null:String(inherited.labor);
+    if(inherited?.material==null)missingMaterials=true;
+    if(successor&&lineage.valid){
+      // Exactly consumed predecessor: no COGS, remaining stock or disposal
+      // expense here. Cost is carried forward and recognized by its successor.
+      b.inventory_state='reworked_transfer';b.production_cost_minor=inherited?.material==null||inherited?.labor==null?null:String(inherited.material+inherited.labor);
+      b.recognized_cost_minor='0';b.remaining_cost_minor='0';b.disposition_loss_minor='0';continue;
+    }
     // A physical return is not restock evidence. A failed/held batch may
     // need impairment. Neither can silently be counted as saleable inventory.
     const completeDisposition=b.inventory_state==='released'&&!b.has_return&&sold>=0n&&sold<=produced&&onHand+inTransit+sold===produced;
-    const costArgs={materialMinor:costs.complete?costs.materialMinor:null,laborMinor:b.labor_minor,
+    const costArgs={materialMinor:lineage.valid&&inherited?.material!=null?String(inherited.material):null,laborMinor:lineage.valid&&inherited?.labor!=null?String(inherited.labor):null,
       producedUnits:produced,collectedUnits:sold,onHandUnits:onHand,inTransitUnits:inTransit,released:completeDisposition,hasReturn:b.has_return};
     const disposed=allocateVerifiedDispositionLoss({...costArgs,disposedUnits:b.disposed_units,dispositionVerified:b.inventory_state==='disposed'&&b.disposition_verified});
     if(!completeDisposition&&!disposed)inventoryUnknown=true;
-    const allocation=disposed||(costs.complete?allocateVerifiedCost(costArgs):null);
+    const allocation=disposed||allocateVerifiedCost(costArgs);
     if(allocation){
       cogs+=allocation.recognized;inventoryCost+=allocation.remaining;dispositionLoss+=allocation.loss||0n;
       b.disposition_loss_minor=String(allocation.loss||0n);
       b.production_cost_minor=String(allocation.total);b.recognized_cost_minor=String(allocation.recognized);b.remaining_cost_minor=String(allocation.remaining);
-    }else{b.disposition_loss_minor=null;b.production_cost_minor=null;b.recognized_cost_minor=null;b.remaining_cost_minor=null;if(costs.complete&&b.labor_minor!==null)inventoryUnknown=true;}
+    }else{b.disposition_loss_minor=null;b.production_cost_minor=null;b.recognized_cost_minor=null;b.remaining_cost_minor=null;if(costArgs.materialMinor!==null&&costArgs.laborMinor!==null)inventoryUnknown=true;}
   }
+  const rawMaterials=await linkedMaterialInventory(db,{custodyId,merchantUserId:actorUserId});
   const meter=await require('./hubMeterInvoiceService').statementMeterCosts(db,{custodyId,actorUserId});
   const deposit=await require('./hubRentalDepositService').depositFinancialSummary(db,{custodyId,userId:actorUserId});
   const safeguards=verifiedSafeguardExpenses({meter,deposit});
@@ -355,22 +411,25 @@ async function statement(db,{custodyId,actorUserId}){
   if(safeguards.meterUnknown)blockers.push('meter_reconciliation_required');
   if(safeguards.depositUnknown)blockers.push('deposit_reconciliation_required');
   if(missingMaterials)blockers.push('material_cost_evidence_missing',...materialBlockers);
+  if(rawMaterials.reconciliationRequired)blockers.push('material_raw_stock_reconciliation_required',...rawMaterials.blockers);
   if(inventoryUnknown)blockers.push('inventory_disposition_reconciliation_required');
+  if(!lineage.valid)blockers.push('rework_lineage_reconciliation_required');
   if(unknownLabor)blockers.push('labor_settlement_evidence_missing');
   if(partialTax)blockers.push('partial_refund_tax_allocation_required');
   if(inconsistent)blockers.push('canonical_reconciliation_required');
   const exactCost=!missingMaterials&&!unknownLabor&&!inventoryUnknown;
   const earnings=partialTax?null:gross-refunded-feePosted-tax;
-  const profit=earnings!==null&&exactCost&&!inconsistent&&safeguards.expense!==null?earnings-cogs-rental-shippingCost-feeAccrued-dispositionLoss-safeguards.expense:null;
-  return {currency:'HTG',basis:'lifetime',feePolicy:'zero_only_until_approved',sales,rentals,batches,shipping,partnerBalances,totals:{grossMinor:String(gross),productSubtotalCapturedMinor:String(subtotalCaptured),taxCapturedMinor:String(taxCaptured),refundedMinor:String(refunded),
+  const profit=earnings!==null&&exactCost&&!inconsistent&&!rawMaterials.reconciliationRequired&&safeguards.expense!==null?earnings-cogs-rental-shippingCost-feeAccrued-dispositionLoss-safeguards.expense:null;
+  return {currency:'HTG',basis:'lifetime',feePolicy:'zero_only_until_approved',sales,rentals,batches,shipping,partnerBalances,rawMaterials,totals:{grossMinor:String(gross),productSubtotalCapturedMinor:String(subtotalCaptured),taxCapturedMinor:String(taxCaptured),refundedMinor:String(refunded),
     merchantReceiptsMinor:String(gross-refunded-feePosted),netSaleEarningsMinor:earnings===null?null:String(earnings),heldMinor:String(held),taxLiabilityMinor:partialTax?null:String(tax),
     accruedFeeMinor:String(feeAccrued),postedFeeMinor:String(feePosted),rentalMinor:String(rental),
     // A reconciliation failure may mean only a subset was verified; don't label a partial sum as the total.
     meterPaidMinor:meter.reconciliationRequiredCount===0?asMinor(safeguards.meterPaid):null,meterUnpaidMinor:meter.reconciliationRequiredCount===0?asMinor(safeguards.meterUnpaid):null,meterUnbilledMinor:meter.reconciliationRequiredCount===0?asMinor(safeguards.meterUnbilled):null,
     depositReservedMinor:deposit.reconciliationRequired===false?asMinor(safeguards.depositReserved):null,depositDeductedMinor:deposit.reconciliationRequired===false?asMinor(safeguards.depositDeducted):null,
     shippingMinor:String(shippingCost),laborMinor:unknownLabor?null:String(labor),materialsMinor:missingMaterials?null:String(material),
+    linkedMaterialsAcquisitionMinor:rawMaterials.acquisitionMinor,linkedMaterialsAwaitingReceiptMinor:rawMaterials.awaitingReceiptMinor,linkedMaterialsIssuedMinor:rawMaterials.issuedMinor,linkedMaterialsRemainingRawMinor:rawMaterials.remainingRawMinor,
     dispositionLossMinor:exactCost?String(dispositionLoss):null,recognizedCostMinor:exactCost?String(cogs):null,remainingInventoryCostMinor:exactCost?String(inventoryCost):null,profitMinor:profit===null?null:String(profit)},
-    blockers,reconciliationRequiredCount:inconsistent+(meter.reconciliationRequiredCount||0)+(deposit.reconciliationRequired?1:0)};
+    blockers,reconciliationRequiredCount:inconsistent+(meter.reconciliationRequiredCount||0)+(deposit.reconciliationRequired?1:0)+(rawMaterials.reconciliationRequired?1:0)};
 }
 async function reconcileRentalRefunds({pool=require('../db'),limit=25,fence=null}={}){
   // Runs after the restricted WMS transaction, even during a pause.
@@ -391,4 +450,4 @@ async function reconcileRentalRefunds({pool=require('../db'),limit=25,fence=null
   }
   return {refunded,pending};
 }
-module.exports={verifiedSafeguardExpenses,allocateVerifiedDispositionLoss,allocateVerifiedCost,reconcileRentalRefunds,holdOrder,renewOrder:(db,args)=>holdOrder(db,args,true),collectOrder,cancelOrder,fundRental,cancelRental,statement};
+module.exports={verifiedReworkLineage,verifiedSafeguardExpenses,allocateVerifiedDispositionLoss,allocateVerifiedCost,reconcileRentalRefunds,holdOrder,renewOrder:(db,args)=>holdOrder(db,args,true),collectOrder,cancelOrder,fundRental,cancelRental,statement};

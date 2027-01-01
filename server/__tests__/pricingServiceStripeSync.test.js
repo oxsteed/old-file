@@ -1,6 +1,9 @@
 const pricingService = require('../services/pricingService');
 const { mockQuery, resetMocks } = require('./setup');
 
+const stamp = new Date('2026-12-31T12:00:00Z');
+const price = (id, unit_amount, currency) => ({ id, unit_amount, currency, active:true, type:'recurring', recurring:{interval:'month',interval_count:1},product:'prod_premium' });
+
 describe('pricingService.syncRegionalPricesToStripe', () => {
   beforeEach(() => {
     resetMocks();
@@ -11,17 +14,18 @@ describe('pricingService.syncRegionalPricesToStripe', () => {
     const stripeClient = {
       prices: {
         create: jest.fn()
-          .mockResolvedValueOnce({ id: 'price_us_new' })
-          .mockResolvedValueOnce({ id: 'price_gb_new' }),
+          .mockResolvedValueOnce(price('price_us_new', 2900, 'usd'))
+          .mockResolvedValueOnce(price('price_gb_new', 2300, 'gbp')),
+        retrieve: jest.fn().mockResolvedValue(price('price_ca_existing', 3500, 'cad')),
       },
     };
 
     mockQuery
       .mockResolvedValueOnce({
         rows: [
-          { id: 1, country_code: 'US', price_cents: 2900, currency_code: 'USD', stripe_price_id: null },
-          { id: 2, country_code: 'CA', price_cents: 3500, currency_code: 'CAD', stripe_price_id: 'price_ca_existing' },
-          { id: 3, country_code: 'GB', price_cents: 2300, currency_code: 'GBP', stripe_price_id: null },
+          { id: 1, country_code: 'US', price_cents: 2900, currency_code: 'USD', stripe_price_id: null, updated_at: stamp },
+          { id: 2, country_code: 'CA', price_cents: 3500, currency_code: 'CAD', stripe_price_id: 'price_ca_existing', updated_at: stamp },
+          { id: 3, country_code: 'GB', price_cents: 2300, currency_code: 'GBP', stripe_price_id: null, updated_at: stamp },
         ],
       })
       .mockResolvedValueOnce({ rows: [], rowCount: 1 })
@@ -46,8 +50,8 @@ describe('pricingService.syncRegionalPricesToStripe', () => {
       currency: 'gbp',
       nickname: 'OxSteed Premium GB',
     }));
-    expect(mockQuery).toHaveBeenNthCalledWith(2, expect.stringContaining('UPDATE pricing_overrides'), ['price_us_new', 1]);
-    expect(mockQuery).toHaveBeenNthCalledWith(3, expect.stringContaining('UPDATE pricing_overrides'), ['price_gb_new', 3]);
+    expect(mockQuery).toHaveBeenNthCalledWith(2, expect.stringContaining('UPDATE pricing_overrides'), ['price_us_new', 1, 2900, 'USD', null, stamp]);
+    expect(mockQuery).toHaveBeenNthCalledWith(3, expect.stringContaining('UPDATE pricing_overrides'), ['price_gb_new', 3, 2300, 'GBP', null, stamp]);
     expect(result).toEqual({
       synced: 2,
       skipped: 1,
@@ -60,6 +64,13 @@ describe('pricingService.syncRegionalPricesToStripe', () => {
     });
   });
 
+  test('a stale provider response cannot attach to changed regional terms; later rows still sync', async () => {
+    mockQuery.mockResolvedValueOnce({rows:[{id:1,country_code:'US',price_cents:2900,currency_code:'USD',stripe_price_id:'price_old',updated_at:stamp}]}).mockResolvedValueOnce({rowCount:0});
+    const stripeClient={prices:{retrieve:jest.fn().mockResolvedValue(price('price_old',100,'usd')),create:jest.fn().mockResolvedValue(price('price_new',2900,'usd'))}};
+    const result=await pricingService.syncRegionalPricesToStripe({stripeClient,productId:'prod_premium'});
+    expect(result).toMatchObject({synced:0,failed:1,results:[{status:'failed',reason:'pricing_version_changed'}]});
+    expect(mockQuery.mock.calls[1][0]).toContain('updated_at = $6');
+  });
   test('requires a configured Stripe client and product id', async () => {
     await expect(pricingService.syncRegionalPricesToStripe({
       stripeClient: null,

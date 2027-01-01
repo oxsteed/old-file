@@ -1,4 +1,5 @@
 import api from './axios';
+import { currentAuthEpoch, assertCurrentAuthEpoch } from './authSessionEpoch';
 
 export const getOxsteedCreditAccount = (params = {}) =>
   api.get('/oxsteed-credit/account', { params }).then((response) => response.data?.account || null);
@@ -70,7 +71,9 @@ export const getOxsteedCreditAccountDetails = (params = {}) =>
 // Credit redesign (D-797): the account letter download, gated by a fresh
 // 'account_letter' step-up challenge issued through the money-out endpoint.
 export const downloadOxsteedCreditAccountLetter = async (payload) => {
+  const epoch=currentAuthEpoch();
   const response = await api.post('/oxsteed-credit/account-details/letter', payload, { responseType: 'blob' });
+  assertCurrentAuthEpoch(epoch);
   const url = window.URL.createObjectURL(response.data);
   const anchor = document.createElement('a');
   anchor.href = url;

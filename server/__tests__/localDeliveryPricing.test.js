@@ -46,3 +46,16 @@ describe('local delivery launch pricing', () => {
     expect(quote.cents.driverPayout).toBe(DEFAULTS.driverMinimumCents);
   });
 });
+
+
+test('reviewed pricing admin illustration uses exact delivery fare and driver payout, never invents a platform fee or total',()=>{
+ const spec=require('../pricing/operationalPolicySpecs/local_delivery');
+ const values={...spec.defaults,minimumFareCents:2000,driverShareBps:7000,driverMinimumCents:1300,smallMaxWeightLbs:20,demandBps:12000};
+ const input={distanceMiles:2,packageType:'small',weightLbs:5,serviceLevel:'standard'};
+ const shown=spec.preview(values,input);
+ const priced=calculateLocalDeliveryPrice({...input,operationalPolicy:{source:'reviewed',version:1,values}});
+ expect(shown).toMatchObject({currency:'USD',deliverySubtotalCents:priced.cents.deliverySubtotal,driverPayoutCents:priced.cents.driverPayout,platformFeeIncluded:false});
+ expect(shown.customerTotalCents).toBeUndefined();expect(shown.platformFeeCents).toBeUndefined();
+ expect(()=>spec.preview(values,{...input,weightLbs:21})).toThrow();
+ expect(()=>spec.preview(values,{...input,packageType:'fictional'})).toThrow();
+});

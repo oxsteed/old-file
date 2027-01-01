@@ -148,7 +148,7 @@ jest.mock('stripe', () => {
     refunds:       { create: jest.fn(), retrieve: jest.fn() },
     charges:       { retrieve: jest.fn() },
     customers:      { create: jest.fn(), retrieve: jest.fn() },
-    prices:         { create: jest.fn(), update: jest.fn() },
+    prices:         { create: jest.fn(), update: jest.fn(), retrieve: jest.fn() },
     subscriptions:  { retrieve: jest.fn() },
     accounts:       { create: jest.fn(), retrieve: jest.fn() },
     payouts:        { create: jest.fn(), retrieve: jest.fn() },

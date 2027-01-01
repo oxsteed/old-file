@@ -8,7 +8,7 @@ import {
 } from './transferReviewGuards.js';
 
 const recipient = { customerId: '11111111-1111-4111-8111-111111111111', displayName: 'Ada Example' };
-const feeQuote = { feeCents: 25, currencyCode: 'USD' };
+const feeQuote = { feeCents: 25, amountCents:1000, currencyCode: 'USD' };
 const baseTransfer = {
   amountCents: 1000,
   recipient,
@@ -69,3 +69,5 @@ test('recipient id format check matches the page rule', () => {
   assert.equal(isValidTransferRecipientId('not-a-uuid'), false);
   assert.equal(isValidTransferRecipientId(''), false);
 });
+
+test('transfer fee must be for exact amount and safe total',()=>{assert.equal(canEnterTransferReview({...baseTransfer,amountCents:2000}),false);assert.equal(canEnterTransferReview({...baseTransfer,feeQuote:{...feeQuote,feeCents:-1}}),false);});
