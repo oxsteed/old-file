@@ -74,6 +74,7 @@ async function main(){
  // transaction boundaries. Unrelated payment/provider dependencies are
  // deliberately inert and any unexpected SQL fails rather than succeeding.
  await db.query(`CREATE TABLE logistics_parcel_config(key text PRIMARY KEY,value jsonb);
+ CREATE TABLE users(id uuid PRIMARY KEY);
  CREATE TABLE credit_stations(id uuid PRIMARY KEY,owner_user_id uuid,name text);
  CREATE TABLE logistics_shipments(id uuid PRIMARY KEY,status text,service_type text,cold_chain bool,sender_user_id uuid,recipient_user_id uuid,driver_user_id uuid,origin_station_id uuid,dest_station_id uuid,
  pending_handoff text,pending_handoff_by uuid,pending_handoff_at timestamptz,arrived_dest_at timestamptz,updated_at timestamptz,created_at timestamptz,exception_from_status text,escrow_state text,total_minor bigint DEFAULT 0,
@@ -82,6 +83,15 @@ async function main(){
  GRANT SELECT ON logistics_parcel_config,credit_stations,logistics_shipments TO fixture_floor;
  GRANT UPDATE(status,pending_handoff,pending_handoff_by,pending_handoff_at,arrived_dest_at,updated_at,exception_from_status) ON logistics_shipments TO fixture_floor;
  GRANT INSERT ON logistics_custody_events TO fixture_floor;`);
+ // The canonical loadShipment projection now joins immutable Mail driver
+ // compensation splits. Apply their exact additive DDL, empty for these
+ // synthetic non-Mail parcels; do not bypass the production join.
+ const recoveryDdl=fs.readFileSync(path.join(root,'migrations/20270101113040_mail_delivery_recovery.sql'),'utf8');
+ const splitDdl=recoveryDdl.slice(recoveryDdl.indexOf('CREATE TABLE logistics_mail_driver_splits'));
+ assert(splitDdl.startsWith('CREATE TABLE logistics_mail_driver_splits'));
+ await db.query(splitDdl);
+ await db.query('GRANT SELECT ON logistics_mail_driver_splits TO fixture_floor');
+
  const sender=id(201),recipient=id(202),driver=id(203),origin=id(204),dest=id(205),originStation=id(206),destStation=id(207),shipment=id(208),normal=id(209),foreign=id(210);
  await db.query("INSERT INTO credit_stations VALUES($1,$2,'synthetic origin'),($3,$4,'synthetic destination')",[originStation,origin,destStation,dest]);
  await db.query("INSERT INTO logistics_shipments(id,status,service_type,cold_chain,sender_user_id,recipient_user_id,driver_user_id,origin_station_id,dest_station_id,pending_handoff,pending_handoff_by,created_at,escrow_state) VALUES($1,'in_transit','cold_chain',false,$3,$4,$5,$6,$7,'dest_receipt',$5,NOW(),'held'),($2,'in_transit','station_station',false,$3,$4,$5,$6,$7,'dest_receipt',$5,NOW(),'held')",[shipment,normal,sender,recipient,driver,originStation,destStation]);
@@ -96,7 +106,14 @@ async function main(){
    if(request==='../middleware/errorHandler')return {AppError};
    if(request==='./parcelColdChainContainment')return g;
    if(request==='./creditCashbackService'||request==='./oxsteedMailService'||request==='./parcelClaimOutcomeGuard')return {};
-   if(request==='./oxsteedMailDeliveryService')return {revealDestination:()=>null};
+   if(request==='./oxsteedMailDeliveryService'){
+    // These non-Mail cold-chain rows have no booking. Never allow this
+    // fixture adapter to manufacture a release or a Mail route.
+    const absentBooking=row=>{assert(!row.mail_delivery_route_id);return null;};
+    return {revealDestination:absentBooking,effectiveBooking:absentBooking,
+      windowExpired:row=>{absentBooking(row);return false;},
+      canRebook:row=>{absentBooking(row);return false;}};
+   }
    if(request==='../utils/currencyPrecision')return {minorUnitDecimals:()=>2};
    if(request==='./stationParcelReleaseFence')return {wrap:(_,fn)=>fn};
   }
