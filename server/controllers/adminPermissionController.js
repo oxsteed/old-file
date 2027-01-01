@@ -1,5 +1,5 @@
 'use strict';
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userContactRead: contactRead, adminPermissionGrantContactRead, adminAuthContactRead } = require('../security/userContactRead');
 const GRANT_CONTACTS = [{ alias: 'grantor', prefix: 'grantor', fields: { email: 'grantor_email' }, deleted: 'null' }, { alias: 'grantee', prefix: 'grantee', fields: { email: 'grantee_email' }, deleted: 'null' }];
 const db = require('../db');
 const { logAdminAction } = require('../services/auditService');
@@ -171,8 +171,49 @@ exports.listMyGrants = async (req, res) => {
 // need the manage_admin_accounts grant; admins checking only their own
 // grants should use listMyGrants instead.
 
+// Independent scoped contact reader: never changes grant creation/revocation
+// or the self-lookup. Recheck the same current global grant authority in a
+// read-only snapshot before revealing either joined owner's contact.
+async function currentGrantListActor(client, req) {
+  const id = req.user?.id;
+  if (!adminAuthContactRead.encrypted || req.isAdmin !== true ||
+      typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ||
+      req.isImpersonated || req.impersonatedBy != null || req.impersonationJti != null ||
+      !['admin', 'super_admin'].includes(req.user.role) ||
+      req.isSuper !== (req.user.role === 'super_admin')) return false;
+  const { rows } = await client.query(
+    `SELECT id, role FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active IS TRUE
+       AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL
+       AND role IN ('admin','super_admin') AND totp_enabled IS TRUE
+       AND is_restricted IS NOT TRUE
+       AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until <= NOW()))`, [id]);
+  if (rows.length !== 1 || rows[0].id !== id || rows[0].role !== req.user.role) return false;
+  if (req.isSuper) return true;
+  const { lookupGrants } = require('../middleware/adminAuth');
+  return (await lookupGrants(id, 'manage_admin_accounts', client)).some(grant => grant.region_id == null);
+}
+
+// Erased/finalized/pseudonymized rows may still be represented in retained
+// grant history, but their contact must never be projected or decrypted.
+const strictGrantOwner = `(SELECT id, first_name, last_name, role,
+    COALESCE(deleted_at,pseudonymized_at,deletion_finalized_at) AS deleted_at,
+    CASE WHEN deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL THEN email_encrypted END AS email_encrypted,
+    CASE WHEN deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL THEN email_blind_index END AS email_blind_index
+    FROM users)`;
+
 exports.listGrants = async (req, res) => {
+  const reader = adminPermissionGrantContactRead;
+  let client, transaction = false;
   try {
+    if (reader.encrypted) {
+      client = await db.connect();
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      transaction = true;
+      if (!await currentGrantListActor(client, req)) {
+        await client.query('ROLLBACK'); transaction = false;
+        return res.status(403).json({ error: 'Grant access denied.' });
+      }
+    }
     const { grantee_id, include_expired } = req.query;
 
     const conditions = [];
@@ -192,7 +233,7 @@ exports.listGrants = async (req, res) => {
       conditions.push(`g.expires_at > NOW()`);
     }
 
-    const { rows } = await db.query(`
+    const { rows } = await (client || db).query(`
       SELECT
         g.id,
         g.permissions,
@@ -203,24 +244,34 @@ exports.listGrants = async (req, res) => {
         g.region_id,
         r.name AS region_name,
         grantor.first_name || ' ' || grantor.last_name AS grantor_name,
-        ${contactRead.projectJoined(GRANT_CONTACTS)},
+        ${reader.projectJoined(GRANT_CONTACTS)},
         grantee.id AS grantee_id,
         grantee.first_name || ' ' || grantee.last_name AS grantee_name,
         grantee.role AS grantee_role
       FROM admin_permission_grants g
-      JOIN users grantor ON grantor.id = g.grantor_id
-      JOIN users grantee ON grantee.id = g.grantee_id
+      JOIN ${reader.encrypted ? strictGrantOwner : 'users'} grantor ON grantor.id = g.grantor_id
+      JOIN ${reader.encrypted ? strictGrantOwner : 'users'} grantee ON grantee.id = g.grantee_id
       LEFT JOIN admin_regions r ON r.id = g.region_id
       ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
       ORDER BY g.created_at DESC
       LIMIT 200
     `, params);
 
-    res.json({ grants: rows.map(row => contactRead.hydrateJoined(row, GRANT_CONTACTS)) });
+    const grants = rows.map(row => reader.hydrateJoined(row, GRANT_CONTACTS));
+    if (transaction) {
+      await client.query('COMMIT'); transaction = false;
+      // Catch a revocation that committed during the snapshot before
+      // returning the already authenticated contact; no partial result.
+      if (!await currentGrantListActor(client, req)) return res.status(403).json({ error: 'Grant access denied.' });
+      res.set('Cache-Control', 'private, no-store');
+    }
+    res.json({ grants });
   } catch (err) {
-    logger.error('listGrants error:', { err: err });
+    if (transaction) { try { await client.query('ROLLBACK'); } catch (_) { /* release broken connection */ } transaction = false; }
+    if (reader.encrypted) logger.error('Scoped grant contact read unavailable');
+    else logger.error('listGrants error:', { err: err });
     res.status(500).json({ error: 'Failed to fetch grants.' });
-  }
+  } finally { if (client) client.release(); }
 };
 
 // ── Create a grant (super-admin only) ────────────────────────────────────────

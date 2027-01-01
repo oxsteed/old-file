@@ -35,6 +35,16 @@ function make(client,c,timeoutMs){
  // fresh successful PUT and exact subsequent readback. No historical
  // receipt reconstruction or fallback GET can adopt an unknown object.
  const pending=new Map(), active=new Set();
+ const profileHash=digest(Buffer.from(JSON.stringify([c.provider,c.endpoint,c.bucket,c.region,c.expectedBucketOwner||null])));
+ const receiptFields=['profileHash','key','size','sha256','writeId','etag','version','contentType'];
+ function verifiedShape(r){
+  need(r&&Object.keys(r).length===receiptFields.length&&receiptFields.every(k=>Object.hasOwn(r,k))
+    &&r.profileHash===profileHash&&Number.isSafeInteger(r.size)&&r.size>0&&r.size<=getMax(r.key)
+    &&SHA.test(r.sha256)&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(r.writeId)
+    &&typeof r.etag==='string'&&ETAG.test(r.etag)
+    &&(r.version===null||(c.provider==='aws-s3-general-purpose'&&typeof r.version==='string'&&r.version.length>0&&r.version.length<=1024))
+    &&(SHADOW.test(r.key)?r.contentType==='application/octet-stream':MIME.has(r.contentType)));
+ }
  const owner=c.expectedBucketOwner?{ExpectedBucketOwner:c.expectedBucketOwner}:{};
  let closed=false;
  const purge=()=>{const now=Date.now();for(const [k,v] of pending)if(v.expires<=now)pending.delete(k);};
@@ -69,27 +79,23 @@ function make(client,c,timeoutMs){
     // S3 version ID, if present, is pinned on the read as an extra fence.
     need(ack.VersionId===undefined||(c.provider==='aws-s3-general-purpose'
        &&typeof ack.VersionId==='string'&&ack.VersionId.length>0&&ack.VersionId.length<=1024));
-    pending.set(key,Object.freeze({size,sha256,writeId,etag:ack.ETag,version:ack.VersionId,contentType,expires:Date.now()+timeoutMs}));
+    pending.set(key,Object.freeze({profileHash,key,size,sha256,writeId,etag:ack.ETag,version:ack.VersionId??null,contentType,expires:Date.now()+timeoutMs}));
     return Object.freeze({stored:true});
    });
   }catch{pending.delete(key);throw fail();}finally{active.delete(key);body.fill(0);}
  }
- async function readExact(key,{size,sha256,signal}={}){
-  const max=getMax(key);purge();const r=pending.get(key);
-  // Consume on any attempt, even malformed/hash mismatch or abort.
-  pending.delete(key);
-  need(r&&Number.isSafeInteger(size)&&size>0&&size<=max&&SHA.test(sha256)
-   &&r.size===size&&r.sha256===sha256&&!active.has(key));
-  active.add(key);
+ async function readReceipt(input,{signal}={}){
+  const r=Object.freeze({...input});verifiedShape(r);const {key,size,sha256}=r;
+  need(!active.has(key)&&!closed&&active.size<8);active.add(key);
   try{return await armed(signal,async abortSignal=>{
    const response=await client.send(new GetObjectCommand({Bucket:c.bucket,Key:key,...owner,
-    IfMatch:r.etag,...(r.version!==undefined?{VersionId:r.version}:{})}),{abortSignal});
+    IfMatch:r.etag,...(r.version!==null?{VersionId:r.version}:{})}),{abortSignal});
    const stream=response?.Body;let result;
    try{
     need(stream&&typeof stream[Symbol.asyncIterator]==='function'&&response.$metadata?.httpStatusCode===200
      &&response.ContentLength===size&&response.ContentType===r.contentType&&response.ETag===r.etag
      &&response.Metadata?.['write-id']===r.writeId&&response.Metadata?.sha256===sha256
-     &&(r.version===undefined||response.VersionId===r.version));
+     &&(r.version===null?response.VersionId==null:response.VersionId===r.version));
     result=Buffer.alloc(size);let offset=0;
     const onAbort=()=>stream.destroy?.(fail());
     abortSignal.addEventListener('abort',onAbort,{once:true});
@@ -101,7 +107,23 @@ function make(client,c,timeoutMs){
    }catch{result?.fill(0);throw fail();}finally{stream?.destroy?.();}
   });}finally{active.delete(key);}
  }
- return Object.freeze({putObjectIfAbsent,readExact,close:()=>{closed=true;pending.clear();client.destroy();}});
+ async function readExactWithReceipt(key,{size,sha256,signal}={}){
+  const max=getMax(key);purge();const r=pending.get(key);
+  // Consume even on malformed input; only an ACK followed by exact readback
+  // yields a receipt. A collision/lost ACK cannot manufacture one.
+  pending.delete(key);
+  need(r&&Number.isSafeInteger(size)&&size>0&&size<=max&&SHA.test(sha256)
+   &&r.size===size&&r.sha256===sha256&&!active.has(key));
+  const {expires,...value}=r;
+  const receipt=Object.freeze(value),bytes=await readReceipt(receipt,{signal});
+  return Object.freeze({bytes,receipt});
+ }
+ async function readExact(key,options){return (await readExactWithReceipt(key,options)).bytes;}
+ // Only the trusted detached canonical receipt resolver may use this
+ // fixture seam for retained reads. It does not create ownership proof,
+ // authorize a caller or adopt a historical object by itself.
+ return Object.freeze({putObjectIfAbsent,readExact,readExactWithReceipt,readVerifiedReceipt:readReceipt,
+  profileHash,close:()=>{closed=true;pending.clear();client.destroy();}});
 }
 const refused=()=>{throw fail();};
 function fixture({config,handler,timeoutMs=5000}={}){

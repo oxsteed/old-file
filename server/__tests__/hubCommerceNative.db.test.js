@@ -175,19 +175,9 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   const parcelRow=await row("SELECT escrow_state,hub_marketplace_order_id,total_minor FROM logistics_shipments WHERE id=$1",[shipment]);expect(parcelRow).toMatchObject({escrow_state:'held',hub_marketplace_order_id:orderId});expect(Number(parcelRow.total_minor)).toBe(parcelQuote.totalMinor);
   expect((await svc.dispatch({userId:operator,orderId,action:'stage',requestId:id(),input:{packageCode:'BOX1',lane:binPath}})).state).toBe('staged');
   expect((await svc.dispatch({userId:operator,orderId,action:'ship',requestId:id(),input:{packageCode:'BOX1',lane:binPath}})).state).toBe('shipped');
-  // Physical transit is out of scope for this fixture; only the arrival
-  // state is simulated after the canonical funded parcel/WMS dispatch.
-  await pool.query("UPDATE logistics_shipments SET status='at_dest_station',arrived_dest_at=NOW() WHERE id=$1",[shipment]);
-  await expect(svc.shelve({userId:buyer,orderId,packageCode:'BOX1',shelfCode:'A1'})).rejects.toMatchObject({code:'hub_commerce_scope'});
-  expect((await svc.shelve({userId:operator,orderId,packageCode:'BOX1',shelfCode:'A1'})).state).toBe('at_station');
-  const logistics=require('../services/oxsteedLogisticsService');
-  await expect(logistics.issuePickupCode({shipmentId:shipment,userId:merchant})).rejects.toMatchObject({code:'parcel_forbidden'});
-  const {pickupCode}=await logistics.issuePickupCode({shipmentId:shipment,userId:buyer});
-  const before=await row("SELECT balance_cents,reserved_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer]);
-  await expect(logistics.deliver({shipmentId:shipment,userId:operator,pickupCode:pickupCode==='000000'?'111111':'000000'})).rejects.toMatchObject({code:'parcel_pickup_code_invalid'});
-  expect((await row('SELECT state FROM hub_marketplace_orders WHERE id=$1',[orderId])).state).toBe('at_station');
-  await logistics.deliver({shipmentId:shipment,userId:operator,pickupCode});
-  await logistics.deliver({shipmentId:shipment,userId:operator,pickupCode});
+  const before=await require('./helpers/hubStationJourney').stationJourney({
+    pool,user,shipment,orderId,buyer,operator,merchant,station,site
+  });
   const after=await row("SELECT balance_cents,reserved_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer]);
   expect(Number(after.balance_cents)).toBe(Number(before.balance_cents)-5000);expect(Number(after.reserved_cents)).toBe(Number(before.reserved_cents)-5000);
   expect((await row('SELECT state FROM hub_marketplace_orders WHERE id=$1',[orderId])).state).toBe('collected');

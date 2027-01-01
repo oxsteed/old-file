@@ -3229,6 +3229,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "staging/access-request-attachment-conditional/retained-custody.native.test.cjs": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/consulting-document-retention/durable.cjs": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -3239,10 +3244,25 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/hub-crossdock/native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/hub-return-evidence/native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/hub/core.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "staging/hub/depositorPickup.native.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "staging/hub/fixture.cjs": {
     "status": "writer-or-audit-only",
@@ -3274,6 +3294,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/mail-international-evidence/native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": false,
@@ -3289,9 +3314,29 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/station-cash-reservation/proof.native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/station-placement/proof.native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/station-printed-pickup/proof.native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/support-conversation-body-encryption/contract.test.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "staging/wms-client-audit/proof.native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
     "wildcardHint": true
   },
   "staging/wms/capacityCanonicalEvidence.js": {

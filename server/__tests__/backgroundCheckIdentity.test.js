@@ -141,7 +141,7 @@ test('bounded verification, no key or row leakage; writer inventory and rotation
    const n=[...fs.readFileSync(full,'utf8').matchAll(/\b(?:INSERT\s+INTO|UPDATE)\s+(?:public\.)?background_checks\b/gi)].length;
    if(n)found.push([rel,n]);
  }}
- walk(root);expect(found.sort()).toEqual([['security/backgroundCheckBackfill.js',1],['security/backgroundCheckIdentity.js',2]]);
+ walk(root);expect(found.sort()).toEqual([['scripts/institutionCheckBoundary.native.test.cjs',1],['security/backgroundCheckBackfill.js',1],['security/backgroundCheckIdentity.js',2]]);
 });
 
 test('owner apply/verify require dedicated explicit wrapped nonbootstrap keys before any SQL; dry-run is only count',async()=>{

@@ -8,6 +8,7 @@ const express=require('express');
 const AppError=require('../utils/appError');
 const station=require('../services/stationParcelReleaseFence');
 const invoice=require('../services/businessInvoiceManualReleaseFence');
+const claimOutcome=require('../services/parcelClaimOutcomeGuard');
 const G='a'.repeat(64),I='b'.repeat(64);
 function load(file,dependencies,env={NODE_ENV:'production'}){
  const code=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),module={exports:{}};
@@ -31,6 +32,9 @@ const common={
  '../services/auditLoggerService':{},'../services/creditBonusNotifications':{},'../services/creditLegsService':{},'../db':{},
 };
 test('actual mounted Station, parcel and business invoice router aliases preserve rollout 503 and unrelated reads, scoped independently',{timeout:15000},async()=>{
+ // Use the actual dormant claim guard, not a fake gate or broad import fallback.
+ assert.equal(claimOutcome.enabled(),false);
+ assert.equal(claimOutcome.pendingPredicate(),"status = 'open'");
  let a={state:'closed',generation:G},b={state:'open',generation:I},calls=0;
  const st=station.createFence({readState:()=>a}),iv=invoice.createFence({readState:()=>b});
  const deniedAction=()=>{calls++;return {ok:true};};
@@ -50,7 +54,7 @@ test('actual mounted Station, parcel and business invoice router aliases preserv
  const unused=()=>express.Router().use((_q,r)=>r.sendStatus(404));
  const international=unused();international.webhookRouter=unused();
  const parcelRouter=load('routes/oxsteedLogistics.js',{...common,'../services/oxsteedLogisticsService':logistics,'../services/oxsteedMailService':mail,
-  '../middleware/errorHandler':{AppError},'../pricing/mailRateFields':require('../pricing/mailRateFields'),'./oxsteedMailInternational':international,
+  '../middleware/errorHandler':{AppError},'../services/parcelClaimOutcomeGuard':claimOutcome,'../pricing/mailRateFields':require('../pricing/mailRateFields'),'./oxsteedMailInternational':international,
   './oxsteedMailCapabilities':unused(),'./oxsteedMailDelivery':unused(),'./oxsteedMailStation':unused(),
   './oxsteedMailAssisted':unused(),'./oxsteedMailBusiness':unused(),'./oxsteedMailDigital':unused()});
  const businessDeps={
