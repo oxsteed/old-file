@@ -15,7 +15,7 @@ const { SCREENER_PRESETS, EDUCATION_ORDER } = require('../../careerCatalog');
 const { stampDecision } = require('../retention');
 const { notifyApplicant } = require('../notify');
 const { cleanUserText } = require('./common');
-const { writeAnswers, writeApplicationAnswersIfActive, confirmedScreenBinding, confirmedActorBinding } = require('../../../security/careerScreenerAnswers');
+const { writeAnswers, writeApplicationAnswersIfActive, confirmedScreenBinding, confirmedActorBinding, verifyScopedPersistedAnswersIfActive } = require('../../../security/careerScreenerAnswers');
 
 const MAX_QUESTIONS = 10;
 const ANSWER_TYPES = ['yes_no', 'number', 'choice', 'text'];
@@ -167,9 +167,9 @@ async function evaluateAnswers(db, openingId, rawAnswers) {
 // A typed receipt is private to this transaction call path. Prepare before
 // received notifications or other effects; applyOutcome still owns the
 // existing auto-reject sequencing. OFF returns null and performs no SQL.
-const preparedWrites=new WeakMap();
+const preparedWrites=new WeakMap(),completedWrites=new WeakMap();
 const badReceipt=()=>new Error('Invalid confirmed screener write receipt');
-async function assertWriteProof(db,proof,application,opening,screen,actor){
+async function assertWriteProof(db,proof,application,opening,screen,actor,stage='received'){
  const match=()=>{
   try{return proof&&/^\d+$/.test(proof.transactionId)&&proof.applicationId===String(application.id)&&
    proof.openingId===String(opening.id)&&proof.passed===screen.passed&&
@@ -179,6 +179,9 @@ async function assertWriteProof(db,proof,application,opening,screen,actor){
  if(!match())throw badReceipt();
  const fence=await db.query('SELECT pg_current_xact_id()::text AS transaction_id');
  if(fence.rows?.length!==1||fence.rows[0].transaction_id!==proof.transactionId||!match())throw badReceipt();
+ try{await verifyScopedPersistedAnswersIfActive(db,{proof,application,opening,screen,actor,stage});}catch{throw badReceipt();}
+ if(!match())throw badReceipt();
+
  return Object.freeze({passed:proof.passed,failedFirst:screen.failed[0]});
 }
 async function prepareOutcomeIfActive(db,{application,opening,screen,actor}){
@@ -189,16 +192,25 @@ async function prepareOutcomeIfActive(db,{application,opening,screen,actor}){
  const receipt=Object.freeze({applicationId:String(application.id),openingId:String(opening.id),passed:screen.passed});
  preparedWrites.set(receipt,{db,screen,proof});return receipt;
 }
+// Read-only verification of a prepared or already-consumed receipt before
+// a notice. A consumed receipt never regains applyOutcome authority.
+async function verifyPreparedOutcome(db,{application,opening,screen,actor,preparedWrite,stage='received'}){
+ if(!preparedWrite)return false;
+ const prior=preparedWrites.get(preparedWrite)||completedWrites.get(preparedWrite);
+ if(!prior||prior.db!==db||prior.screen!==screen||preparedWrite.applicationId!==String(application.id)||preparedWrite.openingId!==String(opening.id)||preparedWrite.passed!==screen.passed)throw badReceipt();
+ await assertWriteProof(db,prior.proof,application,opening,screen,actor,stage);
+ return true;
+}
 /** Store answers on the new application and apply auto-reject if enabled. */
-async function applyOutcome(db, { application, opening, screen, actor, preparedWrite=null }) {
+async function applyOutcome(db, { application, opening, screen, actor, preparedWrite=null,verifyCoverBeforeNotice=null }) {
  if (!screen || !screen.answers) return { autoRejected: false };
- let verified=null;
+ let verified=null,verifiedProof=null;
  if(preparedWrite){
   const prior=preparedWrites.get(preparedWrite);
   if(!prior||prior.db!==db||prior.screen!==screen||preparedWrite.applicationId!==String(application.id)||
    preparedWrite.openingId!==String(opening.id)||preparedWrite.passed!==screen.passed)throw badReceipt();
   verified=await assertWriteProof(db,prior.proof,application,opening,screen,actor);
-  preparedWrites.delete(preparedWrite);
+  verifiedProof=prior.proof;preparedWrites.delete(preparedWrite);completedWrites.set(preparedWrite,prior);
  }else {
   const proof=await writeApplicationAnswersIfActive(db,{application,opening,screen,actor});
   if(!proof){
@@ -206,8 +218,12 @@ async function applyOutcome(db, { application, opening, screen, actor, preparedW
     'UPDATE career_applications SET screener_answers = $2, screener_passed = $3 WHERE id = $1',
     [application.id, JSON.stringify(writeAnswers(screen.answers, application.id)), screen.passed]
    );
-  }else verified=await assertWriteProof(db,proof,application,opening,screen,actor);
+  }else {verified=await assertWriteProof(db,proof,application,opening,screen,actor);verifiedProof=proof;}
  }
+  // Preserve the already-proven decision across later operational writes.
+  // The post-rejection readback must authenticate that same snapshot, not
+  // a mutable caller reference that could change during an awaited query.
+  const provenScreen=verifiedProof?JSON.parse(JSON.stringify({answers:screen.answers,passed:screen.passed,failed:screen.failed})):null;
   if (verified?verified.passed:screen.passed) return { autoRejected: false };
   const { rows: [cfg] } = await db.query('SELECT screener_auto_reject FROM career_openings WHERE id = $1', [opening.id]);
   if (!cfg?.screener_auto_reject) return { autoRejected: false };
@@ -224,6 +240,8 @@ async function applyOutcome(db, { application, opening, screen, actor, preparedW
     applicationId: application.id, actorId: null, from: 'received', to: 'rejected', reasonCode: 'requirements_not_met',
     metadata: { requirement, auto: 'screener' },
   });
+  if(verifiedProof)await assertWriteProof(db,verifiedProof,application,opening,provenScreen,actor,'rejected');
+  if(verifyCoverBeforeNotice)await verifyCoverBeforeNotice('rejected');
   await notifyApplicant(db, application, {
     type: 'career_application_rejected',
     params: { openingTitle: opening.title, employerName: employerName(opening), reasonCode: 'requirements_not_met', requirement },
@@ -276,7 +294,7 @@ module.exports = {
   normalizeAnswer,
   meets,
   evaluateAnswers,
-  applyOutcome, prepareOutcomeIfActive,
+  applyOutcome, prepareOutcomeIfActive, verifyPreparedOutcome,
   getDefaults,
   saveDefaults,
   setDefaults,

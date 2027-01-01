@@ -14,7 +14,6 @@ const MIME=new Set(['application/pdf','image/png','image/jpeg','image/webp','ima
 const fail=()=>Object.assign(Error('Private conditional storage unavailable'),{code:'access_attachment_conditional_provider_unavailable'});
 const need=x=>{if(!x)throw fail();};
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
-const getMax=k=>{need(typeof k==='string'&&(SOURCE.test(k)||SHADOW.test(k)));return SOURCE.test(k)?MAX_SOURCE:MAX_SHADOW;};
 function profile(c){
  need(c&&typeof c.bucket==='string'&&/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(c.bucket)
    &&!c.bucket.startsWith('xn--')&&!c.bucket.endsWith('--x-s3')&&!c.bucket.endsWith('--ol-s3')
@@ -30,12 +29,22 @@ function profile(c){
  return Object.freeze({bucket:c.bucket,endpoint:c.endpoint,region:c.region,provider:c.provider,
   ...(c.provider==='aws-s3-general-purpose'?{expectedBucketOwner:c.expectedBucketOwner}:{})});
 }
-function make(client,c,timeoutMs){
+// Each fixture cohort has fixed, disjoint namespaces and receipt domain.
+// Access receipts retain their existing profile digest for compatibility.
+const LENDER_UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const LENDER_SOURCE=new RegExp('^lender-payment-proofs/'+LENDER_UUID+'/'+LENDER_UUID+'/[a-f0-9]{32}(\\.[a-z0-9]{1,8})?$');
+const LENDER_SHADOW=/^private\/encrypted-lender-proofs\/[a-f0-9]{64}\.enc$/;
+const LENDER_MIME=new Set(['application/pdf','image/png','image/jpeg','image/webp']);
+function make(client,c,timeoutMs,cohort='access-request'){
+ need(cohort==='access-request'||cohort==='lender-proof');
+ const source=cohort==='lender-proof'?LENDER_SOURCE:SOURCE,shadow=cohort==='lender-proof'?LENDER_SHADOW:SHADOW,
+  mime=cohort==='lender-proof'?LENDER_MIME:MIME;
+ const getMax=k=>{need(typeof k==='string'&&(source.test(k)||shadow.test(k)));return source.test(k)?MAX_SOURCE:MAX_SHADOW;};
  // A receipt is intentionally in-memory and single-use, valid only for this
  // fresh successful PUT and exact subsequent readback. No historical
  // receipt reconstruction or fallback GET can adopt an unknown object.
  const pending=new Map(), active=new Set();
- const profileHash=digest(Buffer.from(JSON.stringify([c.provider,c.endpoint,c.bucket,c.region,c.expectedBucketOwner||null])));
+ const profileHash=digest(Buffer.from(JSON.stringify([c.provider,c.endpoint,c.bucket,c.region,c.expectedBucketOwner||null,...(cohort==='lender-proof'?['lender-proof']:[])])));
  const receiptFields=['profileHash','key','size','sha256','writeId','etag','version','contentType'];
  function verifiedShape(r){
   need(r&&Object.keys(r).length===receiptFields.length&&receiptFields.every(k=>Object.hasOwn(r,k))
@@ -43,7 +52,7 @@ function make(client,c,timeoutMs){
     &&SHA.test(r.sha256)&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(r.writeId)
     &&typeof r.etag==='string'&&ETAG.test(r.etag)
     &&(r.version===null||(c.provider==='aws-s3-general-purpose'&&typeof r.version==='string'&&r.version.length>0&&r.version.length<=1024))
-    &&(SHADOW.test(r.key)?r.contentType==='application/octet-stream':MIME.has(r.contentType)));
+    &&(shadow.test(r.key)?r.contentType==='application/octet-stream':mime.has(r.contentType)));
  }
  const owner=c.expectedBucketOwner?{ExpectedBucketOwner:c.expectedBucketOwner}:{};
  let closed=false;
@@ -63,7 +72,7 @@ function make(client,c,timeoutMs){
  }
  async function putObjectIfAbsent(key,bytes,{signal,contentType}={}){
   const max=getMax(key);need(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=max
-   &&(SHADOW.test(key)?contentType==='application/octet-stream':MIME.has(contentType)));
+   &&(shadow.test(key)?contentType==='application/octet-stream':mime.has(contentType)));
   purge();need(!closed&&!pending.has(key)&&!active.has(key)&&pending.size+active.size<8);
   active.add(key);
   const body=Buffer.from(bytes),sha256=digest(body),size=body.length,writeId=crypto.randomUUID();
@@ -137,9 +146,11 @@ function fixture({config,handler,timeoutMs=5000}={}){
   requestHandler:{...handler,metadata:{handlerProtocol:'http/1.1'}}});
  return make(client,c,timeoutMs);
 }
-function commandFixture({config,send,timeoutMs=1000}={}){
+function commandFixtureFor(cohort,{config,send,timeoutMs=1000}={}){
  need(process.env.NODE_ENV==='test'&&!Object.keys(process.env).some(k=>/^(AWS_|S3_|DATABASE_URL$|OXSTEED_)/.test(k))
   &&typeof send==='function'&&Number.isSafeInteger(timeoutMs)&&timeoutMs>=10&&timeoutMs<=5000);
- return make({send,destroy:()=>{}},profile(config),timeoutMs);
+ return make({send,destroy:()=>{}},profile(config),timeoutMs,cohort);
 }
-module.exports=Object.freeze({ENABLED,create:refused,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({fixture,commandFixture,profile,digest})}:{})});
+const commandFixture=options=>commandFixtureFor('access-request',options);
+const lenderCommandFixture=options=>commandFixtureFor('lender-proof',options);
+module.exports=Object.freeze({ENABLED,create:refused,createLender:refused,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({fixture,commandFixture,lenderCommandFixture,profile,digest})}:{})});
