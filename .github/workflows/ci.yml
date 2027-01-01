@@ -774,6 +774,9 @@ jobs:
             node --test server/scripts/access-signing-session.native.test.cjs
           sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
             sh "$PWD/server/scripts/redis-rdb-private-socket.native.sh" "$(command -v redis-server)" "$(command -v redis-cli)" "$(command -v redis-check-rdb)"
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            /usr/bin/env PATH="$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin REDIS_BIN_DIR="$(dirname "$(command -v redis-server)")" \
+            "$(command -v node)" --test "$PWD/server/scripts/internal-transport-combined.native.test.cjs"
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \

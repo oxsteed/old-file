@@ -5,6 +5,7 @@ const appfile=path.join(root,'services/careers/applications.js'),privfile=path.j
 const family=require(path.join(root,'security/careerScreenerAnswers.js')),ring=require(path.join(root,'utils/encryptionKeyring.js'));
 const {sourceVariant}=require('./career-screener-read-source-fixture.cjs');
 const compatible=sourceVariant({COMPATIBLE_READ_ACTIVE:true});
+const mountedWriter=sourceVariant({COMPATIBLE_READ_ACTIVE:true,WRITE_ACTIVE:true});
 const original=Module._load;let stagedWrites=0,fixtureXid='101';const simulatedEffects=[];
 Module._load=function(request,parent,...rest){
  if(parent?.filename===appfile){
@@ -22,7 +23,7 @@ Module._load=function(request,parent,...rest){
   return {};
  }
  if(parent?.filename===screenfile){
-  if(request==='../../../security/careerScreenerAnswers')return {...compatible,writeApplicationAnswersIfActive:async(_db,o)=>{stagedWrites++;return {transactionId:fixtureXid,applicationId:String(o.application.id),openingId:String(o.opening.id),passed:o.screen.passed,actorBinding:compatible.confirmedActorBinding(o.actor),decisionBinding:compatible.confirmedScreenBinding(o.screen)};}};
+  if(request==='../../../security/careerScreenerAnswers')return {...mountedWriter,writeApplicationAnswersIfActive:async(db,o)=>{stagedWrites++;return mountedWriter.writeApplicationAnswersIfActive(db,o);}};
   if(request==='node:crypto')return original.call(this,request,parent,...rest);
   if(request==='../retention')return {stampDecision:async()=>simulatedEffects.push('decision')};
   if(request==='../notify')return {notifyApplicant:async()=>simulatedEffects.push('notice')};
@@ -73,8 +74,33 @@ Module._load=function(request,parent,...rest){
  const legacy=await anomalyExport(answers);assert.deepEqual(legacy.careers.applications[0].screener_answers,answers);
  assert(!Object.hasOwn(legacy.careers.applications[0],'__cover_anonymized_at'));
 
- const db={query(sql){assert.equal(sql,'SELECT pg_current_xact_id()::text AS transaction_id');return {rows:[{transaction_id:fixtureXid}]};}},scope={application:{id:appId},opening:{id:openingId},screen:{answers,passed:true,failed:[]},actor:{kind:'user',userId:uid}};
+ const scope={application:{id:appId,opening_id:openingId,user_id:uid,is_guest:false},opening:{id:openingId},screen:{answers,passed:true,failed:[]},actor:{kind:'user',userId:uid}};
+ function storedDb({rejectScreen=null,afterDrift=false}={}){
+  const stored={...scope.application,stage:'received',anonymized_at:null,screener_answers:null,screener_passed:null,created_text:'synthetic',updated_text:'synthetic'};
+  return {stored,query(sql,params){
+   if(sql==='SELECT pg_current_xact_id()::text AS transaction_id')return {rows:[{transaction_id:fixtureXid}]};
+   if(sql.includes('FROM public.career_applications WHERE id=$1 AND opening_id=$2 FOR UPDATE'))return {rowCount:1,rows:[{...stored,transaction_id:fixtureXid}]};
+   if(sql.includes('SELECT id FROM public.career_openings WHERE id=$1 FOR SHARE'))return {rowCount:1,rows:[{id:openingId}]};
+   if(sql.includes('SELECT 1 FROM public.users'))return {rowCount:1,rows:[{}]};
+   if(sql.includes('UPDATE public.career_applications SET screener_answers=$3::jsonb')){
+    assert(!JSON.stringify(params).includes('Synthetic response'));
+    stored.screener_answers=JSON.parse(params[2]);stored.screener_passed=params[3];
+    const snapshot={...stored,transaction_id:fixtureXid};
+    if(afterDrift)stored.screener_passed=!stored.screener_passed;
+    return {rowCount:1,rows:[snapshot]};
+   }
+   if(sql==='SELECT screener_auto_reject FROM career_openings WHERE id = $1'){
+    rejectScreen.failed[0]='mutated-after-proof';return {rows:[{screener_auto_reject:true}]};
+   }
+   assert(sql.includes("UPDATE career_applications SET stage = 'rejected'"));assert.deepEqual(params,[appId,'screener:fixture_requirement']);
+   stored.stage='rejected';return {rows:[]};
+  }};
+ }
+ const db=storedDb();
  const receipt=await screeners.prepareOutcomeIfActive(db,scope);assert(receipt);
+ const savedPass=db.stored.screener_passed;db.stored.screener_passed=!savedPass;
+ await assert.rejects(screeners.verifyPreparedOutcome(db,{...scope,preparedWrite:receipt}),/Invalid confirmed screener write receipt/);
+ db.stored.screener_passed=savedPass;
  await assert.rejects(screeners.applyOutcome({query(){throw Error('wrong db')}},{...scope,preparedWrite:receipt}),/Invalid confirmed screener write receipt/);
  await assert.rejects(screeners.applyOutcome(db,{...scope,actor:{kind:'user',userId:'10000000-0000-4000-8000-000000000002'},preparedWrite:receipt}),/Invalid confirmed screener write receipt/);
  const oldAnswer=scope.screen.answers[0].answer;scope.screen.answers[0].answer='mutated';
@@ -84,14 +110,11 @@ Module._load=function(request,parent,...rest){
  const stale=await screeners.prepareOutcomeIfActive(db,scope);fixtureXid='102';
  await assert.rejects(screeners.applyOutcome(db,{...scope,preparedWrite:stale}),/Invalid confirmed screener write receipt/);assert.equal(stagedWrites,2);
  const rejectionScreen={answers,passed:false,failed:['fixture_requirement']},rejection={...scope,screen:rejectionScreen};
- const rejectionDb={query(sql,params){
-  if(sql==='SELECT pg_current_xact_id()::text AS transaction_id')return {rows:[{transaction_id:fixtureXid}]};
-  if(sql==='SELECT screener_auto_reject FROM career_openings WHERE id = $1'){rejectionScreen.failed[0]='mutated-after-proof';return {rows:[{screener_auto_reject:true}]};}
-  assert(sql.includes("UPDATE career_applications SET stage = 'rejected'"));assert.deepEqual(params,[appId,'screener:fixture_requirement']);return {rows:[]};
- }};
+ const rejectionDb=storedDb({rejectScreen:rejectionScreen});
  const rejectedReceipt=await screeners.prepareOutcomeIfActive(rejectionDb,rejection);
  assert.deepEqual(await screeners.applyOutcome(rejectionDb,{...rejection,preparedWrite:rejectedReceipt}),{autoRejected:true});
  assert.deepEqual(simulatedEffects,['decision','screener:fixture_requirement','notice']);assert.equal(stagedWrites,3);
+ await assert.rejects(screeners.prepareOutcomeIfActive(storedDb({afterDrift:true}),scope),/unauthenticated/);
  // Actual legacy adapter with source OFF performs its original UPDATE only;
  // no XID/actor/decision query or other new side effect.
  const legacyModule={exports:{}};new Function('require','module','exports',fs.readFileSync(screenfile,'utf8'))(name=>{
@@ -101,4 +124,4 @@ Module._load=function(request,parent,...rest){
  assert.equal(await legacyModule.exports.prepareOutcomeIfActive({query(){throw Error('OFF prepare queried')}},scope),null);
  assert.deepEqual(await legacyModule.exports.applyOutcome(legacyDb,scope),{autoRejected:false});
  console.log('PASS actual employer hidden/visible presenter, applicant DSR export owner scope, same-XID/actor/decision prepared receipt replay denial, exact legacy OFF write');
-})().catch(e=>{console.error('Synthetic confirmed-career service proof failed:',e.code||e.name);process.exitCode=1;});
+})().catch(e=>{console.error('Synthetic confirmed-career service proof failed:',e.stack);process.exitCode=1;});

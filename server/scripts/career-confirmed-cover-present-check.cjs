@@ -63,7 +63,7 @@ function services(family){
  active=family;delete require.cache[appfile];delete require.cache[privfile];
  return {apps:require(appfile),privacy:require(privfile)};
 }
-function dbFixture({guest=false,protectedWrite=false,drift=false}={}){
+function dbFixture({guest=false,protectedWrite=false,drift=false,afterDrift=false,lateDrift=false}={}){
  let row=null,privateWrites=0;
  const request={id:'9007199254740994',opening_id:'7',email:'fixture@example.invalid',token_hash:tokenHash,locale:'en',expires_at:new Date(Date.now()+60000),confirmed_at:null,
   payload:pending.testOnly.encodePrivateText(payload,'9007199254740994',{openingId:'7',tokenHash},env)};
@@ -87,9 +87,11 @@ function dbFixture({guest=false,protectedWrite=false,drift=false}={}){
   if(sql.includes('UPDATE public.career_applications SET cover_letter=$3')){
    assert.equal(params[5],'123');assert.match(params[2],/^oxsteed-cover-letter-v1:v2\.jsonb-careercover\./);
    assert(!JSON.stringify(params).includes(text));privateWrites++;row.cover_letter=params[2];
-   return {rowCount:1,rows:[{...row,...(drift?{cover_letter:'not the persisted envelope'}:{})}]};
+   const returned={...row,...(drift?{cover_letter:'not the persisted envelope'}:{})};
+   if(afterDrift)row.cover_letter='not the persisted envelope';
+   return {rowCount:1,rows:[returned]};
   }
-  if(sql.includes('UPDATE career_applications SET share_event_id')||sql.includes('INSERT INTO career_application_events'))return {rows:[],rowCount:1};
+  if(sql.includes('UPDATE career_applications SET share_event_id')||sql.includes('INSERT INTO career_application_events')){if(lateDrift)row.cover_letter='not the persisted envelope';return {rows:[],rowCount:1};}
   throw Error('Unexpected synthetic query');
  };
  return {query,stored:()=>row,writes:()=>privateWrites};
@@ -113,6 +115,10 @@ function dbFixture({guest=false,protectedWrite=false,drift=false}={}){
  const noticeBefore=notices;
  await assert.rejects(apps.applyAsUser(dbFixture({protectedWrite:true,drift:true}),input),/unauthenticated/);
  assert.equal(notices,noticeBefore);
+ for(const anomaly of [{afterDrift:true},{lateDrift:true}]){
+  await assert.rejects(apps.applyAsUser(dbFixture({protectedWrite:true,...anomaly}),input),/unauthenticated/);
+  assert.equal(notices,noticeBefore);
+ }
  const row={...userDB.stored(),hide_identity_until_offer:true,stage:'offer'},hidden={...row,stage:'screening',cover_letter:'oxsteed-cover-letter-v1:invalid'};
  assert.equal(apps.presentForEmployer(hidden).cover_letter,null);
  assert.equal(apps.presentForEmployer(row).cover_letter,text);

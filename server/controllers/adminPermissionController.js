@@ -1,5 +1,6 @@
 'use strict';
 const { userContactRead: contactRead, adminPermissionGrantContactRead, adminAuthContactRead } = require('../security/userContactRead');
+const { isDeepStrictEqual } = require('node:util');
 const GRANT_CONTACTS = [{ alias: 'grantor', prefix: 'grantor', fields: { email: 'grantor_email' }, deleted: 'null' }, { alias: 'grantee', prefix: 'grantee', fields: { email: 'grantee_email' }, deleted: 'null' }];
 const db = require('../db');
 const { logAdminAction } = require('../services/auditService');
@@ -233,7 +234,7 @@ exports.listGrants = async (req, res) => {
       conditions.push(`g.expires_at > NOW()`);
     }
 
-    const { rows } = await (client || db).query(`
+    const query = `
       SELECT
         g.id,
         g.permissions,
@@ -253,18 +254,22 @@ exports.listGrants = async (req, res) => {
       JOIN ${reader.encrypted ? strictGrantOwner : 'users'} grantee ON grantee.id = g.grantee_id
       LEFT JOIN admin_regions r ON r.id = g.region_id
       ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
-      ORDER BY g.created_at DESC
+      ORDER BY g.created_at DESC${reader.encrypted ? ', g.id DESC' : ''}
       LIMIT 200
-    `, params);
-
-    const grants = rows.map(row => reader.hydrateJoined(row, GRANT_CONTACTS));
+    `;
+    const { rows } = await (client || db).query(query, params);
     if (transaction) {
       await client.query('COMMIT'); transaction = false;
-      // Catch a revocation that committed during the snapshot before
-      // returning the already authenticated contact; no partial result.
+      // Recheck authority and the exact bounded roster and both owner
+      // tuples after the snapshot, before authenticating either contact.
+      // A concurrently erased/rotated owner or changed grant must never
+      // disclose a stale email. Retained lifecycle masking applies again.
       if (!await currentGrantListActor(client, req)) return res.status(403).json({ error: 'Grant access denied.' });
+      const current = await client.query(query, params);
+      if (!isDeepStrictEqual(current.rows, rows)) return res.status(409).json({ error: 'Grant list changed. Try again.' });
       res.set('Cache-Control', 'private, no-store');
     }
+    const grants = rows.map(row => reader.hydrateJoined(row, GRANT_CONTACTS));
     res.json({ grants });
   } catch (err) {
     if (transaction) { try { await client.query('ROLLBACK'); } catch (_) { /* release broken connection */ } transaction = false; }
