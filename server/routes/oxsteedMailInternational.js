@@ -5,6 +5,10 @@ const {requireAdmin,requirePermission,requireAdminTotp}=require('../middleware/a
 const {rejectImpersonated}=require('../middleware/rejectImpersonated');
 const {strictLimiter,authenticatedLimiter}=require('../middleware/rateLimiter');
 const svc=require('../services/oxsteedMailInternationalService');
+const settlement=require('../services/oxsteedMailSettlementService');
+const verify=require('../middleware/requireEmailVerified'),terms=require('../middleware/requireTermsAcceptance');
+const restriction=require('../middleware/checkRestrictions')('checkout');
+const {paymentsLimiter}=require('../middleware/rateLimiter');
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
 const noStore=(req,res,next)=>{res.set('Cache-Control','no-store');next();};
 const actor=req=>req.user.id;
@@ -17,7 +21,13 @@ router.get('/carrier/manifests',wrap(async(req,res)=>res.json(await svc.listCarr
 router.get('/manifests/:id',wrap(async(req,res)=>res.json(await svc.getManifest({userId:actor(req),id:req.params.id}))));
 router.get('/manifests/:id/handoff-quote',wrap(async(req,res)=>res.json(await svc.prepareHandoff({userId:actor(req),id:req.params.id}))));
 router.post('/manifests/:id/handoff',strictLimiter,wrap(async(req,res)=>res.json(await svc.handoff({userId:actor(req),id:req.params.id,mailQuoteHash:req.body.mailQuoteHash}))));
+router.get('/manifests/:id/payment',wrap(async(req,res)=>res.json(await settlement.details({userId:actor(req),id:req.params.id}))));
+router.post('/manifests/:id/pay',verify,terms,restriction,paymentsLimiter,wrap(async(req,res)=>res.json(await settlement.pay({userId:actor(req),id:req.params.id,totalMinor:req.body?.totalMinor,currency:req.body?.currency,confirmed:req.body?.confirmed}))));
+router.post('/manifests/:id/cancel',strictLimiter,wrap(async(req,res)=>res.json(await settlement.cancel({userId:actor(req),id:req.params.id,confirmed:req.body?.confirmed}))));
 const admin=[requireAdmin,requirePermission('manage_operations'),requireAdminTotp];
+router.get('/admin/settlement',...admin,wrap(async(req,res)=>res.json(await settlement.adminPolicies(actor(req)))));
+router.put('/admin/settlement/:id',...admin,strictLimiter,wrap(async(req,res)=>res.json(await settlement.configure({...req.body,actor:actor(req),carrierId:req.params.id}))));
+router.get('/admin/manifests/:id/payment',...admin,wrap(async(req,res)=>res.json(await settlement.details({userId:actor(req),id:req.params.id,admin:true}))));
 router.get('/admin',...admin,wrap(async(req,res)=>res.json(await svc.adminOverview(actor(req)))));
 router.post('/admin/carriers',...admin,strictLimiter,wrap(async(req,res)=>res.status(201).json(await svc.createCarrier({...req.body,actor:actor(req)}))));
 router.put('/admin/carriers/:id/status',...admin,strictLimiter,wrap(async(req,res)=>res.json(await svc.setCarrierStatus({actor:actor(req),id:req.params.id,active:req.body.active}))));
@@ -26,5 +36,6 @@ router.put('/admin/routes/:id/status',...admin,strictLimiter,wrap(async(req,res)
 router.get('/admin/manifests/:id',...admin,wrap(async(req,res)=>res.json(await svc.getManifest({userId:actor(req),id:req.params.id,admin:true}))));
 router.post('/admin/manifests/:id/customs',...admin,strictLimiter,wrap(async(req,res)=>res.json(await svc.customs({actor:actor(req),id:req.params.id,decision:req.body.decision,reference:req.body.reference}))));
 webhookRouter.post('/:partnerCode',noStore,strictLimiter,wrap(async(req,res)=>res.json(await svc.ingest({code:req.params.partnerCode,body:req.body,timestamp:req.get('X-OxSteed-Timestamp'),signature:req.get('X-OxSteed-Signature')}))));
+webhookRouter.post('/:partnerCode/payment',noStore,strictLimiter,wrap(async(req,res)=>res.json(await settlement.ingest({code:req.params.partnerCode,body:req.body,timestamp:req.get('X-OxSteed-Timestamp'),signature:req.get('X-OxSteed-Signature')}))));
 module.exports=router;
 module.exports.webhookRouter=webhookRouter;

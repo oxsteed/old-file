@@ -2,13 +2,14 @@
 
 const AppError = require('../utils/appError');
 const geoRouteProvider = require('./geoRouteProviderService');
+const pool=require('../db');
+const {loadOperationalPolicy}=require('../pricing/operationalPolicies');
 const {
   calculateLocalDeliveryPrice,
   milesFromMeters,
   normalizePackageType,
   normalizeServiceLevel,
-  PACKAGE_TYPES,
-  SERVICE_LEVELS,
+  policyRules,
 } = require('./localDeliveryPricing');
 
 function finiteCoordinate(value, min, max) {
@@ -60,7 +61,7 @@ async function estimateRoute(origin, destination) {
   };
 }
 
-async function calculateLocalDeliveryQuote(input = {}) {
+async function calculateLocalDeliveryQuote(input = {}, {operationalPolicy=null}={}) {
   const origin = normalizePoint(input.origin);
   const destination = normalizePoint(input.destination);
   if (!origin || !destination) {
@@ -73,7 +74,9 @@ async function calculateLocalDeliveryQuote(input = {}) {
   const packageType = normalizePackageType(input.packageType);
   const serviceLevel = normalizeServiceLevel(input.serviceLevel);
   const weightLbs = Math.max(0, Number(input.weightLbs) || 0);
-  if (weightLbs > PACKAGE_TYPES[packageType].maxWeightLbs) {
+  const policy=operationalPolicy||await loadOperationalPolicy(pool,'local_delivery');
+  const rules=policyRules(policy);
+  if (weightLbs > rules.packages[packageType].maxWeightLbs) {
     throw new AppError(`Weight exceeds the ${packageType} package limit`, 400, 'delivery_weight_exceeds_package_limit');
   }
 
@@ -83,6 +86,7 @@ async function calculateLocalDeliveryQuote(input = {}) {
     packageType,
     weightLbs,
     serviceLevel,
+    operationalPolicy:policy,
   });
   return {
     origin,
@@ -92,8 +96,8 @@ async function calculateLocalDeliveryQuote(input = {}) {
     packageType,
     serviceLevel,
     weightLbs,
-    packageLimitLbs: PACKAGE_TYPES[packageType].maxWeightLbs,
-    serviceMultiplier: SERVICE_LEVELS[serviceLevel].multiplier,
+    packageLimitLbs: rules.packages[packageType].maxWeightLbs,
+    serviceMultiplier: rules.services[serviceLevel].multiplier,
   };
 }
 

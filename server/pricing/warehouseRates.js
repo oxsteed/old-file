@@ -1,6 +1,6 @@
 'use strict';
 const {withTransaction}=require('../utils/transaction');
-const {uuid,shape,fail}=require('../services/warehouseCustodyInput');
+const {uuid,shape,units,fail}=require('../services/warehouseCustodyInput');
 const input=require('../services/warehouseClientInput');
 const {rowToRule}=require('./pricingService');
 const registry=require('./pricingRegistry');
@@ -20,17 +20,50 @@ function review(pool,actor,scope,action,fn){
 const columns=`d.id,d.country,d.currency,d.decimals,d.valid_from::text,d.valid_until::text,d.created_by,d.created_at,
   d.receive_lpn::text,d.putaway_lpn::text,d.pick_unit::text,d.pack_order::text,d.ship_order::text,d.on_hand_lpn_day::text`;
 
+async function sites(pool,actor){
+  const user=uuid(actor);
+  const {rows}=await pool.query(`SELECT m.id,m.country,m.business_name,m.warehouse_name,m.warehouse_code,g.can_draft,g.can_approve,
+    h.enabled AS operations_enabled FROM wms_rate_reviewers g
+    JOIN users u ON u.id=g.user_id AND u.is_active AND u.deleted_at IS NULL AND u.role='super_admin' AND u.totp_enabled
+    JOIN wms_merchant_scopes m ON m.id=g.custody_id
+    JOIN hub_ops_sites h ON h.custody_id=m.id
+    WHERE g.user_id=$1 AND (g.can_draft OR g.can_approve) AND m.country='HT'
+    ORDER BY m.warehouse_code,m.id LIMIT 101`,[user]);
+  return {records:rows.slice(0,100),limited:rows.length>100};
+}
+const capacitySelect=`SELECT resource_id,unit_minor::text AS unit_minor,period_seconds
+  FROM wms_capacity_rate_terms WHERE custody_id=$1 AND draft_id=$2 ORDER BY resource_id`;
+function terms(body){
+  if(!Object.hasOwn(body||{},'capacityTerms'))return {v:input.draft(body),capacity:[]};
+  const {capacityTerms,...rates}=body;const v=input.draft(rates);
+  if(!Array.isArray(capacityTerms)||capacityTerms.length>100||
+    (v.country==='HT'&&v.currency!=='HTG'))fail('capacity_terms');
+  const seen=new Set();
+  const capacity=capacityTerms.map(term=>{
+    shape(term,['resourceId','unitMinor','periodSeconds']);
+    const resource_id=uuid(term.resourceId),unit_minor=units(term.unitMinor);
+    if(seen.has(resource_id)||!Number.isInteger(term.periodSeconds)||term.periodSeconds<60||term.periodSeconds>2678400)fail('capacity_terms');
+    seen.add(resource_id);return {resource_id,unit_minor,period_seconds:term.periodSeconds};
+  }).sort((a,b)=>a.resource_id.localeCompare(b.resource_id));
+  return {v,capacity};
+}
+function sameCapacity(a,b){return a.length===b.length&&a.every((x,i)=>x.resource_id===b[i].resource_id&&x.unit_minor===b[i].unit_minor&&x.period_seconds===b[i].period_seconds);}
 function list(pool,actor,scope){
   return review(pool,actor,scope,'review',async(db,user,site)=>{
     const {rows}=await db.query(`SELECT ${columns},c.version,c.approved_by,c.approved_at,
-      c.pricing_rule_id,c.pricing_rule_version,c.registry_version FROM wms_rate_drafts d
+      c.pricing_rule_id,c.pricing_rule_version,c.registry_version,
+      coalesce((SELECT jsonb_agg(jsonb_build_object('resource_id',t.resource_id,'unit_minor',t.unit_minor::text,'period_seconds',t.period_seconds) ORDER BY t.resource_id)
+      FROM wms_capacity_rate_terms t WHERE t.custody_id=d.custody_id AND t.draft_id=d.id),'[]'::jsonb) AS capacity_terms FROM wms_rate_drafts d
       LEFT JOIN wms_rate_cards c ON c.draft_id=d.id AND c.custody_id=d.custody_id
       WHERE d.custody_id=$1 ORDER BY d.created_at DESC,d.id LIMIT 101`,[site]);
-    return {records:rows.slice(0,100),limited:rows.length>100};
+    const {rows:resources}=await db.query(`SELECT r.id,r.kind FROM wms_capacity_entitlements e
+      JOIN wms_capacity_resources r ON r.id=e.resource_id AND r.tenant_id=e.tenant_id AND r.warehouse_id=e.warehouse_id
+      WHERE e.custody_id=$1 AND e.active AND e.can_reserve AND r.active ORDER BY r.kind,r.id LIMIT 101`,[site]);
+    return {records:rows.slice(0,100),limited:rows.length>100,resources:resources.slice(0,100),resourcesLimited:resources.length>100};
   });
 }
 function draft(pool,actor,scope,body){
-  const v=input.draft(body);
+  const {v,capacity}=terms(body);
   return review(pool,actor,scope,'draft',async(db,user,site,country)=>{
     if(country!==v.country)fail('scope',404);
     const existing=(await db.query(`SELECT ${columns} FROM wms_rate_drafts d
@@ -38,7 +71,7 @@ function draft(pool,actor,scope,body){
     if(existing){
       if(existing.created_by!==user||existing.country!==country||existing.currency!==v.currency||
         existing.valid_from!==v.validFrom||existing.valid_until!==v.validUntil||
-        input.meters.some(key=>existing[key]!==v.rates[key]))fail('conflict',409);
+        input.meters.some(key=>existing[key]!==v.rates[key])||!sameCapacity((await db.query(capacitySelect,[site,existing.id])).rows,capacity))fail('conflict',409);
       return {id:existing.id,replay:true};
     }
     const result=await db.query(`INSERT INTO wms_rate_drafts
@@ -46,7 +79,11 @@ function draft(pool,actor,scope,body){
        receive_lpn,putaway_lpn,pick_unit,pack_order,ship_order,on_hand_lpn_day)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
     [site,v.requestId,user,country,v.currency,v.decimals,v.validFrom,v.validUntil,...input.meters.map(key=>v.rates[key])]);
-    return {id:result.rows[0].id,replay:false};
+    const draftId=result.rows[0].id;
+    for(const term of capacity)await db.query(`INSERT INTO wms_capacity_rate_terms
+      (draft_id,custody_id,resource_id,created_by,unit_minor,period_seconds) VALUES($1,$2,$3,$4,$5,$6)`,
+      [draftId,site,term.resource_id,user,term.unit_minor,term.period_seconds]);
+    return {id:draftId,replay:false};
   });
 }
 function approvedAnchor(rows,terms){
@@ -82,4 +119,4 @@ function approve(pool,actor,scope,body,draftId){
     return {id,version:card.rows[0].version,replay:false};
   });
 }
-module.exports={list,draft,approve,approvedAnchor};
+module.exports={sites,list,draft,approve,approvedAnchor};

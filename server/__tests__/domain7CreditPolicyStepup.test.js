@@ -33,7 +33,7 @@ jest.mock('../services/oxsteedCreditPendingActionService', () => ({
   requestPendingAction: jest.fn(),
 }));
 jest.mock('../services/oxsteedCreditFeeScheduleService', () => ({
-  listFeeSchedule: jest.fn(),
+  ...jest.requireActual('../services/oxsteedCreditFeeScheduleService'),listFeeSchedule: jest.fn(),
 }));
 jest.mock('../services/oxsteedCreditReserveService', () => ({
   listReservePolicies: jest.fn(),
@@ -81,7 +81,7 @@ beforeEach(() => {
     return { rows: [], rowCount: 0 };
   });
   requestPendingAction.mockResolvedValue(QUEUED);
-  feeScheduleService.listFeeSchedule.mockResolvedValue([{ id: 'fee-1' }]);
+  feeScheduleService.listFeeSchedule.mockResolvedValue([{ id: 'fee-1',operation_type:"transfer",currency_code:"USD",fixed_cents:0,percentage_bps:0,min_fee_cents:0,max_fee_cents:null,is_active:true,updated_at:"2026-12-31T00:00:00.000Z" }]);
   reserveService.validateReservePolicyInput.mockImplementation((input) => ({
     partnerId: input.partnerId ?? null,
     currencyCode: input.currencyCode,

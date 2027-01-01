@@ -145,6 +145,7 @@ router.get('/merchant/credit-approval', authenticate, noStoreCreditResponse, wal
 // Approval funding step: Stripe where available, OxSteed manual instructions
 // elsewhere. Approval isn't complete until the reserve is funded.
 router.get('/merchant/credit-approval/funding-path', authenticate, noStoreCreditResponse, fundingCtrl.getFundingPath);
+router.post('/merchant/credit-approval/funding-quote', authenticate, rejectImpersonated, restaurantCreditMutationLimiter, noStoreCreditResponse, fundingCtrl.createFundingQuote);
 router.post('/merchant/credit-approval/funding-proof', authenticate, rejectImpersonated, restaurantCreditMutationLimiter, noStoreCreditResponse, require('../middleware/upload').single('proof'), require('../middleware/validateFileUpload'), fundingCtrl.submitFundingProof);
 
 // Admin: manual funding verification queue + OxSteed funding instructions CRUD.

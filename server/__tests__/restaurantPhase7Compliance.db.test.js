@@ -79,10 +79,10 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
   let entryId;
   let waivedEntryId;
   let payRunId;
+  let currentMinorUntil;
   let orderId;
   let menuItemId;
   let itemId;
-  let currentMinorUntil;
 
   beforeAll(async () => {
     const { rows: [column] } = await pool.query(
@@ -274,9 +274,11 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
         WHERE id = $1`,
       [entryId],
     );
+    // Use the database clock, also used by the retention predicate. A
+    // fixed calendar date silently changes this fixture into an expired band.
     const { rows: [currentMinor] } = await pool.query(
       `INSERT INTO business_staff_labor_profiles (business_id, user_id, minor_band, minor_until)
-       VALUES ($1, $2, 'age_16_17', CURRENT_DATE + 90)
+       VALUES ($1, $2, 'age_16_17', CURRENT_DATE + 30)
        RETURNING minor_until::text AS minor_until, minor_until > CURRENT_DATE AS still_current`,
       [businessId, staffId],
     );
@@ -581,8 +583,8 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
     expect(outcome.skipped).toBe(false);
     expect(outcome.documents_deleted).toBe(1);
     expect(outcome.time_entry_notes_cleared).toBe(1);
-    // Finding 60: the fixture minor band remains current relative to the
-    // same DB clock used by retention, so the labor profile stays.
+    // Finding 60: the fixture minor band is still current (30 days
+    // after the database date), so the labor profile stays.
     expect(outcome.labor_profile_removed).toBe(0);
     // Finding 13: the name comes off the retained rows; amounts stay.
     expect(outcome.pay_run_labels_cleared).toBe(1);
@@ -672,7 +674,7 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
     );
     await pool.query(
       `INSERT INTO business_staff_labor_profiles (business_id, user_id, minor_band, minor_until)
-       VALUES ($1, $2, 'age_16_17', '2020-01-01')`,
+       VALUES ($1, $2, 'age_16_17', CURRENT_DATE - 1)`,
       [businessId, formerMinorId],
     );
     const outcome = await retention.anonymizeFormerStaff(pool, {

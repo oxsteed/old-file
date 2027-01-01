@@ -117,6 +117,7 @@ describe('submitManualFundingProof', () => {
     };
     mockQuery.mockImplementation(async sql=>{
       if(String(sql).includes('SELECT * FROM restaurant_credit_approvals')) return {rows:[{restaurant_id:RESTAURANT_ID,funding_status:'pending'}]};
+      if(String(sql).includes('SELECT currency_code FROM food_restaurants')) return {rows:[{currency_code:'HTG'}]};
       if(String(sql).includes('INSERT INTO restaurant_credit_funding_submissions')) return {rows:[submissionRow]};
       return {rows:[]};
     });

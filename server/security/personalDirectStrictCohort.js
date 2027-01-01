@@ -38,10 +38,10 @@ async function lockedScope(client,conversationId,req){
   const {rows:[authority]}=await client.query(`SELECT current_user=session_user AS exact_login,
     NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
     AND NOT has_schema_privilege(current_user,'public','CREATE') AS restricted,
-    (SELECT count(*)::int=9 AND bool_and(c.relkind='r' AND NOT pg_has_role(current_user,c.relowner,'MEMBER')
+    (SELECT count(*)::int=10 AND bool_and(c.relkind='r' AND NOT pg_has_role(current_user,c.relowner,'MEMBER')
       AND NOT has_table_privilege(current_user,c.oid,'TRUNCATE'))
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
-      AND c.relname=ANY(ARRAY['personal_direct_strict_cohorts','users','conversations','messages','message_content_envelopes','message_notification_outbox','scheduled_messages','business_conversations','msg_conversation_leaves'])) AS nonowner,
+      AND c.relname=ANY(ARRAY['personal_direct_strict_cohorts','users','conversations','messages','message_content_envelopes','message_notification_outbox','scheduled_messages','business_conversations','msg_conversation_leaves','message_stars'])) AS nonowner,
     NOT has_table_privilege(current_user,'public.personal_direct_strict_cohorts','INSERT,UPDATE,DELETE,TRUNCATE')
     AND NOT has_any_column_privilege(current_user,'public.personal_direct_strict_cohorts','INSERT,UPDATE') AS marker_read_only
     FROM pg_roles r WHERE r.rolname=current_user`);
@@ -106,6 +106,109 @@ async function readPage(client,{scope,req,limit,offset,before,orderDesc,shouldMa
   }
   return visible;
 }
+// The original thread search is literal case-insensitive ILIKE, not
+// global stemming/FTS. Decrypt only a fully bounded authorized candidate
+// corpus in memory; never send the plaintext query or body back to SQL.
+const MAX_PRIVATE_SEARCH_ROWS=250;
+async function searchThread(client,{scope,req,q,sender,limit,offset,dateFrom,dateTo,hasAttachment}){
+  if(typeof q!=='string'||q.length>200||!Number.isInteger(limit)||limit<1||limit>100||
+     !Number.isSafeInteger(offset)||offset<0)throw new AppError('Invalid private search filters',400,'personal_direct_strict_search_invalid');
+  const params=[scope.conversation_id];
+  const terms=['m.conversation_id=$1','m.deleted_at IS NULL'];
+  if(sender==='me'||sender==='helper'){
+    const other=same(req.user.id,scope.customer_id)?scope.helper_id:scope.customer_id;
+    params.push(sender==='me'?req.user.id:other);terms.push('m.sender_id=$'+params.length);
+  }
+  if(dateFrom){params.push(dateFrom);terms.push('m.created_at >= $'+params.length+'::timestamptz');}
+  if(dateTo){params.push(dateTo);terms.push("m.created_at < ($"+params.length+"::date + INTERVAL '1 day')");}
+  if(hasAttachment)terms.push("(COALESCE(jsonb_array_length(m.attachments),0)>0 OR m.message_type='attachment')");
+  params.push(MAX_PRIVATE_SEARCH_ROWS+1);
+  const {rows}=await client.query(`SELECT ${primary.fullProjection('m',true)},
+        u.first_name || ' ' || u.last_name AS sender_name
+      FROM messages m LEFT JOIN users u ON u.id=m.sender_id
+      WHERE ${terms.join(' AND ')}
+      ORDER BY m.created_at DESC,m.id DESC LIMIT $${params.length} FOR SHARE OF m NOWAIT`,params);
+  // Never return a partial result/false total, even if the first 250
+  // happen to have no matches. Ask the authorized caller to narrow dates.
+  if(rows.length>MAX_PRIVATE_SEARCH_ROWS)throw new AppError('Narrow the search with a date or sender filter',503,'personal_direct_strict_search_scope_too_large');
+  // All candidate bodies must authenticate, including nonmatches; a corrupt
+  // row cannot silently disappear from the search result.
+  const visible=rows.map(row=>strictPresent(row,scope));
+  // Explicit Unicode default lowercase, literal substring (%, _ and \
+  // are characters, not wildcards). Locale-specific SQL ILIKE equivalence
+  // is a separately reviewed activation prerequisite.
+  const literal=q.toLowerCase();
+  const matches=literal?visible.filter(row=>row.content.toLowerCase().includes(literal)):visible;
+  const total=matches.length;
+  return {results:matches.slice(offset,offset+limit).map(row=>({...row,total:String(total)})),total,limit,offset,hasMore:offset+limit<total};
+}
+// Marked-star paths share the exact enrolled parent/retained-party lock.
+// Star metadata can never grant access to a different conversation.
+async function mutateStar(client,{scope,req,messageId,starred}){
+  if(!uuid.test(String(messageId||'')))throw denied();
+  if(starred){
+    const {rows:[row]}=await client.query(`SELECT ${primary.fullProjection('m',true)}
+       FROM messages m WHERE m.id=$1 AND m.conversation_id=$2 AND m.deleted_at IS NULL FOR SHARE OF m NOWAIT`,
+      [messageId,scope.conversation_id]);
+    if(!row)return false;
+    strictPresent(row,scope);
+    await client.query('INSERT INTO message_stars(message_id,user_id) VALUES($1,$2) ON CONFLICT(message_id,user_id) DO NOTHING',[messageId,req.user.id]);
+  }else{
+    // Body-free unstar may remove an inaccessible/corrupt/deleted exact
+    // message's own star; never use an unscoped message id to delete it.
+    const {rows:[row]}=await client.query('SELECT id FROM messages WHERE id=$1 AND conversation_id=$2 FOR SHARE NOWAIT',[messageId,scope.conversation_id]);
+    if(!row)return false;
+    await client.query('DELETE FROM message_stars WHERE message_id=$1 AND user_id=$2',[messageId,req.user.id]);
+  }
+  return true;
+}
+async function readStars(client,{scope,req,ids=null}){
+  if(ids!==null&&(!Array.isArray(ids)||!ids.length||ids.length>100||new Set(ids).size!==ids.length||ids.some(id=>!uuid.test(id))))throw unavailable();
+  const {rows}=await client.query(`SELECT ${primary.fullProjection('m',true)},u.first_name || ' ' || u.last_name AS sender_name,
+       s.created_at AS starred_at FROM message_stars s
+       JOIN messages m ON m.id=s.message_id AND m.deleted_at IS NULL
+       LEFT JOIN users u ON u.id=m.sender_id
+       WHERE s.user_id=$1 AND m.conversation_id=$2 ${ids?'AND m.id=ANY($3::uuid[])':''}
+       ORDER BY s.created_at DESC,s.id DESC LIMIT 100 FOR SHARE OF m NOWAIT`,
+    ids?[req.user.id,scope.conversation_id,ids]:[req.user.id,scope.conversation_id]);
+  const presented=rows.map(row=>({...strictPresent(row,scope),starred_by_me:true}));
+  if(ids&&(presented.length!==ids.length||presented.some(row=>!ids.includes(row.id))))throw unavailable();
+  return presented;
+}
+function globalStarProjection(){
+  // The broad query never returns an enrolled original. Marker-aware
+  // authorization and exact current scope are rechecked before any body
+  // is authenticated and returned by the narrow readStars query.
+  return `CASE WHEN EXISTS(SELECT 1 FROM personal_direct_strict_cohorts pcm WHERE pcm.conversation_id=c.id)
+    THEN NULL::text ELSE m.content END AS content,
+    EXISTS(SELECT 1 FROM personal_direct_strict_cohorts pcm WHERE pcm.conversation_id=c.id) AS _personal_strict_enrolled`;
+}
+async function presentGlobalStars(client,rows,req){
+  const marked=rows.filter(row=>row._personal_strict_enrolled===true);
+  const groups=new Map();
+  for(const row of marked){
+    if(row.content!==null||!uuid.test(row.conversation_id)||!uuid.test(row.id))throw unavailable();
+    if(!groups.has(row.conversation_id))groups.set(row.conversation_id,[]);
+    groups.get(row.conversation_id).push(row.id);
+  }
+  const authenticated=new Map();
+  // Deterministic parent lock ordering prevents lock cycles. No content
+  // from any marked result is returned until the complete page verifies.
+  for(const cid of [...groups.keys()].sort()){
+    const scope=await lockScope(client,cid,req);
+    if(!scope)throw unavailable();
+    for(const row of await readStars(client,{scope,req,ids:groups.get(cid)}))authenticated.set(row.id,row);
+  }
+  return rows.map(row=>{
+    const {_personal_strict_enrolled,...rest}=row;
+    if(_personal_strict_enrolled===false)return {...rest,starred_by_me:true};
+    const current=authenticated.get(row.id);
+    if(_personal_strict_enrolled!==true||!current||!same(current.conversation_id,row.conversation_id)||
+       new Date(current.starred_at).getTime()!==new Date(row.starred_at).getTime())throw unavailable();
+    // Maintain original global list DTO shape, no internal body metadata.
+    return Object.fromEntries(['id','conversation_id','content','created_at','sender_id','sender_name','starred_at','starred_by_me'].map(key=>[key,current[key]]));
+  });
+}
 // Body-free enrolled inbox previews preserve discoverability without reading
 // or decrypting an enrolled message via a broader legacy conversation list.
 // SQL aliases and $1 actor binding are fixed; never accept request SQL.
@@ -140,4 +243,4 @@ async function refuseUnsupported(client,conversationId,req){
   if(req?.isImpersonated||req?.impersonatedBy||(!same(req?.user?.id,m.customer_id)&&!same(req?.user?.id,m.helper_id)))throw denied();
   throw unavailable();
 }
-module.exports={STAGE_PERSONAL_DIRECT_STRICT_COHORT,enabled,lockScope,requirePlainText,strictPresent,readPage,inboxPreviewContentSql,inboxScopeFilter,refuseUnsupported,unavailable};
+module.exports={STAGE_PERSONAL_DIRECT_STRICT_COHORT,enabled,lockScope,requirePlainText,strictPresent,readPage,searchThread,mutateStar,readStars,globalStarProjection,presentGlobalStars,inboxPreviewContentSql,inboxScopeFilter,refuseUnsupported,unavailable};

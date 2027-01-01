@@ -1,4 +1,6 @@
 const logger = require('../utils/logger');
+const crypto = require('crypto');
+const { normalizeCurrency, isMinorAmount } = require('../validation/money');
 const { AppError } = require('../middleware/errorHandler');
 const { isPracticeMode } = require('../practice/runtime');
 if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
@@ -47,6 +49,26 @@ async function getPlansActiveColumn() {
   return plansActiveColumn;
 }
 
+function subscriptionQuote(plan, regional, paymentMethod = 'stripe') {
+  // Credit renewals use the persisted plan terms, not Stripe regional prices.
+  const regionalOffer = paymentMethod === 'stripe' && plan.slug === 'premium' && plan.interval === 'month' && regional?.updated_at ? regional : null;
+  const amount = Number(regionalOffer ? regionalOffer.price_cents : plan.amount_cents);
+  const currency = normalizeCurrency(regionalOffer ? regionalOffer.currency_code : plan.currency);
+  const interval = plan.interval;
+  const priceId = paymentMethod === 'stripe' ? (regionalOffer ? regionalOffer.stripe_price_id : plan.stripe_price_id) : null;
+  const version = crypto.createHash('sha256').update(JSON.stringify([String(plan.id), plan.slug, amount, currency, interval, priceId, regionalOffer?.country_code ?? null, regionalOffer?.updated_at ?? null, paymentMethod])).digest('hex');
+  return { amount, currency, interval, priceId, version, paymentMethod, regional: !!regionalOffer };
+}
+
+function requireReviewedQuote(req, quote) {
+  if (!isMinorAmount(quote.amount) || !quote.currency || !['month', 'year'].includes(quote.interval)) {
+    throw new AppError('Subscription price unavailable', 503, 'subscription_price_unavailable');
+  }
+  if (req.body.quoteVersion !== quote.version) {
+    throw new AppError('Subscription price changed; review current terms before continuing', 409, 'subscription_quote_changed');
+  }
+}
+
 // Get available plans
 exports.getPlans = async (req, res, next) => {
   try {
@@ -73,13 +95,11 @@ exports.getPlans = async (req, res, next) => {
           [req.user.id]
         );
         if (userRows[0]?.country) {
-          locationData = await pricingService.getPremiumPrice(userRows[0].country);
+          locationData = await pricingService.getPremiumPrice(userRows[0].country, { fresh: true });
         }
       } catch (err) {
-        logger.warn('Failed to get location-based pricing for user', {
-          userId: req.user?.id,
-          error: err.message
-        });
+        logger.warn('Failed to get location-based pricing for user', { userId: req.user?.id, error: err.message });
+        throw new AppError('Subscription pricing unavailable', 503, 'subscription_price_unavailable');
       }
     }
 
@@ -88,8 +108,10 @@ exports.getPlans = async (req, res, next) => {
         ...p,
         // Backward compatible field expected by some frontend consumers.
         price: p.amount_cents,
+        quote: subscriptionQuote(p, locationData),
+        creditQuote: subscriptionsCreditEnabled() ? subscriptionQuote(p, null, 'credit') : null,
         // Include location-based pricing override if available
-        locationPrice: locationData && p.slug === 'premium' ? {
+        locationPrice: locationData?.updated_at && p.slug === 'premium' && p.interval === 'month' ? {
           price_cents: locationData.price_cents,
           currency_code: locationData.currency_code,
           country: locationData.country_code,
@@ -156,6 +178,7 @@ exports.createCheckout = async (req, res, next) => {
           'feature_disabled'
         );
       }
+      requireReviewedQuote(req, subscriptionQuote(plan, null, 'credit'));
       return createCreditSubscription(req, res, next, plan, userId);
     }
 
@@ -168,28 +191,19 @@ exports.createCheckout = async (req, res, next) => {
     const user = contactRead.hydrate(users[0], ['email'], { rowId: userId });
     if (contactRead.encrypted && !user) throw new AppError('Account unavailable', 403, 'account_unavailable');
 
-    // Get location-based pricing if available
-    let locationPricing = null;
-    // Regional premium pricing is a separate product contract, as getPlans
-    // already exposes. Never substitute its monthly price for Pro yearly/broker.
-    if (user.country && plan.slug === 'premium') {
-      try {
-        locationPricing = await pricingService.getPremiumPrice(user.country);
-        logger.info('Using location-based pricing', {
-          userId,
-          country: user.country,
-          price_cents: locationPricing.price_cents,
-          currency: locationPricing.currency_code
-        });
-      } catch (err) {
-        logger.warn('Failed to get location-based pricing, using plan default', {
-          userId,
-          country: user.country,
-          error: err.message
-        });
-      }
+    // Read authoritative current terms from DB, never process-local cache.
+    const locationPricing = user.country && plan.slug === 'premium' && plan.interval === 'month'
+      ? await pricingService.getPremiumPrice(user.country, { fresh: true }) : null;
+    const quote = subscriptionQuote(plan, locationPricing);
+    requireReviewedQuote(req, quote);
+    if (!quote.priceId) throw new AppError('Subscription provider price is not synchronized', 503, 'subscription_price_unavailable');
+    let providerPrice;
+    try { providerPrice = await stripe.prices.retrieve(quote.priceId); }
+    catch (_) { throw new AppError('Subscription provider price is unavailable', 503, 'subscription_price_unavailable'); }
+    if (providerPrice?.id !== quote.priceId || !pricingService.priceMatches(providerPrice, { amount: quote.amount, currency: quote.currency, interval: quote.interval,
+      productId: quote.regional ? process.env.STRIPE_PREMIUM_PRODUCT_ID : plan.stripe_product_id })) {
+      throw new AppError('Subscription provider price does not match current terms', 503, 'subscription_price_unavailable');
     }
-
     const { rows: existingSubs } = await db.query(
       `SELECT stripe_customer_id
        FROM subscriptions
@@ -212,8 +226,15 @@ exports.createCheckout = async (req, res, next) => {
     }
 
     // Use location-based Stripe price if available, otherwise use plan's default price
-    const stripePrice = locationPricing?.stripe_price_id || plan.stripe_price_id;
+    const stripePrice = quote.priceId;
 
+    const { rows: currentPlans } = await db.query(`SELECT * FROM plans WHERE slug = $1 ${whereClause}`, [effectivePlanSlug]);
+    if (!currentPlans.length) throw new AppError('Subscription plan unavailable', 409, 'subscription_quote_changed');
+    const { rows: currentUsers } = await db.query('SELECT country FROM users WHERE id = $1', [userId]);
+    if (!currentUsers[0] || currentUsers[0].country !== user.country) throw new AppError('Subscription price changed; review current terms before continuing', 409, 'subscription_quote_changed');
+    const currentRegional = user.country && plan.slug === 'premium' && plan.interval === 'month'
+      ? await pricingService.getPremiumPrice(user.country, { fresh: true }) : null;
+    requireReviewedQuote(req, subscriptionQuote(currentPlans[0], currentRegional));
     // Create Stripe Checkout Session
     const session = await stripe.checkout.sessions.create({
       customer: stripeCustomerId,
@@ -226,14 +247,14 @@ exports.createCheckout = async (req, res, next) => {
         userId: userId.toString(),
         planId: plan.id.toString(),
         country: user.country || 'US',
-        locationPriced: locationPricing ? 'true' : 'false'
+        locationPriced: quote.regional ? 'true' : 'false'
       },
       subscription_data: {
         metadata: {
           userId: userId.toString(),
           planId: plan.id.toString(),
           country: user.country || 'US',
-          locationPriced: locationPricing ? 'true' : 'false'
+          locationPriced: quote.regional ? 'true' : 'false'
         },
       },
     }, {
@@ -560,6 +581,9 @@ async function createCreditSubscription(req, res, next, plan, userId) {
         throw new AppError('You already have an active subscription', 400, 'already_exists');
       }
 
+      const { rows: currentPlans } = await client.query('SELECT * FROM plans WHERE id = $1 FOR SHARE', [plan.id]);
+      if (!currentPlans[0] || currentPlans[0].active === false || currentPlans[0].is_active === false) throw new AppError('Subscription plan unavailable', 409, 'subscription_quote_changed');
+      requireReviewedQuote(req, subscriptionQuote(currentPlans[0], null, 'credit'));
       // First period debit via the shared adapter (fail-closed on rail/freeze).
       const spend = await spendWithCredit({
         client,
@@ -822,3 +846,5 @@ exports.adminCancelSubscription = async (req, res, next) => {
 };
 
 exports._requireHostedStripeUrl = requireHostedStripeUrl;
+
+exports._subscriptionQuote = subscriptionQuote;

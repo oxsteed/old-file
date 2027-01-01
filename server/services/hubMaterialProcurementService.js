@@ -46,7 +46,7 @@ async function eligibleOrders(db,{custodyId,actorUserId}){
   const orders=[];
   for(const r of rows){
     const p=await proof(db,r.id,payer);if(!p)continue;
-    const {rows:asns}=await db.query("SELECT a.asn_id,a.sku_id,n.code,i.barcode FROM wms_asn_lines a JOIN wms_asns n ON n.id=a.asn_id AND n.custody_id=a.custody_id JOIN wms_custody_items i ON i.id=a.sku_id AND i.custody_id=a.custody_id WHERE a.custody_id=$1 AND a.expected=$2 AND a.extra=0 AND a.lot=$3 AND i.base_uom='EA' AND i.track_lot AND NOT i.track_serial AND (SELECT count(*) FROM wms_asn_lines x WHERE x.asn_id=a.asn_id)=1 AND NOT EXISTS(SELECT 1 FROM wms_lpns l WHERE l.asn_id=a.asn_id) AND NOT EXISTS(SELECT 1 FROM wms_reconciliations q WHERE q.asn_id=a.asn_id) AND NOT EXISTS(SELECT 1 FROM hub_material_sources s WHERE s.asn_id=a.asn_id) ORDER BY n.code,n.id LIMIT 100",[custodyId,p.quantity,p.lot]);
+    const {rows:asns}=await db.query("SELECT a.asn_id,a.sku_id,n.code,i.barcode FROM wms_asn_lines a JOIN wms_asns n ON n.id=a.asn_id AND n.custody_id=a.custody_id JOIN wms_custody_items i ON i.id=a.sku_id AND i.custody_id=a.custody_id WHERE a.custody_id=$1 AND a.expected=$2 AND a.extra=0 AND a.lot=$3 AND i.base_uom='EA' AND i.track_lot AND NOT i.track_serial AND (SELECT count(*) FROM wms_asn_lines x WHERE x.asn_id=a.asn_id)=1 AND NOT EXISTS(SELECT 1 FROM wms_lpns l WHERE l.asn_id=a.asn_id) AND NOT EXISTS(SELECT 1 FROM wms_reconciliations q WHERE q.asn_id=a.asn_id) AND NOT EXISTS(SELECT 1 FROM hub_material_sources s WHERE s.asn_id=a.asn_id) AND NOT EXISTS(SELECT 1 FROM hub_supplier_material_sources s WHERE s.asn_id=a.asn_id) ORDER BY n.code,n.id LIMIT 100",[custodyId,p.quantity,p.lot]);
     orders.push({orderId:r.id,productId:r.marketplace_product_id,supplierBusinessId:r.seller_business_id,productName:r.product_name,supplierName:r.supplier_name,quantity:p.quantity,lot:p.lot,materialMinor:p.material_minor,currency:'HTG',eligibleAsns:asns});
   }
   return {orders};
@@ -90,25 +90,25 @@ async function batchMaterialCost(db,{custodyId,planId,merchantUserId}){
   if(!sealed)return {complete:false,materialMinor:null,blockers:['issue_not_sealed']};
   const {rows}=await db.query(
     "SELECT i.line_id,i.units::text,l.book_delta::text,m.seq::text,m.assembly_units::text, "+
-    "a.order_id,s.purchase_id,s.payer_user_id,s.quantity::text,s.material_minor::text, "+
+    "a.order_id,s.purchase_id,coalesce(s.payer_user_id,ss.payer_user_id) AS payer_user_id,coalesce(s.quantity,ss.quantity)::text AS quantity,s.material_minor::text,sa.source_id AS supplier_source_id, "+
     "coalesce((SELECT sum(x.assembly_units) FROM wms_movements x WHERE x.kind='assembly_issue' AND x.custody_id=i.custody_id AND x.assembly_line_id=i.line_id AND x.seq<m.seq),0)::text AS prior_units, "+
     "coalesce((SELECT sum(x.assembly_units) FROM wms_movements x WHERE x.kind='assembly_issue' AND x.custody_id=i.custody_id AND x.assembly_line_id=i.line_id),0)::text AS total_issued, "+
     "EXISTS(SELECT 1 FROM wms_inventory_ledger x WHERE x.custody_id=i.custody_id AND x.line_id=i.line_id AND x.kind IN ('adjust','ship') AND x.book_delta<>0) AS has_other_disposition "+
     "FROM wms_assembly_plan_inputs i JOIN wms_receipt_lines l ON l.id=i.line_id AND l.lpn_id=i.lpn_id AND l.custody_id=i.custody_id "+
     "LEFT JOIN wms_movements m ON m.assembly_plan_id=i.plan_id AND m.assembly_line_id=i.line_id AND m.custody_id=i.custody_id AND m.kind='assembly_issue' "+
     "LEFT JOIN hub_material_allocations a ON a.line_id=i.line_id AND a.custody_id=i.custody_id "+
-    "LEFT JOIN hub_material_sources s ON s.order_id=a.order_id AND s.custody_id=a.custody_id WHERE i.plan_id=$1 AND i.custody_id=$2 ORDER BY i.line_id",[planId,custodyId]);
+    "LEFT JOIN hub_material_sources s ON s.order_id=a.order_id AND s.custody_id=a.custody_id LEFT JOIN hub_supplier_material_allocations sa ON sa.line_id=i.line_id AND sa.custody_id=i.custody_id LEFT JOIN hub_supplier_material_sources ss ON ss.id=sa.source_id AND ss.custody_id=sa.custody_id WHERE i.plan_id=$1 AND i.custody_id=$2 ORDER BY i.line_id",[planId,custodyId]);
   const blockers=new Set();let total=0n;
   if(!rows.length)blockers.add('no_material_issues');
   for(const row of rows){
     if(!row.seq||row.units!==row.assembly_units){blockers.add('unverified_material_issue');continue;}
-    if(!row.order_id||!row.purchase_id||row.payer_user_id!==owner){blockers.add('unfunded_receipt');continue;}
+    if((!row.order_id||!row.purchase_id)&&!row.supplier_source_id||row.payer_user_id!==owner){blockers.add('unfunded_receipt');continue;}
     if(row.has_other_disposition){blockers.add('mixed_material_disposition');continue;}
-    const p=await proof(db,row.order_id,owner);
-    if(!p||p.purchase_id!==row.purchase_id||p.material_minor!==row.material_minor||p.quantity!==row.quantity){
+    const p=row.supplier_source_id?await require('./hubSupplierMaterialService').proof(db,row.supplier_source_id,owner):await proof(db,row.order_id,owner);
+    if(!p||(!row.supplier_source_id&&(p.purchase_id!==row.purchase_id||p.material_minor!==row.material_minor||p.quantity!==row.quantity))){
       blockers.add('source_unverified');continue;
     }
-    const q=BigInt(row.quantity),cost=BigInt(row.material_minor),before=BigInt(row.prior_units),used=BigInt(row.units);
+    const q=BigInt(row.quantity),cost=BigInt(p.material_minor),before=BigInt(row.prior_units),used=BigInt(row.units);
     if(q<=0n||cost<=0n||row.quantity!==row.book_delta||before<0n||used<=0n||before+used>q||BigInt(row.total_issued)>q){
       blockers.add('material_quantity_mismatch');continue;
     }
@@ -118,4 +118,75 @@ async function batchMaterialCost(db,{custodyId,planId,merchantUserId}){
   }
   return blockers.size?{complete:false,materialMinor:null,blockers:[...blockers].sort()}:{complete:true,materialMinor:total.toString(),blockers:[]};
 }
-module.exports={sourceList,eligibleOrders,bindSource,allocateReceipt,batchMaterialCost};
+// Raw acquisition, work-in-process and remaining raw book cost are separate
+// from finished-goods COGS. Report only linked, actually paid sources; a
+// proposal alone is not money, and unlinked ordinary stock has no valuation
+// here. Any unexplained ledger change or invalidated purchase makes the linked
+// aggregate unavailable, rather than presenting only the convenient subset.
+function summarizeLinkedMaterials(rows){
+  const read=v=>typeof v==='string'&&/^[0-9]+$/.test(v)?BigInt(v):null;
+  const blockers=new Set(),seenSources=new Set(),seenLines=new Set();
+  let acquired=0n,pending=0n,issued=0n,remaining=0n;
+  for(const row of rows){
+    const key=row.rail+':'+row.source_id;
+    if(!['hub_order','supplier_invoice'].includes(row.rail)||!row.source_id||seenSources.has(key)){
+      blockers.add('material_source_duplicate');continue;
+    }
+    seenSources.add(key);
+    const qty=read(row.quantity),cost=read(row.material_minor);
+    if(row.verified!==true||qty===null||qty<=0n||cost===null||cost<=0n){
+      blockers.add('material_source_unverified');continue;
+    }
+    acquired+=cost;
+    if(!row.line_id){pending+=cost;continue;}
+    if(seenLines.has(row.line_id)){blockers.add('material_source_duplicate');continue;}
+    seenLines.add(row.line_id);
+    const used=read(row.issued_units),stock=read(row.net_units);
+    if(row.other_disposition!==false||row.issue_evidence_missing!==false||read(row.receipt_count)!==1n||
+       read(row.receipt_units)!==qty||used===null||stock===null||used+stock!==qty){
+      blockers.add('material_raw_stock_reconciliation_required');continue;
+    }
+    const issuedCost=cost*used/qty;
+    issued+=issuedCost;remaining+=cost-issuedCost;
+  }
+  if(acquired!==pending+issued+remaining)blockers.add('material_raw_stock_reconciliation_required');
+  const exact=blockers.size===0,minor=n=>exact?String(n):null;
+  return {basis:'verified_linked_sources_only',sourceCount:seenSources.size,acquisitionMinor:minor(acquired),
+    awaitingReceiptMinor:minor(pending),issuedMinor:minor(issued),remainingRawMinor:minor(remaining),
+    reconciliationRequired:!exact,blockers:[...blockers].sort()};
+}
+async function linkedMaterialInventory(db,{custodyId,merchantUserId}){
+  assertHubOperationsEnabled();
+  const owner=await scope(db,custodyId,merchantUserId,'merchant');
+  const {rows}=await db.query(`WITH linked AS (
+    SELECT 'hub_order'::text AS rail,s.order_id AS source_id,s.quantity,a.line_id,
+      p.material_minor,(p.purchase_id=s.purchase_id AND p.quantity=s.quantity AND p.material_minor=s.material_minor) AS verified
+    FROM hub_material_sources s LEFT JOIN hub_material_allocations a ON a.order_id=s.order_id AND a.custody_id=s.custody_id
+    LEFT JOIN LATERAL hub_material_purchase(s.order_id,s.payer_user_id) p ON true
+    WHERE s.custody_id=$1 AND s.payer_user_id=$2
+    UNION ALL
+    SELECT 'supplier_invoice',s.id,s.quantity,a.line_id,p.material_minor,p.material_minor IS NOT NULL
+    FROM hub_supplier_material_sources s JOIN hub_supplier_material_funding f ON f.source_id=s.id
+    LEFT JOIN hub_supplier_material_allocations a ON a.source_id=s.id AND a.custody_id=s.custody_id
+    LEFT JOIN LATERAL hub_supplier_material_proof(s.id,s.payer_user_id,f.conversion_id,f.purchase_id) p ON true
+    WHERE s.custody_id=$1 AND s.payer_user_id=$2
+  )
+  SELECT x.rail,x.source_id,x.quantity::text,x.line_id,x.material_minor::text,x.verified,
+    led.receipt_count::text,led.receipt_units::text,led.issued_units::text,led.net_units::text,
+    led.other_disposition,led.issue_evidence_missing
+  FROM linked x
+  LEFT JOIN LATERAL(SELECT count(*) FILTER(WHERE l.kind='receive') AS receipt_count,
+      coalesce(sum(l.book_delta) FILTER(WHERE l.kind='receive'),0) AS receipt_units,
+      -coalesce(sum(l.book_delta) FILTER(WHERE l.kind='assembly_issue'),0) AS issued_units,
+      coalesce(sum(l.book_delta),0) AS net_units,
+      coalesce(bool_or(l.book_delta<>0 AND l.kind NOT IN('receive','assembly_issue')),false) AS other_disposition,
+      coalesce(bool_or(l.kind='assembly_issue' AND NOT EXISTS(
+        SELECT 1 FROM wms_movements m JOIN wms_assembly_issue_seals seal ON seal.plan_id=m.assembly_plan_id AND seal.custody_id=m.custody_id
+        JOIN wms_assembly_plan_inputs i ON i.plan_id=m.assembly_plan_id AND i.custody_id=m.custody_id AND i.line_id=m.assembly_line_id AND i.units=m.assembly_units
+        WHERE m.id=l.id AND m.custody_id=l.custody_id AND m.assembly_line_id=l.line_id AND m.kind='assembly_issue'
+          AND m.assembly_units>0 AND m.assembly_units=-l.book_delta)),false) AS issue_evidence_missing
+    FROM wms_inventory_ledger l WHERE l.custody_id=$1 AND l.line_id=x.line_id) led ON x.line_id IS NOT NULL
+  ORDER BY x.rail,x.source_id`,[custodyId,owner]);
+  return summarizeLinkedMaterials(rows);
+}
+module.exports={sourceList,eligibleOrders,bindSource,allocateReceipt,batchMaterialCost,linkedMaterialInventory,summarizeLinkedMaterials};

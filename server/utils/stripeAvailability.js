@@ -25,11 +25,11 @@ function normalizeCountryCode(value) {
  * @param {string} countryCode - ISO 3166-1 alpha-2
  * @returns {Promise<boolean>} true when Stripe checkout is available
  */
-async function isStripeAvailableFor(countryCode) {
+async function isStripeAvailableFor(countryCode,db=pool) {
   const code = normalizeCountryCode(countryCode);
   if (!code) return false;
   try {
-    const { rows } = await pool.query(
+    const { rows } = await db.query(
       `SELECT stripe_rail_enabled FROM payment_country_policies WHERE country_code = $1 LIMIT 1`,
       [code]
     );

@@ -39,7 +39,7 @@ export function canEnterTransferReview({
 } = {}) {
   if (!amountCents) return false;
   if (feeQuoteError) return false;
-  if (!feeQuote) return false;
+  if (!feeQuote || feeQuote.amountCents!==amountCents || !Number.isSafeInteger(feeQuote.feeCents) || feeQuote.feeCents<0 || !Number.isSafeInteger(amountCents+feeQuote.feeCents)) return false;
   // A quote fetched for another currency is stale, not a fee for this
   // transfer: the currency picker does not reset transfer state.
   if (currencyCode && feeQuote.currencyCode && feeQuote.currencyCode !== currencyCode) return false;

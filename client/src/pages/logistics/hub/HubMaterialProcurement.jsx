@@ -2,13 +2,14 @@ import {useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useAuth} from '../../../hooks/useAuth';
 import api from '../../../api/axios';
+import HubSupplierMaterials from './HubSupplierMaterials';
 import {materialLabels} from './hubMaterialText';
 const base='/logistics/hub-materials';
 const ref=id=>String(id||'').slice(0,8).toUpperCase();
 const amount=value=>{const n=BigInt(value);return 'HTG '+String(n/100n)+'.'+String(n%100n).padStart(2,'0');};
 export default function HubMaterialProcurement({site,mode,onChanged}){
  const {user}=useAuth(),{i18n}=useTranslation(),t=materialLabels(i18n.resolvedLanguage||i18n.language);
- return user?.id&&site&&['merchant','operator'].includes(mode)?<Workspace key={user.id+':'+site+':'+mode} {...{site,mode,t,onChanged}}/>:null;
+ return user?.id&&site&&['merchant','operator'].includes(mode)?<><Workspace key={user.id+':'+site+':'+mode} {...{site,mode,t,onChanged}}/><HubSupplierMaterials {...{site,mode,onChanged}}/></>:null;
 }
 function Workspace({site,mode,t,onChanged}){
  const merchant=mode==='merchant',path=base+'/'+site;

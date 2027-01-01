@@ -25,6 +25,8 @@ test('QR page renders without a logo, exports, saves, and handles input changes'
         window.savedPayload = payload;
         return {data: {success: true}};
       },
+      quoteExportCheckout: async payload => {window.quoteRequests.push(payload);return{data:{data:{amountCents:payload.format==='svg'?250:100,currency:'usd',policyVersion:7,paid:false}}};},
+      createExportCheckout:async payload=>{window.checkoutRequests.push(payload);return{data:{data:{...payload.expectedPrice,paid:true}}};},
       download: async () => ({data: {data: {imageUrl: '/saved-qr.png'}}}),
       delete: async () => {window.savedQRs = [];}
     };`,
@@ -44,7 +46,7 @@ test('QR page renders without a logo, exports, saves, and handles input changes'
           return getRawData.apply(this, args);
         };
         window.prepareQrLogo = prepareQrLogo;
-        window.qrErrors = []; window.savedQRs = [];
+        window.qrErrors = []; window.savedQRs = [];window.quoteRequests=[];window.checkoutRequests=[];
         createRoot(document.getElementById('root')).render(<MemoryRouter><Page /></MemoryRouter>);`,
       resolveDir: path.resolve(__dirname, '..'), loader: 'jsx',
     },
@@ -67,7 +69,7 @@ test('QR page renders without a logo, exports, saves, and handles input changes'
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await chromium.launch({headless: true, channel: 'chrome'});
+    browser = await chromium.launch(process.env.CHROMIUM_PATH?{headless:true,executablePath:process.env.CHROMIUM_PATH}:{headless:true,channel:'chrome'});
     const page = await browser.newPage();
     await page.route('**/saved-qr.png', async route => {
       const data = await page.evaluate(() => window.savedPayload.imageData);
@@ -108,6 +110,17 @@ test('QR page renders without a logo, exports, saves, and handles input changes'
         assert.equal(download.suggestedFilename(), 'qr-regression.svg');
       }
     }
+    // Paid UI must display and submit the exact server quote, with branded
+    // format mapped to the existing SVG tariff. No actual provider call.
+    await page.locator('#downloadFormat').selectOption('branded-svg');
+    await page.getByRole('radio',{name:/qrGenerator.cleanOption/}).click();
+    const clean=page.locator('.qrg-download-buttons button').first();
+    await clean.filter({hasText:/USD\s*2.50/}).waitFor();
+    const paidDownload=page.waitForEvent('download');await clean.click();await paidDownload;
+    const sent=await page.evaluate(()=>window.checkoutRequests[0]);
+    assert.equal(sent.format,'svg');assert.match(sent.qrKey,/^[a-f0-9]{64}$/);
+    assert.deepEqual(sent.expectedPrice,{amountCents:250,currency:'usd',policyVersion:7});
+    await page.getByRole('radio',{name:/qrGenerator.watermarkedOption/}).click();
     await page.locator('.qrg-code-type-option').nth(1).click();
     await page.locator('#url').fill('DOCK-07-A');
     await page.waitForSelector('.qrg-preview-container img');

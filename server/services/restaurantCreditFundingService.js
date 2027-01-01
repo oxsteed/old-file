@@ -30,7 +30,7 @@ const logger = require('../utils/logger');
 const pool = require('../db');
 const { isStripeAvailableFor } = require('../utils/stripeAvailability');
 const { getFundingInstructions } = require('./oxsteedFundingInstructionsService');
-const { computeReserveFee } = require('./restaurantCreditReserveService');
+const pricing=require('../pricing/restaurantReservePricing');
 const storage = require('../utils/storage');
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const PROOF_TYPES = new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf']);
@@ -83,9 +83,9 @@ function normalizeIdempotencyKey(value) {
  *
  * @returns {Promise<{ method: 'stripe' } | { method: 'manual', instructions }>}
  */
-async function determineFundingPath({ restaurantId }) {
+async function determineFundingPath({ restaurantId },db=pool) {
   const id = parseRestaurantId(restaurantId);
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `SELECT id, address_country, currency_code, display_name
        FROM food_restaurants WHERE id = $1 LIMIT 1`,
     [id]
@@ -94,7 +94,7 @@ async function determineFundingPath({ restaurantId }) {
   if (!restaurant) fail('Restaurant not found', 'restaurant_not_found', 404);
 
   const countryCode = String(restaurant.address_country || '').trim().toUpperCase() || null;
-  const stripeAvailable = countryCode ? await isStripeAvailableFor(countryCode) : false;
+  const stripeAvailable = countryCode ? await isStripeAvailableFor(countryCode,db) : false;
 
   if (stripeAvailable) {
     return { method: 'stripe', countryCode, currencyCode: restaurant.currency_code };
@@ -102,14 +102,65 @@ async function determineFundingPath({ restaurantId }) {
 
   const instructions = await getFundingInstructions(
     countryCode || 'US',
-    restaurant.currency_code || 'USD'
+    restaurant.currency_code || 'USD',db
   );
   return {
     method: 'manual',
     countryCode,
     currencyCode: restaurant.currency_code,
     instructions, // null when OxSteed hasn't published any: UI shows "contact support"
+    pricing:await pricing.terms(db,restaurant.currency_code||'USD'),
   };
+}
+
+function formatFundingQuote(row){
+ return {id:row.id,...pricing.stored(row),createdAt:row.created_at,expiresAt:row.expires_at};
+}
+// A reviewed manual transfer quote is explicitly accepted before funds are
+// sent outside OxSteed. Creation reserves no funds and never contacts a bank.
+// Expiry limits the attested transfer time, not the later submission date.
+async function createManualFundingQuote({restaurantId,operatorUserId,amountCents,requestId,expectedPricing}){
+ const id=parseRestaurantId(restaurantId),amount=Number(amountCents),actor=String(operatorUserId||'').toLowerCase();
+ if(!UUID.test(actor)||!UUID.test(String(requestId||''))||!Number.isSafeInteger(amount)||amount<=0)
+  fail('Invalid funding quote','credit_funding_quote_invalid');
+ return withTransaction(pool,async client=>{
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['credit_funding_quote',id,requestId])]);
+  const {rows:[prior]}=await client.query('SELECT * FROM restaurant_credit_funding_quotes WHERE restaurant_id=$1 AND request_id=$2',[id,requestId]);
+  if(prior){
+   if(prior.operator_user_id!==actor||Number(prior.amount_cents)!==amount)fail('Funding quote request changed','credit_funding_proof_conflict',409);
+   pricing.verifyExpected(pricing.stored(prior),expectedPricing,true);
+   return formatFundingQuote(prior);
+  }
+  const path=await determineFundingPath({restaurantId:id},client);
+  if(path.method!=='manual'||path.currencyCode!=='USD'||!path.instructions)fail('Reviewed manual funding quote unavailable','credit_funding_quote_unavailable',409);
+  const {rows:[approval]}=await client.query("SELECT restaurant_id FROM restaurant_credit_approvals WHERE restaurant_id=$1 AND status='approved' AND funding_status='pending' LIMIT 1 FOR UPDATE",[id]);
+  if(!approval)fail('No pending funding step for this restaurant','credit_funding_no_pending_approval',409);
+  const p=await pricing.terms(client,'USD');
+  if(p.source!=='reviewed')fail('Reviewed manual funding quote unavailable','credit_funding_quote_unavailable',409);
+  const q=pricing.quote(amount,p,true);pricing.verifyExpected(q,expectedPricing,true);
+  const {rows:[row]}=await client.query(`INSERT INTO restaurant_credit_funding_quotes
+    (restaurant_id,operator_user_id,request_id,amount_cents,fee_cents,issuable_cents,currency_code,pricing_policy_version,expires_at)
+    VALUES($1,$2,$3,$4,$5,$6,'USD',$7,clock_timestamp()+INTERVAL '24 hours') RETURNING *`,
+    [id,actor,requestId,amount,q.feeCents,q.issuableCents,q.pricingPolicyVersion]);
+  return formatFundingQuote(row);
+ },'credit_funding_quote_create');
+}
+async function listManualFundingQuotes({restaurantId,operatorUserId}){
+ const id=parseRestaurantId(restaurantId),actor=String(operatorUserId||'').toLowerCase();
+ if(!UUID.test(actor))fail('Authentication required','unauthorized',401);
+ const {rows}=await pool.query(`SELECT q.* FROM restaurant_credit_funding_quotes q
+ WHERE q.restaurant_id=$1 AND q.operator_user_id=$2 AND NOT EXISTS(SELECT 1 FROM restaurant_credit_funding_submissions s WHERE s.funding_quote_id=q.id)
+ ORDER BY q.created_at DESC LIMIT 20`,[id,actor]);
+ return rows.map(formatFundingQuote);
+}
+function transferEvidence(row,quote,raw){
+ if(!quote||typeof raw!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(raw))
+  fail('Verify the exact transfer time from independent payment evidence','credit_funding_transfer_evidence_required',409);
+ const stamp=Date.parse(raw);
+ if(!Number.isFinite(stamp)||stamp<new Date(quote.created_at).getTime()||stamp>=new Date(quote.expires_at).getTime()||stamp>Date.now()||
+   String(quote.id)!==String(row.funding_quote_id))
+  fail('Transfer falls outside the reviewed quote; reconcile the payment before crediting','credit_funding_transfer_reconciliation_required',409);
+ return new Date(stamp).toISOString();
 }
 
 /**
@@ -125,6 +176,7 @@ async function submitManualFundingProof({
   reference,
   note,
   idempotencyKey,
+  fundingQuoteId=null,
 }) {
   const id = parseRestaurantId(restaurantId);
   const amount = Math.round(Number(amountCents));
@@ -133,6 +185,8 @@ async function submitManualFundingProof({
   }
   const currency = normalizeCurrency(currencyCode);
   const key = normalizeIdempotencyKey(idempotencyKey);
+  if(fundingQuoteId!==null&&!UUID.test(String(fundingQuoteId)))fail('Funding quote invalid','credit_funding_quote_invalid');
+  if(fundingQuoteId!==null)fundingQuoteId=String(fundingQuoteId).toLowerCase();
 
   if (!UUID.test(String(operatorUserId||''))) fail('Authentication required','unauthorized',401);
   if (proofUrl) fail('Re-select the original proof file and submit it again. Proof links cannot be accepted.','credit_funding_proof_reupload_required',400);
@@ -151,7 +205,7 @@ async function submitManualFundingProof({
     if (prior) {
       if (String(prior.proof_submitted_by||'')!==actor || Number(prior.amount_cents)!==amount ||
           String(prior.currency_code).trim()!==currency || prior.reference!==ref || prior.note!==normalizedNote ||
-          (prior.proof_content_hash||null)!==digest)
+          (prior.proof_content_hash||null)!==digest || (prior.funding_quote_id||null)!==fundingQuoteId)
         fail('This request ID was already used. Reopen the original funding request.','credit_funding_proof_conflict',409);
       return prior;
     }
@@ -163,14 +217,29 @@ async function submitManualFundingProof({
     if (!approval) fail('No pending funding step for this restaurant','credit_funding_no_pending_approval',409);
     if (!file && !ref) fail('Upload payment proof or enter a reference','credit_funding_proof_required',400);
 
+    let q;
+    if(fundingQuoteId){
+      const {rows:[saved]}=await client.query('SELECT * FROM restaurant_credit_funding_quotes WHERE id=$1 AND restaurant_id=$2 AND operator_user_id=$3 FOR UPDATE',[fundingQuoteId,id,actor]);
+      if(!saved||Number(saved.amount_cents)!==amount||String(saved.currency_code).trim()!==currency)
+        fail('Funding quote does not match this payment proof','credit_funding_quote_invalid',409);
+      const {rows:[used]}=await client.query('SELECT id FROM restaurant_credit_funding_submissions WHERE funding_quote_id=$1',[fundingQuoteId]);
+      if(used)fail('Funding quote is already bound to another proof','credit_funding_proof_conflict',409);
+      q=pricing.stored(saved);
+    }else{
+      const {rows:[restaurant]}=await client.query('SELECT currency_code FROM food_restaurants WHERE id=$1 FOR SHARE',[id]);
+      if(!restaurant||String(restaurant.currency_code||'USD').trim().toUpperCase()!==currency)fail('Funding currency must match the restaurant currency','credit_funding_currency_invalid',409);
+      const p=await pricing.terms(client,currency);
+      if(p.source==='reviewed')fail('Obtain and accept a funding quote before the transfer. If funds already moved, request reconciliation.','credit_funding_quote_required',409);
+      q=pricing.quote(amount,p,true);
+    }
     // Upload under a server-only private purpose; neither an external URL
     // nor an uploader-supplied storage key is accepted. A failed/ambiguous
     // transaction acknowledgement must never delete a possibly committed proof.
     const {rows:[created]}=await client.query(
       `INSERT INTO restaurant_credit_funding_submissions
-        (restaurant_id,amount_cents,currency_code,proof_submitted_by,proof_content_hash,reference,note,status,idempotency_key)
-        VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8) RETURNING *`,
-      [id,amount,currency,actor,digest,ref,normalizedNote,key]);
+        (restaurant_id,amount_cents,currency_code,proof_submitted_by,proof_content_hash,reference,note,status,idempotency_key,pricing_policy_version,fee_cents,issuable_cents,funding_quote_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10,$11,$12) RETURNING *`,
+      [id,amount,currency,actor,digest,ref,normalizedNote,key,q.pricingPolicyVersion,q.feeCents,q.issuableCents,fundingQuoteId]);
     if (!created) fail('Funding proof could not be recorded','credit_funding_proof_failed',500);
     if (file) {
       const objectKey=await storage.uploadFile(file.buffer,proofFolder(id,actor,created.id),file.name,file.type);
@@ -196,6 +265,8 @@ function formatSubmission(row) {
     id: row.id,
     restaurantId: row.restaurant_id,
     amountCents: Number(row.amount_cents),
+    ...pricing.stored(row),fundingQuoteId:row.funding_quote_id||null,
+    quoteCreatedAt:row.quote_created_at||null,quoteExpiresAt:row.quote_expires_at||null,
     currencyCode: row.currency_code,
     proofStatus: proofStatus(row),
     reference: row.reference,
@@ -228,6 +299,7 @@ async function verifyManualFunding({
   makerAdminId = null,
   expectedAmountCents = null,
   expectedRestaurantId = null,
+  expectedCurrencyCode=null, expectedFundingQuoteId=null, reviewedTransferAt=null, expectedFeeCents=null,expectedIssuableCents=null,
   rejectionReason = null,
   req = null,
 }) {
@@ -298,7 +370,14 @@ async function verifyManualFunding({
     }
 
     // Credit the reserve: same fee math as Stripe purchases.
-    const { feeCents, issuableCents } = computeReserveFee(Number(submission.amount_cents));
+    const {feeCents,issuableCents}=pricing.stored(submission);
+    let transferAt=null;
+    if(submission.funding_quote_id){
+      if(String(expectedFundingQuoteId)!==String(submission.funding_quote_id)||expectedCurrencyCode!==String(submission.currency_code).trim()||
+       expectedFeeCents!==feeCents||expectedIssuableCents!==issuableCents)fail('Reviewed funding terms changed','credit_funding_proof_conflict',409);
+      const {rows:[quote]}=await client.query('SELECT * FROM restaurant_credit_funding_quotes WHERE id=$1 FOR SHARE',[submission.funding_quote_id]);
+      transferAt=transferEvidence(submission,quote,reviewedTransferAt);
+    }
     const { rows: [reserve] } = await client.query(
       `INSERT INTO restaurant_credit_reserves
          (restaurant_id, balance_cents, currency_code,
@@ -308,10 +387,12 @@ async function verifyManualFunding({
          balance_cents = restaurant_credit_reserves.balance_cents + EXCLUDED.balance_cents,
          lifetime_purchased_cents = restaurant_credit_reserves.lifetime_purchased_cents + EXCLUDED.lifetime_purchased_cents,
          updated_at = NOW()
+       WHERE restaurant_credit_reserves.currency_code=EXCLUDED.currency_code
        RETURNING *`,
       [submission.restaurant_id, issuableCents, submission.currency_code]
     );
 
+    if(!reserve)fail('Reserve currency mismatch; reconcile before crediting','credit_funding_currency_invalid',409);
     await client.query(
       `INSERT INTO restaurant_credit_reserve_ledger
          (restaurant_id, amount_cents, balance_after_cents,
@@ -323,9 +404,9 @@ async function verifyManualFunding({
     const { rows: [verified] } = await client.query(
       `UPDATE restaurant_credit_funding_submissions
           SET status = 'verified', verified_by_user_id = $2,
-              verified_at = NOW(), updated_at = NOW()
+              verified_at = NOW(), updated_at = NOW(),reviewed_transfer_at=$3
         WHERE id = $1 RETURNING *`,
-      [sid, adminUserId || null]
+      [sid, adminUserId || null,transferAt]
     );
 
     // Funding complete: the restaurant's credit offering goes live.
@@ -392,9 +473,10 @@ async function markStripeFundingComplete({ restaurantId }) {
  */
 async function listPendingFundingSubmissions({ limit = 50 } = {}) {
   const { rows } = await pool.query(
-    `SELECT s.*, r.display_name AS restaurant_name
+    `SELECT s.*, r.display_name AS restaurant_name,q.created_at AS quote_created_at,q.expires_at AS quote_expires_at
        FROM restaurant_credit_funding_submissions s
        JOIN food_restaurants r ON r.id = s.restaurant_id
+       LEFT JOIN restaurant_credit_funding_quotes q ON q.id=s.funding_quote_id
       WHERE s.status = 'pending'
       ORDER BY s.created_at ASC
       LIMIT $1`,
@@ -424,6 +506,9 @@ async function getFundingProofDownload({submissionId}) {
 module.exports = {
   determineFundingPath,
   submitManualFundingProof,
+  createManualFundingQuote,
+  listManualFundingQuotes,
+  transferEvidence,
   verifyManualFunding,
   markStripeFundingComplete,
   listPendingFundingSubmissions,

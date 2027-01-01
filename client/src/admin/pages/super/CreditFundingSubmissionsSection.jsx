@@ -6,9 +6,12 @@ import { requestStepupChallengeCode, AdminActionDialog, useCreditDialog } from '
 import { formatCreditDateTime } from '../../../lib/creditDateTime';
 
 import { adminMoney as money } from './restaurantAdminMoney';
+import {reservePricingText} from '../../../pages/food/restaurantReservePricingText';
 
 export default function CreditFundingSubmissionsSection() {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
+  const pricingText=reservePricingText(i18n.language);
+  const [transferTimes,setTransferTimes]=useState({});
   const { dialog, requestDialog, resolveDialog } = useCreditDialog();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,6 +54,9 @@ export default function CreditFundingSubmissionsSection() {
   };
 
   const queueApprove = async (submission) => {
+    const raw=transferTimes[submission.id];
+    if(submission.fundingQuoteId&&(!raw||!Number.isFinite(Date.parse(raw))))return;
+    const transferEvidence=submission.fundingQuoteId?{reviewedTransferAt:new Date(raw).toISOString()}:{};
     setBusyId(submission.id);
     try {
       const stepup = await requestStepupChallengeCode({
@@ -68,7 +74,7 @@ export default function CreditFundingSubmissionsSection() {
       if (!stepup) return;
       const { data, status } = await adminApi.post(
         `/food/admin/credit-funding/submissions/${submission.id}/verify`,
-        { approve: true, ...stepup },
+        { approve: true, ...stepup,...transferEvidence },
       );
       if (status === 202 || data?.approval) {
         window.alert(t('adminCreditFundingQueued'));
@@ -131,6 +137,10 @@ export default function CreditFundingSubmissionsSection() {
                   <p className="mt-1 text-xs text-fg-gray-muted">
                     {formatCreditDateTime(submission.createdAt, t('adminRestaurantCreditNoActivity'))}
                   </p>
+                  {submission.fundingQuoteId&&<div data-track-private className="mt-2 text-sm space-y-1">
+                   <p><bdi>{submission.fundingQuoteId}</bdi> · {pricingText.fee}: {money(submission.feeCents,submission.currencyCode)} · {pricingText.net}: {money(submission.issuableCents,submission.currencyCode)}</p>
+                   <p>{pricingText.quoteUntil}: <bdi>{submission.quoteExpiresAt}</bdi></p><label>{pricingText.transferTime}<input value={transferTimes[submission.id]||''} onChange={e=>setTransferTimes(old=>({...old,[submission.id]:e.target.value}))} placeholder="2027-01-01T12:00:00Z" /></label>
+                  </div>}
                   {submission.proofStatus==='available' && <button type="button" disabled={openingId!==null} onClick={()=>openProof(submission)} className="mt-2 text-sm font-semibold underline">{t('adminCreditFundingOpenProof','Open payment proof')}</button>}
                   {['legacy_unverified','unavailable'].includes(submission.proofStatus) && <p role="status" className="mt-2 text-xs text-fg-red-muted">{t('adminCreditFundingProofUnavailable','Proof unavailable. Ask the restaurant to submit the original file again.')}</p>}
                 </div>
@@ -145,7 +155,7 @@ export default function CreditFundingSubmissionsSection() {
                   </button>
                   <button
                     type="button"
-                    disabled={busyId === submission.id}
+                    disabled={busyId === submission.id||Boolean(submission.fundingQuoteId&&!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(transferTimes[submission.id]||''))}
                     onClick={() => queueApprove(submission)}
                     className="inline-flex items-center gap-1 rounded-lg bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
                   >

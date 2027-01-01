@@ -1314,6 +1314,26 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "pricing/mailRates.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "pricing/operationalPolicies.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "pricing/pilotPlans.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "pricing/warehouseRates.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "realtime/chatNamespace.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2484,6 +2504,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/hubMerchantFeeService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/hubMeterInvoiceService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2818,6 +2843,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "services/oxsteedMailSettlementService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "services/oxsteedMailStationService.js": {
     "status": "not-contact-reader",
@@ -3214,10 +3244,20 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/hub/reworkSuccessor.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/hub/router.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "staging/hub/warehousePricingAdmin.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",

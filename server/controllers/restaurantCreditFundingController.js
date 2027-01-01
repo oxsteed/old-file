@@ -86,6 +86,7 @@ exports.getFundingPath = async (req, res, next) => {
 
     res.json({
       fundingPath: path,
+      fundingQuotes:path.currencyCode==='USD'?await fundingService.listManualFundingQuotes({restaurantId,operatorUserId:req.user.id}):[],
       approval: approval
         ? {
             status: approval.status,
@@ -98,6 +99,18 @@ exports.getFundingPath = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+};
+
+exports.createFundingQuote=async(req,res,next)=>{
+ try{
+  const restaurantId=parseRestaurantId(req.body?.restaurantId);
+  const restaurant=await requireRestaurantAccess(req.user.id,restaurantId);
+  require('./foodWalletController').assertWalletOperator(restaurant);
+  res.status(201).json({quote:await fundingService.createManualFundingQuote({
+   restaurantId,operatorUserId:req.user.id,amountCents:req.body?.amountCents,
+   requestId:req.body?.requestId,expectedPricing:req.body?.expectedPricing
+  })});
+ }catch(err){next(err);}
 };
 
 /**
@@ -121,6 +134,7 @@ exports.submitFundingProof = async (req, res, next) => {
       reference: req.body?.reference,
       note: req.body?.note,
       idempotencyKey: req.body?.idempotencyKey,
+      fundingQuoteId:req.body?.fundingQuoteId||null,
     });
     res.status(201).json({ submission });
   } catch (err) {
@@ -155,8 +169,8 @@ async function loadSubmissionForVerify(rawId) {
     throw new AppError('Submission not found', 404, 'credit_funding_submission_not_found');
   }
   const { rows: [submission] } = await pool.query(
-    `SELECT id, restaurant_id, amount_cents, currency_code, status
-       FROM restaurant_credit_funding_submissions WHERE id = $1`,
+    `SELECT s.id,s.restaurant_id,s.amount_cents,s.currency_code,s.status,s.funding_quote_id,s.fee_cents,s.issuable_cents,q.created_at AS quote_created_at,q.expires_at AS quote_expires_at
+       FROM restaurant_credit_funding_submissions s LEFT JOIN restaurant_credit_funding_quotes q ON q.id=s.funding_quote_id WHERE s.id = $1`,
     [sid]
   );
   if (!submission) {
@@ -251,6 +265,11 @@ exports.verifyFundingSubmission = async (req, res, next) => {
       expectedAmountCents: submission.amountCents,
     });
 
+    const quoteEvidence=submission.funding_quote_id?{
+      fundingQuoteId:submission.funding_quote_id,
+      feeCents:Number(submission.fee_cents),issuableCents:Number(submission.issuable_cents),
+      reviewedTransferAt:fundingService.transferEvidence(submission,{id:submission.funding_quote_id,created_at:submission.quote_created_at,expires_at:submission.quote_expires_at},req.body?.reviewedTransferAt)
+    }:{};
     const gate = await requestMoneyMovementApproval({
       movementType: FUNDING_VERIFY_MOVEMENT,
       forceQueue: true,
@@ -265,6 +284,7 @@ exports.verifyFundingSubmission = async (req, res, next) => {
         amountCents: submission.amountCents,
         currencyCode: submission.currency_code || 'USD',
         makerAdminId: adminId,
+        ...quoteEvidence,
       },
     });
     if (!gate.queued) {

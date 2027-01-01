@@ -73,6 +73,7 @@ function formatPurchase(row) {
     issuableCents: Number(row.issuable_cents || 0),
     currencyCode: row.currency_code || 'USD',
     status: row.status,
+    pricingPolicyVersion: Number(row.pricing_policy_version||0),
     stripePaymentIntentId: row.stripe_payment_intent_id || null,
     confirmedAt: row.confirmed_at || null,
     createdAt: row.created_at || null,
@@ -105,7 +106,7 @@ exports.purchaseCreditReserve = async (req, res, next) => {
         amountCents: 'Amount is required as a positive number of cents',
       });
     }
-    const idempotencyKey = normalizeString(req.body?.idempotencyKey || req.body?.idempotency_key, 120);
+    const idempotencyKey = normalizeString(req.body?.idempotencyKey || req.body?.idempotency_key || req.get?.('Idempotency-Key'), 120);
     if (!idempotencyKey) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         idempotencyKey: 'An idempotency key is required',
@@ -117,6 +118,7 @@ exports.purchaseCreditReserve = async (req, res, next) => {
       amountCents,
       currencyCode: restaurant.currency_code,
       idempotencyKey,
+      expectedPricing: req.body?.expectedPricing,
     });
     res.json({
       purchase: formatPurchase(result.purchase),
@@ -160,6 +162,7 @@ exports.getCreditReserveBalance = async (req, res, next) => {
       lifetimePurchasedCents: Number(reserve?.lifetime_purchased_cents || 0),
       lifetimeIssuedCents: Number(reserve?.lifetime_issued_cents || 0),
       updatedAt: reserve?.updated_at || null,
+      pricing: await reserveService.getReservePricing(reserve?.currency_code || restaurant.currency_code || 'USD'),
     });
   } catch (err) {
     next(err);

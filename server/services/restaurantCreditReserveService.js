@@ -28,6 +28,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const pool = require('../db');
+const pricing=require('../pricing/restaurantReservePricing');
 
 // 2.5% platform fee on reserve purchases: the restaurant pays amount_cents,
 // the reserve is credited with amount_cents - fee_cents.
@@ -187,47 +188,48 @@ async function createReservePurchase({
   currencyCode,
   idempotencyKey,
   getStripe = defaultGetStripe,
+  expectedPricing = null,
 }) {
   const parsedRestaurantId = parseRestaurantId(restaurantId);
   if (!parsedRestaurantId) fail('Restaurant not found', 'restaurant_not_found', 404);
-  const amount = validatePurchaseAmount(amountCents);
+  const amount = Number(amountCents);
+  if(!Number.isSafeInteger(amount)||amount<=0) fail('Reserve purchase amount is invalid','credit_reserve_amount_invalid',400);
   const normalizedKey = normalizeIdempotencyKey(idempotencyKey);
   const currency = normalizeCurrency(currencyCode);
-  const { feeCents, issuableCents } = computeReserveFee(amount);
 
-  const { row: purchase, created } = await withTransaction(pool, async (client) => {
+  const { row: purchaseRow, created } = await withTransaction(pool, async (client) => {
+    // The same operation key serializes exact old retries before reading the
+    // effective policy. An existing accepted purchase is never repriced.
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['credit_reserve_purchase',parsedRestaurantId,normalizedKey])]);
+    const read=async()=> (await client.query(
+      `SELECT * FROM restaurant_credit_reserve_purchases WHERE restaurant_id=$1 AND idempotency_key=$2 LIMIT 1`,
+      [parsedRestaurantId,normalizedKey])).rows[0]||null;
+    const existing=await read();
+    if(existing)return {row:existing,created:false};
+    const p=await pricing.terms(client,currency),q=pricing.quote(amount,p);
+    pricing.verifyExpected(q,expectedPricing,p.source==='reviewed');
+    const current=await getReserveBalance(client,parsedRestaurantId);
+    if(current&&String(current.currency_code).trim()!==currency)fail('Reserve currency mismatch','credit_reserve_currency_invalid',409);
     const { rows } = await client.query(
       `INSERT INTO restaurant_credit_reserve_purchases
          (restaurant_id, amount_cents, fee_cents, issuable_cents, currency_code,
-          status, idempotency_key, initiated_by)
-       VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7)
+          status, idempotency_key, initiated_by,pricing_policy_version)
+       VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7,$8)
        ON CONFLICT (restaurant_id, idempotency_key) DO NOTHING
        RETURNING *`,
-      [parsedRestaurantId, amount, feeCents, issuableCents, currency, normalizedKey, operatorUserId || null]
+      [parsedRestaurantId, amount, q.feeCents, q.issuableCents, currency, normalizedKey, operatorUserId || null,q.pricingPolicyVersion]
     );
     if (rows[0]) return { row: rows[0], created: true };
-    const { rows: existingRows } = await client.query(
-      `SELECT * FROM restaurant_credit_reserve_purchases
-        WHERE restaurant_id = $1 AND idempotency_key = $2
-        LIMIT 1`,
-      [parsedRestaurantId, normalizedKey]
-    );
-    return { row: existingRows[0] || null, created: false };
+    return {row:await read(),created:false};
   }, 'credit_reserve_purchase_create');
-
-  if (!purchase) {
-    fail('Reserve purchase could not be created', 'credit_reserve_purchase_create_failed', 500);
-  }
-
-  // Fingerprint check: a reused idempotency key must carry the same amount.
-  // (The restaurant is part of the conflict target, so it always matches.)
-  if (Number(purchase.amount_cents) !== amount) {
-    fail(
-      'Reserve purchase idempotency key was already used with a different amount',
-      'credit_reserve_idempotency_conflict',
-      409
-    );
-  }
+  let purchase=purchaseRow;
+  if (!purchase) fail('Reserve purchase could not be created','credit_reserve_purchase_create_failed',500);
+  if(Number(purchase.amount_cents)!==amount||String(purchase.currency_code).trim()!==currency||
+     (purchase.initiated_by&&String(purchase.initiated_by)!==String(operatorUserId)))fail(
+       'Reserve purchase idempotency key was already used with different terms','credit_reserve_idempotency_conflict',409);
+  const q=pricing.stored(purchase);
+  pricing.verifyExpected(q,expectedPricing,q.pricingPolicyVersion>0);
+  const {feeCents,issuableCents}=q;
 
   if (purchase.status === 'succeeded') {
     return { purchase, clientSecret: null, feeCents, issuableCents, replayed: true };
@@ -272,9 +274,11 @@ async function creditReserveForPurchase(client, { purchase }) {
        SET balance_cents = restaurant_credit_reserves.balance_cents + EXCLUDED.balance_cents,
            lifetime_purchased_cents = restaurant_credit_reserves.lifetime_purchased_cents + EXCLUDED.lifetime_purchased_cents,
            updated_at = NOW()
+       WHERE restaurant_credit_reserves.currency_code=EXCLUDED.currency_code
      RETURNING *`,
     [purchase.restaurant_id, issuable, purchase.currency_code]
   );
+  if(!reserve) fail('Reserve currency mismatch; payment needs reconciliation','credit_reserve_currency_invalid',409);
   const { rows: [ledgerEntry] } = await client.query(
     `INSERT INTO restaurant_credit_reserve_ledger
        (restaurant_id, amount_cents, balance_after_cents, reference_type, reference_id, stripe_payment_intent_id)
@@ -387,6 +391,9 @@ async function confirmReservePurchase({ restaurantId, purchaseId, getStripe = de
     if (locked.status !== 'pending') {
       fail('Reserve purchase is not pending', 'credit_reserve_purchase_not_pending', 409, { status: locked.status });
     }
+    pricing.stored(locked);
+    if(locked.stripe_payment_intent_id!==purchase.stripe_payment_intent_id||Number(locked.amount_cents)!==expectedAmount||String(locked.currency_code).toLowerCase()!==expectedCurrency)
+      fail('The card payment does not match this purchase','credit_reserve_amount_mismatch',409);
     const credited = await creditReserveForPurchase(client, { purchase: locked });
     return { ...credited, duplicate: false };
   }, 'credit_reserve_purchase_confirm');
@@ -497,6 +504,7 @@ module.exports = {
   MIN_PURCHASE_CENTS,
   MAX_PURCHASE_CENTS,
   computeReserveFee,
+  getReservePricing:(currency)=>pricing.terms(pool,normalizeCurrency(currency)),
   createReservePurchase,
   confirmReservePurchase,
   getReserveBalance,

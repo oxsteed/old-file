@@ -1040,12 +1040,6 @@ const getConversationMeta = async (req, res) => {
 // Search messages in a conversation by keyword and/or sender
 const searchMessages = async (req, res) => {
   try {
-    if(personalStrictCohort.enabled()){
-      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
-      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
-        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
-    }
-
     const userId = req.user.id;
     const { conversationId } = req.params;
     const filters = (req.method === 'POST' ? req.body : req.query) || {};
@@ -1077,6 +1071,18 @@ const searchMessages = async (req, res) => {
       return res.status(400).json({ error: 'Invalid date filter (use YYYY-MM-DD)' });
     }
     const hasAttachment = filters.has_attachment === 'true' || filters.has_attachment === '1';
+
+    if(personalStrictCohort.enabled()){
+      const scoped=await withTransaction(pool,async client=>{
+        const scope=await personalStrictCohort.lockScope(client,conversationId,req);
+        if(!scope)return null;
+        // Current web/mobile clients use POST and its existing user limiter.
+        // Never admit marked decrypt scans through the legacy GET URL path.
+        if(req.method!=='POST')throw new AppError('Use POST for private search',405,'personal_direct_strict_search_post_required');
+        return personalStrictCohort.searchThread(client,{scope,req,q,sender,limit,offset,dateFrom,dateTo,hasAttachment});
+      },'personal_direct_strict_thread_search');
+      if(scoped!==null)return res.json(scoped);
+    }
 
     // Leaving overrides every access path, including the crew fallback.
     const stillInThread = `NOT EXISTS (
@@ -1182,6 +1188,13 @@ const searchMessages = async (req, res) => {
       hasMore: offset + limit < total,
     });
   } catch (error) {
+    if(personalStrictCohort.enabled()){
+      if(error.code==='personal_direct_strict_search_scope_too_large')return res.status(503).json({error:'Narrow the search with a date or sender filter',code:error.code});
+      if(error.code==='personal_direct_strict_search_invalid')return res.status(400).json({error:'Invalid private search filters',code:error.code});
+      if(error.code==='personal_direct_strict_search_post_required')return res.set('Allow','POST').status(405).json({error:'Use POST for private search',code:error.code});
+      if(error.status===403)return res.status(403).json({error:'Access denied',code:'access_denied'});
+      if(error.status===503||error.code==='55P03')return res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});
+    }
     logger.error('Error searching messages', { err: error.message });
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && error.status === 503)
       return res.status(503).json({error:'Message content is unavailable',code:error.code});
@@ -2509,6 +2522,16 @@ const starMessage = async (req, res) => {
   try {
     const userId = req.user.id;
     const { conversationId, messageId } = req.params;
+    if(personalStrictCohort.enabled()){
+      const scoped=await withTransaction(pool,async client=>{
+        const scope=await personalStrictCohort.lockScope(client,conversationId,req);
+        if(!scope)return null;
+        return personalStrictCohort.mutateStar(client,{scope,req,messageId,starred:true});
+      },'personal_direct_strict_star');
+      if(scoped!==null)return scoped?res.status(201).json({success:true,starred:true})
+        :res.status(404).json({error:'Message not found'});
+    }
+
     if (!(await assertThreadReader(conversationId, userId))) {
       return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
     }
@@ -2526,6 +2549,7 @@ const starMessage = async (req, res) => {
     );
     res.status(201).json({ success: true, starred: true });
   } catch (error) {
+    if(personalStrictCohort.enabled()&&(error.status===403||error.status===503||error.code==='55P03'))return res.status(error.status===403?403:503).json({error:error.status===403?'Access denied':'Private conversation operation unavailable'});
     logger.error('Error starring message', { err: error.message });
     res.status(500).json({ error: 'Failed to star message' });
   }
@@ -2536,15 +2560,32 @@ const unstarMessage = async (req, res) => {
   try {
     const userId = req.user.id;
     const { conversationId, messageId } = req.params;
+    if(personalStrictCohort.enabled()){
+      const scoped=await withTransaction(pool,async client=>{
+        const scope=await personalStrictCohort.lockScope(client,conversationId,req);
+        if(!scope)return null;
+        return personalStrictCohort.mutateStar(client,{scope,req,messageId,starred:false});
+      },'personal_direct_strict_star');
+      if(scoped!==null)return scoped?res.status(200).json({success:true,starred:false})
+        :res.status(404).json({error:'Message not found'});
+    }
+
     if (!(await assertThreadReader(conversationId, userId))) {
       return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
     }
-    await pool.query(
+    // Preserve the legacy OFF statement. Once scoped protection exists,
+    // an unrelated unmarked route cannot remove a marked thread's star.
+    if(personalStrictCohort.enabled())await pool.query(
+      'DELETE FROM message_stars WHERE message_id=$1 AND user_id=$2 AND EXISTS(SELECT 1 FROM messages WHERE id=$1 AND conversation_id=$3)',
+      [messageId,userId,conversationId]
+    );
+    else await pool.query(
       'DELETE FROM message_stars WHERE message_id = $1 AND user_id = $2',
       [messageId, userId]
     );
     res.json({ success: true, starred: false });
   } catch (error) {
+    if(personalStrictCohort.enabled()&&(error.status===403||error.status===503||error.code==='55P03'))return res.status(error.status===403?403:503).json({error:error.status===403?'Access denied':'Private conversation operation unavailable'});
     logger.error('Error unstarring message', { err: error.message });
     res.status(500).json({ error: 'Failed to unstar message' });
   }
@@ -2555,9 +2596,12 @@ const unstarMessage = async (req, res) => {
 const listStarredMessages = async (req, res) => {
   try {
     if(personalStrictCohort.enabled()){
-      try{await personalStrictCohort.refuseUnsupported(pool,req.params.conversationId,req);}
-      catch(err){return err.status===403?res.status(403).json({error:'Access denied',code:'access_denied'})
-        :res.status(503).json({error:'Private conversation operation unavailable',code:'personal_direct_strict_unavailable'});}
+      const scoped=await withTransaction(pool,async client=>{
+        const scope=await personalStrictCohort.lockScope(client,req.params.conversationId,req);
+        if(!scope)return null;
+        return personalStrictCohort.readStars(client,{scope,req});
+      },'personal_direct_strict_starred_history');
+      if(scoped!==null)return res.json(scoped);
     }
 
     const userId = req.user.id;
@@ -2583,6 +2627,7 @@ const listStarredMessages = async (req, res) => {
     })));
     res.json(starred);
   } catch (error) {
+    if(personalStrictCohort.enabled()&&(error.status===403||error.status===503||error.code==='55P03'))return res.status(error.status===403?403:503).json({error:error.status===403?'Access denied':'Private conversation operation unavailable'});
     logger.error('Error listing starred messages', { err: error.message });
     res.status(500).json({ error: 'Failed to load starred messages' });
   }
@@ -2596,8 +2641,11 @@ const listStarredMessages = async (req, res) => {
 const listAllStarredMessages = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { rows } = await pool.query(
-      `SELECT m.id, m.conversation_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.created_at, m.sender_id,
+    const marked=personalStrictCohort.enabled();
+    if(marked&&primaryMessageEncryption.READ_PRIMARY_MESSAGES)throw personalStrictCohort.unavailable();
+    const read=async client=>{
+    const { rows } = await client.query(
+      `SELECT m.id, m.conversation_id, ${marked?personalStrictCohort.globalStarProjection():(primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content')}, m.created_at, m.sender_id,
               u.first_name || ' ' || u.last_name AS sender_name,
               s.created_at AS starred_at
        FROM message_stars s
@@ -2613,13 +2661,17 @@ const listAllStarredMessages = async (req, res) => {
                 SELECT 1 FROM businesses b
                 WHERE b.id = c.business_id AND b.user_id = $1 AND b.is_active = TRUE
               ))
-              ${bookingSiteContactClause('c.id', '$1')})
+              ${bookingSiteContactClause('c.id', '$1')})${personalStrictCohort.inboxScopeFilter('c',req)}
        ORDER BY s.created_at DESC
        LIMIT 100`,
       [userId]
     );
-    res.json(rows.map((row) => ({ ...primaryMessageEncryption.present(row,row.conversation_id), starred_by_me: true })));
+    return marked?personalStrictCohort.presentGlobalStars(client,rows,req)
+      :rows.map((row) => ({ ...primaryMessageEncryption.present(row,row.conversation_id), starred_by_me: true }));
+    };
+    res.json(marked?await withTransaction(pool,read,'personal_direct_strict_global_stars'):await read(pool));
   } catch (error) {
+    if(personalStrictCohort.enabled()&&(error.status===403||error.status===503||error.code==='55P03'))return res.status(error.status===403?403:503).json({error:error.status===403?'Access denied':'Private conversation operation unavailable'});
     logger.error('Error listing all starred messages', { err: error.message });
     res.status(500).json({ error: 'Failed to load starred messages' });
   }

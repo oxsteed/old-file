@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { scopedCreditKey, sessionCurrent } from '../creditQrSurface';
+import { currentAuthEpoch } from '../../api/authSessionEpoch';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -86,7 +89,8 @@ function referenceLabel(value, t) {
 export default function OxsteedCreditTransactionPage() {
   const { transactionId } = useParams();
   const [searchParams] = useSearchParams();
-  return <CreditTransactionContent key={JSON.stringify([transactionId, searchParams.get('currency') || 'USD'])} />;
+  const {user}=useAuth();
+  return user?.id?<CreditTransactionContent key={JSON.stringify([scopedCreditKey(user),transactionId, searchParams.get('currency') || 'USD'])} />:null;
 }
 
 function CreditTransactionContent() {
@@ -97,23 +101,26 @@ function CreditTransactionContent() {
   const [transaction, setTransaction] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const requestVersion = useRef(0);
+  const requestVersion = useRef(0),epoch=useRef(currentAuthEpoch()).current;
+  useLayoutEffect(()=>()=>{requestVersion.current++;},[]);
 
   const load = async () => {
+    if(!sessionCurrent(epoch))return;
     const version = ++requestVersion.current;
+    const currentRequest=()=>sessionCurrent(epoch)&&version===requestVersion.current;
     setLoading(true);
     setError('');
     setTransaction(null);
     try {
       const current = await getOxsteedCreditTransaction(transactionId, { currencyCode });
-      if (version === requestVersion.current) setTransaction(current);
+      if (currentRequest()) setTransaction(current);
     } catch (requestError) {
-      if (version !== requestVersion.current) return;
+      if (!currentRequest()) return;
       const message = errorMessage(requestError, t);
       setError(message);
       toast.error(message);
     } finally {
-      if (version === requestVersion.current) setLoading(false);
+      if (currentRequest()) setLoading(false);
     }
   };
 
@@ -122,7 +129,7 @@ function CreditTransactionContent() {
     return () => { requestVersion.current += 1; };
   }, [transactionId, currencyCode]);
 
-  const printReceipt = () => { if (!loading && !error && transaction) window.print(); };
+  const printReceipt = () => { if (sessionCurrent(epoch) && !loading && !error && transaction) window.print(); };
   const positive = transaction?.direction === 'credit';
   const currency = transaction?.currencyCode || currencyCode;
   const language = i18n.resolvedLanguage || i18n.language || 'en';

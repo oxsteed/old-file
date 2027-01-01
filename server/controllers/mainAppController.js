@@ -2375,6 +2375,24 @@ exports.createPaymentRequest = async (req, res, next) => {
     }
     const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
       ? req.body.promoCode.trim() : null;
+    // A lost response from an already accepted manual checkout must
+    // return its existing exact record, never reprice or retire tenders.
+    let checkoutReplayInput=null;
+    if(req.body.checkoutCart===true){
+      const idem=req.get?.('Idempotency-Key')||req.body.idempotencyKey||req.body.idempotency_key;
+      const cartId=req.body.sourceId||req.body.source_id;
+      const proofLink=directProofLink||String(clientMetadata.proofLink||'').trim()||null;
+      const confirmationCode=String(clientMetadata.confirmationCode||'').trim()||null;
+      const provider=req.body.externalProvider||req.body.external_provider||null;
+      const currency=String(req.body.currencyCode||req.body.currency_code||'USD').toUpperCase();
+      if(!req.isImpersonated&&sourceType==='other'&&settlementMode==='manual_direct'&&currency==='USD'&&idem&&cartId&&(proofLink||confirmationCode)){
+        checkoutReplayInput={userId:req.user.id,idempotencyKey:idem,cartId,amountCents,body:req.body,promoCode,provider,proofLink,confirmationCode};
+        try{
+          const existing=await require('../services/marketplaceManualOrder').findManualCheckoutReplay(pool,checkoutReplayInput);
+          if(existing)return res.status(202).json({contract:{version:'main-payment-request-v1',generatedAt:new Date().toISOString(),moneyMoved:false,processorPaymentCreated:false},paymentRequest:await presentPaymentRequest(existing),message:'Payment request already recorded. No additional money moved.'});
+        }catch(e){if(e?.code==='checkout_manual_replay_conflict')return res.status(409).json({error:{code:e.code,message:e.message}});throw e;}
+      }
+    }
     let manualPromo = null;
     if (promoCode) {
       const idempotencyKey = req.get?.('Idempotency-Key') || req.body.idempotencyKey || req.body.idempotency_key || null;
@@ -2563,6 +2581,11 @@ exports.createPaymentRequest = async (req, res, next) => {
         expiresAt: new Date(Date.now()
           + require('../services/manualProofPromoService').MANUAL_PROOF_PROMO_TTL_DAYS * 86400000),
         onCreate: async (client, row) => {
+          if(checkoutReplayInput&&row.was_inserted===false){
+            const existing=await require('../services/marketplaceManualOrder').findManualCheckoutReplay(client,checkoutReplayInput);
+            if(!existing)throw new (require('../middleware/errorHandler').AppError)('Payment record changed; check current status',409,'checkout_manual_replay_conflict');
+            return;
+          }
           if (manualPromo) {
             await require('../services/manualProofPromoService')
               .reserveManualProofPromo(client, {

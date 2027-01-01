@@ -2726,7 +2726,7 @@ async function purchaseWithGuestCredit(args) {
   return withTransaction(pool, (client) => purchaseWithGuestCreditInTransaction(client, args), 'credit_guest_purchase');
 }
 
-async function transferCreditInTransaction(client, { senderCustomerId, recipientCustomerId, amountCents, currencyCode = CREDIT_CURRENCY, idempotencyKey, actorUserId, referenceType = 'customer_transfer', referenceId, correlationId, requestIp, description, metadata = {}, allowCreatorRecipient = false, allowCreatorSender = false }) {
+async function transferCreditInTransaction(client, { senderCustomerId, recipientCustomerId, amountCents, currencyCode = CREDIT_CURRENCY, idempotencyKey, actorUserId, referenceType = 'customer_transfer', referenceId, correlationId, requestIp, description, metadata = {}, allowCreatorRecipient = false, allowCreatorSender = false, expectedFeeCents = undefined }) {
   if (!CUSTOMER_TRANSFERS_ENABLED) throw new AppError('Customer-to-customer OxSteed Credit transfers are disabled', 403, 'credit_transfers_disabled');
   if (senderCustomerId === recipientCustomerId) throw new AppError('Cannot transfer credit to the same customer', 400, 'credit_transfer_same_customer');
   requireCustomerActor(actorUserId, senderCustomerId, 'The Credit transfer actor must be the customer sending the balance', 'credit_transfer_actor_required');
@@ -2797,6 +2797,13 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
     amountCents: amount,
     currencyCode: currency,
   });
+  // Compare the fee the customer reviewed before either journal leg posts.
+  // An already committed idempotent replay returns above, independent of
+  // later schedule edits. Internal/legacy callers may omit the expectation.
+  const { quoteFee } = require('./oxsteedCreditFeeScheduleService');
+  const { feeCents } = await quoteFee({ operationType: 'transfer', currencyCode: currency, amountCents: amount }, client);
+  if(expectedFeeCents!==undefined&&(!Number.isSafeInteger(expectedFeeCents)||expectedFeeCents<0||expectedFeeCents!==feeCents))
+    throw new AppError('Transfer fee changed; obtain a new quote',409,'credit_fee_quote_changed');
   const sender = await ensureAccount(client, {
     accountType: 'customer_wallet', customerId: senderCustomerId, currencyCode: currency,
     allowNonCustomerOwner: allowCreatorSender,
@@ -2822,11 +2829,6 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
     description,
     metadata: { ...normalizeMetadata(metadata), recipientCustomerId },
   });
-  // Phase 6 (gap 12): the fee-schedule amount for transfers posts as its
-  // own `transfer_fee` leg (sender wallet -> platform_revenue) in the same
-  // transaction. Quoted and posted in one step, so they cannot diverge.
-  const { quoteFee } = require('./oxsteedCreditFeeScheduleService');
-  const { feeCents } = await quoteFee({ operationType: 'transfer', currencyCode: currency, amountCents: amount }, client);
   let feeTransactionId = null;
   if (feeCents > 0) {
     const revenue = await ensureAccount(client, { accountType: 'platform_revenue', currencyCode: currency });

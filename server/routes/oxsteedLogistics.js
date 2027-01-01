@@ -102,10 +102,17 @@ router.get('/driver/offers', wrap(async (req, res) =>
 const admin = [requireAdmin, requirePermission('manage_operations')];
 router.get('/admin/overview', ...admin, wrap(async (req, res) =>
   res.json(await logistics.adminOverview())));
-router.put('/admin/config', ...admin, rejectImpersonated, wrap(async (req, res) =>
-  res.json({ config: await logistics.setConfig({
-    key: req.body.key, value: req.body.value, actorUserId: uid(req),
-  }) })));
+router.put('/admin/config', ...admin, rejectImpersonated, wrap(async (req, res) => {
+  // Price/holding edits require the existing super-admin pricing review
+  // workflow. Operational switches and unrelated custody configuration
+  // continue through their established path.
+  if (Object.hasOwn(require('../pricing/mailRateFields').SHARED, req.body?.key)) {
+    return res.status(409).json({code:'mail_pricing_review_required',action:'pricing_admin_mail_rates'});
+  }
+  return res.json({ config: await logistics.setConfig({
+    key: req.body?.key, value: req.body?.value, actorUserId: uid(req),
+  }) });
+}));
 router.post('/admin/shipments/:id/confirm-prepaid', ...admin, rejectImpersonated,
   wrap(async (req, res) => res.json(await logistics.confirmPrepaidFunding({
     shipmentId: req.params.id, adminUserId: uid(req),

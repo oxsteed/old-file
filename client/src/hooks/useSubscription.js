@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
+import { currentAuthEpoch, assertCurrentAuthEpoch } from '../api/authSessionEpoch';
 
 export default function useSubscription() {
   const [subscription, setSubscription] = useState(null);
@@ -36,7 +37,15 @@ export default function useSubscription() {
         setError('Please select a plan');
         return { ok: false };
       }
-      const { data } = await api.post('/subscription/checkout', { planSlug, paymentMethod });
+      const epoch = currentAuthEpoch();
+      const selected = plans.find(plan => plan.slug === planSlug);
+      const quote = paymentMethod === 'credit' ? selected?.creditQuote : selected?.quote;
+      if (!quote?.version) {
+        setError('Review current subscription pricing before continuing.');
+        return { ok: false };
+      }
+      const { data } = await api.post('/subscription/checkout', { planSlug, paymentMethod, quoteVersion: quote.version }, { _authEpoch: epoch });
+      assertCurrentAuthEpoch(epoch);
       // Stripe checkout returns a redirect URL...
       if (data?.url) {
         window.location.href = data.url;
@@ -51,10 +60,11 @@ export default function useSubscription() {
       setError('Checkout did not return a payment page. Please try again.');
       return { ok: false };
     } catch (err) {
+      if (err.response?.data?.code === 'subscription_quote_changed') await fetchPlans();
       setError(err.response?.data?.error || 'Failed to create checkout');
       return { ok: false };
     }
-  }, [fetchSubscription]);
+  }, [fetchSubscription, fetchPlans, plans]);
 
   const cancelSubscription = useCallback(async () => {
     try {

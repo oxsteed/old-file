@@ -1,3 +1,4 @@
+import { fromMinor, normalizeCurrency } from '../../../shared/money';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
@@ -6,8 +7,9 @@ import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 
 function formatPreviewAmount(preview, unknown) {
   if (preview?.amountCents == null) return unknown;
-  const currency = String(preview.currency || 'USD').toUpperCase();
-  const amount = (Number(preview.amountCents) / 100).toFixed(2);
+  const currency = normalizeCurrency(preview.currency);
+  const amount = currency && fromMinor(Number(preview.amountCents), currency);
+  if (amount == null) return unknown;
   return preview.interval ? `${amount} ${currency} / ${preview.interval}` : `${amount} ${currency}`;
 }
 

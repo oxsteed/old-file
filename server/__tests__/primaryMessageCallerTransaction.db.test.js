@@ -168,7 +168,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  process.env.FEATURE_CONTACT_MASKING='false';
  const kek='f2'.repeat(32),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(ring.generateExplicitKeyring({newKekHex:kek,version:'callerfixture'}))};
  let keyEnv=env;
- const writes=[],commits=[],transactionsSql=[];
+ const writes=[],commits=[],transactionsSql=[],transactionParams=[];
  let currentPhase='fixture setup',phaseStarted=performance.now();
  function checkpoint(next){
   const elapsed=Math.round(performance.now()-phaseStarted);
@@ -179,7 +179,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
  const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves|admin_audit_log|chat_payment_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
-   transactionsSql.push(sql);
+   transactionsSql.push(sql);transactionParams.push(args);
    const result=await c.query(sql,args);
    if(writePattern.test(sql)){
     const {rows:[proof]}=await c.query('SELECT pg_backend_pid() AS pid,txid_current()::text AS xid,current_user AS role');
@@ -2753,23 +2753,29 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   // Separate staged DDL only after every earlier legacy/stage regression.
   await q(`ALTER TABLE messages ADD COLUMN read_at timestamptz,ADD COLUMN delivered_at timestamptz,
     ADD COLUMN source_language text,ADD COLUMN detected_language text,ADD COLUMN translation_cache_key text;
-    CREATE TABLE message_stars(message_id uuid,user_id uuid);
     CREATE TABLE message_reactions(message_id uuid,user_id uuid,reaction text);
     CREATE TABLE conversation_pins(user_id uuid,conversation_key text);
     CREATE TABLE conversation_stars(user_id uuid,conversation_key text);
     ALTER TABLE jobs ADD COLUMN title text;
-    GRANT SELECT ON message_stars,message_reactions,conversation_pins,conversation_stars TO caller_writer;
+    GRANT SELECT ON message_reactions,conversation_pins,conversation_stars TO caller_writer;
     GRANT UPDATE(is_read,read_at,delivered_at) ON messages TO caller_writer`);
+  // Use the actual landed per-user star DDL, not a permissive test stub.
+  const starsMigration=migration('20261207141000_msg_slice_b_thread_reading.sql');
+  const starsStart=starsMigration.indexOf('CREATE TABLE IF NOT EXISTS message_stars (');
+  const starsEnd=starsMigration.indexOf(';',starsMigration.indexOf('ON message_stars(message_id)',starsStart))+1;
+  expect(starsStart).toBeGreaterThanOrEqual(0);expect(starsEnd).toBeGreaterThan(starsStart);
+  await q(starsMigration.slice(starsStart,starsEnd));
+  await q('GRANT SELECT,INSERT,DELETE ON message_stars TO caller_writer');
   await q(fs.readFileSync(path.join(__dirname,'../staging/personal-direct-strict-cohort/schema.sql'),'utf8'));
   await q('GRANT SELECT ON personal_direct_strict_cohorts TO caller_writer');
-  const strictConv=id(580),strictBad=id(581),strictOld=id(582),strictLegacy=id(583),strictDeparture=id(595);
+  const strictConv=id(580),strictBad=id(581),strictOld=id(582),strictLegacy=id(583),strictDeparture=id(595),strictLarge=id(596);
   const messagingKey=ring.keyringStatus(env).activeKeyIds.messaging;
-  const seed={id:strictOld,conversation_id:strictConv,sender_id:helper,message_type:'text',client_message_id:id(584),content:'Synthetic retained strict history'};
-  await q("INSERT INTO conversations(id,customer_id,helper_id,status) VALUES($1,$3,$4,'active'),($2,$3,$4,'active'),($5,$3,$4,'active'),($6,$3,$4,'active')",[strictConv,strictBad,customer,helper,strictLegacy,strictDeparture]);
+  const seed={id:strictOld,conversation_id:strictConv,sender_id:helper,message_type:'text',client_message_id:id(584),content:'Synthetic retained strict history %_\\ CAFÉ'};
+  await q("INSERT INTO conversations(id,customer_id,helper_id,status) VALUES($1,$3,$4,'active'),($2,$3,$4,'active'),($5,$3,$4,'active'),($6,$3,$4,'active'),($7,$3,$4,'active')",[strictConv,strictBad,customer,helper,strictLegacy,strictDeparture,strictLarge]);
   await q('INSERT INTO messages(id,conversation_id,sender_id,message_type,client_message_id,content) VALUES($1,$2,$3,$4,$5,$6)',[seed.id,seed.conversation_id,seed.sender_id,seed.message_type,seed.client_message_id,seed.content]);
   const seededCipher=primary.seal(seed,env);
   await q('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[seed.id,seededCipher]);
-  await q('INSERT INTO messages(conversation_id,sender_id,content) VALUES($1,$2,$3)',[strictLegacy,helper,'Legacy visible preview fixture']);
+  const {rows:[legacyStar]}=await q('INSERT INTO messages(conversation_id,sender_id,content) VALUES($1,$2,$3) RETURNING id',[strictLegacy,helper,'Legacy visible preview fixture']);
   // Enrollment requires owner transaction locking parent and authenticating
   // every existing exact body/cipher. No production enrollment callable.
   const enrollment=await ownerPool.connect();
@@ -2779,7 +2785,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
    const {rows:corpus}=await enrollment.query('SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.conversation_id=$1',[strictConv]);
    expect(corpus).toHaveLength(1);expect(primary.decrypt(corpus[0],env)).toBe(seed.content);
    expect(corpus[0].content_encrypted.split('.')[1]).toBe(messagingKey);
-   await enrollment.query('INSERT INTO personal_direct_strict_cohorts(conversation_id,customer_id,helper_id,generation,messaging_key_id) VALUES($1,$2,$3,$4,$5),($6,$2,$3,$7,$5)',[strictConv,customer,helper,id(590),messagingKey,strictBad,id(591)]);
+   await enrollment.query('INSERT INTO personal_direct_strict_cohorts(conversation_id,customer_id,helper_id,generation,messaging_key_id) VALUES($1,$2,$3,$4,$5),($6,$2,$3,$7,$5),($8,$2,$3,$9,$5)',[strictConv,customer,helper,id(590),messagingKey,strictBad,id(591),strictLarge,id(597)]);
    await enrollment.query('COMMIT');
   }finally{enrollment.release();}
   await expect(writerPool.query('INSERT INTO personal_direct_strict_cohorts(conversation_id,customer_id,helper_id,generation,messaging_key_id) VALUES($1,$2,$3,$4,$5)',[strictLegacy,customer,helper,id(592),messagingKey])).rejects.toMatchObject({code:'42501'});
@@ -2811,7 +2817,11 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   app.get('/threads',direct.getConversations);app.get('/threads-archived',direct.getArchivedConversations);
   app.get('/threads/:conversationId',direct.getMessages);app.post('/threads/:conversationId',direct.sendMessage);
   app.put('/threads/:conversationId/messages/:messageId',direct.editMessage);app.delete('/threads/:conversationId/messages/:messageId',direct.deleteMessage);
-  app.get('/threads/:conversationId/search',direct.searchMessages);
+  app.get('/threads/:conversationId/search',direct.searchMessages);app.post('/threads/:conversationId/search',direct.searchMessages);
+  app.post('/threads/:conversationId/messages/:messageId/star',direct.starMessage);
+  app.delete('/threads/:conversationId/messages/:messageId/star',direct.unstarMessage);
+  app.get('/threads/:conversationId/stars',direct.listStarredMessages);
+  app.get('/stars',direct.listAllStarredMessages);
   app.use((error,req,res,next)=>res.status(error.status||500).json({code:error.code,error:error.status?error.message:'Fixture failed'}));
   const mounted=request(app),url='/threads/'+strictConv;
   const scopedSend=(actor,key,content,extra={})=>mounted.post(url).set('x-fixture-actor',actor).send({clientMessageId:id(key),content,...extra});
@@ -2826,6 +2836,8 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
     await competing.query(sql,[sql.includes('conversations')?strictConv:helper]);
     if(sql.includes('conversations'))await expect(writerPool.query('INSERT INTO msg_conversation_leaves(conversation_id,user_id) VALUES($1,$2)',[strictConv,customer])).rejects.toMatchObject({code:'55P03'});
     expect((await mounted.get(url).set('x-fixture-actor',customer)).status).toBe(503);
+    expect((await mounted.post(url+'/messages/'+seed.id+'/star').set('x-fixture-actor',customer)).status).toBe(503);
+    expect((await mounted.get(url+'/search?q=secret').set('x-fixture-actor',customer)).status).toBe(503);
     expect((await scopedSend(customer,585,'Strict scoped send')).status).toBe(503);
     await competing.query('ROLLBACK');
    }
@@ -2857,6 +2869,50 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(impersonatedArchive.status).toBe(200);expect(impersonatedArchive.body.total).toBe(archivedInbox.body.total-1);
   expect(impersonatedArchive.body.archived.some(r=>r.id===strictConv)).toBe(false);
   await q("UPDATE conversations SET status='active',archived_at=NULL WHERE id IN($1,$2)",[strictConv,strictLegacy]);
+  // Actual authorized star toggles and strict starred reads. Existing
+  // ordinary thread previews still use their legacy DTO; enrolled rows
+  // only appear after authenticated, same-parent, current actor scope.
+  const starUrl=url+'/messages/'+seed.id+'/star',starList=url+'/stars';
+  expect((await mounted.post(starUrl).set('x-fixture-actor',stranger)).status).toBe(403);
+  expect((await mounted.post(starUrl).set('x-fixture-actor',customer).set('x-fixture-impersonated','true')).status).toBe(403);
+  expect((await mounted.post(url+'/messages/'+legacyStar.id+'/star').set('x-fixture-actor',customer)).status).toBe(404);
+  expect((await mounted.delete(url+'/messages/'+legacyStar.id+'/star').set('x-fixture-actor',customer)).status).toBe(404);
+  expect((await mounted.post(starUrl).set('x-fixture-actor',customer)).status).toBe(201);
+  expect((await mounted.post(starUrl).set('x-fixture-actor',customer)).status).toBe(201);
+  expect((await q('SELECT count(*)::int n FROM message_stars WHERE message_id=$1 AND user_id=$2',[seed.id,customer])).rows[0].n).toBe(1);
+  const legacyStarUrl='/threads/'+strictLegacy+'/messages/'+legacyStar.id+'/star';
+  expect((await mounted.post(legacyStarUrl).set('x-fixture-actor',customer)).status).toBe(201);
+  const starSqlAt=transactionsSql.length;
+  const ownStars=await mounted.get(starList).set('x-fixture-actor',customer);
+  expect(ownStars.status).toBe(200);expect(ownStars.body).toHaveLength(1);
+  expect(ownStars.body[0]).toMatchObject({id:seed.id,content:seed.content,starred_by_me:true});
+  expect(JSON.stringify(ownStars.body)).not.toContain('_body_');expect(JSON.stringify(ownStars.body)).not.toContain(seededCipher);
+  const globalStars=await mounted.get('/stars').set('x-fixture-actor',customer);
+  expect(globalStars.status).toBe(200);
+  expect(globalStars.body.map(r=>[r.id,r.content]).sort()).toEqual([[seed.id,seed.content],[legacyStar.id,'Legacy visible preview fixture']].sort());
+  expect(globalStars.body.every(r=>Object.keys(r).sort().join(',')==='content,conversation_id,created_at,id,sender_id,sender_name,starred_at,starred_by_me')).toBe(true);
+  expect(JSON.stringify(globalStars.body)).not.toContain('_personal_strict_enrolled');
+  expect(JSON.stringify(globalStars.body)).not.toContain(seededCipher);
+  const starSql=transactionsSql.slice(starSqlAt).filter(sql=>sql.includes('message_content_envelopes')&&sql.includes('FROM message_stars s'));
+  expect(starSql).toHaveLength(2);
+  for(const sql of starSql)expect(sql).not.toMatch(/\bm\.(?:content|content_tsv)\b/);
+  const genericStarSql=transactionsSql.slice(starSqlAt).find(sql=>sql.includes('_personal_strict_enrolled'));
+  expect(genericStarSql).toContain('THEN NULL::text ELSE m.content END');
+  expect((await mounted.get(starList).set('x-fixture-actor',helper)).body).toEqual([]);
+  expect((await mounted.get(starList).set('x-fixture-actor',stranger)).status).toBe(403);
+  // Even manually forged metadata cannot turn a nonparticipant into a reader.
+  await q('INSERT INTO message_stars(message_id,user_id) VALUES($1,$2)',[seed.id,stranger]);
+  expect((await mounted.get('/stars').set('x-fixture-actor',stranger)).body).toEqual([]);
+  expect((await mounted.get('/stars').set('x-fixture-actor',customer).set('x-fixture-impersonated','true')).body.map(r=>r.id)).toEqual([legacyStar.id]);
+  expect((await mounted.delete(starUrl).set('x-fixture-actor',helper)).status).toBe(200);
+  // The existing idempotent unmarked endpoint cannot delete this marked
+  // thread's star by substituting a different accessible conversation id.
+  expect((await mounted.delete('/threads/'+strictLegacy+'/messages/'+seed.id+'/star').set('x-fixture-actor',customer)).status).toBe(200);
+  expect((await q('SELECT count(*)::int n FROM message_stars WHERE message_id=$1 AND user_id=$2',[seed.id,customer])).rows[0].n).toBe(1);
+  expect((await mounted.delete(starUrl).set('x-fixture-actor',customer)).status).toBe(200);
+  expect((await mounted.get(starList).set('x-fixture-actor',customer)).body).toEqual([]);
+  expect((await mounted.post(starUrl).set('x-fixture-actor',customer)).status).toBe(201);
+  expect((await q('SELECT is_read,delivered_at FROM messages WHERE id=$1',[seed.id])).rows[0]).toEqual({is_read:false,delivered_at:null});
   const strictReadAt=transactionsSql.length;
   const read1=await mounted.get(url+'?mark_read=true').set('x-fixture-actor',customer);
   expect(read1.status).toBe(200);expect(read1.body).toHaveLength(1);expect(read1.body[0]).toMatchObject({id:seed.id,content:seed.content,is_read:true,reply_to:null});
@@ -2872,8 +2928,38 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await scopedSend(stranger,586,'Foreign actor')).status).toBe(403);
   expect((await mounted.put(url+'/messages/'+seed.id).set('x-fixture-actor',helper).send({content:'Edit must refuse'})).status).toBe(503);
   expect((await mounted.delete(url+'/messages/'+seed.id).set('x-fixture-actor',helper)).status).toBe(503);
-  expect((await mounted.get(url+'/search?q=secret').set('x-fixture-actor',customer)).status).toBe(503);
-  expect((await mounted.get(url+'/search?q=secret').set('x-fixture-actor',stranger)).status).toBe(403);
+  // Exact current marked corpus; no raw ILIKE/FTS, no query string
+  // bound to SQL. Literal wildcard characters and Unicode case-folding
+  // match only authenticated content, not any alternate wildcard rows.
+  const searchAt=transactionsSql.length;
+  const search=(filters={},actor=customer,threadId=strictConv)=>mounted.post('/threads/'+threadId+'/search').set('x-fixture-actor',actor).send(filters);
+  const noMatch=await search({q:'Synthetic absent private term'});expect(noMatch.status).toBe(200);expect(noMatch.body).toMatchObject({results:[],total:0,hasMore:false});
+  for(const q of ['%','_','%_','\\','café']){
+    const found=await search({q});expect(found.status).toBe(200);expect(found.body.total).toBe(1);
+    expect(found.body.results[0]).toMatchObject({id:seed.id,content:seed.content,total:'1'});
+    expect(JSON.stringify(found.body)).not.toContain('_body_');expect(JSON.stringify(found.body)).not.toContain(seededCipher);
+  }
+  expect((await search({q:'cafe'})).body.total).toBe(0);
+  const firstPage=await search({q:'STRICT',limit:1});expect(firstPage.status).toBe(200);expect(firstPage.body).toMatchObject({total:2,limit:1,offset:0,hasMore:true});
+  const secondPage=await search({q:'STRICT',limit:1,offset:1});expect(secondPage.body).toMatchObject({total:2,offset:1,hasMore:false});
+  expect(new Set([...firstPage.body.results,...secondPage.body.results].map(r=>r.id)).size).toBe(2);
+  expect((await search({q:'STRICT',limit:1,offset:10})).body).toMatchObject({results:[],total:2,hasMore:false});
+  expect((await search({q:'strict',sender:'me'})).body.results.map(r=>r.content)).toEqual(['Strict scoped send']);
+  expect((await search({q:'strict',sender:'helper'})).body.results.map(r=>r.id)).toEqual([seed.id]);
+  expect((await search({has_attachment:'true'})).body).toMatchObject({results:[],total:0});
+  expect((await search({date_from:'2026-02-31'})).status).toBe(400);
+  expect((await search({limit:-1})).status).toBe(400);
+  expect((await search({q:'secret'},stranger)).status).toBe(403);
+  const legacyGetBlocked=await mounted.get(url+'/search?q=secret').set('x-fixture-actor',customer);
+  expect(legacyGetBlocked.status).toBe(405);expect(legacyGetBlocked.headers.allow).toBe('POST');
+  expect((await mounted.get(url+'/search?q=secret').set('x-fixture-actor',customer).set('x-fixture-impersonated','true')).status).toBe(403);
+  const searchedSql=transactionsSql.slice(searchAt);
+  expect(searchedSql.filter(sql=>sql.includes('message_content_envelopes')).every(sql=>!/\bm\.(?:content|content_tsv)\b/.test(sql)&&!/ILIKE|tsquery/i.test(sql))).toBe(true);
+  expect(JSON.stringify(transactionParams.slice(searchAt))).not.toContain('Synthetic absent private term');
+  // Legacy unmarked thread still uses the original literal SQL predicate,
+  // without introducing a scoped plaintext projection for marked rows.
+  const ordinarySearch=await search({q:'Legacy visible'},customer,strictLegacy);expect(ordinarySearch.status).toBe(200);
+  expect(ordinarySearch.body.results.map(r=>r.content)).toEqual(['Legacy visible preview fixture']);
 
   const {rows:[intent]}=await q('SELECT payload,recipient_id FROM message_notification_outbox WHERE conversation_id=$1',[strictConv]);
   expect(intent.recipient_id).toBe(helper);expect(intent.payload).toMatchObject({body:'New message',senderName:'OxSteed'});
@@ -2897,6 +2983,55 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const failPage=await mounted.get('/threads/'+strictBad+'?mark_read=true').set('x-fixture-actor',customer);
   expect(failPage.status).toBe(503);expect(JSON.stringify(failPage.body)).not.toContain('Forged raw body');
   expect((await q('SELECT is_read,delivered_at FROM messages WHERE id=$1',[id(587)])).rows[0]).toEqual({is_read:false,delivered_at:null});
+  // A corrupt nonmatching candidate still refuses the complete scoped
+  // search rather than silently returning no results.
+  const corruptSearch=await search({q:'unrelated term'},customer,strictBad);
+  expect(corruptSearch.status).toBe(503);expect(JSON.stringify(corruptSearch.body)).not.toContain('Forged raw body');
+  const corruptStarUrl='/threads/'+strictBad+'/messages/'+id(587)+'/star';
+  expect((await mounted.post(corruptStarUrl).set('x-fixture-actor',customer)).status).toBe(503);
+  await q('INSERT INTO message_stars(message_id,user_id) VALUES($1,$2)',[id(587),customer]);
+  const corruptStars=await mounted.get('/threads/'+strictBad+'/stars').set('x-fixture-actor',customer);
+  expect(corruptStars.status).toBe(503);expect(JSON.stringify(corruptStars.body)).not.toContain('Forged raw body');
+  const corruptGlobal=await mounted.get('/stars').set('x-fixture-actor',customer);
+  expect(corruptGlobal.status).toBe(503);expect(JSON.stringify(corruptGlobal.body)).not.toContain('Forged raw body');
+  expect(JSON.stringify(corruptGlobal.body)).not.toContain(seed.content);
+  expect((await mounted.delete(corruptStarUrl).set('x-fixture-actor',customer)).status).toBe(200);
+  expect((await mounted.get('/stars').set('x-fixture-actor',customer)).status).toBe(200);
+  // Actual restricted PG rows at the exact scan boundary. All are
+  // synthetic authenticated copies; bulk fixture setup does not stand in
+  // for actual sender or notification proof (tested earlier).
+  async function insertSearchCorpus(start,n,createdAt){
+    const rows=Array.from({length:n},(_,i)=>({id:id(70000+start+i),conversation_id:strictLarge,sender_id:helper,
+      message_type:'text',client_message_id:id(71000+start+i),content:'Bounded synthetic corpus',created_at:createdAt}));
+    const shadows=rows.map(row=>({message_id:row.id,content_encrypted:primary.seal(row,env)}));
+    const client=await writerPool.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query(`INSERT INTO messages(id,conversation_id,sender_id,message_type,client_message_id,content,created_at)
+        SELECT id,conversation_id,sender_id,message_type,client_message_id,content,created_at FROM jsonb_to_recordset($1::jsonb)
+        AS x(id uuid,conversation_id uuid,sender_id uuid,message_type text,client_message_id uuid,content text,created_at timestamptz)`,[JSON.stringify(rows)]);
+      await client.query(`INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version)
+        SELECT message_id,content_encrypted,2 FROM jsonb_to_recordset($1::jsonb) AS x(message_id uuid,content_encrypted text)`,[JSON.stringify(shadows)]);
+      await client.query('COMMIT');
+    }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
+  }
+  // Use the database's calendar-day semantics (same as legacy search),
+  // rather than assuming host/test PostgreSQL timezone is UTC.
+  const {rows:[searchClock]}=await q("SELECT '2026-01-01'::timestamptz+interval '12 hours' AS first,'2026-01-02'::timestamptz+interval '12 hours' AS second");
+  await insertSearchCorpus(0,250,searchClock.first.toISOString());
+  const capped=await search({q:'corpus',limit:1,offset:249},customer,strictLarge);
+  expect(capped.status).toBe(200);expect(capped.body).toMatchObject({total:250,offset:249,hasMore:false});
+  expect(capped.body.results).toHaveLength(1);
+  await insertSearchCorpus(250,1,searchClock.second.toISOString());
+  const overCap=await search({q:'absent term'},customer,strictLarge);
+  expect(overCap.status).toBe(503);expect(overCap.body).toMatchObject({code:'personal_direct_strict_search_scope_too_large'});
+  expect(overCap.body).not.toHaveProperty('results');expect(overCap.body).not.toHaveProperty('total');
+  const narrowed=await search({q:'corpus',date_from:'2026-01-02',date_to:'2026-01-02'},customer,strictLarge);
+  expect(narrowed.status).toBe(200);expect(narrowed.body).toMatchObject({total:1,hasMore:false});
+  expect(narrowed.body.results[0].id).toBe(id(70250));
+  expect((await q('SELECT count(*)::int n FROM messages WHERE conversation_id=$1 AND (is_read OR delivered_at IS NOT NULL)',[strictLarge])).rows[0].n).toBe(0);
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(socketBefore);
+  expect(socket.broadcastToUser.mock.calls.length).toBe(userSocketBefore);
   // Canonical erasure remains possible; read refuses the now non-retained
   // participant. Hard deletion and ordinary body edit remain unavailable.
   await q('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[helper]);
@@ -2905,6 +3040,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await q("UPDATE messages SET content='[erased]',deleted_at=NOW() WHERE id=$1",[seed.id]);
   expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[seed.id])).rows[0].n).toBe(0);
   expect((await mounted.get(url).set('x-fixture-actor',customer)).status).toBe(503);
+  expect((await mounted.get('/stars').set('x-fixture-actor',customer)).body.map(r=>r.id)).toEqual([legacyStar.id]);
   strictCohort.STAGE_PERSONAL_DIRECT_STRICT_COHORT=false;
   // Actual source OFF never selects the staged enrollment table.
   expect(await strictCohort.lockScope({query:()=>{throw Error('hard-off route queried cohort')}},strictConv,{user:{id:customer}})).toBeNull();

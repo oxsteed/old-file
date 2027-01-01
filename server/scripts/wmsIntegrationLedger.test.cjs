@@ -23,7 +23,7 @@ async function database() {
   }
   const {PGlite} = require('@electric-sql/pglite');
   const db = new PGlite('memory://',{parsers:{20:v=>v,1700:v=>v}});
-  for (const name of ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing','integrations']) {
+  for (const name of ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing','capacity-reservations','capacity-rate-terms','integrations']) {
     await db.exec(readFileSync(join(__dirname,'../staging/wms/'+name+'.sql'),'utf8'));
   }
   const pool = {connect:async()=>pool,release(){},end:()=>db.close(),query:async(sql,args)=>{

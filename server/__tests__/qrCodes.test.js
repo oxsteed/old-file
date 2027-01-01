@@ -122,122 +122,98 @@ test('barcode code types are validated before saving', async () => {
   expect(mockQuery).not.toHaveBeenCalled();
 });
 
-test('watermark removal checkout is fixed at one dollar and records the QR key', async () => {
-  const session = {
-    id: 'cs_qr_export_1',
-    url: 'https://checkout.stripe.test/cs_qr_export_1',
-    status: 'open',
-  };
-  stripe.__mockInstance.checkout.sessions.create.mockResolvedValueOnce(session);
-  mockQuery.mockImplementation(async (sql) => {
-    if (/SELECT stripe_checkout_session_id/.test(sql)) return { rows: [] };
-    if (/INSERT INTO qr_export_purchases/.test(sql)) return { rows: [] };
-    return { rows: [] };
-  });
-
-  const response = await request(app)
-    .post('/api/qr-codes/export-checkout')
-    .send({ qrKey: 'a'.repeat(64), format: 'promo-png' })
-    .expect(200);
-
-  expect(response.body.data.url).toBe(session.url);
-  expect(stripe.__mockInstance.checkout.sessions.create).toHaveBeenCalledWith(
-    expect.objectContaining({
-      mode: 'payment',
-      line_items: [expect.objectContaining({
-        price_data: expect.objectContaining({ unit_amount: 100, currency: 'usd' }),
-      })],
-    }),
-    expect.objectContaining({ idempotencyKey: expect.stringContaining('qr-export:') }),
-  );
-  expect(mockQuery).toHaveBeenCalledWith(
-    expect.stringContaining('INSERT INTO qr_export_purchases'),
-    expect.arrayContaining(['qr-test-owner', 'a'.repeat(64), 'promo-png', session.id, 100, 'usd']),
-  );
+const qrKey='a'.repeat(64);
+const expectedPrice=(amountCents=100,policyVersion=0)=>({amountCents,currency:'usd',policyVersion});
+function exportFixture({reviewed=null}={}){
+ let row=null,policy=reviewed;
+ const sessions=new Map(),attempts=new Map();
+ const stripeApi=stripe.__mockInstance.checkout.sessions;
+ stripeApi.create.mockReset();stripeApi.retrieve.mockReset();
+ stripeApi.create.mockImplementation(async (body,{idempotencyKey})=>{
+  if(attempts.has(idempotencyKey))return attempts.get(idempotencyKey);
+  const session={id:'cs_'+(attempts.size+1),url:'https://checkout.stripe.test/'+(attempts.size+1),mode:'payment',status:'open',payment_status:'unpaid',
+   currency:body.line_items[0].price_data.currency,amount_total:body.line_items[0].price_data.unit_amount,metadata:body.metadata};
+  attempts.set(idempotencyKey,session);sessions.set(session.id,session);return session;
+ });
+ stripeApi.retrieve.mockImplementation(async id=>{if(!sessions.has(id))throw Error('missing provider session');return sessions.get(id);});
+ mockQuery.mockImplementation(async (sql,args)=>{
+  if(sql.includes('pricing_operational_policies'))return {rows:policy?[{revision:policy.version,terms:policy.terms}]:[]};
+  if(sql.includes(' AS live FROM qr_export_purchases'))return {rows:row&&row.id===args[0]&&row.checkout_attempt_id===args[1]&&!row.stripe_checkout_session_id?[{live:true}]:[]};
+  if(sql.includes('SELECT')&&sql.includes('FROM qr_export_purchases'))return {rows:row&&row.user_id===args[0]&&row.qr_key===args[1]?[{...row}]:[]};
+  if(sql.includes('INSERT INTO qr_export_purchases')){
+   if(!row)row={id:'1',user_id:args[0],qr_key:args[1],format:args[2],amount_cents:args[3],currency:args[4],policy_version:args[5],checkout_attempt_id:args[6],checkout_attempt_started_at:new Date(),status:'pending',stripe_checkout_session_id:null};
+   return {rows:[]};
+  }
+  if(sql.includes('SET stripe_checkout_session_id=$3')){
+   if(row&&row.checkout_attempt_id===args[3]&&!row.stripe_checkout_session_id)row.stripe_checkout_session_id=args[2];
+   return {rows:[{...row}]};
+  }
+  if(sql.includes('SET stripe_checkout_session_id=NULL')){
+   if(row.status==='pending'&&row.stripe_checkout_session_id===args[3]){row.stripe_checkout_session_id=null;row.checkout_attempt_id=args[2];return{rows:[{...row}]};}
+   return{rows:[]};
+  }
+  if(sql.includes("SET status='paid'")){
+   if(row.status==='pending'&&row.stripe_checkout_session_id===args[3]){row.status='paid';row.stripe_payment_intent_id=args[2];return {rows:[{...row}]};}
+   return {rows:[]};
+  }
+  return {rows:[]};
+ });
+ return {get row(){return row;},sessions,attempts,stripeApi,setPolicy:p=>{policy=p;}};
+}
+const quote=body=>request(app).post('/api/qr-codes/export-checkout/quote').send(body);
+const checkout=body=>request(app).post('/api/qr-codes/export-checkout').send(body);
+const verify=body=>request(app).post('/api/qr-codes/export-checkout/verify').send(body);
+const baseline=process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;
+afterEach(()=>{if(baseline===undefined)delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;else process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED=baseline;});
+test('legacy $1 quote and durable checkout pin original exact terms before Stripe',async()=>{
+ delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;
+ const f=exportFixture(),input={qrKey,format:'promo-png'};
+ const response=await quote(input).expect(200);expect(response.body.data).toMatchObject(expectedPrice());
+ expect(f.stripeApi.create).not.toHaveBeenCalled();
+ const paid=await checkout({...input,expectedPrice:expectedPrice()}).expect(200);
+ expect(paid.body.data).toMatchObject({...expectedPrice(),url:'https://checkout.stripe.test/1'});
+ expect(f.row).toMatchObject({amount_cents:100,policy_version:0,format:'promo-png',stripe_checkout_session_id:'cs_1'});
+ expect(f.stripeApi.create).toHaveBeenCalledWith(expect.objectContaining({line_items:[expect.objectContaining({price_data:expect.objectContaining({unit_amount:100,currency:'usd'})})]}),{idempotencyKey:'qr-export:'+f.row.checkout_attempt_id});
 });
-
-test('fails closed when Stripe returns no usable QR export checkout URL', async () => {
-  stripe.__mockInstance.checkout.sessions.create.mockResolvedValueOnce({
-    id: 'cs_qr_export_missing_url',
-    url: null,
-  });
-  mockQuery.mockImplementation(async (sql) => {
-    if (/SELECT stripe_checkout_session_id/.test(sql)) return { rows: [] };
-    return { rows: [] };
-  });
-
-  const response = await request(app)
-    .post('/api/qr-codes/export-checkout')
-    .send({ qrKey: 'd'.repeat(64), format: 'promo-png' });
-
-  expect(response.status).toBe(503);
-  expect(response.body.code).toBe('qr_export_checkout_unavailable');
-  expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO qr_export_purchases/.test(sql))).toBe(false);
+test('reviewed format quote, price mismatch, lost response, policy change and exact paid replay never reprice',async()=>{
+ process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED='true';
+ const price=version=>({version,terms:{png:110,svg:250,promoPng:300,promoSvg:450}});
+ const f=exportFixture({reviewed:price(7)}),input={qrKey,format:'svg'};
+ expect((await quote(input).expect(200)).body.data).toMatchObject(expectedPrice(250,7));
+ await checkout({...input,expectedPrice:expectedPrice()}).expect(409);expect(f.row).toBeNull();
+ const create=f.stripeApi.create.getMockImplementation();
+ f.stripeApi.create.mockImplementationOnce(async(...args)=>{await create(...args);throw Error('synthetic lost provider response');});
+ await checkout({...input,expectedPrice:expectedPrice(250,7)}).expect(500);
+ expect(f.row).toMatchObject({amount_cents:250,policy_version:7,stripe_checkout_session_id:null});
+ f.setPolicy({version:8,terms:{...price(8).terms,svg:900}});
+ expect((await quote(input).expect(200)).body.data).toMatchObject(expectedPrice(250,7));
+ const resumed=(await checkout({...input,expectedPrice:expectedPrice(250,7)}).expect(200)).body.data;
+ expect(resumed).toMatchObject(expectedPrice(250,7));expect(f.attempts.size).toBe(1);
+ const provider=f.sessions.get(resumed.sessionId);provider.status='complete';provider.payment_status='paid';provider.payment_intent='pi_test';
+ provider.amount_total=251;await verify({qrKey,sessionId:provider.id}).expect(403);expect(f.row.status).toBe('pending');
+ provider.amount_total=250;provider.metadata.userId='someone-else';
+ await verify({qrKey,sessionId:provider.id}).expect(403);expect(f.row.status).toBe('pending');
+ provider.metadata.userId='qr-test-owner';
+ expect((await checkout({...input,expectedPrice:expectedPrice(250,7)}).expect(200)).body.data).toMatchObject({paid:true,...expectedPrice(250,7)});
+ expect((await verify({qrKey,sessionId:provider.id}).expect(200)).body.data).toMatchObject({paid:true,...expectedPrice(250,7)});
+ expect((await quote(input).expect(200)).body.data).toMatchObject({paid:true,...expectedPrice(250,7)});
+ expect(f.attempts.size).toBe(1);
 });
-
-test('rejects a pending QR export replay when Stripe no longer provides a checkout URL', async () => {
-  stripe.__mockInstance.checkout.sessions.retrieve.mockResolvedValueOnce({
-    id: 'cs_qr_export_stale',
-    status: 'open',
-    url: null,
-  });
-  mockQuery.mockResolvedValueOnce({
-    rows: [{ stripe_checkout_session_id: 'cs_qr_export_stale', status: 'pending' }],
-  });
-  const createCallsBefore = stripe.__mockInstance.checkout.sessions.create.mock.calls.length;
-
-  const response = await request(app)
-    .post('/api/qr-codes/export-checkout')
-    .send({ qrKey: 'e'.repeat(64), format: 'promo-png' });
-
-  expect(response.status).toBe(503);
-  expect(response.body.code).toBe('qr_export_checkout_unavailable');
-  expect(stripe.__mockInstance.checkout.sessions.create.mock.calls.length).toBe(createCallsBefore);
+test('only a verified expired unpaid session rotates attempt; same pinned price, no stale duplicate',async()=>{
+ const f=exportFixture(),input={qrKey,format:'png',expectedPrice:expectedPrice()};
+ await checkout(input).expect(200);const first=f.row.checkout_attempt_id;
+ f.sessions.get('cs_1').url=null;await checkout(input).expect(503);expect(f.attempts.size).toBe(1);
+ f.sessions.get('cs_1').status='expired';
+ await checkout(input).expect(200);expect(f.row.checkout_attempt_id).not.toBe(first);expect(f.row.amount_cents).toBe(100);
+ await verify({qrKey,sessionId:'cs_1'}).expect(403);expect(f.attempts.size).toBe(2);
 });
-
-test('watermark removal verification rejects a payment for another user or QR key', async () => {
-  stripe.__mockInstance.checkout.sessions.retrieve.mockResolvedValueOnce({
-    metadata: {
-      product: 'qr_export_watermark_removal',
-      userId: 'someone-else',
-      qrKey: 'b'.repeat(64),
-    },
-    payment_status: 'paid',
-  });
-
-  await request(app)
-    .post('/api/qr-codes/export-checkout/verify')
-    .send({ sessionId: 'cs_other_user', qrKey: 'a'.repeat(64) })
-    .expect(403);
-  expect(mockQuery).not.toHaveBeenCalled();
+test('missing checkout URL binds provider evidence but never returns usable checkout or creates duplicates',async()=>{
+ const f=exportFixture(),input={qrKey,format:'promo-png',expectedPrice:expectedPrice()},create=f.stripeApi.create.getMockImplementation();
+ f.stripeApi.create.mockImplementationOnce(async(...args)=>{const session=await create(...args);session.url=null;return session;});
+ await checkout(input).expect(503);expect(f.row.stripe_checkout_session_id).toBe('cs_1');
+ await checkout(input).expect(503);expect(f.attempts.size).toBe(1);
 });
-
-test('paid QR export verification marks the purchase paid only after Stripe confirms it', async () => {
-  const qrKey = 'c'.repeat(64);
-  stripe.__mockInstance.checkout.sessions.retrieve.mockResolvedValueOnce({
-    metadata: {
-      product: 'qr_export_watermark_removal',
-      userId: 'qr-test-owner',
-      qrKey,
-    },
-    payment_status: 'paid',
-    payment_intent: 'pi_qr_export_1',
-  });
-  mockQuery.mockImplementation(async (sql) => {
-    if (/UPDATE qr_export_purchases/.test(sql)) {
-      return { rows: [{ format: 'promo-png', amount_cents: 100, currency: 'usd' }] };
-    }
-    return { rows: [] };
-  });
-
-  const response = await request(app)
-    .post('/api/qr-codes/export-checkout/verify')
-    .send({ sessionId: 'cs_qr_export_1', qrKey })
-    .expect(200);
-
-  expect(response.body.data).toEqual(expect.objectContaining({ paid: true, amountCents: 100, currency: 'usd' }));
-  expect(mockQuery).toHaveBeenCalledWith(
-    expect.stringContaining("SET status = 'paid'"),
-    ['qr-test-owner', qrKey, 'pi_qr_export_1', 'cs_qr_export_1'],
-  );
+test('foreign session is rejected before querying provider; no price or refund mutation',async()=>{
+ const f=exportFixture();
+ await verify({qrKey,sessionId:'cs_foreign'}).expect(403);expect(f.stripeApi.retrieve).not.toHaveBeenCalled();
 });

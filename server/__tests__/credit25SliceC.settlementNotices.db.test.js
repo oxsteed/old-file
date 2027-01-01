@@ -37,6 +37,7 @@ if (permitted) process.env.DATABASE_URL = databaseUrl;
 const dbDescribe = permitted ? describe : describe.skip;
 
 const crypto = require('crypto');
+const { settlementFixtureClock } = require('./helpers/settlementFixtureClock');
 
 const mockRunSuffix = crypto.randomUUID().slice(0, 8);
 const mockStripeStore = { transfers: new Map(), count: 0 };
@@ -82,6 +83,7 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
   let businessId;
   let partnerId;
   let agreementId;
+  let settlementWindows;
   let settlementId;
   let secondSettlementId;
   let thirdSettlementId;
@@ -176,10 +178,14 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
 
   afterAll(async () => {
     if (pool) {
-      if (railRowExisted) {
-        await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
-      } else {
-        await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+      try {
+        if (railRowExisted === true) {
+          await pool.query(`UPDATE feature_flags SET is_enabled = $1 WHERE key = 'oxsteed_credit_enabled'`, [railWasEnabled]);
+        } else if (railRowExisted === false) {
+          await pool.query(`DELETE FROM feature_flags WHERE key = 'oxsteed_credit_enabled'`);
+        }
+      } finally {
+        await pool.end();
       }
     }
   });
@@ -231,13 +237,12 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     );
     partnerId = partner.id;
 
+    const clock = await settlementFixtureClock(pool);
+    settlementWindows = clock.windows;
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active',
-               LEAST(TIMESTAMPTZ '2026-01-01T00:00:00Z', NOW() - INTERVAL '1 day'),
-               GREATEST(TIMESTAMPTZ '2027-01-01T00:00:00Z', NOW() + INTERVAL '1 year'),
-               $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
-      [partnerId, ADMIN_ID],
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
+      [partnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
     expect(agreement.active_now).toBe(true);
     agreementId = agreement.id;
@@ -260,11 +265,8 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     restaurantPartnerId = rPartner.id;
     const { rows: [rAgreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active',
-               LEAST(TIMESTAMPTZ '2026-01-01T00:00:00Z', NOW() - INTERVAL '1 day'),
-               GREATEST(TIMESTAMPTZ '2027-01-01T00:00:00Z', NOW() + INTERVAL '1 year'),
-               $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
-      [restaurantPartnerId, ADMIN_ID],
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
+      [restaurantPartnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
     expect(rAgreement.active_now).toBe(true);
     restaurantAgreementId = rAgreement.id;
@@ -274,8 +276,8 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     const { settlement } = await createSettlement({
       partnerId,
       agreementId,
-      periodStart: '2026-09-01T00:00:00Z',
-      periodEnd: '2026-10-01T00:00:00Z',
+      periodStart: settlementWindows[0],
+      periodEnd: settlementWindows[1],
       idempotencyKey: `slice-c-settle-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice C RC-21 fixture settlement',
@@ -313,8 +315,8 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     const { settlement } = await createSettlement({
       partnerId,
       agreementId,
-      periodStart: '2026-10-01T00:00:00Z',
-      periodEnd: '2026-11-01T00:00:00Z',
+      periodStart: settlementWindows[1],
+      periodEnd: settlementWindows[2],
       idempotencyKey: `slice-c-settle-2-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice C RC-21 reversal fixture',
@@ -353,8 +355,8 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     const { settlement } = await createSettlement({
       partnerId,
       agreementId,
-      periodStart: '2026-11-01T00:00:00Z',
-      periodEnd: '2026-12-01T00:00:00Z',
+      periodStart: settlementWindows[2],
+      periodEnd: settlementWindows[3],
       idempotencyKey: `slice-c-settle-3-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice C RC-21 payout-failure fixture',
@@ -386,8 +388,8 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     const { settlement } = await createSettlement({
       partnerId: restaurantPartnerId,
       agreementId: restaurantAgreementId,
-      periodStart: '2026-09-01T00:00:00Z',
-      periodEnd: '2026-10-01T00:00:00Z',
+      periodStart: settlementWindows[0],
+      periodEnd: settlementWindows[1],
       idempotencyKey: `slice-c-settle-rest-${runId}`,
       actorUserId: ADMIN_ID,
       reason: 'Slice C RC-21 restaurant fixture settlement',

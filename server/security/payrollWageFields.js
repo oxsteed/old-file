@@ -1,5 +1,5 @@
 'use strict';
-const {keyringStatus,encryptValue,decryptValue,classifyCiphertext}=require('../utils/encryptionKeyring');
+const {loadKeyring,deriveBootstrapDek,encryptValue,decryptValue,classifyCiphertext}=require('../utils/encryptionKeyring');
 const activation=require('./payrollWageActivation');
 
 const COLUMN='hourly_wage_cents_encrypted';
@@ -35,17 +35,30 @@ function binding(rowId){
     ||(typeof rowId==='number'&&!Number.isSafeInteger(rowId)))throw unavailable();
   return {...CONTEXT,rowId:s};
 }
+// Staged payroll reader/writer require a real dedicated active key, not
+// a wrapped bootstrap key merely renamed or a reused KEK/legacy secret.
 function explicitPayrollKey(env=process.env){
   try{
-    const status=keyringStatus(env);
-    if(!status.configured||status.mode!=='explicit-wrapped'||status.kekSource!=='OXSTEED_KEK'||!status.activeKeyIds.payroll)throw unavailable();
-    return status.activeKeyIds.payroll;
+    const ring=loadKeyring(env),active=ring.activeByPurpose.get('payroll');
+    if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId.includes('bootstrap'))throw unavailable();
+    const kek=Buffer.from(env.OXSTEED_KEK.trim(),'hex');
+    const legacy=env.ENCRYPTION_KEY?(/^[a-f0-9]{64}$/i.test(env.ENCRYPTION_KEY.trim())?Buffer.from(env.ENCRYPTION_KEY.trim(),'hex'):null):null;
+    if((env.ENCRYPTION_KEY&&!legacy)||(legacy&&legacy.equals(kek))||active.dek.equals(kek)||active.dek.equals(deriveBootstrapDek(kek,'payroll'))
+      ||(legacy&&(active.dek.equals(legacy)||active.dek.equals(deriveBootstrapDek(legacy,'payroll')))))throw unavailable();
+    const unique=new Set();
+    for(const record of ring.keys.values()){
+      const material=record.dek.toString('hex');
+      if(unique.has(material))throw unavailable();
+      unique.add(material);
+    }
+    return active.keyId;
   }catch(_){throw unavailable();}
 }
 function encryptHourlyWage(rowId,value,env=process.env){
   const wage=canonicalWage(value);
-  explicitPayrollKey(env);
-  try{return encryptValue(PREFIX+(wage===null?'null':String(wage)),binding(rowId),env);}
+  const active=explicitPayrollKey(env);
+  try{const result=encryptValue(PREFIX+(wage===null?'null':String(wage)),binding(rowId),env);
+    if(classifyCiphertext(result).keyId!==active)throw unavailable();return result;}
   catch(_){throw unavailable();}
 }
 function decryptHourlyWage(rowId,ciphertext,env=process.env){
@@ -93,6 +106,8 @@ async function stagePayRunLineWage(client,value,{dualWrite=activation.dualWrite,
 }
 async function assertPayRunWageIntegrity(client,payRunId,{strict=activation.strictRead,env=process.env}={}){
   if(!strict)return;
+  // Even an empty run must not establish false readiness without the key.
+  explicitPayrollKey(env);
   // Caller already locks the exact parent run. Share-lock the immutable
   // line rows so a ciphertext rotation cannot race this approval/release.
   // Retained plaintext is the canonical migration source; authentication

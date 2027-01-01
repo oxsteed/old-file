@@ -15,6 +15,7 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
     return {
       rows: [{
         id: 7,
+        country_code: 'US',
         price_cents: 2900,
         currency_code: 'USD',
         stripe_price_id: 'price_old',
@@ -35,10 +36,11 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
   }
 
   test('an override that changes the price creates a new Stripe price id', async () => {
-    stripePriceCreate.mockResolvedValue({ id: 'price_new' });
+    stripePriceCreate.mockResolvedValue({ id: 'price_new', active: true, unit_amount: 3500, currency: 'usd', type: 'recurring', recurring: { interval: 'month', interval_count: 1 }, product: 'prod_premium' });
     const stripeClient = { prices: { create: stripePriceCreate } };
 
     mockQuery
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce(oldRow())            // SELECT old row
       .mockResolvedValueOnce({ rows: [] })        // INSERT audit log
       .mockResolvedValueOnce(upsertResult('price_new')); // upsert RETURNING
@@ -50,7 +52,7 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
       'Regional adjustment',
       'admin-1',
       'iphash',
-      { stripeClient, productId: 'prod_premium' }
+      { stripeClient, productId: 'prod_premium', expectedVersion: pricingService.overrideVersion(oldRow().rows[0]) }
     );
 
     expect(stripePriceCreate).toHaveBeenCalledTimes(1);
@@ -65,7 +67,7 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
 
     // The upsert must carry the new Stripe price id so checkout charges it.
     expect(mockQuery).toHaveBeenNthCalledWith(
-      3,
+      4,
       expect.stringContaining('INSERT INTO pricing_overrides'),
       ['US', 3500, 'USD', 'admin-1', 'price_new', true]
     );
@@ -74,6 +76,7 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
 
   test('without a Stripe client the stale id is cleared so the sync job recreates it', async () => {
     mockQuery
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce(oldRow())
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce(upsertResult(null));
@@ -84,12 +87,12 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
       'USD',
       'Regional adjustment',
       'admin-1',
-      'iphash'
+      'iphash', { expectedVersion: pricingService.overrideVersion(oldRow().rows[0]) }
     );
 
     expect(stripePriceCreate).not.toHaveBeenCalled();
     expect(mockQuery).toHaveBeenNthCalledWith(
-      3,
+      4,
       expect.stringContaining('INSERT INTO pricing_overrides'),
       ['US', 3500, 'USD', 'admin-1', null, true]
     );
@@ -100,6 +103,7 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
     const stripeClient = { prices: { create: stripePriceCreate } };
 
     mockQuery
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce(oldRow())
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
@@ -113,20 +117,27 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
       'No-op update',
       'admin-1',
       'iphash',
-      { stripeClient, productId: 'prod_premium' }
+      { stripeClient, productId: 'prod_premium', expectedVersion: pricingService.overrideVersion(oldRow().rows[0]) }
     );
 
     expect(stripePriceCreate).not.toHaveBeenCalled();
     expect(mockQuery).toHaveBeenNthCalledWith(
-      3,
+      4,
       expect.stringContaining('INSERT INTO pricing_overrides'),
       ['US', 2900, 'USD', 'admin-1', 'price_old', false]
     );
     expect(updated.stripe_price_id).toBe('price_old');
   });
 
+  test('stale reviewed version does not write audit, override or Stripe price', async () => {
+    mockQuery.mockResolvedValueOnce({rows: []}).mockResolvedValueOnce(oldRow());
+    await expect(pricingService.updatePremiumPrice('US',3500,'USD','review','admin-1',null,{expectedVersion:'absent',stripeClient:{prices:{create:stripePriceCreate}}})).rejects.toMatchObject({code:'pricing_version_changed'});
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(stripePriceCreate).not.toHaveBeenCalled();
+  });
   test('a zero-price free tier is accepted by the service validation', async () => {
     mockQuery
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
@@ -139,12 +150,12 @@ describe('pricingService.updatePremiumPrice Stripe sync', () => {
       'USD',
       'Free tier',
       'admin-1',
-      'iphash'
+      'iphash', { expectedVersion: 'absent' }
     );
 
     expect(updated.price_cents).toBe(0);
     expect(mockQuery).toHaveBeenNthCalledWith(
-      3,
+      4,
       expect.stringContaining('INSERT INTO pricing_overrides'),
       ['HT', 0, 'USD', 'admin-1', null, false]
     );
