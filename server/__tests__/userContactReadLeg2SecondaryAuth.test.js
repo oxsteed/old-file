@@ -1,6 +1,14 @@
 'use strict';
 
 jest.mock('../security/userContactReadActivation', () => ({ encryptedReads: true }));
+// This fixture exercises historical broad leg-2 reads without the independent
+// self-profile writer prerequisite. Select mobile's exact legacy rollback
+// path; the actual profile guard must refuse the incomplete combination.
+let mockMobileStrict=false;
+jest.mock('../security/mobileProfileContactCohort',()=>{
+  const actual=jest.requireActual('../security/mobileProfileContactCohort');
+  return {...actual,enabled:()=>mockMobileStrict&&actual.enabled()};
+});
 jest.mock('@simplewebauthn/server', () => ({
   generateRegistrationOptions: jest.fn().mockResolvedValue({ challenge: 'registration-challenge' }),
   verifyRegistrationResponse: jest.fn(),
@@ -87,6 +95,21 @@ test('mobile profile receives known canonical contact from middleware and explic
   const sql = mockQuery.mock.calls.find(([q]) => /UPDATE users/.test(q))[0];
   expect(sql).not.toContain('RETURNING *');
   expect(sql.split('RETURNING')[1]).not.toMatch(/\b(?:email|phone)\s*,/);
+});
+
+test('strict mobile profile refuses a broad leg-2-only configuration without the independent writer prerequisite', async () => {
+  const user=row();
+  expect(jest.requireActual('../security/userContactRead').selfProfileContactRead.encrypted).toBe(false);
+  expect(jest.requireActual('../security/mobileProfileContactCohort').enabled()).toBe(true);
+  try {
+    mockMobileStrict=true;
+    mockQuery.mockResolvedValueOnce({rows:[user]});
+    const result=await request(app()).patch('/api/mobile/profile').set('Authorization',authHeader(user)).send({preferredLanguage:'fr'});
+    expect(result.status).toBe(503);
+    expect(result.body.code).toBe('profile_contact_unavailable');
+    expect(result.body.data?.profile).toBeUndefined();
+    expect(mockQuery.mock.calls.some(([sql])=>/UPDATE users/.test(sql))).toBe(false);
+  }finally{mockMobileStrict=false;}
 });
 
 test('admin assisted verification preserves last verified destination, uses authenticated canonical fallback only when absent', async () => {
