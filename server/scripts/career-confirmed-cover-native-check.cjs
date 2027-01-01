@@ -122,9 +122,12 @@ async function main(){
   await app.query('BEGIN');await assert.rejects(writeNewCoverLetter(app,args),/unauthenticated/);await app.query('ROLLBACK');assert.deepEqual(await read(userApp),empty);
   await db.query('DROP TRIGGER synthetic_z_cover_drift ON career_applications;DROP FUNCTION synthetic_z_cover_drift()');
   // PostgreSQL RETURNING can be valid while a subsequent AFTER trigger changes the actual row.
+  // Clear the authorized cover column under the same restricted LOGIN; do not
+  // grant stage UPDATE just for this test. The WHEN predicate ends recursion.
   await db.query(`CREATE FUNCTION synthetic_after_cover_drift() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
-   UPDATE public.career_applications SET stage='withdrawn' WHERE id=NEW.id;RETURN NULL;END$$;
-   CREATE TRIGGER synthetic_after_cover_drift AFTER UPDATE OF cover_letter ON public.career_applications FOR EACH ROW EXECUTE FUNCTION synthetic_after_cover_drift()`);
+   UPDATE public.career_applications SET cover_letter=NULL WHERE id=NEW.id;RETURN NULL;END$$;
+   CREATE TRIGGER synthetic_after_cover_drift AFTER UPDATE OF cover_letter ON public.career_applications FOR EACH ROW
+   WHEN (NEW.cover_letter IS NOT NULL) EXECUTE FUNCTION synthetic_after_cover_drift()`);
   await app.query('BEGIN');await assert.rejects(writeNewCoverLetter(app,args),/unauthenticated/);await app.query('ROLLBACK');assert.deepEqual(await read(userApp),empty);
   await db.query('DROP TRIGGER synthetic_after_cover_drift ON career_applications;DROP FUNCTION synthetic_after_cover_drift()');
   await app.query('BEGIN');await writeNewCoverLetter(app,args);await app.query('COMMIT');
