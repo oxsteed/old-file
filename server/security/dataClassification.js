@@ -111,6 +111,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Platform SLA policy is a closed enum and bounded operational deadlines.
+  // The administrative actor is recorded in the existing audit log only.
+  'public.support_platform_sla_overrides.area': ['O1','plaintext-justified','Closed support department enum enforced by the table constraint; not customer content.'],
+  'public.support_platform_sla_overrides.priority': ['O1','plaintext-justified','Closed support urgency enum enforced by the table constraint; not personal data.'],
   'public.restaurant_credit_funding_submissions.reviewed_transfer_at': ['O1','plaintext-justified','Independently attested operational transfer timestamp, not evidence content or bank credentials.'],
   'public.restaurant_credit_funding_quotes.request_id': ['O1','plaintext-justified','Opaque idempotency UUID for an exact funding quote.'],
   'public.restaurant_credit_funding_quotes.operator_user_id': ['O1','plaintext-justified','Opaque authorized restaurant operator UUID reference, not contact or payment credentials.'],

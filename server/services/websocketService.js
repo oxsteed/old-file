@@ -358,10 +358,6 @@ class WebSocketService {
                SET message_count = message_count + 1,
                    ${countColumn} = ${countColumn} + 1,
                    updated_at = NOW(),
-                   first_response_at = CASE
-                     WHEN $2::boolean AND first_response_at IS NULL THEN NOW()
-                     ELSE first_response_at
-                   END,
                    status = CASE
                      WHEN $2::boolean AND status IN ('open', 'waiting_for_agent') THEN 'in_progress'
                      ELSE status

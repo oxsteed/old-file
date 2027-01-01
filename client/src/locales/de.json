@@ -6496,6 +6496,7 @@
       "queueAhead": "{{count}} offen in dieser Warteschlange",
       "medianWait": "Typische erste Antwort: etwa {{minutes}} Minuten",
       "slaTarget": "Ziel für die erste Antwort: innerhalb von {{hours}} Stunden",
+      "slaTargetMinutes": "Ziel für die erste Antwort: innerhalb von {{minutes}} Minuten",
       "chooseArea": "Wählen Sie zuerst einen Bereich",
       "areasUnavailable": "Wir konnten gerade nicht laden, wer verfügbar ist. Sie können trotzdem eine Nachricht senden; sie wartet in der Warteschlange.",
       "name": "Ihr Name",
@@ -39375,6 +39376,12 @@
     "failedMessage": "Support-Kennzahlen konnten nicht geladen werden."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Einhaltung der Erstantwortfrist",
+    "storedDeadlines": "Gemessen an der gespeicherten Frist jedes Gesprächs.",
+    "excludedOutcomes": "{{pending}} ausstehend · {{unknown}} unbekannte Frist oder Ergebnis (ausgeschlossen)",
+    "completedOnly": "Nur abgeschlossene Meilensteine, letzte 30 Tage",
+    "allTimeCompliance": "Gesamtzeit (gleiche Definition): {{value}}",
+    "allTimeViolations": "Gesamtzeit: {{count}} versäumte Erstantwortfristen",
     "title": "SLA-Dashboard",
     "subtitle": "Verfolgung der Service-Level-Agreement-Einhaltung.",
     "refresh": "SLA-Daten aktualisieren",

@@ -283,13 +283,7 @@ async function listCCPARequests(req, res, next) {
     const pages = Math.ceil(total / parseInt(limit));
 
     // Get SLA counts
-    const slaCounts = await pool.query(
-      `SELECT
-        SUM(CASE WHEN due_at < CURRENT_TIMESTAMP THEN 1 ELSE 0 END) as overdue,
-        SUM(CASE WHEN due_at < (CURRENT_TIMESTAMP + INTERVAL '5 days') THEN 1 ELSE 0 END) as due_soon,
-        SUM(CASE WHEN due_at >= (CURRENT_TIMESTAMP + INTERVAL '5 days') THEN 1 ELSE 0 END) as on_track
-       FROM ccpa_data_requests WHERE status IN ('pending', 'processing')`
-    );
+    const slaCounts = await pool.query(require('../analytics/privacyDeadlineReporting').privacyDeadlineCountsSql);
 
     const slaCounts_row = slaCounts.rows[0];
     const overdueCount = parseInt(slaCounts_row.overdue) || 0;

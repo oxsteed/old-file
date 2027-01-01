@@ -1,3 +1,4 @@
+const {slaReportColumnsSql,slaCycleStartSql}=require('../analytics/metricsRegistry');
 // Business Support Settings Controller
 // Manages business-level support configuration: SLA targets, queue settings, integrations
 
@@ -109,11 +110,47 @@ async function getSupportSettings(req, res) {
   }
 }
 
-// Set SLA target for a priority level
+// A narrow, management-scoped SLA projection. The version is the exact
+// database-local timestamp at microsecond precision (not a JS Date).
+const SLA_TARGET_FIELDS = `id, priority, first_response_target_minutes,
+  resolution_target_hours, active, to_char(updated_at,'YYYY-MM-DD"T"HH24:MI:SS.US') AS version_token`;
+const SLA_VERSION_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function validExpectedSlaTarget(value) {
+  return value === null || (!!value && typeof value === 'object' && !Array.isArray(value)
+    && typeof value.id === 'string' && UUID_RE.test(value.id)
+    && (value.versionToken === null || (typeof value.versionToken === 'string'
+      && SLA_VERSION_RE.test(value.versionToken) && Number.isFinite(Date.parse(value.versionToken + 'Z')))));
+}
+function slaAuditSnapshot(row) {
+  return row ? {
+    priority: row.priority,
+    first_response_target_minutes: row.first_response_target_minutes,
+    resolution_target_hours: row.resolution_target_hours,
+    active: row.active,
+    version_token: row.version_token,
+  } : null;
+}
+async function getSLATargets(req, res) {
+  try {
+    const {businessId} = req.params;
+    if (!(await canManageBusiness(req, businessId))) return sendError(res,403,'Access denied');
+    const {rows} = await query(`SELECT ${SLA_TARGET_FIELDS} FROM support_sla_targets
+      WHERE business_id=$1 ORDER BY priority`,[businessId]);
+    return res.json({success:true,data:rows});
+  } catch (err) {
+    logger.error('getSLATargets error', { error: err.message });
+    return sendError(res,500,'Failed to load SLA targets');
+  }
+}
+
+// Set SLA target for a priority level. Config changes apply only to future
+// obligation cycles; already-materialized deadlines are immutable evidence.
 async function setSLATarget(req, res) {
   try {
     const { businessId } = req.params;
-    const { priority, firstResponseTargetMinutes, resolutionTargetHours } = req.body || {};
+    const { priority, firstResponseTargetMinutes, resolutionTargetHours, expectedTarget } = req.body || {};
+    const guarded = Object.prototype.hasOwnProperty.call(req.body || {},'expectedTarget');
     const normalizedPriority = typeof priority === 'string' ? priority.trim().toLowerCase() : '';
     const responseMinutes = boundedInteger(firstResponseTargetMinutes, 1, 10080);
     const resolutionHours = boundedInteger(resolutionTargetHours, 1, 8760);
@@ -130,29 +167,54 @@ async function setSLATarget(req, res) {
     if (!validPriorities.includes(normalizedPriority)) {
       return sendValidationError(res, { priority: 'Invalid priority' });
     }
+    if (resolutionHours * 60 < responseMinutes) {
+      return sendValidationError(res, {
+        resolutionTargetHours: 'Resolution target must be at least the first-response target'
+      });
+    }
+    if (guarded && !validExpectedSlaTarget(expectedTarget)) {
+      return sendValidationError(res,{expectedTarget:'Invalid SLA target version'});
+    }
+    if (!(await canManageBusiness(req, businessId))) return sendError(res,403,'Access denied');
 
-    // Verify access
-    const can = await canManageBusiness(req, businessId);
-    if (!can) return sendError(res, 403, 'Access denied');
+    // Serialize both legacy and version-aware policy writers. The business
+    // audit and policy mutation commit atomically, so a failed audit cannot
+    // leave an undocumented policy change.
+    const result = await withTransaction(db, async client => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('business.support.sla'),hashtext($1))",
+        [`${Number(businessId)}:${normalizedPriority}`]);
+      const {rows:[previous]} = await client.query(`SELECT ${SLA_TARGET_FIELDS} FROM support_sla_targets
+        WHERE business_id=$1 AND priority=$2 FOR UPDATE`,[businessId,normalizedPriority]);
+      if (guarded && (expectedTarget === null ? !!previous :
+          !previous || previous.id.toLowerCase() !== expectedTarget.id.toLowerCase()
+            || previous.version_token !== expectedTarget.versionToken)) return {conflict:true};
 
-    const result = await query(
-      `INSERT INTO support_sla_targets
-       (business_id, priority, first_response_target_minutes, resolution_target_hours, active)
-       VALUES ($1, $2, $3, $4, true)
-       ON CONFLICT (business_id, priority) DO UPDATE SET
-        first_response_target_minutes = $3,
-        resolution_target_hours = $4,
-        updated_at = CURRENT_TIMESTAMP
-       RETURNING *`,
-      [businessId, normalizedPriority, responseMinutes, resolutionHours]
-    );
-
+      const fields = guarded ? SLA_TARGET_FIELDS : `*, to_char(updated_at,'YYYY-MM-DD"T"HH24:MI:SS.US') AS version_token`;
+      const values = [businessId, normalizedPriority, responseMinutes, resolutionHours];
+      const {rows:[saved]} = previous
+        ? await client.query(`UPDATE support_sla_targets SET first_response_target_minutes=$3,
+            resolution_target_hours=$4, active=true,
+            updated_at=GREATEST(clock_timestamp()::timestamp, COALESCE(updated_at,'-infinity'::timestamp)+interval '1 microsecond')
+            WHERE business_id=$1 AND priority=$2 RETURNING ${fields}`,values)
+        : await client.query(`INSERT INTO support_sla_targets
+            (business_id,priority,first_response_target_minutes,resolution_target_hours,active)
+            VALUES ($1,$2,$3,$4,true) ON CONFLICT (business_id,priority) DO NOTHING
+            RETURNING ${fields}`,values);
+      if (!saved) return {conflict:true};
+      await client.query(`INSERT INTO business_audit_log
+        (business_id,actor_user_id,actor_role,action,target_type,target_id,before_state,after_state,impersonated_by)
+        VALUES($1,$2,$3,'business.support.sla_target.updated','support_sla_targets',$4,$5,$6,$7)`,
+        [businessId,req.user.id,req.businessRole||req.user.role||null,String(saved.id),
+          previous ? JSON.stringify(slaAuditSnapshot(previous)) : null,
+          JSON.stringify(slaAuditSnapshot(saved)),req.impersonatedBy||null]);
+      return {saved};
+    },'update_business_sla_target');
+    if (result.conflict) return sendError(res,409,'SLA target changed. Refresh and try again.','sla_policy_conflict');
     logger.info('SLA target updated', { businessId, priority: normalizedPriority });
-
-    res.json({ success: true, data: result.rows[0] });
+    return res.json({success:true,data:result.saved});
   } catch (err) {
     logger.error('setSLATarget error', { error: err.message });
-    sendError(res, 500, 'Failed to set SLA target');
+    return sendError(res,500,'Failed to set SLA target');
   }
 }
 
@@ -345,20 +407,20 @@ async function getSupportStatistics(req, res) {
         COUNT(*) as total_conversations,
         SUM(CASE WHEN status = 'resolved' OR status = 'closed' THEN 1 ELSE 0 END) as resolved_conversations,
         SUM(CASE WHEN status = 'open' OR status = 'in_progress' THEN 1 ELSE 0 END) as active_conversations,
-        AVG(EXTRACT(EPOCH FROM (resolved_at - created_at))/3600) as avg_resolution_hours,
+        AVG(EXTRACT(EPOCH FROM (resolved_at - ${slaCycleStartSql('sc')}))/3600) FILTER(WHERE resolved_at BETWEEN ${slaCycleStartSql('sc')} AND NOW() AND status IN ('resolved','closed')) as avg_resolution_hours,
         COUNT(DISTINCT agent_id) as total_agents_used
-      FROM support_conversations
-      WHERE business_id = $1 AND created_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2`,
+      FROM support_conversations sc
+      WHERE business_id = $1 AND status <> 'merged' AND ${slaCycleStartSql('sc')} > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()`,
       [businessId, boundedDays]
     );
 
     // Get SLA compliance
     const slaCompliance = await query(
       `SELECT
-        ROUND(100.0 * SUM(CASE WHEN sla_first_response_breached = false THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) as first_response_compliance_percent,
-        ROUND(100.0 * SUM(CASE WHEN sla_resolution_breached = false THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) as resolution_compliance_percent
-      FROM support_conversations
-      WHERE business_id = $1 AND created_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2`,
+        ${slaReportColumnsSql('first_response','first_response')},
+        ${slaReportColumnsSql('resolution','resolution')}
+      FROM support_conversations sc
+      WHERE business_id = $1 AND status <> 'merged' AND ${slaCycleStartSql('sc')} > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()`,
       [businessId, boundedDays]
     );
 
@@ -366,7 +428,9 @@ async function getSupportStatistics(req, res) {
       success: true,
       data: {
         ...stats.rows[0],
-        ...slaCompliance.rows[0]
+        ...slaCompliance.rows[0],
+        first_response_compliance_percent:slaCompliance.rows[0]?.first_response_compliance??null,
+        resolution_compliance_percent:slaCompliance.rows[0]?.resolution_compliance??null
       }
     });
   } catch (err) {
@@ -598,6 +662,7 @@ async function listMyHiringProfiles(req, res) {
 
 module.exports = {
   getSupportSettings,
+  getSLATargets,
   setSLATarget,
   createBreakType,
   createRoutingRule,

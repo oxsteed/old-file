@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1935,
-   "columns": 22854,
+   "tables": 1936,
+   "columns": 22860,
    "jsonbColumns": 562,
    "byClass": {
-    "O1": 16755,
+    "O1": 16761,
     "S1": 375,
     "S3": 4517,
     "S2": 1207
    },
    "byProtection": {
-    "plaintext-justified": 16755,
+    "plaintext-justified": 16761,
     "encrypted": 171,
     "plaintext-debt": 5600,
     "hashed": 320,
@@ -116228,6 +116228,38 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.support_platform_sla_overrides": {
+   "area": [
+    "O1",
+    "plaintext-justified",
+    "Closed support department enum enforced by the table constraint; not customer content."
+   ],
+   "claim_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "first_response_minutes": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "priority": [
+    "O1",
+    "plaintext-justified",
+    "Closed support urgency enum enforced by the table constraint; not personal data."
+   ],
+   "resolution_hours": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
   "public.support_queue": {

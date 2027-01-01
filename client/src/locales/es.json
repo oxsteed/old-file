@@ -9520,6 +9520,7 @@
       "queueAhead": "{{count}} abiertos en esta cola",
       "medianWait": "Primera respuesta típica: unos {{minutes}} minutos",
       "slaTarget": "Objetivo de primera respuesta: dentro de {{hours}} horas",
+      "slaTargetMinutes": "Objetivo de primera respuesta: en un plazo de {{minutes}} minutos",
       "chooseArea": "Elige primero un área",
       "areasUnavailable": "No pudimos cargar quién está disponible ahora mismo. Aún puede enviar un mensaje y esperará en la cola.",
       "name": "Tu nombre",
@@ -45274,6 +45275,12 @@
     "failedMessage": "No se pudieron cargar las métricas de soporte."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Cumplimiento del plazo de primera respuesta",
+    "storedDeadlines": "Se mide según el plazo registrado para cada conversación.",
+    "excludedOutcomes": "{{pending}} pendientes · {{unknown}} plazo o resultado desconocido (excluidos)",
+    "completedOnly": "Solo hitos completados, últimos 30 días",
+    "allTimeCompliance": "Histórico (misma definición): {{value}}",
+    "allTimeViolations": "Histórico: {{count}} incumplimientos de primera respuesta",
     "governedWindow": "Últimos 30 días: {{met}} de {{eligible}} primeras respuestas a tiempo (métrica gobernada)",
     "legacyAllTime": "Definición anterior (todo el historial): {{value}}",
     "viewEvidence": "Ver conversaciones subyacentes",

@@ -122,7 +122,7 @@ test('re-escalates an unclaimed case after the cadence and notifies again', asyn
   expect(broadcastToAdmins).toHaveBeenCalledTimes(1);
 });
 
-test('stamps the round when staff resolution succeeds with nobody to notify', async () => {
+test('leaves the round pending when staff resolution succeeds with nobody to notify', async () => {
   resolveSupportStaffIds.mockResolvedValue([]);
   const stale = {
     ...FIRST_CASE,
@@ -135,8 +135,9 @@ test('stamps the round when staff resolution succeeds with nobody to notify', as
 
   const result = await sweepSupportCaseSla(db);
 
-  expect(result).toEqual(expect.objectContaining({ reescalated: 1 }));
+  expect(result).toEqual(expect.objectContaining({ reescalated: 0 }));
   expect(notifySupportStaff).not.toHaveBeenCalled();
+  expect(db.query.mock.calls.some(([sql]) => /SET metadata.*sla_last_reescalated_at/s.test(sql))).toBe(false);
 });
 
 test('does not stamp the round when staff resolution itself fails', async () => {

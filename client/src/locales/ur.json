@@ -6496,6 +6496,7 @@
       "queueAhead": "اس قطار میں {{count}} کھلے ہیں",
       "medianWait": "عام پہلا جواب: تقریباً {{minutes}} منٹ",
       "slaTarget": "پہلے جواب کا ہدف: {{hours}} گھنٹوں کے اندر",
+      "slaTargetMinutes": "پہلے جواب کا ہدف: {{minutes}} منٹ کے اندر",
       "chooseArea": "پہلے کوئی شعبہ منتخب کریں",
       "areasUnavailable": "ہم یہ لوڈ نہیں کر سکے کہ ابھی کون دستیاب ہے۔ آپ پھر بھی پیغام بھیج سکتے ہیں اور یہ قطار میں انتظار کرے گا۔",
       "name": "آپ کا نام",
@@ -39375,6 +39376,12 @@
     "failedMessage": "سپورٹ میٹرکس لوڈ نہیں ہو سکے۔"
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "پہلے جواب کی مقررہ مدت کی پابندی",
+    "storedDeadlines": "ہر گفتگو کی درج شدہ آخری مدت کے مطابق پیمائش کی جاتی ہے۔",
+    "excludedOutcomes": "{{pending}} زیر التوا · {{unknown}} نامعلوم مدت یا نتیجہ (شامل نہیں)",
+    "completedOnly": "صرف مکمل شدہ مراحل، گزشتہ 30 دن",
+    "allTimeCompliance": "تمام مدت (اسی تعریف کے مطابق): {{value}}",
+    "allTimeViolations": "تمام مدت: پہلے جواب کی مدت کی {{count}} خلاف ورزیاں",
     "title": "SLA ڈیش بورڈ",
     "subtitle": "سروس لیول معاہدے کی تعمیل کی ٹریکنگ۔",
     "refresh": "SLA ڈیٹا ریفریش کریں",

@@ -9821,6 +9821,7 @@
       "queueAhead": "{{count}} louvri nan fil sa a",
       "medianWait": "Premye repons abityèl: anviwon {{minutes}} minit",
       "slaTarget": "Objektif premye repons: nan {{hours}} èdtan",
+      "slaTargetMinutes": "Objektif premye repons: nan {{minutes}} minit",
       "chooseArea": "Chwazi yon domèn anvan",
       "areasUnavailable": "Nou pa t kapab chaje ki moun ki disponib kounye a. Ou ka toujou voye yon mesaj epi li pral tann nan liy lan.",
       "name": "Non ou",
@@ -45274,6 +45275,12 @@
     "failedMessage": "Metrik sipò yo pa disponib."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Respè delè premye repons",
+    "storedDeadlines": "Mezi a baze sou delè ki anrejistre pou chak konvèsasyon.",
+    "excludedOutcomes": "{{pending}} annatant · {{unknown}} delè oswa rezilta enkoni (ekskli)",
+    "completedOnly": "Etap ki fini sèlman, 30 dènye jou",
+    "allTimeCompliance": "Depi kòmansman (menm definisyon): {{value}}",
+    "allTimeViolations": "Depi kòmansman: {{count}} delè premye repons depase",
     "governedWindow": "30 dènye jou: {{met}} sou {{eligible}} premye repons alè (endikatè ofisyèl)",
     "legacyAllTime": "Ansyen definisyon (tout tan): {{value}}",
     "viewEvidence": "Wè konvèsasyon yo",

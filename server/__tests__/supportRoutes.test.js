@@ -709,39 +709,58 @@ describe('support routes', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [authUserRow()] })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: USER_ID, status: 'resolved', agent_id: null }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', status: 'reopened' }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', status: 'open' }] });
 
     const res = await request(buildApp())
       .post('/api/support/conversations/conversation-1/reopen')
       .set('Authorization', authHeader());
 
     expect(res.status).toBe(200);
-    expect(res.body.data.status).toBe('reopened');
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_queue/.test(sql))).toBe(true);
+    expect(res.body.data.status).toBe('open');
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_queue/.test(sql))).toBe(false);
+    const reopen = mockQuery.mock.calls.find(([sql]) => /UPDATE support_conversations/.test(sql));
+    expect(reopen[0]).toContain("status = 'open'");
+    expect(reopen[0]).toContain('customer_id = $2');
+    expect(reopen[1]).toEqual(['conversation-1', USER_ID]);
     expect(WebSocketService.broadcastToTicket).toHaveBeenCalledWith(
       'conversation-1',
       'ticket:status-changed',
-      expect.objectContaining({ status: 'reopened' })
+      expect.objectContaining({ status: 'open', reopened: true })
     );
   });
 
   test('lets a verified guest reopen a resolved conversation', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'guest-1', status: 'resolved' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'guest-1', status: 'reopened' }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [{ id: 'guest-1', status: 'open' }] });
 
     const res = await request(buildApp())
       .post('/api/support/public/conversations/guest-1/reopen')
       .set('Authorization', 'Guest verified-guest-token');
 
     expect(res.status).toBe(200);
-    expect(res.body.data.status).toBe('reopened');
+    expect(res.body.data.status).toBe('open');
+    const reopen = mockQuery.mock.calls.find(([sql]) => /UPDATE support_conversations/.test(sql));
+    expect(reopen[0]).toContain('guest_access_token_hash = $2 AND guest_token_expires_at > NOW()');
+    expect(reopen[1][0]).toBe('guest-1');
+    expect(reopen[1][1]).toMatch(/^[0-9a-f]{64}$/);
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_queue/.test(sql))).toBe(false);
     expect(WebSocketService.broadcastToAdmins).toHaveBeenCalledWith(
       'support:conversation-updated',
-      expect.objectContaining({ conversationId: 'guest-1', status: 'reopened' })
+      expect.objectContaining({ conversationId: 'guest-1', status: 'open', reopened: true })
     );
+  });
+
+  test('guest reopen refuses a token that changed after initial authorization', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'guest-1', status: 'resolved' }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const before = WebSocketService.broadcastToTicket.mock.calls.length;
+    const res = await request(buildApp())
+      .post('/api/support/public/conversations/guest-1/reopen')
+      .set('Authorization', 'Guest verified-guest-token');
+    expect(res.status).toBe(409);
+    expect(WebSocketService.broadcastToTicket.mock.calls.length).toBe(before);
   });
 
   test('lets authorized staff retry failed customer notifications', async () => {
@@ -891,10 +910,11 @@ describe('support routes', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ scope: 'all', compliance_pct: 66.7, met: 2, eligible: 3 }] });
+      .mockResolvedValueOnce({ rows: [{ scope: 'all', compliance_pct: 66.7, met: 2, eligible: 3, pending: 4, unknown: 5 }] })
+      .mockResolvedValueOnce({ rows: [{avg_first_response_minutes: null,avg_resolution_hours: null}] });
     const res = await request(buildApp()).get('/api/support/sla').set('Authorization', adminAuthHeader());
     expect(res.status).toBe(200);
-    expect(res.body.stats).toMatchObject({ overall_compliance: 66.7, compliance_met: 2, compliance_eligible: 3, violation_count: 1, period: '30d',
+    expect(res.body.stats).toMatchObject({ overall_compliance: 66.7, compliance_met: 2, compliance_eligible: 3, compliance_pending:4, compliance_unknown:5,avg_first_response_minutes:null,avg_resolution_hours:null,violation_count: 1, period: '30d',
       legacy: { overall_compliance: 90, violation_count: 1 } });
     expect(res.body.governed).toEqual({ metric: 'sla_first_response_compliance_pct', period: '30d', filters: {} });
     expect(mockQuery.mock.calls[5][0]).toBe(require('../analytics/queryBuilder').buildMetricSql({
@@ -1043,7 +1063,6 @@ describe('support routes', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [authUserRow()] })
       .mockResolvedValueOnce({ rows: [{ id: 42 }] })
-      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: 42 }] })
       .mockResolvedValueOnce({ rows: [] });
 
@@ -1060,6 +1079,8 @@ describe('support routes', () => {
     const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
     expect(insertCall?.[1]?.[0]).toBe(42);
     expect(insertCall?.[1]?.[0]).not.toBe(999);
+    expect(insertCall?.[1]?.slice(7,9)).toEqual([null,null]); // the DB snapshots the canonical policy
+    expect(mockQuery.mock.calls.some(([sql])=>/FROM support_sla_targets/.test(sql))).toBe(false);
   });
 
   test('recovers a duplicate support conversation request without queueing again', async () => {
@@ -1067,7 +1088,6 @@ describe('support routes', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [authUserRow()] })
       .mockResolvedValueOnce({ rows: [{ id: 42 }] })
-      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: 42, status: 'open' }] });
 

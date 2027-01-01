@@ -9520,6 +9520,7 @@
       "queueAhead": "{{count}} ouverts dans cette file",
       "medianWait": "Première réponse habituelle : environ {{minutes}} minutes",
       "slaTarget": "Objectif de première réponse : sous {{hours}} heures",
+      "slaTargetMinutes": "Objectif de première réponse : sous {{minutes}} minutes",
       "chooseArea": "Choisissez d'abord un domaine",
       "areasUnavailable": "Nous n'avons pas pu charger qui est disponible en ce moment. Vous pouvez tout de même envoyer un message, il attendra dans la file.",
       "name": "Votre nom",
@@ -45274,6 +45275,12 @@
     "failedMessage": "Les métriques d’assistance sont indisponibles."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Respect du délai de première réponse",
+    "storedDeadlines": "Mesuré selon le délai enregistré pour chaque conversation.",
+    "excludedOutcomes": "{{pending}} en attente · {{unknown}} délai ou résultat inconnu (exclus)",
+    "completedOnly": "Jalons accomplis uniquement, 30 derniers jours",
+    "allTimeCompliance": "Depuis le début (même définition) : {{value}}",
+    "allTimeViolations": "Depuis le début : {{count}} délais de première réponse dépassés",
     "governedWindow": "30 derniers jours : {{met}} premières réponses à temps sur {{eligible}} (indicateur gouverné)",
     "legacyAllTime": "Ancienne définition (depuis le début) : {{value}}",
     "viewEvidence": "Voir les conversations concernées",

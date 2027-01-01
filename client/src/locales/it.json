@@ -6496,6 +6496,7 @@
       "queueAhead": "{{count}} richieste aperte in questa coda",
       "medianWait": "Prima risposta tipica: circa {{minutes}} minuti",
       "slaTarget": "Obiettivo prima risposta: entro {{hours}} ore",
+      "slaTargetMinutes": "Obiettivo della prima risposta: entro {{minutes}} minuti",
       "chooseArea": "Scegli prima un'area",
       "areasUnavailable": "Non è stato possibile caricare chi è disponibile al momento. Può comunque inviare un messaggio: resterà in coda.",
       "name": "Il tuo nome",
@@ -39375,6 +39376,12 @@
     "failedMessage": "Impossibile caricare le metriche di supporto."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Rispetto del termine di prima risposta",
+    "storedDeadlines": "Misurato rispetto alla scadenza registrata per ogni conversazione.",
+    "excludedOutcomes": "{{pending}} in attesa · {{unknown}} scadenza o esito ignoto (esclusi)",
+    "completedOnly": "Solo traguardi completati, ultimi 30 giorni",
+    "allTimeCompliance": "Tutto il periodo (stessa definizione): {{value}}",
+    "allTimeViolations": "Tutto il periodo: {{count}} violazioni del termine di prima risposta",
     "title": "Dashboard SLA",
     "subtitle": "Tracciamento conformità accordo sul livello di servizio.",
     "refresh": "Aggiorna dati SLA",

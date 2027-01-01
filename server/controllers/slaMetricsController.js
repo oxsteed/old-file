@@ -5,6 +5,7 @@ const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
 const { supportScopeSatisfies } = require('../middleware/scopeGates');
 const { TERMINAL_CONVERSATION_STATUS_SQL } = require('../services/supportConversationTerminal');
+const {slaReportColumnsSql,slaOutcomeSql,slaCycleStartSql}=require('../analytics/metricsRegistry');
 
 async function canAccessBusiness(req, businessId, manage = false) {
   // Route gate (requireSupportBusinessAccess) already granted this level.
@@ -32,15 +33,11 @@ async function getSLADashboard(req, res) {
     const result = await query(
       `SELECT
         COUNT(*) as total_conversations,
-        SUM(CASE WHEN sla_first_response_breached = false THEN 1 ELSE 0 END) as first_response_met,
-        SUM(CASE WHEN sla_first_response_breached = true THEN 1 ELSE 0 END) as first_response_violated,
-        SUM(CASE WHEN sla_resolution_breached = false THEN 1 ELSE 0 END) as resolution_met,
-        SUM(CASE WHEN sla_resolution_breached = true THEN 1 ELSE 0 END) as resolution_violated,
-        ROUND(100.0 * SUM(CASE WHEN sla_first_response_breached = false THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) as first_response_compliance,
-        ROUND(100.0 * SUM(CASE WHEN sla_resolution_breached = false THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) as resolution_compliance
-      FROM support_conversations
+        ${slaReportColumnsSql('first_response','first_response')},
+        ${slaReportColumnsSql('resolution','resolution')}
+      FROM support_conversations sc
       WHERE business_id = $1 AND status <> 'merged'
-        AND created_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2`,
+        AND ${slaCycleStartSql('sc')} > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()`,
       [businessId, boundedDays]
     );
 
@@ -61,9 +58,10 @@ async function getSLABreaches(req, res) {
     const result = await query(
       `SELECT
         sc.id, sc.subject, sc.priority, sc.status,
-        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - sc.sla_first_response_target))/3600 as hours_until_first_response_breach,
-        EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - sc.sla_resolution_target))/3600 as hours_until_resolution_breach,
-        sc.sla_first_response_breached, sc.sla_resolution_breached,
+        CASE WHEN ${slaOutcomeSql('first_response')}='violated' THEN EXTRACT(EPOCH FROM (COALESCE(sc.first_response_at,NOW()) - sc.sla_first_response_target))/3600 END as hours_until_first_response_breach,
+        CASE WHEN ${slaOutcomeSql('resolution')}='violated' THEN EXTRACT(EPOCH FROM (COALESCE(sc.resolved_at,NOW()) - sc.sla_resolution_target))/3600 END as hours_until_resolution_breach,
+        (${slaOutcomeSql('first_response')}='violated') AS sla_first_response_breached,
+        (${slaOutcomeSql('resolution')}='violated') AS sla_resolution_breached,
         sa.user_id,
         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${userContactRead.encrypted ? "'Support agent'" : 'u.email'}) AS agent_name,
         sc.created_at
@@ -72,8 +70,8 @@ async function getSLABreaches(req, res) {
       LEFT JOIN users u ON sa.user_id = u.id
       WHERE sc.business_id = $1
       AND sc.status <> 'merged'
-      AND sc.created_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2
-      AND (sc.sla_first_response_breached = true OR sc.sla_resolution_breached = true)
+      AND ${slaCycleStartSql('sc')} > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()
+      AND (${slaOutcomeSql('first_response')}='violated' OR ${slaOutcomeSql('resolution')}='violated')
       ORDER BY sc.created_at DESC`,
       [businessId, boundedDays]
     );
@@ -96,13 +94,13 @@ async function getSLAByPriority(req, res) {
       `SELECT
         sc.priority,
         COUNT(*) as total,
-        AVG(EXTRACT(EPOCH FROM (sc.first_response_at - sc.created_at))/60) as avg_first_response_minutes,
-        AVG(EXTRACT(EPOCH FROM (sc.resolved_at - sc.created_at))/3600) as avg_resolution_hours,
-        SUM(CASE WHEN sc.sla_first_response_breached = false THEN 1 ELSE 0 END) as first_response_met,
-        SUM(CASE WHEN sc.sla_resolution_breached = false THEN 1 ELSE 0 END) as resolution_met
+        AVG(EXTRACT(EPOCH FROM (sc.first_response_at - ${slaCycleStartSql('sc')}))/60) FILTER(WHERE sc.first_response_at BETWEEN ${slaCycleStartSql('sc')} AND NOW()) as avg_first_response_minutes,
+        AVG(EXTRACT(EPOCH FROM (sc.resolved_at - ${slaCycleStartSql('sc')}))/3600) FILTER(WHERE sc.resolved_at BETWEEN ${slaCycleStartSql('sc')} AND NOW() AND sc.status IN ('resolved','closed')) as avg_resolution_hours,
+        ${slaReportColumnsSql('first_response','first_response')},
+        ${slaReportColumnsSql('resolution','resolution')}
       FROM support_conversations sc
       WHERE sc.business_id = $1 AND sc.status <> 'merged'
-        AND sc.created_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2
+        AND ${slaCycleStartSql('sc')} > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()
       GROUP BY sc.priority
       ORDER BY CASE sc.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END`,
       [businessId, boundedDays]
@@ -123,22 +121,30 @@ async function getUpcomingBreaches(req, res) {
     if (!(await canAccessBusiness(req, businessId))) return sendError(res, 403, 'Access denied');
     const boundedHours = boundedInteger(hours, 2, 1, 168);
     const result = await query(
-      `SELECT
-        sc.id, sc.subject, sc.priority,
-        EXTRACT(EPOCH FROM (sc.sla_first_response_target - CURRENT_TIMESTAMP))/3600 as hours_to_first_response_breach,
-        EXTRACT(EPOCH FROM (sc.sla_resolution_target - CURRENT_TIMESTAMP))/3600 as hours_to_resolution_breach,
+      `WITH active AS (
+        SELECT sc.id, sc.subject, sc.priority, sc.agent_id,
+          CASE WHEN sc.first_response_at IS NULL
+                AND sc.sla_first_response_target AT TIME ZONE 'UTC' > CURRENT_TIMESTAMP
+                AND sc.sla_first_response_target AT TIME ZONE 'UTC' <= CURRENT_TIMESTAMP + INTERVAL '1 hour' * $2
+               THEN sc.sla_first_response_target AT TIME ZONE 'UTC' END AS response_due,
+          CASE WHEN sc.resolved_at IS NULL
+                AND sc.sla_resolution_target AT TIME ZONE 'UTC' > CURRENT_TIMESTAMP
+                AND sc.sla_resolution_target AT TIME ZONE 'UTC' <= CURRENT_TIMESTAMP + INTERVAL '1 hour' * $2
+               THEN sc.sla_resolution_target AT TIME ZONE 'UTC' END AS resolution_due
+        FROM support_conversations sc
+        WHERE sc.business_id = $1
+          AND sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL}, 'pending_verification')
+      )
+      SELECT sc.id, sc.subject, sc.priority,
+        EXTRACT(EPOCH FROM (sc.response_due - CURRENT_TIMESTAMP))/3600 AS hours_to_first_response_breach,
+        EXTRACT(EPOCH FROM (sc.resolution_due - CURRENT_TIMESTAMP))/3600 AS hours_to_resolution_breach,
         sa.user_id,
         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${userContactRead.encrypted ? "'Support agent'" : 'u.email'}) AS agent_name
-      FROM support_conversations sc
+      FROM active sc
       LEFT JOIN support_agents sa ON sc.agent_id = sa.id
       LEFT JOIN users u ON sa.user_id = u.id
-      WHERE sc.business_id = $1
-      AND sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL})
-      AND (
-        (sc.sla_first_response_target IS NOT NULL AND sc.sla_first_response_target < CURRENT_TIMESTAMP + INTERVAL '1 hour' * $2)
-        OR (sc.sla_resolution_target IS NOT NULL AND sc.sla_resolution_target < CURRENT_TIMESTAMP + INTERVAL '1 hour' * $2)
-      )
-      ORDER BY LEAST(sc.sla_first_response_target, sc.sla_resolution_target) ASC`,
+      WHERE sc.response_due IS NOT NULL OR sc.resolution_due IS NOT NULL
+      ORDER BY LEAST(sc.response_due, sc.resolution_due) ASC, sc.id ASC`,
       [businessId, boundedHours]
     );
 
@@ -155,34 +161,25 @@ async function updateSLAStatus(req, res) {
 
     if (!(await canAccessBusiness(req, businessId, true))) return sendError(res, 403, 'Access denied');
 
-    const conv = await query(
-      'SELECT * FROM support_conversations WHERE id = $1 AND business_id = $2',
-      [conversationId, businessId]
+    // The legacy POST refreshes the calculation, not the notification
+    // ledger. Breach flags are delivery acknowledgements owned by the
+    // monitor; clearing or setting them here can duplicate or suppress alerts.
+    const {rows:[current]} = await query(
+      `SELECT sc.id,sc.business_id,sc.status,sc.priority,
+              sc.sla_first_response_target,sc.sla_resolution_target,
+              sc.first_response_at,sc.resolved_at,
+              ${slaOutcomeSql('first_response','sc')} AS first_response_outcome,
+              ${slaOutcomeSql('resolution','sc')} AS resolution_outcome
+         FROM support_conversations sc WHERE sc.id=$1 AND sc.business_id=$2`,
+      [conversationId,businessId]
     );
-
-    if (!conv.rows.length) return sendError(res, 404, 'Conversation not found');
-
-    const conversation = conv.rows[0];
-
-    let firstResponseBreached = false;
-    let resolutionBreached = false;
-
-    if (conversation.first_response_at && conversation.sla_first_response_target) {
-      firstResponseBreached = new Date(conversation.first_response_at) > new Date(conversation.sla_first_response_target);
-    }
-
-    if (conversation.resolved_at && conversation.sla_resolution_target) {
-      resolutionBreached = new Date(conversation.resolved_at) > new Date(conversation.sla_resolution_target);
-    }
-
-    const result = await query(
-      `UPDATE support_conversations
-       SET sla_first_response_breached = $1, sla_resolution_breached = $2
-       WHERE id = $3 AND business_id = $4 RETURNING *`,
-      [firstResponseBreached, resolutionBreached, conversationId, businessId]
-    );
-
-    res.json({ success: true, data: result.rows[0] });
+    if (!current) return sendError(res,404,'Conversation not found');
+    const breach=outcome=>outcome==='violated'?true:outcome==='met'?false:null;
+    return res.json({success:true,data:{
+      ...current,
+      sla_first_response_breached:breach(current.first_response_outcome),
+      sla_resolution_breached:breach(current.resolution_outcome),
+    }});
   } catch (err) {
     logger.error('updateSLAStatus error', { error: err.message });
     sendError(res, 500, 'Failed to update SLA status');
@@ -198,14 +195,15 @@ async function getSLATrends(req, res) {
     const boundedDays = boundedInteger(days, 30, 1, 365);
     const result = await query(
       `SELECT
-        DATE(sc.created_at) as date,
-        ROUND(100.0 * SUM(CASE WHEN sc.sla_first_response_breached = false THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) as first_response_compliance,
-        ROUND(100.0 * SUM(CASE WHEN sc.sla_resolution_breached = false THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) as resolution_compliance,
+        DATE(${slaCycleStartSql('sc')}) as date,
+        ${slaReportColumnsSql('first_response','first_response')},
+        ${slaReportColumnsSql('resolution','resolution')},
         COUNT(*) as conversations
       FROM support_conversations sc
-      WHERE sc.business_id = $1 AND sc.created_at > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2
-      GROUP BY DATE(sc.created_at)
-      ORDER BY DATE(sc.created_at) DESC`,
+      WHERE sc.business_id = $1 AND ${slaCycleStartSql('sc')} > CURRENT_TIMESTAMP - INTERVAL '1 day' * $2 AND ${slaCycleStartSql('sc')}<NOW()
+        AND sc.status <> 'merged'
+      GROUP BY DATE(${slaCycleStartSql('sc')})
+      ORDER BY DATE(${slaCycleStartSql('sc')}) DESC`,
       [businessId, boundedDays]
     );
 

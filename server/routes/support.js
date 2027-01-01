@@ -22,6 +22,7 @@ function agentSearch(search,params){
 const router = express.Router();
 const { requireSupportBusinessAccess, scopeExempt } = require('../middleware/scopeGates');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
 
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
@@ -102,6 +103,8 @@ router.post('/guest/cases/:caseId/resolve', conversationMessageLimiter, supportC
 
 // All routes require authentication
 router.use(requireAuth);
+// Platform policy is a separate Super Admin only control plane.
+router.use('/platform-sla-policy', require('./supportPlatformSlaPolicy'));
 
 // Authenticated customer case lifecycle (One Case, Phase 2).
 router.get('/my-cases', supportCasesController.listMyCases);
@@ -283,35 +286,23 @@ async function supportConversationStats(businessId) {
   // volume, SLA, or resolution-rate metrics.
   conditions.push(`sc.status <> 'merged'`);
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  // Metrics registry: SLA breach is judged against the business-configured
-  // support_sla_targets (stored per-conversation target, else the current
-  // configured target, else the legacy hardcoded default) — never the
-  // hardcoded per-priority intervals this query used before.
-  const slaJoin = metricsRegistry.slaTargetsJoinSql('sc', 'sla_tgt');
-  const frTarget = metricsRegistry.slaFirstResponseTargetSql('sc', 'sla_tgt');
+  const frOutcome=metricsRegistry.slaOutcomeSql('first_response');
+  const cycle=metricsRegistry.slaCycleStartSql('sc');
   const { rows } = await db.query(
     `SELECT
        COUNT(*)::int AS total_conversations,
        COALESCE(SUM(CASE WHEN sc.status IN ('resolved','closed') THEN 1 ELSE 0 END), 0)::int AS resolved_conversations,
        COALESCE(SUM(CASE WHEN sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL}) THEN 1 ELSE 0 END), 0)::int AS active_conversations,
        COALESCE(SUM(CASE WHEN sc.priority IN ('high','urgent') THEN 1 ELSE 0 END), 0)::int AS priority_conversations,
-       COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (sc.first_response_at - sc.created_at))) FILTER (WHERE sc.first_response_at IS NOT NULL)::numeric), 0)::int AS avg_response_time_seconds,
-       COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(sc.resolved_at, sc.updated_at) - sc.created_at))/3600)::numeric, 1), 0)::float AS avg_resolution_hours,
-       COALESCE(SUM(CASE
-         WHEN sc.first_response_at IS NOT NULL
-          AND sc.first_response_at <= (${frTarget})
-         THEN 1 ELSE 0 END), 0)::int AS sla_met_count,
-       COALESCE(SUM(CASE
-         WHEN (sc.first_response_at IS NOT NULL
-           AND sc.first_response_at > (${frTarget}))
-           OR (sc.first_response_at IS NULL
-           AND NOW() > (${frTarget})) THEN 1 ELSE 0 END), 0)::int AS sla_violation_count
+       ROUND(AVG(EXTRACT(EPOCH FROM (sc.first_response_at - ${cycle}))) FILTER (WHERE sc.first_response_at BETWEEN ${cycle} AND NOW())::numeric)::int AS avg_response_time_seconds,
+       ROUND(AVG(EXTRACT(EPOCH FROM (sc.resolved_at - ${cycle}))/3600) FILTER (WHERE sc.resolved_at BETWEEN ${cycle} AND NOW() AND sc.status IN ('resolved','closed'))::numeric, 1)::float AS avg_resolution_hours,
+       COUNT(*) FILTER (WHERE ${frOutcome}='met')::int AS sla_met_count,
+       COUNT(*) FILTER (WHERE ${frOutcome}='violated')::int AS sla_violation_count
        ,(SELECT COUNT(*)::int
          FROM support_agents sa
          JOIN support_employers se ON se.id = sa.employer_id
          WHERE sa.status = 'active' AND ${agentScope}) AS active_agents
      FROM support_conversations sc
-     ${slaJoin}
      ${where}`,
     params
   );
@@ -853,54 +844,46 @@ router.get('/sla', async (req, res, next) => {
     const stats = await supportConversationStats(businessId);
     const eligible = Number(stats.sla_met_count || 0) + Number(stats.sla_violation_count || 0);
     const scope = businessId ? 'sc.business_id = $1::integer' : 'TRUE';
-    // Metrics registry: all breach math below judges against the
-    // business-configured support_sla_targets (stored per-conversation,
-    // else current config, else legacy default) — not hardcoded intervals.
-    const slaJoin = metricsRegistry.slaTargetsJoinSql('sc', 'sla_tgt');
-    const frTarget = metricsRegistry.slaFirstResponseTargetSql('sc', 'sla_tgt');
-    const resTarget = metricsRegistry.slaResolutionTargetSql('sc', 'sla_tgt');
-    // Governed headline: the registry metric sla_first_response_compliance_pct
-    // over the last 30 days, executed with the query builder's own SQL so the
-    // card, the builder, alerts and evidence agree. The previous all-time
-    // figure stays in the payload, labeled as the previous definition.
+    const frTarget=metricsRegistry.slaFirstResponseTargetSql('sc');
+    const resTarget=metricsRegistry.slaResolutionTargetSql('sc');
+    const frOutcome=metricsRegistry.slaOutcomeSql('first_response','sc');
+    const resOutcome=metricsRegistry.slaOutcomeSql('resolution','sc');
+    const cycle=metricsRegistry.slaCycleStartSql('sc');
+    // Same current-cycle, rolling 30-day evidence as the query builder.
     const governedSla = queryBuilder.buildMetricSql({
       metric: 'sla_first_response_compliance_pct', dimensions: [], period: SUPPORT_GOVERNED_PERIOD,
       filters: { businessId: businessId ? Number(businessId) : null },
     });
-    const [trendResult, departmentResult, violationsResult, governedSlaResult] = await Promise.all([
+    const [trendResult, departmentResult, violationsResult, governedSlaResult, averagesResult] = await Promise.all([
       db.query(
         `SELECT day::date AS date,
-                COUNT(*) FILTER (WHERE sc.first_response_at IS NOT NULL
-                  OR NOW() > (${frTarget}))::int AS eligible,
-                COUNT(*) FILTER (WHERE sc.first_response_at IS NOT NULL
-                  AND sc.first_response_at <= (${frTarget}))::int AS met,
-                COUNT(*) FILTER (WHERE (sc.first_response_at IS NOT NULL
-                  AND sc.first_response_at > (${frTarget}))
-                  OR (sc.first_response_at IS NULL
-                  AND NOW() > (${frTarget})))::int AS violations
-         FROM generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, INTERVAL '1 day') AS day
+                COUNT(sc.id) FILTER (WHERE ${frOutcome} IN ('met','violated'))::int AS eligible,
+                COUNT(sc.id) FILTER (WHERE ${frOutcome}='met')::int AS met,
+                COUNT(sc.id) FILTER (WHERE ${frOutcome}='violated')::int AS violations,
+                COUNT(sc.id) FILTER (WHERE ${frOutcome}='pending')::int AS pending,
+                COUNT(sc.id) FILTER (WHERE ${frOutcome}='unknown')::int AS unknown
+         FROM generate_series(date_trunc('day',NOW()-INTERVAL '30 days'),date_trunc('day',NOW()),INTERVAL '1 day') AS day
          LEFT JOIN support_conversations sc
-           ON sc.created_at >= day
-          AND sc.created_at < day + INTERVAL '1 day'
+           ON ${cycle} >= day
+          AND ${cycle} < day + INTERVAL '1 day'
+          AND ${cycle} >= NOW()-INTERVAL '30 days' AND ${cycle}<NOW()
           AND ${scope}
           AND sc.status <> 'merged'
-         ${slaJoin}
          GROUP BY day
          ORDER BY day ASC`,
         businessId ? [businessId] : []
       ),
       db.query(
         `SELECT COALESCE(NULLIF(BTRIM(sa.department), ''), 'general') AS name,
-                COUNT(*) FILTER (WHERE sc.first_response_at IS NOT NULL
-                  OR NOW() > (${frTarget}))::int AS eligible,
-                COUNT(*) FILTER (WHERE sc.first_response_at IS NOT NULL
-                  AND sc.first_response_at <= (${frTarget}))::int AS met,
-                ROUND(AVG(EXTRACT(EPOCH FROM (sc.first_response_at - sc.created_at))) / 60)::int AS avg_first_response_minutes,
-                ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(sc.resolved_at, sc.updated_at) - sc.created_at))) / 3600, 1) AS avg_resolution_hours
+                COUNT(*) FILTER (WHERE ${frOutcome} IN ('met','violated'))::int AS eligible,
+                COUNT(*) FILTER (WHERE ${frOutcome}='met')::int AS met,
+                COUNT(*) FILTER (WHERE ${frOutcome}='pending')::int AS pending,
+                COUNT(*) FILTER (WHERE ${frOutcome}='unknown')::int AS unknown,
+                ROUND(AVG(EXTRACT(EPOCH FROM (sc.first_response_at - ${cycle}))/60) FILTER(WHERE sc.first_response_at BETWEEN ${cycle} AND NOW()))::int AS avg_first_response_minutes,
+                ROUND(AVG(EXTRACT(EPOCH FROM (sc.resolved_at - ${cycle}))/3600) FILTER(WHERE sc.resolved_at BETWEEN ${cycle} AND NOW() AND sc.status IN ('resolved','closed')),1) AS avg_resolution_hours
          FROM support_conversations sc
-         ${slaJoin}
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
-         WHERE sc.created_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'
+         WHERE ${cycle} >= CURRENT_TIMESTAMP - INTERVAL '30 days' AND ${cycle}<NOW()
            AND ${scope}
            AND sc.status <> 'merged'
          GROUP BY COALESCE(NULLIF(BTRIM(sa.department), ''), 'general')
@@ -916,11 +899,10 @@ router.get('/sla', async (req, res, next) => {
                   ELSE ROUND(EXTRACT(EPOCH FROM (NOW() - (${resTarget}))) / 3600, 1)
                 END AS overage
          FROM support_conversations sc
-         ${slaJoin}
          LEFT JOIN users u ON u.id = sc.customer_id
          CROSS JOIN LATERAL (VALUES
-           ('first_response', sc.first_response_at IS NULL AND NOW() > (${frTarget})),
-           ('resolution', sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL}) AND NOW() > (${resTarget}))
+           ('first_response', sc.first_response_at IS NULL AND ${frOutcome}='violated'),
+           ('resolution', sc.resolved_at IS NULL AND ${resOutcome}='violated')
          ) AS violation(violation_type, is_violation)
          WHERE violation.is_violation
            AND ${scope}
@@ -930,12 +912,19 @@ router.get('/sla', async (req, res, next) => {
         businessId ? [businessId] : []
       ),
       db.query(governedSla.text, governedSla.params),
+      db.query(`SELECT
+        ROUND(AVG(EXTRACT(EPOCH FROM (sc.first_response_at-${cycle}))/60) FILTER(WHERE sc.first_response_at BETWEEN ${cycle} AND NOW()))::int AS avg_first_response_minutes,
+        ROUND(AVG(EXTRACT(EPOCH FROM (sc.resolved_at-${cycle}))/3600) FILTER(WHERE sc.resolved_at BETWEEN ${cycle} AND NOW() AND sc.status IN ('resolved','closed')),1)::float AS avg_resolution_hours
+        FROM support_conversations sc WHERE sc.status <> 'merged' AND ${scope}
+        AND ${cycle}>=NOW()-INTERVAL '30 days' AND ${cycle}<NOW()`,businessId?[businessId]:[]),
     ]);
     const governedRow = governedSlaResult?.rows?.[0] || {};
     const governed = {
       compliance_pct: governedRow.compliance_pct == null ? null : Number(governedRow.compliance_pct),
       met: Number(governedRow.met || 0),
       eligible: Number(governedRow.eligible || 0),
+      pending: Number(governedRow.pending || 0),
+      unknown: Number(governedRow.unknown || 0),
     };
     const departments = departmentResult.rows.map((row) => {
       const departmentEligible = Number(row.eligible || 0);
@@ -950,11 +939,12 @@ router.get('/sla', async (req, res, next) => {
         overall_compliance: governed.compliance_pct,
         compliance_met: governed.met,
         compliance_eligible: governed.eligible,
-        avg_first_response_minutes: Math.round((stats.avg_response_time_seconds || 0) / 60),
-        avg_resolution_hours: stats.avg_resolution_hours || 0,
+        compliance_pending:governed.pending,compliance_unknown:governed.unknown,
+        avg_first_response_minutes: averagesResult.rows[0]?.avg_first_response_minutes??null,
+        avg_resolution_hours: averagesResult.rows[0]?.avg_resolution_hours??null,
         violation_count: governed.eligible - governed.met,
         period: SUPPORT_GOVERNED_PERIOD,
-        // Previous definition (all-time, every conversation): kept visible.
+        // Compatibility field: all-time under the same corrected definition.
         legacy: {
           overall_compliance: eligible ? Math.round((Number(stats.sla_met_count || 0) / eligible) * 100) : null,
           violation_count: Number(stats.sla_violation_count || 0),
@@ -2114,8 +2104,17 @@ router.get('/:businessId/settings', requireSupportBusinessAccess('manage'), busi
 router.get('/:businessId/settings/hiring', requireSupportBusinessAccess('manage'), businessSupportSettingsController.getHiringProfile);
 router.put('/:businessId/settings/hiring', requireSupportBusinessAccess('manage'), businessSupportSettingsController.upsertHiringProfile);
 
-// Set SLA target
-router.post('/:businessId/settings/sla', requireSupportBusinessAccess('manage'),  businessSupportSettingsController.setSLATarget);
+// Read only the authorized SLA targets, without unrelated support settings.
+router.get('/:businessId/settings/sla', requireSupportBusinessAccess('manage'), businessSupportSettingsController.getSLATargets);
+
+// A platform operator must confirm credentials for a cross-business policy
+// write; ordinary authorized business managers retain the tenant-scoped flow.
+function requirePlatformSlaReauth(req,res,next) {
+  return supportEmployerService.isPlatformAdmin(req.user?.role)
+    ? requireSensitiveReauth(req,res,next) : next();
+}
+router.post('/:businessId/settings/sla', requireSupportBusinessAccess('manage'), strictLimiter,
+  rejectImpersonated, requirePlatformSlaReauth, businessSupportSettingsController.setSLATarget);
 
 // Create break type
 router.post('/:businessId/settings/break-types', requireSupportBusinessAccess('manage'),  businessSupportSettingsController.createBreakType);
