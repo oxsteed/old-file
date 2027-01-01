@@ -10,6 +10,7 @@ const { requireBusinessMessageAccess } = require('../middleware/requireBusinessM
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const enforceBookingRules = require('../middleware/enforceBookingRules');
+const restaurantInbox = require('../controllers/restaurantInboxController');
 const businessMessagingController = require('../controllers/businessMessagingController');
 const businessServicesController = require('../controllers/businessServicesController');
 const businessAppointmentsController = require('../controllers/businessAppointmentsController');
@@ -22,6 +23,10 @@ const loyaltyTiersController    = require('../controllers/loyaltyTiersController
 router.get ('/:businessId/messages',                                       requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('view'),     businessMessagingController.getConversations);
 router.post('/:businessId/messages',                                       requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('create'),     businessMessagingController.createConversation);
 router.get ('/:businessId/messages/assignments/list',                      requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('assign'),     businessConversationAssignmentController.listAssignments);
+router.get('/:businessId/messages/unread-count', requireAuth, requireBusinessAccess({ minRole: 'any' }),
+  requireBusinessMessageAccess('view'), restaurantInbox.unread);
+router.post('/:businessId/messages/restaurants/:restaurantId/orders/:orderId', requireAuth, rejectImpersonated,
+  requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('reply'), restaurantInbox.openOrder);
 router.get ('/:businessId/messages/:conversationId',                       requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('view'),     businessMessagingController.getConversation);
 router.post('/:businessId/messages/:conversationId/attachments',            requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('reply'),     upload.single('file'), validateFileUpload, businessMessagingController.uploadAttachment);
 router.get ('/:businessId/messages/:conversationId/attachments',            requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('view'),      businessMessagingController.listConversationAttachments);

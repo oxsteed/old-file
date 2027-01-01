@@ -99,7 +99,9 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   if(p.endsWith('/members/offboarding'))return json({records:[]});
   if(p.endsWith('/operations-summary'))return json({data:{timezone:'America/New_York',partial:false,sections:{bookings:{available:true,status:'ready',today:0},messages:{available:true,status:'ready',unanswered:0},invoices:{available:true,status:'ready',overdue:0}},tasks:[],canViewAnalytics:true}});
   if(p.endsWith('/analytics'))return json({analytics:{open_jobs:0,unread_messages:0,member_count:1}});
-  if(p.endsWith('/messages'))return json({conversations:[]});
+  if(p==='/api/businesses/101/messages/unread-count')return json({businessId:101,unread:7});
+  if(p.endsWith('/messages/guest-inquiries'))return json([]);
+  if(p.endsWith('/messages'))return json({conversations:[],total:0});
   if(p.endsWith('/appointments'))return json({total:0,appointments:[]});
   if(p.endsWith('/queue-board'))return json({preparing:[],ready:[]});
   if(p.endsWith('/orders'))return json({summary:{new_orders:0},orders:[]});
@@ -109,11 +111,22 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
  async function checkViewport(width,name){await page.setViewportSize({width,height:920});await page.evaluate(()=>{document.documentElement.style.fontSize='20px';window.scrollTo(0,0)});if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/'+name+'.png'});const overflow=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,visibleOverflow:[...document.querySelectorAll('body *')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2&&getComputedStyle(el).overflowX==='visible').slice(0,25).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'svg',text:el.textContent?.trim().slice(0,30),width:el.clientWidth,scroll:el.scrollWidth})),offenders:[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left<-1)&&getComputedStyle(el).position!=='fixed'}).slice(0,22).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'svg',text:el.textContent?.trim().slice(0,40),rect:[el.getBoundingClientRect().left,el.getBoundingClientRect().right],scroll:el.scrollWidth}))}));assert.equal(overflow.scroll<=overflow.width,true,'No overflow '+name+' '+JSON.stringify(overflow));const small=await page.locator(':is(.ros-shell,.bh-page,.business-owner-experience,.fd-inventory-workspace) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea):visible').evaluateAll(els=>els.map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,cls:el.className,text:el.textContent?.trim().slice(0,25)})).filter(x=>x.w<43.9||x.h<43.9));assert.deepEqual(small,[],'44px interactive controls '+name+' '+JSON.stringify(small));}
  await navigate('/restaurants/merchant?business=101&tab=home');await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();assert.equal(await page.locator('img[src$="/logo.svg"]').first().isVisible(),true);
  await page.locator('[role=tabpanel]').waitFor();if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/merchant-acceptance-desktop.png'});
+ await page.locator('#merchant-tab-messages .ros-unread').waitFor();
+ assert.match(await page.locator('#merchant-tab-messages').innerText(),/7/);
+ for (const room of ['team','hiring','messages']) {
+   await page.locator('#merchant-tab-'+room).click();
+   await page.locator('#merchant-panel-'+room+' [data-bh-active-room="'+room+'"]').waitFor();
+   assert.equal(new URL(page.url()).pathname,'/restaurants/merchant');
+   assert.equal(await page.locator('#bh-workspace-scope').count(),0);
+ }
+ await page.locator('#merchant-tab-home').click();
  homeFail=true;await navigate('/food/merchant?business=101&tab=home');await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();homeFail=false;
  await page.evaluate(()=>window.fixtureNavigate('/restaurants/merchant?business=999'));await page.getByText('This workspace is not available',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Tenant Alpha',{exact:true}).count(),0);
  listFail=true;await page.evaluate(()=>window.fixtureNavigate('/restaurants/merchant?business=101'));await page.getByText(/We could not load your restaurants/).waitFor();assert.equal(await page.getByText('Fixture Tenant Alpha',{exact:true}).count(),0);listFail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();
  emptyMerchant=true;await navigate('/food/merchant');await page.getByText('Fixture Tenant Alpha',{exact:true}).waitFor({state:'detached'});emptyMerchant=false;
  const before=calls.length;await navigate('/restaurants/merchant?business=102&tab=payouts');await page.getByText('Fixture Tenant Beta',{exact:true}).first().waitFor();assert.equal(await page.locator('#merchant-panel-payouts').count(),0);assert.equal(calls.slice(before).some(x=>/payout|credit.*ledger/.test(x.p)),false);
+ assert.equal(await page.locator('#merchant-tab-messages,#merchant-tab-team,#merchant-tab-hiring').count(),0);
+ assert.equal(calls.slice(before).some(x=>x.p.includes('/102/messages')),false);
  await navigate('/portfolio');await page.getByText('Fixture Tenant Alpha',{exact:true}).waitFor();await page.getByText('Fixture Service Company',{exact:true}).waitFor();assert.equal(await page.getByText('USD',{exact:true}).count(),0);if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/portfolio-acceptance-desktop.png'});
  portfolioFail=true;await page.reload();await page.getByRole('button',{name:'Try again'}).waitFor();assert.equal(await page.getByText(/Let's launch your first business/).count(),0);portfolioFail=false;await page.getByRole('button',{name:'Try again'}).click();await page.getByText('Fixture Tenant Alpha',{exact:true}).waitFor();
  emptyPortfolio=true;await page.reload();await page.getByText(/Let's launch your first business/).waitFor();emptyPortfolio=false;

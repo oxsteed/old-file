@@ -4,11 +4,13 @@ import React, { Suspense, useCallback, useDeferredValue, useEffect, useMemo, use
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { Home, Receipt, UtensilsCrossed, Wallet, Settings, ClipboardList, ShoppingBag, Clock, ChefHat, Palette, UserCheck, MapPin, Tag, ClipboardCheck, Package, BookOpen, GraduationCap, ShieldCheck, BarChart3, HelpingHand, Tv, CalendarDays, CreditCard, Building2, Network, WifiOff, Monitor, Thermometer } from 'lucide-react';
+import { MessageSquare, Users, Briefcase, Home, Receipt, UtensilsCrossed, Wallet, Settings, ClipboardList, ShoppingBag, Clock, ChefHat, Palette, UserCheck, MapPin, Tag, ClipboardCheck, Package, BookOpen, GraduationCap, ShieldCheck, BarChart3, HelpingHand, Tv, CalendarDays, CreditCard, Building2, Network, WifiOff, Monitor, Thermometer } from 'lucide-react';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
 import api from '../../api/axios';
 import {LAUNCH_VISIBILITY,isBusinessHubTabLaunched} from '../../utils/launchScope';
 import {businessWorkspacePath} from '../../utils/businessProfileForm';
+import { workspaceTabLabel } from '../../utils/businessWorkspaceNavigation';
+import { OrderMessageButton, RestaurantUnread } from './RestaurantInbox';
 import {useAuth} from '../../context/AuthContext';
 import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import RestaurantOfflineCardQueue from './RestaurantOfflineCardQueue';
@@ -58,6 +60,8 @@ import { lazyWithRetry } from '../../utils/lazyWithRetry';
 // only an already-authorized active tab can start its module import. Scope,
 // tab selection, role checks, component keys and existing mount lifetimes
 // are unchanged. Keep loading/error states inside the affected panel.
+const MerchantRoom = lazyWithRetry(() => import('../BusinessHubPage'), { name: 'merchant-business-room' });
+const SHARED_ROOMS = ['messages', 'team', 'hiring'];
 const RestaurantMenuManager = lazyWithRetry(() => import('./RestaurantMenuManager'), { name: 'merchant-menu' });
 const RestaurantFinanceWorkspace = lazyWithRetry(() => import('./RestaurantFinanceWorkspace'), { name: 'merchant-finance' });
 const RestaurantMyShiftPanel = lazyWithRetry(() => import('./RestaurantMyShiftPanel'), { name: 'merchant-my-shift' });
@@ -188,7 +192,7 @@ function paymentStatusLabel(t, status) {
   return t('food.payment.unpaid');
 }
 
-function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, onMerge, onRefund, onClose, detailRef }) {
+function OrderDetailPanel({ t, order, inbox, onAdvance, onCancel, onMarkPaid, onSplit, onMerge, onRefund, onClose, detailRef }) {
   const [showSplitModal, setShowSplitModal] = useState(false);
   const [selectedItems, setSelectedItems] = useState(new Set());
   const [splitting, setSplitting] = useState(false);
@@ -338,6 +342,9 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
           {order.customer_phone && <div><dt>{t('food.merchant.orderCenter.phone', 'Phone')}</dt><dd><a href={`tel:${order.customer_phone}`} data-track="ui.17b0c32a57.4">{order.customer_phone}</a></dd></div>}
           {order.customer_email && <div><dt>{t('food.merchant.orderCenter.email', 'Email')}</dt><dd><a href={`mailto:${order.customer_email}`} data-track="ui.17b0c32a57.5">{order.customer_email}</a></dd></div>}
         </dl>
+        {inbox && order.customer_id && (
+          <OrderMessageButton key={order.id} {...inbox} orderId={order.id} />
+        )}
       </section>
 
       <section className="fd-order-detail-section">
@@ -576,7 +583,7 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
 }
 
 // ── Restaurant order center ─────────────────────────────────────────────────
-function OrdersTab({ t, restaurant }) {
+function OrdersTab({ t, restaurant, inbox }) {
   const [orders, setOrders] = useState([]);
   const [summary, setSummary] = useState(null);
   const [meta, setMeta] = useState({ total: 0, hasMore: false });
@@ -994,6 +1001,7 @@ function OrdersTab({ t, restaurant }) {
         <OrderDetailPanel
           t={t}
           order={selectedOrder}
+          inbox={inbox}
           onAdvance={advance}
           onCancel={cancel}
           onMarkPaid={markPaid}
@@ -2294,7 +2302,7 @@ function MerchantLanding({ t, onStart }) {
 }
 
 // ── Tab icon map ──────────────────────────────────────────────────────────────
-const TAB_ICONS = { home: Home, myshift: UserCheck, schedule: CalendarDays, orders: Receipt, menu: UtensilsCrossed, payouts: Wallet, settings: Settings, operations: ClipboardList, displays: Tv };
+const TAB_ICONS = { home: Home, messages: MessageSquare, team: Users, hiring: Briefcase, myshift: UserCheck, schedule: CalendarDays, orders: Receipt, menu: UtensilsCrossed, payouts: Wallet, settings: Settings, operations: ClipboardList, displays: Tv };
 
 function hasRestaurantPermission(restaurant, requested) {
   if (restaurant?.effective_role === 'owner' || restaurant?.permissions?.includes('*')) return true;
@@ -2330,7 +2338,7 @@ function MerchantWorkspace({authPending}) {
       setTab('settings'); // legacy deep link
       return;
     }
-    if (['home', 'myshift', 'schedule', 'orders', 'menu', 'payouts', 'settings', 'operations', 'displays'].includes(requestedTab)) {
+    if ([...SHARED_ROOMS, 'home', 'myshift', 'schedule', 'orders', 'menu', 'payouts', 'settings', 'operations', 'displays'].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, [requestedTab]);
@@ -2354,9 +2362,14 @@ function MerchantWorkspace({authPending}) {
       .finally(() => {if(request===listGeneration.current&&isCurrentAuthEpoch(epoch)){setLoadedScope(scope);setLoading(false);}});
   }, [requestedBusinessId,scope,epoch,authPending]);
   useEffect(() => { load();return()=>{listGeneration.current++;}; }, [load]);
+  useEffect(() => {
+    window.addEventListener('oxsteed:access-changed', load);
+    return () => window.removeEventListener('oxsteed:access-changed', load);
+  }, [load]);
 
   const currentList=loadedScope===scope&&!loading&&!loadError&&!authPending;
   const selected = currentList ? restaurants.find((r)=>String(r.id)===String(selectedId)) || null : null;
+  const businessId = selected?.business_id || selected?.businessId;
   const requestedUnavailable=currentList&&!!requestedBusinessId&&!selected;
   const canManageRestaurant = hasRestaurantPermission(selected, ['restaurant.manage', 'settings.manage']);
   const canManageCredit = hasRestaurantPermission(selected, ['credit.manage']);
@@ -2376,13 +2389,20 @@ function MerchantWorkspace({authPending}) {
     // and review punches here (same records as Business Hub > Staff).
     if (canManageRestaurant) tabs.push('schedule');
     if (hasRestaurantPermission(selected, ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update'])) tabs.push('orders');
+    if (businessId) {
+      const can = code => hasRestaurantPermission(selected, [code]);
+      if (isBusinessHubTabLaunched('messages') && can('business.view') &&
+          (can('messages.view_all') || can('messages.view_assigned'))) tabs.push('messages');
+      if (isBusinessHubTabLaunched('team') && ['owner','manager'].includes(selected.effective_role) && can('team.view')) tabs.push('team');
+      if (isBusinessHubTabLaunched('hiring') && can('careers.manage_hiring')) tabs.push('hiring');
+    }
     if (hasRestaurantPermission(selected, ['menu.view', 'menu.manage'])) tabs.push('menu');
     if (canReadPayouts || canManageCredit) tabs.push('payouts');
     if (canViewSettings) tabs.push('settings');
     if (canManageDisplays || canManageRestaurant) tabs.push('operations');
     if (canManageDisplays || canManageRestaurant) tabs.push('displays');
     return tabs;
-  }, [canManageCredit, canManageDisplays, canManagePayouts, canManageRestaurant, canReadPayouts, canViewSettings, selected]);
+  }, [canManageCredit, canManageDisplays, canManagePayouts, canManageRestaurant, canReadPayouts, canViewSettings, selected, businessId]);
 
   const requestedTabKey=requestedTab==='store'?'settings':requestedTab;
   const effectiveTab=availableTabs.includes(requestedTabKey)?requestedTabKey:availableTabs.includes(tab)?tab:availableTabs[0]||null;
@@ -2391,13 +2411,15 @@ function MerchantWorkspace({authPending}) {
     setTab(nextTab);
     const next = new URLSearchParams(searchParams);
     next.set('tab', nextTab);
-    if (selected?.business_id) next.set('business', String(selected.business_id));
+    if (businessId) next.set('business', String(businessId));
+    next.delete('conversationId');
+    if (nextTab === 'messages' && params?.conversationId) next.set('conversationId', params.conversationId);
     // Destination sub-surfaces ride in params (ops module); a plain
     // tab change clears any stale ops selection.
     if (params && params.ops) next.set('ops', params.ops);
     else next.delete('ops');
-    setSearchParams(next, { replace: true });
-  }, [availableTabs, searchParams, selected?.business_id, setSearchParams]);
+    setSearchParams(next, { replace: !params?.conversationId });
+  }, [availableTabs, searchParams, businessId, setSearchParams]);
 
   useEffect(() => {
     if (!selected || availableTabs.length === 0 || availableTabs.includes(tab)) return;
@@ -2510,7 +2532,8 @@ function MerchantWorkspace({authPending}) {
   const shellTabs = availableTabs.map((key) => ({
     key,
     icon: TAB_ICONS[key],
-    label: t(`food.merchant.tab.${key}`, key === 'home' ? 'Home' : key),
+    label: SHARED_ROOMS.includes(key) ? workspaceTabLabel(key, t) : t(`food.merchant.tab.${key}`, key === 'home' ? 'Home' : key),
+    badge: key === 'messages' ? <RestaurantUnread key={businessId} businessId={businessId} active={effectiveTab === 'messages'} /> : null,
   }));
 
   return (
@@ -2525,13 +2548,17 @@ function MerchantWorkspace({authPending}) {
           <>
             <select
               value={String(selected.id)}
-              onChange={(e) => {const target=restaurants.find(r=>String(r.id)===e.target.value);if(!target)return;setShowOnboarding(false);setSelectedId(target.id);const next=new URLSearchParams(searchParams);const business=target.business_id||target.businessId;if(business)next.set('business',String(business));else next.delete('business');next.delete('setup');next.delete('ops');setSearchParams(next,{replace:true});}}
+              onChange={(e) => {const target=restaurants.find(r=>String(r.id)===e.target.value);if(!target)return;setShowOnboarding(false);setSelectedId(target.id);const next=new URLSearchParams(searchParams);const business=target.business_id||target.businessId;if(business)next.set('business',String(business));else next.delete('business');next.delete('conversationId');next.delete('setup');next.delete('ops');setSearchParams(next,{replace:true});}}
               aria-label={t('food.merchant.selectRestaurant')}
             >
               {restaurants.map((r) => (
                 <option key={r.id} value={r.id}>{r.display_name}</option>
               ))}
             </select>
+            {businessId && availableTabs.some(tabId => SHARED_ROOMS.includes(tabId)) && (
+              <Link className="ros-hub-link" to={businessWorkspacePath(businessId, SHARED_ROOMS.includes(effectiveTab)
+                ? effectiveTab : availableTabs.find(tabId => SHARED_ROOMS.includes(tabId)))}>{t('tenantIdentity.businessHub')}</Link>
+            )}
             {selected.status !== 'active' && (
               <span className="fd-pay-note fd-merchant-not-live">{t('food.merchant.notLiveHint')}</span>
             )}
@@ -2569,6 +2596,11 @@ function MerchantWorkspace({authPending}) {
           id={`merchant-panel-${effectiveTab}`}
           aria-labelledby={`merchant-tab-${effectiveTab}`}
         >
+          {SHARED_ROOMS.includes(effectiveTab) && (
+            <DeferredMerchantPanel>
+              <MerchantRoom merchantRoom={{ businessId, tab: effectiveTab, onSelect: goToTab }} />
+            </DeferredMerchantPanel>
+          )}
           {effectiveTab === 'home' && (
             <MerchantHomeV2
               key={selected.id}
@@ -2591,7 +2623,10 @@ function MerchantWorkspace({authPending}) {
               />
             </DeferredMerchantPanel>
           )}
-          {effectiveTab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
+          {effectiveTab === 'orders' && (
+            <OrdersTab t={t} restaurant={selected} inbox={availableTabs.includes('messages') && hasRestaurantPermission(selected, ['messages.reply'])
+              ? { businessId, restaurantId: selected.id, onOpen: goToTab } : null} />
+          )}
           {effectiveTab === 'menu' && <DeferredMerchantPanel><RestaurantMenuManager t={t} restaurant={selected} /></DeferredMerchantPanel>}
           {effectiveTab === 'payouts' && (
             <>
