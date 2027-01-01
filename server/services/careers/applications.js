@@ -192,15 +192,21 @@ async function applyAsUser(db, { opening, user, body, req }) {
   await db.query('UPDATE career_applications SET share_event_id = $2, invitation_id = $3 WHERE id = $1', [application.id, event.id, invitationId]);
   await recordEvent(db, { applicationId: application.id, actorId: user.id, from: null, to: 'received' });
   if (eeo) await saveResponses(db, application.id, eeo);
+  const verifyCoverBeforeNotice=privateCoverLetter.WRITE_ACTIVE?stage=>privateCoverLetter.verifyPreparedCoverLetterIfActive(db,{application,opening,actor:{kind:'user',userId:user.id},stage}):null;
+  if(verifyCoverBeforeNotice)await verifyCoverBeforeNotice('received');
+  if(preparedScreenerWrite)await screeners().verifyPreparedOutcome(db,{application,opening,screen,actor:{kind:'user',userId:user.id},preparedWrite:preparedScreenerWrite});
   await notifyApplicant(db, application, {
     type: 'career_application_received',
     params: { openingTitle: opening.title, employerName: employerName(opening) },
     deliveryKey: `career_app_received:${application.id}`,
   });
-  const screenResult = await screeners().applyOutcome(db, { application, opening, screen, actor:{kind:'user',userId:user.id}, preparedWrite:preparedScreenerWrite });
+  const screenResult = await screeners().applyOutcome(db, { application, opening, screen, actor:{kind:'user',userId:user.id}, preparedWrite:preparedScreenerWrite,verifyCoverBeforeNotice });
   if (screen.answers && bool(body.save_screener_defaults)) {
     await screeners().saveDefaults(db, user.id, screen.answers.filter((a) => a.preset_code));
   }
+  const noticeStage=screenResult?.autoRejected?'rejected':'received';
+  if(verifyCoverBeforeNotice)await verifyCoverBeforeNotice(noticeStage);
+  if(preparedScreenerWrite)await screeners().verifyPreparedOutcome(db,{application,opening,screen,actor:{kind:'user',userId:user.id},preparedWrite:preparedScreenerWrite,stage:noticeStage});
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
@@ -312,12 +318,18 @@ async function confirmGuestApplication(db, { opening, token }) {
   await privateCoverLetter.writeNewCoverLetterIfActive(db,{application,opening,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash},value:p.cover_letter});
   const preparedScreenerWrite=await screeners().prepareOutcomeIfActive(db,{application,opening,screen,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash}});
   await recordEvent(db, { applicationId: application.id, actorId: null, from: null, to: 'received', note: null, metadata: { guest: true } });
+  const verifyCoverBeforeNotice=privateCoverLetter.WRITE_ACTIVE?stage=>privateCoverLetter.verifyPreparedCoverLetterIfActive(db,{application,opening,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash},stage}):null;
+  if(verifyCoverBeforeNotice)await verifyCoverBeforeNotice('received');
+  if(preparedScreenerWrite)await screeners().verifyPreparedOutcome(db,{application,opening,screen,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash},preparedWrite:preparedScreenerWrite});
   await notifyApplicant(db, application, {
     type: 'career_application_received',
     params: { openingTitle: opening.title, employerName: employerName(opening) },
     deliveryKey: `career_app_received:${application.id}`,
   });
-  await screeners().applyOutcome(db, { application, opening, screen, actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash}, preparedWrite:preparedScreenerWrite });
+  const screenResult=await screeners().applyOutcome(db, { application, opening, screen, actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash}, preparedWrite:preparedScreenerWrite,verifyCoverBeforeNotice });
+  const noticeStage=screenResult?.autoRejected?'rejected':'received';
+  if(verifyCoverBeforeNotice)await verifyCoverBeforeNotice(noticeStage);
+  if(preparedScreenerWrite)await screeners().verifyPreparedOutcome(db,{application,opening,screen,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash},preparedWrite:preparedScreenerWrite,stage:noticeStage});
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },

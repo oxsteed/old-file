@@ -22,8 +22,9 @@ const admin=new Pool({host:socket,port:5432,user:'synthetic',database:'postgres'
 const pool=new Pool({host:socket,port:5432,user:'grant_contact_reader',database:'postgres',max:3});
 const ids=Object.fromEntries(['super','staff','other','erased','customer','region','regional','delegate','denied'].map(k=>[k,crypto.randomUUID()]));
 const email=key=>key+'@grant-fixture.invalid',poison=key=>'legacy-'+email(key);
+const contactTuple=(id,value)=>userContactColumns(id,{email:value,phone:null});
 const secret=crypto.randomBytes(32),logs=[],queries=[];
-let grants={}, revokeAfterRead=null, practice=false;
+let grants={}, revokeAfterRead=null, mutateAfterRead=null, practice=false;
 const logger={error:(...args)=>logs.push(args),warn(){}};
 function load(file,deps){
  const filename=path.join(__dirname,'..',file),module={exports:{}};
@@ -40,6 +41,9 @@ const db={query:(sql,args)=>{queries.push(sql);return pool.query(sql,args);},asy
    const id=revokeAfterRead;revokeAfterRead=null;
    await admin.query('UPDATE admin_permission_grants SET revoked_at=NOW() WHERE id=$1',[id]);
   }
+  if(mutateAfterRead&&sql.includes('FROM admin_permission_grants g')&&sql.includes('grantor_name')){
+   const mutation=mutateAfterRead;mutateAfterRead=null;await mutation();
+  }
   return result;
  }};
 }};
@@ -48,7 +52,7 @@ function http(reader=legacy){
   '../services/authService':{verifyToken:t=>jwt.verify(t,secret,{algorithms:['HS256']})},crypto,'../db':db,'../utils/logger':logger,
   '../services/tokenRevocationService':{isRevoked:async()=>false},'../utils/accessToken':require('../utils/accessToken'),
   '../practice/runtime':{isPracticeMode:()=>practice}});
- const ctrl=load('controllers/adminPermissionController.js',{'../security/userContactRead':reader,'../db':db,'../middleware/adminAuth':auth,
+ const ctrl=load('controllers/adminPermissionController.js',{'../security/userContactRead':reader,'../db':db,'../middleware/adminAuth':auth,'node:util':require('node:util'),
   '../services/auditService':{logAdminAction:()=>{throw Error('fixture must not write audit');}},'../utils/logger':logger});
  const source=fs.readFileSync(path.join(__dirname,'../routes/admin.js'),'utf8');
  assert.match(source,/router.get\('\/permission-grants',\s+requireAdmin, requirePermission\('manage_admin_accounts'\), permCtrl.listGrants\);/);
@@ -67,7 +71,7 @@ before(async()=>{
  await admin.query('ALTER TABLE admin_permission_grants ADD COLUMN region_id uuid REFERENCES admin_regions(id)');
  await admin.query(delegationSql.match(/CREATE TABLE IF NOT EXISTS delegation_grants \([\s\S]*?\n\);/)[0]);
  for(const key of ['super','staff','other','erased','customer','regional','delegate','denied']){
-  const x=userContactColumns(ids[key],{email:email(key),phone:null});
+  const x=contactTuple(ids[key],email(key));
   await admin.query('INSERT INTO users(id,role,first_name,last_name,email,email_encrypted,email_blind_index) VALUES($1,$2,$3,$4,$5,$6,$7)',[ids[key],key==='super'?'super_admin':key==='customer'?'customer':'admin','Fixture',key,poison(key),x.email_encrypted,x.email_blind_index]);
  }
  await admin.query('INSERT INTO admin_regions(id,name) VALUES($1,$2)',[ids.region,'Synthetic']);
@@ -127,4 +131,27 @@ test('deleted, finalized and pseudonymized contact are omitted even when an old 
   assert.equal(result.status,200);assert.equal(result.body.grants[0].grantee_email,null);
   assert.ok(!JSON.stringify(result.body).includes('corrupt-erased-shadow'));
  }
+});
+test('concurrent committed erasure of either joined owner denies entire stale page before contact decode',async()=>{
+ const added=(await admin.query("INSERT INTO admin_permission_grants(grantor_id,grantee_id,permissions,expires_at) VALUES($1,$2,'[]',NOW()+INTERVAL '1 day') RETURNING id",[ids.other,ids.staff])).rows[0].id;
+ try{
+  for(const [owner,field] of [['staff','grantee_email'],['other','grantor_email']]){
+   mutateAfterRead=()=>admin.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[ids[owner]]);
+   const denied=await get(strict,'super',{grantee_id:ids.staff});
+   assert.equal(denied.status,409);assert.deepEqual(denied.body,{error:'Grant list changed. Try again.'});
+   const masked=await get(strict,'super',{grantee_id:ids.staff});
+   assert.equal(masked.status,200);assert.equal(masked.body.grants.find(g=>g.id===added)[field],null);
+   await admin.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[ids[owner]]);
+  }
+ }finally{await admin.query('UPDATE users SET pseudonymized_at=NULL WHERE id=ANY($1::uuid[])',[[ids.staff,ids.other]]);await admin.query('DELETE FROM admin_permission_grants WHERE id=$1',[added]);}
+});
+test('concurrent committed authenticated contact rotation denies stale response; fresh request returns current email',async()=>{
+ const original=(await admin.query('SELECT email,email_encrypted,email_blind_index FROM users WHERE id=$1',[ids.staff])).rows[0];
+ const rotated=contactTuple(ids.staff,'rotated@grant-fixture.invalid');
+ try{
+  mutateAfterRead=()=>admin.query('UPDATE users SET email=$2,email_encrypted=$3,email_blind_index=$4 WHERE id=$1',[ids.staff,rotated.email,rotated.email_encrypted,rotated.email_blind_index]);
+  const denied=await get(strict,'super',{grantee_id:ids.staff});
+  assert.equal(denied.status,409);assert.deepEqual(denied.body,{error:'Grant list changed. Try again.'});
+  const current=await get(strict,'super',{grantee_id:ids.staff});assert.equal(current.status,200);assert.equal(current.body.grants[0].grantee_email,rotated.email);
+ }finally{await admin.query('UPDATE users SET email=$2,email_encrypted=$3,email_blind_index=$4 WHERE id=$1',[ids.staff,original.email,original.email_encrypted,original.email_blind_index]);}
 });

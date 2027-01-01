@@ -170,14 +170,41 @@ function actorSnapshot(actor){
 // their digests enter DB rows, public receipts, logs or provider calls.
 function confirmedScreenBinding(screen){const d=decisionSnapshot(screen);return bindingDigest([d.answers,d.passed,d.failed]);}
 function confirmedActorBinding(actor){return bindingDigest(actorSnapshot(actor));}
+const SCOPED_SELECT=`SELECT id,opening_id,user_id,is_guest,anonymized_at,screener_answers,screener_passed,stage,
+  created_at::text AS created_text,updated_at::text AS updated_text,pg_current_xact_id()::text AS transaction_id
+  FROM public.career_applications WHERE id=$1 AND opening_id=$2 FOR UPDATE`;
+async function verifyScopedPersistedAnswers(db,{application,opening,screen,actor,proof,stage='received',env=process.env,exact=null}){
+ const appId=id(application?.id),openingId=id(opening?.id),decision=decisionSnapshot(screen),custody=actorSnapshot(actor),keyId=scopedCurrentKey(env);
+ if(id(application?.opening_id)!==openingId||!proof||proof.applicationId!==appId||proof.openingId!==openingId||
+  proof.passed!==decision.passed||proof.actorBinding!==bindingDigest(custody)||proof.decisionBinding!==bindingDigest([decision.answers,decision.passed,decision.failed])||
+  !['received','rejected'].includes(stage))throw fail();
+ const {rows}=await db.query(SCOPED_SELECT,[appId,openingId]),row=rows?.[0];
+ if(rows?.length!==1||!row||id(row.id)!==appId||id(row.opening_id)!==openingId||row.anonymized_at||
+  row.user_id!==application.user_id||row.is_guest!==application.is_guest||row.stage!==stage||row.transaction_id!==proof.transactionId||
+  row.screener_passed!==decision.passed||!isDeepStrictEqual(decodeScoped(row.screener_answers,appId,openingId,{env,expectedKeyId:keyId}),decision.answers))throw fail();
+ if(custody.kind==='user'){
+  if(row.is_guest!==false||row.user_id!==custody.userId)throw fail();
+  const user=await db.query(`SELECT 1 FROM public.users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE`,[custody.userId]);
+  if(user.rowCount!==1)throw fail();
+ }else{
+  if(row.is_guest!==true||row.user_id!==null)throw fail();
+  const request=await db.query(`SELECT 1 FROM public.career_guest_apply_requests WHERE id=$1 AND opening_id=$2
+   AND application_id=$3 AND token_hash=$4 AND confirmed_at IS NOT NULL AND expires_at>=clock_timestamp() FOR SHARE`,[custody.requestId,openingId,appId,custody.tokenHash]);
+  if(request.rowCount!==1)throw fail();
+ }
+ if(exact&&(!isDeepStrictEqual(row.screener_answers,exact.wire)||row.created_text!==exact.created||row.updated_text!==exact.updated))throw fail();
+ return true;
+}
+async function verifyScopedPersistedAnswersIfActive(db,options){
+ assertRuntimeStage();if(!WRITE_ACTIVE)throw fail();
+ return verifyScopedPersistedAnswers(db,options);
+}
 async function writeScopedApplicationAnswers(db,{application,opening,screen,actor,env=process.env}){
  const appId=id(application?.id),openingId=id(opening?.id);
  if(id(application?.opening_id)!==openingId)throw fail();
  const decision=decisionSnapshot(screen),expected=decision.answers,passed=decision.passed,keyId=scopedCurrentKey(env),custody=actorSnapshot(actor);
  const actorBinding=bindingDigest(custody),decisionBinding=bindingDigest([decision.answers,passed,decision.failed]);
- const {rows}=await db.query(`SELECT id,opening_id,user_id,is_guest,anonymized_at,screener_answers,screener_passed,stage,
-  created_at::text AS created_text,updated_at::text AS updated_text,pg_current_xact_id()::text AS transaction_id
-  FROM public.career_applications WHERE id=$1 AND opening_id=$2 FOR UPDATE`,[appId,openingId]);
+ const {rows}=await db.query(SCOPED_SELECT,[appId,openingId]);
  const current=rows?.[0];
  if(rows?.length!==1||!current||id(current.id)!==appId||id(current.opening_id)!==openingId||current.anonymized_at||
    current.user_id!==application.user_id||current.is_guest!==application.is_guest||current.stage!=='received'||!/^\d+$/.test(current.transaction_id))throw fail();
@@ -220,6 +247,9 @@ async function writeScopedApplicationAnswers(db,{application,opening,screen,acto
   saved.is_guest!==current.is_guest||saved.anonymized_at||saved.stage!==current.stage||saved.created_text!==current.created_text||
   saved.updated_text!==current.updated_text||saved.transaction_id!==current.transaction_id||saved.screener_passed!==passed||
   !isDeepStrictEqual(saved.screener_answers,encoded)||!isDeepStrictEqual(decodeScoped(saved.screener_answers,appId,openingId,{env,expectedKeyId:keyId}),expected))throw fail();
+ // UPDATE RETURNING may precede AFTER-trigger mutation; prove the
+ // actual row and exact encoded pair in the same transaction.
+ await verifyScopedPersistedAnswers(db,{application,opening,screen,actor,proof,env,exact:{wire:encoded,created:current.created_text,updated:current.updated_text}});
  return proof;
 }
 async function writeApplicationAnswersIfActive(db,options){
@@ -266,5 +296,5 @@ async function backfillOpeningAnswers(db,options) {
   // maintenance artifact needs separate cohort, role/current-key and retention proof.
   throw new Error('Opening-bound career screener maintenance is not prepared');
 }
-module.exports={COMPATIBLE_READ_ACTIVE,WRITE_ACTIVE,STRICT_READ_ACTIVE,BACKFILL_ACTIVE,SCOPED_CUTOVER_APPROVED,writeAnswers,readAnswers,writeApplicationAnswersIfActive,confirmedScreenBinding,confirmedActorBinding,backfillOpeningAnswers,
+module.exports={COMPATIBLE_READ_ACTIVE,WRITE_ACTIVE,STRICT_READ_ACTIVE,BACKFILL_ACTIVE,SCOPED_CUTOVER_APPROVED,writeAnswers,readAnswers,writeApplicationAnswersIfActive,confirmedScreenBinding,confirmedActorBinding,verifyScopedPersistedAnswersIfActive,backfillOpeningAnswers,
   ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({encode,decode,normalize,planOpeningBackfill,encodeScoped,decodeScoped,normalizeScoped,writeScopedApplicationAnswers})}:{})};
