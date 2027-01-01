@@ -2389,6 +2389,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "services/deliveryAssignmentRetentionService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/deliveryDriverApprovalService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
