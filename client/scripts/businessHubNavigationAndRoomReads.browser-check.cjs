@@ -113,6 +113,7 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
   if(p==='/api/businesses/202')return json({business:managed[0]});
   if(p==='/api/businesses/101')return json({business:owned[0]});
   if(p==='/api/businesses/102')return json({business:owned[4]});
+  if(/^\/api\/businesses\/(101|102)\/staff\/locations$/.test(p)){const id=Number(p.split('/')[3]);return json({locations:[{id:id*10,name:'Fixture Store '+id,restaurant_id:id-100,timezone:'America/New_York'}]});}
   if(/^\/api\/businesses\/(101|102)\/staff\//.test(p))return json(p.endsWith('/shifts')?[]:{});
   if(/^\/api\/businesses\/(101|102)\/members$/.test(p))return json({members:[{id:'staff-'+p.split('/')[3],user_id:'fixture-staff-'+p.split('/')[3],status:'active',first_name:'Fixture Staff '+p.split('/')[3]}]});
   if(p==='/api/careers/employer/openings')return json({openings:[],locations:[],access:{is_owner:true}});
@@ -453,6 +454,7 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  await navigate('/business/101/workspace/staff');
  const staff=page.locator('.food-restaurant-scheduler');
  await staff.waitFor();
+ await staff.locator('select').filter({has:page.locator('option[value="1010"]')}).selectOption('1010');
  await staff.locator('[data-track="ui.34ed3b0a4c.2"]').click();
  await staff.locator('input[type=datetime-local]').first().waitFor();
  await staff.locator('input[type=datetime-local]').first().fill('2026-12-28T09:00');
@@ -461,6 +463,7 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  await page.getByText('Fixture Restaurant Other',{exact:true}).first().waitFor();
  await staff.waitFor();
  assert.equal(await staff.locator('input[type=datetime-local]').count(),0,'old tenant unsaved shift must not remain');
+ await staff.locator('select').filter({has:page.locator('option[value="1020"]')}).selectOption('1020');
  await staff.locator('[data-track="ui.34ed3b0a4c.2"]').click();
  await staff.locator('input[type=datetime-local]').first().waitFor();
  assert.equal(await staff.locator('input[type=datetime-local]').first().inputValue(),'');
