@@ -98,7 +98,7 @@ function RetailBridgeManager({admin=false}){
   {...(admin?{decision:v.decision,currentPassword:v.currentPassword,totpCode:v.totpCode}:{}),confirmed:v.confirm==='on'}))} data-track-private>
  {admin&&row.status==='proposed'&&<label>{common('common.review')}<select name="decision"><option value="approved">{copy.approve}</option><option value="revoked">{copy.revoke}</option></select></label>}
  {admin&&row.status==='approved'&&<input type="hidden" name="decision" value="revoked"/>}
- {admin&&<><label>{common('common.password')}<input type="password" name="currentPassword" autoComplete="current-password"/></label><label>2FA<input type="password" name="totpCode" autoComplete="off" inputMode="numeric"/></label></>}
+ {admin&&<><label>{common('oxsteedVerify.currentPassword')}<input type="password" name="currentPassword" autoComplete="current-password"/></label><label>{common('oxsteedVerify.totpCode')}<input type="password" name="totpCode" autoComplete="one-time-code" inputMode="numeric"/></label></>}
  <label><input type="checkbox" name="confirm" required disabled={busy} data-track-private/>{copy.attest}</label><button disabled={busy} data-track-private>{admin?common('common.confirm'):copy.revoke}</button>
  </form>}</article>)}
  </details>;
