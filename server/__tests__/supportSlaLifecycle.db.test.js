@@ -116,7 +116,7 @@ describeDb('authoritative SLA policy on migrated cases', () => {
     await client.query(`UPDATE support_conversations SET status='resolved', resolved_at=NOW(),
       sla_first_response_breached=TRUE, metadata=jsonb_build_object('sla_first_notification_pending',TRUE)
       WHERE id=$1`,[created.id]);
-    await client.query("UPDATE support_conversations SET status='reopened' WHERE id=$1",[created.id]);
+    await client.query("UPDATE support_conversations SET status='open' WHERE id=$1",[created.id]);
     const reopened = await state();
     expect(reopened.reopened_at).toBeTruthy();
     expect(reopened.first_response_at).toBeNull();
@@ -127,7 +127,7 @@ describeDb('authoritative SLA policy on migrated cases', () => {
       "SELECT COUNT(*) FILTER (WHERE status='waiting')::int AS waiting, COUNT(*) FILTER (WHERE status='removed')::int AS removed FROM support_queue WHERE conversation_id=$1",[created.id]);
     expect(queue).toEqual({ waiting:1, removed:1 });
     const { rows: [event] } = await client.query(
-      "SELECT metadata FROM support_conversation_lifecycle_events WHERE conversation_id=$1 AND status_to='reopened'",
+      "SELECT metadata FROM support_conversation_lifecycle_events WHERE conversation_id=$1 AND status_from='resolved' AND status_to='open'",
       [created.id]);
     expect(event.metadata.previous_sla_cycle.first_response_at).toBeTruthy();
     expect(event.metadata.previous_sla_cycle.resolved_at).toBeTruthy();
