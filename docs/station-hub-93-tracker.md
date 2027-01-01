@@ -1,6 +1,6 @@
 # Station and Hub review of the original 93 workflows
 
-Review date 2027-01-01. The Dec 29 working inventory `OxSteed-93-workflow-tracker.csv` supplies the original IDs, titles and 18 priorities (★). Original review `cdf755d5`, prior inventory `50de501e`, current source base `62f7ccc8dee5a1fc3b574f665711bb281ead2b6f` on `old-files-claude`. Each row has one status. The final column keeps the original acceptance gap visible, even when part of the code works.
+Review date 2027-01-01. The Dec 29 working inventory `OxSteed-93-workflow-tracker.csv` supplies the original IDs, titles and 18 priorities (★). Original review `cdf755d5`, prior inventory `50de501e`, original review base `62f7ccc8dee5a1fc3b574f665711bb281ead2b6f`; this combined source candidate is reconciled with `7c78faaeaafe8c87ab1ff257909bc74a7cf9080a` on `old-files-claude`. Each row has one status. The final column keeps the original acceptance gap visible, even when part of the code works.
 
 **93 reviewed. No physical pilot or production acceptance claimed.** The counts measure the strongest evidence for a slice of each workflow in this review. Every row retains work or verification. “Open” means no complete path was verified in the areas checked.
 
@@ -13,7 +13,7 @@ Review date 2027-01-01. The Dec 29 working inventory `OxSteed-93-workflow-tracke
 ## What changed since the inventory
 
 - #1672 (Mail), #1673 (entrepreneur workflow) and #1674 (printed Credit) were combined in #1675 (`831c144c`). #1677 (`78739bfc`) extended operations and settlement. This review keeps the existing services and did not replay the feature branches.
-- #1671 is included in the baseline. Draft #1681 (`b5d51987`) handles Business Hub catalog projections. Its changes to `hubCommerceNative.db.test.js` and `wmsStagedCustodyIsolation.test.cjs` are in other sections. Preserve both sets of assertions. No Business Hub, encryption or release branch changes.
+- #1671 and #1682 are included in the reconciled baseline. Draft #1681 (`b5d51987`) handles Business Hub catalog projections. Its changes to `hubCommerceNative.db.test.js` and `wmsStagedCustodyIsolation.test.cjs` are in other sections. Preserve both sets of assertions. No Business Hub, encryption or release branch changes.
 - This batch verifies the Hub receiving grant against the active invitation, appointment, facility and current funded rental. The operator explicitly inspects the pallet. Damage, expiry and uncertain condition can only go to quarantine. Release requires reconciled quantity. Sites with only gate-arrival operations retain their existing path.
 - For transported Hub sales, the destination counter now verifies the released lot, shipped quantity, authorization, marketplace totals, escrow, carrier handoffs and precise shelf before collection. The return leg requires the independent authorized origin Station clerk and exact pre-release custody before canonical parcel delivery, then delivered custody before acceptance and refund. Simulated postings use the canonical transaction, including rollback on late failure.
 
