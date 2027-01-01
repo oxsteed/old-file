@@ -105,6 +105,23 @@ function Rentals() {
     })}
   </>;
 }
+function ReceiptInspection({line}) {
+  const {data:d,l}=useContext(Hub);
+  const [reason,setReason]=useState('');
+  const cleared=['exact','short'].includes(line.receipt_outcome);
+  const choices=[...(cleared?['passed']:[]),'damaged','expired','review'];
+  const bucket=reason==='passed'?'stock':'quarantine';
+  const bins=(d.bins||[]).filter(b=>b.bucket===bucket).map(b=>[b.id,b.code]);
+  return <Command kind="putaway" title={l('recordInspection')} disabled={!choices.includes(reason)||!bins.length}
+    input={v=>({lpnId:line.lpn_id,positionEvent:line.position_event,fromBin:line.bin_id,toBin:v.bin,reason:v.reason})}>
+    {!cleared&&<p>{l('reconcileFirst')}</p>}
+    <Field name="reason" label="inspectionResult" onChange={e=>setReason(e.target.value)}
+      options={choices.map(k=>[k,l(k==='review'?'needsReview':k)])}/>
+    {reason&&(bins.length?<Field key={reason} name="bin" label={bucket==='stock'?'stockBin':'quarantineBin'} options={bins}/>
+      :<p role="alert">{l('noMatchingBin')}</p>)}
+  </Command>;
+}
+
 function Intake() {
   const {data:d,l}=useContext(Hub);
   const items=d.items.map(i=>[i.id,i.barcode+' · '+i.base_uom]);
@@ -131,15 +148,20 @@ function Intake() {
           <Field name="lpn" label="LPN"/><Field name="reference"/><Field name="bin" options={bins('receiving')}/>
           <Field name="input" options={items}/><Count/><Field name="lot" optional/>
         </Command>
-        {r.last_receipt&&<Command kind="reconcile" input={{asnId:r.id,lastReceipt:r.last_receipt,outcome:'exact'}}/>}
+        {r.last_receipt&&<>
+          {r.lines?.map(line=><p key={line.sku_id}><bdi>{byId(d.items,line.sku_id)?.barcode}</bdi>
+            {' · '}{l('expectedQty')} {line.expected} · {l('receivedQty')} {line.received}</p>)}
+          {r.can_reconcile&&['exact','short','over','mixed'].includes(r.variance)
+            ?<Command kind="reconcile" title={l(r.variance==='exact'?'reconcile':'variance_'+r.variance)}
+              input={{asnId:r.id,lastReceipt:r.last_receipt,outcome:r.variance}}/>
+            :<p>{l('independentReview')}</p>}
+        </>}
       </>}
     </Row>)}
-    {d.stock.map(r=><Row key={r.line_id} title={[byId(d.items,r.sku_id)?.barcode,r.lpn,r.lot].filter(Boolean).join(' · ')}>
+    {d.stock.map((r,index)=><Row key={r.line_id} title={[byId(d.items,r.sku_id)?.barcode,r.lpn,r.lot].filter(Boolean).join(' · ')}>
       <p>{l('units')} {r.on_hand} · {l('available')} {r.available}</p>
-      {d.operator&&r.bucket==='receiving'&&<Command kind="putaway" input={v=>({
-        lpnId:r.lpn_id,positionEvent:r.position_event,fromBin:r.bin_id,toBin:v.bin,reason:'passed'})}>
-        <Field name="bin" options={bins('stock')}/>
-      </Command>}
+      {d.operator&&r.bucket==='receiving'&&r.lpn_id&&d.stock.findIndex(x=>x.lpn_id===r.lpn_id)===index&&
+        <ReceiptInspection key={r.position_event} line={r}/>}
     </Row>)}
   </>;
 }

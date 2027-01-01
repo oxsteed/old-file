@@ -235,3 +235,52 @@ test('Hub buyer cancel is explicit and current-evidence gated, reconciles uncert
  assert.deepEqual(calls.filter(c=>c[0]==='POST').map(c=>c[1]),['/logistics/hub-commerce/orders/'+first+'/cancel','/logistics/hub-commerce/orders/'+second+'/cancel']);operationalOnly(calls);assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
  }finally{await close(f);}
 });
+
+test('pallet inspection requires explicit disposition, quarantines damage and retries the same operation',{timeout:90000},async()=>{
+ const f=await warehouseFixture({hub:true});const {page,base}=f,calls=[];
+ const prefix='/logistics/hub-operations/operator',sku=uid(70),receiving=uid(71),stock=uid(72),qa=uid(73);
+ const line={sku_id:sku,bin_id:receiving,bucket:'receiving',on_hand:'2',available:'0',lpn_id:uid(74),lpn:'PALLET-A',position_event:uid(75),line_id:uid(76)};
+ try{
+  await page.exposeFunction('hubRequest',async(method,path,body)=>{
+   if(path==='/logistics/hub-operations/merchant')return ok({sites:[]});
+   if(path==='/logistics/hub-operations/onboarding')return ok({businesses:[],warehouses:[],requests:[]});
+   if(path==='/logistics/hub-commerce/orders')return ok([]);
+   if(path===prefix)return ok({sites:[{id:site,business_name:'Synthetic workshop',warehouse_name:'Synthetic warehouse'}]});
+   if(path===prefix+'/'+site)return ok({site,rates:[],rentals:[],recipes:[],jobs:[],batches:[],items:[{id:sku,barcode:'Fixture',base_uom:'EA'}],
+    bins:[{id:stock,bucket:'stock',code:'Sellable'},{id:qa,bucket:'quarantine',code:'Hold'}],
+    stock:calls.length>1?[]:[line,{...line,line_id:uid(77)},{...line,lpn:'PALLET-B',lpn_id:uid(78),position_event:uid(79),line_id:uid(80),receipt_outcome:'exact'}],
+    inbound:[{id:uid(81),code:'Inbound',window_id:uid(82),grant_id:uid(83),appointment_id:uid(84),last_receipt:uid(85),lines:[{sku_id:sku,expected:3,received:2}],variance:'short',can_reconcile:false}]});
+   if(path===prefix+'/'+site+'/commands'&&method==='POST'){
+    calls.push(body);
+    if(calls.length===1)throw Error('synthetic lost confirmation');
+    return ok({id:uid(86),replayed:true});
+   }
+   throw Error('Unexpected receiving path '+path);
+  });
+  await page.goto(base+'/logistics/warehousing');
+  await page.evaluate(()=>window.setUser('operator','employee',{internal_access_route:'operations',logistics_role:'warehouse_operator'}));
+  await page.locator('#warehouse-views-hubOperations').click();
+  const h=page.locator('.hub-trial');
+  await h.getByRole('button',{name:'Operator',exact:true}).click();
+  await h.getByRole('button',{name:'Receiving',exact:true}).click();
+  await h.getByText(/An authorized reviewer/).waitFor();
+  const forms=h.locator('form:has(select[name=reason])'),pending=forms.first(),ready=forms.last();
+  assert.equal(await forms.count(),2);
+  assert.equal(await pending.locator('option[value=passed]').count(),0);
+  assert.ok(await ready.locator('button').isDisabled());
+  await ready.locator('select[name=reason]').selectOption('passed');
+  await ready.locator('select[name=bin]').selectOption(stock);
+  await ready.locator('select[name=reason]').selectOption('damaged');
+  assert.equal(await ready.locator('select[name=bin]').inputValue(),'');
+  assert.equal(await ready.locator('option[value="'+stock+'"]').count(),0);
+  await pending.locator('select[name=reason]').selectOption('damaged');
+  await pending.locator('select[name=bin]').selectOption(qa);
+  await pending.locator('button').click();
+  await h.getByRole('button',{name:'Retry same request'}).click();
+  await forms.first().waitFor({state:'detached'});
+  assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);
+  assert.equal(calls[0].kind,'putaway');
+  assert.deepEqual(calls[0].input,{lpnId:line.lpn_id,positionEvent:line.position_event,fromBin:receiving,toBin:qa,reason:'damaged'});
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);
+ }finally{await close(f);}
+});

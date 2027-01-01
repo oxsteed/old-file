@@ -7,6 +7,7 @@ const hold=require('../staging/wms/commerceOrderHoldRepository').prepareCommerce
 const outbound=require('./warehouseOutbound');
 const {assertHubOperationsEnabled}=require('./hubOperationsGate');
 const finance=()=>require('./hubFinanceService');
+const {assertDispatched,assertReturnReceipt}=require('./hubStationCustody');
 const {queueHubOrderNotice}=require('./hubCommerceNotifications');
 const logistics=()=>require('./oxsteedLogisticsService');
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -19,8 +20,8 @@ const gate=()=>{assertHubOperationsEnabled();need(process.env.OXSTEED_HUB_COMMER
 const gateStation=st=>st.status==='active'&&st.country_code==='HT'&&st.training_completed_at&&st.identity_verified_at&&st.latitude!=null&&st.longitude!=null;
 async function actor(db,id){return one(db,"SELECT id FROM users WHERE id=$1 AND country='HT' AND is_active AND deleted_at IS NULL AND NOT coalesce(is_banned,false)",[uuid(id)]);}
 async function site(db,id){return one(db,`SELECT s.*,cl.business_id,b.user_id merchant_user_id FROM hub_commerce_sites s JOIN hub_ops_sites ops ON ops.custody_id=s.custody_id AND ops.enabled AND ops.approved_at IS NOT NULL JOIN wms_custodies c ON c.id=s.custody_id AND c.active JOIN wms_clients cl ON cl.id=c.client_id AND cl.active JOIN wms_tenants t ON t.id=c.tenant_id AND t.active JOIN businesses b ON b.id=cl.business_id AND b.is_active AND b.deleted_at IS NULL JOIN warehouses w ON w.id=c.warehouse_id AND w.country='HT' AND w.is_active WHERE s.custody_id=$1 AND s.enabled AND s.approved_at IS NOT NULL`,[uuid(id)]);}
-async function station(db,siteId,stationId){
- const st=await one(db,`SELECT s.* FROM hub_commerce_destinations d JOIN credit_stations s ON s.id=d.station_id JOIN users u ON u.id=s.owner_user_id AND u.is_active AND u.deleted_at IS NULL AND NOT coalesce(u.is_banned,false) WHERE d.custody_id=$1 AND d.station_id=$2 AND d.enabled`,[siteId,uuid(stationId)],'station');
+async function station(db,siteId,stationId,lock=false){
+ const st=await one(db,`SELECT s.* FROM hub_commerce_destinations d JOIN credit_stations s ON s.id=d.station_id JOIN users u ON u.id=s.owner_user_id AND u.is_active AND u.deleted_at IS NULL AND NOT coalesce(u.is_banned,false) WHERE d.custody_id=$1 AND d.station_id=$2 AND d.enabled${lock?' FOR SHARE OF d,s,u':''}`,[siteId,uuid(stationId)],'station');
  need(gateStation(st),'station');return st;
 }
 async function operator(db,siteId,userId){await actor(db,userId);return one(db,`SELECT a.user_id FROM wms_assignments a JOIN wms_custodies c ON c.id=a.custody_id AND c.active WHERE a.custody_id=$1 AND a.user_id=$2`,[siteId,userId]);}
@@ -417,13 +418,27 @@ async function linkParcelInTransaction(db,{orderId,shipmentId,reverse}){await db
 async function shelve({userId,orderId,shelfCode,packageCode}){
  gate();need(typeof shelfCode==='string'&&/^[A-Za-z0-9_|.-]{1,80}$/.test(shelfCode),'input',400);
  return withTransaction(pool,async db=>{
- const o=await one(db,'SELECT * FROM hub_marketplace_orders WHERE id=$1 FOR UPDATE',[uuid(orderId)]);await actor(db,userId);
- const dest=await station(db,o.custody_id,o.station_id);need(dest.owner_user_id===userId,'scope',403);
- need(o.state==='shipped'&&o.package_code===packageCode,'package');
- const parcel=await one(db,`SELECT id FROM logistics_shipments WHERE id=$1 AND hub_marketplace_order_id=$2 AND dest_station_id=$3 AND status='at_dest_station' AND pending_handoff IS NULL`,[o.shipment_id,o.id,o.station_id],'shipment');
+ await actor(db,userId);
+ // Same lock order as parcel intake/delivery. Recheck the binding on both
+ // locked rows, even on retry after a lost response.
+ const parcel=await one(db,`SELECT s.* FROM logistics_shipments s
+   JOIN hub_marketplace_orders o ON o.id=s.hub_marketplace_order_id AND o.shipment_id=s.id
+   WHERE o.id=$1 FOR UPDATE OF s`,[uuid(orderId)],'shipment');
+ const o=await one(db,'SELECT * FROM hub_marketplace_orders WHERE id=$1 FOR UPDATE',[orderId]);
+ const dest=await station(db,o.custody_id,o.station_id,true);need(dest.owner_user_id===userId,'scope',403);
+ need(['shipped','at_station'].includes(o.state)&&o.package_code===packageCode,'package');
+ await assertDispatched(db,o,parcel,{arrival:true});
+ if(o.state==='at_station'){
+  await one(db,`SELECT order_id FROM hub_marketplace_shelves
+    WHERE order_id=$1 AND custody_id=$2 AND station_id=$3 AND shelf_code=$4
+      AND clerk_user_id=$5 AND released_at IS NULL FOR UPDATE`,
+    [o.id,o.custody_id,o.station_id,shelfCode,userId],'shelf_conflict',409);
+  return {id:o.id,state:'at_station',shipmentId:parcel.id,replayed:true};
+ }
  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`hub-shelf:${o.station_id}`]);
  const cap=await one(db,`SELECT shelf_capacity,(SELECT count(*) FROM hub_marketplace_shelves WHERE station_id=$2 AND released_at IS NULL) n FROM hub_commerce_destinations WHERE custody_id=$1 AND station_id=$2 AND enabled`,[o.custody_id,o.station_id]);
  need(Number(cap.n)<cap.shelf_capacity,'capacity');
+ need(!(await db.query('SELECT 1 FROM hub_marketplace_shelves WHERE station_id=$1 AND shelf_code=$2 AND released_at IS NULL',[o.station_id,shelfCode])).rows.length,'shelf_conflict');
  await db.query('INSERT INTO hub_marketplace_shelves(order_id,custody_id,station_id,shelf_code,clerk_user_id) VALUES($1,$2,$3,$4,$5)',[o.id,o.custody_id,o.station_id,shelfCode,userId]);
  await db.query("UPDATE hub_marketplace_orders SET state='at_station',updated_at=NOW() WHERE id=$1",[o.id]);await queueHubOrderNotice(db,o.id,'at_station');return {id:o.id,state:'at_station',shipmentId:parcel.id};
  },'hub_station_shelve');
@@ -432,15 +447,21 @@ async function shelve({userId,orderId,shelfCode,packageCode}){
 // buyer's exact live authorized hold. Rollback covers both parcel and Credit.
 async function assertHubIntakeInTransaction(db,shipment){
  const o=await one(db,'SELECT * FROM hub_marketplace_orders WHERE id=$1 FOR SHARE',[shipment.hub_marketplace_order_id]);need(o.state==='shipped'&&o.shipment_id===shipment.id,'dispatch');
+ await assertDispatched(db,o,shipment);
 }
 async function confirmHubCollectionInTransaction(db,shipment,userId){
  if(!shipment.hub_marketplace_order_id)return;
  const o=await one(db,'SELECT * FROM hub_marketplace_orders WHERE id=$1 FOR UPDATE',[shipment.hub_marketplace_order_id]);
  need(o.shipment_id===shipment.id&&o.buyer_user_id===shipment.recipient_user_id&&o.station_id===shipment.dest_station_id&&o.state==='at_station'&&shipment.status==='at_dest_station'&&shipment.dest_owner_id===userId&&userId!==o.buyer_user_id,'pickup',403);
- await one(db,'SELECT order_id FROM hub_marketplace_shelves WHERE order_id=$1 AND released_at IS NULL',[o.id],'shelf');
+ await actor(db,userId);
+ const dest=await station(db,o.custody_id,o.station_id,true);
+ need(dest.owner_user_id===userId,'scope',403);
+ await assertDispatched(db,o,shipment,{arrival:true});
+ await one(db,`SELECT order_id FROM hub_marketplace_shelves WHERE order_id=$1 AND custody_id=$2
+    AND station_id=$3 AND released_at IS NULL FOR UPDATE`,[o.id,o.custody_id,o.station_id],'shelf',409);
  const result=await finance().collectOrder(db,{orderId:o.id,custodyId:o.custody_id,shipmentId:shipment.id});
  await db.query("UPDATE hub_marketplace_orders SET state='collected',updated_at=NOW() WHERE id=$1",[o.id]);await queueHubOrderNotice(db,o.id,'collected');
- await db.query('UPDATE hub_marketplace_shelves SET released_at=NOW() WHERE order_id=$1',[o.id]);
+ await one(db,'UPDATE hub_marketplace_shelves SET released_at=NOW() WHERE order_id=$1 AND released_at IS NULL RETURNING order_id',[o.id],'shelf');
  await db.query("UPDATE marketplace_orders SET status='paid' WHERE id=$1",[o.canonical_marketplace_order_id]);
  await db.query("UPDATE marketplace_orders SET status='processing' WHERE id=$1",[o.canonical_marketplace_order_id]);
  await db.query("UPDATE marketplace_orders SET status='completed',completed_at=NOW(),delivered_at=NOW() WHERE id=$1",[o.canonical_marketplace_order_id]);
@@ -481,7 +502,7 @@ async function acceptReturn({userId,orderId,packageCode}){
  return withTransaction(pool,async db=>{
  const o=await scoped(db,orderId,userId,'operator',true);need(o.state==='return_requested'&&o.return_shipment_id&&o.package_code===packageCode&&o.buyer_user_id!==userId&&o.merchant_user_id!==userId,'return');
  const s=await site(db,o.custody_id);
- await one(db,`SELECT id FROM logistics_shipments WHERE id=$1 AND hub_marketplace_return_order_id=$2 AND status='delivered' AND sender_user_id=$3 AND recipient_user_id=$4 AND dest_station_id=$5`,[o.return_shipment_id,o.id,o.buyer_user_id,o.merchant_user_id,s.origin_station_id],'return');
+ await assertReturnReceipt(db,o,s.origin_station_id);
  // Returned packages stay out of sellable WMS stock until separate QA intake.
  await db.query("UPDATE hub_marketplace_orders SET state='return_received',updated_at=NOW() WHERE id=$1",[o.id]);
  return {id:o.id,state:'return_received'};
@@ -495,6 +516,7 @@ async function refundReturn({userId,orderId,confirmed}){
  const d=await one(db,'SELECT * FROM hub_marketplace_disputes WHERE order_id=$1 FOR UPDATE',[o.id],'dispute');
  need(d.reviewed_by&&d.reviewed_by!==userId&&['return_authorized','refunded'].includes(d.state),'scope',403);
  if(o.state==='refunded')return {id:o.id,state:'refunded',replayed:true};
+ await assertReturnReceipt(db,o,(await site(db,o.custody_id)).origin_station_id);
  await finance().cancelOrder(db,{orderId:o.id,custodyId:o.custody_id});
  await db.query("UPDATE hub_marketplace_orders SET state='refunded',updated_at=NOW() WHERE id=$1",[o.id]);await queueHubOrderNotice(db,o.id,'refunded');
  await db.query("UPDATE hub_marketplace_disputes SET state='refunded',refund_approved_by=$2 WHERE order_id=$1",[o.id,userId]);

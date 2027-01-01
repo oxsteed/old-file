@@ -75,7 +75,9 @@ const reviewedReferences={
   "services/hubOnboarding.js": "wms_capacity_resources",
   "services/hubOperationsRuntime.js": "dock_active dock_arrivals dock_invitations wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_assembly_quality_checks wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_reservations wms_capacity_resources",
   "services/hubOperationsService.js": "assemblyIssueRepository assemblyOutputRepository assemblyPlanRepository assemblyQualityRepository capacityRateTerms capacityReservationRepository dock_active dock_arrivals dock_invitations wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issues wms_assembly_outputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_reservations wms_capacity_resources",
+  "services/hubReceiving.js": "dock_active dock_arrivals dock_invitations wms_capacity_reservations",
   "services/hubRentalDepositService.js": "wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations wms_capacity_resources",
+  "services/hubStationCustody.js": "wms_assembly_quality_releases wms_commerce_order_holds",
 };
 const stagedNames=files.map(file=>path.basename(file,path.extname(file)));
 const symbols=[...stagedNames,...stagedTables,'wms_inspect_station_handoff',

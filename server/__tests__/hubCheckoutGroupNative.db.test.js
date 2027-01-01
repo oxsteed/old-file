@@ -1,7 +1,7 @@
 'use strict';
 // Disposable native proof: actual restricted publication/allocation, exact
 // independent holds, parcel escrow, pickup/return and group scope. Upstream
-// already-reviewed QA identity and physical transit arrivals alone are
+// already-reviewed QA identity and participant eligibility are
 // synthetic fixture premises, never money or live providers.
 jest.unmock('pg');jest.unmock('../db');jest.unmock('../utils/transaction');
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().mockResolvedValue({success:true})}));
@@ -138,12 +138,10 @@ else if(process.env.HUB_GROUP_REQUIRE_DB_TESTS==='true')throw Error('Hub group i
   const args={userId:one.merchant,orderId:a.id,weightGrams:100},parcelQuote=await svc.quoteParcel(args);
   const parcel=await svc.createParcel({...args,expectedMinor:parcelQuote.totalMinor,confirmed:true});
   await dispatch('stage',{packageCode:'GROUPBOX',lane:'Z|A|R|1|OUT'});await dispatch('ship',{packageCode:'GROUPBOX',lane:'Z|A|R|1|OUT'});
-  // Synthetic physical arrival only; approved real merchant-paid escrow
-  // and all subsequent custody/pickup/ledger gates still run normally.
-  await pool.query("UPDATE logistics_shipments SET status='at_dest_station',arrived_dest_at=NOW() WHERE id=$1",[parcel.shipment.id]);
-  await svc.shelve({userId:one.operator,orderId:a.id,shelfCode:'A1',packageCode:'GROUPBOX'});
-  const logistics=require('../services/oxsteedLogisticsService'),{pickupCode}=await logistics.issuePickupCode({shipmentId:parcel.shipment.id,userId:buyer});
-  await logistics.deliver({shipmentId:parcel.shipment.id,userId:one.operator,pickupCode});
+  const {stationJourney}=require('./helpers/hubStationJourney');
+  const route={pool,user,buyer,operator:one.operator,merchant:one.merchant,station:one.station,
+    site:one.custody,packageCode:'GROUPBOX',orderId:a.id};
+  await stationJourney({...route,shipment:parcel.shipment.id});
   expect(await wallet()).toEqual([before[0]-a.totalMinor,before[1]]);
   expect(await payable(one)).toBe(a.totalMinor);expect(await payable(two)).toBe(0);
   expect((await svc.getGroup({userId:buyer,groupId:g1.id})).orders.map(x=>x.state)).toEqual(['collected','cancelled','cancelled']);expect((await svc.getGroup({userId:buyer,groupId:g1.id})).orders[0]).toMatchObject({paymentState:'paid',paidMinor:a.totalMinor,refundedMinor:0});
@@ -152,10 +150,13 @@ else if(process.env.HUB_GROUP_REQUIRE_DB_TESTS==='true')throw Error('Hub group i
   await svc.reviewDispute({userId:reviewer,orderId:a.id,decision:'authorize_return'});
   const revArgs={userId:buyer,orderId:a.id,weightGrams:100,reverse:true},revQuote=await svc.quoteParcel(revArgs);
   const rev=await svc.createParcel({...revArgs,expectedMinor:revQuote.totalMinor,confirmed:true});
-  await pool.query("UPDATE logistics_shipments SET status='at_dest_station',arrived_dest_at=NOW() WHERE id=$1",[rev.shipment.id]);
-  const rc=await logistics.issuePickupCode({shipmentId:rev.shipment.id,userId:one.merchant});
-  await logistics.deliver({shipmentId:rev.shipment.id,userId:one.operator,pickupCode:rc.pickupCode});
-  await svc.acceptReturn({userId:one.operator,orderId:a.id,packageCode:'GROUPBOX'});
+  const receiveReturn={userId:one.operator,orderId:a.id,packageCode:'GROUPBOX'};
+  await expect(svc.acceptReturn(receiveReturn)).rejects.toMatchObject({code:'hub_commerce_return'});
+  await expect(svc.refundReturn({userId:refunder,orderId:a.id,confirmed:true})).rejects.toMatchObject({code:'hub_commerce_state'});
+  await stationJourney({...route,shipment:rev.shipment.id,reverse:true});
+  await expect(svc.acceptReturn({...receiveReturn,userId:two.operator})).rejects.toMatchObject({code:'hub_commerce_scope'});
+  await svc.acceptReturn(receiveReturn);
+  await expect(svc.refundReturn({userId:reviewer,orderId:a.id,confirmed:true})).rejects.toMatchObject({code:'hub_commerce_scope'});
   await svc.refundReturn({userId:refunder,orderId:a.id,confirmed:true});
   expect((await svc.refundReturn({userId:refunder,orderId:a.id,confirmed:true})).replayed).toBe(true);
   const final=await svc.getGroup({userId:buyer,groupId:g1.id});expect(final.orders.map(x=>x.state)).toEqual(['refunded','cancelled','cancelled']);expect(final.totalMinor).toBe(quote.totalMinor);expect(final.orders[0]).toMatchObject({paymentState:'refunded',paidMinor:a.totalMinor,refundedMinor:a.totalMinor});
