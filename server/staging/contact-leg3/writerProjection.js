@@ -17,7 +17,7 @@ const SITES=Object.freeze({
   'email-change-confirm':define('controllers/authController.js',[3106],'email'),
   'helper-register':define('controllers/helperRegistrationController.js',[413],'insert_both'),
   'helper-onboarding-profile':define('controllers/helperRegistrationController.js',[606],'phone'),
-  'mobile-profile':define('controllers/mobileController.js',[1083],'optional_phone'),
+  'mobile-profile':define('controllers/mobileController.js',[1089],'optional_phone'),
   'super-admin-create':define('controllers/superAdminController.js',[1743],'insert_email'),
   'super-admin-profile':define('controllers/superAdminController.js',[5419],'dynamic'),
   'super-admin-user-create':define('controllers/superAdminUserController.js',[393],'insert_both'),

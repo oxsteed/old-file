@@ -723,6 +723,8 @@ jobs:
             node --test server/scripts/creditBankExportCongruence.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PAYROLL_WAGE_CONGRUENCE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/payrollWageCongruence.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test BUSINESS_MEMBER_WAGE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/businessMemberWageOwnerScope.native.test.cjs
           # Mandatory scoped card address proof; always use disposable native PG16.
           test -x /usr/lib/postgresql/16/bin/initdb
           test -x /usr/lib/postgresql/16/bin/pg_ctl
