@@ -11,7 +11,12 @@
   --action-danger:#bf2730;
   box-sizing:border-box;
   position:fixed;
-  inset:auto 0 max(0px,calc(100vh - var(--pwa-viewport-bottom,100vh)));
+  /* Mobile Chrome's large 100vh can include space behind browser chrome.
+     Anchor in the same measured layout coordinates as visualViewport,
+     then translate by the sheet's own rendered height. Do not subtract
+     a measured bottom coordinate from a different viewport unit. */
+  inset:var(--pwa-viewport-bottom,100dvh) 0 auto;
+  transform:translateY(-100%);
   margin:0 auto;
   width:100%;
   max-width:620px;
@@ -91,7 +96,7 @@ html.dark .conversation-actions-avatar.is-guest {background:#6a351b;color:#ffddb
 .conversation-actions-group--list .conversation-actions-item.is-danger {background:var(--action-tile);}
 .conversation-actions-empty {color:var(--action-muted);padding:10px 2px;}
 @media(min-width:1024px) {
-  .conversation-actions-sheet {inset:0;margin:auto;border-radius:22px;max-height:85dvh;padding:16px 20px 20px;}
+  .conversation-actions-sheet {inset:0;transform:none;margin:auto;border-radius:22px;max-height:85dvh;padding:16px 20px 20px;}
 }
 @media(max-width:360px) {
   .conversation-actions-sheet {padding-inline:10px;}

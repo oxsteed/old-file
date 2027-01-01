@@ -104,6 +104,97 @@ async function visible(page, selector) {
   });
   assert.ok(result.reachable, selector + JSON.stringify(result));
 }
+test('mobile lead overflow anchors to the actual visible viewport with browser chrome, keyboard and long actions', async t => {
+  const page=await open(t,'/messages/one?lead',375,640);
+  const sheet='dialog.conversation-actions-sheet[open]';
+  await page.locator(actionTrigger).waitFor();
+  // Headless mobile emulation has no real Android browser toolbar. Simulate
+  // its large vh being 90px taller than the fixed positioning containing
+  // block, while the app publishes measured viewport CSS coordinates.
+  // Only substitute the legacy large-vh calculation if it still exists.
+  await page.evaluate(()=>{
+    for(const style of document.querySelectorAll('style')){
+      if(style.textContent.includes('100vh - var(--pwa-viewport-bottom,100vh)')){
+        style.textContent=style.textContent.replace('100vh - var(--pwa-viewport-bottom,100vh)','(100vh + 90px) - var(--pwa-viewport-bottom,100vh)');
+      }
+      // Bundled CSS may remove whitespace and the default 100vh.
+      style.textContent=style.textContent.replace(/100vh\s*-\s*var\(--pwa-viewport-bottom,\s*100vh\)/g,'(100vh + 90px) - var(--pwa-viewport-bottom,100vh)');
+    }
+    const root=document.documentElement.style;
+    root.setProperty('--pwa-viewport-top','0px');
+    root.setProperty('--pwa-viewport-height','640px');
+    root.setProperty('--pwa-viewport-bottom','640px');
+  });
+  await openActions(page);
+  await page.locator(sheet+' [data-conversation-action="draft-price-list"]').waitFor();
+  const measure=()=>page.locator(sheet).evaluate(el=>{
+    const r=el.getBoundingClientRect(),head=el.querySelector('.conversation-actions-header').getBoundingClientRect(),body=el.querySelector('.conversation-actions-content'),style=getComputedStyle(document.documentElement);
+    return {top:r.top,bottom:r.bottom,headerTop:head.top,headerBottom:head.bottom,visibleTop:parseFloat(style.getPropertyValue('--pwa-viewport-top')),visibleBottom:parseFloat(style.getPropertyValue('--pwa-viewport-bottom')),scrollHeight:body.scrollHeight,clientHeight:body.clientHeight};
+  });
+  for(const [top,bottom] of [[0,640],[37,510],[10,280]]){
+    await page.evaluate(([top,bottom])=>{
+      const root=document.documentElement.style;
+      root.setProperty('--pwa-viewport-top',top+'px');root.setProperty('--pwa-viewport-bottom',bottom+'px');
+      root.setProperty('--pwa-viewport-height',(bottom-top)+'px');
+    },[top,bottom]);
+    const r=await measure();
+    assert.ok(r.top>=r.visibleTop-1&&Math.abs(r.bottom-r.visibleBottom)<=1&&r.headerTop>=r.visibleTop&&r.headerBottom<=r.visibleBottom,JSON.stringify(r));
+    if(top===0&&process.env.OXSTEED_LEAD_SCREENSHOT)await page.screenshot({path:process.env.OXSTEED_LEAD_SCREENSHOT});
+    await page.locator(sheet+' .conversation-actions-content').evaluate(el=>el.scrollTop=el.scrollHeight);
+    const last=await page.locator(sheet+' [data-conversation-action="block"]').boundingBox();
+    assert.ok(last.y+last.height<=r.visibleBottom+1,'last safety action must scroll fully into view');
+    const close=await page.locator(sheet+' .conversation-actions-close').boundingBox();
+    assert.ok(close.y>=r.visibleTop&&close.y+close.height<=r.visibleBottom,'close remains reachable');
+  }
+  await closeActions(page);
+  assert.equal(await page.evaluate(()=>document.activeElement.matches('.messages-thread-head [aria-haspopup="dialog"]')),true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:1180,height:700});
+  await page.evaluate(()=>{const r=document.documentElement.style;r.setProperty('--pwa-viewport-top','0px');r.setProperty('--pwa-viewport-bottom','700px');r.setProperty('--pwa-viewport-height','700px');});
+  await openActions(page);
+  const desktop=await page.locator(sheet).evaluate(el=>{const b=el.getBoundingClientRect();return {transform:getComputedStyle(el).transform,x:b.x,y:b.y,w:b.width,h:b.height};});
+  assert.equal(desktop.transform,'none');
+  assert.ok(Math.abs(desktop.x+desktop.w/2-590)<=1&&Math.abs(desktop.y+desktop.h/2-350)<=1,JSON.stringify(desktop));
+  await closeActions(page);
+});
+test('mobile overflow remains within measured viewport for Hiring, Guest and Business team/customer', async t=>{
+  const guest='11111111-1111-4111-8111-111111111111';
+  const cases=[
+    ['/messages/one',actionTrigger,null],
+    ['/helper/messages/guest/'+guest,'.messages-guest-card [aria-haspopup="dialog"]',null],
+    ['/business/41/workspace/messages',actionTrigger,'Jamie'],
+    ['/business/41/workspace/messages',actionTrigger,'Staff huddle'],
+  ];
+  for(const [route,trigger,row] of cases){
+    const page=await open(t,route,375,640,route.includes('/guest/'));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    if(row)await page.locator('.messages-row').filter({hasText:row}).first().click();
+    await page.locator(trigger).waitFor();
+    await openActions(page,trigger);
+    // Open in normal layout before synthesizing an app viewport update,
+    // just as browser chrome/keyboard can resize an already open sheet.
+    await page.evaluate(()=>{
+      Object.defineProperty(visualViewport,'height',{value:446,configurable:true});
+      Object.defineProperty(visualViewport,'offsetTop',{value:24,configurable:true});
+      const root=document.documentElement.style;
+      root.setProperty('--pwa-viewport-top','24px');root.setProperty('--pwa-viewport-bottom','470px');
+      root.setProperty('--pwa-viewport-height','446px');
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await page.waitForFunction(()=>Math.abs(document.querySelector('dialog.conversation-actions-sheet[open]').getBoundingClientRect().bottom-470)<=1);
+    const rect=await page.locator('dialog.conversation-actions-sheet[open]').evaluate(el=>{
+      const b=el.getBoundingClientRect(),c=el.querySelector('.conversation-actions-close').getBoundingClientRect();
+      return {top:b.top,bottom:b.bottom,closeTop:c.top,closeBottom:c.bottom};
+    });
+    assert.ok(rect.top>=23&&Math.abs(rect.bottom-470)<=1&&rect.closeTop>=24&&rect.closeBottom<=470,route+' '+JSON.stringify(rect));
+    await page.locator('.conversation-actions-content').evaluate(el=>el.scrollTop=el.scrollHeight);
+    const last=await page.locator('.conversation-actions-content [data-conversation-action]').last().boundingBox();
+    assert.ok(last.y+last.height<=471,route+' last action scrolls into view');
+    if(row==='Staff huddle')assert.equal(await page.locator(quoteButton).count(),0,'team must not receive provider quote action');
+    await closeActions(page);
+    await page.close();
+  }
+});
 test('two participants can minimize, send and open a quote', async t => {
   const pair = {};
   const a = await open(t, '/helper/messages/one', 1160, 650, false, pair);
