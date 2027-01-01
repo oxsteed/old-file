@@ -1,12 +1,14 @@
 'use strict';
 const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const {userContactRead:contactRead}=require('../security/userContactRead');
+const privatePayoutMethods = require('../security/privatePayoutMethods');
 
 
 
 const pool = require('../db');
 const { businessHelperPartySql } = require('../services/businessMemberScope');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const personalStrictCohort = require('../security/personalDirectStrictCohort');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
 const { createSupportCase } = require('../services/supportCaseService');
@@ -1470,10 +1472,56 @@ async function queryActivityBookings(userId, limit) {
   });
 }
 
-async function queryActivityMessages(userId, limit) {
-  const { rows } = await pool.query(
+// These activity cards discover conversations, not authenticated message body
+// reads. An enrolled body is never selected into a broad card or searched by
+// a plaintext predicate, and the current canonical scope remains authoritative.
+function activityMessageBodyExpr() {
+  if (!personalStrictCohort.enabled()) return 'm.content';
+  return 'CASE WHEN EXISTS(SELECT 1 FROM personal_direct_strict_cohorts pc WHERE pc.conversation_id=c.id) THEN NULL::text ELSE m.content END';
+}
+function activityMessageProjection() {
+  if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) {
+    if (personalStrictCohort.enabled()) throw personalStrictCohort.unavailable();
+    return primaryMessageEncryption.bodyProjection('m');
+  }
+  return personalStrictCohort.enabled() ? activityMessageBodyExpr() + ' AS content' : 'm.content';
+}
+function activityMessageWhere(req) {
+  return `(c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+        AND m.deleted_at IS NULL
+        AND COALESCE(c.status, 'active') <> 'blocked'
+        AND c.archived_at IS NULL${personalStrictCohort.inboxScopeFilter('c',req)}`;
+}
+async function readActivityMessageRows(sql,params,req,q='') {
+  if (!personalStrictCohort.enabled()) return pool.query(sql,params);
+  if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) throw personalStrictCohort.unavailable();
+  let client;
+  try {
+    if (!q) return await pool.query(sql,params);
+    // Membership, enrollment and search use one snapshot. A marked message
+    // could match the original query: refusing the entire message source is
+    // explicit degradation, not an inaccurate empty or partial keyword result.
+    client=await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const {rows}=await client.query(`SELECT EXISTS(SELECT 1 FROM messages m
+      JOIN conversations c ON c.id=m.conversation_id
+      WHERE ${activityMessageWhere(req)}
+        AND EXISTS(SELECT 1 FROM personal_direct_strict_cohorts pc WHERE pc.conversation_id=c.id)) AS marked`,[params[0]]);
+    if (rows.length!==1 || typeof rows[0].marked!=='boolean') throw personalStrictCohort.unavailable();
+    if (rows[0].marked) throw primaryMessageEncryption.searchUnavailable();
+    const result=await client.query(sql,params);
+    await client.query('COMMIT');
+    return result;
+  } catch(error) {
+    if(client) await client.query('ROLLBACK').catch(()=>{});
+    if(error?.code==='primary_message_encrypted_search_not_available') throw error;
+    throw personalStrictCohort.unavailable();
+  } finally { client?.release(); }
+}
+async function queryActivityMessages(userId, limit, req) {
+  const { rows } = await readActivityMessageRows(
     `SELECT m.id,
-            ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'},
+            ${activityMessageProjection()},
             m.is_read,
             m.created_at,
             m.sender_id,
@@ -1485,13 +1533,10 @@ async function queryActivityMessages(userId, limit) {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
        JOIN users sender ON sender.id = m.sender_id
-      WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
-        AND m.deleted_at IS NULL
-        AND COALESCE(c.status, 'active') <> 'blocked'
-        AND c.archived_at IS NULL
+      WHERE ${activityMessageWhere(req)}
       ORDER BY m.created_at DESC
       LIMIT $2`,
-    [userId, limit]
+    [userId, limit],req
   );
 
   return rows.map((row) => {
@@ -1757,16 +1802,16 @@ async function pagedActivityBookings(userId, limit, cursor, q) {
   });
 }
 
-async function pagedActivityMessages(userId, limit, cursor, q) {
+async function pagedActivityMessages(userId, limit, cursor, q, req) {
   // Content search cannot be faithfully replaced with ASCII tokens or
   // a title-only predicate. Preserve explicit per-source degradation.
   if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && q) throw primaryMessageEncryption.searchUnavailable();
   const params = [userId];
   const keyset = activityKeyset(params, cursor, { timeExpr: 'm.created_at', idExpr: 'm.id', source: 'message' });
-  const search = activitySearch(params, q, ['m.content', 'j.title']);
+  const search = activitySearch(params, q, [activityMessageBodyExpr(), 'j.title']);
   params.push(limit);
-  const { rows } = await pool.query(
-    `SELECT m.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.is_read, m.created_at, m.created_at::text AS cursor_at, m.sender_id,
+  const { rows } = await readActivityMessageRows(
+    `SELECT m.id, ${activityMessageProjection()}, m.is_read, m.created_at, m.created_at::text AS cursor_at, m.sender_id,
             c.id AS conversation_id, c.job_id,
             COALESCE(j.title, 'Conversation') AS job_title,
             COALESCE(NULLIF(TRIM(sender.first_name || ' ' || sender.last_name), ''), 'Someone') AS sender_name
@@ -1774,13 +1819,10 @@ async function pagedActivityMessages(userId, limit, cursor, q) {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
        JOIN users sender ON sender.id = m.sender_id
-      WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
-        AND m.deleted_at IS NULL
-        AND COALESCE(c.status, 'active') <> 'blocked'
-        AND c.archived_at IS NULL${keyset}${search}
+      WHERE ${activityMessageWhere(req)}${keyset}${search}
       ORDER BY m.created_at DESC, m.id::text DESC
       LIMIT $${params.length}`,
-    params,
+    params,req,q
   );
   return rows.map((row) => {
     const sentByCurrentUser = String(row.sender_id) === String(userId);
@@ -1874,7 +1916,7 @@ async function getActivityFeedPaged(req, res, next) {
       bids: () => pagedActivityBids(userId, pageSize, cursor, q),
       food_orders: () => pagedActivityFoodOrders(userId, pageSize, cursor, q),
       bookings: () => pagedActivityBookings(userId, pageSize, cursor, q),
-      messages: () => pagedActivityMessages(userId, pageSize, cursor, q),
+      messages: () => pagedActivityMessages(userId, pageSize, cursor, q, req),
       support: async () => {
         const [a, b] = await Promise.all([
           pagedActivitySupportCases(userId, pageSize, cursor, q),
@@ -1927,7 +1969,7 @@ exports.getActivityFeed = async (req, res, next) => {
       loadActivitySource('bids', () => queryActivityBids(userId, sourceLimit)),
       loadActivitySource('foodOrders', () => queryActivityFoodOrders(userId, sourceLimit)),
       loadActivitySource('bookings', () => queryActivityBookings(userId, sourceLimit)),
-      loadActivitySource('messages', () => queryActivityMessages(userId, sourceLimit)),
+      loadActivitySource('messages', () => queryActivityMessages(userId, sourceLimit, req)),
       loadActivitySource('supportCases', () => queryActivitySupportCases(userId, sourceLimit)),
       loadActivitySource('restaurantSupportCases', () => queryActivityRestaurantSupportCases(userId, sourceLimit)),
     ]);
@@ -3528,7 +3570,7 @@ exports.getBillingHub = async (req, res, next) => {
           ORDER BY is_active DESC, updated_at DESC`,
         [userId]
       ),
-      pool.query(
+      privatePayoutMethods.strict ? privatePayoutMethods.list(pool, userId, { billing: true }) : pool.query(
         `SELECT id, method_type, status, is_primary, account_holder_name, bank_name,
                 account_last_four, routing_number_last_four, account_type, paypal_email,
                 stripe_account_id, verified_at, updated_at
@@ -3543,6 +3585,9 @@ exports.getBillingHub = async (req, res, next) => {
     const profile = profileResult.status === 'fulfilled' ? contactRead.hydrate(profileResult.value.rows[0],['email'],{rowId:userId}) : null;
     const payout = payoutResult.status === 'fulfilled' ? payoutResult.value : {};
     const ownerMethods = ownerMethodsResult.status === 'fulfilled' ? ownerMethodsResult.value.rows : [];
+    if (privatePayoutMethods.strict && payoutMethodsResult.status === 'rejected') {
+      throw payoutMethodsResult.reason;
+    }
     const payoutMethods = payoutMethodsResult.status === 'fulfilled' ? payoutMethodsResult.value.rows : [];
 
     const savedPaymentMethods = ownerMethods.map((method) => ({

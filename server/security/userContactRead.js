@@ -188,6 +188,7 @@ const adminProfileContactRead = createUserContactReader({ encrypted: activation.
 const verificationResendContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.verificationResendReads === true });
 const sharedAuthContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.sharedAuthReads === true });
 const recoveryContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.recoveryReads === true });
+const selfProfileContactRead = createUserContactReader({ encrypted: activation.selfProfileContactWrites === true });
 const primarySessionContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.primarySessionReads === true });
 
 // Explicit auth DTO columns for strict RETURNING/re-fetch. The unchanged
@@ -207,5 +208,6 @@ function authProjectionFor(reader, alias) {
 }
 function authUserProjection(alias = '') { return authProjectionFor(userContactRead, alias); }
 function primarySessionUserProjection(alias = '') { return authProjectionFor(primarySessionContactRead, alias); }
+function selfProfileUserProjection(alias = '') { return authProjectionFor(selfProfileContactRead, alias); }
 
-module.exports = { userContactRead, adminAuthContactRead, adminProfileContactRead, adminDiditStalledContactRead, primarySessionContactRead, recoveryContactRead, sharedAuthContactRead, verificationResendContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection };
+module.exports = { userContactRead, adminAuthContactRead, adminProfileContactRead, adminDiditStalledContactRead, primarySessionContactRead, recoveryContactRead, sharedAuthContactRead, verificationResendContactRead, selfProfileContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection, selfProfileUserProjection };

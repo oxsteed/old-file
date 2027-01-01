@@ -45,7 +45,17 @@ class ExportService {
   // Export payout history to CSV
   static async exportPayoutsCSV(helper_id, filters = {}) {
     try {
-      const query = `
+      // CSV exports only the method type. Do not fetch private destination
+      // details for this projection. Ownership is through affiliate_programs.
+      const query = require('../security/privateRecordActivation').payout.strictRead ? `
+        SELECT ap.id, ap.period_start, ap.period_end, ap.total_commission_cents AS gross_payout_cents,
+               ap.processor_fee_cents, ap.net_payout_cents, ap.status, ap.created_at, pm.method_type
+          FROM affiliate_payouts ap
+          JOIN affiliate_programs program ON program.id=ap.affiliate_program_id
+          LEFT JOIN payout_methods pm ON pm.id=ap.payout_method_id AND pm.helper_id=program.helper_id
+         WHERE program.helper_id=$1
+         ORDER BY ap.period_end DESC
+      ` : `
         SELECT
           ap.id,
           ap.period_start,
@@ -215,7 +225,14 @@ class ExportService {
   // Generate a self-contained payout report without an external renderer.
   static async generatePayoutPDF(helper_id, payoutIds = []) {
     try {
-      const query = `
+      const query = require('../security/privateRecordActivation').payout.strictRead ? `
+        SELECT ap.id, ap.period_start, ap.period_end, ap.total_commission_cents AS gross_payout_cents,
+               ap.processor_fee_cents, ap.net_payout_cents, ap.status, ap.payment_processor, ap.created_at
+          FROM affiliate_payouts ap
+          JOIN affiliate_programs program ON program.id=ap.affiliate_program_id
+         WHERE program.helper_id=$1 ${payoutIds.length > 0 ? 'AND ap.id = ANY($2)' : ''}
+         ORDER BY ap.period_end DESC
+      ` : `
         SELECT id, period_start, period_end, gross_payout_cents,
                processor_fee_cents, net_payout_cents, status,
                payment_processor, created_at

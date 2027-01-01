@@ -6,6 +6,7 @@ const { AppError } = require('../middleware/errorHandler');
 const scanner = require('./fileScanService');
 const storage = require('../utils/storage');
 const keyring = require('../utils/encryptionKeyring');
+const mailKeyPolicy=require('../security/mailDigitalUploadsKeyPolicy');
 const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('./storageCleanupService');
 const { isPracticeMode } = require('../practice/runtime');
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -30,10 +31,11 @@ async function readiness(){
   if(!current?.enabled)return false;
   try{ensureSecureStorage();return scanner.isConfigured();}catch{return false;}
 }
-function ensureSecureStorage(){
+function ensureSecureStorage({write=true}={}){
   // No plaintext fallback, no implicit development KEK or practice scan.
   let status;try{status=keyring.keyringStatus();}catch{unavailable();}
   if(isPracticeMode()||!status.configured||status.mode!=='explicit-wrapped'||status.kekSource!=='OXSTEED_KEK'||!status.activeKeyIds?.uploads) unavailable();
+  if(write){try{mailKeyPolicy.requireDedicatedUploadsGeneration();}catch{unavailable();}}
   if(process.env.NODE_ENV==='production'&&(!(process.env.AWS_ACCESS_KEY_ID||process.env.S3_ACCESS_KEY_ID)||!(process.env.AWS_SECRET_ACCESS_KEY||process.env.S3_SECRET_ACCESS_KEY)||!(process.env.AWS_S3_BUCKET||process.env.S3_BUCKET))) unavailable();
 }
 const custodySQL = "s.mail_box_id IS NOT NULL AND s.status='at_dest_station' AND s.escrow_state NOT IN ('refunded','disputed')";
@@ -145,6 +147,7 @@ async function checkedFile(file){
 async function authorizeUpload({userId,scanId}){
   return withTransaction(pool,async client=>{
     const cap=await capability(client);const current=await liveConsent(client,scanId,userId,{lock:true});
+    ensureSecureStorage();
     if(current.capability_revision!==cap.revision)fail('Consent terms changed','mail_digital_quote_changed');
     return current;
   },'mail_digital_upload_authorize');
@@ -153,16 +156,21 @@ async function upload({userId,scanId,file}){
   const row=await authorizeUpload({userId,scanId});
   ensureSecureStorage();
   const mime=await checkedFile(file), size=file.buffer.length;
+  let generation;try{generation=mailKeyPolicy.requireDedicatedUploadsGeneration();}catch{unavailable();}
   const key='private/encrypted-mail-scans/'+crypto.randomBytes(32).toString('hex')+'.enc';
   let envelope;
   try{envelope=Buffer.from(keyring.encryptValue(file.buffer.toString('base64'),cryptContext(row,key,size,mime)),'ascii');}
   catch{unavailable();}
-  if(envelope.length>MAX_ENVELOPE||!envelope.toString('ascii',0,3).startsWith('v2.'))unavailable();
-  if(!await enqueueStorageDeletion(key,STAGING))unavailable();
+  try{
+    if(envelope.length>MAX_ENVELOPE||!envelope.toString('ascii',0,3).startsWith('v2.'))unavailable();
+    try{mailKeyPolicy.requireCurrentUploadEnvelope(envelope.toString('ascii'),generation,cryptContext(row,key,size,mime),file.buffer.toString('base64'));}catch{unavailable();}
+    if(!await enqueueStorageDeletion(key,STAGING))unavailable();
+  }catch(e){envelope.fill(0);throw e;}
   try{
     if(await storage.uploadFile(key,envelope,'application/octet-stream',{abortSignal:AbortSignal.timeout(120000)})!==key)unavailable();
     return await withTransaction(pool,async client=>{
       const cap=await capability(client);const current=await liveConsent(client,scanId,userId,{lock:true});
+      try{mailKeyPolicy.requireCurrentUploadEnvelope(envelope.toString('ascii'),generation,cryptContext(current,key,size,mime),file.buffer.toString('base64'));}catch{unavailable();}
       if(current.capability_revision!==cap.revision||current.capability_revision!==row.capability_revision)fail('Consent terms changed','mail_digital_quote_changed');
       const {rows:reservation}=await client.query(`SELECT id FROM storage_deletion_queue WHERE storage_key=$1 AND reason=$2 AND deleted_at IS NULL AND not_before>clock_timestamp() FOR UPDATE`,[key,STAGING]);
       if(!reservation[0])unavailable();
@@ -198,7 +206,7 @@ async function issueTicket({userId,scanId}){
   },'mail_digital_ticket');
 }
 async function readEncrypted(row){
-  ensureSecureStorage();
+  ensureSecureStorage({write:false});
   const key=row.encrypted_storage_key,size=Number(row.size_bytes),mime=row.mime_type;
   const context=cryptContext(row,key,size,mime);
   let stream;

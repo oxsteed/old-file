@@ -1609,6 +1609,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/personalDirectStrictCohort.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/primaryMessageContentEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,

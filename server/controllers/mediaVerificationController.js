@@ -4,7 +4,7 @@ const {userContactRead:contactRead}=require('../security/userContactRead');
 
 const crypto = require('crypto');
 const pool = require('../db');
-const { writeDetails, readRequest, readCenterRequest } = require('../security/mediaVerificationDetails');
+const { WRITE_ACTIVE, writeDetails, readRequest, readCenterRequest, lockActorIfWriting, readWrittenRequestIfActive } = require('../security/mediaVerificationDetails');
 const logger = require('../utils/logger');
 const { sendMediaError } = require('../utils/mediaError');
 const { normalizeStoredPublicUrl } = require('../utils/storage');
@@ -170,7 +170,7 @@ async function loadOwnedEntity(client, userId, entityType, entityId) {
     const { rows } = await client.query(
       `SELECT id::text, business_name AS display_name, COALESCE(is_business_verified, FALSE) AS is_verified
          FROM businesses
-        WHERE id::text = $1 AND user_id = $2 AND COALESCE(deleted_at IS NULL, TRUE)`,
+        WHERE id::text = $1 AND user_id = $2 AND COALESCE(deleted_at IS NULL, TRUE)${WRITE_ACTIVE?' FOR SHARE':''}`,
       [String(entityId), userId]
     );
     return rows[0] ? { ...rows[0], entity_type: entityType } : null;
@@ -178,7 +178,7 @@ async function loadOwnedEntity(client, userId, entityType, entityId) {
   const { rows } = await client.query(
     `SELECT id::text, display_name, COALESCE(is_verified, FALSE) AS is_verified
        FROM food_restaurants
-      WHERE id::text = $1 AND owner_user_id = $2 AND status <> 'suspended'`,
+      WHERE id::text = $1 AND owner_user_id = $2 AND status <> 'suspended'${WRITE_ACTIVE?' FOR SHARE':''}`,
     [String(entityId), userId]
   );
   return rows[0] ? { ...rows[0], entity_type: entityType } : null;
@@ -195,6 +195,10 @@ async function createRequest(req, res) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    if(!await lockActorIfWriting(client,req.user.id)){
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'That entity is not available in your account.', code: 'media_verification_entity_not_found' });
+    }
     const entity = await loadOwnedEntity(client, req.user.id, entityType, entityId);
     if (!entity) {
       await client.query('ROLLBACK');
@@ -211,12 +215,13 @@ async function createRequest(req, res) {
         ORDER BY updated_at DESC LIMIT 1 FOR UPDATE`,
       [req.user.id, entityType, entityId]
     );
-    let request;
+    let request,expectedRequestId;
     if (existing.rows[0] && ACTIVE_STATUSES.includes(existing.rows[0].status)) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'A verification request is already in review.', code: 'media_verification_request_exists', request: readRequest(existing.rows[0]) });
     }
     if (existing.rows[0] && existing.rows[0].status === 'needs_changes') {
+      expectedRequestId=existing.rows[0].id;
       const updated = await client.query(
         `UPDATE media_verification_requests
             SET status = 'submitted', details = $4::jsonb, reviewer_note = NULL,
@@ -228,6 +233,7 @@ async function createRequest(req, res) {
       request = updated.rows[0];
     } else {
       const requestId = crypto.randomUUID();
+      expectedRequestId=requestId;
       const inserted = await client.query(
         `INSERT INTO media_verification_requests
           (requester_user_id, entity_type, entity_id, details, id)
@@ -237,7 +243,11 @@ async function createRequest(req, res) {
       );
       request = inserted.rows[0];
     }
+    // Active mode authenticates the persisted result inside the same
+    // transaction; a failed/altered note cannot commit before 500.
+    const verified=readWrittenRequestIfActive(request,{id:expectedRequestId,requester_user_id:req.user.id,entity_type:entityType,entity_id:entity.id},details);
     await client.query('COMMIT');
+    if(verified)return res.status(201).json({request:verified});
     return res.status(201).json({ request: readRequest(request) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

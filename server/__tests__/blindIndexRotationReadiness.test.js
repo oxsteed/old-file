@@ -36,6 +36,10 @@ test('exact static source inventory detects new consumers, direct key references
   expect(reviewed.files['services/encryptionRotationSweeper.js'].calls.userContactColumns).toBeGreaterThan(0);
   expect(reviewed.files['services/practiceWorldService.js']).toMatchObject({calls:{userContactColumns:1,finishUserContactSuccessorWrite:1}});
   expect(reviewed.files['security/sessionDeviceContextEncryption.js'].env).toContain('OXSTEED_BLIND_INDEX_KEY');
+  // Reviewed separation-only references; none is a shared-root index helper/column consumer.
+  for(const file of ['security/lastLoginIpEncryption.js','security/mailDigitalUploadsKeyPolicy.js','scripts/mail-digital-uploads-key-policy.native.test.cjs']){
+    expect(reviewed.files[file]).toEqual({imports:[],env:['OXSTEED_BLIND_INDEX_KEY'],calls:{},columns:[]});
+  }
 });
 test('source literals hard OFF; synthetic reported successes and env flags cannot authorize anything',()=>{
   const initial={...process.env};

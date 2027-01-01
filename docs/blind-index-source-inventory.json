@@ -1420,6 +1420,14 @@
       },
       "columns": []
     },
+    "scripts/mail-digital-uploads-key-policy.native.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
     "scripts/media-isolated-fixtures.js": {
       "imports": [
         "contactFields",
@@ -1494,6 +1502,25 @@
       ],
       "calls": {
         "userContactColumns": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearse-self-profile-contact.native.test.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "finishUserContactSuccessorWrite": 2,
+        "userContactColumns": 1
       },
       "columns": [
         "email_blind_index",
@@ -1923,6 +1950,14 @@
       "columns": []
     },
     "security/lastLoginIpEncryption.js": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "security/mailDigitalUploadsKeyPolicy.js": {
       "imports": [],
       "env": [
         "OXSTEED_BLIND_INDEX_KEY"

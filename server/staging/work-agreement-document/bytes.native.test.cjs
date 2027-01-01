@@ -90,9 +90,41 @@ test('actual local storage and canonical native work agreement document authoriz
   }
   const oldSig=require('node:crypto').createHmac('sha256',process.env.SIGNED_URL_SECRET).update(sourceKey+':'+exp).digest('hex');
   assert.equal(storage.verifyLocalDownloadSignature(sourceKey,exp,oldSig),true);
+  const direct=require('./encrypted-only.cjs');
+  await owner.query(fs.readFileSync(path.join(__dirname,'encrypted-only.sql'),'utf8'));
+  await owner.query(`CREATE ROLE direct_writer LOGIN NOSUPERUSER; CREATE ROLE direct_reader LOGIN NOSUPERUSER;
+   GRANT USAGE ON SCHEMA work_agreement_encrypted_only TO direct_writer,direct_reader;
+   GRANT EXECUTE ON FUNCTION work_agreement_encrypted_only.current_parties(uuid,uuid),work_agreement_encrypted_only.reserve(uuid,uuid,uuid,uuid,text,text,integer,integer,text),work_agreement_encrypted_only.commit(uuid,uuid,uuid,text) TO direct_writer;
+   GRANT EXECUTE ON FUNCTION work_agreement_encrypted_only.read_receipt(uuid,uuid,uuid),work_agreement_encrypted_only.read_reserved(uuid,uuid,uuid) TO direct_reader;`);
+  const dw=await connect('direct_writer'),dr=await connect('direct_reader');
+  const request={writer:dw,reader:dr,adapter,documentId:uuid(20),operationId:uuid(21),agreementId:agreement,actorId:customer,fileName:'new.pdf',input:raw,env};
+  await assert.rejects(direct.upload(request),/unavailable/);
+  const oldSourceFiles=fs.readdirSync(path.join(root,'private','work-agreements','documents')).sort();
+  const proof=await direct.testOnly.uploadFixture(request);assert.equal(proof.verified,true);assert.equal(proof.activationReady,false);assert.deepEqual(fs.readdirSync(path.join(root,'private','work-agreements','documents')).sort(),oldSourceFiles);
+  const directRead=actorId=>direct.testOnly.readFixture({reader:dr,adapter,documentId:request.documentId,agreementId:agreement,actorId,env});
+  assert((await directRead(customer)).equals(raw));assert((await directRead(helper)).equals(raw));await assert.rejects(directRead(foreign),/unavailable/);
+  await assert.rejects(direct.testOnly.readFixture({reader:dr,adapter:{...adapter,readExact:async()=>{throw Error('synthetic missing shadow');}},documentId:request.documentId,agreementId:agreement,actorId:customer,env}),/unavailable/);
+  const d=(await owner.query('SELECT storage_key,file_url FROM public.work_agreement_documents WHERE id=$1',[request.documentId])).rows[0];assert.equal(d.file_url,null);assert(d.storage_key.startsWith('private/encrypted-work-agreement-documents/'));
+  assert(!(await read(d.storage_key)).includes(raw));await assert.rejects(storage.getSignedDownloadUrl(d.storage_key),/requires authenticated download/);
+  await assert.rejects(dw.query('SELECT * FROM work_agreement_encrypted_only.receipts'),{code:'42501'});await assert.rejects(dr.query('SELECT * FROM public.work_agreement_documents'),{code:'42501'});
+  await assert.rejects(direct.testOnly.uploadFixture({...request,documentId:uuid(22),operationId:uuid(23),actorId:foreign}),/unavailable/);
+  await assert.rejects(direct.testOnly.uploadFixture(request),/unavailable/);
+  const fault={...adapter,putObjectIfAbsent:async(...args)=>{await adapter.putObjectIfAbsent(...args);throw Error('synthetic lost acknowledgement');}};
+  await assert.rejects(direct.testOnly.uploadFixture({...request,documentId:uuid(24),operationId:uuid(25),adapter:fault}),/unavailable/);
+  assert.equal((await owner.query('SELECT state FROM work_agreement_encrypted_only.receipts WHERE document_id=$1',[uuid(24)])).rows[0].state,'reserved');
+  assert.equal((await owner.query('SELECT count(*)::int n FROM public.work_agreement_documents WHERE id=$1',[uuid(24)])).rows[0].n,0);
+  const revoked={...adapter,putObjectIfAbsent:async(...args)=>{const result=await adapter.putObjectIfAbsent(...args);await owner.query('UPDATE users SET is_active=false WHERE id=$1',[customer]);return result;}};
+  await assert.rejects(direct.testOnly.uploadFixture({...request,documentId:uuid(26),operationId:uuid(27),adapter:revoked}),/unavailable/);
+  assert.equal((await owner.query('SELECT state FROM work_agreement_encrypted_only.receipts WHERE document_id=$1',[uuid(26)])).rows[0].state,'reserved');
+  assert.equal((await owner.query('SELECT count(*)::int n FROM public.work_agreement_documents WHERE id=$1',[uuid(26)])).rows[0].n,0);
+  await owner.query('UPDATE users SET is_active=true WHERE id=$1',[customer]);
+  const rotated={...env,OXSTEED_DEK_KEYRING:JSON.stringify([...JSON.parse(env.OXSTEED_DEK_KEYRING).map(k=>({...k,status:'retired'})),...generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'agreementnext'})])};
+  await assert.rejects(direct.testOnly.readFixture({reader:dr,adapter,documentId:request.documentId,agreementId:agreement,actorId:customer,env:rotated}),/unavailable/);
   await owner.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[helper]);
+  await assert.rejects(directRead(helper),/unavailable/);
   const retired=await actor(helper);assert.throws(()=>open(stored,row,receipt,shadow,retired,env),/unavailable/);await assert.rejects(authorized(helper),/unavailable/);
   await owner.query('DELETE FROM work_agreements WHERE id=$1',[agreement]);
+  await assert.rejects(directRead(customer),/unavailable/);assert((await read(d.storage_key)).length>0);
   assert.equal(await load(customer),undefined);await assert.rejects(authorized(customer),/unavailable/);
   // Native parent cascade does not remove either object. Keep this as
   // explicit blocking proof; synthetic cleanup is not operational retention.

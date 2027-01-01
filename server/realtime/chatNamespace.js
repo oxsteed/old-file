@@ -1,12 +1,11 @@
 'use strict';
 
-const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const tokenRevocationService = require('../services/tokenRevocationService');
 const { validateBeforeHandler } = require('../utils/socketAuthValidator');
 const { logAdminAction } = require('../services/auditService');
 const { resolveSocketAccessToken } = require('../utils/accessCookie');
-const { isAccessTokenPayload } = require('../utils/accessToken');
+const { isAccessTokenPayload, verifyAccessTokenSignature } = require('../utils/accessToken');
 const { createMessageCalls } = require('./messageCalls');
 const { bindCareersInterviewRoom } = require('./careersInterviewRoom');
 const { jobRoom } = require('./socketEvents');
@@ -159,7 +158,7 @@ function createChatAuthenticator({ pool, jwtSecret, allowedOrigins } = {}) {
 
     try {
       // M22: pin the algorithm. H9: reject MFA/refresh tokens outright.
-      const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+      const decoded = verifyAccessTokenSignature(token, jwtSecret);
       // F-16: allow-list - only real access tokens open a socket.
       if (!isAccessTokenPayload(decoded)) {
         return next(new Error('Invalid chat token'));

@@ -81,6 +81,15 @@ async function main(){
   assert.deepEqual([family.STAGE_GUEST_INTAKE_JSONB,family.STRICT_GUEST_INTAKE_JSONB_READS,family.EXACT_GUEST_INTAKE_MAINTENANCE],[false,false,false]);
   await family.captureIfStaged(stage,id,parent);assert.equal(await shadow(),undefined);
   await recapture();assert(parity(await source(),await shadow(),env));
+  // Writer-first compatibility receipt: an actual trigger-corrupted copy
+  // must roll back even before strict route readers are activated.
+  const priorWriterCopy=await shadow();
+  await owner.query(`CREATE FUNCTION synthetic_writer_copy_drift() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+   NEW.responses_encrypted='v2.'||repeat('a',100);RETURN NEW;END$$;
+   CREATE TRIGGER synthetic_writer_copy_drift BEFORE UPDATE ON guest_intake_jsonb_envelopes FOR EACH ROW EXECUTE FUNCTION synthetic_writer_copy_drift()`);
+  await assert.rejects(recapture(),/unavailable/);
+  assert.deepEqual(await shadow(),priorWriterCopy);
+  await owner.query('DROP TRIGGER synthetic_writer_copy_drift ON guest_intake_jsonb_envelopes;DROP FUNCTION synthetic_writer_copy_drift()');
   const initial=await shadow();
   assert.equal(open(await source(),initial,env).responses_text,'{"Case": "0", "case": ""}');
   // Genuine restricted logins, not SET ROLE by a superuser. Old writer has

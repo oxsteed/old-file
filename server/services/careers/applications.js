@@ -274,7 +274,7 @@ async function confirmGuestApplication(db, { opening, token }) {
   if (!request || new Date(request.expires_at) < new Date()) throw new AppError('This link has expired. Start again.', 410, 'guest_token_expired');
   if (request.confirmed_at) return { application_id: request.application_id, replayed: true };
   if (!opening.is_accepting || !opening.allow_guest_applications) throw new AppError('This role is not accepting applications', 404, 'not_found');
-  const p = readPayload(request.payload, request.id);
+  const p = readPayload(request.payload, request.id, {openingId:request.opening_id,tokenHash:request.token_hash});
   const applicantNumber = await nextApplicantNumber(db, opening.id, {guest:true});
   // Validate the current screener before writing any application, even if
   // the original guest form had no questions.

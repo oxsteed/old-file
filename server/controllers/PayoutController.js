@@ -1,5 +1,6 @@
 const payoutDisplayActivation = require('../security/legacyPayoutDisplayActivation');
 const payoutDisplayCrypto = require('../security/legacyPayoutDisplayEncryption');
+const privateMethods = require('../security/privatePayoutMethods');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -52,13 +53,11 @@ class PayoutController {
         SELECT
           ap.*,
           pm.method_type,
-          pm.account_holder_name,
-          pm.bank_name,
-          pm.paypal_email,
+          ${privateMethods.strict ? '' : 'pm.account_holder_name, pm.bank_name, pm.paypal_email,'}
           u.first_name,
           u.last_name
         FROM affiliate_payouts ap
-        LEFT JOIN payout_methods pm ON ap.payout_method_id = pm.id
+        LEFT JOIN payout_methods pm ON ap.payout_method_id = pm.id${privateMethods.strict ? ' AND pm.helper_id=$1' : ''}
         LEFT JOIN affiliate_programs apg ON apg.id = ap.affiliate_program_id
         LEFT JOIN users u ON apg.helper_id = u.id
         WHERE ap.affiliate_program_id IN (SELECT id FROM affiliate_programs WHERE helper_id = $1)
@@ -89,6 +88,7 @@ class PayoutController {
       params.push(limit, offset);
 
       const result = await pool.query(query, params);
+      await privateMethods.hydrateHistory(pool, helper_id, result.rows);
 
       // Get stats
       const statsQuery = `
@@ -129,16 +129,15 @@ class PayoutController {
         SELECT
           ap.*,
           pm.method_type,
-          pm.account_holder_name,
-          pm.bank_name,
-          pm.paypal_email,
+          ${privateMethods.strict ? '' : 'pm.account_holder_name, pm.bank_name, pm.paypal_email,'}
           pm.stripe_account_id
         FROM affiliate_payouts ap
-        LEFT JOIN payout_methods pm ON ap.payout_method_id = pm.id
+        LEFT JOIN payout_methods pm ON ap.payout_method_id = pm.id${privateMethods.strict ? ' AND pm.helper_id=$2' : ''}
         WHERE ap.id = $1 AND ap.affiliate_program_id IN (SELECT id FROM affiliate_programs WHERE helper_id = $2)
       `;
 
       const result = await pool.query(query, [payout_id, helper_id]);
+      await privateMethods.hydrateHistory(pool, helper_id, result.rows);
 
       if (!result.rows.length) {
         return sendError(res, 404, 'Payout not found');
@@ -155,17 +154,19 @@ class PayoutController {
           ac.commission_cents,
           ac.status,
           ac.created_at,
-          mp.title as product_title,
-          mo.total_price_cents
+          ${privateMethods.strict
+            ? 'mp.name AS product_title, mo.total_cents AS total_price_cents'
+            : 'mp.title as product_title, mo.total_price_cents'}
         FROM affiliate_commissions ac
         LEFT JOIN marketplace_products mp ON ac.product_id = mp.id
         LEFT JOIN marketplace_orders mo ON ac.order_id = mo.id
-        WHERE ac.payout_id = $1
+        WHERE ac.payout_id = $1${privateMethods.strict ? ' AND ac.affiliate_program_id=$2' : ''}
         ORDER BY ac.created_at DESC
         LIMIT 100
       `;
 
-      const commissionsResult = await pool.query(commissionsQuery, [payout_id]);
+      const commissionsResult = await pool.query(commissionsQuery,
+        privateMethods.strict ? [payout_id, payout.affiliate_program_id] : [payout_id]);
 
       res.json({
         success: true,
@@ -193,7 +194,8 @@ class PayoutController {
         ORDER BY is_primary DESC, created_at DESC
       `;
 
-      const result = await pool.query(query, [helper_id]);
+      const result = privateMethods.strict
+        ? await privateMethods.list(pool, helper_id) : await pool.query(query, [helper_id]);
 
       res.json({
         success: true,
@@ -257,6 +259,7 @@ class PayoutController {
           && ['verified', 'active'].includes(String(existingPrimary.status));
         const makePrimary = !workingPrimary;
         const displayKeys=payoutDisplayActivation.dualWrite?payoutDisplayCrypto.prepareKeys():null;
+        const privateSession = privateMethods.begin();
         if (makePrimary) {
           await client.query(
             `UPDATE payout_methods SET is_primary = FALSE
@@ -287,6 +290,11 @@ class PayoutController {
         if(displayKeys){
           const row=result.rows[0];
           await payoutDisplayCrypto.persistNew(client,{id:row.id,helper_id:row.helper_id,bank_name:row.bank_name,routing_number_last_four:row.routing_number_last_four},helper_id,displayKeys);
+        }
+        if (privateSession) {
+          const row = result.rows[0];
+          await privateSession.insert(client, row, { userId: helper_id });
+          if (privateMethods.strict) result = await privateMethods.list(client, helper_id, { ids: [row.id] });
         }
         await client.query('COMMIT');
       } catch (txErr) {
@@ -357,7 +365,9 @@ class PayoutController {
         RETURNING *
       `;
 
-      const result = await pool.query(query, [method_id, helper_id, typeof is_primary === 'boolean' ? is_primary : null, status || null]);
+      const params = [method_id, helper_id, typeof is_primary === 'boolean' ? is_primary : null, status || null];
+      const result = privateMethods.strict
+        ? await privateMethods.update(pool, query, params) : await pool.query(query, params);
 
       if (!result.rows.length) {
         return sendError(res, 404, 'Payout method not found');

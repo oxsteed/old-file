@@ -5,6 +5,7 @@ const https = require('https');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { resolvePushToken } = require('../security/usableSecrets');
+const strictPush=require('../security/mobilePushTokenEncryption');
 const { isPracticeMode } = require('../practice/runtime');
 
 const APNS_ENV = (process.env.APNS_ENV || 'production').toLowerCase();
@@ -357,7 +358,7 @@ function shouldDisableFcm(statusCode, json) {
 exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null, type = null }, { beforeDispatch = null } = {}) => {
   if (isPracticeMode()) return { sent: 0, failed: 0, skipped: 1, practiceSuppressed: true };
   const { rows: storedRows } = await db.query(
-    `SELECT id, token, token_encrypted, user_id, provider
+    `SELECT id, ${strictPush.strict?'token_hash':'token'}, token_encrypted, user_id, provider
      FROM mobile_push_tokens
      WHERE user_id = $1 AND enabled = TRUE ORDER BY updated_at DESC, id DESC LIMIT 50`,
     [userId]
@@ -368,7 +369,7 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
   const rows = [];
   for (const stored of storedRows) {
     try {
-      const token = resolvePushToken(stored);
+      const token = strictPush.strict ? strictPush.read(stored,userId).token : resolvePushToken(stored);
       if (token) rows.push({ ...stored, token });
     } catch (err) {
       logger.warn('[MobilePush] Stored push token could not be decrypted; device skipped', {
@@ -401,13 +402,23 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
   // flight, each with its own timeout, instead of a sequential await
   // chain that blocks the caller on up to 50 devices.
   async function sendRow(row) {
+    let stale = false;
+    const rowAllowed = strictPush.strict ? async () => {
+      if (allowed && !await allowed()) { suppressed=true; return false; }
+      // Last possible check before sending, including after FCM OAuth token
+      // preparation. This is not atomic with external provider delivery.
+      if (!await strictPush.stillCurrent(db,row,userId)) { stale=true; return false; }
+      return true;
+    } : allowed;
+    const refused=()=>{ if(stale)skipped+=1;else suppressed=true; };
+    const disable=(reason)=>strictPush.strict ? strictPush.disableCurrent(db,row,userId,reason) : disableToken(row.id,reason);
     try {
       if (row.provider === 'apns') {
         if (!apnsConfigured()) {
           skipped += 1;
           return;
         }
-        if (allowed && !await allowed()) { suppressed = true; return; }
+        if (rowAllowed && !await rowAllowed()) { refused(); return; }
         const result = await sendApns(row.token, payload);
         if (result.status === 200) {
           sent += 1;
@@ -417,7 +428,7 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
             userId, status: result.status, reason: result.body?.reason,
           });
           if (shouldDisableApns(result.status, result.body)) {
-            await disableToken(row.id, result.body?.reason || `apns_${result.status}`);
+            await disable(result.body?.reason || `apns_${result.status}`);
           }
         }
         return;
@@ -428,8 +439,8 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
           skipped += 1;
           return;
         }
-        const result = await sendFcm(row.token, { title, body, data: pushData }, allowed);
-        if (result.suppressed) { suppressed = true; return; }
+        const result = await sendFcm(row.token, { title, body, data: pushData }, rowAllowed);
+        if (result.suppressed) { refused(); return; }
         if (result.statusCode >= 200 && result.statusCode < 300) {
           sent += 1;
         } else {
@@ -438,7 +449,7 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
             userId, status: result.statusCode, reason: result.json?.error?.message,
           });
           if (shouldDisableFcm(result.statusCode, result.json)) {
-            await disableToken(row.id, result.json?.error?.status || `fcm_${result.statusCode}`);
+            await disable(result.json?.error?.status || `fcm_${result.statusCode}`);
           }
         }
         return;

@@ -94,6 +94,54 @@ async function main(){
     assert.equal(service.staleness({...computed,dirty_since:null},'9007199254740994').state,'dirty');
     assert.equal(service.staleness({...computed,dirty_since:null},'9007199254740993').state,'fresh');
     assert.throws(()=>family.watermark(9007199254740992),/unavailable/);
+    // Exact runtime branch under a disposable injected stage adapter; no
+    // production source literal flips. The actual service executes every
+    // SQL statement against its real restricted fixture LOGIN.
+    await owner.query(`GRANT UPDATE(id) ON public.users TO ${WRITER}`);
+    const adapter={...family,WRITE_PROFILE_PATHS_ACTIVE:true,
+      lockActorIfStaged:family.testOnly.lockProfileActor,
+      prepareWriteIfStaged:(client,id,model,summary,watermark)=>family.testOnly.prepareProfileWrite(client,id,model,summary,watermark,env),
+      writeIfStaged:async(client,row,prepared)=>family.testOnly.proveProfileWrite(row,prepared,env),
+      privateProfile:(row,options)=>family.privateProfile(row,{...options,strict:true,env})};
+    delete require.cache[require.resolve('../services/customer360Summaries')];
+    Module._load=function(request,parentNode,...rest){
+      if(parentNode?.filename.endsWith('/services/customer360Summaries.js')){
+       if(request==='../db')return appPool;
+       if(request==='../security/customer360ProfileJsonbInPlace')return adapter;
+      }
+      return originalLoad.call(this,request,parentNode,...rest);
+    };
+    let protectedService;try{protectedService=require('../services/customer360Summaries');}finally{Module._load=originalLoad;}
+    await owner.query('DELETE FROM customer360_summaries WHERE customer_id=$1',[uid(1)]);
+    // Any plaintext private tuple, even an intermediate INSERT followed by
+    // encryption in the same transaction, is rejected by this native guard.
+    await owner.query(`CREATE FUNCTION synthetic_assert_typed_profile() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+     IF NOT ((NEW.summary->'health') ? '$encPath' AND (NEW.summary->'lifecycle') ? '$encPath') THEN
+      RAISE EXCEPTION 'synthetic plaintext profile tuple'; END IF; RETURN NEW; END$$;
+     CREATE TRIGGER synthetic_assert_typed_profile BEFORE INSERT OR UPDATE OF summary ON customer360_summaries FOR EACH ROW EXECUTE FUNCTION synthetic_assert_typed_profile()`);
+    const strictInsert=await protectedService.computeOne(uid(1));
+    assert.equal(strictInsert.event_watermark,'9007199254740993');
+    assert.deepEqual(JSON.parse(openText(strictInsert,strictInsert.summary,env).health),computed.summary.health);
+    assert.deepEqual(JSON.parse(openText(strictInsert,strictInsert.summary,env).lifecycle),computed.summary.lifecycle);
+    assert(!JSON.stringify(strictInsert.summary).includes('paymentBand'));
+    await owner.query("UPDATE customer360_summaries SET event_watermark=9007199254740999 WHERE customer_id=$1",[uid(1)]);
+    const strictRecompute=await protectedService.computeOne(uid(1));
+    assert.equal(strictRecompute.event_watermark,'9007199254740999');
+    assert.deepEqual(JSON.parse(openText(strictRecompute,strictRecompute.summary,env).health),computed.summary.health);
+    const shownStrict=await protectedService.present({row:strictRecompute,staleness:{state:'fresh'},computedNow:true},{can:async d=>d.key==='tickets'});
+    assert.equal(shownStrict.health.paymentBand,undefined);assert.equal(shownStrict.health.supportBand,'medium');
+    const rawBefore=(await owner.query('SELECT * FROM customer360_summaries WHERE customer_id=$1',[uid(1)])).rows[0];
+    await owner.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[uid(1)]);
+    assert.equal(await protectedService.computeOne(uid(1)),null);
+    await owner.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[uid(1)]);
+    await owner.query(`CREATE FUNCTION synthetic_z_drift_profile() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+      NEW.summary=jsonb_set(NEW.summary,'{health}',jsonb_build_object('$encPath','invalid'));RETURN NEW; END$$;
+      CREATE TRIGGER synthetic_z_drift_profile BEFORE UPDATE OF summary ON customer360_summaries FOR EACH ROW EXECUTE FUNCTION synthetic_z_drift_profile()`);
+    await assert.rejects(protectedService.computeOne(uid(1)),/unavailable/);
+    assert.deepEqual((await owner.query('SELECT * FROM customer360_summaries WHERE customer_id=$1',[uid(1)])).rows[0],rawBefore);
+    await owner.query('DROP TRIGGER synthetic_z_drift_profile ON customer360_summaries; DROP FUNCTION synthetic_z_drift_profile(); DROP TRIGGER synthetic_assert_typed_profile ON customer360_summaries; DROP FUNCTION synthetic_assert_typed_profile()');
+    await owner.query('DELETE FROM customer360_summaries WHERE customer_id=$1',[uid(1)]);
+    await service.computeOne(uid(1)); // restore legacy fixture only
     const sampleHealth=computed.summary.health,sampleLife=computed.summary.lifecycle;
     for(let i=2;i<=12;i++){
      const summary={sources:{},events:{n:i},anomalies:{},queues:{},health:sampleHealth,lifecycle:i<=8?sampleLife:null};
@@ -143,7 +191,7 @@ async function main(){
     const {rows:[savedNull]}=await owner.query("SELECT *,extract(epoch FROM computed_at)::text AS computed_epoch FROM customer360_summaries WHERE customer_id=$1",[uid(12)]);
     assert.equal(openText(savedNull,savedNull.summary,env).lifecycle,'null');
     await owner.query('DELETE FROM users WHERE id=$1',[uid(12)]);assert.equal(await read(owner,uid(12)),undefined);
-    console.log('PASS native Customer360 in-place exact migration, actual producer bigint watermark and presentation role masking, restricted LOGIN, wrong actor/revision/path, exact12/nullable proof, atomic rollback/idempotence, operational parity, cascade; source OFF');
+    console.log('PASS native Customer360 in-place exact migration, actual producer bigint watermark and presentation role masking, restricted LOGIN, wrong actor/revision/path, exact12/nullable proof, atomic rollback/idempotence, actual producer no plaintext tuple, lifecycle refusal, exact revision and precommit drift rollback, operational parity, cascade; source OFF');
   }finally{for(const p of pools)await p.end();}
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});

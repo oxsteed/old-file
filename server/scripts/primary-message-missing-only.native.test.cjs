@@ -15,7 +15,7 @@ const historicalKeys=keyring.generateExplicitKeyring({newKekHex:KEK,version:'mis
 const historicalEnv={ENCRYPTION_KEY:legacy,OXSTEED_KEK:KEK,OXSTEED_DEK_KEYRING:JSON.stringify(historicalKeys)};
 const env={ENCRYPTION_KEY:legacy,OXSTEED_KEK:KEK,OXSTEED_DEK_KEYRING:JSON.stringify([...historicalKeys.map(k=>({...k,status:'retired'})),...keys])};
 const expectedMessagingKeyId=keyring.keyringStatus(env).activeKeyIds.messaging;
-const migration=['024_create_messaging_tables.sql','091_message_edit_delete.sql','540_message_idempotency.sql','20261227034000_primary_message_content_envelopes.sql'];
+const migration=['024_create_messaging_tables.sql','091_message_edit_delete.sql','298_message_attachments.sql','540_message_idempotency.sql','20261227034000_primary_message_content_envelopes.sql'];
 const marker=['00001_fixture.sql','applied','a'.repeat(64)];
 test('actual hard-off owner module refuses before any database connection',async()=>{
  assert(!primary.STAGE_PRIMARY_MESSAGES&&!primary.READ_PRIMARY_MESSAGES&&!primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2);
@@ -67,7 +67,7 @@ test('isolated exact owner-only missing copy native rehearsal',async()=>{
   // Restricted LOGIN, no schema ownership/superuser/BYPASSRLS; no DELETE ability or schema ownership.
   // Table-level UPDATE required for PG16 SHARE locks and deliberately
   // explicit: review exact production owner authority before any use.
-  await admin.query(`CREATE ROLE fixture_maintenance LOGIN NOSUPERUSER NOBYPASSRLS;
+  await admin.query(`CREATE ROLE fixture_maintenance LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT;
    GRANT SELECT ON users,messages,_migrations,message_content_envelopes TO fixture_maintenance;
    GRANT UPDATE ON users,messages,_migrations,message_content_envelopes TO fixture_maintenance;
    GRANT INSERT ON message_content_envelopes TO fixture_maintenance`);
@@ -79,6 +79,21 @@ test('isolated exact owner-only missing copy native rehearsal',async()=>{
   await refuse({...cfg,expectedBefore:{...counts,total:38,missing:7}},'count');
   await refuse({...cfg,expectedScope:{...scope,roleName:'other_role'}},'scope');
   await refuse({...cfg,expectedMessagingKeyId:'wrong-fixture'},'key');
+  // Effective permissions must match exact temporary operator scope.
+  for(const [grant,revoke] of [
+    ['GRANT DELETE ON message_content_envelopes TO fixture_maintenance','REVOKE DELETE ON message_content_envelopes FROM fixture_maintenance'],
+    ['GRANT INSERT ON messages TO fixture_maintenance','REVOKE INSERT ON messages FROM fixture_maintenance'],
+    ['GRANT UPDATE ON conversations TO fixture_maintenance','REVOKE UPDATE ON conversations FROM fixture_maintenance'],
+    ['GRANT CREATE ON SCHEMA public TO fixture_maintenance','REVOKE CREATE ON SCHEMA public FROM fixture_maintenance'],
+    ['ALTER ROLE fixture_maintenance CREATEROLE','ALTER ROLE fixture_maintenance NOCREATEROLE'],
+    ['ALTER ROLE fixture_maintenance INHERIT','ALTER ROLE fixture_maintenance NOINHERIT'],
+    ['GRANT SELECT ON users TO fixture_maintenance WITH GRANT OPTION','REVOKE GRANT OPTION FOR SELECT ON users FROM fixture_maintenance'],
+  ]) {
+    await admin.query(grant);await refuse(cfg,'scope');await admin.query(revoke);
+  }
+  await admin.query('CREATE ROLE fixture_other;GRANT fixture_other TO fixture_maintenance');
+  await refuse(cfg,'scope');
+  await admin.query('REVOKE fixture_other FROM fixture_maintenance;DROP ROLE fixture_other');
   // No raw body from the erased or finalized sender is projected. A
   // marker-only missing retained row and any deleted missing row fail.
   for(const [sender,body,deletedAt] of [[erased,'SYNTHETIC PRIVATE ERASED',null],[finalized,'SYNTHETIC PRIVATE FINALIZED',null],[active,'[erased]',null],[active,'normal',new Date()]]){
@@ -118,6 +133,30 @@ test('isolated exact owner-only missing copy native rehearsal',async()=>{
   await admin.query('UPDATE messages SET sender_id=$2,content=$3,deleted_at=NOW() WHERE id=$1',[uuid(37),erased,'[erased]']);
   const erasedProof=await owner.ownerMissingOnlyPrimaryMessageCopies(pool,{...cfg,expectedBefore:{total:37,deletedRows:8,envelopeRows:36,missing:0,erasedRedacted:1}});
   assert.equal(erasedProof.erasedRedacted,1);assert.equal(erasedProof.verified,36);assert.equal(erasedProof.inserted,0);
+  // An independent arbitrary synthetic mixed-type corpus. Three
+  // attachment messages have authenticated empty bodies, not encrypted
+  // attachment metadata or storage bytes. All source rows remain unchanged.
+  await admin.query('DELETE FROM message_content_envelopes;DELETE FROM messages');
+  for(let i=1;i<=41;i++){
+    const attachment=i>=39,row={id:uuid(i),conversation_id:conv,sender_id:active,message_type:attachment?'attachment':'text',client_message_id:null,content:attachment?'':'new synthetic body '+i};
+    const metadata=attachment?[{url:'/fixture-only/'+i,name:'synthetic attachment '+i,size:i,mime_type:'application/octet-stream'}]:[];
+    await admin.query('INSERT INTO messages(id,conversation_id,sender_id,content,message_type,attachments) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+      [row.id,conv,active,row.content,row.message_type,JSON.stringify(metadata)]);
+    if(i<=34)await admin.query('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[row.id,primary.seal(row,env)]);
+  }
+  const mixedCounts={total:41,deletedRows:0,envelopeRows:34,missing:7,erasedRedacted:0};
+  const beforeMixed=await getShadowState();
+  const beforeSource=(await admin.query('SELECT to_jsonb(m) AS row FROM messages m ORDER BY id')).rows;
+  const mixed=await owner.ownerMissingOnlyPrimaryMessageCopies(pool,{...cfg,expectedBefore:mixedCounts});
+  assert.deepEqual(mixed,{version:'primary-message-missing-only-v1',total:41,deletedRows:0,inserted:7,verified:41,erasedRedacted:0,missing:0,strictReadiness:false,stageChanged:false,readChanged:false});
+  const afterMixed=await getShadowState();
+  assert.deepEqual(afterMixed.slice(0,34),beforeMixed);
+  assert.deepEqual((await admin.query('SELECT to_jsonb(m) AS row FROM messages m ORDER BY id')).rows,beforeSource);
+  const copies=(await admin.query(`SELECT m.*,e.content_encrypted,e.encryption_version FROM messages m
+    JOIN message_content_envelopes e ON e.message_id=m.id WHERE m.message_type='attachment' ORDER BY m.id`)).rows;
+  assert.equal(copies.length,3);
+  for(const row of copies){assert.equal(primary.decrypt(row,env),'');assert.equal(row.content_encrypted.split('.')[3],'');assert.equal(row.attachments.length,1);}
+  await assert.rejects(owner.ownerMissingOnlyPrimaryMessageCopies(pool,{...cfg,expectedBefore:mixedCounts}),{code:'primary_message_missing_only_count'});
  } finally {
   if(pool)await pool.end();if(admin)await admin.end();if(started)run('pg_ctl',['-D',dir,'-m','fast','-w','stop']);fs.rmSync(root,{recursive:true,force:true});
  }

@@ -20,13 +20,22 @@ const REVIEWED_OUTER_TRANSACTIONS=Object.freeze({
  // one outer transaction. Keep their source bytes/ledger checksums; the
  // synthetic journal supplies the enclosing transaction and row marker.
  '20261231055900_business_no_show_notice_retry.sql':'4175e970e3ffb2e232936d188f8a637b23aa166cd6e067ba5fb524037e6861b4',
- '20261231110056_support_shift_templates_break_catalog.sql':'f71ae0acd60cfcff70d71d956e0f091a730b75834c5531254100065da6ce533c'
+ '20261231110056_support_shift_templates_break_catalog.sql':'f71ae0acd60cfcff70d71d956e0f091a730b75834c5531254100065da6ce533c',
+ // QR snapshot DDL has exactly two reviewed source comments before BEGIN.
+ '20270101014550_qr_export_operational_price_attempts.sql':'69ab3b874b897209de4efb423f872efaaf5b53a6f3304c1f63cd34f12fa4b4e5'
+});
+const REVIEWED_WRAPPER_PREAMBLES=Object.freeze({
+ '20270101014550_qr_export_operational_price_attempts.sql':
+  '-- Preserve every legacy $1 purchase and its original Stripe reference.\n'+
+  '-- A reviewed operational rate applies only to a newly pinned export.\n'
 });
 function atomicBody(sql,unit){
  if(Object.hasOwn(REVIEWED_OUTER_TRANSACTIONS,unit.filename)){
   need(unit.sha256===REVIEWED_OUTER_TRANSACTIONS[unit.filename]&&require('node:crypto').createHash('sha256').update(sql).digest('hex')===unit.sha256,'TAIL_REVIEWED_WRAPPER_HASH');
-  need(sql.startsWith('BEGIN;\n')&&sql.endsWith('COMMIT;\n'),'TAIL_REVIEWED_WRAPPER_SHAPE');
-  sql=sql.slice('BEGIN;\n'.length,-'COMMIT;\n'.length);
+  const preamble=Object.hasOwn(REVIEWED_WRAPPER_PREAMBLES,unit.filename)?REVIEWED_WRAPPER_PREAMBLES[unit.filename]:'';
+  const begin=preamble+'BEGIN;\n';
+  need(sql.startsWith(begin)&&sql.endsWith('COMMIT;\n'),'TAIL_REVIEWED_WRAPPER_SHAPE');
+  sql=preamble+sql.slice(begin.length,-'COMMIT;\n'.length);
  }
  need(!/^\\|^\s*(BEGIN(?: TRANSACTION)?|COMMIT|ROLLBACK|START TRANSACTION)\s*;/gmi.test(sql),'TAIL_TRANSACTION_BOUNDARY');
  return sql;

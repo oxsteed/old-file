@@ -948,7 +948,7 @@ async function sendPushNotification(token, title, body, data, notifId) {
     for (const ticket of tickets) {
       if (ticket.status === 'error') {
         logger.error('Push notification error', { token: redactPushToken(token), error: ticket.message });
-        if (ticket.details?.error === 'DeviceNotRegistered') {
+        if (ticket.details?.error === 'DeviceNotRegistered' && !require('../security/mobilePushTokenActivation').strict) {
           await db.query(
             `UPDATE mobile_push_tokens
                 SET enabled = FALSE, disabled_at = NOW(), updated_at = NOW()

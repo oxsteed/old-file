@@ -26,6 +26,7 @@ const {
   encryptCcpaContent, hashPushToken, encryptPushToken, encryptIntegrationToken,
 } = require('../security/usableSecrets');
 const { hashWebhookSecret } = require('./businessWebhookSecrets');
+const pushActivation=require('../security/mobilePushTokenActivation');
 const { encryptEin } = require('../security/businessEin');
 const {
   encryptPlate, encryptSignature, encryptBirthYear,
@@ -86,6 +87,11 @@ async function sweepColumn(db, entry, { batchSize, maxBatches, delayMs, dryRun }
   const activeKeyId = active[entry.purpose];
   const selectCols = [...new Set([...entry.pkColumns, entry.bindingColumn, entry.column].filter(Boolean))];
   const result = { table: entry.table, column: entry.column, converted: 0, skippedConcurrent: 0, errors: 0, batches: 0 };
+  // The generic sweep cannot authenticate the mobile row's exact hash or
+  // owner move. Strict scope requires a separately verified rotation path.
+  if (pushActivation.strict && !dryRun && entry.table==='public.mobile_push_tokens' && entry.column==='token_encrypted') {
+    return {...result, blocked:'scoped_mobile_push_rotation_required'};
+  }
   for (let batch = 0; batch < maxBatches; batch += 1) {
     const { rows } = await db.query(
       `SELECT ${selectCols.map(quoteIdent).join(', ')} FROM ${qualifiedTable(entry.table)}
@@ -239,7 +245,12 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
 
   // Push tokens: plaintext token -> token_encrypted + token_hash, then
   // the plaintext column nulls in the same guarded update.
-  {
+  if (pushActivation.strict) {
+    const {rows:[count]}=await db.query('SELECT COUNT(*)::int AS n FROM public.mobile_push_tokens WHERE token IS NOT NULL');
+    surfaces.pushTokens.remainingPlaintext=count.n;
+    if(dryRun)surfaces.pushTokens.converted=count.n;
+    else if(count.n)surfaces.pushTokens.errors=count.n;
+  } else {
     const { rows } = await db.query(
       `SELECT id, user_id, token FROM mobile_push_tokens WHERE token IS NOT NULL LIMIT $1`,
       [dryRun ? limit : batchSize]);

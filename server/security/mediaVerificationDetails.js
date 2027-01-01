@@ -127,9 +127,41 @@ function decodeBoundDetails(details,scope,{strict=false,env=process.env}={}){
   return {notes:boundText(value.notes)};
  }catch{throw new Error('Cannot authenticate owner-bound verification details');}
 }
+// Strict writer admission and receipt checks remain source gated. Holding a
+// current nonerased actor row lock prevents a concurrent deletion/erasure
+// from racing the new private write. Entity lock is held by the controller.
+async function lockWriteActor(client,requesterId){
+ if(!UUID.test(String(requesterId)))throw new Error('Invalid verification owner binding');
+ const {rowCount}=await client.query(`SELECT 1 FROM public.users WHERE id=$1
+   AND is_active=TRUE AND deleted_at IS NULL AND pseudonymized_at IS NULL FOR SHARE`,[requesterId]);
+ return rowCount===1;
+}
+async function lockActorIfWriting(client,requesterId){
+ return !WRITE_ACTIVE||await lockWriteActor(client,requesterId);
+}
+function proveWrittenRequest(row,scope,expected,env=process.env){
+ validatePlain(expected);
+ const keyId=requireExplicitKeyring(env);
+ if(!row||JSON.stringify(boundContext(row))!==JSON.stringify(boundContext(scope))||row.status!=='submitted')
+  throw new Error('Verification details write receipt unavailable');
+ const details=decodeBoundDetails(row.details,scope,{strict:true,env});
+ // The controller normalizes an empty input to {}. A trigger changing an
+ // empty note to null/absent must not silently report the wrong shape.
+ if(JSON.stringify(details)!==JSON.stringify(expected)||
+   (expected.notes&&(!typedMarker(row.details)||classifyCiphertext(row.details.notes[MARKER]).keyId!==keyId)))
+  throw new Error('Verification details write receipt unavailable');
+ return {...row,details};
+}
+function readWrittenRequestIfActive(row,scope,details){
+ if(!WRITE_ACTIVE)return null;
+ return proveWrittenRequest(row,scope,details);
+}
 const writeDetails = (details,rowId,scope) => WRITE_ACTIVE
    ? encodeBoundDetails(details,{...scope,id:rowId}) : encodeDetails(details,rowId,{active:false});
-const readDetails = (details,rowId,scope) => decodeBoundDetails(details,{...scope,id:rowId},{strict:STRICT_READ_ACTIVE});
+const readDetails = (details,rowId,scope) => {
+ if(STRICT_READ_ACTIVE&&!WRITE_ACTIVE)throw new Error('Conflicting verification details protection stage');
+ return decodeBoundDetails(details,{...scope,id:rowId},{strict:STRICT_READ_ACTIVE});
+};
 function readRequest(row) {
   if (!row || !own(row, 'details')) return row;
   return { ...row, details: readDetails(row.details, row.id, row) };
@@ -331,8 +363,8 @@ async function backfillOwnerDetails(db, options) {
   return planOwnerBoundBackfill(db, options);
 }
 module.exports = {
-  WRITE_ACTIVE, STRICT_READ_ACTIVE, BACKFILL_ACTIVE, EXACT_MAINTENANCE_ACTIVE, writeDetails, readDetails, readRequest,
+  WRITE_ACTIVE, STRICT_READ_ACTIVE, BACKFILL_ACTIVE, EXACT_MAINTENANCE_ACTIVE, writeDetails, readDetails, readRequest, lockActorIfWriting, readWrittenRequestIfActive,
   readCenterRequest, backfillOwnerDetails, exactMediaNotesMaintenance, EXACT_NOTES_CENSUS_SQL,
   // Offline synthetic verification seam: no runtime route or script imports it.
-  ...(process.env.NODE_ENV === 'test' ? { testOnly: Object.freeze({ encodeDetails, decodeDetails, planOwnerBackfill, encodeBoundDetails, decodeBoundDetails, planOwnerBoundBackfill, proveExactOneNote }) } : {}),
+  ...(process.env.NODE_ENV === 'test' ? { testOnly: Object.freeze({ encodeDetails, decodeDetails, planOwnerBackfill, encodeBoundDetails, decodeBoundDetails, planOwnerBoundBackfill, proveExactOneNote, lockWriteActor, proveWrittenRequest }) } : {}),
 };
