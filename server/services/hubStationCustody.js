@@ -92,6 +92,24 @@ async function assertReceipt(db, shipment, delivered = false) {
   }));
 }
 
+// Validate before the canonical parcel transition releases freight escrow.
+// An assigned driver may deliver ordinary parcels but cannot replace a
+// Station clerk on a Hub return: the later return/refund proof requires
+// an independently countersigned physical receipt.
+async function assertReturnArrival(db, order, shipment, origin) {
+  requireProof(order.return_shipment_id === shipment.id &&
+    shipment.hub_marketplace_return_order_id === order.id &&
+    shipment.sender_user_id === order.buyer_user_id &&
+    shipment.recipient_user_id === order.merchant_user_id &&
+    shipment.dest_station_id === origin && shipment.origin_station_id === order.station_id &&
+    shipment.status === 'at_dest_station' && shipment.service_type === 'station_station' &&
+    shipment.payment_mode === 'credit_escrow' && shipment.escrow_state === 'held' &&
+    shipment.currency === 'HTG' && String(shipment.declared_value_minor) === String(order.total_minor) &&
+    Number(shipment.total_minor) > 0 &&
+    String(shipment.sender_paid_minor) === String(shipment.total_minor) && !shipment.pending_handoff);
+  await assertReceipt(db, shipment);
+}
+
 async function assertReturnReceipt(db, order, origin) {
   const {rows: [shipment]} = await db.query(`
     SELECT * FROM logistics_shipments
@@ -106,4 +124,4 @@ async function assertReturnReceipt(db, order, origin) {
   await assertReceipt(db, shipment, true);
 }
 
-module.exports = { assertDispatched, assertReturnReceipt };
+module.exports = { assertDispatched, assertReturnArrival, assertReturnReceipt };

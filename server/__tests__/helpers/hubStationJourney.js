@@ -50,6 +50,11 @@ async function stationJourney({ pool, user, shipment, orderId, buyer, operator, 
   if (reverse) {
     await expectCode(parcel(buyer, 'pickup-code'), 403);
     const {pickupCode} = await expectCode(parcel(merchant, 'pickup-code'), 200);
+    // A driver must not commit delivery and release reverse freight before
+    // the exact Station clerk has countersigned the physical return.
+    await expectCode(parcel(winner, 'deliver', {pickupCode}), 403);
+    expect(await select("SELECT status,escrow_state FROM logistics_shipments WHERE id=$1",[shipment]))
+      .toEqual([{status:'at_dest_station',escrow_state:'held'}]);
     await expectCode(parcel(operator, 'deliver', {pickupCode}), 200);
     return;
   }

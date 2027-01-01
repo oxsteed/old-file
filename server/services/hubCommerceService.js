@@ -7,7 +7,7 @@ const hold=require('../staging/wms/commerceOrderHoldRepository').prepareCommerce
 const outbound=require('./warehouseOutbound');
 const {assertHubOperationsEnabled}=require('./hubOperationsGate');
 const finance=()=>require('./hubFinanceService');
-const {assertDispatched,assertReturnReceipt}=require('./hubStationCustody');
+const {assertDispatched,assertReturnArrival,assertReturnReceipt}=require('./hubStationCustody');
 const {queueHubOrderNotice}=require('./hubCommerceNotifications');
 const logistics=()=>require('./oxsteedLogisticsService');
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -497,6 +497,23 @@ async function listDisputes({userId}){
  gate();await one(pool,"SELECT id FROM users WHERE id=$1 AND role='super_admin' AND is_active AND deleted_at IS NULL AND NOT coalesce(is_banned,false)",[userId],'scope',403);
  return (await pool.query("SELECT d.order_id,d.reason_code,d.state,o.state order_state,o.total_minor,o.currency_code FROM hub_marketplace_disputes d JOIN hub_marketplace_orders o ON o.id=d.order_id ORDER BY d.created_at DESC LIMIT 100")).rows;
 }
+// Canonical reverse-parcel delivery already holds the shipment row. Lock
+// the order second and require the exact independent active origin clerk
+// before either freight escrow or the delivered transition can commit.
+async function confirmHubReturnDeliveryInTransaction(db,shipment,userId){
+ const o=await one(db,`SELECT o.*,b.user_id merchant_user_id FROM hub_marketplace_orders o
+   JOIN businesses b ON b.id=o.seller_business_id WHERE o.id=$1 FOR UPDATE OF o`,
+   [shipment.hub_marketplace_return_order_id],'return');
+ need(o.state==='return_requested'&&shipment.dest_owner_id===userId&&
+   userId!==o.buyer_user_id&&userId!==o.merchant_user_id&&userId!==shipment.driver_user_id,'return',403);
+ await actor(db,userId);
+ const s=await site(db,o.custody_id);
+ const origin=await one(db,`SELECT st.* FROM credit_stations st JOIN users u ON u.id=st.owner_user_id
+   AND u.is_active AND u.deleted_at IS NULL AND NOT coalesce(u.is_banned,false)
+   WHERE st.id=$1 FOR SHARE OF st,u`,[s.origin_station_id],'station');
+ need(gateStation(origin)&&origin.owner_user_id===userId,'scope',403);
+ await assertReturnArrival(db,o,shipment,s.origin_station_id);
+}
 async function acceptReturn({userId,orderId,packageCode}){
  gate();
  return withTransaction(pool,async db=>{
@@ -560,4 +577,4 @@ async function grantCommerce({userId,custodyId,actorId,kind,enabled,confirmed}){
   return {custodyId,actorId,kind,enabled};
  },'hub_commerce_grant');
 }
-module.exports={getGroupQuote,requestGroup,getGroup,listGroups,reconcileExpiredReservations,cancelRequested,publish,getQuote,getStations,requestOrder,allocate,authorize,dispatch,listingOrders,quoteParcel,createParcel,assertParcelInTransaction,linkParcelInTransaction,assertHubIntakeInTransaction,shelve,confirmHubCollectionInTransaction,requestReturn,acceptReturn,reviewDispute,refundReturn,listDisputes,configureSite,grantCommerce};
+module.exports={getGroupQuote,requestGroup,getGroup,listGroups,reconcileExpiredReservations,cancelRequested,publish,getQuote,getStations,requestOrder,allocate,authorize,dispatch,listingOrders,quoteParcel,createParcel,assertParcelInTransaction,linkParcelInTransaction,assertHubIntakeInTransaction,shelve,confirmHubCollectionInTransaction,confirmHubReturnDeliveryInTransaction,requestReturn,acceptReturn,reviewDispute,refundReturn,listDisputes,configureSite,grantCommerce};

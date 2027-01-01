@@ -1952,6 +1952,7 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
         'recipient-hold');
     }
     if(shipment.hub_marketplace_order_id)await require('./hubCommerceService').confirmHubCollectionInTransaction(client,shipment,userId);
+    if(shipment.hub_marketplace_return_order_id)await require('./hubCommerceService').confirmHubReturnDeliveryInTransaction(client,shipment,userId);
     await releaseEscrow(client, cfg, shipment);
     const updated = await setStatus(client, shipment, 'delivered', {
       delivered_at: new Date(), escrow_state: 'released',
