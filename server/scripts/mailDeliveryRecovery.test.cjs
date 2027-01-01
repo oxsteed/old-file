@@ -57,6 +57,8 @@ test('Mail recovery uses actual isolated schema, canonical custody and exact esc
  await svc.releaseMailDriver({shipmentId:shipment,userId:oldDriver,expectedAssignment:v.mail_driver_release_token,confirmSplit:true,expectedLinehaulMinor:399,expectedLastMileMinor:70});
  const split=(await db.query('SELECT * FROM logistics_mail_driver_splits WHERE shipment_id=$1',[shipment])).rows[0];assert.equal(split.linehaul_driver_user_id,oldDriver);
  await assert.rejects(db.query('UPDATE logistics_mail_driver_splits SET last_mile_pay_minor=1 WHERE shipment_id=$1',[shipment]),/immutable/);
+ await assert.rejects(svc.getShipment({shipmentId:shipment,userId:oldDriver}),{code:'parcel_not_found'});
+ await assert.rejects(svc.resolveEscrow({shipmentId:shipment,adminUserId:oldDriver}),{code:'parcel_self_approve_forbidden'});
  assert((await svc.driverOffers({userId:newDriver})).offers.some(x=>x.id===shipment&&x.driver_pay_minor===70));
  await svc.driverAccept({shipmentId:shipment,userId:newDriver});
  await assert.rejects(svc.confirmHandoff({shipmentId:shipment,userId:destOwner}),{code:'mail_route_not_active'});

@@ -992,6 +992,13 @@ function partyRoles(shipment, userId, isAdmin) {
   if (shipment.dest_owner_id === userId) roles.push('dest_station');
   return roles;
 }
+function hasParcelFinancialInterest(shipment, userId) {
+  // Releasing custody ends driver access, but the first driver still has
+  // a share of the delivery pay and cannot act as an independent reviewer.
+  return partyRoles(shipment, userId, false).length > 0
+    || (shipment.mail_split_linehaul_driver_id != null
+      && shipment.mail_split_linehaul_driver_id === userId);
+}
 function partyRole(shipment, userId, isAdmin) {
   return partyRoles(shipment, userId, isAdmin)[0] || null;
 }
@@ -1260,8 +1267,7 @@ async function confirmPrepaidFunding({ shipmentId, adminUserId, partnerReference
     if (shipment.payment_mode !== 'prepaid_partner') {
       fail('This parcel is not prepaid through a partner', 'parcel_prepaid_invalid', 409);
     }
-    const roles = partyRoles(shipment, adminUserId, false);
-    if (roles.length) {
+    if (hasParcelFinancialInterest(shipment, adminUserId)) {
       fail('A party to this parcel cannot verify its prepaid funding',
         'parcel_self_approve_forbidden', 403);
     }
@@ -2457,7 +2463,7 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
       fail('Claim custody changed; independent review is required', 'parcel_claim_outcome_conflict', 409);
     }
     if (!shipment) shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
-    if (partyRoles(shipment, adminUserId, false).length
+    if (hasParcelFinancialInterest(shipment, adminUserId)
       || claim.claimant_user_id === adminUserId) {
       fail('A party to this parcel cannot decide its claim',
         'parcel_self_approve_forbidden', 403);
@@ -2675,7 +2681,7 @@ async function resolveEscrow({ shipmentId, adminUserId, note }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    if (partyRoles(shipment, adminUserId, false).length) {
+    if (hasParcelFinancialInterest(shipment, adminUserId)) {
       fail('A party to this parcel cannot resolve its escrow',
         'parcel_self_approve_forbidden', 403);
     }

@@ -37,10 +37,11 @@ function service(claimOutcome){
  part('function isUuid(','\n}').concat('\n}'), // exact UUID helper only
  part('async function loadShipment(','function partyRole('),
  part('async function assertNoOpenClaim(','// Recipient consents'),
+ part('async function confirmPrepaidFunding(','// Station intake:'),
  part('const CLAIM_STATUSES =','function presentClaim('),
  part('function presentClaim(','// Escrow exit'),
  part('async function resolveEscrow(','async function adminOverview('),
- '\n({assertNoOpenClaim,openClaim,decideClaim,resolveEscrow,restoredEscrowAfterClaim});'
+ '\n({assertNoOpenClaim,openClaim,decideClaim,resolveEscrow,restoredEscrowAfterClaim,confirmPrepaidFunding});'
  ].join('\n'),{pool,withTransaction,AppError,claimOutcome,
  TERMINAL:['delivered','returned','cancelled','lost'],LOSS_ATTRIBUTIONS:['driver_custody','station_custody','unattributed','exculpated'],
  getConfig:async()=>({}),presentShipment:s=>({id:s.id,status:s.status,escrow_state:s.escrow_state}),
@@ -56,7 +57,8 @@ before(()=>{
  run('initdb',['-D',data,'-U','fixture','-A','trust','--no-locale','-E','UTF8']);
  run('pg_ctl',['-D',data,'-l',path.join(root,'pg.log'),'-o',`-c listen_addresses='' -c unix_socket_directories='${socket}' -c unix_socket_permissions=0700 -p ${port} -c max_connections=12 -c shared_buffers=16MB`,'-w','start']);started=true;
  assert.equal(run('psql',common,"SELECT current_database()||':'||current_setting('listen_addresses')||':'||current_setting('data_directory');").trim(),'postgres::'+data);
- run('psql',common,`CREATE TABLE credit_stations(id uuid PRIMARY KEY,owner_user_id uuid,name text);
+ run('psql',common,`CREATE TABLE users(id uuid PRIMARY KEY);
+ CREATE TABLE credit_stations(id uuid PRIMARY KEY,owner_user_id uuid,name text);
  CREATE TABLE logistics_shipments(id uuid PRIMARY KEY,status text,escrow_state text,sender_user_id uuid,recipient_user_id uuid,driver_user_id uuid,origin_station_id uuid,dest_station_id uuid,
  currency text,sender_paid_minor bigint,prepaid_funded_minor bigint,total_minor bigint,declared_value_minor bigint,insurance_minor bigint,payment_mode text,recipient_consent_at timestamptz,updated_at timestamptz);
  CREATE TABLE logistics_parcel_claims(id uuid PRIMARY KEY,shipment_id uuid,claimant_user_id uuid,kind text,amount_minor bigint,currency text,status text,decided_by uuid,decision_note text,decided_at timestamptz,loss_attribution text,evidence text,bond_slash_minor bigint DEFAULT 0);
@@ -67,6 +69,12 @@ before(()=>{
  ${[1,2,3,4,5,6,7,8].map(n=>`INSERT INTO logistics_parcel_claims(id,shipment_id,claimant_user_id,kind,amount_minor,currency,status) VALUES('${u(100+n)}','${u(n>6?6:n)}','${u(n===7?999:801)}','${n===1||n===5?'loss':'damage'}',1,'${n===8?'USD':'EUR'}','${n===4?'approved':'open'}');`).join('\n')}
  INSERT INTO logistics_custody_events(shipment_id,event_type,actor_user_id,actor_role) VALUES('${u(2)}','escrow_resolved','${u(900)}','admin');
  INSERT INTO logistics_escrow_entries VALUES('${u(4)}','insurance_pool',1);`);
+ // loadShipment joins the immutable split even for ordinary unsplit parcels.
+ run('psql',common,fs.readFileSync(path.join(__dirname,'../../migrations/20270101113040_mail_delivery_recovery.sql'),'utf8'));
+ run('psql',common,`INSERT INTO users(id) VALUES ('${u(806)}');
+ UPDATE logistics_shipments SET payment_mode='prepaid_partner',sender_paid_minor=0,prepaid_funded_minor=50 WHERE id='${u(6)}';
+ INSERT INTO logistics_mail_driver_splits(shipment_id,linehaul_driver_user_id,linehaul_pay_minor,last_mile_pay_minor)
+ VALUES ('${u(6)}','${u(806)}',20,5);`);
 });
 after(()=>{for(const p of clients)if(!p.stdin.writableEnded)p.stdin.end('\\q\n');if(started)run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);fs.rmSync(root,{recursive:true,force:true});});
 test('literal OFF unchanged, selected strict rejects stale loss, nonparty/currency/actor and nonboolean before any payout',async()=>{
@@ -74,6 +82,16 @@ test('literal OFF unchanged, selected strict rejects stale loss, nonparty/curren
  assert.equal(await legacy.restoredEscrowAfterClaim(pool,{status:'returned',escrow_state:'refunded'}),'disputed');
  for(const [id,approval,extra,code] of [[101,true,{attribution:'unattributed'},'parcel_claim_outcome_conflict'],[105,true,{attribution:'unattributed'},'parcel_claim_outcome_conflict'],[107,true,{},'parcel_claim_outcome_conflict'],[108,true,{},'parcel_claim_outcome_conflict'],[101,'false',{},'parcel_claim_decision_invalid'],[101,false,{adminUserId:u(801)},'parcel_self_approve_forbidden']]){
   await reject(decision(guarded,id,approval,extra),code);assert.equal(await claims(id),'open');
+ }
+ assert.equal(sideEffects,0);
+});
+test('a replaced driver with a share of pay cannot review claims, funding or escrow',async()=>{
+ for(const policy of [actual,strict]){
+  const svc=service(policy),adminUserId=u(806);
+  await reject(decision(svc,106,false,{adminUserId}),'parcel_self_approve_forbidden');
+  await reject(svc.confirmPrepaidFunding({shipmentId:u(6),adminUserId}),'parcel_self_approve_forbidden');
+  await reject(svc.resolveEscrow({shipmentId:u(6),adminUserId}),'parcel_self_approve_forbidden');
+  assert.equal(await claims(106),'open');
  }
  assert.equal(sideEffects,0);
 });
