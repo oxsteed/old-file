@@ -20,7 +20,7 @@ test('merchant custody, rate approval, unbilled events and deterministic day bou
   }};
   const actual=Date.now;
   try{
-    for(const name of ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing']){
+    for(const name of ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing','capacity-reservations','capacity-rate-terms']){
       await pg.exec(fs.readFileSync(path.join(__dirname,'../staging/wms/'+name+'.sql'),'utf8'));
     }
     const advance=days=>{Date.now=()=>actual()+days*86400000;};

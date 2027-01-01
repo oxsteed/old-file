@@ -41,7 +41,8 @@ module.exports=async function checks({pool,advance,concurrent=false}){
       wms_lpns,wms_asns,wms_asn_status,wms_reconciliations,wms_inbound_windows,wms_charge_history TO wms_portal_test;
     GRANT INSERT ON wms_inbound_windows TO wms_portal_test;
     GRANT EXECUTE ON FUNCTION wms_lock_portal(uuid,uuid,text) TO wms_portal_test;
-    GRANT SELECT,INSERT ON wms_rate_drafts,wms_rate_cards TO wms_review_test;
+    GRANT SELECT,INSERT ON wms_rate_drafts,wms_rate_cards,wms_capacity_rate_terms TO wms_review_test;
+    GRANT SELECT ON wms_capacity_entitlements,wms_capacity_resources TO wms_review_test;
     GRANT SELECT(id,version,country,currency,status,channel,effective_from,effective_to) ON pricing_rules TO wms_review_test;
     GRANT EXECUTE ON FUNCTION wms_lock_rate_review(uuid,uuid,text) TO wms_review_test;
     GRANT SELECT ON wms_pending_charges TO wms_consumer_test;
@@ -81,6 +82,11 @@ module.exports=async function checks({pool,advance,concurrent=false}){
     'UPDATE wms_portal_grants SET can_read_charges=true','DELETE FROM wms_rate_cards']){
     await assert.rejects(db.query(sql),{code:'42501'});
   }
+  for(const db of [portal,worker]){
+    await assert.rejects(db.query('SELECT * FROM wms_capacity_rate_terms'),{code:'42501'});
+    await assert.rejects(db.query('INSERT INTO wms_capacity_rate_terms DEFAULT VALUES'),{code:'42501'});
+  }
+  await assert.rejects(pricing.query('UPDATE wms_capacity_rate_terms SET unit_minor=1 WHERE false'),{code:'42501'});
   await assert.rejects(billing.snapshot(portal,site,day(-1)),{code:'42501'});
   await assert.rejects(billing.snapshot(worker,internal,day(-1)),{code:'23514'});
   await assert.rejects(billing.snapshot(worker,site,day(0)),{code:'23514'});
