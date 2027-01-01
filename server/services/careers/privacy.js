@@ -1,6 +1,7 @@
 'use strict';
 const compensation = require('../../security/careerOfferCompensation');
 const { readAnswers } = require('../../security/careerScreenerAnswers');
+const { readCoverLetter } = require('../../security/careerApplicationCoverLetter');
 
 // Careers data in the privacy export and account erasure (careers spec
 // §12.6, fixes C-11). Applications keep their de-identified stage history
@@ -17,7 +18,7 @@ async function exportData(conn, userId) {
   const applications = await q(
     `SELECT a.id, a.opening_id, o.title AS opening_title, a.stage, a.source, a.created_at, a.updated_at, a.decided_at,
             a.retention_until, a.applicant_email, a.first_name, a.last_name, a.phone, a.city, a.country_code, a.languages,
-            a.cover_letter, a.resume_url, a.authorized_to_work, a.needs_sponsorship, a.preferred_location_ids,
+            a.cover_letter, a.anonymized_at AS __cover_anonymized_at, a.resume_url, a.authorized_to_work, a.needs_sponsorship, a.preferred_location_ids,
             a.profile_snapshot, a.rejection_reason_code, a.rejection_requirement, a.rejection_fact_type,
             a.accommodation_requested, a.ai_notice_shown, a.is_guest, a.screener_answers, a.screener_passed, a.employer_viewed_at
        FROM career_applications a JOIN career_openings o ON o.id = a.opening_id
@@ -43,7 +44,7 @@ async function exportData(conn, userId) {
       muted_businesses: await q('SELECT business_id, created_at FROM career_profile_mutes WHERE user_id = $1'),
       fact_disputes: await q('SELECT fact_type, reason, status, resolution_note, created_at, resolved_at FROM career_fact_disputes WHERE user_id = $1'),
       invitations: await q('SELECT business_id, opening_id, reason_code, message, status, created_at, expires_at FROM career_invitations WHERE user_id = $1'),
-      applications: applications.map(row=>({...row,screener_answers:readAnswers(row.screener_answers,row.id)})),
+      applications: applications.map(({__cover_anonymized_at,...row})=>({...row,cover_letter:readCoverLetter(row.cover_letter,row.id,{openingId:row.opening_id,anonymizedAt:__cover_anonymized_at}),screener_answers:readAnswers(row.screener_answers,row.id,{openingId:row.opening_id,anonymizedAt:__cover_anonymized_at})})),
       application_events: await byApp('SELECT application_id, from_stage, to_stage, reason_code, created_at FROM career_application_events WHERE application_id = ANY($1::bigint[]) ORDER BY id'),
       interviews: await byApp('SELECT application_id, scheduled_at, timezone, mode, location, status FROM career_interviews WHERE application_id = ANY($1::bigint[])'),
       offers: compensation.mode.strictRead ? (await byApp(

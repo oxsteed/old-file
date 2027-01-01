@@ -33,8 +33,8 @@ function validateChallenge(x,phase){
  exact(x,['contract','intent','phase','nonce','physical','targetSha256','hostBinding','leases']);
  need(x.contract==='atomic-message-fence-v1'&&x.phase===phase&&[x.intent,x.nonce,x.targetSha256].every(v=>HEX.test(v))&&Array.isArray(x.leases)&&x.leases.length>0&&x.leases.every(s=>/^[a-z0-9_-]{1,70}$/.test(s)));
  if(phase==='reserve')need(x.physical===null);
- else {const p=exact(x.physical,['clusterId','databaseOid','pid','otherClients','address','port','postmasterStartedAt']);need(/^\d+$/.test(p.clusterId)&&/^\d+$/.test(p.databaseOid)&&Number.isSafeInteger(p.pid)&&p.pid>0&&p.otherClients===0&&typeof p.address==='string'&&Number.isInteger(p.port)&&p.port>0&&typeof p.postmasterStartedAt==='string');}
- // Installed worker is for private Docker TCP only. Actual signature
+ else {const p=exact(x.physical,['clusterId','databaseOid','pid','otherClients','address','port','postmasterStartedAt','tlsVerified','tlsVersion']);need(/^\d+$/.test(p.clusterId)&&/^\d+$/.test(p.databaseOid)&&Number.isSafeInteger(p.pid)&&p.pid>0&&p.otherClients===0&&typeof p.address==='string'&&Number.isInteger(p.port)&&p.port>0&&typeof p.postmasterStartedAt==='string'&&p.tlsVerified===true&&['TLSv1.2','TLSv1.3'].includes(p.tlsVersion));}
+ // Installed worker is for private Docker verified TLS only. Actual signature
  // validation and host identity equality stay inside the installed adapter.
  const b=exact(x.hostBinding,['profile','containerId','networkId','publishedPorts','hostFenceSha256']);
  need(/^[A-Za-z0-9_-]{1,64}$/.test(b.profile)&&HEX.test(b.containerId)&&HEX.test(b.networkId)&&Array.isArray(b.publishedPorts)&&b.publishedPorts.length===0&&HEX.test(b.hostFenceSha256));

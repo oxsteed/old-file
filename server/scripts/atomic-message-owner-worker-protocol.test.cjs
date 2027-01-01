@@ -5,7 +5,7 @@ const families=['messages','message_edit_history','scheduled_messages','message_
 const phases=['reserve','connected','locked','precommit','readback-connected','readback-verified'];
 const H='a'.repeat(64),envelope={body:'{}',signature:'a'.repeat(86)+'=='};
 function request(){return {type:'request-v1',approval:envelope,expectedCensus:Object.fromEntries(families.map(f=>[f,{sourceRows:1,shadowRows:0,sourceBytes:1,sourceDigest:H}])),env:{ENCRYPTION_KEY:'b'.repeat(64),OXSTEED_KEK:'c'.repeat(64),OXSTEED_DEK_KEYRING:'synthetic-private-ring'},expectedMessagingKeyId:'messaging-synthetic',databasePasswordBase64:Buffer.from('synthetic-private-password').toString('base64')};}
-function challenge(phase){return {contract:'atomic-message-fence-v1',intent:H,phase,nonce:H,physical:phase==='reserve'?null:{clusterId:'1',databaseOid:'2',pid:123,otherClients:0,address:'10.1.2.3',port:5432,postmasterStartedAt:'2026-01-01T00:00:00.000000Z'},targetSha256:H,hostBinding:{profile:'synthetic',containerId:H,networkId:H,publishedPorts:[],hostFenceSha256:H},leases:['synthetic-fence']};}
+function challenge(phase){return {contract:'atomic-message-fence-v1',intent:H,phase,nonce:H,physical:phase==='reserve'?null:{clusterId:'1',databaseOid:'2',pid:123,otherClients:0,address:'10.1.2.3',port:5432,postmasterStartedAt:'2026-01-01T00:00:00.000000Z',tlsVerified:true,tlsVersion:'TLSv1.3'},targetSha256:H,hostBinding:{profile:'synthetic',containerId:H,networkId:H,publishedPorts:[],hostFenceSha256:H},leases:['synthetic-fence']};}
 function write(stream,value){stream.write(Buffer.from(JSON.stringify(value)+'\n'));}
 function pair(t,opts){const input=new PassThrough(),output=new PassThrough(),c=createChannel(input,output,opts);t.after(()=>{c.dispose();input.destroy();output.destroy();});return {input,output,c};}
 function nextOutput(output){return once(output,'data').then(([data])=>JSON.parse(data.toString('utf8')));}
@@ -35,4 +35,14 @@ test('actual worker refuses test-mode/flags without touching DB or echoing suppl
   const p=spawn(process.execPath,args,{env:{PATH:process.env.PATH,NODE_ENV:mode},stdio:['pipe','pipe','pipe']});let out='',err='';p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>err+=d);const closed=once(p,'close');p.stdin.end(JSON.stringify(request())+'\n');const [code]=await closed;
   assert.equal(code,1);assert.equal(err,'');assert.deepEqual(JSON.parse(out),{type:'refused-v1',code:'atomic_owner_worker_protocol_refused'});assert(!out.includes('synthetic-private'));
  }
+});
+
+test('private worker refuses a connected challenge without verified TLS 1.2 or 1.3',async t=>{
+ for(const change of [{tlsVerified:false},{tlsVersion:'TLSv1.1'}])await t.test(JSON.stringify(change),async t=>{
+  const {input,output,c}=pair(t);const initial=c.readRequest();write(input,request());await initial;
+  // Reserve must succeed before the connected challenge.
+  const emission=nextOutput(output),pending=c.challenge(challenge('reserve'));await emission;write(input,{type:'fence-reply-v1',phase:'reserve',nonce:H,reply:envelope});await pending;
+  const next=challenge('connected');next.physical={...next.physical,...change};
+  await assert.rejects(c.challenge(next),{code:'atomic_owner_worker_protocol_refused'});
+ });
 });

@@ -350,3 +350,26 @@ test('ambiguous primary message scope refuses export and does not consume verifi
   expect(mockQuery.mock.calls.some(([sql])=>sql.includes('UPDATE privacy_export_verifications')&&sql.includes('consumed_at'))).toBe(false);
  }finally{process.env.NODE_ENV=savedEnv;}
 });
+
+test('enrolled subject export without separately approved reader refuses before body selection and does not consume verified token',async()=>{
+ const personal=require('../security/personalDirectStrictCohort');
+ expect(personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT).toBe(false);
+ const savedEnv=process.env.NODE_ENV;process.env.NODE_ENV='production';personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=true;
+ try{
+  const cid='11111111-1111-4111-8111-111111111111',mid='22222222-2222-4222-8222-222222222222';
+  mockQuery.mockImplementation(async(sql)=>{
+   if(sql.includes('FROM users u')&&sql.includes('LEFT JOIN businesses'))return {rows:[{id:USER_ID,email:'export@example.com',role:'customer',is_active:true,email_verified:false}]};
+   if(sql.includes('FROM privacy_export_verifications'))return {rows:[{id:'verification-1'}]};
+   if(sql.includes('WITH candidates AS MATERIALIZED'))return {rows:[{review_required:false,over_limit:false,rows:[{id:mid,conversation_id:cid,content:null,_marked:true}]}]};
+   if(sql.includes('FROM users WHERE'))return {rows:[{id:USER_ID,first_name:'Export'}]};
+   return {rows:[]};
+  });
+  const response=await request(buildApp()).get('/api/privacy/export').set('Authorization',authHeader()).set('X-Export-Verification-Token','a'.repeat(64));
+  expect(response.status).toBe(409);expect(response.body.code).toBe('PRIMARY_MESSAGE_EXPORT_SCOPE_REVIEW_REQUIRED');
+  const queries=mockQuery.mock.calls.map(([sql])=>sql);
+  const candidate=queries.filter(sql=>sql.includes('WITH candidates AS MATERIALIZED'));
+  expect(candidate).toHaveLength(1);expect(candidate[0]).toContain('NULL::text AS content');
+  expect(candidate[0]).not.toMatch(/\bm\.content\b/);
+  expect(queries.some(sql=>sql.includes('UPDATE privacy_export_verifications')&&sql.includes('consumed_at'))).toBe(false);
+ }finally{personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=false;process.env.NODE_ENV=savedEnv;}
+});

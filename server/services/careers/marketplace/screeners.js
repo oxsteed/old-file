@@ -15,7 +15,7 @@ const { SCREENER_PRESETS, EDUCATION_ORDER } = require('../../careerCatalog');
 const { stampDecision } = require('../retention');
 const { notifyApplicant } = require('../notify');
 const { cleanUserText } = require('./common');
-const { writeAnswers } = require('../../../security/careerScreenerAnswers');
+const { writeAnswers, writeApplicationAnswersIfActive, confirmedScreenBinding, confirmedActorBinding } = require('../../../security/careerScreenerAnswers');
 
 const MAX_QUESTIONS = 10;
 const ANSWER_TYPES = ['yes_no', 'number', 'choice', 'text'];
@@ -164,17 +164,54 @@ async function evaluateAnswers(db, openingId, rawAnswers) {
   return { answers, passed: failed.length === 0, failed };
 }
 
+// A typed receipt is private to this transaction call path. Prepare before
+// received notifications or other effects; applyOutcome still owns the
+// existing auto-reject sequencing. OFF returns null and performs no SQL.
+const preparedWrites=new WeakMap();
+const badReceipt=()=>new Error('Invalid confirmed screener write receipt');
+async function assertWriteProof(db,proof,application,opening,screen,actor){
+ const match=()=>{
+  try{return proof&&/^\d+$/.test(proof.transactionId)&&proof.applicationId===String(application.id)&&
+   proof.openingId===String(opening.id)&&proof.passed===screen.passed&&
+   proof.actorBinding===confirmedActorBinding(actor)&&proof.decisionBinding===confirmedScreenBinding(screen);}
+  catch{return false;}
+ };
+ if(!match())throw badReceipt();
+ const fence=await db.query('SELECT pg_current_xact_id()::text AS transaction_id');
+ if(fence.rows?.length!==1||fence.rows[0].transaction_id!==proof.transactionId||!match())throw badReceipt();
+ return Object.freeze({passed:proof.passed,failedFirst:screen.failed[0]});
+}
+async function prepareOutcomeIfActive(db,{application,opening,screen,actor}){
+ if(!screen?.answers)return null;
+ const proof=await writeApplicationAnswersIfActive(db,{application,opening,screen,actor});
+ if(!proof)return null;
+ await assertWriteProof(db,proof,application,opening,screen,actor);
+ const receipt=Object.freeze({applicationId:String(application.id),openingId:String(opening.id),passed:screen.passed});
+ preparedWrites.set(receipt,{db,screen,proof});return receipt;
+}
 /** Store answers on the new application and apply auto-reject if enabled. */
-async function applyOutcome(db, { application, opening, screen }) {
-  if (!screen || !screen.answers) return { autoRejected: false };
-  await db.query(
+async function applyOutcome(db, { application, opening, screen, actor, preparedWrite=null }) {
+ if (!screen || !screen.answers) return { autoRejected: false };
+ let verified=null;
+ if(preparedWrite){
+  const prior=preparedWrites.get(preparedWrite);
+  if(!prior||prior.db!==db||prior.screen!==screen||preparedWrite.applicationId!==String(application.id)||
+   preparedWrite.openingId!==String(opening.id)||preparedWrite.passed!==screen.passed)throw badReceipt();
+  verified=await assertWriteProof(db,prior.proof,application,opening,screen,actor);
+  preparedWrites.delete(preparedWrite);
+ }else {
+  const proof=await writeApplicationAnswersIfActive(db,{application,opening,screen,actor});
+  if(!proof){
+   await db.query(
     'UPDATE career_applications SET screener_answers = $2, screener_passed = $3 WHERE id = $1',
     [application.id, JSON.stringify(writeAnswers(screen.answers, application.id)), screen.passed]
-  );
-  if (screen.passed) return { autoRejected: false };
+   );
+  }else verified=await assertWriteProof(db,proof,application,opening,screen,actor);
+ }
+  if (verified?verified.passed:screen.passed) return { autoRejected: false };
   const { rows: [cfg] } = await db.query('SELECT screener_auto_reject FROM career_openings WHERE id = $1', [opening.id]);
   if (!cfg?.screener_auto_reject) return { autoRejected: false };
-  const requirement = `screener:${screen.failed[0]}`.slice(0, 120);
+  const requirement = `screener:${verified?verified.failedFirst:screen.failed[0]}`.slice(0, 120);
   await db.query(
     `UPDATE career_applications SET stage = 'rejected', rejection_reason_code = 'requirements_not_met', rejection_requirement = $2, updated_at = NOW()
       WHERE id = $1`,
@@ -239,7 +276,7 @@ module.exports = {
   normalizeAnswer,
   meets,
   evaluateAnswers,
-  applyOutcome,
+  applyOutcome, prepareOutcomeIfActive,
   getDefaults,
   saveDefaults,
   setDefaults,

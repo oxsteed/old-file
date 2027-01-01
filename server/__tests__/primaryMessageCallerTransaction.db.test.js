@@ -3032,6 +3032,92 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect((await q('SELECT count(*)::int n FROM messages WHERE conversation_id=$1 AND (is_read OR delivered_at IS NOT NULL)',[strictLarge])).rows[0].n).toBe(0);
   expect(socket.broadcastToConversation.mock.calls.length).toBe(socketBefore);
   expect(socket.broadcastToUser.mock.calls.length).toBe(userSocketBefore);
+  checkpoint('mixed personal strict subject export');
+  const subject=id(71000),peer=id(71001),unrelated=id(71002),otherPeer=id(71003),exportThread=id(71004),exportLegacy=id(71005),otherThread=id(71006);
+  await q("INSERT INTO users(id,first_name,last_name,role) SELECT x,'Synthetic','Export','customer' FROM unnest($1::uuid[]) x",[[subject,peer,unrelated,otherPeer]]);
+  await q("INSERT INTO conversations(id,customer_id,helper_id,status) VALUES($1,$2,$3,'active'),($4,$2,$3,'active'),($5,$6,$7,'active')",[exportThread,subject,peer,exportLegacy,otherThread,unrelated,otherPeer]);
+  const exportRows=[
+   {id:id(71010),conversation_id:exportThread,sender_id:subject,message_type:'text',client_message_id:id(71020),content:'Synthetic exported authored text'},
+   {id:id(71011),conversation_id:exportThread,sender_id:peer,message_type:'text',client_message_id:id(71021),content:'Synthetic exported received text'},
+  ];
+  const exportCiphers=exportRows.map(row=>primary.seal(row,env));
+  for(const [i,row] of exportRows.entries()){
+   await q('INSERT INTO messages(id,conversation_id,sender_id,message_type,client_message_id,content) VALUES($1,$2,$3,$4,$5,$6)',[row.id,row.conversation_id,row.sender_id,row.message_type,row.client_message_id,row.content]);
+   await q('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[row.id,exportCiphers[i]]);
+  }
+  await q('INSERT INTO personal_direct_strict_cohorts(conversation_id,customer_id,helper_id,generation,messaging_key_id) VALUES($1,$2,$3,$4,$5)',[exportThread,subject,peer,id(71030),messagingKey]);
+  await q("INSERT INTO messages(id,conversation_id,sender_id,content,message_type,attachments,deleted_at) VALUES($1,$5,$6,'Synthetic legacy text','text','[]',NULL),($2,$5,$7,'','attachment',$10::jsonb,NULL),($3,$5,$6,'Never export deleted','text','[]',NOW()),($4,$8,$9,'Unrelated content','text','[]',NULL)",
+    [id(71012),id(71013),id(71014),id(71015),exportLegacy,subject,peer,otherThread,otherPeer,JSON.stringify([{name:'fixture-only'}])]);
+  const exportSource=require('../services/primaryMessageSubjectExport');
+  expect(exportSource.READ_PERSONAL_STRICT_SUBJECT_EXPORT).toBe(false);
+  await expect(exportSource.exportPrimaryMessages(writerPool,subject)).rejects.toMatchObject({code:'primary_message_export_scope_review_required'});
+  expect((await exportSource.exportPrimaryMessages(writerPool,unrelated)).map(r=>r.content)).toEqual(['Unrelated content']);
+  // Explicit test-only in-memory artifact; the production module remains OFF.
+  const NodeModule=require('node:module'),exportFile=require.resolve('../services/primaryMessageSubjectExport');
+  const exportCode=fs.readFileSync(exportFile,'utf8');
+  function exportVariant(approved){
+   const synthetic=new NodeModule(exportFile,module);synthetic.filename=exportFile;synthetic.paths=module.paths;
+   const realRequire=NodeModule.createRequire(exportFile);
+   synthetic.require=name=>name==='../security/personalDirectStrictCohort'?strictCohort:
+     name==='../security/primaryMessageContentEncryption'?primary:realRequire(name);
+   synthetic._compile(exportCode.replace('const READ_PERSONAL_STRICT_SUBJECT_EXPORT=false;','const READ_PERSONAL_STRICT_SUBJECT_EXPORT=true;')
+    .replace('const PERSONAL_STRICT_SUBJECT_EXPORT_APPROVED=false;',`const PERSONAL_STRICT_SUBJECT_EXPORT_APPROVED=${approved};`),exportFile);
+   return synthetic.exports;
+  }
+  expect(()=>exportVariant(false)).toThrow('personal_strict_export_cutover_not_approved');
+  const mixedExport=exportVariant(true);
+  expect(exportSource.READ_PERSONAL_STRICT_SUBJECT_EXPORT).toBe(false);
+  const expectedExport=['','Synthetic exported authored text','Synthetic exported received text','Synthetic legacy text'].sort();
+  for(const actor of [subject,peer]){
+   const exported=await mixedExport.exportPrimaryMessages(writerPool,actor);
+   expect(exported.map(r=>r.content).sort()).toEqual(expectedExport);
+   expect(exported.every(r=>Object.keys(r).sort().join(',')==='business_id,content,conversation_id,created_at,id,receiver_id,sender_id')).toBe(true);
+   expect(exported.every(r=>r.sender_id===actor||r.receiver_id===actor)).toBe(true);
+  }
+  expect((await mixedExport.exportPrimaryMessages(writerPool,unrelated)).map(r=>r.content)).toEqual(['Unrelated content']);
+  await expect(mixedExport.exportPrimaryMessages(ownerPool,subject)).rejects.toMatchObject({code:'primary_message_export_unavailable'});
+  // Normal post-enrollment mutation is structurally denied. A synthetic
+  // preexisting same-key wrong-AAD envelope can pass only structural
+  // enrollment checks; independent reader authentication must still deny.
+  await expect(q('UPDATE message_content_envelopes SET content_encrypted=$1 WHERE message_id=$2',[exportCiphers[0],exportRows[1].id])).rejects.toMatchObject({code:'23514'});
+  const badSubject=id(71040),badPeer=id(71041),badThread=id(71042),badMessage=id(71043);
+  await q("INSERT INTO users(id,first_name,last_name,role) SELECT x,'Synthetic','Bad','customer' FROM unnest($1::uuid[]) x",[[badSubject,badPeer]]);
+  await q("INSERT INTO conversations(id,customer_id,helper_id,status) VALUES($1,$2,$3,'active')",[badThread,badSubject,badPeer]);
+  await q("INSERT INTO messages(id,conversation_id,sender_id,message_type,client_message_id,content) VALUES($1,$2,$3,'text',$4,'Synthetic wrong AAD')",[badMessage,badThread,badPeer,id(71044)]);
+  await q('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[badMessage,exportCiphers[0]]);
+  await q('INSERT INTO personal_direct_strict_cohorts(conversation_id,customer_id,helper_id,generation,messaging_key_id) VALUES($1,$2,$3,$4,$5)',[badThread,badSubject,badPeer,id(71045),messagingKey]);
+  await expect(mixedExport.exportPrimaryMessages(writerPool,badSubject)).rejects.toMatchObject({code:'primary_message_export_unavailable'});
+  const exportContender=await ownerPool.connect();
+  try{
+   await exportContender.query('BEGIN');await exportContender.query('SELECT id FROM conversations WHERE id=$1 FOR UPDATE',[exportThread]);
+   await expect(mixedExport.exportPrimaryMessages(writerPool,subject)).rejects.toMatchObject({code:'primary_message_export_unavailable'});
+  }finally{await exportContender.query('ROLLBACK');exportContender.release();}
+  // A real competing insert after the metadata plan cannot be silently
+  // omitted or appended to a supposedly complete mixed export.
+  let exportPlanObserved=false;
+  const racingPool={connect:async()=>{
+   const c=await writerPool.connect();
+   return {release:()=>c.release(),query:async(sql,params)=>{
+    const observed=await c.query(sql,params);
+    if(!exportPlanObserved&&sql.includes('NULL::text AS content')&&sql.includes('WITH candidates AS MATERIALIZED')){
+     exportPlanObserved=true;
+     await q("INSERT INTO messages(id,conversation_id,sender_id,content) VALUES($1,$2,$3,'Synthetic racing legacy body')",[id(71016),exportLegacy,subject]);
+    }
+    return observed;
+   }};
+  }};
+  await expect(mixedExport.exportPrimaryMessages(racingPool,subject)).rejects.toMatchObject({code:'primary_message_export_unavailable'});
+  expect(exportPlanObserved).toBe(true);
+  await q('DELETE FROM messages WHERE id=$1',[id(71016)]);
+  const sourceState=(await q('SELECT content,deleted_at,is_read FROM messages WHERE conversation_id=$1 ORDER BY id',[exportThread])).rows;
+  expect(sourceState.map(r=>r.content)).toEqual(exportRows.map(r=>r.content));
+  expect(sourceState.every(r=>r.deleted_at===null&&!r.is_read)).toBe(true);
+  await q('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[peer]);
+  await q("UPDATE messages SET content='[erased]',deleted_at=NOW() WHERE id=$1",[exportRows[1].id]);
+  expect((await q('SELECT count(*)::int n FROM message_content_envelopes WHERE message_id=$1',[exportRows[1].id])).rows[0].n).toBe(0);
+  await expect(mixedExport.exportPrimaryMessages(writerPool,subject)).rejects.toMatchObject({code:'primary_message_export_unavailable'});
+  expect(socket.broadcastToConversation.mock.calls.length).toBe(socketBefore);
+  expect(socket.broadcastToUser.mock.calls.length).toBe(userSocketBefore);
   // Canonical erasure remains possible; read refuses the now non-retained
   // participant. Hard deletion and ordinary body edit remain unavailable.
   await q('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[helper]);

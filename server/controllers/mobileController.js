@@ -27,6 +27,7 @@ const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
 const strictPush = require('../security/mobilePushTokenEncryption');
 const { userContactColumns } = require('../security/contactFields');
+const mobileProfileContacts = require('../security/mobileProfileContactCohort');
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const accessService = require('../services/access/accessService');
@@ -989,12 +990,18 @@ exports.getPublicNearby = async (req, res, next) => {
 
 exports.getMobileProfile = async (req, res, next) => {
   try {
+    const strict = mobileProfileContacts.enabled();
+    if (strict) mobileProfileContacts.requireOrdinary(req);
     const progressiveAccess = accessFlags.projectionEnabled(req.user && req.user.id);
     const access = progressiveAccess ? await accessService.getProjection(req.user.id) : null;
+    const canonical = strict ? await mobileProfileContacts.current(pool, req, false) : null;
+    // Preserve existing noncontact derived/mobile DTO attributes, but never
+    // return the auth middleware's retained contact aliases in strict mode.
+    const profile = strict ? {...req.user,email:canonical.email,phone:canonical.phone} : req.user;
     res.json({
       success: true,
       data: {
-        profile: formatMobileProfile(req.user, { progressiveAccess }),
+        profile: formatMobileProfile(profile, { progressiveAccess }),
         languages: SUPPORTED_LANGUAGES,
         countries: SUPPORTED_COUNTRIES,
         ...(progressiveAccess ? { access, flags: accessFlags.clientFlags(req.user.id) } : {}),
@@ -1008,6 +1015,8 @@ exports.getMobileProfile = async (req, res, next) => {
 exports.updateMobileProfile = async (req, res, next) => {
   let client;
   try {
+    const strict = mobileProfileContacts.enabled();
+    if (strict) mobileProfileContacts.requireOrdinary(req);
     const body = req.body || {};
     const preferredLanguageInput = body.preferredLanguage ?? body.preferred_language ?? body.language;
     const preferredLanguage = preferredLanguageInput === undefined
@@ -1072,13 +1081,23 @@ exports.updateMobileProfile = async (req, res, next) => {
     await client.query('BEGIN');
     let modeSwitched = false;
     let modeChangeIgnored = null;
+    const locked = strict ? await mobileProfileContacts.current(client, req, true) : null;
+    const planned = strict ? mobileProfileContacts.planPhone(locked, ownProperty(body, 'phone') ? body.phone : undefined) : null;
+    const expectedActor = strict ? {id:locked.id,role:locked.role,default_mode:locked.default_mode,country:country===undefined?locked.country:country} : null;
     if (targetMode !== undefined && targetMode !== req.user.default_mode) {
       // WP-005: mobile profile writes never raise authority under progressive access.
       const gate = await require('../services/access/modeGate').checkModeChange(
         { userId: req.user.id, currentRole: req.user.role, targetMode }, client,
       );
       if (gate.allowed) {
-        await modeRoleUtil.applyModeSwitch(client, req.user.id, targetMode);
+        if (strict) {
+          const switched = await modeRoleUtil.applyModeSwitchForLogin(client, req.user.id, targetMode);
+          const expectedRole = modeRoleUtil.roleForMode(targetMode,{currentRole:locked.role});
+          if (!switched || switched.id!==locked.id || switched.role!==expectedRole || switched.default_mode!==targetMode)
+            throw mobileProfileContacts.conflict();
+          expectedActor.role=expectedRole;
+          expectedActor.default_mode=targetMode;
+        } else await modeRoleUtil.applyModeSwitch(client, req.user.id, targetMode);
         modeSwitched = true;
       } else {
         modeChangeIgnored = { code: gate.code, capability: gate.capability };
@@ -1087,12 +1106,14 @@ exports.updateMobileProfile = async (req, res, next) => {
 
     // D-3100: a supplied phone dual-writes ciphertext + blind index;
     // an omitted phone keeps the existing representations.
-    const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
+    const nextPhone = strict ? planned.phone : phone;
+    const contact = nextPhone ? userContactColumns(req.user.id, { phone: nextPhone }) : null;
     const { rows: [updated] } = await client.query(
       `UPDATE users
           SET phone = CASE WHEN $1::text IS NULL THEN phone ELSE $1 END,
               phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $9 END,
               phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $10 END,
+              ${strict && planned.changed ? 'phone_verified = FALSE, phone_verified_at = NULL,' : ''}
               preferred_language = CASE WHEN $2::text IS NULL THEN preferred_language ELSE $2 END,
               country = CASE WHEN $3::text IS NULL THEN country ELSE $3 END,
               address_line1 = CASE WHEN $4::text IS NULL THEN address_line1 ELSE $4 END,
@@ -1100,8 +1121,8 @@ exports.updateMobileProfile = async (req, res, next) => {
               state = CASE WHEN $6::text IS NULL THEN state ELSE $6 END,
               zip_code = CASE WHEN $7::text IS NULL THEN zip_code ELSE $7 END,
               updated_at = NOW()
-        WHERE id = $8
-        RETURNING ${authUserProjection()}`,
+        WHERE id = $8${strict ? ' AND contact_credential_generation=$11::bigint AND '+mobileProfileContacts.eligible : ''}
+        RETURNING ${strict ? mobileProfileContacts.projection() : authUserProjection()}`,
       [
         contact ? contact.phone : null,
         preferredLanguage === undefined ? null : preferredLanguage,
@@ -1113,14 +1134,17 @@ exports.updateMobileProfile = async (req, res, next) => {
         req.user.id,
         contact ? contact.phone_encrypted : null,
         contact ? contact.phone_blind_index : null,
+        ...(strict ? [locked.profile_generation] : []),
       ]
     );
     if (!updated) {
+      if (strict) throw mobileProfileContacts.conflict();
       throw new AppError('Profile not found', 404, 'profile_not_found');
     }
+    const strictFinal = strict ? mobileProfileContacts.verifyFinal(updated,locked,contact,planned.changed,expectedActor) : null;
     if (contact?.phone) await finishUserContactSuccessorWrite(client, contact, updated.id);
     if(addressLine1!==undefined&&addressLine1!==null)await afterStreetWrite(client,{id:updated.id,expected:{address_line1:addressLine1}});
-    const profile = contactRead.hydrate(updated, ['email', 'phone']);
+    const profile = strict ? strictFinal : contactRead.hydrate(updated, ['email', 'phone']);
     await client.query('COMMIT');
 
     res.json({

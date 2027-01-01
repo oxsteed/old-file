@@ -203,3 +203,23 @@ admin idle/allowlist denial before consuming a token, strict current
 actor/target impersonation ceremony and ended denial, revocation outage
 transaction rollback and successful logout across both access generations.
 No actual credentials, data, providers, live database or network.
+
+## Hard-OFF configuration admission follow-up
+
+The common startup/issuer/verifier adapter now refuses a requested or
+malformed access-keyring configuration while the verifier source gate is
+OFF. Legacy mode accepts only absent, empty or exact `false` values for
+both flags and an absent or empty keyring. A nonempty keyring is not a
+permitted dormant configuration, even if both flags are false. No keyring
+JSON is parsed, key material derived or JWT secret compared on this OFF
+path. The existing explicit standard compatibility/active/retired gate
+contract is unchanged. Practice is likewise restricted to unrequested
+configuration; its legitimate legacy behavior stays unchanged. Do not
+configure a signing generation before the separately reviewed reader-first
+release and its matching private configuration are ready together.
+
+Synthetic tests exercise exact OFF/default admission, malformed or partial
+requests, startup/signature/issuance refusal, runtime config drift and
+blocked invalid-token guest fallback, then retain the existing old/new
+reader overlap and native session continuity tests. No activation, deployed
+configuration, key generation or production inspection follows.

@@ -9,6 +9,7 @@ if (READ_ACCESS_REQUEST_ATTACHMENT && !STAGE_ACCESS_REQUEST_ATTACHMENT)
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const keyring = require('../utils/encryptionKeyring');
+const dedicatedUploads=require('./mailDigitalUploadsKeyPolicy');
 const { AppError } = require('../middleware/errorHandler');
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // existing multipart limit
@@ -51,11 +52,31 @@ function activeKey(env) {
   assert(status.configured && status.mode === 'explicit-wrapped' && status.kekSource === 'OXSTEED_KEK' && status.activeKeyIds?.uploads);
   return status.activeKeyIds.uploads;
 }
+function dedicatedKey(env){try{return dedicatedUploads.requireDedicatedUploadsGeneration(env);}catch{throw failure();}}
+function requireConditionalStorage(storage,env=process.env) {
+  dedicatedKey(env);
+  assert(typeof storage?.putObjectIfAbsent==='function' && typeof storage?.readExact==='function','access_attachment_conditional_storage_unavailable');
+}
+const CONDITIONAL_HOLD='access-request-attachment-conditional-unverified';
+// Durable exclusive reservation on an independent autocommit pool. An
+// unproved write or collision never becomes an automatic deletion claim.
+async function reserveConditionalKey(db,key){
+  assert(isSourceKey(key)||isShadowKey(key));
+  const {rows}=await db.query(`INSERT INTO storage_deletion_queue(storage_key,reason,not_before)
+    VALUES($1,$2,'infinity'::timestamptz) ON CONFLICT(storage_key) DO NOTHING RETURNING id`,[key,CONDITIONAL_HOLD]);
+  return rows.length===1;
+}
+async function promoteConditionalReservation(client,key,reason){
+  assert((isSourceKey(key)&&reason==='access-request-attachment-upload')||(isShadowKey(key)&&reason==='access-request-attachment-shadow'));
+  const {rows}=await client.query(`UPDATE storage_deletion_queue SET reason=$2,not_before=NOW()+INTERVAL '24 hours'
+    WHERE storage_key=$1 AND reason=$3 AND not_before='infinity'::timestamptz AND deleted_at IS NULL RETURNING id`,[key,reason,CONDITIONAL_HOLD]);
+  assert(rows.length===1);
+}
 function validateBytes(bytes,row) {
   assert(Buffer.isBuffer(bytes) && bytes.length === scope(row).size);
 }
 function seal(bytes,row,key,env=process.env) {
-  activeKey(env);
+  dedicatedKey(env);
   validateBytes(bytes,row);
   const envelope=Buffer.from(keyring.encryptValue(bytes.toString('base64'),context(row,key),env),'ascii');
   assert(envelope.length <= MAX_ENVELOPE_BYTES);
@@ -118,6 +139,24 @@ async function boundedProvider(operation,lateResult) {
     })]);
   } finally {clearTimeout(timer);}
 }
+// Only an independently proven conditional provider adapter may satisfy
+// staged writes. The production storage utility has no such export, so
+// changing the literal gate alone still refuses. No legacy PUT fallback or
+// GET-then-PUT; uncertain acknowledgement retains the reserved object.
+async function putExactConditional({storage,key,bytes,contentType,env=process.env,originalName}) {
+  requireConditionalStorage(storage,env);
+  assert((isSourceKey(key)||isShadowKey(key))&&Buffer.isBuffer(bytes)&&bytes.length>0
+    && bytes.length<=(isShadowKey(key)?MAX_ENVELOPE_BYTES:MAX_FILE_BYTES));
+  const snapshot=Buffer.from(bytes),sha256=crypto.createHash('sha256').update(snapshot).digest('hex');
+  const options={signal:AbortSignal.timeout(IO_TIMEOUT_MS),contentType,...(originalName?{originalName}:{})};
+  try{
+    const receipt=await boundedProvider(()=>storage.putObjectIfAbsent(key,snapshot,options));
+    assert(receipt?.stored===true,'access_attachment_conditional_collision_or_uncertain');
+    const persisted=await boundedProvider(()=>storage.readExact(key,{size:snapshot.length,sha256,signal:AbortSignal.timeout(IO_TIMEOUT_MS)}));
+    assert(Buffer.isBuffer(persisted)&&persisted.length===snapshot.length&&crypto.createHash('sha256').update(persisted).digest('hex')===sha256&&persisted.equals(snapshot));
+    return persisted;
+  }finally{snapshot.fill(0);}
+}
 async function readBounded(storage,key,max) {
   const stream=await boundedProvider(()=>storage.getObjectStream(key),value=>value?.destroy?.());
   assert(stream && typeof stream[Symbol.asyncIterator]==='function');
@@ -145,37 +184,45 @@ async function retainedOriginal(storage,row,provided) {
 }
 async function lockReservedAttachmentKey(client,key,reason) {
   assert((isSourceKey(key)&&reason==='access-request-attachment-upload')
-    || (isShadowKey(key)&&reason==='access-request-attachment-shadow'));
+    || (isShadowKey(key)&&reason==='access-request-attachment-shadow')
+    || ((isSourceKey(key)||isShadowKey(key))&&reason===CONDITIONAL_HOLD));
   const {rows}=await client.query(
     `SELECT id FROM storage_deletion_queue
       WHERE storage_key=$1 AND reason=$2 AND deleted_at IS NULL AND not_before>clock_timestamp()
       FOR UPDATE`,[key,reason]);
   return rows.length===1;
 }
-async function putVerifiedShadow({row,bytes,client,storage,queue,env,oldKey=null}) {
-  const key=PREFIX+crypto.randomBytes(32).toString('hex')+'.enc';
+async function putVerifiedShadow({row,bytes,client,storage,queue,reserve,env,oldKey=null}) {
+  requireConditionalStorage(storage,env);
+  const generation=dedicatedKey(env),key=PREFIX+crypto.randomBytes(32).toString('hex')+'.enc';
   const envelope=seal(bytes,row,key,env);
-  assert(await queue(key,'access-request-attachment-shadow',{graceHours:24})===true);
+  try{
+  assert(typeof reserve==='function'&&await reserve(key)===true);
   if(oldKey!==null) {
     assert(isShadowKey(oldKey) && oldKey!==key);
     assert(await queue(oldKey,'access-request-attachment-rotated-shadow',{graceHours:24})===true);
   }
-  assert(await lockReservedAttachmentKey(client,key,'access-request-attachment-shadow'));
-  assert(await boundedProvider(()=>storage.uploadFile(key,envelope,'application/octet-stream'))===key);
-  const persisted=await readBounded(storage,key,MAX_ENVELOPE_BYTES);
-  assert(open(persisted,row,key,env).equals(bytes) && parseEnvelope(persisted,row).keyId===activeKey(env));
+  assert(await lockReservedAttachmentKey(client,key,CONDITIONAL_HOLD));
+  const persisted=await putExactConditional({storage,key,bytes:envelope,contentType:'application/octet-stream',env});
+  try{
+    assert(open(persisted,row,key,env).equals(bytes));
+    dedicatedUploads.requireCurrentUploadEnvelope(persisted.toString('ascii'),generation,context(row,key),bytes.toString('base64'),env);
+  }catch{throw failure();}
+  await promoteConditionalReservation(client,key,'access-request-attachment-shadow');
   return key;
+  }finally{envelope.fill(0);}
 }
 // Existing writer transaction owns the row, including the INSERT and
 // original pointer. A separate durable compensation queue owns orphan
 // cleanup; do not delete objects on an ambiguous COMMIT.
-async function stageShadow({row,bytes,client,storage,queue,env=process.env}) {
+async function stageShadow({row,bytes,client,storage,queue,reserve,env=process.env}) {
   return limited(async()=>{
+    requireConditionalStorage(storage,env);
     scope(row);
     assert(row.encrypted_storage_key==null && row.encrypted_payload_format==null && row.encrypted_at==null);
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
     const original=await retainedOriginal(storage,row,bytes);
-    const key=await putVerifiedShadow({row,bytes:original,client,storage,queue,env});
+    const key=await putVerifiedShadow({row,bytes:original,client,storage,queue,reserve,env});
     const {rows}=await client.query(
       `UPDATE access_request_attachments
          SET encrypted_storage_key=$2,encrypted_payload_format=$3,encrypted_at=NOW()
@@ -209,12 +256,12 @@ async function downloadShadow({row,storage,authorizeRelease,env=process.env}) {
     return stream;
   }catch(error){clearTimeout(timer);release();throw error;}
 }
-async function rotateRow({row,client,storage,queue,env}) {
+async function rotateRow({row,client,storage,queue,reserve,env}) {
   const {bytes,keyId}=await authenticatedShadow(storage,row,env);
   const original=await retainedOriginal(storage,row);
   assert(bytes.equals(original));
-  if(keyId===activeKey(env))return 'skipped';
-  const oldKey=row.encrypted_storage_key, key=await putVerifiedShadow({row,bytes,client,storage,queue,env,oldKey});
+  if(keyId===dedicatedKey(env))return 'skipped';
+  const oldKey=row.encrypted_storage_key, key=await putVerifiedShadow({row,bytes,client,storage,queue,reserve,env,oldKey});
   const {rows}=await client.query(
     `UPDATE access_request_attachments SET encrypted_storage_key=$2,encrypted_at=NOW()
        WHERE id=$1 AND request_id=$3 AND uploaded_by=$4 AND storage_key=$5
@@ -223,9 +270,9 @@ async function rotateRow({row,client,storage,queue,env}) {
   assert(rows.length===1 && metadataReady(rows[0]) && rows[0].encrypted_storage_key===key);
   return 'rotated';
 }
-async function runBatch({db,transaction,storage,queue,afterId='0',limit=10,mode='backfill',env=process.env}) {
+async function runBatch({db,transaction,storage,queue,reserve=key=>reserveConditionalKey(db,key),afterId='0',limit=10,mode='backfill',env=process.env}) {
   assert((afterId==='0'||BIGINT.test(afterId)) && Number.isSafeInteger(limit) && limit>=1 && limit<=10 && ['backfill','verify','rotate'].includes(mode));
-  const activeKeyId=activeKey(env);
+  const activeKeyId=dedicatedKey(env);
   const filter=mode==='backfill'?' AND encrypted_storage_key IS NULL':'';
   // Final proof must start from zero after writer coverage is established.
   const {rows:[census]}=await db.query('SELECT COUNT(*)::text AS total, COALESCE(MAX(id),0)::text AS high_water FROM access_request_attachments');
@@ -238,10 +285,10 @@ async function runBatch({db,transaction,storage,queue,afterId='0',limit=10,mode=
         const {rows:[row]}=await client.query(`SELECT * FROM access_request_attachments WHERE id=$1${filter} ${mode==='verify'?'FOR SHARE':'FOR UPDATE'}`,[id]);
         if(!row)return 'skipped';
         await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
-        if(mode==='backfill'){await stageShadow({row,client,storage,queue,env});return 'staged';}
+        if(mode==='backfill'){await stageShadow({row,client,storage,queue,reserve,env});return 'staged';}
         if(!metadataReady(row))return 'missing';
         return limited(async()=>{
-          if(mode==='rotate')return rotateRow({row,client,storage,queue,env});
+          if(mode==='rotate')return rotateRow({row,client,storage,queue,reserve,env});
           const original=await retainedOriginal(storage,row);
           const {bytes,keyId}=await authenticatedShadow(storage,row,env);
           assert(bytes.equals(original));
@@ -257,5 +304,5 @@ async function ownerBatch(options) {
   assert(STAGE_ACCESS_REQUEST_ATTACHMENT,'access_attachment_encryption_stage_disabled');
   return runBatch(options);
 }
-module.exports={lockReservedAttachmentKey,STAGE_ACCESS_REQUEST_ATTACHMENT,READ_ACCESS_REQUEST_ATTACHMENT,MAX_FILE_BYTES,MAX_ENVELOPE_BYTES,FORMAT,PROJECTION,
+module.exports={CONDITIONAL_HOLD,reserveConditionalKey,promoteConditionalReservation,requireConditionalStorage,putExactConditional,lockReservedAttachmentKey,STAGE_ACCESS_REQUEST_ATTACHMENT,READ_ACCESS_REQUEST_ATTACHMENT,MAX_FILE_BYTES,MAX_ENVELOPE_BYTES,FORMAT,PROJECTION,
   isShadowKey,isSourceKey,metadataReady,seal,open,stageShadow,downloadShadow,runBatch,ownerBatch,failure};

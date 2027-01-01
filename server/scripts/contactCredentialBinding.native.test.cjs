@@ -18,8 +18,16 @@ function legacyRecoverySQL(sql,fragment){
  a.equal(sql.split(fragment).length,2);const rendered=sql.replace(fragment,'');
  a(!rendered.includes('${'));return rendered;
 }
-const otpIssue=legacyRecoverySQL(sqlWithin('async function requestOTP(', 'async function verifyOTP(', 'SET otp_code = $1'),'${claimPredicate(6)}');
-const otpConsume=legacyRecoverySQL(sqlWithin('async function verifyOTP(', '// Hard cap on a refresh-token','SET email_verified = true'),'${verifiedPredicate(4)}');
+// Purpose mode remains source-OFF. Render only the exact reviewed optional
+// fragments and refuse missing/extra interpolation in these rollback proofs.
+a.equal(require('../security/usersOtpPurpose').enabled(),false);
+function renderPurposeOff(template,consume=false){
+ const fragments=["${purposeMode?usersOtpPurpose.statePredicate(purpose):''}", ...(consume?["${purposeMode?', role, country, membership_tier':''}"]:[])];
+ for(const fragment of fragments){a.equal(template.split(fragment).length,2);template=template.replace(fragment,'');}
+ return template;
+}
+const otpIssue=legacyRecoverySQL(renderPurposeOff(sqlWithin('async function requestOTP(', 'async function verifyOTP(', 'SET otp_code = $1')),'${claimPredicate(6)}');
+const otpConsume=legacyRecoverySQL(renderPurposeOff(sqlWithin('async function verifyOTP(', '// Hard cap on a refresh-token','SET email_verified = true'),true),'${verifiedPredicate(4)}');
 const resetIssue=legacyRecoverySQL(sqlWithin('async function forgotPassword(', 'async function resetPassword(', 'SET reset_token = $1'),"\${recoveryContactRead.encrypted ? ' AND email_blind_index = $5 AND email_encrypted = $6' : ''}");
 const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8');
 test('controller SQL binds actual OTP and reset claims, OTP consumes; send cooldown before delivery',()=>{
