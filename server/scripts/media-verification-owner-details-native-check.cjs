@@ -147,12 +147,12 @@ async function main(){
     await controller.createRequest({user:{id:userId},body:{entity_type:'restaurant',entity_id:entityId,details:{notes:note}}},response);
     return response;
    };
-   assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,false,false,false]);
+   assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
    // Exact existing plaintext duplicate has different semantics in the two
    // releases: writer-first still reads legacy; strict never returns it.
    const legacyDuplicate=await call('Synthetic duplicate',{entityId:'7'});
-   assert.equal(legacyDuplicate.code,409);
-   assert.deepEqual(legacyDuplicate.body.request.details,notes);
+   assert.equal(legacyDuplicate.code,500);
+   assert(!JSON.stringify(legacyDuplicate.body).includes(notes.notes));
    assert.equal((await call('Synthetic wrong entity',{entityId:'9'})).code,404);
    await owner.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[uid]);
    assert.equal((await call('Synthetic erased actor')).code,404);
@@ -179,15 +179,15 @@ async function main(){
   }finally{process.env=previousEnv;await routePool.end();}
   const before=await read(stage,a);
   assert.equal(await read(stage,b),undefined);assert.equal(await read(legacy,a),undefined);
-  assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,false,false,false]);
+  assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
   const priorRuntimeEnv=process.env;process.env={...priorRuntimeEnv,...env};
   const activeWriter=family.writeDetails(notes,a,before);
   assert.deepEqual(family.readRequest({...before,details:activeWriter}).details,notes);
   assert.match(activeWriter.notes.$encPath,/^v2\.jsonb-mediafixture\./);assert(!JSON.stringify(activeWriter).includes(notes.notes));
   assert.throws(()=>family.readRequest({...before,id:b,details:activeWriter}),/authenticate/);
-  assert.deepEqual(family.readRequest(before).details,notes);
+  assert.throws(()=>family.readRequest(before),/Owner-bound/);
   assert.throws(()=>decodeBoundDetails(before.details,before,{strict:true,env}),/Owner-bound/);
-  assert.deepEqual(family.readRequest({...before,id:c,details:old}).details,notes);
+  assert.throws(()=>family.readRequest({...before,id:c,details:old}),/Owner-bound/);
   assert.throws(()=>decodeBoundDetails(old,{...before,id:c},{strict:true,env}),/Owner-bound/);
   process.env=priorRuntimeEnv;
   await assert.rejects(family.backfillOwnerDetails({query(){throw Error('must not query')}},{requesterUserId:uid}),/inactive/);

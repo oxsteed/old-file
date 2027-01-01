@@ -56,7 +56,7 @@ async function main() {
       const requestId=requested.data.request.id;
       assert.deepEqual(requested.data.request.details,{notes:'Synthetic verification evidence'});
       const family=require('../security/mediaVerificationDetails');
-      assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,false,false,false]);
+      assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
       const {testOnly}=family;
       const currentKey=require('../utils/encryptionKeyring').keyringStatus(process.env).activeKeyIds.jsonb;
       const assertStoredNotes=async(note)=>{
@@ -84,12 +84,8 @@ async function main() {
         [requestId,JSON.stringify(fixtureLegacy),owner,JSON.stringify(originalTyped)]);
       assert.equal(downgraded.rowCount,1);
       try {
-        const readableLegacy=await api('/verification',owner);
-        assert.equal(readableLegacy.status,200);
-        assert.deepEqual(readableLegacy.data[type==='business'?'businesses':'restaurants'].find(entity=>String(entity.id)===String(entityId)).request_details,fixtureLegacy);
-        const readableReview=await api('/admin/media/verification-requests?status=submitted',admin);
-        assert.equal(readableReview.status,200);
-        assert.deepEqual(readableReview.data.requests.find(row=>row.id===requestId).details,fixtureLegacy);
+        await assert.rejects(api('/verification',owner),/returned 500/);
+        await assert.rejects(api('/admin/media/verification-requests?status=submitted',admin),/returned 500/);
       } finally {
         const restored=await pool.query(`UPDATE media_verification_requests SET details=$2::jsonb
          WHERE id=$1 AND requester_user_id=$3 AND details=$4::jsonb`,
