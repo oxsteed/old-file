@@ -41,6 +41,8 @@ const {
 const accessService = require('../services/access/accessService');
 
 jest.setTimeout(180000);
+// Positive reconfirmation windows are relative to the route's real clock.
+const futureReconfirmationDeadline = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
 test('invest route DB tests require an explicit disposable database opt-in', () => {
   expect(database === '' || database.includes('/credit_statement_test')).toBe(true);
@@ -610,8 +612,13 @@ describeDatabase('invest routes', () => {
     });
     expect(amendment.status).toBe(201);
     const amendmentId = amendment.body.amendment.id;
+    const expired = await as(entityOwnerId).post(`/api/invest/opportunities/${opportunity.id}/amendments/${amendmentId}/propose`, {
+      reconfirmationDeadlineAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(expired.status).toBe(400);
+    expect(expired.body.code).toBe('invest_amendment_deadline_invalid');
     const proposed = await as(entityOwnerId).post(`/api/invest/opportunities/${opportunity.id}/amendments/${amendmentId}/propose`, {
-      reconfirmationDeadlineAt: new Date('2027-01-01T00:00:00Z').toISOString(),
+      reconfirmationDeadlineAt: futureReconfirmationDeadline(),
     });
     expect(proposed.status).toBe(200);
 
@@ -660,7 +667,7 @@ describeDatabase('invest routes', () => {
     });
     const amendmentId = amendment.body.amendment.id;
     const proposed = await as(entityOwnerId).post(`/api/invest/opportunities/${opportunity.id}/amendments/${amendmentId}/propose`, {
-      reconfirmationDeadlineAt: new Date('2027-01-01T00:00:00Z').toISOString(),
+      reconfirmationDeadlineAt: futureReconfirmationDeadline(),
     });
     const rejected = await as(reviewerId, 'super_admin').post(`/api/invest/amendments/${amendmentId}/reject`, {
       note: 'Terms need work.', expectedVersion: proposed.body.amendment.expectedVersion,
@@ -687,8 +694,8 @@ describeDatabase('invest routes', () => {
     });
     const ownAmendmentId = ownAmendment.body.amendment.id;
     await as(entityOwnerSuperId).post(`/api/invest/opportunities/${own.opportunity.id}/amendments/${ownAmendmentId}/propose`, {
-      reconfirmationDeadlineAt: new Date('2027-01-01T00:00:00Z').toISOString(),
-    });
+      reconfirmationDeadlineAt: futureReconfirmationDeadline(),
+    }).expect(200);
     const selfReview = await as(entityOwnerSuperId, 'super_admin').post(`/api/invest/amendments/${ownAmendmentId}/effective`, {});
     expect(selfReview.status).toBe(403);
     expect(selfReview.body.code).toBe('invest_amendment_self_review');
@@ -814,7 +821,7 @@ describeDatabase('invest routes', () => {
     });
     expect(amendment.status).toBe(201);
     const proposed = await as(entityOwnerId).post(`/api/invest/opportunities/${opportunity.id}/amendments/${amendment.body.amendment.id}/propose`, {
-      reconfirmationDeadlineAt: new Date('2027-01-01T00:00:00Z').toISOString(),
+      reconfirmationDeadlineAt: futureReconfirmationDeadline(),
     });
     expect(proposed.status).toBe(200);
     expect(proposed.body.amendment.status).toBe('proposed');

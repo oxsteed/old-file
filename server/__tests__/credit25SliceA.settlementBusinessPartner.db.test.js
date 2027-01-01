@@ -221,9 +221,13 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
 
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', '2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z', $2, $2) RETURNING id`,
+       VALUES ($1, 1, 'active',
+               LEAST(TIMESTAMPTZ '2026-01-01T00:00:00Z', NOW() - INTERVAL '1 day'),
+               GREATEST(TIMESTAMPTZ '2027-01-01T00:00:00Z', NOW() + INTERVAL '1 year'),
+               $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
       [partnerId, ADMIN_ID],
     );
+    expect(agreement.active_now).toBe(true);
     agreementId = agreement.id;
 
     // Fresh 'clear' sanctions screening so the manual-review default

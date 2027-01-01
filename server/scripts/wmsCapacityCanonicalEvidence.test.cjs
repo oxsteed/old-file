@@ -76,14 +76,19 @@ test('existing pricing registry has no capacity rental channel, so pricing fails
 });
 
 test('a future scoped capacity rule would preserve effective country, currency and version', async () => {
+  // Keep the synthetic rule active at this test's explicit evaluation
+  // instant, without relying on a particular calendar year.
+  const effectiveFrom = new Date(Date.parse(now) - 86400000).toISOString();
+  const effectiveTo = new Date(Date.parse(now) + 86400000).toISOString();
   await pool.query(`INSERT INTO pricing_rules(channel,status,version,country,currency,effective_from,effective_to)
-    VALUES ('pallet_rental','active',4,'HT','HTG',$1,$2)`, [
-    '2026-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z',
-  ]);
+    VALUES ('pallet_rental','active',4,'HT','HTG',$1,$2)`, [effectiveFrom, effectiveTo]);
   const anchor = await readPricingAnchor(pool, { channel: 'pallet_rental', country: 'HT', currency: 'HTG', at: now });
   assert.deepEqual(anchor, {
     pricingRuleId: anchor.pricingRuleId, pricingRuleVersion: 4, channel: 'pallet_rental',
-    country: 'HT', currency: 'HTG', effectiveFrom: '2026-01-01T00:00:00.000Z',
-    effectiveTo: '2027-01-01T00:00:00.000Z', capacityAmountMinor: null, requiresCapacityRateContract: true,
+    country: 'HT', currency: 'HTG', effectiveFrom,
+    effectiveTo, capacityAmountMinor: null, requiresCapacityRateContract: true,
   });
+  // Expiry is exclusive; the source must still deny at the exact boundary.
+  await assert.rejects(readPricingAnchor(pool, { channel: 'pallet_rental', country: 'HT', currency: 'HTG', at: effectiveTo }),
+    error => error.code === 'wms_capacity_pricing_unavailable' && error.status === 409);
 });

@@ -99,7 +99,7 @@ if [[ "$mode" != --prove-schema-only ]]; then
  const p=require('./scripts/migration-baseline-schema-parity.cjs');
  const a=e.artifactEvidence(ref),b=e.artifactEvidence(out);
  assert.equal(a.catalogAclSha256,b.catalogAclSha256);
- p.compare(fs.readFileSync(path.join(ref,'schema.sql')),fs.readFileSync(path.join(out,'schema.sql')));
+ p.compare(fs.readFileSync(path.join(ref,'schema.sql')),fs.readFileSync(path.join(out,'schema.sql')),p.readWindowEvidence(ref));
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out,'ledger.json'))),[]);
  assert.equal(fs.readFileSync(path.join(out,'schema-truth-proof.txt'),'utf8'),'schema_cast_and_truth_verified\n');
  const expected=['activity_tracking_rollout','country_access','credit_business_holidays','currency_minor_units','spatial_ref_sys'];
