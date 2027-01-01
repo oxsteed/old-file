@@ -131,7 +131,7 @@ async function setServiceAvailability(req, res, next) {
     const seenDays = new Set();
     for (const slot of availability) {
       const day = slot?.day_of_week;
-      if (!Number.isInteger(day) || day < 0 || day > 6 || !slot.start_time || !slot.end_time) {
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(slot.start_time||'') || !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(slot.end_time||'') || slot.start_time.length!==slot.end_time.length || slot.start_time>=slot.end_time) {
         return next(new AppError('Each availability slot must have day_of_week (0-6), start_time, and end_time', 400));
       }
       if (seenDays.has(day)) {

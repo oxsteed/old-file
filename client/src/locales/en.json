@@ -6892,7 +6892,9 @@
     "unblockConfirm": "Unblock this person so you can message each other again?",
     "blockConfirm": "Block this person from messaging you?",
     "businessReadOnly": "You can read this conversation, but you don’t have permission to reply.",
-    "archivedReadOnly": "This conversation is archived. Restore it to continue messaging."
+    "archivedReadOnly": "This conversation is archived. Restore it to continue messaging.",
+    "businessEmptyTitle": "No business conversations yet",
+    "businessEmptyDescription": "Customer messages and assigned guest inquiries for this business will appear here. Personal chats stay in your personal inbox."
   },
   "msgA11y": {
     "thisChat": "This chat",
@@ -11180,7 +11182,9 @@
       "showGallery": "Show gallery",
       "showHours": "Show business hours",
       "showPolicies": "Show policies",
-      "showFaqs": "Show FAQs"
+      "showFaqs": "Show FAQs",
+      "photosSavedTextFailed": "Photos were saved, but profile details were not. Your remaining draft is preserved.",
+      "reloadDiscard": "Reload the currently saved profile and discard your unsaved changes?"
     },
     "kpiMtdRevenue": "MTD Revenue",
     "kpiMtdProfit": "MTD Profit",
@@ -12025,7 +12029,11 @@
       "testStatusFailed": "Test failed",
       "testStatusUntestable": "Untestable",
       "webhookEnvironment": "Environment",
-      "webhookEnvironmentHint": "Test webhooks only receive test deliveries. Production webhooks receive live events."
+      "webhookEnvironmentHint": "Test webhooks only receive test deliveries. Production webhooks receive live events.",
+      "rotationUncertain": "Rotation may have completed. Reload and review the receiver before rotating again.",
+      "setupPending": "Setup requested",
+      "enabledUnverified": "Enabled / delivery unverified",
+      "calendarRequestOnly": "Request Google Calendar setup. This does not connect or sync a calendar."
     },
     "pricingRules": {
       "title": "Pricing Rules",
@@ -13573,7 +13581,25 @@
       "visit_in_progress": "visit in progress",
       "clocked_in": "clocked in",
       "none": "none"
-    }
+    },
+    "people": {
+      "allStatuses": "All statuses",
+      "otherHiringTools": "More hiring tools",
+      "store": "Store",
+      "allStores": "All stores",
+      "selectStore": "Select a store",
+      "employeePortal": "Open employee portal",
+      "planningTools": "Schedule planning tools",
+      "readFailed": "Couldn't load this section. Retry before making changes.",
+      "assignedRoster": "Showing staff at your assigned stores. Business-wide access changes require an all-store manager.",
+      "noMatchingMembers": "No matching team members."
+    },
+    "invoiceResend": "Resend invoice",
+    "invoiceReplaceLink": "Resend this invoice and replace its previous public link?",
+    "invoiceVoid": "Void invoice",
+    "invoiceVoidReason": "Reason for voiding the invoice (does not issue a refund)",
+    "invoiceTermsInvalid": "Enter valid quantities, prices and tax in the invoice currency.",
+    "invoiceRetryOriginal": "This invoice might already have been created. Retry the original details before creating a different invoice."
   },
   "plans": {
     "free": "Free",
@@ -30140,7 +30166,20 @@
     "toastBlockSaved": "Time blocked.",
     "toastBlockRemoved": "Block removed.",
     "toastBlockFailed": "Could not save this change.",
-    "toastBlockInvalid": "Enter a valid date with an end time after the start time."
+    "toastBlockInvalid": "Enter a valid date with an end time after the start time.",
+    "confirmReactivate": "Reactivate this service?",
+    "quickAddDisplayOnly": "Quick add a display-only service",
+    "cancellationHours": "Cancellation notice (hours)",
+    "statusInactive": "Inactive",
+    "statusPaused": "Paused",
+    "statusBookable": "Online booking enabled",
+    "statusDisplayOnly": "Display only",
+    "timeOffEndDate": "End date",
+    "weeklyAvailability": "Weekly service hours",
+    "inheritBusinessHours": "Use business hours",
+    "assignStaff": "Assign staff",
+    "scheduleSaved": "Weekly hours saved",
+    "staffAssignedSuccess": "Staff assignment saved"
   },
   "businessClients": {
     "modalEdit": "Edit client",
@@ -30245,7 +30284,8 @@
     "avgJobValue": "Avg job value",
     "expenses": "Expenses",
     "profit": "Profit",
-    "month": "Month"
+    "month": "Month",
+    "invoiceOnlyNote": "Paid invoice revenue only. Business-wide expenses, profit and job payout totals are unavailable until currency and business attribution can be verified."
   },
   "businessMessaging": {
     "title": "Conversations",
@@ -30361,7 +30401,10 @@
       "delete": "Delete",
       "convertToInvoice": "Convert to Invoice",
       "copyLink": "Copy a new public link"
-    }
+    },
+    "confirmReplaceLink": "Replace this link? The previous customer link will stop working.",
+    "linkReady": "Quote link is ready to share. It has not been copied or delivered yet.",
+    "discardDraft": "Discard your unsaved quote changes?"
   },
   "invest": {
     "workspace": {
@@ -50028,7 +50071,10 @@
     "sku": "SKU",
     "variantCreated": "Variant created",
     "variantName": "Variant Name",
-    "variants": "Variants"
+    "variants": "Variants",
+    "publishMarketplace": "Publish to Marketplace",
+    "unpublishMarketplace": "Remove Marketplace listing",
+    "sourceManagedWarehouse": "Managed by WMS"
   },
   "inventory": {
     "initialStock": "Initial Stock",
@@ -52439,7 +52485,16 @@
     "postFailed": "Could not post",
     "post": "Post",
     "composePlaceholder": "Share an update from your business...",
-    "empty": "No posts yet. Share your first update above."
+    "empty": "No posts yet. Share your first update above.",
+    "retryOriginal": "A previous post may have been saved. Retry that exact update before posting a different one.",
+    "verificationRequired": "Business verification and active status are required to publish. You can still review existing posts.",
+    "notPublic": "Not publicly visible",
+    "newest": "Newest posts",
+    "status_draft": "Draft",
+    "status_quarantine": "Safety review pending",
+    "status_failed": "Processing failed",
+    "status_blocked": "Blocked",
+    "status_ready": "Ready"
   },
   "profileMedia": {
     "posted": "Posted",
@@ -53624,7 +53679,8 @@
       "confirmBookings": "Bookings awaiting confirmation: {{count}}",
       "replyToMessages": "Customer conversations awaiting a reply: {{count}}",
       "followUpInvoices": "Overdue invoices to follow up: {{count}}",
-      "reviewSetup": "Complete your business setup"
+      "reviewSetup": "Complete your business setup",
+      "reviewBookingRequests": "Booking requests awaiting review: {{count}}"
     },
     "startBooking": "Start service",
     "inProgress": "In progress",
@@ -54496,7 +54552,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Booking",
-      "order": "Order"
+      "order": "Order",
+      "message": "Messages"
     },
     "appointmentStatus": {
       "pending": "Pending",
@@ -55673,7 +55730,10 @@
       "vendor_insurance_expired": "This vendor’s insurance has expired.",
       "assignee_not_team_member": "The assignee must be the owner or a current team member.",
       "unit_contact_scope": "You can only do this for your own unit.",
-      "request_closed": "This request is closed."
+      "request_closed": "This request is closed.",
+      "approval_terms_changed": "Approval terms changed. Reload and review the current details.",
+      "expense_currency_unverified": "The expense currency is not verified.",
+      "deposit_currency_unverified": "The deposit currency is not verified."
     },
     "launch": {
       "title": "Launch status",
@@ -55967,7 +56027,8 @@
       "archive": "Archive",
       "restore": "Restore",
       "archived": "Archived",
-      "customCategory": "Your category (optional)"
+      "customCategory": "Your category (optional)",
+      "currency": "Deposit currency"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -56120,7 +56181,9 @@
       "setAccess": "Set access end",
       "revokeAccess": "Revoke access now",
       "revokeConfirm": "End this former member’s record access now? Their records stay saved.",
-      "accessRevoked": "Access ended"
+      "accessRevoked": "Access ended",
+      "revealSecrets": "Reveal secrets",
+      "hideSecrets": "Hide secrets"
     },
     "former": {
       "title": "Past workplaces",

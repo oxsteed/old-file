@@ -158,6 +158,20 @@ exports.listShifts = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// Scoped picker for this business, never a global restaurant directory.
+exports.listStaffLocations = async (req,res,next) => {
+  try {
+    const ctx=await workforce.context(req);
+    const params=[req.params.businessId];
+    const scope=ctx?.scope.mode==='assigned' ? ` AND l.id=ANY($${params.push(ctx.scope.location_ids)}::bigint[])` : '';
+    const {rows}=await pool.query(`SELECT l.id,l.restaurant_id,l.name FROM restaurant_locations l
+      JOIN food_restaurants fr ON fr.id=l.restaurant_id
+      WHERE fr.business_id=$1 AND l.status<>'closed'${scope}
+      ORDER BY l.name,l.id`,params);
+    res.json({locations:rows});
+  }catch(err){next(err);}
+};
+
 exports.createShift = async (req, res, next) => {
   const { businessId } = req.params;
   const { user_id, shift_start, shift_end, role, notes } = req.body;
@@ -212,6 +226,7 @@ exports.updateShift = async (req, res, next) => {
     );
     if (!current.rows.length) return res.status(404).json({ error: 'Not found' });
     const beforeRow = current.rows[0];
+    if ((Object.hasOwn(req.body,'user_id') && String(req.body.user_id)!==String(beforeRow.user_id)) || (Object.hasOwn(req.body,'location_id') && String(req.body.location_id)!==String(beforeRow.location_id))) return res.status(409).json({error:'shift_assignment_immutable',code:'shift_assignment_immutable'});
     let shiftDate, startTime, endTime;
     if (shift_start || shift_end) {
       const cur = beforeRow;
@@ -2302,9 +2317,9 @@ exports.publishShifts = async (req, res, next) => {
 
     const params = [businessId];
     let where = 'business_id = $1 AND published_at IS NULL AND cancelled_at IS NULL';
-    if (Array.isArray(shift_ids) && shift_ids.length) {
-      const ids = shift_ids.map(Number).filter(Number.isFinite);
-      if (!ids.length) return res.status(400).json({ error: 'shift_ids must be a non-empty array of ids' });
+    if (shift_ids !== undefined) {
+      const ids = Array.isArray(shift_ids) ? shift_ids.map(String) : [];
+      if (!ids.length || !ids.every(id=>/^[1-9]\d{0,18}$/.test(id)&&BigInt(id)<=9223372036854775807n)) return res.status(400).json({ error: 'shift_ids must be a non-empty array of ids' });
       params.push(ids);
       where += ` AND id = ANY($${params.length}::bigint[])`;
     }
@@ -2666,11 +2681,13 @@ exports.getLaborProfile = async (req, res, next) => {
     const { businessId, userId } = req.params;
     if (!await isBusinessManager(req, businessId, req.user.id)) return res.status(403).json({ error: 'Only a manager can view labor profiles' });
     if (!/^[0-9a-f-]{36}$/i.test(userId)) return res.status(400).json({ error: 'Invalid user' });
+    await workforce.assertStaff(await workforce.context(req),userId);
+    if (!await assertBusinessMember(businessId,userId)) return res.status(404).json({error:'Staff member not found'});
     const { rows: [row] } = await pool.query(
-      'SELECT minor_band, minor_until::text AS minor_until, updated_at FROM business_staff_labor_profiles WHERE business_id=$1 AND user_id=$2',
+      'SELECT minor_band, minor_until::text AS minor_until, updated_at::text AS updated_at FROM business_staff_labor_profiles WHERE business_id=$1 AND user_id=$2',
       [businessId, userId]
     );
-    res.json({ profile: row || { minor_band: null, minor_until: null } });
+    res.json({ profile: row || { minor_band: null, minor_until: null, updated_at:null } });
   } catch (err) { next(err); }
 };
 
@@ -2679,6 +2696,7 @@ exports.setLaborProfile = async (req, res, next) => {
     const { businessId, userId } = req.params;
     if (!await isBusinessManager(req, businessId, req.user.id)) return res.status(403).json({ error: 'Only a manager can set labor profiles' });
     if (!/^[0-9a-f-]{36}$/i.test(userId)) return res.status(400).json({ error: 'Invalid user' });
+    await workforce.assertStaff(await workforce.context(req),userId);
     if (!await assertBusinessMember(businessId, userId)) return res.status(404).json({ error: 'Staff member not found' });
     const band = req.body?.minor_band ?? null;
     const until = req.body?.minor_until ?? null;
@@ -2686,17 +2704,28 @@ exports.setLaborProfile = async (req, res, next) => {
     if ((band === null) !== (until === null || until === '')) return res.status(400).json({ error: 'minor_until is required with a minor band (and only then)' });
     if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return res.status(400).json({ error: 'minor_until must be YYYY-MM-DD' });
     const { rows: [before] } = await pool.query('SELECT minor_band, minor_until::text AS minor_until FROM business_staff_labor_profiles WHERE business_id=$1 AND user_id=$2', [businessId, userId]);
-    await pool.query(
-      `INSERT INTO business_staff_labor_profiles(business_id, user_id, minor_band, minor_until, updated_by)
+    const expectedProvided=Object.hasOwn(req.body,'expected_updated_at');
+    const expected=req.body.expected_updated_at;
+    if (expectedProvided && expected!==null && (typeof expected!=='string'||!Number.isFinite(Date.parse(expected)))) return res.status(400).json({error:'invalid_profile_version'});
+    const params=[businessId,userId,band,until||null,req.user.id];
+    // A new observed profile may only create a previously absent row.
+    // An existing profile must still match the exact timestamp observed.
+    // Legacy callers without a version retain their established contract.
+    const result=expectedProvided && expected!==null ? await pool.query(
+      `UPDATE business_staff_labor_profiles SET minor_band=$3,minor_until=$4,updated_by=$5,updated_at=clock_timestamp()
+       WHERE business_id=$1 AND user_id=$2 AND updated_at=$6::timestamptz RETURNING updated_at::text`,[...params,expected]
+    ) : await pool.query(
+      `INSERT INTO business_staff_labor_profiles(business_id,user_id,minor_band,minor_until,updated_by)
        VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (business_id, user_id) DO UPDATE SET minor_band=$3, minor_until=$4, updated_by=$5, updated_at=NOW()`,
-      [businessId, userId, band, until || null, req.user.id]
+       ON CONFLICT (business_id,user_id) ${expectedProvided?'DO NOTHING':'DO UPDATE SET minor_band=$3,minor_until=$4,updated_by=$5,updated_at=clock_timestamp()'}
+       RETURNING updated_at::text`,params
     );
+    if (expectedProvided&&!result.rows.length)return res.status(409).json({error:'labor_profile_changed',code:'labor_profile_changed'});
     await logBusinessAction(req, {
       business_id: Number(businessId), action: 'business.staff.labor_profile_updated', target_type: 'user', target_id: userId,
       before_state: before || null, after_state: { minor_band: band, minor_until: until || null },
     });
-    res.json({ profile: { minor_band: band, minor_until: until || null } });
+    res.json({ profile: { minor_band: band, minor_until: until || null, updated_at:result.rows[0]?.updated_at??null } });
   } catch (err) { next(err); }
 };
 

@@ -9,9 +9,9 @@ const CARDS = [
   { section: 'invoices', field: 'overdue', label: 'overdueInvoices', panel: 'invoices', icon: Receipt },
 ];
 
-export default function BusinessOperationsOverview({ businessId, viewerId, role, onOpen, availablePanels }) {
+export default function BusinessOperationsOverview({ businessId, viewerId, role, onOpen, availablePanels, scopeKey = role }) {
   const { t, i18n } = useTranslation();
-  const { data, error, loading, retry } = useBusinessOperations(businessId, viewerId, role);
+  const { data, error, loading, retry } = useBusinessOperations(businessId, viewerId, scopeKey);
   const tr = (key, options) => t(`businessOperations.${key}`, options);
   const number = value => new Intl.NumberFormat(i18n.language).format(value);
   const canOpen = panel => !availablePanels || availablePanels.includes(panel);

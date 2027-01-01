@@ -69,7 +69,7 @@ describe('G5R-B3 cost revenue (D-2159) + G5R-B4 quote report (D-2165)', () => {
     const calls = routeQueries(mockQuery, [
       [/AS sent,/, { rows: [{ sent: 0, accepted: 0, declined: 0, expired: 0, waiting: 0, accepted_cents: 0, sent_cents: 0, internal_declined: 2 }] }],
       [/GROUP BY 1,2/, { rows: [] }], [/GROUP BY 1 ORDER/, { rows: [] }],
-      [/decline_reason/, { rows: [] }], [/currency_code FROM businesses/, { rows: [{ currency_code: 'USD' }] }],
+      [/decline_reason/, { rows: [] }], [/GROUP BY currency_code ORDER BY currency_code/, {rows:[]}], [/GROUP BY created_by,currency_code/, {rows:[]}],
     ]);
     const r = await performance.quoteAcceptance(BIZ, {});
     expect(r.totals.internal_declined).toBe(2);
@@ -79,11 +79,11 @@ describe('G5R-B3 cost revenue (D-2159) + G5R-B4 quote report (D-2165)', () => {
   });
   test('internal declineQuote stamps declined_internally', async () => {
     const calls = routeQueries(mockQuery, [
-      [/SELECT id, title, total_cents FROM business_quotes/, { rows: [{ id: 5, title: 'Q', total_cents: 100 }] }],
+      [/SELECT q.id,q.title,q.total_cents,q.currency_code/, { rows: [{ id: 5, title: 'Q', total_cents: 100, review_snapshot:'fixture' }] }],
       [/UPDATE business_quotes SET status='declined'/, { rows: [{ id: 5, status: 'declined', decline_reason: 'no', total_cents: 100 }] }],
       [/INSERT INTO business_audit_log/, { rows: [] }],
     ]);
-    await policy.declineQuote(BIZ, U1, 5, { reason: 'too big' });
+    await policy.declineQuote(BIZ, U1, 5, { reason: 'too big',reviewToken:require('crypto').createHash('sha256').update('fixture').digest('hex') });
     expect(has(calls, /declined_internally=TRUE/)).toBe(true);
   });
 });

@@ -993,6 +993,26 @@ if (url) {
       );
       expect(Number(count.count)).toBe(0);
     });
+    test('Business Hub Team and Staff location picker never expose sibling staff, approval state or permission reasons', async () => {
+      const team=require('../controllers/businessTeamController');
+      const teamActions=require('../controllers/businessAccessCodesController');
+      const req={business:{id:businessId,owner_id:owner},permissions:new Set(['team.view','team.assign_roles','team.assign_permissions','payroll.view'])};
+      const data=success(await call(team.listMemberships,{req}));
+      expect(data.scope).toBe('assigned');
+      expect(data.data.map(m=>m.member_id)).toEqual(expect.arrayContaining([managerA,employeeA]));
+      expect(data.data.map(m=>m.member_id)).not.toContain(managerB);
+      expect(data.data.every(m=>m.permissions.length===0&&m.overrides.length===0)).toBe(true);
+      expect(data.data[0]).toHaveProperty('rehire_owner_approval_required');
+      const {rows:[target]}=await pool.query('SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2',[businessId,managerB]);
+      for (const handler of [teamActions.offboardingPreview, teamActions.removeMembership, team.setMembershipOverrides]) {
+        expect((await call(handler,{req,params:{membershipId:String(target.id)},body:{overrides:[]}})).status).toBe(403);
+      }
+      expect((await pool.query('SELECT status FROM business_members WHERE id=$1',[target.id])).rows[0].status).toBe('active');
+      const locations=success(await call(schedule.listStaffLocations,{req}));
+      expect(locations.locations.map(x=>String(x.id))).toEqual([String(locationA)]);
+      expect((await call(schedule.getLaborProfile,{req,params:{userId:managerB}})).status).toBe(403);
+      expect((await call(schedule.setLaborProfile,{req,params:{userId:managerB},body:{minor_band:null,minor_until:null}})).status).toBe(403);
+    });
     test('concurrent all-store and assigned status retries share one event', async () => {
       const key = crypto.randomUUID();
       const options = {

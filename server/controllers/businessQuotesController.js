@@ -1,4 +1,6 @@
 const pool = require('../db');
+const {AppError}=require('../utils/apiError');
+const draftRequest=require('../utils/businessDraftRequest');
 const crypto = require('crypto');
 const logger = require('../utils/logger');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
@@ -13,8 +15,8 @@ const {
 // D-2822: read-back serializers never return the stored token form.
 // The plaintext exists only in the create/send/link-rotation response
 // that minted it (shown once); every other read is tokenOnFile only.
-const serializeQuote = (row) => withoutBearerToken(row, 'token', 'tokenOnFile');
-const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile');
+const serializeQuote = (row) => withoutBearerToken(draftRequest.omitRequest(row), 'token', 'tokenOnFile');
+const serializeInvoice = (row) => withoutBearerToken(draftRequest.omitRequest(row), 'public_token', 'publicTokenOnFile');
 
 const VALID_STATUSES = new Set(['draft', 'sent', 'approved', 'declined', 'expired', 'converted']);
 
@@ -24,10 +26,16 @@ function normalizeLineItems(value) {
   }
 
   const items = value.map((item) => {
-    const quantity = Number(item?.quantity);
-    const unitPriceCents = item?.unit_price_cents !== undefined
-      ? Number(item.unit_price_cents)
-      : Math.round(Number(item?.unit_price) * 100);
+    const quantityText=String(item?.quantity??'');
+    const quantity=/^\d+(?:\.\d{1,6})?$/.test(quantityText)?Number(quantityText):NaN;
+    let unitPriceCents;
+    if(item?.unit_price_cents!==undefined){
+      const v=String(item.unit_price_cents??'');unitPriceCents=/^\d+$/.test(v)?Number(v):NaN;
+    }else{
+      const raw=String(item?.unit_price??'');
+      if(!/^\d+(?:\.\d{1,2})?$/.test(raw))unitPriceCents=NaN;
+      else{const [whole,frac='']=raw.split('.');unitPriceCents=Number(BigInt(whole)*100n+BigInt(frac.padEnd(2,'0')||'0'));}
+    }
     const description = String(item?.description || '').trim();
     if (!description || description.length > 500
       || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000
@@ -62,13 +70,13 @@ function normalizeTaxRate(value) {
   return Math.round(taxRate * 100) / 100;
 }
 
-function calculateTotals(lineItems, taxRate) {
-  const subtotal = Math.round(lineItems.reduce(
-    (sum, item) => sum + item.quantity * item.unit_price_cents,
-    0
-  ));
-  const tax = Math.round(subtotal * taxRate / 100);
-  return { subtotal, tax, total: subtotal + tax };
+function calculateTotals(lineItems,taxRate){
+  const qtyUnits=v=>{const [a,b='']=String(v).split('.');return BigInt(a)*1000000n+BigInt(b.padEnd(6,'0')||'0');};
+  const six=lineItems.reduce((sum,l)=>sum+qtyUnits(l.quantity)*BigInt(l.unit_price_cents),0n);
+  const subtotal=(six+500000n)/1000000n;
+  const tax=(subtotal*BigInt(Math.round(taxRate*100))+5000n)/10000n;
+  if(subtotal+tax>2147483647n)throw new AppError('Quote total exceeds supported range',400,'quote_amount_invalid');
+  return {subtotal:Number(subtotal),tax:Number(tax),total:Number(subtotal+tax)};
 }
 
 
@@ -109,7 +117,7 @@ exports.listQuotes = async (req, res, next) => {
       where += ` AND (title ILIKE $${params.length} OR client_name ILIKE $${params.length} OR client_email ILIKE $${params.length})`;
     }
     const rows = await pool.query(
-      `SELECT * FROM business_quotes ${where} ORDER BY created_at DESC, id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,
+      `SELECT *,CASE WHEN status='sent' AND valid_until<CURRENT_DATE THEN 'expired' ELSE status END AS effective_status FROM business_quotes ${where} ORDER BY created_at DESC, id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,
       [...params, Math.max(1,Math.min(100,parseInt(limit,10)||20)),Math.max(0,parseInt(offset,10)||0)]
     );
     const total = await pool.query(`SELECT COUNT(*), (SELECT currency_code FROM businesses WHERE id=$1) AS currency_code FROM business_quotes ${where}`, params);
@@ -169,15 +177,20 @@ exports.createQuote = async (req, res, next) => {
 
   try {
     const { subtotal, tax, total } = calculateTotals(normalizedItems.items, taxRate);
-    const { token, stored: storedToken } = issueBearerToken();
-    const row = await pool.query(
-      `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents, valid_until, token,standard_terms,created_by,currency_code)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,public.business_quote_currency_snapshot($1::integer,NULL,$13)) RETURNING *`,
-      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, expiry.value, storedToken,req.body.standard_terms??null,req.user?.id||null,req.body.expected_currency_code??null]
-    );
-    // Shown once (D-2822): the draft link activates on send, which
-    // rotates again; list/detail reads never hand the token back.
-    res.status(201).json({ ...serializeQuote(row.rows[0]), token });
+    const op=draftRequest.operation(req,'quote',{client_name,client_email,title,line_items:normalizedItems.items,tax_rate:taxRate,valid_until:expiry.value,standard_terms:req.body.standard_terms??null,expected_currency_code:req.body.expected_currency_code??null});
+    const create=async client=>{
+      const prior=await draftRequest.existingDraft(client,'business_quotes',businessId,op);
+      if(prior)return {status:200,body:{...serializeQuote(prior),replayed:true}};
+      const { token, stored: storedToken } = issueBearerToken();
+      const args=[businessId,client_name,client_email,title,JSON.stringify(normalizedItems.items),subtotal,taxRate,total,expiry.value,storedToken,req.body.standard_terms??null,req.user?.id||null,req.body.expected_currency_code??null];
+      const row=await client.query(
+       `INSERT INTO business_quotes (business_id,client_name,client_email,title,line_items,subtotal_cents,tax_rate,total_cents,valid_until,token,standard_terms,created_by,currency_code${op?',create_request_id,create_request_digest':''})
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,public.business_quote_currency_snapshot($1::integer,NULL,$13)${op?',$14,$15':''}) RETURNING *`,
+       op?[...args,op.id,op.digest]:args);
+      return {status:201,body:{...serializeQuote(row.rows[0]),token}};
+    };
+    const outcome=op?await withTransaction(pool,create,'business_quote_create'):await create(pool);
+    res.status(outcome.status).json(outcome.body);
   } catch (err) { if(err.code==='23514' && /business quote currency/.test(err.message)) return res.status(409).json({error:'Quote currency changed or is unavailable',code:'quote_currency_unverified'}); next(err); }
 };
 

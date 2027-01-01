@@ -314,7 +314,7 @@ export default function ConversationList({
     const isGuestRow = isGuestConversation(conv);
     const bookingStatus = resolveBookingStatus(conv);
     const unreadCount = rowUnreadCount(conv, newInbound);
-    const businessName = conv.conversation_business_name || conv.helper_business_name;
+    const businessName = conv.business_id != null ? conv.conversation_business_name : null;
     const swiped = swipedId === String(conv.id);
     const row = (
       <button

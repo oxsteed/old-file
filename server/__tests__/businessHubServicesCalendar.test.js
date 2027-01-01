@@ -96,6 +96,23 @@ describe('hub services + calendar error sources', () => {
     expect(insertParams).toEqual(expect.arrayContaining(['Color', 80, 90, 8000, false]));
   });
 
+  test('an explicit HTG service price preserves exact minor units and matches current business currency',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[{id:1,effective_role:'owner',owner_id:OWNER.id}]})
+      .mockResolvedValueOnce({rows:[{id:12,name:'Color',base_price_cents:8000}]});
+    const res=await request(buildApp()).post('/api/businesses/1/services').send({name:'Color',duration_minutes:90,base_price_cents:8000,currency_code:'HTG'});
+    expect(res.status).toBe(201);
+    expect(mockQuery.mock.calls[1][0]).toContain('b.currency_code=$17');
+    expect(mockQuery.mock.calls[1][1].at(-1)).toBe('HTG');
+  });
+  test('stale or unsupported booking price denomination is refused',async()=>{
+    const payload={name:'Color',duration_minutes:90,base_price_cents:8000};
+    const bad=await request(buildApp()).post('/api/businesses/1/services').send({...payload,currency_code:'JPY'});
+    expect(bad.status).toBe(400);
+    mockQuery.mockResolvedValueOnce({rows:[{id:1,effective_role:'owner',owner_id:OWNER.id}]})
+      .mockResolvedValueOnce({rows:[]});
+    const stale=await request(buildApp()).post('/api/businesses/1/services').send({...payload,currency_code:'HTG'});
+    expect(stale.status).toBe(409);expect(stale.body.code).toBe('service_currency_changed');
+  });
   test('PUT services persists the explicit online-booking switch', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 1, effective_role: 'owner', owner_id: OWNER.id }] })

@@ -1008,4 +1008,35 @@ ddescribe('careers marketplace (real database)', () => {
     expect(n.n).toBe(0);
     expect(a.screener_answers).toBeNull();
   });
+  test('store hiring scope hides mixed/business-wide openings and protects candidate alert CRUD', async()=>{
+    const scoped=await newUser('store-only-manager');
+    const membership=await member(ids.biz,ids.owner,scoped,'manager');
+    await pool.query("INSERT INTO restaurant_location_memberships(restaurant_id,location_id,membership_id,status) VALUES($1,$2,$3,'active')",[ids.restaurant,ids.loc1,membership]);
+    await pool.query("INSERT INTO membership_permission_overrides(membership_id,permission_id,effect) SELECT $1,id,'allow' FROM team_permissions WHERE code='careers.manage_hiring' ON CONFLICT DO NOTHING",[membership]);
+    const {rows:[sibling]}=await pool.query("INSERT INTO restaurant_locations(restaurant_id,name,status) VALUES($1,'Sibling fixture','active') RETURNING id",[ids.restaurant]);
+    const loc2=Number(sibling.id);
+    const mixed=await as(ids.owner).post(`${E}/openings`,openingBody({title:'Mixed stores',location_ids:[ids.loc1,loc2]}));
+    const broad=await as(ids.owner).post(`${E}/openings`,openingBody({title:'Business wide',location_ids:[]}));
+    expect(mixed.status).toBe(201);expect(broad.status).toBe(201);
+    const listed=await as(scoped).get(`${E}/openings?business_id=${ids.biz}`);
+    expect(listed.status).toBe(200);
+    const visible=listed.body.openings.map(row=>Number(row.id));
+    expect(visible).not.toContain(Number(mixed.body.opening.id));expect(visible).not.toContain(Number(broad.body.opening.id));
+    expect(visible).toContain(ids.opening2);
+    const alertPath=`${E}/candidate-alerts`;const q=`?business_id=${ids.biz}`;
+    const ownerAlert=await as(ids.owner).post(alertPath+q,{name:'Sibling alert fixture',criteria:{near_location:loc2}});
+    expect(ownerAlert.status).toBe(201);const aid=ownerAlert.body.alert.id;
+    expect((await as(scoped).post(alertPath+q,{name:'Invalid broad alert',criteria:{near_location:'business'}})).status).toBe(404);
+    expect((await as(scoped).post(alertPath+q,{name:'Invalid mixed alert',criteria:{near_location:ids.loc1},opening_id:mixed.body.opening.id})).status).toBe(404);
+    const own=await as(scoped).post(alertPath+q,{name:'Allowed store alert',criteria:{near_location:ids.loc1},opening_id:ids.opening2});
+    expect(own.status).toBe(201);
+    const alerts=await as(scoped).get(alertPath+q);expect(alerts.status).toBe(200);
+    expect(alerts.body.alerts.map(row=>String(row.id))).not.toContain(String(aid));
+    expect(alerts.body.alerts.map(row=>String(row.id))).toContain(String(own.body.alert.id));
+    expect((await as(scoped).patch(alertPath+'/'+aid+q,{paused:true})).status).toBe(404);
+    expect((await as(scoped).del(alertPath+'/'+aid+q)).status).toBe(404);
+    expect((await as(scoped).patch(alertPath+'/'+own.body.alert.id+q,{opening_id:mixed.body.opening.id})).status).toBe(404);
+    expect((await as(scoped).patch(alertPath+'/'+own.body.alert.id+q,{paused:true})).status).toBe(200);
+  });
+
 });

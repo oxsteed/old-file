@@ -6,14 +6,16 @@ import { ChevronLeft, ChevronRight, Clock, User, Phone, Mail, AlertCircle, Plus 
 import { formatDate as formatLocalizedDate, formatDateTime } from '../../lib/format';
 import { StaffCreateAppointmentModal } from './StaffCreateAppointmentModal';
 import '../../styles/AppointmentCalendarView.css';
+import {calendarZone,civilDate,civilBoundary,wallInstant,wallInput} from '../../utils/businessCalendarTime.mjs';
 
-export function AppointmentCalendarView({ businessId, initialFilter = 'all', currency = 'USD' }) {
+export function AppointmentCalendarView({ businessId, initialFilter = 'all', currency = null, timezone='UTC', refreshKey=0 }) {
   const { t } = useTranslation();
   const [appointments, setAppointments] = useState([]);
   const [services, setServices] = useState([]);
   const [servicesState, setServicesState] = useState('loading');
   const [serviceReload, setServiceReload] = useState(0);
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const zone=calendarZone(timezone);
+  const [currentDate, setCurrentDate] = useState(()=>civilDate(new Date(),zone));
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(initialFilter); // 'all', 'pending', 'confirmed', 'completed', 'cancelled'
@@ -34,15 +36,16 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   const [pendingTotal, setPendingTotal] = useState(0);
   const [selectedDay, setSelectedDay] = useState(null);
   const [requestKey, setRequestKey] = useState(null);
-  const expectedRequestKey = JSON.stringify([businessId,currentDate.getFullYear(),currentDate.getMonth(),filter,pendingPage,reload]);
+  const expectedRequestKey = JSON.stringify([businessId,currentDate.getUTCFullYear(),currentDate.getUTCMonth(),filter,pendingPage,reload,zone,refreshKey]);
   const isLoading = loading || requestKey !== expectedRequestKey;
   const agendaHeading = useRef(null);
   const detailHeading = useRef(null);
   const detailReturn = useRef(null);
   const [mutating, setMutating] = useState(false);
   const mutationLock = useRef(false);
-  const loadAppointments = () => setReload(value => value + 1);
+  const loadAppointments = () => {setReload(value=>value+1);window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'appointment-calendar'}}));};
 
+  useEffect(()=>{const refresh=e=>{if(String(e.detail?.businessId)===String(businessId)&&e.detail?.source!=='appointment-calendar')setReload(v=>v+1);};window.addEventListener('business:operations-changed',refresh);return()=>window.removeEventListener('business:operations-changed',refresh);},[businessId]);
   useEffect(() => { setFilter(initialFilter); setPendingPage(0); }, [initialFilter]);
   useEffect(() => { setSelectedDay(null); }, [businessId, currentDate, filter]);
   useEffect(() => { if (selectedDay !== null) agendaHeading.current?.focus(); }, [selectedDay]);
@@ -50,13 +53,13 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   useEffect(() => {
     const controller = new AbortController();
     setRequestKey(expectedRequestKey); setLoading(true); setLoadError(false); setAppointments([]); setSelectedAppointment(null); setAccess(null);
-    const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-    const end = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+    const start = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1, 1));
     const pending = filter === 'pending';
     api.get(`/businesses/${businessId}/appointments${pending ? '' : '/calendar'}`, {
       signal: controller.signal,
       params: pending ? { status: 'pending', limit: 25, offset: pendingPage * 25 }
-        : { from: start.toISOString(), to: end.toISOString() },
+        : { from: civilBoundary(start,zone).toISOString(), to: civilBoundary(end,zone).toISOString() },
     }).then(response => {
       if (controller.signal.aborted) return;
       const payload = response.data?.data || response.data;
@@ -116,16 +119,16 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   }, [selectedAppointment?.id, access?.canManageAll, businessId]);
 
   const getDaysInMonth = (date) => {
-    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
   };
 
   const getFirstDayOfMonth = (date) => {
-    return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).getUTCDay();
   };
 
-  const formatDate = (dateStr) => {
+  const formatDate = (dateStr, dateZone=zone) => {
     return formatLocalizedDate(dateStr, {
-      month: 'short', 
+      month: 'short', timeZone:dateZone,
       day: 'numeric',
       year: 'numeric'
     });
@@ -133,7 +136,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
 
   const formatTime = (dateStr) => {
     return formatDateTime(dateStr, {
-      hour: 'numeric',
+      hour: 'numeric',timeZone:zone,
       minute: '2-digit',
       month: undefined,
       day: undefined,
@@ -141,8 +144,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
     });
   };
 
-  const formatMoney = (cents) =>
-    new Intl.NumberFormat(undefined, { style: 'currency', currency }).format((cents || 0) / 100);
+  const formatMoney = (cents, code) =>
+    code && cents!=null ? new Intl.NumberFormat(undefined, { style: 'currency', currency:code }).format(cents / 100) : '—';
 
   const statusTone = status => ({
     pending: 'warning', confirmed: 'success', completed: 'info', cancelled: 'error',
@@ -154,17 +157,17 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   });
 
   const getAppointmentsForDate = (day) => {
-    const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    const end = new Date(currentDate.getFullYear(), currentDate.getMonth(), day + 1);
-    return appointments.filter(apt => new Date(apt.start_time) < end && new Date(apt.end_time) > start);
+    const start = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), day));
+    const end = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), day + 1));
+    return appointments.filter(apt => new Date(apt.start_time) < civilBoundary(end,zone) && new Date(apt.end_time) > civilBoundary(start,zone));
   };
 
   const handlePrevMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+    setCurrentDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() - 1, 1)));
   };
 
   const handleNextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+    setCurrentDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1, 1)));
   };
 
   const handleUpdateStatus = async (appointmentId, newStatus) => {
@@ -196,7 +199,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       });
       if (res.data?.late_cancellation && res.data?.cancellation_fee_cents > 0) {
         toast.success(t('businessAppointments.lateFeeApplied', {
-          amount: formatMoney(res.data.cancellation_fee_cents),
+          amount: formatMoney(res.data.cancellation_fee_cents,selectedAppointment?.currency_code),
         }));
       } else {
         toast.success(t('businessAppointments.cancelSuccess'));
@@ -220,7 +223,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
     mutationLock.current = true; setMutating(true);
     try {
       const durationMs = new Date(appointment.end_time).getTime() - new Date(appointment.start_time).getTime();
-      const newStart = new Date(`${rescheduleDate}T${rescheduleTime}:00`);
+      const newStart = new Date(wallInstant(`${rescheduleDate}T${rescheduleTime}`,zone));
       const newEnd = new Date(newStart.getTime() + durationMs);
       await api.post(`/businesses/${businessId}/appointments/${appointment.id}/reschedule`, {
         new_start_time: newStart.toISOString(),
@@ -288,9 +291,9 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
     // Cells for each day of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const dayAppointments = getAppointmentsForDate(day);
-      const isToday = day === new Date().getDate() && 
-                     currentDate.getMonth() === new Date().getMonth() &&
-                     currentDate.getFullYear() === new Date().getFullYear();
+      const isToday = day === civilDate(new Date(),zone).getUTCDate() &&
+                     currentDate.getUTCMonth() === civilDate(new Date(),zone).getUTCMonth() &&
+                     currentDate.getUTCFullYear() === civilDate(new Date(),zone).getUTCFullYear();
 
       days.push(
         <div 
@@ -298,7 +301,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
           className={`acv-day ${isToday ? 'acv-day-today' : ''} ${dayAppointments.length > 0 ? 'acv-day-has-appointments' : ''}`}
         >
           {dayAppointments.length ? <button type="button" className="acv-day-number acv-day-select"
-            aria-label={t('businessOperations.showDayBookings', { date: formatDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day)), count: dayAppointments.length })}
+            aria-label={t('businessOperations.showDayBookings', { date: formatDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), day)),'UTC'), count: dayAppointments.length })}
             onClick={() => setSelectedDay(day)} data-track="ui.5b1136a2d6.15">{day}</button> : <div className="acv-day-number">{day}</div>}
           <div className="acv-day-appointments">
             {dayAppointments.slice(0, 2).map(apt => (
@@ -314,7 +317,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
             ))}
             {dayAppointments.length > 2 && (
               <button type="button" className="acv-day-more" onClick={() => setSelectedDay(day)}
-                aria-label={t('businessOperations.showDayBookings', { date: formatDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day)), count: dayAppointments.length })} data-track="ui.5b1136a2d6.17">+{dayAppointments.length - 2}</button>
+                aria-label={t('businessOperations.showDayBookings', { date: formatDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), day)),'UTC'), count: dayAppointments.length })} data-track="ui.5b1136a2d6.17">+{dayAppointments.length - 2}</button>
             )}
           </div>
         </div>
@@ -324,7 +327,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
     return days;
   };
 
-  const monthYear = formatLocalizedDate(currentDate, { month: 'long', year: 'numeric', day: undefined });
+  const monthYear = formatLocalizedDate(currentDate, { month: 'long', year: 'numeric', day: undefined,timeZone:'UTC' });
   const staffOptions = (() => {
     if (!selectedAppointment) return [];
     const svc = services.find((s) => String(s.id) === String(selectedAppointment.service_id));
@@ -396,7 +399,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
           <button onClick={handlePrevMonth} className="acv-nav-btn" aria-label={t('businessOperations.previous')} data-track="ui.5b1136a2d6.3">
             <ChevronLeft size={18} />
           </button>
-          <h4>{monthYear}</h4>
+          <h4>{monthYear} · {zone}</h4>
           <button onClick={handleNextMonth} className="acv-nav-btn" aria-label={t('businessOperations.next')} data-track="ui.5b1136a2d6.4">
             <ChevronRight size={18} />
           </button>
@@ -414,7 +417,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
         </div>
         </div>
         {selectedDay !== null && <section className="acv-day-agenda acv-pending-list" aria-labelledby="acv-agenda-title">
-          <h4 id="acv-agenda-title" ref={agendaHeading} tabIndex={-1}>{t('businessOperations.dayBookings', { date: formatDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDay)) })}</h4>
+          <h4 id="acv-agenda-title" ref={agendaHeading} tabIndex={-1}>{t('businessOperations.dayBookings', { date: formatDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), selectedDay)),'UTC') })}</h4>
           <ul>{getAppointmentsForDate(selectedDay).map(appointment => <li key={appointment.id}>
             <button type="button" onClick={() => openAppointment(appointment)} data-track="ui.5b1136a2d6.18">
               <span>{appointment.service_name} · {appointment.customer_name}</span>
@@ -428,7 +431,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
         <StaffCreateAppointmentModal
           businessId={businessId}
           services={services}
-          currency={currency}
+          currency={currency} timezone={zone}
           onClose={() => setShowCreateModal(false)}
           onCreated={loadAppointments}
         />
@@ -509,7 +512,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
               <div className="acv-detail-section">
                 <div className="label">{t('businessAppointments.lateFee')}</div>
                 <div className="value">
-                  <AlertCircle size={16} /> {formatMoney(selectedAppointment.cancellation_fee_cents)}
+                  <AlertCircle size={16} /> {formatMoney(selectedAppointment.cancellation_fee_cents,selectedAppointment.currency_code)}
                 </div>
               </div>
             )}
@@ -542,7 +545,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
             {canModify && access?.canRecordPayment && selectedAppointment.payment_status === 'pending' && (
               <div className="acv-detail-section">
                 <div className="label">
-                  {t('businessAppointments.paymentDue', { amount: formatMoney(selectedAppointment.final_price_cents) })}
+                  {t('businessAppointments.paymentDue', { amount: formatMoney(selectedAppointment.final_price_cents, selectedAppointment.currency_code) })}
                 </div>
                 <div className="acv-inline-form">
                   <select aria-label={t('businessAppointments.recordPayment')} value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
@@ -565,9 +568,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
                 <button
                   className="acv-btn acv-btn-secondary"
                   onClick={() => {
-                    const d = new Date(selectedAppointment.start_time);
-                    setRescheduleDate(d.toISOString().split('T')[0]);
-                    setRescheduleTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+                    const [date,time]=wallInput(selectedAppointment.start_time,zone).split('T');
+                    setRescheduleDate(date);setRescheduleTime(time);
                     setShowReschedule(true);
                   }} data-track="ui.5b1136a2d6.8"
                 >

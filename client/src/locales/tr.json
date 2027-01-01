@@ -3570,7 +3570,9 @@
     "unblockUser": "Engeli kaldır",
     "userUnblocked": "Kullanıcının engeli kaldırıldı.",
     "unblockFailed": "Bu kullanıcının engeli kaldırılamadı.",
-    "unblockConfirm": "Tekrar mesajlaşabilmek için bu kişinin engelini kaldırmak istiyor musunuz?"
+    "unblockConfirm": "Tekrar mesajlaşabilmek için bu kişinin engelini kaldırmak istiyor musunuz?",
+    "businessEmptyTitle": "Henüz işletme görüşmesi yok",
+    "businessEmptyDescription": "Bu işletmeye atanan müşteri mesajları ve misafir talepleri burada görünür. Kişisel sohbetler kişisel gelen kutunuzda kalır."
   },
   "dashboard": {
     "welcome": "Tekrar hoş geldiniz, {{name}}!",
@@ -7611,7 +7613,9 @@
       "showGallery": "Galeriyi gösterin",
       "showHours": "Çalışma saatlerini gösterin",
       "showPolicies": "Politikaları gösterin",
-      "showFaqs": "SSS'leri gösterin"
+      "showFaqs": "SSS'leri gösterin",
+      "photosSavedTextFailed": "Fotoğraflar kaydedildi ancak profil ayrıntıları kaydedilmedi. Taslağınızın kalan kısmı korunuyor.",
+      "reloadDiscard": "Şu anda kayıtlı profili yeniden yükleyip kaydedilmemiş değişikliklerinizi silmek ister misiniz?"
     },
     "kpiMtdRevenue": "Ay Başından Beri Gelir",
     "kpiMtdProfit": "Ay Başından Beri Kâr",
@@ -8409,7 +8413,11 @@
       "testStatusFailed": "Test başarısız oldu",
       "testStatusUntestable": "Test edilemez",
       "webhookEnvironment": "Ortam",
-      "webhookEnvironmentHint": "Test webhook'ları yalnızca test teslimlerini alır. Üretim webhook'ları canlı olayları alır."
+      "webhookEnvironmentHint": "Test webhook'ları yalnızca test teslimlerini alır. Üretim webhook'ları canlı olayları alır.",
+      "rotationUncertain": "Rotasyon tamamlanmış olabilir. Yeniden rotasyon yapmadan önce sayfayı yenileyip alıcıyı inceleyin.",
+      "setupPending": "Kurulum talep edildi",
+      "enabledUnverified": "Etkin / teslimat doğrulanmadı",
+      "calendarRequestOnly": "Google Takvim kurulumu isteyin. Bu işlem bir takvimi bağlamaz veya eşitlemez."
     },
     "pricingRules": {
       "title": "Fiyatlandırma Kuralları",
@@ -10078,7 +10086,25 @@
       "visit_in_progress": "ziyaret devam ediyor",
       "clocked_in": "giriş yapmış",
       "none": "yok"
-    }
+    },
+    "people": {
+      "allStatuses": "Tüm durumlar",
+      "otherHiringTools": "Daha fazla işe alım aracı",
+      "store": "Mağaza",
+      "allStores": "Tüm mağazalar",
+      "selectStore": "Mağaza seçin",
+      "employeePortal": "Çalışan portalını aç",
+      "planningTools": "Vardiya planlama araçları",
+      "readFailed": "Bu bölüm yüklenemedi. Değişiklik yapmadan önce tekrar deneyin.",
+      "assignedRoster": "Size atanmış mağazalardaki personel gösteriliyor. İşletme genelindeki erişim değişiklikleri tüm mağazaların yöneticisini gerektirir.",
+      "noMatchingMembers": "Eşleşen ekip üyesi yok."
+    },
+    "invoiceResend": "Faturayı yeniden gönder",
+    "invoiceReplaceLink": "Bu faturayı yeniden gönderip önceki herkese açık bağlantısını değiştirilsin mi?",
+    "invoiceVoid": "Faturayı iptal et",
+    "invoiceVoidReason": "Faturayı iptal etme nedeni (para iadesi yapılmaz)",
+    "invoiceTermsInvalid": "Faturanın para biriminde geçerli miktar, fiyat ve vergi girin.",
+    "invoiceRetryOriginal": "Bu fatura zaten oluşturulmuş olabilir. Farklı bir fatura oluşturmadan önce orijinal ayrıntılarla yeniden deneyin."
   },
   "plans": {
     "free": "Ücretsiz",
@@ -25857,7 +25883,20 @@
     "toastBlockSaved": "Zaman bloklandı.",
     "toastBlockRemoved": "Blok kaldırıldı.",
     "toastBlockFailed": "Bu değişiklik kaydedilemedi.",
-    "toastBlockInvalid": "Başlangıç saatinden sonra biten geçerli bir tarih girin."
+    "toastBlockInvalid": "Başlangıç saatinden sonra biten geçerli bir tarih girin.",
+    "confirmReactivate": "Bu hizmet yeniden etkinleştirilsin mi?",
+    "quickAddDisplayOnly": "Yalnızca görüntülenen hizmeti hızlı ekleyin",
+    "cancellationHours": "İptal bildirim süresi (saat)",
+    "statusInactive": "Etkin değil",
+    "statusPaused": "Duraklatıldı",
+    "statusBookable": "Çevrimiçi rezervasyon etkin",
+    "statusDisplayOnly": "Yalnızca görüntüleme",
+    "timeOffEndDate": "Bitiş tarihi",
+    "weeklyAvailability": "Haftalık hizmet saatleri",
+    "inheritBusinessHours": "İşletme çalışma saatlerini kullan",
+    "assignStaff": "Personel ata",
+    "scheduleSaved": "Haftalık saatler kaydedildi",
+    "staffAssignedSuccess": "Personel ataması kaydedildi"
   },
   "businessClients": {
     "modalEdit": "Müşteriyi düzenle",
@@ -25962,7 +26001,8 @@
     "avgJobValue": "Ort. İş Değeri",
     "expenses": "Giderler",
     "profit": "Kâr",
-    "month": "Ay"
+    "month": "Ay",
+    "invoiceOnlyNote": "Yalnızca ödenmiş fatura geliri. Para birimi ve işletmeye ait olduğu doğrulanana kadar işletme genelindeki giderler, kâr ve iş ödemesi toplamları kullanılamaz."
   },
   "businessMessaging": {
     "title": "Sohbetler",
@@ -26078,7 +26118,10 @@
       "copyLink": "Yeni bir herkese açık bağlantı kopyala"
     },
     "toastSentLinkCopied": "Teklif gönderildi. Bağlantı kopyalandı.",
-    "toastLinkRotated": "Yeni bağlantı kopyalandı. Eski bağlantı artık çalışmıyor."
+    "toastLinkRotated": "Yeni bağlantı kopyalandı. Eski bağlantı artık çalışmıyor.",
+    "confirmReplaceLink": "Bu bağlantı değiştirilsin mi? Önceki müşteri bağlantısı çalışmayacak.",
+    "linkReady": "Teklif bağlantısı paylaşmaya hazır. Henüz kopyalanmadı veya iletilmedi.",
+    "discardDraft": "Kaydedilmemiş teklif değişiklikleri silinsin mi?"
   },
   "investorDashboard": {
     "header": {
@@ -43856,7 +43899,10 @@
     "sku": "SKU",
     "variantCreated": "Varyant oluşturuldu",
     "variantName": "Varyant Adı",
-    "variants": "Varyantlar"
+    "variants": "Varyantlar",
+    "publishMarketplace": "Pazaryerinde yayınla",
+    "unpublishMarketplace": "Pazaryeri ilanını kaldır",
+    "sourceManagedWarehouse": "Depo yönetim sistemi (WMS) tarafından yönetiliyor"
   },
   "inventory": {
     "initialStock": "Başlangıç Stoğu",
@@ -45984,7 +46030,16 @@
     "postFailed": "Yayınlanamadı",
     "post": "Yayınla",
     "composePlaceholder": "İşletmenizden bir güncelleme paylaşın...",
-    "empty": "Henüz paylaşım yok. Yukarıdan ilk güncellemenizi paylaşın."
+    "empty": "Henüz paylaşım yok. Yukarıdan ilk güncellemenizi paylaşın.",
+    "retryOriginal": "Önceki bir gönderi kaydedilmiş olabilir. Farklı bir gönderi yayınlamadan önce aynı güncellemeyi yeniden deneyin.",
+    "verificationRequired": "Yayınlamak için işletme doğrulaması ve etkin durum gerekir. Mevcut gönderileri incelemeye devam edebilirsiniz.",
+    "notPublic": "Herkese açık değil",
+    "newest": "En yeni gönderiler",
+    "status_draft": "Taslak",
+    "status_quarantine": "Güvenlik incelemesi bekliyor",
+    "status_failed": "İşleme başarısız",
+    "status_blocked": "Engellendi",
+    "status_ready": "Hazır"
   },
   "profileMedia": {
     "posted": "Yayınlandı",
@@ -48134,7 +48189,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Rezervasyon",
-      "order": "Sipariş"
+      "order": "Sipariş",
+      "message": "Mesajlar"
     },
     "appointmentStatus": {
       "pending": "Beklemede",
@@ -48805,7 +48861,10 @@
       "vendor_insurance_expired": "Bu tedarikçinin sigortası sona erdi.",
       "work_order_already_completed": "Bu talebin zaten tamamlanmış bir iş emri var.",
       "work_order_not_issued": "İş emri artık düzenlenmiş değil.",
-      "work_order_number_conflict": "İş emri numarası zaten kullanımda. Tekrar deneyin."
+      "work_order_number_conflict": "İş emri numarası zaten kullanımda. Tekrar deneyin.",
+      "approval_terms_changed": "Onay koşulları değişti. Yeniden yükleyip güncel ayrıntıları inceleyin.",
+      "expense_currency_unverified": "Giderin para birimi doğrulanmadı.",
+      "deposit_currency_unverified": "Yatırılan tutarın para birimi doğrulanmadı."
     },
     "launch": {
       "title": "Launch status",
@@ -49098,7 +49157,8 @@
       },
       "mixedCurrency": "Tutarlar birden fazla para biriminde, bu yüzden para birimine göre gösteriliyor ve asla toplanmıyor.",
       "paidDateUnknown": "Ödeme tarihi kaydedilmedi",
-      "showingOf": "{{total}} kayıttan {{shown}} tanesi gösteriliyor"
+      "showingOf": "{{total}} kayıttan {{shown}} tanesi gösteriliyor",
+      "currency": "Yatırılan tutarın para birimi"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49251,7 +49311,9 @@
       "newWebhookSecrets": "Yeni webhook gizli anahtarları (yalnızca bir kez gösterilir, şimdi kopyalayın):",
       "revokeAccess": "Erişimi şimdi iptal et",
       "revokeConfirm": "Bu eski üyenin kayıt erişimi şimdi sona erdirilsin mi? Kayıtları saklı kalır.",
-      "setAccess": "Erişim bitişini ayarla"
+      "setAccess": "Erişim bitişini ayarla",
+      "revealSecrets": "Gizli bilgileri göster",
+      "hideSecrets": "Gizli bilgileri gizle"
     },
     "former": {
       "title": "Past workplaces",
@@ -57988,7 +58050,8 @@
       "confirmBookings": "Onay bekleyen rezervasyonlar: {{count}}",
       "replyToMessages": "Yanıt bekleyen müşteri konuşmaları: {{count}}",
       "followUpInvoices": "Takip edilecek vadesi geçmiş faturalar: {{count}}",
-      "reviewSetup": "İşletme kurulumunuzu tamamlayın"
+      "reviewSetup": "İşletme kurulumunuzu tamamlayın",
+      "reviewBookingRequests": "İnceleme bekleyen rezervasyon talepleri: {{count}}"
     },
     "startBooking": "Hizmeti başlat",
     "inProgress": "Devam ediyor",

@@ -1427,7 +1427,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const unapproved=await shareQuote(165,linked,agent,{quoteId:draft.id});
   expect(unapproved.status).toBe(409);
   await expect(quotePolicy.approveQuote(4,agent,draft.id,{})).rejects.toMatchObject({code:'self_approval_forbidden'});
-  await quotePolicy.approveQuote(4,owner,draft.id,{note:'Fixture independent approval'});
+  await quotePolicy.approveQuote(4,owner,draft.id,{note:'Fixture independent approval',reviewToken:await quotePolicy.quoteApprovalReviewToken({query:q},4,draft.id)});
   await q('UPDATE business_quotes SET total_cents=2800 WHERE id=$1',[draft.id]);
   const changedApproval=await shareQuote(165,linked,agent,{quoteId:draft.id});
   expect(changedApproval.status).toBe(409);expect(changedApproval.body.code).toBe('quote_approval_required');

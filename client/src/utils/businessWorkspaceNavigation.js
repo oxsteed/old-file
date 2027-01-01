@@ -50,3 +50,24 @@ export const WORKSPACE_TAB_LABEL_KEYS = Object.freeze({
 });
 
 export const workspaceTabLabel = (tab, t) => Object.prototype.hasOwnProperty.call(WORKSPACE_TAB_LABEL_KEYS, tab) ? t(WORKSPACE_TAB_LABEL_KEYS[tab]) : tab;
+
+// Group only the rooms already authorized by the existing role/launch
+// projection. Grouping must never add a room or alter its authority.
+export const WORKSPACE_ROOM_GROUPS = Object.freeze([
+  { id: 'overview', label: 'businessHub.menu.overview', tabs: ['overview'] },
+  { id: 'operations', label: 'businessHub.menu.operationsOverview', tabs: ['my-work','calendar','hours','appointments','waitlist','services','booking-services','products','maintenance','property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','workflow','health'] },
+  { id: 'customers', label: 'businessHub.menu.customers', tabs: ['clients','messages','leads','msg-templates','loyalty','reviews-mgmt','marketing','packages'] },
+  { id: 'finance', label: 'businessHub.menu.finance', tabs: ['quotes','invoices','credit','analytics','tax','goals','expenses','recurring','product-pricing','service-pricing'] },
+  { id: 'team', label: 'businessHub.menu.team', tabs: ['team','hiring','staff'] },
+  { id: 'settings', label: 'businessHub.menu.settings', tabs: ['profile','media','integrations','owner-console','gallery','policies','faqs','skills','ai'] },
+]);
+
+export function groupWorkspaceTabs(authorizedTabs = []) {
+  const allowed = [...new Set(authorizedTabs)];
+  const mapped = new Set(WORKSPACE_ROOM_GROUPS.flatMap(group => group.tabs));
+  return WORKSPACE_ROOM_GROUPS.map(group => ({
+    id: group.id,
+    label: group.label,
+    tabs: allowed.filter(tab => group.tabs.includes(tab) || (group.id === 'settings' && !mapped.has(tab))),
+  })).filter(group => group.tabs.length > 0);
+}

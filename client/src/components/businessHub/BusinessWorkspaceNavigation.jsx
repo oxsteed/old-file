@@ -1,51 +1,56 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import WorkspaceRoleSummary from './WorkspaceRoleSummary';
 import { orderWorkspaceTabs } from '../../utils/businessHubRoleMenu';
+import { groupWorkspaceTabs } from '../../utils/businessWorkspaceNavigation';
 
-// A single desktop tab strip and its mobile selector share exactly the same
-// authorized room order and canonical labels. Role preference changes order,
-// never scope, launch state, destination or selected route.
+// All authorized rooms remain reachable; desktop shows only the current
+// task group, while the mobile picker has the same grouped room projection.
 export default function BusinessWorkspaceNavigation({
-  role, roleMenuEnabled, availableTabs, activeTab, invalidRequestedTab, onSelectTab, tabLabel,
+  role, roleMenuEnabled, availableTabs, activeTab, invalidRequestedTab,
+  deniedRequestedTab, onRequestAccess, onSelectTab, tabLabel,
 }) {
   const { t } = useTranslation();
-  const tabs = orderWorkspaceTabs(role, availableTabs, roleMenuEnabled);
-  const tabOrderKey = tabs.join('|');
-  const strip = useRef(null);
-  const active = useRef(null);
-  useEffect(() => {
-    const container = strip.current;
-    const button = active.current;
-    if (!container || !button || !container.getClientRects().length) return;
-    const bounds = container.getBoundingClientRect();
-    const item = button.getBoundingClientRect();
-    const delta = item.left < bounds.left ? item.left - bounds.left : item.right > bounds.right ? item.right - bounds.right : 0;
-    if (delta) container.scrollBy({ left: delta, behavior: 'auto' });
-  }, [activeTab, role, tabOrderKey]);
-  const select = id => { if (tabs.includes(id)) onSelectTab(id); };
+  const groups = groupWorkspaceTabs(orderWorkspaceTabs(role, availableTabs, roleMenuEnabled));
+  const activeGroup = groups.find(group => group.tabs.includes(activeTab));
+  const [browseGroup, setBrowseGroup] = useState(null);
+  useEffect(() => { setBrowseGroup(null); }, [activeTab,role]);
+  const expandedGroup=groups.find(group=>group.id===browseGroup)||activeGroup;
+  const select = id => { if (availableTabs.includes(id)) onSelectTab(id); };
   return <div className="bh-workspace-navigation">
-    {roleMenuEnabled && <WorkspaceRoleSummary role={role} />}
-    {invalidRequestedTab && <div className="bh-empty" role="alert">
-      <p className="bh-navigation-error-title">{t('businessHub.unknownSectionTitle')}</p>
+    {roleMenuEnabled && role && <span className="bh-role-pill">{t(`vortex.roles.${role}`, { defaultValue: role.replace('_', ' ') })}</span>}
+    {invalidRequestedTab && <div className="bh-navigation-warning" role="alert">
+      <strong>{t('businessHub.unknownSectionTitle')}</strong>
       <p>{t('businessHub.unknownSectionBody', { section: invalidRequestedTab })}</p>
     </div>}
-    {tabs.length > 0 && <>
+    {deniedRequestedTab && <div className="bh-navigation-warning" role="alert">
+      <strong>{tabLabel(deniedRequestedTab)} · {t('businessHub.deniedSectionsTitle')}</strong>
+      <p>{t('businessHub.deniedSectionsDescription')}</p>
+      {onRequestAccess && <button type="button" className="bh-btn" onClick={() => onRequestAccess(deniedRequestedTab)} data-track-private>{t('businessHub.requestAccess')}</button>}
+    </div>}
+    {groups.length > 0 && <>
       <label className="bh-mobile-tab-select">
-        <span>{t('businessHub.menu.aria')}</span>
+        <span className="bh-visually-hidden">{t('businessHub.menu.aria')}</span>
         <select value={activeTab} onChange={event => select(event.target.value)}>
-          {tabs.map(tab => <option key={tab} value={tab}>{tabLabel(tab)}</option>)}
+          {groups.map(group => <optgroup key={group.id} label={t(group.label)}>
+            {group.tabs.map(tab => <option key={tab} value={tab}>{tabLabel(tab)}</option>)}
+          </optgroup>)}
         </select>
       </label>
-      <nav ref={strip} className="bh-tabs" aria-label={t('businessHub.menu.aria')}>
-        {tabs.map(tab => (
-          <button key={tab} type="button" ref={tab === activeTab ? active : null}
-            aria-pressed={tab === activeTab} aria-current={tab === activeTab ? 'page' : undefined}
+      <div className="bh-workspace-group-strip" role="group" aria-label={t('businessHub.menu.aria')}>
+        {groups.map(group => <button key={group.id} type="button"
+          data-workspace-group-selector={group.id} data-active-group={activeGroup?.id===group.id}
+          aria-expanded={expandedGroup?.id===group.id} aria-controls={`bh-rooms-${group.id}`}
+          onClick={() => { if(group.tabs.length===1)select(group.tabs[0]);else setBrowseGroup(group.id); }}
+          data-track-private>{t(group.label)}</button>)}
+      </div>
+      <nav className="bh-tabs" aria-label={t('businessHub.menu.aria')}>
+        {groups.map(group => <div key={group.id} className="bh-workspace-group-rooms"
+          id={`bh-rooms-${group.id}`} data-workspace-group={group.id} hidden={expandedGroup?.id !== group.id}>
+          {group.tabs.map(tab => <button key={tab} data-workspace-tab={tab} type="button" aria-pressed={tab === activeTab}
+            aria-current={tab === activeTab ? 'page' : undefined}
             className={`bh-tab${tab === activeTab ? ' active' : ''}`}
-            onClick={() => select(tab)} data-track="ui.83b215c0c9.12">
-            {tabLabel(tab)}
-          </button>
-        ))}
+            onClick={() => select(tab)} data-track="ui.83b215c0c9.12">{tabLabel(tab)}</button>)}
+        </div>)}
       </nav>
     </>}
   </div>;

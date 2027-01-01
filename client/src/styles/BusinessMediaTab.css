@@ -1,0 +1,9 @@
+.business-media-tab { display:grid; gap:1rem; min-width:0; color:var(--app-text); }
+.business-media-tab header,.business-media-tab nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem; }
+.business-media-composer,.business-media-posts>article { display:grid; gap:.65rem; padding:1rem; border:1px solid var(--border-color); border-radius:12px; background:var(--card-bg); min-width:0; }
+.business-media-composer textarea { width:100%; resize:vertical; background:var(--app-bg); color:var(--app-text); border:1px solid var(--border-color); border-radius:8px; padding:.75rem; font-size:1rem; }
+.business-media-tab :is(button,a) { min-height:44px; display:inline-flex; align-items:center; justify-content:center; padding:.5rem .75rem; border-radius:8px; overflow-wrap:anywhere; }
+.business-media-composer>button { justify-self:end; background:var(--color-action); color:var(--color-on-action); }
+.business-media-tab button:disabled { opacity:.55; cursor:not-allowed; }
+.business-media-tab :is(button,a,textarea):focus-visible { outline:2px solid var(--color-action); outline-offset:2px; }
+.business-media-posts { display:grid; gap:.75rem; min-width:0; }

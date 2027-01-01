@@ -17,10 +17,11 @@ export const updateBusiness        = (id, payload)   => api.put(`/businesses/${i
 export const setPrimary            = (id)            => api.put(`/businesses/${id}/primary`).then(r => r.data?.business);
 export const deleteBusiness        = (id)            => api.delete(`/businesses/${id}`).then(r => r.data);
 // Upload logo and/or cover photo (multipart/form-data)
-export const uploadBusinessPhotos  = (id, logoFile, coverFile) => {
+export const uploadBusinessPhotos  = (id, logoFile, coverFile, expectedVersion) => {
   const fd = new FormData();
   if (logoFile)  fd.append('logo',  logoFile);
   if (coverFile) fd.append('cover', coverFile);
+  if (expectedVersion != null) fd.append('expected_profile_version',String(expectedVersion));
   // Let the browser set multipart boundary (manual Content-Type breaks uploads).
   return api.put(`/businesses/${id}/photos`, fd).then(r => r.data);
 };
@@ -37,7 +38,7 @@ export const getAnalytics    = (id)            => api.get(`/businesses/${id}/ana
 // ── Invoices ──────────────────────────────────────────────────────────────────
 export const listInvoices    = (id, params={}) => api.get(`/businesses/${id}/invoices`, { params }).then(r => r.data);
 export const getInvoice      = (id, invId)     => api.get(`/businesses/${id}/invoices/${invId}`).then(r => r.data?.invoice);
-export const createInvoice   = (id, payload)   => api.post(`/businesses/${id}/invoices`, payload).then(r => r.data?.invoice);
+export const createInvoice=(id,payload,requestId)=>api.post(`/businesses/${id}/invoices`,payload,requestId?{headers:{'Idempotency-Key':requestId}}:undefined).then(r=>r.data?.invoice);
 export const updateInvoice   = (id, invId, p)  => api.put(`/businesses/${id}/invoices/${invId}`, p).then(r => r.data?.invoice);
 export const sendInvoice     = (id, invId)     => api.post(`/businesses/${id}/invoices/${invId}/send`).then(r => r.data);
 export const submitInvoicePaymentProof = (id, invId, payload) =>
@@ -115,7 +116,7 @@ export const getBusinessCreditTopupCurrency = (businessId, memberId) =>
 // G-22 (D-1317): the business payment methods a funder can fund from.
 // A personal card cannot fund a business-funded top-up.
 export const listBusinessPaymentMethods = (businessId) =>
-  api.get(`/businesses/${businessId}/payment-methods`).then(r => r.data?.paymentMethods || []);
+  api.get(`/businesses/${businessId}/payment-methods`).then(r=>{if(!Array.isArray(r.data?.paymentMethods))throw Error('Invalid business payment methods');return r.data.paymentMethods;});
 
 // Group 13 Slice 4f (680): the funder retries a failed business-funded
 // top-up from its own record, with the same funder/business/reason.

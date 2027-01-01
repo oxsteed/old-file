@@ -42,11 +42,11 @@ async function board(businessId, userId, ctx) {
   // fails closed to own-only.
   const canSeeAllRequests = !!ctx && !!(canManage(ctx.role, ctx.permissions, 'bookings.manage')
     || canManage(ctx.role, ctx.permissions, 'jobs.view_all'));
-  let requests = [];
+  let requests = [], requests_unavailable=false;
   try {
-    const incoming = await listIncomingForProvider(userId);
+    const incoming = await listIncomingForProvider(userId,{businessId:Number(businessId)});
     requests = incoming
-      .filter((r) => r.businessId === businessId && ['pending', 'counter_proposed'].includes(r.status))
+      .filter((r) => String(r.businessId) === String(businessId) && ['pending', 'counter_proposed'].includes(r.status))
       .filter((r) => canSeeAllRequests || String(r.helperId) === String(userId))
       .map((r) => ({
         id: r.id, status: r.status, customer_name: r.customerName, service_name: r.serviceName,
@@ -57,6 +57,7 @@ async function board(businessId, userId, ctx) {
   } catch (err) {
     // The appointments board must not die with the inbox read; the queue
     // panel is the fallback surface for requests.
+    requests_unavailable=true;
     logger.warn('My work board: incoming requests unavailable', { businessId, error: err.message });
   }
   const lanes = { in_progress: [], today: [], upcoming: [], to_confirm: [], finish_up: [] };
@@ -67,7 +68,7 @@ async function board(businessId, userId, ctx) {
     else lanes.upcoming.push(a);
     if ((a.is_assignee && a.dispatch_status === 'pending') || (!a.is_assignee && a.attendance === 'pending')) lanes.to_confirm.push(a);
   }
-  return { lanes, tasks, requests, can_see_all_requests: canSeeAllRequests };
+  return { lanes, tasks, requests, requests_unavailable, can_see_all_requests: canSeeAllRequests };
 }
 
 // 262

@@ -13,7 +13,8 @@ const days = q => PERIODS[q?.period || '90d'] || invalid('period');
 // sent (declined_internally) is not a customer decline and never enters
 // sent, declined, acceptance rate, or decline reasons; it is reported
 // separately as internal_declined.
-async function quoteAcceptance(businessId, query) {
+async function quoteAcceptance(businessId, query,ctx=null) {
+  const financial=ctx===null||ctx.role==='owner'||ctx.permissions?.has('analytics.view_financial')===true;
   const n = days(query);
   const { rows: [t] } = await pool.query(`SELECT
       COUNT(*) FILTER (WHERE status <> 'draft' AND NOT declined_internally)::int AS sent,
@@ -36,12 +37,22 @@ async function quoteAcceptance(businessId, query) {
     FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 1`, [businessId, n]);
   const { rows: reasons } = await pool.query(`SELECT LEFT(TRIM(decline_reason), 80) AS reason, COUNT(*)::int AS n FROM business_quotes
     WHERE business_id=$1 AND status='declined' AND NOT declined_internally AND decline_reason IS NOT NULL AND TRIM(decline_reason) <> '' AND created_at >= NOW() - make_interval(days => $2) GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [businessId, n]);
-  const { rows: [biz] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
+  const {rows:byCurrency}=await pool.query(`SELECT currency_code,COUNT(*) FILTER(WHERE status IN ('approved','converted'))::int AS accepted,
+      COALESCE(SUM(total_cents) FILTER(WHERE status IN ('approved','converted')),0)::bigint AS accepted_cents
+      FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at>=NOW()-make_interval(days=>$2)
+      AND status<>'draft' AND NOT declined_internally GROUP BY currency_code ORDER BY currency_code`,[businessId,n]);
+  const {rows:personCurrency}=await pool.query(`SELECT created_by AS user_id,currency_code,COALESCE(SUM(total_cents),0)::bigint AS accepted_cents
+      FROM business_quotes WHERE business_id=$1 AND superseded_at IS NULL AND created_at>=NOW()-make_interval(days=>$2)
+      AND status IN ('approved','converted') AND NOT declined_internally GROUP BY created_by,currency_code`,[businessId,n]);
+  const single=financial&&byCurrency.length===1&&byCurrency[0].currency_code;
+  const totals={...t,accepted_cents:single?t.accepted_cents:null,sent_cents:single?t.sent_cents:null};
   return {
-    currency_code: biz?.currency_code || null,
-    period_days: n, totals: t, acceptance_rate: decided ? t.accepted / decided : null,
-    average_accepted_cents: t.accepted ? Math.round(Number(t.accepted_cents) / t.accepted) : null,
-    by_person: byPerson.map(p => ({ ...p, acceptance_rate: p.sent ? p.accepted / p.sent : null })), by_month: byMonth, decline_reasons: reasons,
+    currency_code:single||null,
+    period_days:n,totals,acceptance_rate:decided?t.accepted/decided:null,
+    average_accepted_cents:single&&t.accepted?Math.round(Number(t.accepted_cents)/t.accepted):null,
+    by_currency:financial?byCurrency:[],
+    by_person:byPerson.map(p=>({...p,accepted_cents:single?p.accepted_cents:null,accepted_by_currency:financial?personCurrency.filter(c=>String(c.user_id)===String(p.user_id)):[],acceptance_rate:p.sent?p.accepted/p.sent:null})),
+    by_month:byMonth,decline_reasons:reasons,
   };
 }
 
@@ -138,7 +149,7 @@ async function computeCosts(db, businessId, month) {
       SELECT i.currency_code, ROUND(i.amount_paid*100) AS cents FROM business_invoices i, bounds
        WHERE i.business_id=$1 AND i.status NOT IN ('draft','void','cancelled') AND i.paid_at >= bounds.s AND i.paid_at < bounds.e
       UNION ALL
-      SELECT (SELECT currency_code FROM businesses WHERE id=$1), COALESCE(a.final_price_cents, a.base_price_cents, 0)
+      SELECT a.currency_code, COALESCE(a.final_price_cents, a.base_price_cents, 0)
         FROM business_appointments a, bounds
        WHERE a.business_id=$1 AND a.payment_status='paid'
          AND a.start_time >= bounds.s AND a.start_time < bounds.e

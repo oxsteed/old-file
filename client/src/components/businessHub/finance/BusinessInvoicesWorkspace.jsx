@@ -7,12 +7,13 @@ import InvoiceMatchedPayments from './InvoiceMatchedPayments';
 import { invoiceActions } from '../../../utils/businessHubFinanceAccess';
 import { validFinancialRows, hubMajor, fmtDate } from './financePresentation';
 
-function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew, onEdit, onPay, onDelete, onSend, onPage }) {
+function InvoicesTab({data,businessId,canWrite,canCreate=true,mutationBusy,scopeKey,onNew,onEdit,onPay,onDelete,onSend,onPage,onVoid,statusFilter,search,onFilter}) {
   const { t } = useTranslation();
   const invalidData = data && (!validFinancialRows(data.invoices) || !data.summary);
   const invoices = validFinancialRows(data?.invoices) ? data.invoices : [];
   const summary  = data?.summary  || {};
   const [expandedInvoiceId, setExpandedInvoiceId] = useState(null);
+  const [query,setQuery]=useState(search||'');
 
   const statusLabel = (status) => {
     const map = {
@@ -35,6 +36,7 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
       <div className="bh-kpi-grid" style={{ marginBottom: '1rem' }}>
         <KPI label={t('businessHub.invoiceStatusDraft')}       value={summary.draft       || 0} />
         <KPI label={t('businessHub.invoiceStatusSent')}        value={summary.sent        || 0} />
+        <KPI label={t('invoices.statusPartial')} value={summary.partial??t('businessHub.financialAmountUnavailable')} />
         <KPI label={t('businessHub.invoiceStatusPaid')}        value={summary.paid        || 0} cls="positive" />
         <KPI label={t('businessHub.invoiceStatusOverdue')}     value={summary.overdue     || 0} cls="negative" />
         {validFinancialRows(summary.outstandingByCurrency) ? (
@@ -47,13 +49,17 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
       <div className="bh-card">
         <div className="bh-card-header">
           <div><h2>{t('businessHub.invoicesSection')}</h2></div>
-          {canWrite && <button className="bh-btn primary sm" onClick={onNew} disabled={mutationBusy} data-track="ui.83b215c0c9.49">{t('businessHub.btnNewInvoice')}</button>}
+          {canWrite && <button className="bh-btn primary sm" onClick={onNew} disabled={mutationBusy || !canCreate} data-track="ui.83b215c0c9.49">{t('businessHub.btnNewInvoice')}</button>}
         </div>
 
+        {onFilter&&<form className="bh-field-row" onSubmit={e=>{e.preventDefault();onFilter({status:statusFilter||'',search:query.trim()});}} data-track-private>
+          <label className="bh-field">{t('businessHub.colStatus')}<select value={statusFilter||''} onChange={e=>onFilter({status:e.target.value,search:query.trim()})}><option value="">{t('common.all')}</option>{['draft','sent','partial','paid','overdue','cancelled'].map(status=><option key={status} value={status}>{statusLabel(status)}</option>)}</select></label>
+          <label className="bh-field">{t('common.search')}<input type="search" value={query} onChange={e=>setQuery(e.target.value)} maxLength={200}/></label><button type="submit" className="bh-btn">{t('common.search')}</button>
+        </form>}
         {invoices.length === 0 ? (
-          <div className="bh-empty"><p>{t('businessHub.noInvoicesYet')}</p>{canWrite && <button className="bh-btn primary" onClick={onNew} disabled={mutationBusy} data-track="ui.83b215c0c9.50">{t('businessHub.btnCreateInvoiceShort')}</button>}</div>
+          <div className="bh-empty"><p>{t('businessHub.noInvoicesYet')}</p></div>
         ) : (
-          <div className="bh-table-wrap">
+          <div className="bh-table-wrap" role="region" tabIndex={0} aria-label={t('businessHub.invoicesSection')}>
             <table className="bh-table">
               <thead>
                 <tr>
@@ -78,6 +84,8 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
                       {actions.send && (
                         <button className="bh-btn sm" style={{ marginRight: '0.3rem' }} onClick={() => onSend(inv)} disabled={mutationBusy} data-track="ui.83b215c0c9.51">{t('businessHub.btnSendInvoice')}</button>
                       )}
+                      {canWrite&&['sent','partial','overdue'].includes(inv.status)&&<button className="bh-btn sm" disabled={mutationBusy} onClick={()=>{if(window.confirm(t('businessHub.invoiceReplaceLink')))onSend(inv);}} data-track-private>{t('businessHub.invoiceResend')}</button>}
+                      {onVoid&&canWrite&&['draft','sent','overdue'].includes(inv.status)&&Number(inv.amount_paid)===0&&<button className="bh-btn sm danger" disabled={mutationBusy} onClick={()=>onVoid(inv)} data-track-private>{t('businessHub.invoiceVoid')}</button>}
                       {actions.pay && (
                         <button className="bh-btn sm" style={{ marginRight: '0.3rem' }} onClick={() => onPay(inv)} disabled={mutationBusy} data-track="ui.83b215c0c9.52">{t('businessHub.btnMarkPaid')}</button>
                       )}
@@ -103,12 +111,12 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
 }
 
 
-export default function BusinessInvoicesWorkspace({ resource, businessId, canWrite, mutationBusy, scopeKey, onPage, onNew, onEdit, onSend, onPay, onDelete, onAccessRefresh }) {
+export default function BusinessInvoicesWorkspace({ resource, businessId, canWrite, canCreate=true, mutationBusy, scopeKey, onPage, onNew, onEdit, onSend, onPay, onDelete, onAccessRefresh,onVoid,statusFilter,search,onFilter }) {
   const { t } = useTranslation();
   return <WorkspaceRoomState resource={resource} loadingLabel={t('businessHub.loadingInvoices')}
     onForbiddenRetry={onAccessRefresh} forbiddenLabel={t('businessHub.deniedSectionsDescription')}>
-    <InvoicesTab data={resource.data} businessId={businessId} canWrite={canWrite} mutationBusy={mutationBusy}
+    <InvoicesTab data={resource.data} businessId={businessId} canWrite={canWrite} canCreate={canCreate} mutationBusy={mutationBusy}
       scopeKey={scopeKey} onPage={onPage} onNew={onNew} onEdit={onEdit}
-      onSend={onSend} onPay={onPay} onDelete={onDelete} />
+      onSend={onSend} onPay={onPay} onDelete={onDelete} {...{onVoid,statusFilter,search,onFilter}} />
   </WorkspaceRoomState>;
 }

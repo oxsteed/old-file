@@ -55,7 +55,7 @@ async function* businessRestaurantIds(businessId, db = pool, batch = RESTAURANT_
  * list order (last_at DESC NULLS LAST, rkey). Opaque base64url JSON.
  */
 function encodeCursor(row) {
-  return Buffer.from(JSON.stringify([row.last_at ? new Date(row.last_at).toISOString() : null, row.rkey])).toString('base64url');
+  return Buffer.from(JSON.stringify([row.cursor_at ?? (row.last_at ? new Date(row.last_at).toISOString() : null), row.rkey])).toString('base64url');
 }
 function decodeCursor(raw) {
   if (raw == null || raw === '') return null;
@@ -78,6 +78,7 @@ async function scopeFor(req, db = pool) {
   const calendar = hasAny(perms, ['calendar.view_all']) ? 'all'
     : hasAny(perms, ['calendar.view_self']) ? 'self' : null;
   const invoices = hasAny(perms, ['invoices.view']);
+  const messages=perms.has('business.view')?(perms.has('messages.view_all')?'all':perms.has('messages.view_assigned')?'assigned':null):null;
   // Restaurant orders: per restaurant, production resolver + store scope.
   const orderRestaurants = [];
   const orderLocations = [];
@@ -99,7 +100,7 @@ async function scopeFor(req, db = pool) {
     else orderLocations.push(...scope.location_ids);
   }
   return {
-    userId, businessId: req.business.id, customers, calendar, invoices,
+    userId, businessId: req.business.id, customers, calendar, invoices,messages,
     orders: orderRestaurants.length || orderLocations.length ? { restaurants: orderRestaurants, locations: orderLocations } : null,
   };
 }
@@ -136,6 +137,12 @@ const REL_CTE = `
        AND (o.restaurant_id = ANY($5::bigint[]) OR o.location_id = ANY($6::bigint[]))
        AND NOT $3
      GROUP BY o.customer_id
+    UNION ALL
+    SELECT bc.customer_id,NULL,MAX(bc.customer_name),MAX(COALESCE(bc.last_message_at,bc.created_at)),'message'
+      FROM business_conversations bc
+      WHERE bc.business_id=$1 AND bc.conversation_type='customer' AND bc.customer_id IS NOT NULL AND bc.status<>'spam'
+        AND ($7='all' OR ($7='assigned' AND bc.assigned_to_user_id=$2)) AND (NOT $3 OR bc.assigned_to_user_id=$2)
+      GROUP BY bc.customer_id
   ),
   merged AS (
     SELECT COALESCE('u-' || user_id::text, 'c-' || client_id::text) AS rkey,
@@ -147,7 +154,7 @@ const REL_CTE = `
 
 function relParams(scope) {
   return [scope.businessId, scope.userId, scope.customers === 'assigned', scope.calendar || 'none',
-    scope.orders?.restaurants || [], scope.orders?.locations || []];
+    scope.orders?.restaurants || [], scope.orders?.locations || [],scope.messages||'none'];
 }
 
 function displayName(row) {
@@ -170,14 +177,14 @@ async function list(req, { search = '', cursor = null } = {}) {
     after ? after.at : null, after ? after.key : null, Boolean(after)];
   const { rows } = await pool.query(
     `WITH ${REL_CTE}
-     SELECT m.rkey, m.client_id, m.name, m.last_at, m.via, u.first_name, u.last_name
+     SELECT m.rkey, m.client_id, m.name, m.last_at, m.last_at::text AS cursor_at, m.via, u.first_name, u.last_name
        FROM merged m LEFT JOIN users u ON u.id = m.user_id::uuid
-      WHERE ($7::text IS NULL OR lower(COALESCE(m.name, u.first_name || ' ' || COALESCE(u.last_name, ''), '')) LIKE $7)
-        AND (NOT $11::boolean
-             OR ($9::timestamptz IS NOT NULL AND (m.last_at < $9::timestamptz OR m.last_at IS NULL OR (m.last_at = $9::timestamptz AND m.rkey > $10)))
-             OR ($9::timestamptz IS NULL AND m.last_at IS NULL AND m.rkey > $10))
+      WHERE ($8::text IS NULL OR lower(COALESCE(m.name, u.first_name || ' ' || COALESCE(u.last_name, ''), '')) LIKE $8)
+        AND (NOT $12::boolean
+             OR ($10::timestamptz IS NOT NULL AND (m.last_at < $10::timestamptz OR m.last_at IS NULL OR (m.last_at = $10::timestamptz AND m.rkey > $11)))
+             OR ($10::timestamptz IS NULL AND m.last_at IS NULL AND m.rkey > $11))
       ORDER BY m.last_at DESC NULLS LAST, m.rkey
-      LIMIT $8`, params);
+      LIMIT $9`, params);
   const page = rows.slice(0, PAGE);
   const customers = page.map((r) => ({
     key: r.rkey, clientId: r.client_id ? String(r.client_id) : null, name: displayName(r), lastAt: r.last_at, via: r.via,
@@ -190,7 +197,7 @@ async function list(req, { search = '', cursor = null } = {}) {
 }
 
 function accessSummary(scope) {
-  return { customers: scope.customers, appointments: scope.calendar, invoices: scope.invoices, orders: !!scope.orders };
+  return { customers: scope.customers, appointments: scope.calendar, invoices: scope.invoices, orders: !!scope.orders, messages:scope.messages };
 }
 
 async function profile(req, rawKey) {
@@ -202,7 +209,7 @@ async function profile(req, rawKey) {
   const { rows: [m] } = await pool.query(
     `WITH ${REL_CTE}
      SELECT m.*, u.first_name, u.last_name FROM merged m LEFT JOIN users u ON u.id = m.user_id::uuid
-      WHERE ${key.type === 'user' ? 'm.user_id = $7' : 'm.client_id = $7::bigint'}`, [...params, key.id]);
+      WHERE ${key.type === 'user' ? 'm.user_id = $8' : 'm.client_id = $8::bigint'}`, [...params, key.id]);
   if (!m) throw new AppError('Customer not found', 404, 'customer_not_found');
   const userId = m.user_id;
   const { rows: [client] } = await pool.query(
@@ -214,6 +221,13 @@ async function profile(req, rawKey) {
     [scope.businessId, m.client_id || null, userId]);
 
   const sections = {};
+  if(scope.messages&&userId){
+    const {rows}=await pool.query(`SELECT id,COALESCE(last_message_at,created_at) AS last_at,status
+    FROM business_conversations WHERE business_id=$1 AND customer_id=$2 AND conversation_type='customer' AND status<>'spam'
+    AND ($3='all' OR assigned_to_user_id=$4) AND (NOT $5::boolean OR assigned_to_user_id=$4)
+    ORDER BY last_at DESC,id LIMIT ${SECTION_LIMIT}`,[scope.businessId,userId,scope.messages,scope.userId,scope.customers==='assigned']);
+    sections.messages={state:rows.length?'ready':'none',items:rows.map(r=>({id:r.id,at:r.last_at,status:r.status}))};
+  } else sections.messages={state:scope.messages?'none':'restricted'};
   if (scope.calendar && userId) {
     const { rows } = await pool.query(
       `SELECT a.id, a.start_time, a.status, a.payment_status, a.final_price_cents, s.name AS service_name,
@@ -250,7 +264,12 @@ async function profile(req, rawKey) {
       `SELECT DISTINCT lower(e) AS e FROM (
          SELECT email AS e FROM business_clients WHERE business_id = $1 AND deleted_at IS NULL AND (id = $2::bigint OR ($3::uuid IS NOT NULL AND customer_id = $3::uuid))
          UNION ALL SELECT customer_email FROM business_appointments WHERE business_id = $1 AND $3::uuid IS NOT NULL AND customer_id = $3::uuid
-       ) x WHERE e IS NOT NULL AND e <> '' LIMIT 10`, [scope.businessId, client?.id || null, userId]);
+       ) x WHERE e IS NOT NULL AND e <> ''
+       AND NOT EXISTS(SELECT 1 FROM business_clients other WHERE other.business_id=$1 AND other.deleted_at IS NULL
+       AND lower(other.email)=lower(x.e) AND other.id IS DISTINCT FROM $2::bigint AND ($3::uuid IS NULL OR other.customer_id IS DISTINCT FROM $3::uuid))
+       AND NOT EXISTS(SELECT 1 FROM business_appointments other WHERE other.business_id=$1 AND lower(other.customer_email)=lower(x.e)
+       AND other.customer_id IS NOT NULL AND other.customer_id IS DISTINCT FROM $3::uuid)
+       LIMIT 10`, [scope.businessId, client?.id || null, userId]);
     const list = emails.map((r) => r.e);
     const { rows } = list.length ? await pool.query(
       `SELECT id, invoice_number, status, issue_date, due_date, total, amount_paid,currency_code,

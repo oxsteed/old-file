@@ -3570,7 +3570,9 @@
     "unblockUser": "ブロックを解除",
     "userUnblocked": "ユーザーのブロックを解除しました。",
     "unblockFailed": "このユーザーのブロックを解除できませんでした。",
-    "unblockConfirm": "この人のブロックを解除して、再びメッセージをやり取りできるようにしますか？"
+    "unblockConfirm": "この人のブロックを解除して、再びメッセージをやり取りできるようにしますか？",
+    "businessEmptyTitle": "まだ事業の会話がありません",
+    "businessEmptyDescription": "この事業への顧客メッセージと割り当てられたゲストからの問い合わせがここに表示されます。個人的なチャットは個人の受信トレイに残ります。"
   },
   "dashboard": {
     "welcome": "おかえりなさい、{{name}}さん！",
@@ -7611,7 +7613,9 @@
       "showGallery": "ギャラリーを表示",
       "showHours": "営業時間を表示",
       "showPolicies": "ポリシーを表示",
-      "showFaqs": "よくある質問を表示"
+      "showFaqs": "よくある質問を表示",
+      "photosSavedTextFailed": "写真は保存されましたが、プロフィールの詳細は保存されていません。残りの下書きは保持されています。",
+      "reloadDiscard": "現在保存されているプロフィールを再読み込みし、未保存の変更を破棄しますか？"
     },
     "kpiMtdRevenue": "今月の収益",
     "kpiMtdProfit": "今月の利益",
@@ -8409,7 +8413,11 @@
       "testStatusFailed": "テスト失敗",
       "testStatusUntestable": "テスト不可",
       "webhookEnvironment": "環境",
-      "webhookEnvironmentHint": "テストWebhookはテスト配信のみを受信します。本番Webhookはライブイベントを受信します。"
+      "webhookEnvironmentHint": "テストWebhookはテスト配信のみを受信します。本番Webhookはライブイベントを受信します。",
+      "rotationUncertain": "ローテーションが完了している可能性があります。再度実行する前に再読み込みして受信先を確認してください。",
+      "setupPending": "設定をリクエストしました",
+      "enabledUnverified": "有効／配信未確認",
+      "calendarRequestOnly": "Google カレンダーの設定をリクエストします。カレンダーの接続や同期は行われません。"
     },
     "pricingRules": {
       "title": "価格ルール",
@@ -10078,7 +10086,25 @@
       "visit_in_progress": "訪問が進行中",
       "clocked_in": "出勤中",
       "none": "なし"
-    }
+    },
+    "people": {
+      "allStatuses": "すべてのステータス",
+      "otherHiringTools": "その他の採用ツール",
+      "store": "店舗",
+      "allStores": "すべての店舗",
+      "selectStore": "店舗を選択",
+      "employeePortal": "従業員ポータルを開く",
+      "planningTools": "シフト計画ツール",
+      "readFailed": "このセクションを読み込めませんでした。変更する前に再試行してください。",
+      "assignedRoster": "担当店舗のスタッフを表示しています。事業全体のアクセス権の変更には全店舗の管理者が必要です。",
+      "noMatchingMembers": "該当するチームメンバーはいません。"
+    },
+    "invoiceResend": "請求書を再送",
+    "invoiceReplaceLink": "この請求書を再送し、以前の公開リンクを置き換えますか？",
+    "invoiceVoid": "請求書を無効化",
+    "invoiceVoidReason": "請求書を無効化する理由（返金は行われません）",
+    "invoiceTermsInvalid": "請求書の通貨で有効な数量、価格、税額を入力してください。",
+    "invoiceRetryOriginal": "この請求書はすでに作成されている可能性があります。別の請求書を作成する前に、元の詳細で再試行してください。"
   },
   "plans": {
     "free": "無料",
@@ -25857,7 +25883,20 @@
     "toastBlockRemoved": "ブロックを解除しました。",
     "toastBlockFailed": "この変更を保存できませんでした。",
     "toastBlockInvalid": "開始時刻より後の終了時刻を含む有効な日付を入力してください。",
-    "fieldOnlineBooking": "オンライン予約可能"
+    "fieldOnlineBooking": "オンライン予約可能",
+    "confirmReactivate": "このサービスを再有効化しますか？",
+    "quickAddDisplayOnly": "表示専用サービスをすばやく追加",
+    "cancellationHours": "キャンセル通知期限（時間）",
+    "statusInactive": "無効",
+    "statusPaused": "一時停止中",
+    "statusBookable": "オンライン予約有効",
+    "statusDisplayOnly": "表示のみ",
+    "timeOffEndDate": "終了日",
+    "weeklyAvailability": "サービスの週間営業時間",
+    "inheritBusinessHours": "事業の営業時間を使用",
+    "assignStaff": "スタッフを割り当てる",
+    "scheduleSaved": "週間営業時間を保存しました",
+    "staffAssignedSuccess": "スタッフの割り当てを保存しました"
   },
   "businessClients": {
     "modalEdit": "顧客を編集",
@@ -25962,7 +26001,8 @@
     "avgJobValue": "仕事の平均金額",
     "expenses": "経費",
     "profit": "利益",
-    "month": "月"
+    "month": "月",
+    "invoiceOnlyNote": "支払い済み請求書の収益のみです。通貨と事業への帰属を確認できるまで、事業全体の経費、利益、仕事の支払総額は表示できません。"
   },
   "businessMessaging": {
     "title": "会話",
@@ -26078,7 +26118,10 @@
       "copyLink": "新しい公開リンクをコピー"
     },
     "toastSentLinkCopied": "見積もりを送信しました。リンクをコピーしました。",
-    "toastLinkRotated": "新しいリンクをコピーしました。古いリンクは使えなくなりました。"
+    "toastLinkRotated": "新しいリンクをコピーしました。古いリンクは使えなくなりました。",
+    "confirmReplaceLink": "このリンクを置き換えますか？以前の顧客用リンクは使用できなくなります。",
+    "linkReady": "見積もりリンクを共有できます。まだコピーも送信もされていません。",
+    "discardDraft": "保存していない見積もりの変更を破棄しますか？"
   },
   "investorDashboard": {
     "header": {
@@ -43836,7 +43879,10 @@
     "sku": "SKU",
     "variantCreated": "バリアントを作成しました",
     "variantName": "バリアント名",
-    "variants": "バリアント"
+    "variants": "バリアント",
+    "publishMarketplace": "マーケットプレイスに掲載",
+    "unpublishMarketplace": "マーケットプレイスから掲載を削除",
+    "sourceManagedWarehouse": "倉庫管理システム（WMS）で管理"
   },
   "inventory": {
     "initialStock": "初期在庫",
@@ -45964,7 +46010,16 @@
     "postFailed": "投稿できませんでした",
     "post": "投稿する",
     "composePlaceholder": "ビジネスからの最新情報を共有しましょう...",
-    "empty": "投稿はまだありません。上で最初の更新を共有しましょう。"
+    "empty": "投稿はまだありません。上で最初の更新を共有しましょう。",
+    "retryOriginal": "以前の投稿が保存されている可能性があります。別の投稿を行う前に、同じ更新を再試行してください。",
+    "verificationRequired": "投稿には事業の確認と有効なステータスが必要です。既存の投稿は引き続き確認できます。",
+    "notPublic": "一般公開されていません",
+    "newest": "最新の投稿",
+    "status_draft": "下書き",
+    "status_quarantine": "安全性の審査待ち",
+    "status_failed": "処理に失敗しました",
+    "status_blocked": "ブロック済み",
+    "status_ready": "準備完了"
   },
   "profileMedia": {
     "posted": "投稿しました",
@@ -48041,7 +48096,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "予約",
-      "order": "注文"
+      "order": "注文",
+      "message": "メッセージ"
     },
     "appointmentStatus": {
       "pending": "保留中",
@@ -48712,7 +48768,10 @@
       "vendor_insurance_expired": "このベンダーの保険は期限切れです。",
       "assignee_not_team_member": "担当者はオーナーまたは現在のチームメンバーである必要があります。",
       "unit_contact_scope": "これは自分のユニットに対してのみ行えます。",
-      "request_closed": "このリクエストはクローズされています。"
+      "request_closed": "このリクエストはクローズされています。",
+      "approval_terms_changed": "承認条件が変更されました。再読み込みして現在の詳細を確認してください。",
+      "expense_currency_unverified": "経費の通貨は確認されていません。",
+      "deposit_currency_unverified": "入金の通貨は確認されていません。"
     },
     "launch": {
       "title": "Launch status",
@@ -49005,7 +49064,8 @@
         "stripe": "オンラインカード",
         "credit": "OxSteed Credit",
         "unknown": "方法が記録されていません"
-      }
+      },
+      "currency": "入金通貨"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49158,7 +49218,9 @@
       "setAccess": "アクセス終了日を設定",
       "revokeAccess": "今すぐアクセスを取り消す",
       "revokeConfirm": "この元メンバーのレコードアクセスを今すぐ終了しますか？レコードは保存されたままになります。",
-      "accessRevoked": "アクセスが終了しました"
+      "accessRevoked": "アクセスが終了しました",
+      "revealSecrets": "シークレットを表示",
+      "hideSecrets": "シークレットを非表示"
     },
     "former": {
       "title": "Past workplaces",
@@ -57963,7 +58025,8 @@
       "confirmBookings": "確認待ちの予約：{{count}}件",
       "replyToMessages": "返信待ちのお客様との会話：{{count}}件",
       "followUpInvoices": "フォローアップが必要な期限超過の請求書：{{count}}件",
-      "reviewSetup": "ビジネスの設定を完了する"
+      "reviewSetup": "ビジネスの設定を完了する",
+      "reviewBookingRequests": "確認待ちの予約リクエスト：{{count}}件"
     },
     "startBooking": "サービスを開始",
     "inProgress": "進行中",

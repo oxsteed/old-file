@@ -51,7 +51,7 @@ describeDb('Slice B item 12: payout deposits leave an audit trail', () => {
 
   test('BO-18: recording a deposit writes an audit row with the deposit', async () => {
     const d = await finance.recordDeposit(businessId, owner, {
-      amount_cents: 5000, deposited_on: '2026-12-01', reference: 'DEP-1', note: 'Fixture deposit', items: [],
+      amount_cents: 5000, currency_code:'USD', deposited_on: '2026-12-01', reference: 'DEP-1', note: 'Fixture deposit', items: [],
     });
     expect(d.id).toBeTruthy();
     expect(Number(d.amount_cents)).toBe(5000);
@@ -73,7 +73,7 @@ describeDb('Slice B item 12: payout deposits leave an audit trail', () => {
 
   test('BO-18: deleting a deposit leaves its trace in the audit log', async () => {
     const d = await finance.recordDeposit(businessId, owner, {
-      amount_cents: 7500, deposited_on: '2026-12-02', reference: 'DEP-2', note: 'Fixture deposit to delete', items: [],
+      amount_cents: 7500, currency_code:'USD', deposited_on: '2026-12-02', reference: 'DEP-2', note: 'Fixture deposit to delete', items: [],
     });
     const out = await finance.deleteDeposit(businessId, owner, d.id);
     expect(out).toEqual({ deleted: true });

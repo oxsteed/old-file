@@ -2,6 +2,7 @@
 // permission help, inbox, work board + job detail, claim queue, dispatch,
 // day view, end-of-shift review, schedule and leaving (TeamMemberSchedule).
 import { useState } from 'react';
+import {useTranslation} from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useBizG56, requestId } from './useBizG56';
 import { G56Workspace, G56ReadState, G56PanelBoundary } from './G56Workspace';
@@ -73,6 +74,7 @@ function Overview({ businessId }) {
 }
 
 function Inbox({ businessId, onOpen }) {
+  const navigate=useNavigate();
   const p = useBizG56(`/businesses/${businessId}/work/inbox`, 'work');
   if (!p.data) return <G56ReadState resource={p} label={p.tr('inbox')} block hideDenied />;
   return (
@@ -82,9 +84,10 @@ function Inbox({ businessId, onOpen }) {
         <ul className="g56-list">{p.data.items.map(i => (
           <li key={`${i.kind}-${i.id}`} className={i.unread ? 'g56-unread' : ''}>
             <span className="g56-badge">{p.tr(`kind.${i.kind}`)}</span> {i.from_name ? `${i.from_name}: ` : ''}{String(i.preview || '').slice(0, 140)} · {p.time(i.created_at)}
+            {i.kind==='message' && i.conversation_id && <button type="button" onClick={()=>navigate(`/business/${businessId}/workspace/messages?conversationId=${encodeURIComponent(i.conversation_id)}`)} data-track-private>{p.tr('open')}</button>}
             {i.appointment_id && <button type="button" onClick={() => onOpen(i.appointment_id)} data-track="ui.9ab3b7b94b.3">{p.tr('open')}</button>}
           </li>))}</ul>)}
-      <button type="button" disabled={p.busy || !p.data.unread} onClick={() => p.send('post', `/businesses/${businessId}/work/inbox/seen`, {})} data-track="ui.9ab3b7b94b.4">{p.tr('markSeen')}</button>
+      <button type="button" disabled={p.busy || !p.data.items.some(i=>i.unread&&i.kind!=='message')} onClick={() => p.send('post', `/businesses/${businessId}/work/inbox/seen`, {})} data-track="ui.9ab3b7b94b.4">{p.tr('markSeen')}</button>
     </section>
   );
 }
@@ -96,7 +99,7 @@ function Board({ businessId, onOpen }) {
   // categories, and the raise posts through this hook.
   const ex = useBizG56(`/businesses/${businessId}/work/exceptions`, 'job');
   const navigate = useNavigate();
-  const [note, setNote] = useState('');
+  const [notesByAppointment,setNotesByAppointment]=useState({});
   // D-460 (261, G5-41): the Mine filter narrows the merged requests to
   // the ones assigned to this member; appointments are already mine-scoped
   // server-side, so the filter only moves the requests.
@@ -110,7 +113,7 @@ function Board({ businessId, onOpen }) {
     return <G56ReadState resource={{ ...p, error: 'loadError', errorText: p.t('bizG56.errors.loadError') }} label={p.tr('board')} block />;
   }
   const respond = (id, response) => p.send('post', `/businesses/${businessId}/work/appointments/${id}/${response === 'attend' ? 'attendance' : 'dispatch'}`,
-    response === 'attend' ? { response: 'confirm' } : { response, note: response === 'decline' ? note : undefined });
+    response === 'attend' ? { response: 'confirm' } : { response, note: response === 'decline' ? notesByAppointment[id] : undefined });
   const requests = (p.data.requests || []).filter((r) => !mineOnly || r.is_mine);
   return (
     <section className="g56-panel">
@@ -129,8 +132,8 @@ function Board({ businessId, onOpen }) {
                 <button type="button" onClick={() => onOpen(a.id)} data-track="ui.9ab3b7b94b.5">{p.tr('open')}</button>
                 {lane === 'to_confirm' && (a.is_assignee ? <>
                   <button type="button" disabled={p.busy} onClick={() => respond(a.id, 'confirm')} data-track="ui.9ab3b7b94b.6">{p.tr('confirm')}</button>
-                  <input aria-label={p.tr('declineReason')} placeholder={p.tr('declineReason')} value={note} onChange={e => setNote(e.target.value)} maxLength={300} />
-                  <button type="button" disabled={p.busy || note.trim().length < 3} onClick={() => respond(a.id, 'decline')} data-track="ui.9ab3b7b94b.7">{p.tr('decline')}</button></>
+                  <input aria-label={p.tr('declineReason')} placeholder={p.tr('declineReason')} value={notesByAppointment[a.id]||''} onChange={e=>setNotesByAppointment(prev=>({...prev,[a.id]:e.target.value}))} maxLength={300} />
+                  <button type="button" disabled={p.busy || (notesByAppointment[a.id]||'').trim().length < 3} onClick={() => respond(a.id, 'decline')} data-track="ui.9ab3b7b94b.7">{p.tr('decline')}</button></>
                   : <button type="button" disabled={p.busy} onClick={() => respond(a.id, 'attend')} data-track="ui.9ab3b7b94b.8">{p.tr('confirmAttend')}</button>)}
               </div>
             </li>))}</ul>
@@ -162,7 +165,7 @@ function Board({ businessId, onOpen }) {
         <button type="button" disabled={mineOnly} onClick={() => setMineOnly(true)} data-track="ui.9ab3b7b94b.12">{p.tr('mine')}</button>
         <button type="button" disabled={!mineOnly} onClick={() => setMineOnly(false)} data-track="ui.9ab3b7b94b.13">{p.tr('all')}</button>
       </div>}
-      {!requests.length ? <p>{p.tr('requestsEmpty')}</p> : (
+      {p.data.requests_unavailable ? <G56ReadState resource={{...p,error:'loadError',errorText:p.t('bizG56.errors.loadError')}} /> : !requests.length ? <p>{p.tr('requestsEmpty')}</p> : (
         <ul className="g56-list">{requests.map(r => (
           <li key={r.id}>
             {r.requested_date}{r.requested_start_time ? ` ${String(r.requested_start_time).slice(0, 5)}` : ''} · {r.service_name} · {r.customer_name || p.common('none')}
@@ -170,7 +173,7 @@ function Board({ businessId, onOpen }) {
             <div className="g56-row">
               {/* G6R-N3: the dispatched member accepts or declines
                   their own dispatch here; no bookings.manage needed. */}
-              {r.is_mine && r.dispatch_status === 'pending' && <>
+              {r.is_mine && r.can_respond!==false && r.dispatch_status === 'pending' && <>
                 {r.status==='pending' && <button type="button" disabled={p.busy} onClick={() => p.send('post', `/bookings/${r.id}/accept`, {})} data-track="ui.9ab3b7b94b.17">{p.tr('acceptDispatch')}</button>}
                 <button type="button" disabled={p.busy} onClick={() => p.send('post', `/bookings/${r.id}/decline`, {})} data-track="ui.9ab3b7b94b.18">{p.tr('declineDispatch')}</button>
               </>}
@@ -193,7 +196,7 @@ function Queue({ businessId }) {
       <ul className="g56-list">{p.data.visits.map(v => (
         <li key={v.id}>{p.time(v.start_time)} · {v.service_name}
           {v.conflict && <span className="g56-badge g56-miss">{p.tr('warn.overlap')}</span>}{!v.available && <span className="g56-badge g56-miss">{p.tr('warn.outside_schedule')}</span>}
-          <button type="button" disabled={p.busy || !p.data.self_claim} onClick={() => p.send('post', `/businesses/${businessId}/work/queue/${v.id}/claim`, { request_id: requestId() })} data-track="ui.9ab3b7b94b.9">{p.tr('claim')}</button></li>))}</ul>
+          <button type="button" disabled={p.busy || !p.data.self_claim || v.conflict || !v.available} onClick={() => p.send('post', `/businesses/${businessId}/work/queue/${v.id}/claim`, { request_id: requestId() })} data-track="ui.9ab3b7b94b.9">{p.tr('claim')}</button></li>))}</ul>
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
     </section>
   );
@@ -203,7 +206,7 @@ function Day({ businessId }) {
   const [date, setDate] = useState('');
   const p = useBizG56(`/businesses/${businessId}/work/day${date ? `?date=${date}` : ''}`, 'work');
   const e = useBizG56(`/businesses/${businessId}/work/end-of-shift`, 'work');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(null);
   if (!p.data && (!date || p.error === 'noAccess')) return <G56ReadState resource={p} label={p.tr('day')} block hideDenied />;
   const tot = p.data?.totals;
   const u = e.data?.unresolved;
@@ -221,8 +224,8 @@ function Day({ businessId }) {
         <ul className="g56-list">{['in_progress', 'missing_completion', 'required_checklist_open', 'open_tasks', 'open_exceptions'].map(k => (
           <li key={k} className={u[k].length ? 'g56-miss' : 'g56-ok'}>{p.tr(`eos.${k}`, { count: u[k].length })}</li>))}
           <li className={e.data.handover_sent ? 'g56-ok' : 'g56-miss'}>{p.tr(e.data.handover_sent ? 'eos.handoverSent' : 'eos.handoverMissing')}</li></ul>
-        <label className="g56-grow">{p.tr('eosNotes')}<textarea value={notes || e.data.review?.notes || ''} onChange={ev => setNotes(ev.target.value)} maxLength={2000} /></label>
-        <button type="button" disabled={e.busy} onClick={() => e.send('put', `/businesses/${businessId}/work/end-of-shift`, { notes })} data-track="ui.9ab3b7b94b.10">{p.tr('saveReview')}</button>
+        <label className="g56-grow">{p.tr('eosNotes')}<textarea value={notes ?? e.data.review?.notes ?? ''} onChange={ev => setNotes(ev.target.value)} maxLength={2000} /></label>
+        <button type="button" disabled={e.busy} onClick={() => e.send('put', `/businesses/${businessId}/work/end-of-shift`, { notes: notes ?? e.data.review?.notes ?? '' })} data-track="ui.9ab3b7b94b.10">{p.tr('saveReview')}</button>
         {e.notice && <p role="status">{p.common('saved')}</p>}</>)}
     </section>
   );
@@ -264,26 +267,28 @@ function MyProperties({ businessId }) {
   );
 }
 
-function TeamMemberWorkContent({ businessId, role }) {
-  const [open, setOpen] = useState(null);
-  return (
-    <>
-      <G56PanelBoundary labelKey="bizG56.work.title"><Overview businessId={businessId} /></G56PanelBoundary>
-      <G56PanelBoundary labelKey="bizG56.work.inbox"><Inbox businessId={businessId} onOpen={setOpen} /></G56PanelBoundary>
-      {open && <G56PanelBoundary key={open} labelKey="bizG56.job.title" onDismiss={() => setOpen(null)}><WorkJobDetail businessId={businessId} appointmentId={open} role={role} onClose={() => setOpen(null)} /></G56PanelBoundary>}
-      <G56PanelBoundary labelKey="bizG56.work.board"><Board businessId={businessId} onOpen={setOpen} /></G56PanelBoundary>
-      <G56PanelBoundary labelKey="bizG56.work.queue"><Queue businessId={businessId} /></G56PanelBoundary>
-      <G56PanelBoundary labelKey="bizG56.work.day"><Day businessId={businessId} /></G56PanelBoundary>
-      <G56PanelBoundary labelKey="bizG56.work.roster"><Roster businessId={businessId} /></G56PanelBoundary>
-      {role && !['owner', 'manager'].includes(role) && <G56PanelBoundary labelKey="bizG56.properties.myProperties"><MyProperties businessId={businessId} /></G56PanelBoundary>}
-      <G56PanelBoundary labelKey="bizG56.sched.coverage"><TeamMemberSchedule businessId={businessId} role={role} /></G56PanelBoundary>
-    </>
-  );
+function TeamMemberWorkContent({ businessId, role, template }) {
+  const {t}=useTranslation();
+  const [open,setOpen]=useState(null),[section,setSection]=useState(()=>new URLSearchParams(window.location.search).has('code')?'access':'today');
+  const choices=[['today','bizG56.work.board'],['inbox','bizG56.work.inbox'],['schedule','bizG56.sched.coverage'],['access','bizG56.work.title']];
+  return <>
+    <nav className="g56-row" aria-label={t('bizG56.tabs.myWork')}>{choices.map(([id,key])=><button key={id} type="button" aria-pressed={section===id} disabled={section===id} onClick={()=>setSection(id)} data-track-private>{t(key)}</button>)}</nav>
+    {open&&<G56PanelBoundary key={open} labelKey="bizG56.job.title" onDismiss={()=>setOpen(null)}><WorkJobDetail businessId={businessId} appointmentId={open} role={role} onClose={()=>setOpen(null)}/></G56PanelBoundary>}
+    {section==='today'&&<>
+      <G56PanelBoundary labelKey="bizG56.work.board"><Board businessId={businessId} onOpen={setOpen}/></G56PanelBoundary>
+      <G56PanelBoundary labelKey="bizG56.work.queue"><Queue businessId={businessId}/></G56PanelBoundary>
+      <G56PanelBoundary labelKey="bizG56.work.day"><Day businessId={businessId}/></G56PanelBoundary>
+      {template==='property_manager'&&role&&!['owner','manager'].includes(role)&&<G56PanelBoundary labelKey="bizG56.properties.myProperties"><MyProperties businessId={businessId}/></G56PanelBoundary>}
+    </>}
+    {section==='inbox'&&<G56PanelBoundary labelKey="bizG56.work.inbox"><Inbox businessId={businessId} onOpen={setOpen}/></G56PanelBoundary>}
+    {section==='schedule'&&<G56PanelBoundary labelKey="bizG56.sched.coverage"><TeamMemberSchedule businessId={businessId} role={role}/></G56PanelBoundary>}
+    {section==='access'&&<><G56PanelBoundary labelKey="bizG56.work.title"><Overview businessId={businessId}/></G56PanelBoundary><G56PanelBoundary labelKey="bizG56.work.roster"><Roster businessId={businessId}/></G56PanelBoundary></>}
+  </>;
 }
 
-export default function TeamMemberWork({ businessId, role }) {
+export default function TeamMemberWork({ businessId, role, template }) {
   if (!businessId) return null;
   return <G56Workspace businessId={businessId} role={role} kind="myWork">
-    <TeamMemberWorkContent businessId={businessId} role={role} />
+    <TeamMemberWorkContent businessId={businessId} role={role} template={template} />
   </G56Workspace>;
 }

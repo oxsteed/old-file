@@ -1401,7 +1401,8 @@ exports.getMyBookingRequests = async (req, res) => {
 exports.getIncomingBookingRequests = async (req, res) => {
   try {
     const providerUserId = req.user.id;
-    const { status, statuses } = req.query;
+    const { status, statuses, businessId: rawBusinessId } = req.query;
+    if (rawBusinessId !== undefined && (typeof rawBusinessId !== 'string' || !/^[1-9]\d*$/.test(rawBusinessId) || !Number.isSafeInteger(Number(rawBusinessId)))) return sendError(res, 400, 'Invalid business ID');
     let statusList;
     if (statuses) {
       statusList = String(statuses)
@@ -1412,6 +1413,7 @@ exports.getIncomingBookingRequests = async (req, res) => {
     const rows = await bookingLifecycle.listIncomingForProvider(providerUserId, {
       status: statusList ? undefined : status,
       statuses: statusList,
+      businessId: rawBusinessId === undefined ? null : Number(rawBusinessId),
     });
     const pending = await bookingLifecycle.pendingRescheduleProposalsForBookings(
       rows.map((r) => r.id),
@@ -1425,6 +1427,7 @@ exports.getIncomingBookingRequests = async (req, res) => {
       data: rows,
     });
   } catch (err) {
+    if (err.status === 403 || err.statusCode === 403) return sendError(res, 403, 'Business booking inbox access denied');
     logger.error('Error fetching incoming bookings', { error: err.message });
     sendError(res, 500, 'Failed to fetch incoming bookings');
   }
@@ -2440,11 +2443,11 @@ exports.getBusinessAvailableSlots = async (req, res) => {
     }
     if (!date) return sendValidationError(res, { date: 'Date is required' });
 
-    const dateObj = new Date(`${date}T12:00:00`);
-    if (Number.isNaN(dateObj.getTime())) return sendValidationError(res, { date: 'Invalid date' });
+    const dateObj = new Date(`${date}T12:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(dateObj.getTime())||dateObj.toISOString().slice(0,10)!==date) return sendValidationError(res, { date: 'Invalid date' });
 
     const businessResult = await pool.query(
-      `SELECT b.id, b.is_active, b.is_listed, b.is_hidden_by_admin
+      `SELECT b.id, b.is_active, b.is_listed, b.is_hidden_by_admin,b.timezone
          FROM businesses b
          JOIN users owner ON owner.id = b.user_id
         WHERE b.id = $1
@@ -2462,6 +2465,29 @@ exports.getBusinessAvailableSlots = async (req, res) => {
     );
     const business = businessResult.rows[0];
     if (!business) return sendError(res, 404, 'Business not found', 'BUSINESS_NOT_FOUND');
+
+
+    // A selected service uses the same capacity/staff/buffer/notice/zone
+    // engine as the merchant calendar. Never infer bookability from an
+    // unrelated service's hours.
+    if(serviceId){
+      const {localInstant,localStamp}=require('../services/businessBookingClock');
+      const zone=business.timezone||'America/Chicago';
+      const nextDate=new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+      const from=localInstant(date+'T00:00:00',zone);
+      const to=localInstant(nextDate+'T00:00:00',zone);
+      const result=await require('../services/bookingSlotEngine').computeSlots({businessId,serviceId,staffId,from:from.toISOString(),to:to.toISOString(),incrementMinutes:30,includeUnavailable:true});
+      if(result.error==='Service not bookable')return sendError(res,404,'Service not found','SERVICE_NOT_FOUND');
+      const merged=new Map();
+      for(const slot of result.slots||[]){
+        const startTime=localStamp(slot.start,zone).slice(11,16),endTime=localStamp(slot.end,zone).slice(11,16);
+        const key=startTime+'-'+endTime, prior=merged.get(key);
+        merged.set(key,{ startTime,endTime,startIso:slot.start,endIso:slot.end,
+          available:Boolean(prior?.available||slot.available_capacity>0)});
+      }
+      const names=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+      return res.json({success:true,data:{date,dayOfWeek:names[dateObj.getUTCDay()],slots:[...merged.values()],scheduleConfigured:result.scheduleConfigured!==false,dayHasAvailability:merged.size>0,durationMinutes:result.service_duration_minutes||null,timezone:zone}});
+    }
 
     const scheduleResult = await pool.query(
       `SELECT (
@@ -2482,7 +2508,7 @@ exports.getBusinessAvailableSlots = async (req, res) => {
       [businessId]
     );
     const scheduleConfigured = Boolean(scheduleResult.rows[0]?.schedule_configured);
-    const dow = dateObj.getDay();
+    const dow = dateObj.getUTCDay();
 
     const hoursResult = await pool.query(
       `SELECT start_time, end_time

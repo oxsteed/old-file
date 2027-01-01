@@ -111,6 +111,16 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.business_appointments.currency_code': ['O1','plaintext-justified','Immutable ISO operating currency snapshot; unknown legacy currency remains null.'],
+  'public.business_payout_deposits.currency_code': ['O1','plaintext-justified','Immutable ISO payout currency snapshot; unknown legacy currency remains null.'],
+  'public.business_message_sync_queue.primary_message_id': ['O1','plaintext-justified','Opaque canonical message reference; no content or recipient details.'],
+  'public.business_message_sync_queue.conversation_id': ['O1','plaintext-justified','Opaque tenant-scoped conversation reference.'],
+  'public.business_message_sync_queue.business_id': ['O1','plaintext-justified','Opaque business scope reference.'],
+  'public.business_message_sync_queue.queued_at': ['O1','plaintext-justified','Operational reconciliation scheduling timestamp.'],
+  'public.business_invoices.create_request_id': ['O1','plaintext-justified','Opaque UUID for idempotent draft creation; not a bearer credential.'],
+  'public.business_quotes.create_request_id': ['O1','plaintext-justified','Opaque UUID for idempotent draft creation; not a bearer credential.'],
+  'public.business_invoices.create_request_digest': ['S1','hashed','SHA-256 immutable request equality evidence; not raw invoice terms or a bearer credential.'],
+  'public.business_quotes.create_request_digest': ['S1','hashed','SHA-256 immutable request equality evidence; not raw quote terms or a bearer credential.'],
   'public.restaurant_credit_funding_submissions.reviewed_transfer_at': ['O1','plaintext-justified','Independently attested operational transfer timestamp, not evidence content or bank credentials.'],
   'public.restaurant_credit_funding_quotes.request_id': ['O1','plaintext-justified','Opaque idempotency UUID for an exact funding quote.'],
   'public.restaurant_credit_funding_quotes.operator_user_id': ['O1','plaintext-justified','Opaque authorized restaurant operator UUID reference, not contact or payment credentials.'],

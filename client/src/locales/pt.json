@@ -3570,7 +3570,9 @@
     "unblockUser": "Desbloquear",
     "userUnblocked": "Usuário desbloqueado.",
     "unblockFailed": "Não foi possível desbloquear este usuário.",
-    "unblockConfirm": "Desbloquear esta pessoa para que vocês possam trocar mensagens novamente?"
+    "unblockConfirm": "Desbloquear esta pessoa para que vocês possam trocar mensagens novamente?",
+    "businessEmptyTitle": "Ainda não há conversas da empresa",
+    "businessEmptyDescription": "Mensagens de clientes e consultas de visitantes atribuídas a esta empresa aparecerão aqui. As conversas pessoais permanecem na sua caixa de entrada pessoal."
   },
   "dashboard": {
     "welcome": "Bem-vindo de volta, {{name}}!",
@@ -7611,7 +7613,9 @@
       "showGallery": "Mostrar galeria",
       "showHours": "Mostrar horário de funcionamento",
       "showPolicies": "Mostrar políticas",
-      "showFaqs": "Mostrar perguntas frequentes"
+      "showFaqs": "Mostrar perguntas frequentes",
+      "photosSavedTextFailed": "As fotos foram salvas, mas os detalhes do perfil não. O rascunho restante foi preservado.",
+      "reloadDiscard": "Recarregar o perfil atualmente salvo e descartar suas alterações não salvas?"
     },
     "kpiMtdRevenue": "Receita do mês",
     "kpiMtdProfit": "Lucro do mês",
@@ -8409,7 +8413,11 @@
       "testStatusFailed": "Teste falhou",
       "testStatusUntestable": "Não testável",
       "webhookEnvironment": "Ambiente",
-      "webhookEnvironmentHint": "Webhooks de teste recebem apenas entregas de teste. Webhooks de produção recebem eventos reais."
+      "webhookEnvironmentHint": "Webhooks de teste recebem apenas entregas de teste. Webhooks de produção recebem eventos reais.",
+      "rotationUncertain": "A rotação pode ter sido concluída. Recarregue e revise o receptor antes de girar novamente.",
+      "setupPending": "Configuração solicitada",
+      "enabledUnverified": "Ativado / entrega não verificada",
+      "calendarRequestOnly": "Solicite a configuração do Google Calendar. Isso não conecta nem sincroniza um calendário."
     },
     "pricingRules": {
       "title": "Regras de preço",
@@ -10078,7 +10086,25 @@
       "visit_in_progress": "visita em andamento",
       "clocked_in": "com ponto registrado",
       "none": "nenhum"
-    }
+    },
+    "people": {
+      "allStatuses": "Todos os status",
+      "otherHiringTools": "Mais ferramentas de contratação",
+      "store": "Loja",
+      "allStores": "Todas as lojas",
+      "selectStore": "Selecione uma loja",
+      "employeePortal": "Abrir portal de funcionários",
+      "planningTools": "Ferramentas de planejamento de horários",
+      "readFailed": "Não foi possível carregar esta seção. Tente novamente antes de fazer alterações.",
+      "assignedRoster": "Exibindo funcionários das lojas atribuídas a você. Alterações de acesso em toda a empresa exigem um gerente de todas as lojas.",
+      "noMatchingMembers": "Nenhum membro da equipe correspondente."
+    },
+    "invoiceResend": "Reenviar fatura",
+    "invoiceReplaceLink": "Reenviar esta fatura e substituir o link público anterior?",
+    "invoiceVoid": "Anular fatura",
+    "invoiceVoidReason": "Motivo para anular a fatura (não emite reembolso)",
+    "invoiceTermsInvalid": "Insira quantidades, preços e impostos válidos na moeda da fatura.",
+    "invoiceRetryOriginal": "Esta fatura pode já ter sido criada. Tente novamente com os detalhes originais antes de criar outra fatura."
   },
   "plans": {
     "free": "Gratuito",
@@ -25857,7 +25883,20 @@
     "toastBlockSaved": "Horário bloqueado.",
     "toastBlockRemoved": "Bloqueio removido.",
     "toastBlockFailed": "Não foi possível salvar esta alteração.",
-    "toastBlockInvalid": "Digite uma data válida com horário de término após o início."
+    "toastBlockInvalid": "Digite uma data válida com horário de término após o início.",
+    "confirmReactivate": "Reativar este serviço?",
+    "quickAddDisplayOnly": "Adicionar rapidamente um serviço apenas para exibição",
+    "cancellationHours": "Aviso de cancelamento (horas)",
+    "statusInactive": "Inativo",
+    "statusPaused": "Pausado",
+    "statusBookable": "Reserva online ativada",
+    "statusDisplayOnly": "Apenas exibição",
+    "timeOffEndDate": "Data de término",
+    "weeklyAvailability": "Horário semanal do serviço",
+    "inheritBusinessHours": "Usar horário de funcionamento da empresa",
+    "assignStaff": "Atribuir funcionários",
+    "scheduleSaved": "Horário semanal salvo",
+    "staffAssignedSuccess": "Atribuição de funcionários salva"
   },
   "businessClients": {
     "modalEdit": "Editar cliente",
@@ -25962,7 +26001,8 @@
     "avgJobValue": "Valor médio por trabalho",
     "expenses": "Despesas",
     "profit": "Lucro",
-    "month": "Mês"
+    "month": "Mês",
+    "invoiceOnlyNote": "Apenas receita de faturas pagas. As despesas e o lucro de toda a empresa e os totais de pagamentos de serviços ficam indisponíveis até que a moeda e a atribuição à empresa possam ser verificadas."
   },
   "businessMessaging": {
     "title": "Conversas",
@@ -26078,7 +26118,10 @@
       "copyLink": "Copiar um novo link público"
     },
     "toastSentLinkCopied": "Orçamento enviado. Link copiado.",
-    "toastLinkRotated": "Novo link copiado. O link antigo não funciona mais."
+    "toastLinkRotated": "Novo link copiado. O link antigo não funciona mais.",
+    "confirmReplaceLink": "Substituir este link? O link anterior do cliente deixará de funcionar.",
+    "linkReady": "O link do orçamento está pronto para compartilhar. Ainda não foi copiado nem entregue.",
+    "discardDraft": "Descartar as alterações não salvas do orçamento?"
   },
   "investorDashboard": {
     "header": {
@@ -43836,7 +43879,10 @@
     "sku": "SKU",
     "variantCreated": "Variante criada",
     "variantName": "Nome da variante",
-    "variants": "Variantes"
+    "variants": "Variantes",
+    "publishMarketplace": "Publicar no Marketplace",
+    "unpublishMarketplace": "Remover anúncio do Marketplace",
+    "sourceManagedWarehouse": "Gerenciado pelo sistema de gestão de armazém (WMS)"
   },
   "inventory": {
     "initialStock": "Estoque inicial",
@@ -45964,7 +46010,16 @@
     "postFailed": "Não foi possível publicar",
     "post": "Publicar",
     "composePlaceholder": "Compartilhe uma novidade da sua empresa...",
-    "empty": "Ainda sem posts. Compartilhe sua primeira novidade acima."
+    "empty": "Ainda sem posts. Compartilhe sua primeira novidade acima.",
+    "retryOriginal": "Uma publicação anterior talvez tenha sido salva. Tente novamente exatamente aquela atualização antes de publicar outra.",
+    "verificationRequired": "A verificação da empresa e o status ativo são necessários para publicar. Você ainda pode revisar as publicações existentes.",
+    "notPublic": "Não visível publicamente",
+    "newest": "Publicações mais recentes",
+    "status_draft": "Rascunho",
+    "status_quarantine": "Revisão de segurança pendente",
+    "status_failed": "Falha no processamento",
+    "status_blocked": "Bloqueado",
+    "status_ready": "Pronto"
   },
   "profileMedia": {
     "posted": "Publicado",
@@ -48041,7 +48096,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Reserva",
-      "order": "Pedido"
+      "order": "Pedido",
+      "message": "Mensagens"
     },
     "appointmentStatus": {
       "pending": "Pendente",
@@ -48712,7 +48768,10 @@
       "vendor_insurance_expired": "O seguro deste fornecedor venceu.",
       "assignee_not_team_member": "O responsável deve ser o proprietário ou um membro atual da equipe.",
       "unit_contact_scope": "Você só pode fazer isto para sua própria unidade.",
-      "request_closed": "Esta solicitação está encerrada."
+      "request_closed": "Esta solicitação está encerrada.",
+      "approval_terms_changed": "Os termos de aprovação foram alterados. Recarregue e revise os detalhes atuais.",
+      "expense_currency_unverified": "A moeda da despesa não foi verificada.",
+      "deposit_currency_unverified": "A moeda do depósito não foi verificada."
     },
     "launch": {
       "title": "Launch status",
@@ -49005,7 +49064,8 @@
         "stripe": "Cartão online",
         "credit": "OxSteed Credit",
         "unknown": "Método não registrado"
-      }
+      },
+      "currency": "Moeda do depósito"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49158,7 +49218,9 @@
       "setAccess": "Definir fim do acesso",
       "revokeAccess": "Revogar acesso agora",
       "revokeConfirm": "Encerrar agora o acesso aos registros deste ex-membro? Os registros dele permanecem salvos.",
-      "accessRevoked": "Acesso encerrado"
+      "accessRevoked": "Acesso encerrado",
+      "revealSecrets": "Exibir segredos",
+      "hideSecrets": "Ocultar segredos"
     },
     "former": {
       "title": "Past workplaces",
@@ -57963,7 +58025,8 @@
       "confirmBookings": "Reservas aguardando confirmação: {{count}}",
       "replyToMessages": "Conversas de clientes aguardando resposta: {{count}}",
       "followUpInvoices": "Faturas vencidas para acompanhar: {{count}}",
-      "reviewSetup": "Conclua a configuração da sua empresa"
+      "reviewSetup": "Conclua a configuração da sua empresa",
+      "reviewBookingRequests": "Solicitações de reserva aguardando revisão: {{count}}"
     },
     "startBooking": "Iniciar serviço",
     "inProgress": "Em andamento",

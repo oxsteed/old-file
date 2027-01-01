@@ -414,7 +414,7 @@ async function resolveProviderBusinessIds(userId, knownScopes = null) {
  * List inbox rows for a provider actor (helper + business-scoped parity with chat).
  * Includes guest requests (LEFT JOIN users). Default: pending + counter_proposed.
  */
-async function listIncomingForProvider(providerUserId, { status, statuses } = {}) {
+async function listIncomingForProvider(providerUserId, { status, statuses, businessId = null } = {}) {
   let statusList;
   if (Array.isArray(statuses) && statuses.length) {
     statusList = statuses.map((s) => toChatStatus(s));
@@ -428,6 +428,9 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
 
   const memberScopes = await memberScope.resolveMemberScopes(providerUserId);
   const businessIds = await resolveProviderBusinessIds(providerUserId, memberScopes);
+  if (businessId !== null && (!Number.isSafeInteger(businessId) || businessId < 1 || !memberScopes.has(businessId))) {
+    throw Object.assign(new Error('Business booking inbox access denied'), { status: 403, code: 'business_permission_required' });
+  }
   const params = [providerUserId, businessIds];
   let statusClause = '';
   if (statusList) {
@@ -435,6 +438,11 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
     params.push(statusList);
   }
 
+  let businessClause = '';
+  if (businessId !== null) {
+    params.push(businessId);
+    businessClause = ` AND br.business_id = $${params.length}::int`;
+  }
   const { rows } = await pool.query(
     `SELECT br.*,
             NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS customer_name,
@@ -464,7 +472,7 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
              )
         )
       )
-      ${statusClause}
+      ${statusClause}${businessClause}
       ORDER BY br.created_at DESC`,
     params,
   );

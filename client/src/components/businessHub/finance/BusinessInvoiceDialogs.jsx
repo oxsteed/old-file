@@ -49,8 +49,8 @@ export default function BusinessInvoiceDialogs({
                       <option value="fee">{t('businessHub.lineItemTypeFee')}</option>
                     </select>
                     <input aria-label={t('businessHub.placeholderLineDesc')} placeholder={t('businessHub.placeholderLineDesc')} value={li.description || ''} onChange={e => updateLineItem(i, 'description', e.target.value)} />
-                    <input type="number" aria-label={t('businessHub.placeholderLineQty')} placeholder={t('businessHub.placeholderLineQty')} value={li.quantity || ''} onChange={e => updateLineItem(i, 'quantity', e.target.value)} min="0" step="0.01" />
-                    <input type="number" aria-label={t('businessHub.placeholderLineUnit')} placeholder={t('businessHub.placeholderLineUnit')} value={li.unit_price || ''} onChange={e => updateLineItem(i, 'unit_price', e.target.value)} min="0" step="0.01" />
+                    <input inputMode="decimal" aria-label={t('businessHub.placeholderLineQty')} placeholder={t('businessHub.placeholderLineQty')} value={li.quantity ?? ''} onChange={e => updateLineItem(i, 'quantity', e.target.value)} min="0" step="0.01" />
+                    <input inputMode="decimal" aria-label={t('businessHub.placeholderLineUnit')} placeholder={t('businessHub.placeholderLineUnit')} value={li.unit_price ?? ''} onChange={e => updateLineItem(i, 'unit_price', e.target.value)} min="0" step="0.01" />
                     <button type="button" aria-label={t('common.remove')} className="bh-line-remove" onClick={() => removeLineItem(i)} disabled={(form.line_items || []).length <= 1} data-track="ui.83b215c0c9.14">×</button>
                   </div>
                 ))}
@@ -59,7 +59,9 @@ export default function BusinessInvoiceDialogs({
 
               {/* Live totals preview */}
               {(() => {
-                const { subtotal, taxAmt, total, discountTotal, feeTotal } = calcTotals(form.line_items, form.invoice_tax_rate);
+                const preview=calcTotals(form.line_items,form.invoice_tax_rate,modal==='edit-inv'?selected?.currency_code:businessCurrency);
+                if(!preview||!Number.isFinite(preview.total))return <p role="status">{t('businessHub.financialAmountUnavailable')}</p>;
+                const {subtotal,taxAmt,total,discountTotal,feeTotal}=preview;
                 return (
                   <div className="bh-totals">
                     <div>{t('businessHub.subtotal')}: {hubInvoicePreview(subtotal, modal === 'edit-inv' ? selected?.currency_code : businessCurrency, t)}</div>

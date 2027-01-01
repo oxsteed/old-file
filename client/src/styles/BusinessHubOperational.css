@@ -1,0 +1,168 @@
+/* Operational room shell. Layout-only: authorized actions come from the
+   same selected-tenant projection as the existing workspace. */
+.bh-page {
+  max-width: 1440px;
+  padding: clamp(.75rem,1.6vw,1.25rem) clamp(.75rem,2vw,1.5rem) 2rem;
+}
+.bh-page .bh-header {
+  align-items: center;
+  gap: .6rem .9rem;
+  margin-bottom: .5rem;
+}
+.bh-page .bh-header .ti-identity { flex: 1 1 13rem; min-width: 0; }
+.bh-page .bh-header .ti-name { font-size: clamp(1.05rem,2vw,1.4rem); overflow-wrap: anywhere; }
+.bh-page .bh-header-actions { align-items: center; gap: .35rem; width: auto; flex-wrap: wrap; }
+.bh-page .bh-header-actions .bh-btn { width: auto; min-height: 44px; padding: .42rem .65rem; }
+.bh-page .bh-switcher {
+  display: flex;
+  gap: .4rem .65rem;
+  min-height: 48px;
+  padding: .35rem .55rem;
+  margin-bottom: .4rem;
+  background: var(--bo-surface,var(--card-bg));
+  align-items: center;
+}
+.bh-page .bh-switcher-label { width: auto; margin: 0; }
+.bh-page .bh-switcher select { flex: 1 1 12rem; width: auto; min-width: 0; min-height: 44px; }
+.bh-page .bh-context-actions { position: relative; flex: none; }
+.bh-page .bh-context-actions summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 44px;
+  border: 1px solid var(--bo-border,var(--border-color));
+  border-radius: 8px;
+  padding: .35rem .7rem;
+  color: var(--bo-ink,var(--app-text));
+  cursor: pointer;
+  list-style: none;
+}
+.bh-page .bh-context-actions summary::after { content: '▾'; }
+.bh-page .bh-context-action-list {
+  position: absolute;
+  z-index: 21;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 4px);
+  min-width: min(250px,calc(100vw - 2rem));
+  display: grid;
+  border: 1px solid var(--bo-border,var(--border-color));
+  border-radius: 10px;
+  background: var(--bo-surface,var(--card-bg));
+  box-shadow: 0 8px 24px #0f172a22;
+  padding: .3rem;
+}
+.bh-page .bh-context-action-list .bh-view-profile-link {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: .45rem .65rem;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--bo-ink,var(--app-text));
+}
+.bh-page .bh-context-action-list .bh-view-profile-link:hover { background: var(--bo-surface-2,var(--app-bg)); }
+.bh-page .bh-setup-compact,
+.bh-page .bh-restaurant-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
+  align-items: center;
+  margin: .4rem 0;
+}
+.bh-page .bh-restaurant-quick-links .bh-btn,
+.bh-page .bh-setup-compact .bh-btn { min-height: 44px; padding: .4rem .65rem; }
+.bh-page .bh-workspace-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .6rem;
+  margin-block: .4rem .65rem;
+  min-width: 0;
+}
+.bh-page .bh-workspace-group-strip {
+  flex: 1 1 24rem;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: .35rem;
+}
+.bh-page .bh-workspace-group-strip button,
+.bh-page .bh-workspace-group-rooms .bh-tab {
+  min-height: 44px;
+  min-width: 44px;
+  padding: .45rem .75rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--bo-muted,var(--muted-text));
+  background: transparent;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.bh-page .bh-workspace-group-strip button[aria-expanded=true] {
+  color: var(--bo-ink,var(--app-text));
+  background: var(--bo-surface,var(--card-bg));
+  border-color: var(--bo-border,var(--border-color));
+}
+.bh-page .bh-workspace-navigation .bh-tabs {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.bh-page .bh-workspace-group-rooms { display: flex; flex-wrap: wrap; gap: .35rem; width: 100%; }
+.bh-page .bh-workspace-group-rooms[hidden] { display: none !important; }
+.bh-page .bh-workspace-group-rooms .bh-tab[aria-current=page] {
+  color: var(--bo-accent,var(--color-primary));
+  border-color: var(--bo-border,var(--border-color));
+  background: var(--bo-surface,var(--card-bg));
+}
+.bh-page .bh-navigation-warning {
+  flex: 1 0 100%;
+  padding: .6rem .75rem;
+  border-inline-start: 3px solid var(--bo-accent,var(--color-primary));
+  background: var(--bo-surface,var(--card-bg));
+  color: var(--bo-ink,var(--app-text));
+  border-radius: 6px;
+}
+.bh-page .bh-navigation-warning p { margin: .2rem 0; }
+.bh-page .bh-navigation-warning .bh-btn { min-height: 44px; margin-top: .35rem; }
+.bh-page .bh-visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bh-page .bh-support-link-block { display: flex; justify-content: flex-end; margin-block: .3rem .5rem; }
+.bh-page .bh-support-link-block .bh-btn { min-height: 44px; }
+.bh-page :is(.bh-header-actions,.bh-context-actions,.bh-workspace-group-strip,.bh-workspace-group-rooms) :is(button,a,summary):focus-visible {
+  outline: 2px solid var(--bo-accent,var(--color-primary));
+  outline-offset: 2px;
+}
+@media(max-width:700px) {
+  .bh-page .bh-header { gap: .4rem; }
+  .bh-page .bh-header-actions { flex: 1 1 auto; justify-content: flex-start; }
+  .bh-page .bh-header-actions .bh-btn { flex: 0 1 auto; width: auto; }
+  .bh-page .bh-switcher-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bh-page .bh-switcher select { flex: 1 1 10rem; width: auto; }
+  .bh-page .bh-primary-tag { font-size: .65rem; }
+  .bh-page .bh-workspace-group-strip,.bh-page .bh-workspace-navigation .bh-tabs { display: none; }
+  .bh-page .bh-workspace-navigation .bh-mobile-tab-select { flex: 1 1 10rem; min-width: 0; margin: 0; }
+  .bh-page .bh-workspace-navigation .bh-mobile-tab-select select { min-height: 44px; padding: .45rem; }
+  .bh-page .bh-restaurant-quick-links .bh-btn { flex: 1 1 calc(50% - .5rem); text-align: center; }
+}
+.bh-page .bh-details-summary {
+  padding: .35rem;
+  min-height: 44px;
+  font-weight: 650;
+  color: var(--bo-ink,var(--app-text));
+  cursor: pointer;
+}
+.bh-page .bh-details-summary:focus-visible { outline: 2px solid var(--bo-accent,var(--color-primary)); }

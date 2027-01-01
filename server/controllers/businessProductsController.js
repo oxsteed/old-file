@@ -18,6 +18,7 @@ const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const marketplaceSync = require('../services/businessProductMarketplaceSync');
+const validMajor = n => typeof n === 'number' && Number.isFinite(n) && /^-?\d+(?:\.\d{1,2})?$/.test(String(n));
 
 // ── List products ────────────────────────────────────────────────────────────
 async function listProducts(req, res, next) {
@@ -34,51 +35,44 @@ async function listProducts(req, res, next) {
       sortBy = 'created_at',
     } = req.query;
 
-    const safeLimit  = Math.min(parseInt(limit)  || 20, 100);
-    const safeOffset = (parseInt(page) || 0) * safeLimit;
-
-    const params = [businessId];
-    let filters = `WHERE p.business_id = $1 AND p.deleted_at IS NULL`;
-
-    if (category) { filters += ` AND p.category = $${params.push(category)}`; }
-    if (search)   { filters += ` AND (p.name ILIKE $${params.push(`%${search}%`)} OR p.description ILIKE $${params.length})`; }
-    if (minPrice) { filters += ` AND p.price_cents >= $${params.push(Math.round(minPrice * 100))}`; }
-    if (maxPrice) { filters += ` AND p.price_cents <= $${params.push(Math.round(maxPrice * 100))}`; }
-
-    const havingClause = inStock === 'true' ? 'HAVING COALESCE(SUM(pv.price_adjustment_cents), 0) >= 0 AND COALESCE(SUM(pi.stock_quantity), 0) > 0' : '';
-
-    const sortMap = {
-      created_at:  'p.created_at DESC',
-      price:       'p.price_cents ASC',
-      name:        'p.name ASC',
-      bestselling: 'review_count DESC',
-    };
-    const orderBy = sortMap[sortBy] || sortMap.created_at;
-
-    const rows = await pool.query(
-      `SELECT
-         p.id, p.name, p.description, p.category,
-         p.price_cents, p.sku, p.thumbnail_url, p.is_active, p.created_at,
-         COUNT(DISTINCT pv.id)    AS variant_count,
-         COALESCE(SUM(pi.stock_quantity), 0) AS total_stock,
-         ROUND(AVG(pr.rating)::NUMERIC, 1)  AS avg_rating,
-         COUNT(DISTINCT pr.id)   AS review_count
-       FROM business_products p
-       LEFT JOIN business_product_variants pv ON p.id = pv.product_id
-       LEFT JOIN business_product_inventory pi ON pv.id = pi.variant_id
-       LEFT JOIN business_product_reviews pr   ON p.id = pr.product_id AND pr.is_approved = true
-       ${filters}
-       GROUP BY p.id
-       ${havingClause}
-       ORDER BY ${orderBy}
-       LIMIT $${params.push(safeLimit)} OFFSET $${params.push(safeOffset)}`,
-      params
-    );
-
-    const countRow = await pool.query(
-      `SELECT COUNT(*) AS total FROM business_products p ${filters}`,
-      params.slice(0, params.length - 2)
-    );
+    const safeLimit = Math.max(1,Math.min(parseInt(limit)||20,100));
+    const safePage = Math.max(0,Math.min(parseInt(page)||0,10000));
+    const safeOffset = safePage*safeLimit;
+    const params=[businessId];
+    let filters='WHERE p.business_id=$1 AND p.deleted_at IS NULL';
+    if(category)filters+=` AND p.category=$${params.push(category)}`;
+    if(search)filters+=` AND (p.name ILIKE $${params.push('%'+String(search).slice(0,200)+'%')} OR p.description ILIKE $${params.length} OR p.sku ILIKE $${params.length})`;
+    for(const [raw,op] of [[minPrice,'>='],[maxPrice,'<=']]){
+      if(raw!==undefined){const n=Number(raw);if(!Number.isFinite(n)||n<0)throw new AppError('Invalid price filter',400,'validation_failed');filters+=` AND wb.business_product_id IS NULL AND p.price_cents ${op} $${params.push(Math.round(n*100))}`;}
+    }
+    if(inStock==='true')filters+=' AND (CASE WHEN wb.business_product_id IS NULL THEN stock.available>0 ELSE hub.in_stock END)';
+    const orderBy=({created_at:'p.created_at DESC',price:'p.price_cents ASC',name:'p.name ASC',bestselling:'reviews.review_count DESC'})[sortBy]||'p.created_at DESC';
+    // Aggregate stock and reviews independently: joining both child
+    // collections multiplies on-hand and reservations by the review count.
+    // WMS-bound products explicitly use the authorized released listing
+    // availability, not the deliberately-zero legacy inventory.
+    const from=`FROM business_products p
+      LEFT JOIN wms_commerce_bindings wb ON wb.business_product_id=p.id
+      LEFT JOIN marketplace_products mp ON mp.id=p.marketplace_product_id AND mp.business_product_id=p.id
+      LEFT JOIN LATERAL (
+        SELECT count(v.id) AS variant_count,coalesce(sum(i.stock_quantity),0) AS total_stock,
+         coalesce(sum(i.reserved_quantity),0) AS reserved,coalesce(sum(i.stock_quantity-i.reserved_quantity),0) AS available
+        FROM business_product_variants v LEFT JOIN business_product_inventory i ON i.variant_id=v.id WHERE v.product_id=p.id
+      ) stock ON true
+      LEFT JOIN LATERAL (
+        SELECT count(*) AS review_count,round(avg(r.rating)::numeric,1) AS avg_rating
+        FROM business_product_reviews r WHERE r.product_id=p.id AND r.is_approved=true
+      ) reviews ON true
+      LEFT JOIN LATERAL (
+        SELECT bool_or(c.available>0) AS in_stock,CASE WHEN count(*)=1 THEN max(c.available) ELSE NULL END AS available,min(c.unit_minor) AS min_price,max(c.unit_minor) AS max_price,count(c.marketplace_product_id) AS listing_count
+        FROM hub_marketplace_catalog c WHERE c.business_product_id=p.id AND c.seller_business_id=p.business_id
+      ) hub ON true ${filters}`;
+    const countRow=await pool.query(`SELECT count(*) AS total ${from}`,params);
+    const rows=await pool.query(`SELECT p.id,p.name,p.category,p.sku,p.thumbnail_url,p.is_active,p.created_at,
+      p.price_cents, p.marketplace_product_id,mp.currency AS mirror_currency,mp.is_active AS mirror_active,wb.custody_id,
+      stock.variant_count,stock.total_stock,stock.reserved,stock.available,reviews.review_count,reviews.avg_rating,
+      hub.available AS hub_available,hub.min_price,hub.max_price,hub.listing_count
+      ${from} ORDER BY ${orderBy},p.id LIMIT $${params.push(safeLimit)} OFFSET $${params.push(safeOffset)}`,params);
 
     res.json({
       success: true,
@@ -86,18 +80,25 @@ async function listProducts(req, res, next) {
         id:           p.id,
         name:         p.name,
         category:     p.category,
-        price:        p.price_cents / 100,
+        price: p.custody_id || (p.marketplace_product_id && p.mirror_currency!=='USD') ? null : p.price_cents / 100,
+        currencyCode:p.custody_id?'HTG':p.marketplace_product_id&&p.mirror_currency!=='USD'?null:'USD',
+        inventorySource:p.custody_id?'wms':'catalog',
+        custodyId:p.custody_id||null,
+        isPublished:p.mirror_active===true||Number(p.listing_count)>0,
+        priceRangeMinor:p.custody_id&&p.min_price!=null&&p.max_price!=null?{min:String(p.min_price),max:String(p.max_price)}:null,
+        availableStock:p.custody_id ? (p.hub_available==null?null:Number(p.hub_available)) : Number(p.available),
+        reservedStock:p.custody_id?null:Number(p.reserved),
         sku:          p.sku,
         thumbnailUrl: p.thumbnail_url,
         variantCount: parseInt(p.variant_count),
-        totalStock:   parseInt(p.total_stock),
+        totalStock: p.custody_id?null:parseInt(p.total_stock),
         avgRating:    p.avg_rating ? parseFloat(p.avg_rating) : null,
         reviewCount:  parseInt(p.review_count),
         isActive:     p.is_active,
         createdAt:    p.created_at,
       })),
       total:  parseInt(countRow.rows[0].total),
-      page:   parseInt(page),
+      page: safePage,
       limit:  safeLimit,
     });
   } catch (error) {
@@ -112,9 +113,12 @@ async function getProduct(req, res, next) {
     const { businessId, productId } = req.params;
 
     const productResult = await pool.query(
-      `SELECT p.*,
+      `SELECT p.*,p.xmin::text AS edit_version,
               ROUND(AVG(pr.rating)::NUMERIC, 1) AS avg_rating,
-              COUNT(DISTINCT pr.id) AS review_count
+              COUNT(DISTINCT pr.id) AS review_count,
+              (SELECT b.custody_id FROM wms_commerce_bindings b WHERE b.business_product_id=p.id) AS custody_id,
+              (SELECT m.currency FROM marketplace_products m WHERE m.id=p.marketplace_product_id AND m.business_product_id=p.id) AS mirror_currency,
+              (SELECT m.is_active FROM marketplace_products m WHERE m.id=p.marketplace_product_id AND m.business_product_id=p.id) AS mirror_active
        FROM business_products p
        LEFT JOIN business_product_reviews pr ON p.id = pr.product_id AND pr.is_approved = true
        WHERE p.id = $1 AND p.business_id = $2 AND p.deleted_at IS NULL
@@ -157,21 +161,23 @@ async function getProduct(req, res, next) {
         name:         product.name,
         description:  product.description,
         category:     product.category,
-        price:        product.price_cents / 100,
-        ...(canViewPrivateInventory ? { cost: product.cost_cents / 100 } : {}),
+        price:product.custody_id||product.marketplace_product_id&&product.mirror_currency!=='USD'?null:product.price_cents/100,
+        currencyCode:product.custody_id?'HTG':product.marketplace_product_id&&product.mirror_currency!=='USD'?null:'USD',
+        inventorySource:product.custody_id?'wms':'catalog',custodyId:product.custody_id||null,isPublished:product.mirror_active===true,
+        ...(canViewPrivateInventory && !product.custody_id ? { cost: product.cost_cents / 100 } : {}),
         sku:          product.sku,
         thumbnailUrl: product.thumbnail_url,
         isActive:     product.is_active,
         avgRating:    product.avg_rating ? parseFloat(product.avg_rating) : null,
         reviewCount:  parseInt(product.review_count),
         createdAt:    product.created_at,
-        updatedAt:    product.updated_at,
+        updatedAt:    product.updated_at,editVersion:product.edit_version,
         variants: variantsResult.rows.map(v => ({
           id:             v.id,
           sku:            v.sku,
           name:           v.variant_name,
           priceAdjustment: v.price_adjustment_cents / 100,
-          stock:          parseInt(v.stock),
+          stock:product.custody_id?null:parseInt(v.stock),
           ...(canViewPrivateInventory ? {
             reorderLevel: v.reorder_level,
             lastRestocked: v.last_restocked,
@@ -193,20 +199,21 @@ async function createProduct(req, res, next) {
     const { businessId } = req.params;
     const { name, description, category, price, cost, sku, isActive = true } = req.body;
 
+    if(req.body.currencyCode!==undefined&&req.body.currencyCode!=='USD')throw new AppError('Catalog currency must be USD',400,'validation_failed');
     if (typeof name !== 'string' || !name.trim() || name.length > 255)
       throw new AppError('Product name required (1-255 chars)', 400, 'validation_failed');
     if (typeof category !== 'string' || !category.trim())
       throw new AppError('Category required', 400, 'validation_failed');
-    if (typeof price !== 'number' || !Number.isFinite(price) || price < 0 || price > 1000000)
+    if (!validMajor(price) || price < 0 || price > 1000000)
       throw new AppError('Valid price required (0–1,000,000)', 400, 'validation_failed');
-    if (cost !== undefined && (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0 || cost > 1000000))
+    if (cost !== undefined && (!validMajor(cost) || cost < 0 || cost > 1000000))
       throw new AppError('Cost must be between 0 and 1,000,000', 400, 'validation_failed');
     if (typeof sku !== 'string' || !sku.trim() || sku.length > 100)
       throw new AppError('SKU required (1-100 chars)', 400, 'validation_failed');
 
     const skuCheck = await pool.query(
-      'SELECT id FROM business_products WHERE business_id = $1 AND sku = $2 AND deleted_at IS NULL',
-      [businessId, sku]
+      'SELECT id FROM business_products WHERE business_id = $1 AND sku = $2',
+      [businessId, sku.trim()]
     );
     if (skuCheck.rows.length) throw new AppError('SKU already exists', 409, 'duplicate_sku');
 
@@ -235,7 +242,9 @@ async function createProduct(req, res, next) {
 async function updateProduct(req, res, next) {
   try {
     const { businessId, productId } = req.params;
-    const { name, description, category, price, cost, isActive } = req.body;
+    const { name, description, category, price, cost, isActive, expectedEditVersion } = req.body;
+    if(req.body.currencyCode!==undefined&&req.body.currencyCode!=='USD')throw new AppError('Catalog currency must be USD',400,'validation_failed');
+    if(expectedEditVersion!==undefined&&!/^\d+$/.test(String(expectedEditVersion)))throw new AppError('Invalid edit version',400,'validation_failed');
 
     if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 255))
       throw new AppError('Product name must be 1-255 characters', 400, 'validation_failed');
@@ -243,9 +252,9 @@ async function updateProduct(req, res, next) {
       throw new AppError('Description must be text', 400, 'validation_failed');
     if (category !== undefined && (typeof category !== 'string' || !category.trim()))
       throw new AppError('Category must be text', 400, 'validation_failed');
-    if (price !== undefined && (typeof price !== 'number' || !Number.isFinite(price) || price < 0 || price > 1000000))
+    if (price !== undefined && (!validMajor(price) || price < 0 || price > 1000000))
       throw new AppError('Valid price required (0-1,000,000)', 400, 'validation_failed');
-    if (cost !== undefined && (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0 || cost > 1000000))
+    if (cost !== undefined && (!validMajor(cost) || cost < 0 || cost > 1000000))
       throw new AppError('Cost must be between 0 and 1,000,000', 400, 'validation_failed');
     if (isActive !== undefined && typeof isActive !== 'boolean')
       throw new AppError('isActive must be boolean', 400, 'validation_failed');
@@ -265,10 +274,10 @@ async function updateProduct(req, res, next) {
 
     const result = await pool.query(
       `UPDATE business_products SET ${sets.join(', ')}, updated_at = now()
-       WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL RETURNING *`,
+       WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM wms_commerce_bindings b WHERE b.business_product_id=business_products.id) ${expectedEditVersion===undefined?'':`AND xmin::text=$${params.push(String(expectedEditVersion))}`} RETURNING *`,
       params
     );
-    if (!result.rows.length) throw new AppError('Product not found', 404, 'not_found');
+    if (!result.rows.length) throw new AppError(expectedEditVersion===undefined?'Product not found':'Product changed; reload before editing', expectedEditVersion===undefined?404:409, expectedEditVersion===undefined?'not_found':'stale_edit');
 
     // Keep a published mirror honest: name/price edits republish,
     // deactivation unpublishes. If republishing fails, unpublish
@@ -303,7 +312,7 @@ async function deleteProduct(req, res, next) {
     // unpublish below only runs for a product this business owns.
     const { rows: deleted } = await pool.query(
       `UPDATE business_products SET deleted_at = now()
-        WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL
+        WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM wms_commerce_bindings b WHERE b.business_product_id=business_products.id)
         RETURNING id`,
       [productId, businessId]
     );
@@ -325,6 +334,10 @@ async function createVariant(req, res, next) {
     const { businessId, productId } = req.params;
     const { variantName, sku, priceAdjustment = 0, stock = 0, reorderLevel = 10 } = req.body;
 
+    if(typeof variantName!=='string'||!variantName.trim()||variantName.length>255||typeof sku!=='string'||!sku.trim()||sku.length>100||
+      !validMajor(priceAdjustment)||Math.abs(priceAdjustment)>1000000||
+      !Number.isSafeInteger(stock)||stock<0||stock>100000000||!Number.isSafeInteger(reorderLevel)||reorderLevel<0||reorderLevel>100000000)
+      throw new AppError('Invalid variant terms',400,'validation_failed');
     const productCheck = await pool.query(
       'SELECT id FROM business_products WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL',
       [productId, businessId]
@@ -364,14 +377,15 @@ async function createVariant(req, res, next) {
 async function updateVariantInventory(req, res, next) {
   try {
     const { businessId, productId, variantId } = req.params;
-    const { quantityChange, reason = 'Manual adjustment' } = req.body;
+    const { quantityChange, reason = 'Manual adjustment', requestId } = req.body;
+    if(requestId!==undefined&&(typeof requestId!=='string'||!/^[-a-f0-9]{36}$/i.test(requestId)))throw new AppError('Invalid request ID',400,'validation_failed');
 
-    if (typeof quantityChange !== 'number')
+    if (!Number.isSafeInteger(quantityChange)||quantityChange===0||Math.abs(quantityChange)>100000000||typeof reason!=='string'||!reason.trim()||reason.length>500)
       throw new AppError('Quantity change required', 400, 'validation_failed');
 
     const inventory = await withTransaction(pool, async (client) => {
       const cur = await client.query(
-        `SELECT pi.stock_quantity
+        `SELECT pi.stock_quantity,pi.reserved_quantity
            FROM business_product_inventory pi
            JOIN business_product_variants v ON v.id = pi.variant_id
            JOIN business_products p ON p.id = v.product_id
@@ -384,8 +398,17 @@ async function updateVariantInventory(req, res, next) {
       );
       if (!cur.rows.length) throw new AppError('Variant not found', 404, 'not_found');
 
+      if(requestId){
+        const {rows:[prior]}=await client.query(
+         "SELECT quantity_change,reason,created_by FROM business_product_stock_history WHERE variant_id=$1 AND reference_type='hub_manual_adjustment' AND reference_id=$2",[variantId,requestId]);
+        if(prior){
+          if(Number(prior.quantity_change)!==quantityChange||prior.reason!==reason.trim()||String(prior.created_by)!==String(req.user?.id))
+            throw new AppError('Inventory request changed',409,'inventory_request_conflict');
+          return {...cur.rows[0],replayed:true};
+        }
+      }
       const newStock = cur.rows[0].stock_quantity + quantityChange;
-      if (newStock < 0) throw new AppError('Insufficient stock', 400, 'insufficient_stock');
+      if (newStock < Number(cur.rows[0].reserved_quantity||0)||newStock>2147483647) throw new AppError('Insufficient stock', 400, 'insufficient_stock');
 
       const result = await client.query(
         `UPDATE business_product_inventory
@@ -394,15 +417,15 @@ async function updateVariantInventory(req, res, next) {
         [newStock, variantId]
       );
       await client.query(
-        `INSERT INTO business_product_stock_history (variant_id, change_type, quantity_change, reason)
-         VALUES ($1,$2,$3,$4)`,
-        [variantId, quantityChange > 0 ? 'restock' : 'sale', quantityChange, reason.trim()]
+        `INSERT INTO business_product_stock_history (variant_id, change_type, quantity_change, reason,created_by, reference_type,reference_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [variantId, 'adjustment', quantityChange, reason.trim(),req.user?.id||null,requestId?'hub_manual_adjustment':null,requestId||null]
       );
       return result.rows[0];
     });
 
     await marketplaceSync.syncStock(productId, { businessId });
-    res.json({ success: true, data: { stock: inventory.stock_quantity, lastUpdated: inventory.updated_at } });
+    res.json({ success: true, data: { stock: inventory.stock_quantity, lastUpdated: inventory.updated_at,replayed:!!inventory.replayed } });
   } catch (error) {
     logger.error('businessProductsController.updateVariantInventory', { error });
     next(error);
@@ -423,7 +446,8 @@ async function getLowStockAlerts(req, res, next) {
        JOIN business_product_inventory pi ON v.id = pi.variant_id
        WHERE p.business_id = $1
          AND pi.stock_quantity <= pi.reorder_level
-         AND p.deleted_at IS NULL
+         AND p.deleted_at IS NULL AND p.is_active=true
+         AND NOT EXISTS(SELECT 1 FROM wms_commerce_bindings wb WHERE wb.business_product_id=p.id)
        ORDER BY pi.stock_quantity ASC`,
       [businessId]
     );

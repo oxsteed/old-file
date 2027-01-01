@@ -21,7 +21,7 @@ function Rules({ businessId, role }) {
           <label><span><input type="checkbox" checked={f.require_completion_record} onChange={set('require_completion_record')} data-track="ui.234c9937d9.2" /> {p.tr('requireRecord')}</span></label>
           <label>{p.tr('confirmHours')}<input type="number" min="1" max="168" value={f.dispatch_confirm_hours} onChange={set('dispatch_confirm_hours')} /></label>
           <label>{p.tr('escalationHours')}<input type="number" min="1" max="168" value={f.escalation_hours} onChange={set('escalation_hours')} /></label>
-          <button type="button" onClick={() => p.send('put', `/businesses/${businessId}/owner/policies`, { ...f, dispatch_confirm_hours: f.dispatch_confirm_hours === '' ? null : Number(f.dispatch_confirm_hours), escalation_hours: Number(f.escalation_hours), expectedVersion: p.data.policy.version })} data-track="ui.234c9937d9.3">{p.common('save')}</button>
+          <button type="button" onClick={() => p.send('put', `/businesses/${businessId}/owner/policies`, { ...p.data.policy, cancellation_notice_hours:p.data.cancellation.notice_hours,allow_customer_reschedule:p.data.cancellation.allow_customer_reschedule,auto_cancel_no_show_hours:p.data.cancellation.auto_cancel_no_show_hours,...f, dispatch_confirm_hours: f.dispatch_confirm_hours === '' ? null : Number(f.dispatch_confirm_hours), escalation_hours: Number(f.escalation_hours), expectedVersion: p.data.policy.version })} data-track="ui.234c9937d9.3">{p.common('save')}</button>
         </div>
       </fieldset>
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
@@ -65,7 +65,7 @@ function Dispatch({ businessId }) {
             {m.data && !(m.data.candidates || []).length && <p>{p.common('none')}</p>}
             <ul className="g56-list">{(m.data?.candidates || []).slice(0, 8).map(c => (
               <li key={c.user_id}>{c.name} {c.qualified ? '✓' : ''}{!c.available && <span className="g56-badge g56-miss">{p.tr('outside')}</span>}{c.conflict && <span className="g56-badge g56-miss">{p.tr('busy')}</span>}
-                <button type="button" disabled={m.busy || c.conflict || String(c.user_id) === String(m.data.appointment.staff_id)} onClick={() => m.send('put', `/businesses/${businessId}/owner/appointments/${a.id}/crew`, { members: [{ user_id: c.user_id }], additive: true })} data-track="ui.234c9937d9.7">{p.tr('addCrew')}</button></li>))}</ul>
+                <button type="button" disabled={m.busy || c.conflict || !c.available || !c.qualified || String(c.user_id) === String(m.data.appointment.staff_id)} onClick={() => m.send('put', `/businesses/${businessId}/owner/appointments/${a.id}/crew`, { members: [{ user_id: c.user_id }], additive: true })} data-track="ui.234c9937d9.7">{p.tr('addCrew')}</button></li>))}</ul>
             {m.data && m.errorText && <p className="g56-error" role="alert">{m.errorText}</p>}
             <h4>{p.tr('addDoc')}</h4>
             <div className="g56-row">

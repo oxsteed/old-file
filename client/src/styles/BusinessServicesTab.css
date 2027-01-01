@@ -442,3 +442,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+.bst-service-schedule { border-block-start:1px solid var(--border-color); padding-block:.65rem; min-width:0; }
+.bst-service-schedule summary { cursor:pointer;font-weight:600; }
+.bst-service-schedule > div { display:grid;gap:.45rem;margin-block:.65rem; }
+.bst-schedule-day { display:flex;gap:.45rem;flex-wrap:wrap;align-items:center; }
+.bst-schedule-day label { flex:1 1 7rem;display:flex;gap:.35rem;align-items:center; }
+.bst-schedule-day input[type=time] { flex:1 1 6rem;min-width:0; }
+.bst-service-schedule select { max-width:100%; }

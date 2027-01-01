@@ -3570,7 +3570,9 @@
     "unblockUser": "ان بلاک کریں",
     "userUnblocked": "صارف ان بلاک کر دیا گیا۔",
     "unblockFailed": "اس صارف کو ان بلاک نہیں کیا جا سکا۔",
-    "unblockConfirm": "اس شخص کو ان بلاک کریں تاکہ آپ دوبارہ ایک دوسرے کو پیغام بھیج سکیں؟"
+    "unblockConfirm": "اس شخص کو ان بلاک کریں تاکہ آپ دوبارہ ایک دوسرے کو پیغام بھیج سکیں؟",
+    "businessEmptyTitle": "ابھی کاروباری گفتگو موجود نہیں",
+    "businessEmptyDescription": "اس کاروبار کے گاہکوں کے پیغامات اور تفویض کردہ مہمانوں کی پوچھ گچھ یہاں ظاہر ہوں گی۔ ذاتی چیٹس آپ کے ذاتی ان باکس میں رہیں گی۔"
   },
   "dashboard": {
     "welcome": "خوش آمدید، {{name}}!",
@@ -7611,7 +7613,9 @@
       "showGallery": "گیلری دکھائیں",
       "showHours": "کاروباری اوقات دکھائیں",
       "showPolicies": "پالیسیاں دکھائیں",
-      "showFaqs": "عمومی سوالات دکھائیں"
+      "showFaqs": "عمومی سوالات دکھائیں",
+      "photosSavedTextFailed": "تصاویر محفوظ ہو گئیں، مگر پروفائل کی تفصیلات محفوظ نہیں ہوئیں۔ آپ کا باقی مسودہ محفوظ ہے۔",
+      "reloadDiscard": "اس وقت محفوظ پروفائل دوبارہ لوڈ کرکے اپنی غیر محفوظ تبدیلیاں ضائع کریں؟"
     },
     "kpiMtdRevenue": "اس ماہ کی آمدنی",
     "kpiMtdProfit": "اس ماہ کا منافع",
@@ -8409,7 +8413,11 @@
       "testStatusFailed": "ٹیسٹ ناکام ہو گیا",
       "testStatusUntestable": "ناقابل جانچ",
       "webhookEnvironment": "ماحول",
-      "webhookEnvironmentHint": "ٹیسٹ ویب ہک صرف ٹیسٹ ترسیلات وصول کرتے ہیں۔ پروڈکشن ویب ہک لائیو ایونٹس وصول کرتے ہیں۔"
+      "webhookEnvironmentHint": "ٹیسٹ ویب ہک صرف ٹیسٹ ترسیلات وصول کرتے ہیں۔ پروڈکشن ویب ہک لائیو ایونٹس وصول کرتے ہیں۔",
+      "rotationUncertain": "روٹیشن مکمل ہو چکی ہو سکتی ہے۔ دوبارہ روٹیٹ کرنے سے پہلے ری لوڈ کرکے وصول کنندہ کا جائزہ لیں۔",
+      "setupPending": "سیٹ اپ کی درخواست موصول",
+      "enabledUnverified": "فعال / ترسیل کی تصدیق نہیں ہوئی",
+      "calendarRequestOnly": "Google Calendar سیٹ اپ کی درخواست کریں۔ یہ کیلنڈر کو جوڑتا یا سنک نہیں کرتا۔"
     },
     "pricingRules": {
       "title": "قیمتوں کے اصول",
@@ -10078,7 +10086,25 @@
       "visit_in_progress": "وزٹ جاری ہے",
       "clocked_in": "کلاک ان ہے",
       "none": "کوئی نہیں"
-    }
+    },
+    "people": {
+      "allStatuses": "تمام حالتیں",
+      "otherHiringTools": "بھرتی کے مزید ٹولز",
+      "store": "اسٹور",
+      "allStores": "تمام اسٹورز",
+      "selectStore": "ایک اسٹور منتخب کریں",
+      "employeePortal": "ملازمین کا پورٹل کھولیں",
+      "planningTools": "شیڈول کی منصوبہ بندی کے ٹولز",
+      "readFailed": "یہ حصہ لوڈ نہیں ہو سکا۔ تبدیلیاں کرنے سے پہلے دوبارہ کوشش کریں۔",
+      "assignedRoster": "آپ کو تفویض کردہ اسٹورز کا عملہ دکھایا جا رہا ہے۔ پورے کاروبار کی رسائی میں تبدیلیوں کے لیے تمام اسٹورز کا مینیجر درکار ہے۔",
+      "noMatchingMembers": "کوئی مماثل ٹیم رکن نہیں۔"
+    },
+    "invoiceResend": "انوائس دوبارہ بھیجیں",
+    "invoiceReplaceLink": "یہ انوائس دوبارہ بھیج کر اس کا پچھلا عوامی لنک بدلیں؟",
+    "invoiceVoid": "انوائس منسوخ کریں",
+    "invoiceVoidReason": "انوائس منسوخ کرنے کی وجہ (اس سے رقم واپس نہیں کی جاتی)",
+    "invoiceTermsInvalid": "انوائس کی کرنسی میں درست مقدار، قیمتیں اور ٹیکس درج کریں۔",
+    "invoiceRetryOriginal": "یہ انوائس شاید پہلے ہی بن چکا ہو۔ مختلف انوائس بنانے سے پہلے اصل تفصیلات کے ساتھ دوبارہ کوشش کریں۔"
   },
   "plans": {
     "free": "مفت",
@@ -25857,7 +25883,20 @@
     "toastBlockRemoved": "بلاک ہٹا دیا گیا۔",
     "toastBlockFailed": "یہ تبدیلی محفوظ نہیں ہو سکی۔",
     "toastBlockInvalid": "آغاز کے وقت کے بعد ختم ہونے والے وقت کے ساتھ درست تاریخ درج کریں۔",
-    "fieldOnlineBooking": "آن لائن بکنگ کے لیے دستیاب"
+    "fieldOnlineBooking": "آن لائن بکنگ کے لیے دستیاب",
+    "confirmReactivate": "یہ سروس دوبارہ فعال کریں؟",
+    "quickAddDisplayOnly": "صرف دکھانے کی سروس فوری شامل کریں",
+    "cancellationHours": "منسوخی کا نوٹس (گھنٹے)",
+    "statusInactive": "غیر فعال",
+    "statusPaused": "روکی ہوئی",
+    "statusBookable": "آن لائن بکنگ فعال",
+    "statusDisplayOnly": "صرف دکھانے کے لیے",
+    "timeOffEndDate": "اختتامی تاریخ",
+    "weeklyAvailability": "ہفتہ وار سروس کے اوقات",
+    "inheritBusinessHours": "کاروباری اوقات استعمال کریں",
+    "assignStaff": "عملہ تفویض کریں",
+    "scheduleSaved": "ہفتہ وار اوقات محفوظ ہو گئے",
+    "staffAssignedSuccess": "عملے کی تفویض محفوظ ہو گئی"
   },
   "businessClients": {
     "modalEdit": "کلائنٹ میں ترمیم کریں",
@@ -25962,7 +26001,8 @@
     "avgJobValue": "اوسط کام کی قدر",
     "expenses": "اخراجات",
     "profit": "منافع",
-    "month": "مہینہ"
+    "month": "مہینہ",
+    "invoiceOnlyNote": "صرف ادا شدہ انوائسز کی آمدنی۔ پوری کاروباری سرگرمی کے اخراجات، منافع اور کام کی ادائیگیوں کے مجموعے تب تک دستیاب نہیں جب تک کرنسی اور متعلقہ کاروبار کی تصدیق نہ ہو سکے۔"
   },
   "businessMessaging": {
     "title": "گفتگو",
@@ -26078,7 +26118,10 @@
       "copyLink": "نیا عوامی لنک کاپی کریں"
     },
     "toastSentLinkCopied": "کوٹیشن بھیج دی گئی۔ لنک کاپی ہو گیا۔",
-    "toastLinkRotated": "نیا لنک کاپی ہو گیا۔ پرانا لنک اب کام نہیں کرتا۔"
+    "toastLinkRotated": "نیا لنک کاپی ہو گیا۔ پرانا لنک اب کام نہیں کرتا۔",
+    "confirmReplaceLink": "یہ لنک بدلیں؟ گاہک کا پچھلا لنک کام کرنا بند کر دے گا۔",
+    "linkReady": "کوٹیشن لنک شیئر کرنے کے لیے تیار ہے۔ ابھی کاپی یا فراہم نہیں کیا گیا۔",
+    "discardDraft": "کوٹیشن کی غیر محفوظ تبدیلیاں ضائع کریں؟"
   },
   "investorDashboard": {
     "header": {
@@ -43836,7 +43879,10 @@
     "sku": "SKU",
     "variantCreated": "ویرینٹ بنا دیا گیا",
     "variantName": "ویرینٹ کا نام",
-    "variants": "ویرینٹس"
+    "variants": "ویرینٹس",
+    "publishMarketplace": "مارکیٹ پلیس پر شائع کریں",
+    "unpublishMarketplace": "مارکیٹ پلیس سے فہرست ہٹائیں",
+    "sourceManagedWarehouse": "گودام کے انتظامی نظام (WMS) کے تحت"
   },
   "inventory": {
     "initialStock": "ابتدائی اسٹاک",
@@ -45964,7 +46010,16 @@
     "postFailed": "پوسٹ نہیں ہو سکا",
     "post": "پوسٹ کریں",
     "composePlaceholder": "اپنے کاروبار کی تازہ خبر شیئر کریں...",
-    "empty": "ابھی کوئی پوسٹ نہیں ہے۔ اوپر اپنی پہلی اپ ڈیٹ شیئر کریں۔"
+    "empty": "ابھی کوئی پوسٹ نہیں ہے۔ اوپر اپنی پہلی اپ ڈیٹ شیئر کریں۔",
+    "retryOriginal": "پچھلی پوسٹ شاید محفوظ ہو چکی ہو۔ دوسری پوسٹ کرنے سے پہلے عین اسی اپ ڈیٹ کی دوبارہ کوشش کریں۔",
+    "verificationRequired": "شائع کرنے کے لیے کاروبار کی تصدیق اور فعال حیثیت ضروری ہے۔ آپ موجودہ پوسٹس کا جائزہ اب بھی لے سکتے ہیں۔",
+    "notPublic": "عوامی طور پر نظر نہیں آتا",
+    "newest": "تازہ ترین پوسٹس",
+    "status_draft": "مسودہ",
+    "status_quarantine": "حفاظتی جائزہ زیر التوا",
+    "status_failed": "پروسیسنگ ناکام",
+    "status_blocked": "مسدود",
+    "status_ready": "تیار"
   },
   "profileMedia": {
     "posted": "پوسٹ ہو گیا",
@@ -48041,7 +48096,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "بکنگ",
-      "order": "آرڈر"
+      "order": "آرڈر",
+      "message": "پیغامات"
     },
     "appointmentStatus": {
       "pending": "زیر التوا",
@@ -48712,7 +48768,10 @@
       "vendor_insurance_expired": "اس وینڈر کی انشورنس ختم ہو چکی ہے۔",
       "assignee_not_team_member": "تفویض کردہ مالک یا موجودہ ٹیم رکن ہونا چاہیے۔",
       "unit_contact_scope": "آپ یہ صرف اپنے یونٹ کے لیے کر سکتے ہیں۔",
-      "request_closed": "یہ درخواست بند ہے۔"
+      "request_closed": "یہ درخواست بند ہے۔",
+      "approval_terms_changed": "منظوری کی شرائط تبدیل ہو گئی ہیں۔ دوبارہ لوڈ کرکے موجودہ تفصیلات کا جائزہ لیں۔",
+      "expense_currency_unverified": "اخراجات کی کرنسی کی تصدیق نہیں ہوئی۔",
+      "deposit_currency_unverified": "جمع کی کرنسی کی تصدیق نہیں ہوئی۔"
     },
     "launch": {
       "title": "Launch status",
@@ -49005,7 +49064,8 @@
         "stripe": "آن لائن کارڈ",
         "credit": "OxSteed Credit",
         "unknown": "طریقہ درج نہیں ہے"
-      }
+      },
+      "currency": "جمع کی کرنسی"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49158,7 +49218,9 @@
       "setAccess": "رسائی کا اختتام سیٹ کریں",
       "revokeAccess": "رسائی ابھی ختم کریں",
       "revokeConfirm": "اس سابق رکن کی ریکارڈ رسائی ابھی ختم کریں؟ ان کے ریکارڈ محفوظ رہیں گے۔",
-      "accessRevoked": "رسائی ختم ہو گئی"
+      "accessRevoked": "رسائی ختم ہو گئی",
+      "revealSecrets": "راز دکھائیں",
+      "hideSecrets": "راز چھپائیں"
     },
     "former": {
       "title": "Past workplaces",
@@ -57963,7 +58025,8 @@
       "confirmBookings": "تصدیق کے منتظر بکنگز: {{count}}",
       "replyToMessages": "جواب کے منتظر گاہک مکالمے: {{count}}",
       "followUpInvoices": "فالو اپ کے لیے زائد المیعاد انوائسز: {{count}}",
-      "reviewSetup": "اپنا کاروباری سیٹ اپ مکمل کریں"
+      "reviewSetup": "اپنا کاروباری سیٹ اپ مکمل کریں",
+      "reviewBookingRequests": "جائزے کی منتظر بکنگ درخواستیں: {{count}}"
     },
     "startBooking": "سروس شروع کریں",
     "inProgress": "جاری ہے",

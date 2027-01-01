@@ -21,6 +21,7 @@ import {
 } from '../../api/businesses';
 import BusinessWorkspaceDialog from '../businessHub/BusinessWorkspaceDialog';
 import '../../styles/BusinessCalendarView.css';
+import {calendarZone,civilDate,civilBoundary,wallInput,wallInstant,dayKey} from '../../utils/businessCalendarTime.mjs';
 
 const CATEGORIES = [
   { id: 'team_meeting', labelKey: 'teamMeeting', color: '#6366f1' },
@@ -41,16 +42,16 @@ const APPOINTMENT_COLOR = '#f97316';
 
 function startOfWeek(d) {
   const x = new Date(d);
-  const day = x.getDay();
+  const day = x.getUTCDay();
   const diff = (day + 6) % 7; // Monday start
-  x.setDate(x.getDate() - diff);
-  x.setHours(0, 0, 0, 0);
+  x.setUTCDate(x.getUTCDate() - diff);
+  x.setUTCHours(0, 0, 0, 0);
   return x;
 }
-function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
-function isSameDay(a, b) { return a.toDateString() === b.toDateString(); }
-function formatDay(d, locale) { return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' }); }
-function formatTime(d, locale) { return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }); }
+function addDays(d, n) { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; }
+function isSameDay(a, b) { return dayKey(a) === dayKey(b); }
+function formatDay(d, locale) { return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric',timeZone:'UTC' }); }
+function formatTime(d, locale,zone) { return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit',timeZone:zone }); }
 
 function toLocalInput(date) {
   const d = new Date(date);
@@ -68,7 +69,7 @@ function categoryLabel(category, t) {
   return t(`calendar.business.categories.${category?.labelKey || category?.id || 'other'}`, { defaultValue: category?.labelKey || category?.id || '' });
 }
 
-function EventModal({ open, initial, onClose, onSave, onDelete, canManage, busy, t }) {
+function EventModal({ open, initial, onClose, onSave, onDelete, canManage, busy, t,zone }) {
   const [draft, setDraft] = useState(() => initial);
   useEffect(() => { setDraft(initial); }, [initial]);
   if (!open || !draft) return null;
@@ -112,8 +113,8 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, busy,
               <span>{t('calendar.startTime')}</span>
               <input
                 type="datetime-local"
-                value={draft.starts_at ? toLocalInput(draft.starts_at) : ''}
-                onChange={(e) => update({ starts_at: e.target.value ? new Date(e.target.value).toISOString() : '' })}
+                value={draft.startLocal ?? (draft.starts_at ? wallInput(draft.starts_at,zone) : '')}
+                onChange={(e) => update({ startLocal:e.target.value })}
                 disabled={!canManage}
               />
             </label>
@@ -121,8 +122,8 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, busy,
               <span>{t('calendar.endTime')}</span>
               <input
                 type="datetime-local"
-                value={draft.ends_at ? toLocalInput(draft.ends_at) : ''}
-                onChange={(e) => update({ ends_at: e.target.value ? new Date(e.target.value).toISOString() : '' })}
+                value={draft.endLocal ?? (draft.ends_at ? wallInput(draft.ends_at,zone) : '')}
+                onChange={(e) => update({ endLocal:e.target.value })}
                 disabled={!canManage}
               />
             </label>
@@ -188,7 +189,7 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, busy,
           <div className="bcv-modal-actions">
             <button type="button" className="bcv-btn ghost" data-workspace-dialog-cancel data-track="ui.bd7361465a.3">{t('common.cancel')}</button>
             {canManage && (
-              <button type="button" className="bcv-btn primary" onClick={() => onSave(draft)} data-track="ui.bd7361465a.4">
+              <button type="button" className="bcv-btn primary" onClick={() => {try{onSave({...draft,starts_at:draft.startLocal===undefined?draft.starts_at:wallInstant(draft.startLocal,zone),ends_at:draft.endLocal===undefined?draft.ends_at:wallInstant(draft.endLocal,zone)});}catch{toast.error(t('calendar.endAfterStart'));}}} data-track="ui.bd7361465a.4">
                 {draft.raw_id ? t('calendar.business.saveChanges') : t('calendar.business.createEvent')}
               </button>
             )}
@@ -202,10 +203,11 @@ export default function BusinessCalendarView(props) {
   return <ScopedBusinessCalendar key={props.bizId} {...props} />;
 }
 
-function ScopedBusinessCalendar({ bizId, canManage = true }) {
+function ScopedBusinessCalendar({ bizId, canManage = true,timezone='UTC',includeAppointments=true,refreshKey=0 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
-  const [anchorDate, setAnchorDate] = useState(() => new Date());
+  const zone=calendarZone(timezone);
+  const [anchorDate, setAnchorDate] = useState(()=>civilDate(new Date(),zone));
   const [viewMode, setViewMode] = useState('week'); // 'week' | 'agenda'
   const [items, setItems] = useState({ events: [], appointments: [] });
   const [loading, setLoading] = useState(true);
@@ -223,18 +225,19 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
   const weekEnd   = useMemo(() => addDays(weekStart, 7), [weekStart]);
   const rangeFrom = useMemo(() => addDays(weekStart, -1), [weekStart]);
   const rangeTo   = useMemo(() => addDays(weekEnd, 7), [weekEnd]);
-  const expectedScope = JSON.stringify([bizId, rangeFrom.toISOString(), rangeTo.toISOString(), reload]);
+  const expectedScope = JSON.stringify([bizId, rangeFrom.toISOString(), rangeTo.toISOString(), reload,zone,refreshKey]);
   const [requestScope, setRequestScope] = useState(null);
   const isLoading = loading || requestScope !== expectedScope;
 
-  const loadCalendar = () => setReload(value => value + 1);
+  const loadCalendar = () => {setReload(value=>value+1);window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId:bizId,source:'business-calendar'}}));};
+  useEffect(()=>{const refresh=e=>{if(String(e.detail?.businessId)===String(bizId)&&e.detail?.source!=='business-calendar')setReload(v=>v+1);};window.addEventListener('business:operations-changed',refresh);return()=>window.removeEventListener('business:operations-changed',refresh);},[bizId]);
   useEffect(() => {
     if (!bizId) return undefined;
     let current = true;
     setRequestScope(expectedScope); setLoading(true); setLoadError(false); setItems({ events: [], appointments: [] });
     getBusinessCalendar(bizId, {
-      from: rangeFrom.toISOString(),
-      to: rangeTo.toISOString(),
+      from: civilBoundary(rangeFrom,zone).toISOString(),
+      to: civilBoundary(rangeTo,zone).toISOString(),
     }).then(data => {
       if (!current) return;
       if (!Array.isArray(data?.events) || !Array.isArray(data?.appointments)) throw new Error('invalid calendar response');
@@ -248,25 +251,24 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
   const allItems = useMemo(() => {
     const merged = [
       ...items.events.map((e) => ({ ...e, _color: e.color || categoryColor(e.category) })),
-      ...items.appointments.map((a) => ({ ...a, _color: APPOINTMENT_COLOR })),
+      ...(includeAppointments?items.appointments.map((a) => ({ ...a, _color: APPOINTMENT_COLOR })):[]),
     ];
     return merged
       .filter((i) => (categoryFilter === 'all' ? true : i.category === categoryFilter))
       .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
-  }, [items, categoryFilter]);
+  }, [items, categoryFilter,includeAppointments]);
 
   const weekItems = useMemo(() => allItems.filter((i) => {
     const s = new Date(i.starts_at);
-    return s >= weekStart && s < weekEnd;
+    return s >= civilBoundary(weekStart,zone) && s < civilBoundary(weekEnd,zone);
   }), [allItems, weekStart, weekEnd]);
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
 
   const openNewEvent = (when) => {
-    const start = when || new Date(anchorDate);
-    start.setHours(start.getHours() + 1, 0, 0, 0);
-    const end = new Date(start);
-    end.setHours(end.getHours() + 1);
+    const start = when ? new Date(wallInstant(dayKey(when)+'T09:00',zone)) : new Date(Date.now()+3600000);
+    start.setUTCMinutes(0,0,0);
+    const end=new Date(start.getTime()+3600000);
     setModalDraft({
       kind: 'event',
       title: '',
@@ -344,7 +346,7 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
 
   const goPrev = () => setAnchorDate(addDays(anchorDate, viewMode === 'agenda' ? -7 : -7));
   const goNext = () => setAnchorDate(addDays(anchorDate, viewMode === 'agenda' ? 7 : 7));
-  const goToday = () => setAnchorDate(new Date());
+  const goToday = () => setAnchorDate(civilDate(new Date(),zone));
 
   const visibleCategories = useMemo(() => {
     const set = new Set(items.events.map((e) => e.category));
@@ -359,7 +361,7 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
           <button type="button" className="bcv-btn ghost" onClick={goToday} data-track="ui.bd7361465a.6">{t('calendar.today')}</button>
           <button type="button" className="bcv-btn ghost" onClick={goNext} aria-label={t('calendar.business.nextWeek')} data-track="ui.bd7361465a.7"><ChevronRight size={16} /></button>
           <span className="bcv-range-label">
-            {formatDay(weekStart, locale)} - {formatDay(addDays(weekStart, 6), locale)}
+            {formatDay(weekStart, locale)} - {formatDay(addDays(weekStart, 6), locale)} · {zone}
           </span>
         </div>
         <div className="bcv-toolbar-right">
@@ -375,7 +377,7 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
             </select>
           </label>
           {canManage && (
-            <button type="button" className="bcv-btn primary" onClick={() => openNewEvent(new Date())} data-track="ui.bd7361465a.10">
+            <button type="button" className="bcv-btn primary" onClick={() => openNewEvent()} data-track="ui.bd7361465a.10">
               <Plus size={14} /> {t('calendar.business.newEvent')}
             </button>
           )}
@@ -389,7 +391,7 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
           <button type="button" className="bcv-btn ghost" onClick={loadCalendar} data-track="business.calendar.events.retry">{t('common.retry')}</button>
         </div>
       ) : viewMode === 'week' ? (
-        <WeekView
+        <WeekView zone={zone}
           days={days}
           items={weekItems}
           onOpen={openExisting}
@@ -398,15 +400,15 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
           t={t}
         />
       ) : (
-        <AgendaView items={allItems} onOpen={openExisting} locale={locale} t={t} />
+        <AgendaView zone={zone} items={allItems} onOpen={openExisting} locale={locale} t={t} />
       )}
 
-      {!isLoading && !loadError && (visibleCategories.length > 0 || items.appointments.length > 0) && (
+      {!isLoading && !loadError && (visibleCategories.length > 0 || (includeAppointments&&items.appointments.length > 0)) && (
         <div className="bcv-legend" aria-label={t('calendar.business.categoryLegend')}>
           {visibleCategories.map((c) => (
             <span key={c.id}><i style={{ background: c.color }} />{categoryLabel(c, t)}</span>
           ))}
-          {items.appointments.length > 0 && (
+          {(includeAppointments&&items.appointments.length > 0) && (
             <span><i style={{ background: APPOINTMENT_COLOR }} />{t('calendar.business.customerAppointment')}</span>
           )}
         </div>
@@ -420,24 +422,24 @@ function ScopedBusinessCalendar({ bizId, canManage = true }) {
         onDelete={handleDelete}
         canManage={canManage && modalDraft?.kind !== 'appointment'}
         busy={busy}
-        t={t}
+        t={t} zone={zone}
       />}
     </div>
   );
 }
 
-function WeekView({ days, items, onOpen, onCreate, locale, t }) {
-  const today = new Date();
+function WeekView({ days, items, onOpen, onCreate, locale, t,zone }) {
+  const today = civilDate(new Date(),zone);
   return (
     <div className="bcv-week">
       {days.map((day) => {
-        const dayItems = items.filter((i) => isSameDay(new Date(i.starts_at), day));
+        const dayItems = items.filter((i) => isSameDay(civilDate(i.starts_at,zone), day));
         const isToday = isSameDay(day, today);
         return (
           <section key={day.toISOString()} className={'bcv-day' + (isToday ? ' today' : '')}>
             <header>
-              <strong>{day.toLocaleDateString(locale, { weekday: 'short' })}</strong>
-              <span>{day.getDate()}</span>
+              <strong>{day.toLocaleDateString(locale, { weekday: 'short',timeZone:'UTC' })}</strong>
+              <span>{day.getUTCDate()}</span>
               {onCreate && (
                 <button
                   type="button"
@@ -458,7 +460,7 @@ function WeekView({ days, items, onOpen, onCreate, locale, t }) {
                   style={{ borderLeftColor: i._color }}
                   onClick={() => onOpen(i)} data-track="ui.bd7361465a.12"
                 >
-                  <span className="bcv-event-time">{formatTime(new Date(i.starts_at), locale)}</span>
+                  <span className="bcv-event-time">{formatTime(new Date(i.starts_at), locale,zone)}</span>
                   <span className="bcv-event-title">{i.title}</span>
                   {i.location && <span className="bcv-event-loc"><MapPin size={10} /> {i.location}</span>}
                 </button>
@@ -471,12 +473,12 @@ function WeekView({ days, items, onOpen, onCreate, locale, t }) {
   );
 }
 
-function AgendaView({ items, onOpen, locale, t }) {
+function AgendaView({ items, onOpen, locale, t,zone }) {
   if (items.length === 0) {
     return <div className="bcv-empty">{t('calendar.business.noUpcomingEvents')} <strong>{t('calendar.business.toAddOne')}</strong></div>;
   }
   const grouped = items.reduce((acc, item) => {
-    const key = new Date(item.starts_at).toDateString();
+    const key = dayKey(civilDate(item.starts_at,zone));
     (acc[key] = acc[key] || []).push(item);
     return acc;
   }, {});
@@ -494,7 +496,7 @@ function AgendaView({ items, onOpen, locale, t }) {
                 <button type="button" className="bcv-agenda-item" onClick={() => onOpen(i)} data-track="ui.bd7361465a.13">
                   <span className="bcv-agenda-dot" style={{ background: i._color }} />
                   <span className="bcv-agenda-time">
-                    <Clock size={12} /> {formatTime(new Date(i.starts_at), locale)} - {formatTime(new Date(i.ends_at), locale)}
+                    <Clock size={12} /> {formatTime(new Date(i.starts_at), locale,zone)} - {formatTime(new Date(i.ends_at), locale,zone)}
                   </span>
                   <span className="bcv-agenda-title">{i.title}</span>
                   <span className="bcv-agenda-meta">

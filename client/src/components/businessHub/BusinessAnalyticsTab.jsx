@@ -6,7 +6,7 @@ import '../../styles/BusinessAnalyticsTab.css';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const rows = value => Array.isArray(value) && value.every(record);
-const overviewShape = data => record(data) && ['mtd','ytd','invoices','jobs'].every(key => record(data[key])) && rows(data.monthly);
+const overviewShape = data => record(data) && ['mtd','ytd','invoices','jobs'].every(key => record(data[key])) && rows(data.monthly) && data.basis === 'paid_invoice_gross_only' && Array.isArray(data.accounts);
 const invoiceShape = data => record(data) && record(data.summary) && rows(data.monthly) && rows(data.invoices) &&
   Array.isArray(data.accounts) && data.accounts.every(code => typeof code === 'string') &&
   (data.currency_code == null || typeof data.currency_code === 'string');
@@ -29,31 +29,25 @@ export function BusinessAnalyticsTab({businessId,onInvoices,viewerId}) {
 
 function BusinessOverview({businessId}) {
   const {t,i18n}=useTranslation();
-  const [retry,setRetry]=useState(0);
-  const key=`${businessId}:${retry}`;
+  const [retry,setRetry]=useState(0),[currency,setCurrency]=useState('');
+  const key=`${businessId}:${currency}:${retry}`;
   const [state,setState]=useState({key:null,data:null,error:false});
   useEffect(()=>{
     const controller=new AbortController();
-    api.get(`/businesses/${businessId}/analytics`,{signal:controller.signal})
+    api.get(`/businesses/${businessId}/analytics`,{signal:controller.signal,params:{currencyCode:currency||undefined}})
       .then(response=>{if(!controller.signal.aborted)setState(overviewShape(response.data)?{key,data:response.data,error:false}:{key,data:null,error:true});})
       .catch(()=>{if(!controller.signal.aborted)setState({key,data:null,error:true});});
     return()=>controller.abort();
-  },[businessId,retry,key]);
+  },[businessId,retry,key,currency]);
   const data=state.key===key?state.data:null,error=state.key===key&&state.error;
-  const num=value=>{
-    if (typeof value !== 'number' && (typeof value !== 'string' || !/^-?\d+(?:\.\d+)?$/.test(value))) return '—';
-    const number=Number(value);
-    if (!Number.isFinite(number)) return '—';
-    // Do not turn an unavailable value into zero or round an exact large
-    // decimal through an unsafe JS numeric conversion. No currency inferred.
-    if (Math.abs(number)>Number.MAX_SAFE_INTEGER/100) return typeof value==='string'?value:'—';
-    return new Intl.NumberFormat(i18n.language==='ht'?'fr-HT':i18n.language,{minimumFractionDigits:2,maximumFractionDigits:2}).format(number);
-  };
+  const num=value=>moneyMajor(value,data?.currency_code,i18n.language);
   return <section className="bat-view" aria-busy={!data&&!error}>
     <h3>{t('businessAnalytics.overview')}</h3>
     {!data&&!error&&<p className="bat-state" role="status">{t('businessAnalytics.loading')}</p>}
     {error&&<div className="bat-state" role="alert"><p>{t('businessAnalytics.toastLoadFailed')}</p><button type="button" onClick={()=>setRetry(n=>n+1)} data-track="ui.36f9c6e03c.12">{t('queryBuilder.retry')}</button></div>}
     {data&&<>
+      <p>{t('businessAnalytics.invoiceOnlyNote')}</p>
+      {data.accounts.length>0 && <label>{t('helperEarningsV2.currency')} <select value={data.currency_code||''} onChange={e=>setCurrency(e.target.value)}>{data.accounts.map(code=><option key={code}>{code}</option>)}</select></label>}
       <dl className="bat-stats-grid">
         <div className="bat-stat-card"><dt>{t('businessAnalytics.mtdRevenue')}</dt><dd>{num(data.mtd?.revenue)}</dd></div>
         <div className="bat-stat-card"><dt>{t('businessAnalytics.mtdExpenses')}</dt><dd>{num(data.mtd?.expenses)}</dd></div>
@@ -105,7 +99,7 @@ function BusinessInvoiceRevenue({businessId,onInvoices}) {
       </table>{data.monthly.length===0&&<p className="bat-state">{t('businessAnalytics.noData')}</p>}</div>
       <h3>{t('analyticsCompletion.records')}</h3>
       {!data.invoices.length&&<p>{t('businessAnalytics.noData')}</p>}
-      <ul className="bat-invoice-list">{data.invoices.map(row=><li key={row.id}><button type="button" onClick={onInvoices} data-track="ui.36f9c6e03c.2">{row.invoice_number}</button> · {money(row.revenue)}</li>)}</ul>
+      <ul className="bat-invoice-list">{data.invoices.map(row=><li key={row.id}><button type="button" onClick={()=>onInvoices?.(row.id)} data-track="ui.36f9c6e03c.2">{row.invoice_number}</button> · {money(row.revenue)}</li>)}</ul>
       <nav aria-label={t('analyticsCompletion.paidInvoices')}>
         <button type="button" disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-20))} data-track="ui.36f9c6e03c.3">{t('helperEarningsV2.previous')}</button>
         <button type="button" disabled={!data.hasMore} onClick={()=>setOffset(offset+20)} data-track="ui.36f9c6e03c.4">{t('helperEarningsV2.next')}</button>

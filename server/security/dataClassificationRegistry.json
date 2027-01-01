@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1935,
-   "columns": 22854,
+   "tables": 1936,
+   "columns": 22864,
    "jsonbColumns": 562,
    "byClass": {
-    "O1": 16755,
-    "S1": 375,
+    "O1": 16763,
+    "S1": 377,
     "S3": 4517,
     "S2": 1207
    },
    "byProtection": {
-    "plaintext-justified": 16755,
+    "plaintext-justified": 16763,
     "encrypted": 171,
     "plaintext-debt": 5600,
-    "hashed": 320,
+    "hashed": 322,
     "never-stored": 8
    }
   }
@@ -15674,6 +15674,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Immutable ISO operating currency snapshot; unknown legacy currency remains null."
+   ],
    "customer_email": [
     "S2",
     "plaintext-debt",
@@ -18277,6 +18282,16 @@
     "plaintext-justified",
     "Public-by-design published field (display name, slug, menu, listing) shown to other users by product design."
    ],
+   "create_request_digest": [
+    "S1",
+    "hashed",
+    "SHA-256 immutable request equality evidence; not raw invoice terms or a bearer credential."
+   ],
+   "create_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque UUID for idempotent draft creation; not a bearer credential."
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
@@ -19071,6 +19086,28 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.business_message_sync_queue": {
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque business scope reference."
+   ],
+   "conversation_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque tenant-scoped conversation reference."
+   ],
+   "primary_message_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque canonical message reference; no content or recipient details."
+   ],
+   "queued_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational reconciliation scheduling timestamp."
+   ]
+  },
   "public.business_message_templates": {
    "body": [
     "S2",
@@ -19535,6 +19572,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Immutable ISO payout currency snapshot; unknown legacy currency remains null."
    ],
    "deposited_on": [
     "O1",
@@ -20175,6 +20217,16 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "create_request_digest": [
+    "S1",
+    "hashed",
+    "SHA-256 immutable request equality evidence; not raw quote terms or a bearer credential."
+   ],
+   "create_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque UUID for idempotent draft creation; not a bearer credential."
    ],
    "created_at": [
     "O1",

@@ -11,9 +11,7 @@ import {
   listBusinessClients,
   createBusinessClient,
   updateBusinessClient,
-  deleteBusinessClient,
 } from '../../api/businesses';
-import { formatDate, formatMoney } from '../../lib/format';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import { SuggestDropdown } from '../SuggestDropdown';
 import '../../styles/BusinessClientsTab.css';
@@ -46,7 +44,7 @@ const DEFAULT_DRAFT = {
   internal_notes: '',
 };
 
-function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageClients = true }) {
+function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageClients = true, canEditClients = true, canArchiveClients = true }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(initial || DEFAULT_DRAFT);
   const [busy, setBusy] = useState(false);
@@ -56,7 +54,7 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageCl
   const update = (patch) => setDraft({ ...draft, ...patch });
 
   const save = async () => {
-    if (busy) return;
+    if (busy || !canEditClients) return;
     if (!draft.display_name?.trim()) { setError(t('businessClients.toastNameRequired')); return; }
     setBusy(true); setError('');
     try {
@@ -65,7 +63,7 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageCl
     } finally { setBusy(false); }
   };
   const archive = async () => {
-    if (busy) return;
+    if (busy || !canArchiveClients) return;
     setBusy(true); setError('');
     try {
       const result = await onDelete(draft);
@@ -76,7 +74,7 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageCl
   return (
     <BusinessWorkspaceDialog title={draft.id ? t('businessClients.modalEdit') : t('businessClients.modalAdd')}
       onClose={onClose} busy={busy} dirty={JSON.stringify(draft) !== JSON.stringify(initial || DEFAULT_DRAFT)}>
-        <div className="bct-modal-body">
+        <fieldset disabled={!canEditClients || busy} className="bct-modal-body">
           <label className="bct-field">
             <span>{t('businessClients.fieldName')}</span>
             <input value={draft.display_name || ''} onChange={(e) => update({ display_name: e.target.value })} maxLength={160} />
@@ -153,19 +151,19 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageCl
             <span>{t('businessClients.fieldInternalNotes')}</span>
             <textarea rows={4} value={draft.internal_notes || ''} onChange={(e) => update({ internal_notes: e.target.value })} maxLength={4000} />
           </label>
-        </div>
+        </fieldset>
         {error && <p role="alert" className="bh-error">{error}</p>}
         <div className="bct-modal-foot">
-          {draft.id && canManageClients ? (
+          {draft.id && canArchiveClients && draft.status !== 'archived' ? (
             <button type="button" className="bct-btn danger" onClick={archive} disabled={busy} data-track="ui.abb74c9eaf.2">
               <Trash2 size={14} /> {t('businessClients.btnArchive')}
             </button>
           ) : <span />}
           <div className="bct-modal-actions">
             <button type="button" className="bct-btn ghost" data-workspace-dialog-cancel data-track="ui.abb74c9eaf.3">{t('businessClients.btnCancel')}</button>
-            <button type="button" className="bct-btn primary" onClick={save} disabled={busy} data-track="ui.abb74c9eaf.4">
+            {canEditClients && <button type="button" className="bct-btn primary" onClick={save} disabled={busy} data-track="ui.abb74c9eaf.4">
               {draft.id ? t('businessClients.btnSave') : t('businessClients.btnAdd')}
-            </button>
+            </button>}
           </div>
         </div>
     </BusinessWorkspaceDialog>
@@ -199,20 +197,18 @@ function ClientCard({ client, currency, onOpen }) {
           {tags.map((t) => <span key={t}>{t}</span>)}
         </div>
       )}
-      <div className="bct-card-stats">
-        <div><strong>{client.total_jobs || 0}</strong><span>{t('businessClients.statJobs', { count: client.total_jobs || 0 })}</span></div>
-        <div><strong>{formatMoney((client.lifetime_value_cents || 0) / 100, { currency })}</strong><span>{t('businessClients.statLifetime')}</span></div>
-        <div><strong>{client.last_job_at ? formatDate(client.last_job_at) : '-'}</strong><span>{t('businessClients.statLastJob')}</span></div>
-      </div>
+      <div className="bct-card-stats"><div><strong>{t('common.unavailable')}</strong><span>{t('businessClients.statLifetime')}</span></div></div>
     </button>
   );
 }
 
-export default function BusinessClientsTab({ bizId, scopeKey, businessName, currency, canManageClients = true }) {
+export default function BusinessClientsTab({ bizId, scopeKey, businessName, currency, canManageClients = true, canEditClients = true, canArchiveClients = true }) {
   const { t } = useTranslation();
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('recent');
+  const [offset,setOffset] = useState(0);
+  const pageSize=50;
   const [modalOpen, setModalOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const [view, setView] = useState('crm');
@@ -222,30 +218,20 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
       status: statusFilter === 'all' ? undefined : statusFilter,
       search: search || undefined,
       sort,
-      limit: 200,
+      limit: pageSize, offset,
     });
     if (!Array.isArray(data?.clients) || data.clients.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid client list');
     return data;
-  }, [bizId, statusFilter, search, sort]);
+  }, [bizId, statusFilter, search, sort, offset]);
   const clientsResource = useWorkspaceResource({
-    scopeKey: JSON.stringify([scopeKey || bizId, statusFilter, search, sort]),
+    scopeKey: JSON.stringify([scopeKey || bizId, statusFilter, search, sort, offset]),
     enabled: Boolean(bizId && view === 'crm'), read: readClients,
   });
   const items = clientsResource.data?.clients || [];
   const total = clientsResource.data?.total || 0;
   const load = clientsResource.reload;
 
-  const counts = useMemo(() => {
-    const c = { all: items.length, active: 0, lead: 0, past: 0, archived: 0, blocked: 0 };
-    for (const it of items) c[it.status] = (c[it.status] || 0) + 1;
-    return c;
-  }, [items]);
-
-  const totalLifetime = useMemo(
-    () => items.reduce((acc, it) => acc + (it.lifetime_value_cents || 0), 0) / 100,
-    [items],
-  );
-
+  const counts=clientsResource.data?.counts || null;
   const clientSuggestItems = useMemo(
     () =>
       items.map((c) => ({
@@ -260,9 +246,10 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
     [items, t],
   );
 
-  const handleOpenNew = () => { setDraft(DEFAULT_DRAFT); setModalOpen(true); };
+  const handleOpenNew = () => { if(!canEditClients)return; setDraft(DEFAULT_DRAFT); setModalOpen(true); };
   const handleOpenExisting = (c) => { setDraft({ ...c }); setModalOpen(true); };
   const handleSave = async (d) => {
+    if(!canEditClients)return;
     // D-2171: non-managers never send status/customer_id (server 403s).
     if (!canManageClients) { const { status, customer_id, ...rest } = d; d = rest; }
     try {
@@ -282,10 +269,10 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
     }
   };
   const handleDelete = async (d) => {
-    if (!d?.id) return;
+    if (!d?.id || !canArchiveClients) return;
     if (!window.confirm(t('businessClients.confirmArchive', { name: d.display_name }))) return;
     try {
-      await deleteBusinessClient(bizId, d.id);
+      await updateBusinessClient(bizId, d.id, {status:'archived'});
       toast.success(t('businessClients.toastArchived'));
       setModalOpen(false);
       load();
@@ -304,9 +291,9 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
             {t('businessClients.intro')}
           </p>
         </div>
-        <button type="button" className="bct-btn primary" onClick={handleOpenNew} data-track="ui.abb74c9eaf.6">
+        {canEditClients && <button type="button" className="bct-btn primary" onClick={handleOpenNew} data-track="ui.abb74c9eaf.6">
           <Plus size={14} /> {t('businessClients.btnAdd')}
-        </button>
+        </button>}
       </div>
 
       <div className="bct-status-row" role="group" aria-label={t('businessCustomer360.viewLabel')}>
@@ -319,11 +306,11 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
       </div>
 
       {view === '360' ? <BusinessCustomer360 bizId={bizId} currency={currency} /> : (<>
-      {clientsResource.status === 'ready' && <div className="bct-summary">
-        <div><strong>{total || counts.all}</strong><span>{t('businessClients.cardTotal')}</span></div>
+      {clientsResource.status === 'ready' && counts && <div className="bct-summary">
+        <div><strong>{counts.all}</strong><span>{t('businessClients.cardTotal')}</span></div>
         <div><strong>{counts.active}</strong><span>{t('businessClients.cardActive')}</span></div>
         <div><strong>{counts.lead}</strong><span>{t('businessClients.cardLeads')}</span></div>
-        <div><strong>{formatMoney(totalLifetime, { currency })}</strong><span>{t('businessClients.cardLifetime')}</span></div>
+        <div><strong>{t('common.unavailable')}</strong><span>{t('businessClients.cardLifetime')}</span></div>
       </div>}
 
       <div className="bct-controls">
@@ -331,8 +318,8 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
           id="bct-client-search"
           items={clientSuggestItems}
           value={search}
-          onQueryChange={setSearch}
-          onSelect={(item) => setSearch(item.title || '')}
+          onQueryChange={v=>{setOffset(0);setSearch(v);}}
+          onSelect={(item) => {setOffset(0);setSearch(item.title || '');}}
           recentsKey={scopeKey ? `oxsteed_business_clients_recent:${scopeKey}` : undefined}
           placeholder={t('businessClients.searchPlaceholder')}
           ariaLabel={t('businessClients.searchPlaceholder')}
@@ -344,18 +331,17 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
               key={s.id}
               type="button"
               className={'bct-status-pill' + (statusFilter === s.id ? ' active' : '')}
-              aria-pressed={statusFilter === s.id} onClick={() => setStatusFilter(s.id)} data-track="ui.abb74c9eaf.7"
+              aria-pressed={statusFilter === s.id} onClick={() => {setOffset(0);setStatusFilter(s.id);}} data-track="ui.abb74c9eaf.7"
             >
               {t(`businessClients.status.${s.label}`)}
-              {clientsResource.status === 'ready' && s.id !== 'all' && counts[s.id] != null && <em>{counts[s.id]}</em>}
+              {clientsResource.status === 'ready' && counts && s.id !== 'all' && counts[s.id] != null && <em>{counts[s.id]}</em>}
             </button>
           ))}
         </div>
         <label className="bct-sort">
           <span>{t('businessClients.sort')}</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select value={sort} onChange={(e) => {setOffset(0); setSort(e.target.value);}}>
             <option value="recent">{t('businessClients.sortRecent')}</option>
-            <option value="lifetime">{t('businessClients.sortLifetime')}</option>
             <option value="name">{t('businessClients.sortName')}</option>
           </select>
         </label>
@@ -368,7 +354,7 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
             <Search size={28} />
             <h3>{t('businessClients.emptySearchTitle', { query: search || t(`businessClients.status.${statusFilter}`) })}</h3>
             <p>{t('businessClients.emptySearchBody')}</p>
-            <button type="button" className="bct-btn ghost" onClick={() => { setSearch(''); setStatusFilter('all'); }} data-track="ui.abb74c9eaf.8">
+            <button type="button" className="bct-btn ghost" onClick={() => { setOffset(0);setSearch(''); setStatusFilter('all'); }} data-track="ui.abb74c9eaf.8">
               <X size={14} /> {t('businessClients.clearSearch')}
             </button>
           </div>
@@ -377,9 +363,9 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
             <MessageSquare size={28} />
             <h3>{t('businessClients.emptyTitle')}</h3>
             <p>{t('businessClients.emptyBody')}</p>
-            <button type="button" className="bct-btn primary" onClick={handleOpenNew} data-track="ui.abb74c9eaf.9">
+            {canEditClients && <button type="button" className="bct-btn primary" onClick={handleOpenNew} data-track="ui.abb74c9eaf.9">
               <Plus size={14} /> {t('businessClients.btnAddFirst')}
-            </button>
+            </button>}
           </div>
         )
       ) : (
@@ -389,6 +375,11 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
           ))}
         </div>
       )}
+      {total > pageSize && <nav className="bct-controls" aria-label={t('common.pageStatus',{current:Math.floor(offset/pageSize)+1,total:Math.ceil(total/pageSize)})}>
+        <button type="button" className="bct-btn" disabled={offset===0} onClick={()=>setOffset(o=>Math.max(0,o-pageSize))} data-track-private>{t('common.previous')}</button>
+        <span>{Math.min(offset+1,total)} – {Math.min(offset+items.length,total)} / {total}</span>
+        <button type="button" className="bct-btn" disabled={offset+pageSize>=total} onClick={()=>setOffset(o=>o+pageSize)} data-track-private>{t('common.next')}</button>
+      </nav>}
       </WorkspaceRoomState>
       </>)}
 
@@ -398,7 +389,7 @@ export default function BusinessClientsTab({ bizId, scopeKey, businessName, curr
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         onDelete={handleDelete}
-        canManageClients={canManageClients}
+        canManageClients={canManageClients} canEditClients={canEditClients} canArchiveClients={canArchiveClients}
       />}
     </div>
   );

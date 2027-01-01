@@ -519,6 +519,9 @@ async function createTopup({ customerId, amountCents, currencyCode, countryCode 
   if (fundedBy && String(topup.funded_by_business_id || '') !== String(fundedBy.businessId)) {
     fail('Credit top-up idempotency key was already used for a different funding business', 'credit_topup_idempotency_conflict', 409);
   }
+  if(fundedBy&&(String(topup.funded_by_user_id||'')!==String(fundedBy.userId)||String(topup.funding_reason||'')!==String(fundedBy.reason||'').slice(0,500))){
+    fail('Credit top-up idempotency key was already used with different funding authorization','credit_topup_idempotency_conflict',409);
+  }
   if (fundedBy && String(topup.business_payment_method_id || '') !== String(businessPaymentMethodId)) {
     fail('Credit top-up idempotency key was already used with a different business payment method', 'credit_topup_idempotency_conflict', 409);
   }

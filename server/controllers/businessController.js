@@ -424,6 +424,8 @@ async function updateBusiness(req, res, next) {
     if (!access) throw new AppError('Business not found', 404, 'not_found');
 
     const ownerId = access.owner_id;
+    const expected = req.body?.expected_profile_version;
+    if (expected != null && !/^(0|[1-9]\d*)$/.test(String(expected))) throw new AppError('Invalid profile version',400,'validation_failed');
 
     const {
       business_name, business_type, ein, description, website, phone,
@@ -446,10 +448,11 @@ async function updateBusiness(req, res, next) {
     // that, otherwise fall back to whatever the row already has.
     const { rows: [existingBusiness] } = await pool.query(
       `SELECT address_country, business_kind, industry_category, business_mode,
-              business_type, setup_status, published_at, is_listed, logo_url, cover_photo_url
+              business_type, setup_status, published_at, is_listed, logo_url, cover_photo_url, profile_version
          FROM businesses WHERE id = $1`,
       [id]
     );
+    if (expected != null && String(existingBusiness?.profile_version)!==String(expected)) throw new AppError('Profile changed; reload before saving',409,'profile_version_changed');
     let effectiveCountry = countriesUtil.normalizeCountry(address_country);
     if (!effectiveCountry) effectiveCountry = existingBusiness?.address_country || 'US';
     const normalizedState = (address_state && countriesUtil.hasRegions(effectiveCountry))
@@ -529,6 +532,14 @@ async function updateBusiness(req, res, next) {
       );
     }
 
+    const editorExtra = [];
+    const editorValues = [];
+    if (expected != null) {
+      const field = (name,value)=>{editorValues.push(value);editorExtra.push(`${name}=$${31+editorValues.length}`);};
+      if (profile_headline !== undefined) field('profile_headline',profile_headline||null);
+      if (service_radius_miles !== undefined) field('service_radius_miles',service_radius_miles!=null?parseFloat(service_radius_miles):null);
+      for (const [name,value] of Object.entries(sectionVisibilityUpdate)) field(name,value);
+    }
     const { rows: [biz] } = await pool.query(
       `UPDATE businesses
        SET business_name   = COALESCE($1,  business_name),
@@ -567,8 +578,8 @@ async function updateBusiness(req, res, next) {
                                END,
            tca_registered    = CASE WHEN $29::boolean THEN $30 ELSE tca_registered END,
            profile_version   = profile_version + 1,
-           updated_at      = NOW()
-       WHERE id = $14
+           updated_at      = NOW() ${editorExtra.length?', '+editorExtra.join(', '):''}
+       WHERE id = $14 ${expected!=null?'AND profile_version=$31':''}
        RETURNING *`,
       [
         business_name, category.businessType,
@@ -598,10 +609,11 @@ async function updateBusiness(req, res, next) {
         einCols ? einCols.ein_last4 : null,
         tcaUpdate,
         typeof tca_registered === 'boolean' ? tca_registered : null,
+        ...(expected!=null?[expected,...editorValues]:[]),
       ]
     );
 
-    if (!biz) throw new AppError('Business not found', 404, 'not_found');
+    if (!biz) throw new AppError(expected != null ? 'Profile changed; reload before saving':'Business not found', expected != null ?409:404,expected != null?'profile_version_changed':'not_found');
 
     // Review P3-6-F03: queue replaced or cleared logo/cover objects for
     // deletion instead of orphaning them in storage.
@@ -653,7 +665,7 @@ async function updateBusiness(req, res, next) {
           bizVals.push(value);
           bizCols.push(`${flag} = $${bizVals.length}`);
         }
-        if (bizCols.length > 0) {
+        if (bizCols.length > 0 && expected == null) {
           bizVals.push(id);
           await pool.query(
             `UPDATE businesses SET ${bizCols.join(', ')}, updated_at = NOW() WHERE id = $${bizVals.length}`,
@@ -1010,6 +1022,12 @@ async function uploadBusinessPhotos(req, res, next) {
     const access = await canEditProfile(req.user.id, id);
     if (!access) throw new AppError('Business not found', 404, 'not_found');
 
+    const expected=req.body?.expected_profile_version;
+    if(expected!=null&&!/^(0|[1-9]\d*)$/.test(String(expected))) throw new AppError('Invalid profile version',400,'validation_failed');
+    if(expected!=null){
+      const {rows:[current]}=await pool.query('SELECT profile_version FROM businesses WHERE id=$1 AND deleted_at IS NULL',[id]);
+      if(String(current?.profile_version)!==String(expected))throw new AppError('Profile changed; reload before saving',409,'profile_version_changed');
+    }
     const updates = {};
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
@@ -1050,12 +1068,16 @@ async function uploadBusinessPhotos(req, res, next) {
     // Access already verified above - update by id only (no user_id guard needed here).
     const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 1}`).join(', ');
     const values = [...Object.values(updates), id];
+    const idParam=values.length;
+    if(expected!=null)values.push(expected);
     const { rows: [updated] } = await pool.query(
       `UPDATE businesses SET ${setClauses}, profile_version = profile_version + 1, updated_at = NOW()
-       WHERE id = $${values.length}
-       RETURNING id, logo_url, cover_photo_url`,
+       WHERE id = $${idParam} ${expected!=null?`AND profile_version=$${values.length}`:''}
+       RETURNING id, logo_url, cover_photo_url, profile_version`,
       values
     );
+
+    if(!updated)throw new AppError('Profile changed; reload before saving',409,'profile_version_changed');
 
     // The business row now owns the newly uploaded objects. Old-object
     // cleanup below is best effort and must never cause this request to delete
@@ -1212,6 +1234,7 @@ async function getBusinessAnalytics(req, res, next) {
       businessId: access.id,
       ownerId: access.owner_id,
       isPrimary: access.is_primary,
+      currencyCode: req.query.currencyCode,
     }));
   } catch (err) {
     next(err);
