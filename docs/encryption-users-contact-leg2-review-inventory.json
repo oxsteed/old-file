@@ -1749,6 +1749,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/w9TinIntegrity.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "services/access/accessAreas.js": {
     "status": "staged",
     "contactHint": true,

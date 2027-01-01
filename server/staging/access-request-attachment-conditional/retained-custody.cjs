@@ -67,4 +67,64 @@ function fixture({adapter,authorize,reserve,authorizeDetach}={}){
  }
  return Object.freeze({write,persist,open,prepareDetach});
 }
-module.exports=Object.freeze({ENABLED,create:()=>{throw fail();},...(process.env.NODE_ENV==='test'?{testOnly:{fixture}}:{})});
+// Lender uses a separate provider receipt domain and canonical reviewer
+// boundary. These callbacks stand for future authoritative locked receipt
+// and role queries only; no canonical runtime table or provider is wired here.
+const LENDER_SOURCE=/^lender-payment-proofs\/([a-f0-9-]{36})\/([a-f0-9-]{36})\/[a-f0-9]{32}(\.[a-z0-9]{1,8})?$/;
+const LENDER_SHADOW=/^private\/encrypted-lender-proofs\/[a-f0-9]{64}\.enc$/;
+const LENDER_MIME=new Set(['application/pdf','image/jpeg','image/png','image/webp']);
+const LENDER_MAX_SOURCE=10*1024*1024,LENDER_MAX_SHADOW=Math.ceil(Math.ceil(LENDER_MAX_SOURCE/3)*4/3)*4+4096;
+const validLenderReceipt=(r,max)=>r&&Object.keys(r).length===fields.length&&fields.every(f=>Object.hasOwn(r,f))
+ &&typeof r.etag==='string'&&/^"[^"\r\n\x00-\x1f\x7f]{1,128}"$/.test(r.etag)
+ &&(r.version===null||(typeof r.version==='string'&&r.version.length>0&&r.version.length<=1024))
+ &&Number.isSafeInteger(r.size)&&r.size>0&&r.size<=max;
+function lenderFixture({adapter,loadCustody,loadReviewer,hasGlobalGrant}={}){
+ need(process.env.NODE_ENV==='test'&&adapter&&/^[a-f0-9]{64}$/.test(adapter.profileHash)
+  &&typeof adapter.readVerifiedReceipt==='function'&&typeof loadCustody==='function'
+  &&typeof loadReviewer==='function'&&typeof hasGlobalGrant==='function');
+ const review=async actor=>{
+  const u=await loadReviewer(actor);
+  need(u?.id===actor&&u.is_active===true&&u.totp_enabled===true&&u.deleted_at===null
+   &&(u.role==='super_admin'||(u.role==='admin'&&await hasGlobalGrant(actor,'review_lender_participation')===true)));
+ };
+ const measure=async scope=>{
+  const c=await loadCustody(scope),r=c?.row,source=c?.sourceReceipt,shadow=c?.shadowReceipt;
+  const ownerKey=LENDER_SOURCE.exec(r?.proof_storage_key||'');
+  need(r?.id===scope.commitmentId&&uuid.test(r.raise_id)&&uuid.test(r.lender_user_id)
+   &&r.payment_method==='proof'&&r.status==='awaiting_proof_review'&&ownerKey?.[1]===r.id&&ownerKey?.[2]===r.lender_user_id
+   &&LENDER_SHADOW.test(r.proof_encrypted_storage_key)&&r.proof_encrypted_payload_format==='lender-proof-v2'
+   &&typeof r.proof_encrypted_at==='string'&&r.proof_encrypted_at.length>0
+   &&LENDER_MIME.has(r.proof_mime_type)&&Number.isSafeInteger(r.proof_size_bytes)&&r.proof_size_bytes>0
+   &&validLenderReceipt(source,LENDER_MAX_SOURCE)&&validLenderReceipt(shadow,LENDER_MAX_SHADOW)
+   &&source.key===r.proof_storage_key&&shadow.key===r.proof_encrypted_storage_key
+   &&source.profileHash===adapter.profileHash&&shadow.profileHash===adapter.profileHash
+   &&source.size===r.proof_size_bytes&&source.contentType===r.proof_mime_type
+   &&shadow.contentType==='application/octet-stream'&&Number.isSafeInteger(shadow.size)&&shadow.size>0
+   &&/^[a-f0-9]{64}$/.test(source.sha256)&&/^[a-f0-9]{64}$/.test(shadow.sha256)
+   &&uuid.test(source.writeId)&&uuid.test(shadow.writeId)&&source.writeId!==shadow.writeId
+   &&typeof c.custodyFingerprint==='string'&&/^[a-f0-9]{64}$/.test(c.custodyFingerprint));
+  return {fingerprint:JSON.stringify([r.id,r.raise_id,r.lender_user_id,r.payment_method,r.status,
+   r.proof_storage_key,r.proof_encrypted_storage_key,r.proof_encrypted_payload_format,r.proof_encrypted_at,
+   r.proof_mime_type,r.proof_size_bytes,c.custodyFingerprint,fields.map(f=>source[f]),fields.map(f=>shadow[f])]),
+   receipt:Object.freeze({...shadow})};
+ };
+ async function open(scope){
+  need(uuid.test(scope?.commitmentId)&&uuid.test(scope?.actorId));
+  // No generic GET or original-file read. Verify *ciphertext* only; a
+  // future caller must still authenticate the existing lender AAD and key
+  // before returning plaintext. Preserve the original and both receipts.
+  const snapshot=Object.freeze({commitmentId:scope.commitmentId,actorId:scope.actorId});
+  await review(snapshot.actorId);const current=await measure(snapshot);
+  let bytes;
+  try{
+   bytes=await adapter.readVerifiedReceipt(current.receipt);
+   need(Buffer.isBuffer(bytes)&&bytes.length===current.receipt.size&&digest(bytes)===current.receipt.sha256);
+   await review(snapshot.actorId);const now=await measure(snapshot);
+   need(now.fingerprint===current.fingerprint&&same(now.receipt,current.receipt));
+   return bytes;
+  }catch{bytes?.fill(0);throw fail();}
+ }
+ return Object.freeze({open});
+}
+
+module.exports=Object.freeze({ENABLED,create:()=>{throw fail();},createLender:()=>{throw fail();},...(process.env.NODE_ENV==='test'?{testOnly:{fixture,lenderFixture}}:{})});

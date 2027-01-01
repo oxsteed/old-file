@@ -1,7 +1,7 @@
 'use strict';
 // Explicit test-only substitution, limited to this disposable fixture process.
 const fixtureOwnerGate=require.resolve('../security/messageOwnerMaintenanceGates');
-require.cache[fixtureOwnerGate]={id:fixtureOwnerGate,filename:fixtureOwnerGate,loaded:true,exports:Object.freeze({primaryOwnerMaintenanceEnabled:()=>true,editHistoryOwnerMaintenanceEnabled:()=>true})};
+require.cache[fixtureOwnerGate]={id:fixtureOwnerGate,filename:fixtureOwnerGate,loaded:true,exports:Object.freeze({primaryOwnerMaintenanceEnabled:()=>true,editHistoryOwnerMaintenanceEnabled:()=>true,scheduledMessageOwnerMaintenanceEnabled:()=>true,notificationOutboxOwnerMaintenanceEnabled:()=>true,newMessageNotificationOwnerMaintenanceEnabled:()=>true})};
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),cp=require('node:child_process');
 const {Pool}=require('pg'),ring=require('../utils/encryptionKeyring');

@@ -62,3 +62,11 @@ test('thread bubbles align by sender identity, not admin role', () => {
   assert.match(source, /isMine \? 'justify-end' : 'justify-start'/);
   assert.doesNotMatch(source, /isAdmin \? 'justify-end'/);
 });
+
+test('recipient contact mode follows only the current recipient result, independent of inbox mode', () => {
+  assert.match(source, /const \[recipientContactSearchMode, setRecipientContactSearchMode\] = useState\(null\)/);
+  assert.match(source, /const recipientSearchLabel = t\(recipientContactSearchMode === 'legacy' \? 'adminMessages\.newUserPlaceholder' : 'adminMessages\.exactContactSearchPlaceholder'\)/);
+  assert.match(source, /if \(userSearchRequestRef\.current\.seq !== seq\) return;\s*if \(query\.trim\(\)\.length >= 2\) setRecipientContactSearchMode\(data\.contact_search\?\.mode === 'exact_email' \? 'exact_email' : 'legacy'\);/);
+  assert.match(source, /placeholder=\{recipientSearchLabel\}/);
+  assert.match(source, /aria-label=\{recipientSearchLabel\}/);
+});

@@ -1,5 +1,7 @@
 'use strict';
 
+// Explicit synthetic-only owner algorithm fixture; real source remains OFF.
+jest.mock('../security/messageOwnerMaintenanceGates',()=>Object.freeze({...jest.requireActual('../security/messageOwnerMaintenanceGates'),scheduledMessageOwnerMaintenanceEnabled:()=>true}));
 jest.unmock('../utils/transaction');
 const fs=require('fs'),path=require('path');
 const encryption=require('../security/scheduledMessageContentEncryption');

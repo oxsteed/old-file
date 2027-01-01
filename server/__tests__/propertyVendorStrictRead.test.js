@@ -58,16 +58,19 @@ test('strict transfer uses authoritative ciphertext with new row AAD and refuses
   [/SELECT 1 FROM properties WHERE business_id/,{rows:[]}],
   [/SELECT id, title FROM jobs/,{rows:[]}],
  ];
- const row=projected();
+ const row=projected();let persisted;
  const calls=routeQueries(mockQuery,[...base,
   [/SELECT DISTINCT v\.name/,{rows:[row]}],
   [/SELECT id FROM property_vendors WHERE business_id/,{rows:[]}],
+  [/SELECT pg_current_xact_id\(\)::text AS transaction_id/,{rows:[{transaction_id:'123'}]}],
   [/INSERT INTO property_vendors/,(_sql,params)=>{
    expect(params[0]).not.toBe(A);expect(params[1]).toBe(8);
    const cipher=params.find(x=>typeof x==='string'&&x.startsWith('v2.'));
    expect(decryptVendorLicense({id:params[0],license_number:'FIXTURE-LIC',license_number_encrypted:cipher,license_number_present:true})).toBe('FIXTURE-LIC');
-   return {rows:[{id:params[0]}]};
+   persisted={id:params[0],business_id:8,created_by:OWNER,license_number:'FIXTURE-LIC',license_number_encrypted:cipher,license_number_present:true};
+   return {rowCount:1,rows:[persisted]};
   }],
+  [/SELECT id,business_id,created_by,license_number,license_number_encrypted,license_number_present,/,()=>({rows:[{...persisted,transaction_id:'123'}]})],
  ]);
  await portfolio.transferProperty(BIZ,PROP,OWNER,{to_business_id:8});
  assertStrictProjection(calls.find(c=>c.sql.includes('SELECT DISTINCT v.name')).sql);

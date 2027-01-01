@@ -76,8 +76,17 @@ test('canonical W9 references require explicit review of newly added runtime con
     'security/privateRecords.js','security/w9PrivateFields.js',
     'security/phase2IdentityFields.js','security/w9AddressEncryption.js',
     'security/w9IpAuditEncryption.js','security/w9SignatureCoverage.js',
+    'security/w9TinIntegrity.js', // exact scoped ciphertext/last-four reselect, no IP access
     'services/encryptionRotationSweeper.js','security/dataClassification.js',
   ].sort());
+  const tinProof=fs.readFileSync(path.join(base,'security/w9TinIntegrity.js'),'utf8');
+  expect(tinProof).toContain('const ACTIVE=false;');
+  expect(tinProof).toContain('if(!ACTIVE)return null;');
+  expect(tinProof).toContain("ctx={purpose:'tax',table:'w9_records',column:'tin_encrypted',rowId:userId}");
+  expect(tinProof).toMatch(/SELECT id::text,user_id::text,tin_encrypted,ssn_last4,[\s\S]*?FROM public\.w9_records WHERE id=\$1 AND user_id=\$2/);
+  expect(tinProof).not.toMatch(/\b(?:ip_address|ip_address_encrypted)\b|\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?w9_records\b/i);
+  const canonical=fs.readFileSync(path.join(base,'controllers/helperRegistrationController.js'),'utf8');
+  expect(canonical).toMatch(/await w9PrivateFields\.finish\(client, inserted, userId, privateFields\);\s*if\(tinIntegrity\)await tinIntegrity\.verify\(inserted\);\s*const completion=await client\.query\(/);
   const route=fs.readFileSync(path.join(base,'routes/helperRegistration.js'),'utf8');
   expect(route).toMatch(/router\.post\('\/w9',\s*authenticate,\s*saveW9\)/);
 });

@@ -11,7 +11,7 @@ const VERIFY_FLAG = 'OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED';
 const SIGN_FLAG = 'OXSTEED_ACCESS_SIGNING_KEYRING_SIGN_ENABLED';
 const jwt = require('jsonwebtoken'), crypto = require('node:crypto');
 const { isAccessTokenPayload } = require('./accessToken');
-const {accessTokenMaxSeconds}=require('./accessTokenLifetime');
+const {accessTokenMaxSeconds,IMPERSONATION_ACCESS_MAX_SECONDS}=require('./accessTokenLifetime');
 const PHASES = ['compatibility', 'active', 'legacy-retired'];
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
 const CFG = ['version', 'phase', 'nextKeyId', 'nextKeyBase64'];
@@ -102,6 +102,44 @@ function verifyTransition(prior, next, direction) {
   } finally { a?.fill(0); b?.fill(0); }
 }
 
+// Detached operator-proof fixture. A timestamp cannot prove issuer closure
+// or socket disconnection. A future separately authorized operator must
+// independently establish those facts against the exact physical release,
+// including absence of rollback issuers. This fixture is never runtime auth.
+function retirementWindowFixture({clock,activeConfig,fenceId,cutoffSeconds,legacyMaxSeconds,skewSeconds}){
+  need(activeConfig?.phase==='active');
+  const key=parseFixtureConfig(activeConfig),nextKeyId=activeConfig.nextKeyId;
+  let generation;try{generation=crypto.createHash('sha256').update(key).digest();}finally{key.fill(0);}
+  need(typeof clock==='function'&&typeof nextKeyId==='string'&&ID.test(nextKeyId)
+    &&typeof fenceId==='string'&&ID.test(fenceId)&&Number.isSafeInteger(cutoffSeconds)&&cutoffSeconds>=0
+    &&Number.isSafeInteger(legacyMaxSeconds)&&legacyMaxSeconds>=IMPERSONATION_ACCESS_MAX_SECONDS
+    &&Number.isSafeInteger(skewSeconds)&&skewSeconds>=0);
+  const earliest=cutoffSeconds+legacyMaxSeconds+2*skewSeconds;
+  need(Number.isSafeInteger(earliest));
+  const receipts=new WeakSet();let observed=false;
+  const fields=['nextKeyId','fenceId','cutoffSeconds','issuerCount','rollbackIssuerCount','socketDrainAtSeconds','legacySocketCount','observedAtSeconds'];
+  const now=()=>{const t=clock();need(Number.isSafeInteger(t)&&t>=0);return t;};
+  function observe(evidence){
+    need(!observed&&exact(evidence,fields)&&evidence.nextKeyId===nextKeyId&&evidence.fenceId===fenceId
+      &&evidence.cutoffSeconds===cutoffSeconds&&evidence.issuerCount===0&&evidence.rollbackIssuerCount===0
+      &&evidence.legacySocketCount===0&&Number.isSafeInteger(evidence.socketDrainAtSeconds)
+      &&Number.isSafeInteger(evidence.observedAtSeconds)&&evidence.socketDrainAtSeconds>=earliest
+      &&evidence.observedAtSeconds>=evidence.socketDrainAtSeconds&&evidence.observedAtSeconds===now());
+    const receipt=Object.freeze({...evidence});observed=true;receipts.add(receipt);return receipt;
+  }
+  function verify(prior,next,receipt){
+    // Consume even on wrong phase/key or stale observation. No reusable
+    // deserialized receipt, no cross-fence instance, no rollback reopening.
+    need(receipts.has(receipt));receipts.delete(receipt);
+    need(receipt.observedAtSeconds===now()&&prior?.phase==='active'&&next?.phase==='legacy-retired'
+      &&prior.nextKeyId===nextKeyId&&next.nextKeyId===nextKeyId);
+    const key=parseFixtureConfig(prior);try{need(equalKey(generation,crypto.createHash('sha256').update(key).digest()));}finally{key.fill(0);}
+    verifyTransition(prior,next,'advance');
+    return Object.freeze({windowElapsed:true,issuerAndSocketEvidenceRequired:true,syntheticOnly:true,runtimeActivationAllowed:false});
+  }
+  return Object.freeze({observe,verify});
+}
+
 function buildAdapter({ legacySecret, config, preserveJwtErrors=false, syntheticOnly=true }) {
   let nextKey, legacyBytes;
   try {
@@ -161,4 +199,4 @@ function buildAdapter({ legacySecret, config, preserveJwtErrors=false, synthetic
 
 function fixtureAdapter({legacySecret,config}){return buildAdapter({legacySecret,config});}
 module.exports=Object.freeze({SOURCE_ACCESS_SIGNING_ROTATION_ENABLED,SOURCE_ACCESS_SIGNING_ISSUANCE_ENABLED,SOURCE_ACCESS_SIGNING_LEGACY_RETIREMENT_ENABLED,readiness,createRuntimeAccessSigningAdapter,getRuntimeAccessSigningAdapter,
-  ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({fixtureAdapter,verifyTransition})}:{})});
+  ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({fixtureAdapter,verifyTransition,retirementWindowFixture})}:{})});
