@@ -64,6 +64,7 @@ export default function AdminMessages() {
     return items;
   }, [conversations]);
   const [newUserSearch, setNewUserSearch] = useState('');
+  const [recipientContactSearchMode, setRecipientContactSearchMode] = useState(null);
   const [newUserResults,setNewUserResults]= useState([]);
   const [newUserSearchError, setNewUserSearchError] = useState(false);
   const [showNewModal,  setShowNewModal]  = useState(false);
@@ -106,7 +107,10 @@ export default function AdminMessages() {
   }, [listQuery, listOffset]);
   const exactContactSearch = conversationsData?.contactSearch?.mode === 'exact_email';
   const conversationSearchLabel = t(exactContactSearch ? 'adminMessages.exactContactSearchPlaceholder' : 'adminMessages.searchPlaceholder');
-  const recipientSearchLabel = t(exactContactSearch ? 'adminMessages.exactContactSearchPlaceholder' : 'adminMessages.newUserPlaceholder');
+  // The recipient endpoint may cut over independently of the conversation
+  // inbox. Until a meaningful response describes its mode, give the safe
+  // exact-email guidance (also accepted by legacy recipient search).
+  const recipientSearchLabel = t(recipientContactSearchMode === 'legacy' ? 'adminMessages.newUserPlaceholder' : 'adminMessages.exactContactSearchPlaceholder');
 
   useEffect(() => {
     if (!conversationsData) return;
@@ -278,6 +282,7 @@ export default function AdminMessages() {
         // message_users grant; it honors q and includes admins.
         const { data } = await adminApi(`/messages/recipients?q=${encodeURIComponent(query)}&limit=10`, { signal: controller.signal });
         if (userSearchRequestRef.current.seq !== seq) return;
+        if (query.trim().length >= 2) setRecipientContactSearchMode(data.contact_search?.mode === 'exact_email' ? 'exact_email' : 'legacy');
         setNewUserResults(data.users || []);
       } catch {
         // A failed search is not an empty result: say so instead of

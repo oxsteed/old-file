@@ -1,6 +1,9 @@
 'use strict';
-const encryption=require('../security/messageNotificationOutboxEncryption');
+const ownerGates=require('../security/messageOwnerMaintenanceGates');
 async function main(args){
+  if(!ownerGates.MESSAGE_NOTIFICATION_OUTBOX_OWNER_MAINTENANCE_APPROVED)
+    throw Object.assign(new Error('disabled'),{code:'message_notification_outbox_owner_maintenance_disabled'});
+  const encryption=require('../security/messageNotificationOutboxEncryption');
   if(!encryption.STAGE_MESSAGE_NOTIFICATION_OUTBOX)throw Object.assign(new Error('disabled'),{code:'message_notification_outbox_stage_disabled'});
   const [op,confirmation,afterFlag,rawId,limitFlag,rawLimit]=args;
   const limit=Number(rawLimit);
