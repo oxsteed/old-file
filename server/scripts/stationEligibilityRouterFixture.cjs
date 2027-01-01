@@ -17,11 +17,12 @@ function mountStationEligibility(file,prefix,actor,services,impersonated=false){
  const absent=express.Router().use(deny);
  const international=express.Router().use(deny);international.webhookRouter=absent;
  const dependencies={
-  express,'../middleware/auth':{authenticate:auth},'../middleware/adminAuth':{requireAdmin:deny,requirePermission:()=>deny},
+  express,'../middleware/auth':{authenticate:auth},'../middleware/adminAuth':{requireAdmin:deny,requireSuperAdmin:deny,requirePermission:()=>deny},
   '../middleware/rejectImpersonated':{rejectImpersonated},'../middleware/rateLimiter':{strictLimiter:pass,authenticatedLimiter:pass,generalLimiter:pass},
   '../middleware/errorHandler':{AppError},'../middleware/requireSensitiveReauth':{requireSensitiveReauth:deny},
   '../services/auditLoggerService':{logSecurityEvent:unavailable,extractRequestDetails:unavailable},
   '../services/creditBonusNotifications':{},'../services/creditLegsService':{},'../services/parcelClaimOutcomeGuard':{},
+  '../services/marketplaceRetailSettlementReview':{listReviews:unavailable,propose:unavailable,decide:unavailable},
   '../services/oxsteedMailService':{},'../db':{},'./oxsteedMailInternational':international,...services,
  };
  for(const name of ['Capabilities','Delivery','Station','Assisted','Business','Digital'])dependencies['./oxsteedMail'+name]=absent;
