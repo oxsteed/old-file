@@ -13,7 +13,7 @@ test('Mounted calendar components: ordinary synthetic booking, retries, scoped v
  import React,{useState} from 'react';import{createRoot}from'react-dom/client';import i18n from'i18next';import{I18nextProvider}from'react-i18next';import{Toaster}from'react-hot-toast';
  import{AppointmentCalendarView}from'./src/components/businessHub/AppointmentCalendarView';import{WaitlistManager}from'./src/components/businessHub/WaitlistManager';import BusinessCalendarView from'./src/components/calendar/BusinessCalendarView';import './src/styles/BusinessHubPage.css';
  const lang=new URLSearchParams(location.search).get('lang')||'en';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=lang==='ar'?'dark':'light';document.documentElement.classList.toggle('dark',lang==='ar');
- function Fixture(){const [businessId,setBusiness]=useState(4),[manage,setManage]=useState(true);window.fixtureBusiness=setBusiness;window.fixtureManage=setManage;return <main className="bh-page"><div className="bh-calendar-panel"><AppointmentCalendarView key={businessId} businessId={businessId} currency="EUR"/></div><div className="bh-calendar-panel"><BusinessCalendarView bizId={businessId} canManage={manage}/></div><div className="bh-calendar-panel"><WaitlistManager businessId={businessId}/></div><Toaster/></main>}
+ function Fixture(){const [businessId,setBusiness]=useState(4),[manage,setManage]=useState(true);window.fixtureBusiness=setBusiness;window.fixtureManage=setManage;return <main className="bh-page"><div className="bh-calendar-panel"><AppointmentCalendarView key={businessId} businessId={businessId} currency="EUR" timezone="UTC"/></div><div className="bh-calendar-panel"><BusinessCalendarView bizId={businessId} canManage={manage} timezone="UTC"/></div><div className="bh-calendar-panel"><WaitlistManager businessId={businessId}/></div><Toaster/></main>}
  fetch('/lang/'+lang+'.json').then(r=>r.json()).then(resources=>i18n.init({lng:lang,resources:{[lang]:resources},interpolation:{escapeValue:false}})).then(()=>createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><Fixture/></I18nextProvider>));
  `},bundle:true,write:false,jsx:'automatic',format:'esm',outdir,entryNames:'main',loader:{'.css':'css','.js':'jsx','.svg':'dataurl','.png':'dataurl','.webp':'dataurl','.woff2':'dataurl'},define:{'import.meta.env':'{}'},
  plugins:[{name:'fixture-api-only',setup(p){
@@ -44,8 +44,8 @@ test('Mounted calendar components: ordinary synthetic booking, retries, scoped v
    const page=await browser.newPage({viewport:{width,height:900}}),errors=[],writes=[],calls=[];
    page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(12000);
    let failWaitlist=true,failEvents=true,failAppointments=true,created=false,notified=false,delayWaitlist=false,delayEvents=false,eventCreated=false;
-   const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),10),end=new Date(today.getTime()+3600000);
-   const apt={id:11,service_id:1,service_name:'Fixture standard service',customer_name:'Synthetic customer',status:'confirmed',payment_status:'paid',start_time:today.toISOString(),end_time:end.toISOString(),final_price_cents:2500,staff_id:'fixture-staff'};
+   const now=new Date(),today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),10)),end=new Date(today.getTime()+3600000);
+   const apt={id:11,service_id:1,service_name:'Fixture standard service',customer_name:'Synthetic customer',status:'confirmed',payment_status:'paid',start_time:today.toISOString(),end_time:end.toISOString(),final_price_cents:2500,currency_code:'EUR',staff_id:'fixture-staff'};
    const event={id:'event_77',raw_id:77,kind:'event',title:'Fixture team event',category:'team_meeting',status:'scheduled',starts_at:today.toISOString(),ends_at:end.toISOString(),location:'Fixture office'};
    const perms={all:true,canManageAll:true,canManageSelf:true,canCreate:true,canRecordPayment:true,userId:'fixture-staff'};
    await page.route('**/*',async route=>{
@@ -80,7 +80,10 @@ test('Mounted calendar components: ordinary synthetic booking, retries, scoped v
    await acv.getByRole('alert').waitFor();await bcv.getByRole('alert').waitFor();await wait.getByRole('alert').waitFor();
    assert.equal(await wait.locator('.bh-waitlist-list').count(),0);
    failWaitlist=failEvents=failAppointments=false;
-   await acv.getByRole('alert').getByRole('button').click();await bcv.getByRole('alert').getByRole('button').click();await wait.getByRole('alert').getByRole('button').click();
+   const eventReadsBeforeRetry=calls.filter(c=>c.p.endsWith('/calendar')&&!c.p.endsWith('/appointments/calendar')).length;
+   await acv.getByRole('alert').getByRole('button').click();await acv.locator('.acv-day-apt-badge').first().waitFor();
+   assert.equal(calls.filter(c=>c.p.endsWith('/calendar')&&!c.p.endsWith('/appointments/calendar')).length,eventReadsBeforeRetry,'appointment read retry must not refresh unrelated internal calendar');
+   await bcv.getByRole('alert').getByRole('button').click();await wait.getByRole('alert').getByRole('button').click();
    await acv.locator('.acv-day-apt-badge').first().waitFor();await bcv.locator('.bcv-event-chip').first().waitFor();await wait.getByText('Waitlist fixture').waitFor();
    const bounds=await page.evaluate(()=>({body:document.documentElement.scrollWidth,width:innerWidth,nav:[...document.querySelectorAll('.acv-nav-btn')].map(el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,left:r.left,right:r.right};})}));
    assert.ok(bounds.body<=bounds.width,'calendar does not overflow document');for(const b of bounds.nav){assert.ok(b.width>=44&&b.height>=44&&b.left>=0&&b.right<=width);}

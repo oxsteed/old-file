@@ -30179,7 +30179,11 @@
     "inheritBusinessHours": "Utiliser les horaires de l’entreprise",
     "assignStaff": "Affecter du personnel",
     "scheduleSaved": "Horaires hebdomadaires enregistrés",
-    "staffAssignedSuccess": "Affectation du personnel enregistrée"
+    "staffAssignedSuccess": "Affectation du personnel enregistrée",
+    "confirmRemoveStaff": "Retirer {{name}} du service {{service}} ? Les travaux et l’historique existants seront conservés.",
+    "staffRemovalBlocked": "Réaffectez ou traitez les réservations en cours de ce membre du personnel avant de le retirer.",
+    "staffLastOnline": "Affectez une personne de remplacement ou désactivez les réservations en ligne avant de retirer le dernier membre du personnel affecté.",
+    "staffRemoved": "Affectation du personnel supprimée."
   },
   "businessClients": {
     "modalEdit": "Modifier le client",

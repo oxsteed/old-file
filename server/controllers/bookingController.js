@@ -1760,17 +1760,25 @@ exports.helperCancelAcceptedBooking = async (req, res) => {
 // null when the booking has no usable slot or no service, so the check is
 // skipped rather than guessed. The business owner always counts as
 // qualified.
-async function isQualifiedForBooking(booking, memberId) {
+async function isQualifiedForBooking(booking, memberId, db=pool) {
   if (!booking.business_id) return null;
   const slot = bookingLifecycle.parseBookingSlot(booking);
-  if (!slot || !booking.service_id) return null;
-  const { rows: [owner] } = await pool.query(
+  if (!booking.service_id) return null;
+  const { rows: [owner] } = await db.query(
     'SELECT 1 FROM businesses WHERE id = $1 AND user_id = $2 AND is_active = TRUE',
     [booking.business_id, memberId]
   );
   if (owner) return true;
+  // Request-only booking has no slot fit, but an explicit disabled
+  // assignment is known, not an unknown qualification. Keep the legacy
+  // unknown case for someone who never had a service assignment.
+  if(!slot){
+    const {rows:[assignment]}=await db.query(`SELECT ss.is_available FROM business_service_staff ss JOIN business_services s ON s.id=ss.service_id
+      WHERE s.business_id=$1 AND s.id::text=$2 AND ss.staff_id=$3`,[booking.business_id,String(booking.service_id),memberId]);
+    return assignment?assignment.is_available===true:null;
+  }
   const { fitFor } = require('../services/businessOwner/teamCommon');
-  const fits = await fitFor(pool, booking.business_id, [memberId], {
+  const fits = await fitFor(db, booking.business_id, [memberId], {
     start_time: slot.startDate, end_time: slot.endDate, service_id: booking.service_id, id: '',
   });
   return fits[0] ? Boolean(fits[0].qualified) : null;
@@ -1830,6 +1838,7 @@ exports.transferBookingRequest = async (req, res) => {
     if (!target || target.deleted_at || target.is_active === false) {
       return sendError(res, 404, 'New provider not found');
     }
+    let qualificationAtReview=null;
     if (booking.business_id) {
       // D-1856 (G5-R5): an expired member (either expiry column) is not
       // an eligible transfer target, even though the picker hides them.
@@ -1848,6 +1857,7 @@ exports.transferBookingRequest = async (req, res) => {
       // D-1857 (G5-R6, D-1813): an unqualified member needs an explicit
       // override, recorded in the audit trail with the manager.
       const qualified = await isQualifiedForBooking(booking, newHelperId);
+      qualificationAtReview=qualified;
       if (qualified === false && !req.body?.override_unqualified) {
         return sendError(res, 409, 'New provider is not qualified for this service. Pass override_unqualified to transfer anyway.', 'transfer_unqualified');
       }
@@ -1877,6 +1887,13 @@ exports.transferBookingRequest = async (req, res) => {
 
     const previousHelperId = booking.helper_id;
     const updatedResult = await withTransaction(pool, async (client) => {
+      if(booking.business_id){
+        await bookingLifecycle.lockBusinessAppointments(client,booking.business_id);
+        const currentQualification=await isQualifiedForBooking(booking,newHelperId,client);
+        if(currentQualification===false&&(qualificationAtReview!==false||!req.body?.override_unqualified)){
+          const err=new Error('Service staff qualification changed; review transfer again');err.status=409;err.code='transfer_unqualified';throw err;
+        }
+      }
       const updated = await client.query(
         `UPDATE booking_requests
             SET helper_id = $2,
@@ -2026,8 +2043,8 @@ exports.transferBookingRequest = async (req, res) => {
       ...(handoff ? { handoff } : {}),
     });
   } catch (err) {
-    if (err.status === 409 && err.code === 'schedule_conflict') {
-      return sendError(res, 409, err.message, 'schedule_conflict');
+    if (err.status === 409 && ['schedule_conflict','transfer_unqualified'].includes(err.code)) {
+      return sendError(res, 409, err.message, err.code);
     }
     logger.error('Error transferring booking', { error: err.message });
     sendError(res, 500, 'Failed to transfer booking');
@@ -2138,6 +2155,11 @@ exports.dispatchBookingRequest = async (req, res) => {
     }
 
     const updatedResult = await withTransaction(pool, async (client) => {
+      await bookingLifecycle.lockBusinessAppointments(client,booking.business_id);
+      const currentQualification=await isQualifiedForBooking(booking,memberId,client);
+      if(currentQualification===false&&(qualified!==false||!req.body?.override_unqualified)){
+        const err=new Error('Service staff qualification changed; review dispatch again');err.status=409;err.code='dispatch_unqualified';throw err;
+      }
       const updated = await client.query(
         `UPDATE booking_requests
             SET helper_id = $2,
@@ -2211,6 +2233,7 @@ exports.dispatchBookingRequest = async (req, res) => {
       data: transformBooking(updated),
     });
   } catch (err) {
+    if(err.status===409&&err.code==='dispatch_unqualified')return sendError(res,409,err.message,err.code);
     logger.error('Error dispatching booking', { error: err.message });
     sendError(res, 500, 'Failed to dispatch booking');
   }

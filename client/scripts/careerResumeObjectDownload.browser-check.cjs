@@ -30,7 +30,7 @@ export default {async get(url,options={}){
  }
  if(url.endsWith('/resume/download'))return {data:new Blob([new Uint8Array(12)],{type:'application/octet-stream'})};
  const match=url.match(/applications\\/(\\d+)$/);
- if(match)return {data:{application:{id:Number(match[1]),stage:Number(match[1])===11?'received':'offer',identity_hidden:Number(match[1])===11,has_resume:true,
+ if(match)return {data:{application:{id:Number(match[1]),opening_id:Number(match[1])===12?8:7,stage:Number(match[1])===11?'received':'offer',identity_hidden:Number(match[1])===11,has_resume:true,
   verified_label:'verified',first_name:'Fixture',last_name:'Applicant',created_at:'2026-12-01',offers:[],interviews:[],shared_facts:[],employer_facts:[],checklist:[]}}};
  throw Error('Unexpected fixture route '+url);
 }};
@@ -80,6 +80,11 @@ test('actual worker and employer résumé actions: authenticated Blob, legacy UR
   await page.evaluate(()=>{window.hold=null;window.release();window.release=null;});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.saves.length),2);assert.equal(await emp.count(),0);
+  // A card from a different opening is not usable in this workspace.
+  await page.evaluate(()=>window.switchApp(12));
+  await page.waitForFunction(()=>window.requests.some(r=>r.url==='/careers/employer/applications/12'));
+  await page.waitForTimeout(100);assert.equal(await emp.count(),0);
+  assert.equal(await page.evaluate(()=>window.requests.some(r=>r.url.includes('/applications/12/resume'))),false);
   assert.deepEqual(errors,[]);
   assert.deepEqual(await page.evaluate(()=>window.errors),[]);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}

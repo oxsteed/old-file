@@ -149,7 +149,9 @@ ddescribe('catalog and pricing stay inside the owning business (WP-053, real dat
     expect((await as(emp).put(`/api/businesses/${bizA}/products/${pA}`, { price: 1 })).status).toBe(403);
 
     // Legitimate edits in A: integer cents kept, A only, audited.
-    expect((await as(mgr).put(`/api/businesses/${bizA}/products/${pA}`, { price: 12.345 })).status).toBe(200);
+    expect((await as(mgr).put(`/api/businesses/${bizA}/products/${pA}`, { price: 12.345 })).status).toBe(400);
+    expect((await pool.query('SELECT price_cents FROM business_products WHERE id=$1',[pA])).rows[0].price_cents).toBe('1500');
+    expect((await as(mgr).put(`/api/businesses/${bizA}/products/${pA}`, {price:12.35,currencyCode:'USD'})).status).toBe(200);
     expect((await pool.query('SELECT price_cents FROM business_products WHERE id = $1', [pA])).rows[0].price_cents).toBe('1235');
     const created = await as(mgr).post(`/api/businesses/${bizA}/product-pricing/rules`, {
       name: 'Alpha promo', type: 'promotion', appliesToType: 'product', appliesTo: String(pA), adjustment: { type: 'percent', value: 10 },

@@ -3,7 +3,8 @@
 // OxSteed Media routes.
 
 const router = require('express').Router();
-const { scopeExempt, requireBusinessAccess } = require('../middleware/scopeGates');
+const { scopeExempt } = require('../middleware/scopeGates');
+const requireBusinessAccess = require('../middleware/requireBusinessAccess');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const requirePermission = require('../middleware/requirePermission');
 const { mediaEngagementLimiter } = require('../middleware/rateLimiter');

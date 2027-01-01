@@ -1034,5 +1034,11 @@ if (url) {
       );
       expect(Number(count.count)).toBe(1);
     });
+    test('closed assigned store is absent from staff selection without expanding scope',async ()=>{
+      const req={business:{id:businessId,owner_id:owner},permissions:new Set(['calendar.view_all'])};
+      // Last test: leave the synthetic location closed; do not bypass launch gate to reopen it.
+      await pool.query("UPDATE restaurant_locations SET status='closed' WHERE id=$1",[locationA]);
+      expect(success(await call(schedule.listStaffLocations,{req})).locations).toEqual([]);
+    });
   },
 );

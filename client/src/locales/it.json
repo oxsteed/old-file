@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "Usa gli orari dell’attività",
     "assignStaff": "Assegna personale",
     "scheduleSaved": "Orari settimanali salvati",
-    "staffAssignedSuccess": "Assegnazione del personale salvata"
+    "staffAssignedSuccess": "Assegnazione del personale salvata",
+    "confirmRemoveStaff": "Rimuovere {{name}} da {{service}}? Le attività esistenti e la cronologia saranno conservate.",
+    "staffRemovalBlocked": "Riassegna o risolvi le prenotazioni attuali di questo membro del personale prima di rimuoverlo.",
+    "staffLastOnline": "Assegna personale sostitutivo o disattiva le prenotazioni online prima di rimuovere l’ultimo membro del personale assegnato.",
+    "staffRemoved": "Assegnazione del personale rimossa."
   },
   "businessClients": {
     "modalEdit": "Modifica il cliente",

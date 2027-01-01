@@ -222,6 +222,7 @@ async function updateException(businessId, userId, ctx, exceptionId, body) {
   const reassignTo = body?.reassign_to_user_id ? uuid(body.reassign_to_user_id, 'reassign_to_user_id') : null;
   let payeeNotice = null;
   const row = await withTransaction(pool, async db => {
+    if(reassignTo&&body.status==='resolved')await require('../bookingRequestLifecycle').lockBusinessAppointments(db,businessId);
     const { rows: [e] } = await db.query('SELECT * FROM business_work_exceptions WHERE id=$1 AND business_id=$2 FOR UPDATE', [id, businessId]);
     if (!e) fail(404, 'not_found');
     if (String(e.routed_to) !== String(userId) && !canManage(ctx.role, ctx.permissions, 'jobs.view_all')) fail(403, 'forbidden');
@@ -397,6 +398,7 @@ async function allocateCrew(businessId, actorId, appointmentId, body) {
   if (list.length > 20) invalid('members');
   const members = list.map(m => ({ user_id: uuid(m?.user_id, 'user_id'), role: m.role === 'lead' ? 'lead' : 'member', task_note: text(m.task_note, 300, { required: false }) }));
   const added = await withTransaction(pool, async db => {
+    await require('../bookingRequestLifecycle').lockBusinessAppointments(db,businessId);
     const { rows: [a] } = await db.query('SELECT * FROM business_appointments WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(appointmentId), businessId]);
     if (!a) fail(404, 'not_found');
     if (!['pending', 'confirmed', 'in_progress'].includes(a.status)) fail(409, 'invalid_status_transition');

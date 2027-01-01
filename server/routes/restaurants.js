@@ -289,8 +289,8 @@ router.patch('/:restaurantId/accounting/exports/:exportId', requireRestaurantAcc
 // F-02: explicit store-scoped staff assignments. Members without assignments
 // retain legacy all-store access until an operator opts them into a boundary.
 router.get('/:restaurantId/location-access', requireRestaurantAccess(), locationAccess.list);
-router.put('/:restaurantId/location-access/:membershipId', requireRestaurantAccess(), locationAccess.replace);
-router.delete('/:restaurantId/location-access/:membershipId', requireRestaurantAccess(), locationAccess.clear);
+router.put('/:restaurantId/location-access/:membershipId', rejectImpersonated, requireRestaurantAccess(), locationAccess.replace);
+router.delete('/:restaurantId/location-access/:membershipId', rejectImpersonated, requireRestaurantAccess(), locationAccess.clear);
 
 // Host stand: location-scoped floor plan, reservations, and walk-in queue.
 // Every handler still resolves the effective restaurant permission in the

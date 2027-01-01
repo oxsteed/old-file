@@ -31,6 +31,7 @@ function buildApp(user = OWNER) {
   app.get('/api/businesses/:businessId/waitlist', waitlist.listWaitlist);
   app.post('/api/businesses/:businessId/waitlist', waitlist.addToWaitlist);
   app.get('/api/businesses/:businessId/ops-services', services.listServices);
+  app.delete('/api/businesses/:businessId/services/:serviceId/staff/:staffId',services.removeStaffFromService);
   app.get('/api/businesses/:businessId/services/:serviceId/slots', calendar.getServiceSlots);
   app.use(errorHandler);
   return app;
@@ -112,6 +113,47 @@ describe('hub services + calendar error sources', () => {
       .mockResolvedValueOnce({rows:[]});
     const stale=await request(buildApp()).post('/api/businesses/1/services').send({...payload,currency_code:'HTG'});
     expect(stale.status).toBe(409);expect(stale.body.code).toBe('service_currency_changed');
+  });
+  describe('service staff removal HTTP',()=>{
+    const staff='22222222-2222-4222-8222-222222222222';
+    const path=`/api/businesses/1/services/8/staff/${staff}`;
+    function fixture({service=true,assignment=true,available=true,appointment=false,booking=false,other_staff=true,online=true}={}){
+      return require('./helpers/sqlRouter').routeQueries(mockQuery,[
+        [/SELECT id,name,is_active,allow_online_booking/,(_sql,args)=>({rows:service&&String(args[1])==='1'?[{id:8,name:'Repair',is_active:true,allow_online_booking:online}]:[]})],
+        [/SELECT id,is_available FROM business_service_staff/,(_sql,args)=>({rows:assignment&&args[1]===staff?[{id:'assignment',is_available:available}]:[]})],
+        [/AS appointment,/, {rows:[{appointment,booking,other_staff}]}],
+        [/UPDATE business_service_staff SET is_available=FALSE/, {rows:[],rowCount:1}],
+      ]);
+    }
+    test('confirmation is required and another business or unknown staff cannot remove',async()=>{
+      const calls=fixture();
+      expect((await request(buildApp()).delete(path)).status).toBe(400);
+      expect(calls).toHaveLength(0);
+      const foreign=await request(buildApp()).delete(path.replace('/1/','/2/')).send({confirmed:true});
+      expect(foreign.status).toBe(404);
+      const missing=await request(buildApp()).delete(path.replace(staff,'33333333-3333-4333-8333-333333333333')).send({confirmed:true});
+      expect(missing.status).toBe(404);
+      expect(calls.some(x=>x.sql.includes('UPDATE business_service_staff'))).toBe(false);
+    });
+    test.each([{appointment:true},{booking:true},{other_staff:false}])('live work or last online assignment blocks removal: %j',async options=>{
+      const calls=fixture(options);const res=await request(buildApp()).delete(path).send({confirmed:true});
+      expect(res.status).toBe(409);
+      expect(calls.some(x=>x.sql.includes('UPDATE business_service_staff'))).toBe(false);
+      const checks=calls.find(x=>x.sql.includes('AS appointment,'));
+      expect(checks.sql).toMatch(/a.business_id=\$1 AND a.service_id=\$2/);
+      expect(checks.sql).toMatch(/r.business_id=\$1 AND r.helper_id=\$3/);
+      expect(checks.sql).toContain('business_appointment_crew');
+    });
+    test('permitted removal disables exact row after shared appointment lock; retry is harmless',async()=>{
+      const calls=fixture({other_staff:false,online:false});const res=await request(buildApp()).delete(path).send({confirmed:true});
+      expect(res.status).toBe(200);expect(res.body.removed).toBe(true);
+      const write=calls.find(x=>x.sql.includes('UPDATE business_service_staff'));
+      expect(write.params).toEqual(['assignment','8',staff]);
+      expect(calls.findIndex(x=>x.sql.includes('pg_advisory_xact_lock'))).toBeLessThan(calls.indexOf(write));
+      expect(calls.some(x=>/DELETE FROM business_(service_staff|appointments|service_availability)/.test(x.sql))).toBe(false);
+      const retry=fixture({available:false});expect((await request(buildApp()).delete(path).send({confirmed:true})).status).toBe(200);
+      expect(retry.some(x=>x.sql.includes('UPDATE business_service_staff'))).toBe(false);
+    });
   });
   test('PUT services persists the explicit online-booking switch', async () => {
     mockQuery

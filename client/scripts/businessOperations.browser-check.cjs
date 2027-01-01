@@ -29,7 +29,7 @@ function configure(fixture,role='owner'){
     '/api/businesses/4/operations-summary':{data:summary(role)},
     '/api/businesses/4/services':[], '/api/businesses/4/hours':{hours:[]},
     '/api/businesses/4/calendar':{events:[],appointments:[]},
-    '/api/businesses/4/messages':{conversations:[],total:0},
+    '/api/businesses/4/messages':{conversations:[],total:0,permissions:{canReply:true}}, '/api/messages/guest-inquiries':[],
   };
   setWorkspaceAccess(fixture, [business]);
   const userId=fixture.state.user.id;
@@ -156,4 +156,31 @@ test('activity failures and workspace changes cannot paint invented zeroes or a 
       assert.equal(await overview.locator('dd',{hasText:'999'}).count(),0);
     }finally{release();}
   }finally{await context.close();await browser.close();await fixture.close();}
+});
+
+test('business inbox keeps its tools and compact localized empty state, with malformed reads shown as errors',{timeout:150000},async()=>{
+ const fixture=await startPwaFixture(),browser=await chromium.launch({channel:'chrome',headless:true});
+ try {
+  configure(fixture);
+  for(const [language,width] of [['en',1440],['ar',390]]){
+   const context=await contextFor(browser,fixture,language,width),page=await context.newPage();page.setDefaultTimeout(30000);
+   try{
+    await page.goto(fixture.origin+'/business/4/workspace/messages');
+    const inbox=page.locator('.messages-inbox-pane'),empty=inbox.locator('.business-inbox-empty');
+    await empty.waitFor({timeout:45000});
+    assert.equal(await page.locator('.messages-workspace--empty').count(),0);
+    assert.equal(await inbox.locator('.msg-inbox-head').isVisible(),true);
+    assert.equal(await empty.getByRole('heading').innerText(),catalogs[language].messages.businessEmptyTitle);
+    assert.ok(await empty.evaluate(el=>el.getBoundingClientRect().height<300));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    fixture.state.readResponses['/api/businesses/4/messages']={unexpected:true};
+    await empty.getByRole('button').click();
+    await inbox.locator('.messages-inline-alert').waitFor();
+    assert.equal(await empty.count(),0);
+    fixture.state.readResponses['/api/businesses/4/messages']={conversations:[],total:0,permissions:{canReply:true}};
+    await inbox.locator('.messages-inline-alert button').click();
+    await empty.waitFor();
+   } finally {await context.close();}
+  }
+ } finally { await browser.close();await fixture.close(); }
 });

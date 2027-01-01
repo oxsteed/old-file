@@ -43,7 +43,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   const detailReturn = useRef(null);
   const [mutating, setMutating] = useState(false);
   const mutationLock = useRef(false);
-  const loadAppointments = () => {setReload(value=>value+1);window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'appointment-calendar'}}));};
+  const loadAppointments = () => setReload(value=>value+1);
+  const refreshAfterMutation = () => {loadAppointments();window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'appointment-calendar'}}));};
 
   useEffect(()=>{const refresh=e=>{if(String(e.detail?.businessId)===String(businessId)&&e.detail?.source!=='appointment-calendar')setReload(v=>v+1);};window.addEventListener('business:operations-changed',refresh);return()=>window.removeEventListener('business:operations-changed',refresh);},[businessId]);
   useEffect(() => { setFilter(initialFilter); setPendingPage(0); }, [initialFilter]);
@@ -179,7 +180,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       });
       toast.success(t('businessAppointments.statusUpdated', { status: statusLabel(newStatus) }));
       setSelectedAppointment(null);
-      loadAppointments();
+      refreshAfterMutation();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.updateFailed'));
     } finally {
@@ -205,7 +206,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
         toast.success(t('businessAppointments.cancelSuccess'));
       }
       setSelectedAppointment(null);
-      loadAppointments();
+      refreshAfterMutation();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.cancelFailed'));
     } finally {
@@ -232,7 +233,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       toast.success(t('businessAppointments.rescheduled'));
       setShowReschedule(false);
       setSelectedAppointment(null);
-      loadAppointments();
+      refreshAfterMutation();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.rescheduleFailed'));
     } finally {
@@ -250,7 +251,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       });
       toast.success(t('businessAppointments.staffReassigned'));
       setSelectedAppointment(null);
-      loadAppointments();
+      refreshAfterMutation();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.reassignFailed'));
     } finally {
@@ -270,7 +271,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       });
       toast.success(t('businessAppointments.paymentRecorded'));
       setSelectedAppointment(null);
-      loadAppointments();
+      refreshAfterMutation();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.paymentFailed'));
     } finally {
@@ -433,7 +434,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
           services={services}
           currency={currency} timezone={zone}
           onClose={() => setShowCreateModal(false)}
-          onCreated={loadAppointments}
+          onCreated={refreshAfterMutation}
         />
       )}
 

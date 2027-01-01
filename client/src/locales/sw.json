@@ -25755,7 +25755,11 @@
     "inheritBusinessHours": "Tumia saa za kazi za biashara",
     "assignStaff": "Pangia wafanyakazi",
     "scheduleSaved": "Saa za wiki zimehifadhiwa",
-    "staffAssignedSuccess": "Ugawaji wa wafanyakazi umehifadhiwa"
+    "staffAssignedSuccess": "Ugawaji wa wafanyakazi umehifadhiwa",
+    "confirmRemoveStaff": "Ondoa {{name}} kwenye {{service}}? Kazi na historia zilizopo zitahifadhiwa.",
+    "staffRemovalBlocked": "Pangia mfanyakazi mwingine au suluhisha nafasi zilizowekwa za mfanyakazi huyu kabla ya kumwondoa.",
+    "staffLastOnline": "Pangia mfanyakazi wa badala au zima uwekaji nafasi mtandaoni kabla ya kumwondoa mfanyakazi wa mwisho aliyepangiwa.",
+    "staffRemoved": "Ugawaji wa mfanyakazi umeondolewa."
   },
   "businessClients": {
     "modalEdit": "Hariri mteja",

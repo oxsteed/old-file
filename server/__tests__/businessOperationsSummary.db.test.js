@@ -52,10 +52,15 @@ run('business-local operational counts on real PostgreSQL', () => {
       CREATE TABLE business_appointment_notes(id serial PRIMARY KEY,appointment_id int,created_by_id uuid,note_type text,content text,created_at timestamptz DEFAULT now());
       CREATE TABLE business_service_blocked_times(id int PRIMARY KEY,business_id int,service_id int,staff_id uuid,start_time timestamptz,end_time timestamptz,reason text);
       CREATE TABLE users(id uuid PRIMARY KEY,first_name text,last_name text,email text,deleted_at timestamptz);
+      -- Canonical primary rows are separate from the business inbox mirror.
+      -- Recovery only considers an exact existing linked conversation.
+      CREATE TABLE conversations(id uuid PRIMARY KEY,business_id int,customer_id uuid,helper_id uuid);
+      CREATE TABLE messages(id uuid PRIMARY KEY,conversation_id uuid,sender_id uuid,content text,message_type text,
+        attachments jsonb DEFAULT '[]'::jsonb,client_message_id uuid,created_at timestamptz DEFAULT now(),deleted_at timestamptz);
       CREATE TABLE business_conversations(id int PRIMARY KEY,business_id int,assigned_to_user_id uuid,status text,conversation_type text,
         assigned_at timestamptz,customer_id uuid,customer_name text,customer_email text,subject text,legacy_conversation_id uuid,last_message_at timestamptz,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
       CREATE TABLE business_messages(id serial PRIMARY KEY,conversation_id int,sender_type text,message_type text,created_at timestamptz,deleted_at timestamptz,
-        sender_id uuid,sender_name text,content text,client_message_id uuid);
+        sender_id uuid,sender_name text,content text,client_message_id uuid,legacy_message_id uuid);
       CREATE TABLE business_conversation_participants(conversation_id int,user_id uuid,last_read_message_id int,last_read_at timestamptz,PRIMARY KEY(conversation_id,user_id));
       CREATE TABLE business_message_attachments(id serial PRIMARY KEY,message_id int,file_name text,file_url text,file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
       CREATE TABLE business_invoices(id serial PRIMARY KEY,business_id int,status text,total numeric(12,2),amount_paid numeric(12,2),due_date date,currency_code text);
@@ -73,7 +78,7 @@ run('business-local operational counts on real PostgreSQL', () => {
     if (db) { await db.query('ROLLBACK'); await db.query('SET search_path TO public'); await db.query(`DROP SCHEMA ${schema} CASCADE`); client.release(); }
     await pool?.end();
   });
-  beforeEach(async () => { await db.query('TRUNCATE business_appointments,business_appointment_notes,business_service_blocked_times,business_messages,business_conversations,business_conversation_participants,business_message_attachments,users,business_invoices,jobs,booking_requests,guest_profile_chat_messages,guest_profile_chat_inbound RESTART IDENTITY'); });
+  beforeEach(async () => { await db.query('TRUNCATE business_appointments,business_appointment_notes,business_service_blocked_times,messages,conversations,business_messages,business_conversations,business_conversation_participants,business_message_attachments,users,business_invoices,jobs,booking_requests,guest_profile_chat_messages,guest_profile_chat_inbound RESTART IDENTITY'); });
   async function read(extra) {
     // Prove the entire collector is compatible with a read-only transaction.
     await db.query('BEGIN READ ONLY');
@@ -184,8 +189,11 @@ run('business-local operational counts on real PostgreSQL', () => {
     const controller = require('../controllers/businessMessagingController');
     for (const [id,name] of [[self,'Self'],[other,'Other']])
       await db.query("INSERT INTO users VALUES($1,$2,'Synthetic','synthetic@example.test',NULL)",[id,name]);
-    for (const [id,business,assigned,type,name] of [[7,1,self,'customer','Own customer'],[8,1,other,'customer','Other private customer'],[9,1,null,'team','Shared team'],[10,2,self,'customer','Other business']])
-      await db.query("INSERT INTO business_conversations(id,business_id,assigned_to_user_id,status,conversation_type,customer_name,legacy_conversation_id) VALUES($1,$2,$3,'active',$4,$5,$6)",[id,business,assigned,type,name,randomUUID()]);
+    for (const [id,business,assigned,type,name] of [[7,1,self,'customer','Own customer'],[8,1,other,'customer','Other private customer'],[9,1,null,'team','Shared team'],[10,2,self,'customer','Other business']]){
+      const legacy=type==='customer'?randomUUID():null;
+      if(legacy)await db.query('INSERT INTO conversations(id,business_id,customer_id,helper_id) VALUES($1,$2,$3,$4)',[legacy,business,other,self]);
+      await db.query("INSERT INTO business_conversations(id,business_id,assigned_to_user_id,status,conversation_type,customer_name,legacy_conversation_id,customer_id) VALUES($1,$2,$3,'active',$4,$5,$6,$7)",[id,business,assigned,type,name,legacy,legacy?other:null]);
+    }
     for (let index=1;index<=60;index++) await db.query(
       "INSERT INTO business_messages(conversation_id,sender_type,message_type,created_at,sender_id,content) VALUES(7,$1,'text',$2,$3,$4)",
       [index===60?'customer':'team_member',new Date(Date.parse('2026-03-08T10:00:00Z')+index*60000),other,`Synthetic message ${index}`]);
@@ -204,6 +212,7 @@ run('business-local operational counts on real PostgreSQL', () => {
       expect(JSON.stringify(data)).not.toContain('Other private customer');
       const own=response();await controller.getConversation(request(7),own,next);
       expect(next).not.toHaveBeenCalled();
+      expect(own.json.mock.calls[0][0].reconciliation).toMatchObject({eligible:true,examined:0,recovered:0,unresolved:0});
       const messages=own.json.mock.calls[0][0].messages;
       expect(messages).toHaveLength(50);
       expect(messages[0].id).toBe(11);expect(messages.at(-1).id).toBe(60);

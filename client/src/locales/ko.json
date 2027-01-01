@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "사업체 영업시간 사용",
     "assignStaff": "직원 배정",
     "scheduleSaved": "주간 시간이 저장되었습니다",
-    "staffAssignedSuccess": "직원 배정이 저장되었습니다"
+    "staffAssignedSuccess": "직원 배정이 저장되었습니다",
+    "confirmRemoveStaff": "{{service}}에서 {{name}}님의 배정을 해제할까요? 기존 작업과 기록은 보존됩니다.",
+    "staffRemovalBlocked": "이 직원의 배정을 해제하기 전에 현재 예약을 재배정하거나 처리하세요.",
+    "staffLastOnline": "마지막으로 배정된 직원의 배정을 해제하기 전에 대체 직원을 배정하거나 온라인 예약을 비활성화하세요.",
+    "staffRemoved": "직원 배정이 해제되었습니다."
   },
   "businessClients": {
     "modalEdit": "고객 편집",

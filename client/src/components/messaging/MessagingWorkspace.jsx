@@ -434,8 +434,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         const offset=append?page.offset:0,guestOffset=append?page.guestOffset:0;
         const readRegular=!append||page.regularMore,readGuests=!append||page.guestMore;
         const settled=await settleSections({
-          conversations:readRegular?getBusinessConversations(businessId,{limit:50,offset,search:query||undefined}):Promise.resolve(null),
-          guestInquiries:readGuests?api.get('/messages/guest-inquiries',{params:{business_id:businessId,limit:50,offset:guestOffset,search:query||undefined}}):Promise.resolve(null)
+          conversations:readRegular?getBusinessConversations(businessId,{limit:50,offset,search:query||undefined}).then(value=>{if(!Array.isArray(value?.conversations)||!Number.isSafeInteger(Number(value?.total))||value.total==null||Number(value.total)<0)throw new Error('Invalid scoped conversation page');return value;}):Promise.resolve(null),
+          guestInquiries:readGuests?api.get('/messages/guest-inquiries',{params:{business_id:businessId,limit:50,offset:guestOffset,search:query||undefined}}).then(value=>{if(!Array.isArray(value?.data))throw new Error('Invalid scoped guest page');return value;}):Promise.resolve(null)
         });
         if(!isCurrentFetch())return;
         if(settled.allFailed)throw settled.errors.conversations||settled.errors.guestInquiries;
@@ -1235,7 +1235,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     + (sideFilter !== 'all' ? 1 : 0)
     + (businessFilter !== 'all' ? 1 : 0)
     + (showArchived ? 1 : 0);
-  const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
+  const showStandaloneEmpty = !businessId && !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
 
   const workspaceContent = (
     <div
@@ -1294,7 +1294,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   </div>
                 </div>
               </section>
-            ) : businessId ? <div className="messages-empty compact"><MessageSquare size={30}/><h2>{t('messages.businessEmptyTitle')}</h2><p>{t('messages.businessEmptyDescription')}</p><button type="button" onClick={()=>fetchConversations()} data-track-private>{t('common.refresh')}</button></div> : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
+            ) : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
           ) : (
             <>
           {embedded && avatarRail && conversations.length > 0 && (
@@ -1432,7 +1432,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   )}
                 </div>
               )}
-              {embedded && !hintSeen && (
+              {embedded && !hintSeen && (!businessId || conversations.length > 0) && (
                 <div className="msg-gesture-hint" role="note">
                   <p>{t('msgShell.gestureHint')}</p>
                   <button type="button" onClick={dismissHint} aria-label={t('msgShell.dismissHint')} data-track-private>
@@ -1645,6 +1645,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             ) : conversations.length === 0 ? (
               hasThread ? <ConversationRailEmpty t={t} onClose={closeThread} />
+                : businessId ? <div className="business-inbox-empty"><MessageSquare size={24} aria-hidden/><h2>{t('messages.businessEmptyTitle')}</h2><p>{t('messages.businessEmptyDescription')}</p><button type="button" className="bh-btn" onClick={()=>fetchConversations()} data-track-private>{t('common.refresh')}</button></div>
                 : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
             ) : filteredConversations.length === 0 ? (
               <div className="messages-empty compact">
@@ -1790,7 +1791,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   </>
                 )}
               </div>
-            ) : (
+            ) : businessId && conversations.length === 0 ? null : (
               <div className="messages-thread-empty desktop-only">
                 <MessageSquare size={32} />
                 <h2>{t('messages.selectConversation')}</h2>

@@ -317,3 +317,47 @@ test('transfer review shows full recipient payment and sender debit, stale fee r
  assert.deepEqual(attempts.map(a=>[a.amountCents,a.expectedFeeCents]),[[5000,75],[5000,100]]);
  }finally{await env.close();}
 });
+
+test('missing Stripe key prevents new top-ups but permits existing record reads', async () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales/en/credit.json'),'utf8'));
+  const api = `const rejectWrite=async(...args)=>{window.topupWrites.push(args);throw Error('Unexpected funding write')};export const createOxsteedCreditTopup=rejectWrite,issueOxsteedCreditTopupStepup=rejectWrite,retryOxsteedCreditTopup=rejectWrite;export const getTopupCurrency=async()=>({currencyCode:'USD'}),listCreditPaymentMethods=async()=>[];export const getOxsteedCreditTopup=async(id)=>{window.topupReads.push(id);if(id==='missing')throw Error('Synthetic missing');return {topup:{id,status:'failed',currencyCode:'USD',amountCents:3500,createdAt:'2026-12-29T00:00:00Z'}};};`;
+  const businessApi=`const rejectWrite=async(...args)=>{window.topupWrites.push(args);throw Error('Unexpected business funding write')};export const createBusinessCreditTopup=rejectWrite,retryBusinessCreditTopup=rejectWrite;export const getBusinessCreditTopup=async()=>null,getBusinessCreditTopupCurrency=async()=>({currencyCode:'USD'}),listBusinessPaymentMethods=async()=>[];`;
+  const mocks={
+    '../../api/oxsteedCredit':api,'../../api/businesses':businessApi,
+    './SavedPaymentMethods':'export default()=>null;',
+    '../SectionLoadError':'export default()=>null;',
+    '@stripe/stripe-js':`export const loadStripe=()=>{window.topupWrites.push('stripe');throw Error('Stripe must not initialize without key');};`,
+    '@stripe/react-stripe-js':`export const CardElement=()=>null,Elements=()=>null,useElements=()=>null,useStripe=()=>null;`,
+    'react-hot-toast':`export default {success(){},error(){}};`,
+    'react-i18next':`export const useTranslation=()=>({t:(k,o={})=>String(k.split('.').reduce((v,p)=>v?.[p],window.topupCatalog)??k).replace(/\\{\\{(\\w+)\\}\\}/g,(_,name)=>String(o[name]??''))});`,
+  };
+  const bundle=await build({
+    stdin:{resolveDir:root,loader:'jsx',contents:`import React from 'react';import {createRoot} from 'react-dom/client';import Panel from './src/components/credit/OxsteedCreditTopupPanel.jsx';window.topupCatalog=${JSON.stringify(catalog)};window.topupWrites=[];window.topupReads=[];const root=createRoot(document.getElementById('root'));window.renderTopup=(id,readOnlyRecord=false)=>root.render(<Panel key={String(id)+String(readOnlyRecord)} initialTopupId={id} readOnlyRecord={readOnlyRecord}/>);window.renderTopup(null);`},
+    format:'esm',bundle:true,write:false,jsx:'automatic',define:{'import.meta.env':'{}'},
+    plugins:[{name:'test-only funding interfaces',setup(p){p.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);p.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));}}],
+  });
+  const server=http.createServer((req,res)=>{if(req.url==='/app.js'){res.setHeader('Content-Type','text/javascript');return res.end(bundle.outputFiles[0].contents);}res.end('<div id="root"></div><script type="module" src="/app.js"></script>');});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;try{
+    browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage();
+    const base='http://127.0.0.1:'+server.address().port;
+    await page.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+    await page.goto(base);
+    const unavailable=page.getByText(catalog.walletTopup.unavailableTitle,{exact:true});
+    await unavailable.waitFor();assert.equal(await page.locator('form').count(),0);
+    await page.evaluate(()=>window.renderTopup('record'));
+    await page.getByText(catalog.walletTopup.viewingTitle,{exact:true}).waitFor();
+    const retry=page.getByRole('button',{name:catalog.walletTopup.retryTopup,exact:true});await retry.waitFor();assert.equal(await retry.isDisabled(),true);
+    await page.getByRole('button',{name:catalog.walletTopup.viewNewTopup,exact:true}).click();await unavailable.waitFor();assert.equal(await page.locator('form').count(),0);
+    await page.evaluate(()=>window.renderTopup('missing'));
+    await page.getByText(catalog.walletTopup.viewingNotFound,{exact:true}).waitFor();await unavailable.waitFor();
+    assert.equal(await page.locator('form').count(),0);
+    await page.evaluate(()=>window.renderTopup('record',true));
+    await page.getByText(catalog.walletTopup.viewingTitle,{exact:true}).waitFor();
+    await page.getByText(catalog.walletTopup.statusExplanation.failed,{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:catalog.walletTopup.viewNewTopup,exact:true}).count(),0);
+    assert.equal(await retry.count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.topupReads),['record','missing','record']);
+    assert.deepEqual(await page.evaluate(()=>window.topupWrites),[]);
+  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});

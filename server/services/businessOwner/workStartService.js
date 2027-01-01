@@ -256,6 +256,7 @@ async function claim(businessId, userId, ctx, appointmentId) {
   const policy = await policies.policyRow(pool, businessId);
   if (!policy.allow_self_claim && !(ctx.permissions?.has?.('jobs.assign'))) fail(403, 'self_claim_disabled');
   return withTransaction(pool, async db => {
+    await require('../bookingRequestLifecycle').lockBusinessAppointments(db,businessId);
     const { rows: [a] } = await db.query('SELECT * FROM business_appointments WHERE id::text=$1 AND business_id=$2 FOR UPDATE', [String(appointmentId), businessId]);
     if (!a) fail(404, 'not_found');
     if (a.staff_id) fail(409, 'already_assigned');

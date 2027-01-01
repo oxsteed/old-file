@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "Sử dụng giờ làm việc của doanh nghiệp",
     "assignStaff": "Phân công nhân viên",
     "scheduleSaved": "Đã lưu giờ hằng tuần",
-    "staffAssignedSuccess": "Đã lưu phân công nhân viên"
+    "staffAssignedSuccess": "Đã lưu phân công nhân viên",
+    "confirmRemoveStaff": "Gỡ phân công {{name}} khỏi {{service}}? Công việc và lịch sử hiện có sẽ được giữ lại.",
+    "staffRemovalBlocked": "Phân công lại hoặc xử lý các lịch đặt hiện tại của nhân viên này trước khi gỡ phân công.",
+    "staffLastOnline": "Phân công nhân viên thay thế hoặc tắt đặt lịch trực tuyến trước khi gỡ nhân viên cuối cùng được phân công.",
+    "staffRemoved": "Đã gỡ phân công nhân viên."
   },
   "businessClients": {
     "modalEdit": "Chỉnh sửa khách hàng",

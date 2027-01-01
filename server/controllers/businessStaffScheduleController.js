@@ -166,7 +166,7 @@ exports.listStaffLocations = async (req,res,next) => {
     const scope=ctx?.scope.mode==='assigned' ? ` AND l.id=ANY($${params.push(ctx.scope.location_ids)}::bigint[])` : '';
     const {rows}=await pool.query(`SELECT l.id,l.restaurant_id,l.name FROM restaurant_locations l
       JOIN food_restaurants fr ON fr.id=l.restaurant_id
-      WHERE fr.business_id=$1 AND l.status<>'closed'${scope}
+      WHERE fr.business_id=$1 AND l.status NOT IN ('closed','archived')${scope}
       ORDER BY l.name,l.id`,params);
     res.json({locations:rows});
   }catch(err){next(err);}

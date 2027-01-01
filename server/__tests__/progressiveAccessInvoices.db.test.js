@@ -132,8 +132,13 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
     expect(personal.status).toBe(201);
     expect(personal.body.invoice.business_id).toBeNull();
     expect(personal.body.invoice.user_id).toBe(mgr);
-    const business = await as(mgr).post(`/api/businesses/${biz}/invoices`, { client_name: 'Corporate Carl', line_items: line });
-    expect(business.status).toBe(201);
+    const unknownInvoice = await as(mgr).post(`/api/businesses/${biz}/invoices`, { client_name: 'Unverified currency', line_items: line });
+    expect(unknownInvoice.status).toBe(409);
+    expect(unknownInvoice.body.code).toBe('invoice_currency_changed');
+    expect((await pool.query('SELECT count(*)::int AS n FROM business_invoices WHERE business_id=$1',[biz])).rows[0].n).toBe(0);
+    await pool.query("UPDATE businesses SET currency_code='USD' WHERE id=$1",[biz]);
+    const business = await as(mgr).post(`/api/businesses/${biz}/invoices`, { client_name: 'Corporate Carl', line_items: line, expected_currency_code:'USD' });
+    expect(business.status).toBe(201);expect(business.body.invoice.currency_code).toBe('USD');
     expect(String(business.body.invoice.business_id)).toBe(String(biz));
     expect(business.body.invoice.user_id).toBe(owner); // issuer is the business owner, not the delegate
 

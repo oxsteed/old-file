@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "使用企业营业时间",
     "assignStaff": "分配员工",
     "scheduleSaved": "每周时间已保存",
-    "staffAssignedSuccess": "员工分配已保存"
+    "staffAssignedSuccess": "员工分配已保存",
+    "confirmRemoveStaff": "从 {{service}} 中移除 {{name}} 的分配？现有工作和历史记录将被保留。",
+    "staffRemovalBlocked": "移除该员工前，请重新分配或处理其当前预约。",
+    "staffLastOnline": "在移除最后一名已分配员工前，请分配替代员工或关闭在线预约。",
+    "staffRemoved": "已移除员工分配。"
   },
   "businessClients": {
     "modalEdit": "编辑客户",

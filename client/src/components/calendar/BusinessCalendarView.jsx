@@ -229,7 +229,8 @@ function ScopedBusinessCalendar({ bizId, canManage = true,timezone='UTC',include
   const [requestScope, setRequestScope] = useState(null);
   const isLoading = loading || requestScope !== expectedScope;
 
-  const loadCalendar = () => {setReload(value=>value+1);window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId:bizId,source:'business-calendar'}}));};
+  const loadCalendar = () => setReload(value=>value+1);
+  const refreshAfterMutation = () => {loadCalendar();window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId:bizId,source:'business-calendar'}}));};
   useEffect(()=>{const refresh=e=>{if(String(e.detail?.businessId)===String(bizId)&&e.detail?.source!=='business-calendar')setReload(v=>v+1);};window.addEventListener('business:operations-changed',refresh);return()=>window.removeEventListener('business:operations-changed',refresh);},[bizId]);
   useEffect(() => {
     if (!bizId) return undefined;
@@ -319,7 +320,7 @@ function ScopedBusinessCalendar({ bizId, canManage = true,timezone='UTC',include
         await createBusinessEvent(bizId, payload);
         if (mounted.current) toast.success(t('calendar.business.eventAdded'));
       }
-      if (mounted.current) { setModalOpen(false); loadCalendar(); }
+      if (mounted.current) { setModalOpen(false); refreshAfterMutation(); }
     } catch (err) {
       const msg = err?.response?.data?.message || err?.response?.data?.error || t('calendar.business.saveFailed');
       if (mounted.current) toast.error(typeof msg === 'string' ? msg : t('calendar.business.saveFailed'));
@@ -335,7 +336,7 @@ function ScopedBusinessCalendar({ bizId, canManage = true,timezone='UTC',include
     mutation.current = true; setBusy(true);
     try {
       await deleteBusinessEvent(bizId, draft.raw_id);
-      if (mounted.current) { toast.success(t('calendar.business.eventRemoved')); setModalOpen(false); loadCalendar(); }
+      if (mounted.current) { toast.success(t('calendar.business.eventRemoved')); setModalOpen(false); refreshAfterMutation(); }
     } catch {
       if (mounted.current) toast.error(t('calendar.business.deleteFailed'));
     } finally {

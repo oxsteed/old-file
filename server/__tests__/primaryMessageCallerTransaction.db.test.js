@@ -82,7 +82,7 @@ const ddl=`
  CREATE TABLE users(id uuid PRIMARY KEY, first_name text, last_name text, deleted_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz,role text, is_active bool DEFAULT true,email text,email_verified bool DEFAULT true,profile_photo_url text,onboarding_completed bool DEFAULT true,timezone text);
  CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,business_name text,currency_code text,is_hidden_by_admin bool DEFAULT false,deleted_at timestamptz);
  CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,is_available_now bool,allow_live_chat bool,is_hidden_by_admin bool DEFAULT false,allow_booking bool DEFAULT true,daily_job_limit int,booking_buffer_minutes int DEFAULT 0,travel_buffer_minutes int DEFAULT 0);
- CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz);
+ CREATE TABLE business_members(id int PRIMARY KEY,business_id int,member_id uuid,status text,role text,access_valid_until timestamptz,expires_at timestamptz,accepted_at timestamptz DEFAULT now());
  CREATE TABLE team_roles(id int PRIMARY KEY,code text);
  CREATE TABLE team_permissions(id int PRIMARY KEY,code text);
  CREATE TABLE team_role_permissions(role_id int,permission_id int,allow bool);
@@ -96,7 +96,7 @@ const ddl=`
  CREATE UNIQUE INDEX message_request_unique ON messages(conversation_id,client_message_id) WHERE client_message_id IS NOT NULL;
  CREATE TABLE business_conversations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,business_id int,conversation_type text,
    status text,legacy_conversation_id uuid,assigned_to_user_id uuid,last_message_at timestamptz,customer_name text,
-   customer_email text,customer_phone text,created_by_id uuid,subject text,updated_at timestamptz);
+   customer_email text,customer_phone text,created_by_id uuid,subject text,updated_at timestamptz,created_at timestamptz DEFAULT now());
  CREATE TABLE business_messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id uuid REFERENCES business_conversations,
    sender_id uuid,sender_name text,sender_email text,sender_type text,content text,message_type text,client_message_id uuid,
    created_at timestamptz DEFAULT now(),legacy_message_id uuid REFERENCES messages,deleted_at timestamptz);
@@ -174,7 +174,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(elapsed).toBeLessThan(FIXTURE_PHASE_TIMEOUT_MS);
   currentPhase=next;phaseStarted=performance.now();
  }
- const writePattern=/^\s*(INSERT INTO (?:messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves|admin_audit_log|chat_payment_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
+ const writePattern=/^\s*(INSERT INTO (?:business_message_sync_queue|messages|message_content_envelopes|business_messages|message_notification_outbox|food_restaurant_customer_messages|shared_carts|chat_agreements|booking_requests|business_quotes|helper_quotes|chat_quote_shares|business_audit_log|chat_proof_of_payments|msg_notify_away_reply_log|msg_conversation_pauses|msg_conversation_leaves|admin_audit_log|chat_payment_requests)|UPDATE (?:conversations|business_messages|business_conversations|scheduled_messages|guest_profile_chat_inbound|chat_agreements|business_quotes|helper_quotes|chat_proof_of_payments|chat_payment_requests|msg_notify_away_reply_log|msg_conversation_pauses))/i;
  function observeClient(c){
   return {query:async(sql,args)=>{
    transactionsSql.push(sql);
@@ -196,6 +196,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   await ownerPool.end();ownerPool=new realPg.Pool({...config,database:'primary_callers_fixture'});
   const q=(sql,args)=>ownerPool.query(sql,args);
   await q(ddl);
+  await q(migration('20270101063000_business_message_sync_queue.sql'));
   await q('ALTER TABLE users ADD COLUMN is_internal_contact_domain boolean DEFAULT false,ADD COLUMN totp_enabled boolean DEFAULT false');
   const initialAudit=migration('001_initial_schema.sql');
   const auditStart=initialAudit.indexOf('CREATE TABLE admin_audit_log (');
@@ -294,6 +295,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
 
   await q(`CREATE ROLE caller_writer LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT NOREPLICATION;
     GRANT USAGE ON SCHEMA public TO caller_writer;
+    GRANT SELECT,INSERT,DELETE ON business_message_sync_queue TO caller_writer;
     GRANT SELECT ON users,businesses,business_members,team_roles,team_permissions,team_role_permissions,membership_permission_overrides,user_blocks,booking_requests,conversations,messages,message_content_envelopes,business_conversations,business_messages,business_message_attachments,conversation_mutes,msg_notify_conversation_prefs,message_notification_outbox,scheduled_messages,helper_profiles,guest_profile_chat_inbound,guest_profile_chat_messages,food_restaurants,food_restaurant_customer_messages,shopping_carts,shopping_cart_items,shared_carts,chat_agreements,business_services,business_booking_rules,business_appointments,helper_services,helper_availability,availability_blocks,appointments,bids,jobs,quote_requests,quote_request_crew,access_grants,business_quotes,helper_quotes,chat_quote_shares,business_operating_policies,business_audit_log,chat_proof_of_payments,chat_payment_requests,admin_permission_grants,delegation_grants,msg_notify_dnd_schedule,msg_notify_away_settings,msg_notify_away_reply_log,msg_conversation_blocks TO caller_writer;
     GRANT SELECT,INSERT ON msg_conversation_pauses,msg_conversation_leaves,admin_audit_log TO caller_writer;
     GRANT USAGE ON SEQUENCE admin_audit_log_id_seq TO caller_writer;
@@ -717,7 +719,7 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const profileDirect=await checkProfile(81,personal,'Profile &amp; message',customer,helper);
   // Business parameter is authoritative; given unrelated helperId must
   // resolve the business owner and the exact canonical business scope.
-  const rosterAt=socket.broadcastToUser.mock.calls.length;
+  const rosterAt=socket.broadcastToUser.mock.calls.length,businessProfileAt=writes.length;
   const pb=await profile(82,stranger,'Profile business message',4);
   expect(pb.status).toBe(201);
   const profileBusinessId=pb.body.conversationId;
@@ -725,6 +727,10 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   const {rows:[parent]}=await q('SELECT customer_id,helper_id,business_id FROM conversations WHERE id=$1',[profileBusinessId]);
   expect(parent).toEqual({customer_id:customer,helper_id:owner,business_id:4});
   const profileBusiness=await checkProfile(82,profileBusinessId,'Profile business message',customer,owner);
+  const intentAndPrimary=writes.slice(businessProfileAt).filter(r=>/INSERT INTO (messages|message_content_envelopes|message_notification_outbox|business_message_sync_queue)\b/i.test(r.sql));
+  expect(intentAndPrimary.some(r=>/INSERT INTO business_message_sync_queue/i.test(r.sql))).toBe(true);
+  expect(new Set(intentAndPrimary.map(r=>r.role+':'+r.pid+':'+r.xid)).size).toBe(1);
+  expect((await q('SELECT count(*)::int n FROM business_message_sync_queue WHERE primary_message_id=$1',[profileBusiness.id])).rows[0].n).toBe(0);
   const profileTargets=socket.broadcastToUser.mock.calls.slice(rosterAt).filter(([,event])=>event==='profile_chat:new_message').map(([target])=>target);
   expect(profileTargets).toEqual([owner]); // active but unassigned staff do not receive primary body
   expect((await q(`SELECT b.content,b.legacy_message_id,c.business_id,c.customer_id,c.legacy_conversation_id FROM business_messages b JOIN business_conversations c ON c.id=b.conversation_id WHERE b.legacy_message_id=$1`,[profileBusiness.id])).rows)
@@ -824,13 +830,21 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(claimWrites.filter(r=>/INSERT INTO message_content_envelopes/i.test(r.sql))).toHaveLength(3);
   expect(claimWrites.filter(r=>/UPDATE guest_profile_chat_inbound/i.test(r.sql))).toHaveLength(2);
   expect(new Set(claimWrites.map(r=>r.pid+':'+r.xid)).size).toBe(1);
-  // Historical claim intentionally has no new message-delivery intents;
-  // the existing postcommit business system marker is a separate mirror.
+  // Historical claim intentionally has no new message-delivery intents.
+  // The exact business history is now mirrored inside the claim transaction;
+  // the existing postcommit system marker remains a separate mirror.
   const afterClaim=await count();
   expect(afterClaim.messages-claimBefore.messages).toBe(3);
   expect(afterClaim.envelopes-claimBefore.envelopes).toBe(3);
   expect(afterClaim.intents).toBe(claimBefore.intents);
-  expect(afterClaim.hub-claimBefore.hub).toBe(1);
+  expect(afterClaim.hub-claimBefore.hub).toBe(2);
+  const {rows:[businessClaimCopy]}=await q(`SELECT bm.content,bm.created_at AS mirrored_at,m.created_at AS primary_at,bc.business_id,bc.customer_id,bc.legacy_conversation_id
+    FROM business_messages bm JOIN messages m ON m.id=bm.legacy_message_id JOIN business_conversations bc ON bc.id=bm.conversation_id
+    WHERE m.id=$1`,[copied.find(x=>x.conversation_id===profileBusinessId).id]);
+  expect(businessClaimCopy).toMatchObject({content:'Guest inquiry from Synthetic Guest:\nBusiness historical body',business_id:4,customer_id:customer,legacy_conversation_id:profileBusinessId});
+  expect(businessClaimCopy.mirrored_at).toEqual(businessClaimCopy.primary_at);
+  const claimMirror=writes.slice(claimAt).find(r=>/INSERT INTO business_messages/i.test(r.sql));
+  expect(claimMirror.role+':'+claimMirror.pid+':'+claimMirror.xid).toEqual(claimWrites[0].role+':'+claimWrites[0].pid+':'+claimWrites[0].xid);
   expect(socket.broadcastToUser.mock.calls.length-claimSockets).toBe(4);
   const copyFanout=socket.broadcastToUser.mock.calls.length;
   expect((await claim()).body.count).toBe(0);

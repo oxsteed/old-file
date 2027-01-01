@@ -344,7 +344,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   }, [effectiveCurrency, onCredited, stopPolling, t, businessFunding]);
 
   const begin = async (cents, stepup) => {
-    if(disabled||readOnlyRecord||submitLock.current||!effectiveCurrency)return;
+    if(!stripePromise||disabled||readOnlyRecord||submitLock.current||!effectiveCurrency)return;
     if(businessFunding&&(!verifiedBusinessCurrency||!paymentMethodsLoaded||sectionErrors.paymentMethods||!paymentMethods.some(m=>String(m.id)===paymentMethodId)))return;
     submitLock.current=true;setSubmitting(true);
     try {
@@ -400,7 +400,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
 
   const submitAmount = (event) => {
     event.preventDefault();
-    if(disabled||readOnlyRecord||businessFunding&&!verifiedBusinessCurrency)return;
+    if(!stripePromise||disabled||readOnlyRecord||businessFunding&&!verifiedBusinessCurrency)return;
     const cents = parseCreditMajorAmount(amount, effectiveCurrency) || 0;
     if (cents < MIN_CENTS) {
       setMessage({ tone: 'error', text: t('walletTopup.invalidAmount', { min: formatCreditMinorUnits(MIN_CENTS, effectiveCurrency) }) });
@@ -435,7 +435,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   // step collects payment exactly like a new top-up; a replayed attempt
   // just polls until the webhook credits it.
   const retryViewedTopup = async () => {
-    if (disabled||readOnlyRecord||!viewedTopup || viewedTopup.status !== 'failed' || retrying) return;
+    if (!stripePromise||disabled||readOnlyRecord||!viewedTopup || viewedTopup.status !== 'failed' || retrying) return;
     setRetrying(true);
     try {
       const key = globalThis.crypto?.randomUUID
@@ -467,7 +467,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   const viewingTopup = step === 'viewing' ? viewedTopup : null;
   // C8 (D-1023, P2-3): when the Stripe publishable key is missing the
   // drawer rendered an empty panel. Show a real error instead.
-  if (!stripePromise&&!initialTopupId&&!viewingTopup) {
+  if (!stripePromise && step !== 'viewing' && !readOnlyRecord) {
     return (
       <section className="ox-credit-panel" aria-labelledby="wallet-topup-heading" data-testid="wallet-topup">
         <div className="ox-credit-panel-heading">
@@ -476,6 +476,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
             <p className="ox-credit-panel-copy">{t('walletTopup.intro')}</p>
           </div>
         </div>
+        {viewedTopupError && <p role="alert" className="credit-field-error">{t('walletTopup.viewingNotFound')}</p>}
         <p role="alert" className="credit-field-error">{t('walletTopup.unavailableTitle')}</p>
         <p className="credit-modal-subtitle">{t('walletTopup.unavailableCopy')}</p>
       </section>

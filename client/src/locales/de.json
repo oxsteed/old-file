@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "Geschäftszeiten verwenden",
     "assignStaff": "Personal zuweisen",
     "scheduleSaved": "Wochenzeiten gespeichert",
-    "staffAssignedSuccess": "Personalzuweisung gespeichert"
+    "staffAssignedSuccess": "Personalzuweisung gespeichert",
+    "confirmRemoveStaff": "{{name}} aus {{service}} entfernen? Bestehende Arbeiten und der Verlauf bleiben erhalten.",
+    "staffRemovalBlocked": "Weise die aktuellen Buchungen dieser Person neu zu oder kläre sie, bevor du sie entfernst.",
+    "staffLastOnline": "Weise Ersatzpersonal zu oder deaktiviere Onlinebuchungen, bevor du die letzte zugewiesene Person entfernst.",
+    "staffRemoved": "Personalzuweisung entfernt."
   },
   "businessClients": {
     "modalEdit": "Kunden bearbeiten",

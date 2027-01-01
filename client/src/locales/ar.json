@@ -30190,7 +30190,11 @@
     "inheritBusinessHours": "استخدام ساعات عمل الشركة",
     "assignStaff": "تعيين الموظفين",
     "scheduleSaved": "تم حفظ الساعات الأسبوعية",
-    "staffAssignedSuccess": "تم حفظ تعيين الموظفين"
+    "staffAssignedSuccess": "تم حفظ تعيين الموظفين",
+    "confirmRemoveStaff": "هل تريد إزالة {{name}} من {{service}}؟ سيتم الاحتفاظ بالأعمال والسجل الحاليين.",
+    "staffRemovalBlocked": "أعد تعيين الحجوزات الحالية لهذا الموظف أو عالجها قبل إزالته.",
+    "staffLastOnline": "عيّن موظفًا بديلًا أو عطّل الحجز عبر الإنترنت قبل إزالة آخر موظف معيّن.",
+    "staffRemoved": "تمت إزالة تعيين الموظف."
   },
   "businessClients": {
     "modalEdit": "تعديل العميل",

@@ -289,6 +289,14 @@ async function createAppointment(req, res, next) {
       if (serviceResult.rows[0].is_active === false) {
         throw new AppError('Service is inactive', 409, 'service_inactive');
       }
+      if(staff_id){
+        const {rows}=await client.query('SELECT is_available FROM business_service_staff WHERE service_id=$1 AND staff_id=$2',[service_id,staff_id]);
+        // Public booking requires a currently assigned staff member. A
+        // staff-created walk-in may be unspecialized, but may not resurrect
+        // an explicitly disabled service assignment.
+        if((!req.staffCreated&&rows[0]?.is_available!==true)||(req.staffCreated&&rows[0]?.is_available===false))
+          throw new AppError('Staff member is no longer assigned to this service',409,'staff_not_assigned');
+      }
       // Groups 5-6 items 207/210: customer bookings honor the service pause
       // and its regional offering rules. Staff-created walk-ins bypass (D-203).
       if (!req.staffCreated) {

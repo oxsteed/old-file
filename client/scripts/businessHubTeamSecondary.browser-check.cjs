@@ -80,7 +80,9 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    await page.goto(origin+'/?lang='+lang);await page.waitForFunction(()=>typeof window.fixtureLaunch==='function');
    const team=page.locator('.bh-team'),rolePanel=page.locator('.bh-role-templates'),dialog=page.getByRole('dialog');
    const measure=async(el,label)=>{const b=await el.evaluate(root=>({page:document.documentElement.scrollWidth,w:innerWidth,controls:[...root.querySelectorAll('button,select,input:not([type=checkbox])')].map(x=>{const r=x.getBoundingClientRect();return {w:r.width,h:r.height,text:x.textContent||x.getAttribute('aria-label')};})}));assert.ok(b.page<=b.w,`${label} overflow ${b.page}/${b.w}`);assert.ok(b.controls.every(c=>c.w>=44&&c.h>=44),`${label} controls ${JSON.stringify(b.controls.filter(c=>c.w<44||c.h<44))}`);};
-   await team.waitFor();await rolePanel.waitFor();await measure(rolePanel,'role templates '+lang);assert.equal(calls.some(c=>/access-codes|vortex-tokens/.test(c.p)),false);
+   const roleDisclosure=team.locator('details.bh-team-tools').filter({has:rolePanel});
+   const openDisclosure=async disclosure=>{await disclosure.waitFor({state:'visible'});if(!await disclosure.evaluate(el=>el.open))await disclosure.locator(':scope > summary').click();};
+   await team.waitFor();await rolePanel.waitFor({state:'attached'});assert.equal(await rolePanel.isVisible(),false);await openDisclosure(roleDisclosure);await rolePanel.waitFor();await measure(rolePanel,'role templates '+lang);assert.equal(calls.some(c=>/access-codes|vortex-tokens/.test(c.p)),false);
    assert.equal(await team.locator('.bh-vortex-method-new').count(),0);
    await rolePanel.getByLabel(roleCopy.select,{exact:true}).selectOption('fixture-template');
    await rolePanel.getByLabel(roleCopy.member,{exact:true}).selectOption('8');await rolePanel.getByRole('button',{name:roleCopy.preview,exact:true}).click();await rolePanel.getByRole('heading',{name:roleCopy.removed,exact:true}).waitFor();
@@ -101,11 +103,12 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    await team.waitFor();
    // Read-only presentation when role not granted; owner-only templates hidden.
    await page.evaluate(()=>window.fixtureRole('representative'));await team.waitFor();await rolePanel.waitFor({state:'detached'});assert.equal(await team.locator('[data-track="ui.83b215c0c9.106"]').count(),0);
-   await page.evaluate(()=>window.fixtureRole('owner'));await rolePanel.waitFor();
+   await page.evaluate(()=>window.fixtureRole('owner'));await rolePanel.waitFor({state:'attached'});await openDisclosure(roleDisclosure);await rolePanel.waitFor();
    // Enable only inside this synthetic harness; real launch constant untouched.
-   await page.evaluate(()=>window.fixtureLaunch(true));const access=team.locator('.bh-vortex-method-new');await access.waitFor();await access.getByRole('alert').waitFor();
+   await page.evaluate(()=>window.fixtureLaunch(true));const access=team.locator('.bh-vortex-method-new');await access.waitFor();assert.equal(await access.evaluate(el=>el.open),false);await openDisclosure(access);await access.getByRole('alert').waitFor();
    assert.equal(await access.locator('[data-track="ui.83b215c0c9.68"]').count(),0);
    codes='normal';await access.getByRole('alert').getByRole('button').click();
+   await team.waitFor();await openDisclosure(access);
    await access.getByText('Masked fixture code',{exact:true}).waitFor();assert.equal(await access.locator('[data-track="ui.83b215c0c9.69"]').count(),0);
    await measure(access,'access code '+lang);
    await access.locator('[data-track="ui.83b215c0c9.68"]').click();await dialog.getByText('FIXTURE-ONLY-NOT-A-REAL-CODE',{exact:true}).waitFor();
@@ -114,6 +117,7 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    // Existing approval/deny controls appear only in launched fixture and retain confirmation.
    page.once('dialog',d=>d.accept());await team.locator('[data-track="ui.83b215c0c9.80"]').click();await team.getByText('Pending Fixture',{exact:true}).waitFor({state:'detached'});
    assert.ok(writes.some(w=>w.p.endsWith('/memberships/9/deny')));
+   await team.waitFor();await openDisclosure(access);
    // Late synthetic response must not surface in a replacement workspace.
    delayCode=true;await Promise.all([page.waitForRequest(r=>r.url().endsWith('/businesses/4/access-codes')&&r.method()==='POST'),access.locator('[data-track="ui.83b215c0c9.68"]').click()]);
    await page.evaluate(()=>window.fixtureBusiness(5));await team.waitFor();await page.waitForTimeout(750);

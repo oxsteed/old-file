@@ -30179,7 +30179,11 @@
     "inheritBusinessHours": "Use business hours",
     "assignStaff": "Assign staff",
     "scheduleSaved": "Weekly hours saved",
-    "staffAssignedSuccess": "Staff assignment saved"
+    "staffAssignedSuccess": "Staff assignment saved",
+    "confirmRemoveStaff": "Remove {{name}} from {{service}}? Existing work and history will be preserved.",
+    "staffRemovalBlocked": "Reassign or resolve this staff member’s current bookings before removing them.",
+    "staffLastOnline": "Assign replacement staff or disable online booking before removing the last assigned staff member.",
+    "staffRemoved": "Staff assignment removed."
   },
   "businessClients": {
     "modalEdit": "Edit client",

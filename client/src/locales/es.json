@@ -30179,7 +30179,11 @@
     "inheritBusinessHours": "Usar el horario de la empresa",
     "assignStaff": "Asignar personal",
     "scheduleSaved": "Horario semanal guardado",
-    "staffAssignedSuccess": "Asignación de personal guardada"
+    "staffAssignedSuccess": "Asignación de personal guardada",
+    "confirmRemoveStaff": "¿Quitar a {{name}} de {{service}}? Se conservarán el trabajo y el historial existentes.",
+    "staffRemovalBlocked": "Reasigna o resuelve las reservas actuales de este miembro del personal antes de quitarlo.",
+    "staffLastOnline": "Asigna personal de reemplazo o desactiva las reservas en línea antes de quitar al último miembro del personal asignado.",
+    "staffRemoved": "Asignación de personal eliminada."
   },
   "businessClients": {
     "modalEdit": "Editar cliente",

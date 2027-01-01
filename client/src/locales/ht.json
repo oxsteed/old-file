@@ -30179,7 +30179,11 @@
     "inheritBusinessHours": "Sèvi ak orè biznis la",
     "assignStaff": "Afekte anplwaye",
     "scheduleSaved": "Orè chak semèn anrejistre",
-    "staffAssignedSuccess": "Afektasyon anplwaye anrejistre"
+    "staffAssignedSuccess": "Afektasyon anplwaye anrejistre",
+    "confirmRemoveStaff": "Retire {{name}} nan sèvis {{service}}? Travay ak istorik ki deja egziste yo ap rete konsève.",
+    "staffRemovalBlocked": "Re-afekte oswa regle rezèvasyon aktyèl anplwaye sa a anvan ou retire li.",
+    "staffLastOnline": "Afekte yon anplwaye pou ranplase li oswa dezaktive rezèvasyon sou entènèt anvan ou retire dènye anplwaye ki afekte a.",
+    "staffRemoved": "Afektasyon anplwaye a retire."
   },
   "businessClients": {
     "modalEdit": "Modifye kliyan",

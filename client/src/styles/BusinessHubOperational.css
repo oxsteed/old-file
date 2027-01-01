@@ -166,3 +166,20 @@
   cursor: pointer;
 }
 .bh-page .bh-details-summary:focus-visible { outline: 2px solid var(--bo-accent,var(--color-primary)); }
+
+/* Keep the actual inbox, even before the business receives its first chat. */
+.bh-page .business-inbox-empty {
+  display: grid;
+  justify-items: start;
+  gap: .45rem;
+  align-content: start;
+  padding: .9rem;
+  color: var(--bo-ink,var(--app-text));
+}
+.bh-page .business-inbox-empty h2 { font-size: 1rem; line-height: 1.35; margin: 0; font-weight: 650; letter-spacing: normal; }
+.bh-page .business-inbox-empty p { color: var(--bo-muted,var(--muted-text)); font-size: .875rem; line-height: 1.5; margin: 0; }
+.bh-page .business-inbox-empty .bh-btn { min-height: 44px; }
+@media(max-width:700px) {
+  .bh-page .bh-header .bh-header-actions .bh-btn { width: auto; min-width: 44px; flex: 0 1 auto; }
+  .bh-page .bh-header .bh-header-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+}

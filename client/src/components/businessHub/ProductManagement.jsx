@@ -78,15 +78,15 @@ function ProductWorkspace({businessId,scopeKey,canManage}){
  return <section className="product-management" data-track-private>
   <header className="pm-header"><h2>{t('products.management')}</h2>{canManage&&<button type="button" className="pm-btn-primary" onClick={openCreate} data-track="ui.4585c3174b.1">+ {t('products.addProduct')}</button>}</header>
   <form className="bh-field" onSubmit={e=>{e.preventDefault();setPage(0);setSearch(searchValue.trim());}}><label>{t('common.search')}<input type="search" value={searchValue} onChange={e=>setSearchValue(e.target.value)} maxLength={200}/></label><button className="bh-btn" type="submit">{t('common.search')}</button></form>
-  <WorkspaceRoomState resource={alerts} loadingLabel={t('common.loading')}>{alerts.data?.length>0&&<details className="pm-alerts"><summary>{t('inventory.lowStockAlerts')} ({alerts.data.length})</summary>{alerts.data.map(a=><button className="bh-btn" type="button" key={a.variantId} onClick={()=>setSelectedId(a.productId)}>{a.productName} · {a.variantName} · {a.currentStock}/{a.reorderLevel}</button>)}</details>}</WorkspaceRoomState>
-  <WorkspaceRoomState resource={products} loadingLabel={t('common.loading')}>
+  <section aria-label={t('inventory.lowStockAlerts')}><WorkspaceRoomState resource={alerts} loadingLabel={t('common.loading')}>{alerts.data?.length>0&&<details className="pm-alerts"><summary>{t('inventory.lowStockAlerts')} ({alerts.data.length})</summary>{alerts.data.map(a=><button className="bh-btn" type="button" key={a.variantId} onClick={()=>setSelectedId(a.productId)}>{a.productName} · {a.variantName} · {a.currentStock}/{a.reorderLevel}</button>)}</details>}</WorkspaceRoomState></section>
+  <section className="pm-products" aria-label={t('products.management')}><WorkspaceRoomState resource={products} loadingLabel={t('common.loading')}>
    {rows.length===0?<p>{t('products.noProducts')}</p>:<div className="pm-table-scroll" role="region" tabIndex={0} aria-label={t('products.management')}><table className="pm-table"><thead><tr><th>{t('common.name')}</th><th>{t('products.sku')}</th><th>{t('common.price')}</th><th>{t('inventory.stock')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}>
    <td><strong>{row.name}</strong><small> · {row.category}</small></td><td>{row.sku}</td><td>{price(row,t)}</td>
    <td>{row.inventorySource==='wms'?'WMS · ':''}{row.availableStock==null?t('businessHub.financialAmountUnavailable'):row.availableStock}</td>
    <td><button className="pm-btn-small" type="button" aria-label={t('common.view')+' '+row.name} onClick={()=>setSelectedId(row.id)} data-track="ui.4585c3174b.3"><Eye size={18}/></button></td>
    </tr>)}</tbody></table></div>}
    <p role="status">{products.data?.total??0}</p>{page>0&&<button className="bh-btn" onClick={()=>setPage(v=>v-1)}>{t('reviewW11Learn.previousPage')}</button>}{(page+1)*25<(products.data?.total||0)&&<button className="bh-btn" onClick={()=>setPage(v=>v+1)}>{t('reviewW11Learn.nextPage')}</button>}
-  </WorkspaceRoomState>
+  </WorkspaceRoomState></section>
   {selectedId&&<section className="pm-detail"><header className="pm-detail-header"><h3>{p?.name||t('products.management')}</h3><button type="button" className="pm-btn-close" onClick={()=>setSelectedId(null)} aria-label={t('common.close')} data-track="ui.4585c3174b.12"><X size={18}/></button></header>
   <WorkspaceRoomState resource={detail} loadingLabel={t('common.loading')}>{p&&<>
    <p>{p.description}</p><p>{price(rows.find(r=>r.id===p.id)||p,t)} · {p.sku}</p>

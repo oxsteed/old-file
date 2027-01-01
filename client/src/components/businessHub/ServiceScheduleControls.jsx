@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 export default function ServiceScheduleControls({businessId,service,timezone,canAssignStaff,canManageCalendar,onSaved}){
   const {t,i18n}=useTranslation();
   const initial=()=>Object.fromEntries(service.availability.map(a=>[a.day_of_week,{start_time:String(a.start_time).slice(0,5),end_time:String(a.end_time).slice(0,5)}]));
-  const [open,setOpen]=useState(false),[days,setDays]=useState(initial),[staff,setStaff]=useState([]),[chosen,setChosen]=useState(''),[error,setError]=useState(false),[busy,setBusy]=useState(false);
+  const [open,setOpen]=useState(false),[days,setDays]=useState(initial),[staff,setStaff]=useState([]),[chosen,setChosen]=useState(''),[error,setError]=useState(false),[busy,setBusy]=useState(false),[removeError,setRemoveError]=useState('');
   const lock=useRef(false),alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{if(!open||!canAssignStaff)return;const c=new AbortController();setError(false);
@@ -28,6 +28,19 @@ export default function ServiceScheduleControls({businessId,service,timezone,can
     }catch{if(alive.current)toast.error(t('businessServices.toastSaveFailed'));}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   };
+  const remove=async staffRow=>{
+    if(!canAssignStaff||lock.current||!staffRow?.id)return;
+    if(!window.confirm(t('businessServices.confirmRemoveStaff',{name:staffRow.name||t('common.unavailable'),service:service.name})))return;
+    lock.current=true;setBusy(true);setRemoveError('');
+    try{
+      const {data}=await api.delete(`/businesses/${businessId}/services/${service.id}/staff/${encodeURIComponent(staffRow.id)}`,{data:{confirmed:true}});
+      if(data?.removed!==true)throw Error('Unconfirmed removal');
+      if(alive.current){toast.success(t('businessServices.staffRemoved'));await onSaved();}
+    }catch(err){
+      if(alive.current){const key={service_staff_has_bookings:'staffRemovalBlocked',service_staff_last_online:'staffLastOnline'}[err?.response?.data?.code]||'toastSaveFailed';
+        setRemoveError(t('businessServices.'+key));}
+    }finally{lock.current=false;if(alive.current)setBusy(false);}
+  };
   if(!canAssignStaff&&!canManageCalendar)return null;
   return <details className="bst-service-schedule" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>{t('businessServices.weeklyAvailability')} / {t('businessServices.assignStaff')}</summary>
@@ -44,7 +57,8 @@ export default function ServiceScheduleControls({businessId,service,timezone,can
       <button type="button" disabled={busy||!timezone} onClick={()=>submit('availability')} data-track-private>{t('businessServices.btnSave')}</button>
     </div>}
     {open&&canAssignStaff&&<div>
-      <p>{service.assigned_staff.map(s=>s.name||t('common.unavailable')).join(', ')}</p>
+      {removeError&&<p role="alert">{removeError}</p>}
+      <ul className="bst-assigned-staff">{service.assigned_staff.map(s=><li key={s.id}><bdi>{s.name||t('common.unavailable')}</bdi><button type="button" disabled={busy} onClick={()=>remove(s)} aria-label={`${t('common.remove')} ${s.name||t('common.unavailable')}`} data-track-private>{t('common.remove')}</button></li>)}</ul>
       {error&&<p role="alert">{t('businessServices.toastLoadFailed')}</p>}
       <label>{t('businessServices.assignStaff')}<select disabled={error||busy} value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">—</option>{staff.filter(m=>!service.assigned_staff.some(x=>String(x.id)===String(m.user_id))).map(m=><option key={m.user_id} value={m.user_id}>{[m.first_name,m.last_name].filter(Boolean).join(' ')||t('common.unavailable')}</option>)}</select></label>
       <button type="button" disabled={busy||!chosen} onClick={()=>submit('staff')} data-track-private>{t('businessServices.assignStaff')}</button>

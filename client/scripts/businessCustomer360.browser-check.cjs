@@ -24,7 +24,7 @@ window.detail={customer:{key:'u-a',name:'Anne Client',via:['crm','order'],client
 async function bundle() {
   const mocks = {
     "react-i18next": `export const useTranslation=()=>({i18n:{language:window.lang},t:(key,o={})=>{const v=key.split('.').reduce((a,k)=>a?.[k],window.catalogs[window.lang]);return String(v??o.defaultValue??key).replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>o[k]??'');}});`,
-    "../../api/businesses": `export const listBusinessCustomers360=async(id,params)=>{window.calls.push({id,params});if(window.forbid){const e=new Error('x');e.response={status:403};throw e;}return structuredClone(window.list);};export const getBusinessCustomer360=async(id,key)=>{window.calls.push({id,key});return structuredClone(window.detail);};`,
+    "../../api/businesses": `export const listBusinessCustomers360=async(id,params)=>{window.calls.push({id,params});if(window.forbid){const e=new Error('x');e.response={status:403};throw e;}if(params?.cursor){if(window.failMore)throw Error('synthetic paging outage');return structuredClone(window.nextPage);}return structuredClone(window.list);};export const getBusinessCustomer360=async(id,key)=>{window.calls.push({id,key});return structuredClone(window.detail);};`,
   };
   const result = await build({
     stdin: {
@@ -97,6 +97,26 @@ test("business customer 360 list, profile and localized layouts", async () => {
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
           assert.equal(overflow, false, `${lang}/${width}/${dark} overflow`);
         }
+    // Exercise the actual opaque cursor with failure, retry and duplicate
+    // suppression; the first page must remain visible during the outage.
+    await page.evaluate(() => {
+      window.lang='en';window.list.nextCursor='opaque+c/%3D';
+      window.nextPage={...window.list,customers:[window.list.customers[0],{key:'u-c',name:'Third synthetic customer',via:['crm']}],nextCursor:null};
+      window.failMore=true;window.calls=[];window.render('paging');
+    });
+    await page.locator('[data-customer="u-a"]').waitFor();
+    await page.getByRole('button',{name:en.more,exact:true}).click();
+    await page.getByRole('alert').getByText(en.moreFailed,{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-customer="u-a"]').count(),1);
+    assert.equal(await page.locator('[data-customer="c-9"]').count(),1);
+    assert.equal(await page.getByRole('button',{name:en.more,exact:true}).isEnabled(),true);
+    await page.evaluate(()=>window.failMore=false);
+    await page.getByRole('button',{name:en.more,exact:true}).click();
+    await page.locator('[data-customer="u-c"]').waitFor();
+    assert.equal(await page.locator('[data-customer="u-a"]').count(),1);
+    assert.equal(await page.getByRole('alert').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.calls.filter(c=>c.params?.cursor).map(c=>c.params.cursor)),['opaque+c/%3D','opaque+c/%3D']);
+    assert.equal(await page.getByRole('button',{name:en.more,exact:true}).count(),0);
     await page.evaluate(() => { window.forbid = true; window.lang = "en"; window.render("forbid"); });
     await page.getByText(en.forbidden).waitFor();
     assert.deepEqual(errors, []);

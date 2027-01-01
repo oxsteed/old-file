@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "Usar horário de funcionamento da empresa",
     "assignStaff": "Atribuir funcionários",
     "scheduleSaved": "Horário semanal salvo",
-    "staffAssignedSuccess": "Atribuição de funcionários salva"
+    "staffAssignedSuccess": "Atribuição de funcionários salva",
+    "confirmRemoveStaff": "Remover {{name}} de {{service}}? O trabalho e o histórico existentes serão preservados.",
+    "staffRemovalBlocked": "Reatribua ou resolva as reservas atuais deste funcionário antes de removê-lo.",
+    "staffLastOnline": "Atribua funcionários substitutos ou desative as reservas on-line antes de remover o último funcionário atribuído.",
+    "staffRemoved": "Atribuição de funcionário removida."
   },
   "businessClients": {
     "modalEdit": "Editar cliente",

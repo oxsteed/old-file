@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "İşletme çalışma saatlerini kullan",
     "assignStaff": "Personel ata",
     "scheduleSaved": "Haftalık saatler kaydedildi",
-    "staffAssignedSuccess": "Personel ataması kaydedildi"
+    "staffAssignedSuccess": "Personel ataması kaydedildi",
+    "confirmRemoveStaff": "{{name}} adlı personel {{service}} hizmetinden kaldırılsın mı? Mevcut işler ve geçmiş korunacaktır.",
+    "staffRemovalBlocked": "Bu personeli kaldırmadan önce mevcut rezervasyonlarını yeniden atayın veya sonuçlandırın.",
+    "staffLastOnline": "Atanmış son personeli kaldırmadan önce yerine başka personel atayın veya çevrimiçi rezervasyonu devre dışı bırakın.",
+    "staffRemoved": "Personel ataması kaldırıldı."
   },
   "businessClients": {
     "modalEdit": "Müşteriyi düzenle",

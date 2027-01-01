@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "事業の営業時間を使用",
     "assignStaff": "スタッフを割り当てる",
     "scheduleSaved": "週間営業時間を保存しました",
-    "staffAssignedSuccess": "スタッフの割り当てを保存しました"
+    "staffAssignedSuccess": "スタッフの割り当てを保存しました",
+    "confirmRemoveStaff": "{{service}} から {{name}} の割り当てを解除しますか？既存の作業と履歴は保持されます。",
+    "staffRemovalBlocked": "このスタッフの割り当てを解除する前に、現在の予約を再割り当てするか、対応を完了してください。",
+    "staffLastOnline": "最後に割り当てられたスタッフを解除する前に、代わりのスタッフを割り当てるか、オンライン予約を無効にしてください。",
+    "staffRemoved": "スタッフの割り当てを解除しました。"
   },
   "businessClients": {
     "modalEdit": "顧客を編集",

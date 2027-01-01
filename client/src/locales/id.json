@@ -25896,7 +25896,11 @@
     "inheritBusinessHours": "Gunakan jam operasional bisnis",
     "assignStaff": "Tetapkan staf",
     "scheduleSaved": "Jam mingguan disimpan",
-    "staffAssignedSuccess": "Penugasan staf disimpan"
+    "staffAssignedSuccess": "Penugasan staf disimpan",
+    "confirmRemoveStaff": "Hapus {{name}} dari {{service}}? Pekerjaan dan riwayat yang ada akan dipertahankan.",
+    "staffRemovalBlocked": "Alihkan atau selesaikan pemesanan staf ini yang masih berlangsung sebelum menghapus penugasannya.",
+    "staffLastOnline": "Tetapkan staf pengganti atau nonaktifkan pemesanan online sebelum menghapus staf terakhir yang ditugaskan.",
+    "staffRemoved": "Penugasan staf dihapus."
   },
   "businessClients": {
     "modalEdit": "Ubah klien",
