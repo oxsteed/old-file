@@ -196,3 +196,12 @@ test('the public estimate sends the token, resets the single-use widget, and ask
     for (const key of ['label', 'required', 'failed', 'unavailable']) assert.ok(captcha?.[key], `${file} delivery.captcha.${key}`);
   }
 });
+
+
+test('reviewed weight caps replace the legacy label ceiling without changing localized package name', async()=>{
+  const {estimate}=await loaded;
+  const t=()=> 'Small · up to 25 lb';
+  assert.equal(estimate.reviewedPackageLabel(t,'small',20,'en'),'Small · up to 20 lb');
+  assert.equal(estimate.reviewedPackageLabel(t,'small',undefined,'en'),'Small · up to 25 lb');
+  assert.equal(estimate.reviewedPackageLabel(()=> '小型・最大25ポンド','small',20,'ja'),'小型・最大20ポンド');
+});

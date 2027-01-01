@@ -102,6 +102,15 @@ export const SIZE_DEFAULT_WEIGHT_LBS = { small: 5, medium: 25, large: 75, oversi
 // packageTypes labels ("up to 25 lb"); prices never come from here, only
 // from the estimate response's server-computed sizePrices.
 export const PACKAGE_CAPS_LBS = { small: 25, medium: 75, large: 150, oversized: 300 };
+// The localized legacy label includes its hard ceiling in all 20 locales.
+// Replace only the known ceiling token when the server supplies a reviewed
+// cap; don't imply that the original maximum remains available.
+export function reviewedPackageLabel(t,size,cap,lang) {
+  const label=t(`delivery.packageTypes.${size}`),legacy=PACKAGE_CAPS_LBS[size];
+  if(!Number.isSafeInteger(cap)||cap<1||cap>legacy)return label;
+  return label.replace(new RegExp(`\\b${legacy}\\b`),new Intl.NumberFormat(lang||'en',{useGrouping:false}).format(cap));
+}
+
 
 // The estimate headline: an honest price range for the chosen size, from
 // standard (low) to rush (high) service, both priced by the server for this
@@ -261,14 +270,14 @@ export function EstimateCard({
             {PACKAGE_OPTIONS.map((option) => (
               <option key={option} value={option}>
                 {estimate?.sizePrices?.[option]
-                  ? `${t(`delivery.packageTypes.${option}`)} · ${deliveryMoney(estimate.sizePrices[option].customerTotalCents, i18n.language, estimate.pricing.currency)}`
+                  ? `${reviewedPackageLabel(t,option,estimate.sizePrices[option].packageLimitLbs,i18n.language)} · ${deliveryMoney(estimate.sizePrices[option].customerTotalCents, i18n.language, estimate.pricing.currency)}`
                   : t(`delivery.packageTypes.${option}`)}
               </option>
             ))}
           </select>
         </label>
         <p className="delivery-estimate-defaults">
-          {t('delivery.estimate.defaults', { weight: deliveryUnit(SIZE_DEFAULT_WEIGHT_LBS[size], 'pound', i18n.language), cap: deliveryUnit(PACKAGE_CAPS_LBS[size], 'pound', i18n.language) })}
+          {t('delivery.estimate.defaults', { weight: deliveryUnit(SIZE_DEFAULT_WEIGHT_LBS[size], 'pound', i18n.language), cap: deliveryUnit(estimate?.sizePrices?.[size]?.packageLimitLbs ?? PACKAGE_CAPS_LBS[size], 'pound', i18n.language) })}
         </p>
         {estimate ? (
           <div className="delivery-estimate-result" aria-live="polite">

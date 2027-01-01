@@ -211,7 +211,7 @@ async function requestMoneyMovementApproval({
  * invoking). On 'approve', the rail executor runs inside the same
  * transaction that flips the row to executed.
  */
-async function decideMoneyMovementApproval({ approvalId, approverId, decision, reason }) {
+async function decideMoneyMovementApproval({ approvalId, approverId, decision, reason, reviewedTransferAt }) {
   if (!['approve', 'reject'].includes(decision)) {
     throw new AppError('Decision must be approve or reject', 400, 'money_movement_invalid_decision');
   }
@@ -278,6 +278,11 @@ async function decideMoneyMovementApproval({ approvalId, approverId, decision, r
     let payload = approval.payload;
     if (typeof payload === 'string') {
       try { payload = JSON.parse(payload); } catch { payload = {}; }
+    }
+    if(approval.movement_type==='restaurant_credit_funding_verify'&&payload?.fundingQuoteId){
+      if(typeof reviewedTransferAt!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(reviewedTransferAt)||!Number.isFinite(Date.parse(reviewedTransferAt))||
+        new Date(reviewedTransferAt).toISOString()!==payload.reviewedTransferAt)
+        throw new AppError('Independently verify the exact transfer time from payment evidence before approval',409,'credit_funding_transfer_evidence_required');
     }
     // The executor moves the money. It runs inside this transaction's
     // scope: if it throws, everything (including the approval flip) rolls

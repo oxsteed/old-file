@@ -11,6 +11,8 @@ const panels = {
   marketplace: lazy(() => import('./pricing/MarketplacePricingPanel')),
   credit: lazy(() => import('./pricing/CreditPricingPanel')),
   pilot: lazy(() => import('./pricing/PilotPlanningPanel')),
+  operational: lazy(() => import('./pricing/OperationalPricingPanel')),
+  related: lazy(() => import('./pricing/OtherPricingControlsPanel')),
 };
 
 // The tabs are navigation, not a second price book. Every mounted panel

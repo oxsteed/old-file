@@ -108,6 +108,7 @@ router.post(ratePath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejec
 const mailRates=require('../pricing/mailRates');
 const mailRatePath='/admin/mail-rates';
 const pricingReviewHandler=(fn,mutation=false)=>async(req,res,next)=>{
+
   res.set('Cache-Control','private, no-store');
   try{
     const body=req.body&&typeof req.body==='object'&&!Array.isArray(req.body)
@@ -131,6 +132,17 @@ router.post(pilotPath+'/drafts',requireSuperAdmin,strictLimiter,rejectImpersonat
   requireAdminActionStepup('fee_config_update'),pricingReviewHandler(pilotPlans.draft,true));
 router.post(pilotPath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejectImpersonated,
   requireAdminActionStepup('fee_config_update'),pricingReviewHandler(pilotPlans.approve,true));
+
+// The operational book uses the same authenticated and step-up guarded review transport.
+const operationalPricing=require('../pricing/operationalPolicies');
+const operationalPath='/admin/operational-policies';
+router.get(operationalPath,requireSuperAdmin,rejectImpersonated,pricingReviewHandler(operationalPricing.list));
+router.post(operationalPath+'/preview',requireSuperAdmin,strictLimiter,rejectImpersonated,pricingReviewHandler(operationalPricing.preview));
+router.post(operationalPath+'/drafts',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),pricingReviewHandler(operationalPricing.draft,true));
+router.post(operationalPath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),pricingReviewHandler(operationalPricing.approve,true));
+
 
 router.post('/admin/drafts', requireSuperAdmin, strictLimiter, rejectImpersonated,
   requireAdminActionStepup('fee_config_update'), async (req, res) => {

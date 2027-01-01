@@ -8,7 +8,8 @@ const express = require('express');
 const request = require('supertest');
 const { errorHandler } = require('../middleware/errorHandler');
 
-jest.mock('../db', () => ({ query: jest.fn() }));
+jest.mock('../db', () => ({ query: jest.fn(), connect: jest.fn() }));
+jest.mock('../services/deliveryJobStopsService',()=>({...jest.requireActual('../services/deliveryJobStopsService'),ensureJobStops:jest.fn().mockResolvedValue([])}));
 const pool = require('../db');
 const localDelivery = require('../controllers/localDeliveryController');
 
@@ -21,6 +22,9 @@ function buildApp(user = { id: USER_ID }) {
     next();
   });
   app.post('/delivery/quote', express.json(), localDelivery.quote);
+  app.post('/delivery/estimate', express.json(), localDelivery.estimate);
+  app.post('/delivery/public-estimate', express.json(), localDelivery.publicEstimate);
+  app.post('/delivery/create', express.json(), localDelivery.create);
   app.use(errorHandler);
   return app;
 }
@@ -55,7 +59,9 @@ function payload(overrides = {}) {
 }
 
 let liveQuoteHash;
+let liveQuote;
 let insertCount;
+let pricingPolicy;
 
 beforeEach(() => {
   // Stateful stand-in for delivery_quotes: a SELECT on request_hash finds
@@ -63,21 +69,23 @@ beforeEach(() => {
   // INSERT mints a new id. This is what lets the dedupe tests below tell a
   // reused quote apart from a duplicate row.
   liveQuoteHash = null;
+  liveQuote = null;
   insertCount = 0;
+  pricingPolicy=null;
   pool.query.mockImplementation(async (sql, params) => {
+    if(sql.includes('FROM pricing_operational_policies'))return {rows:pricingPolicy?[pricingPolicy]:[]};
     if (/^\s*SELECT/i.test(sql) && sql.includes('FROM delivery_quotes')) {
       return {
         rows: params?.[1] && params[1] === liveQuoteHash
-          ? [{ id: 99, expires_at: new Date(Date.now() + 15 * 60000).toISOString() }]
+          ? [liveQuote]
           : [],
       };
     }
     if (/^\s*INSERT INTO delivery_quotes/i.test(sql)) {
       liveQuoteHash = params?.[1];
       insertCount += 1;
-      return {
-        rows: [{ id: 98 + insertCount, expires_at: new Date(Date.now() + 15 * 60000).toISOString() }],
-      };
+      liveQuote={id:98+insertCount,request_hash:params[1],input_snapshot:JSON.parse(params[2]),price_snapshot:JSON.parse(params[3]),customer_total_cents:params[4],driver_payout_cents:params[5],currency:params[6],pricing_version:params[7],expires_at:params[8]};
+      return {rows:[liveQuote]};
     }
     return { rows: [] };
   });
@@ -147,4 +155,48 @@ test('a changed quote still inserts a new row', async () => {
   expect(second.status).toBe(200);
   expect(second.body.quote.id).toBe(100);
   expect(insertCalls()).toHaveLength(2);
+});
+
+
+test('reviewed delivery policy pins existing quote price and payout across policy changes, estimates and actual create use exact authority',async()=>{
+ const env=process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;
+ try{
+  delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;
+  const app=buildApp(),body=payload();
+  const old=await request(app).post('/delivery/quote').send(body);
+  expect(old.body.quote.pricing.cents.customerTotal).toBe(1799);
+  expect(old.body.quote.pricing.pricingVersion).toBe('local-delivery-v1');
+  process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED='true';
+  const defaults=require('../pricing/operationalPolicySpecs/local_delivery').defaults;
+  pricingPolicy={revision:7,terms:{...defaults,minimumFareCents:2000,baseFareCents:1000,driverShareBps:7000,driverMinimumCents:1300,smallMaxWeightLbs:20,quoteTtlMinutes:10,demandBps:12000}};
+  const same=await request(app).post('/delivery/quote').send(body);
+  expect(same.body.quote.id).toBe(old.body.quote.id);
+  expect(same.body.quote.pricing).toEqual(old.body.quote.pricing);
+  const estimate=await request(app).post('/delivery/estimate').send(body);
+  expect(estimate.status).toBe(200);expect(estimate.body.estimate.pricing.cents.customerTotal).toBe(2299);
+  expect(estimate.body.estimate.sizePrices.small.packageLimitLbs).toBe(20);
+  const publicEstimate=await request(app).post('/delivery/public-estimate').send(body);
+  expect(publicEstimate.status).toBe(200);expect(publicEstimate.body.estimate.pricing.cents).toEqual({customerTotal:2299});
+  expect(publicEstimate.body.estimate.sizePrices.small.packageLimitLbs).toBe(20);
+  const tooHeavy=await request(app).post('/delivery/quote').send({...body,weightLbs:21});
+  expect(tooHeavy.status).toBe(400);expect(tooHeavy.body.code).toBe('delivery_weight_exceeds_package_limit');
+  const reviewedBody={...body,weightLbs:6},reviewed=await request(app).post('/delivery/quote').send(reviewedBody);
+  expect(reviewed.status).toBe(200);expect(reviewed.body.quote.pricing).toMatchObject({pricingVersion:'local-delivery-v1/op-7',operationalPolicyVersion:7,cents:{customerTotal:2299,driverPayout:1400},quoteTtlMinutes:10});
+  expect(liveQuote.pricing_version).toBe('local-delivery-v1/op-7');
+  expect(Date.parse(liveQuote.expires_at)-Date.now()).toBeLessThanOrEqual(600000);
+  pricingPolicy={revision:8,terms:{...pricingPolicy.terms,minimumFareCents:3000,driverShareBps:9000}};
+  let inserted=null;
+  const query=jest.fn(async(sql,args)=>{
+   if(sql.includes('INSERT INTO delivery_request_idempotency'))return {rows:[{customer_user_id:USER_ID}]};
+   if(sql.includes('SELECT * FROM delivery_quotes'))return {rows:[liveQuote]};
+   if(sql.includes('INSERT INTO delivery_jobs')){inserted=args;return {rows:[{id:123,customer_user_id:USER_ID,reference:args[0],customer_total_cents:args[22],driver_payout_cents:args[23],status:'posted'}]};}
+   if(sql.includes('INSERT INTO delivery_events'))return {rows:[{id:1}]};
+   return {rows:[]};
+  });
+  pool.connect.mockResolvedValue({query,release:jest.fn()});
+  const created=await request(app).post('/delivery/create').set('Idempotency-Key','fixture-review-create').send({...reviewedBody,quoteId:reviewed.body.quote.id});
+  expect(created.status).toBe(201);expect(inserted[22]).toBe(2299);expect(inserted[23]).toBe(1400);
+  expect(JSON.parse(inserted[21])).toMatchObject({pricingVersion:'local-delivery-v1/op-7',operationalPolicyVersion:7});
+  expect(query.mock.calls.some(([sql])=>sql.includes('pricing_operational_policies'))).toBe(false);
+ }finally{if(env===undefined)delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;else process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED=env;}
 });

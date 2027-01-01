@@ -22,8 +22,22 @@ const labels = {
   tr:['Fiyatlandırma çalışma alanı','Genel','OxSteed Mail','OxSteed Hub','Pazar yeri','OxSteed Credit','Pilot öneriler','Pilot öneriler etkin fiyatlar değildir. Kabul edilen teklifler özgün koşullarını korur.','Fiyatlandırma kontrolleri yükleniyor…'],
   th:['พื้นที่จัดการราคา','ทั่วไป','OxSteed Mail','OxSteed Hub','ตลาด','OxSteed Credit','ข้อเสนอนำร่อง','ข้อเสนอนำร่องยังไม่ใช่ราคาที่ใช้งาน ใบเสนอราคาที่ได้รับการยอมรับยังคงเงื่อนไขเดิม','กำลังโหลดการควบคุมราคา…'],
 };
-export const PRICING_WORKSPACE_TABS = ['general','mail','hub','marketplace','credit','pilot'];
+const extra = {
+ en:['Operational price book','Related controls'], es:['Tarifas operativas','Controles relacionados'],
+ fr:['Tarifs opérationnels','Contrôles associés'], ht:['Liv tarif operasyonèl','Lòt kontwòl'],
+ ar:['دفتر الأسعار التشغيلية','الضوابط ذات الصلة'], zh:['运营价目表','相关控制'],
+ ko:['운영 가격표','관련 관리'], ja:['運用料金表','関連管理'],
+ de:['Betriebliche Preisliste','Weitere Kontrollen'], pt:['Preços operacionais','Controles relacionados'],
+ ru:['Операционные тарифы','Связанные настройки'], hi:['परिचालन मूल्य सूची','संबंधित नियंत्रण'],
+ ur:['عملی قیمتوں کی فہرست','متعلقہ کنٹرولز'], id:['Daftar harga operasional','Kontrol terkait'],
+ vi:['Bảng giá vận hành','Kiểm soát liên quan'], sw:['Orodha ya bei za uendeshaji','Vidhibiti husika'],
+ bn:['পরিচালন মূল্য তালিকা','সম্পর্কিত নিয়ন্ত্রণ'], it:['Listino operativo','Controlli correlati'],
+ tr:['Operasyon fiyat listesi','İlgili kontroller'], th:['รายการราคาดำเนินงาน','การควบคุมที่เกี่ยวข้อง']
+};
+export const PRICING_WORKSPACE_TABS = ['general','mail','hub','marketplace','credit','pilot','operational','related'];
 export function pricingWorkspaceText(locale) {
-  const [title,...rest] = labels[String(locale || '').toLowerCase().split('-')[0]] || labels.en;
-  return { title, tabs: Object.fromEntries(PRICING_WORKSPACE_TABS.map((id,i)=>[id,rest[i]])), note:rest[6], loading:rest[7] };
+  const lang=String(locale || '').toLowerCase().split('-')[0];
+  const [title,...rest] = labels[lang] || labels.en;
+  const tabLabels=[...rest.slice(0,6),...(extra[lang]||extra.en)];
+  return { title, tabs: Object.fromEntries(PRICING_WORKSPACE_TABS.map((id,i)=>[id,tabLabels[i]])), note:rest[6], loading:rest[7] };
 }

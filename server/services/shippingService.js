@@ -1,4 +1,6 @@
 const logger = require('../utils/logger');
+const operational=require('../pricing/operationalPolicies');
+const retailSpec=require('../pricing/operationalPolicySpecs/retail_shipping');
 
 // Shipping rates by region (base rates in cents per item or flat rate)
 const SHIPPING_RATES = {
@@ -176,9 +178,31 @@ function calculateCheckoutShipping(address = {}, itemCount = 1, weightOunces = 0
   return calculateShipping(address, itemCount, weightOunces);
 }
 
+// Checkout is the only payable shipping path. The existing line count
+// contract is deliberately unchanged; the product catalog does not supply
+// an authoritative shipment weight today, so callers pass zero.
+async function quoteCheckoutShipping(db,address,itemCount=1,weightOunces=0) {
+  const {AppError}=require('../middleware/errorHandler');
+  if(String(address?.country||'').trim().toUpperCase()!=='US')throw new AppError(
+    'Shipping is not available to this country yet',409,'checkout_shipping_unavailable');
+  if(!Number.isSafeInteger(itemCount)||itemCount<1||!Number.isFinite(weightOunces)||weightOunces<0)throw new AppError(
+    'Shipping quantity is unavailable',409,'checkout_shipping_unavailable');
+  let policy;
+  try{policy=await operational.loadOperationalPolicy(db,'retail_shipping');}
+  catch(_){throw new AppError('Shipping rates are temporarily unavailable',503,'checkout_shipping_unavailable');}
+  const state=String(address.state||'').trim().toUpperCase();
+  const zone=state==='AK'?'alaska':state==='HI'?'hawaii':'continental_us';
+  let amountCents;
+  try{({amountCents}=retailSpec.amount(policy.values,zone,itemCount,weightOunces));}
+  catch(_){throw new AppError('Shipping amount is unavailable',409,'checkout_shipping_unavailable');}
+  if(!Number.isSafeInteger(policy.version)||policy.version<0)throw new AppError('Shipping rates are temporarily unavailable',503,'checkout_shipping_unavailable');
+  return {amountCents,policyVersion:policy.version};
+}
+
 module.exports = {
   calculateShipping,
   calculateCheckoutShipping,
+  quoteCheckoutShipping,
   getShippingRate,
   formatShippingCost,
   isValidShippingAddress,

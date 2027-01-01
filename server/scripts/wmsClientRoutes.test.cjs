@@ -42,6 +42,10 @@ inject('../pricing/mailRates',{list:mailOperation('list'),draft:mailOperation('d
 const pilotCalls=[];
 const pilotOperation=name=>async(db,actor,body,doc)=>{pilotCalls.push({name,actor,body,doc});return {replay:false};};
 inject('../pricing/pilotPlans',{list:pilotOperation('list'),draft:pilotOperation('draft'),approve:pilotOperation('approve')});
+const operationalCalls=[];
+const operationalOperation=name=>async(db,actor,body,doc)=>{operationalCalls.push({name,actor,body,doc});return {replay:false};};
+inject('../pricing/operationalPolicies',{list:operationalOperation('list'),preview:operationalOperation('preview'),draft:operationalOperation('draft'),approve:operationalOperation('approve')});
+
 
 
 const app=express();
@@ -130,4 +134,25 @@ test('pilot planning routes are private and step-up bound; no activation route',
   }
   assert.deepEqual(pilotCalls.slice(1),[{name:'draft',actor:user,body,doc:undefined},{name:'approve',actor:user,body,doc:draft}]);
   await request(app).post(base+'/drafts/'+draft+'/activate').set('x-fixture-role','super_admin').set('x-fixture-step','fee_config_update').send({requestId:draft}).expect(404);
+});
+
+test('operational book uses verified actor and private reads, nonbinding previews, and independent mutation transport',async()=>{
+ const base='/pricing/admin/operational-policies',body={requestId:draft,unknownField:'strict contract'};
+ const read=role=>request(app).get(base).set('x-fixture-role',role);
+ await read('customer').expect(403);await read('super_admin').set('x-fixture-impersonated','1').expect(403);
+ assert.match((await read('super_admin').expect(200)).headers['cache-control'],/no-store/);
+ const preview=role=>request(app).post(base+'/preview').set('x-fixture-role',role).send(body);
+ await preview('customer').expect(403);await preview('super_admin').set('x-fixture-impersonated','1').expect(403);
+ await preview('super_admin').expect(200);
+ for(const route of [base+'/drafts',base+'/drafts/'+draft+'/approve']){
+  const post=role=>request(app).post(route).set('x-fixture-role',role).send({...body,stepupCode:'synthetic'});
+  await post('customer').set('x-fixture-step','fee_config_update').expect(403);
+  await post('super_admin').set('x-fixture-impersonated','1').set('x-fixture-step','fee_config_update').expect(403);
+  await post('super_admin').expect(428);
+  const result=await post('super_admin').set('x-fixture-step','fee_config_update').expect(201);
+  assert.match(result.headers['cache-control'],/no-store/);
+ }
+ assert.equal(operationalCalls.length,4);
+ assert.deepEqual(operationalCalls.map(x=>x.name),['list','preview','draft','approve']);
+ assert.deepEqual(operationalCalls.at(-1),{name:'approve',actor:user,body,doc:draft});
 });

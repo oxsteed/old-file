@@ -5,8 +5,8 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {build}=require('esbuild'),{chromium}=require('playwright'),http=require('node:http'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const tabNames=['General','OxSteed Mail','OxSteed Hub','Marketplace','OxSteed Credit','Pilot proposals'];
-const names=['GeneralPricingPanel','MailPricingPanel','HubPricingPanel','MarketplacePricingPanel','CreditPricingPanel','PilotPlanningPanel'];
+const tabNames=['General','OxSteed Mail','OxSteed Hub','Marketplace','OxSteed Credit','Pilot proposals','Operational price book','Related controls'];
+const names=['GeneralPricingPanel','MailPricingPanel','HubPricingPanel','MarketplacePricingPanel','CreditPricingPanel','PilotPlanningPanel','OperationalPricingPanel','OtherPricingControlsPanel'];
 const entry=`
 import React from 'react';import {createRoot} from 'react-dom/client';
 import PricingConfig from './src/admin/pages/super/PricingConfig.jsx';
@@ -21,7 +21,7 @@ createRoot(document.getElementById('root')).render(<App/>);
 `;
 test('pricing workspace mounts only selected tab, supports RTL keyboard and remounts on admin actor change',{timeout:45000},async()=>{
  const bundle=await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,write:false,outfile:'bundle.js',jsx:'automatic',plugins:[{name:'pricing-workspace-privacy-fixture',setup(b){
-  b.onResolve({filter:/^(react-i18next|\.\.\/\.\.\/\.\.\/hooks\/useAuth|\.\/pricing\/(?:(?:General|Mail|Hub|Marketplace|Credit)PricingPanel|PilotPlanningPanel))$/},args=>({path:args.path,namespace:'fixture'}));
+  b.onResolve({filter:/^(react-i18next|\.\.\/\.\.\/\.\.\/hooks\/useAuth|\.\/pricing\/(?:(?:General|Mail|Hub|Marketplace|Credit|Operational)PricingPanel|PilotPlanningPanel|OtherPricingControlsPanel))$/},args=>({path:args.path,namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},args=>{
    if(args.path==='react-i18next')return {contents:"export function useTranslation(){return { i18n:{language:window.fixtureLocale,dir:()=>['ar','ur'].includes(window.fixtureLocale)?'rtl':'ltr'} };}",loader:'jsx',resolveDir:root};
    if(args.path.endsWith('/useAuth'))return {contents:"export function useAuth(){return {user:window.fixtureUser,loading:false,verificationUnavailable:false};}",loader:'jsx',resolveDir:root};

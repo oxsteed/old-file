@@ -111,6 +111,14 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.restaurant_credit_funding_submissions.reviewed_transfer_at': ['O1','plaintext-justified','Independently attested operational transfer timestamp, not evidence content or bank credentials.'],
+  'public.restaurant_credit_funding_quotes.request_id': ['O1','plaintext-justified','Opaque idempotency UUID for an exact funding quote.'],
+  'public.restaurant_credit_funding_quotes.operator_user_id': ['O1','plaintext-justified','Opaque authorized restaurant operator UUID reference, not contact or payment credentials.'],
+  'public.pricing_operational_policies.approved_by': ['O1','plaintext-justified','Opaque independent pricing reviewer UUID reference.'],
+  'public.pricing_operational_policies.created_by': ['O1','plaintext-justified','Opaque administrative author UUID reference.'],
+  'public.pricing_operational_policies.revision': ['O1','plaintext-justified','Monotonic operational pricing revision.'],
+  'public.pricing_operational_policies.terms': ['O1','plaintext-justified','Validated closed numeric operational pricing configuration; no customer or arbitrary payload.'],
+  'public.pricing_operational_policies.policy_key': ['O1','plaintext-justified','Closed operational pricing service enum, not user content.'],
   // Haiti pilot worksheet: typed planning metadata only, never billing.
   'public.haiti_pilot_pricing_plans.service_key': ['O1','plaintext-justified','Closed pricing planning service enum; no customer or user content.'],
   'public.haiti_pilot_pricing_plans.min_value': ['O1','plaintext-justified','Bounded proposed price or basis-point lower range; not a live charge.'],

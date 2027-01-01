@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1933,
-   "columns": 22819,
-   "jsonbColumns": 561,
+   "tables": 1935,
+   "columns": 22854,
+   "jsonbColumns": 562,
    "byClass": {
-    "O1": 16720,
+    "O1": 16755,
     "S1": 375,
     "S3": 4517,
     "S2": 1207
    },
    "byProtection": {
-    "plaintext-justified": 16720,
+    "plaintext-justified": 16755,
     "encrypted": 171,
     "plaintext-debt": 5600,
     "hashed": 320,
@@ -75414,6 +75414,11 @@
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
+   "shipping_policy_version": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
+   ],
    "status": [
     "O1",
     "plaintext-justified",
@@ -89613,6 +89618,82 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.pricing_operational_policies": {
+   "approval_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "approved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "approved_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque independent pricing reviewer UUID reference."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque administrative author UUID reference."
+   ],
+   "effective_from": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "effective_to": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "policy_key": [
+    "O1",
+    "plaintext-justified",
+    "Closed operational pricing service enum, not user content."
+   ],
+   "request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "requested_effective_from": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Monotonic operational pricing revision."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "terms": [
+    "O1",
+    "plaintext-justified",
+    "Validated closed numeric operational pricing configuration; no customer or arbitrary payload.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ]
+  },
   "public.pricing_override_log": {
    "changed_by": [
     "S3",
@@ -94110,6 +94191,16 @@
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
+   "checkout_attempt_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "checkout_attempt_started_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
@@ -94134,6 +94225,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "policy_version": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
    ],
    "qr_key": [
     "S3",
@@ -96667,6 +96763,63 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.restaurant_credit_funding_quotes": {
+   "amount_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "fee_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "issuable_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "operator_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque authorized restaurant operator UUID reference, not contact or payment credentials."
+   ],
+   "pricing_policy_version": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
+   ],
+   "request_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque idempotency UUID for an exact funding quote."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.restaurant_credit_funding_submissions": {
    "amount_cents": [
     "O1",
@@ -96683,6 +96836,16 @@
     "plaintext-justified",
     "Currency/locale/country code needed for formatting and jurisdiction rules."
    ],
+   "fee_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "funding_quote_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "id": [
     "O1",
     "plaintext-justified",
@@ -96693,10 +96856,20 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "issuable_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
    "note": [
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "pricing_policy_version": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
    ],
    "proof_content_hash": [
     "S1",
@@ -96732,6 +96905,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reviewed_transfer_at": [
+    "O1",
+    "plaintext-justified",
+    "Independently attested operational transfer timestamp, not evidence content or bank credentials."
    ],
    "status": [
     "O1",
@@ -96903,6 +97081,11 @@
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "pricing_policy_version": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
    ],
    "restaurant_id": [
     "O1",

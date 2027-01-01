@@ -7,7 +7,7 @@ const logger = require('../utils/logger');
 const { sendError, sendValidationError, AppError } = require('../utils/apiError');
 const { quoteCheckoutTax, assertCollectibleTax } = require('../services/checkoutTaxEngine');
 const promoRedemption = require('../services/promoRedemptionService');
-const { calculateCheckoutShipping } = require('../services/shippingService');
+const { quoteCheckoutShipping } = require('../services/shippingService');
 const { parseFulfillment } = require('../services/checkoutFulfillment');
 const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('../services/checkoutPickupLocations');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
@@ -121,7 +121,7 @@ async function retirePendingOrder(pending, reason) {
 async function listPendingOrders(cartId, userId) {
   const { rows } = await pool.query(
     `SELECT o.id, o.total_cents, o.discount_cents, o.bonus_paid_minor, o.tax_cents, o.tax_snapshot,
-            o.credit_paid_minor, o.fulfillment_method, o.shipping_address,
+            o.credit_paid_minor, o.fulfillment_method, o.shipping_address,o.shipping_cents,o.shipping_policy_version,
             o.pickup_window_start, o.pickup_window_end, o.created_at,
             mt.payment_intent_id, mt.status AS transaction_status,
             pr.code AS promo_code
@@ -275,7 +275,7 @@ async function getCheckoutSession(req, res) {
           lines: taxLinesFor(availableItems, amounts), destination });
         tax = taxSnapshot.taxCents;
         try {
-          shipping = calculateCheckoutShipping(destination, availableItems.length, 0);
+          shipping = (await quoteCheckoutShipping(pool,destination,availableItems.length,0)).amountCents;
         } catch (_) { shipping = null; }
       }
     } catch (taxErr) {
@@ -609,12 +609,28 @@ async function createPaymentIntentLocked(req, res) {
     // taxable base depends on who funds the discount (platform =
     // gross reimbursed, seller = net). Pickup destination is the
     // seller jurisdiction, never a default rate.
-    let shipping;
+    let shipping,shippingPolicyVersion=null,lockedShippingOrder=null;
     let taxDestination;
+    const pendings=await listPendingOrders(cartId,userId);
+    const lineFingerprint=rows=>rows.map(r=>`${r.product_id}:${r.quantity}:${r.unit_price_cents}`).sort().join('|');
+    const pendingLinesById=new Map();
     try {
       if (fulfillment.method === 'shipping') {
         taxDestination = shippingAddress;
-        shipping = calculateCheckoutShipping(shippingAddress, lineItems.length, 0);
+        // Existing pending order already accepted an exact shipping amount.
+        // Price changes are for NEW orders, not a still-payable identical one.
+        for(const p of pendings){
+          if(p.fulfillment_method!=='shipping'||canonicalJson(p.shipping_address||{})!==canonicalJson(shippingAddress||{})
+            ||String(p.promo_code||'').toUpperCase()!==String(discountCode||'').trim().toUpperCase()
+            ||!p.payment_intent_id||!['requires_payment_method','requires_confirmation','requires_action'].includes(p.transaction_status)
+            ||Date.now()-new Date(p.created_at).getTime()>=30*60*1000
+            ||p.shipping_cents==null||!Number.isSafeInteger(Number(p.shipping_cents))||Number(p.shipping_cents)<0)continue;
+          const {rows:oldLines}=await pool.query('SELECT product_id, quantity, unit_price_cents FROM marketplace_order_items WHERE order_id = $1 ORDER BY product_id, unit_price_cents',[p.id]);
+          pendingLinesById.set(String(p.id),oldLines);
+          if(lineFingerprint(oldLines)===lineFingerprint(lineItems)){lockedShippingOrder=p;break;}
+        }
+        if(lockedShippingOrder){shipping=Number(lockedShippingOrder.shipping_cents);shippingPolicyVersion=lockedShippingOrder.shipping_policy_version??null;}
+        else {const quote=await quoteCheckoutShipping(pool,shippingAddress,lineItems.length,0);shipping=quote.amountCents;shippingPolicyVersion=quote.policyVersion;}
       } else {
         const addr = pickupTaxAddress(items.rows);
         if (!addr) {
@@ -782,7 +798,6 @@ async function createPaymentIntentLocked(req, res) {
     // Every other pending order for this cart retires first
     // (verified intent cancel, stock/promo release, tender restore),
     // so edited terms can never leave a second payable intent.
-    const pendings = await listPendingOrders(cartId, userId);
     let reuse = null;
     for (const pending of pendings) {
       const sameWindow = String(pending.pickup_window_start || '') === String(fulfillment.pickupWindowStart?.toISOString?.() || '')
@@ -793,24 +808,31 @@ async function createPaymentIntentLocked(req, res) {
         || (!pending.pickup_window_end && !fulfillment.pickupWindowEnd);
       const sameTerms = Number(pending.total_cents) === total
         && pending.fulfillment_method === fulfillment.method
-        && JSON.stringify(pending.shipping_address || {}) === JSON.stringify(shippingAddress || {})
+        && canonicalJson(pending.shipping_address || {}) === canonicalJson(shippingAddress || {})
         && sameWindow && sameWindowEnd
         && Math.max(0, Number(pending.discount_cents) || 0) === discountCents
         && String(pending.promo_code || '').toUpperCase() === String(promoFields.promoCode || '').toUpperCase()
         && Math.max(0, Number(pending.bonus_paid_minor) || 0) === bonusPaidMinor
         && Math.max(0, Number(pending.credit_paid_minor) || 0) === creditPaidMinor
+        && (pending.shipping_cents==null || Number(pending.shipping_cents)===shipping)
         && Number(pending.tax_cents) === tax
         && canonicalJson(pending.tax_snapshot || null) === canonicalJson(taxSnapshot)
         && pending.payment_intent_id
         && ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(pending.transaction_status)
         && Date.now() - new Date(pending.created_at).getTime() < 30 * 60 * 1000;
       if (!sameTerms) continue;
-      const { rows: pendingLines } = await pool.query(
+      const pendingLines=pendingLinesById.get(String(pending.id))||(await pool.query(
         `SELECT product_id, quantity, unit_price_cents FROM marketplace_order_items
-          WHERE order_id = $1 ORDER BY product_id, unit_price_cents`, [pending.id]);
-      const fingerprint = (rows) => rows.map((r) =>
-        `${r.product_id}:${r.quantity}:${r.unit_price_cents}`).sort().join('|');
-      if (fingerprint(pendingLines) === fingerprint(lineItems)) { reuse = pending; break; }
+          WHERE order_id = $1 ORDER BY product_id, unit_price_cents`,[pending.id])).rows;
+      if(lineFingerprint(pendingLines)===lineFingerprint(lineItems)){reuse=pending;break;}
+    }
+    if(lockedShippingOrder&&!reuse){
+      // Other accepted terms changed. Do not carry a stale locked rate
+      // into a replacement order. Retain the old tender if the current
+      // shipping amount is different or unavailable.
+      const current=await quoteCheckoutShipping(pool,shippingAddress,lineItems.length,0);
+      if(current.amountCents!==shipping)return sendError(res,409,'Shipping terms changed; cancel the existing checkout before starting another','checkout_shipping_terms_changed',{pendingOrderId:lockedShippingOrder.id});
+      shippingPolicyVersion=current.policyVersion;
     }
     // Key readiness for a new shadowed order precedes any stale-intent retirement.
     const shippingPathKeys = reuse ? null : marketplaceShippingPaths.prepareWriter();
@@ -941,14 +963,14 @@ async function createPaymentIntentLocked(req, res) {
          (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
           discount_cents, status, shipping_address, fulfillment_method,
           pickup_code, pickup_window_start, pickup_window_end,
-          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor, tax_snapshot)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16, $17)
+          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor, tax_snapshot,shipping_policy_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16, $17,$18)
          RETURNING *`,
         [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
          JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
          fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd,
          bonusPaidMinor > 0 ? bonusPaidMinor : null, null, creditPaidMinor > 0 ? creditPaidMinor : null,
-         JSON.stringify(taxSnapshot)]
+         JSON.stringify(taxSnapshot),shippingPolicyVersion]
       );
 
       const orderId = orderResult.rows[0].id;

@@ -1,3 +1,4 @@
+import {reservePricingText} from '../../../pages/food/restaurantReservePricingText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
@@ -63,6 +64,7 @@ function formatDateTime(value,locale) {
 export default function MoneyApprovals(){const {user}=useAuth();return <MoneyApprovalsWorkspace key={JSON.stringify([user?.id,user?.role])} user={user}/>;}
 function MoneyApprovalsWorkspace({user}) {
   const {t,i18n}=useTranslation();
+  const pricingText=reservePricingText(i18n.language);const [transferTimes,setTransferTimes]=useState({});
   const epoch=useRef(0),live=useRef(true),lock=useRef(false),currentRows=useRef(null);
   const [actionError,setActionError]=useState(''),[rejectTarget,setRejectTarget]=useState(null);
   useEffect(()=>{live.current=true;return()=>{live.current=false;epoch.current++;currentRows.current=null;}},[]);
@@ -93,7 +95,17 @@ function MoneyApprovalsWorkspace({user}) {
   const canDecide=approval=>Boolean(user?.id&&approval?.requestedBy&&!isOwn(approval)&&approval.status==='pending'&&currentRows.current?.some(r=>r===approval));
   const acquire=approval=>{if(lock.current||!canDecide(approval))return false;lock.current=true;setBusyId(approval.id);setNotice('');setActionError('');return true;};
   const release=()=>{lock.current=false;if(live.current)setBusyId(null);};
+  const openFundingEvidence=async approval=>{
+    if(!approval.fundingQuoteEvidence||!canDecide(approval))return;
+    const tab=window.open('about:blank','_blank');if(!tab)return;tab.opener=null;
+    try{const {data}=await adminApi.get('/food/admin/credit-funding/submissions/'+approval.fundingQuoteEvidence.submissionId+'/proof');
+     const url=new URL(data?.url);if(!live.current||!canDecide(approval)||!['https:','http:'].includes(url.protocol))throw Error();
+     tab.location.replace(url.href);
+    }catch{tab.close();if(live.current)setActionError(t('adminCreditFundingProofOpenFailed','Could not open payment proof. Try again.'));}
+  };
   const handleApprove=async approval=>{
+    const raw=transferTimes[approval.id];
+    if(approval.fundingQuoteReviewRequired&&(!approval.fundingQuoteEvidence||!raw||!Number.isFinite(Date.parse(raw))||new Date(raw).toISOString()!==approval.fundingQuoteEvidence.reviewedTransferAt))return;
     if(!acquire(approval))return;
     const token=epoch.current;
     try{
@@ -107,7 +119,7 @@ function MoneyApprovalsWorkspace({user}) {
       const code=await requestStepUpCode({body:t('adminMoneyApprovals.stepupPrompt')});
       if(!live.current||token!==epoch.current||!canDecide(approval))return;
       if(!code||!code.trim())throw new Error(t('adminMoneyApprovals.stepupRequired'));
-      const {data:decision}=await adminApi.post(`/admin/money-approvals/${approval.id}/approve`,{stepupChallengeId:challenge.id,stepupCode:code.trim()});
+      const {data:decision}=await adminApi.post(`/admin/money-approvals/${approval.id}/approve`,{stepupChallengeId:challenge.id,stepupCode:code.trim(),...(approval.fundingQuoteReviewRequired?{reviewedTransferAt:new Date(raw).toISOString()}: {})});
       if(live.current){if(decision?.approval?.status==='executed')setNotice(t('adminMoneyApprovals.approved'));else if(decision?.approval?.status==='approved')setNotice(t('common.processing'));else setActionError(t('adminMoneyApprovals.approveFailed'));await load();}
     }catch(err){if(live.current){setActionError([t('adminMoneyApprovals.stepupFailed'),t('adminMoneyApprovals.stepupRequired')].includes(err.message)?err.message:t('adminMoneyApprovals.approveFailed'));await load();}}
     finally{release();}
@@ -202,10 +214,17 @@ function MoneyApprovalsWorkspace({user}) {
                     </td>
                     <td role="cell" data-label={t('adminMoneyApprovals.requestedAt')} className="px-4 py-3 text-fg-gray-muted">{formatDateTime(approval.requestedAt,i18n.language)}</td>
                     <td role="cell" className="px-4 py-3" data-action-cell="true">
+                      {approval.fundingQuoteEvidence&&<div className="text-xs space-y-1" data-track-private>
+                       <p><bdi>{approval.fundingQuoteEvidence.quoteId}</bdi></p>
+                       <p>{pricingText.fee}: {formatAdminMinor(approval.fundingQuoteEvidence.feeCents,approval.currencyCode,i18n.language)} · {pricingText.net}: {formatAdminMinor(approval.fundingQuoteEvidence.issuableCents,approval.currencyCode,i18n.language)}</p>
+                       <p>{pricingText.transferTime}: <bdi>{approval.fundingQuoteEvidence.reviewedTransferAt}</bdi></p>
+                       <button type="button" disabled={busy||!canDecide(approval)} className="underline" onClick={()=>openFundingEvidence(approval)}>{t('adminCreditFundingOpenProof','Open payment proof')}</button>
+                       <label>{pricingText.transferTime}<input placeholder="2027-01-01T12:00:00Z" value={transferTimes[approval.id]||''} onChange={e=>setTransferTimes(old=>({...old,[approval.id]:e.target.value}))}/></label>
+                      </div>}
                       <div className="ca-actions">
                         <button
                           onClick={() => handleApprove(approval)}
-                          disabled={busy||!canDecide(approval)}
+                          disabled={busy||!canDecide(approval)||Boolean(approval.fundingQuoteReviewRequired&&(!approval.fundingQuoteEvidence||!transferTimes[approval.id]||!Number.isFinite(Date.parse(transferTimes[approval.id]))||new Date(transferTimes[approval.id]).toISOString()!==approval.fundingQuoteEvidence.reviewedTransferAt))}
                           title={own ? t('adminMoneyApprovals.cannotApproveOwn') : undefined}
                           className="ca-primary"
                         >

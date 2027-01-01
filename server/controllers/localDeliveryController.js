@@ -19,7 +19,8 @@ const {stableValue,fingerprint,idempotencyKey,customerSafeJob,operatorSafeJob,re
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const { calculateLocalDeliveryQuote } = require('../services/localDeliveryService');
-const { calculateLocalDeliveryPrice, PACKAGE_TYPES } = require('../services/localDeliveryPricing');
+const { calculateLocalDeliveryPrice, PACKAGE_TYPES, SERVICE_LEVELS, policyRules } = require('../services/localDeliveryPricing');
+const {loadOperationalPolicy}=require('../pricing/operationalPolicies');
 const { getSignedDownloadUrl } = require('../utils/storage');
 const { encryptPlate, decryptPlate, serializeVehicle } = require('../security/phase2IdentityFields');
 const { geocodeAddress } = require('./geoController');
@@ -335,7 +336,7 @@ async function quoteForRequest(body) {
 // twice through a replayed quote id.
 async function findLiveQuote(userId, inputHash) {
   const { rows } = await pool.query(
-    `SELECT id, expires_at FROM delivery_quotes
+    `SELECT id,expires_at,input_snapshot,price_snapshot,customer_total_cents,driver_payout_cents,currency,pricing_version FROM delivery_quotes
       WHERE customer_user_id = $1 AND request_hash = $2
         AND expires_at > NOW() AND delivery_job_id IS NULL AND accepted_at IS NULL
       ORDER BY created_at DESC LIMIT 1`,
@@ -477,6 +478,28 @@ async function loadParticipantJob(jobId, user, { skipAccessExpiry = false } = {}
   return rows[0];
 }
 
+// A reused quote is the exact already-reviewed stored offer, not a new
+// calculation labelled with the prior ID. This also keeps a valid legacy
+// or reviewed quote bookable after a price change/activation.
+function pinnedQuotePrice(row){
+  const pricing=row.price_snapshot;
+  const reviewed=String(row.pricing_version).startsWith('local-delivery-v1/op-');
+  if(!pricing||pricing.currency!==row.currency||row.currency!=='USD'||pricing.pricingVersion!==row.pricing_version||
+     !Number.isSafeInteger(pricing.cents?.customerTotal)||pricing.cents.customerTotal<0||pricing.cents.customerTotal!==Number(row.customer_total_cents)||
+     !Number.isSafeInteger(pricing.cents?.driverPayout)||pricing.cents.driverPayout<0||pricing.cents.driverPayout!==Number(row.driver_payout_cents)||
+     (reviewed&&(!Number.isSafeInteger(pricing.operationalPolicyVersion)||pricing.operationalPolicyVersion<1||pricing.pricingVersion!=='local-delivery-v1/op-'+pricing.operationalPolicyVersion))||(!reviewed&&pricing.operationalPolicyVersion!=null))
+    throw new AppError('Delivery quote evidence is unavailable. Request a fresh quote.',409,'delivery_quote_evidence_invalid');
+  return pricing;
+}
+function pinnedQuoteResult(row){
+  const stored=pinnedQuotePrice(row),source=row.input_snapshot;
+  if(!source?.route||!Number.isFinite(source.route.distanceMiles)||!Number.isFinite(source.route.durationMinutes)||!Object.hasOwn(PACKAGE_TYPES,stored.packageType)||!Object.hasOwn(SERVICE_LEVELS,stored.serviceLevel)||!Number.isFinite(Number(source.weightLbs))||Number(source.weightLbs)<=0||(stored.route&&fingerprint(stored.route)!==fingerprint(source.route)))
+    throw new AppError('Delivery quote route evidence is unavailable',409,'delivery_quote_evidence_invalid');
+  const {route:_route,...pricing}=stored;
+  return {route:source.route,pricing,packageType:stored.packageType,serviceLevel:stored.serviceLevel,weightLbs:Number(source.weightLbs),
+    packageLimitLbs:stored.packageLimitLbs??PACKAGE_TYPES[stored.packageType].maxWeightLbs,
+    serviceMultiplier:stored.serviceMultiplier??SERVICE_LEVELS[stored.serviceLevel].multiplier};
+}
 exports.quote = async (req, res, next) => {
   try {
     const operational = serializeOperational(req.body);
@@ -484,8 +507,8 @@ exports.quote = async (req, res, next) => {
     // body: create() hashes its own body the same way, so the quote only
     // matches when the client posts the located stops it was quoted for.
     const resolved = await resolveStopCoordinates(req.body);
-    const result = await quoteForRequest(resolved);
-    const expiresAt = new Date(Date.now() + result.pricing.quoteTtlMinutes * 60 * 1000).toISOString();
+    requestInput(resolved);
+    if(new Date(resolved.pickupWindow.start).getTime()<Date.now()-60000) throw new AppError('Choose a future pickup window',400,'delivery_window_invalid');
     const inputHash = requestHash(resolved);
     // Reuse a live quote for identical details instead of inserting a
     // duplicate row on every re-price. The INSERT carries the same
@@ -493,6 +516,8 @@ exports.quote = async (req, res, next) => {
     // row; the loser re-reads the winner.
     let quoteRow = await findLiveQuote(req.user.id, inputHash);
     if (!quoteRow) {
+      const result = await quoteForRequest(resolved);
+      const expiresAt = new Date(Date.now() + result.pricing.quoteTtlMinutes * 60 * 1000).toISOString();
       const { rows } = await pool.query(
         `INSERT INTO delivery_quotes
           (customer_user_id, request_hash, input_snapshot, price_snapshot, customer_total_cents, driver_payout_cents, currency, pricing_version, expires_at)
@@ -502,12 +527,13 @@ exports.quote = async (req, res, next) => {
              WHERE customer_user_id = $1 AND request_hash = $2
                AND expires_at > NOW() AND delivery_job_id IS NULL AND accepted_at IS NULL
           )
-         RETURNING id, expires_at`,
-        [req.user.id, inputHash, JSON.stringify({ ...requestInput(resolved), operational, route: result.route, origin: result.origin, destination: result.destination }), JSON.stringify({ ...result.pricing, route: result.route }), result.pricing.cents.customerTotal, result.pricing.cents.driverPayout, result.pricing.currency || 'USD', 'local-delivery-v1', expiresAt],
+         RETURNING id,expires_at,input_snapshot,price_snapshot,customer_total_cents,driver_payout_cents,currency,pricing_version`,
+        [req.user.id, inputHash, JSON.stringify({ ...requestInput(resolved), operational, route: result.route, origin: result.origin, destination: result.destination }), JSON.stringify({ ...result.pricing, route: result.route }), result.pricing.cents.customerTotal, result.pricing.cents.driverPayout, result.pricing.currency || 'USD', result.pricing.pricingVersion, expiresAt],
       );
       quoteRow = rows[0] || await findLiveQuote(req.user.id, inputHash);
     }
     if (!quoteRow) throw new Error('Delivery quote could not be saved');
+    const result=pinnedQuoteResult(quoteRow);
     res.json({ success: true, quote: { ...result, ...operational, id: quoteRow.id, requestHash: inputHash, expiresAt: quoteRow.expires_at, origin: resolved.origin, destination: resolved.destination } });
   } catch (error) {
     next(error);
@@ -517,12 +543,15 @@ exports.quote = async (req, res, next) => {
 // Prices one route for the instant estimate. Shared by the signed-in and the
 // public estimate endpoints. sizePrices carries, per size, the exact standard
 // total plus an honest range: the low end is standard service and the high
-// end is rush, both priced by the live model for this route. Demand stays at
-// the default multiplier here; a booked quote is always re-priced.
+// end is rush, both priced by the same server-loaded model for this route.
+// A newly requested bookable quote uses a current policy; the stored quote
+// and its driver payout are immutable for their accepted validity window.
 async function buildEstimate(body) {
   const resolved = await resolveStopCoordinates(body);
   const input = requestInput(resolved);
-  const result = await calculateLocalDeliveryQuote(input);
+  const operationalPolicy=await loadOperationalPolicy(pool,'local_delivery');
+  const result = await calculateLocalDeliveryQuote(input,{operationalPolicy});
+  const packages=policyRules(operationalPolicy).packages;
   const maxMiles = Math.min(300, Math.max(1, Number(process.env.DELIVERY_MAX_ROUTE_MILES) || 150));
   if (result.route.distanceMiles > maxMiles) throw new AppError('This route exceeds the local delivery service area', 400, 'delivery_service_area_unsupported');
   const sizePrices = {};
@@ -531,12 +560,13 @@ async function buildEstimate(body) {
       distanceMiles: result.route.distanceMiles,
       packageType: size,
       weightLbs: SIZE_DEFAULT_WEIGHT_LBS[size],
-      serviceLevel,
+      serviceLevel, operationalPolicy,
     }).cents.customerTotal;
     const standard = priceAt('standard');
     const rush = priceAt('rush');
     sizePrices[size] = {
       customerTotalCents: standard,
+      ...(operationalPolicy.source==='reviewed'?{packageLimitLbs:packages[size].maxWeightLbs}:{}),
       range: { minCents: Math.min(standard, rush), maxCents: Math.max(standard, rush) },
     };
   }
@@ -660,6 +690,7 @@ exports.create = async (req, res, next) => {
     if (!quote || quote.request_hash !== inputHash) throw new AppError('The delivery details do not match the quoted price', 409, 'delivery_quote_mismatch');
     if (quote.delivery_job_id || quote.accepted_at) throw new AppError('This quote has already been accepted',409,'delivery_quote_consumed');
     if (new Date(quote.expires_at).getTime() <= Date.now()) throw new AppError('The delivery quote has expired. Request a new quote.', 409, 'delivery_quote_expired');
+    if(quote.price_snapshot?.operationalPolicyVersion!=null||String(quote.pricing_version).startsWith('local-delivery-v1/op-'))pinnedQuotePrice(quote);
     const result = { pricing: quote.price_snapshot, route: quote.input_snapshot?.route, packageType: req.body.packageType, serviceLevel: req.body.serviceLevel, weightLbs: req.body.weightLbs, origin: { lat: req.body.origin?.lat, lng: req.body.origin?.lng }, destination: { lat: req.body.destination?.lat, lng: req.body.destination?.lng } };
     const expiresAt = quote.expires_at;
     const proofPin = operational.proofPreference === 'pin' ? String(crypto.randomInt(100000, 999999)) : null;

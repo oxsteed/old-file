@@ -7,6 +7,7 @@ const pricingService = require('../services/pricingService');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const crypto = require('crypto');
+const { normalizeCurrency, isMinorAmount } = require('../validation/money');
 const { getStripeClient } = require('../practice/stripeClient.js');
 
 /**
@@ -45,8 +46,8 @@ exports.getAllPricingOverrides = async (req, res, next) => {
 exports.getPricingOverride = async (req, res, next) => {
   try {
     const { countryCode } = req.params;
-    const pricing = await pricingService.getPremiumPrice(countryCode);
-    res.json({ pricing });
+    const pricing = await pricingService.getPricingOverride(countryCode);
+    res.json({ pricing, version: pricing?.version ?? 'absent' });
   } catch (err) {
     next(err);
   }
@@ -59,17 +60,19 @@ exports.getPricingOverride = async (req, res, next) => {
 exports.updatePricingOverride = async (req, res, next) => {
   try {
     const { countryCode } = req.params;
-    const { price_cents, currency_code, reason } = req.body;
+    const { price_cents, currency_code, reason, expectedVersion } = req.body;
 
     // Validation
     // ADM-206: a zero price (free tier) is valid; only null/negative are rejected.
     const errors = {};
-    if (price_cents === undefined || price_cents === null || price_cents < 0) {
+    if (!isMinorAmount(price_cents)) {
       errors.price_cents = 'Price must be a non-negative number';
     }
-    if (!currency_code || currency_code.length !== 3) {
+    if (!normalizeCurrency(currency_code)) {
       errors.currency_code = 'Currency code must be 3 characters (e.g., USD)';
     }
+    if (!/^(absent|[a-f0-9]{64})$/.test(expectedVersion || '')) errors.expectedVersion = 'Current pricing version required';
+    if (typeof reason !== 'string' || !reason.trim()) errors.reason = 'Change reason required';
     if (Object.keys(errors).length > 0) {
       throw new AppError('Validation failed', 400, 'validation_failed', errors);
     }
@@ -80,12 +83,12 @@ exports.updatePricingOverride = async (req, res, next) => {
 
     const updated = await pricingService.updatePremiumPrice(
       countryCode,
-      Math.floor(price_cents),
+      price_cents,
       currency_code.toUpperCase(),
       reason,
       req.user.id,
       ipHash,
-      buildStripeOptions()
+      { ...buildStripeOptions(), expectedVersion }
     );
 
     logger.info('Pricing override updated', {
@@ -152,10 +155,10 @@ exports.batchUpdatePricing = async (req, res, next) => {
 
     for (const update of updates) {
       try {
-        const { country_code, price_cents, currency_code } = update;
+        const { country_code, price_cents, currency_code, expectedVersion } = update;
 
         // ADM-206: price_cents=0 (free tier) is valid; only null/negative are rejected.
-        if (!country_code || price_cents === undefined || price_cents === null || price_cents < 0 || !currency_code) {
+        if (!country_code || !isMinorAmount(price_cents) || !normalizeCurrency(currency_code) || !/^(absent|[a-f0-9]{64})$/.test(expectedVersion || '') || typeof reason !== 'string' || !reason.trim()) {
           errors.push({
             country_code,
             error: 'Missing required fields (country_code, price_cents, currency_code); price_cents must be non-negative'
@@ -169,12 +172,12 @@ exports.batchUpdatePricing = async (req, res, next) => {
 
         const updated = await pricingService.updatePremiumPrice(
           country_code,
-          Math.floor(price_cents),
+          price_cents,
           currency_code.toUpperCase(),
           reason,
           req.user.id,
           ipHash,
-          buildStripeOptions()
+          { ...buildStripeOptions(), expectedVersion }
         );
 
         results.push({ country_code, success: true, pricing: updated });
@@ -193,7 +196,7 @@ exports.batchUpdatePricing = async (req, res, next) => {
     });
 
     res.json({
-      success: true,
+      success: errors.length === 0,
       results,
       errors: errors.length > 0 ? errors : null,
       message: `Updated ${results.length} countries${errors.length > 0 ? `, ${errors.length} failed` : ''}`
@@ -231,7 +234,7 @@ exports.syncPricesToStripe = async (req, res, next) => {
     });
 
     res.json({
-      success: true,
+      success: result.failed === 0,
       message: `Stripe sync completed: ${result.synced} created, ${result.skipped} already synced, ${result.failed} failed.`,
       ...result,
     });
@@ -256,7 +259,7 @@ exports.getPricingComparison = async (req, res, next) => {
       }
       byCurrency[o.currency_code].push({
         country: o.country_code,
-        price: o.price_cents,
+        price: Number(o.price_cents),
         stripe_price_id: o.stripe_price_id
       });
     });

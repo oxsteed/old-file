@@ -14,14 +14,13 @@ import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { useTranslation } from 'react-i18next';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
+import {reservePricingText} from './restaurantReservePricingText';
 
 // Phase 4: restaurant credit pre-purchase reserve ("gift card inventory"
 // model). The restaurant buys OxSteed Credit up front; customer credit
 // issuance is then capped at the reserve balance. 2.5% platform fee is taken
 // at purchase time; the reserve is credited with the net amount.
-const RESERVE_MIN_CENTS = 1000; // $10
-const RESERVE_MAX_CENTS = 1000000; // $10,000
-const RESERVE_FEE_BPS = 250;
+
 const LEDGER_PAGE_SIZE = 20;
 
 const stripePromise = (() => {
@@ -37,8 +36,8 @@ function parseAmountCents(value, currency) {
   return parseCreditMajorAmount(value, currency) || 0;
 }
 
-function feeCentsFor(amountCents) {
-  return Math.round((amountCents * RESERVE_FEE_BPS) / 10000);
+function feeCentsFor(amountCents,rate) {
+  return Number((BigInt(amountCents)*BigInt(rate)+5000n)/10000n);
 }
 
 function referenceLabel(entry, t) {
@@ -125,8 +124,9 @@ function ReserveCardForm({ clientSecret, amountCents, currency, onConfirmed }) {
   );
 }
 
-function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) {
-  const { t } = useTranslation();
+function ReservePurchaseModal({ restaurantId, currency, pricing, onClose, onPurchased }) {
+  const { t,i18n } = useTranslation();
+  const text=reservePricingText(i18n.language);
   const [step, setStep] = useState('amount');
   const [amount, setAmount] = useState('');
   const [amountError, setAmountError] = useState('');
@@ -143,17 +143,19 @@ function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) 
   const beginIntent = async (event) => {
     event.preventDefault();
     const cents = parseAmountCents(amount, currency);
-    if (!cents || cents < RESERVE_MIN_CENTS || cents > RESERVE_MAX_CENTS) {
+    if (!cents || cents < pricing.minPurchaseMinor || cents > pricing.maxPurchaseMinor) {
       setAmountError(
-        t('food.creditCenter.reserve.amountRange', { min: formatFoodMoney(RESERVE_MIN_CENTS, currency), max: formatFoodMoney(RESERVE_MAX_CENTS, currency) })
+        t('food.creditCenter.reserve.amountRange', { min: formatFoodMoney(pricing.minPurchaseMinor, currency), max: formatFoodMoney(pricing.maxPurchaseMinor, currency) })
       );
       return;
     }
     setAmountError('');
     setSubmitting(true);
     try {
-      const idempotencyKey = idempotencyKeysRef.current.get('credit-reserve-purchase', { restaurantId, amountCents: cents });
-      const result = await createCreditReservePurchase(restaurantId, { amountCents: cents }, idempotencyKey);
+      const expectedPricing={pricingPolicyVersion:pricing.version,feeCents:feeCentsFor(cents,pricing.feeBps),issuableCents:cents-feeCentsFor(cents,pricing.feeBps)};
+      const idempotencyKey = idempotencyKeysRef.current.get('credit-reserve-purchase', { restaurantId, amountCents: cents,expectedPricing });
+      const result = await createCreditReservePurchase(restaurantId, { amountCents: cents,expectedPricing }, idempotencyKey);
+      if(result?.feeCents!==expectedPricing.feeCents||result?.issuableCents!==expectedPricing.issuableCents)throw new Error('reserve-pricing-mismatch');
       const purchaseId = result?.purchase?.id;
       if (!purchaseId) throw new Error('purchase-intent-missing');
       setIntent({
@@ -173,6 +175,7 @@ function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) 
       }
     } catch (error) {
       toast.error(apiErrorMessage(error, t('food.creditCenter.reserve.startError')));
+      if(error?.response?.data?.code==='credit_reserve_terms_changed'){await onPurchased();onClose();}
     } finally {
       setSubmitting(false);
     }
@@ -197,7 +200,7 @@ function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) 
   };
 
   const cents = parseAmountCents(amount, currency);
-  const feePreview = cents > 0 ? feeCentsFor(cents) : 0;
+  const feePreview = cents > 0 ? feeCentsFor(cents,pricing.feeBps) : 0;
 
   return (
     <div style={modalBackdropStyle} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -210,7 +213,7 @@ function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) 
         {step === 'amount' && (
           <form onSubmit={beginIntent} data-track-private>
             <p className="fd-card-meta" style={{ marginBottom: '0.75rem' }}>
-              {t('food.creditCenter.reserve.modalIntro')}
+              {text.intro}
             </p>
             <label style={{ display: 'block', marginBottom: '0.75rem' }}>
               <span className="fd-card-meta">{t('food.creditCenter.reserve.amount', { currency })}</span>
@@ -227,7 +230,7 @@ function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) 
             {amountError && <p role="alert" style={{ color: '#b42318', fontSize: '0.9rem' }}>{amountError}</p>}
             {cents > 0 && !amountError && (
               <p className="fd-card-meta" style={{ marginBottom: '0.75rem' }}>
-                {t('food.creditCenter.reserve.feePreview', { fee: formatFoodMoney(feePreview, currency), net: formatFoodMoney(cents - feePreview, currency) })}
+                {text.fee} ({pricing.feeBps/100}%): <bdi>{formatFoodMoney(feePreview,currency)}</bdi> · {text.net}: <bdi>{formatFoodMoney(cents-feePreview,currency)}</bdi>
               </p>
             )}
             <button type="submit" className="fd-btn" disabled={submitting} style={{ width: '100%' }} data-track-private>
@@ -281,6 +284,7 @@ export default function RestaurantCreditReservePanel({ restaurant, onFinanceSnap
   const [loading, setLoading] = useState(true);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const pricing=balance?.pricing;const pricingReady=pricing&&pricing.currencyCode===currency&&Number.isInteger(pricing.version)&&Number.isInteger(pricing.feeBps)&&Number.isInteger(pricing.minPurchaseMinor)&&Number.isInteger(pricing.maxPurchaseMinor);
 
   const load = useCallback(async () => {
     if (!restaurantId) return;
@@ -318,7 +322,7 @@ export default function RestaurantCreditReservePanel({ restaurant, onFinanceSnap
             {t('food.creditCenter.reserve.intro')}
           </p>
         </div>
-        <button type="button" className="fd-btn fd-btn-sm" onClick={() => setPurchaseOpen(true)} disabled={loading || loadError || typeof balance?.optedIn !== 'boolean'} data-track-private>
+        <button type="button" className="fd-btn fd-btn-sm" onClick={() => setPurchaseOpen(true)} disabled={loading || loadError || typeof balance?.optedIn !== 'boolean' || !pricingReady} data-track-private>
           {t('food.creditCenter.reserve.buy')}
         </button>
       </div>
@@ -380,10 +384,11 @@ export default function RestaurantCreditReservePanel({ restaurant, onFinanceSnap
         </>
       )}
 
-      {purchaseOpen && (
+      {purchaseOpen && pricingReady && (
         <ReservePurchaseModal
           restaurantId={restaurantId}
           currency={currency}
+          pricing={pricing}
           onClose={() => setPurchaseOpen(false)}
           onPurchased={load}
         />

@@ -31,10 +31,19 @@ function refundBreakdownOf(approval) {
   return breakdown;
 }
 
+function timedFundingEvidence(approval){
+ if(approval?.movement_type!=='restaurant_credit_funding_verify')return {};
+ let p=approval.payload;if(typeof p==='string')try{p=JSON.parse(p);}catch{return {};}
+ if(!p?.fundingQuoteId)return {};
+ const submissionId=String(p.submissionId||''),quoteId=String(p.fundingQuoteId),fee=Number(p.feeCents),net=Number(p.issuableCents);
+ if(!/^\d+$/.test(submissionId)||!/^[a-f0-9-]{36}$/i.test(quoteId)||!Number.isSafeInteger(fee)||fee<0||!Number.isSafeInteger(net)||net<=0||fee+net!==Number(approval.amount_cents)||typeof p.reviewedTransferAt!=='string'||!Number.isFinite(Date.parse(p.reviewedTransferAt)))return {fundingQuoteReviewRequired:true};
+ return {fundingQuoteReviewRequired:true,fundingQuoteEvidence:{submissionId,quoteId,feeCents:fee,issuableCents:net,reviewedTransferAt:p.reviewedTransferAt}};
+}
 function sanitizeApproval(approval) {
   if (!approval) return null;
   return {
     ...refundBreakdownOf(approval),
+    ...timedFundingEvidence(approval),
     id: approval.id,
     movementType: approval.movement_type,
     referenceKey: approval.reference_key,

@@ -6,14 +6,25 @@ import { useTranslation } from 'react-i18next';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { CURRENCY_EXPONENTS, normalizeCurrency, toMinor, fromMinor } from '../../../shared/money';
+import { currentAuthEpoch, assertCurrentAuthEpoch } from '../../../api/authSessionEpoch';
+import { useAuth } from '../../../hooks/useAuth';
+import { regionalPricingText } from './pricing/regionalPricingText';
 
 export default function PricingOverrides() {
-  const { t } = useTranslation();
+  const { user } = useAuth();
+  return <PricingOverridesScoped key={JSON.stringify([user?.id, user?.role, currentAuthEpoch()])} />;
+}
+function PricingOverridesScoped() {
+  const { t, i18n } = useTranslation();
   const [editing, setEditing] = useState(null);
+  const [editVersion, setEditVersion] = useState(null);
+  const [editEpoch, setEditEpoch] = useState(null);
   const [editPrice, setEditPrice] = useState('');
   const [editCurrency, setEditCurrency] = useState('');
   const [editReason, setEditReason] = useState('');
   const [confirmSave, setConfirmSave] = useState(false);
+  const pricingText=regionalPricingText(i18n?.resolvedLanguage||i18n?.language,[editing,editPrice,editCurrency].filter(Boolean).join(' · '));
 
   const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
     const [overridesRes, comparisonRes] = await Promise.all([
@@ -30,21 +41,25 @@ export default function PricingOverrides() {
 
   const handleEdit = (override) => {
     setEditing(override.country_code);
-    setEditPrice((Number(override.price_cents || 0) / 100).toFixed(2));
+    setEditPrice(fromMinor(Number(override.price_cents), override.currency_code) ?? '');
+    setEditVersion(override.version);
+    setEditEpoch(currentAuthEpoch());
     setEditCurrency(override.currency_code);
     setEditReason('');
   };
 
   const handleCancel = () => {
     setEditing(null);
+    setEditVersion(null);
+    setEditEpoch(null);
     setEditPrice('');
     setEditCurrency('');
     setEditReason('');
   };
 
   const handleSave = () => {
-    const parsedPrice = parseFloat(editPrice);
-    if (!editPrice || Number.isNaN(parsedPrice) || parsedPrice < 0) {
+    const parsedPrice = normalizeCurrency(editCurrency) && toMinor(editPrice, editCurrency);
+    if (parsedPrice === null || !editVersion || !editReason.trim()) {
       toast.error(t('superPricingOverrides.invalidPrice'));
       return;
     }
@@ -53,11 +68,17 @@ export default function PricingOverrides() {
 
   const doSave = async () => {
     try {
-      await adminApi.put(`/admin/pricing-overrides/${editing}`, {
-        price_cents: Math.round(parseFloat(editPrice) * 100),
+      assertCurrentAuthEpoch(editEpoch);
+      const amount = normalizeCurrency(editCurrency) && toMinor(editPrice, editCurrency);
+      if (amount === null || !editVersion || !editReason.trim()) throw new Error(t('superPricingOverrides.invalidPrice'));
+      const { data: saved } = await adminApi.put(`/admin/pricing-overrides/${editing}`, {
+        price_cents: amount,
+        expectedVersion: editVersion,
         currency_code: editCurrency,
-        reason: editReason || null
-      });
+        reason: editReason.trim()
+      }, { _authEpoch: editEpoch });
+      assertCurrentAuthEpoch(editEpoch);
+      if (saved?.success !== true || !saved.pricing?.version) throw new Error(t('superPricingOverrides.errorUpdate'));
       toast.success(t('superPricingOverrides.updated', { country: editing }));
       reload();
       handleCancel();
@@ -108,19 +129,19 @@ export default function PricingOverrides() {
                 <div className="flex justify-between">
                   <span className="text-fg-gray">{t('superPricingOverrides.minPrice')}</span>
                   <span className="font-mono text-gray-900">
-                    {currency} {(stats.min_price / 100).toFixed(2)}
+                    {currency} {fromMinor(stats.min_price, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-fg-gray">{t('superPricingOverrides.maxPrice')}</span>
                   <span className="font-mono text-gray-900">
-                    {currency} {(stats.max_price / 100).toFixed(2)}
+                    {currency} {fromMinor(stats.max_price, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2 border-t">
                   <span className="text-fg-gray">{t('superPricingOverrides.average')}</span>
                   <span className="font-mono font-semibold text-orange-600">
-                    {currency} {(stats.avg_price / 100).toFixed(2)}
+                    {currency} {fromMinor(stats.avg_price, currency)}
                   </span>
                 </div>
               </div>
@@ -163,26 +184,29 @@ export default function PricingOverrides() {
                     <>
                       <td className="px-6 py-4">
                         <input
-                          type="number"
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={t('superPricingOverrides.colPrice')}
                           value={editPrice}
                           onChange={(e) => setEditPrice(e.target.value)}
-                          step="0.01"
                           className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-300"
                         />
                       </td>
                       <td className="px-6 py-4">
-                        <input
-                          type="text"
+                        <select
+                          aria-label={t('superPricingOverrides.colCurrency')}
                           value={editCurrency}
-                          onChange={(e) => setEditCurrency(e.target.value.toUpperCase())}
-                          maxLength="3"
-                          className="w-16 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-300"
-                        />
+                          onChange={(e) => { setEditCurrency(e.target.value.toUpperCase()); setEditPrice(''); }}
+                          className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-300">
+                          {!normalizeCurrency(editCurrency) && <option value={editCurrency} disabled>{editCurrency}</option>}
+                          {Object.keys(CURRENCY_EXPONENTS).map(code => <option key={code}>{code}</option>)}
+                        </select>
                       </td>
                       <td className="px-6 py-4">
                         <textarea
                           value={editReason}
                           onChange={(e) => setEditReason(e.target.value)}
+                          aria-label={t('superFeeConfig.whyPlaceholder')}
                           placeholder={t('superFeeConfig.whyPlaceholder')}
                           className="w-40 px-2 py-1 border border-gray-300 rounded-lg text-sm resize-none h-8 focus:outline-none focus:ring-2 focus:ring-line-orange-300"
                         />
@@ -209,7 +233,7 @@ export default function PricingOverrides() {
                   ) : (
                     <>
                       <td className="px-6 py-4 text-sm font-mono text-gray-900">
-                        {(override.price_cents / 100).toFixed(2)}
+                        {fromMinor(Number(override.price_cents), override.currency_code)}
                       </td>
                       <td className="px-6 py-4 text-sm text-fg-gray">
                         {override.currency_code}
@@ -223,6 +247,7 @@ export default function PricingOverrides() {
                           }`}
                         >
                           {override.is_active ? t('superPricingOverrides.active') : t('superPricingOverrides.inactive')}
+                          {' · '}{override.stripe_price_id ? pricingText.linked : pricingText.unlinked}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -254,7 +279,7 @@ export default function PricingOverrides() {
               {t('superPricingOverrides.infoBody')}
             </p>
             <p className="mt-2 text-xs text-blue-800">
-              {t('superPricingOverrides.infoFallback')}
+              {pricingText.scope}
             </p>
           </div>
         </div>
@@ -263,7 +288,7 @@ export default function PricingOverrides() {
       <ConfirmDialog
         open={confirmSave}
         title={t('superPricingOverrides.confirmSaveTitle')}
-        message={t('superPricingOverrides.confirmSaveMsg', { country: editing || '', price: editPrice || '', currency: editCurrency || '' })}
+        message={pricingText.confirm}
         confirmLabel={t('superPlatformSettings.save')}
         onConfirm={doSave}
         onClose={() => setConfirmSave(false)}
