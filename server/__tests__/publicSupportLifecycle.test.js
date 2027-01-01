@@ -186,8 +186,7 @@ test('cleans up a raced guest attachment when the request is replayed', async ()
 test('reopens a guest conversation and requeues it atomically', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', status: 'resolved' }] })
-    .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', status: 'open', updated_at: '2026-09-10T12:00:00.000Z' }] })
-    .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+    .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', status: 'open', updated_at: '2026-09-10T12:00:00.000Z' }] });
 
   const res = responseDouble();
   await publicSupport.reopenGuestConversation({
@@ -199,9 +198,14 @@ test('reopens a guest conversation and requeues it atomically', async () => {
     success: true,
     data: expect.objectContaining({ id: 'ticket-1', status: 'open' }),
   }));
-  expect(mockQuery).toHaveBeenCalledTimes(3);
-  expect(mockQuery.mock.calls[1][0]).toMatch(/UPDATE support_conversations/);
-  expect(mockQuery.mock.calls[2][0]).toMatch(/UPDATE support_queue/);
+  // The database trigger owns the exact queue cycle; re-check the
+  // same unexpired token and terminal state in the mutation itself.
+  expect(mockQuery).toHaveBeenCalledTimes(2);
+  const [sql,params]=mockQuery.mock.calls[1];
+  expect(sql).toMatch(/UPDATE support_conversations/);
+  expect(sql).toMatch(/SET status = 'open'/);
+  expect(sql).toMatch(/WHERE id = \$1 AND status = 'resolved' AND guest_access_token_hash = \$2 AND guest_token_expires_at > NOW\(\)/);
+  expect(params).toEqual(mockQuery.mock.calls[0][1]);
 });
 
 test('rejects invalid guest verification email input before database access', async () => {
