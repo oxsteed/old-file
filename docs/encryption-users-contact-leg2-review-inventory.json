@@ -3319,6 +3319,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/parcel-claim-outcomes/native.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "staging/staffed-station/continuityChecks.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": false,
