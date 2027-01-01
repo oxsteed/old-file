@@ -156,7 +156,7 @@ test('replayed calls carry a stable idempotency key per queued entry', async () 
   assert.equal(seen[0].pickupConfirmedPieces, 3);
 });
 
-test('a stop-complete replay that 409s as already done counts as success', async () => {
+test('a stop-complete conflict remains failed instead of silently satisfying a stop', async () => {
   const storage = stubStorage();
   enqueueAction(storage, 7, 'stop_complete', { stopId: 42 });
   const conflict = new Error('already done');
@@ -164,11 +164,11 @@ test('a stop-complete replay that 409s as already done counts as success', async
   const api = {
     updateDeliveryStatus: async () => {},
     reportDeliveryIssue: async () => {},
-    completeDeliveryStop: async () => { throw conflict; },
+    completeDeliveryStop: async (jobId, stopId, details) => { assert.equal(jobId, 7); assert.equal(stopId,42); assert.match(details.idempotencyKey,/^delivery-outbox:/); throw conflict; },
     uploadDeliveryProof: async () => ({ uploadId: 'up-1' }),
   };
   const after = await flushOutbox(storage, 7, buildOutboxExecutors(7, api));
-  assert.equal(after[0].state, 'synced');
+  assert.equal(after[0].state, 'failed');
 });
 
 test('isNetworkFailure separates a dropped connection from a server rejection', () => {

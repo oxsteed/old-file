@@ -6,8 +6,8 @@
 // different: it is a filing on a COMPLETED assignment — the payout
 // amount, the assignment facts, or a rating — with its own status
 // (open -> under_review -> resolved) that the driver can follow, and
-// its own linked support ticket. It reuses the issue + support-ticket
-// plumbing (createLinkedSupportTicket, deterministic UUID dedup key)
+// its own linked support case. It reuses the canonical delivery support
+// plumbing with the exact actor and individual dispute record
 // instead of building a parallel system. The dispute never touches
 // the payout row: resolving a dispute records the outcome; any money
 // change still goes through the payout adjustment path (item 493),
@@ -17,9 +17,8 @@
 // job (the assignment is over; a live job is reported as an issue),
 // and only one open dispute per (job, driver, subject).
 
-const crypto = require('crypto');
 const AppError = require('../utils/appError');
-const { createSupportCase } = require('./supportCaseService');
+const { createDeliverySupportCase } = require('./deliverySupportContext');
 
 const DISPUTE_SUBJECTS = new Set(['payout_amount', 'assignment_facts', 'rating']);
 const DISPUTE_STATUSES = new Set(['open', 'under_review', 'resolved']);
@@ -27,11 +26,6 @@ const COMPLETED_JOB_STATUSES = new Set(['delivered', 'returned']);
 
 function fail(message, code, status = 409) {
   throw new AppError(message, status, code);
-}
-
-function disputeTicketRequestId(jobId, driverUserId, subject) {
-  const hash = crypto.createHash('sha256').update(`delivery-dispute:${jobId}:${driverUserId}:${subject}`).digest('hex');
-  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
 }
 
 async function createDispute(client, { job, driver, subject, description }) {
@@ -47,29 +41,31 @@ async function createDispute(client, { job, driver, subject, description }) {
     fail('A dispute needs a description of at least 10 characters', 'delivery_dispute_description_required', 400);
   }
   const { rows: [payout] } = await client.query(
-    'SELECT id FROM delivery_driver_payouts WHERE delivery_job_id = $1 ORDER BY id DESC LIMIT 1',
-    [job.id],
+    'SELECT id FROM delivery_driver_payouts WHERE delivery_job_id = $1 AND driver_user_id=$2 ORDER BY id DESC LIMIT 1',
+    [job.id,driver.id],
   );
-  const ticket = await createSupportCase(client, {
-    userId: driver.id,
-    name: [driver.first_name, driver.last_name].filter(Boolean).join(' ') || driver.email,
-    email: driver.email,
-    subject: `Delivery dispute ${job.reference}: ${cleanSubject}`,
-    message: cleanDescription,
-    category: 'delivery_dispute',
-    priority: cleanSubject === 'payout_amount' ? 'high' : 'normal',
-    metadata: { deliveryJobId: String(job.id), deliveryReference: job.reference, disputeSubject: cleanSubject },
-    clientRequestId: disputeTicketRequestId(job.id, driver.id, cleanSubject),
-    clientMessageId: disputeTicketRequestId(job.id, driver.id, cleanSubject),
-  });
   try {
-    const { rows: [dispute] } = await client.query(
+    // Insert the exact dispute record first. The caller holds the job
+    // row lock and transaction; a second open filing is rejected by the
+    // existing unique constraint, before creating any support case.
+    const { rows: [record] } = await client.query(
       `INSERT INTO delivery_driver_disputes
-         (delivery_job_id, payout_id, driver_user_id, subject, description, support_ticket_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [job.id, payout?.id || null, driver.id, cleanSubject, cleanDescription, ticket.id],
+         (delivery_job_id, payout_id, driver_user_id, subject, description)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [job.id,payout?.id || null,driver.id,cleanSubject,cleanDescription],
     );
-    return { dispute, supportTicket: ticket };
+    const ticket = await createDeliverySupportCase(client, {
+      kind:'dispute', job, record, actorId:driver.id,
+      subject:`Delivery dispute ${job.reference}: ${cleanSubject}`,
+      message:cleanDescription,
+      priority:cleanSubject==='payout_amount'?'high':'normal',
+      metadata:{disputeSubject:cleanSubject},
+    });
+    const { rows: [dispute] } = await client.query(
+      'UPDATE delivery_driver_disputes SET support_ticket_id=$2 WHERE id=$1 RETURNING *',
+      [record.id,ticket.id],
+    );
+    return {dispute,supportTicket:ticket};
   } catch (error) {
     if (error.code === '23505') {
       fail('An open dispute already exists for this assignment and subject', 'delivery_dispute_duplicate', 409);

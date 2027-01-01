@@ -126,6 +126,7 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
         return { rows: [projected], rowCount: 1 };
       }
       if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false, over_limit:false, rows:[] }] };
+      if (sql.includes('FROM delivery_assignment_messages')) return { rows: [{present:false}] };
       if (/FROM payments/.test(sql)) return { rows: [], rowCount: 0 };
       if (/INSERT INTO ccpa_data_exports/.test(sql)) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
@@ -178,6 +179,7 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
       }
       if (/FROM users WHERE id/.test(sql)) return { rows: [{ id: '11111111-1111-4111-8111-111111111111', email: 'u@e.com' }], rowCount: 1 };
       if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false, over_limit:false, rows:[] }] };
+      if (sql.includes('FROM delivery_assignment_messages')) return { rows: [{present:false}] };
       if (/INSERT INTO ccpa_data_exports/.test(sql)) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });

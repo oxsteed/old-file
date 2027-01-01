@@ -39,7 +39,21 @@ function fixture(notification){
  mockQuery.mockResolvedValueOnce({rows:[{review_required:false,over_limit:false,rows:[]}]});
  for(let i=0;i<8;i++)mockQuery.mockResolvedValueOnce({rows:[]});
  mockQuery.mockResolvedValueOnce({rows:[notification]});
+ for(let i=0;i<3;i++)mockQuery.mockResolvedValueOnce({rows:[]});
+ mockQuery.mockResolvedValueOnce({rows:[{present:false}]}).mockResolvedValueOnce({rows:[]});
  for(let i=0;i<4;i++)mockQuery.mockResolvedValueOnce({rows:[]});
+ // Marketplace fulfillment export is four additional, subject-scoped
+ // reads before the one-use verification token is consumed.
+ const {encrypt}=require('../utils/encryption');
+ const parcelId='22222222-2222-4222-8222-222222222222';
+ const context=(column,purpose)=>({table:'marketplace_shipments',rowId:parcelId,column,purpose});
+ mockQuery.mockResolvedValueOnce({rows:[{id:parcelId,order_id:'42',suborder_id:'43',method:'pickup',carrier:null,
+   tracking_encrypted:encrypt('SYNTHETIC-TRACK',context('tracking_encrypted','tokens')),
+   pickup_location_encrypted:encrypt(JSON.stringify({business_name:'Fixture pickup'}),context('pickup_location_encrypted','address')),
+   created_at:'2027-01-01T00:00:00Z',received_at:null}]});
+ mockQuery.mockResolvedValueOnce({rows:[{shipment_id:parcelId,order_item_id:'44',quantity:1}]});
+ mockQuery.mockResolvedValueOnce({rows:[]});
+ mockQuery.mockResolvedValueOnce({rows:[]});
  mockQuery.mockResolvedValueOnce({rows:[{started:false}]}).mockResolvedValueOnce({rows:[{id:'verification-1'}]});
 }
 function get(){return request(app()).get('/privacy/export').set('Authorization','Bearer '+jwt.sign({typ:'access',sid:'test-session',id:userId,email:'fixture@example.test',role:'customer'},process.env.JWT_SECRET,{algorithm:'HS256'})).set('X-Export-Verification-Token','a'.repeat(64));}
@@ -57,6 +71,14 @@ test('actual privacy ZIP route exports own authenticated notification title/body
  expect(res.status).toBe(200);const csv=zipEntry(res.body,'notifications.csv');expect(csv).toContain(title);expect(csv).toContain(body);expect(csv).not.toContain('_notification_');expect(csv).not.toContain('v2.');
  const call=mockQuery.mock.calls.find(([sql])=>sql.includes('FROM notifications'));expect(call[0]).toContain('WHERE user_id::text = $1');
  expect(call[0]).toContain('new_message_notification_envelopes');expect(call[1]).toEqual([userId]);
+ const data=JSON.parse(zipEntry(res.body,'data.json'));
+ expect(data.marketplace_shipments).toEqual([expect.objectContaining({tracking_number:'SYNTHETIC-TRACK',pickup_location:{business_name:'Fixture pickup'}})]);
+ expect(data.marketplace_shipment_items).toEqual([{shipment_id:'22222222-2222-4222-8222-222222222222',order_item_id:'44',quantity:1}]);
+ const parcel=data.marketplace_shipments[0];expect(parcel).not.toHaveProperty('tracking_encrypted');
+ expect(parcel).not.toHaveProperty('pickup_location_encrypted');expect(parcel).not.toHaveProperty('pickup_code');
+ const parcelCall=mockQuery.mock.calls.find(([sql])=>sql.includes('FROM marketplace_shipments s JOIN marketplace_orders'));
+ expect(parcelCall[0]).toContain('o.customer_id=$1');expect(parcelCall[1]).toEqual([userId]);
+ expect(parcelCall[0]).not.toMatch(/pickup_code|client_key|request_hash|received_by|created_by/);
 });
 test.each(['wrong-owner','corrupt'])('strict notification export fails before ZIP or token consumption on %s',async(mode)=>{
  const row=item();if(mode==='wrong-owner')row._notification_owner_id=otherId;else row._notification_body_encrypted='bad';

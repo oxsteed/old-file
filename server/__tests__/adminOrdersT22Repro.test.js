@@ -35,7 +35,9 @@ describe('T22-F01: shipping/cancellation transaction contract', () => {
     const order = { id: 7, status: 'paid' };
     mockQuery
       .mockResolvedValueOnce({ rows: [order] })
+      .mockResolvedValueOnce({ rows: [] }) // no managed seller suborders (historical order)
       .mockResolvedValueOnce({ rows: [{ ...order, status: 'processing' }] })
+      .mockResolvedValueOnce({ rows: [] }) // prepared historical items
       .mockResolvedValueOnce({ rows: [] });
 
     const res = makeRes();

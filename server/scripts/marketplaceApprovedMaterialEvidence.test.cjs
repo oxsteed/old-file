@@ -1,0 +1,71 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {randomUUID}=require('node:crypto');
+const svc=require('../services/sharedCartCheckout'),digital=require('../services/marketplaceDigitalEntitlement'),{verifiedPurchaseSql}=require('../services/marketplaceVerifiedPurchase'),{buildCartApprovalSnapshot,cartApprovalRevision}=require('../services/cartApprovalRevision');
+test('reviewed payer and actual paid digital line, including replay and refund',async()=>{
+const {PGlite}=require('@electric-sql/pglite'),db=new PGlite();
+try{
+await db.exec(`CREATE TABLE users(id uuid primary key);
+CREATE TABLE jobs(id uuid primary key,client_id uuid,assigned_helper_id uuid);
+CREATE TABLE businesses(id uuid primary key,user_id uuid,is_active boolean);
+CREATE TABLE business_products(id uuid primary key,business_id uuid,marketplace_product_id uuid,deleted_at timestamptz);
+CREATE TABLE marketplace_products(id uuid primary key,name text,is_active boolean,is_available boolean,price_cents bigint,currency text,source text,is_digital boolean,source_business_id uuid,business_product_id uuid);
+CREATE TABLE shopping_carts(id uuid primary key default gen_random_uuid(),helper_id uuid,job_id uuid,name text,description text,currency text,status text);
+CREATE TABLE shopping_cart_items(id uuid primary key default gen_random_uuid(),cart_id uuid,product_id uuid,quantity int,unit_price_cents bigint,notes text,business_variant_id uuid);
+CREATE TABLE shared_carts(id uuid primary key,cart_id uuid,customer_id uuid,shared_by uuid,expires_at timestamptz);
+CREATE TABLE cart_approvals(id uuid primary key,cart_id uuid,shared_cart_id uuid,customer_id uuid,status text,review_revision text);
+CREATE TABLE marketplace_orders(id bigserial primary key,customer_id uuid,cart_id uuid,status text,total_cents bigint,currency_code text default 'USD',credit_paid_minor bigint,bonus_paid_minor bigint,completed_at timestamptz,shipped_at timestamptz,delivered_at timestamptz);
+CREATE TABLE marketplace_order_items(id bigserial primary key,order_id bigint,product_id uuid,quantity int,unit_price_cents bigint,fulfilled_quantity int default 0);
+CREATE TABLE marketplace_transactions(id bigserial primary key,order_id bigint,status text,payment_intent_id text,currency text,amount_cents bigint,refunded_amount_cents bigint default 0);
+CREATE TABLE order_return_requests(id bigserial primary key,order_id bigint,user_id uuid,status text);
+CREATE TABLE order_return_request_lines(return_request_id bigint,order_item_id bigint);
+CREATE TABLE affiliate_supplier_order_delays(order_id bigint,status text);
+CREATE TABLE api_products(id bigserial primary key,creator_id uuid,pricing_type text,price_cents bigint,status text);
+CREATE TABLE api_product_subscriptions(id bigserial primary key,subscription_id text);`);
+await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20270101113017_marketplace_approved_material_checkout.sql'),'utf8'));
+const [customer,helper,outsider,job,source,share,approval,p,b,bp]=Array.from({length:10},randomUUID);
+for(const id of [customer,helper,outsider])await db.query('INSERT INTO users VALUES($1)',[id]);
+await db.query('INSERT INTO jobs VALUES($1,$2,$3)',[job,customer,helper]);
+await db.query('INSERT INTO businesses VALUES($1,$2,true)',[b,helper]);
+await db.query('INSERT INTO business_products VALUES($1,$2,$3,NULL)',[bp,b,p]);
+await db.query("INSERT INTO marketplace_products VALUES($1,'Digital',true,true,500,'USD','business',true,$2,$3)",[p,b,bp]);
+await db.query("INSERT INTO shopping_carts VALUES($1,$2,$3,'Kit',NULL,'USD','draft')",[source,helper,job]);
+const {rows:[item]}=await db.query('INSERT INTO shopping_cart_items(cart_id,product_id,quantity,unit_price_cents) VALUES($1,$2,2,500) RETURNING *',[source,p]);
+await db.query('INSERT INTO shared_carts VALUES($1,$2,$3,$4,NULL)',[share,source,customer,helper]);
+const reviewRevision=cartApprovalRevision(buildCartApprovalSnapshot({id:source,name:'Kit',currency:'USD'},[{...item,product_name:'Digital'}]),share,customer);
+await db.query("INSERT INTO cart_approvals VALUES($1,$2,$3,$4,'approved',$5)",[approval,source,share,customer,reviewRevision]);
+const prepare=actorId=>db.transaction(c=>svc.createPayerCart(c,{shareId:share,actorId,reviewRevision}));
+await assert.rejects(prepare(outsider),{code:'shared_cart_not_found'});
+const {cartId}=await prepare(customer);assert.equal((await db.query('SELECT count(*)::int n FROM marketplace_orders')).rows[0].n,0);
+assert.equal((await prepare(customer)).cartId,cartId);await assert.rejects(prepare(helper),{code:'shared_cart_other_payer'});
+await assert.rejects(svc.validateApprovedSharedCartCheckout(db,{cartId:source,payerId:helper}),{code:'shared_cart_explicit_payer_required'});
+await assert.rejects(db.query("INSERT INTO marketplace_orders(customer_id,cart_id,status,total_cents) VALUES($1,$2,'pending',1000)",[customer,cartId]),{code:'23514'});
+await db.query('UPDATE shopping_cart_items SET quantity=3 WHERE cart_id=$1',[source]);
+await assert.rejects(svc.validateApprovedSharedCartCheckout(db,{cartId,payerId:customer}),{code:'shared_cart_review_required'});
+await db.query('UPDATE shopping_cart_items SET quantity=2 WHERE cart_id=$1',[source]);
+const orderId=await db.transaction(async c=>{
+const handoff=await svc.validateApprovedSharedCartCheckout(c,{cartId,payerId:customer,lock:true});
+const {rows:[o]}=await c.query("INSERT INTO marketplace_orders(customer_id,cart_id,status,total_cents) VALUES($1,$2,'pending',1000) RETURNING id",[customer,cartId]);
+await svc.bindApprovedSharedCartOrder(c,{handoff,orderId:o.id,payerId:customer,cartId});return o.id;});
+assert.equal((await svc.statusForShare(db,{shareId:share,actorId:helper})).orderId,null);
+assert.equal(String((await svc.statusForShare(db,{shareId:share,actorId:customer})).orderId),String(orderId));
+const {rows:[line]}=await db.query('INSERT INTO marketplace_order_items(order_id,product_id,quantity,unit_price_cents) VALUES($1,$2,2,500) RETURNING id',[orderId,p]);
+await db.query("UPDATE marketplace_orders SET status='paid',completed_at=NOW() WHERE id=$1",[orderId]);
+await db.query("INSERT INTO marketplace_transactions(order_id,status,payment_intent_id,currency,amount_cents) VALUES($1,'succeeded','pi_synthetic','usd',1000)",[orderId]);
+const verified=async(prod,user)=>(await db.query('SELECT '+verifiedPurchaseSql('$1','$2')+' AS verified',[prod,user])).rows[0].verified;
+assert.equal(await verified(p,customer),true);assert.equal(await verified(randomUUID(),customer),false);assert.equal(await verified(p,outsider),false);
+const old=process.env.MARKETPLACE_DIGITAL_ENTITLEMENTS_ENABLED;
+try{
+process.env.MARKETPLACE_DIGITAL_ENTITLEMENTS_ENABLED='true';
+await digital.validateListing(db,{productId:p,creatorId:helper,priceCents:500,pricingType:'one_time'});
+const {rows:[ap]}=await db.query("INSERT INTO api_products(creator_id,pricing_type,price_cents,status,marketplace_product_id) VALUES($1,'one_time',500,'published',$2) RETURNING id",[helper,p]);
+const activate=customerId=>db.transaction(c=>digital.activate(c,{apiProductId:ap.id,orderId,orderItemId:line.id,customerId}));
+await assert.rejects(activate(outsider),{code:'digital_entitlement_not_found'});
+const key=()=>digital.mayGenerateKey(db,{apiProductId:ap.id,customerId:customer});
+assert.equal(await key(),false);assert.equal((await activate(customer)).replayed,false);assert.equal((await activate(customer)).replayed,true);assert.equal(await key(),true);
+await assert.rejects(db.query('INSERT INTO api_product_subscriptions(subscription_id) VALUES(NULL)'),{code:'23514'});
+await db.query('UPDATE marketplace_transactions SET refunded_amount_cents=1 WHERE order_id=$1',[orderId]);
+assert.equal(await verified(p,customer),false);assert.equal(await key(),false);
+}finally{if(old===undefined)delete process.env.MARKETPLACE_DIGITAL_ENTITLEMENTS_ENABLED;else process.env.MARKETPLACE_DIGITAL_ENTITLEMENTS_ENABLED=old;}
+}finally{await db.close();}
+});

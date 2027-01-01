@@ -69,6 +69,7 @@ const deferredCareerRoute = name => () => import('./utils/deferredCareerRoutes')
 const deferredDiscoveryRoute = name => () => import('./utils/deferredDiscoveryRoutes').then(module => module.routes[name]());
 const deferredLogisticsRoute = name => () => import('./utils/deferredLogisticsRoutes').then(module => module.routes[name]());
 const deferredCapitalRoute = name => () => import('./utils/deferredCapitalRoutes').then(module => module.routes[name]());
+const deferredFinanceRoute = name => () => import('./utils/deferredFinanceRoutes').then(module => module.routes[name]());
 const ConsultingIntakePage = lazyWithRetry(deferredDiscoveryRoute('ConsultingIntakePage'));
 const ClinicLaunchGate = lazyWithRetry(() => import('./pages/clinic/ClinicLaunchGate'));
 const ClinicHomePage = lazyWithRetry(() => import('./pages/clinic/ClinicHomePage'));
@@ -175,24 +176,24 @@ const ManagedRestaurantScreen = lazyWithRetry(() => import('./restaurantScreens/
 const RestaurantPOSPage = lazyWithRetry(() => import('./pages/food/RestaurantPOSPage'));
 const RestaurantInventoryPage = lazyWithRetry(() => import('./pages/food/RestaurantInventoryPage'));
 const RestaurantRunnerPage = lazyWithRetry(() => import('./pages/food/RestaurantRunnerPage'));
-const RestaurantCreditPage = lazyWithRetry(() => import('./pages/food/RestaurantCreditPage'));
-const OxsteedCreditPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditPage'));
-const CreditCashbackStationsPage = lazyWithRetry(() => import('./pages/CreditCashbackStationsPage'));
+const RestaurantCreditPage = lazyWithRetry(deferredFinanceRoute('RestaurantCreditPage'));
+const OxsteedCreditPage = lazyWithRetry(deferredFinanceRoute('OxsteedCreditPage'));
+const CreditCashbackStationsPage = lazyWithRetry(deferredFinanceRoute('CreditCashbackStationsPage'));
 const OxsteedVerifyPage = lazyWithRetry(() => import('./pages/OxsteedVerifyPage'));
 const VerifyProductsPage = lazyWithRetry(() => import('./pages/VerifyProductsPage'));
 const OxsteedParcelsPage = lazyWithRetry(() => import('./pages/OxsteedParcelsPage'));
-const CreditStatementsPage = lazyWithRetry(() => import('./pages/food/CreditStatementsPage'));
-const StatementCenterPage = lazyWithRetry(() => import('./pages/food/StatementCenterPage'));
-const TaxReportsPage = lazyWithRetry(() => import('./pages/TaxReportsPage'));
-const StatementArchivePage = lazyWithRetry(() => import('./pages/food/StatementArchivePage'));
-const StatementExportPage = lazyWithRetry(() => import('./pages/food/StatementExportPage'));
-const AuditRequestsPage = lazyWithRetry(() => import('./pages/food/AuditRequestsPage'));
-const AcceptAuditInvitationPage = lazyWithRetry(() => import('./pages/food/AcceptAuditInvitationPage'));
-const StatementTransactionView = lazyWithRetry(() => import('./pages/food/StatementTransactionView'));
-const StatementAccessibleView = lazyWithRetry(() => import('./pages/food/StatementAccessibleView'));
-const WalletPage = lazyWithRetry(() => import('./pages/food/WalletPage'));
-const OxsteedCreditCardsPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditCardsPage'));
-const OxsteedCreditTransactionPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditTransactionPage'));
+const CreditStatementsPage = lazyWithRetry(deferredFinanceRoute('CreditStatementsPage'));
+const StatementCenterPage = lazyWithRetry(deferredFinanceRoute('StatementCenterPage'));
+const TaxReportsPage = lazyWithRetry(deferredFinanceRoute('TaxReportsPage'));
+const StatementArchivePage = lazyWithRetry(deferredFinanceRoute('StatementArchivePage'));
+const StatementExportPage = lazyWithRetry(deferredFinanceRoute('StatementExportPage'));
+const AuditRequestsPage = lazyWithRetry(deferredFinanceRoute('AuditRequestsPage'));
+const AcceptAuditInvitationPage = lazyWithRetry(deferredFinanceRoute('AcceptAuditInvitationPage'));
+const StatementTransactionView = lazyWithRetry(deferredFinanceRoute('StatementTransactionView'));
+const StatementAccessibleView = lazyWithRetry(deferredFinanceRoute('StatementAccessibleView'));
+const WalletPage = lazyWithRetry(deferredFinanceRoute('WalletPage'));
+const OxsteedCreditCardsPage = lazyWithRetry(deferredFinanceRoute('OxsteedCreditCardsPage'));
+const OxsteedCreditTransactionPage = lazyWithRetry(deferredFinanceRoute('OxsteedCreditTransactionPage'));
 // OxSteed Logistics branch
 const LogisticsHomePage = lazyWithRetry(routeLoaders.logistics, { name: 'logistics' });
 // Local Economy Backbone P1: invite-only unseen via FeatureAccessRouteGate.
@@ -255,7 +256,7 @@ const BusinessHubPage = lazyWithRetry(routeLoaders.businessWorkspace, { name: 'b
 // unreachable for them. Not an admin route.
 const PropertyOwnerHome = lazyWithRetry(() => import('./components/businessHub/g56/PropertyConsolePanel').then((m) => ({ default: m.PropertyOwnerHome })));
 const BusinessOnboardingPage = lazyWithRetry(() => import('./pages/BusinessOnboardingPage'));
-const CreditApplyPage = lazyWithRetry(() => import('./pages/CreditApplyPage'));
+const CreditApplyPage = lazyWithRetry(deferredFinanceRoute('CreditApplyPage'));
 const LocationReconciliationPage = lazyWithRetry(() => import('./pages/food/LocationReconciliationPage'));
 const VortexPage = lazyWithRetry(() => import('./pages/VortexPage'));
 const NetworkAppsPage = lazyWithRetry(() => import('./pages/NetworkAppsPage'));

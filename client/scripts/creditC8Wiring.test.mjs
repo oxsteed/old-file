@@ -12,7 +12,7 @@ const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
 test('top-up panel renders an error when the Stripe key is missing', () => {
   const panel = read('src/components/credit/OxsteedCreditTopupPanel.jsx');
-  assert.match(panel, /if \(!stripePromise\) \{/);
+  assert.match(panel, /if \(!stripePromise && step !== 'viewing' && !readOnlyRecord\) \{/);
   assert.match(panel, /t\('walletTopup\.unavailableTitle'\)/);
   assert.match(panel, /t\('walletTopup\.unavailableCopy'\)/);
   assert.match(panel, /role="alert"/);

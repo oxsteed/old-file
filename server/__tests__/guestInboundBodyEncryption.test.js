@@ -45,6 +45,8 @@ const mod=process.env.PGLITE_MODULE;
  try{
   resetMocks();jest.clearAllMocks();
   await pg.exec(`CREATE TABLE users(id uuid PRIMARY KEY,deleted_at timestamptz,first_name text,last_name text,email text,email_verified bool,is_active bool,pseudonymized_at timestamptz);
+    CREATE TABLE admin_audit_log(admin_id uuid,action text,target_type text,target_id text,target_key text,description text,
+      ip_address inet,user_agent text,before_state jsonb,after_state jsonb,impersonated_by uuid,target_bigint bigint);
     CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active bool,is_hidden_by_admin bool,business_name text,is_primary bool);
     CREATE TABLE helper_profiles(user_id uuid PRIMARY KEY,allow_guest_contact bool,is_hidden_by_admin bool);
     CREATE TABLE jobs(id uuid PRIMARY KEY);
@@ -56,7 +58,7 @@ const mod=process.env.PGLITE_MODULE;
     INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true);`);
   const file=n=>fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8');
   for(const n of ['024_create_messaging_tables.sql','085_allow_guest_contact_and_guest_chat.sql','098_guest_chat_enhanced.sql','099_guest_chat_constraints.sql',
-    '559_guest_profile_chat_schema_repair.sql','20261202122600_guest_chat_inbound_helper_nullable.sql',
+    '298_message_attachments.sql','559_guest_profile_chat_schema_repair.sql','20261202122600_guest_chat_inbound_helper_nullable.sql',
     '560_guest_chat_read_cursor.sql','561_guest_chat_access_codes.sql','20261207140000_conversation_pins.sql','20261207140001_conversation_mutes.sql',
     '20261218160000_conversation_stars.sql','20261225000000_guest_profile_chat_attachments.sql','20261227030600_guest_profile_message_encryption.sql'])await pg.exec(file(n));
   const claimedMigration=file('360_user_visible_case_links.sql').match(/ALTER TABLE guest_profile_chat_inbound[\s\S]*?;/)[0];await pg.exec(claimedMigration);
@@ -102,7 +104,7 @@ const mod=process.env.PGLITE_MODULE;
   // canonical deadline issue is outside this stage, compatible schema only.
   await pg.exec('ALTER TABLE guest_profile_chat_inbound DROP CONSTRAINT check_deadline_during_waiting');
   const leave=async(target,business,email,text,key)=>(await enc.insertInbound(pg,'leave',[target,business,'Fixture',email,text,key],opts)).rows[0].id;
-  const leaveBody={helperId:helper,guestName:'Fixture',guestEmail:'claim@example.invalid',message:'Stored inquiry',clientRequestId:uuid(12)};
+  const leaveBody={helperId:helper,guestName:'20%_off\\today',guestEmail:'claim@example.invalid',message:'Stored inquiry',clientRequestId:uuid(12)};
   const createdLeave=await request(app).post('/leave').send(leaveBody);expect(createdLeave.status).toBe(201);
   const original=createdLeave.body.id;
   const leaveRetry=await request(app).post('/leave').send(leaveBody);expect(leaveRetry.status).toBe(200);expect(leaveRetry.body.id).toBe(original);
@@ -132,7 +134,7 @@ const mod=process.env.PGLITE_MODULE;
   const other=await leave(outsider,null,'other@example.invalid','Not in scope',uuid(14));
   const business=await leave(member,7,'business@example.invalid','Assigned fixture',uuid(15));
   const nullId=await pending(helper,null,'null@example.invalid');
-  const replay=await enc.insertInbound(pg,'leave',[helper,null,'Fixture','claim@example.invalid','Stored inquiry',uuid(12)],opts);
+  const replay=await enc.insertInbound(pg,'leave',[helper,null,leaveBody.guestName,'claim@example.invalid','Stored inquiry',uuid(12)],opts);
   expect(replay.rows).toHaveLength(0);
   const history=await get('/list');
   expect(history.status).toBe(200);
@@ -143,6 +145,11 @@ const mod=process.env.PGLITE_MODULE;
   expect(byId(nullId)).toMatchObject({last_message:'',unread_count:0});
   expect(byId(p)).toMatchObject({last_message:'First actual seed',unread_count:1});
   expect(byId(other)).toBeUndefined();
+  for(const search of ['%', '_', '\\', leaveBody.guestName]){
+    const matches=await get('/list').query({search});
+    expect(matches.status).toBe(200);
+    expect(matches.body.map(x=>x.id)).toEqual(['guest-'+original]);
+  }
   expect((await get('/list',member)).body.map(x=>x.id)).toEqual(['guest-'+business]);
   await pg.query("UPDATE business_members SET access_valid_until=NOW()-INTERVAL '1 day' WHERE member_id=$1",[member]);
   expect((await get('/list',member)).body).toEqual([]);
@@ -154,6 +161,7 @@ const mod=process.env.PGLITE_MODULE;
   expect(adminRead.status).toBe(200);expect(adminRead.body.guest_inquiry.message).toBe('Stored inquiry');
   expect(JSON.stringify(adminRead.body)).not.toContain('_inbound_');
   expect((await pg.query('SELECT guest_session_id FROM admin_conversation_access_log')).rows[0].guest_session_id).toBe(original);
+  expect((await pg.query("SELECT admin_id FROM admin_audit_log WHERE action='conversation_break_glass'")).rows).toEqual([{admin_id:adminId}]);
   const deniedAdmin=await get('/admin/'+original,adminId);expect(deniedAdmin.status).toBe(400);
   // Claim exact verified account match uses authenticated inbound fallback.
   const claimed=await request(app).post('/claim').set('x-actor',customer);
@@ -167,7 +175,12 @@ const mod=process.env.PGLITE_MODULE;
   await pg.query('UPDATE guest_inbound_body_envelopes SET message_present=FALSE WHERE session_id=$1',[other]);
   expect((await get('/list')).status).toBe(200);expect((await get('/list',outsider)).status).toBe(500);
   await pg.query('UPDATE guest_inbound_body_envelopes SET message_present=FALSE WHERE session_id=$1',[original]);
-  expect((await get('/list')).status).toBe(500);expect((await get('/detail/'+original)).status).toBe(500);
+  // Claiming removes this row from the guest list. Its authenticated body
+  // still fails closed on a direct read, as does the unclaimed row above.
+  const afterClaim=await get('/list');
+  expect(afterClaim.status).toBe(200);
+  expect(afterClaim.body.map(x=>x.id)).not.toContain('guest-'+original);
+  expect((await get('/detail/'+original)).status).toBe(500);
   const corruptRetry=await request(app).post('/leave').send(leaveBody);expect(corruptRetry.status).toBe(409);expect(corruptRetry.body).not.toHaveProperty('token');
   const corruptAdmin=await get('/admin/'+original,adminId).set('x-break-glass-reason','Synthetic failure check');
   expect(corruptAdmin.status).toBe(500);expect(corruptAdmin.body).not.toHaveProperty('guest_inquiry');

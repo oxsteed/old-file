@@ -75,8 +75,8 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
 
   async function makeOrder(customerId, status = 'pending') {
     const { rows } = await pool.query(
-      `INSERT INTO marketplace_orders(customer_id, total_cents, subtotal_cents, status, fulfillment_method)
-       VALUES ($1, 1000, 1000, $2, 'pickup') RETURNING id`,
+      `INSERT INTO marketplace_orders(customer_id, total_cents, subtotal_cents, status, fulfillment_method, currency_code)
+       VALUES ($1, 1000, 1000, $2, 'pickup','USD') RETURNING id`,
       [customerId, status]
     );
     orderIds.push(rows[0].id);
@@ -316,6 +316,7 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     const buyer = await makeUser('high1-cancel');
     const productId = await makeProduct('high1', { quantityAvailable: 1 });
     const orderId = await makeOrder(buyer, 'pending');
+    await pool.query('INSERT INTO marketplace_order_items(order_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES($1,$2,1,1000,1000)',[orderId,productId]);
     await withTransaction(pool, (client) => reserveStockForOrder(client, orderId, [
       { product_id: productId, quantity: 1 },
     ]));
@@ -328,7 +329,7 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     const stripe = {
       paymentIntents: {
         retrieve: jest.fn().mockResolvedValue({
-          id: piId, status: 'succeeded', amount_received: 1000, currency: 'usd',
+          id: piId, status: 'succeeded', amount:1000, amount_received: 1000, currency: 'usd',
           metadata: { orderId: String(orderId) },
         }),
         cancel: jest.fn().mockRejectedValue(new Error('already succeeded')),
@@ -356,6 +357,7 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     const buyer = await makeUser('high1-expiry');
     const productId = await makeProduct('high1exp', { quantityAvailable: 1 });
     const orderId = await makeOrder(buyer, 'pending');
+    await pool.query('INSERT INTO marketplace_order_items(order_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES($1,$2,1,1000,1000)',[orderId,productId]);
     await pool.query(
       "UPDATE marketplace_orders SET created_at = NOW() - INTERVAL '3 hours' WHERE id = $1",
       [orderId]
@@ -373,9 +375,9 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     const stripe = {
       paymentIntents: {
         retrieve: jest.fn().mockImplementation(async (id) => (id === piId
-          ? { id, status: 'succeeded', amount_received: 1000, currency: 'usd', metadata: { orderId: String(orderId) } }
+          ? { id, status: 'succeeded', amount:1000, amount_received: 1000, currency: 'usd', metadata: { orderId: String(orderId) } }
           : { id, status: 'canceled', amount: 0, currency: 'usd', metadata: {} })),
-        cancel: jest.fn().mockResolvedValue({ status: 'canceled' }),
+        cancel: jest.fn().mockImplementation(async id=>({id,status:'canceled'})),
       },
     };
     const result = await runMarketplacePendingOrderExpiry({ stripe });

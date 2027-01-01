@@ -299,15 +299,17 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
 
   test('rotation invalidates the old secret and the new one signs', async () => {
     const oldSecret = secretA;
+    const {rows:[revision]}=await pool.query('SELECT updated_at::text AS version FROM business_webhooks WHERE id=$1',[webhookAId]);
     const res = await request(app)
       .post(`/api/businesses/${businessId}/webhooks/${webhookAId}/rotate`)
       .set('x-test-user', ownerId)
-      .send({});
+      .send({expectedVersion:revision.version});
     expect(res.status).toBe(200);
     expect(res.body.webhook_secret).toMatch(/^whsec_[0-9a-f]{40}$/);
     expect(res.body.webhook_secret).not.toBe(oldSecret);
     const newSecret = res.body.webhook_secret;
     secretA = newSecret;
+    await request(app).post(`/api/businesses/${businessId}/webhooks/${webhookAId}/rotate`).set('x-test-user',ownerId).send({expectedVersion:revision.version}).expect(409);
 
     const row = await loadWebhookRow(webhookAId);
     expect(row.webhook_secret).toBeNull();

@@ -88,7 +88,7 @@ function matchesBearerToken(presented, stored) {
  */
 function withoutBearerToken(row, field = 'token', onFileField = 'tokenOnFile') {
   if (!row || typeof row !== 'object') return row;
-  const { [field]: stored, ...rest } = row;
+  const { [field]: stored, create_request_id: _requestId, create_request_digest: _requestDigest, ...rest } = row;
   return { ...rest, [onFileField]: Boolean(stored) };
 }
 

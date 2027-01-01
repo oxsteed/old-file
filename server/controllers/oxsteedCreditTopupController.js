@@ -414,7 +414,7 @@ async function createBusinessTopup(req, res, next) {
       idempotencyKey,
       // D-1585: a business-funded top-up lands back on the Credit page
       // after any redirect step, like a self-service one.
-      returnUrl: `${clientBaseUrl()}/oxsteed-credit?topup_return=1`,
+      returnUrl: `${clientBaseUrl()}/business/${businessId}/workspace/credit?topup_return=1`,
       fundedBy: { userId: funderId, businessId, reason, businessPaymentMethodId: businessPaymentMethodId.trim() },
     });
 

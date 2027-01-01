@@ -401,8 +401,10 @@ describe('item 12: admin credit step-up is TOTP, not email OTP', () => {
   });
 
   test('all admin money and configuration action types are TOTP-only', () => {
-    expect(TOTP_STEPUP_ACTION_TYPES).toHaveLength(29);
+    expect(TOTP_STEPUP_ACTION_TYPES).toHaveLength(30);
     for (const actionType of [
+      // Retail SLA policy checker must prove TOTP, never email OTP.
+      'marketplace_sla_policy_approve',
       'settlement_payout',
       'withdrawal',
       'pending_action_approve',

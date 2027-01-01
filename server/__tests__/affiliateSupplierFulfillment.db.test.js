@@ -745,6 +745,14 @@ dbDescribe('supplier shipment against the real database', () => {
       body: { reason: 'supplier_delay', message: 'Running a day behind.' },
     });
     expect(raised.statusCode).toBe(200);
+    // A historical parent tracking number alone is not evidence of
+    // fulfilled quantities. Actual supplier preparation must precede
+    // acknowledgement; managed modern orders use parcel receipt instead.
+    const early=await callWithNext(confirmDelivery,{user:{id:customer.id},params:{orderId:String(shipOrderId)},body:{}});
+    expect(early.statusCode).toBe(409);
+    const {rows:[line]}=await pool.query('SELECT id,quantity FROM marketplace_order_items WHERE order_id=$1',[shipOrderId]);
+    const prepared=await call(fulfillSupplierOrderLines,{user:{id:owner.id},params:{programId:String(program.id),orderId:String(shipOrderId)},body:{lines:[{itemId:Number(line.id),quantity:Number(line.quantity)}]}});
+    expect(prepared.statusCode).toBe(200);
     const res = await callWithNext(confirmDelivery, {
       user: { id: customer.id },
       params: { orderId: String(shipOrderId) },

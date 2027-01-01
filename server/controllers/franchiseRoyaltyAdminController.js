@@ -30,4 +30,10 @@ async function listFailures(req, res, next) {
   }
 }
 
-module.exports = { listRoyaltyFailures: listFailures };
+async function listMarketplaceReviews(req,res,next){
+  try{
+    res.set('Cache-Control','no-store');
+    return res.json(await require('../services/marketplaceFranchiseRoyalty').listReviews(pool,req.query));
+  }catch(error){return next(error);}
+}
+module.exports = { listRoyaltyFailures: listFailures, listMarketplaceReviews };

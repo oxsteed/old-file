@@ -2,6 +2,7 @@
 
 const { loadBusinessSetupReadiness, isBusinessPublished } = require('./businessSetupReadiness');
 const AppError = require('../utils/appError');
+const inbound=require('../security/guestInboundBodyEncryption');
 
 function businessTimezone(value) {
   try {
@@ -29,12 +30,13 @@ async function collectBusinessOperations({ db, businessId, userId, role, permiss
   const businessKind = business.business_kind || (business.business_mode === 'food' ? 'restaurant' : 'service');
   const serviceBusiness = businessKind !== 'restaurant';
   const financeRole = ['owner', 'manager'].includes(role);
+  const fullBookings=role==='owner'||role==='manager'||permissions.has('bookings.manage')||permissions.has('jobs.view_all');
   const calendarScope = permissions.has('calendar.view_all') ? 'all' : permissions.has('calendar.view_self') ? 'self' : null;
   const messageScope = permissions.has('messages.view_all') ? 'all' : permissions.has('messages.view_assigned') ? 'assigned' : null;
   const sections = {
     bookings: { available: serviceBusiness && !!calendarScope, scope: calendarScope, status: 'not_available' },
     messages: { available: !!messageScope, scope: messageScope, status: 'not_available' },
-    invoices: { available: serviceBusiness && financeRole && permissions.has('invoices.view'), status: 'not_available' },
+    invoices: { available: serviceBusiness && permissions.has('invoices.view'), status: 'not_available' },
     setup: { available: financeRole && permissions.has('business.edit_profile'), status: 'not_available' },
   };
   const tasks = [];
@@ -58,19 +60,22 @@ async function collectBusinessOperations({ db, businessId, userId, role, permiss
          SELECT COUNT(*) FILTER (WHERE status IN ('pending','confirmed','in_progress','completed')
                    AND start_time < bounds.ends AND end_time > bounds.starts)::int AS today_count,
                 COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
-                COUNT(*) FILTER (WHERE status = 'pending' AND staff_id = $2::uuid)::int AS pending_self_count
+                COUNT(*) FILTER (WHERE status = 'pending' AND staff_id = $2::uuid)::int AS pending_self_count,
+                (SELECT COUNT(*)::int FROM booking_requests br WHERE br.business_id=$1 AND br.status IN ('pending','counter_proposed') AND (br.expires_at IS NULL OR br.expires_at>$4::timestamptz) AND ($6::boolean OR br.helper_id=$2::uuid)) AS request_count
            FROM business_appointments CROSS JOIN bounds
           WHERE business_id = $1 AND ($3::boolean OR staff_id = $2::uuid)`,
-        [businessId, userId, calendarScope === 'all', generatedAt, timezone]);
+        [businessId, userId, calendarScope === 'all', generatedAt, timezone,fullBookings]);
       const today = count(row, 'today_count'), pending = count(row, 'pending_count');
       const actionable = permissions.has('calendar.manage_all') ? pending
         : permissions.has('calendar.manage_self') ? count(row, 'pending_self_count') : 0;
       if (actionable) tasks.push({ type: 'confirmBookings', count: actionable, panel: 'calendar' });
-      return { today, pending };
+      const requests=count(row,'request_count');
+      if(requests)tasks.push({type:'reviewBookingRequests',count:requests,panel:'calendar'});
+      return { today, pending, requests };
     }),
     source('messages', async () => {
       const { rows: [row] } = await db.query(
-        `SELECT COUNT(*)::int AS unanswered_count
+        `SELECT ((SELECT COUNT(*)
            FROM business_conversations c
            JOIN LATERAL (
              SELECT m.sender_type FROM business_messages m
@@ -78,7 +83,13 @@ async function collectBusinessOperations({ db, businessId, userId, role, permiss
               ORDER BY m.created_at DESC, m.id DESC LIMIT 1
            ) latest ON latest.sender_type = 'customer'
           WHERE c.business_id = $1 AND c.conversation_type = 'customer' AND c.status = 'active'
-            AND ($3::boolean OR c.assigned_to_user_id = $2::uuid)`,
+            AND ($3::boolean OR c.assigned_to_user_id = $2::uuid)) + (
+          SELECT COUNT(*) FROM guest_profile_chat_inbound g
+          LEFT JOIN LATERAL (SELECT gm.sender_type FROM guest_profile_chat_messages gm WHERE gm.session_id=g.id AND gm.sender_type <> 'system_ai' ORDER BY gm.id DESC LIMIT 1) latest_guest ON TRUE
+          WHERE g.business_id=$1 AND g.claimed_user_id IS NULL AND g.session_status NOT IN ('resolved','abandoned')
+          AND ($3::boolean OR g.helper_id=$2::uuid)
+          AND (latest_guest.sender_type='guest' OR (latest_guest.sender_type IS NULL AND ${inbound.READ_GUEST_INBOUND_BODY?inbound.presence('g'):'g.message IS NOT NULL'}))
+        ))::int AS unanswered_count`,
         [businessId, userId, messageScope === 'all']);
       const unanswered = count(row, 'unanswered_count');
       if (unanswered && permissions.has('messages.reply')) tasks.push({ type: 'replyToMessages', count: unanswered, panel: 'messages' });
@@ -104,7 +115,7 @@ async function collectBusinessOperations({ db, businessId, userId, role, permiss
     }),
   ]);
   // Parallel source completion must not shuffle operational priorities.
-  const priority = ['confirmBookings', 'replyToMessages', 'followUpInvoices', 'reviewSetup'];
+  const priority = ['reviewBookingRequests','confirmBookings', 'replyToMessages', 'followUpInvoices', 'reviewSetup'];
   tasks.sort((a, b) => priority.indexOf(a.type) - priority.indexOf(b.type));
   return {
     businessId, businessKind, generatedAt, timezone, sections, tasks,

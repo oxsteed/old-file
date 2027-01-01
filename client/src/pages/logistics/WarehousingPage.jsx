@@ -56,6 +56,7 @@ function WarehouseWorkspace(){
   </LogisticsLayout></PageShell>;
 }
 function WarehouseResults({tab}){
+  const {user}=useAuth();
   const {t,i18n}=useTranslation();const [offset,setOffset]=useState(0);
   const state=useFulfillmentList(readers[tab],offset), Icon=iconMap[tab];
   const n=value=> <bdi>{localNumber(value,i18n.language)}</bdi>;
@@ -78,6 +79,7 @@ function WarehouseResults({tab}){
         {delivery&&<><Fact label={t('logistics.fulfillment.destination')}>{[row.delivery_city,row.delivery_country].filter(Boolean).join(', ')||'—'}</Fact><Fact label={t('logistics.fulfillment.deliveryMethod')}>{row.method?.replace(/_/g,' ')||'—'}</Fact>{(row.carrier||row.tracking_number)&&<><Fact label={t('logistics.fulfillment.carrier')}>{row.carrier||'—'}</Fact><Fact label={t('logistics.fulfillment.tracking')}><bdi>{row.tracking_number||'—'}</bdi></Fact></>}</>}
         {warehouse&&<><Fact label={t('logistics.fulfillment.location')}>{[row.city,row.country].filter(Boolean).join(', ')||'—'}</Fact><Fact label={t('logistics.fulfillment.activeReceipts')}>{n(row.active_receipts)}</Fact>{row.total_sqft!=null&&<Fact label={t('logistics.warehousing.sqft')}>{n(row.total_sqft)}</Fact>}</>}
         </dl>
+        {delivery&&import.meta.env.VITE_DELIVERY_PROCUREMENT_SOURCE_ENABLED==='true'&&String(row.recipient_user_id)===String(user?.id)&&user?.id&&row.method==='ship_to_buyer'&&row.allocation_id!=null&&row.id!=null&&<footer><Link className="lx-btn-secondary" to={'/delivery?sourceType=procurement_delivery_order&sourceId='+encodeURIComponent(String(row.id))+'&leg=dispatch'}>{t('delivery.source.linkedSource')}</Link></footer>}
         {allocation&&row.id!=null&&<footer><Link to={`/logistics/allocations/${encodeURIComponent(row.id)}`} className="lx-btn-secondary">{t('logistics.fulfillment.viewAllocation')}</Link></footer>}
       </article>;
     })}

@@ -13,6 +13,7 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
   const [profileSaving, setProfileSaving]   = useState(false);
   const [profileErr, setProfileErr]         = useState('');
   const [snapshotVersion, setSnapshotVersion] = useState(0);
+  const [committedPhotos,setCommittedPhotos]=useState(null);
   const profileLifecycle = useRef({ mounted: true, request: null, generation: 0, scopeKey: workspaceScopeKey, allowed });
   const lifecycle = profileLifecycle.current;
   if (lifecycle.scopeKey !== workspaceScopeKey || lifecycle.allowed !== allowed) {
@@ -31,6 +32,19 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
   // Snapshot of helper-linked fields from last loadProfile - omit from PUT when unchanged
   // so the server skips helper_profiles UPSERT (see businessController updateBusiness).
   const profileFieldsBaselineRef = useRef(null);
+  const serverVersion = useRef(null);
+  const saveLock = useRef(false);
+  const logoObject = useRef(null), coverObject = useRef(null);
+  const revoke = ref=>{if(ref.current){URL.revokeObjectURL(ref.current);ref.current=null;}};
+  const setPhotoFile=(file,kind)=>{
+    const ref=kind==='logo'?logoObject:coverObject;
+    revoke(ref);
+    const url=file?URL.createObjectURL(file):null;ref.current=url;
+    if(kind==='logo'){setLogoFile(file);setLogoPreview(url);}else{setCoverFile(file);setCoverPreview(url);}
+  };
+  useEffect(()=>()=>{revoke(logoObject);revoke(coverObject);},[workspaceScopeKey]);
+  const handleLogoFile=file=>setPhotoFile(file,'logo');
+  const handleCoverFile=file=>setPhotoFile(file,'cover');
 
   const loadProfile = useCallback(async ({ force = false } = {}) => {
     const lifecycle = profileLifecycle.current;
@@ -50,12 +64,16 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
       if (!current()) return;
       const biz = data?.business;
       if (!biz || String(biz.id) !== String(bizId)) throw new Error('Invalid profile editor snapshot');
+      if (biz.profile_version == null) throw new Error('Missing profile version');
+      serverVersion.current=String(biz.profile_version);
+      revoke(logoObject);revoke(coverObject);
       const nextForm = profileFormFromBusiness(biz);
       setProfileForm(nextForm);
       profileFieldsBaselineRef.current = {
         profile_headline: nextForm.profile_headline,
         service_radius_miles: nextForm.service_radius_miles,
       };
+      setCommittedPhotos(null);
       setLogoPreview(biz.logo_url || null);
       setCoverPreview(biz.cover_photo_url || null);
       setLogoFile(null);
@@ -77,12 +95,23 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
     const request = lifecycle.request;
     const generation = lifecycle.generation;
     const current = () => lifecycle.mounted && lifecycle.request === request && lifecycle.scopeKey === workspaceScopeKey && lifecycle.allowed;
-    if (!profileForm || !request?.loaded || !current()) return false;
+    if (!profileForm || !request?.loaded || !current() || saveLock.current || serverVersion.current==null) return false;
+    saveLock.current=true;
     setProfileSaving(true);
     setProfileErr('');
+    let photoSaved=false;
     try {
       if (logoFile || coverFile) {
-        await uploadBusinessPhotos(bizId, logoFile || null, coverFile || null);
+        const uploaded=await uploadBusinessPhotos(bizId,logoFile||null,coverFile||null,serverVersion.current);
+        if(!current())return false;
+        if(String(uploaded?.business?.id)!==String(bizId)||uploaded.business.profile_version==null)throw Error('Unconfirmed upload result');
+        serverVersion.current=String(uploaded.business.profile_version);
+        photoSaved=true;
+        setCommittedPhotos({revision:serverVersion.current,...(logoFile?{logo:uploaded.business.logo_url}:{}),...(coverFile?{cover:uploaded.business.cover_photo_url}:{})});
+        // The separate upload has already committed. Reconcile it immediately,
+        // keep the text draft and never upload the same files on retry.
+        if(logoFile){revoke(logoObject);setLogoFile(null);setLogoPreview(uploaded.business.logo_url);setProfileForm(form=>({...form,logo_url:uploaded.business.logo_url}));}
+        if(coverFile){revoke(coverObject);setCoverFile(null);setCoverPreview(uploaded.business.cover_photo_url);setProfileForm(form=>({...form,cover_photo_url:uploaded.business.cover_photo_url}));}
       }
       const photoPatch = {};
       if (!logoFile) {
@@ -114,6 +143,7 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
         show_hours:           profileForm.show_hours !== false,
         show_policies:        profileForm.show_policies !== false,
         show_faqs:            profileForm.show_faqs !== false,
+        expected_profile_version: serverVersion.current,
         ...photoPatch,
       };
       if (bl) {
@@ -130,7 +160,8 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
         }
       }
       if (!current()) return false;
-      await updateBusiness(bizId, body);
+      const saved=await updateBusiness(bizId, body);
+      if(String(saved?.id)!==String(bizId)||saved.profile_version==null)throw Error('Unconfirmed profile save');
       if (!current()) return true;
       toast.success(t('businessHub.toastProfileSaved'));
       setLogoFile(null);
@@ -138,9 +169,13 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
       await loadProfile({ force: true });
       return true;
     } catch (e) {
-      if (current()) setProfileErr(e?.response?.data?.error || t('businessHub.errorProfileSave'));
+      if(current()){
+        const message=e?.response?.data?.error||t('businessHub.errorProfileSave');
+        setProfileErr(photoSaved ? t('businessHub.profileEditor.photosSavedTextFailed')+' '+message : message);
+      }
       return false;
     } finally {
+      saveLock.current=false;
       if (lifecycle.mounted && lifecycle.generation === generation && lifecycle.scopeKey === workspaceScopeKey && lifecycle.allowed) setProfileSaving(false);
     }
   }, [bizId, profileForm, logoFile, coverFile, loadProfile, t, workspaceScopeKey]);
@@ -148,7 +183,7 @@ export default function useBusinessProfileWorkspace({ bizId, workspaceScopeKey, 
   return {
     profileForm, setProfileForm, profileLoading, profileSaving, profileErr,
     profileScopeCurrent: lifecycle.request?.scopeKey === workspaceScopeKey && lifecycle.allowed,
-    snapshotVersion, logoPreview, setLogoPreview, coverPreview, setCoverPreview,
-    setLogoFile, setCoverFile, loadProfile, handleSaveProfile,
+    snapshotVersion, committedPhotos, logoPreview, setLogoPreview, coverPreview, setCoverPreview,
+    setLogoFile, setCoverFile, handleLogoFile, handleCoverFile, loadProfile, handleSaveProfile,
   };
 }

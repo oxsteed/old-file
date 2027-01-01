@@ -28,7 +28,7 @@ const SORT_OPTIONS = [
   { value: 'newest', i18nKey: 'sort.newest' },
   { value: 'oldest', i18nKey: 'sort.oldest' },
   { value: 'due_soon', i18nKey: 'sort.dueSoon' },
-  { value: 'overdue', i18nKey: 'sort.overdue' },
+  { value: 'overdue_first', i18nKey: 'sort.overdue' },
 ];
 
 const CATEGORY_I18N_KEYS = {
@@ -71,6 +71,15 @@ function StatusBadge({ status }) {
   );
 }
 
+const deadlineDayMs=24*60*60*1000;
+function privacyDeadline(request,now=Date.now()) {
+  if(!request?.dueDate||!['pending','processing'].includes(request.status))return null;
+  const delta=new Date(request.dueDate).getTime()-now;
+  if(!Number.isFinite(delta))return null;
+  return {overdue:delta<0,dueSoon:delta>=0&&delta<5*deadlineDayMs,days:Math.ceil(Math.abs(delta)/deadlineDayMs)};
+}
+const privacyDate=value=>value&&Number.isFinite(new Date(value).getTime())?new Date(value).toLocaleDateString():'—';
+
 // ─── Request Detail Modal ──────────────────────────────────────────────────────
 
 function RequestDetailModal({ request, onClose, onStatusChange }) {
@@ -103,9 +112,9 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
     }
   };
 
-  const daysRemaining = request ? Math.ceil((new Date(request.dueDate) - new Date()) / (1000 * 60 * 60 * 24)) : 0;
-  const isOverdue = daysRemaining < 0;
-  const isUrgent = daysRemaining < 5 && daysRemaining >= 0;
+  const deadline=privacyDeadline(request);
+  const isOverdue=deadline?.overdue;
+  const isUrgent=deadline?.dueSoon;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -130,12 +139,12 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
               </div>
               <div>
                 <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldSubmitted')}</p>
-                <p className="text-gray-700 dark:text-gray-300">{new Date(request.submittedDate).toLocaleDateString()}</p>
+                <p className="text-gray-700 dark:text-gray-300">{privacyDate(request.submittedDate)}</p>
               </div>
               <div>
                 <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldDueDate')}</p>
                 <p className={`${isOverdue ? 'text-fg-red-muted' : isUrgent ? 'text-fg-yellow-muted' : 'text-gray-700 dark:text-gray-300'}`}>
-                  {new Date(request.dueDate).toLocaleDateString()}
+                  {privacyDate(request.dueDate)}
                 </p>
               </div>
             </div>
@@ -319,7 +328,7 @@ export default function AdminCCPARequestsPage() {
     const res = await adminApi.get('/admin/legal/ccpa-requests', {
       params: {
         status: status || undefined,
-        type: type || undefined,
+        requestType: type==='data_access'?'access':type||undefined,
         search: search || undefined,
         sort,
         page,
@@ -328,9 +337,10 @@ export default function AdminCCPARequestsPage() {
       signal,
     });
     return {
-      requests: res.data.requests || [],
+      requests: (res.data.requests || []).map(row=>({...row,type:row.requestType==='access'?'data_access':row.requestType??row.type,submittedDate:row.submittedAt??row.submittedDate,dueDate:row.dueAt??row.dueDate,name:row.userName??row.name})),
       contactSearch:res.data.contact_search,
-      totalCount: res.data.total || 0,
+      totalCount: res.data.pagination?.total ?? res.data.total ?? 0,
+      slaStatus:res.data.slaStatus??null,
       stats: res.data.stats,
     };
   }, [status, type, search, sort, page, limit]);
@@ -338,6 +348,7 @@ export default function AdminCCPARequestsPage() {
   const requests = data?.requests ?? [];
   const totalCount = data?.totalCount ?? 0;
   const stats = data?.stats ?? null;
+  const slaStatus=data?.slaStatus??null;
 
   const handleDetailClose = () => {
     setSelectedRequest(null);
@@ -351,10 +362,10 @@ export default function AdminCCPARequestsPage() {
 
   // Determine row color based on SLA
   const getRowClass = (request) => {
-    const daysRemaining = Math.ceil((new Date(request.dueDate) - new Date()) / (1000 * 60 * 60 * 24));
+    const deadline=privacyDeadline(request);
     if (request.status === 'completed') return 'bg-green-500/10';
-    if (daysRemaining < 0) return 'bg-red-500/10';
-    if (daysRemaining < 5) return 'bg-yellow-500/10';
+    if (deadline?.overdue) return 'bg-red-500/10';
+    if (deadline?.dueSoon) return 'bg-yellow-500/10';
     return '';
   };
 
@@ -409,21 +420,21 @@ export default function AdminCCPARequestsPage() {
       )}
 
       {/* SLA Tracker */}
-      {stats && (
+      {slaStatus && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-green-500/20 border border-line-green-500/85 rounded-xl p-4">
             <p className="text-fg-green-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.onTrack')}</p>
-            <p className="text-fg-green text-2xl font-bold">{stats.onTrack}</p>
+            <p className="text-fg-green text-2xl font-bold">{slaStatus.onTrackCount}</p>
           </div>
 
           <div className="bg-yellow-500/20 border border-line-yellow-500/85 rounded-xl p-4">
             <p className="text-fg-yellow-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.dueSoon')}</p>
-            <p className="text-fg-yellow text-2xl font-bold">{stats.dueWithinFiveDays}</p>
+            <p className="text-fg-yellow text-2xl font-bold">{slaStatus.dueSoonCount}</p>
           </div>
 
           <div className="bg-red-500/20 border border-line-red-500/85 rounded-xl p-4">
             <p className="text-fg-red-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.overdue')}</p>
-            <p className="text-fg-red text-2xl font-bold">{stats.overdue}</p>
+            <p className="text-fg-red text-2xl font-bold">{slaStatus.overdueCount}</p>
           </div>
         </div>
       )}
@@ -545,7 +556,7 @@ export default function AdminCCPARequestsPage() {
                 </tr>
               ) : (
                 requests.map(request => {
-                  const daysRemaining = Math.ceil((new Date(request.dueDate) - new Date()) / (1000 * 60 * 60 * 24));
+                  const deadline=privacyDeadline(request);
                   return (
                     <tr key={request.id} className={`hover:bg-gray-200/50 dark:hover:bg-gray-700/50 transition ${getRowClass(request)}`}>
                       <td className="px-6 py-4 text-gray-700 dark:text-gray-300 font-mono text-xs">{request.id}</td>
@@ -559,17 +570,17 @@ export default function AdminCCPARequestsPage() {
                         {typeLabel(request.type)}
                       </td>
                       <td className="px-6 py-4 text-gray-700 dark:text-gray-300 text-xs">
-                        {new Date(request.submittedDate).toLocaleDateString()}
+                        {privacyDate(request.submittedDate)}
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-xs">
-                          <p className="text-gray-700 dark:text-gray-300">{new Date(request.dueDate).toLocaleDateString()}</p>
+                          <p className="text-gray-700 dark:text-gray-300">{privacyDate(request.dueDate)}</p>
                           <p className={`text-xs ${
-                            daysRemaining < 0 ? 'text-fg-red-muted' :
-                            daysRemaining < 5 ? 'text-fg-yellow-muted' :
+                            deadline?.overdue ? 'text-fg-red-muted' :
+                            deadline?.dueSoon ? 'text-fg-yellow-muted' :
                             'text-fg-gray-muted'
                           }`}>
-                            {daysRemaining < 0 ? t('adminCcpaRequests.daysOverdue', { count: Math.abs(daysRemaining) }) : t('adminCcpaRequests.daysLeft', { count: daysRemaining })}
+                            {deadline ? t(deadline.overdue?'adminCcpaRequests.daysOverdue':'adminCcpaRequests.daysLeft',{count:deadline.days}) : '—'}
                           </p>
                         </div>
                       </td>

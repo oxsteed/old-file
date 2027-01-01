@@ -35,7 +35,7 @@ describeDb('Groups 5-6: performance reports', () => {
   afterAll(async () => { await pool.query('DELETE FROM businesses WHERE id=$1', [bizId]); await pool.end(); });
 
   test('246: acceptance rate over decided quotes, by person', async () => {
-    const q = (status, total, reason) => pool.query("INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,total_cents,status,created_by,decline_reason) VALUES($1,'C','Q','[]',$2,$2,$3,$4,$5)", [bizId, total, status, manager, reason || null]);
+    const q = (status, total, reason, currency='USD') => pool.query("INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,total_cents,status,created_by,decline_reason,currency_code) VALUES($1,'C','Q','[]',$2,$2,$3,$4,$5,$6)", [bizId, total, status, manager, reason || null,currency]);
     await q('approved', 10000); await q('converted', 30000); await q('declined', 5000, 'Too expensive'); await q('sent', 7000); await q('draft', 1);
     const r = (await request(app).get(`/api/businesses/${bizId}/owner/reports/quote-acceptance?period=30d`).set(as(manager)).expect(200)).body;
     expect(r.totals).toMatchObject({ sent: 4, accepted: 2, declined: 1, waiting: 1 });
@@ -43,6 +43,13 @@ describeDb('Groups 5-6: performance reports', () => {
     expect(r.average_accepted_cents).toBe(20000);
     expect(r.decline_reasons[0]).toEqual({ reason: 'Too expensive', n: 1 });
     expect(r.by_person[0]).toMatchObject({ user_id: manager, sent: 4, accepted: 2 });
+    await pool.query("UPDATE businesses SET currency_code='HTG' WHERE id=$1",[bizId]);
+    await q('approved', 9000,null,'HTG');
+    await pool.query("UPDATE businesses SET currency_code='USD' WHERE id=$1",[bizId]);
+    const mixed=(await request(app).get(`/api/businesses/${bizId}/owner/reports/quote-acceptance?period=30d`).set(as(manager)).expect(200)).body;
+    expect(mixed.average_accepted_cents).toBeNull();
+    expect(mixed.totals.accepted_cents).toBeNull();
+    expect(mixed.by_currency).toEqual(expect.arrayContaining([expect.objectContaining({currency_code:'USD',accepted_cents:'40000'}),expect.objectContaining({currency_code:'HTG',accepted_cents:'9000'})]));
     expect((await request(app).get(`/api/businesses/${bizId}/owner/reports/quote-acceptance?period=7y`).set(as(manager))).status).toBe(400);
     expect((await request(app).get(`/api/businesses/${bizId}/owner/reports/quote-acceptance`).set(as(employee))).status).toBe(403);
   });

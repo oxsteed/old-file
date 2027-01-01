@@ -11,7 +11,16 @@ jest.unmock('../utils/transaction');
 const { createService } = require('../services/localDeliveryPaymentService');
 
 const enginePath = process.env.DELIVERY_PAYMENT_TEST_PGLITE;
-const describeWithEngine = enginePath ? describe : describe.skip;
+const nativeUrl = process.env.DELIVERY_PAYMENT_TEST_DATABASE_URL;
+if (nativeUrl) {
+  const url = new URL(nativeUrl);
+  if (process.env.NODE_ENV !== 'test' || !['127.0.0.1','localhost'].includes(url.hostname)
+    || url.pathname !== '/delivery_payment_test' || url.search || url.hash
+    || !['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error('Delivery payment native tests require a dedicated empty loopback delivery_payment_test database');
+  }
+}
+const describeWithEngine = enginePath || nativeUrl ? describe : describe.skip;
 const customer = '00000000-0000-4000-8000-000000000001';
 const admin = '00000000-0000-4000-8000-000000000002';
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -46,18 +55,41 @@ describeWithEngine('local delivery payment service against isolated PostgreSQL e
   }
 
   beforeAll(async () => {
-    const { PGlite } = require(enginePath);
-    pg = new PGlite();
+    if (nativeUrl) {
+      const postgres = jest.requireActual('pg');
+      const native = new postgres.Pool({connectionString:nativeUrl, max:5});
+      // Test-only parser for small synthetic generated identifiers/counts.
+      const config = postgres.types.getTypeParser(20);
+      postgres.types.setTypeParser(20, Number);
+      pg = {query:(...args)=>native.query(...args),exec:sql=>native.query(sql),
+        close:async()=>{ await native.end(); postgres.types.setTypeParser(20,config); }};
+      const actual = (await native.query("SELECT current_database() AS name, (SELECT count(*) FROM pg_tables WHERE schemaname='public') AS tables")).rows[0];
+      if (actual.name !== 'delivery_payment_test' || Number(actual.tables)!==0) throw new Error('Refusing nonempty delivery payment test database');
+      db = native;
+    } else {
+      const { PGlite } = require(enginePath);
+      pg = new PGlite();
+    }
     await pg.exec(`CREATE TABLE users (id UUID PRIMARY KEY);
       CREATE TABLE jobs (id UUID PRIMARY KEY);
       INSERT INTO users VALUES ('${customer}'), ('${admin}');`);
     const initial = read('001_initial_schema.sql');
     await pg.exec(initial.slice(initial.indexOf('CREATE TABLE platform_ledger ('),
       initial.indexOf('-- ─── NOTIFICATIONS')));
+    // The actual payment service now writes transactional immutable audit
+    // evidence. Project the initial audit table and later columns needed
+    // by that writer; don't mock or swallow the write.
+    await pg.exec(initial.slice(initial.indexOf('CREATE TABLE admin_audit_log ('),
+      initial.indexOf('-- ─── FEATURE FLAGS')));
+    await pg.exec(`ALTER TABLE admin_audit_log
+      ADD COLUMN description TEXT, ADD COLUMN ip_address INET,
+      ADD COLUMN user_agent TEXT, ADD COLUMN target_key VARCHAR(160),
+      ADD COLUMN impersonated_by UUID REFERENCES users(id), ADD COLUMN target_bigint BIGINT;`);
     for (const name of ['566_local_delivery_mvp.sql', '570_local_delivery_operations.sql',
-      '571_local_delivery_integrity.sql', '574_local_delivery_payment_service.sql']) await pg.exec(read(name));
+      '571_local_delivery_integrity.sql', '574_local_delivery_payment_service.sql', '604_delivery_payment_state_integrity.sql', '20270101113020_delivery_expired_checkout_retry.sql']) await pg.exec(read(name));
     // One PGlite connection: serialize whole transactions. This checks actual SQL
     // and rollback, but does NOT claim to test PostgreSQL multi-connection locks.
+    if (nativeUrl) return;
     let tail = Promise.resolve();
     db = {
       query: (...args) => pg.query(...args),
@@ -208,6 +240,82 @@ describeWithEngine('local delivery payment service against isolated PostgreSQL e
     expect((await paymentRow(1)).status).toBe('paid');
   });
 
+  test('failed open checkout can later settle, including already fully refunded provider charge', async () => {
+    const first = await base();
+    const session = latestSession();
+    session.payment_intent = {
+      id: `pi_${session.id}`, metadata: copy(session.metadata), amount: session.amount_total,
+      currency: session.currency, status: 'requires_payment_method', last_payment_error: { message: 'decline' },
+    };
+    expect((await sync(first.payment.id)).payment.status).toBe('failed');
+    settle(session, session.amount_total);
+    expect((await sync(first.payment.id)).payment.status).toBe('refunded');
+    expect((await ledgerRows()).map(r => Number(r.amount_cents))).toEqual([2000,-2000]);
+    expect(Number((await row('SELECT COUNT(*) AS n FROM admin_audit_log')).n)).toBeGreaterThan(0);
+  });
+
+  test('historical expired-and-cancelled checkout recovers one obligation, unrelated cancellation stays terminal', async () => {
+    const first = await base();
+    latestSession().status = 'expired';
+    // Reproduce exact old service persistence before corrected retry code.
+    await run("UPDATE delivery_payment_attempts SET status='expired' WHERE payment_id=$1", [first.payment.id]);
+    await run("UPDATE delivery_payments SET status='cancelled' WHERE id=$1", [first.payment.id]);
+    await expect(run("UPDATE delivery_payments SET status='pending' WHERE id=$1", [first.payment.id])).rejects.toMatchObject({code:'23514'});
+    const second = await base();
+    expect(second.payment.id).toBe(first.payment.id);
+    expect(second.payment.status).toBe('pending');
+    expect(sessions.size).toBe(2);
+  });
+
+  (nativeUrl ? test : test.skip)('real concurrent refund reservation is observed by next locked pickup and no full refund race wins', async () => {
+    const {assertDeliveryFunding}=require('../services/localDeliveryFunding');
+    const first=await base(); settle(); await sync(first.payment.id);
+    const refundClient=await db.connect();
+    const pickupClient=await db.connect();
+    try {
+      await refundClient.query('BEGIN');
+      await refundClient.query('SELECT id FROM delivery_jobs WHERE id=$1 FOR UPDATE',[jobId]);
+      await refundClient.query(`INSERT INTO delivery_payment_refunds(payment_id,target_refunded_cents,amount_cents,idempotency_key,actor_user_id,reason)
+        VALUES($1,2000,2000,'native-race-refund-1',$2,'Synthetic full refund')`,[first.payment.id,admin]);
+      await pickupClient.query('BEGIN');
+      let locked=false;
+      const next=pickupClient.query('SELECT * FROM delivery_jobs WHERE id=$1 FOR UPDATE',[jobId]).then(r=>{locked=true;return r.rows[0]});
+      await new Promise(r=>setTimeout(r,40));
+      expect(locked).toBe(false);
+      await refundClient.query('COMMIT');
+      const job=await next;
+      await expect(assertDeliveryFunding(pickupClient,job)).rejects.toMatchObject({code:'delivery_unpaid'});
+      await pickupClient.query('ROLLBACK');
+    } finally {
+      await refundClient.query('ROLLBACK');
+      await pickupClient.query('ROLLBACK');
+      refundClient.release();pickupClient.release();
+    }
+  });
+
+  test('current funding prevents claim/pickup after full or pending full refund, not partial; historic payout depends on funded custody', async () => {
+    const { fundingState, assertDeliveryFunding, deliveryPayoutEligible } = require('../services/localDeliveryFunding');
+    const first=await base();
+    const job=()=>row("SELECT * FROM delivery_jobs WHERE id=$1",[jobId]);
+    expect(await fundingState(db,await job())).toBe(false);
+    settle(); await sync(first.payment.id);
+    expect(await fundingState(db,await job())).toBe(true);
+    await refund(first.payment.id,500);
+    expect(await fundingState(db,await job())).toBe(true);
+    pendingRefund=true; await refund(first.payment.id,2000);
+    await expect(assertDeliveryFunding(db,await job())).rejects.toMatchObject({code:'delivery_unpaid'});
+    // Simulate a later provider-authoritative full refund, not fake funds.
+    settle(latestSession(),2000); await sync(first.payment.id);
+    expect(await fundingState(db,await job())).toBe(false);
+    await run("UPDATE delivery_jobs SET picked_up_at=clock_timestamp()+interval '1 second' WHERE id=$1",[jobId]);
+    expect(await deliveryPayoutEligible(db,await job())).toBe(false);
+    // Legacy funded pickup before refund is distinguishable from a new
+    // fully refunded parcel; all actuated times derived from DB evidence.
+    await run("UPDATE delivery_jobs SET picked_up_at=(SELECT captured_at FROM delivery_payments WHERE id=$2) WHERE id=$1",[jobId,first.payment.id]);
+    expect(await deliveryPayoutEligible(db,await job())).toBe(true);
+    expect(await fundingState(db,await job())).toBe(false);
+  });
+
   test('only definitively expired unpaid session gets a new canonical generation', async () => {
     const first = await base();
     latestSession().status = 'expired';
@@ -280,13 +388,16 @@ describeWithEngine('local delivery payment service against isolated PostgreSQL e
 
   test('database rollback after Stripe success recovers without duplicated ledger', async () => {
     const result = await base(); settle();
-    const query = db.query;
+    const connect = db.connect;
     let failOnce = true;
-    db.query = async (sql, values) => {
-      if (failOnce && sql.includes('UPDATE delivery_payments SET status = $2')) { failOnce = false; throw new Error('DB outage'); }
-      return query(sql, values);
+    db.connect = async (...args) => {
+      const client = await connect.apply(db,args);
+      return { release:client.release.bind(client), query:async (sql, values) => {
+        if (failOnce && sql.includes('UPDATE delivery_payments SET status = $2')) { failOnce = false; throw new Error('DB outage'); }
+        return client.query(sql, values);
+      }};
     };
-    try { await expect(sync(result.payment.id)).rejects.toThrow('DB outage'); } finally { db.query = query; }
+    try { await expect(sync(result.payment.id)).rejects.toThrow('DB outage'); } finally { db.connect = connect; }
     expect(await ledgerRows()).toHaveLength(0);
     await sync(result.payment.id);
     expect(await ledgerRows()).toHaveLength(1);
@@ -308,6 +419,9 @@ describeWithEngine('local delivery payment service against isolated PostgreSQL e
     const response = await refund(result.payment.id, 500);
     expect(response.refundStatus).toBe('pending');
     expect(response.payment.refunded_amount_cents).toBe(0);
+    const evidence=await row("SELECT action,after_state FROM admin_audit_log ORDER BY id DESC LIMIT 1");
+    expect(evidence.action).toBe('delivery_payment_refund_reviewed');
+    expect(evidence.after_state).toMatchObject({refunded_amount_cents:0,target_refunded_cents:500,provider_status:'pending'});
     await expect(refund(result.payment.id, 1000)).rejects.toMatchObject({ code: 'delivery_refund_pending' });
     await refund(result.payment.id, 500);
     expect(issueRefund).toHaveBeenCalledTimes(1);
@@ -326,6 +440,55 @@ describeWithEngine('local delivery payment service against isolated PostgreSQL e
     await refund(result.payment.id, 500);
     expect(refunds.size).toBe(1);
     expect((await paymentRow(result.payment.id)).refunded_amount_cents).toBe(500);
+  });
+
+  test('unsupported Credit or COD tender is refused before any checkout reservation', async () => {
+    await expect(base({paymentMethod:'credit'})).rejects.toMatchObject({code:'delivery_payment_method_unsupported'});
+    await expect(extra({paymentMethod:'cod'})).rejects.toMatchObject({code:'delivery_payment_method_unsupported'});
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    expect(Number((await row('SELECT COUNT(*) AS n FROM delivery_payments')).n)).toBe(0);
+  });
+
+  test('linked checkout reserves and creates only with fresh source approval; sync and refund remain truthful', async () => {
+    const {AppError}=require('../middleware/errorHandler');
+    let calls=0; let allowed=true;
+    const blocked=()=>new AppError('Source closed',409,'delivery_source_ineligible');
+    const guarded=createService({db,getStripe:()=>stripe,issueRefund,
+      now:()=>Date.now()+time,appUrl:()=> 'https://example.test', paymentsEnabled:()=>true,
+      assertSource:async (_client,job)=>{
+        expect(String(job.id)).toBe(String(jobId));
+        calls++; if(!allowed)throw blocked();
+      }});
+    const checkout=()=>guarded.createBaseCheckout({deliveryJobId:jobId,customerUserId:customer,paymentMethod:'card'});
+    allowed=false;
+    await expect(checkout()).rejects.toMatchObject({code:'delivery_source_ineligible'});
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    allowed=true;
+    const opened=await checkout();
+    expect(calls).toBeGreaterThanOrEqual(3); // blocked reserve + accepted reserve + execute
+    allowed=false;
+    const outstanding=await guarded.syncPayment({paymentId:opened.payment.id,customerUserId:customer});
+    expect(outstanding.checkoutUrl).toBeNull();
+    expect(outstanding.checkoutUnavailable).toBe(true);
+    await expect(checkout()).rejects.toMatchObject({code:'delivery_source_ineligible'});
+    // An earlier already-issued URL may settle; preserve actual funds and
+    // allow refund after the source changes rather than discard receipts.
+    settle();
+    expect((await guarded.syncPayment({paymentId:opened.payment.id,customerUserId:customer})).payment.status).toBe('paid');
+    const reversed=await guarded.refundPayment({paymentId:opened.payment.id,actor:{id:admin,role:'admin'},reason:'Closed source'});
+    expect(reversed.payment.status).toBe('refunded');
+  });
+
+  test('linked source change between durable reservation and provider execution refuses new charge', async () => {
+    const {AppError}=require('../middleware/errorHandler');
+    let calls=0;
+    const guarded=createService({db,getStripe:()=>stripe,issueRefund,
+      appUrl:()=> 'https://example.test',paymentsEnabled:()=>true,
+      assertSource:async ()=>{if(++calls===2)throw new AppError('Source closed',409,'delivery_source_ineligible')}});
+    await expect(guarded.createBaseCheckout({deliveryJobId:jobId,customerUserId:customer})).rejects.toMatchObject({code:'delivery_source_ineligible'});
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    expect(Number((await row('SELECT COUNT(*) AS n FROM delivery_payments')).n)).toBe(1);
+    expect((await row('SELECT status FROM delivery_payments')).status).toBe('pending');
   });
 
   test('authorization and feature gate reject before a provider write', async () => {

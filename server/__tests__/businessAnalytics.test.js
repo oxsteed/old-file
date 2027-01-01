@@ -24,7 +24,7 @@ function buildApp() {
 beforeEach(() => resetMocks());
 
 describe('business workspace analytics', () => {
-  test('returns zeroed KPIs for an unpublished draft overview', async () => {
+  test('returns honest unavailable denominations for an unpublished draft overview', async () => {
     mockQuery
       .mockResolvedValueOnce({
         rows: [{
@@ -36,7 +36,7 @@ describe('business workspace analytics', () => {
           owner_id: '00000000-0000-4000-8000-000000000456',
         }],
       })
-      .mockResolvedValue({ rows: [] });
+      .mockResolvedValue({rows:[{currency_code:null,accounts:[],monthly:Array.from({length:6},(_,i)=>({month:'2026-0'+(i+1),revenue:'0'})),ytd_revenue:'0',outstanding:'0',overdue:'0',sent_count:0,overdue_count:0}]});
 
     const res = await request(buildApp()).get('/api/businesses/1/analytics');
 
@@ -44,16 +44,16 @@ describe('business workspace analytics', () => {
     expect(res.body.business_id).toBe(1);
     expect(res.body.monthly).toHaveLength(6);
     expect(res.body.invoices).toEqual(expect.objectContaining({
-      outstanding_total: 0,
-      overdue_total: 0,
+      outstanding_total: null,
+      overdue_total: null,
       sent: 0,
       overdue_count: 0,
     }));
-    expect(res.body.jobs.completed_6m).toBe(0);
+    expect(res.body.jobs.completed_6m).toBeNull();
     expect(mockQuery.mock.calls[0][0]).toMatch(/deleted_at IS NULL/);
   });
 
-  test('keeps the overview payload when an analytics source query fails', async () => {
+  test('fails explicitly when analytics source query fails', async () => {
     mockQuery
       .mockResolvedValueOnce({
         rows: [{
@@ -69,13 +69,8 @@ describe('business workspace analytics', () => {
 
     const res = await request(buildApp()).get('/api/businesses/1/analytics');
 
-    expect(res.status).toBe(200);
-    expect(res.body.mtd).toEqual(expect.objectContaining({
-      revenue: 0,
-      expenses: 0,
-      profit: 0,
-    }));
-    expect(res.body.invoices.outstanding_total).toBe(0);
+    expect(res.status).toBe(500);
+    expect(res.body.mtd).toBeUndefined();
   });
 
   test('404s analytics when the caller cannot manage the business', async () => {

@@ -19,7 +19,7 @@ const SITES=Object.freeze({
   'helper-onboarding-profile':define('controllers/helperRegistrationController.js',[606],'phone'),
   'mobile-profile':define('controllers/mobileController.js',[1110],'optional_phone'),
   'super-admin-create':define('controllers/superAdminController.js',[1743],'insert_email'),
-  'super-admin-profile':define('controllers/superAdminController.js',[5419],'dynamic'),
+  'super-admin-profile':define('controllers/superAdminController.js',[5423],'dynamic'),
   'super-admin-user-create':define('controllers/superAdminUserController.js',[393],'insert_both'),
   'super-admin-user-edit':define('controllers/superAdminUserController.js',[764],'dynamic'),
   'ordinary-user-create':define('models/userModel.js',[148],'insert_both'),

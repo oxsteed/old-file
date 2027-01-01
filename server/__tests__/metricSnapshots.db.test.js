@@ -157,7 +157,7 @@ const NOW = '2026-10-19T12:00:00Z';
     const { rows: [{ id: employerId }] } = await db.query(`INSERT INTO support_employers(kind, business_id) VALUES('business',$1) RETURNING id`, [businessId]);
     const { rows: [{ id: agentId }] } = await db.query(`INSERT INTO support_agents(user_id, employer_id, business_id) VALUES($1,$2,$3) RETURNING id`, [owner, employerId, businessId]);
     const conv = (created, firstResponse, resolved) => db.query(`INSERT INTO support_conversations(subject, business_id, agent_id, status,
-        created_at, first_response_at, resolved_at, sla_first_response_target) VALUES('s',$1,$2,'open',$3,$4,$5,$3::TIMESTAMP + INTERVAL '1 hour') RETURNING id`,
+        created_at, first_response_at, resolved_at, sla_first_response_target) VALUES('s',$1,$2,CASE WHEN $5::timestamptz IS NULL THEN 'open' ELSE 'resolved' END,$3,$4,$5,$3::TIMESTAMP + INTERVAL '1 hour') RETURNING id`,
     [businessId, agentId, created, firstResponse, resolved]);
     const { rows: [{ id: c1 }] } = await conv('2026-10-14 10:00', '2026-10-14 10:30', '2026-10-14 12:00');
     await conv('2026-10-14 11:00', '2026-10-14 13:00', null);

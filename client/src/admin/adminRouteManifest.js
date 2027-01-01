@@ -197,6 +197,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   supportEscalations: defineRoute('/admin/support/escalations', { grant: 'manage_support' }),
   supportTeamHierarchy: defineRoute('/admin/support/team-hierarchy', { grant: 'manage_support' }),
   supportSettings: defineRoute('/admin/support/settings', { grant: 'manage_support' }),
+  supportSlaPolicy: defineRoute('/admin/super/support-sla-policy', { superOnly: true }),
   supportAudit: defineRoute('/admin/support/audit', { grant: 'manage_support' }),
   logisticsSourcingOps: defineRoute('/admin/logistics/sourcing-ops', { grant: 'manage_operations' }),
   logisticsOrganizerApprovals: defineRoute('/admin/logistics/organizer-approvals', { grant: 'manage_operations' }),

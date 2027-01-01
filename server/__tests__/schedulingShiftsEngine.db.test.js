@@ -60,7 +60,7 @@ describeDb('scheduling write path feeds the slot engine (P1-5-F02, P1-6-F03, P1-
       id UUID PRIMARY KEY, email TEXT, timezone TEXT, role TEXT,
       is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ,
       first_name TEXT, last_name TEXT, display_name_preference TEXT)`);
-    await db.query(`CREATE TABLE ${schema}.businesses (id SERIAL PRIMARY KEY, user_id UUID)`);
+    await db.query(`CREATE TABLE ${schema}.businesses (id SERIAL PRIMARY KEY, user_id UUID,timezone TEXT NOT NULL DEFAULT 'UTC')`);
     await db.query(`CREATE TABLE ${schema}.business_members (
       business_id INTEGER, member_id UUID, status TEXT)`);
     // Real migrations for the tables at the heart of the findings.
@@ -80,6 +80,12 @@ describeDb('scheduling write path feeds the slot engine (P1-5-F02, P1-6-F03, P1-
     // business_staff_shifts; every active-shift reader filters on it.
     // Mirror it in the fixture schema.
     await db.query(`ALTER TABLE ${schema}.business_staff_shifts ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ`);
+    // The shift write's real validator reads these independently migrated
+    // business tables. Keep the fixture self-contained instead of falling
+    // through to public tables in the statement DB.
+    await db.query(`CREATE TABLE ${schema}.business_time_off_requests(id serial PRIMARY KEY,business_id int,user_id uuid,request_type text,start_date date,end_date date,status text);
+      CREATE TABLE ${schema}.business_staff_availability(business_id int,user_id uuid,day_of_week int,start_time time,end_time time);
+      CREATE TABLE ${schema}.business_staff_labor_profiles(business_id int,user_id uuid,minor_band text,minor_until date)`);
     const ownedTables = await db.query(`SELECT table_name FROM information_schema.tables
       WHERE table_schema=$1 AND table_name IN ('business_staff_shifts','business_time_entries')`, [schema]);
     expect(ownedTables.rows).toHaveLength(2);
@@ -89,7 +95,7 @@ describeDb('scheduling write path feeds the slot engine (P1-5-F02, P1-6-F03, P1-
       id UUID PRIMARY KEY, business_id INTEGER, duration_minutes INTEGER,
       preparation_minutes INTEGER DEFAULT 0, max_capacity INTEGER DEFAULT 1,
       min_notice_hours INTEGER DEFAULT 0, is_active BOOLEAN DEFAULT TRUE,
-      allow_online_booking BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ)`);
+      allow_online_booking BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ,paused_at TIMESTAMPTZ,paused_until TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE ${schema}.business_service_staff (
       service_id UUID, staff_id UUID, is_available BOOLEAN DEFAULT TRUE)`);
     await db.query(`CREATE TABLE ${schema}.business_service_availability (
@@ -183,6 +189,20 @@ describeDb('scheduling write path feeds the slot engine (P1-5-F02, P1-6-F03, P1-
     });
     // STAFF's own shift (11:00-13:00) still binds; the other member's shift is ignored.
     expect(slots.map((s) => s.start)).toEqual([at(11), at(12)]);
+  });
+
+  test('business-local published shift follows configured timezone and paused service advertises no slot',async()=>{
+    await db.query("UPDATE businesses SET timezone='America/New_York' WHERE id=$1",[BUSINESS_ID]);
+    try{
+      const shifted=await computeSlots({businessId:BUSINESS_ID,serviceId:SERVICE_ID,from:at(0),to:at(23)});
+      expect(shifted.slots.map(s=>s.start)).toEqual([at(16),at(17)]);
+      await db.query('UPDATE business_services SET paused_at=NOW(),paused_until=NULL WHERE id=$1',[SERVICE_ID]);
+      const paused=await computeSlots({businessId:BUSINESS_ID,serviceId:SERVICE_ID,from:at(0),to:at(23)});
+      expect(paused.slots).toHaveLength(0);
+    }finally{
+      await db.query('UPDATE business_services SET paused_at=NULL,paused_until=NULL WHERE id=$1',[SERVICE_ID]);
+      await db.query("UPDATE businesses SET timezone='UTC' WHERE id=$1",[BUSINESS_ID]);
+    }
   });
 
   test('the appointment API 403s for a helper who switched booking off (P1-6-F03)', async () => {

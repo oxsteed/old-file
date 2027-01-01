@@ -292,12 +292,13 @@ async function hardDeleteUser(user, { throwOnError = false, beforeErase = null }
     if (beforeErase) await beforeErase(client);
     const blockers = await require('../services/accountDeletionGuard').findFinancialBlockers(userId, client);
     if (blockers.length) {
-      const error = new Error('Stored value or pending money requires resolution before deletion');
+      const error = new Error(blockers.some(require('../services/deliveryCustodyDeletionGuard').isCustodyBlocker) ? 'Active delivery or parcel custody requires resolution before deletion' : 'Stored value or pending money requires resolution before deletion');
       error.code = 'account_financial_review';
       error.statusCode = 409;
       throw error;
     }
     await require('../services/privacyActivityData').erase(client,userId);
+    await require('../services/marketplaceFulfillmentPrivacy').erase(client,userId);
     await require('../services/careers/privacy').erase(client,userId);
     if (process.env.GROWTH_SUBJECT_PEPPER) {
       await require('../growth/rights').erase(client,userId);

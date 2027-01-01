@@ -16,9 +16,11 @@ const crypto = require('crypto');
 const {
   OutOfStockError,
   reserveStockForOrder,
-  commitStockForOrder,
+  assertReusableStockHold,
   releaseStockForOrder,
 } = require('../services/marketplaceStock');
+const settlement=require('../services/marketplacePaymentSettlement');
+const checkoutAttempts=require('../services/marketplaceCheckoutAttempts');
 const { resolveCheckoutAttribution } = require('../services/affiliateAttribution');
 const { assertUsdCheckoutCurrency, assertUsdCheckoutItems } = require('../services/marketplaceCheckoutCurrency');
 
@@ -70,13 +72,13 @@ async function cancelIntentVerified(paymentIntentId) {
     try {
       current = await stripe.paymentIntents.retrieve(paymentIntentId);
     } catch (_) { /* unverifiable below */ }
-    if (current?.status === 'canceled') return true;
+    if (current?.status === 'canceled'&&current.id===paymentIntentId) return true;
     if (current?.status === 'succeeded') {
       throw new AppError('This order has already been paid', 409, 'order_already_paid');
     }
     throw new AppError('The previous payment could not be cancelled; try again shortly', 503, 'payment_intent_cancel_unverified');
   }
-  if (intent?.status !== 'canceled') {
+  if (intent?.status !== 'canceled'||intent.id!==paymentIntentId) {
     throw new AppError('The previous payment could not be cancelled; try again shortly', 503, 'payment_intent_cancel_unverified');
   }
   return true;
@@ -122,12 +124,12 @@ async function listPendingOrders(cartId, userId) {
   const { rows } = await pool.query(
     `SELECT o.id, o.total_cents, o.discount_cents, o.bonus_paid_minor, o.tax_cents, o.tax_snapshot,
             o.credit_paid_minor, o.fulfillment_method, o.shipping_address,o.shipping_cents,o.shipping_policy_version,
-            o.pickup_window_start, o.pickup_window_end, o.created_at,
-            mt.payment_intent_id, mt.status AS transaction_status,
+            o.pickup_window_start, o.pickup_window_end, o.created_at,o.currency_code,o.customer_id,o.cart_id,o.checkout_tender_request_hash,
+            mt.payment_intent_id, mt.status AS transaction_status,mt.amount_cents AS transaction_amount,mt.currency AS transaction_currency,
             pr.code AS promo_code
        FROM marketplace_orders o
        LEFT JOIN LATERAL (
-         SELECT payment_intent_id, status FROM marketplace_transactions
+         SELECT payment_intent_id, status, amount_cents, currency FROM marketplace_transactions
           WHERE order_id = o.id ORDER BY created_at DESC, id DESC LIMIT 1
        ) mt ON TRUE
        LEFT JOIN promo_redemptions pr
@@ -137,26 +139,6 @@ async function listPendingOrders(cartId, userId) {
       ORDER BY o.created_at DESC`,
     [cartId, userId]);
   return rows;
-}
-
-// Cart clear after payment removes only what the order bought, at
-// the ordered quantity: items (or extra quantity) added while the
-// buyer was paying stay in the cart, never silently deleted unpaid.
-async function clearOrderedCartItems(cartId, orderId) {
-  if (!cartId) return;
-  await pool.query(
-    `UPDATE shopping_cart_items sci
-        SET quantity = sci.quantity - oi.quantity
-       FROM marketplace_order_items oi
-      WHERE oi.order_id = $2 AND sci.cart_id = $1
-        AND sci.product_id = oi.product_id AND sci.quantity > oi.quantity`,
-    [cartId, orderId]);
-  await pool.query(
-    `DELETE FROM shopping_cart_items sci
-      USING marketplace_order_items oi
-      WHERE oi.order_id = $2 AND sci.cart_id = $1
-        AND sci.product_id = oi.product_id AND sci.quantity <= oi.quantity`,
-    [cartId, orderId]);
 }
 
 // Pickup tax jurisdiction: every seller location must agree on one
@@ -218,6 +200,8 @@ async function getCheckoutSession(req, res) {
 
     if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
     assertUsdCheckoutItems(items.rows);
+    await require('../services/sharedCartCheckout').validateApprovedSharedCartCheckout(pool,{cartId,payerId:userId,items:items.rows});
+    items.rows=await require('../services/marketplaceVariants').applySelections(pool,items.rows);
 
     // Unavailable lines are named, not a dead end: the session
     // prices the available lines and lists what must be removed;
@@ -483,6 +467,7 @@ async function createPaymentIntent(req, res) {
 async function createPaymentIntentLocked(req, res) {
   let order = null;
   let paymentIntent = null;
+  let checkoutAttempt = null;
   let bonusSpentMinor = 0;
   let creditSpentMinor = 0;
   try {
@@ -531,6 +516,8 @@ async function createPaymentIntentLocked(req, res) {
 
     if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
     assertUsdCheckoutItems(items.rows);
+    await require('../services/sharedCartCheckout').validateApprovedSharedCartCheckout(pool,{cartId,payerId:userId,items:items.rows});
+    items.rows=await require('../services/marketplaceVariants').applySelections(pool,items.rows);
 
     // D-3164 orderable-only: pickup with no known seller location
     // cannot complete, so it fails closed before any money moves.
@@ -567,14 +554,6 @@ async function createPaymentIntentLocked(req, res) {
         'checkout_manual_open');
     }
 
-    // Validate all items are in stock
-    const outOfStock = items.rows.filter(
-      item => item.quantity > (Number(item.quantity_available || 0) - Number(item.reserved_quantity || 0))
-    );
-    if (outOfStock.length > 0) {
-      return sendError(res, 400, `${outOfStock.length} item(s) out of stock`);
-    }
-
     // Phase 4d: apply dynamic pricing rules to business-source items.
     // Non-business items pass through unchanged.
     const { applyDynamicPricingToCartItems } = require('../services/checkoutPricing');
@@ -593,6 +572,8 @@ async function createPaymentIntentLocked(req, res) {
       subtotal += itemTotal;
       lineItems.push({
         product_id: item.product_id,
+        checkout_cart_item_id: item.id,
+        business_variant_id:item.business_variant_id??null,variant_label_snapshot:item.variant_label_snapshot??null,variant_sku_snapshot:item.variant_sku_snapshot??null,variant_base_price_cents:item.variant_base_price_cents??null,
         quantity: item.quantity,
         unit_price_cents: unit,
         total_price_cents: itemTotal,
@@ -604,6 +585,8 @@ async function createPaymentIntentLocked(req, res) {
       });
     }
 
+    await require('../services/sharedCartCheckout').validateApprovedSharedCartCheckout(pool,{cartId,payerId:userId,items:items.rows,lineItems});
+
     // D-3169 + batch A: shipping is priced or checkout refuses.
     // Tax is quoted AFTER the promo evaluation below, because the
     // taxable base depends on who funds the discount (platform =
@@ -612,7 +595,12 @@ async function createPaymentIntentLocked(req, res) {
     let shipping,shippingPolicyVersion=null,lockedShippingOrder=null;
     let taxDestination;
     const pendings=await listPendingOrders(cartId,userId);
-    const lineFingerprint=rows=>rows.map(r=>`${r.product_id}:${r.quantity}:${r.unit_price_cents}`).sort().join('|');
+    const lineFingerprint=(rows,withCart)=>rows.map(r=>`${r.product_id}:${r.quantity}:${r.unit_price_cents}:${r.business_variant_id??''}${withCart?':' + String(r.checkout_cart_item_id??''):''}`).sort().join('|');
+    const sameLines=(oldLines,newLines)=> {
+      // Old pending orders carry no cart-row provenance; do not invent it.
+      const withCart=oldLines.some(r=>r.checkout_cart_item_id!=null);
+      return lineFingerprint(oldLines,withCart)===lineFingerprint(newLines,withCart);
+    };
     const pendingLinesById=new Map();
     try {
       if (fulfillment.method === 'shipping') {
@@ -625,9 +613,9 @@ async function createPaymentIntentLocked(req, res) {
             ||!p.payment_intent_id||!['requires_payment_method','requires_confirmation','requires_action'].includes(p.transaction_status)
             ||Date.now()-new Date(p.created_at).getTime()>=30*60*1000
             ||p.shipping_cents==null||!Number.isSafeInteger(Number(p.shipping_cents))||Number(p.shipping_cents)<0)continue;
-          const {rows:oldLines}=await pool.query('SELECT product_id, quantity, unit_price_cents FROM marketplace_order_items WHERE order_id = $1 ORDER BY product_id, unit_price_cents',[p.id]);
+          const {rows:oldLines}=await pool.query('SELECT product_id, quantity, unit_price_cents, checkout_cart_item_id, business_variant_id FROM marketplace_order_items WHERE order_id = $1 ORDER BY product_id, unit_price_cents',[p.id]);
           pendingLinesById.set(String(p.id),oldLines);
-          if(lineFingerprint(oldLines)===lineFingerprint(lineItems)){lockedShippingOrder=p;break;}
+          if(sameLines(oldLines,lineItems)){lockedShippingOrder=p;break;}
         }
         if(lockedShippingOrder){shipping=Number(lockedShippingOrder.shipping_cents);shippingPolicyVersion=lockedShippingOrder.shipping_policy_version??null;}
         else {const quote=await quoteCheckoutShipping(pool,shippingAddress,lineItems.length,0);shipping=quote.amountCents;shippingPolicyVersion=quote.policyVersion;}
@@ -716,6 +704,29 @@ async function createPaymentIntentLocked(req, res) {
 
     if (total < 0) return sendError(res, 400, 'Invalid order total');
 
+    const tenderRequestHash=checkoutAttempts.tenderRequestHash(req.body);
+    let pinnedTender=null,pinnedPendingId=null;
+    const windowMatches=(p,f)=>!p&&!f||(p&&f&&new Date(p).getTime()===new Date(f).getTime());
+    for(const pending of pendings){
+      if(pending.checkout_tender_request_hash!==tenderRequestHash||Number(pending.total_cents)!==total||
+        pending.fulfillment_method!==fulfillment.method||canonicalJson(pending.shipping_address||{})!==canonicalJson(shippingAddress||{})||
+        !windowMatches(pending.pickup_window_start,fulfillment.pickupWindowStart)||!windowMatches(pending.pickup_window_end,fulfillment.pickupWindowEnd)||
+        Number(pending.discount_cents||0)!==discountCents||String(pending.promo_code||'').toUpperCase()!==String(promoFields.promoCode||'').toUpperCase()||
+        Number(pending.tax_cents)!==tax||Number(pending.shipping_cents)!==shipping||!pending.payment_intent_id||
+        !['requires_payment_method','requires_confirmation','requires_action'].includes(pending.transaction_status)||
+        Date.now()-new Date(pending.created_at).getTime()>=30*60*1000)continue;
+      const oldLines=pendingLinesById.get(String(pending.id))||(await pool.query(
+        'SELECT product_id, quantity, unit_price_cents, checkout_cart_item_id FROM marketplace_order_items WHERE order_id = $1 ORDER BY product_id, unit_price_cents',[pending.id])).rows;
+      pendingLinesById.set(String(pending.id),oldLines);
+      if(!sameLines(oldLines,lineItems))continue;
+      pinnedTender=await withTransaction(pool,client=>settlement.readPinnedTender(client,{orderId:pending.id,customerId:userId,cartId,requestHash:tenderRequestHash}));
+      pinnedPendingId=String(pending.id);break;
+    }
+    // A buyer's own reserved tender is not part of spendable balance. If
+    // they edited terms, require explicit cancellation/review instead of
+    // silently repricing against a temporarily reduced balance.
+    if(!pinnedTender&&pendings.some(p=>p.checkout_tender_request_hash&&(Number(p.bonus_paid_minor)>0||Number(p.credit_paid_minor)>0)))
+      return sendError(res,409,'Cancel the previous wallet-funded checkout before changing its terms.','checkout_tender_reconcile');
     // Bonus tender (slice D): default-on, opt-out in the UI,
     // capped by spendable balance and total. The seller settles
     // from order totals, so reducing the platform-held charge
@@ -723,8 +734,8 @@ async function createPaymentIntentLocked(req, res) {
     // charge under the Stripe minimum caps the tender instead,
     // unless bonus covers the whole total (zero-charge path).
     const bonusTender = require('../services/bonusTenderService');
-    let bonusPaidMinor = 0;
-    if (!req.isImpersonated) {
+    let bonusPaidMinor = pinnedTender?.bonusPaidMinor??0;
+    if (!pinnedTender&&!req.isImpersonated) {
       const quote = await bonusTender.quoteBonusTender({
         userId, currencyCode: 'USD', totalMinor: total,
         vertical: 'retail', body: req.body,
@@ -739,9 +750,9 @@ async function createPaymentIntentLocked(req, res) {
     // D-3166 main Credit tender after Bonus, capped by balance and
     // remainder; Stripe minimum rule mirrors bonus.
     const creditTenderSvc = require('../services/marketplaceCreditTender');
-    let creditPaidMinor = 0;
-    let creditAllocations = [];
-    if (!req.isImpersonated) {
+    let creditPaidMinor = pinnedTender?.creditPaidMinor??0;
+    let creditAllocations = pinnedTender?.creditAllocations??[];
+    if (!pinnedTender&&!req.isImpersonated) {
       const cq = await creditTenderSvc.quoteCreditTender({
         userId, items: lineItems, totalMinor: total - bonusPaidMinor, body: req.body,
         subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
@@ -754,7 +765,7 @@ async function createPaymentIntentLocked(req, res) {
         creditAllocations = creditTenderSvc.allocateCreditAmount(
           cq.allocationBasis, creditPaidMinor);
       }
-    } else if (req.body?.useCredit) {
+    } else if (req.isImpersonated&&req.body?.useCredit) {
       throw new AppError('Impersonated sessions cannot spend OxSteed Credit', 403, 'impersonation_blocked');
     }
     // Snapshot gate: Bonus/Credit tender funding is recorded on the
@@ -822,10 +833,11 @@ async function createPaymentIntentLocked(req, res) {
         && Date.now() - new Date(pending.created_at).getTime() < 30 * 60 * 1000;
       if (!sameTerms) continue;
       const pendingLines=pendingLinesById.get(String(pending.id))||(await pool.query(
-        `SELECT product_id, quantity, unit_price_cents FROM marketplace_order_items
+        `SELECT product_id, quantity, unit_price_cents, checkout_cart_item_id, business_variant_id FROM marketplace_order_items
           WHERE order_id = $1 ORDER BY product_id, unit_price_cents`,[pending.id])).rows;
-      if(lineFingerprint(pendingLines)===lineFingerprint(lineItems)){reuse=pending;break;}
+      if(sameLines(pendingLines,lineItems)){reuse=pending;break;}
     }
+    if(pinnedPendingId&&(!reuse||String(reuse.id)!==pinnedPendingId))return sendError(res,409,'The recorded checkout terms changed; cancel and review before continuing.','checkout_tender_reconcile');
     if(lockedShippingOrder&&!reuse){
       // Other accepted terms changed. Do not carry a stale locked rate
       // into a replacement order. Retain the old tender if the current
@@ -866,6 +878,16 @@ async function createPaymentIntentLocked(req, res) {
           'Payment processor returned an unusable payment session',
           'payment_intent_unavailable');
       }
+      // Do not treat sellable stock as the buyer's own reservation. Verify the
+      // exact current live order and reserved quantities before reusing its intent.
+      await withTransaction(pool,async client=>{
+        await require('../services/sharedCartCheckout').validateApprovedSharedCartCheckout(client,{cartId,payerId:userId,items:items.rows,lineItems,existingOrderId:reuse.id,lock:true});
+        await assertReusableStockHold(client,{orderId:reuse.id,cartId,userId,paymentIntentId:reuse.payment_intent_id,lines:lineItems});
+        if(reuse.checkout_tender_request_hash){
+          await settlement.readPinnedTender(client,{orderId:reuse.id,customerId:userId,cartId,requestHash:tenderRequestHash});
+          settlement.verifyCardEvidence(reuse,{payment_intent_id:reuse.payment_intent_id,amount_cents:reuse.transaction_amount,currency:reuse.transaction_currency},intent,{requireSucceeded:false});
+        }
+      });
       return res.json({
         success: true,
         data: {
@@ -897,6 +919,12 @@ async function createPaymentIntentLocked(req, res) {
       });
     }
 
+    const requiredStock=require('../services/marketplaceStock').aggregateLines(lineItems);
+    const freshStock=await pool.query('SELECT id,quantity_available,reserved_quantity FROM marketplace_products WHERE id=ANY($1::uuid[])',[requiredStock.map(i=>i.product_id)]);
+    for(const line of requiredStock){
+      const stock=freshStock.rows.find(row=>String(row.id)===String(line.product_id));
+      if(!stock||Number(stock.quantity_available)-Number(stock.reserved_quantity)<line.quantity)throw new OutOfStockError(line.product_id);
+    }
     if (chargeTotal > 0 && chargeTotal < 50) {
       return sendError(res, 400,
         'Order total is below the minimum card charge; add an item or pay in full with Credit',
@@ -913,14 +941,15 @@ async function createPaymentIntentLocked(req, res) {
       validateStripe();
       const snapshotHash = crypto.createHash('sha256').update(JSON.stringify({
         cartId: String(cartId), userId: String(userId), total, chargeTotal,
-        lines: lineItems.map((i) => [i.product_id, i.quantity, i.unit_price_cents]),
+        lines: lineItems.map((i) => [i.product_id, i.quantity, i.unit_price_cents,i.checkout_cart_item_id,i.business_variant_id]),
         fulfillment: fulfillment.method, shippingAddress: shippingAddress || {},
         pickupWindowStart: fulfillment.pickupWindowStart?.toISOString() || null,
         pickupWindowEnd: fulfillment.pickupWindowEnd?.toISOString() || null,
-        discountCents, bonusPaidMinor, creditPaidMinor, taxSnapshot,
+        discountCents, bonusPaidMinor, creditPaidMinor, taxSnapshot,tenderRequestHash,receiptEmail,
         promoCode: promoFields.promoCode,
       })).digest('hex');
-      paymentIntent = await stripe.paymentIntents.create({
+      checkoutAttempt=await checkoutAttempts.reserve(pool,{cartId,customerId:userId,termsHash:snapshotHash});
+      paymentIntent = checkoutAttempt.provider_payment_intent_id?await stripe.paymentIntents.retrieve(checkoutAttempt.provider_payment_intent_id):await stripe.paymentIntents.create({
         amount: chargeTotal,
         currency: 'usd',
         receipt_email: receiptEmail || undefined,
@@ -934,6 +963,7 @@ async function createPaymentIntentLocked(req, res) {
           cartId: cartId.toString(),
           userId: userId.toString(),
           checkoutSnapshot: snapshotHash.slice(0, 32),
+          marketplaceAttemptId:String(checkoutAttempt.id),
           ...(bonusPaidMinor > 0 ? { bonus_paid_minor: String(bonusPaidMinor) } : {}),
           ...(creditPaidMinor > 0 ? { credit_paid_minor: String(creditPaidMinor) } : {}),
           ...(discountCents > 0 ? {
@@ -942,7 +972,11 @@ async function createPaymentIntentLocked(req, res) {
             promo_funded_by: promoFields.promoFundedBy,
           } : {}),
         },
-      }, { idempotencyKey: `marketplace-cart-pi:${cartId}:${snapshotHash}` });
+      }, { idempotencyKey: `marketplace-checkout-attempt:${checkoutAttempt.id}` });
+      checkoutAttempt=await checkoutAttempts.recordIntent(pool,checkoutAttempt,paymentIntent);
+      if(paymentIntent.status==='succeeded')await checkoutAttempts.findUnboundSuccess(pool,paymentIntent);
+      if(paymentIntent.status==='canceled')await checkoutAttempts.markCancelled(pool,checkoutAttempt,paymentIntent.id);
+      if(Number(paymentIntent.amount)!==chargeTotal||String(paymentIntent.currency||'').toLowerCase()!=='usd')throw new AppError('Payment session terms do not match checkout',409,'payment_intent_unavailable');
       validatedPaymentIntent = requirePaymentIntentHandoff(paymentIntent);
       if (validatedPaymentIntent.status === 'succeeded') {
         throw new AppError('This checkout has already been paid', 409, 'order_already_paid');
@@ -954,6 +988,14 @@ async function createPaymentIntentLocked(req, res) {
 
     // Create order and transaction record in one transaction
     order = await withTransaction(pool, async (client) => {
+      const sharedHandoff=await require('../services/sharedCartCheckout').validateApprovedSharedCartCheckout(client,{cartId,payerId:userId,items:items.rows,lineItems,lock:true});
+      if(lineItems.some(i=>i.business_variant_id)){
+        for(const line of [...lineItems].sort((a,b)=>String(a.product_id).localeCompare(String(b.product_id)))){
+          if(!line.business_variant_id)continue;
+          const fresh=await require('../services/marketplaceVariants').resolveSelection(client,line.product_id,line.business_variant_id,{lock:true,requireAvailable:false});
+          if(!fresh||fresh.unitPriceCents!==line.variant_base_price_cents||fresh.variantLabel!==line.variant_label_snapshot||fresh.variantSku!==line.variant_sku_snapshot)throw new AppError('Selected variant changed; review checkout again',409,'marketplace_variant_unavailable');
+        }
+      }
       // Create order
       const pickupCode = fulfillment.method === 'pickup'
         ? String(crypto.randomInt(100000, 1000000))
@@ -963,17 +1005,18 @@ async function createPaymentIntentLocked(req, res) {
          (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
           discount_cents, status, shipping_address, fulfillment_method,
           pickup_code, pickup_window_start, pickup_window_end,
-          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor, tax_snapshot,shipping_policy_version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16, $17,$18)
+          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor, tax_snapshot,shipping_policy_version,checkout_tender_request_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16, $17,$18,$19)
          RETURNING *`,
         [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
          JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
          fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd,
          bonusPaidMinor > 0 ? bonusPaidMinor : null, null, creditPaidMinor > 0 ? creditPaidMinor : null,
-         JSON.stringify(taxSnapshot),shippingPolicyVersion]
+         JSON.stringify(taxSnapshot),shippingPolicyVersion,tenderRequestHash]
       );
 
       const orderId = orderResult.rows[0].id;
+      await require('../services/sharedCartCheckout').bindApprovedSharedCartOrder(client,{handoff:sharedHandoff,orderId,payerId:userId,cartId});
       await marketplaceShippingPaths.insertAfterOrder(client, orderId, userId, shippingPathKeys);
 
       // Batch B: child suborder per seller, allocated to the cent,
@@ -1025,15 +1068,19 @@ async function createPaymentIntentLocked(req, res) {
           `INSERT INTO marketplace_order_items
            (order_id, product_id, quantity, unit_price_cents, total_price_cents,
             affiliate_helper_id, affiliate_program_id, attribution_kind, referral_link_id,
-            suborder_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            suborder_id, checkout_cart_item_id, business_variant_id,variant_label_snapshot,variant_sku_snapshot)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,$12,$13,$14)`,
           [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents,
            referrerId, program ? program.program_id : null,
            program ? 'referrer' : null,
            program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null,
-           subordersSvc.suborderIdForSeller(createdSuborders, item.seller_business_id)]
+           subordersSvc.suborderIdForSeller(createdSuborders, item.seller_business_id),item.checkout_cart_item_id,item.business_variant_id,item.variant_label_snapshot,item.variant_sku_snapshot]
         );
       }
+
+      // A reviewed return policy can pin exact original tender/components
+      // while this checkout transaction still owns the priced lines.
+      await require('../services/marketplaceLineRefundAllocations').pinOrderLineRefundAllocations(client,orderId);
 
       // MK-02: reserve the stock in the same transaction. The
       // conditional update refuses oversell atomically; a refusal
@@ -1076,6 +1123,7 @@ async function createPaymentIntentLocked(req, res) {
            (order_id, payment_intent_id, amount_cents, currency, status)
            VALUES ($1, $2, $3, 'usd', $4)`,
           [orderId, validatedPaymentIntent.id, chargeTotal, validatedPaymentIntent.status]);
+        await checkoutAttempts.bind(client,checkoutAttempt,{orderId,customerId:userId,intentId:validatedPaymentIntent.id});
       }
 
       return orderResult.rows[0];
@@ -1107,33 +1155,7 @@ async function createPaymentIntentLocked(req, res) {
       // whole total): no Stripe intent exists to confirm, so the
       // order settles paid here, stock commits, the promo redeems,
       // and the earn base already excludes discount/bonus portions.
-      await withTransaction(pool, async (client) => {
-        await client.query(
-          `INSERT INTO marketplace_transactions
-             (order_id, payment_intent_id, amount_cents, currency, status, completed_at)
-           VALUES ($1, $2, 0, 'usd', 'succeeded', CURRENT_TIMESTAMP)`,
-          [order.id, creditPaidMinor > 0 ? `credit:${order.id}` : bonusPaidMinor > 0 ? `bonus:${order.id}` : `promo:${order.id}`],
-        );
-        const transitioned = await client.query(
-          `UPDATE marketplace_orders
-              SET status = 'paid', updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-            WHERE id = $1 AND status = 'pending' RETURNING id`,
-          [order.id],
-        );
-        if (!transitioned.rows.length) {
-          throw new AppError('Order state changed while settling bonus payment', 409, 'order_state_conflict');
-        }
-        await commitStockForOrder(client, order.id);
-        await promoRedemption.markRedeemed(client, { surface: 'marketplace', referenceId: order.id });
-        // D-3167: capture the Credit hold inside the paid transition.
-        await creditTenderSvc.captureCreditTenderInTransaction(client, {
-          orderId: order.id, amountMinor: creditPaidMinor });
-        const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
-        await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({
-          id: order.id, amount_minor: 0, currency: 'USD',
-        }), { userId, req });
-      }, 'marketplace_bonus_order_paid');
-      await clearOrderedCartItems(cartId, order.id);
+      await withTransaction(pool,client=>settlement.settleZeroInTransaction(client,{orderId:order.id,customerId:userId,req}),'marketplace_bonus_order_paid');
       await processAffiliateCommissions(order.id, userId);
       await logAdminAction({
         adminId: userId,
@@ -1192,6 +1214,7 @@ async function createPaymentIntentLocked(req, res) {
       paymentIntent = await stripe.paymentIntents.update(validatedPaymentIntent.id, {
         metadata: {
           orderId: order.id.toString(),
+          marketplaceAttemptId:String(checkoutAttempt.id),
           cartId: cartId.toString(),
           userId: userId.toString(),
           ...(bonusPaidMinor > 0 ? { bonus_paid_minor: String(bonusPaidMinor) } : {}),
@@ -1203,6 +1226,7 @@ async function createPaymentIntentLocked(req, res) {
           } : {}),
         },
       });
+      if(!checkoutAttempts.verifyIntentIdentity(paymentIntent,checkoutAttempt))throw new AppError('Payment session identity changed; contact support',503,'payment_intent_unavailable');
       validatedPaymentIntent = requirePaymentIntentHandoff(paymentIntent);
     }
     if (discountCents > 0) {
@@ -1253,9 +1277,14 @@ async function createPaymentIntentLocked(req, res) {
     // transaction fails, compensate the external intent and close the local
     // order so retries cannot strand a chargeable, ownerless payment.
     let intentRetired = !paymentIntent?.id;
+    if(checkoutAttempt&&!paymentIntent?.id)await checkoutAttempts.report(checkoutAttempt,'provider_response_unverified');
     if (paymentIntent?.id) {
       try {
+        // A mismatched provider object is not ours to cancel. Keep the
+        // durable attempt unresolved for operations rather than mutate it.
+        if(checkoutAttempt&&!checkoutAttempts.verifyIntentIdentity(paymentIntent,checkoutAttempt))throw new Error('Attempt identity unverified');
         intentRetired = await cancelIntentVerified(paymentIntent.id);
+        if(checkoutAttempt&&!order?.id&&intentRetired)await checkoutAttempts.markCancelled(pool,checkoutAttempt,paymentIntent.id);
       } catch (cancelError) {
         // Money may still be completable on this intent: leave
         // the order pending and the bonus reserve held. The
@@ -1368,136 +1397,17 @@ async function confirmPayment(req, res) {
       }
       : await stripe.paymentIntents.retrieve(paymentIntentId);
 
-    const expectedAmount = Number(storedTransaction.amount_cents);
-    // Batch C ledger equality: the stored charge must equal the
-    // order ledger recompute (total - Bonus - par Credit). A drift
-    // between intent, transaction row and order fails closed
-    // before any paid transition, wallet or card alike.
-    const ledgerChargeTotal = Math.max(0,
-      (Number(order.rows[0].total_cents) || 0)
-      - Math.max(0, Number(order.rows[0].bonus_paid_minor) || 0)
-      - Math.max(0, Number(order.rows[0].credit_paid_minor) || 0));
-    if (expectedAmount !== ledgerChargeTotal) {
-      logger.warn('Checkout ledger mismatch during confirmation', {
-        orderId, paymentIntentId, expectedAmount, ledgerChargeTotal,
-      });
-      return sendError(res, 409, 'Payment does not match this order', 'checkout_ledger_mismatch');
-    }
-    const paidAmount = Number(paymentIntent.amount_received || paymentIntent.amount || 0);
-    const expectedCurrency = String(storedTransaction.currency || 'usd').toLowerCase();
-    const actualCurrency = String(paymentIntent.currency || '').toLowerCase();
-    const metadataOrderId = String(paymentIntent.metadata?.orderId || '');
-    const metadataUserId = String(paymentIntent.metadata?.userId || '');
-
-    if (
-      paidAmount !== expectedAmount ||
-      actualCurrency !== expectedCurrency ||
-      (metadataOrderId && metadataOrderId !== String(orderId)) ||
-      (metadataUserId && metadataUserId !== String(userId))
-    ) {
-      logger.warn('PaymentIntent validation failed during checkout confirmation', {
-        orderId,
-        paymentIntentId,
-        expectedAmount,
-        paidAmount,
-        expectedCurrency,
-        actualCurrency,
-      });
-      return sendError(res, 409, 'Payment does not match this order');
-    }
-
-    // MK-03: a cancelled or refunded order can never come back as
-    // paid, whatever the PaymentIntent says. An order already paid
-    // (webhook won the race) confirms idempotently with no repeated
-    // side effects.
-    const currentStatus = order.rows[0].status;
-    if (currentStatus === 'cancelled' || currentStatus === 'refunded') {
-      return sendError(res, 409, 'This order was cancelled and cannot be paid', 'order_not_payable');
-    }
-    if (['paid', 'processing', 'completed'].includes(currentStatus)
-      && paymentIntent.status === 'succeeded') {
-      require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
-      return res.json({
-        success: true,
-        data: {
-          orderId, status: currentStatus, alreadyPaid: true,
-          pickupCode: order.rows[0].pickup_code || null,
-        },
-      });
-    }
-
+    const currentStatus=order.rows[0].status;
+    if (currentStatus==='cancelled'||currentStatus==='refunded')return sendError(res,409,'This order was cancelled and cannot be paid','order_not_payable');
+    if(paymentIntent.status!=='succeeded')settlement.verifyCardEvidence(order.rows[0],storedTransaction,paymentIntent,{requireSucceeded:false});
     if (paymentIntent.status === 'succeeded') {
-      // Keep the paid transition and its growth event in one transaction so
-      // an outbox row can never describe a payment state that did not commit.
-      // Dec 2 audit batch (C7): the order-lifecycle mails were restored from
-      // commented-out dead code, so the send below must fire only when THIS
-      // call transitioned the order. The webhook path already guards on its
-      // own transitioned flag; without this guard, a webhook that won the
-      // race would send one copy and this path would send a second.
-      const transitioned = await withTransaction(pool, async (client) => {
-        // MK-03: only a pending order transitions to paid.
-        const transitioned = await client.query(
-          `UPDATE marketplace_orders
-           SET status = $1, updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-           WHERE id = $2 AND status = 'pending'
-           RETURNING id`,
-          ['paid', orderId]
-        );
-
-        if (transitioned.rows.length) {
-          await client.query(
-            `UPDATE marketplace_transactions
-             SET status = $1, updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
-             WHERE order_id = $2`,
-            ['succeeded', orderId]
-          );
-          // MK-02: commit the reservation with the paid transition.
-          await commitStockForOrder(client, orderId);
-          // D-2478: the promo redeems with the paid transition.
-          await promoRedemption.markRedeemed(client, { surface: 'marketplace', referenceId: orderId });
-          // D-3167: capture the main Credit hold atomically with
-          // paid; failure rolls back and confirm stays retryable
-          // (the webhook/reconcile paths capture the same way).
-          await require('../services/marketplaceCreditTender')
-            .captureCreditTenderInTransaction(client, {
-              orderId,
-              amountMinor: Math.max(0, Number(order.rows[0].credit_paid_minor) || 0),
-            });
-        }
-
-        if (transitioned.rows.length) {
-          const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
-          await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({
-            id: orderId,
-            amount_minor: paidAmount,
-            currency: actualCurrency.toUpperCase(),
-          }), { userId, req });
-        }
-
-        return transitioned.rows.length > 0;
-      }, 'marketplace_order_paid_growth');
-
-      if (!transitioned) {
-        // Another path moved the order first. Paid is an idempotent
-        // success; anything else is a conflict, never a resurrection.
-        const { rows: nowRows } = await pool.query(
-          'SELECT status FROM marketplace_orders WHERE id = $1', [orderId]
-        );
-        const nowStatus = nowRows[0]?.status;
-        if (['paid', 'processing', 'completed'].includes(nowStatus)) {
-          return res.json({
-            success: true,
-            data: {
-              orderId, status: nowStatus, alreadyPaid: true,
-              pickupCode: order.rows[0].pickup_code || null,
-            },
-          });
-        }
-        return sendError(res, 409, 'This order cannot be paid', 'order_not_payable');
+      const result=await settlement.settleCard(pool,{orderId,paymentIntent,customerId:userId,req});
+      const transitioned=result.transitioned;
+      if(!transitioned){
+        require('../services/retailCashbackService').hookRetailCashback(orderId,'earn');
+        return res.json({success:true,data:{orderId,status:result.order.status,alreadyPaid:true,pickupCode:result.order.pickup_code||null}});
       }
-
-      await clearOrderedCartItems(order.rows[0].cart_id, orderId);
-
+      const paidAmount=Number(paymentIntent.amount_received),actualCurrency='usd';
       // Process affiliate commissions if applicable
       await processAffiliateCommissions(orderId, userId);
 
@@ -1526,27 +1436,7 @@ async function confirmPayment(req, res) {
         logger.error('Marketplace order audit write failed', { orderId, error: auditErr.message });
         return sendError(res, 500, 'Order was paid but could not be audited; contact support');
       }
-      // Review P2-9-F13: franchise royalties accrue on marketplace sales too,
-      // not just job completion. Non-blocking; the royalty service is
-      // idempotent per order.
-      try {
-        const { accrueTerritoryRoyalty } = require('../services/franchiseRoyaltyService');
-        const shipAddr = order.rows[0].shipping_address || {};
-        await accrueTerritoryRoyalty({
-          client: pool,
-          amountCents: Number(order.rows[0].total_cents || 0),
-          city: shipAddr.city || null,
-          region: shipAddr.state || null,
-          // FRA-03: the shipping address country scopes the match; the
-          // service fails closed on a missing or non-ISO-2 value.
-          country: shipAddr.country || null,
-          sourceType: 'marketplace_sale',
-          sourceId: String(orderId),
-          description: `Territory royalty — marketplace order #${orderId}`,
-        });
-      } catch (royaltyErr) {
-        logger.warn('Failed to accrue franchise royalty for marketplace order (non-fatal)', { error: royaltyErr.message, orderId });
-      }
+      // Franchise royalty is captured in canonical settlement, including webhook and zero-card transitions.
 
       // Send confirmation and payment emails (async, don't block response).
       // Only when this call transitioned the order (see the guard above):
@@ -1582,6 +1472,7 @@ async function confirmPayment(req, res) {
     }
   } catch (error) {
     logger.error('Error confirming payment', { error });
+    if(error instanceof AppError || error.statusCode===409)return sendError(res,error.statusCode||error.status,error.message,error.code);
     sendError(res, 500, 'Failed to confirm payment');
   }
 }
@@ -1696,7 +1587,7 @@ async function getMarketplaceOrder(req, res) {
               tax_cents, shipping_cents, discount_cents, status,
               currency_code, hub_marketplace_order_id,
               shipping_address, fulfillment_method,
-              CASE WHEN hub_marketplace_order_id IS NULL AND status IN ('paid', 'processing', 'completed')
+              CASE WHEN hub_marketplace_order_id IS NULL AND NOT EXISTS(SELECT 1 FROM marketplace_suborders s WHERE s.order_id=marketplace_orders.id) AND status IN ('paid', 'processing', 'completed')
                    THEN pickup_code ELSE NULL END AS pickup_code,
               bonus_paid_minor, credit_paid_minor,
               pickup_window_start, pickup_window_end, pickup_ready_at,
@@ -1712,9 +1603,9 @@ async function getMarketplaceOrder(req, res) {
     // row; the remaining quantity and the none/partial/full summary are
     // derived here, never stored, so they cannot drift from the lines.
     const items = await pool.query(
-      `SELECT oi.id, oi.product_id, oi.quantity, oi.fulfilled_quantity,
+      `SELECT oi.id, oi.product_id, oi.suborder_id, oi.quantity, oi.fulfilled_quantity,
               oi.status, oi.unit_price_cents,
-              oi.total_price_cents, mp.name AS product_name
+              oi.total_price_cents, mp.name AS product_name,to_jsonb(oi)->>'variant_label_snapshot' AS variant_label_snapshot,to_jsonb(oi)->>'variant_sku_snapshot' AS variant_sku_snapshot
          FROM marketplace_order_items oi
          JOIN marketplace_products mp ON mp.id = oi.product_id
         WHERE oi.order_id = $1
@@ -1768,10 +1659,11 @@ async function getMarketplaceOrder(req, res) {
     } catch (receiptErr) {
       logger.warn('[checkout] cashback receipt failed', { error: receiptErr.message });
     }
+    const suborders=await require('../services/marketplaceFulfillment').readFulfillment(pool,orderId,{buyer:true});
     res.json({
       success: true,
       data: {
-        order: order.rows[0],
+        order: order.rows[0],suborders,
         items: items.rows,
         fulfillment,
         delays: delays.rows,

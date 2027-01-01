@@ -34,7 +34,7 @@ exercised only by the test harness. No route has been added to the application.
 
 ## One proposed migration requires separate review
 
-`server/staging/clinic-w9-payout-private/20270101034136_clinic_w9_payout_private.sql`
+`server/staging/clinic-w9-payout-private/20270101113200_clinic_w9_payout_private.sql`
 creates three companion tables with non-null ciphertext, primary-key foreign keys and
 no public privileges. It is outside the migration runner. There is no historical SQL edit,
 active migration, production grant or change to the checked-in registry. The candidate

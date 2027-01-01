@@ -1,7 +1,7 @@
 'use strict';
 
 jest.mock('../utils/storage',()=>({ uploadFile: jest.fn(), getSignedDownloadUrl: jest.fn() }));
-jest.mock('../services/businessConversationSync',()=>({ ensureLegacyConversationLink: jest.fn() }));
+jest.mock('../services/businessConversationSync',()=>({...jest.requireActual('../services/businessConversationSync'),ensureLegacyConversationLink: jest.fn()}));
 const { requireBusinessMessageAccess } = require('../middleware/requireBusinessMessageAccess');
 const { mockQuery, resetMocks } = require('./setup');
 const controller = require('../controllers/businessMessagingController');
@@ -38,6 +38,16 @@ test('list and total scope private customer threads while retaining shared team 
   expect(total[0]).toContain('business_conversations.assigned_to_user_id = $2::uuid');
   expect(total[1]).toEqual(['4',self]);
   expect(f.res.json.mock.calls[0][0]).toMatchObject({total:0,permissions:{all:false,canReply:false}});
+});
+test('business inbox list and count apply the same literal search within the assignment scope',async()=>{
+  const f=grant(['messages.view_assigned']);
+  f.req.query={search:'20%_off\\today'};
+  mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{count:'0'}]});
+  await controller.getConversations(f.req,f.res,jest.fn());
+  const [list,total]=mockQuery.mock.calls;
+  expect(list[1]).toEqual(['4',self,'%20\\%\\_off\\\\today%',self,50,0]);
+  expect(total[1]).toEqual(['4','%20\\%\\_off\\\\today%',self]);
+  for(const [sql] of [list,total])expect(sql).toContain("ESCAPE '\\'");
 });
 test.each(['getConversation','sendMessage','uploadAttachment'])('%s refuses an inaccessible thread before storage or message writes',async method=>{
   const f=grant(['messages.view_assigned','messages.reply'],method==='getConversation'?'view':'reply');
@@ -101,29 +111,47 @@ test('all business messaging HTTP routes register their fine permission gate',()
   }
 });
 
+// Route mocked SQL by its actual scope rather than relying on query count:
+// linked-read reconciliation must first recheck the assigned business row
+// and exact canonical conversation; no order rail can bypass that check.
+function linkedCustomerQueries({orders=false}={}){
+  const {routeQueries}=require('./helpers/sqlRouter');
+  return routeQueries(mockQuery,[
+    [/SELECT \* FROM business_conversations WHERE id = \$1 AND business_id = \$2/,
+     {rows:[{id:'7',conversation_type:'customer',customer_id:other,legacy_conversation_id:'one'}]}],
+    [/SELECT id FROM business_conversations WHERE id=\$1 AND business_id=\$2.*FOR UPDATE/,{rows:[{id:'7'}]}],
+    [/FROM business_conversations bc JOIN conversations c/,{rows:[{id:'7',legacy_conversation_id:'one',primary_id:'one'}]}],
+    [/FROM messages m\s+WHERE m.conversation_id=/,{rows:[]}],
+    [/WITH allowed_conversation/,{rows:[]}],
+    [/FROM food_orders/, {rows:orders?[{id:'order',status:'ready',fulfillment_type:'pickup',has_pickup_code:true,queue_number:null,total_cents:null}]:[]}],
+    [/FROM food_order_items/,{rows:[{item_name:'Fixture',quantity:1,line_total_cents:null}]}],
+  ]);
+}
 test('message permission alone does not disclose merchant orders', async () => {
-  const f = grant(['messages.view_assigned']);
-  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'customer', customer_id: other, legacy_conversation_id: 'one' }] })
-    .mockResolvedValueOnce({ rows: [] }).mockResolvedValue({ rows: [{ id: 4, status: 'ready' }] });
-  await controller.getConversation(f.req, f.res, jest.fn());
+  const f=grant(['messages.view_assigned']);
+  const calls=linkedCustomerQueries();
+  const next=jest.fn();await controller.getConversation(f.req,f.res,next);
+  expect(next).not.toHaveBeenCalled();
+  const scope=calls.find(c=>c.sql.includes('FOR UPDATE')&&c.sql.includes('business_conversations'));
+  expect(scope.params).toEqual(['7','4',self]);
+  expect(scope.sql).toContain('assigned_to_user_id');
+  expect(f.res.json.mock.calls[0][0].reconciliation).toMatchObject({eligible:true,examined:0,recovered:0});
   expect(f.res.json.mock.calls[0][0].order_rail).toBeNull();
-  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('FROM food_orders'))).toBe(false);
+  expect(calls.some(c=>c.sql.includes('FROM food_orders'))).toBe(false);
 });
 
 test('merchant order query keeps the store and assignment scope and never selects a raw pickup code', async () => {
-  const f = grant(['messages.view_assigned', 'orders.view']);
-  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'customer', customer_id: other, legacy_conversation_id: 'one' }] })
-    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [
-      { id: 'order', status: 'ready', fulfillment_type: 'pickup', has_pickup_code: true, queue_number: null, total_cents: null },
-    ] }).mockResolvedValueOnce({ rows: [{ item_name: 'Fixture', quantity: 1, line_total_cents: null }] });
-  await controller.getConversation(f.req, f.res, jest.fn());
-  const [sql, args] = mockQuery.mock.calls.find(([query]) => query.includes('FROM food_orders'));
+  const f=grant(['messages.view_assigned','orders.view']);
+  const calls=linkedCustomerQueries({orders:true});
+  const next=jest.fn();await controller.getConversation(f.req,f.res,next);
+  expect(next).not.toHaveBeenCalled();
+  const {sql,params:args}=calls.find(c=>c.sql.includes('FROM food_orders'));
   expect(sql).toContain('restaurant_location_memberships');
   expect(sql).toContain('assigned_to_user_id');
   expect(sql).not.toMatch(/fo\.pickup_code\s*,/);
-  expect(args.slice(0, 2)).toEqual(['4', other]);
+  expect(args.slice(0,2)).toEqual(['4',other]);
   expect(f.res.json.mock.calls[0][0].order_rail.order).toMatchObject({
-    totalCents: null, queueNumber: null, pickupCodeState: 'pending', items: [{ lineTotalCents: null }],
+    totalCents:null,queueNumber:null,pickupCodeState:'pending',items:[{lineTotalCents:null}],
   });
 });
 

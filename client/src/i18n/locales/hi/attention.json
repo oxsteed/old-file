@@ -60,6 +60,12 @@
     "title": "ध्यान इनबॉक्स"
   },
   "reasons": {
+    "marketplaceAcceptance": "मार्केटप्लेस ऑर्डर #{{order}} स्वीकार करें",
+    "marketplaceDispatch": "ऑर्डर #{{order}} के बाकी सामान तैयार करें",
+    "marketplaceReportedDelay": "ऑर्डर #{{order}} में देरी की सूचना",
+    "marketplaceReturnReview": "ऑर्डर #{{order}} की वापसी की समीक्षा करें",
+    "marketplaceReturnReceipt": "ऑर्डर #{{order}} के लौटाए सामान की वास्तविक प्राप्ति दर्ज करें",
+    "marketplaceRefundEvidence": "ऑर्डर #{{order}} के बाहरी भुगतान रिफंड का प्रमाण दर्ज करें",
     "amendmentRequest": "संशोधन अनुरोध",
     "approvalRestricted": "अनुमोदन प्रतिबंधित",
     "atCapacity": "क्षमता पूर्ण",

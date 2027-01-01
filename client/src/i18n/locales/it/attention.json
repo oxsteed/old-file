@@ -60,6 +60,12 @@
     "title": "Casella attenzione"
   },
   "reasons": {
+    "marketplaceAcceptance": "Accetta ordine Marketplace #{{order}}",
+    "marketplaceDispatch": "Prepara gli articoli rimanenti per l’ordine #{{order}}",
+    "marketplaceReportedDelay": "Ritardo segnalato per l’ordine #{{order}}",
+    "marketplaceReturnReview": "Esamina il reso dell’ordine #{{order}}",
+    "marketplaceReturnReceipt": "Registra la ricezione fisica del reso dell’ordine #{{order}}",
+    "marketplaceRefundEvidence": "Registra la prova del rimborso esterno per l’ordine #{{order}}",
     "amendmentRequest": "Richiesta di modifica",
     "approvalRestricted": "Approvazione limitata",
     "atCapacity": "Capacità raggiunta",

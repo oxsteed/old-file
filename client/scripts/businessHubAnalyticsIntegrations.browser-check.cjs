@@ -59,7 +59,7 @@ test('Business Hub analytics and owner integrations: read-only synthetic workflo
          monthly:[{month:'2030-01',revenue:'123.45',paid_invoices:1}],invoices:[{id:1,invoice_number:offset?'FIXTURE-2':'FIXTURE-1',revenue:'123.45'}],hasMore:offset===0});
       }
       if(overview==='error')return json({},503);if(overview==='malformed')return json({});
-      return json({mtd:{revenue:0,expenses:null,profit:'12.25'},ytd:{revenue:'90071992547409.93'},invoices:{outstanding_total:'3.5'},jobs:{completed_6m:0},monthly:[]});
+      return json({basis:'paid_invoice_gross_only',currency_code:'USD',accounts:['USD'],mtd:{revenue:'0',expenses:null,profit:null},ytd:{revenue:'90071992547409.93'},invoices:{outstanding_total:'3.5'},jobs:{completed_6m:null},monthly:[]});
     }
     if(p.endsWith('/integrations')){
       if(integration==='error')return json({},503);if(integration==='malformed')return json({});

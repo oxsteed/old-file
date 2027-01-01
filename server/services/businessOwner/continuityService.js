@@ -495,6 +495,7 @@ async function transitionWork(businessId, actorId, body) {
   const reason = text(body.reason, 300, { required: false });
   const only = Array.isArray(body.appointment_ids) ? body.appointment_ids.map(String) : null;
   const result = await withTransaction(pool, async db => {
+    await require('../bookingRequestLifecycle').lockBusinessAppointments(db,businessId);
     if (to && !(await activeMember(db, businessId, to))) fail(409, 'target_not_active');
     const { rows: appts } = await db.query(`${OPEN_APPTS} FOR UPDATE OF a`, [businessId, from]);
     const moved = [], skipped = [], customers = [];

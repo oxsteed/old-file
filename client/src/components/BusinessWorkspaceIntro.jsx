@@ -32,7 +32,8 @@ export default function BusinessWorkspaceIntro({ businessId }) {
 
   if (!record) return null;
   const h = record.history || {};
-  return <section className="helper-reputation" aria-labelledby={`biz-intro-${businessId}`}>
+  return <details className="helper-reputation">
+    <summary className="bh-details-summary">{c('recordTitle')}</summary>
     {!record.intro?.dismissed && <>
       <h2 id={`biz-intro-${businessId}`}>{c('title')}</h2>
       <p>{c('hint')}</p>
@@ -53,5 +54,5 @@ export default function BusinessWorkspaceIntro({ businessId }) {
     {record.portfolio?.length > 0 && <ul className="helper-growth-portfolio">
       {record.portfolio.map((p) => <li key={p.id}><img src={p.url} alt={p.caption || ''} loading="lazy" /></li>)}
     </ul>}
-  </section>;
+  </details>;
 }

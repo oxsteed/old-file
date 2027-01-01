@@ -10,6 +10,8 @@
  */
 
 jest.mock('../db', () => ({ query: jest.fn() }));
+// Legacy non-restaurant unit fixture; assigned-store refusal has its own test.
+jest.mock('../services/restaurantWorkforceScope',()=>({context:jest.fn(async()=>null)}));
 jest.mock('../services/permissionsService', () => ({ invalidateCache: jest.fn() }));
 jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn().mockResolvedValue({}) }));
 

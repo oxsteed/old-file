@@ -122,6 +122,25 @@ describe('public business content visibility gates', () => {
     expect(res.body).toHaveLength(1);
   });
 
+  test('staff assignments use only member id and name for authorized service editing; public catalog never selects users', async () => {
+    const publicRes=await request(guestApp()).get('/api/businesses/1/services');
+    expect(publicRes.status).toBe(200);
+    const publicQuery=mockQuery.mock.calls.find(([sql])=>sql.includes('FROM business_services'))[0];
+    expect(publicQuery).not.toMatch(/JOIN users|assigned_staff/);
+    mockQuery.mockClear();
+    const denied=await request(guestApp()).get('/api/businesses/1/services?all=true');
+    expect(denied.status).toBe(403);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('JOIN users'))).toBe(false);
+    mockQuery.mockClear();
+    const own=await request(ownerApp()).get('/api/businesses/2/services?all=true');
+    expect(own.status).toBe(200);
+    const [sql,params]=mockQuery.mock.calls.find(([sql])=>sql.includes('FROM business_services'));
+    expect(params).toEqual(['2']);
+    expect(sql).toMatch(/json_build_object\('id',ss.staff_id,'name',NULLIF\(TRIM\(CONCAT\(u.first_name,' ',u.last_name\)\),''\)\)/);
+    expect(sql).toMatch(/JOIN users u ON u.id=ss.staff_id AND u.deleted_at IS NULL/);
+    expect(sql).not.toMatch(/u\.\*|u\.(?:email|phone|phone_number|email_encrypted|phone_encrypted|email_blind_index|phone_blind_index)\b/i);
+  });
+
   test('policies: logged-out viewer of admin-hidden business gets 404', async () => {
     const res = await request(guestApp()).get('/api/businesses/4/policies');
     expect(res.status).toBe(404);

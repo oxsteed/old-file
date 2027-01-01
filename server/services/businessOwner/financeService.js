@@ -1,4 +1,5 @@
 'use strict';
+const {PLATFORM_CURRENCY_MINOR_UNITS}=require('../../utils/platformCurrencies');
 // Groups 5-6 items 231 (invoice overview), 232 (refund request tracker),
 // 233 (payout reconciliation), 234 (expense categories). Read models plus
 // owner bookkeeping; nothing here moves money.
@@ -87,15 +88,14 @@ async function refundTracker(businessId) {
 // only Stripe ones. Cash/card/transfer collections recorded off-platform
 // carry payment_method + paid_at (migration 20261214210000); legacy paid
 // rows with neither are labeled method 'unknown' with a null paid_at,
-// never dressed up with updated_at. Appointments have no per-row currency,
-// so they carry the business currency; invoices and settlements carry
-// their own snapshotted currency_code (D-2172).
+// never dressed up with updated_at. Legacy appointments have unknown currency; new appointments, invoices
+// and settlements carry snapshotted currency_code.
 const PAYMENT_ITEMS = `SELECT 'invoice' AS source, i.id::text AS source_id, ${toCents('i.amount_paid')} AS amount_cents, i.paid_at AS paid_at, COALESCE(i.invoice_number, i.id::text) AS label, 'stripe' AS payment_method, i.currency_code AS currency_code
     FROM business_invoices i WHERE i.business_id=$1 AND i.stripe_payment_intent_id IS NOT NULL AND i.amount_paid > 0
   UNION ALL
   SELECT 'appointment', a.id::text, COALESCE(a.final_price_cents, a.base_price_cents, 0)::bigint, a.paid_at, COALESCE(s.name,'') || ' · ' || COALESCE(a.customer_name,''),
          COALESCE(a.payment_method, CASE WHEN a.stripe_payment_intent_id IS NOT NULL THEN 'stripe' ELSE 'unknown' END),
-         (SELECT currency_code FROM businesses WHERE id=$1)
+         a.currency_code
     FROM business_appointments a LEFT JOIN business_services s ON s.id=a.service_id
    WHERE a.business_id=$1 AND a.payment_status='paid'
   UNION ALL
@@ -118,7 +118,7 @@ async function audit(db, businessId, actorId, action, targetType, targetId, befo
 // the YYYY-MM-DD string the form sent (pg returns date columns as Date).
 function depositState(d, items) {
   return {
-    amount_cents: Number(d.amount_cents),
+    amount_cents: Number(d.amount_cents),currency_code:d.currency_code??null,
     deposited_on: d.deposited_on instanceof Date ? d.deposited_on.toISOString().slice(0, 10) : d.deposited_on,
     reference: d.reference,
     note: d.note,
@@ -164,6 +164,7 @@ async function reconciliation(businessId) {
     unmatched,
     // D-2172: no unqualified mixed-currency sum.
     unmatched_cents: mixed ? null : Number(unmatchedByCurrency[0]?.cents || 0),
+    unmatched_currency_code:unmatchedByCurrency.length===1?unmatchedByCurrency[0].currency_code:null,
     unmatched_total: unmatchedByCurrency.reduce((n, r) => n + r.n, 0),
     unmatched_by_currency: unmatchedByCurrency,
     mixed_currency: mixed,
@@ -183,25 +184,25 @@ async function recordDeposit(businessId, actorId, body) {
   const items = Array.isArray(body.items) ? body.items : [];
   if (items.length > 500 || items.some(i => !['invoice', 'appointment', 'settlement'].includes(i?.source) || typeof i.source_id !== 'string')) invalid('items');
   return withTransaction(pool, async db => {
-    const { rows: [d] } = await db.query('INSERT INTO business_payout_deposits(business_id,amount_cents,deposited_on,reference,note,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *', [businessId, amount, body.deposited_on, reference, note, actorId]);
-    let matched = [];
-    if (items.length) {
-      // Only this business's card payments can be matched, each at most once.
-      const { rows: valid } = await db.query(`SELECT p.source, p.source_id, p.amount_cents, p.currency_code FROM (${PAYMENT_ITEMS}) p
-        JOIN jsonb_to_recordset($2::jsonb) AS x(source text, source_id text) ON x.source=p.source AND x.source_id=p.source_id`, [businessId, JSON.stringify(items)]);
-      if (valid.length !== new Set(items.map(i => `${i.source}:${i.source_id}`)).size) fail(404, 'not_found');
-      // D-2172: a deposit is one bank credit in one currency; matching
-      // items across currencies would fabricate a variance. Fail closed.
-      if (new Set(valid.map(v => v.currency_code)).size > 1) fail(409, 'mixed_currency_deposit');
-      for (const v of valid) {
-        const r = await db.query('INSERT INTO business_payout_deposit_items(deposit_id,business_id,source,source_id,amount_cents) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id', [d.id, businessId, v.source, v.source_id, v.amount_cents]);
-        if (!r.rows.length) fail(409, 'payment_already_matched');
-      }
-      ({ rows: matched } = await db.query(
-        'SELECT source, source_id, amount_cents FROM business_payout_deposit_items WHERE deposit_id=$1 ORDER BY id',
-        [d.id],
-      ));
+    const requested=body.currency_code;
+    if(requested!==undefined&&PLATFORM_CURRENCY_MINOR_UNITS[requested]!==2)invalid('currency_code');
+    let valid=[];
+    if(items.length){
+      ({rows:valid}=await db.query(`SELECT p.source,p.source_id,p.amount_cents,p.currency_code FROM (${PAYMENT_ITEMS}) p
+       JOIN jsonb_to_recordset($2::jsonb) AS x(source text,source_id text) ON x.source=p.source AND x.source_id=p.source_id`,[businessId,JSON.stringify(items)]));
+      if(valid.length!==new Set(items.map(i=>`${i.source}:${i.source_id}`)).size)fail(404,'not_found');
+      if(new Set(valid.map(v=>v.currency_code)).size>1)fail(409,'mixed_currency_deposit');
+      if(valid.some(v=>PLATFORM_CURRENCY_MINOR_UNITS[v.currency_code]!==2))fail(409,'deposit_currency_unverified');
     }
+    const currency=requested??valid[0]?.currency_code;
+    if(PLATFORM_CURRENCY_MINOR_UNITS[currency]!==2)fail(409,'deposit_currency_unverified');
+    if(valid.some(v=>v.currency_code!==currency))fail(409,'mixed_currency_deposit');
+    const {rows:[d]}=await db.query('INSERT INTO business_payout_deposits(business_id,amount_cents,deposited_on,reference,note,created_by,currency_code) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[businessId,amount,body.deposited_on,reference,note,actorId,currency]);
+    for(const v of valid){
+      const r=await db.query('INSERT INTO business_payout_deposit_items(deposit_id,business_id,source,source_id,amount_cents) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id',[d.id,businessId,v.source,v.source_id,v.amount_cents]);
+      if(!r.rows.length)fail(409,'payment_already_matched');
+    }
+    const {rows:matched}=await db.query('SELECT source,source_id,amount_cents FROM business_payout_deposit_items WHERE deposit_id=$1 ORDER BY id',[d.id]);
     // Slice B BO-18: the record is an auditable bookkeeping event.
     await audit(db, businessId, actorId, 'business.payout_deposit.recorded', 'business_payout_deposit', d.id, null, depositState(d, matched));
     return d;
@@ -226,7 +227,7 @@ async function deleteDeposit(businessId, actorId, depositId) {
 
 // 234: business-defined categories that roll up to the fixed base set.
 async function listCategories(businessId) {
-  const { rows } = await pool.query(`SELECT c.*, COALESCE(SUM(e.amount_cents) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved'),0)::bigint AS total_cents, COUNT(e.id) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved')::int AS expenses
+  const { rows } = await pool.query(`SELECT c.*, CASE WHEN COUNT(DISTINCT e.statement_currency_code) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved')=1 AND COUNT(e.id) FILTER (WHERE e.statement_currency_code IS NULL AND COALESCE(e.approval_status,'approved')='approved')=0 THEN SUM(e.amount_cents) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved')::bigint ELSE NULL END AS total_cents, CASE WHEN COUNT(DISTINCT e.statement_currency_code) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved')=1 AND COUNT(e.id) FILTER (WHERE e.statement_currency_code IS NULL AND COALESCE(e.approval_status,'approved')='approved')=0 THEN MIN(e.statement_currency_code) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved') ELSE NULL END AS currency_code, COUNT(e.id) FILTER (WHERE COALESCE(e.approval_status,'approved')='approved')::int AS expenses
     FROM business_expense_categories c LEFT JOIN business_expenses e ON e.custom_category_id=c.id WHERE c.business_id=$1 GROUP BY c.id ORDER BY c.is_archived, LOWER(c.name)`, [businessId]);
   const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
   return { categories: rows, base: BASE, currency_code: b?.currency_code || null };

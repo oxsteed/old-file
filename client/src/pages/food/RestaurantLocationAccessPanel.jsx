@@ -8,6 +8,7 @@ import {
   getRestaurantLocationAccess,
   replaceRestaurantLocationAccess,
 } from '../../api/restaurants';
+import ConfirmDialog from '../../admin/lib/ConfirmDialog';
 import { apiErrorMessage } from './foodShared';
 import { permits } from './restaurantOperationsContext';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
@@ -39,11 +40,12 @@ function LocationAccessWorkspace({ restaurant, t }) {
   const [roleOverride, setRoleOverride] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [grantAll,setGrantAll] = useState(null);
 
   const load = useCallback(async () => {
     if (!current()) return;
     const token = ++read.current;
-    setLoading(true); setError(''); setDenied(false); setData(null);
+    setLoading(true); setError(''); setDenied(false); setData(null); setGrantAll(null);
     try {
       const next = await getRestaurantLocationAccess(restaurant.id);
       if (!current() || token !== read.current) return;
@@ -97,16 +99,21 @@ function LocationAccessWorkspace({ restaurant, t }) {
     }
   };
 
-  const clear = async () => {
+  const beginGrantAll = () => {
     if (!canManage || !current() || loading || error || lock.current || !selectedMember || assignments.length===0) return;
+    setGrantAll({memberId:String(memberId),name:memberLabel(selectedMember),locationIds:assignments.map(a=>Number(a.location_id)),read:read.current,epoch});
+  };
+
+  const clear = async () => {
+    if (!grantAll || !canManage || !current() || loading || error || lock.current || !selectedMember || assignments.length===0 || grantAll.memberId!==String(memberId) || grantAll.read!==read.current || !isCurrentAuthEpoch(grantAll.epoch)) return;
     lock.current=true; setSaving(true);
     try {
-      await clearRestaurantLocationAccess(restaurant.id, memberId);
+      await clearRestaurantLocationAccess(restaurant.id,grantAll.memberId,{scope:'all',confirm:true,expectedLocationIds:grantAll.locationIds},grantAll.epoch);
       if (!current()) return;
       toast.success(t('food.merchant.locationAccessCleared'));
       await load();
     } catch (error) {
-      toast.error(apiErrorMessage(error, t('food.merchant.locationAccessError')));
+      if(current()){toast.error(t('food.merchant.locationAccessError'));await load();}
     } finally {
       lock.current=false; if (current()) setSaving(false);
     }
@@ -155,12 +162,13 @@ function LocationAccessWorkspace({ restaurant, t }) {
             <button type="button" className="fd-btn fd-btn-sm" disabled={saving || !selectedMember || locationIds.length === 0 || roleOverride==='__mixed__'} onClick={save} data-track="ui.4f2a8c91e4.4">
               {saving ? t('food.common.saving') : t('food.merchant.locationAccessSave')}
             </button>
-            <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" disabled={saving || !selectedMember || assignments.length === 0} onClick={clear} data-track="ui.4f2a8c91e4.5">
+            <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" disabled={saving || !selectedMember || assignments.length === 0} onClick={beginGrantAll} data-track="ui.4f2a8c91e4.5">
               {t('food.merchant.locationAccessAllStores')}
             </button>
           </div>}
         </>
       )}
+      <ConfirmDialog open={Boolean(grantAll)} danger title={t('food.merchant.locationAccessAllStores')} message={grantAll?<><strong>{grantAll.name}</strong><p>{t('food.merchant.locationAccessHint')}</p><p>{t('food.merchant.locationAccessAllStores')}</p></>:null} confirmLabel={t('food.merchant.locationAccessAllStores')} onConfirm={clear} onClose={()=>setGrantAll(null)} confirmDisabled={!canManage||loading||!current()||grantAll?.read!==read.current}/>
     </section>
   );
 }

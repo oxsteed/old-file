@@ -8,6 +8,7 @@ const { fail, invalid, text, uuid, int, notify } = require('./common');
 const { tz, isStaff, workedAppointment, canManage, routeTarget, storeBoundary, reassignShiftWork, STAFF_SQL } = require('./teamCommon');
 const { isJobLinkedBusinessMember } = require('../jobCrewMessaging');
 const permissionsService = require('../permissionsService');
+const businessBody = require('../../security/businessMessageBodyEncryption');
 const { assertShiftVersionCurrent } = require('../restaurantPortalSchedulePay');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
@@ -114,8 +115,11 @@ async function inbox(businessId, userId) {
                AND lm.status='active' AND (lm.access_valid_until IS NULL OR lm.access_valid_until > NOW())
                AND (lm.expires_at IS NULL OR lm.expires_at > NOW()))`;
   const isOwner = `EXISTS (SELECT 1 FROM businesses b WHERE b.id=$1 AND b.user_id=$2)`;
-  const scopes = await require('../businessMemberScope').resolveMemberScopes(userId);
+  const scopes = await require('../businessMemberScope').resolveMemberScopes(userId, {fresh:true});
   const myScope = scopes.get(Number(businessId));
+  const messageScope=require('../businessMemberScope').messageScopeFor(myScope);
+  const mayReadAll=messageScope==='all';
+  const mayReadAssigned=Boolean(messageScope);
   const managerViewAll = Boolean(myScope && myScope.role !== 'owner' && canManage(myScope.role, myScope.permissions, 'jobs.view_all'));
   const [mentions, dispatch, crew, exceptions, handovers, coverage, coverageOpen, messages] = await Promise.all([
     // G6R-N4: mention previews rescope to current job access; a
@@ -154,8 +158,8 @@ async function inbox(businessId, userId) {
     // conversations the member participates in or is assigned to; a
     // message item clears only when the conversation is read, never by
     // "mark seen".
-    q(`SELECT bc.id::text AS id, 'message' AS kind, NULL::uuid AS appointment_id, bc.last_message_at AS created_at,
-        (SELECT bm_last.content FROM business_messages bm_last WHERE bm_last.conversation_id = bc.id AND bm_last.deleted_at IS NULL ORDER BY bm_last.created_at DESC LIMIT 1) AS preview,
+    mayReadAssigned ? q(`SELECT bc.id::text AS id, bc.business_id, 'message' AS kind, NULL::uuid AS appointment_id, bc.last_message_at AS created_at,
+        ${businessBody.previewProjection()},
         bc.customer_name AS from_name, bc.id AS conversation_id,
         (SELECT COUNT(*) FROM business_messages bm_unread
           LEFT JOIN business_conversation_participants bcp ON bcp.conversation_id = bc.id AND bcp.user_id = $2
@@ -164,8 +168,8 @@ async function inbox(businessId, userId) {
             AND (bcp.last_read_at IS NULL OR bm_unread.created_at > bcp.last_read_at)) AS unread_count
       FROM business_conversations bc
       WHERE bc.business_id = $1 AND bc.status IN ('active', 'resolved')
-        AND (bc.assigned_to_user_id = $2 OR EXISTS (SELECT 1 FROM business_conversation_participants p WHERE p.conversation_id = bc.id AND p.user_id = $2))
-      ORDER BY bc.last_message_at DESC NULLS LAST LIMIT 50`, [businessId, userId]),
+        AND ($3::boolean OR bc.assigned_to_user_id = $2 OR bc.conversation_type = 'team')
+      ORDER BY bc.last_message_at DESC NULLS LAST LIMIT 50`, [businessId, userId, mayReadAll]).then(rows=>rows.map(row=>{const {last_message,business_id,...rest}=businessBody.hydratePreview(row,businessId);return {...rest,preview:last_message};})) : Promise.resolve([]),
   ]);
   const items = [...mentions, ...dispatch, ...crew, ...exceptions, ...handovers, ...coverage, ...coverageOpen,
     ...messages.filter((m) => Number(m.unread_count) > 0)]

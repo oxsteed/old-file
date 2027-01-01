@@ -18,6 +18,7 @@ import CancellationStats from '../components/CancellationStats';
 import UserReputationCard from '../components/UserReputationCard';
 import ReportModal from '../components/ReportModal';
 import JobMaterialsPanel from '../components/JobMaterialsPanel';
+import ApprovedJobMaterials from '../components/ApprovedJobMaterials';
 import DiyKitPicker from '../components/DiyKitPicker';
 import DirectPaymentRecordModal from '../components/DirectPaymentRecordModal';
 import JobAutoExpiryWarning from '../components/JobAutoExpiryWarning';
@@ -1259,6 +1260,7 @@ function JobDetailContent() {
           {job.client_id && !isOwner && <CancellationStats userId={job.client_id} type="customer" showDetails={false} />}
           {job.assigned_helper_id && <><UserReputationCard userId={job.assigned_helper_id} />
             {user && !isOwner && <button className="jdp-btn-danger" onClick={() => setReportModalOpen(true)} data-track="ui.573dfef74b.15">{t('jobDetail.reportHelper')}</button>}</>}
+          {(isOwner||isAssignedHelper)&&job.assigned_helper_id&&<ApprovedJobMaterials key={`${user?.id}:${id}`} jobId={id}/>}
           {LAUNCH_VISIBILITY.jobMaterialsLogistics && isHelper && job.category_name && <JobMaterialsPanel category={job.category_name} jobId={id} />}
           {/* Group 1, item 31: the customer sees the DIY kits matching
               this job's category on the job itself, not only on the

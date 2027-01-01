@@ -103,7 +103,7 @@ function restaurantRow(overrides = {}) {
         location_id BIGINT, status TEXT, payment_status TEXT, order_source TEXT,
         fulfillment_type TEXT DEFAULT 'pickup', total_cents INT DEFAULT 0,
         currency_code TEXT DEFAULT 'USD', queue_number INT,
-        promised_at TIMESTAMPTZ, scheduled_for TIMESTAMPTZ, ready_at TIMESTAMPTZ,
+        promised_at TIMESTAMPTZ, scheduled_for TIMESTAMPTZ, ready_at TIMESTAMPTZ, handed_off_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ DEFAULT NOW());
       -- Paid today: Main $100, unassigned $50, Uptown EUR 200 (excluded).
       INSERT INTO food_orders (restaurant_id, business_id, location_id, status, payment_status, order_source, total_cents, queue_number)
@@ -121,6 +121,10 @@ function restaurantRow(overrides = {}) {
       INSERT INTO food_orders (restaurant_id, business_id, location_id, status, payment_status, order_source, total_cents, queue_number, scheduled_for)
         VALUES (3, 42, 7, 'received', 'paid', 'web', 800, 7, NOW() + INTERVAL '3 hours');
 
+      CREATE TEMP TABLE restaurant_runner_tasks (food_order_id BIGINT, restaurant_id BIGINT, location_id BIGINT,
+        task_type TEXT, assigned_to UUID, status TEXT);
+      CREATE TEMP TABLE delivery_source_bindings (delivery_job_id BIGINT,source_type TEXT,source_id BIGINT,leg TEXT);
+      CREATE TEMP TABLE delivery_jobs (id BIGINT,helper_user_id UUID,internal_driver_user_id UUID,status TEXT);
       CREATE TEMP TABLE restaurant_pos_payments (
         id BIGSERIAL PRIMARY KEY, food_order_id BIGINT, payment_type TEXT,
         status TEXT, amount_cents INT);
@@ -510,6 +514,28 @@ function restaurantRow(overrides = {}) {
     expect(all.sections.exceptions.data.allClear).toBe(false);
     const uptown = all.sections.stores.data.stores.find((store) => store.locationId === 8);
     expect(uptown).toMatchObject({ currencyCode: 'EUR', salesCents: 20000 });
+  });
+
+  test('ready delivery remains late until same-store runner accepts responsibility', async () => {
+    await db.query(`INSERT INTO food_orders (restaurant_id,business_id,location_id,status,payment_status,order_source,fulfillment_type,total_cents,queue_number,ready_at,promised_at)
+      VALUES (3,42,7,'ready','paid','web','delivery',900,80,NOW()-INTERVAL '20 min',NOW()-INTERVAL '10 min'),
+             (3,42,8,'ready','paid','web','delivery',900,81,NOW()-INTERVAL '20 min',NOW()-INTERVAL '10 min')`);
+    const manager = restaurantRow({ effective_role: 'manager', effective_membership_id: 55 });
+    const before = await svc.getMerchantHome(db, {restaurant:manager,userId:MANAGER_ID,deps});
+    expect(before.sections.queue.data.lanes.ready.orders.find(o=>o.queueNumber===80)).toMatchObject({late:true});
+    expect(before.sections.queue.data.lanes.ready.orders.some(o=>o.queueNumber===81)).toBe(false);
+    await db.query(`INSERT INTO restaurant_runner_tasks
+      SELECT id,restaurant_id,location_id,'Delivery','${EMPLOYEE_ID}','Assigned' FROM food_orders WHERE queue_number=80`);
+    const after=await svc.getMerchantHome(db,{restaurant:manager,userId:MANAGER_ID,deps});
+    expect(after.sections.queue.data.lanes.ready.orders.find(o=>o.queueNumber===80)).toMatchObject({late:false});
+    await db.query("DELETE FROM restaurant_runner_tasks WHERE task_type='Delivery'");
+    await db.query(`INSERT INTO delivery_source_bindings SELECT 90,'restaurant_order',id,'dispatch' FROM food_orders WHERE queue_number=80`);
+    await db.query("INSERT INTO delivery_jobs VALUES(90,NULL,NULL,'posted')");
+    const pending=await svc.getMerchantHome(db,{restaurant:manager,userId:MANAGER_ID,deps});
+    expect(pending.sections.queue.data.lanes.ready.orders.find(o=>o.queueNumber===80)).toMatchObject({late:true});
+    await db.query(`UPDATE delivery_jobs SET status='assigned',helper_user_id='${EMPLOYEE_ID}' WHERE id=90`);
+    const courier=await svc.getMerchantHome(db,{restaurant:manager,userId:MANAGER_ID,deps});
+    expect(courier.sections.queue.data.lanes.ready.orders.find(o=>o.queueNumber===80)).toMatchObject({late:false});
   });
 
   test('fix round: assigned single store prices in its currency; staff/setup store scope', async () => {

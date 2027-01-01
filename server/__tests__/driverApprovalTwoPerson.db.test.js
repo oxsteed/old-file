@@ -58,6 +58,7 @@ if (CAN_RUN_DB) {
 
 const pool = require('../db');
 const localDelivery = require('../controllers/localDeliveryController');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 
 jest.setTimeout(60000);
 
@@ -222,7 +223,7 @@ ddescribe('D-1 / D-2: two-person driver approval and payout adjustment', () => {
   });
 
   describe('D-2: payout adjustment after approval', () => {
-    async function makePayout(driverId, status = 'accrued') {
+    async function makePayout(driverId, status = 'accrued', funded = true) {
       const customerId = await makeUser('customer');
       const start = new Date(Date.now() + 86400000);
       const { rows: [job] } = await pool.query(
@@ -239,6 +240,11 @@ ddescribe('D-1 / D-2: two-person driver approval and payout adjustment', () => {
          RETURNING *`,
         [`DLV-D2-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, start],
       );
+      // A historical delivered row is deliberately seeded, but approval
+      // requires actual exact captured-payment evidence BEFORE pickup.
+      // No provider request is made in this disposable fixture.
+      if(funded)await seedCapturedDeliveryPayment(pool,job);
+      await pool.query(`UPDATE delivery_jobs SET helper_user_id=$2,assigned_at=NOW(),picked_up_at=NOW(),delivered_at=NOW(),proof_verified_at=NOW() WHERE id=$1`,[job.id,driverId]);
       const { rows: [payout] } = await pool.query(
         `INSERT INTO delivery_driver_payouts (delivery_job_id, driver_user_id, payout_cents, status)
          VALUES ($1, $2, 700, $3) RETURNING *`,
@@ -253,6 +259,16 @@ ddescribe('D-1 / D-2: two-person driver approval and payout adjustment', () => {
     const adjust = (userId, payoutId, cents) => call(localDelivery.adjustDriverPayout, {
       user: ops(userId), params: { payoutId: String(payoutId) },
       body: { newPayoutCents: cents, reason: 'Corrected after reviewing the delivery receipt' },
+    });
+
+    test('a delivered historical accrual without exact captured payment is not approvable', async () => {
+      const approverId = await makeOps();
+      const driverId = await makeVerifiedDriver();
+      const payout = await makePayout(driverId, 'accrued', false);
+      const rejected = await approve(approverId, payout.id);
+      expect(rejected.next.error).toMatchObject({code:'driver_payout_reconciliation_required',status:409});
+      expect((await payoutOf(payout.id)).status).toBe('accrued');
+      expect((await payoutOf(payout.id)).approved_by_user_id).toBeNull();
     });
 
     test('adjusting an approved payout resets it to accrued and records who approved the old amount', async () => {
@@ -278,8 +294,8 @@ ddescribe('D-1 / D-2: two-person driver approval and payout adjustment', () => {
       const adjusterId = await makeOps();
       const driverId = await makeVerifiedDriver();
       const payout = await makePayout(driverId);
-      await approve(approverId, payout.id);
-      await adjust(adjusterId, payout.id, 9000);
+      expect((await approve(approverId, payout.id)).next).not.toHaveBeenCalled();
+      expect((await adjust(adjusterId, payout.id, 9000)).next).not.toHaveBeenCalled();
 
       const premature = await call(localDelivery.markDriverPayoutPaid, {
         user: ops(adjusterId), params: { payoutId: String(payout.id) },
@@ -303,8 +319,8 @@ ddescribe('D-1 / D-2: two-person driver approval and payout adjustment', () => {
       const operatorId = await makeOps();
       const driverId = await makeVerifiedDriver();
       const payout = await makePayout(driverId);
-      await approve(operatorId, payout.id);
-      await adjust(operatorId, payout.id, 9000);
+      expect((await approve(operatorId, payout.id)).next).not.toHaveBeenCalled();
+      expect((await adjust(operatorId, payout.id, 9000)).next).not.toHaveBeenCalled();
       const reapprove = await approve(operatorId, payout.id);
       expect(reapprove.next.error).toMatchObject({ code: 'driver_payout_self_approve_adjustment' });
       expect((await payoutOf(payout.id)).status).toBe('accrued');

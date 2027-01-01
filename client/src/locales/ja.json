@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "小売マーケットプレイスの期限",
+    "description": "独立した承認まで期限は適用されません。分は経過時間です。空欄でその期限を無効にします。新しい状態遷移にのみ適用します。無効化すると進行中の自動処理が停止します。期限超過は内部ケースを作成し、メッセージや支払いは行いません。",
+    "refresh": "更新",
+    "error": "結果を確認できません。再試行前に更新してください。",
+    "active": "承認済みポリシー適用中",
+    "disabled": "無効",
+    "enabled": "有効",
+    "acceptance_minutes": "注文承認までの分数",
+    "shipment_minutes": "出荷準備までの分数",
+    "return_review_minutes": "受領済み返品の審査分数",
+    "refund_evidence_minutes": "外部返金証拠の分数",
+    "confirm": "正確なポリシーを確認",
+    "draft": "下書き保存",
+    "history": "審査履歴",
+    "reviewed": "承認済み",
+    "independent": "別の管理者の承認が必要です。",
+    "approve": "ポリシー承認"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "返品された商品を検品し、実際の状態を記録してください。",
+    "remainingUnits": "残り{{count}}点",
+    "receivedQuantity": "受領数量",
+    "disposition": "処理方法",
+    "restock": "販売可能な商品を在庫に戻す",
+    "repair": "修理",
+    "discard": "廃棄",
+    "retryReceipt": "同じ受領記録を再試行",
+    "receiptRejected": "確認できませんでした。返品を確認して再試行してください。",
+    "confirmReceipt": "現物の受領を確認",
+    "merchantQueue": "マーケットプレイスの返品",
+    "noReturns": "返品はありません。",
+    "decisionNote": "判断・検品メモ",
+    "approve": "承認",
+    "decline": "拒否",
+    "receivedAwaitingRefund": "商品を受領しました。返金には別途承認が必要です。",
+    "selectReceived": "受領済みの商品を1点以上選択してください。",
+    "singleSellerHint": "返品ごとに1人の販売者の商品を選択してください。",
+    "loading": "読み込み中…",
+    "refresh": "更新"
+  },
   "attention": {
     "onboarding": {
       "title": "{{name}}を設定",
@@ -3570,7 +3611,9 @@
     "unblockUser": "ブロックを解除",
     "userUnblocked": "ユーザーのブロックを解除しました。",
     "unblockFailed": "このユーザーのブロックを解除できませんでした。",
-    "unblockConfirm": "この人のブロックを解除して、再びメッセージをやり取りできるようにしますか？"
+    "unblockConfirm": "この人のブロックを解除して、再びメッセージをやり取りできるようにしますか？",
+    "businessEmptyTitle": "まだ事業の会話がありません",
+    "businessEmptyDescription": "この事業への顧客メッセージと割り当てられたゲストからの問い合わせがここに表示されます。個人的なチャットは個人の受信トレイに残ります。"
   },
   "dashboard": {
     "welcome": "おかえりなさい、{{name}}さん！",
@@ -6496,6 +6539,7 @@
       "queueAhead": "このキューで対応待ち {{count}} 件",
       "medianWait": "通常の初回返信：約{{minutes}}分",
       "slaTarget": "初回返信の目標：{{hours}}時間以内",
+      "slaTargetMinutes": "初回返信の目標：{{minutes}}分以内",
       "chooseArea": "まずカテゴリを選択してください",
       "areasUnavailable": "現在、対応可能な担当者を読み込めませんでした。それでもメッセージを送信でき、キューで順次対応します。",
       "name": "お名前",
@@ -7142,6 +7186,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "ワークスペース",
+      "commerce": "コマース",
+      "people": "チーム",
+      "management": "管理"
+    },
     "invoiceAmountsLocked": "請求書の送信後は明細と合計金額を変更できません。",
     "financialAmountUnavailable": "通貨または金額を確認できませんでした。変更する前に更新してください。",
     "procurement": {
@@ -7612,7 +7662,9 @@
       "showGallery": "ギャラリーを表示",
       "showHours": "営業時間を表示",
       "showPolicies": "ポリシーを表示",
-      "showFaqs": "よくある質問を表示"
+      "showFaqs": "よくある質問を表示",
+      "photosSavedTextFailed": "写真は保存されましたが、プロフィールの詳細は保存されていません。残りの下書きは保持されています。",
+      "reloadDiscard": "現在保存されているプロフィールを再読み込みし、未保存の変更を破棄しますか？"
     },
     "kpiMtdRevenue": "今月の収益",
     "kpiMtdProfit": "今月の利益",
@@ -8410,7 +8462,11 @@
       "testStatusFailed": "テスト失敗",
       "testStatusUntestable": "テスト不可",
       "webhookEnvironment": "環境",
-      "webhookEnvironmentHint": "テストWebhookはテスト配信のみを受信します。本番Webhookはライブイベントを受信します。"
+      "webhookEnvironmentHint": "テストWebhookはテスト配信のみを受信します。本番Webhookはライブイベントを受信します。",
+      "rotationUncertain": "ローテーションが完了している可能性があります。再度実行する前に再読み込みして受信先を確認してください。",
+      "setupPending": "設定をリクエストしました",
+      "enabledUnverified": "有効／配信未確認",
+      "calendarRequestOnly": "Google カレンダーの設定をリクエストします。カレンダーの接続や同期は行われません。"
     },
     "pricingRules": {
       "title": "価格ルール",
@@ -10079,7 +10135,25 @@
       "visit_in_progress": "訪問が進行中",
       "clocked_in": "出勤中",
       "none": "なし"
-    }
+    },
+    "people": {
+      "allStatuses": "すべてのステータス",
+      "otherHiringTools": "その他の採用ツール",
+      "store": "店舗",
+      "allStores": "すべての店舗",
+      "selectStore": "店舗を選択",
+      "employeePortal": "従業員ポータルを開く",
+      "planningTools": "シフト計画ツール",
+      "readFailed": "このセクションを読み込めませんでした。変更する前に再試行してください。",
+      "assignedRoster": "担当店舗のスタッフを表示しています。事業全体のアクセス権の変更には全店舗の管理者が必要です。",
+      "noMatchingMembers": "該当するチームメンバーはいません。"
+    },
+    "invoiceResend": "請求書を再送",
+    "invoiceReplaceLink": "この請求書を再送し、以前の公開リンクを置き換えますか？",
+    "invoiceVoid": "請求書を無効化",
+    "invoiceVoidReason": "請求書を無効化する理由（返金は行われません）",
+    "invoiceTermsInvalid": "請求書の通貨で有効な数量、価格、税額を入力してください。",
+    "invoiceRetryOriginal": "この請求書はすでに作成されている可能性があります。別の請求書を作成する前に、元の詳細で再試行してください。"
   },
   "plans": {
     "free": "無料",
@@ -22671,6 +22745,16 @@
     "responseTime": "アクセシビリティに関するお問い合わせには、2営業日以内のご返信を目指しています。"
   },
   "delivery": {
+    "source": {
+      "separatePayment": "配達の予約と支払いは元の注文・レンタルとは別です。配達証明によって元の注文やレンタルが完了することはありません。",
+      "reviewOrders": "配達対象の注文を確認",
+      "noEligibleOrders": "確認する注文がありません。",
+      "sellerOrder": "販売者の注文",
+      "toolOutbound": "往路の配達を確認",
+      "toolReturn": "返却の配達を確認",
+      "linkedSource": "関連する配達リクエスト",
+      "unavailable": "この取引に関連する配達は予約できません。"
+    },
     "captcha": {
       "label": "簡単なセキュリティ確認",
       "required": "見積もりを取得するにはセキュリティ確認を完了してください。",
@@ -23748,6 +23832,8 @@
         "other": "その他"
       },
       "stopsTitle": "停車地点",
+      "remainingStops": "残りの追加停留地点：{{count}}",
+      "finishStopsBeforeProof": "最終証明を送信する前に、すべての追加停留地点を完了するか明示的にスキップし、集荷を確認してください。",
       "stopTypes": {
         "pickup": "集荷",
         "dropoff": "お届け"
@@ -25858,7 +25944,24 @@
     "toastBlockRemoved": "ブロックを解除しました。",
     "toastBlockFailed": "この変更を保存できませんでした。",
     "toastBlockInvalid": "開始時刻より後の終了時刻を含む有効な日付を入力してください。",
-    "fieldOnlineBooking": "オンライン予約可能"
+    "fieldOnlineBooking": "オンライン予約可能",
+    "confirmReactivate": "このサービスを再有効化しますか？",
+    "quickAddDisplayOnly": "表示専用サービスをすばやく追加",
+    "cancellationHours": "キャンセル通知期限（時間）",
+    "statusInactive": "無効",
+    "statusPaused": "一時停止中",
+    "statusBookable": "オンライン予約有効",
+    "statusDisplayOnly": "表示のみ",
+    "timeOffEndDate": "終了日",
+    "weeklyAvailability": "サービスの週間営業時間",
+    "inheritBusinessHours": "事業の営業時間を使用",
+    "assignStaff": "スタッフを割り当てる",
+    "scheduleSaved": "週間営業時間を保存しました",
+    "staffAssignedSuccess": "スタッフの割り当てを保存しました",
+    "confirmRemoveStaff": "{{service}} から {{name}} の割り当てを解除しますか？既存の作業と履歴は保持されます。",
+    "staffRemovalBlocked": "このスタッフの割り当てを解除する前に、現在の予約を再割り当てするか、対応を完了してください。",
+    "staffLastOnline": "最後に割り当てられたスタッフを解除する前に、代わりのスタッフを割り当てるか、オンライン予約を無効にしてください。",
+    "staffRemoved": "スタッフの割り当てを解除しました。"
   },
   "businessClients": {
     "modalEdit": "顧客を編集",
@@ -25963,7 +26066,8 @@
     "avgJobValue": "仕事の平均金額",
     "expenses": "経費",
     "profit": "利益",
-    "month": "月"
+    "month": "月",
+    "invoiceOnlyNote": "支払い済み請求書の収益のみです。通貨と事業への帰属を確認できるまで、事業全体の経費、利益、仕事の支払総額は表示できません。"
   },
   "businessMessaging": {
     "title": "会話",
@@ -26079,7 +26183,10 @@
       "copyLink": "新しい公開リンクをコピー"
     },
     "toastSentLinkCopied": "見積もりを送信しました。リンクをコピーしました。",
-    "toastLinkRotated": "新しいリンクをコピーしました。古いリンクは使えなくなりました。"
+    "toastLinkRotated": "新しいリンクをコピーしました。古いリンクは使えなくなりました。",
+    "confirmReplaceLink": "このリンクを置き換えますか？以前の顧客用リンクは使用できなくなります。",
+    "linkReady": "見積もりリンクを共有できます。まだコピーも送信もされていません。",
+    "discardDraft": "保存していない見積もりの変更を破棄しますか？"
   },
   "investorDashboard": {
     "header": {
@@ -39375,6 +39482,12 @@
     "failedMessage": "サポートの指標を読み込めませんでした。"
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "初回応答期限の遵守率",
+    "storedDeadlines": "各会話に記録された期限に基づいて測定します。",
+    "excludedOutcomes": "保留 {{pending}} 件 · 期限または結果不明 {{unknown}} 件（除外）",
+    "completedOnly": "完了した段階のみ、過去30日間",
+    "allTimeCompliance": "全期間（同一定義）：{{value}}",
+    "allTimeViolations": "全期間：初回応答期限超過 {{count}} 件",
     "title": "SLAダッシュボード",
     "subtitle": "サービスレベル合意の遵守状況を追跡します。",
     "refresh": "SLAデータを更新",
@@ -43837,7 +43950,10 @@
     "sku": "SKU",
     "variantCreated": "バリアントを作成しました",
     "variantName": "バリアント名",
-    "variants": "バリアント"
+    "variants": "バリアント",
+    "publishMarketplace": "マーケットプレイスに掲載",
+    "unpublishMarketplace": "マーケットプレイスから掲載を削除",
+    "sourceManagedWarehouse": "倉庫管理システム（WMS）で管理"
   },
   "inventory": {
     "initialStock": "初期在庫",
@@ -45965,7 +46081,16 @@
     "postFailed": "投稿できませんでした",
     "post": "投稿する",
     "composePlaceholder": "ビジネスからの最新情報を共有しましょう...",
-    "empty": "投稿はまだありません。上で最初の更新を共有しましょう。"
+    "empty": "投稿はまだありません。上で最初の更新を共有しましょう。",
+    "retryOriginal": "以前の投稿が保存されている可能性があります。別の投稿を行う前に、同じ更新を再試行してください。",
+    "verificationRequired": "投稿には事業の確認と有効なステータスが必要です。既存の投稿は引き続き確認できます。",
+    "notPublic": "一般公開されていません",
+    "newest": "最新の投稿",
+    "status_draft": "下書き",
+    "status_quarantine": "安全性の審査待ち",
+    "status_failed": "処理に失敗しました",
+    "status_blocked": "ブロック済み",
+    "status_ready": "準備完了"
   },
   "profileMedia": {
     "posted": "投稿しました",
@@ -48042,7 +48167,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "予約",
-      "order": "注文"
+      "order": "注文",
+      "message": "メッセージ"
     },
     "appointmentStatus": {
       "pending": "保留中",
@@ -48713,7 +48839,10 @@
       "vendor_insurance_expired": "このベンダーの保険は期限切れです。",
       "assignee_not_team_member": "担当者はオーナーまたは現在のチームメンバーである必要があります。",
       "unit_contact_scope": "これは自分のユニットに対してのみ行えます。",
-      "request_closed": "このリクエストはクローズされています。"
+      "request_closed": "このリクエストはクローズされています。",
+      "approval_terms_changed": "承認条件が変更されました。再読み込みして現在の詳細を確認してください。",
+      "expense_currency_unverified": "経費の通貨は確認されていません。",
+      "deposit_currency_unverified": "入金の通貨は確認されていません。"
     },
     "launch": {
       "title": "Launch status",
@@ -49006,7 +49135,8 @@
         "stripe": "オンラインカード",
         "credit": "OxSteed Credit",
         "unknown": "方法が記録されていません"
-      }
+      },
+      "currency": "入金通貨"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49159,7 +49289,9 @@
       "setAccess": "アクセス終了日を設定",
       "revokeAccess": "今すぐアクセスを取り消す",
       "revokeConfirm": "この元メンバーのレコードアクセスを今すぐ終了しますか？レコードは保存されたままになります。",
-      "accessRevoked": "アクセスが終了しました"
+      "accessRevoked": "アクセスが終了しました",
+      "revealSecrets": "シークレットを表示",
+      "hideSecrets": "シークレットを非表示"
     },
     "former": {
       "title": "Past workplaces",
@@ -57964,7 +58096,8 @@
       "confirmBookings": "確認待ちの予約：{{count}}件",
       "replyToMessages": "返信待ちのお客様との会話：{{count}}件",
       "followUpInvoices": "フォローアップが必要な期限超過の請求書：{{count}}件",
-      "reviewSetup": "ビジネスの設定を完了する"
+      "reviewSetup": "ビジネスの設定を完了する",
+      "reviewBookingRequests": "確認待ちの予約リクエスト：{{count}}件"
     },
     "startBooking": "サービスを開始",
     "inProgress": "進行中",
@@ -60506,6 +60639,15 @@
     "deliveryPreference": "配送設定",
     "deliveryPreferenceHelp": "予定時間帯を選択し、今後の荷物に対する公示配送料に同意してください。発送元に非公開の配送先が表示されることはありません。",
     "deliveryWindow": "配送時間帯",
+    "rebookWindow": "別の配達時間帯を選択",
+    "rebookNoRoutes": "条件に合う配達時間帯がありません。",
+    "rebookConfirm": "支払済みの同じ料金で新しい時間帯を確定",
+    "releaseDriver": "発送前にドライバーの割り当てを解除",
+    "returnToStation": "荷物を到着先ステーションに戻す",
+    "releaseDriverSplit": "報酬の分割に同意して割り当てを解除",
+    "releaseLastMileDriver": "引き渡し前に最終区間の割り当てを解除",
+    "driverSplitTerms": "配達完了時：幹線輸送の報酬 {{linehaul}}、代替配達員の報酬 {{lastMile}}。追加料金はありません。",
+    "lastMileOnly": "最終区間の配達",
     "noDeliveryRoutes": "選択したステーションで利用可能な承認済み配送時間帯がありません。",
     "routeFee": "配送料",
     "routeWeight": "小包の最大重量",

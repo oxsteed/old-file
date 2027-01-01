@@ -28,6 +28,7 @@ exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), co
     writes: [],
     readResponses: {},
     readHandlers: {},
+    writeHandlers: {},
     failures: {},
     readOutage: false,
   };
@@ -52,6 +53,10 @@ exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), co
         let body = '';
         for await (const part of req) body += part;
         state.writes.push(url.pathname);
+        if (Object.hasOwn(state.writeHandlers,url.pathname)) {
+          const result=await state.writeHandlers[url.pathname]({method:req.method,body:body?JSON.parse(body):{},url});
+          return json(result.data,result.status??200);
+        }
         if (url.pathname === '/api/jobs/draft' && req.method === 'PUT') {
           state.draft = JSON.parse(body);
           return json({ id: 'draft-demo' });

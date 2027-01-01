@@ -31,7 +31,11 @@ describeDb('recipient-consented encrypted Mail digital scans',()=>{
     await db.query(`CREATE SCHEMA ${schema};
       CREATE TABLE ${schema}.users(id UUID PRIMARY KEY,deleted_at timestamptz,is_active boolean DEFAULT true,is_banned boolean DEFAULT false);
       CREATE TABLE ${schema}.credit_stations(id UUID PRIMARY KEY,owner_user_id UUID NOT NULL,name text,status text,country_code char(2),training_completed_at timestamptz,identity_verified_at timestamptz,latitude float,longitude float);
-      CREATE TABLE ${schema}.logistics_shipments(id UUID PRIMARY KEY,mail_box_id UUID,recipient_user_id UUID NOT NULL,dest_station_id UUID,currency char(3),tracking_code text,status text,escrow_state text,arrived_dest_at timestamptz);
+      -- Match the nullable UNIQUE FK added to actual shipments by migration
+      -- 20261231193021_hub_marketplace_station_orders.sql. This isolated
+      -- test only needs the referenced order identity, not unrelated commerce data.
+      CREATE TABLE ${schema}.hub_marketplace_orders(id UUID PRIMARY KEY);
+      CREATE TABLE ${schema}.logistics_shipments(id UUID PRIMARY KEY,mail_box_id UUID,recipient_user_id UUID NOT NULL,dest_station_id UUID,currency char(3),tracking_code text,status text,escrow_state text,arrived_dest_at timestamptz,hub_marketplace_order_id UUID UNIQUE REFERENCES ${schema}.hub_marketplace_orders(id));
       CREATE TABLE ${schema}.storage_deletion_queue(id bigserial PRIMARY KEY,storage_key text UNIQUE,reason text,not_before timestamptz,deleted_at timestamptz,attempts int DEFAULT 0,last_error text);`);
     const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261231171600_oxsteed_mail_digital_scans.sql'),'utf8');
     await db.query(migration);
@@ -39,7 +43,7 @@ describeDb('recipient-consented encrypted Mail digital scans',()=>{
     await db.query("INSERT INTO credit_stations VALUES($1,$2,'Fixture Station','active','HT',NOW(),NOW(),18.5,-72.3)",[station,stationOwner]);
   });
   beforeEach(async()=>{
-    await db.query('DELETE FROM oxsteed_mail_digital_events;DELETE FROM oxsteed_mail_digital_tickets;DELETE FROM oxsteed_mail_digital_scans;DELETE FROM logistics_shipments;DELETE FROM storage_deletion_queue');
+    await db.query('DELETE FROM oxsteed_mail_digital_events;DELETE FROM oxsteed_mail_digital_tickets;DELETE FROM oxsteed_mail_digital_scans;DELETE FROM logistics_shipments;DELETE FROM hub_marketplace_orders;DELETE FROM storage_deletion_queue');
     objects.clear();jest.clearAllMocks();
     cap.requireCapability.mockResolvedValue({enabled:true,revision:1});cap.getCapabilities.mockResolvedValue({capabilities:[{key:'digital',enabled:true}]});
     scanner.isConfigured.mockReturnValue(true);scanner.scanBuffer.mockResolvedValue({clean:true,provider:'clamav',skipped:false});
@@ -48,9 +52,11 @@ describeDb('recipient-consented encrypted Mail digital scans',()=>{
     storage.getObjectStream.mockImplementation(async key=>objects.has(key)?Readable.from([objects.get(key)]):null);
   });
   afterAll(async()=>{await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);await db.end();delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;});
-  async function piece(status='at_dest_station',mail=true){
+  async function piece(status='at_dest_station',mail=true,hub=false){
     const id=crypto.randomUUID();
-    await db.query("INSERT INTO logistics_shipments VALUES($1,$2,$3,$4,'HTG','TEST-RECEIPT',$5,'held',NOW())",[id,mail?crypto.randomUUID():null,recipient,station,status]);return id;
+    const hubOrder=hub?crypto.randomUUID():null;
+    if(hubOrder)await db.query('INSERT INTO hub_marketplace_orders(id) VALUES($1)',[hubOrder]);
+    await db.query("INSERT INTO logistics_shipments(id,mail_box_id,recipient_user_id,dest_station_id,currency,tracking_code,status,escrow_state,arrived_dest_at,hub_marketplace_order_id) VALUES($1,$2,$3,$4,'HTG','TEST-RECEIPT',$5,'held',NOW(),$6)",[id,mail?crypto.randomUUID():null,recipient,station,status,hubOrder]);return id;
   }
   async function consent(shipmentId){
     const quote=await svc.quote({userId:recipient,shipmentId});
@@ -79,6 +85,20 @@ describeDb('recipient-consented encrypted Mail digital scans',()=>{
     await expect(svc.quote({userId:recipient,shipmentId:absent})).rejects.toMatchObject({code:'mail_digital_not_found'});
     cap.requireCapability.mockRejectedValueOnce(Object.assign(new Error('paused'),{code:'mail_capability_unavailable'}));
     await expect(svc.quote({userId:recipient,shipmentId})).rejects.toMatchObject({code:'mail_capability_unavailable'});
+  });
+  test('Hub retail Mail delivery is not eligible for separate digital scan or Station upload',async()=>{
+    const ordinary=await piece(),hubShipment=await piece('at_dest_station',true,true);
+    expect((await svc.mine(recipient)).eligible.map(x=>x.shipmentId)).toEqual([ordinary]);
+    await expect(svc.quote({userId:recipient,shipmentId:hubShipment})).rejects.toMatchObject({code:'mail_digital_not_found'});
+    await expect(svc.consent({userId:recipient,shipmentId:hubShipment,accepted:true,revision:1,amountMinor:0,currency:'HTG',consentVersion:'mail-digital-v1'})).rejects.toMatchObject({code:'mail_digital_not_found'});
+    expect((await db.query('SELECT id FROM oxsteed_mail_digital_scans')).rows).toEqual([]);
+    // A stale consent from an earlier image does not grant a second
+    // Station custody action for a Hub-linked shipment.
+    const {rows:[stale]}=await db.query(`INSERT INTO oxsteed_mail_digital_scans(shipment_id,recipient_user_id,station_id,capability_revision,currency,consent_version,consent_expires_at)
+      VALUES($1,$2,$3,1,'HTG','mail-digital-v1',NOW()+INTERVAL '24 hours') RETURNING id`,[hubShipment,recipient,station]);
+    expect((await svc.stationQueue(stationOwner)).scans).toEqual([]);
+    await expect(svc.upload({userId:stationOwner,scanId:stale.id,file:file()})).rejects.toMatchObject({code:'mail_digital_not_found'});
+    expect(scanner.scanBuffer).not.toHaveBeenCalled();expect(storage.uploadFile).not.toHaveBeenCalled();
   });
   async function consentReplay(shipmentId){return svc.consent({userId:recipient,shipmentId,accepted:true,revision:1,amountMinor:0,currency:'HTG',consentVersion:'mail-digital-v1'});}
   test('object encrypted at rest, no operator/admin content, one-use owner ticket and audit',async()=>{

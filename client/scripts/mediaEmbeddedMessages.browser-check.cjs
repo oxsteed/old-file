@@ -9,7 +9,7 @@ const { chromium } = require('playwright-core');
 const { startPwaFixture } = require('./pwa-fixture-server.cjs');
 
 test('embedded Media messaging retains thread and draft controls above navigation', { timeout: 300000 }, async () => {
-  const fixture = await startPwaFixture();
+  const fixture = await startPwaFixture({distDirectory:process.env.OXSTEED_DIST_DIRECTORY});
   const artifacts = process.env.OXSTEED_TEST_ARTIFACTS_DIR || '/opt/cursor/artifacts';
   fs.mkdirSync(artifacts, { recursive: true });
   const screenshots = fs.mkdtempSync('/tmp/media-embedded-messages-');
@@ -132,18 +132,44 @@ test('embedded Media messaging retains thread and draft controls above navigatio
           Object.defineProperty(viewport, 'height', { configurable:true, value:innerHeight-250 });
           viewport.dispatchEvent(new Event('resize'));
         });
-        await page.locator('.media-keyboard-open').waitFor();
-        assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'hidden');
-        // A hidden nav may have a zero bounding rect (or retain its old
-        // layout slot). Do not measure against that nonvisible element:
-        // assert the actual visible keyboard edge and hit-tested controls.
-        const keyboardLayout = await composer.evaluate(el=>{
-          const bar=el.closest('[data-mobile-composer-active]'), box=bar.getBoundingClientRect();
-          const bottom=window.visualViewport.offsetTop+window.visualViewport.height;
-          const button=bar.querySelector('button[type="submit"]'),f=el.getBoundingClientRect(), send=button?.getBoundingClientRect();
+        // Observe the authoritative active composer, not only the shell's
+        // derived class. Wait for all geometry and chrome conditions to
+        // settle together, and still assert exact measured/hit-tested values.
+        const snapshot=el=>{
+          const bar=el.closest('[data-mobile-composer-active]'),shell=el.closest('.media-reference-shell');
+          if(!bar||!shell||!document.documentElement.classList.contains('mobile-composer-open'))return null;
+          const box=bar.getBoundingClientRect(),bottom=window.visualViewport.offsetTop+window.visualViewport.height;
+          const button=bar.querySelector('button[type="submit"]'),f=el.getBoundingClientRect(),send=button?.getBoundingClientRect();
           const hit=(target,r)=>Boolean(r&&target?.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)));
-          return { gap:bottom-box.bottom, fieldBottom:f.bottom, sendBottom:send?.bottom, bottom, active:bar.className, fieldHit:hit(el,f),sendHit:hit(button,send) };
+          const nav=shell.querySelector('.media-bottom-nav'),header=shell.querySelector('.media-app-header');
+          return {gap:bottom-box.bottom,fieldBottom:f.bottom,sendBottom:send?.bottom,bottom,active:bar.className,
+            navVisibility:getComputedStyle(nav).visibility,headerVisibility:getComputedStyle(header).visibility,
+            fieldHit:hit(el,f),sendHit:hit(button,send)};
+        };
+        await page.waitForFunction(()=>{
+          const field=[...document.querySelectorAll('.media-messages-page textarea')].find(el=>el.closest('[data-mobile-composer-active]'));
+          const shell=field?.closest('.media-reference-shell');
+          return document.documentElement.classList.contains('mobile-composer-open')&&shell&&
+            getComputedStyle(shell.querySelector('.media-bottom-nav')).visibility==='hidden'&&
+            getComputedStyle(shell.querySelector('.media-app-header')).visibility==='hidden';
         });
+        const keyboardLayout=await composer.evaluate(snapshot);
+        assert.ok(keyboardLayout,'canonical active composer required');
+        assert.equal(keyboardLayout.navVisibility,'hidden');
+        assert.equal(keyboardLayout.headerVisibility,'hidden');
+        // Reproduce a shell rerender losing only its imperatively applied
+        // class. The canonical marker remains active in the same JS turn.
+        const withoutDerivedClass=await composer.evaluate(el=>{
+          const shell=el.closest('.media-reference-shell'),had=shell.classList.contains('media-keyboard-open');
+          shell.classList.remove('media-keyboard-open');
+          const nav=shell.querySelector('.media-bottom-nav'),head=shell.querySelector('.media-app-header');
+          const bar=el.closest('[data-mobile-composer-active]'),box=bar.getBoundingClientRect(),bottom=visualViewport.offsetTop+visualViewport.height;
+          const result={nav:getComputedStyle(nav).visibility,header:getComputedStyle(head).visibility,gap:bottom-box.bottom};
+          if(had)shell.classList.add('media-keyboard-open');
+          return result;
+        });
+        assert.deepEqual({nav:withoutDerivedClass.nav,header:withoutDerivedClass.header},{nav:'hidden',header:'hidden'},JSON.stringify({width:scenario.width,...withoutDerivedClass}));
+        assert.ok(Math.abs(withoutDerivedClass.gap)<=2,JSON.stringify(withoutDerivedClass));
         console.log('keyboard geometry',JSON.stringify({width:scenario.width,height:scenario.height,...keyboardLayout}));
         assert.ok(Math.abs(keyboardLayout.gap)<=2,JSON.stringify(keyboardLayout));
         assert.ok(keyboardLayout.fieldBottom<=keyboardLayout.bottom+2,JSON.stringify(keyboardLayout));
@@ -152,7 +178,10 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         assert.equal(keyboardLayout.sendHit,true,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
+        await page.waitForFunction(()=>!document.documentElement.classList.contains('mobile-composer-open')&&!document.querySelector('.media-messages-page [data-mobile-composer-active]'));
         await page.locator('.media-keyboard-open').waitFor({state:'detached'});
+        assert.equal(await page.locator('.media-app-header').evaluate(el=>getComputedStyle(el).visibility),'visible');
+        if(scenario.height>520)assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'visible');
       }
 
       assert.equal(fixture.state.writes.includes('/api/messages/conversations/' + conversation), false);

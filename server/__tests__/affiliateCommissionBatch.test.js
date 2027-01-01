@@ -94,10 +94,9 @@ describe('affiliate auto-confirm refund guard', () => {
     expect(sql).toMatch(/mo\.status IN \('refunded', 'cancelled'\)/);
   });
 
-  test('auto-confirm skips orders with a succeeded refund row', async () => {
+  test('auto-confirm uses exact kept resolver, which holds unallocated refunds', async () => {
     const sql = await runBatchAndGetUpdate();
-    expect(sql).toMatch(/FROM marketplace_transaction_refunds/);
-    expect(sql).toMatch(/mtr\.status = 'succeeded'/);
+    expect(sql).toMatch(/marketplace_affiliate_kept_minor\(affiliate_commissions.id\)>0/);
   });
 
   test('auto-confirm still requires pending status and the 30-day age', async () => {
@@ -120,7 +119,8 @@ describe('affiliate auto-confirm refund guard', () => {
     expect(String(select[0])).toMatch(/mo\.completed_at IS NOT NULL/);
     expect(String(select[0])).not.toMatch(/'refunded'/);
     expect(String(select[0])).not.toMatch(/'cancelled'/);
-    expect(String(select[0])).not.toMatch(/'pending'/);
+    expect(String(select[0])).not.toMatch(/mo\.status IN \([^)]*'pending'/);
+    expect(String(select[0])).toContain('marketplace_refund_item_allocations');
   });
 });
 

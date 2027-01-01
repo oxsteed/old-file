@@ -3,6 +3,7 @@ const { sendError, sendSuccess } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusiness } = require('../utils/businessOwnership');
 const { businessScopeSatisfies } = require('../middleware/scopeGates');
+const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const { validateMediaUrl } = require('../utils/mediaUrlValidation');
 const { maybeUnpublishBusinessIfIncomplete } = require('./businessController');
 
@@ -85,6 +86,8 @@ function coerceServiceFields(body = {}) {
     max_capacity: parsePositiveInt(body.max_capacity),
     min_notice_hours: parseNonNegativeInt(body.min_notice_hours),
     cancellation_policy_hours: parseNonNegativeInt(body.cancellation_policy_hours),
+    preparation_minutes: body.preparation_minutes == null ? null : Number(body.preparation_minutes),
+    preparation_error: body.preparation_minutes != null && (!Number.isSafeInteger(Number(body.preparation_minutes)) || Number(body.preparation_minutes)<0 || Number(body.preparation_minutes)>240),
     allow_online_booking: typeof body.allow_online_booking === 'boolean'
       ? body.allow_online_booking
       : undefined,
@@ -92,9 +95,11 @@ function coerceServiceFields(body = {}) {
 }
 
 const SERVICE_SELECT = `id, name, description, price, price_unit, duration, popular, category, sort_order, is_active,
-         duration_minutes, base_price_cents, max_capacity, min_notice_hours, cancellation_policy_hours,
+         duration_minutes, preparation_minutes, base_price_cents, max_capacity, min_notice_hours, cancellation_policy_hours,
          allow_online_booking, paused_at, paused_until, pause_reason, region_mode, region_states, region_postal_prefixes,
-         created_at, updated_at`;
+         created_at, updated_at,
+         (SELECT b.currency_code FROM businesses b WHERE b.id=business_services.business_id) AS currency_code,
+         (SELECT COUNT(*)::int FROM business_service_staff ss WHERE ss.service_id=business_services.id AND ss.is_available) AS staff_count`;
 
 // ─── Public visibility gate ────────────────────────────────────────────────
 // Same predicate the aggregate public profile uses
@@ -190,6 +195,10 @@ exports.getBusinessServices = async (req, res) => {
       }
 
       const query = `SELECT ${SERVICE_SELECT}
+        ${showAll?`,(SELECT COALESCE(json_agg(json_build_object('day_of_week',a.day_of_week,'start_time',a.start_time,'end_time',a.end_time) ORDER BY a.day_of_week),'[]'::json)
+          FROM business_service_availability a WHERE a.service_id=business_services.id AND a.staff_id IS NULL AND a.is_available) AS availability,
+          (SELECT COALESCE(json_agg(json_build_object('id',ss.staff_id,'name',NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),''))),'[]'::json)
+          FROM business_service_staff ss JOIN users u ON u.id=ss.staff_id AND u.deleted_at IS NULL WHERE ss.service_id=business_services.id AND ss.is_available) AS assigned_staff`:''}
          FROM business_services
          WHERE business_id = $1
          AND deleted_at IS NULL
@@ -197,7 +206,7 @@ exports.getBusinessServices = async (req, res) => {
          ORDER BY sort_order ASC, created_at DESC`;
 
       const result = await client.query(query, [businessId]);
-      sendSuccess(res, result.rows);
+      sendSuccess(res, result.rows.map(row=>({...row,currency_code:Object.prototype.hasOwnProperty.call(PLATFORM_CURRENCY_MINOR_UNITS,row.currency_code)?row.currency_code:null})));
     } finally {
       client.release();
     }
@@ -211,6 +220,8 @@ exports.createBusinessService = async (req, res) => {
   try {
     const { businessId } = req.params;
     const fields = coerceServiceFields(req.body);
+    const expectedCurrency=req.body?.currency_code;
+    if(expectedCurrency!==undefined&&PLATFORM_CURRENCY_MINOR_UNITS[expectedCurrency]!==2)return sendError(res,400,'Service booking currency unavailable','service_currency_unavailable');
 
     // Validate access
     const hasAccess = await canAccessBusiness(req.user.id, businessId, ['owner', 'manager']);
@@ -219,7 +230,9 @@ exports.createBusinessService = async (req, res) => {
     // Validate required fields
     if (!fields.name) return sendError(res, 400, 'Name is required');
     if (fields.price_error) return sendError(res, 400, fields.price_error);
+    if (fields.preparation_error) return sendError(res,400,'Invalid preparation minutes','validation_failed');
     if (fields.price === undefined || fields.price === null) return sendError(res, 400, 'Price is required');
+    if(fields.allow_online_booking===true&&(!fields.duration_minutes||fields.duration_minutes<15))return sendError(res,400,'Bookable service requires a duration','validation_failed');
     const priceNum = fields.price;
 
     // Validate business ID is numeric
@@ -233,9 +246,11 @@ exports.createBusinessService = async (req, res) => {
         `INSERT INTO business_services (
             business_id, name, description, price, price_unit, duration, popular, category,
             duration_minutes, base_price_cents, max_capacity, min_notice_hours,
-            cancellation_policy_hours, allow_online_booking, created_by_id
+            cancellation_policy_hours, allow_online_booking, created_by_id, preparation_minutes
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         ${expectedCurrency!==undefined?`SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+           WHERE EXISTS(SELECT 1 FROM businesses b WHERE b.id=$1 AND b.currency_code=$17)`:
+           'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)'}
          RETURNING *`,
         [
           parseInt(businessId, 10),
@@ -251,11 +266,14 @@ exports.createBusinessService = async (req, res) => {
           fields.max_capacity || 1,
           fields.min_notice_hours != null ? fields.min_notice_hours : 24,
           fields.cancellation_policy_hours != null ? fields.cancellation_policy_hours : 24,
-          fields.allow_online_booking !== undefined ? fields.allow_online_booking : true,
+          fields.allow_online_booking !== undefined ? fields.allow_online_booking : false,
           req.user?.id || null,
+          fields.preparation_minutes ?? 0,
+          ...(expectedCurrency===undefined?[]:[expectedCurrency]),
         ]
       );
 
+      if(expectedCurrency!==undefined&&!result.rows.length)return sendError(res,409,'Service currency changed; refresh and review price','service_currency_changed');
       sendSuccess(res, result.rows[0], 201);
     } finally {
       client.release();
@@ -270,8 +288,11 @@ exports.updateBusinessService = async (req, res) => {
   try {
     const { businessId, serviceId } = req.params;
     const fields = coerceServiceFields(req.body);
+    const expectedCurrency=req.body?.currency_code;
+    if(expectedCurrency!==undefined&&PLATFORM_CURRENCY_MINOR_UNITS[expectedCurrency]!==2)return sendError(res,400,'Service booking currency unavailable','service_currency_unavailable');
     // G5R-A1: same price validation as create, before any write.
     if (fields.price_error) return sendError(res, 400, fields.price_error);
+    if (fields.preparation_error) return sendError(res,400,'Invalid preparation minutes','validation_failed');
 
     // Validate access
     const hasAccess = await canAccessBusiness(req.user.id, businessId, ['owner', 'manager']);
@@ -295,8 +316,10 @@ exports.updateBusinessService = async (req, res) => {
              min_notice_hours = COALESCE($12, min_notice_hours),
              cancellation_policy_hours = COALESCE($13, cancellation_policy_hours),
              allow_online_booking = COALESCE($14, allow_online_booking),
+             preparation_minutes = COALESCE($17, preparation_minutes),
              updated_at = NOW()
          WHERE id = $15 AND business_id = $16 AND deleted_at IS NULL
+           ${expectedCurrency===undefined?'':'AND EXISTS(SELECT 1 FROM businesses b WHERE b.id=$16 AND b.currency_code=$18)'}
          RETURNING *`,
         [
           fields.name || null,
@@ -315,10 +338,12 @@ exports.updateBusinessService = async (req, res) => {
           fields.allow_online_booking,
           serviceId,
           businessId,
+          fields.preparation_minutes,
+          ...(expectedCurrency===undefined?[]:[expectedCurrency]),
         ]
       );
 
-      if (result.rows.length === 0) return sendError(res, 404, 'Service not found');
+      if (result.rows.length === 0) return expectedCurrency!==undefined?sendError(res,409,'Service or operating currency changed; refresh and review price','service_currency_changed'):sendError(res,404,'Service not found');
       // Audit fix (P2-3-F13): deactivating services can break publish
       // readiness. Re-check and auto-unpublish if the business is now
       // incomplete.
@@ -437,7 +462,13 @@ exports.createServiceBlockedTime = async (req, res) => {
     const hasAccess = await canAccessBusiness(req.user.id, businessId, ['owner', 'manager']);
     if (!hasAccess) return sendError(res, 403, 'Access denied');
 
-    const { start_time, end_time, reason, staff_id } = req.body || {};
+    let { start_time, end_time, start_local, end_local, reason, staff_id } = req.body || {};
+    if(start_local||end_local){
+      const {rows:[biz]}=await db.query('SELECT timezone FROM businesses WHERE id=$1',[businessId]);
+      if(!biz?.timezone)return sendError(res,409,'Configure business timezone before adding time off');
+      try{const {localInstant}=require('../services/businessBookingClock');start_time=localInstant(start_local,biz.timezone).toISOString();end_time=localInstant(end_local,biz.timezone).toISOString();}
+      catch{return sendError(res,400,'Invalid or ambiguous local time in the business timezone');}
+    }
     const start = new Date(start_time);
     const end = new Date(end_time);
     if (!start_time || !end_time || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
@@ -454,6 +485,10 @@ exports.createServiceBlockedTime = async (req, res) => {
     try {
       const svc = await getBlockedTimeService(client, businessId, serviceId);
       if (!svc) return sendError(res, 404, 'Service not found');
+      if(staff_id){
+        const member=await client.query(`SELECT 1 FROM businesses b WHERE b.id=$1 AND (b.user_id=$2 OR EXISTS(SELECT 1 FROM business_members m WHERE m.business_id=b.id AND m.member_id=$2 AND m.status='active' AND (m.expires_at IS NULL OR m.expires_at>NOW()) AND (m.access_valid_until IS NULL OR m.access_valid_until>NOW())))`,[businessId,staff_id]);
+        if(!member.rows.length)return sendError(res,400,'Invalid staff member');
+      }
       const { rows: overlap } = await client.query(
         `SELECT id FROM business_service_blocked_times
           WHERE business_id = $1 AND service_id = $2

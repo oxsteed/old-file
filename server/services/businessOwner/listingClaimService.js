@@ -65,10 +65,10 @@ async function submit(claimantId, body) {
   return submitted.row;
 }
 
-async function listMine(claimantId) {
+async function listMine(claimantId, businessId=null) {
   const { rows } = await pool.query(`SELECT c.id, c.business_id, c.relationship, c.status, c.decision_reason, c.created_at, c.decided_at,
       p.business_name AS listing_name, p.region, p.postal_code FROM business_listing_claims c JOIN prospect_businesses p ON p.id=c.prospect_id
-    WHERE c.claimant_id=$1 ORDER BY c.created_at DESC LIMIT 50`, [claimantId]);
+    WHERE c.claimant_id=$1 AND ($2::int IS NULL OR c.business_id=$2) ORDER BY c.created_at DESC LIMIT 50`, [claimantId,businessId]);
   return { claims: rows };
 }
 

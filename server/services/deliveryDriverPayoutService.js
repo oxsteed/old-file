@@ -15,6 +15,7 @@ const pool = require('../db');
 const AppError = require('../utils/appError');
 const driverPayoutDestination = require('../security/driverPayoutDestinationPrivate');
 const { assertCreditRailEnabled } = require('./oxsteedCreditService');
+const { deliveryPayoutEligible } = require('./localDeliveryFunding');
 
 // G9-B8 (D-745): a Stripe transfer id is the only reference that counts
 // as proof a driver was paid. The transfer is retrieved from Stripe and
@@ -67,8 +68,17 @@ async function verifyDriverPayoutTransfer({ stripeClient, reference, payout, exp
     }
     throw new AppError('The payment reference could not be verified against Stripe', 503, 'driver_payout_reference_unverifiable');
   }
-  if (transfer.reversed === true) {
-    fail('The Stripe transfer for this payment reference was reversed', 'driver_payout_reference_reversed', 409);
+  // Stripe reports reversed=false for a partially reversed transfer.
+  // An exact paid payout requires the requested object and zero reversed
+  // minor units, not just the full-reversal boolean.
+  if (!transfer || transfer.id !== reference) {
+    fail('The returned Stripe transfer does not match this payment reference', 'driver_payout_reference_unverifiable', 503);
+  }
+  if (transfer.reversed === true || (Number.isSafeInteger(transfer.amount_reversed) && transfer.amount_reversed > 0)) {
+    fail('The Stripe transfer for this payment reference was wholly or partially reversed', 'driver_payout_reference_reversed', 409);
+  }
+  if (transfer.reversed !== false || transfer.amount_reversed !== 0) {
+    fail('Stripe transfer reversal evidence could not be verified', 'driver_payout_reference_unverifiable', 503);
   }
   if (Number(transfer.amount) !== Number(payout.payout_cents)) {
     fail('The Stripe transfer amount does not match this payout', 'driver_payout_reference_amount_mismatch', 409);
@@ -152,8 +162,20 @@ async function assertApproverDidNotAdjust(client, payoutId, approverUserId) {
 }
 
 async function approvePayout(client, payoutId, approverUserId, note) {
+  // Lock job before payout, matching payment/refund and accrual ordering.
+  // Do not approve a historical accrual created after an unfunded pickup.
+  // Existing recorded payments/transfer evidence stay accessible for
+  // reconciliation; no automatic void or compensation clawback.
+  const {rows:[job]} = await client.query(`SELECT j.* FROM delivery_jobs j
+    JOIN delivery_driver_payouts p ON p.delivery_job_id=j.id
+    WHERE p.id=$1 FOR UPDATE OF j`, [payoutId]);
+
   const payout = await getPayout(client, payoutId, { lock: true });
   assertTransition(payout, 'approved');
+  if (!job || job.status !== 'delivered' || !await deliveryPayoutEligible(client, job)) {
+    fail('Driver payout requires reconciliation of funded pickup evidence', 'driver_payout_reconciliation_required');
+  }
+
   if (payout.status === 'approved') {
     // Audit item 8: legacy rows were approved before approver recording
     // began, so they carry approved_by_user_id NULL and the mark-paid

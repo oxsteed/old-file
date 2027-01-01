@@ -2,7 +2,6 @@
 const {mockQuery,resetMocks}=require('./setup');
 jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().mockResolvedValue(undefined)}));
-jest.mock('../services/businessConversationSync',()=>({ensureBusinessConversation:jest.fn().mockResolvedValue('fixture-business-conversation'),mirrorMessage:jest.fn().mockResolvedValue(undefined)}));
 const {userContactColumns,generateUserId}=require('../security/contactFields');
 const recipient=require('../services/customer360Inbox');
 const Routing=require('../services/supportRoutingService');
@@ -38,9 +37,21 @@ test.each([false,true])('business message mirror reads exact sender contact; cor
  const conversation={customer_id:id,helper_id:otherId,business_id:17,business_name:'Fixture',job_id:null};
  const clientMessageId=generateUserId(),convId=generateUserId(),content='Fixture message';
  mockQuery.mockResolvedValueOnce({rows:[conversation]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:'fixture-message',conversation_id:convId,sender_id:id,content,client_message_id:clientMessageId}]}).mockResolvedValueOnce({rows:[]});
- mockQuery.mockImplementation(async sql=>sql.includes('email_encrypted')?{rows:[{...contact,email:'legacy@example.test',...(corrupt?{email_encrypted:other.email_encrypted}:{})}]}:{rows:[]});
+ const linkId=generateUserId(),mirrorId=generateUserId();
+ mockQuery.mockImplementation(async (sql,params)=>{
+  if(sql.includes('FOR SHARE OF m'))return {rows:[{id:'fixture-message',conversation_id:convId,sender_id:id,content,client_message_id:clientMessageId,created_at:'2026-12-31T10:00:00Z',message_type:'text',attachments:[]}]};
+  if(sql.includes('__uc_customer_email_encrypted'))return {rows:[{
+   id:convId,business_id:17,customer_id:id,helper_id:otherId,business_owner:otherId,first_name:'Fixture',last_name:'Customer',
+   __uc_customer_id:id,__uc_customer_deleted_at:null,__uc_customer_email_encrypted:corrupt?other.email_encrypted:contact.email_encrypted,
+   __uc_customer_email_blind_index:contact.email_blind_index,email:'legacy@example.test'
+  }]};
+  if(sql.includes('SELECT id,business_id,customer_id,conversation_type,status FROM business_conversations'))return {rows:[{id:linkId,business_id:17,customer_id:id,conversation_type:'customer',status:'active'}]};
+  if(sql.includes('INSERT INTO business_messages'))return {rows:[{id:mirrorId}]};
+  return {rows:[]};
+ });
  const a=express();a.use(express.json());a.use((req,res,next)=>{req.user={id,first_name:'Fixture'};next()});a.post('/api/messages/conversations/:conversationId',message.sendMessage);a.use((err,req,res,next)=>res.status(err.status||500).json({code:err.code}));
  const r=await request(a).post('/api/messages/conversations/'+convId).send({content,clientMessageId});expect(r.status).toBe(201);
- const lookup=mockQuery.mock.calls.find(([s])=>s.includes('email_encrypted'));expect(lookup[1]).toEqual([id]);expect(lookup[0]).not.toMatch(/\bemail\b/);
- if(corrupt)expect(sync.ensureBusinessConversation).not.toHaveBeenCalled();else expect(sync.ensureBusinessConversation).toHaveBeenCalledWith(expect.objectContaining({customerId:id,customerEmail:email,businessId:17}));
+ const lookup=mockQuery.mock.calls.find(([q])=>q.includes('__uc_customer_email_encrypted'));expect(lookup[1]).toEqual([convId,17]);expect(lookup[0]).not.toMatch(/u\.email\b/);
+ const insert=mockQuery.mock.calls.find(([q])=>q.includes('INSERT INTO business_messages'));
+ if(corrupt)expect(insert).toBeUndefined();else expect(insert[1]).toEqual(expect.arrayContaining([linkId,id,email,convId]));
 });

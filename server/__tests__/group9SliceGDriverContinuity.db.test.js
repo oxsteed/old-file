@@ -45,6 +45,7 @@ jest.mock('../services/notificationService', () => ({
 }));
 
 const crypto = require('crypto');
+const { seedCapturedDeliveryPayment } = require('./helpers/seedCapturedDeliveryPayment');
 
 const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
 
@@ -176,11 +177,7 @@ ddescribe('Group 9 Slice G: manage continuity (496-500)', () => {
         pickupStart, pickupEnd, deliveryStart, deliveryEnd,
         etaAt, pickedUpAt, deliveredAt, cancelledAt],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 2500, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9g-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool, job);
     return job;
   }
 

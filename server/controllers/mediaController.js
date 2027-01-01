@@ -2742,6 +2742,39 @@ async function searchMedia(req, res) {
   }
 }
 
+// Private management list. Never hydrate/sign unverified, quarantined or
+// moderation-revoked assets here; canonical composer handles authorized drafts.
+async function getBusinessWorkspacePosts(req,res) {
+  try {
+    const businessId=String(req.params.businessId);
+    if (!/^[1-9]\d*$/.test(businessId)) return res.status(400).json({error:'Invalid business ID'});
+    const access=await canEditProfile(req.user.id,businessId);
+    if (!access) return res.status(404).json({error:'Not found'});
+    const {rows:[business]}=await pool.query('SELECT id,user_id,is_business_verified,is_active FROM businesses WHERE id=$1 AND deleted_at IS NULL',[businessId]);
+    if (!business || String(business.user_id)!==String(access.owner_id)) return res.status(404).json({error:'Not found'});
+    const limit=pageSize(req.query?.limit,20), cursor=mediaCursor(req.query?.cursor);
+    const params=[businessId,business.user_id];
+    const after=cursor ? (params.push(cursor.created_at,cursor.id), 'AND (p.created_at,p.id)<($3::timestamptz,$4::uuid)') : '';
+    params.push(limit+1);
+    const {rows}=await pool.query(`
+      SELECT p.*,a.handle,a.display_name,a.avatar_url,a.verified_kind,a.actor_type,a.owner_user_id,
+             (p.visibility='public' AND p.processing_status='ready' AND ${publicMediaSql('p','a')}) AS public_visible
+      FROM media_posts p JOIN media_actors a ON a.id=p.actor_id
+      WHERE a.business_id=$1 AND a.owner_user_id=$2 AND a.actor_type='business'
+        AND p.deleted_at IS NULL AND p.parent_id IS NULL ${after}
+      ORDER BY p.created_at DESC,p.id DESC LIMIT $${params.length}`,params);
+    const page=rows.slice(0,limit);
+    const posts=await Promise.all(page.map(async p=>({
+      id:p.id,created_at:p.created_at,visibility:p.visibility,processing_status:p.processing_status,
+      moderation_state:p.moderation_state,public_visible:p.public_visible===true,
+      post:p.public_visible===true ? await hydratePost(p,req.user.id) : null
+    })));
+    res.set('Cache-Control','private, no-store');
+    return res.json({posts,has_more:rows.length>limit,next_cursor:rows.length>limit?nextMediaCursor(page.at(-1)):null,
+      can_publish:business.is_business_verified===true&&business.is_active===true});
+  } catch(err) { mediaError(res,err,'Failed to load business posts'); }
+}
+
 async function getBusinessPosts(req, res) {
   try {
     const businessId = parseInt(req.params.businessId, 10);
@@ -3097,6 +3130,6 @@ module.exports = {
   getShellBadges, markCommunitiesSeen,
   getCommunities, getCommunity, joinCommunity, leaveCommunity, searchMedia,
   createCommunitySuggestion, getMyCommunitySuggestions,
-  getActor, getOrCreateActor, getBusinessPosts, toggleFollow,
+  getActor, getOrCreateActor, getBusinessPosts, getBusinessWorkspacePosts, toggleFollow,
   searchMediaEntities,
 };

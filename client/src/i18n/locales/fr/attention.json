@@ -60,6 +60,12 @@
     "title": "Boîte d'attention"
   },
   "reasons": {
+    "marketplaceAcceptance": "Accepter la commande Marketplace n° {{order}}",
+    "marketplaceDispatch": "Préparer les articles restants de la commande n° {{order}}",
+    "marketplaceReportedDelay": "Retard signalé pour la commande n° {{order}}",
+    "marketplaceReturnReview": "Examiner le retour de la commande n° {{order}}",
+    "marketplaceReturnReceipt": "Enregistrer la réception du retour de la commande n° {{order}}",
+    "marketplaceRefundEvidence": "Enregistrer la preuve du remboursement externe pour la commande n° {{order}}",
     "amendmentRequest": "Demande de modification",
     "approvalRestricted": "Approbation restreinte",
     "atCapacity": "Capacité maximale atteinte",

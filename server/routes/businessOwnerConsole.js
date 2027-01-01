@@ -43,7 +43,7 @@ router.get('/:businessId/owner/open-assignments', ...biz('manager', 'jobs.assign
 router.get('/:businessId/owner/schedule-heatmap', ...biz('manager', 'calendar.view_all'), h(async (req, res) => res.json(await oversight.heatmap(req.business.id, req.query))));
 router.get('/:businessId/owner/handoff-timeline', ...biz('manager', 'team.view'), h(async (req, res) => res.json(await oversight.handoffTimeline(req.business.id, req.query))));
 // 222 repeat service records
-router.get('/:businessId/owner/repeat-customers', ...biz('manager', 'customers.view_all'), h(async (req, res) => res.json(await oversight.repeatRecords(req.business.id))));
+router.get('/:businessId/owner/repeat-customers', ...biz('manager', 'customers.view_all'), h(async (req, res) => res.json(await oversight.repeatRecords(req.business.id,ctx(req)))));
 // 225 service issue review (business side); customer side below is reporter-scoped
 router.get('/:businessId/owner/service-issues', ...biz('manager', 'bookings.manage'), h(async (req, res) => res.json(await oversight.issueQueue(req.business.id, req.query))));
 router.patch('/:businessId/owner/service-issues/:issueId', ...write('manager', 'bookings.manage'), h(async (req, res) => res.json(await oversight.updateIssue(req.business.id, req.user.id, req.params.issueId, req.body))));
@@ -51,11 +51,11 @@ router.get('/:businessId/appointments/:appointmentId/service-issues/mine', authe
 router.post('/:businessId/appointments/:appointmentId/service-issues', authenticate, scopeExempt('customer-self-service'), rejectImpersonated, h(async (req, res) => res.status(201).json(await oversight.reportIssue(req.user.id, req.params.businessId, req.params.appointmentId, req.body))));
 
 // 226-228 policies (owner edits; approvers act on pending items)
-router.get('/:businessId/owner/policies', ...biz('manager', 'business.view'), h(async (req, res) => res.json(await policies.read(req.business.id))));
+router.get('/:businessId/owner/policies', ...biz('manager', 'business.view'), h(async (req, res) => res.json(await policies.read(req.business.id,ctx(req)))));
 router.put('/:businessId/owner/policies', ...write('owner', 'settings.general'), h(async (req, res) => res.json(await policies.update(req.business.id, req.user.id, req.body))));
 router.post('/:businessId/owner/quotes/:quoteId/approve', ...write('manager', 'quotes.approve_discounts'), h(async (req, res) => res.json(await policies.approveQuote(req.business.id, req.user.id, req.params.quoteId, req.body))));
 router.post('/:businessId/owner/quotes/:quoteId/decline', ...write('manager', 'quotes.approve_discounts'), h(async (req, res) => res.json(await policies.declineQuote(req.business.id, req.user.id, req.params.quoteId, req.body))));
-router.get('/:businessId/owner/approval-decisions', ...biz('manager', 'business.view'), h(async (req, res) => res.json(await policies.decisions(req.business.id))));
+router.get('/:businessId/owner/approval-decisions', ...biz('manager', 'business.view'), h(async (req, res) => res.json(await policies.decisions(req.business.id,ctx(req)))));
 router.post('/:businessId/owner/expenses/:expenseId/decision', ...write('manager', 'payouts.manage'), h(async (req, res) => res.json(await policies.decideExpense(req.business.id, req.user.id, req.params.expenseId, req.body))));
 
 // 231-234 finance (finance-read codes see; payouts.manage reconciles; invoices.create edits categories)
@@ -97,7 +97,7 @@ router.get('/:businessId/owner/closure-checklist', ...biz('owner', 'settings.vie
 router.put('/:businessId/owner/closure-plan', ...write('owner', 'owner.delete_business'), h(async (req, res) => res.json(await continuity.saveClosurePlan(req.business.id, req.user.id, req.body))));
 
 // 246-250 performance (operations: analytics.view_ops; money: analytics.view_financial)
-router.get('/:businessId/owner/reports/quote-acceptance', ...biz('manager', 'analytics.view_ops'), h(async (req, res) => res.json(await performance.quoteAcceptance(req.business.id, req.query))));
+router.get('/:businessId/owner/reports/quote-acceptance', ...biz('manager', 'analytics.view_ops'), h(async (req, res) => res.json(await performance.quoteAcceptance(req.business.id, req.query,ctx(req)))));
 router.get('/:businessId/owner/reports/utilization', ...biz('manager', 'analytics.view_ops'), h(async (req, res) => res.json(await performance.utilization(req.business.id, req.query))));
 router.get('/:businessId/owner/reports/quality', ...biz('manager', 'analytics.view_ops'), h(async (req, res) => res.json(await performance.qualityTrends(req.business.id))));
 router.get('/:businessId/owner/reports/costs', ...biz('manager', 'analytics.view_financial'), h(async (req, res) => res.json(await performance.costSnapshots(req.business.id, req.query))));
@@ -200,7 +200,7 @@ router.post('/:businessId/work/leave', ...write('any', 'calendar.manage_self'), 
 const claimRouter = express.Router();
 // 201 listing claims (the service checks the claimant owns the business)
 claimRouter.get('/listings', authenticate, h(async (req, res) => res.json(await claims.searchListings(req.query.q))));
-claimRouter.get('/mine', authenticate, h(async (req, res) => res.json(await claims.listMine(req.user.id))));
+claimRouter.get('/mine', authenticate, h(async (req, res) => {const value=req.query.businessId;const businessId=value===undefined?null:Number(value);if(businessId!==null&&(!Number.isSafeInteger(businessId)||businessId<1))return res.status(400).json({code:'validation_failed'});return res.json(await claims.listMine(req.user.id,businessId));}));
 claimRouter.post('/', authenticate, rejectImpersonated, h(async (req, res) => res.status(201).json(await claims.submit(req.user.id, req.body))));
 claimRouter.post('/:claimId/withdraw', authenticate, rejectImpersonated, h(async (req, res) => res.json(await claims.withdraw(req.user.id, req.params.claimId))));
 

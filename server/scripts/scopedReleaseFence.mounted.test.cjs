@@ -25,11 +25,11 @@ const controllerStub=()=>new Proxy({}, {get:(_o,k)=>typeof k==='string'?standin:
 const withFallback=obj=>new Proxy(obj,{get:(o,k)=>Object.hasOwn(o,k)?o[k]:standin});
 const common={
  express,'../middleware/auth':{authenticate,optionalAuth:authenticate},
- '../middleware/adminAuth':{requireAdmin:passthrough,requirePermission:middlewareFactory},
+ '../middleware/adminAuth':{requireAdmin:passthrough,requireSuperAdmin:(_req,res)=>res.sendStatus(403),requirePermission:middlewareFactory},
  '../middleware/rejectImpersonated':{rejectImpersonated:passthrough},
  '../middleware/rateLimiter':{strictLimiter:passthrough,authenticatedLimiter:passthrough,generalLimiter:passthrough,vortexRedeemLimiter:passthrough},
  '../middleware/requireSensitiveReauth':{requireSensitiveReauth:passthrough},
- '../services/auditLoggerService':{},'../services/creditBonusNotifications':{},'../services/creditLegsService':{},'../db':{},
+ '../services/auditLoggerService':{},'../services/creditBonusNotifications':{},'../services/creditLegsService':{},'../services/marketplaceRetailSettlementReview':{listReviews:standin,propose:standin,decide:standin},'../db':{},
 };
 test('actual mounted Station, parcel and business invoice router aliases preserve rollout 503 and unrelated reads, scoped independently',{timeout:15000},async()=>{
  // Use the actual dormant claim guard, not a fake gate or broad import fallback.

@@ -60,6 +60,12 @@
     "title": "งานที่ต้องดำเนินการ"
   },
   "reasons": {
+    "marketplaceAcceptance": "รับคำสั่งซื้อ Marketplace #{{order}}",
+    "marketplaceDispatch": "เตรียมสินค้าที่เหลือในคำสั่งซื้อ #{{order}}",
+    "marketplaceReportedDelay": "รายงานความล่าช้าของคำสั่งซื้อ #{{order}}",
+    "marketplaceReturnReview": "ตรวจสอบการคืนสินค้าคำสั่งซื้อ #{{order}}",
+    "marketplaceReturnReceipt": "บันทึกการรับสินค้าคืนจริงของคำสั่งซื้อ #{{order}}",
+    "marketplaceRefundEvidence": "บันทึกหลักฐานคืนเงินการชำระภายนอกของคำสั่งซื้อ #{{order}}",
     "amendmentRequest": "คำขอแก้ไข",
     "approvalRestricted": "การอนุมัติถูกจำกัด",
     "atCapacity": "ถึงขีดจำกัดแล้ว",

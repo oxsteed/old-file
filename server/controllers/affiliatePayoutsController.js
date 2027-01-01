@@ -2146,11 +2146,11 @@ async function shipSupplierOrder(req, res) {
         const result = await sendNotification({
           userId: buyerId,
           type: isPickup ? 'supplier_order_ready' : 'supplier_order_shipped',
-          data: { order_id: orderId, trackingNumber: isPickup ? undefined : (shipment.tracking_number || undefined), params: { orderId } },
+          data: { order_id: orderId, trackingNumber: isPickup || shipment.suborder_id ? undefined : (shipment.tracking_number || undefined), params: { orderId } },
           action_url: `/marketplace/orders/${orderId}`,
           idempotencyKey: isPickup
             ? `supplier-order:ready:${programId}:${orderId}`
-            : `supplier-order:shipped:${programId}:${orderId}:${shipment.tracking_number || 'none'}`,
+            : `supplier-order:shipped:${programId}:${orderId}:${shipment.suborder_id?shipment.id:(shipment.tracking_number || 'none')}`,
         });
         if (result && result.success !== true) {
           logger.warn('Failed to notify buyer of supplier order shipment', { orderId, error: result.error || 'send_failed' });
@@ -2159,7 +2159,7 @@ async function shipSupplierOrder(req, res) {
               type: 'supplier_order_shipment_notice_failed',
               severity: 'medium',
               message: `Supplier order shipped notice failed for order ${orderId}`,
-              dedupeKey: `supplier-order-shipment-notify:${orderId}:${shipment.tracking_number || 'none'}`,
+              dedupeKey: `supplier-order-shipment-notify:${orderId}:${shipment.suborder_id?shipment.id:(shipment.tracking_number || 'none')}`,
               details: { orderId, error: result.error || 'send_failed' },
             });
           } catch (incidentError) {
@@ -2490,11 +2490,11 @@ async function receiveSupplierReturn(req, res) {
     const userId = req.user?.id;
     if (!userId) return sendError(res, 401, 'Unauthorized');
     const { programId, returnId } = req.params;
-    const { note } = req.body || {};
+    const { note, receiptId, lines } = req.body || {};
     const program = await loadOwnedProgram(programId, userId);
     if (!program) return sendError(res, 404, 'Program not found');
-    const { return: received, buyerId, orderId } = await receiveSupplierReturnInDb({
-      pool, program, returnId, userId, note,
+    const { return: received, buyerId, orderId, replayed } = await receiveSupplierReturnInDb({
+      pool, program, returnId, userId, note,receiptId,lines,
     });
     res.json({ success: true, data: received });
     // G15-B3 (D-906): the buyer hears the receipt after commit, through
@@ -2502,7 +2502,7 @@ async function receiveSupplierReturn(req, res) {
     // the replacement/refund finish, and the buyer must know the goods
     // arrived. A notify failure is logged (and incidented) and never
     // fails the receipt.
-    if (buyerId) {
+    if (buyerId && received.status==='received'&&!replayed) {
       try {
         const result = await sendNotification({
           userId: buyerId,
@@ -3180,46 +3180,8 @@ async function calculateAndCreatePayout(req, res, next) {
       // exclusion and the uncomputable guard, and the claim update touches
       // only the ids the selection chose, so the row set cannot drift
       // between selection and claim the way a duplicated predicate could.
-      // Decision Q2 (pro-rate): a partially refunded order contributes the
-      // commission on the kept share only. Kept base = the row's product
-      // sale amount minus the order's succeeded refunded amount (from
-      // marketplace_transaction_refunds), recomputed with the same
-      // half-up math the batch uses: (kept * rate_bps + 5000) / 10000 in
-      // integer division, all values non-negative. The ::bigint cast on
-      // the refund sum is load-bearing, not cosmetic: Postgres SUM over
-      // bigint returns numeric, and without the cast the division would
-      // go numeric and the payout total would come out fractional.
-      // Rows with no succeeded
-      // refund contribute their stored commission_cents unchanged. Claimed
-      // rows keep their original commission_cents; the payout row carries
-      // the pro-rated total actually paid. A row whose kept commission
-      // cannot be computed exactly (succeeded refunds exist but the rate
-      // or sale amount is NULL or negative) is left unclaimed for manual
-      // handling by the shared guard below, never guessed. Note: an order
-      // with several commission rows in one claim has the full order
-      // refund subtracted from each row's base. That never overpays but
-      // can underpay a multi-row partial refund; ops can adjust such a
-      // payout, and the single-row case (the common one) is exact.
-      // G15-B1 (D-901): the kept commission is recomputed from the
-      // line's CURRENT fulfillment, not the sale stored at creation:
-      // kept sale = the half-up fulfilled share of the line total,
-      // minus succeeded refunds, floored at 0, times the rate with
-      // the same half-up math the batch uses. A line fulfilled
-      // further after creation pays the fuller share at claim; a line
-      // still unfulfilled contributes 0. Rows whose line is gone fall
-      // back to the old branches (refund pro-rate on the stored sale,
-      // else stored cents). A row whose rate is NULL or negative
-      // cannot be recomputed and is left unclaimed by the guard
-      // below, never guessed.
-      // G15-A3 + G15-A4 (D-902): the claim selects each candidate row's
-      // kept commission (the same CASE as the old SUM, per row) and claims
-      // only rows with kept > 0 in JS. A zero-kept row (zero fulfillment,
-      // fully refunded) stays pending for a later claim instead of being
-      // flipped to confirmed on a zero payout, and an empty or all-zero
-      // set throws no_commissions before any payout row is written. The
-      // SUM was node-pg numeric-as-string, so the old `=== 0` guard never
-      // fired ("0" is truthy) and processPayout 422d the payout into a
-      // pending-forever stranding; coercing to Number in JS closes it.
+      // Exact original item and settled refund allocation. NULL means
+      // ambiguous evidence; do not claim an estimated commission.
       // AFF-01: legacy buyer-attributed commissions are excluded
       // before the fraud screen, so they are never fraud-blocked as
       // self_purchase and never open a self fraud case. They are
@@ -3244,41 +3206,8 @@ async function calculateAndCreatePayout(req, res, next) {
         `SELECT affiliate_commissions.id,
            affiliate_commissions.order_id,
            affiliate_commissions.disputed_decision,
-           (CASE
-             WHEN oi.order_id IS NULL THEN (
-               CASE
-                 WHEN EXISTS (
-                   SELECT 1 FROM marketplace_transaction_refunds r
-                   WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
-                 ) THEN (
-                   GREATEST(
-                     affiliate_commissions.product_sale_amount_cents - (
-                       SELECT COALESCE(SUM(r2.amount_cents), 0)::bigint
-                       FROM marketplace_transaction_refunds r2
-                       WHERE r2.order_id = affiliate_commissions.order_id AND r2.status = 'succeeded'
-                     ), 0
-                   ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
-                 ) / 10000
-                 ELSE affiliate_commissions.commission_cents
-               END
-             )
-             ELSE (
-               GREATEST(
-                 (oi.total_price_cents::bigint * oi.fulfilled_quantity::bigint * 2 + oi.quantity::bigint)
-                   / (oi.quantity::bigint * 2)
-                 - COALESCE((
-                   SELECT SUM(r2.amount_cents)::bigint
-                   FROM marketplace_transaction_refunds r2
-                   WHERE r2.order_id = affiliate_commissions.order_id AND r2.status = 'succeeded'
-                 ), 0),
-                 0
-               ) * (affiliate_commissions.commission_rate * 100)::bigint + 5000
-             ) / 10000
-           END) as kept_cents
+           marketplace_affiliate_kept_minor(affiliate_commissions.id) AS kept_cents
          FROM affiliate_commissions
-         LEFT JOIN marketplace_order_items oi
-           ON oi.order_id = affiliate_commissions.order_id
-          AND oi.product_id = affiliate_commissions.product_id
          JOIN affiliate_programs ap_claim
            ON ap_claim.id = affiliate_commissions.affiliate_program_id
          JOIN marketplace_orders mo_claim
@@ -3292,23 +3221,7 @@ async function calculateAndCreatePayout(req, res, next) {
            SELECT 1 FROM marketplace_orders mo
            WHERE mo.id = affiliate_commissions.order_id AND mo.status = 'refunded'
          )
-         AND NOT (
-           EXISTS (
-             SELECT 1 FROM marketplace_transaction_refunds r
-             WHERE r.order_id = affiliate_commissions.order_id AND r.status = 'succeeded'
-           )
-           AND (affiliate_commissions.commission_rate IS NULL
-             OR affiliate_commissions.product_sale_amount_cents IS NULL
-             OR affiliate_commissions.commission_rate < 0
-             OR affiliate_commissions.product_sale_amount_cents < 0)
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM marketplace_order_items oi2
-           WHERE oi2.order_id = affiliate_commissions.order_id
-             AND oi2.product_id = affiliate_commissions.product_id
-             AND (affiliate_commissions.commission_rate IS NULL
-               OR affiliate_commissions.commission_rate < 0)
-         )`,
+`,
         [programId, 'pending', new Date(periodStart), new Date(periodEnd)]
       );
 
@@ -3510,7 +3423,9 @@ async function runAffiliatePayout({ payoutId, adminId, req, skipDualApproval = f
     adminId = effectiveAdminId;
 
     const { rows: [payout] } = await pool.query(
-      `SELECT ap.*, aprg.helper_id AS owner_id
+      `SELECT ap.*, aprg.helper_id AS owner_id,
+         EXISTS(SELECT 1 FROM affiliate_commissions ac WHERE ac.payout_id=ap.id AND ac.status='confirmed'
+           AND marketplace_affiliate_kept_minor(ac.id) IS DISTINCT FROM COALESCE(ac.claimed_kept_cents,ac.commission_cents)) AS reconciliation_required
          FROM affiliate_payouts ap
          JOIN affiliate_programs aprg ON ap.affiliate_program_id = aprg.id
         WHERE ap.id = $1`,
@@ -3519,6 +3434,8 @@ async function runAffiliatePayout({ payoutId, adminId, req, skipDualApproval = f
     if (!payout) {
       throw new AppError('Payout not found', 404, 'payout_not_found');
     }
+
+    if(payout.reconciliation_required)throw new AppError('Commission evidence changed; reconcile before transfer',409,'affiliate_payout_state_changed');
 
     // ADM-016: every payout queues for a second admin (forceQueue) instead
     // of moving money on this single approval. The executor re-runs with
@@ -3585,15 +3502,22 @@ async function runAffiliatePayout({ payoutId, adminId, req, skipDualApproval = f
     // closed while the rail is off or frozen, before claiming or moving
     // money.
     await assertCreditRailEnabled(pool);
-    const claim = await pool.query(
+    const claim = await withTransaction(pool,async client=>{
+      await client.query(`SELECT o.id FROM marketplace_orders o WHERE EXISTS(
+        SELECT 1 FROM affiliate_commissions ac WHERE ac.order_id=o.id AND ac.payout_id=$1)
+        ORDER BY o.id FOR UPDATE`,[payoutId]);
+      return client.query(
       `UPDATE affiliate_payouts
           SET status = 'processing', updated_at = CURRENT_TIMESTAMP
         WHERE id = $1
           AND (status = 'pending'
                OR (status = 'processing' AND updated_at < NOW() - make_interval(mins => $2)))
+          AND NOT EXISTS (SELECT 1 FROM affiliate_commissions ac WHERE ac.payout_id=$1 AND ac.status='confirmed'
+              AND marketplace_affiliate_kept_minor(ac.id) IS DISTINCT FROM COALESCE(ac.claimed_kept_cents,ac.commission_cents))
         RETURNING *`,
       [payoutId, STALE_PROCESSING_MINUTES]
     );
+    },'affiliate_transfer_evidence_claim');
     if (!claim.rows.length) {
       throw new AppError('Payout already processed or in progress', 409, 'invalid_payout_state');
     }
@@ -3798,6 +3722,9 @@ async function listAdminPayouts(req, res) {
     let query = `
       SELECT
         ap.*,
+        EXISTS(SELECT 1 FROM affiliate_commissions ac WHERE ac.payout_id=ap.id AND ac.status IN ('confirmed','paid')
+          AND marketplace_affiliate_kept_minor(ac.id) IS DISTINCT FROM COALESCE(ac.claimed_kept_cents,ac.commission_cents))
+          AS reconciliation_required,
         u.first_name AS affiliate_first_name,
         u.last_name AS affiliate_last_name
       FROM affiliate_payouts ap

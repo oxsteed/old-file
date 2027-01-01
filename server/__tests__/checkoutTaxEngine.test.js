@@ -182,10 +182,12 @@ describe('snapshot gate (wiring contract)', () => {
 
   test('order insert persists tax_snapshot and reuse compares it', () => {
     const controller = read('controllers/cartCheckoutController.js');
-    expect(controller).toMatch(/credit_paid_minor, tax_snapshot,\s*shipping_policy_version\)/);
-    expect(controller).toMatch(/JSON\.stringify\(taxSnapshot\)/);
+    expect(controller).toMatch(/credit_paid_minor, tax_snapshot,\s*shipping_policy_version,\s*checkout_tender_request_hash\)/);
+    expect(controller).toMatch(/JSON\.stringify\(taxSnapshot\),\s*shippingPolicyVersion,\s*tenderRequestHash/);
+    expect(controller).toMatch(/pending\.checkout_tender_request_hash!==tenderRequestHash/);
     expect(controller).toMatch(/canonicalJson\(pending\.tax_snapshot/);
-    expect(controller).toMatch(/taxSnapshot,\n\s+promoCode: promoFields\.promoCode/);
+    expect(controller).toMatch(/taxSnapshot,\s*tenderRequestHash,\s*receiptEmail,\n\s+promoCode: promoFields\.promoCode/);
+    expect(controller).toMatch(/termsHash:snapshotHash/);
     expect(controller).toMatch(/assertCollectibleTax\(quoteCheckoutTax\(/);
     expect(controller).not.toMatch(/calculateCheckoutTax/);
   });

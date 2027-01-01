@@ -15,6 +15,8 @@ const EVIDENCE_CONTACTS = [
 const SCAN_CONTACT = [{ alias: 'u', prefix: 'scanner', fields: { email: 'scanned_by_email' }, deleted: 'null' }];
 
 const crypto = require('crypto');
+const sourceBinding = require('../services/deliverySourceBinding');
+const {completeRestaurantSource} = require('../services/restaurantDeliverySource');
 const {stableValue,fingerprint,idempotencyKey,customerSafeJob,operatorSafeJob,recordActivity,pinDigest,validateProof,recordProof,actionReplay,saveAction,assertDriverJobAccess}=require('../services/localDeliveryIntegrity');
 const pool = require('../db');
 const AppError = require('../utils/appError');
@@ -25,11 +27,12 @@ const { getSignedDownloadUrl } = require('../utils/storage');
 const { encryptPlate, decryptPlate, serializeVehicle } = require('../security/phase2IdentityFields');
 const { geocodeAddress } = require('./geoController');
 const { broadcastToUser } = require('../services/socketService');
-const { createSupportCase } = require('../services/supportCaseService');
+const { createDeliverySupportCase, projectDeliverySupportRecords, requireOwnedDeliverySupportCase, stripPrivateSupportActivity } = require('../services/deliverySupportContext');
 const { canStatusTransition, canInternalAssign, canReleaseToMarketplace, TERMINAL_STATUSES } = require('../services/localDeliveryState');
+const { currentFundingSql, assertDeliveryFunding, deliveryPayoutEligible } = require('../services/localDeliveryFunding');
 const { accrueDriverPayout, approvePayout, markPayoutPaid, recordExternalEvidence, attestExternalEvidence, withdrawExternalEvidence, voidPayout, getPayout } = require('../services/deliveryDriverPayoutService');
 // Group 9 Slice C (items 462/463): multi-stop sequence + window warnings.
-const { loadJobStops, ensureJobStops, safeStopsWithRelay, normalizeStopInput, computeWindowWarnings, TERMINAL_STATUSES: STOP_TERMINAL_STATUSES } = require('../services/deliveryJobStopsService');
+const { loadJobStops, ensureJobStops, safeStopsWithRelay, normalizeStopInput, computeWindowWarnings, coreStopIds, assertStopSequence, reconcileConfirmedPickup, completeCoreStop, closePendingStops, assertExtraStopAction, TERMINAL_STATUSES: STOP_TERMINAL_STATUSES } = require('../services/deliveryJobStopsService');
 const relayService = require('../services/deliveryPhoneRelayService');
 const {afterStopAddressWrite}=require('../security/deliveryStopAddressEncryption');
 // Group 9 Slice D (items 470/475): structured metadata for the wrong-item
@@ -114,7 +117,9 @@ function nonNegativeInteger(value, fallback = 0) {
 }
 
 function requestHash(body = {}) {
+  const source = sourceBinding.normalizeSource(body.source);
   const canonical = stableValue({
+    ...(source ? {source} : {}),
     origin: place(body.origin),
     destination: place(body.destination),
     packageType: body.packageType,
@@ -302,6 +307,12 @@ function requestInput(body = {}) {
     throw new AppError('This delivery service supports local point-to-point shipments only. Freight, international, customs, warehouse, and hazmat requests are not supported.', 400, 'delivery_scope_unsupported');
   }
   const countries = [origin.country, destination.country];
+  // Reject a Haiti-area point even if the caller relabels it as US. This
+  // broad conservative envelope includes the reviewed planning coordinates;
+  // it is not a country polygon or proof of general US service coverage.
+  if([origin,destination].some(stop=>stop.lat!==null&&stop.lng!==null&&stop.lat>=17&&stop.lat<=21&&stop.lng>=-76&&stop.lng<=-71)) {
+    throw new AppError('Haiti planning is not a paid delivery booking',400,'delivery_domestic_only');
+  }
   if (countries.some((country) => !['US', 'USA'].includes(country))) {
     throw new AppError('This delivery service is currently limited to domestic shipments.', 400, 'delivery_domestic_only');
   }
@@ -450,7 +461,8 @@ async function loadAuthorizedJob(jobId, user) {
   const { rows: offered } = await pool.query(
     `SELECT * FROM delivery_jobs
       WHERE id = $1 AND status = 'posted' AND dispatch_state = 'marketplace_posted'
-        AND fulfillment_source = 'marketplace' AND helper_user_id IS NULL AND internal_driver_user_id IS NULL`,
+        AND fulfillment_source = 'marketplace' AND helper_user_id IS NULL AND internal_driver_user_id IS NULL
+        AND ${currentFundingSql()}`,
     [jobId],
   );
   if (offered[0] && (await canDriveMarketplace(user))) return offered[0];
@@ -506,15 +518,34 @@ exports.quote = async (req, res, next) => {
     // Resolve coordinate-less stops before quoting, and hash the resolved
     // body: create() hashes its own body the same way, so the quote only
     // matches when the client posts the located stops it was quoted for.
-    const resolved = await resolveStopCoordinates(req.body);
+    const source=sourceBinding.normalizeSource(req.body.source);
+    let input=req.body,sourceContext=null;
+    if(source){
+      // Authorize the source before geocoding; browser coordinates/display labels
+      // cannot override a paid source address. The exact resolved quote is pinned.
+      const context=await sourceBinding.loadSource(pool,source,req.user.id);
+      const geocodeStop=(submitted,pinned)=>{
+        const stop=place(submitted);
+        return {...stop,lat:null,lng:null,...(pinned?.postalCode?{display:[pinned.address,pinned.city,pinned.state,pinned.postalCode,pinned.country].join(', ')}:{})};
+      };
+      input={...req.body,source,origin:geocodeStop(req.body.origin,context.origin),destination:geocodeStop(req.body.destination,context.destination)};
+    }
+    const resolved = await resolveStopCoordinates(input);
+    if(source){
+      resolved.origin={...place(input.origin),lat:resolved.origin.lat,lng:resolved.origin.lng};
+      resolved.destination={...place(input.destination),lat:resolved.destination.lat,lng:resolved.destination.lng};
+      sourceContext=await sourceBinding.authorizeSource(pool,source,req.user.id,{origin:resolved.origin,destination:resolved.destination,operational});
+    }
     requestInput(resolved);
     if(new Date(resolved.pickupWindow.start).getTime()<Date.now()-60000) throw new AppError('Choose a future pickup window',400,'delivery_window_invalid');
     const inputHash = requestHash(resolved);
+    const sourceRevision=source?sourceBinding.sourceRevision(source,sourceContext,inputHash):null;
     // Reuse a live quote for identical details instead of inserting a
     // duplicate row on every re-price. The INSERT carries the same
     // NOT EXISTS guard so two concurrent identical requests still land one
     // row; the loser re-reads the winner.
     let quoteRow = await findLiveQuote(req.user.id, inputHash);
+    if(source&&quoteRow&&quoteRow.input_snapshot?.sourceRevision!==sourceRevision)throw new AppError('Source route changed. Wait for the stale quote to expire before requesting another.',409,'delivery_source_ineligible');
     if (!quoteRow) {
       const result = await quoteForRequest(resolved);
       const expiresAt = new Date(Date.now() + result.pricing.quoteTtlMinutes * 60 * 1000).toISOString();
@@ -528,11 +559,12 @@ exports.quote = async (req, res, next) => {
                AND expires_at > NOW() AND delivery_job_id IS NULL AND accepted_at IS NULL
           )
          RETURNING id,expires_at,input_snapshot,price_snapshot,customer_total_cents,driver_payout_cents,currency,pricing_version`,
-        [req.user.id, inputHash, JSON.stringify({ ...requestInput(resolved), operational, route: result.route, origin: result.origin, destination: result.destination }), JSON.stringify({ ...result.pricing, route: result.route }), result.pricing.cents.customerTotal, result.pricing.cents.driverPayout, result.pricing.currency || 'USD', result.pricing.pricingVersion, expiresAt],
+        [req.user.id, inputHash, JSON.stringify({ ...requestInput(resolved), ...(source?{sourceRevision}:{}), ...(sourceContext?.receiptManifest?{marketplaceReceiptManifestHash:sourceContext.receiptManifest.hash}:{}), operational, route: result.route, origin: result.origin, destination: result.destination }), JSON.stringify({ ...result.pricing, route: result.route }), result.pricing.cents.customerTotal, result.pricing.cents.driverPayout, result.pricing.currency || 'USD', result.pricing.pricingVersion, expiresAt],
       );
       quoteRow = rows[0] || await findLiveQuote(req.user.id, inputHash);
     }
     if (!quoteRow) throw new Error('Delivery quote could not be saved');
+    if(source&&quoteRow.input_snapshot?.sourceRevision!==sourceRevision)throw new AppError('Source route changed. Request a new quote.',409,'delivery_source_ineligible');
     const result=pinnedQuoteResult(quoteRow);
     res.json({ success: true, quote: { ...result, ...operational, id: quoteRow.id, requestHash: inputHash, expiresAt: quoteRow.expires_at, origin: resolved.origin, destination: resolved.destination } });
   } catch (error) {
@@ -655,6 +687,7 @@ exports.create = async (req, res, next) => {
   let client;
   try {
     requestInput(req.body);
+    const source=sourceBinding.normalizeSource(req.body.source);
     const requestId = idempotencyKey(req);
     const inputHash = requestHash(req.body);
     const origin = place(req.body.origin);
@@ -685,9 +718,11 @@ exports.create = async (req, res, next) => {
       }
     }
     if (!Number.isInteger(quoteId) || quoteId <= 0) throw new AppError('A valid unexpired delivery quote is required', 400, 'delivery_quote_required');
+    const sourceContext=source?await sourceBinding.authorizeSource(client,source,req.user.id,{lock:true,origin,destination,operational}):null;
     const quoteResult = await client.query('SELECT * FROM delivery_quotes WHERE id = $1 AND customer_user_id = $2 FOR UPDATE', [quoteId, req.user.id]);
     const quote = quoteResult.rows[0];
     if (!quote || quote.request_hash !== inputHash) throw new AppError('The delivery details do not match the quoted price', 409, 'delivery_quote_mismatch');
+    if(source&&quote.input_snapshot?.sourceRevision!==sourceBinding.sourceRevision(source,sourceContext,inputHash))throw new AppError('Source route changed. Request a new quote.',409,'delivery_source_ineligible');
     if (quote.delivery_job_id || quote.accepted_at) throw new AppError('This quote has already been accepted',409,'delivery_quote_consumed');
     if (new Date(quote.expires_at).getTime() <= Date.now()) throw new AppError('The delivery quote has expired. Request a new quote.', 409, 'delivery_quote_expired');
     if(quote.price_snapshot?.operationalPolicyVersion!=null||String(quote.pricing_version).startsWith('local-delivery-v1/op-'))pinnedQuotePrice(quote);
@@ -730,6 +765,7 @@ exports.create = async (req, res, next) => {
         proofPinDigest, quoteId, quote.quote_version || 1, 'internal', 'internal_review', requestId,
       ],
     );
+    if(source) await sourceBinding.bindSource(client,source,req.user.id,rows[0].id,{context:sourceContext,quoteId});
     await recordActivity(client, rows[0].id, req.user.id, 'delivery_posted', { reference: jobReference });
     // Group 9 Slice C (item 462): a new job starts as its two legacy
     // stops (origin pickup, destination dropoff), in the same transaction
@@ -748,6 +784,17 @@ exports.create = async (req, res, next) => {
   } finally {
     client?.release();
   }
+};
+
+exports.listMarketplaceSources=async(req,res,next)=>{
+  try{res.set('Cache-Control','no-store');return res.json({success:true,sources:await sourceBinding.listMarketplaceSources(pool,req.business.id,req.user.id)});}
+  catch(error){return next(error);}
+};
+exports.getSourceDelivery=async(req,res,next)=>{
+  try{const source=sourceBinding.normalizeSource({type:req.params.type,id:req.params.id,leg:req.params.leg});
+    res.set('Cache-Control','no-store');
+    return res.json({success:true,source:await sourceBinding.readSource(pool,source,req.user.id)});
+  }catch(error){return next(error);}
 };
 
 exports.list = async (req, res, next) => {
@@ -789,7 +836,7 @@ exports.list = async (req, res, next) => {
     // supplied parameter the query text never uses.
     const mineOnly = req.query.mine === '1' || req.query.mine === 'true';
     const historyStatus = req.query.status === 'active' || req.query.status === 'completed' ? req.query.status : null;
-    let marketplaceClause = `($2::boolean AND status='posted' AND dispatch_state='marketplace_posted' AND fulfillment_source='marketplace' AND helper_user_id IS NULL AND internal_driver_user_id IS NULL)`;
+    let marketplaceClause = `($2::boolean AND status='posted' AND dispatch_state='marketplace_posted' AND fulfillment_source='marketplace' AND helper_user_id IS NULL AND internal_driver_user_id IS NULL AND ${currentFundingSql()})`;
     const params = [req.user.id];
     if (!mineOnly) {
       params.push(canDrive);
@@ -852,7 +899,7 @@ exports.get = async (req,res,next) => {
       participant ? pool.query('SELECT id,event_type,payload,created_at FROM delivery_activity WHERE delivery_job_id=$1 AND customer_visible=TRUE ORDER BY created_at,id',[job.id]) : empty,
       participant ? pool.query('SELECT id,proof_type,recipient_name,verification_status,verified_at,created_at FROM delivery_proofs WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
       participant ? pool.query('SELECT id,category,amount_cents,notes,status,payment_status,approved_amount_cents,created_at FROM delivery_extras WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
-      participant ? pool.query('SELECT id,code,description,metadata,status,resolution,created_at,resolved_at,support_ticket_id FROM delivery_issues WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
+      participant ? pool.query('SELECT id,delivery_job_id,reported_by_user_id,code,description,metadata,status,resolution,created_at,resolved_at,support_ticket_id FROM delivery_issues WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
       own ? pool.query('SELECT id,delivery_extra_id,amount_cents,currency,status,receipt_url,refunded_amount_cents,created_at,updated_at FROM delivery_payments WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
       participant ? pool.query('SELECT id,pickup_window_start,pickup_window_end,delivery_window_start,delivery_window_end,reason,status,reviewed_at,created_at FROM delivery_reschedule_requests WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
       participant ? pool.query('SELECT id,reason,status,completed_at,created_at FROM delivery_returns WHERE delivery_job_id=$1 ORDER BY created_at DESC',[job.id]) : empty,
@@ -884,8 +931,9 @@ exports.get = async (req,res,next) => {
     // rounded coordinates, no addresses, contacts, or instructions.
     const stops = await loadJobStops(pool, job);
     const windowWarnings = computeWindowWarnings(stops);
+    const scopedIssues = await projectDeliverySupportRecords(pool, {kind:'issue',jobId:job.id,actorId:req.user.id,records:issues.rows});
     res.set('Cache-Control','no-store');
-    res.json({success:true,job:{...customerSafeJob(job,req.user), my_decline: myDecline.rows[0] || null},stops:await safeStopsWithRelay(pool,job,req.user,stops),windowWarnings,activity:activity.rows,proofs:proofs.rows,extras:extras.rows,issues:issues.rows,payments:payments.rows,rescheduleRequests:reschedules.rows,redeliveryRequests:redeliveries.rows,returns:returns.rows,itemPhotos,pieceConditions:pieceConditionRows.rows});
+    res.json({success:true,job:{...customerSafeJob(job,req.user), my_decline: myDecline.rows[0] || null},stops:await safeStopsWithRelay(pool,job,req.user,stops),windowWarnings,activity:activity.rows.map(stripPrivateSupportActivity),proofs:proofs.rows,extras:extras.rows,issues:scopedIssues.map(({reported_by_user_id,delivery_job_id,...issue})=>issue),payments:payments.rows,rescheduleRequests:reschedules.rows,redeliveryRequests:redeliveries.rows,returns:returns.rows,itemPhotos,pieceConditions:pieceConditionRows.rows});
   } catch(error) {next(error);}
 };
 
@@ -893,17 +941,43 @@ exports.get = async (req,res,next) => {
 // ── Group 9 Slice C (item 462): multi-stop sequence ──────────────────
 // The stop sequence is the driver's working order for a job. The job's
 // price and ETA stay whole-job; stops never price anything. Completing a
-// stop is advisory: it never changes the job status, payout, or proof
-// requirements (D-67). Adding a stop is the shipper's call and only
+// additional stop never changes job status or payout. Final proof is
+// required and cannot bypass pending additional stops. Adding a stop is the shipper's call and only
 // before pickup (D-68); reordering and completing are the assigned
 // driver's, while the job is active.
 function stopAssigned(job, user) {
   return [job.helper_user_id, job.internal_driver_user_id].some((id) => id && String(id) === String(user.id));
 }
-
+async function lockStopJob(client, jobId, user, owner = false) {
+  const {rows:[job]}=await client.query('SELECT * FROM delivery_jobs WHERE id=$1 FOR UPDATE',[jobId]);
+  if(!job)throw new AppError('Delivery job not found',404,'delivery_not_found');
+  if(owner ? String(job.customer_user_id)!==String(user.id) : !stopAssigned(job,user))
+    throw new AppError('Delivery stop access denied',403,'delivery_stop_forbidden');
+  assertDriverJobAccess(job,user);
+  return job;
+}
 async function loadStoredStops(client, job,actor) {
   await ensureJobStops(client, job,{pinned:true,actor});
   return loadJobStops(client, job);
+}
+function stopReceipt(stop) {
+  const {id,delivery_job_id,stop_order,stop_type,status,completed_at,completed_by_user_id,is_core}=stop;
+  return {id,delivery_job_id,stop_order,stop_type,status,completed_at,completed_by_user_id,is_core};
+}
+function optionalStopKey(req) {
+  return req.get?.('Idempotency-Key')||req.headers?.['idempotency-key']||req.body?.clientRequestId||req.body?.idempotencyKey ? idempotencyKey(req) : null;
+}
+function stopById(stops, id) {
+  const virtualType=id==='virtual-pickup'?'pickup':id==='virtual-dropoff'?'dropoff':null;
+  if (virtualType) {
+    const core=coreStopIds(stops);
+    return stops.find(stop=>stop.stop_type===virtualType&&core.has(String(stop.id)));
+  }
+  return /^\d+$/.test(String(id))?stops.find(stop=>String(stop.id)===String(id)):null;
+}
+async function persistStopOrder(client,jobId,ids) {
+  for(let i=0;i<ids.length;i++)await client.query('UPDATE delivery_job_stops SET stop_order=$1,updated_at=NOW() WHERE id=$2 AND delivery_job_id=$3',[10000+i+1,ids[i],jobId]);
+  for(let i=0;i<ids.length;i++)await client.query('UPDATE delivery_job_stops SET stop_order=$1,updated_at=NOW() WHERE id=$2 AND delivery_job_id=$3',[i+1,ids[i],jobId]);
 }
 
 exports.listStops = async (req, res, next) => {
@@ -914,208 +988,97 @@ exports.listStops = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-exports.addStop = async (req, res, next) => {
+exports.addStop = async (req,res,next) => {
   let client;
   try {
-    const job = await loadAuthorizedJob(req.params.id, req.user);
-    const own = String(job.customer_user_id) === String(req.user.id);
-    if (!own) throw new AppError('Only the shipper can add a stop', 403, 'delivery_stop_forbidden');
-    if (!['posted', 'assigned'].includes(job.status)) throw new AppError('Stops can only be added before pickup', 409, 'delivery_stop_unavailable');
-    const stop = normalizeStopInput(req.body || {});
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
-    if (!locked || !['posted', 'assigned'].includes(locked.status)) throw new AppError('Stops can only be added before pickup', 409, 'delivery_stop_unavailable');
-    const stops = await loadStoredStops(client, job,{kind:'owner',id:req.user.id});
-    const order = Math.max(...stops.map((entry) => Number(entry.stop_order) || 0)) + 1;
-    const { rows: [created] } = await client.query(
+    const stop=normalizeStopInput(req.body||{});
+    client=await pool.connect();await client.query('BEGIN');
+    const job=await lockStopJob(client,req.params.id,req.user,true);
+    const key=idempotencyKey(req);
+    const replay=await actionReplay(client,job,req.user,'stop:add',key,stop);
+    if(replay){const rows=await loadJobStops(client,job);const found=rows.find(row=>String(row.id)===String(replay.stop.id));await client.query('COMMIT');return res.status(201).json({...replay,stop:found||replay.stop});}
+    if(job.source_binding_required===true)throw new AppError('Linked deliveries use the source order route',409,'delivery_stop_unavailable');
+    if(!['posted','assigned'].includes(job.status)||job.picked_up_at)throw new AppError('Stops can only be added before pickup',409,'delivery_stop_unavailable');
+    const stops=await loadStoredStops(client,job,{kind:'owner',id:req.user.id});
+    if(stops.length>=100)throw new AppError('Delivery stop limit reached',409,'delivery_stop_order_invalid');
+    const ids=coreStopIds(stops);
+    const pickup=stops.find(s=>ids.has(String(s.id))&&s.stop_type==='pickup');
+    const dropoff=stops.find(s=>ids.has(String(s.id))&&s.stop_type==='dropoff');
+    const {rows:[created]}=await client.query(
       `INSERT INTO delivery_job_stops
          (delivery_job_id, stop_order, stop_type, address, city, state, country, lat, lng,
           contact_name, contact_phone, instructions, window_start, window_end)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-      [job.id, order, stop.stopType, stop.address, stop.city, stop.state, stop.country,
-        stop.lat, stop.lng, stop.contactName, stop.contactPhone, stop.instructions,
-        stop.windowStart, stop.windowEnd],
-    );
+      [job.id,Math.max(...stops.map(s=>Number(s.stop_order)))+1,stop.stopType,stop.address,stop.city,stop.state,stop.country,
+        stop.lat,stop.lng,stop.contactName,stop.contactPhone,stop.instructions,stop.windowStart,stop.windowEnd]);
     await afterStopAddressWrite(client,job,created,{kind:'owner',id:req.user.id});
-    await client.query('COMMIT');
-    res.status(201).json({ success: true, stop: created });
-  } catch (error) {
-    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
-    next(error);
-  } finally { client?.release(); }
+    const ordered=[pickup.id,...stops.filter(s=>!ids.has(String(s.id))).map(s=>s.id),created.id,dropoff.id];
+    await persistStopOrder(client,job.id,ordered);
+    const response={success:true,stop:stopReceipt({...created,stop_order:ordered.length-1})};
+    await saveAction(client,job,req.user,'stop:add',key,stop,response);
+    await client.query('COMMIT');res.status(201).json({...response,stop:{...created,stop_order:ordered.length-1}});
+  }catch(error){if(client){try{await client.query('ROLLBACK');}catch{}}next(error);}finally{client?.release();}
 };
 
-exports.reorderStops = async (req, res, next) => {
+exports.reorderStops = async (req,res,next) => {
   let client;
   try {
-    const job = await loadAuthorizedJob(req.params.id, req.user);
-    if (!stopAssigned(job, req.user)) throw new AppError('Only the assigned driver can reorder stops', 403, 'delivery_stop_forbidden');
-    if (STOP_TERMINAL_STATUSES.has(job.status)) throw new AppError('Stops cannot be reordered on a finished job', 409, 'delivery_stop_unavailable');
-    const stopIds = req.body?.stopIds;
-    if (!Array.isArray(stopIds) || !stopIds.length) throw new AppError('Stop order is required', 400, 'delivery_stop_order_invalid');
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
-    if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be reordered on a finished job', 409, 'delivery_stop_unavailable');
-    const stops = await loadStoredStops(client, job,{kind:'assigned',id:req.user.id});
-    const storedIds = stops.map((stop) => String(stop.id)).sort();
-    const requestedIds = stopIds.map((id) => String(id)).sort();
-    if (storedIds.length !== requestedIds.length || storedIds.some((id, index) => id !== requestedIds[index])) {
-      throw new AppError('Stop order must list every stop exactly once', 400, 'delivery_stop_order_invalid');
-    }
-    // Two passes: park every stop on a large temporary order first, or
-    // the UNIQUE (delivery_job_id, stop_order) constraint fires mid-swap
-    // when a stop takes an order another stop still holds. (Negative
-    // orders are out: the stop_order >= 1 CHECK would reject them.)
-    for (let index = 0; index < stopIds.length; index += 1) {
-      await client.query(
-        'UPDATE delivery_job_stops SET stop_order = $1, updated_at = NOW() WHERE id = $2 AND delivery_job_id = $3',
-        [10000 + index + 1, stopIds[index], job.id],
-      );
-    }
-    for (let index = 0; index < stopIds.length; index += 1) {
-      await client.query(
-        'UPDATE delivery_job_stops SET stop_order = $1, updated_at = NOW() WHERE id = $2 AND delivery_job_id = $3',
-        [index + 1, stopIds[index], job.id],
-      );
-    }
-    const reordered = await loadJobStops(client, job);
-    await client.query('COMMIT');
-    res.json({ success: true, stops: reordered });
-  } catch (error) {
-    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
-    next(error);
-  } finally { client?.release(); }
+    const stopIds=req.body?.stopIds;
+    if(!Array.isArray(stopIds)||!stopIds.length||stopIds.length>100)throw new AppError('Stop order is required',400,'delivery_stop_order_invalid');
+    const key=optionalStopKey(req);
+    const body={stopIds:stopIds.map(String)};
+    client=await pool.connect();await client.query('BEGIN');
+    const job=await lockStopJob(client,req.params.id,req.user);
+    const replay=key&&await actionReplay(client,job,req.user,'stop:reorder',key,body);
+    if(replay){const rows=await loadJobStops(client,job);await client.query('COMMIT');return res.json({...replay,stops:rows});}
+    if(job.source_binding_required===true)throw new AppError('Linked deliveries use the source order route',409,'delivery_stop_unavailable');
+    if(!['assigned','picked_up','in_transit'].includes(job.status)||job.dispatch_state==='exception')throw new AppError('Stops cannot be reordered on this job',409,'delivery_stop_unavailable');
+    const stops=await loadStoredStops(client,job,{kind:'assigned',id:req.user.id});
+    const core=coreStopIds(stops),pickup=stops.find(s=>core.has(String(s.id))&&s.stop_type==='pickup'),dropoff=stops.find(s=>core.has(String(s.id))&&s.stop_type==='dropoff');
+    const order=body.stopIds.map(id=>stopById(stops,id));
+    const ids=order.map(s=>s&&String(s.id));
+    const originalExtras=stops.filter(s=>!core.has(String(s.id)));
+    const orderedExtras=order.filter(s=>s&&!core.has(String(s.id)));
+    if(order.length!==stops.length||order.some(s=>!s)||new Set(ids).size!==stops.length||ids[0]!==String(pickup.id)||ids.at(-1)!==String(dropoff.id)
+      ||originalExtras.some((s,i)=>s.status!=='pending'&&String(orderedExtras[i]?.id)!==String(s.id)))
+      throw new AppError('Keep the main pickup first, final drop-off last, and completed stops fixed',409,'delivery_stop_order_invalid');
+    await persistStopOrder(client,job.id,ids);
+    const reordered=await loadJobStops(client,job);
+    const response={success:true,stops:reordered.map(stopReceipt)};
+    if(key)await saveAction(client,job,req.user,'stop:reorder',key,body,response);
+    await client.query('COMMIT');res.json({...response,stops:reordered});
+  }catch(error){if(client){try{await client.query('ROLLBACK');}catch{}}next(error);}finally{client?.release();}
 };
 
-exports.completeStop = async (req, res, next) => {
+async function finishExtraStop(req,res,next,skip=false) {
   let client;
   try {
-    const job = await loadAuthorizedJob(req.params.id, req.user);
-    if (!stopAssigned(job, req.user)) throw new AppError('Only the assigned driver can complete a stop', 403, 'delivery_stop_forbidden');
-    if (STOP_TERMINAL_STATUSES.has(job.status)) throw new AppError('Stops cannot be completed on a finished job', 409, 'delivery_stop_unavailable');
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
-    if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be completed on a finished job', 409, 'delivery_stop_unavailable');
-    // Group 9 partials Wave 2 Batch O (462, G9-A18, D-544): materialize
-    // the stops first, and translate a virtual id to its stored row. A
-    // job with no stored stops reads its two legacy stops with string
-    // ids (virtual-pickup / virtual-dropoff); sending one of those to
-    // the bigint id column 500d with Postgres 22P02. After
-    // materialization the virtual id resolves to the stored stop of
-    // that type, and any other non-numeric id 404s cleanly instead of
-    // reaching the bigint column at all.
-    await ensureJobStops(client, job,{pinned:true,actor:{kind:'assigned',id:req.user.id}});
-    let stop;
-    const virtualType = req.params.stopId === 'virtual-pickup' ? 'pickup'
-      : req.params.stopId === 'virtual-dropoff' ? 'dropoff' : null;
-    if (virtualType) {
-      ({ rows: [stop] } = await client.query(
-        `SELECT * FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2
-          ORDER BY stop_order ASC, id ASC LIMIT 1 FOR UPDATE`,
-        [job.id, virtualType],
-      ));
-    } else if (/^\d+$/.test(String(req.params.stopId))) {
-      ({ rows: [stop] } = await client.query(
-        'SELECT * FROM delivery_job_stops WHERE id = $1 AND delivery_job_id = $2 FOR UPDATE',
-        [req.params.stopId, job.id],
-      ));
-    }
-    if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
-    if (stop.status !== 'pending') throw new AppError('This stop is already done', 409, 'delivery_stop_conflict');
-    const { rows: [completed] } = await client.query(
-      `UPDATE delivery_job_stops
-          SET status = 'completed', completed_at = NOW(), completed_by_user_id = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [stop.id, req.user.id],
-    );
-    await client.query('COMMIT');
-    res.json({ success: true, stop: completed });
-  } catch (error) {
-    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
-    next(error);
-  } finally { client?.release(); }
-};
-
-// ── Group 9 audit fix 2026-12-10 (G9-N10, D-1910): skip a stop ──────
-// A stop that is cancelled mid-route or unreachable has no way off the
-// driver's sequence. The assigned driver skips it: the row is kept for
-// the record (status 'skipped', never hard-deleted), the skip is
-// audited as a delivery_stop_skipped activity event, and the stop drops
-// out of the pending sequence (the offline checklist and the window
-// sweep both treat only 'pending' stops as active). The actor mirrors
-// completeStop: the assigned driver only, while the job is active.
-// Virtual stops materialize first, like a completion.
-exports.skipStop = async (req, res, next) => {
-  let client;
-  try {
-    const job = await loadAuthorizedJob(req.params.id, req.user);
-    if (!stopAssigned(job, req.user)) throw new AppError('Only the assigned driver can skip a stop', 403, 'delivery_stop_forbidden');
-    if (STOP_TERMINAL_STATUSES.has(job.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
-    // D-2060: a skip always carries a reason. The shipper and ops are
-    // notified (delivery_stop_skipped in the notification catalog), and
-    // a reasonless skip would leave them with nothing to act on.
-    const reason = text(req.body?.reason, 500) || null;
-    if (!reason) throw new AppError('A reason is required to skip a stop', 400, 'delivery_stop_skip_reason_required');
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
-    if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
-    await ensureJobStops(client, job,{pinned:true,actor:{kind:'assigned',id:req.user.id}});
-    let stop;
-    const virtualType = req.params.stopId === 'virtual-pickup' ? 'pickup'
-      : req.params.stopId === 'virtual-dropoff' ? 'dropoff' : null;
-    if (virtualType) {
-      ({ rows: [stop] } = await client.query(
-        `SELECT * FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2
-          ORDER BY stop_order ASC, id ASC LIMIT 1 FOR UPDATE`,
-        [job.id, virtualType],
-      ));
-    } else if (/^\d+$/.test(String(req.params.stopId))) {
-      ({ rows: [stop] } = await client.query(
-        'SELECT * FROM delivery_job_stops WHERE id = $1 AND delivery_job_id = $2 FOR UPDATE',
-        [req.params.stopId, job.id],
-      ));
-    }
-    if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
-    if (stop.status !== 'pending') throw new AppError('This stop is already done', 409, 'delivery_stop_conflict');
-    // D-2060: the core pickup/dropoff is the job itself, not an extra
-    // stop. Skipping it would strand custody with nobody told; route
-    // those cases to the issue/return flows instead. is_core is set at
-    // materialization; the earliest-of-type fallback covers rows that
-    // predate the column in a not-yet-migrated read.
-    let isCore = stop.is_core === true;
-    if (!isCore) {
-      const { rows: [earliest] } = await client.query(
-        `SELECT id FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2
-          ORDER BY id ASC LIMIT 1`,
-        [job.id, stop.stop_type],
-      );
-      isCore = earliest && String(earliest.id) === String(stop.id)
-        && !(await client.query(
-          'SELECT 1 FROM delivery_job_stops WHERE delivery_job_id = $1 AND is_core = TRUE LIMIT 1',
-          [job.id],
-        )).rows.length;
-    }
-    if (isCore) throw new AppError('The main pickup or drop-off stop cannot be skipped. Report an issue instead.', 409, 'delivery_stop_core_unskippable');
-    const { rows: [skipped] } = await client.query(
-      `UPDATE delivery_job_stops
-          SET status = 'skipped', completed_at = NOW(), completed_by_user_id = $2, updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [stop.id, req.user.id],
-    );
-    await recordActivity(client, job.id, req.user.id, 'delivery_stop_skipped', {
-      stopId: stop.id, stopType: stop.stop_type, reason,
-    });
-    await client.query('COMMIT');
-    res.json({ success: true, stop: skipped });
-  } catch (error) {
-    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
-    next(error);
-  } finally { client?.release(); }
-};
+    const reason=skip?(text(req.body?.reason,500)||null):null;
+    if(skip&&!reason)throw new AppError('A reason is required to skip a stop',400,'delivery_stop_skip_reason_required');
+    const key=optionalStopKey(req),action=skip?'stop:skip':'stop:complete',body={stopId:String(req.params.stopId),reason};
+    client=await pool.connect();await client.query('BEGIN');
+    const job=await lockStopJob(client,req.params.id,req.user);
+    const replay=key&&await actionReplay(client,job,req.user,action,key,body);
+    if(replay){await client.query('COMMIT');return res.json(replay);}
+    if(STOP_TERMINAL_STATUSES.has(job.status))throw new AppError('Stops cannot be changed on a finished job',409,'delivery_stop_unavailable');
+    const stops=await loadStoredStops(client,job,{kind:'assigned',id:req.user.id});
+    const stop=stopById(stops,req.params.stopId);
+    if(!stop)throw new AppError('Delivery stop not found',404,'delivery_stop_not_found');
+    if(stop.status!=='pending')throw new AppError('This stop is already done',409,'delivery_stop_conflict');
+    assertExtraStopAction(job,stops,stop,{skip});
+    if(!skip&&stop.stop_type==='pickup')await require('../services/localDeliveryFunding').assertDeliveryFunding(client,job);
+    const {rows:[changed]}=await client.query(
+      `UPDATE delivery_job_stops SET status=$3,completed_at=NOW(),completed_by_user_id=$2,updated_at=NOW()
+        WHERE id=$1 AND delivery_job_id=$4 AND status='pending' RETURNING *`,[stop.id,req.user.id,skip?'skipped':'completed',job.id]);
+    if(!changed)throw new AppError('This stop is already done',409,'delivery_stop_conflict');
+    if(skip)await recordActivity(client,job.id,req.user.id,'delivery_stop_skipped',{stopId:stop.id,stopType:stop.stop_type,reason});
+    const response={success:true,stop:stopReceipt(changed)};
+    if(key)await saveAction(client,job,req.user,action,key,body,response);
+    await client.query('COMMIT');res.json(response);
+  }catch(error){if(client){try{await client.query('ROLLBACK');}catch{}}next(error);}finally{client?.release();}
+}
+exports.completeStop=(req,res,next)=>finishExtraStop(req,res,next);
+exports.skipStop=(req,res,next)=>finishExtraStop(req,res,next,true);
 
 // ── Group 9 partials Wave 2 Batch O (462/464, G9-A13, D-543) ──────
 // The driver note on a stop: route notes are no longer view-only. The
@@ -1132,10 +1095,10 @@ exports.updateStopNote = async (req, res, next) => {
     const note = text(req.body?.note, 500) || null;
     client = await pool.connect();
     await client.query('BEGIN');
-    const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
-    if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stop notes cannot be changed on a finished job', 409, 'delivery_stop_unavailable');
-    const stops = await loadStoredStops(client, job,{kind:'assigned',id:req.user.id});
-    const stop = stops.find((entry) => String(entry.id) === String(req.params.stopId));
+    const locked = await lockStopJob(client,job.id,req.user);
+    if (STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stop notes cannot be changed on a finished job', 409, 'delivery_stop_unavailable');
+    const stops = await loadStoredStops(client, locked,{kind:'assigned',id:req.user.id});
+    const stop = stopById(stops,req.params.stopId);
     if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
     const { rows: [updated] } = await client.query(
       `UPDATE delivery_job_stops SET driver_note = $1, driver_note_updated_at = NOW(),
@@ -1450,21 +1413,6 @@ exports.updateStatus = async (req,res,next) => {
     const approaching=requested==='approaching';
     if(approaching ? job.status!=='in_transit' : !canStatusTransition(job.status,requested)) throw new AppError('Delivery status cannot be changed',409,'delivery_status_conflict');
     if(requested!=='cancelled' && job.dispatch_state==='exception') throw new AppError('Resolve the active exception before continuing',409,'delivery_recovery_pending');
-    // D-2060: status respects skipped stops. A core stop skipped
-    // before this guard existed (or by any other writer) blocks the
-    // matching custody transition instead of letting the job proceed
-    // as if the pickup or drop-off happened.
-    if (requested === 'picked_up' || requested === 'delivered') {
-      const coreType = requested === 'picked_up' ? 'pickup' : 'dropoff';
-      const { rows: [skippedCore] } = await client.query(
-        `SELECT id FROM delivery_job_stops
-          WHERE delivery_job_id = $1 AND stop_type = $2 AND status = 'skipped'
-            AND (is_core = TRUE OR id = (SELECT MIN(id) FROM delivery_job_stops WHERE delivery_job_id = $1 AND stop_type = $2))
-          LIMIT 1`,
-        [job.id, coreType],
-      );
-      if (skippedCore) throw new AppError('The main stop for this delivery was skipped. Resolve it with operations before continuing.', 409, 'delivery_stop_core_skipped');
-    }
     if(job.status===requested || (approaching && job.approaching_at)) {
       const response={success:true,duplicate:true,job:customerSafeJob(job,req.user)};
       await saveAction(client,job,req.user,'status:'+requested,key,actionBody,response);
@@ -1477,24 +1425,23 @@ exports.updateStatus = async (req,res,next) => {
     // and before the payment gate.
     let pickupConfirmation = null;
     if (requested === 'picked_up') pickupConfirmation = normalizePickupConfirmation(req.body, job);
-    if(requested==='picked_up' || requested==='delivered') {
-      // Payment gate: cannot pick up or deliver an unpaid job (unless COD).
-      const {rows: payments} = await client.query(
-        `SELECT captured_at, status FROM delivery_payments WHERE delivery_job_id=$1 AND delivery_extra_id IS NULL ORDER BY created_at DESC LIMIT 1`,
-        [job.id]
-      );
-      const payment = payments[0];
-      const isCod = job.metadata?.payment_mode === 'cod' || job.metadata?.paymentMode === 'cod';
-      if (!isCod && (!payment || (!payment.captured_at && payment.status !== 'paid'))) {
-        throw new AppError('Delivery cannot proceed until payment is captured', 409, 'delivery_unpaid');
-      }
+    let payoutEligible = false;
+    if (requested === 'picked_up') await assertDeliveryFunding(client, job);
+    let coreStop = null;
+    if (requested === 'picked_up' || requested === 'delivered') {
+      const stops = await loadStoredStops(client, job, {kind:'assigned', id:req.user.id});
+      if (requested === 'delivered') await reconcileConfirmedPickup(client, job, stops);
+      coreStop = assertStopSequence(stops, requested);
     }
-    if(requested==='delivered') {
+    if (requested === 'delivered') {
+      // Do not strand already collected parcels after a refund. Require actual
+      // custody and proof; unsupported compensation is routed to reconciliation.
+      if (!job.picked_up_at) throw new AppError('Pickup evidence is required',409,'delivery_status_conflict');
+      payoutEligible = await deliveryPayoutEligible(client, job);
       proof=await validateProof(client,job,req.body,req.user.id);
       await recordProof(client,job,proof,req.user.id,key);
-      // P2-4-F04: accrue the driver payout on delivery. Idempotent; money
-      // only moves through explicit ops approval + mark-paid.
-      await accrueDriverPayout(client, job);
+      if (payoutEligible) await accrueDriverPayout(client, job);
+      else await recordActivity(client,job.id,req.user.id,'delivery_payout_reconciliation_required',{},false);
     }
     const timestamp={picked_up:'picked_up_at',delivered:'delivered_at',cancelled:'cancelled_at',approaching:'approaching_at'}[requested];
     const dispatch=requested==='delivered'?'completed':requested==='cancelled'?'exception':job.dispatch_state;
@@ -1513,18 +1460,27 @@ exports.updateStatus = async (req,res,next) => {
       [approaching?job.status:requested,dispatch,text(req.body.reason,500)||null,job.id,req.user.id,
         pickupConfirmation?.confirmedPieces ?? null, pickupConfirmation?.piecesMismatch ?? false,
         pickupConfirmation ? true : false, pickupConfirmation?.conditionNote ?? null]);
+    if (requested === 'picked_up') {
+      await recordActivity(client,job.id,req.user.id,'delivery_pickup_funding_verified',{},false);
+    }
+    if (coreStop) await completeCoreStop(client,job,coreStop,req.user.id);
+    if (requested === 'delivered' && job.source_binding_required === true) {
+      const result = await completeRestaurantSource(client,updated,req.user.id,{sourceRevision:sourceBinding.sourceRevision})
+        || await require('../services/procurementDeliverySource').completeProcurementSource(client,updated,req.user.id);
+      if (result?.reconciliationRequired) await recordActivity(client,job.id,req.user.id,'delivery_source_reconciliation_required',{},false);
+    }
+    if (requested === 'cancelled') await closePendingStops(client,job.id,req.user.id);
     if (requested === 'picked_up' && pickupConfirmation) {
       // The confirmation lives on the job and on the origin pickup stop,
       // kept consistent in the same transaction. Materialize the stops
       // first: a job with no stored stops still reads its two legacy
       // stops, and the confirmation needs a stored row to land on.
-      await ensureJobStops(client, updated,{pinned:true,actor:{kind:'assigned',id:req.user.id}});
       await client.query(
         `UPDATE delivery_job_stops SET confirmed_pieces=$2, pieces_mismatch=$3, condition_acknowledged=$4,
            condition_note=$5, condition_acknowledged_at=NOW(), condition_acknowledged_by_user_id=$6, updated_at=NOW()
-         WHERE id = (SELECT id FROM delivery_job_stops WHERE delivery_job_id=$1 AND stop_type='pickup' ORDER BY stop_order ASC, id ASC LIMIT 1)`,
+         WHERE id=$7 AND delivery_job_id=$1`,
         [job.id, pickupConfirmation.confirmedPieces, pickupConfirmation.piecesMismatch, true,
-          pickupConfirmation.conditionNote, req.user.id],
+          pickupConfirmation.conditionNote, req.user.id, coreStop.id],
       );
       // 468 (D-927): one condition row per collected piece, in the same
       // transaction as the job and stop writes.
@@ -1604,40 +1560,31 @@ exports.createIssue = async (req, res, next) => {
     // are stored as structured metadata on the issue row.
     const metadata = normalizeIssueMetadata(code, req.body);
     const actionKey = idempotencyKey(req);
-    const actionHash = crypto.createHash('sha256').update(JSON.stringify(stableValue({ code, description, metadata }))).digest('hex');
+    const evidenceUrl = text(req.body.evidenceUrl, 1000) || null;
+    const actionHash = fingerprint({ code, description, metadata, evidenceUrl });
+    const legacyHash = fingerprint({ code, description, metadata });
     if (actionKey) {
       const prior = await client.query('SELECT request_hash, response_snapshot FROM delivery_action_idempotency WHERE delivery_job_id = $1 AND actor_user_id = $2 AND action = $3 AND idempotency_key = $4', [job.id, req.user.id, 'issue:create', actionKey]);
       if (prior.rows[0]) {
-        if (prior.rows[0].request_hash !== actionHash) throw new AppError('This idempotency key was already used for a different issue', 409, 'delivery_idempotency_conflict');
+        const priorRecordId = prior.rows[0].response_snapshot?.issue?.id;
+        const owned = await requireOwnedDeliverySupportCase(client, {kind:'issue',jobId:job.id,actorId:req.user.id,recordId:priorRecordId});
+        if (prior.rows[0].request_hash !== actionHash && !(prior.rows[0].request_hash === legacyHash && (owned.record.evidence_url || null) === evidenceUrl)) {
+          throw new AppError('This idempotency key was already used for a different issue', 409, 'delivery_idempotency_conflict');
+        }
         await client.query('COMMIT');
-        return res.json({ ...(prior.rows[0].response_snapshot || { success: true }), duplicate: true });
+        return res.json({ success:true, issue:owned.record, supportTicket:owned.supportTicket, duplicate:true });
       }
     }
-    const { rows } = await client.query('INSERT INTO delivery_issues (delivery_job_id, code, description, evidence_url, reported_by_user_id, metadata) VALUES ($1,$2,$3,$4,$5,$6::jsonb) RETURNING *', [job.id, code, description, text(req.body.evidenceUrl, 1000) || null, req.user.id, JSON.stringify(metadata)]);
+    const { rows } = await client.query('INSERT INTO delivery_issues (delivery_job_id, code, description, evidence_url, reported_by_user_id, metadata) VALUES ($1,$2,$3,$4,$5,$6::jsonb) RETURNING *', [job.id, code, description, evidenceUrl, req.user.id, JSON.stringify(metadata)]);
     await client.query("UPDATE delivery_jobs SET dispatch_state = 'exception', exception_code = $2, updated_at = NOW() WHERE id = $1 AND status NOT IN ('delivered','cancelled')", [job.id, code]);
-    // Group 9 Slice D (item 470): support_tickets.client_request_id and
-    // support_messages.client_message_id are UUID columns, but the old
-    // code passed `delivery-issue:<jobId>:<key>` — not a UUID — so every
-    // issue report died at the ticket insert and the whole transaction
-    // rolled back. No DB test had ever exercised createIssue end to end
-    // before this slice. Derive a deterministic UUID from the same
-    // string, so a retry of the same issue still dedups to the same
-    // ticket instead of opening a second one.
-    const ticketRequestId = actionKey
-      ? (() => { const hash = crypto.createHash('sha256').update(`delivery-issue:${job.id}:${actionKey}`).digest('hex');
-        return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`; })()
-      : null;
-    const ticket = await createSupportCase(client, {
-      userId: req.user.id,
-      name: [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') || req.user.email,
-      email: req.user.email,
+    // Link precisely this submitted issue and its reporter to the
+    // canonical case. Never deduplicate across two delivery participants.
+    const ticket = await createDeliverySupportCase(client, {
+      kind:'issue', job, record:rows[0], actorId:req.user.id,
       subject: `Delivery ${job.reference}: ${code}`,
       message: description,
-      category: 'delivery_exception',
       priority: ['damage', 'missing_shipment', 'wrong_item', 'closed_site'].includes(code) ? 'high' : 'normal',
-      metadata: { deliveryJobId: String(job.id), deliveryReference: job.reference, issueCode: code },
-      clientRequestId: ticketRequestId,
-      clientMessageId: ticketRequestId,
+      metadata: { issueCode:code },
     });
     // delivery_jobs.support_ticket_id is a BIGINT (migration 571) while
     // support_tickets.id is a UUID, so the old `ticket.id` write failed
@@ -1647,7 +1594,7 @@ exports.createIssue = async (req, res, next) => {
     // never set.
     await client.query('UPDATE delivery_jobs SET support_ticket_id = $2 WHERE id = $1', [job.id, ticket.ticket_number]);
     await client.query('UPDATE delivery_issues SET support_ticket_id = $2 WHERE id = $1', [rows[0].id, ticket.id]);
-    await recordActivity(client, job.id, req.user.id, 'delivery_exception_reported', { code, supportTicketId: ticket.id });
+    await recordActivity(client, job.id, req.user.id, 'delivery_exception_reported', { code });
     const { rows: [issue] } = await client.query('SELECT * FROM delivery_issues WHERE id = $1', [rows[0].id]);
     const responseSnapshot = { success: true, issue, supportTicket: ticket };
     if (actionKey) await client.query('INSERT INTO delivery_action_idempotency (delivery_job_id, actor_user_id, action, idempotency_key, request_hash, response_snapshot) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', [job.id, req.user.id, 'issue:create', actionKey, actionHash, JSON.stringify(responseSnapshot)]);
@@ -1742,21 +1689,23 @@ exports.internalQueue = async (_req, res, next) => {
     const limit = Math.min(200, Math.max(1, parseInt(query.limit, 10) || 200));
     const page = Math.max(1, parseInt(query.page, 10) || 1);
     const offset = (page - 1) * limit;
-    const where = `WHERE dj.dispatch_state IN ('internal_review','internal_assigned','exception')
+    const where = `WHERE dj.dispatch_state IN ('internal_review','internal_assignment_attempt','internal_assigned','exception')
          OR (dj.status = 'posted' AND dj.dispatch_state = 'marketplace_posted' AND dj.offer_expired_at IS NOT NULL)
          OR (dj.delay_escalated_at IS NOT NULL AND dj.status IN ('assigned','picked_up','in_transit'))
-         OR (dj.status = 'assigned' AND dj.dispatch_state = 'assigned')`;
+         OR (dj.status IN ('assigned','picked_up','in_transit') AND dj.dispatch_state = 'assigned')
+         OR EXISTS (SELECT 1 FROM delivery_issues i WHERE i.delivery_job_id=dj.id AND i.status='open')`;
     const { rows } = await pool.query(`SELECT dj.*, ${contactRead.encrypted
         ? `${contactRead.projectJoined(QUEUE_CONTACTS)}, hu.first_name AS helper_first_name, hu.last_name AS helper_last_name, iu.first_name AS internal_first_name, iu.last_name AS internal_last_name`
         : `u.email AS customer_email,
       hu.first_name AS helper_first_name, hu.last_name AS helper_last_name, hu.email AS helper_email,
       iu.first_name AS internal_first_name, iu.last_name AS internal_last_name, iu.email AS internal_email`},
-      (SELECT COUNT(*) FROM delivery_job_declines d WHERE d.delivery_job_id = dj.id) AS decline_count
+      (SELECT COUNT(*) FROM delivery_job_declines d WHERE d.delivery_job_id = dj.id) AS decline_count,
+      (SELECT COUNT(*) FROM delivery_issues i WHERE i.delivery_job_id=dj.id AND i.status='open') AS open_issue_count
       FROM delivery_jobs dj JOIN users u ON u.id = dj.customer_user_id
       LEFT JOIN users hu ON hu.id = dj.helper_user_id
       LEFT JOIN users iu ON iu.id = dj.internal_driver_user_id
       ${where}
-      ORDER BY dj.created_at ASC LIMIT $1 OFFSET $2`, [limit, offset]);
+      ORDER BY dj.created_at ASC, dj.id ASC LIMIT $1 OFFSET $2`, [limit, offset]);
     const count = await pool.query(`SELECT COUNT(*)::int AS total FROM delivery_jobs dj ${where}`);
     res.json({ success: true, jobs: rows.map(row => operatorSafeJob(contactRead.hydrateJoined(row, QUEUE_CONTACTS))), total: Number(count.rows[0]?.total || 0), page, limit });
   } catch (error) {
@@ -2668,7 +2617,8 @@ exports.listDriverPayouts = async (req, res, next) => {
         [jobIds, req.user.id],
       );
       disputesByJob = new Map();
-      for (const dispute of disputes) {
+      const scoped=await projectDeliverySupportRecords(pool,{kind:'dispute',actorId:req.user.id,records:disputes});
+      for (const dispute of scoped) {
         if (!disputesByJob.has(String(dispute.delivery_job_id))) disputesByJob.set(String(dispute.delivery_job_id), []);
         disputesByJob.get(String(dispute.delivery_job_id)).push(dispute);
       }
@@ -2836,7 +2786,7 @@ async function loadPayoutDetail(payoutId, { includeInternalEmail = false, includ
         ORDER BY d.created_at DESC, d.id DESC`,
       [payout.delivery_job_id, payout.driver_user_id],
     );
-    disputes = rows;
+    disputes = includeInternalEmail ? rows : await projectDeliverySupportRecords(pool,{kind:'dispute',jobId:payout.delivery_job_id,actorId:payout.driver_user_id,records:rows});
   }
   const evidence = includeExternalEvidence
     ? (await externalEvidenceForPayouts([payout.id])).get(String(payout.id)) || null
@@ -3000,7 +2950,7 @@ exports.voidDriverPayout = async (req, res, next) => {
 exports.getJobExceptions = async (req, res, next) => {
   try {
     await loadParticipantJob(req.params.id, req.user);
-    const summary = await getJobExceptionSummary(pool, req.params.id);
+    const summary = await getJobExceptionSummary(pool, req.params.id, req.user.id);
     if (!summary) throw new AppError('Delivery job not found', 404, 'delivery_not_found');
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, ...summary });
@@ -3088,11 +3038,24 @@ exports.createDispute = async (req, res, next) => {
       `SELECT id, ${contactRead.project(['email'])}, first_name, last_name FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [req.user.id],
     );
     if (contactRead.encrypted && !driver) throw new AppError('Active driver not found', 404, 'delivery_not_found');
+    const suppliedKey = req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'] || req.body?.clientRequestId || req.body?.idempotencyKey;
+    const key = suppliedKey == null ? null : idempotencyKey(req); // legacy clients may omit it
+    const body = {subject:String(req.body.subject || '').trim(),description:String(req.body.description || '').trim().slice(0,2000)};
+    if (key) {
+      const prior = await actionReplay(client, job, req.user, 'dispute:create', key, body);
+      if (prior) {
+        const owned = await requireOwnedDeliverySupportCase(client,{kind:'dispute',jobId:job.id,actorId:req.user.id,recordId:prior.dispute?.id});
+        await client.query('COMMIT');
+        return res.json({success:true,dispute:owned.record,supportTicket:owned.supportTicket,duplicate:true});
+      }
+    }
     const { dispute, supportTicket } = await createDispute(client, {
-      job, driver: contactRead.hydrate(driver, ['email']), subject: req.body.subject, description: req.body.description,
+      job, driver: contactRead.hydrate(driver, ['email']), ...body,
     });
+    const response={ success:true, dispute, supportTicket };
+    if (key) await saveAction(client,job,req.user,'dispute:create',key,body,response);
     await client.query('COMMIT');
-    res.status(201).json({ success: true, dispute, supportTicket });
+    res.status(201).json(response);
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(error);
@@ -3104,15 +3067,17 @@ exports.createDispute = async (req, res, next) => {
 exports.listJobDisputes = async (req, res, next) => {
   try {
     await loadParticipantJob(req.params.id, req.user);
+    // Driver disputes concern that worker's payout/assignment/rating.
+    // The shipment's customer is not the owner of the driver's case or
+    // their private dispute narrative.
     const { rows } = await pool.query(
-      `SELECT d.*, u.first_name, u.last_name
-         FROM delivery_driver_disputes d
-         LEFT JOIN users u ON u.id = d.driver_user_id
-        WHERE d.delivery_job_id = $1 ORDER BY d.created_at DESC, d.id DESC`,
-      [req.params.id],
+      `SELECT d.* FROM delivery_driver_disputes d
+        WHERE d.delivery_job_id = $1 AND d.driver_user_id=$2 ORDER BY d.created_at DESC, d.id DESC`,
+      [req.params.id, req.user.id],
     );
+    const disputes = await projectDeliverySupportRecords(pool,{kind:'dispute',jobId:req.params.id,actorId:req.user.id,records:rows});
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, disputes: rows });
+    res.json({ success: true, disputes });
   } catch (error) { next(error); }
 };
 
@@ -3131,8 +3096,9 @@ exports.listMyDisputes = async (req, res, next) => {
         ORDER BY d.created_at DESC, d.id DESC LIMIT 100`,
       params,
     );
+    const disputes=await projectDeliverySupportRecords(pool,{kind:'dispute',actorId:req.user.id,records:rows});
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, disputes: rows });
+    res.json({ success:true, disputes });
   } catch (error) { next(error); }
 };
 
@@ -3332,7 +3298,8 @@ exports.getInternalJob = async (req, res, next) => {
     const issues = await pool.query('SELECT id,code,description,metadata,status,resolution,created_at,resolved_at,support_ticket_id FROM delivery_issues WHERE delivery_job_id=$1 ORDER BY created_at DESC', [req.params.id]);
     const reschedules = await pool.query('SELECT id,pickup_window_start,pickup_window_end,delivery_window_start,delivery_window_end,reason,status,reviewed_at,created_at FROM delivery_reschedule_requests WHERE delivery_job_id=$1 ORDER BY created_at DESC', [req.params.id]);
     const returns = await pool.query('SELECT id,reason,status,completed_at,created_at FROM delivery_returns WHERE delivery_job_id=$1 ORDER BY created_at DESC', [req.params.id]);
-    res.json({ success: true, job: operatorSafeJob(rows[0]), activity: activity.rows, dispatchAttempts: attempts.rows, declines: declines.rows.map(row => contactRead.hydrateJoined(row, DRIVER_CONTACT)), issues: issues.rows, rescheduleRequests: reschedules.rows, returns: returns.rows });
+    const stops = (await loadJobStops(pool,rows[0])).map(stopReceipt);
+    res.json({ success: true, job: operatorSafeJob(rows[0]), stops, activity: activity.rows, dispatchAttempts: attempts.rows, declines: declines.rows.map(row => contactRead.hydrateJoined(row, DRIVER_CONTACT)), issues: issues.rows, rescheduleRequests: reschedules.rows, returns: returns.rows });
   } catch (error) {
     next(error);
   }
@@ -3396,8 +3363,17 @@ const deliveryPayments = require('../services/localDeliveryPaymentService');
 const paymentHandler = (operation, statusCode = 200) => async (req,res,next) => {
   try { res.status(statusCode).json({success:true, ...await operation(req)}); } catch(error) {next(error);}
 };
-exports.createBaseCheckout = paymentHandler(req => deliveryPayments.createBaseCheckout({deliveryJobId:req.params.id,customerUserId:req.user.id}), 201);
-exports.createExtraCheckout = paymentHandler(req => deliveryPayments.createExtraCheckout({extraId:req.params.extraId,customerUserId:req.user.id,clientRequestId:req.get?.('Idempotency-Key') || null}), 201);
+function requestedDeliveryPaymentMethod(req) {
+  const methods = [req.body?.paymentMethod,req.body?.paymentMode,req.body?.method].filter(v=>v!=null);
+  if (req.body?.useCredit === true || req.body?.use_credit === true
+      || req.body?.cashOnDelivery === true || req.body?.cash_on_delivery === true
+      || methods.some(v=>v!==methods[0])) {
+    throw new AppError('This courier payment supports card checkout only',409,'delivery_payment_method_unsupported');
+  }
+  return methods[0];
+}
+exports.createBaseCheckout = paymentHandler(req => deliveryPayments.createBaseCheckout({deliveryJobId:req.params.id,customerUserId:req.user.id,paymentMethod:requestedDeliveryPaymentMethod(req)}), 201);
+exports.createExtraCheckout = paymentHandler(req => deliveryPayments.createExtraCheckout({extraId:req.params.extraId,customerUserId:req.user.id,clientRequestId:req.get?.('Idempotency-Key') || null,paymentMethod:requestedDeliveryPaymentMethod(req)}), 201);
 exports.syncExtraPayment = paymentHandler(async req => {
   let paymentId=req.params.paymentId;
   if(req.params.extraId) { const result=await pool.query('SELECT id FROM delivery_payments WHERE delivery_extra_id=$1 AND customer_user_id=$2 ORDER BY id DESC LIMIT 1',[req.params.extraId,req.user.id]); paymentId=result.rows[0]?.id; }
