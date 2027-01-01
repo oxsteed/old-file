@@ -3322,6 +3322,9 @@ exports.deleteUser = async (req, res) => {
     // ── Pre-deletion guards ────────────────────────────────────────────────
 
     const financialBlockers = await require('../services/accountDeletionGuard').findFinancialBlockers(userId, db);
+    if (financialBlockers.some(require('../services/deliveryCustodyDeletionGuard').isCustodyBlocker)) return res.status(409).json({
+      error: 'Active delivery or parcel custody must be resolved before deletion.', code:'account_active_custody', blockers:financialBlockers, canForce:false,
+    });
     if (financialBlockers.length) return res.status(409).json({
       error: 'Stored value or pending money must be resolved before deletion.',
       code: 'account_financial_review', blockers: financialBlockers, canForce: false,
@@ -3499,6 +3502,7 @@ exports.deleteUser = async (req, res) => {
       ],
     });
   } catch (err) {
+    if(err.code==='23514'&&err.constraint==='delivery_subject_active_custody')return res.status(409).json({error:'Active delivery or parcel custody must be resolved before deletion.',code:'account_active_custody',canForce:false});
     logger.error('deleteUser error', { err, message: err.message, code: err.code, detail: err.detail, hint: err.hint, where: err.where });
 
     // Map known PostgreSQL / application errors to specific messages

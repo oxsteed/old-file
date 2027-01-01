@@ -101,7 +101,7 @@ exports.listBusinessClients = async (req, res) => {
     if (!access) return sendError(res, 403, 'Access denied', 'forbidden');
 
     if (addressMode.strictRead) addressMode.preflight();
-    const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     const status = req.query.status;
     const search = (req.query.search || '').trim();
@@ -124,20 +124,25 @@ exports.listBusinessClients = async (req, res) => {
                   OR (bc.email IS NOT NULL AND LOWER(ba.customer_email) = LOWER(bc.email)))
         ))`);
     }
-    if (status && VALID_STATUSES.has(status)) {
-      params.push(status);
-      whereParts.push(`bc.status = $${params.length}`);
-    }
     if (search) {
       params.push(`%${search.toLowerCase()}%`);
       whereParts.push(`(LOWER(bc.display_name) LIKE $${params.length}
                        OR LOWER(COALESCE(bc.email,'')) LIKE $${params.length}
                        OR COALESCE(bc.phone,'') LIKE $${params.length})`);
     }
+    // Facets cover the exact authorized search scope, not a page or the
+    // selected status. Never use the obsolete stored lifetime counter as
+    // an authoritative currency aggregate.
+    const facetParams = [...params];
+    const facetWhere = whereParts.join(' AND ');
+    if (status && VALID_STATUSES.has(status)) {
+      params.push(status);
+      whereParts.push(`bc.status = $${params.length}`);
+    }
     const orderBy =
-      sort === 'name'     ? `bc.display_name ASC` :
-      sort === 'lifetime' ? `bc.lifetime_value_cents DESC NULLS LAST, bc.created_at DESC` :
-                            `bc.last_job_at DESC NULLS LAST, bc.created_at DESC`;
+      sort === 'name'     ? `bc.display_name ASC, bc.id ASC` :
+      sort === 'lifetime' ? `bc.lifetime_value_cents DESC NULLS LAST, bc.created_at DESC, bc.id DESC` :
+                            `bc.updated_at DESC, bc.id DESC`;
 
     params.push(limit, offset);
     const { rows } = await pool.query(
@@ -163,9 +168,17 @@ exports.listBusinessClients = async (req, res) => {
       params.slice(0, params.length - 2)
     );
 
+    const { rows: facets } = await pool.query(
+      `SELECT bc.status,COUNT(*)::int AS n FROM business_clients bc WHERE ${facetWhere} GROUP BY bc.status`,
+      facetParams,
+    );
+    const counts = Object.fromEntries([...VALID_STATUSES].map(k => [k, 0]));
+    for (const row of facets) if (Object.hasOwn(counts,row.status)) counts[row.status]=row.n;
     sendSuccess(res, {
       clients: rows.map(row=>addressMode.serialize(row)),
       total: countRows[0]?.total || 0,
+      counts: { ...counts, all: Object.values(counts).reduce((a,n)=>a+n,0) },
+      lifetimeValueVerified: false,
       limit,
       offset,
     });

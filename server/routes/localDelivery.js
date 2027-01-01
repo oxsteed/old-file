@@ -2,6 +2,7 @@
 
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
+const requireBusinessAccess = require('../middleware/requireBusinessAccess');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireInternalLogisticsWorkspace } = require('../middleware/requireInternalLogisticsWorkspace');
 const controller = require('../controllers/localDeliveryController');
@@ -9,6 +10,7 @@ const proofController = require('../controllers/localDeliveryProofController');
 const itemPhotoController = require('../controllers/localDeliveryItemPhotoController');
 const trackingOpsController = require('../controllers/deliveryTrackingOpsController');
 const trackingLinkController = require('../controllers/deliveryTrackingLinkController');
+const assignmentChat = require('../controllers/deliveryAssignmentChatController');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { authenticatedLimiter, generalLimiter, strictLimiter, deliveryPublicEstimateLimiter } = require('../middleware/rateLimiter');
@@ -19,7 +21,18 @@ const router = express.Router();
 router.use(authenticatedLimiter);
 
 router.post('/quote', requireAuth, rejectImpersonated, controller.quote);
+router.get('/marketplace-sources/:businessId',requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'owner',resolvePermissions:false}),controller.listMarketplaceSources);
+router.get('/sources/:type/:id/:leg',requireAuth,rejectImpersonated,controller.getSourceDelivery);
 router.post('/estimate', requireAuth, rejectImpersonated, controller.estimate);
+// Haiti is a separate, read-only planning flow. Never feed its response into
+// the US/USD quote, order or settlement endpoints.
+router.get('/haiti/planning-status',requireAuth,rejectImpersonated,async(req,res,next)=>{
+  try{res.set('Cache-Control','no-store');res.json({success:true,...await require('../services/haitiDeliveryPlanning').status(require('../db'))});}catch(error){next(error);}
+});
+router.post('/haiti/planning-quote',strictLimiter,requireAuth,rejectImpersonated,async(req,res,next)=>{
+  try{res.set('Cache-Control','no-store');res.json({success:true,estimate:await require('../services/haitiDeliveryPlanning').estimate(require('../db'),req.body)});}catch(error){next(error);}
+});
+
 // Signed-out instant estimate: strict per-IP limit, bot-check hook (off until
 // CAPTCHA_ENABLED), no auth, nothing stored.
 router.get('/public/captcha-config', generalLimiter, (_req, res) => {
@@ -29,8 +42,13 @@ router.get('/public/captcha-config', generalLimiter, (_req, res) => {
 router.post('/public/estimate', deliveryPublicEstimateLimiter, verifyCaptcha, controller.publicEstimate);
 router.post('/jobs', requireAuth, rejectImpersonated, controller.create);
 router.get('/jobs', requireAuth, controller.list);
+router.get('/assignment-chats', requireAuth, rejectImpersonated, assignmentChat.listInbox);
 router.get('/jobs/:id', requireAuth, controller.get);
+// Exact current delivery assignment only. No impersonated access, no generic DM.
+router.get('/jobs/:id/messages', requireAuth, rejectImpersonated, assignmentChat.read);
+router.post('/jobs/:id/messages', strictLimiter, requireAuth, rejectImpersonated, assignmentChat.send);
 // Review P2-7-F07: checkout surfaces honor admin checkout restrictions.
+router.get('/jobs/:id/credit-readiness', strictLimiter, requireAuth, rejectImpersonated, checkRestrictions('checkout'), (req,res,next)=>require('../services/localDeliveryCreditReadiness').handle(req,res,next));
 router.post('/jobs/:id/checkout', strictLimiter, requireAuth, rejectImpersonated, checkRestrictions('checkout'), controller.createBaseCheckout);
 router.post('/jobs/:id/proof-upload', requireAuth, rejectImpersonated, proofController.uploadGuard, upload.single('image'), validateFileUpload, proofController.upload);
 // Item photos: customer-uploaded pictures of the item, after posting and

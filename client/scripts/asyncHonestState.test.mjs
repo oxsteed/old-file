@@ -72,8 +72,9 @@ test('invalid business route: honest panel, no silent redirect or tab fallback',
   const navigation = read('src/components/businessHub/BusinessWorkspaceNavigation.jsx');
   assert.match(hub, /<BusinessWorkspaceNavigation[\s\S]*?invalidRequestedTab=\{invalidRequestedTab\}/);
   assert.match(navigation, /invalidRequestedTab[\s\S]*?role="alert"[\s\S]*?unknownSectionTitle/);
-  assert.match(hub, /if \(!routeBusinessId \|\| invalidRequestedTab\) return;/);
-  assert.match(hub, /if \(routeBusinessId \|\| invalidRequestedTab\) return;/);
+  assert.match(navigation, /deniedRequestedTab[\s\S]*?role="alert"[\s\S]*?requestAccess/);
+  assert.match(hub, /if \(!routeBusinessId \|\| invalidRequestedTab \|\| deniedRequestedTab \|\| requestedTab !== \(routeTab \|\| 'overview'\)\) return;/);
+  assert.match(hub, /if \(routeBusinessId \|\| invalidRequestedTab \|\| deniedRequestedTab\) return;/);
   assert.doesNotMatch(hub, /if \(tab !== requestedTab\) setTab\(tab\)/);
   assert.doesNotMatch(hub, /!known && businesses\.length > 0\) \{ navigate\('\/'/);
 });

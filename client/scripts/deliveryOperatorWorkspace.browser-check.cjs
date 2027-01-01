@@ -29,7 +29,7 @@ export const listInternalDriverDocuments=async()=>{call('documents',[]);await de
 export const listInternalDriverPayouts=async()=>{call('payouts',[]);await delay('payouts');return {payouts:[]};};
 export const listDeviceStrands=async()=>{call('strands',[]);await delay('strands');return {strands:[]};};
 export const getExactTracking=async id=>{call('exact',[id]);await delay('exact-'+id);return {tracking:{job:job(id),assignment:{driver_user_id:'synthetic-driver',...(id==='1'?{vehicle_id:'fixture-vehicle'}:{})},...(id==='1'?{lastLocationAt:'2025-01-01T00:00:00Z',points:[{id:'location-one',latitude:10.123,longitude:20.456}]}:{points:[]})}};};
-export const getInternalDelivery=async id=>{call('detail',[id]);return {job:job(id),rescheduleRequests:[],returns:[],issues:[],activity:[],dispatchAttempts:[],declines:[],payments:[]};};
+export const getInternalDelivery=async id=>{call('detail',[id]);return {job:job(id),stops:[{id:1,stop_type:'pickup',status:'completed'},{id:2,stop_type:'dropoff',status:'pending'},{id:3,stop_type:'dropoff',status:'skipped'}],rescheduleRequests:[],returns:[],issues:[],activity:[],dispatchAttempts:[],declines:[],payments:[]};};
 export const getInternalDeliveryHandoffs=async id=>{call('job-handoffs',[id]);return {assignments:[],handoffScans:[]};};
 export const listTrackingReviewQueue=async state=>{call('review',[state]);await delay('review-'+state);return {points:[{id:'point-'+state,delivery_job_id:'1',latitude:30.111,longitude:40.222,validation_notes:'NOTE-'+state}]};};
 export const listTelematicsConnections=async()=>{call('connections',[]);return {connections:[{id:'connection-x',provider:'Fixture available vehicle',vehicleId:'fixture-vehicle',status:'active'},{id:'connection-y',provider:'Fixture unrelated vehicle',vehicleId:'other-fixture',status:'active'}]};};
@@ -110,6 +110,10 @@ test('dispatch queues distinguish failed vs empty, preserve scoped handoff and p
   await review.focus();await page.keyboard.press('Enter');
   const reviewPanel=page.locator('#dispatch-review');await reviewPanel.waitFor();
   assert.equal(await reviewPanel.evaluate(node=>document.activeElement===node),true);
+  await reviewPanel.getByRole('heading',{name:'delivery.driver.stopsTitle'}).waitFor();
+  assert.equal(await reviewPanel.getByText('delivery.driver.stopTypes.pickup · delivery.driver.stopCompleted',{exact:true}).count(),1);
+  assert.equal(await reviewPanel.getByText('delivery.driver.stopTypes.dropoff · delivery.offline.states.pending',{exact:true}).count(),1);
+  assert.equal(await reviewPanel.getByText('delivery.driver.stopTypes.dropoff · delivery.driver.stopSkipped',{exact:true}).count(),1);
   await reviewPanel.getByRole('button',{name:'delivery.tracking.ops.common.close'}).click();
   await reviewPanel.waitFor({state:'detached'});
   await page.waitForFunction(()=>document.activeElement?.getAttribute('data-track')==='ui.49bdb74b31.19');

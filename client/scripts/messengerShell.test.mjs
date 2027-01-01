@@ -179,7 +179,7 @@ test('inbox work area is not followed by promotional cards', async () => {
   assert.ok(workspace.includes('messages-empty-side'), 'keep guidance for a genuinely empty inbox');
 });
 
-test('zero-conversation onboarding uses the full canvas and stacks cleanly on mobile', async () => {
+test('personal zero-conversation onboarding uses the full canvas while business inbox remains operational', async () => {
   const { readFile } = await import('node:fs/promises');
   const { fileURLToPath } = await import('node:url');
   const { dirname, join } = await import('node:path');
@@ -187,7 +187,8 @@ test('zero-conversation onboarding uses the full canvas and stacks cleanly on mo
   const workspace = await readFile(join(root, 'src/components/messaging/MessagingWorkspace.jsx'), 'utf8');
   const styles = await readFile(join(root, 'src/components/messaging/SharedMessengerShell.css'), 'utf8');
 
-  assert.match(workspace, /const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations\.length === 0/);
+  assert.match(workspace, /const showStandaloneEmpty = !businessId && !loading && !starting && !hasThread && !showArchived && conversations\.length === 0/);
+  assert.ok(workspace.includes('business-inbox-empty'), 'business empty state stays inside its inbox');
   assert.match(workspace, /messages-workspace--empty/);
   assert.ok(workspace.indexOf('{showStandaloneEmpty ? (') < workspace.indexOf('<div className="messages-inbox-pane">'));
   assert.match(styles, /\.messages-page\.workspace \.messages-workspace--empty\s*\{\s*display:\s*block;/);

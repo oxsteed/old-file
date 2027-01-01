@@ -20,8 +20,8 @@ const actor=()=>window.fixtureUser?.id;
 const parse=url=>new URL(url,'http://fixture.invalid');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export default {
- async get(url){
- const u=parse(url);window.reads.push({path:u.pathname,query:Object.fromEntries(u.searchParams),actor:actor()});
+ async get(url,config={}){
+ const u=parse(url);if(u.pathname.startsWith('/logistics/hub-commerce/retail/'))for(const [key,value] of Object.entries(config.params||{}))u.searchParams.set(key,String(value));window.reads.push({path:u.pathname,query:Object.fromEntries(u.searchParams),actor:actor()});
  if(u.pathname.startsWith('/logistics/hub'))return window.hubRequest('GET',u.pathname+(u.pathname.endsWith('/groups')?u.search:''),undefined,actor());
  if(u.pathname.startsWith('/carts/orders/')||u.pathname.startsWith('/orders/'))return window.hubRequest('GET',u.pathname,undefined,actor());
  if(u.pathname==='/job-kits')return response({kits:[]});
@@ -52,7 +52,7 @@ export default {
   }
   if(window.detailFail)return reject();
   if(!product)return reject(404);
-  return response({...product,price_cents:window.changedPrice&&product.id===uuid(11)?1399:product.price_cents});
+  return response({...product,...(window.fixtureRetailVariant&&product.id===uuid(11)?window.fixtureRetailVariant:{}),price_cents:window.changedPrice&&product.id===uuid(11)?1399:product.price_cents});
  }
  if(u.pathname==='/carts')return window.cartFail?reject():response({carts:window.fixtureCarts.filter(c=>c.helper_id===actor())});
  if(u.pathname.startsWith('/carts/')){const c=window.fixtureCarts.find(c=>c.id===u.pathname.split('/')[2]&&c.helper_id===actor());return c?response(c):reject(404);}

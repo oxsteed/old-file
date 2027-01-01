@@ -409,7 +409,7 @@ async function creditRestoredMinor(client, orderId) {
 // in full only (partial value-return happens after capture).
 // Idempotent: same target twice restores once.
 async function restoreCreditTenderInTransaction(client, {
-  orderId, creditPaidMinor, targetMinor = null, reason = 'checkout_retired',
+  orderId, creditPaidMinor, targetMinor = null, reason = 'checkout_retired',allocationTargets=null,
 }) {
   const paid = Math.max(0, Number(creditPaidMinor) || 0);
   if (paid <= 0) return null;
@@ -419,10 +419,15 @@ async function restoreCreditTenderInTransaction(client, {
   const creditService = require('./oxsteedCreditService');
   const allocations = await findOrderAllocations(client, orderId);
   if (allocations.length) {
-    const targets = allocateCappedMinor(
+    const targets = allocationTargets==null ? allocateCappedMinor(
       target,
       allocations.map((a) => Number(a.amount_minor)),
-      allocations.map((a) => Number(a.amount_minor)));
+      allocations.map((a) => Number(a.amount_minor))) : allocations.map(a=>Number(allocationTargets[String(a.suborder_id)]??0));
+    if(allocationTargets!=null&&(targets.reduce((a,b)=>a+b,0)!==target
+      ||Object.keys(allocationTargets).some(key=>!allocations.some(a=>String(a.suborder_id)===key)&&Number(allocationTargets[key])!==0)
+      ||targets.some((value,i)=>!Number.isSafeInteger(value)||value<Number(allocations[i].refunded_minor)||value>Number(allocations[i].amount_minor)
+        ||(value>0&&!['captured','partially_refunded','refunded'].includes(allocations[i].status)))))
+      throw new AppError('Exact seller Credit refund allocation requires reconciliation',409,'credit_refund_allocation_mismatch');
     const results = [];
     for (let i = 0; i < allocations.length; i += 1) {
       const alloc = allocations[i];
@@ -491,6 +496,7 @@ async function restoreCreditTenderInTransaction(client, {
       .assertOrderAllocationsReconcile(client, orderId);
     return { allocations: results, restoredMinor: target };
   }
+  if(allocationTargets!=null)throw new AppError('Exact seller Credit refund allocation requires reconciliation',409,'credit_refund_allocation_mismatch');
   // Legacy unallocated path.
   const holds = await findOrderHolds(client, orderId);
   const active = holds.filter((h) => h.status === 'active');

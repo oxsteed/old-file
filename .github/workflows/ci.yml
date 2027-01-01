@@ -434,6 +434,11 @@ jobs:
           NODE_ENV: test
         run: npm run migrate
 
+      - name: Clone migrated schema for isolated checkout Credit lifecycle
+        working-directory: server
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE credit_statement_test_checkout_credit TEMPLATE credit_statement_test'
+
       - name: Mail assisted and Station native custody verification
         if: matrix.shard == 1
         working-directory: server
@@ -445,6 +450,56 @@ jobs:
           node --test scripts/mailAssisted.test.cjs
           PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE mail_station_test TEMPLATE credit_statement_test'
           npx jest --runInBand --runTestsByPath __tests__/oxsteedMailStationNative.db.test.js
+
+      - name: Native local delivery payment and refund integrity
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_PAYMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/delivery_payment_test
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE delivery_payment_test'
+          npx jest --runInBand --runTestsByPath __tests__/localDeliveryPaymentService.test.js --json --outputFile=delivery-payment-test-results.json
+          node -e 'const r=require("./delivery-payment-test-results.json"); if (!r.success || r.numPassedTests < 44 || r.numPendingTests !== 0) process.exit(1)'
+
+      - name: Native marketplace goods funding evidence for courier admission
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_MARKETPLACE_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/delivery_marketplace_test
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE delivery_marketplace_test'
+          npx jest --runInBand --runTestsByPath __tests__/deliveryMarketplaceFunding.test.js --json --outputFile=delivery-marketplace-test-results.json
+          node -e 'const r=require("./delivery-marketplace-test-results.json"); if (!r.success || r.numPassedTests < 17 || r.numPendingTests !== 0) process.exit(1)'
+
+      - name: Native source-bound courier admission and custody
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_SOURCE_DB_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+        run: node --test scripts/deliverySourceBinding.test.cjs
+
+      - name: Native Marketplace checkout, refund, and seller receipt evidence
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          MARKETPLACE_CHECKOUT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          MARKETPLACE_VARIANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          MARKETPLACE_MONEY_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/marketplace_money_test
+          MARKETPLACE_EXACT_RETURN_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/marketplace_exact_return_test
+        run: |
+          node --test scripts/marketplaceCheckoutSettlement.native.test.cjs scripts/marketplaceCheckoutAttempts.native.test.cjs scripts/marketplaceVariantReservations.test.cjs scripts/marketplaceApprovedMaterialEvidence.test.cjs scripts/marketplaceSellerEvidence.synthetic.cjs scripts/marketplaceRecurringProviderEvidence.test.cjs scripts/marketplaceRetailSettlementReview.synthetic.cjs scripts/marketplaceFranchiseRoyaltyEvidence.test.cjs
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE marketplace_exact_return_test'
+          npx jest --runInBand --runTestsByPath __tests__/marketplaceExactReturnNative.db.test.js --json --outputFile=marketplace-exact-return-results.json
+          node -e 'const r=require("./marketplace-exact-return-results.json"); if(!r.success||r.numPassedTests<1||r.numPendingTests!==0)process.exit(1)'
+          PGLITE_MODULE="$PWD/node_modules/@electric-sql/pglite" NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand --runTestsByPath __tests__/marketplaceSlaPolicy.test.js --json --outputFile=marketplace-sla-results.json
+          node -e 'const r=require("./marketplace-sla-results.json"); if(!r.success||r.numPassedTests<2||r.numPendingTests!==0)process.exit(1)'
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE marketplace_money_test'
+          npx jest --runInBand --runTestsByPath __tests__/marketplaceMoneyNative.db.test.js --json --outputFile=marketplace-money-results.json
+          node -e 'const r=require("./marketplace-money-results.json"); if(!r.success||r.numPassedTests<6||r.numPendingTests!==0)process.exit(1)'
 
       - name: Native operational Hub ledger, commerce and procurement acceptance
         if: matrix.shard == 1
@@ -469,6 +524,7 @@ jobs:
           # no LOW changes); local full suites already run at 4 GB.
           NODE_OPTIONS: --max-old-space-size=4096
           STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          CHECKOUT_CREDIT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_checkout_credit?sslmode=disable
           STATEMENT_JOB_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           STATEMENT_INVESTIGATION_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           ADMIN_GRANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
@@ -1047,6 +1103,13 @@ jobs:
           DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           NODE_ENV: test
         run: npm run migrate
+
+      - name: Required native courier receipt, restricted Hub ACL and custody race
+        working-directory: server
+        env:
+          NODE_ENV: test
+          MARKETPLACE_COURIER_CI_TEMPLATE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test
+        run: node scripts/marketplace-courier-receipt-ci.cjs
 
       - name: Workflow audit native PostgreSQL scheduling, data and public regressions
         working-directory: server

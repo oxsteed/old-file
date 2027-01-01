@@ -67,6 +67,18 @@ async function resolve(client,{code,senderUserId,lock=false}){
   const station=await getStation(client,b.station_id,{lock});
   return {...b,station};
 }
+// Server-only own-address selection for an existing checkout. No public
+// resolution of another user's code, no new Mail booking or fee.
+async function ownCheckoutBox(client,userId,{lock=false}={}){
+ if(!await enabled(client))return null;
+ const {rows:[box]}=await client.query(`SELECT b.id,b.user_id,b.station_id,b.revision
+ FROM oxsteed_mail_boxes b JOIN users u ON u.id=b.user_id
+ WHERE b.user_id=$1 AND u.is_active AND u.deleted_at IS NULL AND NOT coalesce(u.is_banned,false)
+ ${lock?'FOR SHARE OF b,u':''}`,[userId]);
+ if(!box)return null;
+ try{return {...box,station:await getStation(client,box.station_id,{lock})};}
+ catch(error){if(error?.code==='mail_station_unavailable')return null;throw error;}
+}
 function requireDomestic(input){
   if(input.recipientFeeKeys!=null&&(!Array.isArray(input.recipientFeeKeys)||input.recipientFeeKeys.some(k=>!['handling_dest','insurance'].includes(k))))
     fail('Named recipient fees are invalid','parcel_recipient_fees_invalid',400);
@@ -88,4 +100,4 @@ async function requirePhysicalCapabilities(client,input){
   return Object.fromEntries(Object.entries(approvals).map(([key,value])=>[key,value.revision]));
 }
 const releaseFence=require('./stationParcelReleaseFence');
-module.exports={getMine,saveMine: releaseFence.wrap('parcelCreate', saveMine),resolve,getStation,codeFor,idFor,stationView,requireDomestic,requirePhysicalCapabilities};
+module.exports={ownCheckoutBox,getMine,saveMine: releaseFence.wrap('parcelCreate', saveMine),resolve,getStation,codeFor,idFor,stationView,requireDomestic,requirePhysicalCapabilities};

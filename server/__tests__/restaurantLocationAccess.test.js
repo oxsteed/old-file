@@ -81,11 +81,26 @@ test('rejects empty assignment lists instead of accidentally broadening access',
 test('clearing a scope is explicit and returns the resulting all-store mode', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 55, member_id: 'member-1', role: 'employee' }] })
+    .mockResolvedValueOnce({ rows: [{ location_id: 7, role_override:null }] })
     .mockResolvedValueOnce({ rows: [{ id: 101 }] });
-  const response = await request(app()).delete('/3/location-access/55');
+  const response = await request(app()).delete('/3/location-access/55').send({scope:'all',confirm:true,expectedLocationIds:[7]});
   expect(response.status).toBe(200);
   expect(response.body).toEqual({ cleared: 1, scope: 'all' });
-  expect(mockQuery.mock.calls[1][0]).toContain("SET status = 'revoked'");
+  expect(mockQuery.mock.calls[0][0]).toContain('FOR UPDATE');
+  expect(mockQuery.mock.calls[2][0]).toContain("SET status = 'revoked'");
+});
+
+test('implicit or stale grant-all intent does not clear a boundary', async()=>{
+  mockQuery.mockResolvedValueOnce({rows:[{id:55,member_id:'member-1',role:'employee'}]});
+  const implicit=await request(app()).delete('/3/location-access/55');
+  expect(implicit.status).toBe(409);expect(implicit.body.code).toBe('all_store_confirmation_required');
+  expect(mockQuery.mock.calls.some(([sql])=>sql.includes('SET status'))).toBe(false);
+  mockQuery.mockClear();
+  mockQuery.mockResolvedValueOnce({rows:[{id:55,member_id:'member-1',role:'employee'}]})
+    .mockResolvedValueOnce({rows:[{location_id:8,role_override:null}]});
+  const stale=await request(app()).delete('/3/location-access/55').send({scope:'all',confirm:true,expectedLocationIds:[7]});
+  expect(stale.status).toBe(409);expect(stale.body.code).toBe('store_scope_changed');
+  expect(mockQuery.mock.calls.some(([sql])=>sql.includes('SET status'))).toBe(false);
 });
 
 test('assigned members cannot read a sibling store through a location-scoped surface', async () => {

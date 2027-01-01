@@ -123,7 +123,8 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE ${schema}.support_conversations (
       id TEXT PRIMARY KEY, business_id BIGINT, customer_id UUID,
-      agent_id UUID, status TEXT)`);
+      agent_id UUID, status TEXT,
+      created_at timestamptz DEFAULT NOW(),reopened_at timestamptz,guest_verified_at timestamptz,first_response_at timestamptz,resolved_at timestamptz,sla_first_response_target timestamptz,sla_resolution_target timestamptz)`);
     await db.query(`CREATE TABLE ${schema}.support_conversation_messages (
       id UUID PRIMARY KEY, conversation_id TEXT, sender_id UUID,
       sender_name TEXT, message_type VARCHAR(20) DEFAULT 'text', channel VARCHAR(20) DEFAULT 'web_chat',
@@ -134,7 +135,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       expires_at TIMESTAMPTZ NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL '180 days'),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMP DEFAULT now())`);
     await db.query(`CREATE TABLE ${schema}.support_agents (
-      id TEXT PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
+      id UUID PRIMARY KEY, employer_id BIGINT, business_id BIGINT, user_id UUID,
       hire_date DATE, status TEXT, role TEXT, department TEXT,
       max_concurrent_chats INT, is_available BOOLEAN,
       total_conversations_handled INT, total_resolved_count INT,
@@ -144,7 +145,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       agent_id TEXT, skill_name TEXT, proficiency_level TEXT,
       years_of_experience INT, verified BOOLEAN)`);
     await db.query(`CREATE TABLE ${schema}.agent_daily_performance (
-      agent_id TEXT, performance_date DATE, conversations_handled INT,
+      agent_id UUID, business_id BIGINT, performance_date DATE, conversations_handled INT,
       conversations_resolved INT, avg_csat_score NUMERIC,
       avg_first_response_seconds NUMERIC, avg_resolution_seconds NUMERIC,
       sla_first_response_met_count INT, sla_first_response_violated_count INT)`);
@@ -192,11 +193,11 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       [USER_ID]);
     await db.query(
       `INSERT INTO support_agents (id, employer_id, business_id, user_id, status, role)
-       VALUES ('agent-7', 7, 42, $1, 'active', 'agent')`,
+       VALUES ('00000000-0000-4000-8000-000000000907', 7, 42, $1, 'active', 'agent')`,
       [USER_ID]);
     await db.query(
-      `INSERT INTO agent_daily_performance (agent_id, performance_date, conversations_handled, conversations_resolved, avg_csat_score, avg_first_response_seconds, avg_resolution_seconds, sla_first_response_met_count, sla_first_response_violated_count)
-       VALUES ('agent-7', CURRENT_DATE, 5, 4, 4.5, 60, 3600, 5, 0)`);
+      `INSERT INTO agent_daily_performance (agent_id,business_id, performance_date, conversations_handled, conversations_resolved, avg_csat_score, avg_first_response_seconds, avg_resolution_seconds, sla_first_response_met_count, sla_first_response_violated_count)
+       VALUES ('00000000-0000-4000-8000-000000000907',42,CURRENT_DATE, 5, 4, 4.5, 60, 3600, 5, 0)`);
     await db.query(
       `INSERT INTO helper_profiles (user_id, bio_long, hourly_rate_min, profile_photo_url)
        VALUES ($1, 'Experienced helper with more than twenty characters of bio.', 5000, $2),
@@ -273,7 +274,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
     expect(rows[0].avatar_url).toBe(PHOTO_URL);
 
     const getRes = response();
-    await getAgent({ params: { businessId: '42', agentId: 'agent-7' }, user: { id: USER_ID, role: 'admin' } }, getRes);
+    await getAgent({ params: { businessId: '42', agentId: '00000000-0000-4000-8000-000000000907' }, user: { id: USER_ID, role: 'admin' } }, getRes);
     expect(getRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     expect(getRes.json.mock.calls[0][0].data.avatar_url).toBe(PHOTO_URL);
   });

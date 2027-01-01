@@ -12,6 +12,7 @@ import {
   changeMembershipRole, listMemberships,
 } from '../api/vortex';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
 import { ACCESS_CHANGED_EVENT } from './useAccessProjection';
 
 // Roster and team action orchestration share one workspace scope. The page
@@ -23,6 +24,7 @@ export default function useBusinessTeamController({
   const [jobRoles, setJobRoles] = useState([]);
   const [roleChange, setRoleChange] = useState(null);
   // team tab
+  const [rosterScope, setRosterScope] = useState('unknown');
   const [members, setMembers]             = useState([]);
   const [permissionsMember, setPermissionsMember] = useState(null); // S-08 overrides editor
   const [membersLoading, setMembersLoading] = useState(false);
@@ -57,10 +59,11 @@ export default function useBusinessTeamController({
   const actionLocks = useRef(new Map());
   function beginSecondaryAction(channel) {
     const lifecycle = teamReadLifecycle.current;
+    const epoch = currentAuthEpoch();
     if (!bizId || !teamReady || lifecycle.scopeKey !== workspaceScopeKey || lifecycle.loadedScope !== workspaceScopeKey || actionLocks.current.get(channel) === lifecycle) return null;
     actionLocks.current.set(channel, lifecycle);
     return {
-      current: () => teamReadLifecycle.current === lifecycle,
+      current: () => teamReadLifecycle.current === lifecycle && isCurrentAuthEpoch(epoch),
       finish: () => { if (actionLocks.current.get(channel) === lifecycle) actionLocks.current.delete(channel); },
     };
   }
@@ -83,7 +86,8 @@ export default function useBusinessTeamController({
     if (!bizId || teamReadLifecycle.current.scopeKey !== workspaceScopeKey) return;
     const lifecycle = teamReadLifecycle.current;
     const generation = ++lifecycle.generation;
-    const current = () => teamReadLifecycle.current === lifecycle && lifecycle.generation === generation;
+    const epoch=currentAuthEpoch();
+    const current = () => teamReadLifecycle.current === lifecycle && lifecycle.generation === generation && isCurrentAuthEpoch(epoch);
     if (lifecycle.loadedScope !== workspaceScopeKey) {
       setMembers([]); setInvitations([]); setManagedBiz([]); setVortexTokens([]); setAccessCodes([]);
       setJobRoles([]); setOffboardingRecords([]); setTeamSectionErrors({});
@@ -100,14 +104,16 @@ export default function useBusinessTeamController({
       // never replaces tokens, codes, roles, or history with empty.
       const errors = {};
       const settle = (key, promise) => promise.catch(() => { errors[key] = true; return null; });
-      const [m, inv, managed, tokens, codes, roles, offboarding] = await Promise.all([
-        listMemberships(bizId, { strict: true }),
+      const m=await listMemberships(bizId,{strict:true,withScope:true});
+      if(!current())return;
+      const allScope=m.scope==='all';
+      const [inv, managed, tokens, codes, roles, offboarding] = await Promise.all([
         listMyInvitations({ strict: true }),
         settle('managed', listManagedBusinesses()),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId, { strict: true })) : Promise.resolve([]),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId, { strict: true })) : Promise.resolve([]),
+        allScope && LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId, { strict: true })) : Promise.resolve([]),
+        allScope && LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId, { strict: true })) : Promise.resolve([]),
         settle('roles', listJobRoles(bizId)),
-        settle('offboarding', listOffboardingRecords(bizId)),
+        allScope ? settle('offboarding', listOffboardingRecords(bizId)) : Promise.resolve([]),
       ]);
       if (!current()) return;
       lifecycle.loadedScope = workspaceScopeKey;
@@ -115,7 +121,8 @@ export default function useBusinessTeamController({
       if (roles) setJobRoles(roles);
       if (offboarding) setOffboardingRecords(offboarding);
       // listMemberships returns user_email; the team table expects member_email.
-      setMembers(m.map((row) => ({ ...row, member_email: row.member_email || row.user_email })));
+      setRosterScope(m.scope);
+      setMembers(m.members.map((row) => ({ ...row, member_email: row.member_email || row.user_email })));
       setInvitations(inv);
       if (managed) setManagedBiz(managed);
       if (tokens) setVortexTokens(tokens);
@@ -127,6 +134,9 @@ export default function useBusinessTeamController({
 
   // ── team ──────────────────────────────────────────────────────────────────
   async function handleInviteMember() {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     if (!form.invite_email?.trim()) { setFormErr(t('businessHub.errEmailRequired')); return; }
     if (!form.invite_role) { setFormErr(t('businessHub.errRoleRequired')); return; }
     // S-03: optional pay rate, entered in major units, stored as cents.
@@ -147,23 +157,30 @@ export default function useBusinessTeamController({
         pay_rate_cents: payRateCents,
         pay_rate_period: payRateCents !== undefined ? (form.invite_pay_period || 'hour') : undefined,
       });
+      if (!action.current()) return;
       toast.success(result.user_found ? t('businessHub.toastInviteSent') : t('businessHub.toastInviteRecorded'));
       closeModal();
       await loadTeam();
-    } catch (e) { setFormErr(e?.response?.data?.error || t('businessHub.toastInviteSendFail')); }
-    finally { setSaving(false); }
+    } catch (e) { if (action.current()) setFormErr(e?.response?.data?.error || t('businessHub.toastInviteSendFail')); }
+    finally { if (action.current()) setSaving(false); }
+    } finally { action.finish(); }
   }
 
   async function handleRevokeMember(member) {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     const isActive = member.status === 'active';
     const name = member.first_name || member.invite_email;
     if (!isActive) {
       if (!window.confirm(t('businessHub.confirmCancelInvite', { email: member.invite_email }))) return;
       try {
         await revokeMember(bizId, member.id);
+      if (!action.current()) return;
         toast.success(t('businessHub.toastMemberRemoved'));
         await loadTeam();
       } catch (e) {
+      if (!action.current()) return;
         // The member may have become active since the list loaded; the
         // server then applies the offboarding blocker gate to this route
         // too, and that refusal deserves its honest message.
@@ -178,9 +195,10 @@ export default function useBusinessTeamController({
     // 297 (G5-34, D-1866) / G5-R34 (D-1842): show everything the removal
     // will move before asking, all 8 preview counts plus any blockers,
     // not just tasks and visits.
-    // A failed preview falls back to the plain confirm, never blocks.
+    // A failed preview cannot authorize an unseen reassignment.
     let preview = null;
-    try { preview = await getOffboardingPreview(bizId, member.id); } catch { preview = null; }
+    try { preview = await getOffboardingPreview(bizId, member.id); } catch { if (action.current()) toast.error(t('businessHub.toastMemberRemoveFail')); return; }
+    if (!action.current() || !preview) return;
     const counts = preview?.counts || {};
     const blockers = (preview?.blockers || []).filter((b) => b === 'visit_in_progress' || b === 'clocked_in');
     const blockerText = blockers.map((b) => t(b === 'clocked_in' ? 'businessHub.removeBlockerClockedIn' : 'businessHub.removeBlockerVisitInProgress')).join(' ');
@@ -212,10 +230,12 @@ export default function useBusinessTeamController({
       // endpoint 503s while Vortex is launch-hidden, which left owners
       // unable to withdraw an invite sent to the wrong person.
       const removed = await removeMembership(bizId, member.id, overrideBlockers ? { override_blockers: true } : undefined);
+      if (!action.current()) return;
       setLastOffboarding({ name, offboarding: removed?.offboarding || null });
       toast.success(t('businessHub.toastMemberRemoved'));
       await loadTeam();
     } catch (e) {
+      if (!action.current()) return;
       // Server backstop: a direct call (or a stale preview) that hits a
       // blocker without the override gets a 409, not a silent removal.
       if (e?.response?.status === 409 && e?.response?.data?.code === 'remove_blocked') {
@@ -224,57 +244,78 @@ export default function useBusinessTeamController({
         toast.error(t('businessHub.toastMemberRemoveFail'));
       }
     }
+    } finally { action.finish(); }
   }
 
   async function handleResendInvite(member) {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     if (!bizId) return;
     try {
       await resendMemberInvite(bizId, member.id);
+      if (!action.current()) return;
       toast.success(t('businessHub.toastInviteResent'));
       await loadTeam();
-    } catch { toast.error(t('businessHub.toastInviteResendFail')); }
+    } catch { if (action.current()) toast.error(t('businessHub.toastInviteResendFail')); }
+    } finally { action.finish(); }
   }
 
   // S-10: expire a pending invite immediately (no waiting for the sweep).
   async function handleExpireInvite(member) {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     if (!bizId) return;
     if (!window.confirm(t('businessHub.confirmExpireInvite', { email: member.invite_email }))) return;
     try {
       await expireMemberInvite(bizId, member.id);
+      if (!action.current()) return;
       toast.success(t('businessHub.toastInviteExpired'));
       await loadTeam();
-    } catch { toast.error(t('businessHub.toastInviteExpireFail')); }
+    } catch { if (action.current()) toast.error(t('businessHub.toastInviteExpireFail')); }
+    } finally { action.finish(); }
   }
 
   // S-11 (Slice B BT-10): rehire sends an invitation pre-filled with
   // the previous role/job/pay; the person must accept to rejoin, and the
   // owner must approve first when the owner removed them.
   async function handleRehire(record) {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     if (!bizId || !record.user_id) return;
     if (!window.confirm(t('businessHub.confirmRehire', { name: record.user_name || record.user_email }))) return;
     try {
       const data = await rehireMember(bizId, { user_id: record.user_id });
+      if (!action.current()) return;
       toast.success(t(data?.requiresOwnerApproval ? 'businessHub.toastRehireInviteNeedsApproval' : 'businessHub.toastRehireInviteSent'));
       await loadTeam();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('businessHub.toastRehireFail'));
+      if (action.current()) toast.error(err?.response?.data?.error || t('businessHub.toastRehireFail'));
     }
+    } finally { action.finish(); }
   }
 
   async function handleApproveRehire(member) {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     if (!bizId || !member?.id) return;
     try {
       await approveRehire(bizId, member.id);
+      if (!action.current()) return;
       toast.success(t('businessHub.toastRehireApproved'));
       await loadTeam();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('businessHub.toastRehireApproveFail'));
+      if (action.current()) toast.error(err?.response?.data?.error || t('businessHub.toastRehireApproveFail'));
     }
+    } finally { action.finish(); }
   }
 
   async function handleApproveMember(member) {
     const action = beginSecondaryAction('membership-decision');
-    if (!action) return;
+    if (!action || rosterScope !== 'all') { action?.finish();return; }
     try {
       await approveMembership(bizId, member.id);
       if (action.current()) { toast.success(t('businessHub.toastMemberApproved')); await loadTeam(); }
@@ -284,7 +325,7 @@ export default function useBusinessTeamController({
 
   async function handleDenyMember(member) {
     const action = beginSecondaryAction('membership-decision');
-    if (!action) return;
+    if (!action || rosterScope !== 'all') { action?.finish();return; }
     try {
       if (!window.confirm(t('businessHub.confirmDenyMember'))) return;
       await denyMembership(bizId, member.id);
@@ -304,18 +345,23 @@ export default function useBusinessTeamController({
   }
 
   async function confirmChangeMemberRole() {
+    const action = beginSecondaryAction('team-administration');
+    if (!action || rosterScope !== 'all') { action?.finish(); return; }
+    try {
     if (!roleChange) return;
     const reason = roleChange.reason.trim();
     if (!reason) { setFormErr(t('businessHub.errReasonRequired')); return; }
     setSaving(true);
     try {
       await changeMembershipRole(bizId, roleChange.member.id, roleChange.newRole, { reason, confirm: true });
+      if (!action.current()) return;
       toast.success(t('businessHub.toastRoleChanged'));
       setRoleChange(null);
       setFormErr('');
       await loadTeam();
-    } catch { toast.error(t('businessHub.toastRoleChangeFail')); }
-    finally { setSaving(false); }
+    } catch { if (action.current()) toast.error(t('businessHub.toastRoleChangeFail')); }
+    finally { if (action.current()) setSaving(false); }
+    } finally { action.finish(); }
   }
 
   async function handleAcceptInvitation(inv) {
@@ -430,7 +476,7 @@ export default function useBusinessTeamController({
     setMembersLoading(true); setMembers([]);
   }
   return {
-    teamReady, scopedMembers, membersLoading, membersRead, teamReadScope,
+    teamReady, scopedMembers, membersLoading, membersRead, teamReadScope, rosterScope: teamReady ? rosterScope : 'unknown',
     jobRoles, roleChange, setRoleChange, permissionsMember, setPermissionsMember,
     invitations, managedBiz, offboardingRecords, lastOffboarding,
     vortexTokens, tokenForm, setTokenForm, generatingToken,

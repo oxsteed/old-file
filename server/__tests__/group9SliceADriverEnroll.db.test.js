@@ -64,6 +64,7 @@ if (CAN_RUN_DB) {
 }
 
 const pool = require('../db');
+const {seedCapturedDeliveryPayment}=require('./helpers/seedCapturedDeliveryPayment');
 const localDelivery = require('../controllers/localDeliveryController');
 const dispatchService = require('../services/localDeliveryDispatchService');
 const { capabilityFailures } = dispatchService;
@@ -146,11 +147,7 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
        RETURNING *`,
       [`DLV-G9A-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId, originState, destinationState, start, pickupEnd, deliveryEnd],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9a-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     return job;
   }
 
@@ -671,6 +668,12 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const customerId = await makeUser('customer');
     const job = await makeMarketplaceJob(customerId);
+    // The shared fixture has a canonical capture/ledger. Exercise the
+    // legal custody transitions; merely posting a job cannot earn payout.
+    await pool.query("UPDATE delivery_jobs SET status='assigned',dispatch_state='assigned',helper_user_id=$2,assigned_at=NOW() WHERE id=$1",[job.id,driverId]);
+    await pool.query("UPDATE delivery_jobs SET status='picked_up',picked_up_at=NOW() WHERE id=$1",[job.id]);
+    await pool.query("UPDATE delivery_jobs SET status='in_transit' WHERE id=$1",[job.id]);
+    await pool.query("UPDATE delivery_jobs SET status='delivered',dispatch_state='completed',delivered_at=NOW(),proof_verified_at=NOW() WHERE id=$1",[job.id]);
     const { rows: [payout] } = await pool.query(
       `INSERT INTO delivery_driver_payouts (delivery_job_id, driver_user_id, payout_cents, status)
        VALUES ($1, $2, 700, 'accrued') RETURNING *`,
@@ -706,7 +709,25 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
       [driverId, destinationAccountId],
     );
     const transferId = `tr_test${crypto.randomUUID().replace(/-/g, '')}`;
-    mockTransfersRetrieve.mockResolvedValue({ id: transferId, amount: 700, currency: 'usd', reversed: false, destination: destinationAccountId });
+    mockTransfersRetrieve.mockResolvedValue({ id: transferId, amount: 700, currency: 'usd', reversed: false, amount_reversed: 0, destination: destinationAccountId });
+    const self = await call(localDelivery.markDriverPayoutPaid, {
+      user: { id: approverId, role: 'admin' },
+      params:{payoutId:String(payout.id)}, body:{paymentReference:transferId},
+    });
+    expect(self.next.error).toMatchObject({code:'driver_payout_self_mark_paid',status:403});
+    expect(mockTransfersRetrieve).not.toHaveBeenCalled();
+    mockTransfersRetrieve.mockResolvedValueOnce({id:transferId,amount:701,currency:'usd',reversed:false,amount_reversed:0,destination:destinationAccountId});
+    const mismatch=await call(localDelivery.markDriverPayoutPaid,{
+      user:{id:payerId,role:'admin'},params:{payoutId:String(payout.id)},body:{paymentReference:transferId},
+    });
+    expect(mismatch.next.error).toMatchObject({code:'driver_payout_reference_amount_mismatch'});
+    expect((await pool.query('SELECT status FROM delivery_driver_payouts WHERE id=$1',[payout.id])).rows[0].status).toBe('approved');
+    mockTransfersRetrieve.mockResolvedValueOnce({id:transferId,amount:700,currency:'usd',reversed:false,amount_reversed:1,destination:destinationAccountId});
+    const partialReversal=await call(localDelivery.markDriverPayoutPaid,{
+      user:{id:payerId,role:'admin'},params:{payoutId:String(payout.id)},body:{paymentReference:transferId},
+    });
+    expect(partialReversal.next.error).toMatchObject({code:'driver_payout_reference_reversed'});
+    expect((await pool.query('SELECT status FROM delivery_driver_payouts WHERE id=$1',[payout.id])).rows[0].status).toBe('approved');
     const paid = await call(localDelivery.markDriverPayoutPaid, {
       user: { id: payerId, role: 'admin' },
       params: { payoutId: String(payout.id) },
@@ -790,11 +811,7 @@ ddescribe('Group 9 Slice A: driver enroll and prepare (451-455)', () => {
        RETURNING *`,
       [`DLV-G9A-${crypto.randomBytes(4).toString('hex').toUpperCase()}`, customerId],
     );
-    await pool.query(
-      `INSERT INTO delivery_payments (delivery_job_id, delivery_extra_id, customer_user_id, amount_cents, status, captured_at, idempotency_key)
-       VALUES ($1, NULL, $2, 1000, 'paid', NOW(), $3)`,
-      [job.id, customerId, `g9a-pay-${job.id}`],
-    );
+    await seedCapturedDeliveryPayment(pool,job);
     await expect(claimAction({
       params: { id: String(job.id) },
       body: {},

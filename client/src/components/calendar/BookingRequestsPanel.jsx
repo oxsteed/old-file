@@ -20,7 +20,7 @@ import '../../styles/CalendarPage.css';
  * accept / decline / counter-propose (provider).
  * Shows pending + counter_proposed (messenger + calendar origins).
  */
-export default function BookingRequestsPanel({ compact = true, onBookingConfirmed, hideWhenEmpty = false }) {
+export default function BookingRequestsPanel({ compact = true, onBookingConfirmed, hideWhenEmpty = false, businessId = null }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const { socket } = useSocket();
@@ -28,6 +28,8 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
   const [bookingRequests, setBookingRequests] = useState([]);
   const [acceptedBookings, setAcceptedBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError,setLoadError]=useState(false);
+  const requestRef=useRef(0);
   const [proposingBooking, setProposingBooking] = useState(null);
   // G-37: transfer drafts for accepted bookings (new provider id + reason).
   const [transferDrafts, setTransferDrafts] = useState({});
@@ -42,29 +44,32 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
   const actingRef = useRef(null); // synchronous guard closing the re-render race window
 
   const loadBookingRequests = useCallback(async () => {
-    setLoading(true);
+    const seq=++requestRef.current;
+    setLoading(true);setLoadError(false);
     try {
-      // Default server inbox = pending + counter_proposed
+      const scope=businessId==null?{}:{businessId:String(businessId)};
       const [incoming, accepted] = await Promise.all([
-        api.get('/bookings/incoming'),
-        // G-37: accepted bookings live here too, so the provider can hand
-        // one to another eligible provider instead of cancelling it.
-        api.get('/bookings/incoming', { params: { statuses: 'accepted' } }),
+        api.get('/bookings/incoming',{params:scope}),
+        api.get('/bookings/incoming',{params:{...scope,statuses:'accepted'}}),
       ]);
-      setBookingRequests(Array.isArray(incoming.data?.data) ? incoming.data.data : []);
-      setAcceptedBookings(Array.isArray(accepted.data?.data) ? accepted.data.data : []);
+      if(seq!==requestRef.current)return;
+      if(!Array.isArray(incoming.data?.data)||!Array.isArray(accepted.data?.data))throw new Error('Invalid booking response');
+      // Defense in depth: a scoped workspace never renders another scope.
+      const filter=rows=>businessId==null?rows:rows.filter(row=>String(row.businessId??row.business_id)===String(businessId));
+      setBookingRequests(filter(incoming.data.data));setAcceptedBookings(filter(accepted.data.data));
     } catch (err) {
-      console.error('Error loading booking requests:', err);
-      toast.error(t('calendar.errorLoadingBookings'));
+      if(seq===requestRef.current){setBookingRequests([]);setAcceptedBookings([]);setLoadError(true);}
     } finally {
-      setLoading(false);
+      if(seq===requestRef.current)setLoading(false);
     }
-  }, [t]);
+  }, [businessId]);
 
   useEffect(() => {
     loadBookingRequests();
+    return ()=>{requestRef.current++;};
   }, [loadBookingRequests]);
 
+  useEffect(()=>{const refresh=e=>{if(businessId!=null&&String(e.detail?.businessId)===String(businessId)&&e.detail?.source!=='booking-queue')loadBookingRequests();};window.addEventListener('business:operations-changed',refresh);return()=>window.removeEventListener('business:operations-changed',refresh);},[businessId,loadBookingRequests]);
   useEffect(() => {
     if (!socket) return undefined;
 
@@ -91,6 +96,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       await api.post(`/bookings/${bookingId}/accept`, overrideTimeOff ? { override_time_off: true } : {});
       toast.success(t('calendar.bookingConfirmed'));
       loadBookingRequests();
+      if(businessId!=null)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'booking-queue'}}));
       onBookingConfirmed?.();
     } catch (err) {
       console.error('Error confirming booking:', err);
@@ -131,6 +137,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       // queue instead of destroying the customer's request.
       toast.success(t(data?.returned ? 'calendar.bookingReturnedToQueue' : 'calendar.bookingDeclined', { defaultValue: 'Booking request declined.' }));
       loadBookingRequests();
+      if(businessId!=null)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'booking-queue'}}));
       onBookingConfirmed?.();
     } catch (err) {
       console.error('Error declining booking:', err);
@@ -151,6 +158,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       await api.post(`/bookings/${bookingId}/dispatch/return`);
       toast.success(t('calendar.bookingReturnedToQueue'));
       loadBookingRequests();
+      if(businessId!=null)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'booking-queue'}}));
       onBookingConfirmed?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t('calendar.errorReturningToQueue'));
@@ -187,6 +195,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
         return next;
       });
       loadBookingRequests();
+      if(businessId!=null)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'booking-queue'}}));
       onBookingConfirmed?.();
     } catch (err) {
       if (err?.response?.data?.code === 'transfer_unqualified'
@@ -231,6 +240,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       await api.post(`/bookings/${bookingId}/dispatch`, { memberId, ...(overrideTimeOff ? { override_time_off: true } : {}) });
       toast.success(t('calendar.bookingDispatched'));
       loadBookingRequests();
+      if(businessId!=null)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'booking-queue'}}));
       onBookingConfirmed?.();
     } catch (err) {
       const code = err?.response?.data?.code;
@@ -309,6 +319,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       );
       setProposingBooking(null);
       loadBookingRequests();
+      if(businessId!=null)window.dispatchEvent(new CustomEvent('business:operations-changed',{detail:{businessId,source:'booking-queue'}}));
       onBookingConfirmed?.();
     } catch (err) {
       console.error('Error counter-proposing booking:', err);
@@ -329,6 +340,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
     );
   }
 
+  if (loadError) return <div role="alert" className="booking-requests-empty"><p>{t('calendar.errorLoadingBookings')}</p><button type="button" onClick={loadBookingRequests} data-track-private>{t('common.retry')}</button></div>;
   if (bookingRequests.length === 0 && acceptedBookings.length === 0) {
     if (hideWhenEmpty) return null;
     return (

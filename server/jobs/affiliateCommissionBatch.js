@@ -113,11 +113,15 @@ async function runAffiliateCommissionBatch() {
     // up by a later run (the NOT EXISTS guard below).
     const commissionsToProcess = await pool.query(`
       SELECT
+        oi.id AS order_item_id,
         oi.order_id,
         oi.product_id,
         oi.total_price_cents,
         oi.fulfilled_quantity,
         oi.quantity,
+        COALESCE((SELECT SUM(a.gross_merchandise_minor) FROM marketplace_refund_item_allocations a
+          JOIN marketplace_transaction_refunds r ON r.id=a.refund_id AND r.status='succeeded' AND r.settled_at IS NOT NULL
+          WHERE a.order_item_id=oi.id),0)::bigint AS returned_gross_minor,
         mo.customer_id,
         mo.created_at as order_date,
         mp.affiliate_url,
@@ -142,13 +146,19 @@ async function runAffiliateCommissionBatch() {
         AND oi.attribution_kind IS DISTINCT FROM 'legacy_buyer_rebate'
         AND ap.helper_id <> mo.customer_id
         AND mo.completed_at IS NOT NULL
+        AND (SELECT COUNT(*) FROM marketplace_order_items exact WHERE exact.order_id=oi.order_id AND exact.product_id=oi.product_id)=1
         AND mp.affiliate_url IS NOT NULL
         AND ap.status = 'active'
         AND NOT EXISTS (
           SELECT 1 FROM affiliate_commissions ac
           WHERE ac.order_id = oi.order_id AND ac.product_id = oi.product_id
-            AND ac.status <> 'void'
+            AND (ac.order_item_id=oi.id OR ac.status <> 'void')
         )
+        AND NOT EXISTS (SELECT 1 FROM marketplace_transaction_refunds r
+          LEFT JOIN marketplace_return_refund_links l ON l.refund_id=r.id AND l.order_id=r.order_id
+          WHERE r.order_id=oi.order_id AND r.status IN ('pending','succeeded')
+            AND (r.status<>'succeeded' OR r.settled_at IS NULL OR l.amount_minor IS NULL OR l.cash_minor<>r.amount_cents
+              OR l.amount_minor<>COALESCE((SELECT SUM(a.buyer_portion_minor) FROM marketplace_refund_item_allocations a WHERE a.refund_id=r.id),0)))
         -- Cost audit 2026-11-13 item 15: a program flagged as missing its
         -- rate (commission_rate_missing_at set) is never re-selected while
         -- the rate is still NULL; setting a rate re-enables it without any
@@ -212,7 +222,7 @@ async function runAffiliateCommissionBatch() {
         // fulfilled — a later run picks the line up once fulfillment is
         // recorded, because the NOT EXISTS guard only blocks when a
         // non-void commission already exists for the line.
-        const fulfilledSale = fulfilledSaleCents(row.total_price_cents, row.fulfilled_quantity, row.quantity);
+        const fulfilledSale = Math.max(0, fulfilledSaleCents(row.total_price_cents, row.fulfilled_quantity, row.quantity)-Number(row.returned_gross_minor||0));
         if (fulfilledSale === 0) {
           logger.debug('Skipping commission for unfulfilled line', {
             orderId: row.order_id,
@@ -227,8 +237,8 @@ async function runAffiliateCommissionBatch() {
         if (row.affiliate_program_id) {
           const inserted = await pool.query(
             `INSERT INTO affiliate_commissions
-             (order_id, affiliate_program_id, product_id, commission_cents, commission_rate, product_sale_amount_cents, status, attribution_kind)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, 'referrer')
+             (order_id, affiliate_program_id, product_id, commission_cents, commission_rate, product_sale_amount_cents, status, attribution_kind,order_item_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'referrer',$8)
              ON CONFLICT (order_id, product_id) WHERE status <> 'void' AND legacy_duplicate = FALSE DO NOTHING`,
             [
               row.order_id,
@@ -237,7 +247,7 @@ async function runAffiliateCommissionBatch() {
               commissionCents,
               row.commission_rate,
               fulfilledSale,
-              'pending'
+              'pending',row.order_item_id
             ]
           );
 
@@ -303,11 +313,7 @@ async function runAffiliateCommissionBatch() {
          WHERE mo.id = affiliate_commissions.order_id
            AND mo.status IN ('refunded', 'cancelled')
        )
-       AND NOT EXISTS (
-         SELECT 1 FROM marketplace_transaction_refunds mtr
-         WHERE mtr.order_id = affiliate_commissions.order_id
-           AND mtr.status = 'succeeded'
-       )
+       AND marketplace_affiliate_kept_minor(affiliate_commissions.id)>0
        AND NOT EXISTS (
          SELECT 1 FROM marketplace_transactions mt
          JOIN stripe_chargebacks sc

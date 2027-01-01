@@ -340,7 +340,7 @@ export function useConversationChat(
     api.get(`/messages/conversations/${conversationId}/meta`)
       .then(res => {
         if (res.data.other_user_name) setOtherName(res.data.other_user_name);
-        if (res.data.helper_business_name) setHelperBusiness(res.data.helper_business_name);
+        setHelperBusiness(res.data.business_id != null ? (res.data.conversation_business_name || '') : '');
         if (res.data.job_title) setJobTitle(res.data.job_title);
         if (res.data.other_user_id) setOtherUserId(res.data.other_user_id);
         // Slice F (item 54): Didit fresh-verified flag for the counterpart.

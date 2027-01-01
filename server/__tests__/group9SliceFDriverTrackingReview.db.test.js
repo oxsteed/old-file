@@ -605,6 +605,37 @@ ddescribe('Group 9 Slice F: track shipments + review work (486-495)', () => {
     expect(unchanged.payout_cents).toBe(1800);
   });
 
+  test('driver dispute case is private, retried exactly and fresh after a prior dispute is resolved', async ()=>{
+    const driverId=await makeUser('helper',{defaultMode:'helper'});
+    const customerId=await makeUser('customer');
+    const adminId=await makeUser('admin');
+    await makeDriverProfile(driverId);
+    const job=await makeJob(customerId,{driverId,status:'delivered',deliveredAt:new Date()});
+    const payout=await makePayout(job,driverId);
+    const details={subject:'rating',description:'Synthetic private driver rating review'};
+    const submit=(requestKey,body=details)=>call(localDelivery.createDispute,{params:{id:String(job.id)},user:helperUser(driverId),headers:{'idempotency-key':requestKey},body});
+    const firstKey=key('g9f-dispute-replay');const first=await submit(firstKey);
+    expect(first.next).not.toHaveBeenCalled();
+    const repeated=await submit(firstKey);
+    expect(repeated.next).not.toHaveBeenCalled();
+    expect(repeated.res.payload).toMatchObject({duplicate:true,dispute:{id:first.res.payload.dispute.id},supportTicket:{id:first.res.payload.supportTicket.id}});
+    expect((await submit(firstKey,{...details,description:'Different private dispute description'})).next.error).toMatchObject({code:'delivery_idempotency_conflict'});
+    const read=(user)=>call(localDelivery.listJobDisputes,{params:{id:String(job.id)},user});
+    const driver=await read(helperUser(driverId));expect(driver.next).not.toHaveBeenCalled();
+    expect(driver.res.payload.disputes[0].supportCase).toMatchObject({id:first.res.payload.supportTicket.id,status:'open'});
+    const customer=await read(customerUser(customerId));expect(customer.next).not.toHaveBeenCalled();expect(customer.res.payload.disputes).toEqual([]);
+    const resolved=await call(localDelivery.resolveDispute,{params:{disputeId:String(first.res.payload.dispute.id)},user:operatorUser(adminId),body:{status:'resolved',resolution:'Synthetic independent operational resolution'}});
+    expect(resolved.next).not.toHaveBeenCalled();
+    const second=await submit(key('g9f-fresh-dispute'));
+    expect(second.next).not.toHaveBeenCalled();
+    expect(second.res.payload.dispute.id).not.toBe(first.res.payload.dispute.id);
+    expect(second.res.payload.supportTicket.id).not.toBe(first.res.payload.supportTicket.id);
+    const {rows:[caseRow]}=await pool.query('SELECT linked_type,linked_id,customer_id,area FROM support_conversations WHERE id=$1',[second.res.payload.supportTicket.id]);
+    expect(caseRow).toMatchObject({linked_type:'delivery_dispute',linked_id:String(second.res.payload.dispute.id),customer_id:driverId,area:'logistics_stations'});
+    const {rows:[current]}=await pool.query('SELECT payout_cents FROM delivery_driver_payouts WHERE id=$1',[payout.id]);
+    expect(current.payout_cents).toBe(payout.payout_cents);
+  });
+
   test('495: week bounds are Monday-Sunday in the driver timezone', () => {
     const wednesday = weekBoundsForDate(new Date('2026-11-18T12:00:00Z'), 'UTC');
     expect(wednesday.weekStartDate).toBe('2026-11-16');

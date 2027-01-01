@@ -81,7 +81,7 @@ function serializeSupplierOrder(row) {
     fulfillment_method: row.fulfillment_method || 'shipping',
     pickup_window_start: row.pickup_window_start || null,
     pickup_window_end: row.pickup_window_end || null,
-    pickup_ready_at: row.pickup_ready_at || null,
+    pickup_ready_at: row.independently_fulfilled ? null : row.pickup_ready_at || null,
     // G15-A9 (D-910): the full-order money fields are dropped — the
     // whole order's totals leak another program's revenue when a cart
     // mixes programs (D-833). Only the program's own share is exposed.
@@ -89,6 +89,7 @@ function serializeSupplierOrder(row) {
     // The order stores the actual charged currency; legacy null stays unknown.
     currency_code: row.currency_code ?? null,
     status: row.status,
+    independently_fulfilled:row.independently_fulfilled===true,
     payment_method: row.payment_method || null,
     item_count: Number(row.item_count || 0),
     total_quantity: Number(row.total_quantity || 0),
@@ -109,9 +110,9 @@ function serializeSupplierOrder(row) {
     // migration-134 columns the admin mark-shipped leg already writes;
     // delivered_at is stamped by the buyer confirmation leg (780,
     // D-842) and is null until then.
-    shipped_at: row.shipped_at || null,
-    tracking_number: row.tracking_number || null,
-    delivered_at: row.delivered_at || null,
+    shipped_at: row.independently_fulfilled ? null : row.shipped_at || null,
+    tracking_number: row.independently_fulfilled ? null : row.tracking_number || null,
+    delivered_at: row.independently_fulfilled ? null : row.delivered_at || null,
     // Fulfillment deadline (774, D-836): no deadline or SLA exists for
     // marketplace orders anywhere (food promised_at is restaurant-domain
     // only), so the deadline is explicitly null with its source stated
@@ -131,6 +132,7 @@ async function listSupplierOrders(pool, program, { status, limit = 50, offset = 
   const { rows } = await pool.query(
     `SELECT
        mo.*,
+       EXISTS(SELECT 1 FROM marketplace_suborders z WHERE z.order_id=mo.id) AS independently_fulfilled,
        u.first_name AS customer_first_name,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
@@ -185,6 +187,7 @@ async function getSupplierOrderDetail(pool, program, orderId) {
   const { rows } = await pool.query(
     `SELECT
        mo.*,
+       EXISTS(SELECT 1 FROM marketplace_suborders z WHERE z.order_id=mo.id) AS independently_fulfilled,
        u.first_name AS customer_first_name,
        COUNT(oi.id) FILTER (WHERE ${attributable})::int AS item_count,
        COALESCE(SUM(oi.quantity) FILTER (WHERE ${attributable}), 0)::int AS total_quantity,
@@ -221,10 +224,11 @@ async function getSupplierOrderDetail(pool, program, orderId) {
   const order = serializeSupplierOrder(rows[0]);
   // AFF-06: the shipping address is fulfillment data only for a
   // shipping order. A pickup order exposes no address at all.
-  order.shipping_address = order.fulfillment_method === 'shipping'
+  const isManagedSeller=rows[0].independently_fulfilled ? (await pool.query('SELECT 1 FROM marketplace_suborders WHERE order_id=$1 AND seller_owner_id=$2 AND seller_business_id IS NOT NULL LIMIT 1',[orderId,program.helper_id])).rowCount>0 : true;
+  order.shipping_address = isManagedSeller && order.fulfillment_method === 'shipping'
     ? (rows[0].shipping_address || null)
     : null;
-  order.notes = rows[0].notes || null;
+  order.notes = isManagedSeller ? rows[0].notes || null : null;
   const { rows: lines } = await pool.query(
     `SELECT oi.id, oi.product_id, mp.name AS product_name, oi.quantity,
             oi.fulfilled_quantity, oi.status, oi.unit_price_cents, oi.total_price_cents
@@ -467,6 +471,31 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
       err.statusCode = 404;
       throw err;
     }
+    // Affiliate credit is not seller authority. Managed orders may
+    // only ship through the canonical parcel service with exact ownership.
+    const {rows:managed}=await client.query('SELECT * FROM marketplace_suborders WHERE order_id=$1 ORDER BY id FOR UPDATE',[orderId]);
+    if(managed.length){
+      if(order.hub_marketplace_order_id)throw Object.assign(new Error('Use Station proof'),{statusCode:409});
+      const fulfillment=require('./marketplaceFulfillment');
+      const eligible=managed.filter(c=>c.seller_business_id&&String(c.seller_owner_id)===String(userId));
+      if(eligible.length!==1)throw Object.assign(new Error('Fulfill the exact seller order in Business Hub'),{statusCode:409});
+      const child=eligible[0];
+      await fulfillment.authorizeSeller(client,child.seller_business_id,userId,true);
+      const query='SELECT oi.id,oi.quantity,oi.fulfilled_quantity,COALESCE((SELECT sum(l.quantity) FROM marketplace_shipment_lines l WHERE l.order_item_id=oi.id),0)::int AS allocated,'+itemAttributableSql()+' AS attributable FROM marketplace_order_items oi JOIN marketplace_orders mo ON mo.id=oi.order_id WHERE oi.suborder_id=$4 AND oi.order_id=$5 ORDER BY oi.id';
+      const {rows:ownLines}=await client.query(query,[program.id,program.program_type,program.helper_id,child.id,orderId]);
+      if(!ownLines.length||ownLines.some(line=>!line.attributable))throw Object.assign(new Error('Use exact seller shipment quantities in Business Hub'),{statusCode:409});
+      const key='affiliate-parcel:'+program.id+':'+require('crypto').createHash('sha256').update(JSON.stringify([cleanCarrier,cleanTracking])).digest('hex');
+      const {rows:[prior]}=await client.query('SELECT * FROM marketplace_shipments WHERE suborder_id=$1 AND client_key=$2',[child.id,key]);
+      const project=parcel=>({...parcel,status:order.status==='paid'?'processing':order.status,fulfillment_method:parcel.method,shipped_at:parcel.method==='shipping'?parcel.created_at:null,pickup_ready_at:parcel.method==='pickup'?parcel.created_at:null});
+      if(prior){const parcel=await fulfillment.parcelProjection(client,prior);await client.query('COMMIT');return {shipment:project(parcel),alreadyShipped:true,buyerId:detail.buyerId};}
+      const accepted=child.fulfillment_state==='awaiting_acceptance'?await fulfillment.acceptLocked(client,order,child,userId):child;
+      const lines=ownLines.filter(l=>Number(l.fulfilled_quantity)>Number(l.allocated)).map(l=>({itemId:String(l.id),quantity:Number(l.fulfilled_quantity)-Number(l.allocated)}));
+      if(!lines.length)throw Object.assign(new Error('Prepare unshipped quantities first'),{statusCode:409});
+      const result=await fulfillment.createParcelLocked(client,order,accepted,userId,{clientRequestId:key,lines,trackingNumber:cleanTracking,carrier:cleanCarrier});
+      await client.query('COMMIT');
+      return {shipment:project(result.shipment),alreadyShipped:false,buyerId:detail.buyerId};
+    }
+    if(order.fulfillment_method==='pickup')throw Object.assign(new Error('Historical pickup requires exact seller reconciliation'),{statusCode:409});
     let updated;
     if (order.status === 'paid') {
       // MK-04: a pickup order is marked ready for pickup, not shipped.
@@ -610,6 +639,19 @@ async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines
       err.statusCode = 409;
       throw err;
     }
+    const {rows:managed}=await client.query('SELECT * FROM marketplace_suborders WHERE order_id=$1 ORDER BY id FOR UPDATE',[orderId]);
+    let allowedChild=null;
+    if(managed.length){
+      if(order.hub_marketplace_order_id)throw Object.assign(new Error('Use Station proof'),{statusCode:409});
+      const owned=managed.filter(c=>c.seller_business_id&&String(c.seller_owner_id)===String(userId));
+      if(owned.length!==1)throw Object.assign(new Error('Use the exact seller order in Business Hub'),{statusCode:409});
+      allowedChild=owned[0];
+      const fulfillment=require('./marketplaceFulfillment');
+      await fulfillment.authorizeSeller(client,allowedChild.seller_business_id,userId,true);
+      await fulfillment.assertNoCancellation(client,orderId);
+      if(!['awaiting_acceptance','accepted','shipping'].includes(allowedChild.fulfillment_state)||!['paid','processing'].includes(allowedChild.status))throw Object.assign(new Error('Seller order is no longer open'),{statusCode:409});
+      if(allowedChild.fulfillment_state==='awaiting_acceptance')await fulfillment.acceptLocked(client,order,allowedChild,userId);
+    }
     const updatedLines = [];
     for (const [itemId, quantity] of wanted) {
       const { rows: [line] } = await client.query(
@@ -620,7 +662,7 @@ async function fulfillSupplierOrderLines({ pool, program, orderId, userId, lines
           FOR UPDATE OF oi`,
         [program.id, program.program_type, program.helper_id, itemId, orderId]
       );
-      if (!line) {
+      if (!line || (allowedChild&&String(line.suborder_id)!==String(allowedChild.id))) {
         const err = new Error('Order line not found');
         err.statusCode = 404;
         throw err;

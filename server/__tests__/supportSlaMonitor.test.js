@@ -9,7 +9,7 @@ jest.mock('../services/websocketService', () => ({
   broadcastToAdmins: jest.fn(),
 }));
 jest.mock('../services/notificationService', () => ({
-  sendNotification: jest.fn().mockResolvedValue(undefined),
+  sendNotification: jest.fn().mockResolvedValue({ success: true, delivered: { inApp: true } }),
 }));
 
 beforeEach(() => {
@@ -69,7 +69,7 @@ test('marks each newly breached SLA once and alerts the assigned agent', async (
 test('a failed notify leaves the breach unmarked and does not block later rows', async () => {
   notificationService.sendNotification
     .mockRejectedValueOnce(new Error('db down'))
-    .mockResolvedValueOnce({ success: true });
+    .mockResolvedValueOnce({ success: true, delivered: { inApp: true } });
   mockQuery
     .mockResolvedValueOnce({ rows: [{ locked: true }] })
     .mockResolvedValueOnce({ rows: [
@@ -109,4 +109,25 @@ test('does not query for breaches when another worker owns the lock', async () =
   await expect(runSupportSlaMonitor()).resolves.toEqual({ locked: false, updated: 0 });
   expect(mockQuery).toHaveBeenCalledTimes(1);
   expect(WebSocketService.broadcastToAdmins).not.toHaveBeenCalled();
+});
+
+test('does not acknowledge an unassigned breach or broadcast case details', async () => {
+  const unassigned = breachRow({ agent_id: null, agent_user_id: null });
+  mockQuery
+    .mockResolvedValueOnce({ rows: [{ locked: true }] })
+    .mockResolvedValueOnce({ rows: [unassigned] })
+    .mockResolvedValueOnce({ rows: [unassigned] });
+  await expect(runSupportSlaMonitor()).resolves.toEqual({ locked: true, updated: 0 });
+  expect(notificationService.sendNotification).not.toHaveBeenCalled();
+  expect(WebSocketService.broadcastToAdmins).not.toHaveBeenCalled();
+  expect(updateCalls()).toHaveLength(0);
+});
+test('an opted-out recipient is not counted as notified', async () => {
+  notificationService.sendNotification.mockResolvedValueOnce({ success: true, delivered: { inApp: false, push: false, email: false, emailQueued: false } });
+  mockQuery
+    .mockResolvedValueOnce({ rows: [{ locked: true }] })
+    .mockResolvedValueOnce({ rows: [breachRow()] })
+    .mockResolvedValueOnce({ rows: [breachRow()] });
+  await expect(runSupportSlaMonitor()).resolves.toEqual({ locked: true, updated: 0 });
+  expect(updateCalls()).toHaveLength(0);
 });

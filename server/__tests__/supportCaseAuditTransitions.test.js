@@ -52,16 +52,16 @@ test('resolution retires queue and releases assignments', async () => {
   expect(mockQuery.mock.calls.map(([sql]) => sql).join('\n')).toMatch(/UPDATE support_queue[\s\S]+UPDATE conversation_assignments/);
 });
 
-test('reopen restores precisely one removed queue entry and clears resolution', async () => {
+test('reopen delegates the atomic queue/cycle restore to the canonical status transition', async () => {
   mockQuery.mockResolvedValueOnce({ rows: [row] })
-    .mockResolvedValueOnce({ rows: [{ ...row, status: 'open' }] })
-    .mockResolvedValueOnce({ rows: [] })
-    .mockResolvedValueOnce({ rows: [] })
-    .mockResolvedValueOnce({ rows: [{ id: 'queue1' }] });
+    .mockResolvedValueOnce({ rows: [{ ...row, status: 'open' }] });
   const { res } = await respond(cases.reopenMyCase);
   expect(res.json).toHaveBeenCalled();
   expect(mockQuery.mock.calls[1][0]).toContain('resolution_summary = NULL');
-  expect(mockQuery.mock.calls[4][0]).toContain('LIMIT 1');
+  // Actual single-row queue restoration is exercised on migrated PostgreSQL
+  // in supportSlaLifecycle.db.test.js. No second noncanonical restore here.
+  expect(mockQuery.mock.calls[1][0]).toContain("status = 'open'");
+  expect(mockQuery).toHaveBeenCalledTimes(2);
 });
 
 test('merged case cannot receive a new reply', async () => {

@@ -60,6 +60,12 @@
     "title": "Bandeja de atención"
   },
   "reasons": {
+    "marketplaceAcceptance": "Aceptar pedido de Marketplace #{{order}}",
+    "marketplaceDispatch": "Preparar artículos restantes del pedido #{{order}}",
+    "marketplaceReportedDelay": "Retraso comunicado del pedido #{{order}}",
+    "marketplaceReturnReview": "Revisar devolución del pedido #{{order}}",
+    "marketplaceReturnReceipt": "Registrar recepción física de la devolución #{{order}}",
+    "marketplaceRefundEvidence": "Registrar prueba de reembolso externo del pedido #{{order}}",
     "amendmentRequest": "Solicitud de modificación",
     "approvalRestricted": "Aprobación restringida",
     "atCapacity": "Al límite de capacidad",

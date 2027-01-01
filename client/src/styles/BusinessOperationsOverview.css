@@ -22,3 +22,53 @@
 .business-operations__analytics { justify-self: start; }
 [dir="rtl"] .business-operations button svg:last-child { transform: scaleX(-1); }
 @media (max-width: 480px) { .business-operations__attention li { align-items: flex-start; flex-wrap: wrap; } }
+
+/* V2 workspace rhythm keeps the existing real pending counts and role scope. */
+.bh-page--v2 .business-operations { gap: .9rem; }
+.bh-page--v2 .business-operations__heading { align-items:center; }
+.bh-page--v2 .business-operations__heading h2 { letter-spacing:-.035em; }
+.bh-page--v2 .business-operations__heading p { font-size:.83rem; }
+.bh-page--v2 .business-operations__zone { font-size:.75rem; margin:0; }
+.bh-page--v2 .business-operations__cards { gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); }
+.bh-page--v2 .business-operations__card { padding:1rem; border-radius:12px; }
+.bh-page--v2 .business-operations__card dt { font-size:.78rem; align-items:flex-start; min-height:2.3em; }
+.bh-page--v2 .business-operations__card dt svg { flex:none; color:var(--bo-accent); }
+.bh-page--v2 .business-operations__card dd { font-size:clamp(1.4rem,3vw,1.8rem); margin:.35rem 0; font-variant-numeric:tabular-nums; letter-spacing:-.03em; }
+.bh-page--v2 .business-operations__card button { font-size:.78rem; }
+.bh-page--v2 .business-operations__attention { padding:0; }
+.bh-page--v2 .business-operations__attention h3 { padding:1rem; margin:0; font-size:1rem; border-bottom:1px solid var(--color-border); }
+.bh-page--v2 .business-operations__attention li { padding:.55rem 1rem; font-size:.88rem; }
+.bh-page--v2 .business-operations__attention p { padding:1rem; font-size:.85rem; }
+.bh-page--v2 .business-operations__analytics { font-size:.85rem; background:var(--color-card-bg); border:1px solid var(--color-border); padding:.7rem 1rem; }
+@media(max-width:700px) {
+  .bh-page--v2 .business-operations__cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+  .bh-page--v2 .business-operations__card { padding:.7rem; }
+  .bh-page--v2 .business-operations__card :is(dt,button) { overflow-wrap:anywhere; }
+  .bh-page--v2 .business-operations__attention li { align-items:center; }
+}
+
+.bh-page--v2 .business-operations__work-grid { display:grid; gap:.85rem; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; }
+.bh-page--v2 .business-operations__work-grid > :only-child { grid-column:1/-1; }
+.bh-page--v2 .business-operations__schedule { background:var(--color-card-bg); border:1px solid var(--color-border); border-radius:12px; overflow:hidden; }
+.bh-page--v2 .business-operations__schedule header { display:flex; flex-wrap:wrap; gap:.35rem; justify-content:space-between; align-items:center; padding:.5rem 1rem; border-bottom:1px solid var(--color-border); }
+.bh-page--v2 .business-operations__schedule h3 { margin:0; font-size:1rem; }
+.bh-page--v2 .business-operations__schedule header button { font-size:.75rem; padding-inline:0; }
+.bh-page--v2 .business-operations__schedule ul { margin:0; padding:0; list-style:none; }
+.bh-page--v2 .business-operations__schedule li { display:flex; gap:.65rem; align-items:center; padding:.9rem 1rem; border-bottom:1px solid var(--color-border); }
+.bh-page--v2 .business-operations__schedule li:last-child { border-bottom:0; }
+.bh-page--v2 .business-operations__schedule li svg { flex:none; color:var(--bo-accent); }
+.bh-page--v2 .business-operations__schedule li div { flex:1; display:grid; gap:.15rem; min-width:0; font-size:.83rem; }
+.bh-page--v2 .business-operations__schedule li div span { color:var(--bo-muted); font-size:.73rem; }
+.bh-page--v2 .business-operations__schedule .business-operations__schedule-status { font-size:.7rem; padding:.25rem .35rem; border:1px solid var(--color-border); border-radius:5px; }
+.bh-page--v2 .business-operations__schedule p { margin:0; padding:1rem; color:var(--bo-muted); font-size:.85rem; }
+@media(max-width:1050px) { .bh-page--v2 .business-operations__work-grid { grid-template-columns:minmax(0,1fr); } }
+
+.bh-page--v2 .business-operations__revenue { background:var(--color-card-bg); border:1px solid var(--color-border); border-radius:12px; }
+.bh-page--v2 .business-operations__revenue header { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:.65rem 1rem; border-bottom:1px solid var(--color-border); }
+.bh-page--v2 .business-operations__revenue header h3 { margin:0; font-size:1rem; }
+.bh-page--v2 .business-operations__revenue .business-operations__analytics { background:transparent; border:0; font-size:.8rem; padding-inline:0; }
+.bh-page--v2 .business-operations__revenue>details>summary { padding:.7rem 1rem; font-size:.85rem; }
+.bh-page--v2 .business-operations__revenue>details>p { padding:1rem; }
+@media(max-width:700px) {
+  .bh-page--v2 .business-operations__card:last-child:nth-child(odd) { grid-column:1/-1; }
+}

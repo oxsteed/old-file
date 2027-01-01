@@ -4,7 +4,6 @@ const db = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { logAdminAction } = require('./auditService');
-const { SLA_WINDOW_MS } = require('./supportCaseService');
 
 // One Door, One Case: the lifecycle runs on cases, in the case status
 // vocabulary. Phase 4 renamed the module from its ticket-era name;
@@ -147,9 +146,6 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
     // queue unassigned and the claim clock restarts, matching
     // supportCasesController.reopenCaseRow.
     const reopening = status === 'open' && ['resolved', 'closed'].includes(before.status);
-    const slaDueAt = reopening
-      ? new Date(Date.now() + (SLA_WINDOW_MS[before.priority] || SLA_WINDOW_MS.normal))
-      : null;
     const { rows: [ticket] } = await client.query(
       `UPDATE support_conversations SET status = $2::text, updated_at = now(),
          resolved_at = CASE WHEN $2::text = 'resolved' THEN now() WHEN $2::text = 'open' THEN NULL ELSE resolved_at END,
@@ -157,10 +153,9 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
          agent_id = CASE WHEN $4::boolean THEN NULL ELSE agent_id END,
          assigned_at = CASE WHEN $4::boolean THEN NULL ELSE assigned_at END,
          reopened_at = CASE WHEN $4::boolean THEN now() ELSE reopened_at END,
-         sla_escalated_at = CASE WHEN $4::boolean THEN NULL ELSE sla_escalated_at END,
-         sla_due_at = CASE WHEN $4::boolean THEN $5::timestamptz ELSE sla_due_at END
+         sla_escalated_at = CASE WHEN $4::boolean THEN NULL ELSE sla_escalated_at END
        WHERE id = $1 AND status = $3
-       RETURNING *, customer_id AS user_id, case_number AS ticket_number`, [ticketId, status, before.status, reopening, slaDueAt],
+       RETURNING *, customer_id AS user_id, case_number AS ticket_number`, [ticketId, status, before.status, reopening],
     );
     if (!ticket) throw new AppError('Ticket changed during update', 409, 'ticket_state_conflict');
     const stamped = await stampEvidence();

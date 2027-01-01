@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import {useSearchParams} from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import adminApi from '../../lib/adminApi';
 import PageMeta from '../../components/PageMeta';
@@ -22,8 +23,12 @@ export default function OrderManagement() {
     sortOrder: 'DESC'
   });
 
+  const [search,setSearch]=useSearchParams();
+  const linkedOrder=search.get('marketplaceOrder');
+  const validLinkedOrder=linkedOrder&&/^[1-9]\d{0,18}$/.test(linkedOrder)&&BigInt(linkedOrder)<=9223372036854775807n?linkedOrder:null;
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  useEffect(()=>{if(validLinkedOrder){setSelectedOrder({id:validLinkedOrder});setShowDetailModal(true);}},[validLinkedOrder]);
 
   // G1-B6: the admin return queue lives on this page as a second tab,
   // because this is where the operations admins already work. Deciding
@@ -311,6 +316,7 @@ export default function OrderManagement() {
         <OrderDetailModal
           order={selectedOrder}
           onClose={() => {
+            if(search.has('marketplaceOrder')){const next=new URLSearchParams(search);next.delete('marketplaceOrder');setSearch(next,{replace:true});}
             setShowDetailModal(false);
             setSelectedOrder(null);
           }}

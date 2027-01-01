@@ -31,12 +31,13 @@ function Quotes({ base }) {
             <span className="g56-badge">{p.tr('expired')}: {p.data.totals.expired}</span>
             <span className="g56-badge">{p.tr('waiting')}: {p.data.totals.waiting}</span>
             <span className="g56-badge">{p.tr('avgAccepted')}: {p.data.average_accepted_cents == null ? '—' : money(p.data.average_accepted_cents)}</span>
+            {p.data.by_currency?.length>1&&p.data.by_currency.map(c=><span key={c.currency_code||'unknown'} className="g56-badge">{p.tr('avgAccepted')} {c.currency_code||''}: {c.currency_code&&c.accepted>0?moneyFmt(Math.round(Number(c.accepted_cents)/c.accepted),c.currency_code):'—'}</span>)}
             {p.data.totals.internal_declined > 0 && <span className="g56-badge">{p.tr('internalDeclined')}: {p.data.totals.internal_declined}</span>}
           </div>
           {p.data.by_person.length > 0 && (
             <G56DataTable title={p.tr('quotes')}><table className="g56-table">
               <thead><tr><th scope="col">{p.tr('person')}</th><th scope="col">{p.tr('sent')}</th><th scope="col">{p.tr('accepted')}</th><th scope="col">{p.tr('acceptance')}</th><th scope="col">{p.tr('acceptedValue')}</th></tr></thead>
-              <tbody>{p.data.by_person.map(r => <tr key={r.user_id || 'none'}><td>{r.name || '—'}</td><td>{r.sent}</td><td>{r.accepted}</td><td>{pct(r.acceptance_rate)}</td><td>{money(r.accepted_cents)}</td></tr>)}</tbody>
+              <tbody>{p.data.by_person.map(r => <tr key={r.user_id || 'none'}><td>{r.name || '—'}</td><td>{r.sent}</td><td>{r.accepted}</td><td>{pct(r.acceptance_rate)}</td><td>{r.accepted_by_currency?.length?r.accepted_by_currency.map(c=>c.currency_code?moneyFmt(c.accepted_cents,c.currency_code):'—').join(' · '):r.accepted_cents==null?'—':money(r.accepted_cents)}</td></tr>)}</tbody>
             </table></G56DataTable>
           )}
           {p.data.decline_reasons.length > 0 && <p>{p.tr('topReasons')}: {p.data.decline_reasons.map(r => `${r.reason} (${r.n})`).join(' · ')}</p>}

@@ -42,6 +42,10 @@ test('assisted claims: actual scoped SQL, one-use expiry/consent, recipient-only
   await pg.exec(mig('20261231171500_oxsteed_mail_capabilities.sql'));
   await pg.exec(mig('20261231171510_mail_physical_delivery_routes.sql'));
   await pg.exec(mig('20261231171530_mail_assisted_sessions.sql'));
+  // Canonical recipient-only pickup now reads the optional immutable Mail
+  // driver split. Keep the actual migration in this isolated fixture.
+  await pg.exec(ddl('20261217110000_oxsteed_logistics_parcels.sql','logistics_custody_events'));
+  await pg.exec(mig('20270101113040_mail_delivery_recovery.sql'));
   await pg.query("INSERT INTO users(id,didit_status,didit_verified_at,didit_session_id) SELECT id,'verified',now(),'synthetic' FROM unnest($1::uuid[]) ids(id)",[[operator,recipient,outsider,sender,otherOperator]]);
   await pg.query("INSERT INTO credit_stations(id,owner_user_id,name,country_code,status,identity_verified_at,training_completed_at,latitude,longitude) VALUES($1,$2,'Fixture A','HT','active',now(),now(),18,-72),($3,$4,'Fixture B','HT','active',now(),now(),18,-72)",[station,operator,anotherStation,otherOperator]);
   await pg.query("INSERT INTO verify_identities(id,user_id,oxsteed_id,tier) VALUES($1,$2,'SYN-ID-1',2),($3,$4,'SYN-ID-2',2)",[identity,recipient,otherIdentity,outsider]);

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import {retailStationCopy} from './logistics/hub/retailStationCopy';
 import SectionLoadError from '../components/SectionLoadError';
 import OxsteedMailBox from './OxsteedMailBox';
 import MailPhysicalDelivery from './oxsteed-mail/MailPhysicalDelivery';
@@ -27,10 +28,12 @@ const MailExpansionHub=React.lazy(()=>import("./oxsteed-mail/MailExpansionHub"))
 
 export default function OxsteedParcelsPage({mailEntry=false}) {
   const { user } = useAuth();
-  return <ParcelWorkspace key={`${user?.id||'none'}:${mailEntry}`} viewerId={user?.id} mailEntry={mailEntry} />;
+  const requested=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('shipment');
+  const focusShipmentId=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(requested||'')?requested:null;
+  return <ParcelWorkspace key={`${user?.id||'none'}:${mailEntry}:${focusShipmentId||''}`} viewerId={user?.id} mailEntry={mailEntry} focusShipmentId={focusShipmentId} />;
 }
 
-function ParcelWorkspace({ viewerId,mailEntry }) {
+function ParcelWorkspace({ viewerId,mailEntry,focusShipmentId }) {
   const { t, i18n } = useTranslation();
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
@@ -73,6 +76,8 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
   const [actualWeights, setActualWeights] = useState({});
   const [sealedChecks,setSealedChecks]=useState({});
   const [exceptionNote, setExceptionNote] = useState('');
+  const [recoveryOptions,setRecoveryOptions]=useState({});
+  const [recoverySelection,setRecoverySelection]=useState({});
   const [bond, setBond] = useState({ amount: '', currency: 'USD' });
   const idempotencyRef = useRef(null);
   const bondIdempotencyRef = useRef(null);
@@ -114,9 +119,9 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
     readRevision.current.mine = revision;
     setMineLoading(true);
     try {
-      const res = await api.get('/parcels/shipments/mine', {params:filter==='all'?{}:{mailRole:filter,...(cursor?{cursor}:{})}});
+      const res = focusShipmentId?await api.get('/parcels/shipments/'+encodeURIComponent(focusShipmentId)):await api.get('/parcels/shipments/mine', {params:filter==='all'?{}:{mailRole:filter,...(cursor?{cursor}:{})}});
       if (!mounted.current || readRevision.current.mine !== revision) return;
-      const shipments = authorizedParcelRows(res.data, viewerId);
+      const shipments = focusShipmentId?authorizedParcelRows({userId:res.data?.userId,shipments:res.data?.shipment?.id===focusShipmentId?[{...res.data.shipment,roles:res.data.roles}]:null},viewerId):authorizedParcelRows(res.data, viewerId);
       setMine(previous=>append?[...previous,...shipments.filter(s=>!previous.some(p=>p.id===s.id))]:shipments);
       setNextMailCursor(typeof res.data?.nextMailCursor==='string'?res.data.nextMailCursor:null);setMineLoaded(true); clearSectionError('mine');
       // A code remains visible only while this account still has the
@@ -125,7 +130,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
       setMyCode(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => allowed.has(String(key)))));
     } catch { if (mounted.current && readRevision.current.mine === revision) markSectionError('mine'); }
     finally { if (mounted.current && readRevision.current.mine === revision) setMineLoading(false); }
-  }, [viewerId]);
+  }, [viewerId,focusShipmentId]);
   const loadOffers = useCallback(async () => {
     const revision = (readRevision.current.offers || 0) + 1;
     readRevision.current.offers = revision;
@@ -475,6 +480,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
         <label>{t('oxsteedParcels.exceptionNote')}
           <input value={exceptionNote}
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
+        {focusShipmentId&&<a href={mailEntry?'/parcels/mail':'/parcels'} data-track-private>{retailStationCopy(language).allParcels}</a>}
         {sectionErrors.mine && <SectionLoadError onRetry={loadMine} />}
         {mineLoading && <p role="status">{t('common.loading')}</p>}
         {!mineLoading && mineLoaded && records.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
@@ -561,12 +567,12 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
                   <span>{t('oxsteedParcels.pendingHandoffSelfRemedy')}</span>)}
                 {s.pending_handoff && !s.pending_handoff_by_me && (
                   <span>{t('oxsteedParcels.pendingHandoff')}</span>)}
-                {has('driver') && s.status === 'in_transit' && !s.pending_handoff && (
+                {has('driver') && (s.status === 'in_transit' || (s.mail_box_shipment && s.status==='exception' && s.exception_from_status==='out_for_delivery') || (s.station_pickup_only===true&&s.status==='out_for_delivery')) && !s.pending_handoff && (
                   <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/arrive`, {}))}>
-                    {t('oxsteedParcels.actionArrive')}</button>)}
+                    {s.status!=='in_transit'?t('oxsteedMail.returnToStation'):t('oxsteedParcels.actionArrive')}</button>)}
                 {has('driver', 'dest_station') && s.status === 'at_dest_station'
-                  && !s.pending_handoff && (!s.mail_box_shipment||s.mail_delivery_mode!=='station') && (
+                  && !s.pending_handoff && s.station_pickup_only!==true && (!s.mail_box_shipment||s.mail_delivery_mode!=='station') && (
                   <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/out-for-delivery`, {}))}>
                     {t('oxsteedParcels.actionOutForDelivery')}</button>)}
@@ -576,6 +582,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
                     {t('oxsteedParcels.actionPayStorage')}</button>)}
                 {has('driver', 'dest_station')
                   && ['at_dest_station', 'out_for_delivery'].includes(s.status)
+                  && (s.station_pickup_only!==true||(has('dest_station')&&s.status==='at_dest_station'))
                   && (!s.mail_box_shipment||s.mail_delivery_mode==='station'||(has('driver')&&s.status==='out_for_delivery'))
                   && !s.pending_handoff && (
                   <>
@@ -588,6 +595,45 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
                         { pickupCode: pickupCodes[s.id] || '',sealedIntact:sealedChecks[s.id]===true }))}>
                       {t('oxsteedParcels.actionDeliver')}</button>
                   </>)}
+                {s.mail_driver_release_token&&has('driver','origin_station','dest_station')&&(
+                  <>
+                    {s.mail_driver_split_preview&&<p>{t('oxsteedMail.driverSplitTerms',{
+                      linehaul:money(s.mail_driver_split_preview.linehaulPayMinor,s.currency),
+                      lastMile:money(s.mail_driver_split_preview.lastMilePayMinor,s.currency)
+                    })}</p>}
+                    <button type="button" disabled={mineActionDisabled} onClick={()=>run(()=>api.post(
+                      `/parcels/shipments/${s.id}/mail-release-driver`,{
+                        expectedAssignment:s.mail_driver_release_token,
+                        ...(s.mail_driver_split_preview?{confirmSplit:true,
+                          expectedLinehaulMinor:s.mail_driver_split_preview.linehaulPayMinor,
+                          expectedLastMileMinor:s.mail_driver_split_preview.lastMilePayMinor}:{})
+                      }
+                    ))}>{t(s.mail_driver_release_stage==='split'?'oxsteedMail.releaseDriverSplit':s.mail_driver_release_stage==='replacement'?'oxsteedMail.releaseLastMileDriver':'oxsteedMail.releaseDriver')}</button>
+                  </>)}
+                {has('recipient')&&s.mail_rebook_available&&(
+                  <div data-track-private>
+                    <button type="button" disabled={mineActionDisabled} onClick={async()=>{
+                      const result=await run(()=>api.get(`/parcels/mail/delivery/shipments/${s.id}/recovery-options`),null,'recovery-read');
+                      if(!result||!mounted.current)return;
+                      setRecoveryOptions(p=>({...p,[s.id]:{source:s.mail_current_route_id,routes:result.data.routes||[]}}));
+                      setRecoverySelection(p=>({...p,[s.id]:''}));
+                    }}>{t('oxsteedMail.rebookWindow')}</button>
+                    {recoveryOptions[s.id]?.source===s.mail_current_route_id&&(
+                      recoveryOptions[s.id].routes.length? <>
+                        <select aria-label={t('oxsteedMail.rebookWindow')} value={recoverySelection[s.id]||''}
+                          disabled={mineActionDisabled} onChange={e=>setRecoverySelection(p=>({...p,[s.id]:e.target.value}))}>
+                          <option value="">{t('oxsteedMail.rebookWindow')}</option>
+                          {recoveryOptions[s.id].routes.map(route=><option key={route.id} value={route.id}>
+                            {windowLabel(route)}{route.communityPoint?' · '+route.communityPoint.landmark:''}
+                          </option>)}
+                        </select>
+                        <button type="button" disabled={mineActionDisabled||!recoverySelection[s.id]} onClick={()=>run(
+                          ()=>api.post(`/parcels/mail/delivery/shipments/${s.id}/rebook`,{
+                            routeId:recoverySelection[s.id],expectedRouteId:s.mail_current_route_id,consent:true
+                          })
+                        )}>{t('oxsteedMail.rebookConfirm')}</button>
+                      </>:<p>{t('oxsteedMail.rebookNoRoutes')}</p>)}
+                  </div>)}
                 {has('driver', 'origin_station', 'dest_station')
                   && ['dropped_off', 'in_transit', 'at_dest_station', 'out_for_delivery']
                     .includes(s.status) && (
@@ -598,7 +644,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
                 {has('driver', 'origin_station', 'dest_station')
                   && s.status === 'exception' && (
                   <>
-                    <button type="button" disabled={mineActionDisabled} onClick={() => run(
+                    <button type="button" disabled={mineActionDisabled || (s.mail_delivery_window&&Date.parse(s.mail_delivery_window.endsAt)<=Date.now())} onClick={() => run(
                       () => api.post(`/parcels/shipments/${s.id}/resume-exception`, {}))}>
                       {t('oxsteedParcels.actionResume')}</button>
                     <button type="button" disabled={mineActionDisabled} onClick={() => run(
@@ -688,7 +734,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
           {offerState === 'registered' && offers.map((o) => (
             <li key={o.id}>
               <span>{o.tracking_code} · {o.origin_station_name || ''}
-                {' → '}{o.dest_station_name || ''}
+                {' → '}{o.mail_last_mile_only?t('oxsteedMail.lastMileOnly'):o.dest_station_name || ''}
                 {' '}· {t('oxsteedParcels.driverPay', {
                   pay: money(o.driver_pay_minor, o.currency) })}
                 {o.mail_delivery_window&&<> · {t('oxsteedMail.deliveryWindow')}: {windowLabel(o.mail_delivery_window)}</>}

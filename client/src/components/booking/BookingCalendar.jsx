@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Clock, Info, RefreshCw } from 'lucide-react';
 import { getAvailableSlots, getBusinessAvailableSlots } from '../../api/bookings';
 import api from '../../api/axios';
+import { businessServicePrice } from '../../lib/businessServiceMoney';
 import './BookingCalendar.css';
 
 /** YYYY-MM-DD in the viewer's local timezone (toISOString is UTC and shifts the day west of UTC). */
@@ -143,6 +144,7 @@ export default function BookingCalendar({
   const selectedServicePrice = () => {
     const selected = services.find((service) => String(service.id) === String(serviceId));
     if (!selected) return null;
+    if(businessId)return businessServicePrice(selected);
     const minor = selected.base_price_cents ?? selected.price_minor ?? selected.priceMinor ?? selected.amount_minor ?? null;
     const major = selected.price ?? selected.base_price ?? selected.hourly_rate ?? null;
     const amountMinor = minor != null ? Number(minor) : major != null ? Math.round(Number(major) * 100) : null;

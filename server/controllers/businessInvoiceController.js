@@ -4,6 +4,8 @@
 // flows into the Life Pulse regardless of how money was earned.
 
 const pool   = require('../db');
+const draftRequest=require('../utils/businessDraftRequest');
+const {buildInvoiceDraftAmounts}=require('../utils/businessInvoiceDraftTerms');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 async function invoiceRecipient(client,email){
  const address=String(email).toLowerCase();
@@ -43,7 +45,7 @@ const {
 // D-2823: read-back serializers never return the stored public-token
 // form. Plaintext exists only in the create/send response that minted
 // it (shown once) and in the email that send delivers.
-const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile');
+const serializeInvoice = (row) => withoutBearerToken(draftRequest.omitRequest(row), 'public_token', 'publicTokenOnFile');
 
 // ── Generate human-readable invoice number ─────────────────────────────────────
 // Format: BIZ-YYYY-NNNN where NNNN auto-increments per business
@@ -64,7 +66,8 @@ async function listInvoices(req, res) {
     const access = await canReadBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
-    const { status, limit = 50, offset = 0, property_id: propertyId } = req.query;
+    const { status, search, limit = 50, offset = 0, property_id: propertyId } = req.query;
+    if(status&&!['draft','sent','partial','paid','overdue','cancelled'].includes(status))return res.status(400).json({error:'Invalid invoice status'});
     const safeLim = Math.max(1, Math.min(parseInt(limit) || 50, 100));
     const safeOff = Math.min(1000000, Math.max(parseInt(offset) || 0, 0));
 
@@ -79,6 +82,11 @@ async function listInvoices(req, res) {
       propertyClause = `AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = business_invoices.job_id AND j.property_id = $${params.length})`;
     }
 
+    let searchClause='';
+    if(typeof search==='string'&&search.trim()){
+      params.push('%'+search.trim().slice(0,200)+'%');
+      searchClause=`AND (invoice_number ILIKE $${params.length} OR client_name ILIKE $${params.length} OR client_company ILIKE $${params.length})`;
+    }
     const { rows } = await pool.query(`
       SELECT id, invoice_number, client_name, client_email, client_company,
              status, issue_date, due_date, subtotal, total, amount_paid,
@@ -87,6 +95,7 @@ async function listInvoices(req, res) {
       WHERE business_id = $1
         ${statusClause}
         ${propertyClause}
+        ${searchClause}
       ORDER BY created_at DESC, id DESC
       LIMIT $2 OFFSET $3
     `, params);
@@ -97,11 +106,12 @@ async function listInvoices(req, res) {
         COUNT(*) FILTER (WHERE status = 'draft')   AS draft,
         COUNT(*) FILTER (WHERE status = 'sent')    AS sent,
         COUNT(*) FILTER (WHERE status = 'paid')    AS paid,
+        COUNT(*) FILTER (WHERE status = 'partial') AS partial,
         COUNT(*) FILTER (WHERE status = 'overdue') AS overdue,
-        CASE WHEN COUNT(DISTINCT currency_code) FILTER (WHERE status IN ('sent','overdue')) = 1
-             AND COUNT(*) FILTER (WHERE status IN ('sent','overdue') AND currency_code IS NULL) = 0
-          THEN SUM(total - amount_paid) FILTER (WHERE status IN ('sent','overdue'))
-          WHEN COUNT(*) FILTER (WHERE status IN ('sent','overdue')) = 0 THEN 0
+        CASE WHEN COUNT(DISTINCT currency_code) FILTER (WHERE status IN ('sent','partial','overdue')) = 1
+             AND COUNT(*) FILTER (WHERE status IN ('sent','partial','overdue') AND currency_code IS NULL) = 0
+          THEN SUM(total - amount_paid) FILTER (WHERE status IN ('sent','partial','overdue'))
+          WHEN COUNT(*) FILTER (WHERE status IN ('sent','partial','overdue')) = 0 THEN 0
           ELSE NULL END AS outstanding_total
       FROM business_invoices WHERE business_id = $1
     `, [access.id]);
@@ -109,7 +119,7 @@ async function listInvoices(req, res) {
     const { rows: outstandingByCurrency } = await pool.query(`
       SELECT currency_code, SUM(total - amount_paid)::text AS outstanding_total
         FROM business_invoices
-       WHERE business_id = $1 AND status IN ('sent','overdue')
+       WHERE business_id = $1 AND status IN ('sent','partial','overdue')
        GROUP BY currency_code ORDER BY currency_code
     `, [access.id]);
     const hasMore = rows.length > safeLim;
@@ -184,36 +194,41 @@ async function createInvoice(req, res) {
   try {
     await client.query('BEGIN');
 
+    const op=draftRequest.operation(req,'invoice',{client_name:client_name.trim(),client_email:client_email||null,client_company:client_company||null,due_date:due_date||null,line_items,invoice_tax_rate,notes:notes||null,job_id:job_id||null,expected_currency_code:req.body.expected_currency_code??null});
+    const prior=await draftRequest.existingDraft(client,'business_invoices',access.id,op);
+    if(prior){await client.query('COMMIT');return res.status(200).json({invoice:serializeInvoice(prior),replayed:true});}
     const invoice_number = await nextInvoiceNumber(client, access.id);
-    const { subtotal, tax_amount, total } = computeInvoiceTotals(line_items, invoice_tax_rate);
     const { token: publicToken, stored: storedPublicToken } = issueBearerToken();
     const { rows: [businessCurrency] } = await client.query(
-      `SELECT COALESCE(NULLIF(currency_code, ''), 'USD') AS currency_code
-       FROM businesses
-       WHERE id = $1`,
+      `SELECT currency_code FROM businesses WHERE id=$1`,
       [access.id]
     );
-    const currency_code = businessCurrency?.currency_code || 'USD';
+    const currency_code=normalizeBusinessHubCurrency(businessCurrency?.currency_code);
+    if(!currency_code||(req.body.expected_currency_code!=null&&req.body.expected_currency_code!==currency_code))
+      throw Object.assign(Error('Invoice currency changed or is unavailable'),{status:409,code:'invoice_currency_changed'});
+    const exact=buildInvoiceDraftAmounts(line_items,invoice_tax_rate,currency_code);
+    const {subtotal,total,taxAmt:tax_amount}=exact;
 
     const { rows: [inv] } = await client.query(`
       INSERT INTO business_invoices
         (user_id, business_id, invoice_number, client_name, client_email, client_company,
-         status, due_date, subtotal, invoice_tax_rate, tax_amount, total, currency_code, line_items, notes, job_id, public_token)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         status, due_date, subtotal, invoice_tax_rate, tax_amount, total, currency_code, line_items, notes, job_id, public_token,create_request_id,create_request_digest)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
       RETURNING *
     `, [
       access.owner_id, access.id, invoice_number,
       client_name.trim(), client_email || null, client_company || null,
       'draft', due_date || null,
-      subtotal, parseFloat(invoice_tax_rate), tax_amount, total, currency_code,
-      JSON.stringify(line_items), notes || null, job_id || null,
-      storedPublicToken,
+      subtotal,exact.invoice_tax_rate,tax_amount,total,currency_code,
+      JSON.stringify(exact.line_items),notes||null,job_id||null,
+      storedPublicToken,op?.id||null,op?.digest||null,
     ]);
 
     await client.query('COMMIT');
     return res.status(201).json({ invoice: { ...serializeInvoice(inv), publicTokenOnFile: true }, publicToken });
   } catch (err) {
     await client.query('ROLLBACK');
+    if([400,409].includes(err.status))return res.status(err.status).json({error:err.message,code:err.code});
     logger.error('createInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to create invoice' });
   } finally {
@@ -228,11 +243,12 @@ async function updateInvoice(req, res) {
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
     const { rows: [existing] } = await pool.query(
-      'SELECT status, sent_at FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3',
+      `SELECT status,sent_at,updated_at,line_items,invoice_tax_rate,currency_code,${paymentReviewVersion} AS edit_version FROM business_invoices WHERE id=$1 AND business_id=$2 AND user_id=$3`,
       [req.params.invoiceId, access.id, access.owner_id]
     );
     if (!existing) return res.status(404).json({ error: 'Invoice not found' });
 
+    if((req.body.expected_edit_version!=null&&req.body.expected_edit_version!==existing.edit_version)||(req.body.expected_edit_version==null&&req.body.expected_updated_at!=null&&new Date(req.body.expected_updated_at).getTime()!==new Date(existing.updated_at).getTime()))return res.status(409).json({error:"Invoice changed. Reload before retrying.",code:"invoice_content_changed"});
     const immutabilityError = validateInvoiceEdit(existing, req.body);
     if (immutabilityError) return res.status(400).json({ error: immutabilityError });
 
@@ -241,12 +257,12 @@ async function updateInvoice(req, res) {
       due_date, line_items, invoice_tax_rate, notes,
     } = req.body;
 
-    // Recalculate totals if line items provided
-    let subtotal, tax_amount, total;
-    if (line_items) {
-      const recalcError = validateLineItems(line_items);
-      if (recalcError) return res.status(400).json({ error: recalcError });
-      ({ subtotal, tax_amount, total } = computeInvoiceTotals(line_items, invoice_tax_rate));
+    // Tax-only edits are money-bearing edits too. Recompute the complete
+    // exact amount using the original invoice currency and retained lines.
+    let subtotal,tax_amount,total,exact;
+    if(line_items!=null||invoice_tax_rate!=null){
+      exact=buildInvoiceDraftAmounts(line_items??existing.line_items,invoice_tax_rate??existing.invoice_tax_rate,existing.currency_code);
+      ({subtotal,total,taxAmt:tax_amount}=exact);
     }
 
     // PostgreSQL rechecks the lifecycle predicate after a concurrent action
@@ -265,23 +281,24 @@ async function updateInvoice(req, res) {
         notes            = COALESCE($10, notes),
         updated_at       = NOW()
       WHERE id = $11 AND business_id = $12 AND user_id = $13
-        AND status = $14 AND (sent_at IS NULL) = $15
+        AND status = $14 AND (sent_at IS NULL) = $15 AND (${paymentReviewVersion}) IS NOT DISTINCT FROM $16
       RETURNING *
     `, [
       client_name || null, client_email || null, client_company || null,
       due_date || null,
-      line_items ? JSON.stringify(line_items) : null,
-      invoice_tax_rate != null ? parseFloat(invoice_tax_rate) : null,
+      exact?JSON.stringify(exact.line_items):null,
+      exact?exact.invoice_tax_rate:null,
       subtotal != null ? subtotal : null,
       tax_amount != null ? tax_amount : null,
       total != null ? total : null,
       notes || null, req.params.invoiceId, access.id, access.owner_id,
-      existing.status, existing.sent_at == null,
+      existing.status, existing.sent_at == null,existing.edit_version,
     ]);
 
     if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
+    if([400,409].includes(err.status))return res.status(err.status).json({error:err.message,code:err.code});
     logger.error('updateInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to update invoice' });
   }
@@ -689,6 +706,7 @@ async function listHelperInvoices(req, res) {
         COUNT(*) FILTER (WHERE status = 'draft')   AS draft,
         COUNT(*) FILTER (WHERE status = 'sent')    AS sent,
         COUNT(*) FILTER (WHERE status = 'paid')    AS paid,
+        COUNT(*) FILTER (WHERE status = 'partial') AS partial,
         COUNT(*) FILTER (WHERE status = 'overdue') AS overdue,
         COALESCE(SUM(total - amount_paid) FILTER (WHERE status IN ('sent','overdue')), 0) AS outstanding_total
       FROM business_invoices WHERE user_id = $1 AND business_id IS NULL

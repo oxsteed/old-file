@@ -1146,8 +1146,7 @@ describe('live support connection lifecycle', () => {
       })
       .mockResolvedValueOnce({
         rows: [{ id: 'ticket-1', status: 'open', updated_at: '2026-09-10T12:00:00.000Z' }],
-      })
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      });
 
     const req = {
       user: { id: 'customer-1', role: 'customer' },
@@ -1161,8 +1160,14 @@ describe('live support connection lifecycle', () => {
       success: true,
       data: expect.objectContaining({ id: 'ticket-1', status: 'open' }),
     }));
-    expect(mockQuery).toHaveBeenCalledTimes(3);
-    expect(mockQuery.mock.calls[1][0]).toMatch(/UPDATE support_conversations/);
-    expect(mockQuery.mock.calls[2][0]).toMatch(/UPDATE support_queue/);
+    // Queue restoration is now performed inside the canonical database
+    // SLA trigger (covered by supportSlaLifecycle.db.test), not a second
+    // controller write that could revive older queue records.
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    const [sql,params]=mockQuery.mock.calls[1];
+    expect(sql).toMatch(/UPDATE support_conversations/);
+    expect(sql).toMatch(/SET status = 'open'/);
+    expect(sql).toMatch(/WHERE id = \$1 AND status = 'resolved' AND customer_id = \$2/);
+    expect(params).toEqual(['ticket-1','customer-1']);
   });
 });

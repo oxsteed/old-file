@@ -70,7 +70,7 @@ describe('notifyRefundIssued', () => {
 function marketplaceRefundRoutes({ existingRefund = null } = {}) {
   const order = { id: 42, customer_id: 'customer-42', status: 'paid', total_cents: 1000, bonus_paid_minor: 0, currency_code: 'USD' };
   const tx = { id: 9, order_id: 42, payment_intent_id: 'pi_42', amount_cents: 1000, currency: 'usd', status: 'succeeded', refunded_amount_cents: 0 };
-  const refund = { id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'Damaged item', idempotency_key: 'marketplace:42:partial-refund-42', status: 'pending', actor_user_id: 3 };
+  const refund = { id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'Damaged item', idempotency_key: 'marketplace:42:partial-refund-42', status: 'pending', actor_user_id: 3, created_at:new Date(Date.now()-1000) };
   mockQuery.mockImplementation(async (sql) => {
     const text = String(sql);
     if (/FROM marketplace_orders o[\s\S]*LEFT JOIN marketplace_transactions/.test(text)) {

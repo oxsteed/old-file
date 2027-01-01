@@ -163,7 +163,16 @@ describe('step-up action registration', () => {
     const { STEPUP_ACTION_TYPES, TOTP_STEPUP_ACTION_TYPES } = require('../services/stepupChallengeService');
     expect(STEPUP_ACTION_TYPES).toContain('restaurant_credit_funding_verify');
     expect(TOTP_STEPUP_ACTION_TYPES).toContain('restaurant_credit_funding_verify');
-    const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261203040000_credit_stepup_funding_instructions_action.sql'), 'utf8');
-    for (const type of STEPUP_ACTION_TYPES) expect(sql).toContain(`'${type}'`);
+    const migrationDir = path.join(__dirname, '..', 'migrations');
+    // The historical funding CHECK is immutable. Marketplace SLA extends that
+    // exact installed expression, rather than rewriting the prior migration.
+    const original = fs.readFileSync(path.join(migrationDir, '20261203040000_credit_stepup_funding_instructions_action.sql'), 'utf8');
+    const extension = fs.readFileSync(path.join(migrationDir, '20270101113023_marketplace_retail_sla.sql'), 'utf8');
+    const base = original.match(/CHECK\s*\(action_type IN\s*\(([\s\S]*?)\)\)/i);
+    expect(base).not.toBeNull();
+    const baseActions = [...base[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
+    expect(baseActions).toContain('restaurant_credit_funding_verify');
+    expect(extension).toContain("ADD CONSTRAINT oxsteed_credit_stepup_challenges_action_type_check CHECK ((%s) OR action_type = %L)',previous_expression,'marketplace_sla_policy_approve'");
+    expect([...baseActions, 'marketplace_sla_policy_approve'].sort()).toEqual([...STEPUP_ACTION_TYPES].sort());
   });
 });

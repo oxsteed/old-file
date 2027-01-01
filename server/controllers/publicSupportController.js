@@ -554,26 +554,22 @@ async function reopenGuestConversation(req, res) {
     const updated = await withTransaction(pool, async (client) => {
       const { rows: reopened } = await client.query(
         `UPDATE support_conversations
-         SET status = 'reopened', resolved_at = NULL, closed_at = NULL,
+         SET status = 'open', resolved_at = NULL, closed_at = NULL,
              resolution_status = NULL, resolution_summary = NULL,
              resolution_reason_code = NULL, updated_at = NOW()
-         WHERE id = $1 AND status = 'resolved'
-         RETURNING id, status, updated_at`,
-        [conversationId]
+         WHERE id = $1 AND status = 'resolved' AND guest_access_token_hash = $2 AND guest_token_expires_at > NOW()
+         RETURNING id, status, reopened_at, updated_at`,
+        [conversationId, hash(req.guestToken)]
       );
       if (!reopened.length) return null;
 
-      await client.query(
-        `UPDATE support_queue
-         SET status = 'waiting', removed_at = NULL, reason_removed = NULL,
-             routed_to_agent_id = NULL
-         WHERE conversation_id = $1`,
-        [conversationId]
-      );
+      // The canonical SLA cycle trigger restarts the case and requeues only
+      // the latest matching queue record. Never reactivate historical rows.
+
       return reopened[0];
     }, 'reopen_guest_support_conversation');
     if (!updated) return sendError(res, 409, 'This conversation changed before it could be reopened');
-    const payload = { ticketId: conversationId, conversationId, status: 'reopened', timestamp: new Date().toISOString() };
+    const payload = { ticketId: conversationId, conversationId, status: 'open', reopened: true, timestamp: new Date().toISOString() };
     WebSocketService.broadcastToTicket(conversationId, 'ticket:status-changed', payload);
     WebSocketService.broadcastToAdmins('support:conversation-updated', payload);
     return res.json({ success: true, data: updated });

@@ -262,7 +262,7 @@ dbDescribe('partner offboarding against the real database', () => {
       shippedAt: new Date(),
     });
     shippedUndeliveredOrderId = oShip.id;
-    await addItem(shippedUndeliveredOrderId, depotProductId, 3, 3, { helperId: owner.id, programId: programA.id });
+    const historicalReturnLine=await addItem(shippedUndeliveredOrderId, depotProductId, 3, 3, { helperId: owner.id, programId: programA.id });
     await decideOrder(shippedUndeliveredOrderId, programA.id, owner.id, 'accepted', null);
     await pool.query(
       `UPDATE marketplace_orders SET tracking_number = $1 WHERE id = $2`,
@@ -293,14 +293,11 @@ dbDescribe('partner offboarding against the real database', () => {
     await addItem(declinedOrderId, depotProductId, 1, 0, { helperId: owner.id, programId: programA.id });
     await decideOrder(declinedOrderId, programA.id, owner.id, 'declined', 'Out of stock');
 
-    // Open return (order-level) on the shipped, undelivered order.
-    const ret = await callWithNext(createReturnRequest, {
-      user: { id: customer.id },
-      params: { orderId: String(shippedUndeliveredOrderId) },
-      body: { reason: 'Arrived damaged' },
-      get: () => undefined,
-    });
-    expect(ret.statusCode).toBe(201);
+    // Retained historical return with exact sold-program evidence. The new
+    // buyer intake cannot open a physical return before actual receipt.
+    const {rows:[ret]}=await pool.query(`INSERT INTO order_return_requests(order_id,user_id,reason,status,supplier_program_id)
+      VALUES($1,$2,'Historical return','requested',$3) RETURNING id`,[shippedUndeliveredOrderId,customer.id,programA.id]);
+    await pool.query('INSERT INTO order_return_request_lines(return_request_id,order_item_id,quantity) VALUES($1,$2,1)',[ret.id,historicalReturnLine.id]);
 
     // In-flight payout doubles as the open statement + the payout
     // in flight.

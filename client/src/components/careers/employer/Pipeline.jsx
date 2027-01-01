@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { bulkCareerStage, listCareerApplications } from '../../../api/careers';
@@ -17,6 +17,10 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
   const [bulkTo, setBulkTo] = useState('screening');
   const [view, setView] = useState('list');
   const [loadingMore, setLoadingMore] = useState(false);
+  const pageScope = useRef(0);
+  const pageBusy = useRef(false);
+  useEffect(() => () => { pageScope.current++; }, []);
+  const resetFilter = () => { pageScope.current++; pageBusy.current=false; setLoadingMore(false); setPicked([]); setSelected(null); };
   const list = useLoad(() => listCareerApplications(opening.id, { sort, stage: stage || undefined }), [opening.id, sort, stage]);
   const apps = list.data?.applications || [];
   const nextCursor = list.data?.next_cursor || null;
@@ -24,13 +28,15 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
   // paginated server-side; Load more appends the next page. Sort, stage
   // or opening changes reload from the first page via useLoad.
   const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
+    if (!nextCursor || list.loading || pageBusy.current) return;
+    const scope = pageScope.current;
+    pageBusy.current = true; setLoadingMore(true);
     try {
       const page = await listCareerApplications(opening.id, { sort, stage: stage || undefined, cursor: nextCursor });
+      if (scope !== pageScope.current) return;
       list.setData({ ...list.data, applications: [...apps, ...(page.applications || [])], next_cursor: page.next_cursor || null });
     } finally {
-      setLoadingMore(false);
+      if (scope === pageScope.current) { pageBusy.current = false; setLoadingMore(false); }
     }
   };
   const notice = rankingNotice(list.data?.ranking);
@@ -69,13 +75,13 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
     <div className="ox-careers-split">
       <div>
         <div className="ox-careers-filters">
-          <select aria-label={t('careers.employer.sort')} value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select aria-label={t('careers.employer.sort')} value={sort} onChange={(e) => {resetFilter();setSort(e.target.value);}}>
             <option value="applied">{t('careers.employer.sortApplied')}</option>
             <option value="ai">{t('careers.employer.sortAi')}</option>
           </select>
-          <select aria-label={t('careers.employer.stageFilter')} value={stage} onChange={(e) => setStage(e.target.value)}>
+          <select aria-label={t('careers.employer.stageFilter')} value={stage} onChange={(e) => {resetFilter();setStage(e.target.value);}}>
             <option value="">{t('careers.employer.allStages')}</option>
-            {STAGES.map((s) => <option key={s} value={s}>{t(`careers.stage.${s}`)}{counts[s]?.length && !stage ? ` (${counts[s].length})` : ''}</option>)}
+            {STAGES.map((s) => <option key={s} value={s}>{t(`careers.stage.${s}`)}{opening.stage_counts?.[s] != null && !stage ? ` (${opening.stage_counts[s]})` : ''}</option>)}
           </select>
           <div className="ox-careers-row" role="group" aria-label={t('careers.employer.viewLabel')}>
             <button type="button" className={`ox-careers-btn${view === 'list' ? ' primary' : ''}`} aria-pressed={view === 'list'} onClick={() => setView('list')} data-track="ui.57d21505cf.3">{t('careers.employer.viewList')}</button>
@@ -95,11 +101,13 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
             </select>
             <ActionButton
               onClick={async () => {
-                const r = await bulkCareerStage(ctx.businessId, picked, bulkTo);
+                const scope=pageScope.current;
+                const r = await bulkCareerStage(ctx.businessId, picked.filter(id=>apps.some(a=>a.id===id)), bulkTo);
+                if(scope!==pageScope.current)return;
                 if (r.checkout_url) { window.location.assign(r.checkout_url); return; }
                 toast.success(t('careers.employer.bulkMoved', { count: (r.moved || []).length }));
                 setPicked([]);
-                list.reload();
+                resetFilter();list.reload();
               }}
             >
               {t('careers.employer.bulkMove')}
@@ -110,7 +118,7 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
           <div className="ox-careers-board" aria-label={t('careers.employer.viewBoard')}>
             {STAGES.filter((s) => !stage || s === stage).map((s) => (
               <section key={s} className="ox-careers-board-col" aria-labelledby={`stage-col-${s}`}>
-                <h4 id={`stage-col-${s}`}>{t(`careers.stage.${s}`)} <span className="ox-careers-subtle">({counts[s]?.length || 0})</span></h4>
+                <h4 id={`stage-col-${s}`}>{t(`careers.stage.${s}`)} <span className="ox-careers-subtle">({counts[s]?.length || 0}{nextCursor ? '+' : ''})</span></h4>
                 <ul className="ox-careers-list">
                   {(counts[s] || []).map((a) => <li key={a.id}>{renderCard(a)}</li>)}
                 </ul>
@@ -141,7 +149,7 @@ export default function Pipeline({ ctx, opening, locations, canApprove, onChange
             opening={opening}
             locations={locations}
             canApprove={canApprove}
-            onChanged={() => { list.reload(); onChanged?.(); }}
+            onChanged={() => { pageScope.current++;pageBusy.current=false;setLoadingMore(false);setPicked([]);list.reload();onChanged?.(); }}
           />
         ) : <Empty>{t('careers.employer.pickApplicant')}</Empty>}
       </div>

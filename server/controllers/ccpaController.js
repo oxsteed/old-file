@@ -283,13 +283,7 @@ async function listCCPARequests(req, res, next) {
     const pages = Math.ceil(total / parseInt(limit));
 
     // Get SLA counts
-    const slaCounts = await pool.query(
-      `SELECT
-        SUM(CASE WHEN due_at < CURRENT_TIMESTAMP THEN 1 ELSE 0 END) as overdue,
-        SUM(CASE WHEN due_at < (CURRENT_TIMESTAMP + INTERVAL '5 days') THEN 1 ELSE 0 END) as due_soon,
-        SUM(CASE WHEN due_at >= (CURRENT_TIMESTAMP + INTERVAL '5 days') THEN 1 ELSE 0 END) as on_track
-       FROM ccpa_data_requests WHERE status IN ('pending', 'processing')`
-    );
+    const slaCounts = await pool.query(require('../analytics/privacyDeadlineReporting').privacyDeadlineCountsSql);
 
     const slaCounts_row = slaCounts.rows[0];
     const overdueCount = parseInt(slaCounts_row.overdue) || 0;
@@ -504,7 +498,7 @@ async function sendCCPANotification(req, res, next) {
         if (personalStrictCohort.enabled() && (req.isImpersonated || req.impersonatedBy)) {
           throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
         }
-        const userData = await compileUserData(request.user_id, request.request_type, userEmail);
+        const userData = await compileUserData(request.user_id, request.request_type, userEmail,{impersonated:Boolean(req.isImpersonated||req.impersonatedBy)});
         if (!userData.profile || userData.profile.email?.toLowerCase() !== userEmail?.toLowerCase()) {
           throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
         }
@@ -701,7 +695,7 @@ const USER_PROFILE_EXPORT_COLUMNS = [
 ];
 
 // Helper: Compile user data for CCPA access request
-async function compileUserData(userId, requestType, expectedEmail) {
+async function compileUserData(userId, requestType, expectedEmail,{impersonated=false}={}) {
   try {
     const userData = {};
 
@@ -725,6 +719,15 @@ async function compileUserData(userId, requestType, expectedEmail) {
       }
       // Messages
       userData.messages = await exportPrimaryMessages(pool,String(userId));
+      // Never decrypt a delivery message before verifying the delivery
+      // account, even while the new chat feature is paused.
+      if (!userData.profile || typeof expectedEmail!=='string' || userData.profile.email?.toLowerCase()!==expectedEmail.toLowerCase()) {
+        throw new AppError('Verified delivery account does not match the request',409,'ccpa_subject_required');
+      }
+      const deliveryMessages=await require('../services/deliveryAssignmentChatService').exportSubject(pool,String(userId),{allowReceived:false,impersonated});
+      if(deliveryMessages.length)userData.delivery_messages=deliveryMessages;
+      if(deliveryMessages.retentionErasedCount)userData.delivery_message_retention={erased_count:deliveryMessages.retentionErasedCount};
+      Object.assign(userData,await require('../services/marketplaceFulfillmentPrivacy').exportData(pool,String(userId)));
 
       // Payments
       const paymentsResult = await pool.query(

@@ -138,6 +138,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/logistics/disputes',
   '/admin/logistics/refunds',
   '/admin/super/dashboard',
+  '/admin/super/support-sla-policy',
   '/admin/super/money',
   '/admin/super/money-approvals',
   '/admin/super/restaurant-credit',

@@ -24,7 +24,7 @@ function mixedRoutes({
   approvalRows = [],
 } = {}) {
   const order = {
-    id: 77, customer_id: USER, status, total_cents: 10000,
+    id: 77, customer_id: USER, status, total_cents: 1000 + bonusPaid,
     bonus_paid_minor: bonusPaid, currency_code: 'USD',
   };
   const tx = {
@@ -142,6 +142,19 @@ describe('HIGH4: mixed-tender marketplace refund dual approval', () => {
       actorUserId: 'admin-1', requestId: 'refund-77', dualApproval,
     });
     expect(mockDualApproval).toHaveBeenCalledWith(expect.objectContaining({ amountCents: 1000 }));
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_transaction_refunds/.test(sql))).toBe(false);
+  });
+
+  test('ambiguous pure cash total fails closed before the approval gate', async () => {
+    const { order } = mixedRoutes({ bonusPaid: 0, allocSpent: 0 });
+    order.total_cents = 10000; // $10 captured cannot explain a $100 order.
+    const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
+    await expect(processMarketplaceRefund({
+      orderId: 77, fullRefund: true, reason: 'admin refund',
+      actorUserId: 'admin-1', requestId: 'refund-77', dualApproval,
+    })).rejects.toMatchObject({ code: 'refund_reconciliation_required' });
+    expect(mockDualApproval).not.toHaveBeenCalled();
+    expect(stripeMock.refunds.create).not.toHaveBeenCalled();
     expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_transaction_refunds/.test(sql))).toBe(false);
   });
 

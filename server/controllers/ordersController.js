@@ -11,6 +11,8 @@ const { releaseStockForOrder, reconcileOrderPaymentBeforeCancel } = require('../
 const { resolveOpenOrderDelays } = require('../services/affiliateSupplierOrders');
 const {
   validateReturnLines,
+  scopeRequestLines,
+  authorizedReturnActors,returnableLines,receivedQuantitySql,
   recordReturnEvent,
   getReturnReceipt,
   shipReturnBack,
@@ -62,9 +64,11 @@ async function getOrder(req, res) {
 
     // Fetch order items with product details
     const items = await pool.query(
-      `SELECT oi.*, mp.name, mp.description, mp.product_image_url AS image_url
+      `SELECT oi.*, mp.name, mp.description, mp.product_image_url AS image_url,so.seller_business_id,
+        GREATEST(0,(${receivedQuantitySql()})-COALESCE((SELECT SUM(l.quantity) FROM order_return_request_lines l JOIN order_return_requests r ON r.id=l.return_request_id WHERE l.order_item_id=oi.id AND r.status NOT IN('cancelled','declined')),0))::int AS returnable_quantity
        FROM marketplace_order_items oi
        JOIN marketplace_products mp ON oi.product_id = mp.id
+       JOIN marketplace_orders mo ON mo.id=oi.order_id LEFT JOIN marketplace_suborders so ON so.id=oi.suborder_id
        WHERE oi.order_id = $1`,
       [orderId]
     );
@@ -114,6 +118,7 @@ async function getOrder(req, res) {
         suborders,
         credit_allocations: creditAllocations,
         manual_payment: manualPayment,
+        manual_refunds: manualPayment ? await require('../services/marketplaceManualRefundService').listEvidence({orderId,actor:userId}) : [],
         payment_guaranteed: manualPayment ? false : null,
       }
     });
@@ -170,6 +175,14 @@ async function cancelOrder(req, res, next) {
       throw new AppError('Order not found', 404, 'order_not_found');
     }
 
+    if (order.rows[0].hub_marketplace_order_id) throw new AppError('Use Hub Station order workflow',409,'hub_commerce_order');
+    // A successful cancellation replay is already complete; never repeat
+    // payment/refund calls or mutate stock.
+    if(order.rows[0].status==='refunded') {
+      const confirmed=await require('../services/marketplaceRefundService').assertRecordedRefundComplete(orderId);
+      return res.json({success:true,data:confirmed});
+    }
+    if(order.rows[0].status==='cancelled')return res.json({success:true,data:order.rows[0]});
     if (order.rows[0].status !== 'pending' && order.rows[0].status !== 'paid') {
       throw new AppError(`Cannot cancel order in ${order.rows[0].status} status`, 400, 'invalid_order_state');
     }
@@ -177,6 +190,8 @@ async function cancelOrder(req, res, next) {
     const currentOrder = order.rows[0];
     if(currentOrder.hub_marketplace_order_id)throw new AppError('Use Hub Station order workflow',409,'hub_commerce_order');
     if (currentOrder.status === 'pending') {
+      const {rows:[externalManual]}=await pool.query("SELECT id FROM marketplace_manual_payments WHERE order_id=$1 AND status='pending_confirmation'",[orderId]);
+      if(externalManual)throw new AppError('Cancel the original outside payment request or contact support',409,'manual_payment_request_pending');
       // Review fix (HIGH 1, D-2214): a pending order whose
       // PaymentIntent already succeeded is a paid order. Reconcile
       // with Stripe before cancelling anything; if the money moved,
@@ -187,32 +202,27 @@ async function cancelOrder(req, res, next) {
       if (reconciled.paid) currentOrder.status = 'paid';
     }
     if (currentOrder.status === 'paid') {
-      const bonusPaidMinor = Math.max(0, Number(currentOrder.bonus_paid_minor) || 0);
-      const creditPaidMinor = Math.max(0, Number(currentOrder.credit_paid_minor) || 0);
-      const discountCents = Math.max(0, Number(currentOrder.discount_cents) || 0);
-      // Cash leg only: total already includes tax/shipping and the
-      // discount comes off before tenders. Ignoring Credit/discount
-      // overstated the Stripe refund and made cancel unrefundable.
-      const chargeCents = Math.max(0,
-        Number(currentOrder.total_cents || 0) - discountCents - bonusPaidMinor - creditPaidMinor);
-      if (!stripe && chargeCents > 0) {
-        throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
-      }
-
+      // The order total was already discounted at checkout. Refund the
+      // exact remaining original payment, not a recalculated cart amount.
+      const {rows:[outsidePayment]}=await pool.query("SELECT id FROM marketplace_manual_payments WHERE order_id=$1 AND status='confirmed'",[orderId]);
+      // Older card cancellation keys may be the already-settled partial
+      // discount bug. A versioned remaining-balance intent can repair that
+      // only after the prior refund is known; pending ones still block it.
+      // Keep old outside-payment key so a synthetic provider failure can
+      // recover the same evidence obligation instead of creating another.
+      const defaultCancelKey=outsidePayment?`customer-cancel-${orderId}`:`customer-cancel-v2-${orderId}`;
       const refundResult = await processMarketplaceRefund({
         orderId,
-        // Bonus tender: only the cash charge refunds through
-        // Stripe; the bonus share returns as bonus. A full-bonus
-        // order declares fullRefund for local settlement.
-        ...(chargeCents > 0
-          ? { requestedAmountCents: chargeCents }
-          : { fullRefund: true }),
+        fullRefund: true,
+        cancellation: true,
         reason: String(req.body?.reason || 'Cancelled by customer').slice(0, 500),
         actorUserId: userId,
-        requestId: req.get('Idempotency-Key') || req.body?.idempotencyKey || `customer-cancel-${orderId}`,
+        requestId: req.get('Idempotency-Key') || req.body?.idempotencyKey || defaultCancelKey,
       });
-      if (refundResult.refund.status !== 'succeeded') {
-        throw new AppError('Refund is still processing. Please check the order again shortly.', 202, 'refund_processing');
+      if (refundResult.refund.status !== 'succeeded' || refundResult.order.status !== 'refunded') {
+        return res.status(202).json({success:false,pending:true,data:refundResult.order,
+          code:refundResult.manualRefund?'manual_refund_confirmation_required':'refund_processing',
+          refundStatus:refundResult.refund.status,manualRefund:refundResult.manualRefund||null});
       }
 
       logger.info('Paid marketplace order cancelled and refunded', {
@@ -239,6 +249,19 @@ async function cancelOrder(req, res, next) {
         await releaseStockForOrder(client, orderId);
         await require('../services/promoRedemptionService').reversePromo(client, {
           surface: 'marketplace', referenceId: orderId, reason: 'order_cancelled' });
+        const cancelled=result.rows[0];
+        if (Math.max(0, Number(cancelled.bonus_paid_minor)||0)>0) {
+          const restored=await require('../services/creditCashbackService').restoreSpentBonusInTransaction(client,{
+            userId,currencyCode:cancelled.currency_code||'USD',referenceType:'marketplace_order',referenceId:String(orderId),
+            targetRestoredMinor:Number(cancelled.bonus_paid_minor), idempotencyKey:`restore:marketplace_order:${orderId}:cancelled`
+          });
+          if(Number(restored.cumulativeRestoredMinor)<Number(cancelled.bonus_paid_minor)) throw new AppError('Order tender needs reconciliation',409,'refund_reconciliation_required');
+        }
+        if (Math.max(0,Number(cancelled.credit_paid_minor)||0)>0) {
+          await require('../services/marketplaceCreditTender').restoreCreditTenderInTransaction(client,{
+            orderId,creditPaidMinor:Number(cancelled.credit_paid_minor),reason:'order_cancelled'
+          });
+        }
       }
       return result;
     });
@@ -246,19 +269,6 @@ async function cancelOrder(req, res, next) {
       throw new AppError('Order state changed while cancelling.', 409, 'order_state_conflict');
     }
 
-    if (Math.max(0, Number(currentOrder.bonus_paid_minor) || 0) > 0) {
-      await require('../services/bonusTenderService').restoreBonusTenderFull({
-        userId, currencyCode: currentOrder.currency_code || 'USD',
-        referenceType: 'marketplace_order', referenceId: String(orderId),
-        reason: 'order_cancelled',
-      });
-    }
-    if (Math.max(0, Number(currentOrder.credit_paid_minor) || 0) > 0) {
-      await require('../services/marketplaceCreditTender').restoreCreditTender({
-        orderId, creditPaidMinor: Number(currentOrder.credit_paid_minor),
-        reason: 'order_cancelled',
-      });
-    }
     logger.info('Order cancelled', { orderId, userId });
 
     res.json({
@@ -284,14 +294,7 @@ async function cancelOrder(req, res, next) {
 async function notifyReturnRequested({ returnRequest, order, customerId }) {
   const data = { return_id: returnRequest.id, order_id: order.id };
 
-  let merchantId = null;
-  if (order.cart_id) {
-    const { rows: cartRows } = await pool.query(
-      'SELECT helper_id FROM shopping_carts WHERE id = $1',
-      [order.cart_id]
-    );
-    merchantId = cartRows[0]?.helper_id || null;
-  }
+  const recipients=await authorizedReturnActors(pool,returnRequest.id);
 
   const { rows: adminRows } = await pool.query(
     `SELECT id, role FROM users
@@ -308,15 +311,12 @@ async function notifyReturnRequested({ returnRequest, order, customerId }) {
   )).filter(Boolean);
 
   const sends = [];
-  // The helper buying from their own cart is the customer already; a
-  // notice about their own request would be noise.
-  if (merchantId && merchantId !== customerId) {
+  for(const {owner_id,actor_path,business_id} of recipients){
+    if(owner_id===customerId)continue;
     sends.push(sendNotification({
-      userId: merchantId,
-      type: 'marketplace_return_requested',
-      data,
-      action_url: '/marketplace/returns',
-      idempotencyKey: `marketplace-return:${returnRequest.id}:merchant:${merchantId}`,
+      userId:owner_id,type:'marketplace_return_requested',data,
+      action_url:actor_path==='affiliate'?'/affiliate':`/business/${business_id}/workspace/products`,
+      idempotencyKey:`marketplace-return:${returnRequest.id}:merchant:${owner_id}`,
     }));
   }
   for (const admin of eligibleAdminRows) {
@@ -388,62 +388,52 @@ async function createReturnRequest(req, res, next) {
       if (!lockedOrder) {
         throw new AppError('Order not found', 404, 'order_not_found');
       }
-      // Idempotency runs before the cumulative bound: the open
-      // request's own lines already count toward that bound, so
-      // re-validating the same lines would 409 the very re-submit it
-      // should accept.
-      const { rows: [open] } = await client.query(
-        `SELECT * FROM order_return_requests
-          WHERE order_id = $1 AND user_id = $2
-            AND status IN ('requested', 'approved', 'return_shipped', 'received')
-          ORDER BY created_at DESC LIMIT 1`,
-        [orderId, userId]
-      );
-      if (open) {
-        const rawWanted = new Map();
-        let rawWellFormed = lines === undefined || lines === null || Array.isArray(lines);
-        if (Array.isArray(lines)) {
-          for (const entry of lines) {
-            const itemId = Number(entry && entry.itemId);
-            const quantity = entry && entry.quantity;
-            if (!Number.isInteger(itemId) || itemId <= 0
-              || !Number.isInteger(quantity) || quantity <= 0
-              || rawWanted.has(itemId)) {
-              rawWellFormed = false;
-              break;
-            }
-            rawWanted.set(itemId, quantity);
-          }
-        }
-        const { rows: openLines } = await client.query(
-          `SELECT order_item_id, quantity FROM order_return_request_lines
-            WHERE return_request_id = $1 ORDER BY order_item_id ASC`,
-          [open.id]
-        );
-        const sameReason = open.reason === reason.slice(0, 1000);
-        const sortedRaw = [...rawWanted.entries()].sort((a, b) => a[0] - b[0]);
-        const sameLines = rawWellFormed
-          && openLines.length === sortedRaw.length
-          && openLines.every((l, i) => Number(l.order_item_id) === sortedRaw[i][0]
-            && Number(l.quantity) === sortedRaw[i][1]);
-        if (sameReason && sameLines) {
-          await client.query('COMMIT');
-          return res.status(200).json({ success: true, data: open, alreadyOpen: true });
-        }
-        throw new AppError('A return is already open for this order.', 409, 'return_already_open');
+      if(String(lockedOrder.customer_id)!==String(userId))throw new AppError('Order not found',404,'order_not_found');
+      if(lockedOrder.hub_marketplace_order_id||!['paid','processing','completed'].includes(lockedOrder.status))
+        throw new AppError('Order state changed; reload before returning items',409,'invalid_order_state');
+      let wanted=lines;
+      if(wanted==null){
+        // Legacy whole-order UI is safe only when exact delivered lines
+        // exist and resolve to a single seller scope.
+        const rows=await returnableLines(client,orderId);
+        wanted=rows.map(l=>({itemId:Number(l.id),quantity:Number(l.fulfilled_quantity)}));
       }
-      const normalizedLines = await validateReturnLines(client, { orderId, lines });
+      if(!Array.isArray(wanted)||!wanted.length)throw new AppError('Select the received items to return',400,'return_lines_required');
+      // Exact replay precedes quantity overlap validation. A distinct
+      // seller or unrelated line is not blocked by another open return.
+      const rawWanted=new Map();
+      for(const line of wanted){
+        const itemId=Number(line?.itemId),quantity=line?.quantity;
+        if(!Number.isSafeInteger(itemId)||itemId<=0||!Number.isInteger(quantity)||quantity<=0||rawWanted.has(itemId))
+          throw new AppError('Provide unique valid return lines and whole quantities',400,'return_lines_invalid');
+        rawWanted.set(itemId,quantity);
+      }
+      const sorted=[...rawWanted.entries()].sort((a,b)=>a[0]-b[0]);
+      const {rows:open}=await client.query(`SELECT r.* FROM order_return_requests r
+        WHERE r.order_id=$1 AND r.user_id=$2 AND r.status IN('requested','approved','return_shipped','received')
+        ORDER BY r.created_at DESC`,[orderId,userId]);
+      for(const r of open){
+        const {rows:prior}=await client.query('SELECT order_item_id,quantity FROM order_return_request_lines WHERE return_request_id=$1 ORDER BY order_item_id',[r.id]);
+        if(r.reason===reason&&prior.length===sorted.length&&prior.every((l,i)=>Number(l.order_item_id)===sorted[i][0]&&Number(l.quantity)===sorted[i][1])){
+          await client.query('COMMIT');
+          return res.status(200).json({success:true,data:r,alreadyOpen:true});
+        }
+        if(!prior.length||prior.some(l=>rawWanted.has(Number(l.order_item_id))))
+          throw new AppError('A selected item already has an open or unresolved legacy return.',409,'return_already_open');
+      }
+      const normalizedLines=await validateReturnLines(client,{orderId,lines:wanted});
+      const scope=scopeRequestLines(normalizedLines);
       let created;
       try {
         const { rows } = await client.query(
-          `INSERT INTO order_return_requests (order_id, user_id, reason, status)
-           VALUES ($1, $2, $3, 'requested')
+          `INSERT INTO order_return_requests (order_id, user_id, reason, status,seller_suborder_id,supplier_program_id,scope_version)
+           VALUES ($1, $2, $3, 'requested',$4,$5,1)
            RETURNING *`,
-          [orderId, userId, reason.slice(0, 1000)]
+          [orderId, userId, reason.slice(0, 1000),scope.suborderId,scope.supplierProgramId]
         );
         created = rows[0];
       } catch (err) {
-        // The partial unique index allows one open request per order.
+        // A concurrent physical request cannot claim an already active returned line.
         if (err.code === '23505') {
           throw new AppError('A return is already open for this order.', 409, 'return_already_open');
         }
@@ -525,31 +515,14 @@ async function shipBackReturn(req, res, next) {
     });
     res.json({ success: true, data: updated });
     try {
-      const { rows: suppliers } = await pool.query(
-        `SELECT DISTINCT ap.helper_id
-           FROM order_return_request_lines l
-           JOIN marketplace_order_items oi ON oi.id = l.order_item_id
-           JOIN affiliate_programs ap ON ap.id = oi.affiliate_program_id
-          WHERE l.return_request_id = $1 AND oi.affiliate_program_id IS NOT NULL
-          UNION
-         SELECT DISTINCT ap.helper_id
-           FROM affiliate_commissions ac
-           JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
-          WHERE ac.order_id = $2
-            AND NOT EXISTS (
-              SELECT 1 FROM order_return_request_lines l2
-              JOIN marketplace_order_items oi2 ON oi2.id = l2.order_item_id
-              WHERE l2.return_request_id = $1 AND oi2.affiliate_program_id IS NOT NULL
-            )`,
-        [returnId, orderId]
-      );
-      await Promise.allSettled(suppliers.map(async ({ helper_id: supplierId }) => {
+      const suppliers=await authorizedReturnActors(pool,returnId);
+      await Promise.allSettled(suppliers.map(async ({owner_id:supplierId,actor_path,business_id}) => {
         try {
           const result = await sendNotification({
             userId: supplierId,
             type: 'supplier_return_shipped_back',
             data: { order_id: orderId, return_id: returnId, tracking_number: updated.return_tracking_number || undefined, params: { orderId } },
-            action_url: '/affiliate',
+            action_url: actor_path==='affiliate'?'/affiliate':`/business/${business_id}/workspace/products`,
             idempotencyKey: `supplier-return-shipped-back:${returnId}:${supplierId}`,
           });
           if (result && result.success !== true) {
@@ -655,6 +628,10 @@ async function cancelReturnRequest(req, res, next) {
 // (resolved_by_delivery), so the delay episode closes with the
 // delivery. The supplier sees the completed status + delivered_at in
 // their inbox; no notice is sent on confirmation.
+async function confirmShipment(req,res,next) {
+  try { const result=await require('../services/marketplaceFulfillment').confirmParcel(pool,{orderId:req.params.orderId,shipmentId:req.params.shipmentId,userId:req.user.id});if(result.order.status==='completed'&&!result.duplicate)require('../services/retailCashbackService').hookRetailCashback(req.params.orderId,'earn');res.json({success:true,data:result}); } catch(error){next(error);}
+}
+
 async function confirmDelivery(req, res, next) {
   try {
     const { orderId } = req.params;
@@ -673,6 +650,9 @@ async function confirmDelivery(req, res, next) {
       throw new AppError('Order not found', 404, 'order_not_found');
     }
     if(order.hub_marketplace_order_id)throw new AppError('Use Station recipient proof',409,'hub_commerce_order');
+    const { rows:[managed] }=await pool.query('SELECT id FROM marketplace_suborders WHERE order_id=$1 LIMIT 1',[orderId]);
+    if(managed)throw new AppError('Confirm each shipment separately',409,'marketplace_shipment_required');
+    if(order.fulfillment_method==='pickup')throw new AppError('Merchant must verify pickup',409,'marketplace_pickup_verification_required');
     if (order.status === 'completed' && order.delivered_at) {
       return res.json({ success: true, data: order, alreadyConfirmed: true });
     }
@@ -688,8 +668,8 @@ async function confirmDelivery(req, res, next) {
     try {
       await client.query('BEGIN');
       const { rows: [locked] } = await client.query(
-        'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE',
-        [orderId]
+        'SELECT * FROM marketplace_orders WHERE id = $1 AND customer_id=$2 FOR UPDATE',
+        [orderId,userId]
       );
       if (!locked || (locked.status !== 'processing' && locked.status !== 'completed')) {
         throw new AppError(
@@ -746,5 +726,5 @@ module.exports = {
   getReturnReceiptById,
   shipBackReturn,
   cancelReturnRequest,
-  confirmDelivery
+  confirmDelivery, confirmShipment
 };

@@ -60,6 +60,12 @@
     "title": "처리함"
   },
   "reasons": {
+    "marketplaceAcceptance": "마켓플레이스 주문 #{{order}} 수락",
+    "marketplaceDispatch": "주문 #{{order}}의 남은 상품 준비",
+    "marketplaceReportedDelay": "주문 #{{order}} 지연 보고",
+    "marketplaceReturnReview": "주문 #{{order}} 반품 검토",
+    "marketplaceReturnReceipt": "주문 #{{order}} 실물 반품 수령 기록",
+    "marketplaceRefundEvidence": "주문 #{{order}} 외부 결제 환불 증빙 기록",
     "amendmentRequest": "수정 요청",
     "approvalRestricted": "승인 제한됨",
     "atCapacity": "수용 한도 도달",

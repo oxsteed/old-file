@@ -132,11 +132,17 @@ describeDb('support case user surface (Phase 2)', () => {
     });
     expect(res.statusCode).toBe(201);
     const { rows } = await db.query(
-      'SELECT priority, area FROM support_conversations WHERE id = $1',
+      `SELECT priority, area,
+        EXTRACT(epoch FROM sla_first_response_target-created_at)/60 AS reply_minutes,
+        EXTRACT(epoch FROM sla_due_at-(created_at AT TIME ZONE 'UTC'))/60 AS claim_minutes,
+        sla_resolution_target FROM support_conversations WHERE id = $1`,
       [res.body.case_id],
     );
     expect(rows[0].priority).toBe('high');
     expect(rows[0].area).toBe('safety');
+    expect(Number(rows[0].reply_minutes)).toBe(120);
+    expect(Number(rows[0].claim_minutes)).toBe(120);
+    expect(rows[0].sla_resolution_target).toBeTruthy();
     userCaseId = res.body.case_id;
   });
 

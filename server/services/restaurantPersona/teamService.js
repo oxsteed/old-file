@@ -8,6 +8,7 @@ const { resolveRestaurantAccess } = require('../scopeModel');
 const { assertLocationAccess } = require('../restaurantLocationAccessService');
 const { fail, invalid, posInt, str, oneOf, iso, can, need, storeIds, location, order, storeManagers, notify } = require('./access');
 const owner = require('./ownerService');
+const { lateOrderSql } = require('../restaurantDeliveryReadiness');
 
 const READINESS = ['uniform_ready', 'hands_washed', 'station_stocked', 'handoff_read'];
 const PACK = ['items_verified', 'sauces_utensils', 'drinks', 'sealed', 'label_applied'];
@@ -403,7 +404,7 @@ async function lateOrders(c) {
   needAny(c, ['orders.view', 'kitchen.view']);
   const { rows } = await pool.query(`SELECT o.id, o.queue_number, o.status, o.promised_at, o.location_id, ROUND(EXTRACT(EPOCH FROM NOW()-o.promised_at)/60)::int AS late_minutes,
       EXISTS (SELECT 1 FROM restaurant_order_issues i WHERE i.order_id=o.id AND i.kind='late' AND i.status<>'resolved') AS flagged
-    FROM food_orders o WHERE o.restaurant_id=$1 AND o.status IN ('received','accepted','preparing') AND o.promised_at < NOW() AND ($2::bigint[] IS NULL OR o.location_id = ANY($2)) ORDER BY o.promised_at LIMIT 100`, [c.restaurantId, storeIds(c)]);
+    FROM food_orders o WHERE o.restaurant_id=$1 AND ${lateOrderSql('o')} AND o.promised_at < NOW() AND ($2::bigint[] IS NULL OR o.location_id = ANY($2)) ORDER BY o.promised_at LIMIT 100`, [c.restaurantId, storeIds(c)]);
   return { orders: rows };
 }
 // 425 customer answers a substitution question (signed-in owner of the order, or tracking token)

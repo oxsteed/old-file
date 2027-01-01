@@ -10,7 +10,7 @@
 
 const { AppError } = require('../../../middleware/errorHandler');
 const { codeList } = require('../validation');
-const { locationsInScope } = require('../access');
+const { locationsInScope, resolveHiringAccess, resolveAgencyAccess } = require('../access');
 const { businessPoint, isKnownTo } = require('../talent');
 const { logAccess } = require('../shareLedger');
 const plans = require('./plans');
@@ -47,6 +47,7 @@ async function parseAlert(db, access, body) {
   const radius = c.radius_km == null ? 25 : Number(c.radius_km);
   if (!Number.isFinite(radius) || radius < 1 || radius > MAX_RADIUS_KM) throw new AppError('Validation failed', 400, 'validation_failed', { 'criteria.radius_km': `Between 1 and ${MAX_RADIUS_KM} km` });
   const near = c.near_location === 'business' ? 'business' : Number(c.near_location);
+  if (near === 'business' && !locationsInScope(access, [])) throw notFound('Store not found');
   if (near !== 'business') {
     if (!Number.isInteger(near) || near <= 0) throw new AppError('Validation failed', 400, 'validation_failed', { 'criteria.near_location': 'Pick a store or your business location' });
     const { rows: [store] } = await db.query(
@@ -58,9 +59,10 @@ async function parseAlert(db, access, body) {
   let openingId = null;
   if (body.opening_id != null && body.opening_id !== '') {
     openingId = requireId(body.opening_id, 'Opening not found');
-    const { rows: [o] } = await db.query('SELECT id FROM career_openings WHERE id = $1 AND business_id = $2', [openingId, access.businessId]);
-    if (!o) throw notFound('Opening not found');
+    const { rows: [o] } = await db.query('SELECT id, location_ids, posted_by_agency_id FROM career_openings WHERE id = $1 AND business_id = $2', [openingId, access.businessId]);
+    if (!o || !locationsInScope(access, o.location_ids) || (access.scope?.mode === 'agency' && String(o.posted_by_agency_id) !== String(access.agencyBusinessId))) throw notFound('Opening not found');
   }
+  if (access.scope?.mode === 'agency' && !openingId) throw notFound('Opening not found');
   return {
     name,
     openingId,
@@ -68,12 +70,26 @@ async function parseAlert(db, access, body) {
   };
 }
 
-async function listAlerts(db, businessId) {
+function alertScope(access, params) {
+  if (access.isOwner || ['business','brand'].includes(access.scope?.mode)) return '';
+  if (access.scope?.mode === 'agency') {
+    params.push(access.agencyBusinessId);
+    return ` AND EXISTS (SELECT 1 FROM career_openings o WHERE o.id=a.opening_id AND o.business_id=a.business_id AND o.posted_by_agency_id=$${params.length})`;
+  }
+  params.push(access.scope?.locationIds || []);
+  const p = '$'+params.length;
+  return ` AND a.criteria->>'near_location'=ANY(${p}::bigint[]::text[])
+    AND (a.opening_id IS NULL OR EXISTS (SELECT 1 FROM career_openings o WHERE o.id=a.opening_id AND o.business_id=a.business_id AND cardinality(o.location_ids)>0 AND o.location_ids <@ ${p}::bigint[]))`;
+}
+
+async function listAlerts(db, access) {
+  const params = [access.businessId];
+  const scope = alertScope(access, params);
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.opening_id, a.criteria, a.paused, a.last_run_at, a.last_run_truncated, a.last_run_hits, a.created_at,
             (SELECT COUNT(*)::int FROM career_candidate_alert_hits h WHERE h.alert_id = a.id) AS matched
-       FROM career_candidate_alerts a WHERE a.business_id = $1 ORDER BY a.created_at DESC`,
-    [businessId]
+       FROM career_candidate_alerts a WHERE a.business_id = $1${scope} ORDER BY a.created_at DESC`,
+    params
   );
   return rows;
 }
@@ -91,27 +107,45 @@ async function createAlert(db, { access, actor, body }) {
 
 async function updateAlert(db, { access, alertId, body }) {
   const id = requireId(alertId, 'Alert not found');
-  const { rows: [existing] } = await db.query('SELECT * FROM career_candidate_alerts WHERE id = $1 AND business_id = $2', [id, access.businessId]);
+  const params = [id, access.businessId];
+  const scope = alertScope(access, params);
+  const { rows: [existing] } = await db.query(`SELECT a.* FROM career_candidate_alerts a WHERE a.id=$1 AND a.business_id=$2${scope} FOR UPDATE OF a`, params);
   if (!existing) throw notFound('Alert not found');
-  const v = body.criteria || body.name ? await parseAlert(db, access, { name: existing.name, criteria: existing.criteria, opening_id: existing.opening_id, ...body }) : null;
+  const v = body.criteria || body.name || Object.hasOwn(body,'opening_id') ? await parseAlert(db, access, { name: existing.name, criteria: existing.criteria, opening_id: existing.opening_id, ...body }) : null;
   const { rows: [row] } = await db.query(
-    `UPDATE career_candidate_alerts SET name = COALESCE($3, name), criteria = COALESCE($4, criteria), paused = COALESCE($5, paused)
+    `UPDATE career_candidate_alerts SET name = COALESCE($3, name), criteria = COALESCE($4, criteria), paused = COALESCE($5, paused), opening_id = CASE WHEN $6 THEN $7 ELSE opening_id END
       WHERE id = $1 AND business_id = $2 RETURNING *`,
-    [id, access.businessId, v?.name || null, v ? JSON.stringify(v.criteria) : null, typeof body.paused === 'boolean' ? body.paused : null]
+    [id, access.businessId, v?.name || null, v ? JSON.stringify(v.criteria) : null, typeof body.paused === 'boolean' ? body.paused : null, Boolean(v), v?.openingId ?? null]
   );
   return row;
 }
 
 async function deleteAlert(db, { access, alertId }) {
-  const { rowCount } = await db.query('DELETE FROM career_candidate_alerts WHERE id = $1 AND business_id = $2', [requireId(alertId, 'Alert not found'), access.businessId]);
+  const params = [requireId(alertId, 'Alert not found'), access.businessId];
+  const scope = alertScope(access, params);
+  const { rowCount } = await db.query(`DELETE FROM career_candidate_alerts a WHERE a.id=$1 AND a.business_id=$2${scope}`, params);
   if (!rowCount) throw notFound('Alert not found');
   return { deleted: true };
+}
+
+// The scope may change after scheduling; do not deliver a store alert
+// to a departed or reassigned creator. A linked agency must still hold
+// the sourcing grant and its exact opening. This is a read-only recheck.
+async function creatorMayReceive(db, alert) {
+  if (!alert.created_by) return false;
+  let access=await resolveHiringAccess({id:alert.created_by},alert.business_id,{db});
+  if(!access?.canHire)access=await resolveAgencyAccess({id:alert.created_by},alert.business_id,'source_talent',{db});
+  if(!access?.canHire)return false;
+  const params=[alert.id,alert.business_id];
+  const scope=alertScope(access,params);
+  const {rows}=await db.query(`SELECT 1 FROM career_candidate_alerts a WHERE a.id=$1 AND a.business_id=$2 AND NOT a.paused${scope}`,params);
+  return Boolean(rows.length);
 }
 
 async function pointFor(db, alert) {
   const near = alert.criteria?.near_location;
   if (near === 'business') return businessPoint(db, alert.business_id);
-  const { rows: [l] } = await db.query('SELECT latitude, longitude FROM restaurant_locations WHERE id = $1', [near]);
+  const { rows: [l] } = await db.query('SELECT l.latitude,l.longitude FROM restaurant_locations l JOIN food_restaurants fr ON fr.id=l.restaurant_id WHERE l.id=$1 AND fr.business_id=$2', [near,alert.business_id]);
   return l && l.latitude != null ? { latitude: Number(l.latitude), longitude: Number(l.longitude) } : null;
 }
 
@@ -155,7 +189,7 @@ async function runCandidateAlerts(db, { limit = 200 } = {}) {
         runTruncated = Boolean(more);
       }
       if (runTruncated) truncated += 1;
-      if (hits.length && alert.created_by) {
+      if (hits.length && alert.created_by && await creatorMayReceive(db,alert)) {
         const r = await deliver(db, {
           userId: alert.created_by,
           type: 'career_candidate_alert',

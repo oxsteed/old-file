@@ -319,42 +319,36 @@ describe('F08 slot endpoint honors blocked times', () => {
   });
 
   test('404s a deleted or inactive service instead of falling back to business hours', async () => {
-    const app = slotsApp();
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 7 }] }) // live business
-      .mockResolvedValueOnce({ rows: [{ schedule_configured: true }] })
-      .mockResolvedValueOnce({ rows: [{ start_time: '09:00:00', end_time: '17:00:00' }] })
-      .mockResolvedValueOnce({ rows: [] }); // service rejected by live query
-
-    const res = await request(app).get('/api/bookings/business/7/available-slots?date=2026-10-20&serviceId=9');
-    expect(res.status).toBe(404);
-    expect(res.body.code).toBe('SERVICE_NOT_FOUND');
-    expect(mockQuery.mock.calls).toHaveLength(4);
+    const app=slotsApp();
+    mockQuery.mockResolvedValueOnce({rows:[{id:7,timezone:'UTC'}]}).mockResolvedValueOnce({rows:[]});
+    const date=new Date(Date.now()+86400000*3).toISOString().slice(0,10);
+    const res=await request(app).get(`/api/bookings/business/7/available-slots?date=${date}&serviceId=9`);
+    expect(res.status).toBe(404);expect(res.body.code).toBe('SERVICE_NOT_FOUND');
+    expect(mockQuery.mock.calls).toHaveLength(2);
   });
 
-  test('getBusinessAvailableSlots queries business_service_blocked_times', async () => {
-    const app = slotsApp();
-
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 7, is_active: true, is_listed: true, is_hidden_by_admin: false }] })
-      .mockResolvedValueOnce({ rows: [{ schedule_configured: true }] })
-      .mockResolvedValueOnce({ rows: [{ start_time: '09:00:00', end_time: '17:00:00' }] })
-      .mockResolvedValueOnce({ rows: [{ duration_minutes: 60 }] })
-      .mockResolvedValueOnce({ rows: [] }) // appointments
-      .mockResolvedValueOnce({ rows: [{ start_time: '12:00:00', end_time: '13:00:00' }] }); // blocked
-    const res = await request(app).get('/api/bookings/business/7/available-slots?date=2026-10-20&serviceId=9');
+  test('public selected-service slots use scoped blocked times, exact timezone, capacity, notice and pause',async()=>{
+    const app=slotsApp();
+    const date=new Date(Date.now()+86400000*3).toISOString().slice(0,10);
+    mockQuery.mockImplementation(async sql=>{
+      if(/FROM businesses b/.test(sql))return {rows:[{id:7,timezone:'America/New_York'}]};
+      if(/FROM business_services/.test(sql))return {rows:[{id:9,business_id:7,duration_minutes:60,preparation_minutes:15,max_capacity:1,allow_online_booking:true,is_active:true,timezone:'America/New_York'}]};
+      if(/FROM business_booking_rules/.test(sql))return {rows:[{min_advance_booking_hours:0,max_advance_booking_days:365}]};
+      if(/FROM business_service_staff/.test(sql))return {rows:[]};
+      if(/FROM business_service_availability/.test(sql))return {rows:[{day_of_week:new Date(date+'T00:00:00Z').getUTCDay(),start_time:'09:00:00',end_time:'17:00:00',staff_id:null}]};
+      if(/FROM business_service_blocked_times/.test(sql)){const {localInstant}=require('../services/businessBookingClock');return {rows:[{start_time:localInstant(date+'T12:00:00','America/New_York'),end_time:localInstant(date+'T13:00:00','America/New_York')} ]};}
+      return {rows:[]};
+    });
+    const res=await request(app).get(`/api/bookings/business/7/available-slots?date=${date}&serviceId=9`);
     expect(res.status).toBe(200);
-    const blockedCall = mockQuery.mock.calls.find(([sql]) => /FROM business_service_blocked_times/.test(sql));
-    expect(blockedCall).toBeTruthy();
-    expect(blockedCall[0]).toMatch(/bt\.service_id = \$3 OR bt\.service_id IS NULL/);
-    const slots = res.body.data.slots;
-    const noonSlot = slots.find((s) => s.startTime === '12:00');
-    expect(noonSlot).toBeTruthy();
-    expect(noonSlot.available).toBe(false);
+    const blockedCall=mockQuery.mock.calls.find(([sql])=>/FROM business_service_blocked_times/.test(sql));
+    expect(blockedCall[0]).toMatch(/service_id = \$2 OR service_id IS NULL/);
+    const slots=res.body.data.slots;
+    expect(slots.find(s=>s.startTime==='12:00').available).toBe(false);
+    expect(slots.find(s=>s.startTime==='09:00').available).toBe(true);
+    expect(res.body.data.timezone).toBe('America/New_York');
     expect(mockQuery.mock.calls[0][0]).toMatch(/b\.deleted_at IS NULL/);
     expect(mockQuery.mock.calls[0][0]).toMatch(/owner\.onboarding_completed = TRUE/);
-    expect(mockQuery.mock.calls.find(([sql]) => /FROM business_services/.test(sql))[0])
-      .toMatch(/COALESCE\(allow_online_booking, TRUE\) = TRUE/);
   });
 });
 

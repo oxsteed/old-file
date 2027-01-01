@@ -43,6 +43,7 @@ router.post('/:businessId/messages/:conversationId/reassign',              requi
 // Staff assignment and availability below are not duplicated and stay.
 router.get ('/:businessId/services',                                                                                                    scopeExempt('public-storefront'), businessServicesController.listServices);
 router.post('/:businessId/services/:serviceId/staff',                      requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('jobs.assign'), businessServicesController.assignStaffToService);
+router.delete('/:businessId/services/:serviceId/staff/:staffId', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('jobs.assign'), businessServicesController.removeStaffFromService);
 router.post('/:businessId/services/:serviceId/availability',               requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), businessServicesController.setServiceAvailability);
 
 // Phase 2b: real slot engine. Public (customers can see availability without auth).

@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db');
+const crypto = require('crypto');
 const stripe = require('../practice/stripeClient.js').getStripeClient();
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
@@ -21,7 +22,7 @@ function stableIdempotencyKey(orderId, amountCents, supplied) {
   if (!candidate) {
     throw new AppError('Idempotency-Key is required for marketplace refunds', 400, 'refund_idempotency_required');
   }
-  if (!/^[A-Za-z0-9:._-]{8,255}$/.test(candidate)) {
+  if (!/^[A-Za-z0-9:._-]{8,255}$/.test(candidate) || `marketplace:${orderId}:${candidate}`.length>255) {
     throw new AppError('A valid refund request ID is required', 400, 'refund_idempotency_invalid');
   }
   return `marketplace:${orderId}:${candidate}`;
@@ -41,11 +42,36 @@ function providerStatus(refund) {
 // the money, stranding the reservation in reconciliation.
 const REFUNDABLE_STATUSES = ['paid', 'processing', 'completed'];
 
-function fractionBps(cumulativeMinor, originalMinor) {
-  if (!(originalMinor > 0) || !(cumulativeMinor > 0)) return 0;
-  return Math.min(10000, Math.floor((cumulativeMinor * 10000) / originalMinor));
+function exactTarget(originalMinor, returnedCash, originalCash) {
+  for (const value of [originalMinor,returnedCash,originalCash]) {
+    if (!Number.isSafeInteger(value)||value<0) throw new AppError('Order tender requires reconciliation',409,'refund_reconciliation_required');
+  }
+  if(returnedCash>originalCash) throw new AppError('Refund exceeds original payment',409,'refund_amount_conflict');
+  if(originalCash===0)return originalMinor;
+  return Number(BigInt(originalMinor)*BigInt(returnedCash)/BigInt(originalCash));
 }
 
+function paymentKind(transaction) {
+  const reference=String(transaction?.payment_intent_id||'');
+  if(/^pi_[A-Za-z0-9_]+$/.test(reference))return 'card';
+  if(/^manual:[1-9]\d*$/.test(reference))return 'manual';
+  if(/^(bonus|promo|credit):[1-9]\d*$/.test(reference)&&Number(transaction?.amount_cents)===0)return 'zero';
+  throw new AppError('Payment reference requires reconciliation',409,'refund_reconciliation_required');
+}
+
+async function assertCreditPurchase(client,order,currencyCode) {
+  const paid=Number(order.credit_paid_minor||0);
+  if(!paid)return;
+  const {rows:[proof]}=await client.query(`SELECT COALESCE(SUM(t.amount_cents),0)::bigint AS posted
+    FROM oxsteed_credit_transactions t JOIN oxsteed_credit_accounts a ON a.id=t.debit_account_id
+    WHERE t.reference_type='marketplace_order' AND t.reference_id=$1 AND t.transaction_type='purchase'
+      AND t.status='posted' AND t.posted_at IS NOT NULL AND t.currency_code=$2
+      AND a.customer_id=$3 AND a.account_type='customer_wallet' AND a.currency_code=$2`,
+    [String(order.id),currencyCode,order.customer_id]);
+  if(Number(proof?.posted)!==paid)throw new AppError('Original Credit tender requires reconciliation',409,'refund_reconciliation_required');
+  const checked=await require('./marketplaceSuborders').reconcileOrderAllocations(client,order.id);
+  if(checked.discrepancies.length)throw new AppError('Credit allocations require reconciliation',409,'refund_reconciliation_required');
+}
 // Plan a cash-leg refund under the order and transaction locks:
 // validates the status whitelist and pins every value the dual
 // approval checker is approving. The bonus share is the exact
@@ -55,10 +81,10 @@ function fractionBps(cumulativeMinor, originalMinor) {
 // value returned to the buyer: cash to the card plus bonus
 // restored at par. Approving the cash leg alone understated a
 // mixed refund by the whole bonus share.
-async function planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund }) {
+async function planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund, cancellation = false, returnId = null, existingRefundId = null }) {
   const orderResult = await client.query(
     `SELECT id, customer_id, status, refund_reason, total_cents,
-            bonus_paid_minor, credit_paid_minor, currency_code,hub_marketplace_order_id
+            bonus_paid_minor, credit_paid_minor, currency_code,hub_marketplace_order_id,shipped_at,delivered_at
        FROM marketplace_orders
       WHERE id = $1
       FOR UPDATE`,
@@ -67,6 +93,12 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
   if (!orderResult.rows.length) throw new AppError('Order not found', 404, 'order_not_found');
   const order = orderResult.rows[0];
   if(order.hub_marketplace_order_id)throw new AppError('Use Hub Station dispute workflow',409,'hub_commerce_order');
+  if (cancellation) {
+    const {rows:[progress]}=await client.query(
+      "SELECT EXISTS(SELECT 1 FROM marketplace_order_items WHERE order_id=$1 AND fulfilled_quantity>0) AS fulfilled",[orderId]);
+    if(progress?.fulfilled!==false||order.shipped_at||order.delivered_at)throw new AppError('Order has fulfillment activity; use the return workflow',409,'order_not_refundable');
+  }
+  if (cancellation && order.status!=='paid') throw new AppError('Order is no longer eligible for buyer cancellation',409,'order_not_refundable');
   if (!REFUNDABLE_STATUSES.includes(order.status)) {
     throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
   }
@@ -74,20 +106,26 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
   const transactionResult = await client.query(
     `SELECT *
        FROM marketplace_transactions
-      WHERE order_id = $1
-      ORDER BY created_at DESC, id DESC
-      LIMIT 1
+      WHERE order_id = $1 AND (status='succeeded' OR ($2::boolean AND status='refunded'))
+      ORDER BY id
       FOR UPDATE`,
-    [orderId]
+    [orderId,returnId!=null]
   );
-  if (!transactionResult.rows.length) {
+  if (transactionResult.rows.length!==1) {
     throw new AppError('No payment transaction found for refund', 400, 'payment_not_found');
   }
   const transaction = transactionResult.rows[0];
-  if (transaction.status !== 'succeeded' || !transaction.payment_intent_id) {
+  if (!['succeeded','refunded'].includes(transaction.status) || !transaction.payment_intent_id) {
     throw new AppError('Payment is not in a refundable state', 409, 'payment_not_refundable');
   }
 
+  const kind=paymentKind(transaction);
+  if (kind==='zero'&&returnId==null) throw new AppError('Zero-charge refund requires local tender reconciliation',409,'refund_reconciliation_required');
+  const original=Number(transaction.amount_cents), total=Number(order.total_cents);
+  const bonus=Number(order.bonus_paid_minor||0),credit=Number(order.credit_paid_minor||0);
+  if (![original,total,bonus,credit].every(x=>Number.isSafeInteger(x)&&x>=0)||total!==original+bonus+credit
+    ||String(order.currency_code||'').toUpperCase()!==String(transaction.currency||'').toUpperCase()
+    ||(kind==='manual'&&(bonus||credit))) throw new AppError('Order tender requires reconciliation',409,'refund_reconciliation_required');
   const alreadyRefunded = Number(transaction.refunded_amount_cents || 0);
   const remaining = Number(transaction.amount_cents) - alreadyRefunded;
   // ADM-009: fail closed on ambiguous refund amounts. A cleared amount
@@ -95,6 +133,18 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
   // mean "refund everything". An explicit amount in cents is required,
   // unless the caller explicitly declares fullRefund: true. Supplying
   // both is ambiguous and rejected.
+  let returnPlan=null;
+  if(returnId!=null) {
+    if(cancellation||fullRefund===true||kind==='manual')throw new AppError('This return tender requires reconciliation',409,'return_refund_tender_unsupported');
+    returnPlan=await require('./affiliateSupplierReturns').getReturnRefundPlan(client,{orderId,returnId,excludeRefundId:existingRefundId});
+    if(requestedAmountCents!=null&&Number(requestedAmountCents)!==Number(returnPlan.cashAmountCents))throw new AppError('Return refund amount changed',409,'refund_state_changed_since_approval');
+    requestedAmountCents=returnPlan.cashAmountCents;
+  }
+  const exactReturn=returnPlan?.policyVersion!=null;
+  if(kind==='zero'&&!exactReturn)throw new AppError('Zero-card return requires reviewed allocation',409,'return_refund_tender_unsupported');
+  const exactPrior=await require('./marketplaceLineRefundAllocations').exactSettledTargets(client,orderId);
+  if(exactPrior?.count&&returnId==null&&fullRefund!==true)throw new AppError('Unallocated partial refund after exact returns requires reconciliation',409,'refund_allocation_required');
+  if(exactReturn&&(!exactPrior||exactPrior.unlinked||exactPrior.cash!==alreadyRefunded))throw new AppError('Prior original tender returns need reconciliation',409,'refund_allocation_required');
   let amountCents;
   if (requestedAmountCents == null) {
     if (fullRefund !== true) {
@@ -113,12 +163,16 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
         'invalid_refund_amount'
       );
     }
-    amountCents = cents(requestedAmountCents);
+    amountCents = exactReturn&&Number(requestedAmountCents)===0?0:cents(requestedAmountCents);
   }
-  if (!amountCents || !Number.isSafeInteger(Number(transaction.amount_cents)) || amountCents > remaining) {
+  if ((amountCents===0?!exactReturn||Number(returnPlan.totalApprovalCents)<=0:!amountCents) || !Number.isSafeInteger(Number(transaction.amount_cents)) || amountCents > remaining) {
     throw new AppError('Refund amount must be a positive whole-cent amount no greater than the remaining payment', 400, 'invalid_refund_amount');
   }
 
+  if(!exactReturn&&amountCents<remaining && credit>0) {
+    const {rows:[scope]}=await client.query('SELECT COUNT(*)::int AS n FROM marketplace_credit_allocations WHERE order_id=$1',[orderId]);
+    if(Number(scope?.n)!==1)throw new AppError('Partial multi-seller Credit refunds require exact allocation evidence',409,'refund_allocation_required');
+  }
   const bonusPaidMinor = Math.max(0, Number(order.bonus_paid_minor) || 0);
   const currencyCode = String(transaction.currency || 'USD').toUpperCase();
   // Bonus restores at par in the order currency; a cash leg in a
@@ -133,13 +187,14 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
       `SELECT COALESCE(SUM(amount_minor), 0)::bigint AS spent_minor,
               COALESCE(SUM(restored_minor), 0)::bigint AS restored_minor
          FROM credit_bonus_spend_allocations
-        WHERE reference_type = 'marketplace_order' AND reference_id = $1`,
-      [String(orderId)]
+        WHERE reference_type = 'marketplace_order' AND reference_id = $1 AND user_id=$2 AND currency_code=$3`,
+      [String(orderId),order.customer_id,currencyCode]
     );
     const spentMinor = Math.max(0, Number(alloc.rows[0]?.spent_minor) || 0);
     const restoredMinor = Math.max(0, Number(alloc.rows[0]?.restored_minor) || 0);
-    const bpsAfter = fractionBps(alreadyRefunded + amountCents, Number(transaction.amount_cents));
-    const targetAfter = Math.floor((spentMinor * bpsAfter) / 10000);
+    if(spentMinor!==bonusPaidMinor||restoredMinor>spentMinor)throw new AppError('Original Bonus tender requires reconciliation',409,'refund_reconciliation_required');
+    if(exactReturn&&(restoredMinor!==exactPrior.bonus||restoredMinor+Number(returnPlan.bonusShareMinor)>spentMinor))throw new AppError('Original Bonus allocation requires reconciliation',409,'refund_allocation_required');
+    const targetAfter = exactReturn?restoredMinor+Number(returnPlan.bonusShareMinor):exactTarget(spentMinor,alreadyRefunded+amountCents,Number(transaction.amount_cents));
     bonusShareMinor = Math.max(0, targetAfter - restoredMinor);
   }
   // D-3168: main Credit restores at par by the same cumulative
@@ -152,17 +207,23 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
       && String(order.currency_code).toUpperCase() !== currencyCode) {
       throw new AppError('Order Credit and payment currencies do not match', 409, 'refund_currency_mismatch');
     }
+    await assertCreditPurchase(client,order,currencyCode);
     const creditRestored = await require('./marketplaceCreditTender')
       .creditRestoredMinor(client, orderId);
-    const bpsAfter = fractionBps(alreadyRefunded + amountCents, Number(transaction.amount_cents));
-    const targetAfter = Math.floor((creditPaidMinor * bpsAfter) / 10000);
+    if(exactReturn&&(creditRestored!==exactPrior.credit||creditRestored+Number(returnPlan.creditShareMinor)>creditPaidMinor))throw new AppError('Original Credit allocation requires reconciliation',409,'refund_allocation_required');
+    const targetAfter = exactReturn?creditRestored+Number(returnPlan.creditShareMinor):exactTarget(creditPaidMinor,alreadyRefunded+amountCents,Number(transaction.amount_cents));
     creditShareMinor = Math.max(0, targetAfter - creditRestored);
   }
+  if(returnPlan && (Number(returnPlan.cashAmountCents)!==amountCents
+    ||Number(returnPlan.bonusShareMinor)!==bonusShareMinor||Number(returnPlan.creditShareMinor)!==creditShareMinor
+    ||Number(returnPlan.totalApprovalCents)!==amountCents+bonusShareMinor+creditShareMinor))
+    throw new AppError('Exact return tender allocation does not match approved payment',409,'refund_state_changed_since_approval');
+  const returnPlanHash=returnPlan?crypto.createHash('sha256').update(JSON.stringify(returnPlan)).digest('hex'):null;
   return {
     order, transaction, amountCents, alreadyRefunded, bonusPaidMinor,
     bonusShareMinor, creditPaidMinor, creditShareMinor,
     totalApprovalCents: amountCents + bonusShareMinor + creditShareMinor,
-    currencyCode,
+    currencyCode, kind, settlementKind:amountCents===0?'wallet':kind,cancellation, returnId, returnPlan, returnPlanHash,
   };
 }
 
@@ -170,10 +231,13 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
 // drift between queue and execution (another partial refund, a
 // bonus restore, a different total than the checker approved)
 // refuses execution; the maker refiles against current state.
+function returnPlanFor(plan){return plan.returnId!=null&&plan.returnPlan!=null;}
 function assertRefundPins(plan, expectedRefund, approvalExecution) {
   const pins = expectedRefund || {};
   const mismatch = (pinned, actual) => pinned != null && Number(pinned) !== Number(actual);
-  if (mismatch(pins.cashAmountCents, plan.amountCents)
+  if ((pins.returnPlanHash!=null&&pins.returnPlanHash!==plan.returnPlanHash)
+    || (approvalExecution&&plan.returnId!=null&&!pins.returnPlanHash)
+    || mismatch(pins.cashAmountCents, plan.amountCents)
     || mismatch(pins.alreadyRefundedCents, plan.alreadyRefunded)
     || mismatch(pins.bonusPaidMinor, plan.bonusPaidMinor)
     || mismatch(pins.bonusShareMinor, plan.bonusShareMinor)
@@ -196,7 +260,7 @@ function assertApprovalExecution(orderId, approvalExecution) {
   }
 }
 
-async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, expectedRefund, approvalExecution }) {
+async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, expectedRefund, approvalExecution, cancellation=false, returnId=null }) {
   assertApprovalExecution(orderId, approvalExecution);
   return withTransaction(pool, async (client) => {
     // Serialize on the order row before reading any refund state,
@@ -204,7 +268,7 @@ async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason
     // since reached refunded: an executor retry after a crash
     // between settle and the approval flip must replay, not 409.
     const orderLock = await client.query(
-      'SELECT id FROM marketplace_orders WHERE id = $1 FOR UPDATE', [orderId]);
+      'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE', [orderId]);
     if (!orderLock.rows.length) throw new AppError('Order not found', 404, 'order_not_found');
     const idempotencyKey = stableIdempotencyKey(orderId, requestedAmountCents, requestId);
     const existingResult = await client.query(
@@ -219,56 +283,90 @@ async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason
       throw new AppError('Refund request ID was already used for different payment details', 409, 'refund_idempotency_conflict');
     }
     if (existing && existing.status === 'succeeded') {
+      if ((requestedAmountCents!=null && Number(requestedAmountCents)!==Number(existing.amount_cents))
+        ||(fullRefund===true&&orderLock.rows[0].status!=='refunded')
+        || (actorUserId!=null && existing.actor_user_id!=null && String(actorUserId)!==String(existing.actor_user_id))) {
+        throw new AppError('Refund request ID was used for a different operation',409,'refund_idempotency_conflict');
+      }
+      {
+        const link=await require('./affiliateSupplierReturns').findReturnRefundLink(client,{refundId:existing.id});
+        if(String(link?.return_request_id||'')!==String(returnId||''))throw new AppError('Refund request ID was used for a different return',409,'refund_idempotency_conflict');
+      }
       const txResult = await client.query(
         'SELECT * FROM marketplace_transactions WHERE id = $1', [existing.transaction_id]);
       return { order: orderLock.rows[0], transaction: txResult.rows[0] || {}, refund: existing, replay: true };
     }
 
-    const plan = await planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund });
+    const plan = await planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund,cancellation,returnId,existingRefundId:existing?.id||null });
     assertRefundPins(plan, expectedRefund, approvalExecution);
     if (existing) {
       if (Number(existing.amount_cents) !== plan.amountCents
         || Number(existing.transaction_id) !== Number(plan.transaction.id)) {
         throw new AppError('Refund request ID was already used for different payment details', 409, 'refund_idempotency_conflict');
       }
-      return { ...plan, refund: existing, replay: true };
+      {
+        const link=await require('./affiliateSupplierReturns').findReturnRefundLink(client,{refundId:existing.id});
+        if(String(link?.return_request_id||'')!==String(returnId||''))throw new AppError('Refund request ID was used for a different return',409,'refund_idempotency_conflict');
+      }
+      let recovered=existing;
+      if(plan.kind==='manual'&&existing.status==='failed'&&!existing.provider_refund_id) {
+        // A historical Stripe-rejected manual reference did not establish
+        // a transfer; re-open only this exact manual evidence obligation.
+        ({rows:[recovered]}=await client.query("UPDATE marketplace_transaction_refunds SET status='pending',last_error=NULL,updated_at=NOW() WHERE id=$1 AND status='failed' AND provider_refund_id IS NULL RETURNING *",[existing.id]));
+      }
+      if (plan.kind==='manual') await require('./marketplaceManualRefundService').reserveEvidence(client,{order:plan.order,transaction:plan.transaction,refund:recovered});
+      return { ...plan, refund: recovered, replay: true };
     }
 
+    const {rows:pending}=await client.query(
+      "SELECT id FROM marketplace_transaction_refunds WHERE order_id=$1 AND (status='pending' OR (status='failed' AND provider_refund_id IS NULL)) FOR UPDATE",[orderId]);
+    if(pending.length)throw new AppError('Another refund is awaiting settlement',409,'refund_pending');
     const inserted = await client.query(
       `INSERT INTO marketplace_transaction_refunds
-        (order_id, transaction_id, payment_intent_id, amount_cents, reason, idempotency_key, actor_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+        (order_id, transaction_id, payment_intent_id, amount_cents, reason, idempotency_key, actor_user_id,cancellation_requested,settlement_kind)
+       VALUES ($1, $2, $3, $4, $5, $6, $7,$8,$9)
        RETURNING *`,
-      [orderId, plan.transaction.id, plan.transaction.payment_intent_id, plan.amountCents, String(reason).trim().slice(0, 1000), idempotencyKey, actorUserId || null]
+      [orderId, plan.transaction.id, plan.transaction.payment_intent_id, plan.amountCents, String(reason).trim().slice(0, 1000), idempotencyKey, actorUserId || null,cancellation===true,plan.settlementKind]
     );
+    if (plan.kind==='manual') await require('./marketplaceManualRefundService').reserveEvidence(client,{order:plan.order,transaction:plan.transaction,refund:inserted.rows[0]});
+    if(returnPlanFor(plan))await require('./affiliateSupplierReturns').reserveReturnRefund(client,{orderId,returnId,refundId:inserted.rows[0].id,plan:plan.returnPlan,actorId:actorUserId});
     return { ...plan, refund: inserted.rows[0], replay: false };
   }, 'marketplace_refund_reservation');
 }
 
+function assertProviderRetryWindow(refund) {
+  if(refund.provider_refund_id)return;
+  const age=Date.now()-new Date(refund.created_at).getTime();
+  // A refund provider idempotency key may expire; an uncertain historical
+  // attempt cannot safely make a second create after that boundary.
+  if(!Number.isFinite(age)||age<0||age>=23*60*60*1000)throw new AppError('Refund provider result requires reconciliation before retry',503,'refund_reconciliation_required');
+}
+
 function verifyProviderRefund(refund, reservation) {
   const paymentIntent = providerPaymentIntentId(refund?.payment_intent);
-  if (!refund?.id || (paymentIntent && paymentIntent !== reservation.transaction.payment_intent_id)) {
+  if (!refund?.id || paymentIntent !== reservation.transaction.payment_intent_id || (reservation.refund.provider_refund_id && refund.id!==reservation.refund.provider_refund_id)) {
     throw new AppError('Refund provider identity could not be verified', 503, 'refund_reconciliation_required');
   }
   if (Number(refund.amount) !== Number(reservation.refund.amount_cents)) {
     throw new AppError('Refund provider amount could not be verified', 503, 'refund_reconciliation_required');
   }
-  if (refund.currency && String(refund.currency).toLowerCase() !== String(reservation.transaction.currency || 'usd').toLowerCase()) {
+  if (!refund.currency || String(refund.currency).toLowerCase() !== String(reservation.transaction.currency || 'usd').toLowerCase()) {
     throw new AppError('Refund provider currency could not be verified', 503, 'refund_reconciliation_required');
   }
 }
 
-async function settleRefund(reservation, providerRefund) {
-  verifyProviderRefund(providerRefund, reservation);
-  const status = providerStatus(providerRefund);
-  return withTransaction(pool, async (client) => {
+async function settleRefundOnClient(client,reservation,providerRefund,{manualEvidence=null,walletOnly=false}={}) {
+    if(!manualEvidence&&!walletOnly)verifyProviderRefund(providerRefund,reservation);
+    const status=manualEvidence||walletOnly?'succeeded':providerStatus(providerRefund);
+    const {rows:[lockedOrder]}=await client.query('SELECT * FROM marketplace_orders WHERE id=$1 FOR UPDATE',[reservation.order.id]);
+    if(!lockedOrder)throw new AppError('Order not found',404,'order_not_found');
     const refundResult = await client.query(
       'SELECT * FROM marketplace_transaction_refunds WHERE id = $1 FOR UPDATE',
       [reservation.refund.id]
     );
     const refund = refundResult.rows[0];
     if (!refund) throw new AppError('Refund reservation was not found', 503, 'refund_reconciliation_required');
-    if (refund.status === 'succeeded') return { refund, transaction: reservation.transaction, order: reservation.order, replay: true };
+    if (refund.status === 'succeeded') return { refund, transaction: reservation.transaction, order: lockedOrder, replay: true };
 
     const transactionResult = await client.query(
       'SELECT * FROM marketplace_transactions WHERE id = $1 FOR UPDATE',
@@ -277,6 +375,22 @@ async function settleRefund(reservation, providerRefund) {
     const transaction = transactionResult.rows[0];
     if (!transaction) throw new AppError('Payment transaction was not found', 503, 'refund_reconciliation_required');
 
+    const returns=require('./affiliateSupplierReturns');
+    const link=await returns.findReturnRefundLink(client,{refundId:refund.id});
+    const exactTotals=link?await require('./marketplaceLineRefundAllocations').exactSettledTargets(client,reservation.order.id,{includeRefundId:refund.id}):null;
+    const exact=!!(link&&exactTotals?.count);
+    if(walletOnly&&(!exact||refund.settlement_kind!=='wallet'||Number(refund.amount_cents)!==0||Number(link.cash_minor)!==0
+      ||Number(link.bonus_minor)+Number(link.credit_minor)<=0||refund.provider_refund_id))throw new AppError('Exact wallet return evidence is required',409,'refund_reconciliation_required');
+    if(exact&&(exactTotals.unlinked||exactTotals.cash!==Number(transaction.refunded_amount_cents||0)+Number(refund.amount_cents)))throw new AppError('Original return tender does not reconcile',409,'refund_allocation_required');
+    if (manualEvidence) {
+      const {rows:[storedEvidence]}=await client.query('SELECT * FROM marketplace_manual_refund_evidence WHERE refund_id=$1 FOR UPDATE',[refund.id]);
+      manualEvidence=storedEvidence;
+      if(!manualEvidence||paymentKind(transaction)!=='manual'||String(manualEvidence.refund_id)!==String(refund.id)
+        ||!manualEvidence.merchant_attested_at||!manualEvidence.payer_confirmed_at
+        ||Number(manualEvidence.amount_minor)!==Number(refund.amount_cents)||refund.provider_refund_id) {
+        throw new AppError('Manual refund evidence needs reconciliation',409,'refund_reconciliation_required');
+      }
+    } else if(!walletOnly&&paymentKind(transaction)!=='card')throw new AppError('Payment needs reconciliation',409,'refund_reconciliation_required');
     if (status !== 'succeeded') {
       const updated = await client.query(
         `UPDATE marketplace_transaction_refunds
@@ -293,14 +407,14 @@ async function settleRefund(reservation, providerRefund) {
     if (nextRefunded > Number(transaction.amount_cents)) {
       throw new AppError('Refund would exceed the payment total', 409, 'refund_amount_conflict');
     }
-    const fullRefund = nextRefunded === Number(transaction.amount_cents);
+    const fullRefund = nextRefunded===Number(transaction.amount_cents)&&(!exact||(exactTotals.bonus===Number(lockedOrder.bonus_paid_minor||0)&&exactTotals.credit===Number(lockedOrder.credit_paid_minor||0)));
     const updatedRefund = await client.query(
       `UPDATE marketplace_transaction_refunds
           SET provider_refund_id = $2, status = 'succeeded', provider_payload = $3,
               settled_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
         WHERE id = $1
         RETURNING *`,
-      [refund.id, providerRefund.id, JSON.stringify(providerRefund)]
+      [refund.id, manualEvidence||walletOnly?null:providerRefund.id, walletOnly?JSON.stringify({type:'original_wallet_return'}):manualEvidence?JSON.stringify({type:'outside_payment_receipt_confirmed',paymentGuaranteed:false}):JSON.stringify(providerRefund)]
     );
     const updatedTransaction = await client.query(
       `UPDATE marketplace_transactions
@@ -343,9 +457,10 @@ async function settleRefund(reservation, providerRefund) {
     // same transaction, idempotently anchored on the reservation
     // rows. Partial refunds never restock: the amount is not
     // itemized and the buyer may keep the goods.
-    if (fullRefund) {
+    if (fullRefund && refund.cancellation_requested===true && lockedOrder.status==='paid' && !lockedOrder.shipped_at && !lockedOrder.delivered_at) {
       const { restockStockForOrder } = require('./marketplaceStock');
-      await restockStockForOrder(client, reservation.order.id);
+      const {rows:[progress]}=await client.query("SELECT EXISTS(SELECT 1 FROM marketplace_order_items WHERE order_id=$1 AND fulfilled_quantity>0) AS fulfilled",[reservation.order.id]);
+      if(progress?.fulfilled===false)await restockStockForOrder(client, reservation.order.id);
     }
     // D-2580: every settled refund pro-rates the promo by the
     // cumulative value returned (cash plus the bonus share restored
@@ -359,15 +474,28 @@ async function settleRefund(reservation, providerRefund) {
     // settlement back; the reservation reconciles and retries, so
     // the buyer is never short the Credit share of a refund.
     {
+      const order=updatedOrder.rows[0];
+      const bonus=Number(order.bonus_paid_minor||0);
+      if(bonus>0) {
+        const target=exact?exactTotals.bonus:exactTarget(bonus,nextRefunded,Number(transaction.amount_cents));
+        const restored=await require('./creditCashbackService').restoreSpentBonusInTransaction(client,{
+          userId:order.customer_id,currencyCode:String(transaction.currency).toUpperCase(),referenceType:'marketplace_order',
+          referenceId:String(order.id),targetRestoredMinor:target,idempotencyKey:`marketplace-refund:${refund.id}:bonus`
+        });
+        if(Number(restored.totalSpentMinor)!==bonus||(exact?Number(restored.cumulativeRestoredMinor)!==target:Number(restored.cumulativeRestoredMinor)<target))throw new AppError('Original Bonus tender needs reconciliation',409,'refund_reconciliation_required');
+      }
+    }
+    {
       const creditPaid = Math.max(0, Number(updatedOrder.rows[0]?.credit_paid_minor) || 0);
       const charge = Number(transaction.amount_cents || 0);
       if (creditPaid > 0) {
-        const target = charge > 0
-          ? Math.floor((creditPaid * nextRefunded) / charge) : creditPaid;
+        const target = exact?exactTotals.credit:charge>0?exactTarget(creditPaid,nextRefunded,charge):creditPaid;
         await require('./marketplaceCreditTender').restoreCreditTenderInTransaction(client, {
           orderId: reservation.order.id, creditPaidMinor: creditPaid,
-          targetMinor: target, reason: 'order_refund',
+          targetMinor: target, reason: 'order_refund',allocationTargets:exact?exactTotals.creditBySuborder:null,
         });
+        const restored=await require('./marketplaceCreditTender').creditRestoredMinor(client,reservation.order.id);
+        if(exact?restored!==target:restored<target)throw new AppError('Original Credit tender needs reconciliation',409,'refund_reconciliation_required');
       }
     }
     {
@@ -375,10 +503,10 @@ async function settleRefund(reservation, providerRefund) {
       const bonusPaid = Math.max(0, Number(updatedOrder.rows[0]?.bonus_paid_minor) || 0);
       const creditPaid = Math.max(0, Number(updatedOrder.rows[0]?.credit_paid_minor) || 0);
       const charge = Number(transaction.amount_cents || 0);
-      const bonusReturned = charge > 0
-        ? Math.floor((bonusPaid * nextRefunded) / charge) : bonusPaid;
-      const creditReturned = charge > 0
-        ? Math.floor((creditPaid * nextRefunded) / charge) : creditPaid;
+      const bonusReturned = exact?exactTotals.bonus:charge > 0
+        ? exactTarget(bonusPaid,nextRefunded,charge) : bonusPaid;
+      const creditReturned = exact?exactTotals.credit:charge > 0
+        ? exactTarget(creditPaid,nextRefunded,charge) : creditPaid;
       if (orderTotal > 0) {
         await require('./promoRedemptionService').applyPromoValueReturn(client, {
           surface: 'marketplace', referenceId: reservation.order.id,
@@ -387,32 +515,34 @@ async function settleRefund(reservation, providerRefund) {
           originalValueCents: orderTotal,
           currencyCode: transaction.currency || null,
           reason: fullRefund ? 'order_refunded' : 'order_partially_refunded',
-          sourceReference: providerRefund.id,
+          sourceReference: walletOnly?`wallet-return:${refund.id}`:manualEvidence?`outside-refund:${refund.id}`:providerRefund.id,
+          exactMarketplaceDiscountCents:exact?exactTotals.discount:null,
           actorUserId: refund.actor_user_id || null,
           idempotencyKey: `marketplace-refund:${refund.id}:promo`,
         });
       }
     }
     let returnRefunded = null;
-    if (fullRefund) {
-      const { markReturnRefunded } = require('./affiliateSupplierReturns');
-      returnRefunded = await markReturnRefunded(client, {
-        orderId: reservation.order.id,
-        actorId: refund.actor_user_id || null,
-      });
-    }
+    // A physical return is closed only by its exact stored allocation.
+    if(link) returnRefunded=await returns.markReturnRefunded(client,{orderId:reservation.order.id,
+      returnId:link.return_request_id,actorId:refund.actor_user_id||null,refundId:refund.id,amountMinor:Number(refund.amount_cents)});
+    if(link&&!fullRefund)await require('./affiliatePartialRefundReconciliation').reconcilePartialAffiliateRefundInTransaction(client,reservation.order.id);
+
     await client.query(
       `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
        VALUES ($1, $2, $3, $4)`,
       [reservation.order.id, fullRefund ? 'refunded' : 'partially_refunded', JSON.stringify({
-        refundId: providerRefund.id,
+        refundId: manualEvidence||walletOnly?null:providerRefund.id,
+        externalReceiptConfirmed:Boolean(manualEvidence),
         refundAmountCents: Number(refund.amount_cents),
         cumulativeRefundedAmountCents: nextRefunded,
         reason: refund.reason,
       }), refund.actor_user_id || null]
     );
     return { refund: updatedRefund.rows[0], transaction: updatedTransaction.rows[0], order: updatedOrder.rows[0], replay: false, affiliateVoid, returnRefunded };
-  }, 'marketplace_refund_settlement');
+}
+async function settleRefund(reservation, providerRefund) {
+  return withTransaction(pool,client=>settleRefundOnClient(client,reservation,providerRefund),'marketplace_refund_settlement');
 }
 
 async function notifyAffiliateVoid(result) {
@@ -534,7 +664,7 @@ async function probeBonusOnlyOrder(orderId) {
   // D-2478: zero-charge orders settle locally whether Bonus Credit,
   // a promo, or both covered the total (promo:/bonus: marker).
   const isBonusOnly = Number(row.amount_cents) === 0
-    && /^(bonus|promo|credit):/.test(String(row.payment_intent_id || ''))
+    && row.payment_intent_id===`${Number(row.credit_paid_minor||0)>0?'credit':Number(row.bonus_paid_minor||0)>0?'bonus':'promo'}:${row.id}`
     && (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0
       || Math.max(0, Number(row.credit_paid_minor) || 0) > 0
       || Math.max(0, Number(row.discount_cents) || 0) > 0);
@@ -558,28 +688,19 @@ async function reconcileBonusOnlyAftermath(row, orderId) {
   }).catch((err) => logger.warn('[marketplaceRefund] bonus-only earn clawback failed', {
     orderId, error: err.message,
   }));
-  if (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0) {
-    await require('./bonusTenderService').restoreBonusTenderFull({
-      userId: row.customer_id, currencyCode: bonusOnlyCurrency(row),
-      referenceType: 'marketplace_order', referenceId: String(orderId),
-      reason: 'bonus_only_refund',
-    });
-  }
-  // D-3168: Credit-only zero-charge orders refund their Credit in
-  // full through the same cumulative restore (idempotent replay).
-  if (Math.max(0, Number(row.credit_paid_minor) || 0) > 0) {
-    await require('./marketplaceCreditTender').restoreCreditTender({
-      orderId, creditPaidMinor: Number(row.credit_paid_minor),
-      reason: 'zero_charge_refund',
-    });
-  }
+  // Wallet restoration is part of the locked settlement, not this
+  // post-commit notification/clawback recovery. Historical incomplete
+  // returns are reported for evidence-based reconciliation.
+
 }
 
-async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution }) {
+async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution,cancellation=false,returnId=null }) {
   assertApprovalExecution(orderId, approvalExecution);
   const row = await probeBonusOnlyOrder(orderId);
   if (!row) return null;
+  if(returnId!=null)throw new AppError('Return tender requires reconciliation',409,'return_refund_tender_unsupported');
   if (row.status === 'refunded') {
+    await assertRecordedRefundComplete(orderId);
     await reconcileBonusOnlyAftermath(row, orderId);
     return {
       order: row, transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency },
@@ -591,6 +712,7 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
     throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
   }
   const totalCents = Math.max(0, Number(row.total_cents) || 0);
+  if(fullRefund===true&&requestedAmountCents!=null)throw new AppError('Ambiguous refund request',400,'invalid_refund_amount');
   if (fullRefund !== true
     && !(Number.isSafeInteger(requestedAmountCents) && requestedAmountCents >= totalCents)) {
     throw new AppError(
@@ -650,7 +772,7 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
     const tx = lockedTx.rows[0];
     if (!tx || Number(tx.order_id) !== Number(orderId)
       || Number(tx.amount_cents) !== 0
-      || !/^(bonus|promo|credit):/.test(String(tx.payment_intent_id || ''))
+      || tx.status!=='succeeded' || tx.payment_intent_id!==`${Number(order.credit_paid_minor||0)>0?'credit':Number(order.bonus_paid_minor||0)>0?'bonus':'promo'}:${orderId}`
       || (Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0
         && Math.max(0, Number(order.credit_paid_minor) || 0) <= 0
         && Math.max(0, Number(order.discount_cents) || 0) <= 0)) {
@@ -667,6 +789,24 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       totalApprovalCents: Math.max(0, Number(order.bonus_paid_minor) || 0)
         + Math.max(0, Number(order.credit_paid_minor) || 0),
     }, expectedRefund, approvalExecution);
+    const originalBonus=Number(order.bonus_paid_minor||0),originalCredit=Number(order.credit_paid_minor||0);
+    if(![originalBonus,originalCredit,Number(order.total_cents)].every(n=>Number.isSafeInteger(n)&&n>=0)
+      || Number(order.total_cents)!==originalBonus+originalCredit)throw new AppError('Original zero-card tender requires reconciliation',409,'refund_reconciliation_required');
+    if(cancellation) {
+      const {rows:[progress]}=await client.query("SELECT EXISTS(SELECT 1 FROM marketplace_order_items WHERE order_id=$1 AND fulfilled_quantity>0) AS fulfilled",[orderId]);
+      if(order.status!=='paid'||progress?.fulfilled!==false||order.shipped_at||order.delivered_at)throw new AppError('Order has fulfillment activity; use the return workflow',409,'order_not_refundable');
+    }
+    if(originalBonus>0) {
+      const r=await require('./creditCashbackService').restoreSpentBonusInTransaction(client,{userId:order.customer_id,currencyCode:bonusOnlyCurrency(order),
+        referenceType:'marketplace_order',referenceId:String(orderId),targetRestoredMinor:originalBonus,idempotencyKey:`restore:marketplace_order:${orderId}:zero-card`});
+      if(Number(r.totalSpentMinor)!==originalBonus||Number(r.cumulativeRestoredMinor)<originalBonus)throw new AppError('Original Bonus tender needs reconciliation',409,'refund_reconciliation_required');
+    }
+    if(originalCredit>0) {
+      await assertCreditPurchase(client,order,bonusOnlyCurrency(order));
+      const creditTender=require('./marketplaceCreditTender');
+      await creditTender.restoreCreditTenderInTransaction(client,{orderId,creditPaidMinor:originalCredit,targetMinor:originalCredit,reason:'zero_charge_refund'});
+      if(await creditTender.creditRestoredMinor(client,orderId)<originalCredit)throw new AppError('Original Credit tender needs reconciliation',409,'refund_reconciliation_required');
+    }
     const updatedOrder = await client.query(
       `UPDATE marketplace_orders
           SET status = 'refunded', refund_reason = $2,
@@ -686,15 +826,11 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
     );
     const { voidClaimedCommissionsForRefund } = require('./affiliatePayoutVoidOnRefund');
     const affiliateVoid = await voidClaimedCommissionsForRefund(client, orderId);
-    const { restockStockForOrder } = require('./marketplaceStock');
-    await restockStockForOrder(client, orderId);
+    if(cancellation){const { restockStockForOrder } = require('./marketplaceStock');await restockStockForOrder(client, orderId);}
     // D-2478: the full zero-charge refund releases the promo slot.
     await require('./promoRedemptionService').reversePromo(client, {
       surface: 'marketplace', referenceId: orderId, reason: 'order_refunded' });
-    const { markReturnRefunded } = require('./affiliateSupplierReturns');
-    const returnRefunded = await markReturnRefunded(client, {
-      orderId, actorId: actorUserId || null,
-    });
+    const returnRefunded = null;
     await client.query(
       `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
        VALUES ($1, 'refunded', $2, $3)`,
@@ -716,17 +852,42 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
   };
 }
 
-async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution }) {
+async function assertRecordedRefundComplete(orderId) {
+  return withTransaction(pool,async client=>{
+    const {rows:[order]}=await client.query('SELECT * FROM marketplace_orders WHERE id=$1 FOR UPDATE',[orderId]);
+    if(!order||order.status!=='refunded')throw new AppError('Refund is not complete',409,'refund_reconciliation_required');
+    const {rows:transactions}=await client.query("SELECT * FROM marketplace_transactions WHERE order_id=$1 AND status='refunded' FOR UPDATE",[orderId]);
+    if(transactions.length!==1)throw new AppError('Refund evidence needs reconciliation',409,'refund_reconciliation_required');
+    const transaction=transactions[0],kind=paymentKind(transaction);
+    if(Number(transaction.refunded_amount_cents||0)!==Number(transaction.amount_cents)
+       ||Number(order.total_cents)!==Number(transaction.amount_cents)+Number(order.bonus_paid_minor||0)+Number(order.credit_paid_minor||0))throw new AppError('Refund evidence needs reconciliation',409,'refund_reconciliation_required');
+    if(kind==='manual') {
+      const {rows:[proof]}=await client.query(`SELECT COALESCE(SUM(r.amount_cents),0)::bigint AS total FROM marketplace_transaction_refunds r
+        JOIN marketplace_manual_refund_evidence e ON e.refund_id=r.id
+        WHERE r.transaction_id=$1 AND r.status='succeeded' AND r.provider_refund_id IS NULL AND e.payer_confirmed_at IS NOT NULL AND e.merchant_attested_at IS NOT NULL`,[transaction.id]);
+      if(Number(proof?.total)!==Number(transaction.amount_cents))throw new AppError('Outside refund receipt needs reconciliation',409,'refund_reconciliation_required');
+    }
+    const bonus=Number(order.bonus_paid_minor||0),credit=Number(order.credit_paid_minor||0);
+    if(bonus>0) {
+      const {rows:[proof]}=await client.query(`SELECT COALESCE(SUM(restored_minor),0)::bigint AS total FROM credit_bonus_spend_allocations
+        WHERE reference_type='marketplace_order' AND reference_id=$1 AND user_id=$2 AND currency_code=$3`,[String(orderId),order.customer_id,String(order.currency_code).toUpperCase()]);
+      if(Number(proof?.total)!==bonus)throw new AppError('Bonus return needs reconciliation',409,'refund_reconciliation_required');
+    }
+    if(credit>0&&await require('./marketplaceCreditTender').creditRestoredMinor(client,orderId)!==credit)
+      throw new AppError('Credit return needs reconciliation',409,'refund_reconciliation_required');
+    return order;
+  },'marketplace_refund_replay_proof');
+}
+async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution, cancellation=false, returnId=null }) {
   if (!reason || !String(reason).trim()) throw new AppError('Refund reason required', 400, 'refund_reason_required');
   assertApprovalExecution(orderId, approvalExecution);
   // Bonus-only orders (slice D) never touched Stripe: settle
   // locally, restore the bonus in full, restock, void affiliate.
-  const bonusOnly = await settleBonusOnlyRefund({
+  const bonusOnly = returnId!=null?null:await settleBonusOnlyRefund({
     orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId,
-    dualApproval, skipDualApproval, expectedRefund, approvalExecution,
+    dualApproval, skipDualApproval, expectedRefund, approvalExecution,cancellation,returnId,
   });
   if (bonusOnly) return bonusOnly;
-  if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
   // ADM-016: dual approval for every money movement (forceQueue).
   // The plan is computed under the order lock WITHOUT inserting a
   // refund reservation: a pending reservation is indistinguishable
@@ -739,7 +900,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   // re-checked under lock at execution.
   if (dualApproval && !skipDualApproval) {
     const plan = await withTransaction(pool, (client) => planRefundOnClient(client, {
-      orderId, requestedAmountCents, fullRefund,
+      orderId, requestedAmountCents, fullRefund,cancellation,returnId,
     }), 'marketplace_refund_plan');
     const { requestMoneyMovementApproval } = require('./dualApprovalService');
     const gate = await requestMoneyMovementApproval({
@@ -759,7 +920,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
         creditPaidMinor: plan.creditPaidMinor,
         alreadyRefundedCents: plan.alreadyRefunded,
         totalApprovalCents: plan.totalApprovalCents,
-        orderStatus: plan.order.status,
+        orderStatus: plan.order.status, returnId:plan.returnId, returnPlanHash:plan.returnPlanHash,
       },
     });
     if (gate.queued) {
@@ -775,12 +936,26 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   }
   const reservation = await reserveRefund({
     orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId,
-    expectedRefund, approvalExecution,
+    expectedRefund, approvalExecution,cancellation,returnId,
   });
   if (reservation.refund.status === 'succeeded') {
     return { ...reservation, replay: true };
   }
 
+  if(reservation.refund.settlement_kind==='wallet') {
+    const result=await withTransaction(pool,client=>settleRefundOnClient(client,reservation,null,{walletOnly:true}),'marketplace_wallet_return');
+    require('./retailCashbackService').hookRetailCashback(orderId,'refund');
+    await notifyMarketplaceRefundSucceeded(result,{cashAmountCents:0,bonusShareMinor:reservation.bonusShareMinor,creditShareMinor:reservation.creditShareMinor,totalApprovalCents:reservation.totalApprovalCents});
+    await notifyAffiliateVoid(result);await notifyReturnRefundResolved(result);
+    return {...result,bonusShareMinor:reservation.bonusShareMinor,creditShareMinor:reservation.creditShareMinor,totalApprovalCents:reservation.totalApprovalCents};
+  }
+  if(paymentKind(reservation.transaction)==='manual') {
+    const manualRefund=await require('./marketplaceManualRefundService').readEvidence(pool,{refundId:reservation.refund.id,orderId});
+    return {...reservation,manualRefund};
+  }
+  if(paymentKind(reservation.transaction)!=='card')throw new AppError('Payment requires reconciliation',409,'refund_reconciliation_required');
+  if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.',503,'refund_unavailable');
+  assertProviderRetryWindow(reservation.refund);
   let providerRefund;
   try {
     providerRefund = reservation.refund.provider_refund_id
@@ -803,7 +978,6 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   await notifyMarketplaceRefundSucceeded(result, {
     cashAmountCents: Number(reservation.refund.amount_cents),
     bonusShareMinor: reservation.bonusShareMinor || 0,
-    creditShareMinor: reservation.creditShareMinor || 0,
     creditShareMinor: reservation.creditShareMinor || 0,
     totalApprovalCents: reservation.totalApprovalCents
       || Number(reservation.refund.amount_cents),
@@ -855,8 +1029,17 @@ async function reconcileMarketplaceRefundReservation(reservation) {
     throw new AppError('Refund reservation is incomplete', 503, 'refund_reconciliation_required');
   }
   if (reservation.refund.status === 'succeeded') return { ...reservation, replay: true };
+  if(reservation.refund.settlement_kind==='wallet') {
+    await assertNoPendingDualApproval(reservation);
+    const result=await withTransaction(pool,client=>settleRefundOnClient(client,reservation,null,{walletOnly:true}),'marketplace_wallet_return_reconcile');
+    require('./retailCashbackService').hookRetailCashback(reservation.order.id,'refund');
+    await notifyAffiliateVoid(result);await notifyReturnRefundResolved(result);
+    return result;
+  }
+  if(paymentKind(reservation.transaction)!=='card')throw new AppError('External payment requires separate refund evidence',409,'manual_refund_confirmation_required');
   await assertNoPendingDualApproval(reservation);
   if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
+  assertProviderRetryWindow(reservation.refund);
   let providerRefund;
   try {
     providerRefund = reservation.refund.provider_refund_id
@@ -875,7 +1058,6 @@ async function reconcileMarketplaceRefundReservation(reservation) {
     cashAmountCents: Number(reservation.refund.amount_cents),
     bonusShareMinor: reservation.bonusShareMinor || 0,
     creditShareMinor: reservation.creditShareMinor || 0,
-    creditShareMinor: reservation.creditShareMinor || 0,
     totalApprovalCents: reservation.totalApprovalCents
       || Number(reservation.refund.amount_cents),
   });
@@ -886,9 +1068,11 @@ async function reconcileMarketplaceRefundReservation(reservation) {
 
 module.exports = {
   processMarketplaceRefund,
+  assertRecordedRefundComplete,
   reconcileMarketplaceRefundReservation,
   reserveRefund,
   settleRefund,
+  settleRefundOnClient,
   notifyReturnRefundResolved,
   notifyMarketplaceRefundSucceeded,
   stableIdempotencyKey,

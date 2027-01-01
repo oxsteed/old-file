@@ -55,6 +55,7 @@ import PaymentRequestSharePanel from '../helperProfile/chat/PaymentRequestShareP
 import PartsListPanel from './PartsListPanel';
 import { providerConversationActionItems } from './ProviderMessengerToolbar';
 import ConversationActionsSheet from './ConversationActionsSheet';
+import { TypingFocusExit } from './MobileTypingFocus';
 import MessageContextMenu from './MessageContextMenu';
 import { stopReadAloud } from './readAloudController';
 import MessageSettingsPanel from './MessageSettingsPanel';
@@ -123,6 +124,7 @@ export default function ConversationThread({
   role = 'customer',
   providerMode = role === 'helper',
   onBack,
+  onExitTypingFocus,
   onArchive,
   onRestore,
   businessId: workspaceBusinessId = null,
@@ -1199,7 +1201,7 @@ export default function ConversationThread({
               (D-1662): icon-only in the picture header, same href. */}
           {money.data?.contact?.callablePhone ? (
             <a
-              className="messages-thread-action-icon"
+              className="messages-thread-action-icon msg-typing-focus-phone-fallback"
               href={`tel:${String(money.data.contact.callablePhone).replace(/[^+\d]/g, '')}`}
               aria-label={t('msgMoney.call')}
               title={t('msgMoney.call')}
@@ -1246,6 +1248,7 @@ export default function ConversationThread({
           <button type="button" ref={actionsTriggerRef} className="messages-thread-action-icon" aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')} aria-haspopup="dialog" aria-expanded={Boolean(actionsMode)} onClick={() => { closeThreadOverlays(); setActionsMode('main'); }} data-track-private>
             <MoreHorizontal size={20} aria-hidden />
           </button>
+          <TypingFocusExit onExit={onExitTypingFocus} />
         </div>
       </header>
 

@@ -78,7 +78,7 @@ async function handoffTimeline(businessId, { limit = 100 } = {}) {
 }
 
 // 222: customers with two or more completed visits, newest first.
-async function repeatRecords(businessId) {
+async function repeatRecords(businessId,ctx=null) {
   const { rows } = await pool.query(`SELECT COALESCE(a.customer_id::text, LOWER(a.customer_email)) AS customer_key, MAX(a.customer_name) AS customer_name,
       COUNT(*)::int AS visits, MIN(a.start_time) AS first_visit, MAX(a.start_time) AS last_visit,
       SUM(COALESCE(a.final_price_cents, a.base_price_cents, 0))::bigint AS lifetime_cents,
@@ -91,7 +91,8 @@ async function repeatRecords(businessId) {
   // D-2034 (BOR-A3): lifetime value is in the business currency (appointments
   // carry no currency of their own); null means unknown, never assumed USD.
   const { rows: [b] } = await pool.query('SELECT currency_code FROM businesses WHERE id=$1', [businessId]);
-  return { customers: rows, currency_code: b?.currency_code || null };
+  const money=ctx===null||ctx.role==='owner'||['customer.view_financial','analytics.view_financial','invoices.view','payments.view','payouts.view'].some(code=>ctx.permissions?.has(code));
+  return {customers:money?rows:rows.map(({lifetime_cents,...row})=>({...row,lifetime_cents:null})),currency_code:money?b?.currency_code||null:null};
 }
 
 // 225: customer reports an issue on their own completed (or no-show) visit.

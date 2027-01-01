@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 const { startPwaFixture, setWorkspaceAccess } = require('./pwa-fixture-server.cjs');
 
-const artifacts = '/opt/cursor/artifacts';
+const artifacts = process.env.OXSTEED_TEST_ARTIFACTS_DIR || '/opt/cursor/artifacts';
 
 function seedMediaJobTimeline(fixture) {
   const conversation = '30000000-0000-4000-8000-000000000004';
@@ -99,6 +99,10 @@ function seedBusinessHubMaple(fixture) {
       permissions: { canReply: true },
       conversations: [{
         id: conv,
+        business_id: businessId,
+        status: 'active',
+        conversation_type: 'customer',
+        customer_id: 'cust-1',
         subject: 'Customer inquiry',
         customer_name: 'Alex Customer',
         last_message_preview: 'Thanks, I am on Maple Street now.',
@@ -106,7 +110,7 @@ function seedBusinessHubMaple(fixture) {
         unread_count: 0,
         message_count: 3,
       }],
-      hasMore: false,
+      total: 1,
     },
     [`/api/businesses/${businessId}/messages/${conv}`]: {
       permissions: { canReply: true },
@@ -165,6 +169,9 @@ test('PR #1660 round 5: layout screenshots and overlap checks', { timeout: 42000
       const page = await context.newPage();
       await page.goto(`${fixture.origin}/business/4/workspace/messages`, { waitUntil: 'domcontentloaded' });
       await page.getByText('Customer inquiry', { exact: true }).first().click();
+      assert.ok(fixture.state.requests.some(({method,path,search}) => method === 'GET' && path === '/api/businesses/4/messages' && new URLSearchParams(search).get('limit') === '50' && new URLSearchParams(search).get('offset') === '0'));
+      assert.ok(fixture.state.requests.some(({method,path,search}) => method === 'GET' && path === '/api/messages/guest-inquiries' && new URLSearchParams(search).get('business_id') === '4'));
+      await page.locator('.messages-thread-scroll .messages-bubble').filter({hasText:'Maple Street'}).waitFor();
       await page.locator('.messages-thread-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
       const overlap = await page.evaluate(() => {
         const last = [...document.querySelectorAll('.messages-bubble')].find((el) => el.textContent.includes('Maple Street'));
@@ -179,6 +186,7 @@ test('PR #1660 round 5: layout screenshots and overlap checks', { timeout: 42000
           composerTop: cr?.top,
         };
       });
+      assert.ok(Number.isFinite(overlap.lastBottom) && Number.isFinite(overlap.composerTop), JSON.stringify(overlap));
       assert.equal(overlap.badOverlap, false, JSON.stringify(overlap));
       await page.screenshot({ path: path.join(artifacts, 'r5-08-business-hub-412-top.png') });
       await context.close();

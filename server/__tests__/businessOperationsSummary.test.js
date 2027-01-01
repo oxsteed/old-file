@@ -10,7 +10,7 @@ function fixture({ role = 'owner', permissions = all, kind = 'service', fail = n
   const db = { query: jest.fn(async (sql, params) => {
     if (fail && sql.includes(fail)) throw Error('Synthetic private SQL failure');
     if (sql.includes('FROM businesses WHERE')) return { rows: [{ timezone: 'America/New_York', business_kind: kind }] };
-    if (sql.includes('business_appointments')) return { rows: [{ today_count: params[2] ? 8 : 3, pending_count: 6, pending_self_count: 2, ...(invalid ? { [invalid]: null } : {}) }] };
+    if (sql.includes('business_appointments')) return { rows: [{ today_count: params[2] ? 8 : 3, pending_count: 6, pending_self_count: 2,request_count:0, ...(invalid ? { [invalid]: null } : {}) }] };
     if (sql.includes('business_conversations')) return { rows: [{ unanswered_count: params[2] ? 7 : 1 }] };
     if (sql.includes('business_invoices')) return { rows: [{ overdue_count: 4 }] };
     throw Error('Unexpected activity query');
@@ -37,12 +37,12 @@ test('self calendars and assigned conversations use the authenticated viewer, ne
   const result = await collectBusinessOperations(f.options);
   expect(result.sections.bookings).toMatchObject({ scope: 'self', today: 3 });
   expect(result.sections.messages).toMatchObject({ scope: 'assigned', unanswered: 1 });
-  expect(result.sections.invoices.available).toBe(false);
-  expect(result.tasks.map(task => task.count)).toEqual([2, 1]);
+  expect(result.sections.invoices.available).toBe(true);
+  expect(result.tasks.map(task => task.count)).toEqual([2, 1,4]);
   for (const table of ['business_appointments', 'business_conversations']) {
     expect(f.db.query.mock.calls.find(([sql]) => sql.includes(table))[1].slice(0, 3)).toEqual([4, userId, false]);
   }
-  expect(f.db.query.mock.calls.some(([sql]) => sql.includes('business_invoices'))).toBe(false);
+  expect(f.db.query.mock.calls.some(([sql]) => sql.includes('business_invoices'))).toBe(true);
   expect(loadBusinessSetupReadiness).not.toHaveBeenCalled();
 });
 
@@ -80,7 +80,7 @@ test('one request clock and business time zone govern all dated counts', async (
   const result = await collectBusinessOperations(f.options);
   expect(result).toMatchObject({ generatedAt: '2026-03-08T16:00:00.000Z', timezone: 'America/New_York' });
   const bookings = f.db.query.mock.calls.find(([sql]) => sql.includes('business_appointments'));
-  expect(bookings[1].slice(3)).toEqual([result.generatedAt, result.timezone]);
+  expect(bookings[1].slice(3,5)).toEqual([result.generatedAt, result.timezone]);
   const invoices = f.db.query.mock.calls.find(([sql]) => sql.includes('business_invoices'));
   expect(invoices[1].slice(1)).toEqual([result.generatedAt, result.timezone]);
   expect(businessTimezone('Invalid/Zone')).toBe('UTC');

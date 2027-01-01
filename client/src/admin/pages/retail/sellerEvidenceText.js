@@ -1,0 +1,46 @@
+const words={
+ en:['Retail seller evidence (not a payout)','Gross merchandise','Verified gross reversals','Retained gross (before payout)','Posted Credit ledger','Outside payment recorded','Orders needing reconciliation','Unknown','No general retail payout rail; these are not approved amounts payable. Tax and shipping are separate.','Unattributed historical orders'],
+ fr:['Justificatifs des vendeurs (pas un paiement)','Marchandises brutes','Annulations brutes vérifiées','Brut conservé (avant paiement)','Registre Credit comptabilisé','Paiement externe enregistré','Commandes à rapprocher','Inconnu','Aucun canal général de paiement des vendeurs ; ces montants ne sont pas des sommes à payer approuvées. Taxes et transport sont distincts.','Commandes historiques non attribuées'],
+ ht:['Prèv vandè detay (pa yon peman)','Machandiz brit','Anilasyon brit verifye','Brit ki rete (anvan peman)','Rejis Credit anrejistre','Peman deyò anrejistre','Kòmand ki bezwen rekonsilyasyon','Enkoni','Pa gen kanal jeneral pou peye vandè detay; montan sa yo pa apwouve pou peman. Taks ak transpò separe.','Kòmand ansyen ki pa atribye'],
+ es:['Evidencia del vendedor (no es un pago)','Mercancía bruta','Reversiones brutas verificadas','Bruto retenido (antes del pago)','Libro Credit contabilizado','Pago externo registrado','Pedidos por conciliar','Desconocido','No existe un canal general de pago a vendedores; estos no son importes aprobados a pagar. Impuestos y transporte son separados.','Pedidos históricos sin atribución'],
+ ar:['أدلة البائع (ليست دفعة)','إجمالي البضائع','العكس الإجمالي الموثق','الإجمالي المتبقي قبل الدفع','سجل Credit المرحّل','دفعة خارجية مسجلة','طلبات تحتاج تسوية','غير معروف','لا توجد قناة عامة لدفع مستحقات البائعين؛ هذه ليست مبالغ معتمدة للدفع. الضرائب والشحن منفصلان.','طلبات سابقة غير منسوبة'],
+ bn:['বিক্রেতার প্রমাণ (পেমেন্ট নয়)','পণ্যের মোট মূল্য','যাচাইকৃত মোট ফেরত','অবশিষ্ট মোট (পেমেন্টের আগে)','নথিভুক্ত Credit লেজার','বাহ্যিক পেমেন্ট নথিভুক্ত','সমন্বয়ের প্রয়োজনীয় অর্ডার','অজানা','সাধারণ বিক্রেতা পেমেন্ট ব্যবস্থা নেই; এগুলো অনুমোদিত প্রদেয় অর্থ নয়। কর ও শিপিং আলাদা।','বরাদ্দহীন পুরোনো অর্ডার'],
+ de:['Verkäufernachweise (keine Auszahlung)','Bruttowarenwert','Verifizierte Bruttoerstattungen','Verbleibender Bruttowert (vor Auszahlung)','Gebuchtes Credit-Ledger','Erfasste externe Zahlung','Abzugleichende Bestellungen','Unbekannt','Es gibt keinen allgemeinen Auszahlungskanal für Verkäufer; dies sind keine genehmigten Auszahlungen. Steuern und Versand sind getrennt.','Nicht zugeordnete historische Bestellungen'],
+ hi:['विक्रेता साक्ष्य (भुगतान नहीं)','माल का सकल मूल्य','सत्यापित सकल वापसी','शेष सकल (भुगतान से पहले)','दर्ज Credit बही','दर्ज बाहरी भुगतान','मिलान आवश्यक ऑर्डर','अज्ञात','सामान्य विक्रेता भुगतान माध्यम नहीं है; ये स्वीकृत देय राशियाँ नहीं हैं। कर और शिपिंग अलग हैं।','अनिर्दिष्ट पुराने ऑर्डर'],
+ id:['Bukti penjual (bukan pembayaran)','Nilai barang bruto','Pembalikan bruto terverifikasi','Bruto tersisa (sebelum pembayaran)','Buku Credit tercatat','Pembayaran eksternal tercatat','Pesanan perlu rekonsiliasi','Tidak diketahui','Belum ada jalur pembayaran umum penjual; ini bukan jumlah yang disetujui untuk dibayar. Pajak dan pengiriman terpisah.','Pesanan lama tanpa atribusi'],
+ it:['Evidenza venditore (non un pagamento)','Merce lorda','Storni lordi verificati','Lordo residuo (prima del pagamento)','Registro Credit contabilizzato','Pagamento esterno registrato','Ordini da riconciliare','Sconosciuto','Non esiste un canale generale di pagamento ai venditori; non sono somme approvate per il pagamento. Imposte e spedizione sono separate.','Ordini storici non attribuiti'],
+ ja:['販売者の記録（支払いではありません）','商品総額','検証済み総額の取消','残存総額（支払前）','記帳済みCredit台帳','外部支払い記録','照合が必要な注文','不明','一般販売者向け支払経路はありません。これらは承認済み支払額ではありません。税と送料は別です。','帰属不明の過去注文'],
+ ko:['판매자 증빙 (지급 아님)','상품 총액','검증된 총액 환원','잔여 총액 (지급 전)','기장된 Credit 원장','외부 지급 기록','정산 확인 필요 주문','알 수 없음','일반 판매자 지급 경로가 없으므로 승인된 지급 금액이 아닙니다. 세금과 배송비는 별도입니다.','미귀속 과거 주문'],
+ pt:['Evidência do vendedor (não é pagamento)','Mercadorias brutas','Reversões brutas verificadas','Bruto retido (antes do pagamento)','Registo Credit contabilizado','Pagamento externo registado','Encomendas a reconciliar','Desconhecido','Não existe canal geral de pagamento a vendedores; não são montantes aprovados para pagamento. Impostos e transporte são separados.','Encomendas históricas sem atribuição'],
+ ru:['Подтверждение продавца (не выплата)','Валовая стоимость товаров','Подтверждённые валовые возвраты','Оставшаяся валовая сумма (до выплаты)','Проводки Credit','Внешний платёж зарегистрирован','Заказы для сверки','Неизвестно','Общего канала выплат продавцам нет; это не утверждённые суммы к выплате. Налоги и доставка отдельно.','Неатрибутированные прошлые заказы'],
+ sw:['Ushahidi wa muuzaji (si malipo)','Thamani ghafi ya bidhaa','Marejesho ghafi yaliyothibitishwa','Ghafi iliyobaki (kabla ya malipo)','Daftari la Credit lililorekodiwa','Malipo ya nje yaliyorekodiwa','Oda zinazohitaji upatanisho','Haijulikani','Hakuna njia ya jumla ya kuwalipa wauzaji; hizi si kiasi kilichoidhinishwa kulipwa. Kodi na usafirishaji ni kando.','Oda za zamani zisizohusishwa'],
+ th:['หลักฐานผู้ขาย (ไม่ใช่การจ่ายเงิน)','มูลค่าสินค้ารวม','การกลับรายการยอดรวมที่ตรวจสอบแล้ว','ยอดรวมคงเหลือก่อนจ่าย','บัญชี Credit ที่ลงรายการแล้ว','การชำระเงินภายนอกที่บันทึกไว้','คำสั่งซื้อที่ต้องกระทบยอด','ไม่ทราบ','ไม่มีช่องทางจ่ายเงินผู้ขายทั่วไป ยอดเหล่านี้ไม่ใช่ยอดที่อนุมัติจ่าย ภาษีและค่าขนส่งแยกกัน','คำสั่งซื้อเก่าที่ไม่ระบุผู้ขาย'],
+ tr:['Satıcı kanıtı (ödeme değil)','Brüt ürün değeri','Doğrulanmış brüt iadeler','Kalan brüt (ödeme öncesi)','Kaydedilmiş Credit defteri','Kayıtlı harici ödeme','Uzlaştırılması gereken siparişler','Bilinmiyor','Genel satıcı ödeme kanalı yoktur; bunlar onaylanmış ödeme tutarları değildir. Vergi ve gönderim ayrıdır.','Atanmamış geçmiş siparişler'],
+ ur:['فروخت کنندہ کا ثبوت (ادائیگی نہیں)','سامان کی مجموعی مالیت','تصدیق شدہ مجموعی واپسی','باقی مجموعی رقم (ادائیگی سے پہلے)','درج شدہ Credit لیجر','بیرونی ادائیگی درج','مصالحت درکار آرڈرز','نامعلوم','فروخت کنندگان کے لیے عمومی ادائیگی کا راستہ نہیں؛ یہ منظور شدہ واجب الادا رقوم نہیں ہیں۔ ٹیکس اور شپنگ الگ ہیں۔','غیر منسوب تاریخی آرڈرز'],
+ vi:['Bằng chứng người bán (không phải thanh toán)','Tổng giá trị hàng hóa','Đảo ngược tổng đã xác minh','Tổng còn lại (trước thanh toán)','Sổ Credit đã ghi','Thanh toán ngoài đã ghi nhận','Đơn cần đối soát','Không rõ','Chưa có kênh thanh toán chung cho người bán; đây không phải số tiền được duyệt trả. Thuế và vận chuyển riêng.','Đơn lịch sử chưa quy thuộc'],
+ zh:['卖家凭证（非打款）','商品总额','已核验总额冲销','剩余总额（打款前）','已入账Credit账本','已记录外部付款','需对账订单','未知','没有通用零售卖家打款渠道；这些不是已批准应付款。税费与运费单独计算。','未归属的历史订单']
+};
+export function sellerEvidenceText(locale){return words[String(locale||'en').split('-')[0]]||words.en;}
+const parts={
+ en:['Tax','Shipping','Platform-funded discount','Platform fee'],
+ fr:['Taxe','Transport','Remise financée par la plateforme','Frais de plateforme'],
+ ht:['Taks','Transpò','Rabè platfòm finanse','Frè platfòm'],
+ es:['Impuestos','Envío','Descuento financiado por la plataforma','Comisión de plataforma'],
+ ar:['الضرائب','الشحن','خصم ممول من المنصة','رسوم المنصة'],
+ bn:['কর','শিপিং','প্ল্যাটফর্মের অর্থায়নে ছাড়','প্ল্যাটফর্ম ফি'],
+ de:['Steuer','Versand','Plattformfinanzierter Rabatt','Plattformgebühr'],
+ hi:['कर','शिपिंग','प्लेटफ़ॉर्म द्वारा वित्तपोषित छूट','प्लेटफ़ॉर्म शुल्क'],
+ id:['Pajak','Pengiriman','Diskon didanai platform','Biaya platform'],
+ it:['Imposte','Spedizione','Sconto finanziato dalla piattaforma','Commissione piattaforma'],
+ ja:['税','送料','プラットフォーム負担の割引','プラットフォーム手数料'],
+ ko:['세금','배송비','플랫폼 부담 할인','플랫폼 수수료'],
+ pt:['Impostos','Transporte','Desconto financiado pela plataforma','Taxa da plataforma'],
+ ru:['Налог','Доставка','Скидка за счёт платформы','Комиссия платформы'],
+ sw:['Kodi','Usafirishaji','Punguzo linalofadhiliwa na jukwaa','Ada ya jukwaa'],
+ th:['ภาษี','ค่าขนส่ง','ส่วนลดที่แพลตฟอร์มรับผิดชอบ','ค่าธรรมเนียมแพลตฟอร์ม'],
+ tr:['Vergi','Gönderim','Platformun karşıladığı indirim','Platform ücreti'],
+ ur:['ٹیکس','شپنگ','پلیٹ فارم کی فراہم کردہ رعایت','پلیٹ فارم کی فیس'],
+ vi:['Thuế','Vận chuyển','Giảm giá do nền tảng tài trợ','Phí nền tảng'],
+ zh:['税费','运费','平台补贴折扣','平台手续费']
+};
+export function sellerEvidenceComponents(locale){return parts[String(locale||'en').split('-')[0]]||parts.en;}
