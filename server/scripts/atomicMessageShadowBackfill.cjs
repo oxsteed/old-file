@@ -327,11 +327,14 @@ async function runLiveAtomicMessageShadowBackfill(input){
  // Historical atomic receipt semantics were V1; a general owner
  // authorization may not reopen a now-disabled source maintenance cohort.
  // Keep the private installed authority path closed until the exact V2
- // reconciliation contract and both independent family gates are reviewed.
+ // reconciliation contract and independent family gates are reviewed.
  const gates=require('../security/messageOwnerMaintenanceGates');
  const primary=modules.messages;
  if(!LIVE_ATOMIC_ERASURE_V2_COHORT_APPROVED||!gates.PRIMARY_MESSAGE_OWNER_MAINTENANCE_APPROVED
    ||!gates.MESSAGE_EDIT_HISTORY_OWNER_MAINTENANCE_APPROVED
+   ||!gates.SCHEDULED_MESSAGE_OWNER_MAINTENANCE_APPROVED
+   ||!gates.MESSAGE_NOTIFICATION_OUTBOX_OWNER_MAINTENANCE_APPROVED
+   ||!gates.NEW_MESSAGE_NOTIFICATION_OWNER_MAINTENANCE_APPROVED
    ||!gates.primaryOwnerMaintenanceEnabled(primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2&&primary.PRIMARY_MESSAGE_ERASURE_DISPOSITION_V2_APPROVED))
   throw Object.assign(Error('Atomic message owner operation refused'),{code:'atomic_message_owner_refused'});
  const adapter=require('./atomicMessageOwnerAuthority.cjs');

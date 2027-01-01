@@ -9,7 +9,7 @@ const REQUIRED = [
   'marketplaceFulfillment.db.test.js', 'marketplacePhysicalReturns.db.test.js', 'affiliateSupplierReturns.db.test.js', 'affiliateSupplierFulfillment.db.test.js', 'checkoutCreditTender.db.test.js', 'bonusTender.db.test.js',
   'supportRoutingPass6.db.test.js', 'auditPass6NativeBookings.db.test.js',
   'supportSlaLifecycle.db.test.js', 'supportCaseSlaJob.db.test.js',
-  'oxsteedVerify.db.test.js',
+  'oxsteedVerify.db.test.js', 'verifyProducts.db.test.js',
   'metricsRegistrySla.db.test.js', 'slaUpcomingBreaches.db.test.js',
   'guestInquiryAuditPass6.test.js', 'messagingRetryAuditPass6.test.js',
   'verificationResendMountedStrict.db.test.js', 'verificationResendMountedLegacy.db.test.js', 'verificationResendRecoveryRollback.db.test.js', 'usersOtpPurposeCohort.db.test.js',

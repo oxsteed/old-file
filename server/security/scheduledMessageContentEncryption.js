@@ -8,6 +8,7 @@ const SCHEDULED_MESSAGE_CUTOVER_APPROVED=false;
 if(READ_SCHEDULED_MESSAGES&&(!STAGE_SCHEDULED_MESSAGES||!SCHEDULED_MESSAGE_CUTOVER_APPROVED))
   throw new Error('scheduled_message_read_cutover_not_approved');
 
+const ownerGates=require('./messageOwnerMaintenanceGates');
 const keyring=require('../utils/encryptionKeyring');
 const {AppError}=require('../middleware/errorHandler');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -126,7 +127,7 @@ async function eraseSchedulesForUser(client,userId){
 
 // Exact owner-proven historical redaction is explicit. Verify intentionally
 // redacted terminal schedules WITHOUT expecting ciphertext of the marker.
-async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
+async function ownerRunCore({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
   assert((afterId===null||UUID.test(afterId))&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100
     &&['backfill','verify','rotate','redact-erased'].includes(mode));
   const activeKeyId=keyId(env);
@@ -197,7 +198,12 @@ async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',en
   }
   return result;
 }
+async function ownerRun(options){
+  assert(ownerGates.scheduledMessageOwnerMaintenanceEnabled(),'scheduled_message_encryption_owner_maintenance_disabled');
+  return ownerRunCore(options);
+}
 async function ownerBatch(options){
+  assert(ownerGates.scheduledMessageOwnerMaintenanceEnabled(),'scheduled_message_encryption_owner_maintenance_disabled');
   assert(STAGE_SCHEDULED_MESSAGES,'scheduled_message_encryption_stage_disabled');
   return ownerRun(options);
 }

@@ -288,3 +288,38 @@ testCase('new and legacy-read compatibility access lifetimes cannot outlive exis
  const tooLong=runtimeFixture({envPatch:{JWT_EXPIRES_IN:'16m'}});assert.throws(()=>tooLong.access.assertAccessSigningRuntime(tooLong.env));
  const compatible=runtimeFixture();compatible.access.assertAccessSigningRuntime(compatible.env);compatible.env.JWT_EXPIRES_IN='16m';assert.throws(()=>compatible.access.verifyAccessToken(original(),LEGACY));
 });
+
+testCase('detached retirement window refuses time-only, stale/replayed or cross-generation evidence',()=>{
+ const active=config('active'),retired=config('legacy-retired');
+ const fence={activeConfig:active,fenceId:'synthetic-fence-a',cutoffSeconds:1000,legacyMaxSeconds:1800,skewSeconds:5};
+ let now=2810;
+ const make=(overrides={})=>prep.testOnly.retirementWindowFixture({...fence,clock:()=>now,...overrides});
+ const evidence={nextKeyId:ID,fenceId:fence.fenceId,cutoffSeconds:1000,issuerCount:0,rollbackIssuerCount:0,
+   socketDrainAtSeconds:2810,legacySocketCount:0,observedAtSeconds:2810};
+ const proof=make();
+ refuses(()=>proof.observe({}));
+ for(const diff of [{socketDrainAtSeconds:2809},{observedAtSeconds:2809},{observedAtSeconds:2811},{issuerCount:1},
+   {rollbackIssuerCount:1},{legacySocketCount:1},{fenceId:'other-fence'},{cutoffSeconds:999},{nextKeyId:'other-key'},
+   {legacySocketCount:'0'},{unexpected:true}]){
+   refuses(()=>proof.observe({...evidence,...diff}));
+ }
+ refuses(()=>make({legacyMaxSeconds:1799}));
+ refuses(()=>make({skewSeconds:-1}));
+ refuses(()=>make({cutoffSeconds:Number.MAX_SAFE_INTEGER}));
+ const longer=make({legacyMaxSeconds:1801});refuses(()=>longer.observe(evidence));
+ now=2809;refuses(()=>proof.observe({...evidence,observedAtSeconds:2809}));now=2810;
+ const receipt=proof.observe(evidence);
+ refuses(()=>make().verify(active,retired,receipt));
+ refuses(()=>proof.verify(active,retired,{...receipt}));
+ assert.deepEqual(proof.verify(active,retired,receipt),{windowElapsed:true,issuerAndSocketEvidenceRequired:true,syntheticOnly:true,runtimeActivationAllowed:false});
+ refuses(()=>proof.verify(active,retired,receipt));
+ refuses(()=>proof.observe(evidence));
+ const staleProof=make(),stale=staleProof.observe(evidence);now=2811;refuses(()=>staleProof.verify(active,retired,stale));now=2810;
+ refuses(()=>staleProof.verify(active,retired,stale));
+ const wrongProof=make(),wrong=wrongProof.observe(evidence);refuses(()=>wrongProof.verify(active,{...retired,nextKeyBase64:crypto.randomBytes(32).toString('base64')},wrong));
+ refuses(()=>wrongProof.verify(active,retired,wrong));
+ const switchedProof=make(),switched=switchedProof.observe(evidence),different=crypto.randomBytes(32).toString('base64');
+ refuses(()=>switchedProof.verify({...active,nextKeyBase64:different},{...retired,nextKeyBase64:different},switched));
+ const phaseProof=make(),phase=phaseProof.observe(evidence);refuses(()=>phaseProof.verify(config('compatibility'),retired,phase));
+ refuses(()=>phaseProof.verify(active,retired,phase));
+});

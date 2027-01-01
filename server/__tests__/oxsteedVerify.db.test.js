@@ -679,18 +679,44 @@ describeDb('oxsteed verify', () => {
     await expect(verify.startEnrollmentSession({
       userId: admin, kind: 'assisted', stationId: stations[0].id, tenantId: tenant.id,
     })).rejects.toMatchObject({ code: 'verify_tenant_session_forbidden' });
-    const assisted = await verify.startEnrollmentSession({
-      userId: admin, kind: 'assisted', stationId: stations[0].id,
-    });
+    // New nonself invitations cannot be issued without a proven beneficiary.
+    for (const kind of ['assisted', 'diaspora_sponsor']) {
+      await expect(verify.startEnrollmentSession({ userId: admin, kind, stationId: stations[0].id }))
+        .rejects.toMatchObject({ code: 'verify_sponsored_binding_required' });
+    }
     await verify.enroll({ userId: ken, dateOfBirth: '1993-04-04' });
     await verify.grantConsent({ userId: ken, purpose: 'face_dedup', locale: 'ht' });
     expect((await enrollFace(ken, vec(77))).tier).toBe(1);
-    const done = await verify.completeEnrollmentSession({
-      sessionId: assisted.id, userId: ken,
-    });
-    expect(done).toMatchObject({ status: 'completed', event: null });
-    const view = await verify.getEnrollmentSession({ sessionId: assisted.id, userId: admin });
-    expect(view).toMatchObject({ status: 'completed', tier: 1 });
+    const own = await verify.startEnrollmentSession({ userId: ken, kind: 'self' });
+    await expect(verify.completeEnrollmentSession({ sessionId: own.id, userId: alice }))
+      .rejects.toMatchObject({ code: 'verify_session_forbidden' });
+    expect(await verify.completeEnrollmentSession({ sessionId: own.id, userId: ken }))
+      .toMatchObject({ status: 'completed', tier: 1, event: null });
+    await expect(verify.completeEnrollmentSession({ sessionId: own.id, userId: ken }))
+      .rejects.toMatchObject({ code: 'verify_session_closed' });
+
+    // Explicit disposable historical rows represent pre-hold sessions.
+    // A knowing third party cannot complete either kind, even when active
+    // and Tier 1; no generic status/identity update is allowed.
+    for (const kind of ['assisted', 'diaspora_sponsor']) {
+      const { rows: [pending] } = await pool.query(
+        `INSERT INTO verify_enrollment_sessions
+           (kind,station_id,created_by_user_id,sponsor_user_id,expires_at)
+         VALUES ($1,$2,$3,$4,NOW()+INTERVAL '1 hour') RETURNING id`,
+        [kind, stations[0].id, admin, kind === 'diaspora_sponsor' ? admin : null]);
+      await expect(verify.completeEnrollmentSession({ sessionId: pending.id, userId: ken }))
+        .rejects.toMatchObject({ code: 'verify_sponsored_binding_required' });
+      const { rows: [still] } = await pool.query(
+        'SELECT status,identity_id,completed_at FROM verify_enrollment_sessions WHERE id=$1', [pending.id]);
+      expect(still).toEqual({ status: 'started', identity_id: null, completed_at: null });
+      expect(await verify.getEnrollmentSession({ sessionId: pending.id, userId: admin }))
+        .toMatchObject({ status: 'started', tier: null });
+      await expect(verify.getEnrollmentSession({ sessionId: pending.id, userId: ken }))
+        .rejects.toMatchObject({ code: 'verify_session_not_found' });
+      await pool.query("UPDATE verify_enrollment_sessions SET expires_at=NOW()-INTERVAL '1 second' WHERE id=$1", [pending.id]);
+      expect(await verify.completeEnrollmentSession({ sessionId: pending.id, userId: ken }))
+        .toEqual({ status: 'expired' });
+    }
   });
 
   test('pending dedup approval rescans: escalation to duplicate needs a note', async () => {

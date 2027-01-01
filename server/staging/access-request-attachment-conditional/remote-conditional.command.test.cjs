@@ -127,3 +127,39 @@ test('lender conditional capability rejects cross-cohort receipts, collision, an
   a.deepEqual(w.calls.map(c=>c.method),['PUT','GET','PUT','PUT','GET','PUT']);
  }finally{lender.close();access.close();}
 });
+
+test('lender retained ciphertext readback demands both canonical receipts and rechecks reviewer before release',async()=>{
+ const custody=require('./retained-custody.cjs'),w=wire();
+ const p=impl.testOnly.lenderCommandFixture({config:cfg,send:w.send});
+ const id='00000000-0000-4000-8000-000000000001',owner='00000000-0000-4000-8000-000000000002',
+  raise='00000000-0000-4000-8000-000000000003',actor='00000000-0000-4000-8000-000000000004';
+ const source='lender-payment-proofs/'+id+'/'+owner+'/'+'a'.repeat(32)+'.pdf',encrypted='private/encrypted-lender-proofs/'+'b'.repeat(64)+'.enc';
+ const ciphertext=Buffer.from('synthetic opaque encrypted fixture');
+ const obtain=async(key,body,type)=>{await p.putObjectIfAbsent(key,body,{contentType:type});return (await p.readExactWithReceipt(key,{size:body.length,sha256:digest(body)})).receipt;};
+ const sourceReceipt=await obtain(source,bytes,'application/pdf'),shadowReceipt=await obtain(encrypted,ciphertext,'application/octet-stream');
+ const baseline={id,raise_id:raise,lender_user_id:owner,payment_method:'proof',status:'awaiting_proof_review',
+  proof_storage_key:source,proof_encrypted_storage_key:encrypted,proof_encrypted_payload_format:'lender-proof-v2',proof_encrypted_at:'fixture-time',
+  proof_mime_type:'application/pdf',proof_size_bytes:bytes.length};
+ let row=baseline,src=sourceReceipt,sh=shadowReceipt,role={id:actor,is_active:true,totp_enabled:true,deleted_at:null,role:'admin'},grant=true,race=null;
+ const adapter={profileHash:p.profileHash,readVerifiedReceipt:async r=>{const out=await p.readVerifiedReceipt(r);race?.();return out;}};
+ const proof=custody.testOnly.lenderFixture({adapter,loadReviewer:async()=>role,hasGlobalGrant:async(id,cap)=>id===actor&&cap==='review_lender_participation'&&grant,
+  loadCustody:async()=>({row,sourceReceipt:src,shadowReceipt:sh,custodyFingerprint:'c'.repeat(64)})});
+ const scope={commitmentId:id,actorId:actor},denyRead=()=>a.rejects(proof.open(scope),{code:'conditional_receipt_custody_unavailable'});
+ try{
+  a.equal(custody.ENABLED,false);a.throws(()=>custody.createLender(),{code:'conditional_receipt_custody_unavailable'});
+  const prior=w.calls.length;
+  for(const bad of [{...role,role:'customer'},{...role,totp_enabled:false},{...role,is_active:false},{...role,deleted_at:'fixture-time'},{...role,id:owner}]){role=bad;await denyRead();}
+  role={id:actor,is_active:true,totp_enabled:true,deleted_at:null,role:'admin'};grant=false;await denyRead();grant=true;
+  for(const bad of [{...baseline,id:owner},{...baseline,lender_user_id:raise},{...baseline,status:'cancelled'},{...baseline,payment_method:'stripe'},
+   {...baseline,proof_encrypted_payload_format:null},{...baseline,proof_mime_type:'image/png'},{...baseline,proof_size_bytes:1}]){row=bad;await denyRead();}row=baseline;
+  src=null;await denyRead();src={...sourceReceipt,profileHash:'0'.repeat(64)};await denyRead();src=sourceReceipt;
+  sh=null;await denyRead();sh={...shadowReceipt,key:source};await denyRead();sh={...shadowReceipt,etag:'bad'};await denyRead();sh=shadowReceipt;
+  a.equal(w.calls.length,prior);
+  a.deepEqual(await proof.open(scope),ciphertext);
+  race=()=>{grant=false;};await denyRead();grant=true;
+  race=()=>{row={...baseline,status:'cancelled'};};await denyRead();row=baseline;
+  race=null;w.set('tamper');await denyRead();
+  a.deepEqual(w.objects.get(source).body,bytes);a.deepEqual(w.objects.get(encrypted).body,ciphertext);
+  a(w.calls.slice(prior).every(c=>c.method==='GET'&&c.key===encrypted));
+ }finally{p.close();}
+});

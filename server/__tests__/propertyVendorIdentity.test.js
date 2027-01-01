@@ -232,10 +232,31 @@ test('additive migration and explicit registration; writer coverage gate enumera
  }}
  walk(root);
  expect(found.sort()).toEqual([
-  ['security/propertyVendorIdentity.js',2],
+  // Two mutually exclusive INSERT variants (literal strict gate and legacy),
+  // plus one common UPDATE statement. Both synthetic fixture files stay
+  // explicitly counted instead of excluding all scripts from this guard.
+  ['security/propertyVendorIdentity.js',3],
+  ['scripts/property-vendor-license-integrity-native-check.cjs',2],
+  ['scripts/property-vendor-license-integrity.test.cjs',2],
   ['security/propertyVendorLicenseBackfill.js',1],
   ['services/propertyManager/portfolioService.js',1], // insurance only
  ].sort());
+ const runtime=fs.readFileSync(path.join(root,'security/propertyVendorIdentity.js'),'utf8');
+ expect(runtime).toMatch(/if\(PROPERTY_VENDOR_STRICT_READ\)\{\s*const xid=await transactionId\(db\);[\s\S]*?INSERT INTO property_vendors[\s\S]*?WHERE pg_current_xact_id\(\)::text=[\s\S]*?return verifyPersisted\(db,result,[\s\S]*?\n  \}\s*const \{ rows: \[row\] \} = await db.query\([\s\S]*?INSERT INTO property_vendors/);
+ expect(runtime).toContain('const sql=`UPDATE property_vendors SET');
+ expect(runtime).toContain('return verifyPersisted(db,result,{...prior,...values},xid,env');
+ expect(require('../security/propertyVendorReadActivation').PROPERTY_VENDOR_STRICT_READ).toBe(false);
+ const nativeFixture=fs.readFileSync(path.join(root,'scripts/property-vendor-license-integrity-native-check.cjs'),'utf8');
+ expect(nativeFixture).toContain("command('initdb',['-D',dir");
+ expect(nativeFixture).toContain("host:'127.0.0.1',port,user,password,database:'postgres'");
+ expect(nativeFixture).toContain("await assert.rejects(app.query('UPDATE public.property_vendors SET business_id=8'),e=>e.code==='42501')");
+ expect(nativeFixture).toContain("UPDATE public.property_vendors SET license_number_encrypted='v2.fixture-tampered' WHERE id=NEW.id");
+ expect(nativeFixture).toContain("await app.query('ROLLBACK');assert.deepEqual(await read(),stored)");
+ const pureFixture=fs.readFileSync(path.join(root,'scripts/property-vendor-license-integrity.test.cjs'),'utf8');
+ expect(pureFixture).toContain("const db={async query(sql,params)");
+ expect(pureFixture).toContain("if(sql.includes('INSERT INTO property_vendors'))");
+ expect(pureFixture).toContain("if(sql.includes('UPDATE property_vendors'))");
+ expect(pureFixture).toContain("row=original;rollback=true;throw e");
  const portfolioSource=fs.readFileSync(path.join(root,'services/propertyManager/portfolioService.js'),'utf8');
  expect(portfolioSource).toContain('UPDATE property_vendors SET insurance_expires_on=COALESCE(insurance_expires_on,$2)');
  expect(portfolioSource).toContain('license_number: transferLicenses.get(v.id)');

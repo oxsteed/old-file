@@ -14,8 +14,8 @@ function prepare(){
     ipKeys:ipActivation.dualWrite?ip.prepareKeys():null
   };
 }
-function insertSql(sql,{addressKeys,ipKeys,filingSession}){
-  if(!addressKeys&&!ipKeys&&!filingSession)return sql;
+function insertSql(sql,{addressKeys,ipKeys,filingSession,tinIntegrity}){
+  if(!addressKeys&&!ipKeys&&!filingSession&&!tinIntegrity)return sql;
   const columns = ['id::text AS id', 'user_id::text AS user_id'];
   if (addressKeys) columns.push('address');
   if (ipKeys) columns.push('ip_address', 'extract(epoch FROM signed_at)::text AS signed_at',

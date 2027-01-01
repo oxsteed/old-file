@@ -51,7 +51,8 @@ function productProductionAvailable(entry, cfg, providerCaps) {
   if (!cfg.external_api_enabled) return false;
   if (entry.leg === 'external') return true;
   if (entry.leg === 'dedup') return Boolean(cfg.dedup_enabled);
-  if (entry.leg === 'station') return Boolean(cfg.provider_sessions_enabled);
+  // Station-assisted institutional referrals have no verified beneficiary/session binding yet.
+  if (entry.leg === 'station') return false;
   if (entry.leg === 'provider') {
     return Boolean(cfg.provider_sessions_enabled) && Boolean(providerCaps[entry.product]);
   }
@@ -1479,6 +1480,13 @@ async function adminRecoveryQueue() {
 }
 
 // ── Enrollment sessions (assisted and diaspora sponsor) ─────────────
+// Controlled, source-only hold. Do not remove until an independently verified
+// beneficiary invitation and per-session consent contract is implemented.
+// This is not a pricing, payer, provider, or general identity-enrollment switch.
+function denyUnboundSponsoredEnrollment() {
+  fail('Assisted or sponsored enrollment is temporarily unavailable pending verified beneficiary authorization',
+    'verify_sponsored_binding_required', 503);
+}
 async function startEnrollmentSession({ userId, kind, stationId = null, tenantId = null }) {
   // Tenant assisted billing exists only through tenant referral
   // sessions the tenant created with its own key (D-2517). A caller
@@ -1492,6 +1500,7 @@ async function startEnrollmentSession({ userId, kind, stationId = null, tenantId
   }
   if (kind === 'assisted') await requireActiveStation(pool, stationId);
   else if (stationId) await requireActiveStation(pool, stationId);
+  if (kind !== 'self') denyUnboundSponsoredEnrollment();
   const { rows: active } = await pool.query(
     `SELECT COUNT(*)::int AS n FROM verify_enrollment_sessions
      WHERE created_by_user_id=$1 AND status='started' AND expires_at > now()`, [userId]);
@@ -1521,6 +1530,7 @@ async function completeEnrollmentSession({ sessionId, userId }) {
       fail('This enrollment session belongs to another account', 'verify_session_forbidden', 403);
     }
     const identity = await requireIdentity(client, userId, true);
+    if (session.kind !== 'self') denyUnboundSponsoredEnrollment();
     await client.query(
       `UPDATE verify_enrollment_sessions
        SET status='completed', identity_id=$1, completed_at=now() WHERE id=$2`,
@@ -2105,6 +2115,7 @@ async function tenantAssistedProduct({ tenant, subjectRef, consentRef, stationId
       // The referral code is shown once; a replay never re-shows it.
       return publicProviderSession(replay, { stationId: replay.station_id, replayed: true });
     }
+    denyUnboundSponsoredEnrollment();
     const { rows } = await client.query(
       `INSERT INTO verify_provider_sessions
          (tenant_id, product, subject_ref_hash, consent_ref_hash, currency_code,
@@ -2260,6 +2271,10 @@ async function settleAssistedSession({ operatorUserId, sessionId, referralCode,
         [sessionId]);
       return publicProviderSession(expired[0]);
     }
+    // Historical terminal replays and unpriced expiry above remain intact.
+    // No pending verdict can create usage/settlement evidence without the
+    // exact beneficiary and consent binding, regardless of claimed verdict.
+    denyUnboundSponsoredEnrollment();
     let identityId = null;
     if (verdict === 'pass') {
       const parsed = vc.parseOxsteedId(oxsteedId);

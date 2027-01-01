@@ -68,7 +68,7 @@ describe('verify products catalog capability truth', () => {
         catalog.products.map((p) => [p.product, p]));
       expect(byProduct.document_check.availability).toBe('sandbox_only');
       expect(byProduct.liveness_face_match.productionAvailable).toBe(false);
-      expect(byProduct.assisted_enrollment.productionAvailable).toBe(true);
+      expect(byProduct.assisted_enrollment).toMatchObject({ productionAvailable: false, sandboxAvailable: true, availability: 'sandbox_only' });
       expect(byProduct.tier_attestation.productionAvailable).toBe(true);
       expect(catalog.access).toEqual(
         { tenantAccess: 'invite_only', selfServeSignup: false });
