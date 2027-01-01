@@ -95,8 +95,11 @@ describe('quote carries phones and item description (item 8)', () => {
       // No live quote exists yet in this fixture, so the dedupe SELECT
       // finds nothing and the INSERT runs; the mock answers both shapes.
       if (/^\s*SELECT/i.test(sql) && String(sql).includes('FROM delivery_quotes')) return { rows: [] };
-      if (String(sql).includes('INSERT INTO delivery_quotes')) insertedArgs = args;
-      return { rows: [{ id: 99, expires_at: new Date(Date.now() + 15 * 60000).toISOString() }] };
+      if (String(sql).includes('INSERT INTO delivery_quotes')) {
+        insertedArgs = args;
+        return {rows:[{id:99,input_snapshot:JSON.parse(args[2]),price_snapshot:JSON.parse(args[3]),customer_total_cents:args[4],driver_payout_cents:args[5],currency:args[6],pricing_version:args[7],expires_at:args[8]}]};
+      }
+      return { rows: [] };
     });
   });
   afterEach(() => jest.clearAllMocks());

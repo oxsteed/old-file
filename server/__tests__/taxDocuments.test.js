@@ -30,23 +30,25 @@ function taxIdentityRow(overrides = {}) {
   };
 }
 
-const EARNINGS_YEAR = 2026;
 function earningsRow(overrides = {}) {
+  // Exercise a completed, earnings-bearing tax year independent of CI's clock.
+  const year = new Date().getUTCFullYear() - 1;
   return {
-    tax_year: EARNINGS_YEAR,
+    tax_year: year,
     currency_code: 'USD',
     earned_cents: 75000,
     completed_jobs: 5,
-    last_activity_at: new Date('2026-09-01T00:00:00Z').toISOString(),
+    last_activity_at: new Date(Date.UTC(year, 8, 1)).toISOString(),
     ...overrides,
   };
 }
 
 describe('tax documents honesty (P3-10-F16)', () => {
   test('the 1099 entry is labeled an earnings summary with a filing disclaimer', async () => {
+    const earnings = earningsRow();
     mockQuery
       .mockResolvedValueOnce({ rows: [taxIdentityRow()] })
-      .mockResolvedValueOnce({ rows: [earningsRow()] });
+      .mockResolvedValueOnce({ rows: [earnings] });
     const req = { user: { id: '00000000-0000-4000-8000-000000000999' } };
     const res = mockResponse();
 
@@ -54,7 +56,7 @@ describe('tax documents honesty (P3-10-F16)', () => {
 
     expect(res.json).toHaveBeenCalledTimes(1);
     const payload = res.json.mock.calls[0][0];
-    const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === EARNINGS_YEAR);
+    const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === earnings.tax_year);
     expect(form1099).toBeTruthy();
     expect(form1099.title).toBe('1099 Earnings Summary');
     expect(form1099.title).not.toBe('1099 Tax Form');
@@ -62,20 +64,23 @@ describe('tax documents honesty (P3-10-F16)', () => {
   });
 
   test('the 1099 entry requires complete tax identity before it is available', async () => {
+    const earnings = earningsRow();
     mockQuery
       .mockResolvedValueOnce({ rows: [taxIdentityRow({ w9_completed: false })] })
-      .mockResolvedValueOnce({ rows: [earningsRow()] });
+      .mockResolvedValueOnce({ rows: [earnings] });
     const req = { user: { id: '00000000-0000-4000-8000-000000000999' } };
     const res = mockResponse();
 
     await ctrl.getTaxDocuments(req, res, () => {});
 
     const payload = res.json.mock.calls[0][0];
-    const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === EARNINGS_YEAR);
+    const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === earnings.tax_year);
     expect(form1099).toBeTruthy();
     expect(form1099.earnedCents).toBe(75000);
     expect(form1099.status).toBe('action_required');
     expect(form1099.downloadAvailable).toBe(false);
     expect(payload.taxIdentity.w9Completed).toBe(false);
+    const current1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === earnings.tax_year + 1);
+    expect(current1099).toMatchObject({ status: 'not_required', downloadAvailable: false, earnedCents: 0 });
   });
 });

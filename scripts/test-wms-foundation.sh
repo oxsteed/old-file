@@ -47,12 +47,14 @@ case "${1:-}" in
     fi ;;
   --integrations)
     psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
-      -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/integrations.sql -f staging/wms/schema-owner.sql
+      -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/capacity-reservations.sql \
+      -f staging/wms/capacity-rate-terms.sql -f staging/wms/integrations.sql -f staging/wms/schema-owner.sql
     export WMS_INTEGRATION_NATIVE=1
     suite=scripts/wmsIntegrationLedger.test.cjs ;;
   --client)
     psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
-      -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/schema-owner.sql
+      -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/capacity-reservations.sql \
+      -f staging/wms/capacity-rate-terms.sql -f staging/wms/schema-owner.sql
     suite=scripts/wmsClient.test.cjs ;;
   "") suite=scripts/wmsFoundation.test.cjs ;;
   *) echo "usage: $0 [--outbound|--client|--integrations|--dock|--dock-gate|--dock-operations|--dock-yard|--dock-driver-request|--dock-scorecard]" >&2; exit 2 ;;

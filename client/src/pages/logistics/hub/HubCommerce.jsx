@@ -25,7 +25,7 @@ const post=async(path,payload)=>(await api.post(root+path,payload)).data.data;
 const read=async path=>(await api.get(root+path)).data.data;
 const id=()=>crypto.randomUUID();
 const money=(minor,l)=>formatMoney(Number(minor),'HTG',l);
-export function HubStationCheckout({product,quantity=1,onClose}){
+export function HubStationCheckout({product,quantity=1,onClose,onAddToGroup}){
  const {text:t,language}=useText(),[stations,setStations]=useState([]),[station,setStation]=useState(''),[qty,setQty]=useState(quantity),[quote,setQuote]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[saved,setSaved]=useState(false);
  const request=useRef(null),running=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;read('/products/'+product.id+'/stations').then(s=>{if(alive.current)setStations(s);}).catch(()=>{if(alive.current)setError(true);});return()=>{alive.current=false;};},[product.id]);
@@ -37,7 +37,7 @@ export function HubStationCheckout({product,quantity=1,onClose}){
  <form onSubmit={e=>{e.preventDefault();run(async()=>{const q=await post('/quote',{productId:product.id,stationId:station,quantity:Number(qty)});if(alive.current){setQuote(q);setConfirmed(false);request.current=null;}});}} data-track-private>
  <label>{t('station')}<select value={station} required disabled={busy} onChange={e=>{setStation(e.target.value);clear();}}><option value="">{t('station')}</option>{stations.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label>
  <label>{t('quantity')}<input type="number" min="1" max="10000" required value={qty} disabled={busy} onChange={e=>{setQty(e.target.value);clear();}}/></label>
- <button disabled={busy} data-track-private>{t('quote')}</button></form>
+ <button disabled={busy} data-track-private>{t('quote')}</button>{onAddToGroup&&<button type="button" disabled={busy||!Number.isSafeInteger(Number(qty))||Number(qty)<1||Number(qty)>10000} onClick={()=>onAddToGroup(product,Number(qty))} data-track-private>{groupCopy(language).add}</button>}</form>
  {quote&&<div><p>{quote.stationName} · {quote.quantity}</p><p>{t('tax')}: {money(quote.taxMinor,language)}</p><p>{t('total')}: <strong>{money(quote.totalMinor,language)}</strong></p>
  <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)} data-track-private/>{t('confirm')}</label>
  <button disabled={busy||!confirmed} onClick={()=>run(async()=>{request.current||=id();await post('/orders',{productId:quote.productId,offerId:quote.offerId,stationId:quote.stationId,quantity:quote.quantity,totalMinor:quote.totalMinor,requestId:request.current,confirmed:true});if(alive.current)setSaved(true);})} data-track-private>{t('confirmRequest')}</button>
@@ -70,8 +70,8 @@ const cancelCopy={
  ar:['إلغاء طلب الشراء','يمكن إلغاء الطلب غير المخصص فقط هنا. إذا بدأ التخصيص، حدّث الحالة وتحقق من الطلب.','أؤكد إلغاء هذا الطلب غير المخصص.'],
 };
 export function HubCommerceDesk({operatorTools=false}){
- const {text:t,language}=useText(),[rows,setRows]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[checks,setChecks]=useState({}),[cancelChecks,setCancelChecks]=useState({}),alive=useRef(true),running=useRef(false),publishId=useRef(id());
- async function load(){const data=await read('/orders');if(alive.current){setRows(data);setChecks({});setCancelChecks({});}}
+ const {text:t,language}=useText(),[rows,setRows]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[checks,setChecks]=useState({}),[cancelChecks,setCancelChecks]=useState({}),[historyEpoch,setHistoryEpoch]=useState(0),alive=useRef(true),running=useRef(false),publishId=useRef(id());
+ async function load(){const data=await read('/orders');if(alive.current){setRows(data);setChecks({});setCancelChecks({});setHistoryEpoch(x=>x+1);}}
  useEffect(()=>{alive.current=true;load().catch(()=>{if(alive.current)setError(true);});return()=>{alive.current=false;};},[]);
  async function run(fn){if(running.current)return;running.current=true;setBusy(true);setError(false);try{await fn();await load();}catch{if(alive.current)setError(true);}finally{running.current=false;if(alive.current)setBusy(false);}}
  const cancellation=cancelCopy[language]||cancelCopy.en;
@@ -80,6 +80,7 @@ export function HubCommerceDesk({operatorTools=false}){
  }
  return <section className="ox-explore-panel" data-track-private aria-label={t('orders')}><h2>{t('orders')}</h2>
  <button disabled={busy} onClick={()=>run(async()=>{})} data-track-private>{t('reload')}</button>{error&&<p role="alert">{t('error')}</p>}
+ <HubGroupHistory key={historyEpoch} ids={[...new Set((rows||[]).filter(o=>o.mine&&o.checkout_group_id).map(o=>o.checkout_group_id))]}/>
  {operatorTools&&<details><summary>{t('publishTitle')}</summary><form onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await post('/publish',{...v,unitMinor:Number(v.unitMinor),expectedRevision:Number(v.expectedRevision),requestId:publishId.current});publishId.current=id();});}} data-track-private>
  {['custodyId','productId','variantId','planId','unitMinor','expectedRevision'].map((k,i)=><label key={k}>{t(['custody','product','variant','plan','price','revision'][i])}<input required name={k} type={i>3?'number':'text'} min={i===4?1:0} disabled={busy} onChange={()=>{publishId.current=id();}}/></label>)}<button disabled={busy} data-track-private>{t('publish')}</button></form></details>}
  {rows?.map(o=><article key={o.id} className="ox-explore-panel"><h3>{o.product_name} × {o.quantity}</h3><p>{t('reference')}: {o.id}</p><p>{o.station_name} · {money(o.total_minor,language)} · {t('status')}: {statusText(o.state,language)}</p>
@@ -129,4 +130,134 @@ export function HubCommerceAdmin(){
  {d.state==='open'&&<form onSubmit={e=>submit(e,v=>post('/disputes/'+d.order_id+'/review',{decision:v.decision,currentPassword:v.currentPassword,totpCode:v.totpCode}))} data-track-private><select name="decision" aria-label={a(10)}><option value="authorize_return">{a(11)}</option><option value="dismiss">{a(12)}</option></select>{authFields}<button data-track-private>{t('confirm')}</button></form>}
  {d.state==='return_authorized'&&d.order_state==='return_received'&&<form onSubmit={e=>submit(e,v=>post('/disputes/'+d.order_id+'/refund',{confirmed:true,currentPassword:v.currentPassword,totpCode:v.totpCode}))} data-track-private>{authFields}<button data-track-private>{a(13)}</button></form>}</fieldset>)}
  </section>;
+}
+
+// Separate Hub basket. Group confirmation creates only independent order
+// requests, never a combined charge, inventory promise, or parcel.
+const groupWords={
+ en:{add:'Add to Hub basket',basket:'Hub basket',title:'Grouped Station checkout (HTG)',split:'Each listing is a separate order, even for the same seller. Stock allocation, Credit authorization, shipment, pickup and any cancellation or refund happen independently. Requests are submitted together; no funds are charged now.',minimum:'Add at least two different items (maximum 12).',remove:'Remove',seller:'Seller',lot:'Batch',review:'Review exact split quote',confirm:'I approve these specific separate order requests, quantities, Stations and totals. No payment now.',submit:'Confirm separate order requests',requested:'All order requests saved. Stock and payment are not confirmed.',unknown:'The request outcome is not yet confirmed. Check or retry the same request; do not submit another group.',retry:'Retry exact request',check:'Check saved group',stale:'The quote changed; review a new exact quote.',history:'Grouped order history',view:'View group status',total:'Requested total (not a payment receipt)',individual:'Use each individual order below for its own authorization, pickup or return.',requestedCount:'Separate orders',unavailable:'Some Stations or products are unavailable. Retry or remove those items.'},
+ fr:{add:'Ajouter au panier Hub',basket:'Panier Hub',title:'Commande groupée avec retrait en station (HTG)',split:'Chaque annonce constitue une commande séparée, même pour le même vendeur. Allocation, autorisation Credit, expédition, retrait, annulation et remboursement sont indépendants. Les demandes sont transmises ensemble, sans débit maintenant.',minimum:'Ajoutez au moins deux articles différents (12 maximum).',remove:'Retirer',seller:'Vendeur',lot:'Lot',review:'Vérifier le devis exact des commandes séparées',confirm:'J’approuve ces demandes séparées, quantités, stations et montants exacts. Aucun paiement maintenant.',submit:'Confirmer les demandes séparées',requested:'Toutes les demandes sont enregistrées. Stock et paiement non confirmés.',unknown:'Le résultat reste incertain. Vérifiez ou réessayez la même demande ; ne créez pas un autre groupe.',retry:'Réessayer la demande exacte',check:'Vérifier le groupe enregistré',stale:'Le devis a changé ; vérifiez un nouveau devis exact.',history:'Historique des groupes de commandes',view:'Voir le statut du groupe',total:'Total demandé (pas un reçu de paiement)',individual:'Utilisez chaque commande ci-dessous pour son autorisation, retrait ou retour.',requestedCount:'Commandes séparées',unavailable:'Certaines stations ou certains produits sont indisponibles. Réessayez ou retirez-les.'},
+ ht:{add:'Ajoute nan panye Hub',basket:'Panye Hub',title:'Kòmann gwoupe ak retrè nan estasyon (HTG)',split:'Chak òf se yon kòmann apa, menm pou menm vandè a. Rezèvasyon stock, otorizasyon Credit, ekspedisyon, retrè, anilasyon ak ranbousman fèt apa. Nou voye demann yo ansanm; pa gen debi kounye a.',minimum:'Ajoute omwen de atik diferan (12 maksimòm).',remove:'Retire',seller:'Vandè',lot:'Lo',review:'Verifye pri egzak kòmann apa yo',confirm:'Mwen apwouve demann apa sa yo, kantite, estasyon ak montan egzak. Pa gen peman kounye a.',submit:'Konfime demann kòmann apa yo',requested:'Tout demann yo anrejistre. Stock ak peman poko konfime.',unknown:'Rezilta demann nan poko konfime. Verifye oswa eseye menm demann nan ankò; pa kreye yon lòt gwoup.',retry:'Eseye menm demann nan ankò',check:'Verifye gwoup ki anrejistre a',stale:'Pri a chanje; verifye yon nouvo pri egzak.',history:'Istwa gwoup kòmann yo',view:'Gade estati gwoup la',total:'Total demann (se pa resi peman)',individual:'Itilize chak kòmann apa anba a pou otorizasyon, retrè oswa retou li.',requestedCount:'Kòmann apa',unavailable:'Gen estasyon oswa atik ki pa disponib. Eseye ankò oswa retire yo.'},
+ es:{add:'Añadir a la cesta Hub',basket:'Cesta Hub',title:'Pago agrupado con recogida en estación (HTG)',split:'Cada publicación es un pedido separado, incluso del mismo vendedor. La asignación, autorización de Credit, envío, recogida, cancelación y reembolso son independientes. Las solicitudes se envían juntas, sin cobrar ahora.',minimum:'Añade al menos dos artículos distintos (máximo 12).',remove:'Quitar',seller:'Vendedor',lot:'Lote',review:'Revisar cotización exacta separada',confirm:'Apruebo estas solicitudes separadas, cantidades, estaciones e importes exactos. Sin pago ahora.',submit:'Confirmar solicitudes separadas',requested:'Todas las solicitudes guardadas. Existencias y pago no confirmados.',unknown:'El resultado aún no está confirmado. Comprueba o reintenta la misma solicitud; no crees otro grupo.',retry:'Reintentar la solicitud exacta',check:'Comprobar grupo guardado',stale:'La cotización cambió; revisa una nueva cotización exacta.',history:'Historial de pedidos agrupados',view:'Ver estado del grupo',total:'Total solicitado (no es recibo de pago)',individual:'Usa cada pedido individual de abajo para su autorización, recogida o devolución.',requestedCount:'Pedidos separados',unavailable:'Algunas estaciones o productos no están disponibles. Reintenta o retíralos.'},
+ ar:{add:'إضافة إلى سلة Hub',basket:'سلة Hub',title:'طلبات مجمّعة للاستلام من المحطة (HTG)',split:'كل عرض يشكّل طلبًا منفصلًا حتى عند البائع نفسه. تخصيص المخزون وتفويض Credit والشحن والاستلام والإلغاء والاسترداد عمليات مستقلة. تُرسل الطلبات معًا دون خصم أي مبلغ الآن.',minimum:'أضف صنفين مختلفين على الأقل (12 كحد أقصى).',remove:'إزالة',seller:'البائع',lot:'الدفعة',review:'مراجعة عروض الأسعار المنفصلة الدقيقة',confirm:'أوافق على هذه الطلبات المنفصلة والكميات والمحطات والإجماليات المحددة. لا دفع الآن.',submit:'تأكيد الطلبات المنفصلة',requested:'تم حفظ جميع الطلبات. لم يؤكد المخزون أو الدفع.',unknown:'لم يتم تأكيد نتيجة الطلب بعد. تحقق أو أعد إرسال الطلب نفسه؛ لا تنشئ مجموعة أخرى.',retry:'إعادة الطلب نفسه',check:'التحقق من المجموعة المحفوظة',stale:'تغير عرض السعر؛ راجع عرضًا دقيقًا جديدًا.',history:'سجل الطلبات المجمعة',view:'عرض حالة المجموعة',total:'الإجمالي المطلوب (ليس إيصال دفع)',individual:'استخدم كل طلب منفصل أدناه للتفويض أو الاستلام أو الإرجاع.',requestedCount:'طلبات منفصلة',unavailable:'بعض المحطات أو السلع غير متاحة. أعد المحاولة أو أزلها.'}
+};
+const groupCopy=l=>groupWords[l]||groupWords.en;
+const paymentKeys=['not_authorized','held','authorization_expired','released','paid','partial_refund','refunded','review_required'];
+const paymentCopy={
+ en:['Payment status','Not authorized','Held, not paid','Authorization expired or released; renew explicitly','Hold released','Paid','Partially refunded','Refunded','Payment proof requires review','Held amount','Posted payment','Posted refund'],
+ fr:['Statut de paiement','Non autorisé','Fonds bloqués, non payés','Autorisation expirée ou libérée ; renouveler explicitement','Blocage libéré','Payé','Partiellement remboursé','Remboursé','Preuve de paiement à vérifier','Montant bloqué','Paiement comptabilisé','Remboursement comptabilisé'],
+ ht:['Estati peman','Poko otorize','Lajan rezève, poko peye','Otorizasyon ekspire oswa libere; renouvle li klèman','Rezèvasyon libere','Peye','Ranbouse yon pati','Ranbouse','Prèv peman bezwen verifikasyon','Montan rezève','Peman anrejistre','Ranbousman anrejistre'],
+ es:['Estado de pago','No autorizado','Retenido, no pagado','Autorización caducada o liberada; renueva expresamente','Retención liberada','Pagado','Reembolso parcial','Reembolsado','Prueba de pago pendiente de revisión','Importe retenido','Pago contabilizado','Reembolso contabilizado'],
+ ar:['حالة الدفع','لم يتم التفويض','محجوز، غير مدفوع','انتهى التفويض أو تم تحريره؛ جدده صراحةً','تم تحرير الحجز','مدفوع','تم رد جزء من المبلغ','تم رد المبلغ','إثبات الدفع بحاجة إلى مراجعة','المبلغ المحجوز','الدفع المثبت','الاسترداد المثبت']
+};
+const paymentText=(l,state)=>(paymentCopy[l]||paymentCopy.en)[paymentKeys.indexOf(state)+1]|| (paymentCopy[l]||paymentCopy.en)[8];
+
+const GROUP_LIMIT=12;
+const validQty=v=>Number.isSafeInteger(Number(v))&&Number(v)>=1&&Number(v)<=10000;
+const moneyLine=(q,l)=>money(q.totalMinor,l);
+const quoteMinor=n=>Number.isSafeInteger(n)&&n>=0;
+const groupUuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
+const isGroupQuote=(q,items)=>!!q&&q.splitMode==='per_listing'&&q.currency==='HTG'&&/^[a-f0-9]{64}$/.test(q.quoteFingerprint||'')
+ &&[q.totalMinor,q.subtotalMinor,q.taxMinor].every(quoteMinor)&&q.totalMinor===q.subtotalMinor+q.taxMinor&&Array.isArray(q.items)&&q.items.length===items.length
+ &&q.items.every((o,i)=>o.productId===items[i].productId&&o.stationId===items[i].stationId&&o.quantity===items[i].quantity&&groupUuid(o.offerId)&&typeof o.sellerName==='string'&&typeof o.productName==='string'&&typeof o.stationName==='string'&&typeof o.lot==='string'&&o.currency==='HTG'&&o.shippingMinor===0&&[o.totalMinor,o.taxMinor,o.subtotalMinor,o.unitMinor].every(quoteMinor)&&o.unitMinor>0&&o.subtotalMinor===o.unitMinor*o.quantity&&o.totalMinor===o.subtotalMinor+o.taxMinor)
+ &&q.items.reduce((n,o)=>n+o.totalMinor,0)===q.totalMinor&&q.items.reduce((n,o)=>n+o.taxMinor,0)===q.taxMinor;
+
+function GroupReceipt({group}){const {text:t,language:l}=useText(),c=groupCopy(l),p=paymentCopy[l]||paymentCopy.en;
+ return <section className="ox-explore-panel" data-track-private aria-label={c.history} style={{minWidth:0,overflowWrap:'anywhere'}}>
+ <p><strong>{c.requestedCount}: {group.itemCount}</strong> · {c.total}: <bdi>{money(group.totalMinor,l)}</bdi></p>
+ <p>{t('reference')}: <bdi>{group.id}</bdi></p><p>{c.split}</p>
+ {group.orders.map(o=><article key={o.id} className="ox-explore-panel" style={{minWidth:0}}><h3>{o.productName} × {o.quantity}</h3>
+  <p>{c.seller}: {o.sellerName} · {o.stationName}{o.lot?<> · {c.lot}: {o.lot}</>:null}</p>
+  <p>{t('tax')}: <bdi>{money(o.taxMinor,l)}</bdi> · {c.total}: <bdi>{moneyLine(o,l)}</bdi></p>
+  <p>{t('status')}: <strong>{o.state==='funds_held'&&o.paymentState!=='held'?statusText('allocated',l):statusText(o.state,l)}</strong>{o.disputeState?<> · {statusText(o.disputeState,l)}</>:null} · <bdi>{o.id}</bdi></p>
+  <p>{p[0]}: <strong>{paymentKeys.includes(o.paymentState)?paymentText(l,o.paymentState):p[8]}</strong></p>
+  {Number.isSafeInteger(o.heldMinor)&&o.heldMinor>0&&<p>{p[9]}: <bdi>{money(o.heldMinor,l)}</bdi>{o.expiresAt?<> · {t('expires')}: {new Date(o.expiresAt).toLocaleString(l)}</>:null}</p>}
+  {Number.isSafeInteger(o.paidMinor)&&o.paidMinor>0&&<p>{p[10]}: <bdi>{money(o.paidMinor,l)}</bdi></p>}
+  {Number.isSafeInteger(o.refundedMinor)&&o.refundedMinor>0&&<p>{p[11]}: <bdi>{money(o.refundedMinor,l)}</bdi></p>}
+ </article>)}<p>{c.individual}</p></section>;
+}
+export function HubBasketButton({count,pending,onClick}){const {language:l}=useText(),c=groupCopy(l);return <button type="button" data-track-private className="ox-explore-action ox-explore-action--secondary" onClick={onClick}>{c.basket}{count?<> ({count})</>:null}{pending?<> · {c.check}</>:null}</button>;}
+export function HubGroupCheckout({basket,onBasketChange,pending,onPending,onSaved,onClose}){
+ const {text:t,language:l}=useText(),c=groupCopy(l);
+ const [stationLists,setStations]=useState({}),[quote,setQuote]=useState(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(null),[retry,setRetry]=useState(0);
+ const alive=useRef(true),running=useRef(false);
+ const identities=basket.map(i=>i.product.id).join(',');
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{
+  if(pending||!basket.length)return;
+  let live=true;setStations({});
+  Promise.allSettled(basket.map(async i=>[i.product.id,await read('/products/'+i.product.id+'/stations')])).then(results=>{
+   if(!live)return;const data={};results.forEach((r,i)=>{data[basket[i].product.id]=r.status==='fulfilled'&&Array.isArray(r.value[1])?r.value[1]:[];});
+   setStations(data);if(results.some(r=>r.status==='rejected'||!Array.isArray(r.value?.[1])||!r.value[1].length))setError('stations');
+  });return()=>{live=false;};
+ },[identities,retry,!!pending]);
+ function edit(next){if(running.current||pending)return;onBasketChange(next);setQuote(null);setConfirmed(false);setError('');}
+ async function run(fn){if(running.current)return;running.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(alive.current)setError(e?.response?.data?.code==='hub_commerce_group_quote'?'stale':'unknown');}finally{running.current=false;if(alive.current)setBusy(false);}}
+ const valid=basket.length>=2&&basket.length<=GROUP_LIMIT&&basket.every(i=>validQty(i.quantity)&&stationLists[i.product.id]?.some(s=>s.id===i.stationId));
+ const bodyItems=basket.map(i=>({productId:i.product.id,stationId:i.stationId,quantity:Number(i.quantity)}));
+ function acceptReceipt(g,expected){
+  // A malformed success is still uncertain; never clear the retry key
+  // without exact group/child evidence.
+  if(!g||g.id!==expected.requestId||g.splitMode!=='per_listing'||g.currency!=='HTG'||g.totalMinor!==expected.totalMinor||g.itemCount!==expected.items.length||!Array.isArray(g.orders)||g.orders.length!==expected.items.length||new Set(g.orders.map(o=>o.id)).size!==expected.items.length||!g.orders.every((o,i)=>groupUuid(o.id)&&o.productId===expected.items[i].productId&&o.stationId===expected.items[i].stationId&&o.quantity===expected.items[i].quantity&&stateKeys.slice(0,14).includes(o.state)&&paymentKeys.includes(o.paymentState)&&quoteMinor(o.totalMinor)&&quoteMinor(o.taxMinor)&&quoteMinor(o.unitMinor)&&o.totalMinor===o.unitMinor*o.quantity+o.taxMinor)||g.orders.reduce((n,o)=>n+o.totalMinor,0)!==expected.totalMinor)throw Error('group outcome unverified');
+  if(alive.current){setSaved(g);onSaved(g);}
+ }
+ async function submit(exact){
+  try{acceptReceipt(await post('/groups',exact),exact);}
+  catch(e){
+   // A specific re-quote rejection guarantees no new group request was
+   // committed. All other errors retain the prior idempotency key.
+   if(alive.current&&e?.response?.data?.code==='hub_commerce_group_quote'){onPending(null);setQuote(null);setConfirmed(false);}
+   throw e;
+  }
+ }
+ return <section className="ox-explore-panel" data-track-private aria-label={c.title} style={{minWidth:0,overflowWrap:'anywhere'}}>
+ <h2>{c.title}</h2><p>{c.split}</p>
+ {saved?<><p role="status">{c.requested}</p><GroupReceipt group={saved}/></>:pending?<><p role="alert">{c.unknown}</p><p>{c.requestedCount}: {pending.items.length} · {c.total}: <bdi>{money(pending.totalMinor,l)}</bdi></p>
+  <button disabled={busy} type="button" data-track-private onClick={()=>run(()=>submit(pending))}>{c.retry}</button>
+  <button disabled={busy} type="button" data-track-private onClick={()=>run(async()=>acceptReceipt(await read('/groups/'+pending.requestId),pending))}>{c.check}</button>
+ </>:<>
+  {basket.length<2&&<p role="status">{c.minimum}</p>}
+  <form onSubmit={e=>{e.preventDefault();if(!valid)return;run(async()=>{const q=await post('/groups/quote',{items:bodyItems});if(alive.current){if(!isGroupQuote(q,bodyItems))throw Error('group quote invalid');setQuote(q);setConfirmed(false);}});}} data-track-private>
+   {basket.map((item,i)=><fieldset key={item.product.id} disabled={busy} style={{minWidth:0}}><legend>{item.product.name}</legend>
+    <label>{t('station')}<select required value={item.stationId||''} style={{maxWidth:'100%'}} onChange={e=>edit(basket.map((x,j)=>j===i?{...x,stationId:e.target.value}:x))}>
+     <option value="">{t('station')}</option>{(stationLists[item.product.id]||[]).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+    <label>{t('quantity')}<input required type="number" min="1" max="10000" value={item.quantity} onChange={e=>edit(basket.map((x,j)=>j===i?{...x,quantity:e.target.value}:x))}/></label>
+    <button type="button" disabled={busy} onClick={()=>edit(basket.filter((_,j)=>j!==i))} data-track-private>{c.remove}</button>
+   </fieldset>)}
+   <button disabled={!valid||busy} data-track-private>{c.review}</button>
+   {error==='stations'&&<button type="button" disabled={busy} data-track-private onClick={()=>setRetry(x=>x+1)}>{t('reload')}</button>}
+  </form>
+  {quote&&<div><h3>{c.review}</h3>{quote.items.map(q=><article key={q.productId} className="ox-explore-panel"><h4>{q.productName} × {q.quantity}</h4><p>{c.seller}: {q.sellerName} · {q.stationName} · {c.lot}: {q.lot}</p><p>{t('tax')}: <bdi>{money(q.taxMinor,l)}</bdi> · {t('total')}: <bdi>{moneyLine(q,l)}</bdi></p></article>)}
+   <p><strong>{c.total}: <bdi>{money(quote.totalMinor,l)}</bdi></strong> · {t('tax')}: <bdi>{money(quote.taxMinor,l)}</bdi></p><p>{t('sellerShipping')}</p>
+   <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)} data-track-private/>{c.confirm}</label>
+   <button disabled={busy||!confirmed} type="button" data-track-private onClick={()=>{if(running.current||!confirmed)return;const exact={requestId:id(),items:bodyItems,quoteFingerprint:quote.quoteFingerprint,totalMinor:quote.totalMinor,currency:'HTG',splitMode:'per_listing',confirmed:true};onPending(exact);run(()=>submit(exact));}}>{c.submit}</button>
+  </div>}
+ </>}
+ {error&&<p role="alert">{error==='stale'?c.stale:error==='stations'?c.unavailable:pending?c.unknown:t('error')}</p>}
+ <button type="button" disabled={busy} onClick={onClose} data-track-private>{t('close')}</button></section>;
+}
+const historyWords={
+ en:['Load saved groups','Load earlier groups','No saved groups','No earlier groups'],
+ fr:['Charger les groupes enregistrés','Charger les groupes précédents','Aucun groupe enregistré','Aucun groupe précédent'],
+ ht:['Chaje gwoup ki anrejistre yo','Chaje gwoup ki pi ansyen yo','Pa gen gwoup anrejistre','Pa gen gwoup pi ansyen'],
+ es:['Cargar grupos guardados','Cargar grupos anteriores','No hay grupos guardados','No hay grupos anteriores'],
+ ar:['تحميل المجموعات المحفوظة','تحميل المجموعات السابقة','لا مجموعات محفوظة','لا مجموعات سابقة']
+};
+function HubGroupHistory({ids}){
+ const {text:t,language:l}=useText(),c=groupCopy(l),w=historyWords[l]||historyWords.en,[detail,setDetail]=useState(null),[pageIds,setPageIds]=useState([]),[cursor,setCursor]=useState(null),[loaded,setLoaded]=useState(false),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),alive=useRef(true),running=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ async function run(fn){if(running.current)return;running.current=true;setBusy(true);setError(false);setDetail(null);try{await fn();}catch{if(alive.current)setError(true);}finally{running.current=false;if(alive.current)setBusy(false);}}
+ async function check(gid){return run(async()=>{const g=await read('/groups/'+gid);if(alive.current){if(g?.id!==gid||!Array.isArray(g.orders))throw Error('group');setDetail(g);}});}
+ async function load(earlier=false){return run(async()=>{const groups=await read('/groups'+(earlier?'?before='+encodeURIComponent(cursor):''));if(!alive.current)return;
+  if(!Array.isArray(groups)||groups.length>20||groups.some(g=>!groupUuid(g?.id))||new Set(groups.map(g=>g.id)).size!==groups.length||(earlier&&groups.some(g=>pageIds.includes(g.id))))throw Error('groups');
+  setLoaded(true);setPageIds(p=>earlier?[...p,...groups.map(g=>g.id)]:groups.map(g=>g.id));setMore(groups.length===20);setCursor(groups.at(-1)?.id||null);
+ });}
+ const all=[...new Set([...ids,...pageIds])];
+ return <section className="ox-explore-panel" data-track-private aria-label={c.history} style={{minWidth:0,overflowWrap:'anywhere'}}><h3>{c.history}</h3>
+ <button disabled={busy} type="button" onClick={()=>load()} data-track-private>{w[0]}</button>
+ {all.map(gid=><p key={gid}><button disabled={busy} type="button" onClick={()=>check(gid)} data-track-private>{c.view}</button> <bdi>{gid}</bdi></p>)}
+ {loaded&&all.length===0&&<p role="status">{w[2]}</p>}
+ {more&&cursor&&<button disabled={busy} type="button" onClick={()=>load(true)} data-track-private>{w[1]}</button>}
+ {loaded&&all.length>0&&!more&&<p>{w[3]}</p>}
+ {error&&<p role="alert">{t('error')}</p>}{detail&&<GroupReceipt group={detail}/>}</section>;
 }

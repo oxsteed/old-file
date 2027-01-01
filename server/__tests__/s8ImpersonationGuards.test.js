@@ -78,7 +78,10 @@ describe('S8-C1: admin.js mutations reject impersonated sessions', () => {
     // deleted in Support One Case Phase 4 with the ticket endpoints,
     // + 1 Customer360 support reply adapter (also guarded below). The
     // self-settings PUT moved ahead of the generic settings key, not added.
-    expect(routes.length).toBe(213);
+    // + 2 Credit fee schedule preview/draft routes; both explicitly guarded.
+    expect(routes.length).toBe(215);
+    expectGuarded(adminRouter, '/super/oxsteed-credit/fee-schedule/draft-preview', 'post');
+    expectGuarded(adminRouter, '/super/oxsteed-credit/fee-schedule/drafts', 'post');
     const unguarded = routes.filter((r) => !r.handlers.includes(rejectImpersonated));
     expect(unguarded.map((r) => `${r.method.toUpperCase()} ${r.path}`).sort()).toEqual([
       'POST /users/:userId/impersonate',

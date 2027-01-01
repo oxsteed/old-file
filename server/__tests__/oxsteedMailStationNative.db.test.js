@@ -1,6 +1,16 @@
 'use strict';
 jest.unmock('pg');jest.unmock('../utils/transaction');
 jest.mock('../db',()=>({query:jest.fn(),connect:jest.fn()}));
+// Explicit synthetic identity boundary; the mounted payment route retains
+// its real verified-email, current-consent, impersonation and service checks.
+jest.mock('../middleware/auth',()=>({authenticate:async(req,res,next)=>{
+ try{const actor=req.get('x-mail-fixture-actor');if(!actor)return res.sendStatus(401);
+  const {rows}=await require('../db').query('SELECT id,role,email_verified FROM users WHERE id=$1',[actor]);
+  if(!rows[0])return res.sendStatus(401);req.user=rows[0];req.isImpersonated=req.get('x-mail-fixture-impersonated')==='yes';next();
+ }catch(error){next(error);}
+}}));
+jest.mock('../middleware/rateLimiter',()=>({strictLimiter:(_q,_s,n)=>n(),authenticatedLimiter:(_q,_s,n)=>n(),paymentsLimiter:(_q,_s,n)=>n()}));
+
 const crypto=require('crypto');
 const {Pool}=require('pg');
 const db=require('../db');
@@ -83,4 +93,74 @@ if(url){const u=new URL(url);if(!['127.0.0.1','localhost','[::1]'].includes(u.ho
    expect((await query('SELECT status,escrow_state,total_minor FROM logistics_shipments WHERE id=$1',[parcel])).rows[0]).toEqual(before);
    const desk=await station.desk(req());expect(desk.occupied).toBe(0);expect(desk.releases[0].exit_event).toBe('dispatched');
  });
+ test('actual canonical USD wallet debit, enrolled carrier payable, exact journal entries, and pre-receipt refund',async()=>{
+   const credit=require('../services/oxsteedCreditService'),intl=require('../services/oxsteedMailInternationalService'),settlement=require('../services/oxsteedMailSettlementService');
+   const registry=require('../services/access/featureRegistry');
+   const code='NATIVE_'+uuid().replace(/-/g,'').slice(0,10).toUpperCase(),env='OXSTEED_MAIL_CARRIER_'+code+'_HMAC_SECRET',original=process.env[env];
+   process.env[env]='a'.repeat(64);
+   try{
+     await query("UPDATE users SET didit_status='verified',didit_verified_at=now(),didit_document_country='US',country='US' WHERE id=$1",[other]);
+     await query("INSERT INTO feature_flags(key,is_enabled) VALUES('oxsteed_credit_enabled',true) ON CONFLICT(key) DO UPDATE SET is_enabled=true");
+     // Disposable fixture only. Real wallet feature, verified country,
+     // rail freeze, participant, agreement and canonical ledger remain live.
+     await query("UPDATE platform_features SET access_level='invite_only' WHERE key='creditWallet'");
+     await query("UPDATE platform_sectors SET access_level='public' WHERE key='oxsteed_credit'");
+     await query("INSERT INTO platform_feature_grants(feature_key,user_id,source,granted_by) VALUES('creditWallet',$1,'admin',$2)",[other,admin]);
+     registry.invalidate();registry.invalidateUser(other);
+     await query("UPDATE oxsteed_mail_capabilities SET enabled=true,approved_at=now(),approved_by=$1,readiness_ref='SYNTHETIC-INTERNATIONAL' WHERE capability_key='international'",[admin]);
+     const {rows:[business]}=await query("INSERT INTO businesses(user_id,business_name) VALUES($1,'Synthetic forwarding partner') RETURNING id",[owner]);
+     const {rows:[partner]}=await query("INSERT INTO oxsteed_credit_partners(restaurant_id,business_id,status,settlement_currency_code,created_by) VALUES(NULL,$1,'active','USD',$2) RETURNING id",[business.id,admin]);
+     await query("INSERT INTO oxsteed_credit_partner_agreements(partner_id,version,status,starts_at,allowed_order_types,allowed_categories,created_by,approved_by) VALUES($1,1,'active',now()-interval '1 day','{logistics}','{}',$2,$2)",[partner.id,admin]);
+     await query("INSERT INTO credit_participants(partner_id,participant_type,business_id,status,didit_verified,didit_verified_at,allowed_surfaces) VALUES($1,'logistics',$2,'active',true,now(),'{logistics}')",[partner.id,business.id]);
+     await credit.adjustCustomerCredit({customerId:other,amountCents:10000,currencyCode:'USD',direction:'credit',idempotencyKey:'native-mail-fund:'+uuid(),actorType:'admin',actorUserId:admin,reason:'Isolated synthetic test funding',referenceId:'native-mail-fund'});
+     const carrier=await intl.createCarrier({actor:admin,code,name:'Synthetic forwarding carrier',carrierUserId:owner});
+     await intl.setCarrierStatus({actor:admin,id:carrier.id,active:true});
+     const route=await intl.createRoute({actor:admin,carrierId:carrier.id,originCountry:'US',facilityName:'Synthetic facility',facilityAddress:'Synthetic address',entryStationId:sid,baseMinor:100,perKgMinor:101,insuranceBps:0,maxWeightGrams:1000,maxValueMinor:1000});
+     await intl.setRouteStatus({actor:admin,id:route.id,active:true});
+     await intl.assign({userId:other,routeId:route.id,revision:0});
+     await settlement.configure({actor:admin,carrierId:carrier.id,revision:0,mode:'credit',enabled:true,payeeBusinessId:business.id,readinessRef:'NATIVE-REVIEW',confirmed:true});
+     const {rows:[acl]}=await query("SELECT count(*)::int AS exposed FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE n.nspname='public' AND c.relname=ANY($1::text[]) AND a.grantee=0",[['oxsteed_mail_settlement_policies','oxsteed_mail_forward_payments','oxsteed_mail_payment_events']]);
+     expect(acl.exposed).toBe(0);
+     const q=await intl.quote({userId:other,requestKey:uuid(),weightGrams:500,category:'general',declaredMinor:1000,insured:false,prohibitedAttested:true});
+     expect(q).toMatchObject({settlementManaged:true,totalMinor:151});
+     await intl.accept({userId:other,id:q.id,totalMinor:q.totalMinor});
+     const balance=async(type,id)=>Number((await query("SELECT balance_cents FROM oxsteed_credit_accounts WHERE account_type=$1 AND currency_code='USD' AND "+(type==='customer_wallet'?'customer_id':'partner_id')+"=$2",[type,id])).rows[0]?.balance_cents||0);
+     const walletBefore=await balance('customer_wallet',other),partnerBefore=await balance('partner_payable',partner.id);
+     const express=require('express'),request=require('supertest'),app=express();
+     app.use(express.json());app.use('/api/parcels/mail/international',require('../routes/oxsteedMailInternational'));app.use(require('../middleware/errorHandler').errorHandler);
+     const path='/api/parcels/mail/international/manifests/'+q.id;
+     const pay={totalMinor:q.totalMinor,currency:'USD',confirmed:true};
+     const post=(kind,actor,body,impersonated=false)=>request(app).post(path+'/'+kind).set('x-mail-fixture-actor',actor).set('x-mail-fixture-impersonated',impersonated?'yes':'no').send(body);
+     expect((await request(app).post(path+'/pay').send(pay)).status).toBe(401);
+     expect((await post('pay',other,pay)).status).toBe(403);
+     await query('UPDATE users SET email_verified=true WHERE id=$1',[other]);
+     expect((await post('pay',other,pay)).status).toBe(403); // terms missing
+     await require('./helpers/currentConsents').acceptCurrentConsents(db,other);
+     expect((await post('pay',other,pay,true)).status).toBe(403);
+     await expect(settlement.pay({...pay,userId:owner,id:q.id})).rejects.toThrow();
+     await query('UPDATE users SET is_restricted=true WHERE id=$1',[other]);
+     expect((await post('pay',other,pay)).status).toBe(403);
+     await query('UPDATE users SET is_restricted=false WHERE id=$1',[other]);
+     const responses=await Promise.all([post('pay',other,pay),post('pay',other,pay)]);
+     expect(responses.map(r=>r.status)).toEqual([200,200]);
+     const results=responses.map(r=>r.body);
+     expect(results[0]).toMatchObject({state:'credit_paid',purchaseId:expect.any(String)});
+     expect(results[1].purchaseId).toBe(results[0].purchaseId);
+     expect(await balance('customer_wallet',other)).toBe(walletBefore-q.totalMinor);
+     expect(await balance('partner_payable',partner.id)).toBe(partnerBefore+q.totalMinor);
+     const {rows:entries}=await query("SELECT entry_side,amount_cents FROM oxsteed_credit_transaction_entries WHERE transaction_id=$1 ORDER BY entry_side",[results[0].purchaseId]);
+     expect(entries.map(e=>[e.entry_side,Number(e.amount_cents)])).toEqual([['credit',q.totalMinor],['debit',q.totalMinor]]);
+     const cancelledResponse=await post('cancel',other,{confirmed:true});expect(cancelledResponse.status).toBe(200);const cancelled=cancelledResponse.body;
+     expect(cancelled).toMatchObject({manifestStatus:'cancelled',payment:{state:'credit_refunded',refundId:expect.any(String)}});
+     // The holder authorizes cancellation; the canonical refund service
+     // moves carrier payable back to the original wallet as system, not
+     // by pretending the holder owns the debited carrier account.
+     const {rows:[refund]}=await query('SELECT actor_type,actor_user_id,reference_type,reference_id,metadata FROM oxsteed_credit_transactions WHERE id=$1',[cancelled.payment.refundId]);
+     expect(refund).toMatchObject({actor_type:'system',actor_user_id:null,reference_type:'oxsteed_credit_purchase',reference_id:results[0].purchaseId,metadata:{mailForwardManifestId:q.id,customerConfirmedCancellation:true}});
+     expect((await settlement.cancel({userId:other,id:q.id,confirmed:true})).payment.refundId).toBe(cancelled.payment.refundId);
+     expect(await balance('customer_wallet',other)).toBe(walletBefore);
+     expect(await balance('partner_payable',partner.id)).toBe(partnerBefore);
+   }finally{if(original===undefined)delete process.env[env];else process.env[env]=original;}
+ },60000);
+
 });

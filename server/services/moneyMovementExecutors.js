@@ -354,6 +354,7 @@ function registerMoneyMovementExecutors() {
       makerAdminId: payload.makerAdminId,
       expectedAmountCents: payload.amountCents,
       expectedRestaurantId: payload.restaurantId,
+      expectedFundingQuoteId:payload.fundingQuoteId,expectedCurrencyCode:payload.currencyCode,expectedFeeCents:payload.feeCents,expectedIssuableCents:payload.issuableCents,reviewedTransferAt:payload.reviewedTransferAt,
     });
     if (result.replayed && result.submission?.status !== 'verified') {
       throw new AppError(

@@ -59,6 +59,7 @@ import {
 import {
   EstimateCard,
   PACKAGE_OPTIONS,
+  reviewedPackageLabel,
   RoutePreview,
   emptyPlace,
   pointFromSuggestion,
@@ -533,7 +534,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
             <label className="delivery-field">
               <span>{t('delivery.customer.package')}</span>
               <select className="delivery-input" value={packageType} onChange={(event) => { quickTouched.current.package = true; setPackageType(event.target.value); setQuote(null); }}>
-                {PACKAGE_OPTIONS.map((option) => <option key={option} value={option}>{t(`delivery.packageTypes.${option}`)}</option>)}
+                {PACKAGE_OPTIONS.map((option) => <option key={option} value={option}>{reviewedPackageLabel(t,option,quote?.packageType===option?quote.packageLimitLbs:null,i18n.language)}</option>)}
               </select>
             </label>
             <label className="delivery-field">
@@ -553,7 +554,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
           </label>
           {quickMode === 'quick' && (
             <p className="delivery-estimate-defaults">
-              {t('quickDelivery.packageSummary', { size: t(`delivery.packageTypes.${packageType}`), weight: weightLbs, l: dimensions.lengthIn, w: dimensions.widthIn, h: dimensions.heightIn })}{' '}
+              {t('quickDelivery.packageSummary', { size: reviewedPackageLabel(t,packageType,quote?.packageType===packageType?quote.packageLimitLbs:null,i18n.language), weight: weightLbs, l: dimensions.lengthIn, w: dimensions.widthIn, h: dimensions.heightIn })}{' '}
               <button type="button" className="qc-linkish" onClick={() => setQuickMode('detailed')} data-track="ui.2f5c44f3da.54">{t('quickCompose.change')}</button>
             </p>
           )}

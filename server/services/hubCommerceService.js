@@ -33,7 +33,7 @@ async function scoped(db,id,userId,mode='buyer',lock=false){
 }
 async function quoteTerms(db,{productId,stationId,quantity,userId}){
  await actor(db,userId);integer(quantity,10000);
- const p=await one(db,`SELECT c.*,m.name FROM hub_marketplace_catalog c JOIN marketplace_products m ON m.id=c.marketplace_product_id AND m.is_active AND m.source='hub_wms' WHERE c.marketplace_product_id=$1`,[uuid(productId)],'product');
+ const p=await one(db,`SELECT c.*,m.name,b.business_name AS seller_name FROM hub_marketplace_catalog c JOIN marketplace_products m ON m.id=c.marketplace_product_id AND m.is_active AND m.source='hub_wms' JOIN businesses b ON b.id=c.seller_business_id WHERE c.marketplace_product_id=$1`,[uuid(productId)],'product');
  need(p.merchant_user_id!==userId&&BigInt(p.available)>=BigInt(quantity),'stock');
  const dest=await station(db,p.custody_id,stationId);
  const subtotal=Number(p.unit_minor)*quantity;integer(subtotal);
@@ -42,9 +42,10 @@ async function quoteTerms(db,{productId,stationId,quantity,userId}){
  const taxKeys=['version','kind','destinationCountry','destinationState','sellerCountries','rateBp','grossSubtotalCents','netSubtotalCents','promoDiscountCents','promoFundedBy','collectGross','reimbursedGrossCents','taxableBaseCents','taxCents','isEstimate','collectible','dutiesExcluded','mixedFranchise','hasDigital','bonusPaidMinor','bonusFundingSource','creditPaidMinor','creditFundingSource','tenderReducesTaxBase','lineBasesCents'];
  need(Object.keys(tax).length===taxKeys.length&&taxKeys.every(k=>Object.hasOwn(tax,k))&&tax.kind==='haiti_tca_domestic'&&tax.destinationCountry==='HT'&&tax.destinationState===null&&tax.sellerCountries.length===1&&tax.sellerCountries[0]==='HT'&&tax.lineBasesCents.length===1&&tax.lineBasesCents[0]===subtotal,'tax');
  const total=integer(subtotal+tax.taxCents);
- return {productId:p.marketplace_product_id,offerId:p.offer_id,custodyId:p.custody_id,sellerBusinessId:p.seller_business_id,stationId:dest.id,stationName:dest.name,productName:p.name,quantity,unitMinor:Number(p.unit_minor),subtotalMinor:subtotal,taxMinor:tax.taxCents,taxSnapshot:tax,totalMinor:total,currency:'HTG',shippingMinor:0};
+ return {productId:p.marketplace_product_id,offerId:p.offer_id,custodyId:p.custody_id,sellerBusinessId:p.seller_business_id,sellerName:p.seller_name,skuId:p.sku_id,planId:p.plan_id,lot:p.lot,stationId:dest.id,stationName:dest.name,productName:p.name,quantity,unitMinor:Number(p.unit_minor),subtotalMinor:subtotal,taxMinor:tax.taxCents,taxSnapshot:tax,totalMinor:total,currency:'HTG',shippingMinor:0};
 }
-async function getQuote(args){gate();return quoteTerms(pool,args);}
+const publicQuote=q=>{const {skuId,planId,...visible}=q;return visible;};
+async function getQuote(args){gate();return publicQuote(await quoteTerms(pool,args));}
 async function getStations({userId,productId}){
  gate();await actor(pool,userId);
  const p=await one(pool,'SELECT custody_id FROM hub_marketplace_catalog WHERE marketplace_product_id=$1',[uuid(productId)],'product');
@@ -72,6 +73,14 @@ async function publish({userId,custodyId,productId,variantId,planId,unitMinor,ex
   return {productId:m.id,offerId:out.offerId};
  },'hub_marketplace_publish');
 }
+async function createRequestedOrder(db,id,q){
+  await db.query(`INSERT INTO hub_marketplace_orders(id,custody_id,buyer_user_id,seller_business_id,marketplace_product_id,offer_id,station_id,quantity,unit_minor,tax_minor,tax_snapshot,total_minor,expires_at,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW()+interval '24 hours','requested')`,[id,q.custodyId,q.buyerUserId,q.sellerBusinessId,q.productId,q.offerId,q.stationId,q.quantity,q.unitMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),q.totalMinor]);
+  const m=await one(db,`INSERT INTO marketplace_orders(customer_id,total_cents,subtotal_cents,tax_cents,shipping_cents,currency_code,status,payment_method,fulfillment_method,tax_snapshot,hub_marketplace_order_id) VALUES($1,$2,$3,$4,0,'HTG','pending','hub_credit_hold','pickup',$5,$6) RETURNING id`,[q.buyerUserId,q.totalMinor,q.subtotalMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),id]);
+  await db.query('INSERT INTO marketplace_order_items(order_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES($1,$2,$3,$4,$5)',[m.id,q.productId,q.quantity,q.unitMinor,q.subtotalMinor]);
+  await db.query('UPDATE hub_marketplace_orders SET canonical_marketplace_order_id=$2 WHERE id=$1',[id,m.id]);
+  await queueHubOrderNotice(db,id,'requested');
+  return {id,state:'requested'};
+}
 async function requestOrder({userId,requestId,productId,stationId,quantity,offerId,totalMinor,confirmed}){
  gate();const id=uuid(requestId);need(confirmed===true,'terms',400);
  return withTransaction(pool,async db=>{
@@ -80,13 +89,113 @@ async function requestOrder({userId,requestId,productId,stationId,quantity,offer
   if(prior){need(prior.buyer_user_id===userId&&prior.marketplace_product_id===productId&&prior.station_id===stationId&&prior.offer_id===offerId&&prior.quantity===quantity&&Number(prior.total_minor)===totalMinor,'conflict');return {id,state:prior.state,replayed:true};}
   const q=await quoteTerms(db,{productId,stationId,quantity,userId});
   need(q.offerId===offerId&&q.totalMinor===totalMinor,'quote');
-  await db.query(`INSERT INTO hub_marketplace_orders(id,custody_id,buyer_user_id,seller_business_id,marketplace_product_id,offer_id,station_id,quantity,unit_minor,tax_minor,tax_snapshot,total_minor,expires_at,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW()+interval '24 hours','requested')`,[id,q.custodyId,userId,q.sellerBusinessId,productId,offerId,stationId,quantity,q.unitMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),q.totalMinor]);
-  const m=await one(db,`INSERT INTO marketplace_orders(customer_id,total_cents,subtotal_cents,tax_cents,shipping_cents,currency_code,status,payment_method,fulfillment_method,tax_snapshot,hub_marketplace_order_id) VALUES($1,$2,$3,$4,0,'HTG','pending','hub_credit_hold','pickup',$5,$6) RETURNING id`,[userId,q.totalMinor,q.subtotalMinor,q.taxMinor,JSON.stringify(q.taxSnapshot),id]);
-  await db.query('INSERT INTO marketplace_order_items(order_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES($1,$2,$3,$4,$5)',[m.id,productId,quantity,q.unitMinor,q.subtotalMinor]);
-  await db.query('UPDATE hub_marketplace_orders SET canonical_marketplace_order_id=$2 WHERE id=$1',[id,m.id]);
-  await queueHubOrderNotice(db,id,'requested');
-  return {id,state:'requested'};
+  return createRequestedOrder(db,id,{...q,buyerUserId:userId});
  },'hub_marketplace_order_request');
+}
+const GROUP_LIMIT=12;
+function normalizeGroupItems(items){
+ need(Array.isArray(items)&&items.length>=2&&items.length<=GROUP_LIMIT,'group_items',400);
+ const seen=new Set();
+ return items.map(item=>{
+  need(item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).length===3&&['productId','stationId','quantity'].every(k=>Object.hasOwn(item,k)),'group_items',400);
+  const productId=uuid(item.productId),stationId=uuid(item.stationId),quantity=integer(item.quantity,10000);
+  need(!seen.has(productId),'group_duplicate',400);seen.add(productId);
+  return {productId,stationId,quantity};
+ });
+}
+const groupFingerprint=quotes=>createHash('sha256').update(JSON.stringify(quotes.map(q=>[
+ q.productId,q.offerId,q.custodyId,q.sellerBusinessId,q.sellerName,q.skuId,q.planId,q.lot,q.stationId,q.stationName,q.productName,
+ q.quantity,q.unitMinor,q.subtotalMinor,q.taxMinor,q.taxSnapshot,q.totalMinor,q.currency,q.shippingMinor
+ ]))).digest('hex');
+async function quoteGroupTerms(db,userId,items){
+ const quotes=[],stock=new Set();
+ for(const item of items){
+  const q=await quoteTerms(db,{...item,userId});
+  const stockKey=JSON.stringify([q.custodyId,q.skuId,q.lot]);
+  need(!stock.has(stockKey),'group_duplicate',400);stock.add(stockKey);quotes.push(q);
+ }
+ const subtotalMinor=quotes.reduce((n,q)=>n+q.subtotalMinor,0),taxMinor=quotes.reduce((n,q)=>n+q.taxMinor,0),totalMinor=subtotalMinor+taxMinor;
+ need(Number.isSafeInteger(totalMinor)&&totalMinor>0&&totalMinor<=GROUP_LIMIT*2147483647,'group_amount',400);
+ return {splitMode:'per_listing',currency:'HTG',items:quotes,subtotalMinor,taxMinor,totalMinor,quoteFingerprint:groupFingerprint(quotes)};
+}
+async function getGroupQuote({userId,items}){gate();const q=await quoteGroupTerms(pool,userId,normalizeGroupItems(items));return {...q,items:q.items.map(publicQuote)};}
+async function groupDetail(db,userId,groupId){
+ const g=await one(db,'SELECT id,buyer_user_id,split_mode,currency_code,item_count,subtotal_minor,tax_minor,total_minor,created_at FROM hub_marketplace_checkout_groups WHERE id=$1 AND buyer_user_id=$2',[groupId,userId],'group');
+ const {rows}=await db.query(`SELECT i.position,o.id,o.state,o.marketplace_product_id AS "productId",o.offer_id AS "offerId",o.station_id AS "stationId",
+ o.seller_business_id AS "sellerBusinessId",b.business_name AS "sellerName",m.name AS "productName",s.name AS "stationName",l.lot,
+ o.quantity,o.unit_minor AS "unitMinor",o.tax_minor AS "taxMinor",o.total_minor AS "totalMinor",o.expires_at AS "expiresAt",
+ o.shipment_id AS "shipmentId",o.return_shipment_id AS "returnShipmentId",d.state AS "disputeState",
+ CASE WHEN f.order_id IS NULL THEN CASE WHEN o.state IN('requested','allocated','cancelled') THEN 'not_authorized' ELSE 'review_required' END
+ WHEN NOT coalesce(f.custody_id=o.custody_id AND f.buyer_user_id=o.buyer_user_id AND f.seller_business_id=o.seller_business_id AND f.amount_minor=o.total_minor AND f.currency_code='HTG'
+ AND h.customer_id=o.buyer_user_id AND h.amount_cents=o.total_minor AND h.currency_code='HTG' AND h.reference_type='hub_marketplace_order' AND h.reference_id=o.id::text
+ AND cp.partner_id=h.partner_id AND cp.business_id=o.seller_business_id AND cp.participant_type='product_seller',false) THEN 'review_required'
+ WHEN f.state='held' AND o.state IN('funds_held','picking','picked','packed','staged','shipped','at_station') THEN
+  CASE WHEN h.status='active' AND h.expires_at>clock_timestamp() THEN 'held'
+       WHEN h.status IN('active','expired','released') THEN 'authorization_expired' ELSE 'review_required' END
+ WHEN f.state IN('released','expired') AND h.status IN('released','expired') THEN CASE WHEN o.state='cancelled' THEN 'released' ELSE 'authorization_expired' END
+ WHEN f.state IN('captured','refunded') AND h.status='captured' AND h.captured_transaction_id=f.purchase_id
+ AND tx.id=f.purchase_id AND tx.status='posted' AND tx.transaction_type='purchase' AND tx.currency_code='HTG' AND tx.amount_cents=o.total_minor
+ AND tx.reference_type='hub_marketplace_order' AND tx.reference_id=o.id::text AND tx.debit_account_id=h.account_id AND tx.partner_id=h.partner_id AND tx.agreement_id=h.agreement_id
+ AND refunds.valid AND refunds.total<=o.total_minor THEN
+  CASE WHEN refunds.total=o.total_minor AND (f.state='captured' OR refunds.linked) THEN 'refunded'
+       WHEN f.state='refunded' THEN 'review_required' WHEN refunds.total>0 THEN 'partial_refund' ELSE 'paid' END
+ ELSE 'review_required' END AS "paymentState", refunds.total AS "refundProofMinor"
+ FROM hub_marketplace_checkout_group_items i JOIN hub_marketplace_orders o ON o.id=i.order_id
+ JOIN marketplace_products m ON m.id=o.marketplace_product_id JOIN hub_marketplace_listings l ON l.marketplace_product_id=o.marketplace_product_id AND l.offer_id=o.offer_id JOIN businesses b ON b.id=o.seller_business_id JOIN credit_stations s ON s.id=o.station_id LEFT JOIN hub_marketplace_disputes d ON d.order_id=o.id
+ LEFT JOIN LATERAL (SELECT * FROM hub_financial_orders f WHERE f.order_id=o.id ORDER BY f.attempt DESC LIMIT 1) f ON true
+ LEFT JOIN oxsteed_credit_holds h ON h.id=f.hold_id LEFT JOIN credit_participants cp ON cp.id::text=h.metadata->>'participantId'
+ LEFT JOIN oxsteed_credit_transactions tx ON tx.id=f.purchase_id
+ LEFT JOIN LATERAL (SELECT coalesce(sum(r.amount_cents),0) total,coalesce(bool_and(r.currency_code=tx.currency_code AND r.debit_account_id=tx.credit_account_id AND r.credit_account_id=tx.debit_account_id AND r.partner_id IS NOT DISTINCT FROM tx.partner_id),true) valid,
+ coalesce(bool_or(r.id=f.refund_id),false) linked FROM oxsteed_credit_transactions r WHERE r.transaction_type='refund' AND r.status='posted' AND r.reference_type='oxsteed_credit_purchase' AND r.reference_id=tx.id::text) refunds ON true
+ WHERE i.group_id=$1 AND o.buyer_user_id=$2 ORDER BY i.position`,[g.id,userId]);need(rows.length===g.item_count,'group');
+ return {id:g.id,splitMode:g.split_mode,currency:g.currency_code,itemCount:g.item_count,subtotalMinor:Number(g.subtotal_minor),taxMinor:Number(g.tax_minor),
+ totalMinor:Number(g.total_minor),createdAt:g.created_at,orders:rows.map(r=>{
+  const {refundProofMinor,...o}=r,totalMinor=Number(o.totalMinor),unknown=o.paymentState==='review_required';
+  const posted=['paid','partial_refund','refunded'].includes(o.paymentState);
+  return {...o,unitMinor:Number(o.unitMinor),taxMinor:Number(o.taxMinor),totalMinor,heldMinor:unknown?null:o.paymentState==='held'?totalMinor:0,
+   paidMinor:unknown?null:posted?totalMinor:0,refundedMinor:unknown?null:posted?Number(refundProofMinor):0};
+ })};
+}
+async function getGroup({userId,groupId}){gate();await actor(pool,userId);return groupDetail(pool,userId,uuid(groupId));}
+async function listGroups({userId,beforeGroupId}){
+ gate();await actor(pool,userId);
+ // Cursor timestamps never round-trip through JS Date (microsecond precision).
+ // Resolve the immutable cursor in the buyer's own scope before paging.
+ const before=beforeGroupId===undefined?null:uuid(beforeGroupId);
+ if(before)await one(pool,'SELECT id FROM hub_marketplace_checkout_groups WHERE buyer_user_id=$1 AND id=$2',[userId,before],'group');
+ const {rows}=await pool.query(`SELECT g.id FROM hub_marketplace_checkout_groups g WHERE g.buyer_user_id=$1
+ AND ($2::uuid IS NULL OR (g.created_at,g.id)<(SELECT c.created_at,c.id FROM hub_marketplace_checkout_groups c WHERE c.buyer_user_id=$1 AND c.id=$2))
+ ORDER BY g.created_at DESC,g.id DESC LIMIT 20`,[userId,before]);
+ const groups=[];for(const r of rows)groups.push(await groupDetail(pool,userId,r.id));return groups;
+}
+async function requestGroup({userId,requestId,items,quoteFingerprint,totalMinor,currency,splitMode,confirmed}){
+ gate();const gid=uuid(requestId),normalized=normalizeGroupItems(items);
+ need(confirmed===true&&currency==='HTG'&&splitMode==='per_listing'&&typeof quoteFingerprint==='string'&&/^[a-f0-9]{64}$/.test(quoteFingerprint)
+ &&Number.isSafeInteger(totalMinor)&&totalMinor>0,'group_terms',400);
+ return withTransaction(pool,async db=>{
+  await actor(db,userId);
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`hub-group:${gid}`]);
+  const prior=(await db.query('SELECT * FROM hub_marketplace_checkout_groups WHERE id=$1',[gid])).rows[0];
+  if(prior){
+   need(prior.buyer_user_id===userId,'group',404);
+   need(prior.split_mode===splitMode&&prior.currency_code===currency&&Number(prior.total_minor)===totalMinor&&Buffer.from(prior.quote_fingerprint).equals(Buffer.from(quoteFingerprint,'hex')),'group_conflict');
+   const detail=await groupDetail(db,userId,gid);
+   need(detail.orders.length===normalized.length&&detail.orders.every((o,i)=>o.productId===normalized[i].productId&&o.stationId===normalized[i].stationId&&o.quantity===normalized[i].quantity),'group_conflict');
+   return {...detail,replayed:true};
+  }
+  // Revalidate every distinct current listing/lot/Station/tax quote BEFORE
+  // any order request. This transaction is an all-or-nothing intent only.
+  // WMS allocation and Credit authorization occur per child later.
+  const q=await quoteGroupTerms(db,userId,normalized);
+  need(q.totalMinor===totalMinor&&q.quoteFingerprint===quoteFingerprint,'group_quote');
+  await db.query('INSERT INTO hub_marketplace_checkout_groups(id,buyer_user_id,item_count,subtotal_minor,tax_minor,total_minor,quote_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7)',[gid,userId,q.items.length,q.subtotalMinor,q.taxMinor,q.totalMinor,Buffer.from(q.quoteFingerprint,'hex')]);
+  for(const [i,item] of q.items.entries()){
+   const orderId=randomUUID();
+   await createRequestedOrder(db,orderId,{...item,buyerUserId:userId});
+   await db.query('INSERT INTO hub_marketplace_checkout_group_items(group_id,order_id,marketplace_product_id,position) VALUES($1,$2,$3,$4)',[gid,orderId,item.productId,i+1]);
+  }
+  return {...await groupDetail(db,userId,gid),replayed:false};
+ },'hub_marketplace_group_request');
 }
 async function allocate({userId,orderId}){
  gate();
@@ -267,10 +376,12 @@ async function listingOrders({userId}){
  AND NOT EXISTS(SELECT 1 FROM wms_commerce_order_holds h WHERE h.custody_id=o.custody_id AND h.request_id=o.id)
  AND NOT EXISTS(SELECT 1 FROM hub_financial_orders f WHERE f.order_id=o.id)
  AND NOT EXISTS(SELECT 1 FROM hub_marketplace_dispatch_permits p WHERE p.order_id=o.id)) AS can_cancel_request,
+ CASE WHEN o.buyer_user_id=$1 THEN gi.group_id END AS checkout_group_id,
  o.shipment_id,o.return_shipment_id,d.state dispute_state,CASE WHEN b.user_id=$1 OR st.owner_user_id=$1 OR a.user_id IS NOT NULL THEN o.package_code END AS package_code,
  CASE WHEN a.user_id IS NOT NULL THEN w.task_id END AS task_id,CASE WHEN a.user_id IS NOT NULL THEN w.path END AS path,CASE WHEN a.user_id IS NOT NULL THEN w.lot END AS lot,CASE WHEN a.user_id IS NOT NULL THEN w.pick_units END AS pick_units
  FROM hub_marketplace_orders o JOIN businesses b ON b.id=o.seller_business_id JOIN marketplace_products p ON p.id=o.marketplace_product_id JOIN credit_stations s ON s.id=o.station_id JOIN credit_stations st ON st.id=o.station_id
  LEFT JOIN hub_marketplace_disputes d ON d.order_id=o.id
+ LEFT JOIN hub_marketplace_checkout_group_items gi ON gi.order_id=o.id
  LEFT JOIN wms_assignments a ON a.custody_id=o.custody_id AND a.user_id=$1
  LEFT JOIN LATERAL (SELECT id task_id,path,lot,units::text pick_units FROM wms_next_pick WHERE order_id=o.wms_order_id LIMIT 1) w ON true
  WHERE o.buyer_user_id=$1 OR b.user_id=$1 OR st.owner_user_id=$1 OR EXISTS(SELECT 1 FROM wms_assignments a WHERE a.custody_id=o.custody_id AND a.user_id=$1)
@@ -427,4 +538,4 @@ async function grantCommerce({userId,custodyId,actorId,kind,enabled,confirmed}){
   return {custodyId,actorId,kind,enabled};
  },'hub_commerce_grant');
 }
-module.exports={reconcileExpiredReservations,cancelRequested,publish,getQuote,getStations,requestOrder,allocate,authorize,dispatch,listingOrders,quoteParcel,createParcel,assertParcelInTransaction,linkParcelInTransaction,assertHubIntakeInTransaction,shelve,confirmHubCollectionInTransaction,requestReturn,acceptReturn,reviewDispute,refundReturn,listDisputes,configureSite,grantCommerce};
+module.exports={getGroupQuote,requestGroup,getGroup,listGroups,reconcileExpiredReservations,cancelRequested,publish,getQuote,getStations,requestOrder,allocate,authorize,dispatch,listingOrders,quoteParcel,createParcel,assertParcelInTransaction,linkParcelInTransaction,assertHubIntakeInTransaction,shelve,confirmHubCollectionInTransaction,requestReturn,acceptReturn,reviewDispute,refundReturn,listDisputes,configureSite,grantCommerce};

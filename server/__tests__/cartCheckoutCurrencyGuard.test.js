@@ -12,7 +12,7 @@ jest.mock('../services/checkoutTaxEngine', () => ({
   ...jest.requireActual('../services/checkoutTaxEngine'),
   quoteCheckoutTax: jest.fn(),
 }));
-jest.mock('../services/shippingService', () => ({ ...jest.requireActual('../services/shippingService'), calculateCheckoutShipping: jest.fn() }));
+jest.mock('../services/shippingService', () => ({ ...jest.requireActual('../services/shippingService'), quoteCheckoutShipping: jest.fn() }));
 
 const pricing = require('../services/checkoutPricing').applyDynamicPricingToCartItems;
 const bonus = require('../services/bonusTenderService');
@@ -20,7 +20,7 @@ const credit = require('../services/marketplaceCreditTender');
 const cashback = require('../services/retailCashbackService');
 const promo = require('../services/promoRedemptionService');
 const tax = require('../services/checkoutTaxEngine').quoteCheckoutTax;
-const shipping = require('../services/shippingService').calculateCheckoutShipping;
+const shipping = require('../services/shippingService').quoteCheckoutShipping;
 const stripe = require('stripe').__mockInstance;
 const controller = require('../controllers/cartCheckoutController');
 const manual = require('../services/manualProofPromoService');
@@ -64,7 +64,7 @@ function assertNoMoneyWork() {
     stripe.paymentIntents.create, stripe.paymentIntents.retrieve, stripe.paymentIntents.update]) {
     expect(fn).not.toHaveBeenCalled();
   }
-  expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_|UPDATE marketplace_|FROM marketplace_orders|FROM main_app_payment_requests/.test(sql))).toBe(false);
+  expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_|UPDATE marketplace_|FROM marketplace_orders|FROM main_app_payment_requests/.test(sql)&&!sql.includes('pr.requester_id=$1 AND pr.idempotency_key=$2'))).toBe(false);
 }
 
 const invalidCases = [
@@ -115,7 +115,7 @@ test('valid USD session still prices actual available item and preserves unavail
   fixture({ id: 'cart-1', currency: 'USD' }, [item('USD'), item('USD', { id: 'unavailable', is_active: false })]);
   pricing.mockImplementation(async ({ items }) => items);
   tax.mockReturnValue({ taxCents: 144, collectible: true });
-  shipping.mockReturnValue(500);
+  shipping.mockResolvedValue({amountCents:500,policyVersion:0});
   bonus.quoteBonusTender.mockResolvedValue({ enabled: false });
   credit.quoteCreditTender.mockResolvedValue({ availableMinor: 0, eligible: false, sellerBusinessIds: [], allocations: [] });
   cashback.previewForCheckout.mockResolvedValue(null);
@@ -132,7 +132,7 @@ test('valid USD owned cart promo quote keeps exact existing total and does not r
   fixture({ id: 'cart-1', currency: 'USD' }, [item('usd')]);
   pricing.mockImplementation(async ({ items }) => items);
   tax.mockReturnValue({ taxCents: 144, collectible: true });
-  shipping.mockReturnValue(500);
+  shipping.mockResolvedValue({amountCents:500,policyVersion:0});
   promo.evaluatePromo.mockResolvedValue({ code: 'PROMO', discountCents: 200, eligibleGrossCents: 2500, fundedBy: 'platform' });
   const res = response();
   await controller.quotePromo(req(), res);

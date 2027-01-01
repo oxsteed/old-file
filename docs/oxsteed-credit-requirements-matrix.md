@@ -1,5 +1,35 @@
 # OxSteed Credit Requirements Matrix
 
+## 2027-01-01 admin pricing controls
+
+The central pricing workspace exposes the existing Credit fee schedule, its
+current canonical transfer quote, deployment override precedence, numeric
+minor units and a version-bound maker draft. A fresh maker verification code
+and a distinct authorized checker are required; the checker locks the exact
+fee row and rejects a stale version. Historical withdrawal (customer request
+removed), conversion and top-up schedule rows are visibly dormant for this
+surface; actual FX conversion and external payment terms remain in their own
+approved quotation flows. The existing fee rates are not changed by this
+implementation. For a supported currency with no transfer schedule, the
+operator can propose a new row starting zero and inactive, preview the exact
+current effective fee and hypothetical draft at a sample amount, then request
+a distinct checker. The checker serializes absent-row creation and rejects a
+second pending proposal if a schedule has appeared; the currency must still
+be supported at approval. No currency rate is seeded or automatically
+activated. Dormant charge types cannot be created through this control. Basic account, virtual and printable issuance and internal
+customer checkout have no separate schedule charge here. Physical printing
+requires verified actual cost; no new charge or payment rail was implemented.
+
+The customer transfer review now shows the full amount received and the sender
+debit inclusive of the fee, binds the fee to the exact amount and currency,
+and supplies the reviewed fee to the canonical transaction. A price change
+refuses a new debit before either journal leg and requires fresh review.
+Previously completed idempotent transfers remain replayable. Exact arithmetic,
+maker/checker role separation, stale version and stale fee checks were tested
+with isolated server fixtures; mounted synthetic operator/customer tests
+checked the queue state, session change and transfer review. No production
+pricing, account, provider, hardware or money was changed.
+
 ## 2026-12-31 printed Credit card pilot
 
 The [printed card implementation and verification guide](credit-print-edition.md)

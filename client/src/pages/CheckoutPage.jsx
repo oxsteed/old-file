@@ -297,6 +297,7 @@ function CheckoutPageContent() {
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState('');
   const [intentLoading, setIntentLoading] = useState(false);
+  const [shippingConflictOrder,setShippingConflictOrder]=useState(null);
   const [fulfillmentError, setFulfillmentError] = useState('');
   const [editedAfterIntent, setEditedAfterIntent] = useState(false);
   const [session, setSession] = useState(() => {
@@ -451,6 +452,7 @@ function CheckoutPageContent() {
         bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
       });
       if(!activeRef.current)return;
+      setShippingConflictOrder(null);
       const created = response.data?.data;
       if ((created?.paidByBonus || created?.paidInFull) && created?.orderId) {
         setSession((current) => (current.snapshotHash === snapshotHash
@@ -478,6 +480,8 @@ function CheckoutPageContent() {
         ? attachCheckoutIntent(current, created, loadStripe(publishableKey))
         : current));
     } catch (err) {
+      if(!activeRef.current)return;
+      if(err.response?.data?.code==='checkout_shipping_terms_changed'&&/^\d+$/.test(String(err.response.data.pendingOrderId)))setShippingConflictOrder(String(err.response.data.pendingOrderId));
       setSession((current) => ({
         ...current,
         intentError: checkoutCurrencyError(err, t) || (err.response?.data?.fields?.discountCode
@@ -488,6 +492,19 @@ function CheckoutPageContent() {
       prepareGuard.current.release();
       setIntentLoading(false);
     }
+  };
+
+  const cancelPreviousShippingCheckout=async()=>{
+    if(!shippingConflictOrder||!prepareGuard.current.tryAcquire())return;
+    setIntentLoading(true);
+    const orderId=shippingConflictOrder;
+    try{
+      const result=(await api.post(`/carts/${cartId}/payment-intent/cancel`,{orderId})).data;
+      if(!activeRef.current)return;
+      if(result?.success!==true||String(result.data?.orderId)!==orderId||result.data.status!=='cancelled')throw new Error(t('checkout.cardPayIntentFailed'));
+      setShippingConflictOrder(null);setSession(current=>({...current,intentError:''}));lastDestinationRef.current='';setReloadKey(key=>key+1);
+    }catch(err){if(activeRef.current)setSession(current=>({...current,intentError:checkoutErrorMessage(err,t,t('checkout.cardPayIntentFailed'))}));}
+    finally{prepareGuard.current.release();if(activeRef.current)setIntentLoading(false);}
   };
 
   const subtotalCents = intent?.subtotal ?? orderDetails?.subtotal ?? 0;
@@ -903,6 +920,7 @@ function CheckoutPageContent() {
 
                     <p className="ox-checkout__muted">{t('checkout.cardPayBodyClear')}</p>
                     {session.intentError && <p className="ox-checkout__error" role="alert">{session.intentError}</p>}
+                    {shippingConflictOrder&&<button type="button" className="ox-checkout__ghost ox-checkout__mt-3" disabled={intentLoading||cardPaying} onClick={cancelPreviousShippingCheckout} data-track-private>{t('checkout.cardPayCancel')}</button>}
 
                     {!intent && !cardPaid && (
                       <button

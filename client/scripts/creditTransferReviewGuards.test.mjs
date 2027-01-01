@@ -14,7 +14,7 @@ import {
 const CUSTOMER_ID = '123e4567-e89b-12d3-a456-426614174000';
 const baseArgs = {
   amountCents: 1000,
-  feeQuote: { currencyCode: 'USD', feeCents: 0 },
+  feeQuote: { currencyCode: 'USD', amountCents: 1000, feeCents: 0 },
   feeQuoteError: '',
   currencyCode: 'USD',
 };

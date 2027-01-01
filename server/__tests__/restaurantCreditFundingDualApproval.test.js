@@ -100,10 +100,22 @@ describe('deciding (checker step)', () => {
     expect(log.filter((s) => s.includes('INSERT INTO restaurant_credit_reserves'))).toHaveLength(1);
     expect(log.filter((s) => s.includes('INSERT INTO restaurant_credit_reserve_ledger'))).toHaveLength(1);
     const verifiedUpdate = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE restaurant_credit_funding_submissions'));
-    expect(verifiedUpdate[1]).toEqual([42, CHECKER]);
+    expect(verifiedUpdate[1]).toEqual([42, CHECKER, null]); // historical submission has no timed quote
     const auditInsert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO admin_audit_log'));
     expect(auditInsert[1][0]).toBe(CHECKER);
     expect(auditInsert[1][1]).toBe('restaurant_credit_funding_dual_approved');
+  });
+
+  test('timed reviewed quote cannot reach the monetary executor without independent exact checker attestation',async()=>{
+    const payload={...PAYLOAD,fundingQuoteId:'00000000-0000-4000-8000-000000000001',reviewedTransferAt:'2027-01-01T12:00:00.000Z',feeCents:3000,issuableCents:97000};
+    installDb({approval:approvalRow({payload})});
+    for(const reviewedTransferAt of [undefined,'2027-01-01T13:00:00Z','not-time']){
+      await expect(dualApproval.decideMoneyMovementApproval({approvalId:900,approverId:CHECKER,decision:'approve',reviewedTransferAt})).rejects.toMatchObject({code:'credit_funding_transfer_evidence_required'});
+    }
+    expect(sqlLog().join('\n')).not.toContain('restaurant_credit_reserves');
+    expect(sqlLog().join('\n')).not.toContain("SET status = 'executed'");
+    const summary=require('../utils/dualApprovalHttp').sanitizeApproval(approvalRow({payload}));
+    expect(summary.fundingQuoteEvidence).toMatchObject({quoteId:payload.fundingQuoteId,feeCents:3000,issuableCents:97000,reviewedTransferAt:payload.reviewedTransferAt});
   });
 
   test('rejecting the approval never credits the reserve', async () => {

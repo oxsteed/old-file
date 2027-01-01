@@ -13,12 +13,42 @@
 const crypto = require('crypto');
 const marketplaceShippingPaths = require('../security/marketplaceOrderShippingPaths');
 const { AppError } = require('../middleware/errorHandler');
+const {parseFulfillment}=require('./checkoutFulfillment');
 const {
   planSuborders, createSubordersInTransaction, suborderIdForSeller,
   proofFingerprints, assertManualProofNotDuplicate,
 } = require('./marketplaceSuborders');
 const { reserveStockForOrder, commitStockForOrder, releaseStockForOrder } =
   require('./marketplaceStock');
+
+// Accepted outside-payment records can be replayed only by their original
+// requester, same cart, exact amount/fulfillment and exact proof identity.
+// Repricing here would misstate a payment the buyer already recorded.
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
+const sameDate=(a,b)=>!a&&!b||Boolean(a&&b&&new Date(a).getTime()===new Date(b).getTime());
+async function findManualCheckoutReplay(db,{userId,idempotencyKey,cartId,amountCents,body,promoCode,provider,proofLink,confirmationCode}){
+  const {rows:[r]}=await db.query(`SELECT pr.*,m.order_id AS replay_order_id,m.proof_fingerprint,m.confirmation_fingerprint,
+    m.amount_minor AS replay_amount,o.customer_id AS order_customer_id,o.cart_id AS order_cart_id,o.total_cents AS replay_total,
+    o.shipping_address AS replay_address,o.fulfillment_method AS replay_fulfillment,
+    o.pickup_window_start AS replay_window_start,o.pickup_window_end AS replay_window_end
+    FROM main_app_payment_requests pr
+    LEFT JOIN marketplace_manual_payments m ON m.payment_request_id=pr.id
+    LEFT JOIN marketplace_orders o ON o.id=m.order_id
+    WHERE pr.requester_id=$1 AND pr.idempotency_key=$2`,[userId,idempotencyKey]);
+  if(!r)return null;
+  const fulfillment=parseFulfillment(body),prints=proofFingerprints({proofLink,confirmationCode,provider,payerId:userId,payeeId:r.payee_id,amountMinor:amountCents,currencyCode:'USD'});
+  if(!r.replay_order_id||String(r.payer_id)!==String(userId)||String(r.order_customer_id)!==String(userId)
+   ||String(r.source_id)!==String(cartId)||String(r.order_cart_id)!==String(cartId)||r.source_type!=='other'||r.settlement_mode!=='manual_direct'||r.currency_code!=='USD'
+   ||Number(r.amount_cents)!==amountCents||Number(r.replay_amount)!==amountCents||Number(r.replay_total)!==amountCents
+   ||r.metadata?.checkoutCart!==true||String(r.metadata?.promoCode||'').toUpperCase()!==String(promoCode||'').toUpperCase()
+   ||String(r.external_provider||'')!==String(provider||'')||(!prints.proofFingerprint&&!prints.confirmationFingerprint)
+   ||(r.proof_fingerprint||null)!==prints.proofFingerprint||(r.confirmation_fingerprint||null)!==prints.confirmationFingerprint
+   ||fulfillment.error||r.replay_fulfillment!==fulfillment.method
+   ||JSON.stringify(canonical(r.replay_address||{}))!==JSON.stringify(canonical(fulfillment.shippingAddress||{}))
+   ||!sameDate(r.replay_window_start,fulfillment.pickupWindowStart)||!sameDate(r.replay_window_end,fulfillment.pickupWindowEnd))
+   throw new AppError('This payment record was already created with different terms',409,'checkout_manual_replay_conflict');
+  return r;
+}
 
 async function createManualOrderInTransaction(client, {
   paymentRequest, userId, priced, discountCents = 0,
@@ -62,14 +92,14 @@ async function createManualOrderInTransaction(client, {
        (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
         discount_cents, status, shipping_address, fulfillment_method,
         pickup_code, pickup_window_start, pickup_window_end,
-        platform_fee_cents, currency_code, payment_method)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10,$11,$12,0,'USD','manual_direct')
+        platform_fee_cents, currency_code, payment_method,shipping_policy_version)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10,$11,$12,0,'USD','manual_direct',$13)
      RETURNING id`,
     [userId, paymentRequest.source_id, amountMinor, priced.subtotalCents,
       priced.taxCents, priced.shippingCents, discountCents,
       JSON.stringify(fulfillment.shippingAddress || {}), fulfillment.method,
       pickupCode, fulfillment.pickupWindowStart || null,
-      fulfillment.pickupWindowEnd || null]);
+      fulfillment.pickupWindowEnd || null,priced.shippingPolicyVersion??null]);
   await marketplaceShippingPaths.insertAfterOrder(client, order.id, userId, shippingPathKeys);
   const plan = planSuborders({
     lines: priced.lines,
@@ -224,6 +254,7 @@ async function updateManualProofInTransaction(client, {
 }
 
 module.exports = {
+  findManualCheckoutReplay,
   updateManualProofInTransaction,
   createManualOrderInTransaction,
   confirmManualOrderInTransaction,

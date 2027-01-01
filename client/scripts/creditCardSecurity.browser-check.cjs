@@ -9,11 +9,11 @@ const root = path.resolve(__dirname, '..');
 
 async function fixture() {
   const api = `
-    const record = (action, payload, key) => { window.writes.push({action,payload,key}); };
-    export const listOxsteedCreditCards = async () => window.cards;
+    const record = (action, payload, key) => { window.writes.push({action,payload,key,actor:window.viewer?.id}); };
+    export const listOxsteedCreditCards = async () => {const actor=window.viewer?.id,row=window.actorCards?.[actor]||window.cards;window.cardReads.push(actor);if(window.holdRead&&actor==='old'){await new Promise(resolve=>window.releaseRead=resolve);}return row;};
     export const listOxsteedCreditAccounts = async () => [{ currencyCode: 'USD', status: 'active', balanceCents: 12500, availableBalanceCents: 12500 }];
     export const getTopupCurrency = async () => ({ currencyCode: 'USD', country: 'US' });
-    export const issueOxsteedCreditVirtualCard = async () => ({});
+    export const issueOxsteedCreditVirtualCard = async (payload,key) => {record('issue',payload,key);if(window.holdIssue)await new Promise(resolve=>window.releaseIssue=resolve);return {card:{id:'old-secret',credential:'SYNTHETIC-OLD-CREDENTIAL'}};};
     export const requestOxsteedCreditPhysicalCard = async () => ({});
     export const activateOxsteedCreditCard = async (id,payload,key) => { record('activate',payload,key); return {}; };
     export const freezeOxsteedCreditCard = async () => ({});
@@ -27,12 +27,16 @@ async function fixture() {
     export const openOxsteedCreditDispute = async () => { throw Error('Printed feature disabled in card recovery fixture'); };
   `;
   const mocks = {
-    'react-i18next': `export const useTranslation=()=>({t:(key,options={})=>{const value=key.split('.').reduce((o,p)=>o?.[p],window.catalog);return typeof value==='string'?value:options.defaultValue||key;},i18n:{resolvedLanguage:window.language}});`,
+    'react-i18next': `export const useTranslation=(ns)=>({t:(key,options={})=>{const source=ns==='common'?window.common:ns==='credit'?window.catalog:window.legacy;const value=key.split('.').reduce((o,p)=>o?.[p],source);return typeof value==='string'?value:options.defaultValue||key;},i18n:{language:window.language,resolvedLanguage:window.language,dir:()=>window.language==='ar'?'rtl':'ltr'}});`,
+    'react-hot-toast':'export default {success(v){window.notices.push(v)},error(v){window.notices.push(v)}};',
+    '../context/AuthContext': `import React,{createContext,useContext,useState}from'react';import{advanceAuthEpoch}from'./src/api/authSessionEpoch';const Context=createContext();export function AuthProvider({children}){const [state,setState]=useState({user:window.viewer});window.viewer=state.user;window.switchSession=(user,unavailable=false)=>{advanceAuthEpoch();setState({user,verificationUnavailable:unavailable,sessionRecovering:unavailable});};return <Context.Provider value={{...state,refreshUser:async()=>window.switchSession(window.recoveryUser)}}>{children}</Context.Provider>;}export const useAuth=()=>useContext(Context);`,
+    './PageShell':'export default ({children})=>children;',
+    '../api/delivery': 'export const deliveryMoney=(n,l,c)=>new Intl.NumberFormat(l,{style:"currency",currency:c}).format(n/100);',
     '../../api/oxsteedCredit': api,
     // Printed Credit is independently mounted and verified by printedCreditMounted.
     // Exercise the real disabled widget here, without a real auth/HTTP transport.
-    '../../hooks/useAuth': 'export const useAuth=()=>({user:{id:"fixture-card-user"}});',
-    '../../api/axios': 'export default {get:async(path)=>{if(path!=="/oxsteed-credit/printed/")throw Error("Unexpected fixture request");throw Object.assign(Error("Printed Credit disabled"),{response:{status:404}})}};',
+
+    '../api/axios': `export default {get:async(path)=>{const actor=window.viewer?.id;window.reads.push({path,actor});if(path==='/oxsteed-credit/printed/')throw Object.assign(Error('Printed Credit disabled'),{response:{status:404}});if(path==='/parcels/mail/capabilities')return{data:{mailEnabled:true,capabilities:[]}};if(path==='/parcels/mail/box')return{data:{enabled:true,box:{code:actor==='old'?'OXB-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA':'OXB-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',station:{id:'station-a',name:'Fixture Station'},revision:1,available:true},stations:[{id:'station-a',name:'Fixture Station',country_code:'HT'}]}};if(path==='/parcels/stations')return{data:{stations:[]}};if(path==='/parcels/shipments/mine')return{data:{userId:actor,shipments:[]}};if(path==='/parcels/driver/offers')throw{response:{status:403}};throw Error('unexpected fixture read '+path);}};`,
     '../../components/Navbar': 'export default ()=>null;',
     '../../components/Footer': 'export default ()=>null;',
     '../../components/PageMeta': 'export default ()=>null;',
@@ -40,11 +44,12 @@ async function fixture() {
   };
   const bundle = await build({
     stdin: { resolveDir: root, loader: 'jsx', contents: `import React from 'react';import {createRoot} from 'react-dom/client';
-      import {BrowserRouter} from 'react-router-dom';import Cards from './src/pages/food/OxsteedCreditCardsPage.jsx';
-      createRoot(document.getElementById('root')).render(<BrowserRouter><Cards/></BrowserRouter>);` },
+      import {BrowserRouter,Routes,Route,useNavigate,useLocation} from 'react-router-dom';import Cards from './src/pages/food/OxsteedCreditCardsPage.jsx';import Mail from './src/pages/OxsteedParcelsPage.jsx';import Protected from './src/components/ProtectedRoute.jsx';import {AuthProvider} from '../context/AuthContext';
+      function Router(){const nav=useNavigate(),loc=useLocation();window.navigate=nav;window.returnPath=loc.state?.from?.pathname;return <Routes><Route path="/cards" element={<Protected><Cards/></Protected>}/><Route path="/oxsteed-credit/cards" element={<Protected><Cards/></Protected>}/><Route path="/parcels/mail" element={<Protected><Mail mailEntry/></Protected>}/><Route path="/login" element={<h1>Fixture sign in</h1>}/><Route path="/verify-email" element={<h1>Fixture email verification</h1>}/><Route path="/verify-identity" element={<h1>Fixture identity verification</h1>}/></Routes>;}
+      createRoot(document.getElementById('root')).render(<AuthProvider><BrowserRouter><Router/></BrowserRouter></AuthProvider>);` },
     bundle: true, write: false, format: 'esm', jsx: 'automatic',
     plugins: [{ name: 'fixture', setup(builder) {
-      builder.onResolve({filter:/.*/}, args => mocks[args.path] ? {path:args.path,namespace:'fixture'} : undefined);
+      builder.onResolve({filter:/.*/}, args => {const key=['../../hooks/useAuth','../hooks/useAuth','../../context/AuthContext','../context/AuthContext'].includes(args.path)?'../context/AuthContext':args.path==='../../api/axios'?'../api/axios':args.path;return mocks[key]?{path:key,namespace:'fixture'}:undefined;});
       builder.onLoad({filter:/.*/,namespace:'fixture'}, args => ({contents:mocks[args.path],loader:'jsx',resolveDir:root}));
       builder.onLoad({filter:/\.css$/},()=>({contents:'',loader:'js'}));
     }}],
@@ -54,12 +59,14 @@ async function fixture() {
     const params = new URL(request.url,'http://localhost').searchParams;
     const language = params.get('lang') || 'en';
     const theme = params.get('theme') || 'light';
+    const legacy=JSON.parse(fs.readFileSync(path.join(root,'src/locales',language+'.json'),'utf8'));
+    const common=JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales',language,'common.json'),'utf8'));
     const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales',language,'credit.json'),'utf8'));
     const legacyStyles=fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditCardsPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/components/credit/CardSecurity.css'),'utf8');
     const styles=fs.readFileSync(path.join(root,'src/index.css'),'utf8')+'\n'+legacyStyles+'\n'+['src/styles/FoodExperience.css','src/styles/FoodFinanceExperience.css','src/pages/food/ConsumerCreditExperience.css'].map(file => fs.readFileSync(path.join(root,file),'utf8')).join('\n');
     response.setHeader('Content-Type','text/html; charset=utf-8');
-    response.end(`<html data-theme="${theme}" dir="${language==='ar'?'rtl':'ltr'}"><head><style>${styles}</style></head><body><div id="root"></div>
-      <script>window.language=${JSON.stringify(language)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.writes=[];
+    response.end(`<html lang="${language}" data-theme="${theme}" dir="${language==='ar'?'rtl':'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles}</style></head><body><div id="root"></div>
+      <script>window.language=${JSON.stringify(language)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.writes=[];window.cardReads=[];window.reads=[];window.notices=[];window.viewer={id:'fixture-card-user',role:'customer',email_verified:true};window.legacy=${JSON.stringify(legacy).replace(/</g,'\\u003c')};window.common=${JSON.stringify(common).replace(/</g,'\\u003c')};
       window.cards=[{id:'frozen',status:'frozen',freezeOrigin:'customer',cardType:'virtual'},{id:'admin',status:'frozen',freezeOrigin:'admin',cardType:'virtual'},
       {id:'lost',status:'lost',cardType:'virtual',replacementStatus:'pending'},{id:'replacement',status:'pending',cardType:'virtual',replacesCardId:'lost'}];</script>
       <script type="module" src="/app.js"></script></body></html>`);
@@ -118,4 +125,61 @@ test('customer card recovery and verification render in five locales, themes, RT
       assert.deepEqual(errors,[]);
     }
   } finally {await env.close();}
+});
+
+test('protected Credit and Mail routes isolate old cards, credentials and private Box codes during account changes and recovery',async()=>{
+ const env=await fixture();
+ try{
+  const page=await env.browser.newPage({viewport:{width:320,height:720}});page.setDefaultTimeout(12000);
+  await page.route('**/*',r=>r.request().url().startsWith(env.base+'/')?r.continue():r.abort());
+  await page.goto(env.base+'/oxsteed-credit/cards?lang=ar');
+  const t=JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales/ar/credit.json'),'utf8')).cards;
+  await page.locator('article').first().waitFor();
+  await page.evaluate(()=>{
+   window.actorCards={old:[{id:'old-card',nickname:'PRIVATE OLD CARD',status:'active',cardType:'virtual',currencyCode:'USD'}],new:[{id:'new-card',nickname:'CURRENT NEW CARD',status:'active',cardType:'virtual',currencyCode:'USD'}]};
+   window.switchSession({id:'old',role:'customer',email_verified:true});
+  });
+  await page.getByText('PRIVATE OLD CARD',{exact:true}).waitFor();
+  await page.evaluate(()=>window.holdIssue=true);
+  await page.getByRole('button',{name:t.issueVirtual,exact:true}).click();
+  await page.waitForFunction(()=>typeof window.releaseIssue==='function');
+  await page.evaluate(()=>window.switchSession({id:'new',role:'customer',email_verified:true}));
+  await page.getByText('CURRENT NEW CARD',{exact:true}).waitFor();
+  const callsBefore=await page.evaluate(()=>window.cardReads.length);
+  await page.evaluate(()=>window.releaseIssue());
+  await page.waitForTimeout(100);
+  assert.equal(await page.getByText('PRIVATE OLD CARD',{exact:true}).count(),0);
+  assert.equal(await page.getByText('SYNTHETIC-OLD-CREDENTIAL',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.cardReads.length),callsBefore,'late issuance must not reload under successor account');
+  assert.equal(await page.evaluate(()=>window.notices.length),0,'old success must not toast in successor session');
+  assert.equal(await page.evaluate(()=>window.writes.filter(w=>w.action==='issue').map(w=>w.actor).join(',')),'old');
+  await page.evaluate(()=>window.navigate('/parcels/mail'));
+  await page.getByText('OXB-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',{exact:true}).waitFor();
+  assert.equal(await page.getByText('CURRENT NEW CARD',{exact:true}).count(),0);
+  await page.evaluate(()=>window.switchSession({id:'old',role:'customer',email_verified:true}));
+  await page.getByText('OXB-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',{exact:true}).waitFor();
+  assert.equal(await page.getByText('OXB-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',{exact:true}).count(),0);
+  await page.evaluate(()=>{window.holdRead=true;window.navigate('/oxsteed-credit/cards');});
+  await page.waitForFunction(()=>typeof window.releaseRead==='function');
+  await page.evaluate(()=>window.switchSession({id:'new',role:'customer',email_verified:true}));
+  await page.getByText('CURRENT NEW CARD',{exact:true}).waitFor();
+  await page.evaluate(()=>window.releaseRead());
+  await page.waitForTimeout(100);
+  assert.equal(await page.getByText('PRIVATE OLD CARD',{exact:true}).count(),0);
+  // An unknown session retains the protected route with no private subtree
+  // and no reads. A verified guest redirect remains distinct.
+  await page.evaluate(()=>{window.recoveryUser={id:'new',role:'customer',email_verified:true};window.switchSession(null,true);});
+  await page.locator('#session-recovery-title').waitFor();
+  assert.ok(page.url().endsWith('/oxsteed-credit/cards'));
+  assert.equal(await page.getByText('CURRENT NEW CARD',{exact:true}).count(),0);
+  const recover=await page.evaluate(()=>window.common.sessionRecovery.retry);
+  await page.getByRole('button',{name:recover,exact:true}).click();
+  await page.getByText('CURRENT NEW CARD',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.evaluate(()=>window.switchSession(null,false));
+  await page.getByRole('heading',{name:'Fixture sign in'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.returnPath),'/oxsteed-credit/cards');
+  assert.equal(await page.getByText('CURRENT NEW CARD',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.writes.length),1,'no synthetic Mail or recovery financial write');
+ }finally{await env.close();}
 });

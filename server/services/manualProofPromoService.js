@@ -22,7 +22,7 @@ const { AppError } = require('../middleware/errorHandler');
 const promoRedemption = require('./promoRedemptionService');
 const { parseFulfillment } = require('./checkoutFulfillment');
 const { quoteCheckoutTax, assertCollectibleTax } = require('./checkoutTaxEngine');
-const { calculateCheckoutShipping } = require('./shippingService');
+const { quoteCheckoutShipping } = require('./shippingService');
 const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('./checkoutPickupLocations');
 const { assertUsdCheckoutCurrency, assertUsdCheckoutItems } = require('./marketplaceCheckoutCurrency');
 
@@ -85,10 +85,10 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
     sellerTcaRegistered: item.pickup_tca_registered ?? null,
     isDigital: item.is_digital === true,
   }));
-  let taxDestination; let shipping;
+  let taxDestination; let shipping;let shippingPolicyVersion=null;
   if (fulfillment.method === 'shipping') {
     taxDestination = fulfillment.shippingAddress;
-    shipping = calculateCheckoutShipping(fulfillment.shippingAddress, items.rows.length, 0);
+    const quote=await quoteCheckoutShipping(db,fulfillment.shippingAddress,items.rows.length,0);shipping=quote.amountCents;shippingPolicyVersion=quote.policyVersion;
   } else {
     if (!buildPickupLocations(items.rows).pickupAvailable) {
       throw manualError('promo_manual_pickup_unavailable', 'Pickup location is not available for this order');
@@ -107,7 +107,7 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const tax = taxSnapshot.taxCents;
   return {
     fulfillment, subtotalCents: subtotal, taxCents: tax, taxSnapshot,
-    taxLines, taxDestination, shippingCents: shipping,
+    taxLines, taxDestination, shippingCents: shipping, shippingPolicyVersion,
     totalCents: subtotal + tax + shipping,
     eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
     eligibleProductIds: items.rows.map((i) => i.product_id),

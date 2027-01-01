@@ -62,6 +62,7 @@ test('country policy read failure cannot silently publish global fee; absent pol
 });
 test('approved zero rate ceiling is preserved when drafting the existing station band', async () => {
   const connection = { release: jest.fn(), query: jest.fn(async (sql, args) => {
+    if (sql.includes('clock_timestamp() AS now')) return { rows: [{now: new Date()}] };
     if (sql.includes('MAX(version)')) return { rows: [{v: 2}] };
     if (sql.includes('INSERT INTO pricing_rules')) {
       expect(args[6]).toBe(0);

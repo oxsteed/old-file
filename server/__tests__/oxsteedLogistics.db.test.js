@@ -16,7 +16,7 @@ jest.mock('../middleware/auth',()=>({authenticate:(req,res,next)=>{
   req.isImpersonated=req.get('x-mail-fixture-impersonated')==='yes';
   next();
 }}));
-jest.mock('../middleware/rateLimiter',()=>({strictLimiter:(_q,_s,n)=>n(),authenticatedLimiter:(_q,_s,n)=>n()}));
+jest.mock('../middleware/rateLimiter',()=>({strictLimiter:(_q,_s,n)=>n(),authenticatedLimiter:(_q,_s,n)=>n(),paymentsLimiter:(_q,_s,n)=>n()}));
 
 
 const TEST_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
@@ -111,10 +111,15 @@ describeDb('oxsteed logistics parcels', () => {
     expect(await balance(driver)).toBe(driverBeforeBond - 90000);
   });
   afterAll(async () => {
-    if (priorRail !== null) {
-      await pool.query(
-        `UPDATE feature_flags SET is_enabled=$1 WHERE key='oxsteed_credit_enabled'`,
-        [priorRail]).catch(() => {});
+    if (!pool) return;
+    try {
+      if (priorRail !== null) {
+        await pool.query(
+          `UPDATE feature_flags SET is_enabled=$1 WHERE key='oxsteed_credit_enabled'`,
+          [priorRail]);
+      }
+    } finally {
+      await pool.end();
     }
   });
 

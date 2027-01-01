@@ -17,10 +17,11 @@ const root = path.resolve(__dirname, '..');
 
 async function fixture() {
   const api = `
+    export {downloadOxsteedCreditAccountLetter} from './src/api/oxsteedCredit';
     const record = (action, payload, key) => { window.writes.push({action,payload,key}); };
     const account = { currencyCode: 'USD', status: 'active', balanceCents: 12500, reservedCents: 0, availableBalanceCents: 12500 };
-    export const listOxsteedCreditAccounts = async () => [account];
-    export const getOxsteedCreditAccount = async () => account;
+    export const listOxsteedCreditAccounts = async () => {const actor=window.fixtureViewer?.id; const row={...account,balanceCents:actor==='old'?76543:actor==='new'?24680:12500,availableBalanceCents:actor==='old'?76543:actor==='new'?24680:12500};if(window.pauseOld&&actor==='old')await new Promise(resolve=>window.releaseOld=resolve);return [row];};
+    export const getOxsteedCreditAccount = async () => {const actor=window.fixtureViewer?.id;window.accountReads.push(actor);return {...account,balanceCents:actor==='old'?76543:actor==='new'?24680:12500,availableBalanceCents:actor==='old'?76543:actor==='new'?24680:12500};};
     export const getOxsteedCreditStatus = async () => ({ enabled: window.railEnabled, supportedCurrencies: ['USD', 'EUR'], currencyMetadata: {} });
     export const getOxsteedCreditLimitSummary = async () => ({ resetsAt: '2026-11-29T00:00:00Z', spending: { centsRemaining: 9000, centsUsed: 1000, centsLimit: 10000, countRemaining: 9, countUsed: 1, countLimit: 10 }, transfers: { enabled: true, centsRemaining: 5000, centsUsed: 0, centsLimit: 5000, countRemaining: 5, countUsed: 0, countLimit: 5 } });
     export const listOxsteedCreditHolds = async () => ({ holds: [], pagination: { limit: 50, offset: 0, hasMore: false, nextOffset: null } });
@@ -38,8 +39,8 @@ async function fixture() {
     export const listOxsteedCreditWithdrawals = async () => [];
     export const listOxsteedCreditCards = async () => window.cards;
     export const getOxsteedCreditAccountDetails = async () => ({ accountId: '1', accountNumber: '8123456789', memberCode: '12345678', accountHolderName: 'Fixture Customer' });
-    export const getOxsteedCreditFeeQuote = async () => ({ feeCents: 0, currencyCode: 'USD' });
-    export const getOxsteedCreditTransferRecipient = async () => null;
+    export const getOxsteedCreditFeeQuote = async ({amountCents,currencyCode}) => ({ feeCents: window.transferFee??0, currencyCode, amountCents });
+    export const getOxsteedCreditTransferRecipient = async (id) => window.transferFixture?{customerId:id,displayName:'Synthetic recipient'}:null;
     export const getOxsteedCreditIdentityVerification = async () => null;
     export const requestOxsteedCreditIdentityVerification = async (payload, key) => { record('identity-verification-request', payload, key); return {}; };
     export const appealOxsteedCreditIdentityVerification = async (id, payload, key) => { record('identity-verification-appeal', { id, ...payload }, key); return {}; };
@@ -54,11 +55,10 @@ async function fixture() {
     export const submitOxsteedCreditDisputeEvidence = async (payload, key) => { record('dispute-evidence', payload, key); return {}; };
     export const requestOxsteedCreditWithdrawal = async (payload, key) => { record('withdrawal', payload, key); return {}; };
     export const cancelOxsteedCreditWithdrawal = async (id, key) => { record('cancel-withdrawal', { id }, key); return {}; };
-    export const createOxsteedCreditTransfer = async (payload, key) => { record('transfer', payload, key); return {}; };
+    export const createOxsteedCreditTransfer = async (payload, key) => { record('transfer', payload, key);if(window.transferFixture&&window.rejectQuote){window.rejectQuote=false;window.transferFee=100;throw{response:{data:{code:'credit_fee_quote_changed'}}};}return {}; };
     export const createOxsteedCreditRestaurantConversion = async (payload, key) => { record('restaurant-conversion', payload, key); return {}; };
     export const issueOxsteedCreditMoneyOutStepup = async (payload) => { record('stepup', payload); return { challenge: { id: 'fixture-challenge', expiresAt: '2026-11-28T18:00:00Z' } }; };
     export const downloadOxsteedCreditStatement = async () => ({});
-    export const downloadOxsteedCreditAccountLetter = async () => ({});
     export const issueOxsteedCreditVirtualCard = async (payload, key) => { record('issue-virtual', payload, key); return { card: window.cards[0] }; };
     export const freezeOxsteedCreditCard = async () => ({});
     export const unfreezeOxsteedCreditCard = async (id, payload, key) => { record('unfreeze', payload, key); return {}; };
@@ -70,7 +70,9 @@ async function fixture() {
     export const getCreditCardHistory = async () => ({ events: [], pagination: { nextOffset: null } });
   `;
   const mocks = {
-    'react-i18next': `const translate=(key,options={})=>{const value=key.split('.').reduce((o,p)=>o?.[p],window.catalog);return typeof value==='string'?value:options.defaultValue||key;};export const useTranslation=()=>({t:translate,i18n:{resolvedLanguage:window.language}});`,
+    './axios': `export default {post:async(url,body)=>{if(url!=='/oxsteed-credit/account-details/letter')throw Error('unexpected fixture write');window.letterCalls.push({url,actor:window.fixtureViewer?.id});await new Promise(resolve=>window.releaseLetter=resolve);return {data:new Blob(['synthetic private account letter'],{type:'text/plain'})};}};`,
+    '../../hooks/useAuth': `import React,{useState,useEffect}from'react';import{advanceAuthEpoch}from'./src/api/authSessionEpoch';export function useAuth(){const[user,setUser]=useState(window.fixtureViewer||{id:'fixture',role:'customer'});useEffect(()=>{window.switchCreditActor=next=>{advanceAuthEpoch();window.fixtureViewer=next;setUser(next);};},[]);return {user};}`,
+    'react-i18next': `const translate=(key,options={})=>{const value=key.split('.').reduce((o,p)=>o?.[p],window.catalog);return String(typeof value==='string'?value:options.defaultValue||key).replace(/\\{\\{(\\w+)\\}\\}/g,(_,name)=>String(options[name]??''));};export const useTranslation=()=>({t:translate,i18n:{resolvedLanguage:window.language}});`,
     'react-hot-toast': `export default { success(){}, error(){}, dismiss(){}, loading(){} };`,
     '../../api/oxsteedCredit': api,
     '../../api/creditStatements': `export const listArchive = async () => ({ items: [] }); export const downloadArchiveDocument = async () => ({});`,
@@ -86,7 +88,7 @@ async function fixture() {
   };
   const bundle = await build({
     stdin: { resolveDir: root, loader: 'jsx', contents: `import React from 'react';import {createRoot} from 'react-dom/client';
-      import {BrowserRouter} from 'react-router-dom';import CreditPage from './src/pages/food/OxsteedCreditPage.jsx';
+      import {BrowserRouter} from 'react-router-dom';import CreditPage from './src/pages/food/OxsteedCreditPage.jsx';import {downloadOxsteedCreditAccountLetter} from './src/api/oxsteedCredit';window.checkPrivateLetter=()=>downloadOxsteedCreditAccountLetter({currencyCode:'USD',stepupChallengeId:'synthetic',stepupCode:'000000'}).then(()=>window.letterOutcome='downloaded',e=>window.letterOutcome=e.code);
       createRoot(document.getElementById('root')).render(<BrowserRouter><CreditPage/></BrowserRouter>);` },
     bundle: true, write: false, format: 'esm', jsx: 'automatic',
     plugins: [{ name: 'fixture', setup(builder) {
@@ -105,14 +107,14 @@ async function fixture() {
     const styles=fs.readFileSync(path.join(root,'src/index.css'),'utf8')+'\n'+legacyStyles+'\n'+['src/styles/FoodExperience.css','src/styles/FoodFinanceExperience.css','src/pages/food/ConsumerCreditExperience.css'].map(file => fs.readFileSync(path.join(root,file),'utf8')).join('\n');
     response.setHeader('Content-Type','text/html; charset=utf-8');
     response.end(`<html data-theme="${theme}" dir="${language==='ar'?'rtl':'ltr'}"><head><style>${styles}</style></head><body><div id="root"></div>
-      <script>window.language=${JSON.stringify(language)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.writes=[];
+      <script>window.language=${JSON.stringify(language)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.writes=[];window.accountReads=[];window.letterCalls=[];
       window.railEnabled=${params.get('rail') === 'paused' ? 'false' : 'true'};
       window.cards=[{id:'card1',status:'active',cardType:'virtual',nickname:'Everyday',credentialLast4:'1234',hasRevealableNumber:true,hasSecurityCode:true,dailyLimitCents:null,merchantTypeLimits:null,hasPin:false,freezeOrigin:'customer'}];</script>
       <script type="module" src="/app.js"></script></body></html>`);
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
-  try { browser=await chromium.launch({headless:true,channel:'chrome'}); }
+  try { browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})}); }
   catch(error) {await new Promise(resolve=>server.close(resolve));throw error;}
   return {browser,base:`http://127.0.0.1:${server.address().port}`,close:async()=>{await browser.close();await new Promise(resolve=>server.close(resolve));}};
 }
@@ -258,4 +260,60 @@ test('a top-up deep link opens the Add Credit drawer on load', async () => {
     await page.getByTestId('wallet-topup').waitFor();
     assert.deepEqual(errors,[]);
   } finally {await env.close();}
+});
+
+test('wallet account switch hides old balances and prevents old request from issuing follow-up reads',async()=>{
+ const env=await fixture();
+ try{
+  const page=await env.browser.newPage({viewport:{width:320,height:720}});page.setDefaultTimeout(10000);
+  await page.route('**/*',r=>r.request().url().startsWith(env.base+'/')?r.continue():r.abort());
+  await page.goto(env.base+'/oxsteed-credit?lang=en');await page.waitForFunction(()=>typeof window.switchCreditActor==='function');
+  await page.locator('.ox-credit-hero').waitFor();
+  await page.evaluate(()=>window.switchCreditActor({id:'old',role:'customer'}));
+  await page.getByText('$765.43',{exact:true}).first().waitFor();
+  await page.evaluate(()=>{window.pauseOld=true;window.switchCreditActor({id:'old',role:'helper'});});
+  await page.waitForFunction(()=>typeof window.releaseOld==='function');
+  assert.equal(await page.getByText('$765.43',{exact:true}).count(),0);
+  await page.evaluate(()=>window.switchCreditActor({id:'new',role:'customer'}));
+  await page.getByText('$246.80',{exact:true}).first().waitFor();
+  const count=await page.evaluate(()=>window.accountReads.length);
+  await page.evaluate(()=>window.releaseOld());await page.waitForTimeout(100);
+  assert.equal(await page.getByText('$765.43',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.accountReads.length),count);
+  assert.equal(await page.evaluate(()=>window.writes.length),0);
+  let downloads=0;page.on('download',()=>downloads++);
+  await page.evaluate(()=>{void window.checkPrivateLetter();});
+  await page.waitForFunction(()=>typeof window.releaseLetter==='function');
+  await page.evaluate(()=>window.switchCreditActor({id:'next',role:'customer'}));
+  await page.evaluate(()=>window.releaseLetter());
+  await page.waitForFunction(()=>window.letterOutcome);
+  assert.equal(await page.evaluate(()=>window.letterOutcome),'AUTH_SESSION_CHANGED');
+  assert.equal(downloads,0);
+ }finally{await env.close();}
+});
+
+test('transfer review shows full recipient payment and sender debit, stale fee requires fresh exact confirmation',async()=>{
+ const env=await fixture();
+ try{
+ const page=await env.browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
+ await page.route('**/*',r=>r.request().url().startsWith(env.base+'/')?r.continue():r.abort());
+ await page.goto(env.base+'/oxsteed-credit?lang=en');
+ await page.evaluate(()=>{window.transferFixture=true;window.transferFee=75;window.rejectQuote=true;});
+ const t=JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales/en/credit.json'),'utf8'));
+ await page.getByRole('button',{name:t.redesign.send,exact:true}).click();
+ const drawer=page.locator('dialog.ox-credit-drawer');await drawer.locator('#credit-transfer-heading').waitFor();
+ await drawer.getByLabel(t.transferRecipientLabel,{exact:true}).fill('11111111-1111-4111-8111-111111111111');
+ await drawer.getByLabel(t.amount,{exact:true}).fill('50');
+ await drawer.locator('.ox-credit-fee-quote').filter({hasText:'recipient receives'}).waitFor();
+ assert.match(await drawer.locator('.ox-credit-fee-quote').filter({hasText:'recipient receives'}).innerText(),/recipient receives.*50\.00.*Total sender debit.*50\.75/);
+ await drawer.getByRole('button',{name:t.transferReviewButton,exact:true}).click();
+ await drawer.getByRole('button',{name:t.transferConfirmButton,exact:true}).click();
+ await drawer.getByText(/recipient receives.*50\.00.*Total sender debit.*51\.00/).waitFor();
+ assert.equal(await drawer.getByRole('button',{name:t.transferConfirmButton,exact:true}).count(),0);
+ await drawer.getByRole('button',{name:t.transferReviewButton,exact:true}).click();
+ await drawer.getByRole('button',{name:t.transferConfirmButton,exact:true}).click();
+ await page.waitForFunction(()=>window.writes.filter(w=>w.action==='transfer').length===2);
+ const attempts=await page.evaluate(()=>window.writes.filter(w=>w.action==='transfer').map(w=>w.payload));
+ assert.deepEqual(attempts.map(a=>[a.amountCents,a.expectedFeeCents]),[[5000,75],[5000,100]]);
+ }finally{await env.close();}
 });

@@ -21,3 +21,16 @@ export function assertCurrentAuthEpoch(value) {
     throw error;
   }
 }
+
+// A sensitive workflow may carry the epoch from before a step-up prompt.
+// Reject stale explicitly scoped requests at actual interceptor dispatch,
+// not just when the caller begins the operation or retries a 401.
+export function prepareRequestAuthEpoch(config) {
+  const sessionTransition = startsAuthSessionTransition(config.url, config.method);
+  if (config._retry || (!sessionTransition && config._authEpoch !== undefined)) {
+    assertCurrentAuthEpoch(config._authEpoch);
+  }
+  if (sessionTransition) config._authEpoch = advanceAuthEpoch();
+  else config._authEpoch ??= currentAuthEpoch();
+  return sessionTransition;
+}

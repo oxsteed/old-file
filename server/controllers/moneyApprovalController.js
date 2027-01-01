@@ -130,6 +130,7 @@ async function approve(req, res, next) {
       approvalId: req.params.id,
       approverId,
       decision: 'approve',
+      reviewedTransferAt:req.body?.reviewedTransferAt,
     });
 
     try {

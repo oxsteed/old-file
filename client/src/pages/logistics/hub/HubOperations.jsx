@@ -4,9 +4,11 @@ import api from '../../../api/axios';
 import {labels} from './hubText';
 import {HubCommerceDesk,HubCommerceAdmin} from './HubCommerce';
 import HubFinancialStatement from './HubFinancialStatement';
+import HubMerchantFees,{HubMerchantFeeAdmin} from './HubMerchantFees';
 import HubMeterInvoices,{HubMeterQuote,meterQuoteValid,useMeterText,HubMeterAdmin} from './HubMeterInvoices';
 import HubRentalDeposit,{HubDepositQuote,depositTermsValid,HubDepositAdmin} from './HubDeposits';
 import HubQualityDisposition from './HubQualityDisposition';
+import HubReworkSuccessor from './HubReworkSuccessor';
 import {useSafeguardText} from './HubSafeguardControls';
 import HubMaterialProcurement from './HubMaterialProcurement';
 import DockScheduling from '../DockScheduling';
@@ -246,9 +248,9 @@ function Workspace({site,mode,l,time}) {
  <button type="button" disabled={busy||!!retry} onClick={()=>{setError(false);refresh(v=>v+1)}} data-track-private>{l('refresh')}</button>
  {!data&&!error&&<p role="status">{l('wait')}</p>}
  {data&&<fieldset disabled={busy||!!retry} aria-busy={busy}><div className="hub-tabs">{['rentals','intake','factory','materials','meters',...(mode==='merchant'?['ledger']:[])].map(k=><button key={k} type="button" aria-pressed={tab===k} onClick={()=>setTab(k)} data-track-private>{k==='meters'?meterText('title'):l(k)}</button>)}</div>
- {tab==='rentals'&&<Rentals/>}{tab==='intake'&&<Intake/>}{tab==='factory'&&<><Factory/>{mode==='operator'&&<HubQualityDisposition site={site} mode={mode}/>}</>}{tab==='materials'&&<HubMaterialProcurement site={site} mode={mode} onChanged={()=>refresh(v=>v+1)}/>}
+ {tab==='rentals'&&<Rentals/>}{tab==='intake'&&<Intake/>}{tab==='factory'&&<><Factory/>{mode==='operator'&&<HubQualityDisposition site={site} mode={mode}/>}<HubReworkSuccessor site={site} mode={mode} onChanged={()=>refresh(v=>v+1)}/></>}{tab==='materials'&&<HubMaterialProcurement site={site} mode={mode} onChanged={()=>refresh(v=>v+1)}/>}
  {tab==='meters'&&<HubMeterInvoices site={site} mode={mode}/>}
- {tab==='ledger'&&mode==='merchant'&&<HubFinancialStatement custodyId={site} version={version}/>}</fieldset>}
+ {tab==='ledger'&&mode==='merchant'&&<><HubFinancialStatement custodyId={site} version={version}/>{import.meta.env.VITE_HUB_MERCHANT_FEE_PREVIEWS==='true'&&<HubMerchantFees custodyId={site}/>}</>}</fieldset>}
  </Hub.Provider>;
 }
 export default function HubOperations({operatorTools=false,adminTools=false,commerceAdminTools=false}){
@@ -266,7 +268,7 @@ export default function HubOperations({operatorTools=false,adminTools=false,comm
  {mode==='merchant'&&<Onboarding l={l}/>}{adminTools&&<AdminOnboarding l={l}/>}
  {import.meta.env.VITE_HUB_COMMERCE==='true'&&<HubCommerceDesk operatorTools={operatorTools}/>}
  {commerceAdminTools&&import.meta.env.VITE_HUB_COMMERCE==='true'&&<HubCommerceAdmin/>}
- {commerceAdminTools&&<><HubMeterAdmin/><HubDepositAdmin/></>}
+ {commerceAdminTools&&<><HubMeterAdmin/><HubDepositAdmin/>{import.meta.env.VITE_HUB_MERCHANT_FEE_PREVIEWS==='true'&&<HubMerchantFeeAdmin/>}</>}
  <details><summary>{l('dock')}</summary><div className="hub-tabs">{['carrier',...(operatorTools?['operator']:[])].map(k=><button key={k} type="button" aria-pressed={dockMode===k} onClick={()=>setDockMode(k)} data-track-private>{l(k)}</button>)}</div>{dockMode&&<DockScheduling key={dockMode} mode={dockMode} operational/>}</details>
  </section>
 }

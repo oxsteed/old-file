@@ -44,7 +44,17 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
           }
           return { data: { data: session } };
         },
-        post: async (url) => {
+        post: async (url,body) => {
+          if(scenario()==='shipping-conflict'){
+            if(url.endsWith('/payment-intent/cancel')){
+              if(String(body?.orderId)!=='98')throw Error('Wrong pending order');
+              window.shippingCancelled=(window.shippingCancelled||0)+1;
+              return {data:{success:true,data:{orderId:98,status:'cancelled'}}};
+            }
+            if(url.endsWith('/payment-intent')&&!window.shippingCancelled){
+              const err=new Error('Shipping terms changed');err.response={status:409,data:{code:'checkout_shipping_terms_changed',error:'Shipping terms changed; cancel the existing checkout before starting another',pendingOrderId:98}};throw err;
+            }
+          }
           if (scenario() === 'unsupported' && url.includes('payment-intent')) {
             const err = new Error('Synthetic unsupported currency');
             err.response = { status: 409, data: { code:'checkout_currency_unsupported', error:'Unsupported checkout currency' } };
@@ -143,7 +153,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, headless: true, args:['--no-sandbox','--disable-dev-shm-usage'] } : { channel: 'chrome', headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -251,6 +261,27 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     assert.equal(await page.getByTestId('card-element').count(),0);
     assert.equal(await page.locator('.ox-checkout__pay-btn').isDisabled(),false,'definite refusal leaves existing retry behavior');
 
+    // The shipping-rate conflict preserves the old tender until the buyer
+    // explicitly chooses the scoped verified cancellation route.
+    await page.goto(`${base}/checkout/cart-1?scenario=shipping-conflict`);
+    await page.getByRole('radio', { name: /Ship to my address/ }).click();
+    await page.getByLabel(/Street address/).fill('1200 Main Street');
+    await page.getByLabel(/^City/).fill('Springfield');
+    await page.getByLabel(/State or region/).fill('OH');
+    await page.getByLabel(/ZIP or postal code/).fill('45501');
+    await page.getByLabel(/^Country/).selectOption('US');
+    await page.waitForFunction(() => !document.querySelector('.ox-checkout__pay-btn')?.disabled);
+    await page.locator('.ox-checkout__pay-btn').click();
+    await page.getByText(/Shipping terms changed; cancel/).waitFor();
+    assert.equal(await page.evaluate(()=>window.shippingCancelled||0),0);
+    assert.equal(await page.getByTestId('card-element').count(),0);
+    await page.getByRole('button',{name:translation.checkout.cardPayCancel,exact:true}).click();
+    await page.waitForFunction(()=>window.shippingCancelled===1);
+    await page.waitForFunction(() => !document.querySelector('.ox-checkout__pay-btn')?.disabled);
+    await page.locator('.ox-checkout__pay-btn').click();
+    await page.getByTestId('card-element').waitFor();
+    assert.equal(await page.evaluate(()=>window.shippingCancelled),1);
+
     // Empty cart is its own state, never a payable checkout.
     await page.goto(`${base}/checkout/cart-1?scenario=empty`);
     await page.getByText(/Your cart is empty/).first().waitFor();
@@ -308,7 +339,7 @@ test('outside-payment modal: sticky footer, X, Esc, focus trap, state preserved'
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, headless: true, args:['--no-sandbox','--disable-dev-shm-usage'] } : { channel: 'chrome', headless: true });
     const page = await browser.newPage({ viewport: { width: 390, height: 500 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

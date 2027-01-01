@@ -111,6 +111,43 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.restaurant_credit_funding_submissions.reviewed_transfer_at': ['O1','plaintext-justified','Independently attested operational transfer timestamp, not evidence content or bank credentials.'],
+  'public.restaurant_credit_funding_quotes.request_id': ['O1','plaintext-justified','Opaque idempotency UUID for an exact funding quote.'],
+  'public.restaurant_credit_funding_quotes.operator_user_id': ['O1','plaintext-justified','Opaque authorized restaurant operator UUID reference, not contact or payment credentials.'],
+  'public.pricing_operational_policies.approved_by': ['O1','plaintext-justified','Opaque independent pricing reviewer UUID reference.'],
+  'public.pricing_operational_policies.created_by': ['O1','plaintext-justified','Opaque administrative author UUID reference.'],
+  'public.pricing_operational_policies.revision': ['O1','plaintext-justified','Monotonic operational pricing revision.'],
+  'public.pricing_operational_policies.terms': ['O1','plaintext-justified','Validated closed numeric operational pricing configuration; no customer or arbitrary payload.'],
+  'public.pricing_operational_policies.policy_key': ['O1','plaintext-justified','Closed operational pricing service enum, not user content.'],
+  // Haiti pilot worksheet: typed planning metadata only, never billing.
+  'public.haiti_pilot_pricing_plans.service_key': ['O1','plaintext-justified','Closed pricing planning service enum; no customer or user content.'],
+  'public.haiti_pilot_pricing_plans.min_value': ['O1','plaintext-justified','Bounded proposed price or basis-point lower range; not a live charge.'],
+  'public.haiti_pilot_pricing_plans.max_value': ['O1','plaintext-justified','Bounded proposed price or basis-point upper range; not a live charge.'],
+  'public.haiti_pilot_pricing_plans.revision': ['O1','plaintext-justified','Monotonic proposal revision, never a payment authorization.'],
+  'public.haiti_pilot_pricing_plans.created_by': ['O1','plaintext-justified','Opaque UUID reference to the authorized administrative planning author.'],
+  'public.haiti_pilot_pricing_plans.approved_by': ['O1','plaintext-justified','Opaque UUID reference to the independent administrative planning reviewer.'],
+  // Mail pricing review identities are operational admin references only.
+  'public.mail_shared_rate_drafts.created_by': ['O1','plaintext-justified','UUID reference to the authorized administrative price-draft author, not user content.'],
+  'public.mail_shared_rate_drafts.approved_by': ['O1','plaintext-justified','UUID reference to the independent administrative price approver, not user content.'],
+  'public.mail_haiti_pilot_drafts.created_by': ['O1','plaintext-justified','UUID reference to the authorized administrative pilot-proposal author, not user content.'],
+  'public.mail_haiti_pilot_drafts.approved_by': ['O1','plaintext-justified','UUID reference to the independent administrative planning reviewer, not user content.'],
+  // Explicit overseas settlement policy and signed reconciliation events.
+  'public.oxsteed_mail_payment_events.event_key': ['O1','plaintext-justified','Carrier-scoped opaque UUID event identity used for replay protection; not provider account credentials.'],
+  'public.oxsteed_mail_settlement_policies.approved_by': ['O1','plaintext-justified','UUID reference to independently authorized admin settlement-policy approver.'],
+  'public.oxsteed_mail_settlement_policies.mode': ['O1','plaintext-justified','Closed settlement mode enum (Credit or signed external evidence), not a funded state.'],
+  'public.oxsteed_mail_settlement_policies.revision': ['O1','plaintext-justified','Positive version of approved carrier policy pinned to exact quote.'],
+  // Exact split checkout, independently reviewed fee-preview policy and
+  // physical supplier lot provenance. No contact content or actual fee is stored.
+  'public.hub_marketplace_checkout_group_items.position': ['O1','plaintext-justified','Bounded display/order position for independent child order intents (1–12).'],
+  'public.hub_marketplace_checkout_groups.item_count': ['O1','plaintext-justified','Bounded count of distinct order intents, not person or payment credentials.'],
+  'public.hub_marketplace_checkout_groups.split_mode': ['O1','plaintext-justified','Closed per-listing split-order mode; no group payment authorization.'],
+  'public.hub_merchant_fee_proposals.decided_by': ['O1','plaintext-justified','UUID reference to authenticated merchant acknowledging reviewed preview terms.'],
+  'public.hub_merchant_fee_proposals.decision': ['O1','plaintext-justified','Closed proposal-only acceptance/decline state; not authorization to debit.'],
+  'public.hub_merchant_fee_proposals.fee_basis': ['O1','plaintext-justified','Closed calculation basis for hypothetical merchant fee preview.'],
+  'public.hub_merchant_fee_proposals.offered_by': ['O1','plaintext-justified','UUID reference to independent authorized fee-policy offer author.'],
+  'public.hub_merchant_fee_proposals.rounding_mode': ['O1','plaintext-justified','Closed exact integer fee preview rounding rule.'],
+  'public.hub_merchant_fee_proposals.tax_treatment': ['O1','plaintext-justified','Closed explicitly approved fee preview tax-treatment enum.'],
+  'public.hub_supplier_material_sources.lot': ['O1','plaintext-justified','Exact existing ASN/WMS physical product lot identifier, not an account or person.'],
   // Mail expansion: exact operational and field-encrypted schema review.
   'public.logistics_shipments.mail_destination_ciphertext': ["S2","encrypted","Recipient private destination, v2 envelope bound to shipment ID; only assigned driver and recipient can read."],
   'public.oxsteed_mail_assisted_sessions.purpose': ["O1","plaintext-justified","Closed validated Mail workflow state, event, purpose or policy value; no free-text or authorization secret."],
