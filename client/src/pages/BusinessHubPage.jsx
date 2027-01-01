@@ -1,5 +1,6 @@
 import { copyOrSelect } from '../utils/copyOrSelect.mjs';
 import { Fragment, lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import { MoreHorizontal, X } from 'lucide-react';
 import { Link, useSearchParams, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -192,6 +193,8 @@ function BusinessHubInner() {
   const routeTab = routeParams.tab ? String(routeParams.tab) : null;
   const navigate = useNavigate();
   const [calendarFocus, setCalendarFocus] = useState('all');
+  const [headerActionsOpen, setHeaderActionsOpen] = useState(false);
+  const headerActionsToggle = useRef(null);
   const [requestedTab, setRequestedTab] = useState(() => routeTab || searchParams.get('tab') || 'overview');
   const {
     businesses, setBusinesses, bizId, setBizId, currentBiz, workspaceMissing,
@@ -1163,20 +1166,29 @@ function BusinessHubInner() {
   return (
     <PageShell hideNav hideFooter>
       <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
-      <div className="bh-page">
+      <div className="bh-page bh-page--v2">
 
         {/* Header: tenant identity leads, workspace label second. */}
-        <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback>
-          {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="md"/>:(
+        <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback onKeyDown={event => {
+          if (headerActionsOpen && event.key === 'Escape' && headerActionsToggle.current?.checkVisibility()) {
+            event.stopPropagation(); setHeaderActionsOpen(false); headerActionsToggle.current.focus();
+          }
+        }}>
+          {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="sm"/>:(
           <TenantIdentity
             name={currentBiz?.business_name}
             logoUrl={currentBiz?.logo_url}
             workspaceLabel={isRestaurantBusiness
               ? t('tenantIdentity.restaurantOperations')
               : t('tenantIdentity.businessHub')}
-            size="md"
+            size="sm"
           />)}
-          <div className="bh-header-actions">
+          <button className="bh-header-actions-toggle bh-btn" type="button" ref={headerActionsToggle}
+            aria-label={t('common.moreActions')} aria-controls="bh-header-action-controls" aria-expanded={headerActionsOpen}
+            onClick={() => setHeaderActionsOpen(value => !value)} data-track-private>
+            {headerActionsOpen ? <X size={20} aria-hidden="true" /> : <MoreHorizontal size={20} aria-hidden="true" />}
+          </button>
+          <div className="bh-header-actions" id="bh-header-action-controls" data-mobile-open={headerActionsOpen}>
             <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
             <LanguageSelector />
             <ThemeToggle />
@@ -1212,6 +1224,8 @@ function BusinessHubInner() {
         ) : (
           <>
             {(managedListError||ownedListError) && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
+            <div className="bh-workspace-layout">
+            <aside className="bh-workspace-sidebar" aria-label={t('businessHub.menu.aria')}>
             <div className="bh-switcher">
               <label className="bh-switcher-label" htmlFor="bh-workspace-scope">{t('businessHub.switcherLabel')}</label>
               <select id="bh-workspace-scope" value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
@@ -1229,7 +1243,7 @@ function BusinessHubInner() {
                 </span>
               )}
               <details className="bh-context-actions">
-                <summary>{t('common.moreActions')}</summary>
+                <summary><MoreHorizontal size={17} aria-hidden="true" /><span className="bh-context-action-text">{t('common.moreActions')}</span></summary>
                 <div className="bh-context-action-list">
               {bizId && isBusinessPubliclyListed(currentBiz) && (
                 <Link
@@ -1293,6 +1307,9 @@ function BusinessHubInner() {
               activeTab={tab} availableTabs={visibleTabs} invalidRequestedTab={invalidRequestedTab} deniedRequestedTab={deniedRequestedTab}
               onRequestAccess={requestRoomAccess} onSelectTab={setTab} tabLabel={tabLabel}
             />
+            </aside>
+            <section className="bh-room-content" aria-label={tabLabel(tab)} data-bh-active-room={tab}>
+              <div className="bh-room-heading"><span>{t('tenantIdentity.businessHub')}</span><span aria-hidden="true">/</span><strong>{tabLabel(tab)}</strong></div>
 
             <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
 
@@ -1749,6 +1766,9 @@ function BusinessHubInner() {
               <MessageTemplatesManager businessId={bizId} />
             )}
             </Suspense>
+            {!loadingBiz&&!workspaceMissing&&currentBiz?.id && (tab === 'team' || tab === 'my-work') && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}
+            </section>
+            </div>
           </>
         )}
 
@@ -1944,7 +1964,6 @@ function BusinessHubInner() {
             formErr={formErr} onClose={closeModal} onSave={handleSaveHours} />
         )}
 
-        {!loadingBiz&&!workspaceMissing&&currentBiz?.id && (tab === 'team' || tab === 'my-work') && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}
         <PoweredByOxSteed />
       </div>
     </PageShell>

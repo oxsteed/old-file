@@ -10207,6 +10207,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Message notification text search is temporarily unavailable. Results from other activity are shown.",
+    "messageBodySearchLimited": "Message text search is temporarily unavailable. Other activity results may still be shown.",
     "title": "Activity",
     "liveHistory": "Live history",
     "description": "One place for bids, orders, bookings, messages, support cases, and direct-payment receipts so proof and history never disappear.",
@@ -10630,6 +10631,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Workspace",
+      "commerce": "Commerce",
+      "people": "People",
+      "management": "Management"
+    },
     "invoiceAmountsLocked": "Line items and totals are locked after an invoice is sent.",
     "financialAmountUnavailable": "Currency or amount could not be verified. Refresh before making changes.",
     "raiseCapital": "Raise capital",

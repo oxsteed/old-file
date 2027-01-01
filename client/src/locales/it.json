@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "La ricerca di testo nelle notifiche dei messaggi è temporaneamente non disponibile. Sono mostrati i risultati delle altre attività.",
+    "messageBodySearchLimited": "La ricerca di testo nei messaggi è temporaneamente non disponibile. I risultati delle altre attività potrebbero essere ancora mostrati.",
     "title": "Attività",
     "liveHistory": "Cronologia live",
     "description": "Un unico posto per offerte, ordini, prenotazioni, messaggi, casi di supporto e ricevute di pagamento diretto, così prove e cronologia non scompaiono mai.",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Spazio di lavoro",
+      "commerce": "Commercio",
+      "people": "Team",
+      "management": "Gestione"
+    },
     "invoiceAmountsLocked": "Le voci e i totali non possono essere modificati dopo l’invio della fattura.",
     "financialAmountUnavailable": "Impossibile verificare la valuta o l'importo. Aggiorna prima di apportare modifiche.",
     "procurement": {

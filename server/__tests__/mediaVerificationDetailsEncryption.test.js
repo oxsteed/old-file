@@ -136,6 +136,8 @@ test('writer and all response paths route through only scoped helper; maker/chec
  expect(owner.match(/rows.map\(row=>readCenterRequest\(row,/g)).toHaveLength(2);
  expect(owner).toContain('request: readRequest(existing.rows[0])');
  expect(owner).toContain('request: readRequest(request)');
+ expect(owner.indexOf('readWrittenRequestIfActive(request')).toBeLessThan(owner.lastIndexOf("await client.query('COMMIT')"));
+ expect(owner).toContain('lockActorIfWriting(client,req.user.id)');
  const admin=fs.readFileSync(path.join(root,'controllers/mediaVerificationAdminController.js'),'utf8');
  expect(admin).toContain('readRequest(contactRead.hydrateJoined(raw,verificationContact))');
  const oversight=fs.readFileSync(path.join(root,'services/mediaVerificationApprovalService.js'),'utf8');

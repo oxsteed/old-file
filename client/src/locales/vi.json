@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Tìm kiếm văn bản trong thông báo tin nhắn tạm thời không khả dụng. Kết quả từ các hoạt động khác đang được hiển thị.",
+    "messageBodySearchLimited": "Tìm kiếm văn bản trong tin nhắn tạm thời không khả dụng. Kết quả từ các hoạt động khác vẫn có thể được hiển thị.",
     "title": "Hoạt động",
     "liveHistory": "Lịch sử trực tiếp",
     "description": "Một nơi cho báo giá, đơn hàng, đặt lịch, tin nhắn, vụ hỗ trợ và biên nhận thanh toán trực tiếp để bằng chứng và lịch sử không bao giờ biến mất.",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Không gian làm việc",
+      "commerce": "Thương mại",
+      "people": "Đội ngũ",
+      "management": "Quản lý"
+    },
     "invoiceAmountsLocked": "Không thể thay đổi các mục và tổng tiền sau khi hóa đơn được gửi.",
     "financialAmountUnavailable": "Không thể xác minh tiền tệ hoặc số tiền. Hãy làm mới trước khi thay đổi.",
     "procurement": {

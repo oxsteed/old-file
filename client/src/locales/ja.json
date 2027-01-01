@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "メッセージ通知のテキスト検索は一時的に利用できません。他のアクティビティの検索結果を表示しています。",
+    "messageBodySearchLimited": "メッセージのテキスト検索は一時的に利用できません。他のアクティビティの検索結果は引き続き表示される場合があります。",
     "title": "アクティビティ",
     "liveHistory": "ライブ履歴",
     "description": "入札、注文、予約、メッセージ、サポートケース、直接支払いの領収書を一か所に。証拠と履歴が消えることはありません。",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "ワークスペース",
+      "commerce": "コマース",
+      "people": "チーム",
+      "management": "管理"
+    },
     "invoiceAmountsLocked": "請求書の送信後は明細と合計金額を変更できません。",
     "financialAmountUnavailable": "通貨または金額を確認できませんでした。変更する前に更新してください。",
     "procurement": {

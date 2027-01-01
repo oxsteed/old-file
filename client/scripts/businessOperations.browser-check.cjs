@@ -9,7 +9,7 @@ const artifact=process.env.OXSTEED_OPERATIONS_SCREENSHOTS;
 
 function summary(role='owner',today=3,pending=27){
   const employee=role==='employee';
-  return {businessId:4,businessKind:'service',timezone:'America/New_York',generatedAt:'2026-10-29T12:00:00Z',partial:false,
+  return {businessId:4,businessKind:'service',timezone:'America/New_York',generatedAt:new Date().toISOString(),partial:false,
     sections:{bookings:{available:true,scope:employee?'self':'all',status:'ready',today,pending},
       messages:{available:true,scope:employee?'assigned':'all',status:'ready',unanswered:2},
       invoices:{available:!employee,status:employee?'not_available':'ready',overdue:3},
@@ -27,6 +27,7 @@ function configure(fixture,role='owner'){
     '/api/businesses/managed':{businesses:role==='owner'?[]:[business]},
     '/api/me/businesses':{data:{items:[business]}},
     '/api/businesses/4/operations-summary':{data:summary(role)},
+    '/api/businesses/4/analytics':{basis:'paid_invoice_gross_only',currency_code:'USD',accounts:['USD'],mtd:{revenue:'18.51'},ytd:{},invoices:{},jobs:{},monthly:[{month:'2026-12',revenue:'18.51'}]},
     '/api/businesses/4/services':[], '/api/businesses/4/hours':{hours:[]},
     '/api/businesses/4/calendar':{events:[],appointments:[]},
     '/api/businesses/4/messages':{conversations:[],total:0,permissions:{canReply:true}}, '/api/messages/guest-inquiries':[],
@@ -81,11 +82,29 @@ test('built workspaces prioritize real activity, page through pending bookings a
         assert.equal(await overview.getByRole('heading',{name:copy.title,exact:true}).count(),1);
         assert.equal(await overview.locator('.business-operations__card').count(),role==='owner'?3:2);
         assert.equal(await overview.locator('.business-operations__analytics').count(),role==='owner'?1:0);
-        assert.equal(fixture.state.requests.some(row=>row.path.endsWith('/analytics')),false,'overview does not fetch financial analytics');
+        assert.equal(fixture.state.requests.some(row=>row.path.endsWith('/analytics')),false,'overview does not fetch financial analytics until an authorized owner opens the revenue preview');
+        const schedule=overview.locator('.business-operations__schedule');
+        await schedule.getByText('Day booking 1',{exact:true}).waitFor();
+        assert.equal(await schedule.locator('li').count(),4);
+        const dayRequest=fixture.state.requests.find(row=>row.path==='/api/businesses/4/appointments/calendar');
+        assert.ok(dayRequest.search.includes('from=')&&dayRequest.search.includes('to='));
+        const cookies=page.locator('.cookie-consent-banner').getByRole('button',{name:catalog.cookieConsent.rejectAll,exact:true});
+        if(await cookies.isVisible())await cookies.click();
+        if(role==='owner'){
+          const revenue=overview.locator('.business-operations__revenue');
+          await revenue.locator('summary').click();
+          await revenue.locator('.bat-revenue-chart').waitFor();
+          assert.equal(await revenue.locator('.bat-revenue-chart dl>div').count(),1);
+          assert.match(await revenue.locator('.bat-revenue-chart dd').innerText(),/18[.,٫]51|١٨[.,٫]٥١/);
+          assert.equal(fixture.state.requests.filter(row=>row.path.endsWith('/analytics')).length,1);
+          await revenue.locator('summary').click();
+          await revenue.locator('.bat-revenue-chart').waitFor({state:'detached'});
+        }else{
+          assert.equal(await overview.locator('.business-operations__revenue').count(),0);
+          assert.equal(fixture.state.requests.some(row=>row.path.endsWith('/analytics')),false);
+        }
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         assert.equal(await page.locator('html').getAttribute('dir'),language==='ar'?'rtl':'ltr');
-        const cookies=page.getByRole('button',{name:/Essential only|Necessary only|Reject all|Only necessary/i}).first();
-        if(await cookies.isVisible())await cookies.click();
         if(artifact){fs.mkdirSync(artifact,{recursive:true});await page.screenshot({path:path.join(artifact,`operations-${role}-${language}-${width}.png`),fullPage:true});}
         const attention=overview.locator('.business-operations__attention li').first();
         await attention.getByRole('button',{name:copy.review,exact:true}).click();

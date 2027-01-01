@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Mesaj bildirimlerinde metin araması geçici olarak kullanılamıyor. Diğer etkinliklerin sonuçları gösteriliyor.",
+    "messageBodySearchLimited": "Mesaj metni araması geçici olarak kullanılamıyor. Diğer etkinliklerin sonuçları gösterilmeye devam edebilir.",
     "title": "Etkinlik",
     "liveHistory": "Canlı Geçmiş",
     "description": "Teklifler, siparişler, rezervasyonlar, mesajlar, destek talepleri ve doğrudan ödeme makbuzları tek bir yerde, böylece kanıt ve geçmiş asla kaybolmaz.",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Çalışma alanı",
+      "commerce": "Ticaret",
+      "people": "Ekip",
+      "management": "Yönetim"
+    },
     "invoiceAmountsLocked": "Fatura gönderildikten sonra kalemler ve toplam tutarlar değiştirilemez.",
     "financialAmountUnavailable": "Para birimi veya tutar doğrulanamadı. Değişiklik yapmadan önce yenileyin.",
     "procurement": {

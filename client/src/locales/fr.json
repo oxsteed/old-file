@@ -10207,6 +10207,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "La recherche de texte dans les notifications de messages est temporairement indisponible. Les résultats des autres activités sont affichés.",
+    "messageBodySearchLimited": "La recherche dans le texte des messages est temporairement indisponible. Les résultats des autres activités peuvent toujours être affichés.",
     "title": "Activité",
     "liveHistory": "Historique en direct",
     "description": "Un seul endroit pour les offres, commandes, réservations, messages, demandes d’assistance et reçus de paiements directs, afin que les preuves et l’historique restent disponibles.",
@@ -10630,6 +10631,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Espace de travail",
+      "commerce": "Commerce",
+      "people": "Équipe",
+      "management": "Gestion"
+    },
     "invoiceAmountsLocked": "Les lignes et les totaux ne peuvent plus être modifiés après l’envoi de la facture.",
     "financialAmountUnavailable": "Impossible de vérifier la devise ou le montant. Actualisez avant toute modification.",
     "raiseCapital": "Lever des capitaux",

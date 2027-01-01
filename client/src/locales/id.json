@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Pencarian teks pada notifikasi pesan sementara tidak tersedia. Hasil dari aktivitas lain ditampilkan.",
+    "messageBodySearchLimited": "Pencarian teks pesan sementara tidak tersedia. Hasil aktivitas lain mungkin masih ditampilkan.",
     "title": "Aktivitas",
     "liveHistory": "Riwayat live",
     "description": "Satu tempat untuk tawaran, pesanan, pemesanan, pesan, kasus dukungan, dan tanda terima pembayaran langsung sehingga bukti dan riwayat tidak pernah hilang.",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Ruang kerja",
+      "commerce": "Perdagangan",
+      "people": "Tim",
+      "management": "Pengelolaan"
+    },
     "invoiceAmountsLocked": "Item dan total tidak dapat diubah setelah faktur dikirim.",
     "financialAmountUnavailable": "Mata uang atau jumlah tidak dapat diverifikasi. Segarkan sebelum membuat perubahan.",
     "procurement": {

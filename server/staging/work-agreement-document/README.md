@@ -151,3 +151,49 @@ skipping tests. At exact base 07ea800e, a full tracked-tree literal search
 found no occurrence of the new encrypted work-agreement shadow namespace;
 the runtime diff therefore introduces two reserved-prefix deny guards
 without removing or changing existing namespace behavior.
+
+### Fresh encrypted-only PDF path (exact 525cf57cd4e78a54445a8fc405fc535429a11961)
+
+The preexisting conditional local adapter and its mandatory native suite
+were reverified on this exact base. New detached encrypted-only.sql and
+encrypted-only.cjs demonstrate a narrower, **new** uploaded PDF without
+ever creating a plaintext object: receipt commits the exact current
+bilateral agreement/actor, nonce-selected reserved ciphertext pointer,
+file name and encrypted envelope digest/size. No plaintext hash or
+body is persisted by the new receipt. The canonical document stores
+only that ciphertext pointer, with null file_url; the old plaintext
+source namespace is unchanged. A separate restricted LOGIN/connection
+on the exact same backend observes the committed reservation before
+the exclusive nofollow/fsync local publish. Same-FD readback verifies
+envelope hash and current dedicated uploads-purpose AEAD plus exact
+original bytes before canonical commit; current bilateral scope/actor
+is rechecked at commit and exact committed receipt is reread through
+the reader LOGIN. A concurrent membership/lifecycle change, foreign
+actor, retired generation, missing shadow, invalid scope or lost PUT
+acknowledgement cannot release plaintext or forge a committed document.
+An unconfirmed publish preserves its reserved receipt/object, never
+automatically retries/deletes. Current reader rechecks scope and exact
+receipt after decryption, with no raw or legacy URL fallback.
+
+Native tests demonstrate actual restricted roles cannot select canonical
+tables or receipts directly, both current registered parties can read,
+foreign/deleted users cannot, inactive uploader during write leaves
+only an uncommitted receipt, missing ciphertext/old generation deny,
+no new plaintext source file appears, generic signer remains blocked,
+and agreement cascade denies reads without deleting the ciphertext or
+its durable receipt. Four mandatory local/native tests passed, including
+the prior source/conditional race and retention proof. Content was
+synthetic only; PDF magic here is not malware validation.
+
+All gates are literal OFF. No active DDL, route mount, provider call,
+key access or write to actual storage. The existing addDocument routes
+still accept a private upload or external HTTPS link, and list/detail
+use generic signer (reserved ciphertext denied); strict authenticated
+download must be mounted before adopting the encrypted-only writer.
+Real role separation, validated content/malware scan, upload quota,
+robust outbox/reconciliation on lost ack, storage-root owner custody,
+active dedicated key/recovery attestation and legal-hold/cascade/receipt
+retention are still required. Never activate the local adapter against
+configured S3/R2 or reinterpret the two unrelated historical support
+attachment URLs. The #1665 support legacy passthrough correction is
+outside this exact source-only change.

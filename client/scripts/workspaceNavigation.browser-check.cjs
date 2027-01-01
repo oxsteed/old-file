@@ -74,10 +74,6 @@ test('workspace navigation defers inactive editors and remains usable during del
         } else {
           const button = tabs.locator(`button[data-workspace-tab="${key}"]`);
           assert.equal(await button.innerText(),label);
-          if(!await button.isVisible()){
-            const group=await button.locator('..').getAttribute('data-workspace-group');
-            await page.locator(`[data-workspace-group-selector="${group}"]`).click();
-          }
           await button.click();
           assert.equal(await button.getAttribute('aria-pressed'), 'true');
         }
@@ -116,8 +112,6 @@ test('workspace navigation defers inactive editors and remains usable during del
           assert.equal(await mobileSelect.evaluate(node => document.activeElement === node), true);
           await selectPanel('profile', catalog.businessHub.tabEditProfile);
         } else {
-          await page.locator('[data-workspace-group-selector=settings]').focus();
-          await page.keyboard.press('Enter');
           await profileTab.focus();
           assert.equal(await profileTab.evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
           await page.keyboard.press('Enter');
@@ -134,8 +128,10 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(await page.locator('.bh-header .ti-workspace').textContent(), catalog.tenantIdentity.businessHub);
         assert.equal(await page.locator('.bh-page > .ti-powered-by').count(), 1);
         assert.equal(await page.locator('.bh-page > .ti-powered-by').getByText(catalog.tenantIdentity.poweredBy, { exact: true }).count(), 1);
+        if(isMobile)await page.locator('.bh-header-actions-toggle').click();
         assert.ok(await page.getByRole('link', { name: catalog.tenantIdentity.exitHome, exact: true }).isEnabled());
-        assert.ok(isMobile ? await mobileSelect.isEnabled() : await page.locator('[data-workspace-group-selector=overview]').isEnabled());
+        if(isMobile)await page.locator('.bh-header-actions-toggle').click();
+        assert.ok(isMobile ? await mobileSelect.isEnabled() : await page.locator('[data-workspace-tab=overview]').isEnabled());
         await selectPanel('overview', catalog.businessHub.tabOverview);
         // The retained profile panel stays mounted under `hidden` while its
         // editor chunk loads, so its fallback remains in the DOM alongside
@@ -170,6 +166,7 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(fixture.state.requests.filter(request => request.path === '/api/businesses/4/profile-edit').length, profileReads, 'warm returns do not refetch and overwrite edits');
         timings.push({ language, transition: 'warm-profile-return', ms: Date.now() - start });
 
+        if(isMobile)await page.locator('.bh-header-actions-toggle').click();
         await page.locator('.bh-header-actions').getByRole('button', { name: `+ ${catalog.businessHub.addBusiness}`, exact: true }).click();
         const loadingDialog = page.getByRole('dialog', { name: catalog.businessHub.rooms.loadingWorkspace, exact: true });
         await loadingDialog.waitFor();
@@ -231,7 +228,6 @@ test('workspace navigation defers inactive editors and remains usable during del
       assert.ok(!teamAssets.some(asset => asset.includes('/BusinessMediaTab-')));
       for (const editor of editors) assert.equal(teamAssets.some(asset => asset.includes(`/${editor}-`)), false, `employee does not download ${editor}`);
       assert.equal(await teamPage.locator('button[data-workspace-tab=team]').count(),0,'team roster requires delegated manager+team.view');
-      await teamPage.locator('[data-workspace-group-selector=operations]').click();
       await teamPage.locator('button[data-workspace-tab=my-work]').click();
       await teamPage.locator('button[data-workspace-tab=my-work][aria-current=page]').waitFor();
     } finally { await teamContext.close(); }

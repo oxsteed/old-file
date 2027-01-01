@@ -104,3 +104,31 @@ exact-scope receipt and all protected CI are required before strict
 runtime start; both maintenance and old sidecar gates remain OFF in
 runtime. Independent source-table health scores/lifecycle/history and
 export debt remain outside this pair.
+
+## Strict producer successor (source OFF, no data changes)
+
+The staged active writer now prepares the owner/revision-bound typed health
+and lifecycle pair before binding the summary to the existing INSERT/UPDATE.
+An intermediate plaintext private tuple, even if overwritten within the same
+transaction, is not acceptable because it may remain in database WAL, page
+images or audit triggers. The new branch holds a current nonerased customer
+row lock before derived reads, locks any existing summary row, takes the exact
+native bigint maximum watermark and PostgreSQL transaction microsecond epoch,
+seals new producer JSON text, and passes only the typed private pair plus
+unchanged operational fields to the existing upsert. Authenticated current-key
+readback, exact binding and structural payload parity must pass before commit;
+a trigger-modified or wrong-revision result rolls back. Literal OFF keeps the
+original producer behavior, no extra locks or query.
+
+The disposable native PG16 fixture executes the actual producer SQL under
+a restricted fixture LOGIN, via a test-only in-memory stage adapter and an
+actual database trigger that refuses any private plaintext tuple on INSERT
+or UPDATE. New and recomputed typed writes, watermark beyond JS safe integer,
+owner lifecycle refusal, role-masked presentation, drift rollback and the
+original exact12 owner-maintenance proof pass. No active gate was changed.
+PGlite sidecar/legacy source-off checks also pass. Actual app role must be
+attested for customer FOR UPDATE and summary row locks before separate
+activation, old writers drained, current key verified and exact owner
+receipts authenticated. Historic plaintext WAL/backups, source health/
+lifecycle records, JSON outside these precise paths and other copies are not
+retired by this successor.

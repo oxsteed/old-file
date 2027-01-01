@@ -54,12 +54,10 @@ export const workspaceTabLabel = (tab, t) => Object.prototype.hasOwnProperty.cal
 // Group only the rooms already authorized by the existing role/launch
 // projection. Grouping must never add a room or alter its authority.
 export const WORKSPACE_ROOM_GROUPS = Object.freeze([
-  { id: 'overview', label: 'businessHub.menu.overview', tabs: ['overview'] },
-  { id: 'operations', label: 'businessHub.menu.operationsOverview', tabs: ['my-work','calendar','hours','appointments','waitlist','services','booking-services','products','maintenance','property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','workflow','health'] },
-  { id: 'customers', label: 'businessHub.menu.customers', tabs: ['clients','messages','leads','msg-templates','loyalty','reviews-mgmt','marketing','packages'] },
-  { id: 'finance', label: 'businessHub.menu.finance', tabs: ['quotes','invoices','credit','analytics','tax','goals','expenses','recurring','product-pricing','service-pricing'] },
-  { id: 'team', label: 'businessHub.menu.team', tabs: ['team','hiring','staff'] },
-  { id: 'settings', label: 'businessHub.menu.settings', tabs: ['profile','media','integrations','owner-console','gallery','policies','faqs','skills','ai'] },
+  { id: 'workspace', label: 'businessHub.workspaceGroup.workspace', tabs: ['overview','calendar','clients','messages','my-work','hours','appointments','waitlist','maintenance','property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','workflow','health','leads','msg-templates','loyalty','reviews-mgmt','marketing'] },
+  { id: 'finance', label: 'businessHub.workspaceGroup.commerce', tabs: ['services','products','quotes','invoices','credit','booking-services','packages','tax','goals','expenses','recurring','product-pricing','service-pricing'] },
+  { id: 'team', label: 'businessHub.workspaceGroup.people', tabs: ['team','hiring','staff'] },
+  { id: 'settings', label: 'businessHub.workspaceGroup.management', tabs: ['analytics','profile','media','integrations','owner-console','gallery','policies','faqs','skills','ai'] },
 ]);
 
 export function groupWorkspaceTabs(authorizedTabs = []) {

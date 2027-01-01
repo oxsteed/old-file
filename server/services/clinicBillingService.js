@@ -25,6 +25,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const clinicService = require('./clinicService');
+const { clinic: privateLines, failure: privacyFailure } = require('../security/privateRecords');
 
 const { ClinicError } = clinicService;
 const { requireMembership, assertUuid, assertDateString, clinicLocalDate } = clinicService._shared;
@@ -37,6 +38,20 @@ const TENDERS = Object.freeze(['cash_htg', 'cash_usd']);
 const CROSS_SCOPE = "(EXISTS (SELECT 1 FROM clinic_payments p WHERE p.invoice_id=i.id AND p.clinic_id<>i.clinic_id) OR EXISTS (SELECT 1 FROM clinic_invoice_lines l WHERE l.invoice_id=i.id AND l.clinic_id<>i.clinic_id))";
 const UNVERIFIED_CREDIT = "EXISTS (SELECT 1 FROM clinic_payments p WHERE p.invoice_id=i.id AND p.clinic_id=i.clinic_id AND p.tender='oxsteed_credit' AND p.status='completed')";
 const LINE_TYPES = Object.freeze(['consultation', 'medication', 'lab', 'other']);
+
+// All three line sources share the existing invoice transaction. Catalog
+// lines normally have no RETURNING clause, manual lines already return a row.
+async function insertLine(client, sql, params, session, manual = false) {
+  const result = await client.query(session && !manual ? sql + ' RETURNING *' : sql, params);
+  if (session) {
+    if (result.rows.length !== 1) throw privacyFailure();
+    const values = await session.insert(client, result.rows[0], {
+      clinicId: params[0], invoiceId: params[1],
+    });
+    if (privateLines.strict) Object.assign(result.rows[0], values);
+  }
+  return result;
+}
 
 function decimal(value, label, places, max) {
   const num = Number(value);
@@ -264,6 +279,7 @@ async function createInvoice(clinicId, actorUserId, input) {
     // on the line. A medication with no price blocks the build with a
     // named error rather than billing zero.
     if (input?.visitId) {
+      const lineSession = privateLines.begin();
       const { rows: dispenses } = await client.query(
         `SELECT d.id AS dispense_id, d.quantity, m.id AS medication_id,
                 m.name, m.strength, m.sale_price, m.sale_currency
@@ -286,14 +302,14 @@ async function createInvoice(clinicId, actorUserId, input) {
             `${d.name} is priced in ${d.sale_currency} but this invoice is in ${invoice.currency}`);
         }
         const unit = Number(d.sale_price);
-        await client.query(
+        await insertLine(client,
           `INSERT INTO clinic_invoice_lines
              (clinic_id, invoice_id, line_type, description, quantity,
               unit_amount, line_total, dispense_id, medication_id)
            VALUES ($1, $2, 'medication', $3, $4, $5, $6, $7, $8)`,
           [clinicId, invoice.id,
             `${d.name}${d.strength ? ` ${d.strength}` : ''}`,
-            d.quantity, unit, exactLineTotal(d.quantity,unit), d.dispense_id, d.medication_id]
+            d.quantity, unit, exactLineTotal(d.quantity,unit), d.dispense_id, d.medication_id], lineSession
         );
       }
       // Resulted lab orders bill the same way: priced from the test
@@ -319,12 +335,12 @@ async function createInvoice(clinicId, actorUserId, input) {
             `Lab test ${order.name} is priced in ${order.price_currency} but this invoice is in ${invoice.currency}`);
         }
         const unit = Number(order.price);
-        await client.query(
+        await insertLine(client,
           `INSERT INTO clinic_invoice_lines
              (clinic_id, invoice_id, line_type, description, quantity,
               unit_amount, line_total, lab_order_id)
            VALUES ($1, $2, 'lab', $3, 1, $4, $4, $5)`,
-          [clinicId, invoice.id, order.name, unit, order.lab_order_id]
+          [clinicId, invoice.id, order.name, unit, order.lab_order_id], lineSession
         );
       }
       invoice = await recomputeInvoice(client, invoice.id);
@@ -404,8 +420,12 @@ async function getInvoice(clinicId, actorUserId, invoiceId) {
     await lockDisclosurePatients(client,clinicId,[prior.patient_id]);
     const invoice=await loadInvoice(client,clinicId,invoiceId);
     if(invoice.patient_id!==prior.patient_id)throw new ClinicError(409,'Invoice patient scope changed; reload and retry');
+    const lineSession = privateLines.strict ? privateLines.begin() : null;
     const { rows: lines } = await client.query(
-      `SELECT * FROM clinic_invoice_lines WHERE invoice_id = $1 AND clinic_id=$2 ORDER BY created_at ASC`,
+      lineSession
+        ? `SELECT s.*, ${privateLines.projection} FROM public.clinic_invoice_lines s ${privateLines.join}
+            WHERE s.invoice_id=$1 AND s.clinic_id=$2 ORDER BY s.created_at ASC`
+        : `SELECT * FROM clinic_invoice_lines WHERE invoice_id = $1 AND clinic_id=$2 ORDER BY created_at ASC`,
       [invoiceId,clinicId]
     );
     const { rows: payments } = await client.query(
@@ -415,7 +435,7 @@ async function getInvoice(clinicId, actorUserId, invoiceId) {
     await auditBillingRead(client,clinicId,actorUserId,actor.role,[invoice.patient_id],'invoice_detail_read');
     const result={
       ...invoiceView(invoice),
-      lines: lines.map(lineView),
+      lines: lines.map(row => lineView(lineSession ? lineSession.read(row, { clinicId, invoiceId }) : row)),
       payments: payments.map(paymentView),
     };
     await client.query('COMMIT');
@@ -489,13 +509,13 @@ async function addLine(clinicId, actorUserId, invoiceId, input) {
     if (invoice.status !== 'draft') {
       throw new ClinicError(409, 'Lines can only change while the invoice is a draft');
     }
-    const { rows } = await client.query(
+    const { rows } = await insertLine(client,
       `INSERT INTO clinic_invoice_lines
          (clinic_id, invoice_id, line_type, description, quantity, unit_amount, line_total)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
       [clinicId, invoiceId, input.lineType, description, quantity,
-        unitAmount, exactLineTotal(quantity,unitAmount)]
+        unitAmount, exactLineTotal(quantity,unitAmount)], privateLines.begin(), true
     );
     const updated = await recomputeInvoice(client, invoiceId);
     await client.query('COMMIT');

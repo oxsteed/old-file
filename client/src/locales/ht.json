@@ -10508,6 +10508,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Rechèch tèks nan notifikasyon mesaj yo pa disponib pou yon ti tan. N ap montre rezilta lòt aktivite yo.",
+    "messageBodySearchLimited": "Rechèch nan tèks mesaj yo pa disponib pou yon ti tan. Rezilta lòt aktivite yo ka toujou parèt.",
     "title": "Aktivite",
     "liveHistory": "Istwa an dirèk",
     "description": "Yon sèl kote pou òf, kòmand, rezèvasyon, mesaj, dosye sipò, ak resi peman dirèk pou prèv ak istwa pa janm disparèt.",
@@ -10931,6 +10932,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Espas travay",
+      "commerce": "Komès",
+      "people": "Ekip",
+      "management": "Jesyon"
+    },
     "invoiceAmountsLocked": "Ou pa ka chanje atik ak montan total yo apre ou fin voye yon fakti.",
     "financialAmountUnavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman.",
     "raiseCapital": "Ranmase kapital",

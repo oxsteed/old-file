@@ -186,7 +186,7 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
 
 
  const nav=()=>page.locator('.bh-workspace-navigation');
- const chooseRoom=async id=>{const button=nav().locator('[data-workspace-tab="'+id+'"]');if(!await button.isVisible()){const group=await button.locator('..').getAttribute('data-workspace-group');await nav().locator('[data-workspace-group-selector="'+group+'"]').click();}if(await button.isVisible())await button.click();};
+ const chooseRoom=async id=>{const button=nav().locator('[data-workspace-tab="'+id+'"]');await button.waitFor();await button.click();};
  await navigate('/business-hub?biz=202&tab=invoices');
  await page.getByText('FIXTURE-01',{exact:true}).waitFor();
  assert.match(await nav().locator('.bh-role-pill').innerText(),/manager/i);
@@ -202,9 +202,24 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  assert.deepEqual(await mobile.locator('option').allTextContents(),managedLabels);
  assert.equal(await nav().locator('.bh-tabs').isVisible(),false);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
- await mobile.selectOption('calendar');
+ const menuToggle=nav().locator('.bh-mobile-navigation-toggle');
+ await menuToggle.click();
+ assert.equal(await menuToggle.getAttribute('aria-expanded'),'true');
+ assert.equal(await nav().locator('.bh-tabs').isVisible(),true);
+ // The mobile disclosure exposes the same authorization projection, not a
+ // separately curated list. It closes and restores focus on Escape or choice.
+ assert.deepEqual(await nav().locator('.bh-tabs button').allTextContents(),managedLabels);
+ await nav().locator('[data-workspace-tab="calendar"]').focus();
+ await page.keyboard.press('Escape');
+ assert.equal(await menuToggle.getAttribute('aria-expanded'),'false');
+ assert.equal(await menuToggle.evaluate(el=>document.activeElement===el),true);
+ await menuToggle.click();
+ await nav().locator('[data-workspace-tab="calendar"]').click();
  await page.waitForURL('**/business/202/workspace/calendar');
  assert.equal(await mobile.inputValue(),'calendar');
+ assert.equal(await menuToggle.getAttribute('aria-expanded'),'false');
+ assert.equal(await nav().locator('.bh-tabs').isVisible(),false);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
  await page.setViewportSize({width:1280,height:920});
 
  // Preserve the original honest invalid-room route contract after extraction:

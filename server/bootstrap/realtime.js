@@ -7,11 +7,10 @@ const defaultSupportService = require('../services/websocketService');
 const { bindChatNamespace, createChatAuthenticator } = require('../realtime/chatNamespace');
 const { bindRestaurantDisplayNamespace } = require('../realtime/restaurantDisplayNamespace');
 const { bindMediaNamespace } = require('../realtime/mediaNamespace');
-const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const tokenRevocationService = require('../services/tokenRevocationService');
 const { resolveSocketAccessToken } = require('../utils/accessCookie');
-const { isAccessTokenPayload } = require('../utils/accessToken');
+const { isAccessTokenPayload, verifyAccessTokenSignature } = require('../utils/accessToken');
 const runtimeState = require('../services/runtimeState');
 
 const REALTIME_INSTANCE = Symbol.for('oxsteed.realtime.instance');
@@ -169,7 +168,7 @@ function createRealtimeServer({
       }
       if (!token) return next(new Error('Authentication required'));
       try {
-        const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+        const decoded = verifyAccessTokenSignature(token, jwtSecret);
         // F-16: allow-list - only real access tokens open a socket.
         if (!isAccessTokenPayload(decoded)) {
           return next(new Error('Invalid support token'));

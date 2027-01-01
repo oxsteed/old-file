@@ -12,6 +12,9 @@ const actual=require('../security/businessMemberWageActivation');assert.deepEqua
 // Source gate mock is fixture-only; exact runtime source remains hard OFF.
 const activation=require.resolve('../security/businessMemberWageActivation');
 require.cache[activation]={id:activation,filename:activation,loaded:true,exports:Object.freeze({dualWrite:true,strictRead:true})};
+const ownerActivation=require.resolve('../security/businessMemberWageMaintenanceActivation');
+assert.deepEqual(require(ownerActivation),{ownerMaintenance:false});
+require.cache[ownerActivation]={id:ownerActivation,filename:ownerActivation,loaded:true,exports:Object.freeze({ownerMaintenance:true})};
 const wage=require('../security/businessMemberWage'),maintenance=require('../security/businessMemberWageMaintenance'),team=require('../services/team/membership');
 const read=n=>fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8');
 const pick=(sql,regex)=>{const m=sql.match(regex);assert(m);return m[0];};

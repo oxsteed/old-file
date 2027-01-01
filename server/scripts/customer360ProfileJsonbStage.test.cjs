@@ -21,8 +21,10 @@ const profile = { sources: {}, events: { n: 0, lastAt: null }, health: {
 test('actual source-off hook never reads or writes', async () => {
   assert.equal(stage.STAGE_CUSTOMER360_PROFILE_JSONB, false);
   await stage.captureIfStaged({ query() { throw Error('unexpected database call'); } }, a);
-  assert.match(service, /if \(profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB\) \{\s*if\(profileInPlace.WRITE_PROFILE_PATHS_ACTIVE\)throw new Error\("Conflicting customer profile protection stages"\);\s*await profileJsonbStage.captureIfStaged\(client, customerId\);\s*\}\s*row=await profileInPlace.writeIfStaged\(client,row\);\s*await client.query\("COMMIT"\)/);
+  assert.match(service, /if \(profileJsonbStage.STAGE_CUSTOMER360_PROFILE_JSONB\) \{\s*if\(profileInPlace.WRITE_PROFILE_PATHS_ACTIVE\)throw new Error\("Conflicting customer profile protection stages"\);\s*await profileJsonbStage.captureIfStaged\(client, customerId\);\s*\}\s*row=await profileInPlace.writeIfStaged\(client,row,prepared\);\s*await client.query\("COMMIT"\)/);
   assert.equal(inPlace.WRITE_PROFILE_PATHS_ACTIVE,false);
+  assert.equal(await inPlace.lockActorIfStaged({query(){throw Error('unexpected database call');}},a),null);
+  assert.equal(await inPlace.prepareWriteIfStaged({query(){throw Error('unexpected database call');}},a,'c360-summary-v1',profile,'0'),null);
   const legacy={customer_id:a,summary:profile};
   assert.equal(await inPlace.writeIfStaged({query(){throw Error('unexpected database call');}},legacy),legacy);
 });

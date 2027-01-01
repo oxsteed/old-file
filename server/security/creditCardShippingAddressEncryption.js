@@ -97,6 +97,8 @@ async function persistAfterInsert(client,cardId,customerId,keys){
 const counters=()=>({missing:0,invalid:0,oversized:0,mismatch:0,authenticatedCurrent:0,authenticatedRetired:0,sqlNullWithoutShadow:0});
 function bound(n,cap){assert(Number.isSafeInteger(n)&&n>=1&&n<=cap);}
 async function validateSchema(client){
+  const mode=await client.query("SELECT current_setting('session_replication_role')='origin' AS origin, current_setting('row_security')='off' AS rls_off");
+  assert(mode.rows.length===1&&mode.rows[0].origin===true&&mode.rows[0].rls_off===true);
   const pk=await client.query(`SELECT a.attname AS name,format_type(a.atttypid,a.atttypmod) AS type
     FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
     WHERE i.indrelid='public.oxsteed_credit_cards'::regclass AND i.indisprimary`);
@@ -115,9 +117,9 @@ async function validateSchema(client){
   const c=Object.fromEntries(cols.rows.map(r=>[r.name,r]));
   assert(cols.rows.length===3&&c.customer_id.type==='uuid'&&c.customer_id.required&&c.shipping_address.type==='jsonb'&&
     c.shipping_address_encrypted.type==='text'&&c.shipping_address_encrypted.required);
-  const rel=await client.query(`SELECT relkind,EXISTS(SELECT 1 FROM pg_inherits WHERE inhparent=c.oid) AS children
+  const rel=await client.query(`SELECT relkind,relpersistence,EXISTS(SELECT 1 FROM pg_inherits WHERE inhparent=c.oid OR inhrelid=c.oid) AS inheritance
     FROM pg_class c WHERE c.oid IN ('public.oxsteed_credit_cards'::regclass,'public.credit_card_shipping_address_private'::regclass)`);
-  assert(rel.rows.length===2&&rel.rows.every(r=>r.relkind==='r'&&!r.children));
+  assert(rel.rows.length===2&&rel.rows.every(r=>r.relkind==='r'&&r.relpersistence==='p'&&r.inheritance===false));
   const tr=await client.query(`SELECT t.tgenabled,t.tgtype::int AS type,p.proname,p.prosecdef,p.proconfig,p.prosrc,
     p.pronamespace::regnamespace::text AS namespace,t.tgattr::text AS columns
     FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid='public.oxsteed_credit_cards'::regclass
@@ -137,12 +139,19 @@ async function verify(client,{env=process.env,batchSize=20,maxRows=20000,maxDura
     const posture=await client.query("SELECT current_setting('transaction_isolation') AS isolation,current_setting('transaction_read_only') AS read_only,current_setting('row_security') AS row_security");
     assert(posture.rows.length===1&&posture.rows[0].isolation==='repeatable read'&&posture.rows[0].read_only==='on'&&posture.rows[0].row_security==='off');
     await validateSchema(client);
+    const totals=await client.query(`SELECT (SELECT count(*) FROM public.oxsteed_credit_cards)::text AS source,
+      (SELECT count(*) FROM public.${TABLE})::text AS shadow`);
+    assert(totals.rows.length===1&&/^\d+$/.test(totals.rows[0].source)&&/^\d+$/.test(totals.rows[0].shadow));
+    const sourceTotal=BigInt(totals.rows[0].source),shadowTotal=BigInt(totals.rows[0].shadow);
+    let sideSeen=0n;
     while(performance.now()<deadline){
       const take=Math.min(batchSize,maxRows-report.checked);
       const {rows}=await client.query(`SELECT ${SOURCE} ${FROM} WHERE ($1::uuid IS NULL OR c.id>$1::uuid) ORDER BY c.id LIMIT $2`,[after,take+1]);
       for(const row of rows.slice(0,take)){
         if(performance.now()>=deadline)break;
-        report[inspect(row,keys)]++;report.checked++;after=id(row.id);
+        const next=id(row.id);assert(after===null||next>after);
+        if(row.shadow_id!==null)sideSeen++;
+        report[inspect(row,keys)]++;report.checked++;after=next;
       }
       if(performance.now()>=deadline)break;
       if(rows.length<=take){report.complete=true;break;}
@@ -150,6 +159,10 @@ async function verify(client,{env=process.env,batchSize=20,maxRows=20000,maxDura
     }
     const orphan=await client.query(`SELECT COUNT(*)::int AS n FROM public.${TABLE} p LEFT JOIN public.oxsteed_credit_cards c ON p.card_id=c.id WHERE c.id IS NULL`);
     report.orphan=orphan.rows[0].n;
+    assert(BigInt(report.checked)<=sourceTotal&&sideSeen<=shadowTotal&&Number.isSafeInteger(report.orphan)&&report.orphan>=0);
+    // Exact unfiltered snapshot, not a successful subset or vacuous prefix.
+    report.complete=report.complete&&BigInt(report.checked)===sourceTotal&&sideSeen+BigInt(report.orphan)===shadowTotal;
+
     await client.query('COMMIT');began=false;
   }catch{if(began)try{await client.query('ROLLBACK');}catch{}throw failure();}
   report.shadowProofReady=report.complete&&report.orphan===0&&report.authenticatedCurrent+report.sqlNullWithoutShadow===report.checked;

@@ -10207,6 +10207,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "La búsqueda de texto en las notificaciones de mensajes no está disponible temporalmente. Se muestran los resultados de otras actividades.",
+    "messageBodySearchLimited": "La búsqueda de texto en mensajes no está disponible temporalmente. Es posible que se sigan mostrando resultados de otras actividades.",
     "title": "Actividad",
     "liveHistory": "Historial en vivo",
     "description": "Un solo lugar para ofertas, pedidos, reservas, mensajes, casos de soporte y comprobantes de pagos directos, para que las pruebas y el historial no desaparezcan.",
@@ -10630,6 +10631,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Espacio de trabajo",
+      "commerce": "Comercio",
+      "people": "Equipo",
+      "management": "Gestión"
+    },
     "invoiceAmountsLocked": "Las partidas y los totales no se pueden cambiar después de enviar una factura.",
     "financialAmountUnavailable": "No se pudo verificar la moneda o el importe. Actualiza antes de realizar cambios.",
     "raiseCapital": "Recaudar capital",

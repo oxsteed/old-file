@@ -1,5 +1,5 @@
 'use strict';
-const {encryptValue,decryptValue,loadKeyring,bootstrapKeyId,classifyCiphertext}=require('../utils/encryptionKeyring');
+const {encryptValue,decryptValue,loadKeyring,bootstrapKeyId,deriveBootstrapDek,PURPOSES,classifyCiphertext}=require('../utils/encryptionKeyring');
 const activation=require('./businessMemberWageActivation');
 const TABLE='business_member_wage_private';
 const FIELDS=Object.freeze(['hourly_wage_cents','pay_rate_cents']);
@@ -41,7 +41,21 @@ function decode(row,field,env=process.env){
 function requireKeys(env=process.env){
  let ring;try{ring=loadKeyring(env);}catch{throw unavailable();}
  const active=ring.activeByPurpose.get('payroll');
- if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId===bootstrapKeyId('payroll'))throw unavailable();
+ if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId.includes('bootstrap'))throw unavailable();
+ try{
+   const roots=[env.OXSTEED_KEK,env.ENCRYPTION_KEY].filter(Boolean).map(v=>{
+     if(typeof v!=='string'||!/^[0-9a-f]{64}$/i.test(v.trim()))throw unavailable();
+     return Buffer.from(v.trim(),'hex');
+   });
+   if(roots.length>1&&roots[0].equals(roots[1]))throw unavailable();
+   const distinct=new Set();
+   for(const entry of ring.keys.values()){
+     const hex=entry.dek.toString('hex');
+     if(distinct.has(hex)||roots.some(root=>root.equals(entry.dek)))throw unavailable();
+     distinct.add(hex);
+   }
+   if(roots.some(root=>PURPOSES.some(p=>deriveBootstrapDek(root,p).equals(active.dek))))throw unavailable();
+ }catch{throw unavailable();}
  const probe={id:'9223372036854775807',business_id:1};
  for(const field of FIELDS){
    const cipher=encode(probe,field,null,env);

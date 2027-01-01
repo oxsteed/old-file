@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+const { verifyAccessTokenSignature } = require('../utils/accessToken');
 const logger = require('../utils/logger');
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -9,7 +9,7 @@ if (!JWT_SECRET) {
 }
 
 function verifyToken(token) {
-  return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+  return verifyAccessTokenSignature(token, JWT_SECRET);
 }
 
 module.exports = { verifyToken };

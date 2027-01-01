@@ -9,7 +9,7 @@ const {execFileSync}=require('node:child_process'),{randomBytes}=require('node:c
 const net=require('node:net');
 const {Client,Pool}=require('pg');
 const family=require('../security/mediaVerificationDetails');
-const {encodeBoundDetails,decodeBoundDetails,planOwnerBoundBackfill,encodeDetails,proveExactOneNote}=family.testOnly;
+const {encodeBoundDetails,decodeBoundDetails,planOwnerBoundBackfill,encodeDetails,proveExactOneNote,lockWriteActor,proveWrittenRequest}=family.testOnly;
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'35'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'mediafixture'}));
@@ -73,6 +73,104 @@ async function main(){
    await owner.query('INSERT INTO media_verification_requests(id,requester_user_id,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)',[id,subject,'restaurant',entity,JSON.stringify(details)]);
   }
   const read=async(client,id)=>(await client.query('SELECT id,requester_user_id,entity_type,entity_id,details,status,updated_at::text FROM media_verification_requests WHERE id=$1',[id])).rows[0];
+  // Restricted application-role active-writer rehearsal: actor/entity
+  // locks and exact persisted typed receipt in its own transaction.
+  await owner.query(`GRANT SELECT(id,is_active,deleted_at,pseudonymized_at),UPDATE(id) ON public.users TO ${WRITER};
+   GRANT SELECT(id,owner_user_id,status),UPDATE(id) ON public.food_restaurants TO ${WRITER}`);
+  await stage.query('BEGIN');try{
+   assert.equal(await lockWriteActor(stage,uid),true);
+   assert.equal(await lockWriteActor(stage,'00000000-0000-4000-8000-000000000099'),false);
+   const entity=await stage.query("SELECT id::text FROM public.food_restaurants WHERE id=7 AND owner_user_id=$1 AND status<>'suspended' FOR SHARE",[uid]);
+   assert.equal(entity.rowCount,1);
+   await owner.query('BEGIN');
+   await assert.rejects(owner.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE NOWAIT',[uid]),e=>e.code==='55P03');
+   await owner.query('ROLLBACK');
+   await owner.query('BEGIN');
+   await assert.rejects(owner.query('SELECT 1 FROM food_restaurants WHERE id=7 FOR UPDATE NOWAIT'),e=>e.code==='55P03');
+   await owner.query('ROLLBACK');
+   const current=await read(stage,a),scope={id:a,requester_user_id:uid,entity_type:'restaurant',entity_id:'7'};
+   const typed=encodeBoundDetails(notes,scope,env);
+   const {rows:[saved]}=await stage.query('UPDATE media_verification_requests SET details=$2 WHERE id=$1 RETURNING id,requester_user_id,entity_type,entity_id,details,status',[a,JSON.stringify(typed)]);
+   assert.deepEqual(proveWrittenRequest(saved,scope,notes,env).details,notes);
+   for(const bad of [{...saved,status:'withdrawn'},{...saved,entity_id:'9'},{...saved,details:notes},{...saved,details:encodeBoundDetails({notes:'other synthetic'},scope,env)},{...saved,details:{notes:{'$encPath':'invalid'}}}]){
+    assert.throws(()=>proveWrittenRequest(bad,scope,notes,env));
+   }
+   assert.deepEqual(proveWrittenRequest({...saved,details:{}},scope,{},env).details,{});
+   assert.throws(()=>proveWrittenRequest({...saved,details:null},scope,{},env));
+   // A trigger-mutated persisted result is detected before COMMIT; rollback
+   // restores existing plaintext and timestamps (no false-success request).
+   const rotated={OXSTEED_KEK:env.OXSTEED_KEK,OXSTEED_DEK_KEYRING:JSON.stringify([
+    ...generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'writefixture2'}),
+    ...JSON.parse(env.OXSTEED_DEK_KEYRING).map(k=>({...k,status:'retired'}))])};
+   assert.throws(()=>proveWrittenRequest(saved,scope,notes,rotated));
+  }finally{await stage.query('ROLLBACK');}
+  assert.deepEqual((await read(stage,a)).details,notes);
+  await owner.query(`CREATE FUNCTION synthetic_writer_drift() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN NEW.details=jsonb_build_object('notes','synthetic wrong');RETURN NEW;END$$;
+    CREATE TRIGGER synthetic_writer_drift BEFORE UPDATE OF details ON media_verification_requests FOR EACH ROW EXECUTE FUNCTION synthetic_writer_drift()`);
+  await stage.query('BEGIN');try{
+   const scope={id:a,requester_user_id:uid,entity_type:'restaurant',entity_id:'7'};
+   const typed=encodeBoundDetails(notes,scope,env);
+   const {rows:[drift]}=await stage.query('UPDATE media_verification_requests SET details=$2 WHERE id=$1 RETURNING id,requester_user_id,entity_type,entity_id,details,status',[a,JSON.stringify(typed)]);
+   assert.throws(()=>proveWrittenRequest(drift,scope,notes,env));
+  }finally{await stage.query('ROLLBACK');}
+  await owner.query('DROP TRIGGER synthetic_writer_drift ON media_verification_requests; DROP FUNCTION synthetic_writer_drift()');
+  assert.deepEqual((await read(stage,a)).details,notes);
+  await owner.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[uid]);
+  await stage.query('BEGIN');try{assert.equal(await lockWriteActor(stage,uid),false);}finally{await stage.query('ROLLBACK');}
+  await owner.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[uid]);
+  // Execute actual controller create/duplicate/resubmit branches with its
+  // synthetic restricted LOGIN and in-memory active writer/compatible reader
+  // adapter. Only unrelated process integrations are replaced; SQL is real.
+  await owner.query(`ALTER TABLE public.food_restaurants ADD COLUMN display_name text DEFAULT 'Synthetic entity', ADD COLUMN is_verified boolean DEFAULT false;
+    GRANT SELECT(display_name,is_verified) ON public.food_restaurants TO ${WRITER};
+    GRANT INSERT(id,requester_user_id,entity_type,entity_id,details),
+      UPDATE(status,reviewer_note,reviewed_by,reviewed_at,submitted_at,updated_at) ON public.media_verification_requests TO ${WRITER}`);
+  await owner.query("INSERT INTO food_restaurants(id,owner_user_id,status) VALUES(11,$1,'active')",[uid]);
+  const routePool=new Pool({host:'127.0.0.1',port,user:WRITER,password:secrets[WRITER],database:DB,ssl:false,max:1});
+  try{
+   const Module=require('node:module'),originalLoad=Module._load;
+   const adapter={...family,WRITE_ACTIVE:true,lockActorIfWriting:lockWriteActor,
+    writeDetails:(details,id,scope)=>encodeBoundDetails(details,{...scope,id},env),
+    readWrittenRequestIfActive:(row,scope,details)=>proveWrittenRequest(row,scope,details,env),
+    readRequest:row=>({...row,details:decodeBoundDetails(row.details,row,{strict:false,env})})};
+   Module._load=function(request,parentNode,...args){
+    if(parentNode?.filename.endsWith('/controllers/mediaVerificationController.js')){
+     if(request==='../db')return routePool;
+     if(request==='../security/mediaVerificationDetails')return adapter;
+     if(request==='../security/userContactRead')return {userContactRead:{encrypted:false}};
+     if(request==='../utils/logger')return {error(){}};
+     if(request==='../utils/mediaError')return {sendMediaError:(res)=>res.status(500).json({error:'synthetic fixture error'})};
+     if(request==='../utils/storage')return {normalizeStoredPublicUrl:v=>v};
+     if(request==='../utils/diditGate')return {isDiditVerificationFresh:()=>true};
+    }
+    return originalLoad.call(this,request,parentNode,...args);
+   };
+   let controller;try{controller=require('../controllers/mediaVerificationController');}finally{Module._load=originalLoad;}
+   const call=async(note)=>{
+    const response={code:200,status(n){this.code=n;return this;},json(v){this.body=v;return this;}};
+    await controller.createRequest({user:{id:uid},body:{entity_type:'restaurant',entity_id:'11',details:{notes:note}}},response);
+    return response;
+   };
+   await owner.query(`CREATE FUNCTION synthetic_typed_route_guard() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+    IF NOT ((NEW.details->'notes') ? '$encPath') THEN RAISE EXCEPTION 'synthetic plaintext note'; END IF;RETURN NEW;END$$;
+    CREATE TRIGGER synthetic_typed_route_guard BEFORE INSERT OR UPDATE OF details ON media_verification_requests FOR EACH ROW EXECUTE FUNCTION synthetic_typed_route_guard()`);
+   const created=await call('Synthetic route evidence');assert.equal(created.code,201);
+   const routeId=created.body.request.id;assert.deepEqual(created.body.request.details,{notes:'Synthetic route evidence'});
+   const duplicate=await call('Synthetic duplicate');assert.equal(duplicate.code,409);assert.deepEqual(duplicate.body.request.details,{notes:'Synthetic route evidence'});
+   await owner.query("UPDATE media_verification_requests SET status='needs_changes' WHERE id=$1",[routeId]);
+   const revised=await call('Synthetic revised route evidence');assert.equal(revised.code,201);assert.equal(revised.body.request.id,routeId);
+   assert.deepEqual(revised.body.request.details,{notes:'Synthetic revised route evidence'});
+   await owner.query("UPDATE media_verification_requests SET status='needs_changes' WHERE id=$1",[routeId]);
+   const routeBefore=await read(owner,routeId);
+   await owner.query(`CREATE FUNCTION synthetic_z_route_drift() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+    NEW.details=jsonb_build_object('notes',jsonb_build_object('$encPath','invalid'));RETURN NEW;END$$;
+    CREATE TRIGGER synthetic_z_route_drift BEFORE UPDATE OF details ON media_verification_requests FOR EACH ROW EXECUTE FUNCTION synthetic_z_route_drift()`);
+   assert.equal((await call('Synthetic refused drift')).code,500);
+   assert.deepEqual(await read(owner,routeId),routeBefore);
+   await owner.query('DROP TRIGGER synthetic_z_route_drift ON media_verification_requests;DROP FUNCTION synthetic_z_route_drift();DROP TRIGGER synthetic_typed_route_guard ON media_verification_requests;DROP FUNCTION synthetic_typed_route_guard()');
+   await owner.query('DELETE FROM media_verification_requests WHERE id=$1',[routeId]);
+   console.log('PASS actual Media mounted-controller strict writer SQL, typed-only insert/retry/review resubmit, compatible duplicate read and precommit drift rollback');
+  }finally{await routePool.end();}
   const before=await read(stage,a);
   assert.equal(await read(stage,b),undefined);assert.equal(await read(legacy,a),undefined);
   assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[false,false,false,false]);
@@ -175,7 +273,7 @@ async function main(){
    assert.deepEqual(await read(owner,b),after);
   }finally{await maintenance.end();await filtered.end();}
 
-  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, compatibility writer/strict reader and maintenance OFF; strict codec verified separately');
+  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, compatibility writer/strict reader and maintenance OFF; strict codec/active actor and entity locks/exact precommit write receipt/trigger drift rollback verified separately');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
   if(startAttempted){try{command('pg_ctl',['-D',dir,'-m','fast','-w','stop']);stopped=true;}catch{console.error('Disposable PostgreSQL cleanup unproven; fixture directory retained');process.exitCode=1;}}

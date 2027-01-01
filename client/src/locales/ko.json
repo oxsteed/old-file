@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "메시지 알림 텍스트 검색은 일시적으로 사용할 수 없습니다. 다른 활동의 검색 결과가 표시됩니다.",
+    "messageBodySearchLimited": "메시지 텍스트 검색은 일시적으로 사용할 수 없습니다. 다른 활동의 검색 결과는 계속 표시될 수 있습니다.",
     "title": "활동",
     "liveHistory": "실시간 기록",
     "description": "입찰, 주문, 예약, 메시지, 지원 케이스 및 직접 결제 영수증을 한곳에 모아 증빙과 기록이 사라지지 않도록 합니다.",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "작업 공간",
+      "commerce": "상거래",
+      "people": "팀",
+      "management": "관리"
+    },
     "invoiceAmountsLocked": "청구서를 보낸 후에는 항목과 총액을 변경할 수 없습니다.",
     "financialAmountUnavailable": "통화 또는 금액을 확인할 수 없습니다. 변경하기 전에 새로고침하세요.",
     "procurement": {

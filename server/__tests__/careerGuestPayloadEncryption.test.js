@@ -149,3 +149,29 @@ test('guest confirmation with newly required question rejects before application
  await expect(confirmGuestApplication(db,{opening:openingState,token:'fixture-token'})).rejects.toMatchObject({code:'validation_failed'});
  expect(db.query.mock.calls.some(([sql])=>sql.includes('INSERT INTO career_applications'))).toBe(false);
 });
+
+test('actual authorized guest confirmation decrypts precise pending private text before downstream revalidation and rejects changed binding',async()=>{
+ const {createHash}=require('node:crypto'),token='fixture-private-text-token',tokenHash=createHash('sha256').update(token).digest('hex');
+ const scope={openingId:opening,tokenHash};
+ const currentPayload={...payload,screener:{...payload.screener,answers:payload.screener.answers.map(a=>({...a,answer:'sample'}))}};
+ const typed=testOnly.encodePrivateText(currentPayload,A,scope,env);
+ const base={id:A,opening_id:opening,token_hash:tokenHash,email:fixture.email,locale:'en',expires_at:new Date(Date.now()+60000),payload:typed};
+ const open={id:opening,is_accepting:true,allow_guest_applications:true,country_code:'US',employer_type:'platform'};
+ const oldEnv=process.env;process.env={...oldEnv,...env}; // strict codec rejects Jest Proxy
+ try{
+  const db={query:jest.fn().mockResolvedValueOnce({rows:[base]})
+   .mockResolvedValueOnce({rows:[{id:opening,status:'open',moderation_status:'ok',in_window:true,allow_guest_applications:true}]})
+   .mockResolvedValueOnce({rows:[{n:1}]})
+   .mockResolvedValueOnce({rows:[{id:'4',preset_code:null,prompt:'Current synthetic question',answer_type:'choice',choices:['sample'],required:true,dealbreaker:false}]})
+   .mockResolvedValueOnce({rows:[{id:'99'}]}).mockResolvedValue({rows:[]})};
+  await expect(confirmGuestApplication(db,{opening:open,token})).resolves.toEqual({application_id:'99',replayed:false});
+  expect(db.query.mock.calls[0][1]).toEqual([tokenHash,opening]);
+  const application=db.query.mock.calls.find(([sql])=>sql.includes('INSERT INTO career_applications'));
+  expect(application[1][8]).toEqual(payload.cover_letter); // downstream remains separate debt
+  const answers=db.query.mock.calls.find(([sql])=>sql.includes('SET screener_answers'));
+  expect(JSON.parse(answers[1][1])[0]).toMatchObject({question_id:'4',prompt:'Current synthetic question',answer:'sample'});
+  const corrupt={query:jest.fn().mockResolvedValue({rows:[{...base,token_hash:'b'.repeat(64)}]})};
+  await expect(confirmGuestApplication(corrupt,{opening:open,token})).rejects.toThrow(/unavailable/);
+  expect(corrupt.query).toHaveBeenCalledTimes(1);
+ }finally{process.env=oldEnv;}
+});

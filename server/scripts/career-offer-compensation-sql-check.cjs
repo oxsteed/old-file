@@ -6,8 +6,8 @@ const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'31'.repeat(32)};
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'fixture'}));Object.assign(process.env,env);
 const plug=(module,exports)=>{const filename=require.resolve(module);require.cache[filename]={id:filename,filename,loaded:true,exports};};
-assert.deepEqual(require('../security/careerOfferCompensationActivation'),{dualWrite:false,strictRead:false});
-plug('../security/careerOfferCompensationActivation',Object.freeze({dualWrite:true,strictRead:true}));
+assert.deepEqual(require('../security/careerOfferCompensationActivation'),{dualWrite:false,strictRead:false,ownerMaintenance:false});
+plug('../security/careerOfferCompensationActivation',Object.freeze({dualWrite:true,strictRead:true,ownerMaintenance:true}));
 plug('../db',{query:async()=>{throw Error('Fixture forbids external db');}});
 const notices=[];
 plug('../services/careers/notify',{notifyApplicant:async(_db,_app,v)=>notices.push(v),notifyHiringTeam:async(_db,_app,v)=>notices.push(v),notifyUser:async()=>{},hiringWorkspaceUrl:()=>'/fixture'});
@@ -36,6 +36,7 @@ const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000
   await pg.exec(pick(phase,'ALTER TABLE career_applications','-- ── Guest apply'));
   await pg.exec('CREATE TABLE career_background_checks(id BIGSERIAL PRIMARY KEY,offer_id BIGINT,status TEXT,updated_at TIMESTAMPTZ); CREATE TABLE career_onboarding_runs(id BIGSERIAL PRIMARY KEY,application_id BIGINT);');
   const migration=read('20261227042000_career_offer_compensation_encryption.sql');await pg.exec(migration);await pg.exec(migration);
+  await pg.exec(fs.readFileSync(path.join(__dirname,'../staging/career-offer-compensation-trigger/harden.sql'),'utf8'));
   await pg.exec("INSERT INTO career_openings(id,employer_type,slug,title,currency_code,compensation_min,compensation_max,compensation_period) VALUES(1,'platform','fixture','Synthetic','JPY',0,100,'hourly')");
   for(const [i,u,e] of [[app,A,'a'],['2',B,'b'],['3',C,'c']])await db.query("INSERT INTO career_applications(id,opening_id,user_id,applicant_email,first_name,last_name,stage) VALUES($1,1,$2,$3,'Synthetic','Fixture','offer')",[i,u,e+'@fixture.invalid']);
   // Real stored history deliberately has disagreeing mirrors, SQL null,
@@ -88,7 +89,7 @@ const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000
   assert.equal((await maintenance.verify(db,{env})).missing,1);
   let raced=false;
   const racing={query:async(sql,p)=>{
-   if(!raced&&sql.startsWith('INSERT INTO public.career_offer_compensation_private')){raced=true;await db.query('UPDATE career_offers SET compensation=5.55 WHERE id=$1',[id]);}
+   if(!raced&&sql.startsWith('INSERT INTO public.career_offer_compensation_private')){raced=true;await db.query('SET LOCAL search_path=pg_catalog,public,pg_temp');await db.query('UPDATE career_offers SET compensation=5.55 WHERE id=$1',[id]);await db.query('SET LOCAL search_path=pg_catalog,pg_temp');}
    return db.query(sql,p);
   }};
   const cas=await maintenance.maintain(racing,{mode:'apply',env});assert.equal(cas.concurrent,1);

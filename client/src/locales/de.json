@@ -6721,6 +6721,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Die Textsuche in Nachrichtenbenachrichtigungen ist vorübergehend nicht verfügbar. Ergebnisse anderer Aktivitäten werden angezeigt.",
+    "messageBodySearchLimited": "Die Textsuche in Nachrichten ist vorübergehend nicht verfügbar. Ergebnisse anderer Aktivitäten können weiterhin angezeigt werden.",
     "title": "Aktivität",
     "liveHistory": "Live-Verlauf",
     "description": "Ein Ort für Gebote, Bestellungen, Buchungen, Nachrichten, Supportfälle und Direktzahlungsbelege, damit Nachweise und Verlauf nie verschwinden.",
@@ -7143,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Arbeitsbereich",
+      "commerce": "Geschäft",
+      "people": "Team",
+      "management": "Verwaltung"
+    },
     "invoiceAmountsLocked": "Nach dem Versand einer Rechnung können Positionen und Summen nicht mehr geändert werden.",
     "financialAmountUnavailable": "Währung oder Betrag konnte nicht verifiziert werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen.",
     "procurement": {

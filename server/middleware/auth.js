@@ -8,7 +8,7 @@ const logger = require('../utils/logger');
 const tokenRevocationService = require('../services/tokenRevocationService');
 const { isDiditIdentitySatisfied } = require('../utils/diditGate');
 const { getEffectiveTier, hasProAccess } = require('../utils/trial');
-const { ACCESS_TOKEN_TYPE, verifyAccessToken, isAccessTokenPayload } = require('../utils/accessToken');
+const { ACCESS_TOKEN_TYPE, verifyAccessToken, verifyAccessTokenSignature, allowsLegacyGuestTokenFallback, signAccessToken, isAccessTokenPayload } = require('../utils/accessToken');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const { isPracticeMode } = require('../practice/runtime');
 const { currentPracticeContext, normalizeWorldId } = require('../practice/worldContext');
@@ -54,7 +54,7 @@ function generateTokens(user, extraClaims = {}) {
       ? { practice_persona: user?.practice_persona || practiceContext.persona }
       : {}),
   } : {};
-  const accessToken = jwt.sign(
+  const accessToken = signAccessToken(
     // F-16: `typ` is set last so no caller-supplied claim can override it.
     { id: user.id, email: user.email, role: user.role, ...extraClaims, ...practiceClaims, sid, jti: crypto.randomUUID(), typ: ACCESS_TOKEN_TYPE },
     JWT_SECRET,
@@ -254,7 +254,7 @@ async function authenticate(req, res, next) {
     return res.status(401).json({ error: 'No token provided', code: 'no_token' });
   }
   try {
-    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    const decoded = verifyAccessTokenSignature(token, JWT_SECRET);
 
     // F-16: allow-list. Only a real access token (typ 'access' with a
     // session id, or a minted impersonation token) reaches the API. MFA,
@@ -751,11 +751,16 @@ async function authenticateIfPresent(req, res, next) {
   clearRequestIdentity(req);
   if (!token) return next();
   try {
-    jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    verifyAccessTokenSignature(token, JWT_SECRET);
   } catch {
-    // An expired or foreign-signature cookie is a stale browser artefact,
-    // not a session: treat it as absent so guests are not locked out.
-    return next();
+    // Preserve the legacy stale-browser artifact exception while the
+    // rotation seam is OFF. Once keyring verification is enabled, do not
+    // downgrade an invalid/retired/wrong-purpose presented token to guest.
+    if (allowsLegacyGuestTokenFallback(JWT_SECRET)) return next();
+    return res.status(401).json({
+      error: 'Your session is no longer valid. Sign in again.',
+      code: 'session_invalid',
+    });
   }
   let identity = null;
   try {
