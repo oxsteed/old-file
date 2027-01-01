@@ -17,5 +17,5 @@ initdb --no-sync -E UTF8 --locale=C -D "$dir/data" -A trust -U synthetic >/dev/n
 pg_ctl -D "$dir/data" -o "-k $dir -c listen_addresses='' -c shared_buffers=16MB -c jit=off" -l "$dir/log" -w start >/dev/null
 createdb -h "$dir" -U synthetic staffed_station_test
 psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d staffed_station_test \
-  -f fixture.sql -f evidence.sql -f continuity.sql
+  -f fixture.sql -f evidence.sql -f continuity.sql -f deviceGeneration.sql
 NODE_ENV=test STATION_TEST_SOCKET="$dir" node --test desk.test.cjs

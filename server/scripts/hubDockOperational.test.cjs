@@ -76,7 +76,9 @@ test('actual Hub operator HTTP: observed arrival, yard parking, dock service, de
  const body=(state,stage,extra)=>({requestId:id(),appointmentId:booking.appointmentId,arrivalId:a.eventId,expected:state.expected,stage,...extra});
  let y=await read('yard');
  const assign=body(y,'spot_assigned',{spot:'Y1'});
- await post('/yard-operation',assign).expect(201);
+ const attempts=await Promise.all([post('/yard-operation',assign),post('/yard-operation',assign)]);
+ assert.deepEqual(attempts.map(r=>r.status).sort(),[200,201]);
+ await post('/yard-operation',{...assign,requestId:id()}).expect(409);
  assert.equal(await mayReceive(booking.appointmentId),false);
  await post('/yard-operation',assign).expect(200);
  let d=await read('operation');

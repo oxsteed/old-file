@@ -154,4 +154,4 @@ async function floorRoute(db,scopeId,lpnId,positionEvent) {
   if (route.bins.length!==ids.length) fail('changed',409);
   return route;
 }
-module.exports={requireFloorAccess,applyFloor,floorSnapshot,floorRoute};
+module.exports={requireFloorAccess,applyFloor,floorSnapshot,floorRoute,asnSummary};
