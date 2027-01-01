@@ -1,6 +1,7 @@
 'use strict';
 const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const {userContactRead:contactRead}=require('../security/userContactRead');
+const privatePayoutMethods = require('../security/privatePayoutMethods');
 
 
 
@@ -3528,7 +3529,7 @@ exports.getBillingHub = async (req, res, next) => {
           ORDER BY is_active DESC, updated_at DESC`,
         [userId]
       ),
-      pool.query(
+      privatePayoutMethods.strict ? privatePayoutMethods.list(pool, userId, { billing: true }) : pool.query(
         `SELECT id, method_type, status, is_primary, account_holder_name, bank_name,
                 account_last_four, routing_number_last_four, account_type, paypal_email,
                 stripe_account_id, verified_at, updated_at
@@ -3543,6 +3544,9 @@ exports.getBillingHub = async (req, res, next) => {
     const profile = profileResult.status === 'fulfilled' ? contactRead.hydrate(profileResult.value.rows[0],['email'],{rowId:userId}) : null;
     const payout = payoutResult.status === 'fulfilled' ? payoutResult.value : {};
     const ownerMethods = ownerMethodsResult.status === 'fulfilled' ? ownerMethodsResult.value.rows : [];
+    if (privatePayoutMethods.strict && payoutMethodsResult.status === 'rejected') {
+      throw payoutMethodsResult.reason;
+    }
     const payoutMethods = payoutMethodsResult.status === 'fulfilled' ? payoutMethodsResult.value.rows : [];
 
     const savedPaymentMethods = ownerMethods.map((method) => ({

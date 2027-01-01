@@ -73,6 +73,7 @@ test('canonical W9 references require explicit review of newly added runtime con
   for(const folder of roots)walk(path.join(base,folder));
   expect(observed.sort()).toEqual([
     'controllers/helperRegistrationController.js','security/encryptedColumns.js',
+    'security/privateRecords.js','security/w9PrivateFields.js',
     'security/phase2IdentityFields.js','security/w9AddressEncryption.js',
     'security/w9IpAuditEncryption.js','security/w9SignatureCoverage.js',
     'services/encryptionRotationSweeper.js','security/dataClassification.js',
