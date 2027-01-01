@@ -233,9 +233,13 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
 
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', '2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z', $2, $2) RETURNING id`,
+       VALUES ($1, 1, 'active',
+               LEAST(TIMESTAMPTZ '2026-01-01T00:00:00Z', NOW() - INTERVAL '1 day'),
+               GREATEST(TIMESTAMPTZ '2027-01-01T00:00:00Z', NOW() + INTERVAL '1 year'),
+               $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
       [partnerId, ADMIN_ID],
     );
+    expect(agreement.active_now).toBe(true);
     agreementId = agreement.id;
 
     await seedPartnerFunding(partnerId);
@@ -256,9 +260,13 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     restaurantPartnerId = rPartner.id;
     const { rows: [rAgreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', '2026-01-01T00:00:00Z', '2027-01-01T00:00:00Z', $2, $2) RETURNING id`,
+       VALUES ($1, 1, 'active',
+               LEAST(TIMESTAMPTZ '2026-01-01T00:00:00Z', NOW() - INTERVAL '1 day'),
+               GREATEST(TIMESTAMPTZ '2027-01-01T00:00:00Z', NOW() + INTERVAL '1 year'),
+               $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
       [restaurantPartnerId, ADMIN_ID],
     );
+    expect(rAgreement.active_now).toBe(true);
     restaurantAgreementId = rAgreement.id;
   });
 

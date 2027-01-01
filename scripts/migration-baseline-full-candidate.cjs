@@ -9,7 +9,8 @@ const read=(p,f)=>fs.readFileSync(path.join(p,f));const json=(p,f)=>JSON.parse(r
 function compare(ref,out){
  const a=evidence.artifactEvidence(ref),b=evidence.artifactEvidence(out);
  assert.equal(a.catalogAclSha256,b.catalogAclSha256);
- const sch=parity.compare(read(ref,'schema.sql'),read(out,'schema.sql'));
+ const sch=parity.compare(read(ref,'schema.sql'),read(out,'schema.sql'),parity.readWindowEvidence(ref));
+ assert.equal(sch.referenceObservedNormalizedSchemaSha256,a.schemaSha256,'observed reference digest differs');
  assert.equal(read(out,'schema-truth-proof.txt').toString(),'schema_cast_and_truth_verified\n');
  assert.deepEqual(json(out,'ledger.json'),[],'fresh candidate fabricated legacy history');
  const refRows=evidence.seedRows(read(ref,'seed-candidates.ndjson')),candidateRows=evidence.seedRows(read(out,'seed-candidates.ndjson'));

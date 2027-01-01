@@ -30,9 +30,10 @@ function taxIdentityRow(overrides = {}) {
   };
 }
 
+const EARNINGS_YEAR = 2026;
 function earningsRow(overrides = {}) {
   return {
-    tax_year: 2026,
+    tax_year: EARNINGS_YEAR,
     currency_code: 'USD',
     earned_cents: 75000,
     completed_jobs: 5,
@@ -53,7 +54,7 @@ describe('tax documents honesty (P3-10-F16)', () => {
 
     expect(res.json).toHaveBeenCalledTimes(1);
     const payload = res.json.mock.calls[0][0];
-    const form1099 = payload.documents.find((d) => d.type === 'form_1099');
+    const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === EARNINGS_YEAR);
     expect(form1099).toBeTruthy();
     expect(form1099.title).toBe('1099 Earnings Summary');
     expect(form1099.title).not.toBe('1099 Tax Form');
@@ -70,7 +71,9 @@ describe('tax documents honesty (P3-10-F16)', () => {
     await ctrl.getTaxDocuments(req, res, () => {});
 
     const payload = res.json.mock.calls[0][0];
-    const form1099 = payload.documents.find((d) => d.type === 'form_1099');
+    const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === EARNINGS_YEAR);
+    expect(form1099).toBeTruthy();
+    expect(form1099.earnedCents).toBe(75000);
     expect(form1099.status).toBe('action_required');
     expect(form1099.downloadAvailable).toBe(false);
     expect(payload.taxIdentity.w9Completed).toBe(false);

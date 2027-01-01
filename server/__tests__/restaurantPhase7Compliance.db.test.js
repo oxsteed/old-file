@@ -82,6 +82,7 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
   let orderId;
   let menuItemId;
   let itemId;
+  let currentMinorUntil;
 
   beforeAll(async () => {
     const { rows: [column] } = await pool.query(
@@ -273,11 +274,14 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
         WHERE id = $1`,
       [entryId],
     );
-    await pool.query(
+    const { rows: [currentMinor] } = await pool.query(
       `INSERT INTO business_staff_labor_profiles (business_id, user_id, minor_band, minor_until)
-       VALUES ($1, $2, 'age_16_17', '2027-01-01')`,
+       VALUES ($1, $2, 'age_16_17', CURRENT_DATE + 90)
+       RETURNING minor_until::text AS minor_until, minor_until > CURRENT_DATE AS still_current`,
       [businessId, staffId],
     );
+    expect(currentMinor.still_current).toBe(true);
+    currentMinorUntil = currentMinor.minor_until;
     await pool.query(
       `INSERT INTO staff_offboarding_records
          (business_id, user_id, removed_by, reason, retain_until)
@@ -577,8 +581,8 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
     expect(outcome.skipped).toBe(false);
     expect(outcome.documents_deleted).toBe(1);
     expect(outcome.time_entry_notes_cleared).toBe(1);
-    // Finding 60: the fixture minor band runs to 2027-01-01, still
-    // current, so the labor profile stays.
+    // Finding 60: the fixture minor band remains current relative to the
+    // same DB clock used by retention, so the labor profile stays.
     expect(outcome.labor_profile_removed).toBe(0);
     // Finding 13: the name comes off the retained rows; amounts stay.
     expect(outcome.pay_run_labels_cleared).toBe(1);
@@ -602,7 +606,7 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
       [businessId, staffId],
     );
     expect(profiles).toHaveLength(1);
-    expect(profiles[0].minor_until).toBe('2027-01-01');
+    expect(profiles[0].minor_until).toBe(currentMinorUntil);
     const { rows: [line] } = await pool.query(
       'SELECT staff_label, total_pay_cents FROM restaurant_pay_run_lines WHERE pay_run_id = $1',
       [payRunId],
