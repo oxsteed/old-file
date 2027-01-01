@@ -10,6 +10,8 @@ const {issueAssemblyPlan}=require('../staging/wms/assemblyIssueRepository');
 const {recordAssemblyOutput}=require('../staging/wms/assemblyOutputRepository');
 const {reviewAssemblyOutput,releaseAssemblyOutput}=require('../staging/wms/assemblyQualityRepository');
 const floor=require('./warehouseCustodyService');
+const {receivingGrant,assertStockRelease}=require('./hubReceiving');
+const {MIXED_RECEIPTS_ACTIVE,receiveMixedIfActive}=require('./hubMixedReceiving');
 const portal=require('./warehouseClient');
 function check(ok,code='changed',status=409){if(!ok)throw new AppError('Hub operations refused',status,'hub_'+code);}
 function amount(x,zero=false){check(typeof x==='string'&&/^(0|[1-9][0-9]{0,11})$/.test(x)&&(zero||x!=='0'),'amount',400);return x;}
@@ -88,13 +90,16 @@ async function inbound(ctx,v){const {site,actor,pool,db,requestId,kind}=ctx;
  if(kind==='invite'){shape(v,['windowId','grantId']);const r=await one(db,`INSERT INTO dock_invitations(window_id,grant_id,active)
  SELECT w.id,g.id,true FROM wms_inbound_windows w JOIN dock_scopes g ON g.custody_id=w.custody_id JOIN dock_scopes a ON a.custody_id=g.custody_id AND a.mode='operator' AND a.user_id=$1 WHERE w.id=$2 AND w.custody_id=$3 AND g.id=$4 AND g.mode='carrier' RETURNING window_id`,[ctx.user,uuid(v.windowId),site,uuid(v.grantId)],'scope',404);return [r.window_id,'invited'];}
  if(kind==='window'){shape(v,['asnId','startsAt','endsAt']);const r=await portal.requestWindow(pool,actor,site,{...v,requestId});return [r.id,'requested'];}
- if(kind==='receive'){shape(v,['appointmentId','palletId','receipt']);
+ if(kind==='receive'){
+ if(Object.hasOwn(v,'mixedReceipt'))return receiveMixedIfActive(ctx,v,{receivingGrant,floor});
+ shape(v,['appointmentId','palletId','receipt']);
  const {allowed}=await one(db,'SELECT hub_ops_receiving_at_dock($1,$2,$3) allowed',[site,ctx.user,uuid(v.appointmentId)]);
  check(allowed,'arrival');
- const grant=await one(db,`SELECT w.asn_id,r.units FROM dock_arrivals a JOIN dock_active d ON d.appointment_id=a.appointment_id AND d.event_id=a.placement_id JOIN wms_inbound_windows w ON w.id=d.window_id AND w.custody_id=a.custody_id JOIN wms_capacity_reservations r ON r.custody_id=a.custody_id WHERE a.custody_id=$1 AND a.appointment_id=$2 AND r.id=$3 AND r.resource_kind='pallet' AND r.status='occupied' AND r.actor_id=$4 AND clock_timestamp()<r.ends_at AND (SELECT count(DISTINCT h.lpn_id) FROM hub_ops_intakes h JOIN wms_line_balances l ON l.lpn_id=h.lpn_id WHERE h.pallet_id=r.id AND l.on_hand>0)<r.units FOR UPDATE OF r`,[site,uuid(v.appointmentId),uuid(v.palletId),ctx.s.owner_id],'arrival');
+ const grant=await receivingGrant(db,ctx.s,uuid(v.appointmentId),uuid(v.palletId));
  const result=await floor.post(pool,actor,site,{...v.receipt,kind,container:'pallet',asnId:grant.asn_id,requestId});
  const lpn=await one(db,'SELECT id FROM wms_lpns WHERE receipt_id=$1 AND custody_id=$2',[result.operationId,site]);
  await db.query('INSERT INTO hub_ops_intakes(custody_id,lpn_id,pallet_id,appointment_id) VALUES($1,$2,$3,$4)',[site,lpn.id,v.palletId,v.appointmentId]);return [lpn.id,'received'];}
+ if(kind==='putaway'&&v.reason==='passed')await assertStockRelease(db,ctx.s,uuid(v.lpnId));
  const result=await floor.post(pool,actor,site,{...v,kind,requestId});return [result.operationId,kind];
 }
 async function recipe(ctx,v){const {site,user,db}=ctx;
@@ -138,11 +143,29 @@ async function workspace(pool,actor,site,mode){return withTransaction(pool,async
  const ctx=await context(db,actor,site,mode); const rows=async(sql,args=[site])=>(await db.query(sql,args)).rows;
  const result={site:ctx.s,mode,currency:'HTG',
   rentals:await rows(`SELECT r.id,r.resource_id,r.resource_kind,r.units,r.starts_at,r.ends_at,r.expires_at,r.price_minor::text,r.status,f.state AS funding_state FROM wms_capacity_reservations r LEFT JOIN hub_ops_rental_funding f ON f.reservation_id=r.id WHERE r.custody_id=$1 ORDER BY r.created_at DESC LIMIT 100`),
-  stock:await rows('SELECT line_id,sku_id,lot,on_hand::text,available::text,bucket,CASE WHEN $2 THEN lpn_id END AS lpn_id,CASE WHEN $2 THEN bin_id END AS bin_id,CASE WHEN $2 THEN position_event END AS position_event FROM wms_line_balances WHERE custody_id=$1 ORDER BY line_id LIMIT 200',[site,mode==='operator']),
+  stock:await rows(`SELECT b.line_id,b.sku_id,b.lot,b.on_hand::text,b.available::text,b.bucket,
+    CASE WHEN $2 THEN b.lpn_id END AS lpn_id,CASE WHEN $2 THEN l.code END AS lpn,
+    CASE WHEN $2 THEN b.bin_id END AS bin_id,CASE WHEN $2 THEN b.position_event END AS position_event,
+    CASE WHEN $2 THEN a.outcome END AS receipt_outcome
+    FROM wms_line_balances b JOIN wms_lpns l ON l.custody_id=b.custody_id AND l.id=b.lpn_id
+    LEFT JOIN wms_reconciliations a ON a.asn_id=l.asn_id AND a.custody_id=l.custody_id
+    WHERE b.custody_id=$1 ORDER BY b.line_id LIMIT 200`,[site,mode==='operator']),
   items:await rows('SELECT id,barcode,base_uom,track_lot,track_serial,track_expiry FROM wms_custody_items WHERE custody_id=$1 ORDER BY barcode LIMIT 200'),
   recipes:await rows(`SELECT d.id,d.output_sku_id,d.output_units_per_batch::text,a.version,(SELECT max(a2.version) FROM wms_assembly_bom_approvals a2 JOIN wms_assembly_bom_drafts d2 ON d2.id=a2.draft_id WHERE d2.custody_id=d.custody_id AND d2.output_sku_id=d.output_sku_id)::integer AS latest,(SELECT json_agg(json_build_object('sku',component_sku_id,'units',units_per_batch::text)) FROM wms_assembly_bom_components WHERE draft_id=d.id) components,(SELECT json_agg(check_code ORDER BY check_code) FROM wms_assembly_bom_checks WHERE draft_id=d.id) checks FROM wms_assembly_bom_drafts d LEFT JOIN wms_assembly_bom_approvals a ON a.draft_id=d.id WHERE d.custody_id=$1 ORDER BY d.created_at DESC LIMIT 100`),
   batches:await rows(`SELECT p.id,p.bom_draft_id,p.output_units::text,b.job_id,CASE WHEN $2 THEN out.operation_id END AS position_event,CASE WHEN r.plan_id IS NOT NULL THEN 'released' WHEN q.passed THEN 'passed' WHEN NOT q.passed THEN 'failed' WHEN out.plan_id IS NOT NULL THEN 'quarantine' WHEN i.plan_id IS NOT NULL THEN 'issued' ELSE 'planned' END AS state FROM hub_ops_batch_jobs b JOIN wms_assembly_plans p ON p.id=b.plan_id LEFT JOIN wms_assembly_issues i ON i.plan_id=p.id LEFT JOIN wms_assembly_outputs out ON out.plan_id=p.id LEFT JOIN wms_assembly_quality_seals q ON q.plan_id=p.id LEFT JOIN wms_assembly_quality_releases r ON r.plan_id=p.id WHERE b.custody_id=$1 ORDER BY p.planned_at DESC LIMIT 100`,[site,mode==='operator']),
   inbound:await rows(`SELECT a.id,a.code,w.id AS window_id,ar.appointment_id,inv.grant_id,d.appointment_id AS booked_id,d.event_id,d.starts_at,(SELECT l.receipt_id FROM wms_lpns l JOIN wms_movements m ON m.id=l.receipt_id WHERE l.asn_id=a.id ORDER BY m.seq DESC LIMIT 1) AS last_receipt FROM wms_asns a LEFT JOIN wms_inbound_windows w ON w.asn_id=a.id LEFT JOIN dock_invitations inv ON inv.window_id=w.id LEFT JOIN dock_active d ON d.window_id=w.id LEFT JOIN dock_arrivals ar ON ar.appointment_id=d.appointment_id WHERE a.custody_id=$1 AND NOT EXISTS(SELECT 1 FROM wms_reconciliations r WHERE r.asn_id=a.id) ORDER BY a.code LIMIT 100`)};
+ if(mode==='operator' && result.inbound.length){
+  const {asnSummary}=require('./warehouseFloor');
+  const summaries=await rows(`SELECT s.*, a.can_review AND (s.variance='exact' OR NOT EXISTS(
+    SELECT 1 FROM wms_lpns l JOIN wms_operations op ON op.id=l.receipt_id
+    WHERE l.custody_id=$1 AND l.asn_id=s.id AND op.actor_id=$2
+  )) AS can_reconcile FROM (${asnSummary}) s JOIN wms_assignments a ON a.custody_id=$1 AND a.user_id=$2
+    WHERE s.id=ANY($3::uuid[]) AND s.outcome IS NULL`,[site,ctx.user,result.inbound.map(r=>r.id)]);
+  const byId=new Map(summaries.map(s=>[s.id,s]));
+  result.inbound=result.inbound.map(r=>({...r,...byId.get(r.id)}));
+ }
+ if(mode==='operator'&&MIXED_RECEIPTS_ACTIVE)result.mixedReceipts=await rows(`SELECT id,pallet_code,good_lpn_id,damaged_lpn_id,asn_id,sku_id,received::text,good_units::text,damaged_units::text
+    FROM hub_ops_mixed_receipts WHERE custody_id=$1 ORDER BY id LIMIT 100`);
  const assembly=(await rows('SELECT * FROM wms_assembly_grants WHERE custody_id=$1 AND user_id=$2 AND actor_mode=$3',[site,ctx.user,mode]))[0]||{};
  const rentGrant=(await rows('SELECT * FROM wms_capacity_operator_grants WHERE custody_id=$1 AND user_id=$2',[site,ctx.user]))[0]||{};
  result.grants=mode==='merchant'?{recipe:assembly.can_draft_bom===true,plan:assembly.can_plan_batch===true}:{

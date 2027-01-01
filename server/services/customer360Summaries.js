@@ -137,6 +137,7 @@ async function markFromEvents({ batch = 10000 } = {}) {
           per AS (SELECT customer_id, MIN(id) AS first_id FROM e GROUP BY customer_id),
           up AS (INSERT INTO customer360_summaries AS s (customer_id, model_version, summary, event_watermark, computed_at, dirty_since)
                  SELECT p.customer_id, 'pending', '{}'::jsonb, 0, 'epoch'::timestamptz, NOW() FROM per p JOIN users u ON u.id = p.customer_id
+                 ${profileInPlace.WRITE_PROFILE_PATHS_ACTIVE ? 'AND u.deleted_at IS NULL AND u.pseudonymized_at IS NULL' : ''}
                  ON CONFLICT (customer_id) DO UPDATE SET dirty_since = COALESCE(s.dirty_since, NOW())
                  WHERE s.event_watermark < (SELECT first_id FROM per WHERE per.customer_id = s.customer_id)
                  RETURNING 1)
@@ -198,7 +199,8 @@ function staleness(row, latestEventId) {
 
 /** Load, computing synchronously only when the customer has no summary yet. */
 async function load(customerId, { force = false } = {}) {
-  let { rows: [row] } = await db.query(`SELECT *, extract(epoch FROM computed_at)::text AS computed_epoch FROM customer360_summaries WHERE customer_id = $1`, [customerId]);
+  let { rows: [row] } = await db.query(`SELECT *, extract(epoch FROM computed_at)::text AS computed_epoch FROM customer360_summaries WHERE customer_id = $1
+    ${profileInPlace.WRITE_PROFILE_PATHS_ACTIVE ? "AND EXISTS(SELECT 1 FROM users u WHERE u.id=customer360_summaries.customer_id AND u.deleted_at IS NULL AND u.pseudonymized_at IS NULL)" : ""}`, [customerId]);
   let computedNow = false;
   if (force || !row || row.model_version === "pending") {
     row = await computeOne(customerId);

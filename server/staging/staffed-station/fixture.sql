@@ -1,6 +1,6 @@
 -- Narrow synthetic upstream contracts only. The harness owns this database.
 CREATE EXTENSION btree_gist;
-CREATE TABLE users(id uuid PRIMARY KEY, country text DEFAULT 'HT', is_active boolean DEFAULT true, deleted_at timestamptz);
+CREATE TABLE users(id uuid PRIMARY KEY, country text DEFAULT 'HT', role text DEFAULT 'customer', is_active boolean DEFAULT true, deleted_at timestamptz, is_restricted boolean DEFAULT false, is_suspended boolean DEFAULT false, suspended_until timestamptz, pseudonymized_at timestamptz, deletion_finalized_at timestamptz);
 CREATE TABLE businesses(id int PRIMARY KEY,user_id uuid,is_active boolean DEFAULT true,deleted_at timestamptz);
 CREATE TABLE le_towns(id uuid PRIMARY KEY,country_code char(2),status text);
 CREATE TABLE le_operators(id uuid PRIMARY KEY,town_id uuid,user_id uuid,status text,credential_status text,credential_expires_at timestamptz);
@@ -17,7 +17,7 @@ CREATE TABLE restaurant_locations(id bigint PRIMARY KEY,restaurant_id bigint,add
 CREATE TABLE restaurant_devices(id bigint PRIMARY KEY,restaurant_id bigint,location_id bigint,
  source_app_device_id bigint,device_role text,pairing_source text,status text);
 CREATE TABLE restaurant_app_devices(id bigint PRIMARY KEY,restaurant_id bigint,location_id bigint,
- app_key text,status text,device_token_expires_at timestamptz);
+ app_key text,status text,device_token_expires_at timestamptz, device_token_hash varchar(64));
 CREATE TABLE business_members(id bigint PRIMARY KEY,business_id int,member_id uuid,owner_id uuid,role text,
  status text,permission_version integer DEFAULT 1,access_valid_until timestamptz,expires_at timestamptz);
 CREATE TABLE restaurant_location_memberships(id bigint PRIMARY KEY,restaurant_id bigint,location_id bigint,

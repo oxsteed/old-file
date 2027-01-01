@@ -53,6 +53,10 @@ const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
 const mail = require('./oxsteedMailService');
 const mailDelivery = require('./oxsteedMailDeliveryService');
+const claimOutcome = require('./parcelClaimOutcomeGuard');
+const coldContainment = require('./parcelColdChainContainment');
+const stationQuoteRevisionActivation=require('../security/parcelStationQuoteRevisionActivation');
+const stationQuoteRevision=require('../security/parcelStationQuoteRevision');
 const { minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const DEFAULTS = Object.freeze({
@@ -194,13 +198,18 @@ function assertSupportedCurrency(currency) {
     fail('Currency is not supported for OxSteed Credit', 'parcel_currency_invalid');
   }
 }
-async function fxRateMicros(client, currency) {
+async function fxRateMicros(client, currency, {lock=false}={}) {
   const cur = String(currency || 'USD').toUpperCase();
   if (cur === 'USD') return 1000000;
-  const { rows } = await client.query(
-    `SELECT rate_micros FROM credit_station_fx_rates
-      WHERE base_currency = 'USD' AND quote_currency = $1`, [cur])
-    .catch(() => ({ rows: [] }));
+  let rows;
+  try {
+    ({ rows } = await client.query(
+      `SELECT rate_micros FROM credit_station_fx_rates
+        WHERE base_currency = 'USD' AND quote_currency = $1${lock?' FOR SHARE':''}`, [cur]));
+  }catch{
+    if(lock)fail('Parcel exchange rate is unavailable','parcel_fx_rate_unavailable',503);
+    return null;
+  }
   return rows[0] ? Number(rows[0].rate_micros) : null;
 }
 
@@ -510,14 +519,24 @@ async function setConfig({ key, value, actorUserId }) {
   return getConfig();
 }
 
-async function stationRow(client, id) {
+async function stationRow(client, id, {lock=false}={}) {
   if (!id) return null;
   if (!isUuid(id)) fail('Station id is invalid', 'parcel_station_invalid');
   const { rows } = await client.query(
     `SELECT id, owner_user_id, name, country_code, latitude, longitude, status
-       FROM credit_stations WHERE id = $1`, [id]);
+       FROM credit_stations WHERE id = $1${lock?' FOR SHARE':''}`, [id]);
   if (!rows[0]) fail('Station not found', 'parcel_station_not_found', 404);
+  if(rows[0].status!=='active')fail('Station is not active','parcel_station_inactive',409);
   return rows[0];
+}
+async function lockStationPair(client, originId, destId) {
+  if(!originId||!destId)fail('Choose a drop-off station and a pickup station','parcel_station_required');
+  if(!isUuid(originId)||!isUuid(destId))fail('Station id is invalid','parcel_station_invalid');
+  // The same physical Station may serve both ends. Canonical UUID order
+  // avoids reverse-direction lock inversion and reads a same-site once.
+  const ids=[...new Set([originId.toLowerCase(),destId.toLowerCase()])].sort(),byId=new Map();
+  for(const id of ids)byId.set(id,await stationRow(client,id,{lock:true}));
+  return [byId.get(originId.toLowerCase()),byId.get(destId.toLowerCase())];
 }
 async function listStations({ countryCode = null } = {}) {
   const { rows } = await pool.query(
@@ -550,7 +569,14 @@ function applyMailQuote(q,input,booking,approvals,cfg){
   }
   return q;
 }
+function requireColdReleaseEvidence(shipment) {
+  if(coldContainment.blocked(shipment))fail('Refrigerated custody requires independently verified continuity; keep the parcel in controlled custody for review',coldContainment.reason,409);
+}
+function requireColdBookingEvidence(input) {
+  if(coldContainment.bookingBlocked(input))fail('Refrigerated parcel service is unavailable pending verified handling arrangements',coldContainment.reason,409);
+}
 async function quote(input, senderUserId = null) {
+  requireColdBookingEvidence(input);
   const cfg = await getConfig(pool, { bookingService: input.serviceType || 'station_station' });
   let mailbox = null, booking=null, approvals={};
   let origin, dest;
@@ -574,6 +600,8 @@ async function quote(input, senderUserId = null) {
     fxRateMicros: await fxRateMicros(pool, currency),
   });
   if(mailbox) applyMailQuote(q,input,booking,approvals,cfg);
+  if(stationQuoteRevisionActivation.enabled&&stationQuoteRevision.scope(input)&&origin&&dest&&q.distanceKnown)
+    q.stationQuoteRevision=stationQuoteRevision.revision({senderUserId,input,origin,dest,config:cfg,configKeys:Object.keys(CONFIG_BOUNDS),quote:q});
   return mailbox ? {...q, mailBox:{station:mail.stationView(dest),revision:mailbox.revision,quoteHash:mailQuoteHash(q,mailbox,input)}} : q;
 }
 
@@ -733,6 +761,7 @@ function createFingerprint(senderUserId, input, category, recipientFeeKeys) {
   if(input.mailBoxCode!=null&&input.mailProduct==='letter')Object.assign(canonical,{mailProduct:'letter',sealedAttested:true});
   if(input.mailBoxCode!=null&&input.mailDeliveryMode&&input.mailDeliveryMode!=='station')canonical.mailDeliveryMode=input.mailDeliveryMode;
   if(input.hubOrderId!=null)Object.assign(canonical,{hubOrderId:input.hubOrderId,hubReturn:input.hubReturn===true,hubExpectedMinor:input.hubExpectedMinor});
+  if(stationQuoteRevisionActivation.enabled&&stationQuoteRevision.scope(input)&&input.stationQuoteRevision!=null)canonical.stationQuoteRevision=input.stationQuoteRevision;
   return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
@@ -819,6 +848,13 @@ async function createShipment({ senderUserId, ...input }) {
         replayed: true, pickupCodeRecipientOnly: true,
       };
     }
+    requireColdBookingEvidence(input);
+    // FX setters lock their rate before affected Station rows. Match that
+    // order; hold the exact rate through booking rather than create a
+    // station→rate inversion against the existing float-margin updater.
+    const currency = String(input.currency || 'USD').toUpperCase();
+    assertSupportedCurrency(currency);
+    const bookingRate=await fxRateMicros(client,currency,{lock:true});
     let mailbox = null, origin, dest, booking=null, approvals={};
     if (addressed) {
       mailbox = await mail.resolve(client,{code:input.mailBoxCode,senderUserId,lock:true});
@@ -832,8 +868,7 @@ async function createShipment({ senderUserId, ...input }) {
     } else {
       const recipient = await client.query('SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
       if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
-      origin=await stationRow(client,input.originStationId||null);
-      dest=await stationRow(client,input.destStationId||null);
+      [origin,dest]=await lockStationPair(client,input.originStationId,input.destStationId);
     }
     if (!origin || !dest) {
       fail('Choose a drop-off station and a pickup station', 'parcel_station_required');
@@ -846,8 +881,6 @@ async function createShipment({ senderUserId, ...input }) {
       fail('Station distance is unknown, so no honest price can be posted',
         'parcel_distance_unknown', 409);
     }
-    const currency = String(input.currency || 'USD').toUpperCase();
-    assertSupportedCurrency(currency);
     const q = computeQuote(cfg, {
       distanceKm,
       weightGrams: input.weightGrams, urgency: input.urgency,
@@ -855,11 +888,12 @@ async function createShipment({ senderUserId, ...input }) {
       currency,
       serviceType: input.serviceType || 'station_station',
       insurance: input.insurance !== false,
-      fxRateMicros: await fxRateMicros(client, currency),
+      fxRateMicros: bookingRate,
     });
     if(addressed)applyMailQuote(q,input,booking,approvals,cfg);
     if (addressed && input.mailQuoteHash !== mailQuoteHash(q,mailbox,input))
       fail('OxSteed Mail quote changed; confirm a new quote','mail_quote_changed',409);
+    if(stationQuoteRevisionActivation.enabled&&stationQuoteRevision.scope(input))stationQuoteRevision.verify(input.stationQuoteRevision,{senderUserId,input,origin,dest,config:cfg,configKeys:Object.keys(CONFIG_BOUNDS),quote:q});
     if(input.hubOrderId!=null)await require('./hubCommerceService').assertParcelInTransaction(client,{senderUserId,input,quote:q});
     const recipientFeeMinor = paymentMode === 'recipient_credit'
       ? recipientFeeTotal(q, recipientFeeKeys) : 0;
@@ -1091,7 +1125,7 @@ function assertFunded(shipment) {
 async function assertNoOpenClaim(client, shipmentId) {
   const { rows } = await client.query(
     `SELECT id FROM logistics_parcel_claims
-      WHERE shipment_id = $1 AND status = 'open' LIMIT 1`, [shipmentId]);
+      WHERE shipment_id = $1 AND ${claimOutcome.pendingPredicate()} LIMIT 1`, [shipmentId]);
   if (rows[0]) {
     fail('An open claim holds this parcel until it is decided',
       'parcel_claim_open', 409);
@@ -1268,6 +1302,7 @@ async function intake({ shipmentId, userId, isAdmin = false, note,
     if (!roles.includes('origin_station') && !roles.includes('admin')) {
       fail('Only the origin station can intake this parcel', 'parcel_forbidden', 403);
     }
+    requireColdReleaseEvidence(shipment);
     assertTransition(shipment, 'dropped_off');
     if(shipment.price_breakdown?.mailProduct==='letter'&&(sealedIntact!==true||(contentsCategory!=null&&normalizeCategory(contentsCategory)!=='documents')))fail('Verify the sealed envelope exterior before intake','mail_seal_required');
     assertFunded(shipment);
@@ -1558,6 +1593,7 @@ async function driverOffers({ userId }) {
     })),
     offers: rows
       .filter((r) => {
+        if(coldContainment.blocked(r))return false;
         if(r.mail_delivery_route_id&&!(Date.parse(r.price_breakdown?.mailDelivery?.endsAt)>Date.now()))return false;
         try { assertFunded(r); } catch { return false; }
         return driverBondOk(cfg, prof.rows[0],
@@ -1607,6 +1643,7 @@ async function driverAccept({ shipmentId, userId }) {
     }
     if (shipment.driver_user_id === userId
       && shipment.pending_handoff === 'dispatch') {
+      requireColdReleaseEvidence(shipment);
       return { shipment: presentShipment(shipment, cfg, ['driver'], userId), replayed: true };
     }
     if(shipment.mail_delivery_route_id&&!(Date.parse(shipment.price_breakdown?.mailDelivery?.endsAt)>Date.now()))fail('The delivery window ended; Station exception handling is required','mail_route_not_active');
@@ -1616,6 +1653,7 @@ async function driverAccept({ shipmentId, userId }) {
     if (shipment.status !== 'dropped_off' || shipment.pending_handoff) {
       fail('This parcel is not awaiting a driver', 'parcel_transition_invalid', 409);
     }
+    requireColdReleaseEvidence(shipment);
     assertFunded(shipment);
     const required = requiredBondMinor(cfg,
       Number(shipment.declared_value_minor), shipment.currency,
@@ -1687,6 +1725,7 @@ async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
       if (!roles.includes('driver') && !roles.includes('admin')) {
         fail('Only the assigned driver can start last mile', 'parcel_forbidden', 403);
       }
+      requireColdReleaseEvidence(shipment);
       const updated = await setStatus(client, shipment, 'out_for_delivery');
       await custody(client, shipment.id, 'out_for_delivery', userId, roles[0],
         shipment.dest_station_id, null);
@@ -1701,6 +1740,7 @@ async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
     if (shipment.pending_handoff) {
       fail('A handoff is already awaiting confirmation', 'parcel_handoff_pending', 409);
     }
+    requireColdReleaseEvidence(shipment);
     const updated = await setStatus(client, shipment, shipment.status, {
       pending_handoff: 'last_mile_release',
       pending_handoff_by: userId,
@@ -1735,6 +1775,7 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntac
       if (!roles.includes('origin_station') && !roles.includes('admin')) {
         fail('Only the origin station can confirm dispatch', 'parcel_forbidden', 403);
       }
+      requireColdReleaseEvidence(shipment);
       assertTransition(shipment, 'in_transit');
       assertFunded(shipment);
       updated = await setStatus(client, shipment, 'in_transit', clear);
@@ -1750,7 +1791,12 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntac
       });
       await custody(client, shipment.id, 'arrived_dest', userId, roles[0],
         shipment.dest_station_id, null);
-      if (shipment.cold_chain) {
+      if(coldContainment.blocked(shipment)){
+        // Record the actual receiving custodian before containment.
+        // No delivery, settlement, disposal or invented quality clearance.
+        updated=await setStatus(client,updated,'exception',{exception_from_status:'at_dest_station'});
+        await custody(client,shipment.id,'exception',userId,'system',shipment.dest_station_id,coldContainment.reason);
+      } else if (shipment.cold_chain) {
         const hours = (Date.now() - new Date(shipment.created_at).getTime()) / 3600000;
         if (hours > cfg.cold_chain_max_hours) {
           updated = await setStatus(client, updated, 'exception', {
@@ -1772,6 +1818,7 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntac
         fail('The other custodian must confirm last-mile release',
           'parcel_forbidden', 403);
       }
+      requireColdReleaseEvidence(shipment);
       assertTransition(shipment, 'out_for_delivery');
       updated = await setStatus(client, shipment, 'out_for_delivery', clear);
       await custody(client, shipment.id, 'out_for_delivery', userId, roles[0],
@@ -1818,6 +1865,7 @@ async function resumeException({ shipmentId, userId, isAdmin = false }) {
     if (shipment.status !== 'exception' || !shipment.exception_from_status) {
       fail('This parcel is not in exception', 'parcel_transition_invalid', 409);
     }
+    requireColdReleaseEvidence(shipment);
     const updated = await setStatus(client, shipment,
       shipment.exception_from_status, { exception_from_status: null });
     await custody(client, shipment.id, 'exception_resolved', userId, roles[0],
@@ -1836,6 +1884,7 @@ async function returnShipment({ shipmentId, userId, isAdmin = false, note }) {
     const custodian = roles.some((r) => ['driver', 'origin_station',
       'dest_station', 'admin'].includes(r));
     if (!custodian) fail('Only a custodian can return this parcel', 'parcel_forbidden', 403);
+    requireColdReleaseEvidence(shipment);
     assertTransition(shipment, 'returned');
     const updated = await setStatus(client, shipment, 'returned', {
       pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
@@ -1902,6 +1951,7 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
     }
     if(shipment.price_breakdown?.mailProduct==='letter'&&sealedIntact!==true)fail('Verify the sealed envelope exterior before delivery','mail_seal_required');
     if(shipment.mail_delivery_route_id&&(!roles.includes('driver')||shipment.driver_user_id!==userId||shipment.status!=='out_for_delivery'))fail('Scheduled Mail requires confirmed assigned-driver delivery','mail_delivery_driver_required',403);
+    requireColdReleaseEvidence(shipment);
     assertTransition(shipment, 'delivered');
     if (shipment.pending_handoff) {
       fail('A handoff is awaiting confirmation', 'parcel_handoff_pending', 409);
@@ -1952,6 +2002,7 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
         'recipient-hold');
     }
     if(shipment.hub_marketplace_order_id)await require('./hubCommerceService').confirmHubCollectionInTransaction(client,shipment,userId);
+    if(shipment.hub_marketplace_return_order_id)await require('./hubCommerceService').confirmHubReturnDeliveryInTransaction(client,shipment,userId);
     await releaseEscrow(client, cfg, shipment);
     const updated = await setStatus(client, shipment, 'delivered', {
       delivered_at: new Date(), escrow_state: 'released',
@@ -2035,6 +2086,7 @@ async function cancel({ shipmentId, userId, isAdmin = false }) {
     if (!roles.includes('sender') && !roles.includes('admin')) {
       fail('Only the sender can cancel', 'parcel_forbidden', 403);
     }
+    if(shipment.status!=='created')requireColdReleaseEvidence(shipment);
     const funded = Number(shipment.sender_paid_minor || 0)
       + Number(shipment.prepaid_funded_minor || 0)
       + Number(shipment.recipient_fee_minor || 0);
@@ -2135,7 +2187,7 @@ async function openClaim({ shipmentId, userId, kind, amountMinor, evidence }) {
     const existing = await client.query(
       `SELECT COALESCE(SUM(amount_minor) FILTER
                 (WHERE status IN ('open','approved','paid')),0) AS committed,
-              COUNT(*) FILTER (WHERE status = 'open' AND kind = $2) AS open_same
+              COUNT(*) FILTER (WHERE ${claimOutcome.pendingPredicate()} AND kind = $2) AS open_same
          FROM logistics_parcel_claims WHERE shipment_id = $1`,
       [shipmentId, kind]);
     if (Number(existing.rows[0].open_same) > 0) {
@@ -2183,6 +2235,17 @@ function restoredEscrowState(shipment) {
     && !shipment.recipient_consent_at) return 'pending_recipient';
   return 'held';
 }
+async function restoredEscrowAfterClaim(client, shipment) {
+  if (claimOutcome.enabled() && shipment.escrow_state === 'refunded'
+      && shipment.status !== 'cancelled') {
+    if (!(await claimOutcome.closedReturnEscrow(client, shipment))) {
+      fail('Final escrow resolution evidence is inconsistent; independent review is required',
+        'parcel_claim_outcome_conflict', 409);
+    }
+    return 'refunded';
+  }
+  return restoredEscrowState(shipment);
+}
 // Claims pay only from premiums actually collected into the pool
 // plus bond forfeitures credited to it, never above the pool cap
 // on the pool-funded remainder, under a per-currency lock so
@@ -2193,18 +2256,33 @@ function restoredEscrowState(shipment) {
 // reservation frees, and only when the custody record supports it;
 // station, unattributed, and exculpated losses free the bond.
 async function decideClaim({ claimId, adminUserId, approve, note, attribution }) {
+  if (claimOutcome.enabled() && typeof approve !== 'boolean') {
+    fail('Select an explicit claim decision', 'parcel_claim_decision_invalid');
+  }
   if (!isUuid(claimId || '')) fail('Claim not found', 'parcel_claim_not_found', 404);
   if (attribution != null && !LOSS_ATTRIBUTIONS.includes(attribution)) {
     fail('Unknown loss attribution', 'parcel_claim_attribution_invalid');
   }
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
+    // Strict candidate takes the same shipment-first lock ordering as
+    // claim intake, return and escrow resolution. Recheck the exact claim
+    // binding after acquiring that lock; the initial lookup is not evidence.
+    let shipment;
+    if (claimOutcome.enabled()) {
+      const located = await client.query('SELECT shipment_id FROM logistics_parcel_claims WHERE id = $1', [claimId]);
+      if (located.rows.length !== 1) fail('Claim not found', 'parcel_claim_not_found', 404);
+      shipment = await loadShipment(client, located.rows[0].shipment_id, { forUpdate: true });
+    }
     const { rows } = await client.query(
       'SELECT * FROM logistics_parcel_claims WHERE id = $1 FOR UPDATE', [claimId]);
     const claim = rows[0];
     if (!claim) fail('Claim not found', 'parcel_claim_not_found', 404);
     if (claim.status !== 'open') fail('Claim is already decided', 'parcel_claim_decided', 409);
-    const shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
+    if (claimOutcome.enabled() && claim.shipment_id !== shipment.id) {
+      fail('Claim custody changed; independent review is required', 'parcel_claim_outcome_conflict', 409);
+    }
+    if (!shipment) shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
     if (partyRoles(shipment, adminUserId, false).length
       || claim.claimant_user_id === adminUserId) {
       fail('A party to this parcel cannot decide its claim',
@@ -2215,6 +2293,15 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
         + 'bond is never slashed for damage or delay',
       'parcel_claim_attribution_invalid');
     }
+    if (claimOutcome.enabled() && (shipment.escrow_state === 'refunded' && shipment.status !== 'cancelled')) {
+      // Validate final closure before any payout/bond changes, not only the
+      // later state restoration after the final pending claim is decided.
+      await restoredEscrowAfterClaim(client, shipment);
+    }
+    if (claimOutcome.enabled() && approve && !claimOutcome.currentPayableClaim(claim, shipment, CLAIM_STATUSES)) {
+      fail('Claim conflicts with the current custody or financial record; independent review is required',
+        'parcel_claim_outcome_conflict', 409);
+    }
     if (!approve) {
       const upd = await client.query(
         `UPDATE logistics_parcel_claims SET status = 'denied', decided_by = $2,
@@ -2223,13 +2310,13 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
         [claimId, adminUserId, note || null, attribution || null]);
       const stillOpen = await client.query(
         `SELECT id FROM logistics_parcel_claims
-          WHERE shipment_id = $1 AND status = 'open' LIMIT 1`,
+          WHERE shipment_id = $1 AND ${claimOutcome.pendingPredicate()} LIMIT 1`,
         [claim.shipment_id]);
       if (!stillOpen.rows[0]) {
         await client.query(
           `UPDATE logistics_shipments SET escrow_state = $2, updated_at = NOW()
             WHERE id = $1`,
-          [claim.shipment_id, restoredEscrowState(shipment)]);
+          [claim.shipment_id, await restoredEscrowAfterClaim(client, shipment)]);
       }
       return { claim: presentClaim(upd.rows[0]) };
     }
@@ -2373,13 +2460,13 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
     } else {
       const stillOpen = await client.query(
         `SELECT id FROM logistics_parcel_claims
-          WHERE shipment_id = $1 AND status = 'open' LIMIT 1`,
+          WHERE shipment_id = $1 AND ${claimOutcome.pendingPredicate()} LIMIT 1`,
         [claim.shipment_id]);
       if (!stillOpen.rows[0]) {
         await client.query(
           `UPDATE logistics_shipments SET escrow_state = $2, updated_at = NOW()
             WHERE id = $1`,
-          [claim.shipment_id, restoredEscrowState(shipment)]);
+          [claim.shipment_id, await restoredEscrowAfterClaim(client, shipment)]);
       }
       if (claim.kind === 'loss') {
         // Already-terminal parcel (for example returned after the
@@ -2419,6 +2506,10 @@ async function resolveEscrow({ shipmentId, adminUserId, note }) {
         'parcel_self_approve_forbidden', 403);
     }
     if (shipment.escrow_state === 'refunded') {
+      if (claimOutcome.enabled() && !(await claimOutcome.closedReturnEscrow(client, shipment))) {
+        fail('Final escrow resolution evidence is inconsistent; independent review is required',
+          'parcel_claim_outcome_conflict', 409);
+      }
       return { shipment: presentShipment(shipment, cfg, ['admin'], adminUserId), replayed: true };
     }
     if (!['returned', 'lost'].includes(shipment.status)) {

@@ -1,7 +1,7 @@
 'use strict';
 // Actual restricted operational production, commerce and finance on a
 // uniquely disposable migrated PostgreSQL database. Upstream source allocation,
-// rate approval, job authorization and physical transit are synthetic fixture
+// rate approval, job authorization and provisioned roles are synthetic fixture
 // premises; no finished output/QA, payment or material proof is fabricated.
 jest.unmock('pg');jest.unmock('../db');jest.unmock('../utils/transaction');
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().mockResolvedValue({success:true})}));
@@ -147,10 +147,11 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   const staff=id(),carrier=id(),carrierUser=await user();const carrierBusiness=(await row("INSERT INTO businesses(user_id,business_name) VALUES($1,'Synthetic Carrier') RETURNING id",[carrierUser])).id;
   await pool.query("INSERT INTO dock_grants(id,custody_id,warehouse_id,user_id,mode,carrier_business_id,can_setup,active) VALUES($1,$2,$3,$4,'operator',NULL,true,true),($5,$2,$3,$6,'carrier',$7,false,true)",[staff,site,warehouse,operator,carrier,carrierUser,carrierBusiness]);
   await pool.query('INSERT INTO dock_facility_plan_grants VALUES($1,$2,$3,$4,true)',[staff,site,warehouse,operator]);
-  await pool.query('INSERT INTO dock_gate_grants VALUES($1,true)',[staff]);
+  await pool.query('INSERT INTO dock_gate_grants(grant_id,active,can_operate,can_stage_yard) VALUES($1,true,true,true)',[staff]);
   const dock=require('../services/dockScheduling'),gate=require('../services/dockGate'),opActor={userId:operator,country:'HT',mode:'operator'},carrierActor={userId:carrierUser,country:'HT',mode:'carrier'};
   const now=Date.now(),dockZone=new Date(now).getUTCHours()>=20?'Pacific/Honolulu':'UTC',day=iso(now).slice(0,10);
   await dock.execute(pool,opActor,staff,{kind:'publish',requestId:id(),revision:0,zone:dockZone,first:day,until:iso(now+864000000).slice(0,10),concurrent:1,labor:1,doors:[{code:'A',capabilities:['ambient']}],loads:[{code:'LIGHT',flow:'inbound',minutes:15,lead:0,workers:1,needs:['ambient']}],hours:[1,2,3,4,5,6,7].map(weekday=>({weekday,opens:0,closes:1440})),blackouts:[]});
+  await pool.query("INSERT INTO dock_yard_spots(warehouse_id,code,active) VALUES($1,'Y1',true)",[warehouse]);
   const start=Math.ceil((now+60000)/900000)*900000;
   const window=await send(merchant,'window',{asnId:asn.id,startsAt:iso(start),endsAt:iso(start+3600000)});
   await send(operator,'invite',{windowId:window.id,grantId:carrier});
@@ -159,12 +160,58 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   const booking=await dock.execute(pool,carrierActor,carrier,{kind:'book',requestId:id(),day,load:'LIGHT',windowId:window.id,planId:planDock,door,start:slotStart});
   const receive={appointmentId:booking.appointmentId,palletId:slot.id,receipt:{lpn:'RAW-PALLET',reference:'RAWBOX',toBin:bins.find(b=>b.code==='IN').id,policyVersion:'1',lines:[{skuId:rawSku,quantity:'100',uom:'EA',lot:'RAW1',serial:null,expiry:null}]}};
   await expect(send(operator,'receive',receive)).rejects.toMatchObject({code:'hub_arrival'});
-  await gate.recordArrival(pool,opActor,staff,{requestId:id(),appointmentId:booking.appointmentId,expected:booking.eventId});
-  const received=await send(operator,'receive',receive);
-  const line=(await view(operator)).stock.find(x=>x.lpn_id===received.id);
+  const arrivalBody={requestId:id(),appointmentId:booking.appointmentId,expected:booking.eventId};
+  const arrival=await gate.recordArrival(pool,opActor,staff,arrivalBody);
+  expect((await gate.recordArrival(pool,opActor,staff,arrivalBody)).replay).toBe(true);
+  const movement=async (routine,expected,stage,code)=>row(
+    `SELECT * FROM public.${routine}($1,'HT','operator',$2,$3,$4,$5,$6,$7,$8)`,
+    [operator,staff,id(),booking.appointmentId,arrival.eventId,expected,stage,code]);
+  const yard=(prev,stage)=>movement('dock_record_yard',prev,stage,'Y1');
+  const doorStep=(prev,stage,door='A')=>movement('dock_record_operation',prev,stage,door);
+  const assigned=await yard(arrival.eventId,'spot_assigned');
+  await expect(send(operator,'receive',receive)).rejects.toMatchObject({code:'hub_arrival'});
+  const parked=await yard(assigned.event_id,'parked');
+  await expect(doorStep(arrival.eventId,'door_assigned')).rejects.toBeTruthy();
+  await yard(parked.event_id,'spot_cleared');
+  await expect(doorStep(arrival.eventId,'door_assigned','WRONG')).rejects.toBeTruthy();
+  const toDoor=await doorStep(arrival.eventId,'door_assigned');
+  const atDoor=await doorStep(toDoor.event_id,'at_door');
+  await expect(send(operator,'receive',receive)).rejects.toMatchObject({code:'hub_arrival'});
+  const unloading=await doorStep(atDoor.event_id,'in_progress');
+  await expect(send(operator,'receive',{...receive,palletId:bench.id})).rejects.toMatchObject({code:'hub_arrival'});
+  await expect(send(buyer,'receive',receive)).rejects.toMatchObject({code:'hub_scope'});
+  await pool.query('UPDATE dock_grants SET active=false WHERE id=$1',[carrier]);
+  await expect(send(operator,'receive',receive)).rejects.toMatchObject({code:'hub_arrival'});
+  await pool.query('UPDATE dock_grants SET active=true WHERE id=$1',[carrier]);
+  const excessive={...receive,receipt:{...receive.receipt,lines:[{...receive.receipt.lines[0],quantity:'101'}]}};
+  await expect(send(operator,'receive',excessive)).rejects.toBeTruthy();
+  expect(await row('SELECT 1 FROM hub_ops_intakes WHERE appointment_id=$1',[booking.appointmentId])).toBeUndefined();
+  const receiptKey=id();
+  const receipts=await Promise.all([1,2].map(()=>send(operator,'receive',receive,receiptKey)));
+  expect(receipts.filter(r=>r.replayed)).toHaveLength(1);
+  const received=receipts[0];
+  expect(receipts[1].id).toBe(received.id);
+  await expect(send(operator,'receive',excessive,receiptKey)).rejects.toMatchObject({code:'hub_conflict'});
+  const completed=await doorStep(unloading.event_id,'completed');
+  await doorStep(completed.event_id,'departed');
+  expect(await row('SELECT 1 FROM dock_door_claims WHERE arrival_id=$1',[arrival.eventId])).toBeUndefined();
+  expect((await send(operator,'receive',receive,receiptKey)).replayed).toBe(true);
+  await expect(send(operator,'receive',receive)).rejects.toMatchObject({code:'hub_arrival'});
+  const desk=await view(operator);
+  expect(desk.inbound.find(x=>x.id===asn.id)).toMatchObject({variance:'exact',can_reconcile:true});
+  const line=desk.stock.find(x=>x.lpn_id===received.id);
+  expect(line).toMatchObject({bucket:'receiving',receipt_outcome:null});
+  const privateView=await view(merchant);
+  expect(privateView.stock.find(x=>x.line_id===line.line_id)).toMatchObject({lpn_id:null,lpn:null,position_event:null,bin_id:null});
+  await expect(ops.workspace(operatorRuntime,{userId:operator,country:'HT'},sourceSite,'operator')).rejects.toMatchObject({code:'hub_scope'});
+  const put={lpnId:received.id,positionEvent:line.position_event,fromBin:bins.find(b=>b.code==='IN').id,toBin:stockBin,reason:'passed'};
+  await expect(send(operator,'putaway',put)).rejects.toMatchObject({code:'hub_receipt_review'});
+  await expect(send(operator,'putaway',{...put,reason:'damaged'})).rejects.toBeTruthy();
+  expect((await view(operator)).stock.find(x=>x.lpn_id===received.id).available).toBe('0');
   await send(operator,'reconcile',{asnId:asn.id,lastReceipt:line.position_event,outcome:'exact'});
+  expect((await view(operator)).stock.find(x=>x.line_id===line.line_id).receipt_outcome).toBe('exact');
   await tx(material.allocateReceipt,{custodyId:site,actorUserId:operator,body:{orderId:sourceOrder,lineId:line.line_id,packageCode:'RAWBOX',confirmed:true}});
-  await send(operator,'putaway',{lpnId:received.id,positionEvent:line.position_event,fromBin:bins.find(b=>b.code==='IN').id,toBin:stockBin,reason:'passed'});
+  await send(operator,'putaway',put);
   // Synthetic accepted job assignment; real canonical labor hold and
   // capture after the actual issue/output, with job payment record.
   job=(await row("INSERT INTO jobs(client_id,assigned_helper_id,title,description,status) VALUES($1,$2,'Packaging','Synthetic authorized production work','in_progress') RETURNING id",[merchant,worker])).id;
@@ -261,19 +308,9 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   const parcelRow=await row("SELECT escrow_state,hub_marketplace_order_id,total_minor FROM logistics_shipments WHERE id=$1",[shipment]);expect(parcelRow).toMatchObject({escrow_state:'held',hub_marketplace_order_id:orderId});expect(Number(parcelRow.total_minor)).toBe(parcelQuote.totalMinor);
   expect((await svc.dispatch({userId:operator,orderId,action:'stage',requestId:id(),input:{packageCode:'BOX1',lane:binPath}})).state).toBe('staged');
   expect((await svc.dispatch({userId:operator,orderId,action:'ship',requestId:id(),input:{packageCode:'BOX1',lane:binPath}})).state).toBe('shipped');
-  // Physical transit is out of scope for this fixture; only the arrival
-  // state is simulated after the canonical funded parcel/WMS dispatch.
-  await pool.query("UPDATE logistics_shipments SET status='at_dest_station',arrived_dest_at=NOW() WHERE id=$1",[shipment]);
-  await expect(svc.shelve({userId:buyer,orderId,packageCode:'BOX1',shelfCode:'A1'})).rejects.toMatchObject({code:'hub_commerce_scope'});
-  expect((await svc.shelve({userId:operator,orderId,packageCode:'BOX1',shelfCode:'A1'})).state).toBe('at_station');
-  const logistics=require('../services/oxsteedLogisticsService');
-  await expect(logistics.issuePickupCode({shipmentId:shipment,userId:merchant})).rejects.toMatchObject({code:'parcel_forbidden'});
-  const {pickupCode}=await logistics.issuePickupCode({shipmentId:shipment,userId:buyer});
-  const before=await row("SELECT balance_cents,reserved_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer]);
-  await expect(logistics.deliver({shipmentId:shipment,userId:operator,pickupCode:pickupCode==='000000'?'111111':'000000'})).rejects.toMatchObject({code:'parcel_pickup_code_invalid'});
-  expect((await row('SELECT state FROM hub_marketplace_orders WHERE id=$1',[orderId])).state).toBe('at_station');
-  await logistics.deliver({shipmentId:shipment,userId:operator,pickupCode});
-  await logistics.deliver({shipmentId:shipment,userId:operator,pickupCode});
+  const before=await require('./helpers/hubStationJourney').stationJourney({
+    pool,user,shipment,orderId,buyer,operator,merchant,station,site
+  });
   const after=await row("SELECT balance_cents,reserved_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer]);
   expect(Number(after.balance_cents)).toBe(Number(before.balance_cents)-5000);expect(Number(after.reserved_cents)).toBe(Number(before.reserved_cents)-5000);
   expect((await row('SELECT state FROM hub_marketplace_orders WHERE id=$1',[orderId])).state).toBe('collected');
@@ -286,6 +323,16 @@ else if(process.env.HUB_COMPOSED_REQUIRE_DB_TESTS==='true')throw Error('Hub comp
   expect(result.totals).toMatchObject({linkedMaterialsAcquisitionMinor:'2000',linkedMaterialsAwaitingReceiptMinor:'0',linkedMaterialsIssuedMinor:'2000',linkedMaterialsRemainingRawMinor:'0'});
   expect(result.rawMaterials).toMatchObject({basis:'verified_linked_sources_only',reconciliationRequired:false});
   expect(result.blockers).toEqual([]);
+  // The remaining 90 units cannot satisfy both requests. A retry of the
+  // successful reservation must preserve the same hold, with no extra debit.
+  const requests=await Promise.all([1,2].map(()=>svc.requestOrder({...input,requestId:id(),quantity:60,totalMinor:30000})));
+  const attempts=await Promise.allSettled(requests.map(r=>svc.allocate({userId:operator,orderId:r.id})));
+  expect(attempts.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+  expect(['wms_unavailable','hub_commerce_stock']).toContain(attempts.find(x=>x.status==='rejected').reason.code);
+  const winner=requests[attempts.findIndex(x=>x.status==='fulfilled')];
+  expect((await svc.allocate({userId:operator,orderId:winner.id})).replayed).toBe(true);
+  expect((await row('SELECT available FROM hub_marketplace_catalog WHERE marketplace_product_id=$1',[marketId])).available).toBe('30');
+  expect((await row('SELECT count(*)::int n FROM hub_financial_orders WHERE order_id=ANY($1::uuid[])',[requests.map(r=>r.id)])).n).toBe(0);
   // Synthetic numeric evidence only (no identifiers, secrets or contact data).
   console.info('Composed Hub verified synthetic totals', {grossMinor:result.totals.grossMinor,rentalMinor:result.totals.rentalMinor,
     recognizedCostMinor:result.totals.recognizedCostMinor,remainingInventoryCostMinor:result.totals.remainingInventoryCostMinor,

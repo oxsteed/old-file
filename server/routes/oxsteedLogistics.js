@@ -9,6 +9,7 @@ const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
 const logistics = require('../services/oxsteedLogisticsService');
+const claimOutcome = require('../services/parcelClaimOutcomeGuard');
 const mail = require('../services/oxsteedMailService');
 const {AppError}=require('../middleware/errorHandler');
 const mailInternational=require('./oxsteedMailInternational');
@@ -124,11 +125,15 @@ router.post('/admin/shipments/:id/resolve-escrow', ...admin, rejectImpersonated,
     shipmentId: req.params.id, adminUserId: uid(req),
     note: req.body && req.body.note,
   }))));
-router.post('/admin/claims/:id/decide', ...admin, rejectImpersonated, wrap(async (req, res) =>
-  res.json(await logistics.decideClaim({
+router.post('/admin/claims/:id/decide', ...admin, rejectImpersonated, wrap(async (req, res) => {
+  if (claimOutcome.enabled() && typeof req.body?.approve !== 'boolean') {
+    throw new AppError('Select an explicit claim decision', 400, 'parcel_claim_decision_invalid');
+  }
+  return res.json(await logistics.decideClaim({
     claimId: req.params.id, adminUserId: uid(req),
     approve: Boolean(req.body.approve), note: req.body.note,
     attribution: req.body.attribution || null,
-  }))));
+  }));
+}));
 
 module.exports = router;

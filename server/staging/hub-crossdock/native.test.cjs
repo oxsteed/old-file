@@ -1,0 +1,106 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {database,fixture,plan,id,native}=require('../../scripts/dockSchedulingFixture.cjs'),{Pool}=require('pg');
+const schedule=require('../../services/dockScheduling');
+a.equal(native,true);
+test('actual canonical dock placement, restricted sealed split, partial departures and exceptions; zero WMS stock/finance writes',async t=>{
+ const pool=await database();t.after(()=>pool.end());
+ const f=await fixture(pool),{q,site,foreign,operator,staff,one,two,other,runtime,operationWritePool,operationReadPool,yardReadPool,yardWritePool}=f;
+ t.after(()=>Promise.all([operationReadPool.end(),operationWritePool.end(),yardReadPool.end(),yardWritePool.end()]));
+ await q("UPDATE users SET country='HT'");
+ await q("UPDATE warehouses SET country='HT'");
+ await q("ALTER TABLE users ADD COLUMN is_banned boolean DEFAULT false,ADD COLUMN is_restricted boolean DEFAULT false,ADD COLUMN is_suspended boolean DEFAULT false");
+ await q("CREATE TABLE hub_ops_sites(custody_id uuid PRIMARY KEY REFERENCES wms_custodies(id),enabled boolean NOT NULL,approved_at timestamptz)");
+ await q('INSERT INTO hub_ops_sites VALUES($1,true,clock_timestamp()),($2,true,clock_timestamp())',[site,foreign]);
+ const authority=fs.readFileSync(path.join(__dirname,'../../migrations/20261231193017_hub_operations_authority.sql'),'utf8');
+ await q(authority.slice(authority.indexOf('CREATE FUNCTION hub_ops_lock_site'),authority.indexOf('CREATE FUNCTION hub_ops_job_assignment')));
+ await q(fs.readFileSync(path.join(__dirname,'../../migrations/20261231193019_hub_dock_scope.sql'),'utf8'));
+ await q(fs.readFileSync(path.join(__dirname,'proof.sql'),'utf8'));
+ const socket=process.env.WMS_TEST_SOCKET;
+ const names=['xd_operator','xd_inbound','xd_outbound','xd_foreign'];
+ for(const n of names)await q('CREATE ROLE '+n+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS');
+ await q('GRANT USAGE ON SCHEMA crossdock_proof TO '+names.join(','));
+ await q('GRANT EXECUTE ON FUNCTION crossdock_proof.seal_plan(uuid,uuid,uuid,uuid,jsonb,boolean),crossdock_proof.record(uuid,uuid,uuid,uuid,text,text,boolean),crossdock_proof.reconcile(uuid,uuid) TO '+names.join(','));
+ await q('INSERT INTO crossdock_proof.enrollments VALUES($1,true),($2,true)',[site,foreign]);
+ for(const [name,binding,custody] of [[names[0],staff,site],[names[1],one,site],[names[2],two,site],[names[3],other,foreign]])
+  await q('INSERT INTO crossdock_proof.principals VALUES($1,$2,$3,$4,$5)',[name,binding.actor.userId,binding.grant,binding.actor.mode,custody]);
+ const roles=names.map(user=>new Pool({host:socket,port:5432,user,database:'postgres',max:2}));t.after(()=>Promise.all(roles.map(r=>r.end())));
+ const [op,c1,c2,alien]=roles;
+ a.equal(require('./proof.cjs').ENABLED,false);a.throws(()=>require('./proof.cjs').create(),{code:'crossdock_proof_unavailable'});
+ const inv=async()=> (await q(`SELECT jsonb_build_object('lpns',(SELECT count(*) FROM wms_lpns),'lines',(SELECT count(*) FROM wms_receipt_lines),'movements',(SELECT count(*) FROM wms_movements),'inventory',(SELECT count(*) FROM wms_inventory_ledger),'onhand',(SELECT coalesce(sum(on_hand),0) FROM wms_line_balances),'available',(SELECT coalesce(sum(available),0) FROM wms_line_balances),'orders',(SELECT count(*) FROM wms_out_orders),'outbox',(SELECT count(*) FROM wms_outbox)) AS data`))[0].data;
+ const before=await inv();
+ const actor={...staff.actor,country:'HT'},ht=b=>({...b.actor,country:'HT'});
+ const now=new Date((await q('SELECT clock_timestamp() AS t'))[0].t),offset=12-now.getUTCHours();
+ const zone=offset===0?'UTC':'Etc/GMT'+(offset>0?'-':'+')+Math.abs(offset);
+ const local=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+ const until=new Date(Date.parse(local)+2*86400000).toISOString().slice(0,10);
+ await schedule.execute(runtime,actor,staff.grant,{...plan(),zone,first:local,until,blackouts:[],hours:[1,2,3,4,5,6,7].map(weekday=>({weekday,opens:0,closes:1440}))});
+ await q('INSERT INTO dock_gate_grants(grant_id,active,can_operate,can_stage_yard) VALUES($1,true,true,true)',[staff.grant]);
+ const book=async(binding,load,wall,door)=>{
+  const slot=(await schedule.slots(runtime,ht(binding),binding.grant,{day:local,load,appointmentId:null,windowId:null})).slots.find(s=>s.wall===wall&&s.door===door);
+  a.ok(slot,load+':'+wall+':'+door);
+  const b=await schedule.execute(runtime,ht(binding),binding.grant,{kind:'book',requestId:id(),day:local,load,planId:slot.planId,door,start:slot.start,windowId:null});
+  return {...b,door};
+ };
+ const inbound=await book(one,'LIGHT','14:00','A'), inbound2=await book(two,'LIGHT','14:30','A'), out1=await book(one,'LIFT','15:00','A'), out2=await book(two,'LIFT','16:00','A');
+ const planId=id(),seal1=id(),seal2=id(),seal3=id(),pieces=[{seal:seal1,outbound:out1.appointmentId,placement:out1.eventId},{seal:seal2,outbound:out2.appointmentId,placement:out2.eventId},{seal:seal3,outbound:out2.appointmentId,placement:out2.eventId}];
+ const planCall=(db=op,p=pieces,key=planId,where=site,b=inbound)=>db.query('SELECT crossdock_proof.seal_plan($1,$2,$3,$4,$5::jsonb,true) AS data',[where,key,b.appointmentId,b.eventId,JSON.stringify(p)]).then(x=>x.rows[0].data);
+ const record=(db,seal,stage,request=id(),reason=null,where=site,key=planId)=>db.query('SELECT crossdock_proof.record($1,$2,$3,$4,$5,$6,true) AS data',[where,key,seal,request,stage,reason]).then(x=>x.rows[0].data);
+ const report=(key=planId)=>op.query('SELECT crossdock_proof.reconcile($1,$2) AS data',[site,key]).then(x=>x.rows[0].data);
+ const reject=fn=>a.rejects(fn,/crossdock custody refused|unavailable scope|duplicate key|permission denied/);
+ const arrival=async b=>{
+  const db=await runtime.connect();try{await db.query('BEGIN');const r=await db.query('SELECT * FROM dock_record_arrival($1,$2,$3,$4,$5,$6,$7)',[operator,'HT','operator',staff.grant,id(),b.appointmentId,b.eventId]);await db.query('COMMIT');return {...b,arrival:r.rows[0].event_id,leaf:r.rows[0].event_id};}catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
+ };
+ const stage=async(b,kind)=>{
+  const r=await operationWritePool.query('SELECT * FROM dock_record_operation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[operator,'HT','operator',staff.grant,id(),b.appointmentId,b.arrival,b.leaf,kind,b.door]);b.leaf=r.rows[0].event_id;
+ };
+ const enter=async b=>{b=await arrival(b);for(const k of ['door_assigned','at_door','in_progress'])await stage(b,k);return b;};
+ const leave=async b=>{await stage(b,'completed');await stage(b,'departed');};
+ await reject(planCall());await reject(planCall(alien));await reject(planCall(c1));
+ const ins=await enter(inbound);
+ await reject(planCall(op,[pieces[0],pieces[0],pieces[2]]));
+ await reject(planCall(op,[pieces[0],{...pieces[2],placement:id()}]));
+ await reject(planCall(op,[pieces[0],{...pieces[2],outbound:inbound.appointmentId,placement:inbound.eventId}]));
+ const race=await Promise.all([planCall(),planCall(op,[...pieces].reverse())]);
+ a.deepEqual(race.map(x=>x.replayed).sort(),[false,true]);
+ await reject(planCall(op,pieces.map((x,j)=>j===0?{...x,seal:id()}:x)));
+ await reject(planCall(op,pieces,id())); // same inbound cannot be re-used
+ await reject(op.query('SELECT * FROM crossdock_proof.pieces'));
+ await reject(c1.query('INSERT INTO crossdock_proof.events VALUES (NULL,NULL,NULL,NULL,NULL,NULL,NULL)'));
+ await reject(op.query("UPDATE wms_lpns SET code='tamper'"));
+ await reject(record(op,seal1,'offered')); // outbound not at door
+ await leave(ins);
+ const ins2=await enter(inbound2), plan2=id(), seal4=id(), seal5=id();
+ const pieces2=[{seal:seal4,outbound:out1.appointmentId,placement:out1.eventId},{seal:seal5,outbound:out2.appointmentId,placement:out2.eventId}];
+ await reject(planCall(op,[{...pieces2[0],seal:seal1},pieces2[1]],plan2,site,inbound2));
+ a.equal((await planCall(op,pieces2,plan2,site,inbound2)).replayed,false);
+ await leave(ins2);
+ const first=await enter(out1);
+ const offer=id(),handoff=id();
+ const offers=await Promise.all([record(op,seal1,'offered',offer),record(op,seal1,'offered',offer)]);
+ a.deepEqual(offers.map(x=>x.replayed).sort(),[false,true]);
+ await reject(record(c2,seal1,'accepted'));await reject(record(op,seal1,'accepted'));
+ await q('UPDATE dock_grants SET active=false WHERE id=$1',[one.grant]);await reject(record(c1,seal1,'accepted'));
+ await q('UPDATE dock_grants SET active=true WHERE id=$1',[one.grant]);
+ const accepted=await Promise.all([record(c1,seal1,'accepted',handoff),record(c1,seal1,'accepted',handoff)]);
+ a.deepEqual(accepted.map(x=>x.replayed).sort(),[false,true]);
+ await reject(record(op,seal1,'exception',id(),'damaged'));
+ let r=await report();a.deepEqual(r,{pieces:3,accepted:1,departed:0,exceptions:0,complete:false,inventoryAuthority:false,settlementAuthority:false});
+ await record(op,seal4,'offered',id(),null,site,plan2);await record(c1,seal4,'accepted',id(),null,site,plan2);
+ await leave(first);r=await report();a.equal(r.departed,1);a.equal(r.complete,false);
+ const second=await enter(out2);
+ await reject(record(c2,seal2,'accepted')); // no operator offer
+ await record(op,seal2,'offered');await record(c2,seal2,'accepted');
+ await record(op,seal3,'exception',id(),'seal_broken');await reject(record(op,seal3,'offered'));await reject(record(c2,seal3,'accepted'));
+ await record(op,seal5,'offered',id(),null,site,plan2);await record(c2,seal5,'accepted',id(),null,site,plan2);
+ a.equal((await report(plan2)).complete,false);
+ await leave(second);
+ a.deepEqual(await report(plan2),{pieces:2,accepted:2,departed:2,exceptions:0,complete:true,inventoryAuthority:false,settlementAuthority:false});
+ r=await report();a.deepEqual(r,{pieces:3,accepted:2,departed:2,exceptions:1,complete:false,inventoryAuthority:false,settlementAuthority:false});
+ a.deepEqual(await inv(),before);
+ const publicExec=(await q("SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE n.nspname='crossdock_proof' AND a.grantee=0 AND a.privilege_type='EXECUTE'"))[0].n;
+ a.equal(publicExec,0);
+ const acl=(await q("SELECT rolcanlogin,rolsuper,rolbypassrls FROM pg_roles WHERE rolname='oxsteed_crossdock_proof_owner'"))[0];
+ a.deepEqual(acl,{rolcanlogin:false,rolsuper:false,rolbypassrls:false});
+ await q('UPDATE hub_ops_sites SET enabled=false WHERE custody_id=$1',[site]);await reject(report());
+});

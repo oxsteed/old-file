@@ -247,7 +247,7 @@ describe('contact encryption + blind indexes (D-2862)', () => {
     expect(auth).toContain("sessionContactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true })");
     expect(auth).not.toContain("contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true })");
     const {createUserContactReader, primarySessionContactRead, userContactRead}=require('../security/userContactRead');
-    expect(require('../security/userContactReadActivation')).toEqual({encryptedReads:false,primarySessionReads:true,recoveryReads:true,sharedAuthReads:false,verificationResendReads:true,userPasskeyChallengeBinding:false,userPasskeyPostVerifyCommit:false,adminAuthReads:true,adminProfileReads:true,adminDiditStalledReads:true,selfProfileContactWrites:true});
+    expect(require('../security/userContactReadActivation')).toEqual({encryptedReads:false,primarySessionReads:true,recoveryReads:true,sharedAuthReads:false,verificationResendReads:true,userPasskeyChallengeBinding:false,userPasskeyPostVerifyCommit:false,adminAuthReads:true,adminProfileReads:true,adminDiditStalledReads:true,selfProfileContactWrites:true,adminMessageRecipientReads:false,adminPermissionGrantReads:false});
     expect(primarySessionContactRead.encrypted).toBe(true);
     expect(userContactRead.encrypted).toBe(false);
     const input='alice@example.test';

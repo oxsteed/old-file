@@ -2918,7 +2918,14 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(read1.status).toBe(200);expect(read1.body).toHaveLength(1);expect(read1.body[0]).toMatchObject({id:seed.id,content:seed.content,is_read:true,reply_to:null});
   expect(JSON.stringify(read1.body)).not.toContain('_body_');expect(JSON.stringify(read1.body)).not.toContain(seededCipher);
   const strictReadSql=transactionsSql.slice(strictReadAt).find(sql=>sql.includes('message_content_envelopes')&&sql.includes('ORDER BY m.created_at'));
-  expect(strictReadSql).toBeDefined();expect(strictReadSql).not.toMatch(/\bm\.(?:content|content_tsv)\b/);
+  expect(strictReadSql).toBeDefined();
+  const equalityProjection="pg_catalog.sha256($5::bytea || pg_catalog.convert_to(m.content,'UTF8')) AS _body_pre_retirement_digest";
+  expect(strictReadSql).toContain(equalityProjection);
+  expect(strictReadSql.replace(equalityProjection,'')).not.toMatch(/\bm\.(?:content|content_tsv)\b/);
+  // Same exact cursor route uses its separate challenge parameter.
+  const cursorAt=transactionsSql.length;
+  expect((await mounted.get(url+'?order=desc&beforeMessageId='+seed.id).set('x-fixture-actor',customer)).status).toBe(200);
+  expect(transactionsSql.slice(cursorAt).some(sql=>sql.includes("pg_catalog.sha256($6::bytea || pg_catalog.convert_to(m.content,'UTF8'))"))).toBe(true);
 
   expect((await mounted.get(url).set('x-fixture-actor',stranger)).status).toBe(403);
   expect((await scopedSend(customer,585,'Strict scoped send')).status).toBe(201);
@@ -2971,6 +2978,32 @@ runNative('real direct, Hub, scheduled, profile, guest claim, Food and shared-ca
   expect(read2.status).toBe(200);expect(read2.body[0].content).toBe('Strict scoped send');
   const strictRow=await getCopy(585);expect(primary.decrypt(strictRow,env)).toBe('Strict scoped send');
   await expect(q("UPDATE message_notification_outbox SET payload=jsonb_set(payload,'{body}','\"leaked preview\"') WHERE conversation_id=$1",[strictConv])).rejects.toMatchObject({code:'23514'});
+  // Structural shape and correct current key/AAD still do not prove
+  // equality to the retained original. Insert a real valid ciphertext for
+  // different text on the exact same message identity, from restricted role.
+  const divergent={id:id(79903),conversation_id:strictBad,sender_id:helper,message_type:'text',
+    client_message_id:id(79904),content:'Synthetic different authenticated text'};
+  const divergence=await writerPool.connect();
+  try{
+   await divergence.query('BEGIN');
+   const good={...divergent,id:id(79901),client_message_id:id(79902),content:'Synthetic valid paired sibling'};
+   await divergence.query('INSERT INTO messages(id,conversation_id,sender_id,content,client_message_id) VALUES($1,$2,$3,$4,$5)',
+     [good.id,good.conversation_id,good.sender_id,good.content,good.client_message_id]);
+   await divergence.query('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[good.id,primary.seal(good,env)]);
+   await divergence.query('INSERT INTO messages(id,conversation_id,sender_id,content,client_message_id) VALUES($1,$2,$3,$4,$5)',
+      [divergent.id,divergent.conversation_id,divergent.sender_id,'Synthetic retained different original',divergent.client_message_id]);
+   const cipher=primary.seal(divergent,env);
+   expect(primary.decrypt({...divergent,content_encrypted:cipher,encryption_version:2},env)).toBe(divergent.content);
+   await divergence.query('INSERT INTO message_content_envelopes(message_id,content_encrypted,encryption_version) VALUES($1,$2,2)',[divergent.id,cipher]);
+   await divergence.query('COMMIT');
+  }finally{divergence.release();}
+  const mismatchPage=await mounted.get('/threads/'+strictBad+'?mark_read=true').set('x-fixture-actor',customer);
+  expect(mismatchPage.status).toBe(503);
+  expect(JSON.stringify(mismatchPage.body)).not.toContain('Synthetic retained different original');
+  expect(JSON.stringify(mismatchPage.body)).not.toContain(divergent.content);
+  expect(JSON.stringify(mismatchPage.body)).not.toContain('_body_pre_retirement_digest');
+  expect(JSON.stringify(mismatchPage.body)).not.toContain('Synthetic valid paired sibling');
+  expect((await q('SELECT is_read,delivered_at FROM messages WHERE id=ANY($1::uuid[]) ORDER BY id',[[divergent.id,id(79901)]])).rows).toEqual([{is_read:false,delivered_at:null},{is_read:false,delivered_at:null}]);
   // Structural shape alone cannot authenticate a forged but syntactically
   // valid shadow; strict route refuses the entire page and stamps nothing.
   const forged=await writerPool.connect();

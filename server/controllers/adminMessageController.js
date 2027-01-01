@@ -13,7 +13,8 @@ const primaryMessageEncryption = require('../security/primaryMessageContentEncry
  *   POST /api/admin/messages/conversations/:userId/send
  */
 
-const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userContactRead: contactRead, adminMessageRecipientContactRead, adminAuthContactRead } = require('../security/userContactRead');
+const { adminMessageRecipientReads } = require('../security/userContactReadActivation');
 const db             = require('../db');
 const logger         = require('../utils/logger');
 const socketService  = require('../services/socketService');
@@ -634,23 +635,56 @@ exports.send = async (req, res) => {
  */
 const AI_BOOKING_PLACEHOLDER_USER_ID = '00000000-0000-4000-8000-000000000001';
 
+// Independent recipient-selection read scope. This cannot enable sending,
+// conversation/body reads, or the aggregate contact reader.
+async function currentRecipientSearchActor(client, req) {
+  const id = req.user?.id;
+  if (!adminAuthContactRead.encrypted || req.isAdmin !== true ||
+      typeof id !== 'string' || !UUID_RE.test(id) ||
+      req.isImpersonated || req.impersonatedBy != null || req.impersonationJti != null ||
+      !['admin','super_admin'].includes(req.user.role) ||
+      req.isSuper !== (req.user.role === 'super_admin')) return false;
+  const { rows } = await client.query(
+    `SELECT id, role FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active IS TRUE
+       AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL
+       AND role IN ('admin','super_admin') AND totp_enabled IS TRUE
+       AND is_restricted IS NOT TRUE
+       AND (is_suspended IS NOT TRUE OR (suspended_until IS NOT NULL AND suspended_until <= NOW()))`, [id]);
+  if (rows.length !== 1 || rows[0].id !== id || rows[0].role !== req.user.role) return false;
+  if (req.isSuper) return true;
+  const { lookupGrants } = require('../middleware/adminAuth');
+  return (await lookupGrants(id, 'message_users', client)).some(grant => grant.region_id == null);
+}
+
 exports.searchRecipients = async (req, res) => {
+  const reader = adminMessageRecipientContactRead;
+  // The aggregate candidate retains its existing independent behavior; this
+  // literal only stages the separately reviewed recipient cohort.
+  const scoped = adminMessageRecipientReads === true;
+  let client, transaction = false;
   try {
     const q = String(req.query.q || '').trim().slice(0, 120);
     if (q.length < 2) return res.json({ users: [] });
     const limitN = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 10), 25);
-    const exact = contactRead.exactSearch(q, { param: 5, fields: ['email'] });
+    if (scoped) {
+      client = await db.connect();
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'); transaction = true;
+      if (!await currentRecipientSearchActor(client, req)) {
+        await client.query('ROLLBACK'); transaction = false;
+        return res.status(403).json({error:'Recipient access denied.'});
+      }
+    }
+    const exact = reader.exactSearch(q, { param: 5, fields: ['email'] });
     const strictSearch = [`id::text ILIKE $2 ESCAPE '\\'`, ...exact.clauses].join(' OR ');
-    const { rows } = await db.query(
-      `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role
+    const query = `SELECT id, first_name, last_name, ${reader.project(['email'])}, role
          FROM users
-        WHERE deleted_at IS NULL
+        WHERE deleted_at IS NULL${scoped ? ' AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL' : ''}
           AND id::text <> $1
           AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}'
-          AND ${contactRead.encrypted ? 'is_internal_contact_domain IS FALSE' : "LOWER(email) NOT LIKE '%@oxsteed.internal'"}
+          AND ${reader.encrypted ? 'is_internal_contact_domain IS FALSE' : "LOWER(email) NOT LIKE '%@oxsteed.internal'"}
           AND (first_name ILIKE $2 ESCAPE '\\'
             OR last_name ILIKE $2 ESCAPE '\\'
-            OR ${contactRead.encrypted ? strictSearch : "email ILIKE $2 ESCAPE '\\'"})
+            OR ${reader.encrypted ? strictSearch : "email ILIKE $2 ESCAPE '\\'"})
           AND (role NOT IN ('admin', 'super_admin')
             OR (is_active = TRUE
               AND (role = 'super_admin'
@@ -678,13 +712,32 @@ exports.searchRecipients = async (req, res) => {
                      AND grantor.deleted_at IS NULL
                      AND grantor.role IN ('admin', 'super_admin')
                      AND (grantor.role = 'super_admin' OR grantor_grant.id IS NOT NULL)))))
-        ORDER BY (role IN ('admin', 'super_admin')) DESC, first_name ASC, last_name ASC${contactRead.encrypted ? ', id ASC' : ''}
-        LIMIT $3`,
-      [String(req.user.id), likeContains(q), limitN, 'message_users', ...exact.params]
-    );
-    res.json({ users: rows.map(row => contactRead.hydrate(row, ['email'])), ...(contactRead.encrypted ? { contact_search: { mode: 'exact_email', partial: ['first_name', 'last_name', 'id'] } } : {}) });
+        ORDER BY (role IN ('admin', 'super_admin')) DESC, first_name ASC, last_name ASC${reader.encrypted ? ', id ASC' : ''}
+        LIMIT $3`;
+    const params = [String(req.user.id), likeContains(q), limitN, 'message_users', ...exact.params];
+    const { rows } = await (client || db).query(query, params);
+    if (scoped) {
+      await client.query('COMMIT'); transaction = false;
+      if (!await currentRecipientSearchActor(client, req)) return res.status(403).json({error:'Recipient access denied.'});
+      // An actual committed target erasure, policy/classification change or
+      // contact rotation during the snapshot must not disclose stale data.
+      // Verify the exact same bounded result and tuple before decrypting.
+      const current = await client.query(query, params);
+      if (current.rows.length !== rows.length || current.rows.some((row,i) =>
+          ['id','first_name','last_name','role','email_encrypted','email_blind_index'].some(field => row[field] !== rows[i][field])))
+        return res.status(409).json({error:'Recipient search changed. Try again.'});
+      res.set('Cache-Control', 'private, no-store');
+    }
+    const users = rows.map(row => reader.hydrate(row, ['email']));
+    // A current classification must agree with authenticated contact.
+    // A stale false flag must not reveal an internal account.
+    if (scoped && users.some(u => typeof u.email !== 'string' || u.email.toLowerCase().endsWith('@oxsteed.internal')))
+      throw new Error('Recipient contact unavailable');
+    res.json({ users, ...(reader.encrypted ? { contact_search: { mode: 'exact_email', partial: ['first_name', 'last_name', 'id'] } } : {}) });
   } catch (err) {
-    logger.error('adminMessages.searchRecipients error', { err: err.message });
+    if (transaction) { try { await client.query('ROLLBACK'); } catch (_) { /* release broken connection */ } transaction = false; }
+    if (scoped) logger.error('Scoped recipient contact read unavailable');
+    else logger.error('adminMessages.searchRecipients error', { err: err.message });
     res.status(500).json({ error: 'Failed to search recipients.' });
-  }
+  } finally { if (client) client.release(); }
 };
