@@ -35,7 +35,12 @@ test('customer, helper, and business workspaces render without state initializat
   const source = (await src('src/components/messaging/MessagingWorkspace.jsx'))
     .replace(/^import[\s\S]*?;\r?\n/gm, '')
     .replace('export default function MessagingWorkspace', 'function MessagingWorkspace');
-  const compiled = ts.transpileModule(`${source}\nglobalThis.workspace = MessagingWorkspace;`, {
+  // Keep the actual typing-focus hook in the SSR render. Its browser
+  // subscriptions only run in effects, which renderToStaticMarkup skips.
+  const typingFocusSource = (await src('src/components/messaging/MobileTypingFocus.jsx'))
+    .replace(/^import[\s\S]*?;\r?\n/gm, '')
+    .replace(/^export /gm, '');
+  const compiled = ts.transpileModule(`${typingFocusSource}\n${source}\nglobalThis.workspace = MessagingWorkspace;`, {
     fileName: 'MessagingWorkspace.jsx',
     compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 },
   }).outputText;
