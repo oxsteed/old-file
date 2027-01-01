@@ -431,6 +431,30 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       await expect(service.exportSubject(pool,driverId)).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
       process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='false';expect((await service.exportSubject(pool,customerId))[0].content).toBe(text);
       expect((await inbox(helperUser(replacementId))).res.payload).toEqual({enabled:false,assignments:[],hasMore:false});
+      // Deletion cannot clear an actor while the replacement driver has
+      // an active custody obligation. The original encrypted message is
+      // retained until the real delivery lifecycle resolves that obligation.
+      await expect(pool.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[customerId])).rejects.toMatchObject({
+        code:'23514',constraint:'delivery_subject_active_custody',
+      });
+      expect((await pool.query('SELECT deleted_at FROM users WHERE id=$1',[customerId])).rows[0].deleted_at).toBeNull();
+      expect((await pool.query('SELECT body_encrypted FROM delivery_assignment_messages WHERE id=$1',[stored.id])).rows[0].body_encrypted).toBe(rotated);
+      const picked=await pickUp(job,replacementId);
+      expect(picked.next.error).toBeUndefined();expect(picked.res.payload.job.status).toBe('picked_up');
+      const transit=await call(localDelivery.updateStatus,{params:{id:String(job.id)},user:helperUser(replacementId),
+        headers:{'idempotency-key':key('g9e-chat-erasure-transit')},body:{status:'in_transit'}});
+      expect(transit.next.error).toBeUndefined();expect(transit.res.payload.job.status).toBe('in_transit');
+      await expect(pool.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[customerId])).rejects.toMatchObject({
+        code:'23514',constraint:'delivery_subject_active_custody',
+      });
+      const delivered=await call(localDelivery.updateStatus,{params:{id:String(job.id)},user:helperUser(replacementId),
+        headers:{'idempotency-key':key('g9e-chat-erasure-deliver')},body:{status:'delivered',proofType:'pin',proofValue:'123456'}});
+      expect(delivered.next.error).toBeUndefined();expect(delivered.res.payload.job.status).toBe('delivered');
+      const {rows:[custody]}=await pool.query('SELECT status,picked_up_at,delivered_at,proof_verified_at FROM delivery_jobs WHERE id=$1',[job.id]);
+      expect(custody).toMatchObject({status:'delivered',picked_up_at:expect.any(Date),delivered_at:expect.any(Date),proof_verified_at:expect.any(Date)});
+      expect((await pool.query('SELECT status FROM delivery_assignment_reservations WHERE id=$1',[replacement.reservationId])).rows[0].status).toBe('completed');
+      expect((await pool.query('SELECT status FROM delivery_assignment_reservations WHERE id=$1',[reservation.id])).rows[0].status).toBe('released');
+      expect((await pool.query('SELECT proof_type,verification_status FROM delivery_proofs WHERE delivery_job_id=$1',[job.id])).rows).toEqual([{proof_type:'pin',verification_status:'verified'}]);
       await pool.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[customerId]);
       expect((await pool.query('SELECT body_encrypted FROM delivery_assignment_messages WHERE id=$1',[stored.id])).rows[0].body_encrypted).toBe(rotated);
       await pool.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customerId]);
