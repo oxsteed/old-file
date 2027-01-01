@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import {Eye,Plus,Trash2,X} from 'lucide-react';
 import WorkspaceRoomState from './WorkspaceRoomState';
 import BusinessWorkspaceDialog from './BusinessWorkspaceDialog';
+import WritingAssistant from '../writing/WritingAssistant';
 import useWorkspaceResource from '../../hooks/useWorkspaceResource';
 import '../../styles/ProductManagement.css';
 
@@ -107,7 +108,7 @@ function ProductWorkspace({businessId,scopeKey,canManage}){
    {['create','edit'].includes(dialog.kind)?<>
     {field('name',t('common.name'),{required:true})}{field('category',t('products.category'),{required:true})}{dialog.kind==='create'&&field('sku',t('products.sku'),{required:true})}
     {field('price',t('common.price')+' · USD',{required:true,inputMode:'decimal'})}{field('cost',t('products.cost')+' · USD',{inputMode:'decimal'})}
-    <label className="bh-field">{t('common.description')}<textarea value={form.description} onChange={e=>set('description',e.target.value)} disabled={busy}/></label>{dialog.kind==='edit'&&<label><input type="checkbox" checked={!!form.isActive} onChange={e=>set('isActive',e.target.checked)} disabled={busy}/>{t('businessHub.fieldActive')}</label>}
+    <label className="bh-field">{t('common.description')}<textarea value={form.description} onChange={e=>set('description',e.target.value)} disabled={busy}/></label><WritingAssistant value={form.description} onChange={description=>{if(!lock.current)set('description',description);}} surface="listings" businessId={businessId} disabled={busy}/>{dialog.kind==='edit'&&<label><input type="checkbox" checked={!!form.isActive} onChange={e=>set('isActive',e.target.checked)} disabled={busy}/>{t('businessHub.fieldActive')}</label>}
    </>:dialog.kind==='variant'?<>{field('variantName',t('products.variantName'),{required:true})}{field('sku',t('products.sku'),{required:true})}{field('priceAdjustment',t('products.priceAdjustment')+' · USD',{inputMode:'decimal',required:true})}{field('stock',t('inventory.initialStock'),{required:true,inputMode:'numeric'})}{field('reorderLevel',t('inventory.reorderLevel'),{required:true,inputMode:'numeric'})}</>:<>{field('quantityChange',t('inventory.movementAdjustment'),{required:true,inputMode:'numeric'})}{field('reason',t('bizG56.common.reason'),{required:true})}</>}
    {error&&<p role="alert">{error}</p>}<div className="pm-modal-actions"><button type="button" className="bh-btn" data-workspace-dialog-cancel>{t('common.cancel')}</button><button type="submit" className="pm-btn-primary" disabled={busy}>{t(dialog.kind==='create'?'common.create':'common.save')}</button></div>
    </form></BusinessWorkspaceDialog>}
