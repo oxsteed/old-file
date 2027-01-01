@@ -3,7 +3,7 @@
 // mounted API regression. Here isolated marker panels prove selection and
 // actor transitions never mount an inactive private domain or retain its UI.
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {build}=require('esbuild'),{chromium}=require('playwright'),http=require('node:http'),path=require('node:path');
+const {build}=require('esbuild'),{chromium}=require('playwright-core'),http=require('node:http'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const tabNames=['General','OxSteed Mail','OxSteed Hub','Marketplace','OxSteed Credit','Pilot proposals','Operational price book','Related controls'];
 const names=['GeneralPricingPanel','MailPricingPanel','HubPricingPanel','MarketplacePricingPanel','CreditPricingPanel','PilotPlanningPanel','OperationalPricingPanel','OtherPricingControlsPanel'];
