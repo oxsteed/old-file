@@ -56,6 +56,11 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
  const home={scope:{stores:[{locationId:1,name:'Fixture Downtown',timezone:'America/New_York',currencyCode:'KWD'}],assigned:false},sections:{identity:section({restaurantId:1,businessId:101,displayName:'Fixture Tenant Alpha',status:'active',currencyCode:'KWD',timezone:'America/New_York',effectiveRole:'owner'}),kpis:section({businessDate:'2026-12-27',currencyCode:'KWD',salesCents:0,orderCount:0,paidOrderCount:0,avgTicketCents:0,excludedByCurrency:[]}),truth:{status:'unavailable'},queue:{status:'unavailable'},kitchen:{status:'unavailable'},staff:{status:'unavailable'},inventory:{status:'unavailable'},money:{status:'forbidden'},stores:{status:'unavailable'},setup:{status:'unavailable'},support:{status:'unavailable'},exceptions:{status:'unavailable'}}};
  let browser,listFail=false,portfolioFail=false,managedFail=false,ownedFail=false,emptyMerchant=false,emptyPortfolio=false,slowMerchant=false,homeFail=false,reportsFail=false,hubSalesFail=false;
  const calls=[],writes=[],errors=[];
+ const customerThread={id:'ab123456-1234-4567-8123-123456789012',business_id:101,customer_id:'registered-buyer',
+   customer_name:'Fixture Buyer',conversation_type:'customer',status:'active',permissions:{canReply:true,all:true},
+   last_message_at:'2026-12-30T10:00:00Z',messages:[],unread_count:0};
+ const ticket={status:'received',fulfillment_type:'pickup',order_source:'online',payment_status:'paid',
+   created_at:'2026-12-30T10:00:00Z',items:[],currency_code:'KWD',subtotal_cents:500,total_cents:500};
  try{
  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:920}});page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
@@ -65,6 +70,10 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   calls.push({p,m});
   if(m==='POST'&&p==='/api/restaurants/1/ops/menu/scheduled'){const body=request.postDataJSON();writes.push({p,body});return route.fulfill({status:201,json:{id:'fixture-scheduled',...body,status:'pending'}})}
   if(m==='POST'&&p==='/api/restaurants/1/hubs/22/offline-sales/2201/resolve'){const body=request.postDataJSON();writes.push({p,body});return route.fulfill({json:{sale:{id:2201,status:body.action==='requeue'?'queued':'voided'}}})}
+  if(m==='POST'&&p==='/api/businesses/101/messages/restaurants/1/orders/51'){
+    assert.deepEqual(request.postDataJSON(),{});
+    return route.fulfill({json:{businessId:101,orderId:'51',conversationId:customerThread.id}});
+  }
   if(m!=='GET'){return route.fulfill({status:403,json:{error:'No other writes in visual fixture'}})}
   const fail=()=>route.fulfill({status:503,json:{error:'Fixture unavailable'}}),json=x=>route.fulfill({json:x});
   if(p==='/api/food/my/restaurants'){if(slowMerchant)await new Promise(r=>setTimeout(r,200));return listFail?fail():json({restaurants:emptyMerchant?[]:restaurants})}
@@ -101,7 +110,13 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   if(p.endsWith('/analytics'))return json({analytics:{open_jobs:0,unread_messages:0,member_count:1}});
   if(p==='/api/businesses/101/messages/unread-count')return json({businessId:101,unread:7});
   if(p.endsWith('/messages/guest-inquiries'))return json([]);
+  if(p==='/api/businesses/101/messages/'+customerThread.id)return json(customerThread);
+  if(p==='/api/businesses/101/messages')return json({conversations:[customerThread],total:1,permissions:{canReply:true,all:true}});
   if(p.endsWith('/messages'))return json({conversations:[],total:0});
+  if(p==='/api/food/restaurants/1/orders')return json({orders:[
+    {...ticket,id:50,guest_name:'Fixture Walk-in'},
+    {...ticket,id:51,customer_id:customerThread.customer_id,customer_name:customerThread.customer_name},
+  ]});
   if(p.endsWith('/appointments'))return json({total:0,appointments:[]});
   if(p.endsWith('/queue-board'))return json({preparing:[],ready:[]});
   if(p.endsWith('/orders'))return json({summary:{new_orders:0},orders:[]});
@@ -119,7 +134,19 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
    assert.equal(new URL(page.url()).pathname,'/restaurants/merchant');
    assert.equal(await page.locator('#bh-workspace-scope').count(),0);
  }
+ await page.locator('#merchant-tab-orders').click();
+ await page.locator('.fd-order-list-select').filter({hasText:'Fixture Walk-in'}).click();
+ const contact=page.locator('.fd-order-detail-section button[data-track-private]');
+ await page.locator('.fd-order-detail h3').filter({hasText:'Fixture Walk-in'}).waitFor();
+ assert.equal(await contact.count(),0);
+ await page.locator('.fd-order-list-select').filter({hasText:'Fixture Buyer'}).click();
+ await contact.click();
+ await page.locator('#merchant-panel-messages .messages-page.workspace.has-thread').waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('conversationId'),customerThread.id);
+ assert.equal(calls.filter(x=>x.m==='POST'&&x.p.includes('/101/messages/')).length,1);
  await page.locator('#merchant-tab-home').click();
+ await page.locator('#merchant-panel-home').waitFor();
+ assert.equal(new URL(page.url()).searchParams.has('conversationId'),false);
  homeFail=true;await navigate('/food/merchant?business=101&tab=home');await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();homeFail=false;
  await page.evaluate(()=>window.fixtureNavigate('/restaurants/merchant?business=999'));await page.getByText('This workspace is not available',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Tenant Alpha',{exact:true}).count(),0);
  listFail=true;await page.evaluate(()=>window.fixtureNavigate('/restaurants/merchant?business=101'));await page.getByText(/We could not load your restaurants/).waitFor();assert.equal(await page.getByText('Fixture Tenant Alpha',{exact:true}).count(),0);listFail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();

@@ -254,6 +254,35 @@ describe('restaurant inbox', () => {
     expect(next).toHaveBeenCalledWith(expect.objectContaining({code:'order_conversation_unavailable'}));
     expect(res.json).not.toHaveBeenCalled();
   });
+  test('first contact reuses both links on retry without sending a message',async()=>{
+    const {req,res,next}=setupOrder({}, true);
+    let channel = null, link = null;
+    mockQuery.mockImplementation(async sql=>{
+      if (sql.includes('FROM restaurant_location_memberships')) return {rows:[]};
+      if (sql.includes('FROM food_orders')) return {rows:[{customer_id:other,owner_id:'owner'}]};
+      if (sql.includes('pg_advisory_xact_lock')) return {rows:[]};
+      if (sql.includes('FROM conversations')) return {rows:channel?[channel]:[]};
+      if (sql.includes('INSERT INTO conversations')) {
+        channel = {id:'channel',status:'active'};
+        return {rows:[channel]};
+      }
+      if (sql.includes('FROM business_conversations')) return {rows:link?[link]:[]};
+      if (sql.includes('INSERT INTO business_conversations')) {
+        link = thread;
+        return {rows:[link]};
+      }
+      throw new Error('Unexpected order messaging query');
+    });
+    await inbox.openOrder(req,res,next);
+    await inbox.openOrder(req,res,next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledTimes(2);
+    expect(res.json).toHaveBeenLastCalledWith({businessId:4,orderId:'19',conversationId:'thread'});
+    const writes = mockQuery.mock.calls.filter(([sql])=>sql.includes('INSERT INTO'));
+    expect(writes).toHaveLength(2);
+    expect(writes[0][1]).toEqual([other,'owner',4]);
+    expect(writes[1][1][7]).toBe('channel');
+  });
   test('reply rights alone cannot resolve an order',async()=>{
     const {req,res,next}=setupOrder();
     req.permissions.delete('orders.view');
