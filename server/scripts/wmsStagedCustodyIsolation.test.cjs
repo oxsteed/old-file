@@ -58,6 +58,9 @@ const reviewedReferences={
   "migrations/20261231194020_hub_rental_deposits.sql": "wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations",
   "migrations/20261231194021_hub_deposit_credit_evidence.sql": "wms_capacity_reservations",
   "migrations/20261231194030_hub_quality_disposition_ledger.sql": "wms_assembly_bom_checks wms_assembly_grants wms_assembly_issues wms_assembly_outputs wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals",
+  "migrations/20261231195210_hub_checkout_groups.sql": "wms_commerce_bindings",
+  "migrations/20261231195220_hub_rework_successor.sql": "wms_assembly_bom_approvals wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_reservations wms_capacity_resources",
+  "migrations/20261231195240_hub_merchant_fee_previews.sql": "wms_commerce_offers",
   "security/dataClassification.js": "dock_commands dock_doors dock_driver_credential_end dock_driver_credentials dock_events dock_facilities dock_grants dock_operational_events dock_resources dock_templates dock_yard_events dock_yard_spots wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_drafts wms_assembly_grants wms_assembly_plan_inputs wms_assembly_quality_checks wms_assembly_quality_releases wms_capacity_rate_terms wms_capacity_reservations wms_commerce_order_holds",
   "security/dataClassificationRegistry.json": "dock_active dock_arrivals dock_blackouts dock_commands dock_door_claims dock_doors dock_events dock_facilities dock_facility_plan_grants dock_gate_grants dock_grants dock_hours dock_invitations dock_operational_events dock_plans dock_resources dock_templates dock_yard_claims dock_yard_events dock_yard_spots wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_outputs wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_assembly_quality_checks wms_assembly_quality_releases wms_assembly_quality_reviews wms_assembly_quality_seals wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations wms_capacity_resources wms_commerce_bindings wms_commerce_grants wms_commerce_hold_grants wms_commerce_offers wms_commerce_order_holds",
   "services/dockDriverRequest.js": "dock_manage_driver_request dock_submit_driver_request",
@@ -115,6 +118,7 @@ test('promoted Hub entry points and staged repository consumers retain explicit 
     'hub-operations':'hubOperations','hub-commerce':'hubCommerce','hub-finance':'hubFinance',
     'hub-materials':'hubMaterialProcurement','dock-scheduling':'hubDockOperations',
     'hub-quality':'hubQualityDisposition',
+    'hub-rework':'hubRework','hub-fees':'hubMerchantFees',
   };
   for(const [mount,route] of Object.entries(mounts)){
     assert.match(logistics,new RegExp("router\\.use\\('/"+mount+"',\\s*requireAuth,\\s*requireHubOperations,\\s*rejectImpersonated,\\s*require\\('\\./"+route+"'\\)"));
@@ -219,4 +223,32 @@ test('new metering and deposit activity stays gated while existing protective re
   assert.match(deposit,/const buyer=\(r,userId\)=>r\.actor_id===userId/);
   assert.match(deposit,/async function getTerms\([^)]*\)\s*\{\s*assertHubOperationsEnabled\(\);/);
 
+});
+
+test('checkout grouping, successor rework, supplier funding and fee preview are separately scoped and gated',()=>{
+  const source=file=>fs.readFileSync(path.join(root,file),'utf8');
+  const commerce=source('routes/hubCommerce.js'),commerceService=source('services/hubCommerceService.js');
+  assert.match(commerce,/router\.post\('\/groups',\.\.\.checkout,/);
+  assert.match(commerce,/router\.post\('\/groups\/quote',wrap\(req=>svc\.getGroupQuote/);
+  assert.match(commerceService,/async function requestGroup\([^)]*\)\s*\{\s*gate\(\);/);
+  assert.match(commerceService,/FROM hub_marketplace_checkout_groups WHERE id=\$1 AND buyer_user_id=\$2/);
+  const rework=source('routes/hubRework.js');
+  assert.match(rework,/runtime\('merchant'\)/);
+  assert.match(rework,/runtime\('operator'\)/);
+  assert.match(rework,/r\.post\('\/merchant\/:site\/plan',strictLimiter,wrap\('merchant',svc\.plan\)\)/);
+  assert.match(rework,/r\.post\('\/operator\/:site\/execute',strictLimiter,wrap\('operator',svc\.execute\)\)/);
+  assert.match(source('migrations/20261231195220_hub_rework_successor.sql'),/REVOKE ALL ON FUNCTION/);
+  const material=source('routes/hubMaterialProcurement.js');
+  assert.match(material,/router\.use\(requireAuth,requireHubOperations,rejectImpersonated\)/);
+  assert.match(material,/router\.post\('\/supplier\/:sourceId\/attest',verify,terms,strictLimiter/);
+  assert.match(material,/router\.post\('\/:custodyId\/supplier\/:sourceId\/fund',haiti,verify,terms,restriction,paymentsLimiter/);
+  assert.match(material,/router\.post\('\/:custodyId\/supplier\/:sourceId\/allocate',haiti,requireLogisticsCapability\('warehouse.manage'\),strictLimiter/);
+  const fee=source('routes/hubMerchantFees.js'),feeService=source('services/hubMerchantFeeService.js');
+  assert.match(fee,/router\.post\('\/admin\/:custodyId\/proposals',requireAdmin,requirePermission\('manage_financials'\),requirePermission\('manage_operations'\),strictLimiter,requireSensitiveReauth/);
+  assert.match(feeService,/function gate\(\)\{assertHubOperationsEnabled\(\);check\(process\.env\.OXSTEED_HUB_MERCHANT_FEE_PREVIEWS_ENABLED==='true'/);
+  for(const method of ['offer','workspace','decide','createPreview']){
+    assert.match(feeService,new RegExp('async function '+method+'\\([^)]*\\)\\s*\\{\\s*gate\\(\\);'),method);
+  }
+  assert.doesNotMatch(feeService,/postJournalTransaction|spendWithCredit|captureCreditHold/);
+  assert.match(source('migrations/20261231195240_hub_merchant_fee_previews.sql'),/CHECK\(fee_bps=0 AND fee_minor=0 AND fee_state='not_due' AND fee_transaction_id IS NULL\)/);
 });

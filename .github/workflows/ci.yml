@@ -879,6 +879,7 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-yard
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-dock-operational.sh
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-quality-disposition.sh
+          env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-rework-successor.sh
           bash scripts/test-wms-foundation.sh --dock-driver-request
           bash scripts/test-wms-foundation.sh --dock-scorecard
           bash server/scripts/test-wms-audit-trigger-fences.sh

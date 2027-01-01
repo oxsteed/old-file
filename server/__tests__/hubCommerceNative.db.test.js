@@ -105,6 +105,35 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   const p=await svc.publish(req);marketId=p.productId;offer=p.offerId;
   expect((await row('SELECT source,currency FROM marketplace_products WHERE id=$1',[marketId]))).toMatchObject({source:'hub_wms',currency:'HTG'});
   expect((await row('SELECT available FROM hub_marketplace_catalog WHERE marketplace_product_id=$1',[marketId])).available).toBe('100');
+  // Actual published inventory, exact current offer and independent
+  // fee proposal/consent. No preview becomes a charge or ledger movement.
+  const fees=require('../services/hubMerchantFeeService'),feeAdmin=await user('super_admin');
+  const feeTxCount=async()=>Number((await row('SELECT count(*)::int n FROM oxsteed_credit_transactions')).n);
+  const ledgerBefore=await feeTxCount();
+  await expect(tx(fees.adminSites,{actorUserId:feeAdmin})).rejects.toMatchObject({code:'hub_fee_pending'});
+  set('OXSTEED_HUB_MERCHANT_FEE_PREVIEWS_ENABLED','true');
+  const offerBody={requestId:id(),rateBps:333,taxTreatment:'proposed_rate_includes_applicable_fee_tax',confirmed:true};
+  await expect(tx(fees.offer,{actorUserId:merchant,custodyId:site,body:offerBody})).rejects.toBeDefined();
+  const proposal=await tx(fees.offer,{actorUserId:feeAdmin,custodyId:site,body:offerBody});
+  expect(proposal).toMatchObject({rateBps:333,decision:'offered',actualFeeMinor:'0',postingStatus:'pending_signed_reversal_and_settlement'});
+  expect((await tx(fees.offer,{actorUserId:feeAdmin,custodyId:site,body:offerBody})).replayed).toBe(true);
+  await expect(tx(fees.workspace,{actorUserId:buyer,custodyId:site})).rejects.toMatchObject({code:'hub_fee_scope'});
+  const merchantFees=await tx(fees.workspace,{actorUserId:merchant,custodyId:site});
+  expect(merchantFees.proposals[0].digest).toBe(proposal.digest);
+  expect(merchantFees.reconciliation).toMatchObject({status:'no_orders',orderCount:'0',postedFeeHtgMinor:'0',activationAllowed:false});
+  const previewBody={requestId:id(),digest:proposal.digest,productId:marketId,offerId:offer,quantity:3};
+  await expect(tx(fees.createPreview,{actorUserId:buyer,custodyId:site,proposalId:proposal.id,body:previewBody})).rejects.toMatchObject({code:'hub_fee_scope'});
+  await expect(tx(fees.createPreview,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:{...previewBody,offerId:id()}})).rejects.toMatchObject({code:'hub_fee_offer'});
+  const hypothetical=await tx(fees.createPreview,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:previewBody});
+  expect(hypothetical).toMatchObject({quantity:3,subtotalMinor:'1500',buyerTaxMinor:'0',proposedFeeMinor:'49',actualFeeMinor:'0'});
+  expect((await tx(fees.createPreview,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:previewBody})).replayed).toBe(true);
+  await expect(pool.query('UPDATE hub_merchant_fee_previews SET actual_fee_minor=1 WHERE id=$1',[hypothetical.id])).rejects.toBeDefined();
+  await expect(tx(fees.decide,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:{decision:'accepted_preview_only',digest:'0'.repeat(64),confirmed:true}})).rejects.toMatchObject({code:'hub_fee_terms'});
+  const acknowledged=await tx(fees.decide,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:{decision:'accepted_preview_only',digest:proposal.digest,confirmed:true}});
+  expect(acknowledged).toMatchObject({decision:'accepted_preview_only',actualFeeMinor:'0',postingStatus:'pending_signed_reversal_and_settlement'});
+  expect(await feeTxCount()).toBe(ledgerBefore);
+  // Even after merchant acknowledgment, real checkout and canonical
+  // collection stay zero-fee: no proposed amount is charged.
   const q=await svc.getQuote({userId:buyer,productId:marketId,stationId:station,quantity:10});expect(q.totalMinor).toBe(5000);expect(q.taxMinor).toBe(0);
   const input={userId:buyer,requestId:id(),productId:marketId,stationId:station,quantity:10,offerId:offer,totalMinor:5000,confirmed:true};
   await expect(svc.requestOrder({...input,totalMinor:1})).rejects.toMatchObject({code:'hub_commerce_quote'});
@@ -157,6 +186,11 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   expect((await row('SELECT state FROM hub_marketplace_orders WHERE id=$1',[orderId])).state).toBe('collected');
   expect((await row('SELECT status FROM marketplace_orders WHERE hub_marketplace_order_id=$1',[orderId])).status).toBe('completed');
   expect((await row("SELECT count(*)::int n FROM hub_financial_orders WHERE order_id=$1 AND state='captured'",[orderId])).n).toBe(1);
+  expect(await row('SELECT fee_bps,fee_minor,fee_state,fee_transaction_id FROM hub_financial_orders WHERE order_id=$1',[orderId])).toMatchObject({fee_bps:0,fee_minor:'0',fee_state:'not_due',fee_transaction_id:null});
+  await expect(pool.query("UPDATE hub_financial_orders SET fee_state='accrued' WHERE order_id=$1",[orderId])).rejects.toMatchObject({code:'23514'});
+  expect((await tx(fees.workspace,{actorUserId:merchant,custodyId:site})).reconciliation)
+    .toMatchObject({status:'zero_for_linked_records',orderCount:'1',attemptCount:'1',linkedJournalCount:'0',postedFeeHtgMinor:'0',activationAllowed:false});
+
   expect((await row('SELECT available FROM hub_marketplace_catalog WHERE marketplace_product_id=$1',[marketId])).available).toBe('90');
   const notices=(await pool.query("SELECT user_id,data,action_url FROM notifications WHERE type='hub_order_update' ORDER BY user_id,data->>'event'")).rows;
   expect(notices).toHaveLength(8);

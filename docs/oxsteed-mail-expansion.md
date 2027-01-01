@@ -20,3 +20,12 @@ The authenticated Mail workspace exposes its capability status and relevant serv
 All new migrations are additive under the existing migration catalog. The data classification gate preserves the existing plaintext debt baseline. Regression coverage includes native SQL and canonical wallet/custody tests, mounted browser checks on narrow screens and source-only Station accessibility checks. A green build is not a real operational or regulatory approval.
 
 **Key rotation:** the four private address/point fields are registered with the authenticated database rotation sweeper. Digital scan envelopes are object-backed, not SQL ciphertext columns; they expire after at most 30 days. Before retiring an uploads key, keep it readable until every outstanding Mail scan encrypted under that generation has expired or been revoked and its deletion has been acknowledged. Never treat the SQL-only ciphertext report as proof that object-backed scans are gone.
+
+### International fee settlement extension
+
+International forwarding supports separately reviewed Credit or signed provider
+settlement policies, exact accepted fee confirmation, immutable evidence and
+pre-custody cancellation/reconciliation. See the international adapter contract
+for readiness, environment, signed callbacks and limitations. No payment mode is
+activated by migration; carrier contract, merchant agreement, live payment
+provider configuration, customs and operational approvals remain prerequisites.

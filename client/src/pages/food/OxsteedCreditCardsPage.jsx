@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { scopedCreditKey, sessionCurrent } from '../creditQrSurface';
+import { currentAuthEpoch } from '../../api/authSessionEpoch';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -71,6 +74,15 @@ const emptyForm = {
 };
 
 export default function OxsteedCreditCardsPage() {
+  const {user}=useAuth();
+  // Card and wallet state + newly issued credentials are private to a
+  // single authenticated session, including same-account role switches.
+  return user?.id?<CreditCardsBody key={scopedCreditKey(user)}/>:null;
+}
+function CreditCardsBody() {
+  const epoch=useRef(currentAuthEpoch()).current,alive=useRef(false),readSequence=useRef(0);
+  const current=()=>alive.current&&sessionCurrent(epoch);
+  useLayoutEffect(()=>{alive.current=true;return()=>{alive.current=false;readSequence.current++;};},[]);
   const { t } = useTranslation('credit');
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -90,11 +102,14 @@ export default function OxsteedCreditCardsPage() {
   const [sectionErrors, setSectionErrors] = useState({});
 
   const beginVerified = (card, action, payload = {}) => {
+    if(!current())return;
     setSecurityOperation({ card, action, payload, requestKey: requestId() });
   };
   const completeVerified = async (operation, proof) => {
+    if(!current())return;
     const actions = { activate: activateOxsteedCreditCard, unfreeze: unfreezeOxsteedCreditCard, pin_set: setOxsteedCreditCardPin };
     const result = await actions[operation.action](operation.card.id, { ...operation.payload, ...proof }, operation.requestKey);
+    if(!current())return;
     if (result?.card?.credential) setRevealedSecret({ cardId: operation.card.id, value: result.card.credential });
     setActivationInputs({}); setPinInputs({}); setPinFormCardId(null);
     toast.success(t('cards.security.completed'));
@@ -102,6 +117,9 @@ export default function OxsteedCreditCardsPage() {
   };
 
   const load = async ({ quiet = false } = {}) => {
+    if(!current())return;
+    const sequence=++readSequence.current;
+    const latest=()=>current()&&sequence===readSequence.current;
     if (quiet) setRefreshing(true);
     else setLoading(true);
     setLoadError(null);
@@ -114,6 +132,7 @@ export default function OxsteedCreditCardsPage() {
         settle(listOxsteedCreditAccounts()),
         settle(getTopupCurrency()),
       ]);
+      if(!latest())return;
       const accounts = accountsSettled.value;
       const home = homeSettled.value;
       setSectionErrors({ accounts: accountsSettled.error, home: homeSettled.error });
@@ -134,10 +153,9 @@ export default function OxsteedCreditCardsPage() {
         country: current.country || home?.country || '',
       }));
     } catch (error) {
-      setLoadError(safeCreditErrorMessage(error, t('cards.errors.load')));
+      if(latest())setLoadError(safeCreditErrorMessage(error, t('cards.errors.load')));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if(latest()){setLoading(false);setRefreshing(false);}
     }
   };
 
@@ -145,6 +163,7 @@ export default function OxsteedCreditCardsPage() {
 
   const submitIssue = async (event) => {
     event.preventDefault();
+    if(!current())return;
     if (form.cardType === 'physical' && !form.addressLine1.trim()) {
       toast.error(t('cards.errors.shippingAddress'));
       return;
@@ -167,6 +186,7 @@ export default function OxsteedCreditCardsPage() {
       const result = isPhysical
         ? await requestOxsteedCreditPhysicalCard(payload, requestId())
         : await issueOxsteedCreditVirtualCard(payload, requestId());
+      if(!current())return;
       if (result?.card?.credential) {
         setRevealedSecret({ cardId: result.card.id, value: result.card.credential });
       }
@@ -174,9 +194,9 @@ export default function OxsteedCreditCardsPage() {
       setForm((current) => ({ ...emptyForm, currencyCode: current.currencyCode, country: current.country }));
       await load({ quiet: true });
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('cards.errors.issue')));
+      if(current())toast.error(safeCreditErrorMessage(error, t('cards.errors.issue')));
     } finally {
-      setIssuing(false);
+      if(current())setIssuing(false);
     }
   };
 
@@ -190,34 +210,38 @@ export default function OxsteedCreditCardsPage() {
   };
 
   const toggleFreeze = async (card) => {
+    if(!current())return;
     if (card.status === 'frozen') { beginVerified(card, 'unfreeze'); return; }
     setBusyCardId(card.id);
     try {
       await freezeOxsteedCreditCard(card.id);
+      if(!current())return;
       toast.success(t('cards.success.frozen'));
       await load({ quiet: true });
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('cards.errors.update')));
+      if(current())toast.error(safeCreditErrorMessage(error, t('cards.errors.update')));
     } finally {
-      setBusyCardId(null);
+      if(current())setBusyCardId(null);
     }
   };
 
   const reportLost = async (card, status = 'lost') => {
+    if(!current())return;
     const confirmed = window.confirm(
       t('cards.security.retireWarning')
     );
-    if (!confirmed) return;
+    if (!confirmed||!current()) return;
     setBusyCardId(card.id);
     setRevealedSecret(null);
     try {
       await reportOxsteedCreditCardLost(card.id, { status });
+      if(!current())return;
       toast.success(t('cards.security.retired'));
       await load({ quiet: true });
     } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('cards.errors.reportLost')));
+      if(current())toast.error(safeCreditErrorMessage(error, t('cards.errors.reportLost')));
     } finally {
-      setBusyCardId(null);
+      if(current())setBusyCardId(null);
     }
   };
 
@@ -231,13 +255,15 @@ export default function OxsteedCreditCardsPage() {
   };
 
   const recoverCard = async (card, action) => {
+    if(!current())return;
     setBusyCardId(card.id);
     try {
       await (action === 'found' ? markCreditCardFound : requestCreditCardReplacement)(card.id);
+      if(!current())return;
       toast.success(t('cards.security.completed'));
       await load({ quiet: true });
-    } catch { toast.error(t('cards.security.failed')); }
-    finally { setBusyCardId(null); }
+    } catch { if(current())toast.error(t('cards.security.failed')); }
+    finally { if(current())setBusyCardId(null); }
   };
 
   return (

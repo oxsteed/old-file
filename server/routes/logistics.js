@@ -162,6 +162,8 @@ router.use('/hub-materials', requireAuth, requireHubOperations, rejectImpersonat
 router.use('/hub-meter-invoices', requireAuth, rejectImpersonated, require('./hubMeterInvoice'));
 router.use('/hub-deposits', requireAuth, rejectImpersonated, require('./hubRentalDeposits'));
 router.use('/hub-quality', requireAuth, requireHubOperations, rejectImpersonated, require('./hubQualityDisposition')());
+router.use('/hub-rework', requireAuth, requireHubOperations, rejectImpersonated, require('./hubRework')());
+router.use('/hub-fees', requireAuth, requireHubOperations, rejectImpersonated, require('./hubMerchantFees'));
 // The DockScheduling screen retains its established route only in operational
 // mode. Test trial and real role-verified Dock mounts cannot coexist.
 if (hubOperationsEnabled()) {

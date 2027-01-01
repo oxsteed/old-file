@@ -353,6 +353,7 @@ async function createLiveRateCurrencyQuote({
   sourceCurrency,
   targetCurrency,
   sourceAmountCents,
+  exactTargetMinorUnits,
   customerId,
   reason,
   actor,
@@ -376,6 +377,19 @@ async function createLiveRateCurrencyQuote({
   if (shift !== 0) {
     fx.rateNumerator = shift > 0 ? (BigInt(fx.rateNumerator) * 10n ** BigInt(shift)).toString() : fx.rateNumerator;
     fx.rateDenominator = shift < 0 ? (BigInt(fx.rateDenominator) * 10n ** BigInt(-shift)).toString() : fx.rateDenominator;
+  }
+  // Trusted exact-target callers (supplier invoice) use the same provider
+  // and canonical half-up valuation; no fabricated inverse rate. Refuse a
+  // target that cannot be represented using an integer source minor unit.
+  if (exactTargetMinorUnits != null) {
+    if (sourceAmountCents != null) throw new AppError('Choose one quote amount', 400, 'credit_conversion_amount_invalid');
+    const target = BigInt(parseAmount(exactTargetMinorUnits, 'targetAmountMinorUnits'));
+    const n = BigInt(fx.rateNumerator), d = BigInt(fx.rateDenominator);
+    const nearest = roundHalfUp(target * d, n);
+    if (nearest <= 0n || nearest > BigInt(MAX_TRANSACTION_CENTS) || roundHalfUp(nearest * n, d) !== target) {
+      throw new AppError('Exact target amount is unavailable', 409, 'credit_conversion_target_amount_invalid');
+    }
+    sourceAmountCents = Number(nearest);
   }
   const targetAmountMinorUnits = calculateQuotedTargetAmount({
     sourceAmountMinorUnits: sourceAmountCents,

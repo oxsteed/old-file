@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '..');
 
 async function fixture() {
   const mocks = {
+    '../../hooks/useAuth': `import React,{useState,useEffect}from'react';import{advanceAuthEpoch}from'./src/api/authSessionEpoch';export function useAuth(){const[user,setUser]=useState(window.fixtureViewer||{id:'fixture',role:'customer'});useEffect(()=>{window.switchCreditActor=next=>{advanceAuthEpoch();window.fixtureViewer=next;setUser(next);};},[]);return {user};}`,
     'react-i18next': `export const useTranslation = () => ({ t: (key, options = {}) => {
       const value = key.split('.').reduce((entry, part) => entry?.[part], window.fixtureCatalog);
       return (typeof value === 'string' ? value : options.defaultValue || key).replace(/\\{\\{(\\w+)\\}\\}/g, (_, name) => String(options[name] ?? ''));
@@ -24,7 +25,7 @@ async function fixture() {
     };`,
     '../../api/food': `export const listMyFoodRestaurantWallets = async () => [{ restaurantId: 42, restaurantName: 'Fixture Restaurant', currencyCode: 'USD' }];`,
     './axios': `export default { get: async (url, options) => {
-      window.fixtureRequests.push({ url, params: options.params });
+      const actor=window.fixtureViewer?.id;window.fixtureRequests.push({ url, params: options.params,actor });
       // Deliberately ignore AbortSignal to exercise the UI's late-result guard.
       await new Promise(resolve => setTimeout(resolve, window.fixtureDelay || 20));
       if (window.fixtureError) throw { response: { status: 400, data: { error: { code: window.fixtureError } } } };
@@ -37,7 +38,7 @@ async function fixture() {
       const interim = params.to === new Date().toISOString().slice(0, 10);
       const statement = {
         id: 'fixture-' + params.currencyCode, kind: interim ? 'interim' : 'monthly',
-        product: url.startsWith('/food') ? 'restaurant' : 'oxsteed', ownerName: 'Fixture Customer',
+        product: url.startsWith('/food') ? 'restaurant' : 'oxsteed', ownerName: actor==='old'?'OLD PRIVATE STATEMENT':actor==='new'?'NEW PRIVATE STATEMENT':'Fixture Customer',
         accountLabel: url.startsWith('/food') ? 'Fixture Restaurant' : 'OxSteed Credit',
         accountReference: 'OC-••••1234', currencyCode: params.currencyCode,
         period: { from: params.from, to: params.to }, generatedAt: new Date().toISOString(),
@@ -82,7 +83,7 @@ async function fixture() {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
-  try { browser = await chromium.launch({ headless: true, channel: 'chrome' }); }
+  try { browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}) }); }
   catch (error) { await new Promise(resolve => server.close(resolve)); throw error; }
   return { browser, base: `http://127.0.0.1:${server.address().port}`, close: async () => { await browser.close(); await new Promise(resolve => server.close(resolve)); } };
 }
@@ -243,4 +244,27 @@ test('read-only amount filters respect JPY, KWD and USD precision; unavailable e
     assert.equal(await page.getByRole('button', { name: 'Apply', exact: true }).isDisabled(), true);
     assert.equal(await page.evaluate(() => window.fixtureRequests.length), 0);
   } finally { await env.close(); }
+});
+
+test('statement owner switch discards rendered and pending reports and blocks late private export',async()=>{
+ const env=await fixture();
+ try{
+  const page=await env.browser.newPage({viewport:{width:320,height:720},acceptDownloads:true});page.setDefaultTimeout(10000);
+  await page.route('**/*',r=>r.request().url().startsWith(env.base+'/')?r.continue():r.abort());
+  let downloads=0;page.on('download',()=>downloads++);
+  await page.goto(env.base+'/oxsteed-credit/statements');
+  await page.waitForFunction(()=>typeof window.switchCreditActor==='function');
+  await page.evaluate(()=>window.switchCreditActor({id:'old',role:'customer'}));
+  await page.getByLabel('Account',{exact:true}).waitFor();await page.getByRole('button',{name:'Apply',exact:true}).click();
+  await page.getByText('OLD PRIVATE STATEMENT',{exact:true}).waitFor();
+  await page.evaluate(()=>window.fixtureDelay=350);
+  await page.getByRole('button',{name:'Download PDF'}).click();
+  await page.waitForFunction(()=>window.fixtureRequests.some(r=>r.actor==='old'&&r.url.endsWith('.pdf')));
+  await page.evaluate(()=>window.switchCreditActor({id:'new',role:'customer'}));
+  await page.getByLabel('Account',{exact:true}).waitFor();
+  assert.equal(await page.getByText('OLD PRIVATE STATEMENT',{exact:true}).count(),0);
+  await page.waitForTimeout(400);assert.equal(downloads,0);
+  await page.evaluate(()=>window.fixtureDelay=20);
+  await page.getByRole('button',{name:'Apply',exact:true}).click();await page.getByText('NEW PRIVATE STATEMENT',{exact:true}).waitFor();
+ }finally{await env.close();}
 });

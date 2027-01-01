@@ -2479,6 +2479,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/hubMerchantFeeService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/hubMeterInvoiceService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2813,6 +2818,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "services/oxsteedMailSettlementService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "services/oxsteedMailStationService.js": {
     "status": "not-contact-reader",
@@ -3205,6 +3215,11 @@
     "wildcardHint": true
   },
   "staging/hub/qualityDisposition.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/hub/reworkSuccessor.test.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": false,
     "wildcardHint": true

@@ -6,6 +6,7 @@ const {AppError}=require('../middleware/errorHandler');
 const {encrypt,decrypt}=require('../utils/encryption');
 const {requireCapability}=require('./oxsteedMailCapabilities');
 const mail=require('./oxsteedMailService');
+const settlement=require('./oxsteedMailSettlementService');
 const {codeFor}=mail;
 const fail=(message,code,status=409)=>{throw new AppError(message,status,code);};
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -42,7 +43,7 @@ function pricing(r,weight,declared,insured){
  const base=Number(r.base_minor),weightFee=Math.ceil(weight*Number(r.per_kg_minor)/1000),insurance=insured?Math.ceil(declared*r.insurance_bps/10000):0;
  return {baseMinor:base,weightFeeMinor:weightFee,insuranceMinor:insurance,totalMinor:base+weightFee+insurance};
 }
-const quoteView=m=>({id:m.id,status:m.status,customsStatus:m.customs_status,weightGrams:m.weight_grams,category:m.category,declaredMinor:Number(m.declared_minor),insured:m.insured,baseMinor:Number(m.base_minor),weightFeeMinor:Number(m.weight_fee_minor),insuranceMinor:Number(m.insurance_minor),totalMinor:Number(m.total_minor),currency:'USD',expiresAt:m.expires_at,shipmentId:m.shipment_id,createdAt:m.created_at});
+const quoteView=m=>({id:m.id,status:m.status,customsStatus:m.customs_status,weightGrams:m.weight_grams,category:m.category,declaredMinor:Number(m.declared_minor),insured:m.insured,baseMinor:Number(m.base_minor),weightFeeMinor:Number(m.weight_fee_minor),insuranceMinor:Number(m.insurance_minor),totalMinor:Number(m.total_minor),currency:'USD',expiresAt:m.expires_at,shipmentId:m.shipment_id,settlementManaged:!!m.settlement_policy_id,createdAt:m.created_at});
 async function directory(userId){
  await gate(pool);const box=await ownBox(pool,userId);
  const {rows}=await pool.query(routeSql+" WHERE r.status='active' AND c.status='active' AND r.approved_at IS NOT NULL AND c.approved_at IS NOT NULL ORDER BY r.origin_country,r.facility_name,r.id LIMIT 100");
@@ -79,8 +80,9 @@ async function quote({userId,requestKey,weightGrams,category,declaredMinor,insur
  const r=await activeRoute(c,a.route_id,{lock:true});
  await mail.getStation(c,box.station_id,{lock:true});
  const q=pricing(r,weightGrams,declaredMinor,insured);
- const {rows:[m]}=await c.query(`INSERT INTO oxsteed_mail_forward_manifests(box_id,customer_id,route_id,assignment_revision,box_revision,entry_station_id,dest_station_id,weight_grams,category,declared_minor,insured,base_minor,weight_fee_minor,insurance_minor,total_minor,request_key)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,[box.id,userId,r.id,a.revision,box.revision,r.entry_station_id,box.station_id,weightGrams,category,declaredMinor,insured,q.baseMinor,q.weightFeeMinor,q.insuranceMinor,q.totalMinor,requestKey]);return quoteView(m);
+ const settlementPolicyId=await settlement.activePolicy(c,r);
+ const {rows:[m]}=await c.query(`INSERT INTO oxsteed_mail_forward_manifests(box_id,customer_id,route_id,assignment_revision,box_revision,entry_station_id,dest_station_id,weight_grams,category,declared_minor,insured,base_minor,weight_fee_minor,insurance_minor,total_minor,request_key,settlement_policy_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,[box.id,userId,r.id,a.revision,box.revision,r.entry_station_id,box.station_id,weightGrams,category,declaredMinor,insured,q.baseMinor,q.weightFeeMinor,q.insuranceMinor,q.totalMinor,requestKey,settlementPolicyId]);return quoteView(m);
  },'mail_forward_quote');
 }
 async function accept({userId,id,totalMinor}){
@@ -122,6 +124,7 @@ async function ingest({code,body,timestamp,signature}){
  if(old){if(old.manifest_id!==m.id||old.kind!==body.kind||new Date(old.occurred_at).toISOString()!==body.occurredAt)fail('Carrier event ID already used','mail_forward_conflict');return {accepted:true,replayed:true};}
  const {rows:[prev]}=await c.query('SELECT occurred_at FROM oxsteed_mail_carrier_events WHERE manifest_id=$1 ORDER BY occurred_at DESC,id DESC LIMIT 1',[m.id]);
  if(m.status!==EVENT_NEXT[body.kind]||Date.parse(body.occurredAt)<Math.max(new Date(m.created_at).getTime(),prev?new Date(prev.occurred_at).getTime():0))fail('Carrier event is out of sequence','mail_forward_event_order');
+ if(body.kind==='in_transit'||body.kind==='arrived_entry')await settlement.assertFunded(c,m);
  await c.query('INSERT INTO oxsteed_mail_carrier_events(carrier_id,manifest_id,event_key,kind,occurred_at) VALUES($1,$2,$3,$4,$5)',[r.carrier_id,m.id,body.eventId,body.kind,body.occurredAt]);
  await c.query('UPDATE oxsteed_mail_forward_manifests SET status=$2 WHERE id=$1',[m.id,body.kind]);return {accepted:true,replayed:false};
  },'mail_forward_carrier_event');
@@ -193,14 +196,14 @@ async function adminOverview(actor){
  return {carriers:carriers.rows,routes:routes.rows,manifests:manifests.rows.map(quoteView)};
 }
 // Carrier account (not customer or admin) pays the canonical domestic leg.
-// The review hash is verified by canonical Mail creation. Intl fees stay
-// a quote only; no external payment is inferred from events.
+// The review hash is verified by canonical Mail creation. The independent forwarding fee requires its pinned settlement evidence when configured; custody events never imply a fee payment.
 function handoffInput(m){return {mailBoxCode:codeFor(m.box_id),originStationId:m.entry_station_id,serviceType:'station_station',weightGrams:m.weight_grams,declaredValueMinor:Number(m.declared_minor),contentsCategory:m.category,insurance:m.insured,currency:'USD',paymentMode:'credit_escrow',prohibitedAttested:true};}
 async function prepareHandoff({userId,id}){
  await gate(pool);const m=await manifestAccess(pool,id,userId);if(m.carrier_user_id!==userId)fail('Carrier account required','mail_forward_conflict',403);
  await activeRoute(pool,m.route_id);
  const box=await ownBox(pool,m.customer_id);
  if(m.status!=='arrived_entry'||m.customs_status!=='cleared'||box.revision!==m.box_revision||box.station_id!==m.dest_station_id)fail('Customs clearance and unchanged destination required','mail_forward_handoff');
+ await withTransaction(pool,async c=>{const locked=await manifestAccess(c,id,userId,false,true);await settlement.assertFunded(c,locked);},'mail_forward_handoff_funding');
  const logistics=require('./oxsteedLogisticsService');
  const q=await logistics.quote(handoffInput(m),userId);
  if(q.mailBox?.revision!==m.box_revision)fail('Recipient address changed','mail_forward_changed');return q;
@@ -223,6 +226,7 @@ async function handoff({userId,id,mailQuoteHash}){
  }
  if(gateError)throw gateError;
  if(m.status!=='arrived_entry'||m.customs_status!=='cleared')fail('Customs clearance and carrier arrival required','mail_forward_handoff');
+ await settlement.assertFunded(c,m);
  // Avoid locking Box/station in this transaction; canonical creation
  // itself verifies the reviewed quote, Box revision and active Station.
  await activeRoute(c,m.route_id,{lock:true});

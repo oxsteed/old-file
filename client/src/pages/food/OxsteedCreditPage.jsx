@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import { scopedCreditKey, sessionCurrent } from '../creditQrSurface';
+import { currentAuthEpoch } from '../../api/authSessionEpoch';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import useAppResume from '../../hooks/useAppResume';
@@ -58,7 +61,7 @@ import {
   getRestaurantConversionEligibility,
   issueOxsteedCreditMoneyOutStepup,
 } from '../../api/oxsteedCredit';
-import toast from 'react-hot-toast';
+import notificationToast from 'react-hot-toast';
 import './OxsteedCreditPage.css';
 import '../../styles/FoodExperience.css';
 import '../../styles/FoodFinanceExperience.css';
@@ -232,6 +235,16 @@ function amountPlaceholder(currency, metadata) {
 }
 
 export default function OxsteedCreditPage() {
+  const {user}=useAuth();
+  return user?.id?<CreditWalletBody key={scopedCreditKey(user)}/>:null;
+}
+function CreditWalletBody() {
+  const epoch=useRef(currentAuthEpoch()).current,alive=useRef(false);
+  const current=()=>alive.current&&sessionCurrent(epoch);
+  useLayoutEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+  // Global notifications outlive the workspace, so suppress old-session
+  // results even when an already-issued request completes after unmount.
+  const toast={success:(...args)=>{if(current())notificationToast.success(...args);},error:(...args)=>{if(current())notificationToast.error(...args);}};
   const { t } = useTranslation('credit');
   const [searchParams] = useSearchParams();
   // Credit redesign (D-802): the currency and activity tab persist per
@@ -374,15 +387,17 @@ export default function OxsteedCreditPage() {
   const disputeRequestKeyRef = useRef('');
 
   const load = useCallback(async ({ quiet = false, currencyCode } = {}) => {
+    if(!current())return;
     const requestId = ++loadRequestRef.current;
     const partnerRequestId = ++partnerPageRequestRef.current;
     const holdRequestId = ++holdPageRequestRef.current;
-    const isCurrentRequest = () => requestId === loadRequestRef.current;
+    const isCurrentRequest = () => current() && requestId === loadRequestRef.current;
     if (quiet) setRefreshing(true);
     else setLoading(true);
     if (isCurrentRequest()) setLoadError(null);
     try {
       const existingAccounts = await listOxsteedCreditAccounts();
+      if(!isCurrentRequest())return;
       // G13R-A2 (D-2088): derive the first currency, never assume
       // USD. An explicit pick wins; a stored pick only when that
       // wallet exists; otherwise the first existing wallet, then
@@ -404,6 +419,7 @@ export default function OxsteedCreditPage() {
       const accountResult = preferredCurrency
         ? await getOxsteedCreditAccount({ currencyCode: preferredCurrency })
         : null;
+      if(!isCurrentRequest())return;
       const [partnerSettled, holdSettled, railSettled, statementSettled, disputeSettled, limitResult, eligibilitySettled, consentSettled] = await Promise.all([
         preferredCurrency ? settle(getOxsteedCreditEligiblePartnerPage({ currencyCode: preferredCurrency, limit: 50, offset: 0 })) : Promise.resolve({ value: null, error: false }),
         settle(listOxsteedCreditHolds({ currencyCode: preferredCurrency, status: 'all', limit: 50, offset: 0 })),
@@ -498,8 +514,10 @@ export default function OxsteedCreditPage() {
   // The hero card thumbnail needs the customer's cards; D-3140: a
   // failed load is named with retry, never rendered as no card.
   const loadCards = useCallback(async () => {
+    if(!current())return;
     try {
       const rows = await listOxsteedCreditCards();
+      if(!current())return;
       setCards(Array.isArray(rows) ? rows : []);
       clearSectionError('cards');
     } catch {
@@ -573,7 +591,7 @@ export default function OxsteedCreditPage() {
   };
 
   const copyText = async (value, successMessage) => {
-    if (!value || !navigator.clipboard) return;
+    if (!current() || !value || !navigator.clipboard) return;
     try {
       await navigator.clipboard.writeText(value);
       toast.success(successMessage);
@@ -586,6 +604,7 @@ export default function OxsteedCreditPage() {
   // from the live FX feed; the Convert drawer confirms against the
   // returned quote instead of an admin-issued Quote ID.
   const requestConversionQuote = async (event) => {
+    if(!current())return;
     event.preventDefault();
     const sourceAmountMinorUnits = parseCreditMajorAmount(conversionAmount, selectedCurrency, railStatus?.currencyMetadata);
     if (!sourceAmountMinorUnits || !conversionTargetCurrency || conversionTargetCurrency === selectedCurrency) {
@@ -617,6 +636,7 @@ export default function OxsteedCreditPage() {
   // Account letter (D-797/D-803): a fresh 'account_letter' step-up
   // challenge, verified before the letter downloads.
   const requestAccountLetterChallenge = async () => {
+    if(!current())return;
     setLetterBusy(true);
     try {
       const issued = await issueOxsteedCreditMoneyOutStepup({ actionType: 'account_letter', amountCents: 1, currencyCode: selectedCurrency });
@@ -630,6 +650,7 @@ export default function OxsteedCreditPage() {
   };
 
   const confirmAccountLetter = async (event) => {
+    if(!current())return;
     event.preventDefault();
     if (!letterChallenge?.id || !letterCode.trim()) {
       toast.error(t('enterVerificationCode'));
@@ -649,6 +670,7 @@ export default function OxsteedCreditPage() {
   };
 
   const refreshPartnerDirectory = async ({ append = false, offset = 0, search = partnerSearch, orderType = partnerOrderType } = {}) => {
+    if(!current())return;
     if (append && (loadingMorePartners || !partnerPagination?.hasMore)) return;
     const requestId = ++partnerPageRequestRef.current;
     if (append) setLoadingMorePartners(true);
@@ -689,6 +711,7 @@ export default function OxsteedCreditPage() {
   const loadMorePartners = () => refreshPartnerDirectory({ append: true, offset: partnerPagination?.nextOffset || partners.length });
 
   const loadMoreHolds = async () => {
+    if(!current())return;
     if (!holdPagination?.hasMore || loadingMoreHolds) return;
     const requestId = ++holdPageRequestRef.current;
     setLoadingMoreHolds(true);
@@ -711,9 +734,11 @@ export default function OxsteedCreditPage() {
   };
 
   const downloadStatement = async () => {
+    if(!current())return;
     setDownloading(true);
     try {
       const response = await downloadOxsteedCreditStatement({ ...(statement?.period || {}), currencyCode: selectedCurrency });
+      if(!current())return;
       const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -732,6 +757,7 @@ export default function OxsteedCreditPage() {
   };
 
   const loadOlderActivity = async () => {
+    if(!current())return;
     if (!statement?.hasMore || loadingMore) return;
     setLoadingMore(true);
     try {
@@ -753,6 +779,7 @@ export default function OxsteedCreditPage() {
   };
 
   const loadMoreDisputes = async () => {
+    if(!current())return;
     if (!disputePagination?.hasMore || loadingMoreDisputes) return;
     setLoadingMoreDisputes(true);
     try {
@@ -771,6 +798,7 @@ export default function OxsteedCreditPage() {
   };
 
   const submitHold = async (event) => {
+    if(!current())return;
     event.preventDefault();
     const amountCents = parseCreditMajorAmount(holdAmount, selectedCurrency);
     if (!holdPartnerId || !amountCents) {
@@ -801,6 +829,7 @@ export default function OxsteedCreditPage() {
   };
 
   const copyHoldId = async () => {
+    if(!current())return;
     if (!createdHold?.id || !navigator.clipboard) return;
     try {
       await navigator.clipboard.writeText(createdHold.id);
@@ -811,6 +840,7 @@ export default function OxsteedCreditPage() {
   };
 
   const releaseHold = async (hold) => {
+    if(!current())return;
     if (!hold?.id || releasingHoldId) return;
     setReleasingHoldId(hold.id);
     try {
@@ -832,6 +862,7 @@ export default function OxsteedCreditPage() {
   // hold — same amount and restaurant, fresh hold, same gates as a fresh
   // authorization. The list reloads so the fresh hold appears as active.
   const reauthorizeHold = async (hold) => {
+    if(!current())return;
     if (!hold?.id || reauthorizingHoldId) return;
     setReauthorizingHoldId(hold.id);
     try {
@@ -846,6 +877,7 @@ export default function OxsteedCreditPage() {
   };
 
   const submitConversion = async (event) => {
+    if(!current())return;
     event.preventDefault();
     const quoteId = conversionQuoteId.trim();
     const sourceAmountMinorUnits = parseCreditMajorAmount(conversionAmount, selectedCurrency, railStatus?.currencyMetadata);
@@ -856,6 +888,7 @@ export default function OxsteedCreditPage() {
     setConversionSubmitting(true);
     try {
       const quote = await getOxsteedCreditConversionQuote(quoteId);
+      if(!current())return;
       if (!quote || quote.status !== 'open' || quote.sourceCurrencyCode !== selectedCurrency || quote.sourceAmountMinorUnits !== sourceAmountMinorUnits) {
         throw new Error(t('conversionQuoteMismatch'));
       }
@@ -876,6 +909,7 @@ export default function OxsteedCreditPage() {
   };
 
   const submitDispute = async (event) => {
+    if(!current())return;
     event.preventDefault();
     if (!disputeTransactionId || !disputeDescription.trim()) return;
     setDisputeSubmitting(true);
@@ -885,6 +919,7 @@ export default function OxsteedCreditPage() {
           || `credit-dispute-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       }
       await openOxsteedCreditDispute({ transactionId: disputeTransactionId, reasonCode: disputeReason, description: disputeDescription.trim() }, disputeRequestKeyRef.current);
+      if(!current())return;
       const refreshedDisputes = await getOxsteedCreditDisputePage({ limit: 50, offset: 0 });
       setDisputes(Array.isArray(refreshedDisputes?.disputes) ? refreshedDisputes.disputes : []);
       setDisputePagination(refreshedDisputes?.pagination || null);
@@ -904,6 +939,7 @@ export default function OxsteedCreditPage() {
   // their own open dispute. Only open/in_review disputes offer the form;
   // the server enforces the same window and ownership.
   const toggleDisputeEvidence = async (dispute) => {
+    if(!current())return;
     if (evidenceOpenId === dispute.id) {
       setEvidenceOpenId(null);
       return;
@@ -916,9 +952,11 @@ export default function OxsteedCreditPage() {
   };
 
   const loadDisputeEvidence = async (dispute) => {
+    if(!current())return;
     setEvidenceLoadingId(dispute.id);
     try {
       const evidence = await listOxsteedCreditDisputeEvidence(dispute.id);
+      if(!current())return;
       setEvidenceByDispute((current) => ({ ...current, [dispute.id]: evidence }));
       setEvidenceErrors((current) => ({ ...current, [dispute.id]: false }));
     } catch {
@@ -929,6 +967,7 @@ export default function OxsteedCreditPage() {
   };
 
   const submitDisputeEvidence = async (event, dispute) => {
+    if(!current())return;
     event.preventDefault();
     if (!evidenceNote.trim() && !evidenceFile) return;
     setEvidenceSubmitting(true);
@@ -939,7 +978,9 @@ export default function OxsteedCreditPage() {
       const idempotencyKey = globalThis.crypto?.randomUUID?.()
         || `credit-dispute-evidence-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       await submitOxsteedCreditDisputeEvidence(dispute.id, formData, idempotencyKey);
+      if(!current())return;
       const evidence = await listOxsteedCreditDisputeEvidence(dispute.id);
+      if(!current())return;
       setEvidenceByDispute((current) => ({ ...current, [dispute.id]: evidence }));
       const refreshedDisputes = await getOxsteedCreditDisputePage({ limit: 50, offset: 0 });
       setDisputes(Array.isArray(refreshedDisputes?.disputes) ? refreshedDisputes.disputes : []);
@@ -961,6 +1002,7 @@ export default function OxsteedCreditPage() {
   // own list beside it (680) so the failed record and its retry are
   // reachable from this page.
   const loadPendingTopups = useCallback(async () => {
+    if(!current())return;
     try {
       const page = await listOxsteedCreditTopupPage({ status: 'pending', limit: 25, offset: 0 });
       setPendingTopups(Array.isArray(page.topups) ? page.topups : []);
@@ -972,6 +1014,7 @@ export default function OxsteedCreditPage() {
   }, []);
 
   const loadFailedTopups = useCallback(async () => {
+    if(!current())return;
     try {
       const page = await listOxsteedCreditTopupPage({ status: 'failed', limit: 25, offset: 0 });
       setFailedTopups(Array.isArray(page.topups) ? page.topups : []);
@@ -983,6 +1026,7 @@ export default function OxsteedCreditPage() {
   }, []);
 
   const loadAttentionTopups = useCallback(async () => {
+    if(!current())return;
     try {
       const page = await listOxsteedCreditTopupPage({ status: 'requires_attention', limit: 25, offset: 0 });
       setAttentionTopups(Array.isArray(page.topups) ? page.topups : []);
@@ -1020,6 +1064,7 @@ export default function OxsteedCreditPage() {
     }
     setTransferRecipientLoading(true);
     recipientLookupTimerRef.current = setTimeout(async () => {
+      if(!current())return;
       try {
         const recipient = kind === 'customerId'
           ? await getOxsteedCreditTransferRecipient(id)
@@ -1057,6 +1102,7 @@ export default function OxsteedCreditPage() {
       return;
     }
     const fetchQuote = async () => {
+      if(!current())return;
       // Clear any stale quote for the previous amount: the review panel
       // must never show a fee that belongs to a different amount.
       setTransferFeeQuote(null);
@@ -1092,6 +1138,7 @@ export default function OxsteedCreditPage() {
   };
 
   const submitTransfer = async (event, stepup = null) => {
+    if(!current())return;
     if (event) event.preventDefault();
     const amountCents = parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata);
     if (!amountCents) {
@@ -1150,6 +1197,7 @@ export default function OxsteedCreditPage() {
       await load({ quiet: true, currencyCode: selectedCurrency });
       toast.success(t('transferSent'));
     } catch (error) {
+      if(!current())return;
       if (error?.response?.data?.code === 'credit_stepup_challenge_required' && !stepup) {
         // Large transfer: get a verification code, then resubmit with it.
         try {
@@ -1180,6 +1228,7 @@ export default function OxsteedCreditPage() {
   };
 
   const submitRestaurantConversion = async (event) => {
+    if(!current())return;
     event.preventDefault();
     const amountCents = parseCreditMajorAmount(restaurantConversionAmount, selectedCurrency, railStatus?.currencyMetadata);
     if (!restaurantConversionRestaurantId || !amountCents) {

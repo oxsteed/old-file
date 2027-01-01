@@ -57,6 +57,23 @@ const CardSkeleton=()=> <div aria-hidden="true" className="ox-explore-card ox-pr
 
 const HubStationCheckout=lazy(()=>import('./logistics/hub/HubCommerce').then(m=>({default:m.HubStationCheckout})));
 const HubCommerceDesk=lazy(()=>import('./logistics/hub/HubCommerce').then(m=>({default:m.HubCommerceDesk})));
+const HubGroupCheckout=lazy(()=>import('./logistics/hub/HubCommerce').then(m=>({default:m.HubGroupCheckout})));
+const HubBasketButton=lazy(()=>import('./logistics/hub/HubCommerce').then(m=>({default:m.HubBasketButton})));
+// Recover an uncertain group request in the same browser session. Store
+// only the exact confirmed request IDs/quantities/amount, never identity,
+// credentials or product descriptions. The key and server are actor scoped.
+const groupPendingKey=actor=>'oxsteed.hub.group.pending:'+actor;
+const groupUuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
+function readGroupPending(actor){
+ if(!actor)return null;
+ try{const v=JSON.parse(sessionStorage.getItem(groupPendingKey(actor))||'null');
+  if(!v||!groupUuid(v.requestId)||v.confirmed!==true||v.currency!=='HTG'||v.splitMode!=='per_listing'||!Number.isSafeInteger(v.totalMinor)||v.totalMinor<=0||!(/^[a-f0-9]{64}$/.test(v.quoteFingerprint||''))||
+  !Array.isArray(v.items)||v.items.length<2||v.items.length>12||!v.items.every(i=>groupUuid(i?.productId)&&groupUuid(i?.stationId)&&Number.isSafeInteger(i?.quantity)&&i.quantity>=1&&i.quantity<=10000))return null;
+  return {requestId:v.requestId,items:v.items.map(i=>({productId:i.productId,stationId:i.stationId,quantity:i.quantity})),quoteFingerprint:v.quoteFingerprint,totalMinor:v.totalMinor,currency:'HTG',splitMode:'per_listing',confirmed:true};
+ }catch{return null;}
+}
+function persistGroupPending(actor,value){if(!actor)return;try{if(value)sessionStorage.setItem(groupPendingKey(actor),JSON.stringify(value));else sessionStorage.removeItem(groupPendingKey(actor));}catch{/* same mounted page retains pending key in memory */}}
+
 const operationalHub=import.meta.env.VITE_HUB_OPERATIONS==='true'&&import.meta.env.VITE_HUB_COMMERCE==='true'&&import.meta.env.VITE_HUB_TRIAL!=='true';
 const HubTrial=import.meta.env.VITE_HUB_TRIAL==='true'&&import.meta.env.VITE_HUB_OPERATIONS!=='true'&&import.meta.env.VITE_HUB_COMMERCE!=='true'?lazy(()=>import('./logistics/hub/HubTrial')):null;
 export default function ProductMarketplacePage(){
@@ -90,6 +107,19 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [detailTrail,setDetailTrail]=useState([]);
   const [hubCheckout,setHubCheckout]=useState(null),[hubOrdersOpen,setHubOrdersOpen]=useState(()=>operationalHub&&params.get('hubOrders')==='1');
+  const [hubBasket,setHubBasket]=useState([]),[hubGroupOpen,setHubGroupOpen]=useState(false),[hubPending,setHubPending]=useState(()=>readGroupPending(actor));
+  const saveGroupPending=value=>{if(!alive.current||!isCurrent())return;persistGroupPending(actor,value);setHubPending(value);};
+  const openGroup=()=>{if(!operationalHub||!actor||!isCurrent())return;setHubCheckout(null);setHubGroupOpen(true);setDetailTrail([]);};
+  const addGroupItem=(product,quantity)=>{
+   if(!operationalHub||!actor||!isCurrent())return;
+   if(hubPending){openGroup();return;}
+   const existing=hubBasket.find(i=>i.product.id===product.id);
+   if(!existing&&hubBasket.length>=12){setActionError(t('productExplore.productUnavailable'));return;}
+   if(existing&&Number(existing.quantity)+quantity>10000){setActionError(t('productExplore.productUnavailable'));return;}
+   setHubBasket(items=>{const found=items.find(i=>i.product.id===product.id);if(found)return Number(found.quantity)+quantity<=10000?items.map(i=>i.product.id===product.id?{...i,quantity:Number(i.quantity)+quantity,product}:i):items;return items.length<12?[...items,{product,quantity,stationId:''}]:items;});
+   setHubCheckout(null);setDetailTrail([]);
+  };
+
   const detail=detailTrail.at(-1)||null;
   const [detailRevision,setDetailRevision]=useState(0);
   const [cartHint,setCartHint]=useState(()=>actor?readCartHint(actor):'');
@@ -268,6 +298,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
         </div>}
       </header>
       {actor&&operationalHub&&<button data-track-private type="button" className="ox-explore-action" onClick={()=>setHubOrdersOpen(x=>!x)}>OxSteed Hub · HTG</button>}
+      {actor&&operationalHub&&(hubBasket.length>0||hubPending)&&<Suspense fallback={null}><HubBasketButton count={hubBasket.length} pending={!!hubPending} onClick={openGroup}/></Suspense>}
       {actor&&HubTrial&&<details data-track-private><summary>OxSteed Hub · HTG</summary>
         <Suspense fallback={<p role="status">…</p>}><HubTrial shopOnly/></Suspense>
       </details>}
@@ -309,9 +340,10 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
         </section>
       </div>
       {filtersOpen&&<ProductExploreDialog title={t('marketplace.filters')} drawer onClose={()=>setFiltersOpen(false)} footer={<button type="button" className="ox-explore-action ox-explore-action--primary" onClick={()=>setFiltersOpen(false)} data-track="ui.038c715468.4">{t('marketplace.showResults')}</button>}><FilterPanel {...filterProps}/></ProductExploreDialog>}
-      {hubCheckout&&<ProductExploreDialog title={hubCheckout.product.name} onClose={()=>setHubCheckout(null)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubStationCheckout key={hubCheckout.product.id} {...hubCheckout} onClose={()=>{setHubCheckout(null);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
+      {hubCheckout&&<ProductExploreDialog title={hubCheckout.product.name} onClose={()=>setHubCheckout(null)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubStationCheckout key={hubCheckout.product.id} {...hubCheckout} onAddToGroup={addGroupItem} onClose={()=>{setHubCheckout(null);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
+      {actor&&operationalHub&&hubGroupOpen&&<ProductExploreDialog title={t('marketplace.myCart')+' · Hub (HTG)'} wide onClose={()=>setHubGroupOpen(false)}><Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubGroupCheckout basket={hubBasket} onBasketChange={setHubBasket} pending={hubPending} onPending={saveGroupPending} onSaved={()=>{saveGroupPending(null);setHubBasket([]);setHubOrdersOpen(true);}} onClose={()=>{setHubGroupOpen(false);setHubOrdersOpen(true);}}/></Suspense></ProductExploreDialog>}
       {actor&&hubOrdersOpen&&<Suspense fallback={<p role="status">{t('common.loading')}</p>}><HubCommerceDesk/></Suspense>}
-      {detail&&!cartDialog&&!hubCheckout&&<ProductDetailModal key={`${detail.id}:${detailRevision}`} product={detail} onClose={backDetail} onAddToCart={addToCart} onOpenRelated={openRelated} signedIn={!!actor} actionBusy={busy} actionError={actionError} />}
+      {detail&&!cartDialog&&!hubCheckout&&!hubGroupOpen&&<ProductDetailModal key={`${detail.id}:${detailRevision}`} product={detail} onClose={backDetail} onAddToCart={addToCart} onOpenRelated={openRelated} signedIn={!!actor} actionBusy={busy} actionError={actionError} />}
       {cartDialog&&<ProductExploreDialog title={t('productExplore.addToShoppingCart')} busy={busy} onClose={onCartClose}>
         <div className="ox-explore-panel ox-products-pending"><strong>{cartDialog.product.name}</strong><span>{t('marketplace.quantity')}: {cartDialog.quantity} · <bdi>{productPriceLabel(cartDialog.product,locale)||t('productExplore.priceUnavailable')}</bdi></span></div>
         {cartError&&<p className="ox-products-error" role="alert">{cartError}</p>}

@@ -3,19 +3,30 @@ const test=require('node:test'),assert=require('node:assert/strict'),http=requir
 const {build}=require('esbuild'),{chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const fixture=`
-import React from 'react';import {createRoot} from 'react-dom/client';import Material from './src/pages/logistics/hub/HubMaterialProcurement';import './src/pages/logistics/hub/trial.css';
+import React from 'react';import {createRoot} from 'react-dom/client';import Material from './src/pages/logistics/hub/HubMaterialProcurement';import {HubSupplierInbox} from './src/pages/logistics/hub/HubSupplierMaterials';import './src/pages/logistics/hub/trial.css';
 window.actor='merchant';window.mode='merchant';window.lang='en';window.site='site-one';window.calls=[];const app=createRoot(document.getElementById('root'));
-window.switchScope=(mode,site='site-one',lang='en')=>{window.actor=mode;window.mode=mode;window.lang=lang;window.site=site;app.render(<div className="hub-trial" dir={lang==='ar'?'rtl':'ltr'}><Material site={site} mode={mode}/></div>);};
+window.switchScope=(mode,site='site-one',lang='en')=>{window.actor=mode;window.mode=mode;window.lang=lang;window.site=site;app.render(<div className="hub-trial" dir={lang==='ar'?'rtl':'ltr'}>{mode==='supplier'?<HubSupplierInbox businessId={'supplier-biz'}/>:<Material site={site} mode={mode}/>}</div>);};
 window.switchScope('merchant');`;
 const api=`
 const order={orderId:'order-source',productId:'product',supplierBusinessId:100,quantity:'3',lot:'LOT-A',materialMinor:'301',currency:'HTG',eligibleAsns:[{asn_id:'asn-one',sku_id:'sku-one',code:'ASN-A',barcode:'SKU-A'}]};
 const source={orderId:'order-source',custodyId:'site-one',asnId:'asn-one',skuId:'sku-one',quantity:'3',lot:'LOT-A',currency:'HTG',state:'awaiting_receipt',eligibleReceipt:{line_id:'receipt-one',lpn_code:'LPN-A',quantity:'3',lot:'LOT-A'}};
-let linked=false,allocated=false;
+let linked=false,allocated=false,proposed=false,attested=false,funded=false,receiptAllocated=false;
+const sup={sourceId:'supplier-source',invoiceId:'321',quantity:'3',lot:'LOT-USD',originalMinor:'3',currency:'USD',invoiceDigest:'sample-digest'};
+const quote={quoteId:'22',sourceMinor:'390',targetMinor:'3',feeMinor:'2',totalHtgMinor:'392',rateNumerator:'1',rateDenominator:'130',expiresAt:'2099-12-31T12:00:00Z',invoiceDigest:'sample-digest'};
+
 export default {
 get:async(url,opts)=>{if(url.includes('site-two'))return{data:{data:url.endsWith('eligible-orders')?{orders:[]}:{sources:[]}}};
+if(url.endsWith('/supplier/inbox'))return {data:{data:{sources:proposed?[{source_id:sup.sourceId,invoice_id:sup.invoiceId,invoice_digest:sup.invoiceDigest,quantity:sup.quantity,lot:sup.lot,original_minor:sup.originalMinor,attested_at:attested?'now':null,funded_at:funded?'now':null}]:[]}}};
+if(url.endsWith('supplier-sources'))return {data:{data:{sources:proposed?[{...sup,state:receiptAllocated?'allocated':funded?'awaiting_receipt':attested?'awaiting_payment':'awaiting_supplier',eligibleReceipt:funded&&!receiptAllocated?{line_id:'receipt-usd',lpn_code:'LPN-USD'}:null,valuation:funded?{materialMinor:'392'}:null}]:[]}}};
 if(url.endsWith('eligible-orders'))return {data:{data:{orders:linked?[]:[order]}}};
 return {data:{data:{sources:linked?[{...source,state:allocated?'allocated':'awaiting_receipt',lineId:allocated?'receipt-one':null,...(window.mode==='merchant'?{materialMinor:'301',purchaseId:'purchase'}:{})}]:[]}}};},
-post:async(url,body)=>{window.calls.push({url,body});if(url.endsWith('/bind'))linked=true;else if(url.endsWith('/allocate'))allocated=true;else throw Error('unexpected path');return{data:{data:{orderId:source.orderId}}};}}
+post:async(url,body)=>{window.calls.push({url,body});if(url.endsWith('/supplier-candidates'))return {data:{data:{invoiceId:'321',supplierName:'Synthetic supplier',quantity:'3',originalMinor:'3',invoiceDigest:'sample-digest',eligibleAsns:[{asn_id:'asn-usd',sku_id:'sku-usd',code:'ASN-USD',lot:'LOT-USD'}]}}};
+if(url.endsWith('/supplier-propose'))proposed=true;
+else if(url.endsWith('/attest'))attested=true;
+else if(url.endsWith('/live-quote')||url.endsWith('/quote'))return {data:{data:quote}};
+else if(url.endsWith('/fund'))funded=true;
+else if(url.includes('/supplier/')&&url.endsWith('/allocate'))receiptAllocated=true;
+else if(url.endsWith('/bind'))linked=true;else if(url.endsWith('/allocate'))allocated=true;else throw Error('unexpected path');return{data:{data:{orderId:source.orderId}}};}}
 `;
 const mocks={'../../../api/axios':api,'../../../hooks/useAuth':"export function useAuth(){return {user:{id:window.actor}}}",'react-i18next':"export const useTranslation=()=>({i18n:{language:window.lang}})"};
 test('mounted merchant exact paid order binding, independent operator receipt match and scoped reset',{timeout:45000},async()=>{
@@ -47,5 +58,38 @@ test('mounted merchant exact paid order binding, independent operator receipt ma
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   assert.equal(await page.locator('input[name=packageCode]').count(),0);
   assert.equal(await page.getByText('LOT-A',{exact:false}).count(),0);
+  // Real mounted supplemental supplier flow. Backend responses are synthetic;
+  // native database regression owns the actual journal and receipt validation.
+  await page.evaluate(()=>window.switchScope('merchant','site-one','en'));
+  await page.getByRole('button',{name:'Supplier invoices and foreign currency'}).click();
+  await page.getByLabel('Invoice ID (from the invoice details or link)').fill('321');
+  await page.getByRole('button',{name:'Find exact invoice'}).click();
+  await page.getByLabel('Select inbound notice').selectOption('asn-usd');
+  await page.getByText('I confirm this invoice covers this exact incoming lot. No payment yet.').click();
+  await page.getByRole('button',{name:'Request supplier confirmation'}).click();
+  await page.getByText('Awaiting supplier confirmation',{exact:true}).waitFor();
+  await page.evaluate(()=>window.switchScope('supplier'));
+  await page.getByRole('button',{name:'Material purchase requests'}).click();
+  await page.getByLabel('Physical package code').fill('SEALED-USD');
+  await page.getByText('I confirm this exact invoice, quantity, lot and physical package.').click();
+  await page.getByRole('button',{name:'Confirm lot and package'}).click();
+  await page.getByText('Supplier confirmed',{exact:true}).waitFor();
+  await page.evaluate(()=>window.switchScope('merchant'));
+  await page.getByRole('button',{name:'Supplier invoices and foreign currency'}).click();
+  await page.getByRole('button',{name:'Get current exact HTG quote'}).click();
+  await page.getByText('HTG 3.92',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Approve conversion and pay invoice'}).click();
+  assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.url.endsWith('/fund')).length),0);
+  await page.getByText('I authorize this exact HTG debit (including conversion fee) and USD invoice payment together.').click();
+  await page.getByRole('button',{name:'Approve conversion and pay invoice'}).click();
+  await page.getByText('HTG 3.92',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls.find(x=>x.url.endsWith('/fund')).body),{quoteId:'22',sourceMinor:'390',targetMinor:'3',feeMinor:'2',invoiceDigest:'sample-digest',confirmed:true});
+  await page.evaluate(()=>window.switchScope('operator'));
+  await page.getByRole('button',{name:'Supplier invoices and foreign currency'}).click();
+  await page.getByLabel('Physical package code').fill('SEALED-USD');
+  await page.getByText('I independently checked the actual package, lot, exact quantity and reconciled receipt against this source. This records material cost only.').click();
+  await page.getByRole('button',{name:'Confirm exact receipt allocation'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.calls.find(x=>x.url.includes('/supplier/')&&x.url.endsWith('/allocate')).body),{lineId:'receipt-usd',packageCode:'SEALED-USD',confirmed:true});
+
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });

@@ -1,4 +1,5 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, lazy, Suspense } from 'react';
+const HubSupplierInbox = import.meta.env?.VITE_HUB_OPERATIONS === 'true' && import.meta.env?.VITE_HUB_TRIAL !== 'true' ? lazy(() => import('../../../pages/logistics/hub/HubSupplierMaterials').then(m => ({default:m.HubSupplierInbox}))) : null;
 import { useTranslation } from 'react-i18next';
 import WorkspaceRoomState from '../WorkspaceRoomState';
 import KPI from '../WorkspaceKPI';
@@ -29,6 +30,7 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
 
   return (
     <>
+      {canWrite && HubSupplierInbox && <Suspense fallback={null}><HubSupplierInbox businessId={businessId}/></Suspense>}
       {/* Summary counts */}
       <div className="bh-kpi-grid" style={{ marginBottom: '1rem' }}>
         <KPI label={t('businessHub.invoiceStatusDraft')}       value={summary.draft       || 0} />

@@ -85,6 +85,8 @@ else if(process.env.HUB_MATERIAL_REQUIRE_DB_TESTS==='true')throw Error('Hub mate
     await expect(bind({body:{orderId:order,asnId:asn,skuId:sku,acceptedMinor:'300',confirmed:true}})).rejects.toMatchObject({code:'hub_material_purchase'});
     expect((await tx(material.eligibleOrders,{custodyId:site,actorUserId:buyer})).orders).toEqual([expect.objectContaining({orderId:order,quantity:'3',materialMinor:'301',lot:'LOT-A'})]);
     const linked=await bind();expect(linked.purchaseId).toBe(purchase);expect((await bind()).replayed).toBe(true);
+    const raw=()=>tx(material.linkedMaterialInventory,{custodyId:site,merchantUserId:buyer});
+    expect(await raw()).toMatchObject({acquisitionMinor:'301',awaitingReceiptMinor:'301',issuedMinor:'0',remainingRawMinor:'0',reconciliationRequired:false});
     await expect(pool.query('UPDATE hub_material_sources SET material_minor=1 WHERE order_id=$1',[order])).rejects.toBeTruthy();
     lpn=id();receipt=id();const receive=id(),bin=id(),reconcile=id();
     await seed(async c=>{
@@ -99,6 +101,7 @@ else if(process.env.HUB_MATERIAL_REQUIRE_DB_TESTS==='true')throw Error('Hub mate
     await expect(alloc({actorUserId:buyer})).rejects.toMatchObject({code:'hub_material_scope'});
     await expect(alloc({body:{orderId:order,lineId:receipt,packageCode:'WRONG',confirmed:true}})).rejects.toMatchObject({code:'hub_material_package'});
     const funded=await alloc();expect(funded.lineId).toBe(receipt);expect(funded.materialMinor).toBeUndefined();expect(funded.purchaseId).toBeUndefined();
+    expect(await raw()).toMatchObject({acquisitionMinor:'301',awaitingReceiptMinor:'0',issuedMinor:'0',remainingRawMinor:'301',reconciliationRequired:false});
     expect((await alloc()).replayed).toBe(true);
     await expect(pool.query('DELETE FROM hub_material_allocations WHERE order_id=$1',[order])).rejects.toBeTruthy();
     planA=id();planB=id();
@@ -116,8 +119,107 @@ else if(process.env.HUB_MATERIAL_REQUIRE_DB_TESTS==='true')throw Error('Hub mate
     const cost=planId=>tx(material.batchMaterialCost,{custodyId:site,planId,merchantUserId:buyer});
     expect(await cost(planA)).toEqual({complete:true,materialMinor:'100',blockers:[]});
     expect(await cost(planB)).toEqual({complete:true,materialMinor:'201',blockers:[]});
+    expect(await raw()).toMatchObject({acquisitionMinor:'301',issuedMinor:'301',remainingRawMinor:'0',reconciliationRequired:false});
     await tx(credit.refundCreditInTransaction,{purchaseTransactionId:purchase,amountCents:1,idempotencyKey:'material-native-refund-'+order,actorUserId:admin,reason:'synthetic partial refund'});
     expect(await cost(planA)).toEqual({complete:false,materialMinor:null,blockers:['source_unverified']});
     expect(await cost(planB)).toEqual({complete:false,materialMinor:null,blockers:['source_unverified']});
+    expect(await raw()).toMatchObject({acquisitionMinor:null,issuedMinor:null,remainingRawMinor:null,reconciliationRequired:true});
+  },120000);
+  test('supplier attested USD material invoice atomically converts exact HTG principal and fee, then canonical invoice purchase; exact receipt and refund invalidate cost',async()=>{
+    const supplier=require('../services/hubSupplierMaterialService');
+    const fx=require('../services/oxsteedCreditCurrencyConversionService');
+    set('BUSINESS_INVOICE_CREDIT_PAY_ENABLED','1');
+    await pool.query("UPDATE platform_features SET access_level='public',requires_license=false WHERE key='businessInvoiceCreditPay'");
+    require('../services/access/featureRegistry').invalidate();await require('../services/access/featureRegistry').getRegistry();
+    const supplierUser=await user(),supplierBiz=(await row("INSERT INTO businesses(user_id,business_name) VALUES($1,'Synthetic invoice supplier') RETURNING id",[supplierUser])).id;
+    const partner=(await row("INSERT INTO oxsteed_credit_partners(restaurant_id,business_id,status,settlement_currency_code,created_by) VALUES(NULL,$1,'active','USD',$2) RETURNING id",[supplierBiz,admin])).id;
+    await pool.query("INSERT INTO oxsteed_credit_partner_agreements(partner_id,version,status,starts_at,allowed_order_types,allowed_categories,requires_customer_entitlement,created_by,approved_by,max_transaction_cents) VALUES($1,1,'active',NOW()-INTERVAL '1 day','{service}','{}',false,$2,$2,2)",[partner,admin]);
+    const participant=(await row("INSERT INTO credit_participants(partner_id,participant_type,business_id,status,didit_verified,didit_verified_at,allowed_surfaces,max_ticket_cents) VALUES($1,'invoice_seller',$2,'active',true,NOW(),'{invoices}',100) RETURNING id",[partner,supplierBiz])).id;
+    const merchant={id:buyer,email:buyer+'@example.invalid',role:'customer'},issuer={id:supplierUser,role:'customer'},op={id:operator,role:'customer'};
+    const invoice=(await row("INSERT INTO business_invoices(user_id,business_id,invoice_number,client_name,client_email,status,subtotal,tax_amount,total,amount_paid,currency_code,line_items,sent_at) VALUES($1,$2,$3,'Synthetic',$4,'sent',0.03,0,0.03,0,'USD',$5::jsonb,NOW()) RETURNING id",[supplierUser,supplierBiz,id(),merchant.email,JSON.stringify([{description:'Synthetic raw materials',type:'item',quantity:3,unit_price:0.01}])])).id;
+    const asn2=id();await seed(async c=>{
+      await c.query("INSERT INTO wms_operations(id,custody_id,actor_id,request_id,fingerprint,kind) VALUES($1,$2,$3,$4,$5,'asn')",[asn2,site,operator,id(),digest()]);
+      await c.query("INSERT INTO wms_asns(id,custody_id,code) VALUES($1,$2,'ASN-INVOICE')",[asn2,site]);
+      await c.query("INSERT INTO wms_asn_lines(asn_id,custody_id,sku_id,expected,extra,lot) VALUES($1,$2,$3,3,0,'LOT-INVOICE')",[asn2,site,sku]);
+    });
+    const [candidate]=await Promise.all([tx(supplier.candidates,{custodyId:site,user:merchant,body:{invoiceId:String(invoice)}}),expect(tx(supplier.candidates,{custodyId:site,user:{...merchant,email:'wrong@example.invalid'},body:{invoiceId:String(invoice)}})).rejects.toMatchObject({code:'hub_supplier_scope'})]);
+    expect(candidate).toMatchObject({originalMinor:'3',quantity:'3',currency:'USD',eligibleAsns:[expect.objectContaining({asn_id:asn2})]});
+    const args={custodyId:site,user:merchant,body:{invoiceId:String(invoice),asnId:asn2,skuId:sku,invoiceDigest:candidate.invoiceDigest,acceptedOriginalMinor:'3',confirmed:true}};
+    // Previously bound ASN of the legacy HTG rail cannot also be used
+    // by a supplier invoice, even through a direct insert path.
+    await expect(tx(supplier.propose,{...args,body:{...args.body,asnId:asn}})).rejects.toMatchObject({code:'23514'});
+    const source=(await tx(supplier.propose,args)).sourceId;
+    expect((await tx(supplier.propose,args)).replayed).toBe(true);
+    await expect(pool.query('UPDATE hub_supplier_material_sources SET original_minor=1 WHERE id=$1',[source])).rejects.toBeTruthy();
+    expect((await tx(supplier.supplierList,{user:issuer})).sources).toEqual([expect.objectContaining({source_id:source})]);
+    expect((await tx(supplier.supplierList,{user:{id:outsider}})).sources).toEqual([]);
+    const attest={sourceId:source,user:issuer,body:{invoiceDigest:candidate.invoiceDigest,packageCode:'SYNTHETIC-SEALED',confirmed:true}};
+    await expect(tx(supplier.attest,{...attest,user:{id:outsider}})).rejects.toMatchObject({code:'hub_supplier_scope'});
+    await tx(supplier.attest,attest);expect((await tx(supplier.attest,attest)).replayed).toBe(true);
+    // Stored synthetic official-rate fixture: no vendor API/network.
+    await pool.query("INSERT INTO credit_fx_reference_rates(source,base_currency,quote_currency,units_per_base,rate_date) VALUES('brh','USD','HTG',130,CURRENT_DATE) ON CONFLICT DO NOTHING");
+    const live=await fx.createLiveRateCurrencyQuote({sourceCurrency:'HTG',targetCurrency:'USD',exactTargetMinorUnits:'3',customerId:buyer,actorUserId:buyer,reason:'Synthetic official quote fixture',idempotencyKey:'test-supplier-live-'+source});
+    expect(live.quote).toMatchObject({targetAmountMinorUnits:3,sourceCurrencyCode:'HTG',targetCurrencyCode:'USD'});
+    const q=(await fx.createCurrencyQuote({sourceCurrencyCode:'HTG',targetCurrencyCode:'USD',sourceAmountMinorUnits:390,targetAmountMinorUnits:3,feeAmountMinorUnits:2,rateNumerator:'1',rateDenominator:'130',provider:'synthetic-reviewed-fixture',providerQuoteReference:source,customerId:buyer,actorUserId:admin,reason:'Synthetic manual exact unit test',idempotencyKey:'test-supplier-quote-'+source})).quote;
+    const quote=await tx(supplier.quotePreview,{custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id}});
+    expect(quote).toMatchObject({sourceMinor:'390',targetMinor:'3',feeMinor:'2',totalHtgMinor:'392'});
+    const pay={custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id,sourceMinor:'390',targetMinor:'3',feeMinor:'2',invoiceDigest:candidate.invoiceDigest,confirmed:true}};
+    const balance=async()=>String((await row("SELECT balance_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer])).balance_cents);
+    const before=await balance();
+    // A zero-paid amount does not disprove an already-open card intent.
+    // This synthetic stored reference never contacts a payment provider.
+    await pool.query("UPDATE business_invoices SET stripe_payment_intent_id=$2 WHERE id=$1",[invoice,'pi_fixture_'+source]);
+    await expect(tx(supplier.fund,pay)).rejects.toMatchObject({code:'hub_supplier_external_payment'});
+    expect(await balance()).toBe(before);
+    await pool.query("UPDATE business_invoices SET stripe_payment_intent_id=NULL WHERE id=$1",[invoice]);
+    await expect(tx(supplier.fund,{...pay,body:{...pay.body,feeMinor:'0'}})).rejects.toMatchObject({code:'hub_supplier_quote'});
+    // The canonical conversion fails closed on an unscreened synthetic
+    // customer. Then seed the explicit fresh upstream reviewed result
+    // using the same test-only pattern as existing native Credit suites.
+    await expect(tx(supplier.fund,pay)).rejects.toMatchObject({code:'credit_sanctions_match'});
+    expect(await balance()).toBe(before);
+    await pool.query("INSERT INTO oxsteed_credit_sanctions_screenings(subject_type,subject_id,provider,result,payload_hash) VALUES('customer',$1,'manual_review','clear',$2),('partner',$3,'manual_review','clear',$4)",[buyer,'synthetic-reviewed-'+source,String(partner),'synthetic-partner-'+source]);
+    // Valid FX but the approved agreement's exact ticket cap refuses the
+    // subsequent canonical purchase; the conversion must roll back.
+    await expect(tx(supplier.fund,pay)).rejects.toMatchObject({code:'credit_agreement_transaction_limit'});
+    expect(await balance()).toBe(before);
+    expect((await row("SELECT status FROM oxsteed_credit_currency_quotes WHERE id=$1",[q.id])).status).toBe('open');
+    await pool.query('UPDATE oxsteed_credit_partner_agreements SET max_transaction_cents=100 WHERE partner_id=$1',[partner]);
+    const paid=await Promise.all([tx(supplier.fund,pay),tx(supplier.fund,pay)]);
+    expect(paid.map(x=>x.replayed).sort()).toEqual([false,true]);
+    expect(paid[0].valuation).toMatchObject({material_minor:'392',original_minor:'3',fee_minor:'2',quote_id:q.id});
+    expect(await balance()).toBe(String(BigInt(before)-392n));
+    expect((await row("SELECT status,amount_paid::text FROM business_invoices WHERE id=$1",[invoice]))).toMatchObject({status:'paid',amount_paid:'0.03'});
+    expect((await row("SELECT count(*)::int AS n FROM oxsteed_credit_transactions WHERE reference_type='business_invoice' AND reference_id=$1 AND transaction_type='purchase'",[String(invoice)])).n).toBe(1);
+    // Independent physical receipt observation fixture; actual immutable
+    // allocation and exact issue-cost proof executed below.
+    const lpn2=id(),line=id(),receive=id(),bin=id(),reconcile=id();
+    await seed(async c=>{
+      await c.query("INSERT INTO wms_operations(id,custody_id,actor_id,request_id,fingerprint,kind,receipt_ref) VALUES($1,$2,$3,$4,$5,'receive','RCPT-INVOICE'),($6,$2,$3,$7,$8,'reconcile',NULL)",[receive,site,operator,id(),digest(),reconcile,id(),digest()]);
+      await c.query("INSERT INTO wms_lpns(id,custody_id,policy_version,receipt_id,code,container,asn_id) VALUES($1,$2,1,$3,'LPN-INVOICE','pallet',$4)",[lpn2,site,receive,asn2]);
+      await c.query("INSERT INTO wms_receipt_lines(id,custody_id,tenant_id,client_id,warehouse_id,lpn_id,operation_id,sku_id,uom,entered_quantity,book_delta,lot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'EA','3',3,'LOT-INVOICE')",[line,site,tenant,targetClient,warehouse,lpn2,receive,sku]);
+      await c.query("INSERT INTO wms_movements(id,custody_id,lpn_id,kind,destination_bin,reason) VALUES($1,$2,$3,'receive',$4,'receive')",[receive,site,lpn2,bin]);
+      await c.query("INSERT INTO hub_ops_intakes(custody_id,lpn_id,pallet_id,appointment_id) VALUES($1,$2,$3,$4)",[site,lpn2,id(),id()]);
+      await c.query("INSERT INTO wms_reconciliations(id,custody_id,asn_id,outcome) VALUES($1,$2,$3,'exact')",[reconcile,site,asn2]);
+    });
+    const alloc={custodyId:site,user:op,sourceId:source,body:{lineId:line,packageCode:'SYNTHETIC-SEALED',confirmed:true}};
+    await expect(tx(supplier.allocate,{...alloc,body:{...alloc.body,packageCode:'wrong'}})).rejects.toMatchObject({code:'hub_supplier_scope'});
+    await expect(pool.query("INSERT INTO hub_supplier_material_allocations(source_id,custody_id,line_id,lpn_id,operator_user_id,package_digest) VALUES($1,$2,$3,$4,$5,$6)",[source,site,line,lpn2,operator,'0'.repeat(64)])).rejects.toMatchObject({code:'23514'});
+    expect(await tx(supplier.allocate,alloc)).toMatchObject({lineId:line,replayed:false});
+    expect((await tx(supplier.allocate,alloc)).replayed).toBe(true);
+    const plan=id(),move=id();
+    await seed(async c=>{
+      await c.query("INSERT INTO wms_assembly_plans(id,custody_id,bom_draft_id,workstation_reservation_id,batch_count,output_units,actor_id,country,request_digest,fingerprint) VALUES($1,$2,$3,$4,1,1,$5,'HT',$6,$7)",[plan,site,id(),id(),buyer,digest(),digest()]);
+      await c.query("INSERT INTO wms_assembly_plan_inputs(plan_id,custody_id,line_id,lpn_id,sku_id,position_event,units) VALUES($1,$2,$3,$4,$5,$6,2)",[plan,site,line,lpn2,sku,receive]);
+      await c.query('INSERT INTO wms_assembly_issues(plan_id,custody_id,actor_id) VALUES($1,$2,$3)',[plan,site,operator]);
+      await c.query('INSERT INTO wms_assembly_issue_seals(plan_id,custody_id) VALUES($1,$2)',[plan,site]);
+      await c.query("INSERT INTO wms_operations(id,custody_id,actor_id,request_id,fingerprint,kind) VALUES($1,$2,$3,$4,$5,'assembly_issue')",[move,site,operator,id(),digest()]);
+      await c.query("INSERT INTO wms_movements(id,custody_id,lpn_id,kind,source_bin,destination_bin,reason,assembly_plan_id,assembly_line_id,assembly_units) VALUES($1,$2,$3,'assembly_issue',$4,$4,'assembly_component',$5,$6,2)",[move,site,lpn2,bin,plan,line]);
+    });
+    const cost=()=>tx(material.batchMaterialCost,{custodyId:site,planId:plan,merchantUserId:buyer});
+    expect(await cost()).toEqual({complete:true,materialMinor:'261',blockers:[]});
+    await tx(credit.refundCreditInTransaction,{purchaseTransactionId:paid[0].valuation.purchase_id,amountCents:1,idempotencyKey:'supplier-test-refund-'+source,actorUserId:admin,reason:'Synthetic partial refund'});
+    expect(await cost()).toEqual({complete:false,materialMinor:null,blockers:['source_unverified']});
+    expect((await tx(supplier.list,{custodyId:site,user:merchant,mode:'merchant'})).sources[0].state).toBe('source_unverified');
   },120000);
 });
