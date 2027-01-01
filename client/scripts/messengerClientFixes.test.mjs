@@ -34,6 +34,7 @@ test('customer, helper, and business workspaces render without state initializat
   // components only; SSR does not run effects or make authenticated API calls.
   const source = (await src('src/components/messaging/MessagingWorkspace.jsx'))
     .replace(/^import[\s\S]*?;\r?\n/gm, '')
+    .replace(/\bimport\.meta\.env\b/g, 'viteTestEnv') // Explicitly supply Vite env in the CommonJS-style VM.
     .replace('export default function MessagingWorkspace', 'function MessagingWorkspace');
   const compiled = ts.transpileModule(`${source}\nglobalThis.workspace = MessagingWorkspace;`, {
     fileName: 'MessagingWorkspace.jsx',
@@ -48,9 +49,16 @@ test('customer, helper, and business workspaces render without state initializat
     { pathname: '/helper/messages/inquiry/guest', inquiryId: 'guest' },
     { pathname: '/business/7/workspace/messages', businessId: 7, embedded: true },
   ]) {
-    for (const connected of [false, true]) {
+    for (const [connected, pilotEnabled] of [[false, false], [true, false], [false, true], [true, true]]) {
+      const expectedDeliveryInbox = pilotEnabled && !scenario.businessId && !scenario.embedded;
       const context = vm.createContext({
         React,
+        viteTestEnv: { VITE_DELIVERY_ASSIGNMENT_CHAT_INBOX_ENABLED: pilotEnabled ? 'true' : 'false' },
+        useDeliveryAssignmentInbox: ({ enabled }) => {
+          assert.equal(Boolean(enabled), Boolean(expectedDeliveryInbox), 'delivery inbox permission gate');
+          return { assignments: [], hasMore: false, loading: false, error: null };
+        },
+        DeliveryAssignmentInbox: () => React.createElement('div', { 'data-delivery-inbox': 'true' }),
         useCallback: React.useCallback,
         useEffect: React.useEffect,
         useMemo: React.useMemo,
@@ -130,6 +138,8 @@ test('customer, helper, and business workspaces render without state initializat
       }
       if (scenario.conversationId) assert.match(html, /data-thread="conversation"/);
       if (scenario.inquiryId) assert.match(html, /data-thread="guest"/);
+      if (expectedDeliveryInbox) assert.match(html, /data-delivery-inbox="true"/);
+      else assert.doesNotMatch(html, /data-delivery-inbox="true"/);
     }
   }
 });
