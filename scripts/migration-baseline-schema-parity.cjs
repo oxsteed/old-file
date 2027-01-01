@@ -27,8 +27,67 @@ const lines=[
  }
 ];
 
-function transformation(raw){
- const source=normalizeSchema(raw),text=source.toString('utf8');
+// The immutable 760_job_edit_scale_foundation.sql creates the current
+// month and next three job_revisions partitions. Historical reference replay
+// is genuine, so the calendar window moves even though the SQL is unchanged.
+// Canonicalize ONLY these concrete identifiers and four UTC bounds to the
+// pinned Dec-2026 epoch; every other byte is still bound by the original REF.
+const PINNED_FIRST_MONTH='2026_12';
+const PARTITION_SUFFIX_COUNTS=Object.freeze({'':10,'_job_id_actor_id_idempotency_key_idx':4,'_job_id_created_at_idx':4,'_job_id_id_idx':4,'_pkey':4});
+function monthAt(first,offset){
+ const m=/^(20\d{2})_(0[1-9]|1[0-2])$/.exec(first);
+ assert(m,'invalid historical replay month');
+ const total=Number(m[1])*12+Number(m[2])-1+offset;
+ return String(Math.floor(total/12)).padStart(4,'0')+'_'+String(total%12+1).padStart(2,'0');
+}
+function isoMonth(month){return month.replace('_','-')+'-01 00:00:00+00';}
+function partitionAttach(month,next){return `ALTER TABLE ONLY public.job_revisions ATTACH PARTITION public.job_revisions_${month} FOR VALUES FROM ('${isoMonth(month)}') TO ('${isoMonth(next)}');`;}
+function replayWindow(value){
+ assert(value&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).sort().join(',')==='replayEndMonth,replayStartMonth,version'&&value.version===1&&value.replayStartMonth===value.replayEndMonth,'historical replay month crossed or evidence shape differs');
+ monthAt(value.replayStartMonth,0);return value.replayStartMonth;
+}
+function readWindowEvidence(directory){
+ const fs=require('node:fs'),path=require('node:path');
+ const file=path.join(directory,'job-revision-window.json');
+ // Old, already-pinned Dec-2026 artifacts remain valid. Shifted artifacts
+ // never get that exception: an independently captured replay month is required.
+ if(!fs.existsSync(file))return null;
+ const st=fs.lstatSync(file);assert(st.isFile()&&!st.isSymbolicLink()&&st.size>0&&st.size<=256&&(st.mode&0o077)===0,'private replay window evidence refused');
+ return JSON.parse(fs.readFileSync(file,'utf8'));
+}
+function canonicalReference(raw,evidence=null){
+ const observed=normalizeSchema(raw),observedHash=hash(observed);
+ const first=evidence===null?PINNED_FIRST_MONTH:replayWindow(evidence);
+ if(evidence===null)assert.equal(observedHash,REF,'reference normalized hash (shifted replay requires month evidence)');
+ const mapping=new Map(),expectedNames=new Map(),attachMap=new Map();
+ for(let i=0;i<4;i++){
+  const from=monthAt(first,i),to=monthAt(PINNED_FIRST_MONTH,i);
+  const fromName='job_revisions_'+from,toName='job_revisions_'+to;
+  for(const [suffix,count] of Object.entries(PARTITION_SUFFIX_COUNTS)){
+   expectedNames.set(fromName+suffix,count);mapping.set(fromName+suffix,toName+suffix);
+  }
+  // Build canonical dates without sequential replacement: when shifting one
+  // month, the original next month may equal the new start month (or vice versa).
+  attachMap.set(partitionAttach(from,monthAt(first,i+1)),`ALTER TABLE ONLY public.job_revisions ATTACH PARTITION public.job_revisions_${from} FOR VALUES FROM ('${isoMonth(to)}') TO ('${isoMonth(monthAt(PINNED_FIRST_MONTH,i+1))}');`);
+ }
+ let text=observed.toString('utf8');
+ const attaches=text.match(/^ALTER TABLE ONLY public\.job_revisions ATTACH PARTITION public\.job_revisions_\d{4}_\d{2} .*;$/gm)||[];
+ assert.equal(attaches.length,4,'historical job revision partition bounds count');
+ const seen=new Set();for(const line of attaches){assert(attachMap.has(line)&&!seen.has(line),'historical job revision partition bounds differ');seen.add(line);}
+ text=text.replace(/^ALTER TABLE ONLY public\.job_revisions ATTACH PARTITION public\.job_revisions_\d{4}_\d{2} .*;$/gm,line=>attachMap.get(line));
+ const counts=new Map();
+ text=text.replace(/\bjob_revisions_\d{4}_\d{2}(?:_[a-z0-9_]+)?\b/g,name=>{
+  assert(mapping.has(name),'unexpected historical job revision table/index identity');
+  counts.set(name,(counts.get(name)||0)+1);return mapping.get(name);
+ });
+ assert.equal(counts.size,expectedNames.size,'historical job revision identity count');
+ for(const [name,count] of expectedNames)assert.equal(counts.get(name),count,'historical job revision table/index occurrences differ');
+ const source=Buffer.from(text);
+ assert.equal(hash(source),REF,'reference normalized hash after exact job revision month canonicalization');
+ return {source,observedHash,firstMonth:first,canonicalized:first!==PINNED_FIRST_MONTH};
+}
+function transformation(raw,evidence=null){
+ const ref=canonicalReference(raw,evidence),source=ref.source,text=source.toString('utf8');
  assert.equal(hash(source),REF,'reference normalized hash');
  const heads=[...text.matchAll(header)],arrays=[],byType={};
  assert.equal(heads.length,15918);
@@ -53,18 +112,18 @@ function transformation(raw){
  }
  assert.equal(hash(result),RESTORED,'exact transformed hash');
  assert.deepEqual([...result.matchAll(header)].map(x=>x[0]),heads.map(x=>x[0]),'ordered object identities');
- return {schema:Buffer.from(result),arrays,byType};
+ return {schema:Buffer.from(result),arrays,byType,referenceObservedNormalizedSchemaSha256:ref.observedHash,referenceJobRevisionFirstMonth:ref.firstMonth,referenceJobRevisionWindowCanonicalized:ref.canonicalized};
 }
-function compare(referenceRaw,candidateRaw){
- const expected=transformation(referenceRaw),actual=normalizeSchema(candidateRaw);
+function compare(referenceRaw,candidateRaw,evidence=null){
+ const expected=transformation(referenceRaw,evidence),actual=normalizeSchema(candidateRaw);
  assert.equal(hash(actual),RESTORED,'restored normalized hash');
  assert(actual.equals(expected.schema),'unexplained definition difference');
  return {referenceNormalizedSchemaSha256:REF,candidateNormalizedSchemaSha256:RESTORED,
   orderedObjectIdentityCount:15918,arrayCastRewrites:1037,andFlattenedChecks:lines.map(l=>l.name),
-  exactTransformedBytesVerified:true};
+  exactTransformedBytesVerified:true,referenceObservedNormalizedSchemaSha256:expected.referenceObservedNormalizedSchemaSha256,referenceJobRevisionFirstMonth:expected.referenceJobRevisionFirstMonth,referenceJobRevisionWindowCanonicalized:expected.referenceJobRevisionWindowCanonicalized};
 }
-function truthSql(referenceRaw){
- const {arrays}=transformation(referenceRaw);
+function truthSql(referenceRaw,evidence=null){
+ const {arrays}=transformation(referenceRaw,evidence);
  // Every actual historical literal array, same type/order/NULL membership;
  // SQL is generated ONLY from pinned reference bytes. Native proof rejects
  // any mismatch in array value or representative ANY three-valued outcomes.
@@ -94,7 +153,7 @@ FROM array_proof CROSS JOIN and_proof;\n`;
 if(require.main===module){
  const fs=require('node:fs');
  const [mode,...args]=process.argv.slice(2);
- if(mode==='--truth-sql'&&args.length===1)process.stdout.write(truthSql(fs.readFileSync(args[0])));
+ if(mode==='--truth-sql'&&args.length===1)process.stdout.write(truthSql(fs.readFileSync(args[0]),readWindowEvidence(require('node:path').dirname(args[0]))));
  else throw Error('explicit truth-sql input required');
 }
-module.exports={compare,transformation,truthSql};
+module.exports={compare,transformation,truthSql,readWindowEvidence};

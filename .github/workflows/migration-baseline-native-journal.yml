@@ -8,6 +8,10 @@ on:
     paths:
       - '.github/workflows/migration-baseline-native-journal.yml'
       - 'scripts/migration-baseline-native-journal*'
+      - 'scripts/migration-baseline-schema-parity.cjs'
+      - 'scripts/migration-baseline-candidate.test.cjs'
+      - 'scripts/provision-migration-baseline-reference-ci.sh'
+      - 'scripts/migration-baseline-full-candidate.cjs'
       - 'scripts/migration-baseline-active-units*'
       - 'scripts/migration-baseline-archive-source.cjs'
       - 'scripts/migration-baseline-legacy-admission.test.cjs'
@@ -64,7 +68,7 @@ jobs:
       - name: Verify exact history and static allowlist
         run: |
           node scripts/historical-migration-inventory.cjs
-          node --test scripts/migration-baseline-system-seeds.test.cjs scripts/migration-baseline-operational-reference-seeds.test.cjs scripts/migration-baseline-source-policy-seeds.test.cjs
+          node --test scripts/migration-baseline-candidate.test.cjs scripts/migration-baseline-system-seeds.test.cjs scripts/migration-baseline-operational-reference-seeds.test.cjs scripts/migration-baseline-source-policy-seeds.test.cjs
           python3 scripts/migration-baseline-catalog-history.py --verify
           node --test scripts/migration-baseline-static-graph-roundtrip.test.cjs scripts/migration-baseline-static-catalog-roundtrip.test.cjs scripts/migration-baseline-final-state.test.cjs
           python3 scripts/migration-baseline-catalog-history.py --emit | cmp - docs/migration-consolidation/candidate-1640/seed/05-reviewed-catalog-history.sql
