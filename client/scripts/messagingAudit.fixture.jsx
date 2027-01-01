@@ -10,7 +10,7 @@ import fr from '../src/locales/fr.json';
 import { buildQuoteMarker } from '../src/components/helperProfile/chat/messengerQuotes';
 import routes from 'mounted-message-routes';
 
-const helper = location.pathname.startsWith('/helper/') || location.pathname.startsWith('/business/');
+const helper = location.pathname.startsWith('/helper/') || location.pathname.startsWith('/business/') || new URLSearchParams(location.search).has('lead');
 window.user = { id: helper ? 'provider' : 'customer' };
 const first = { id: 'one', customer_id: 'customer', helper_id: 'provider',
   other_user_id: helper ? 'customer' : 'provider', other_user_name: helper ? 'Jamie' : 'Morgan',

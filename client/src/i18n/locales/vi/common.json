@@ -4103,6 +4103,7 @@
     "failed": "Không thể xác nhận kết quả xác minh. Đăng nhập và thử lại hoặc liên hệ bộ phận hỗ trợ quyền riêng tư."
   },
   "messagingV2": {
+    "exitTypingFocus": "Thoát chế độ nhập",
     "quickThanks": "Cảm ơn",
     "quickTalkTomorrow": "Nói chuyện ngày mai",
     "messageTo": "Nhắn {{name}}…",

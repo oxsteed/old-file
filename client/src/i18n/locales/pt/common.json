@@ -4103,6 +4103,7 @@
     "failed": "Não foi possível confirmar a verificação. Inicie sessão e tente novamente ou contacte o apoio de privacidade."
   },
   "messagingV2": {
+    "exitTypingFocus": "Sair do modo de digitação",
     "quickThanks": "Obrigado",
     "quickTalkTomorrow": "Falamos amanhã",
     "messageTo": "Mensagem para {{name}}…",

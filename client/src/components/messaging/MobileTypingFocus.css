@@ -1,0 +1,110 @@
+/* Keyboard-only focus mode. Keep the existing composer and thread mounted;
+   the shared mobile viewport observer remains the sole geometry authority. */
+.msg-typing-focus-exit,.msg-typing-guest-label { display: none !important; }
+@media (max-width: 1023px) {
+  html.mobile-composer-open .ox-page:has(> .ox-main > .messages-page.workspace.has-thread [data-mobile-composer-active]) > :is(.ox-navbar,.skip-nav,.site-footer) {
+    display: none !important;
+  }
+  html.mobile-composer-open .ox-main > .messages-page.workspace.has-thread:has([data-mobile-composer-active]) {
+    padding: 0;
+    width: 100%;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread,.messages-guest-card--live,.messages-workspace) {
+    border-radius: 0;
+    margin: 0;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread-head,.messages-guest-thread-head) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 2px 6px !important;
+    min-height: 48px;
+    box-sizing: border-box;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread-person,.messages-guest-head-main) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .messages-thread-person > .min-w-0 {
+    min-width: 0;
+    width: 100%;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .messages-guest-head-main {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .msg-typing-guest-label {
+    display: inline-block !important;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: 12px;
+    padding: 2px 6px;
+    background: var(--messenger-surface-raised);
+    color: var(--messenger-muted);
+    font-size: .72rem;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread-name,.messages-guest-head-main h1) {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(
+    .messages-thread-person > .msg-notify-avatar-wrap,
+    .messages-thread-person > .min-w-0 > :not(.messages-thread-name),
+    .messages-guest-avatar,.messages-guest-head-main p,
+    .messages-guest-email-action,.messages-guest-infobar,.messages-guest-info,
+    .msg-thread-hero,.msg-money-thread-timeline,.msg-money-pay-shortcut,
+    .messages-guest-quick-section,.msg-mobile-quick-disclosure,.msg-mobile-quick-tray,
+    .msg-mobile-sheet-header,.messages-starters,
+    .messages-composer .messages-quick-replies
+  ) {
+    display: none !important;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .messages-thread-actions:has(.inbox-call) .msg-typing-focus-phone-fallback {
+    display: none;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread-actions,.messages-guest-head-actions) {
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread-head,.messages-guest-thread-head) :is(.messages-back,.inbox-call,.messages-thread-action-icon,.messages-guest-action-btn,.msg-typing-focus-exit) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--messenger-text,var(--color-text));
+    border-radius: 8px;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.messages-thread-head,.messages-guest-thread-head) :is(.messages-back,.inbox-call) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .msg-typing-focus-exit {
+    display: inline-flex !important;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) :is(.msg-mobile-sheet-row textarea,.messages-guest-composer-input) {
+    max-height: clamp(44px, calc(var(--pwa-viewport-height,100dvh) * .32), 160px);
+    overflow-y: auto;
+  }
+  html.mobile-composer-open .messages-page.workspace.has-thread:has([data-mobile-composer-active]) .msg-typing-focus-exit:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+}

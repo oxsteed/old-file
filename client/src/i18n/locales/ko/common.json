@@ -4103,6 +4103,7 @@
     "failed": "확인을 완료하지 못했습니다. 로그인하여 다시 시도하거나 개인정보 지원팀에 문의하세요."
   },
   "messagingV2": {
+    "exitTypingFocus": "입력 모드 종료",
     "quickThanks": "감사합니다",
     "quickTalkTomorrow": "내일 대화해요",
     "messageTo": "{{name}}에게 메시지…",

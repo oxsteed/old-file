@@ -4103,6 +4103,7 @@
     "failed": "Die Verifizierung konnte nicht bestätigt werden. Melden Sie sich an und versuchen Sie es erneut oder wenden Sie sich an den Datenschutz-Support."
   },
   "messagingV2": {
+    "exitTypingFocus": "Schreibmodus beenden",
     "quickThanks": "Danke",
     "quickTalkTomorrow": "Bis morgen",
     "messageTo": "Nachricht an {{name}}…",

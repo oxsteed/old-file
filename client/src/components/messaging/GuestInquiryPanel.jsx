@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Smile, Paperclip, X, Image as ImageIcon, PencilLine, UserRound, Settings, ShieldCheck, Flag, Zap } from 'lucide-react';
 import EmojiPicker from './EmojiPicker';
 import ConversationActionsSheet from './ConversationActionsSheet';
+import { TypingFocusExit } from './MobileTypingFocus';
 import MessageSettingsPanel from './MessageSettingsPanel';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import GuestConversationDialog from './GuestConversationDialog';
@@ -60,7 +61,7 @@ function notifyMessagesRead(conversationId) {
   window.dispatchEvent(new CustomEvent('oxsteed:messages-read', { detail: { conversationId } }));
 }
 
-export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack, isPinned = false, onTogglePin = null, isStarred = false, onToggleStar = null, displayPrefs, displayPrefsLoading = false, onDisplayPrefsChange, displayPrefsError = false, onRetryDisplayPrefs, isMuted = false, onMuteChange }) {
+export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack, onExitTypingFocus, isPinned = false, onTogglePin = null, isStarred = false, onToggleStar = null, displayPrefs, displayPrefsLoading = false, onDisplayPrefsChange, displayPrefsError = false, onRetryDisplayPrefs, isMuted = false, onMuteChange }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const params = useParams();
@@ -609,6 +610,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
             <div className="messages-guest-head-main">
               <h1>{guestName}</h1>
               <p>{t('messages.guestLiveInApp')}</p>
+              <span className="msg-typing-guest-label">{t('messages.guestInquiryBadge')}</span>
             </div>
             <div className="messages-guest-head-actions">
               {mailto && (
@@ -622,6 +624,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 title={t('messages.guestMoreActions')} onClick={() => setMenuOpen(true)} data-track-private>
                 <MoreHorizontal size={20} aria-hidden />
               </button>
+              <TypingFocusExit onExit={onExitTypingFocus} />
             </div>
           </header>
 

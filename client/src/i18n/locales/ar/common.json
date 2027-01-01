@@ -9734,6 +9734,7 @@
     "failed": "تعذر تأكيد التحقق. سجل الدخول وحاول مجددًا، أو تواصل مع دعم الخصوصية."
   },
   "messagingV2": {
+    "exitTypingFocus": "الخروج من وضع الكتابة",
     "quickThanks": "شكرًا",
     "quickTalkTomorrow": "نتحدث غدًا",
     "messageTo": "راسل {{name}}…",

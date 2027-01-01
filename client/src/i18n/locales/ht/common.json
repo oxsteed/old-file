@@ -9734,6 +9734,7 @@
     "failed": "Nou pa t ka konfime verifikasyon an. Konekte epi eseye ankò, oswa kontakte sèvis konfidansyalite a."
   },
   "messagingV2": {
+    "exitTypingFocus": "Soti nan mòd ekriti",
     "quickThanks": "Mèsi",
     "quickTalkTomorrow": "Pale demen",
     "messageTo": "Mesaj pou {{name}}…",

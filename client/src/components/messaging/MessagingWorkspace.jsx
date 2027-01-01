@@ -83,6 +83,8 @@ import './SharedMessengerShell.css';
 import './MsgShellV2.css';
 import './MsgEmbeddedBubbles.css';
 import './MessagesInbox.css';
+import { useMobileTypingFocus } from './MobileTypingFocus';
+import './MobileTypingFocus.css';
 import { isRateLimited, settleSections } from '../../lib/asyncState';
 
 const ARCHIVE_PAGE_SIZE = 50;
@@ -357,6 +359,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     : null);
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
+  const typingWorkspaceRef = useRef(null);
+  const exitTypingFocus = useMobileTypingFocus(typingWorkspaceRef, selectedId);
   useEffect(() => {
     setDetailsOpen(!embedded && wideInbox && hasThread);
   }, [conversationId, selectedInquiryId, embedded, wideInbox, hasThread]);
@@ -1230,6 +1234,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
   const workspaceContent = (
     <div
+      ref={typingWorkspaceRef}
       className={`messages-page workspace${!embedded ? ' messages-page--inbox' : ''}${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
       dir={workspaceDir}
     >
@@ -1726,6 +1731,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
+                onExitTypingFocus={exitTypingFocus}
                 isPinned={Boolean(selectedConversation?.is_pinned)}
                 onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
                 isStarred={Boolean(selectedConversation?.is_starred)}
@@ -1748,6 +1754,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 role={threadRole}
                 providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
                 onBack={closeThread}
+                onExitTypingFocus={exitTypingFocus}
                 onArchive={canManageThreads ? () => archiveConversation(conversationId) : null}
                 onRestore={canManageThreads ? () => restoreArchived(conversationId) : null}
                 businessId={businessId}

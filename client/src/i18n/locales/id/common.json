@@ -4103,6 +4103,7 @@
     "failed": "Verifikasi tidak dapat dikonfirmasi. Masuk dan coba lagi, atau hubungi dukungan privasi."
   },
   "messagingV2": {
+    "exitTypingFocus": "Keluar dari mode mengetik",
     "quickThanks": "Terima kasih",
     "quickTalkTomorrow": "Bicara besok",
     "messageTo": "Pesan untuk {{name}}…",

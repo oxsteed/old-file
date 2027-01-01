@@ -4103,6 +4103,7 @@
     "failed": "Impossibile confermare la verifica. Accedi e riprova oppure contatta il supporto privacy."
   },
   "messagingV2": {
+    "exitTypingFocus": "Esci dalla modalità di scrittura",
     "quickThanks": "Grazie",
     "quickTalkTomorrow": "Parliamo domani",
     "messageTo": "Scrivi a {{name}}…",
