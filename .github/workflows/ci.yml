@@ -909,6 +909,8 @@ jobs:
           bash server/scripts/test-wms-canonical-capacity-evidence.sh
           bash server/scripts/test-wms-assembly-qa-evidence.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/hub-recall-impact-native-check.cjs --mounted
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/hub-mixed-receipt-native-check.cjs --mounted
           bash scripts/test-wms-foundation.sh
           bash scripts/test-wms-foundation.sh --outbound
@@ -923,6 +925,14 @@ jobs:
           # W06 requires its own freshly initialized isolated native 55497
           # cluster, after the earlier quality harness has stopped.
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/scripts/test-hub-depositor-pickup.sh
+          # Each branch-transfer proof gets its own fresh fixture; it never
+          # applies mixed-receipt or depositor staged schema.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/scripts/test-hub-branch-transfer.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C bash server/staging/hub-crossdock/test.sh
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/staging/wms-client-audit/proof.test.cjs server/staging/wms-client-audit/proof.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C PARCEL_CLAIM_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/staging/parcel-claim-outcomes/native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test HUB_MULTIBOX_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/staging/hub-multibox/native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-rework-successor.sh

@@ -265,3 +265,10 @@ test('mixed physical pallet stays hard off and outside active migrations/registr
     assert.doesNotMatch(fs.readFileSync(path.join(root,'migrations',m),'utf8'),/hub_ops_mixed_receipts/);
   assert.match(fs.readFileSync(path.join(stage,'hub-mixed-receipt.sql'),'utf8'),/CREATE TABLE public\.hub_ops_mixed_receipts/);
 });
+
+test('lot recall projection remains hard off and outside the active migration runner',()=>{
+  assert.match(fs.readFileSync(path.join(root,'services/hubRecallService.js'),'utf8'),/const RECALL_IMPACT_ACTIVE=false;/);
+  for(const m of fs.readdirSync(path.join(root,'migrations')).filter(f=>f.endsWith('.sql')))
+    assert.doesNotMatch(fs.readFileSync(path.join(root,'migrations',m),'utf8'),/hub_recall_impact/);
+  assert.match(fs.readFileSync(path.join(stage,'hub-recall-impact.sql'),'utf8'),/CREATE FUNCTION public\.hub_recall_impact/);
+});

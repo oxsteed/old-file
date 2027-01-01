@@ -322,13 +322,17 @@ function verifiedPrincipal(req) {
     && u.role!=='admin' && u.role!=='super_admin');
   return {id:u.id,role:u.role};
 }
-async function verifiedDesk(pool,req,selectors,token,command=null) {
+async function executeVerified(pool,req,selectors,token,command=null,reviewMode=false,policyReaders=null) {
   check(process.env.NODE_ENV==='test');
   check(/^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]{8}$/.test(process.env.STATION_TEST_SOCKET||''));
   const principal=verifiedPrincipal(req),userId=principal.id;
   check(selectors && Object.keys(selectors).length===2 && validId(selectors.linkId)&&validId(selectors.dutyId),'input');
   const request=command===null?null:{...command};
-  if (request) validate(request);
+  const continuity=reviewMode?require('./continuity'):null;
+  if(reviewMode){
+    check(request&&['availability','queue','reassign'].includes(request.action),'input');
+    continuity.validate(request);
+  }else if(request)validate(request);
   // Canonical verifier accepts the raw token only in memory, no body/log or
   // output. Explicit empty/invalid credentials are generic scope failures.
   const {tokenHash}=require('../../services/restaurantDeviceCredentials');
@@ -354,7 +358,16 @@ async function verifiedDesk(pool,req,selectors,token,command=null) {
     validateActor(actor);
     const locked=await lockedDesk(db,actor);
     let result;
-    if (request) result=await append(db,actor,request,locked);
+    if(reviewMode){
+      result=await continuity.run(db,actor,request,locked,{resolve,check});
+      if(request.action==='availability'){
+        result=await require('./privateAvailability').privateAvailability(db,result,locked.last.request_id,policyReaders);
+        // Config validation may have waited behind a committed writer. Do
+        // not return a board after the lead credential/qualification ended.
+        const current=await resolve(db,actor,actor.dutyId);
+        check(current.renewable);
+      }
+    }else if (request) result=await append(db,actor,request,locked);
     else {
       // A reconnect never returns snapshots, guests, other actor IDs or
       // device credentials. Named current/incoming leads may resume their
@@ -379,4 +392,6 @@ async function verifiedDesk(pool,req,selectors,token,command=null) {
 }
 const record=(pool,actor,command)=>execute(pool,actor,command,null);
 const review=(pool,actor,command)=>execute(pool,actor,command,require('./continuity'));
-module.exports={record,review,verifiedDesk};
+const verifiedDesk=(pool,req,selectors,token,command=null)=>executeVerified(pool,req,selectors,token,command);
+const verifiedReview=(pool,req,selectors,token,command,policyReaders)=>executeVerified(pool,req,selectors,token,command,true,policyReaders);
+module.exports={record,review,verifiedDesk,verifiedReview};

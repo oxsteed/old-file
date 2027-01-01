@@ -5,7 +5,8 @@ const assert=require('node:assert/strict');
 const {randomUUID:id,randomBytes}=require('node:crypto');
 const {tokenHash}=require('../../services/restaurantDeviceCredentials');
 const {Pool}=require('pg');
-const {record,verifiedDesk}=require('./desk');
+const {record,review,verifiedDesk,verifiedReview}=require('./desk');
+const privatePolicy=require('./privateBoardPolicyFixture.cjs');
 const socket=process.env.STATION_TEST_SOCKET;
 assert.ok(process.env.NODE_ENV==='test' && /^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]{8}$/.test(socket));
 const pool=new Pool({host:socket,user:'synthetic',port:5432,database:'staffed_station_test',
@@ -20,6 +21,7 @@ before(async()=>{
   assert.ok(start>=0 && end>start);
   await pool.query(migration.slice(start,end));
   await pool.query('REVOKE ALL ON FUNCTION wms_lock_scope(uuid,text,uuid) FROM PUBLIC');
+  await privatePolicy.provision(pool);
 });
 
 // Keep normal auth and platform bootstrap outside this fixture. The two
@@ -450,7 +452,7 @@ const authFixture=(req,res,next)=>{
 };
 const mounted=express();
 mounted.use(express.json());
-mounted.use(createFixtureRouter({pool,authenticate:authFixture}));
+mounted.use(createFixtureRouter({pool,authenticate:authFixture,policyReaders:privatePolicy.readers}));
 const endpoint=(actor)=>'/links/'+actor.linkId+'/duties/'+actor.dutyId+'/desk';
 const send=(actor,deviceToken,command,authToken=session(actor))=>{
   const req=request(mounted)[command===undefined?'get':'post'](endpoint(actor))
@@ -587,4 +589,127 @@ test('S06 concurrent same-expiry canonical credential rotation fences queued des
     assert.ok(blocked);await writer.query('COMMIT');await attempt;
     assert.equal(await count(f.link),0);
   }finally{await writer.query('ROLLBACK');if(attempt)await attempt;writer.release();reader.release();}
+});
+
+async function privateSite(){
+  const f=await opened();await privatePolicy.seed(pool);
+  await sql(`UPDATE restaurant_training_completions SET expires_at=now()+interval '1 hour'
+    WHERE id BETWEEN $1 AND $2`,[f.n+10,f.n+14]);
+  await sql(`INSERT INTO fixture_service_observations
+    SELECT $1,$2,service,$3,now()-interval '2 seconds',now()+interval '50 seconds',
+      true,false,false,true,true,true,true,'HTG',true FROM unnest(ARRAY['food','cash_out','pickup']) service`,[f.link,f.prev,f.clerk.dutyId]);
+  await sql('UPDATE credit_stations SET cash_out_available=true WHERE id=$1',[f.station]);
+  return f;
+}
+const board=(actor,token,authToken=session(actor))=>request(mounted).get(endpoint(actor)+'/availability')
+  .set('Authorization','Bearer '+authToken).set('X-Device-Token',token);
+const privateQueue=(actor,token,authToken=session(actor))=>request(mounted).get(endpoint(actor)+'/queue')
+  .set('Authorization','Bearer '+authToken).set('X-Device-Token',token);
+const reassignment=(actor,token,body)=>request(mounted).post(endpoint(actor)+'/reassign')
+  .set('Authorization','Bearer '+session(actor)).set('X-Device-Token',token).send(body);
+test('S02 verified private board: exact current lead, device and site; never expose alternative sites or source identifiers',async()=>{
+  const f=await privateSite(),other=await fixture();
+  await board(f.lead,other.token).expect(403,deniedBody);
+  await board(f.lead,f.token,session(other.lead)).expect(403,deniedBody);
+  await board(f.clerk,f.token).expect(403,deniedBody);
+  const result=await board(f.lead,f.token).expect(200).expect('Cache-Control','no-store');
+  assert.deepEqual(Object.keys(result.body).sort(),['expires','revisionId','status']);
+  assert.equal(result.body.revisionId,f.prev);
+  assert.deepEqual(result.body.status,{food:'candidate',pickup:'candidate',cash_out:'candidate'});
+  assert(result.body.expires>Date.now()&&result.body.expires<=Date.now()+5000);
+  await sql("UPDATE fixture_service_observations SET space_confirmed=false WHERE link_id=$1 AND service='pickup'",[f.link]);
+  assert.deepEqual((await board(f.lead,f.token).expect(200)).body.status,{food:'candidate',pickup:'full',cash_out:'candidate'});
+});
+test('S07 verified board narrows canonical paused/missing/malformed lane settings independently; old staged OFF path stays unchanged',async()=>{
+  const f=await privateSite();
+  await sql("DELETE FROM logistics_parcel_config WHERE key='base_minor_usd'");
+  assert.deepEqual((await board(f.lead,f.token).expect(200)).body.status,{food:'candidate',pickup:'unknown',cash_out:'candidate'});
+  // Previous raw fixture projection remains unmounted and byte-compatible;
+  // the separate verified path never advertises that candidate.
+  assert.equal((await review(pool,f.lead,{action:'availability'})).status.pickup,'candidate');
+  await privatePolicy.seed(pool);
+  await sql("UPDATE logistics_parcel_config SET value='false'::jsonb WHERE key='station_parcels_enabled'");
+  await sql("UPDATE credit_cashback_config SET value=$1::jsonb WHERE key='station_customer_daily_cap_minor'",[JSON.stringify('bad')]);
+  assert.deepEqual((await board(f.lead,f.token).expect(200)).body.status,{food:'candidate',pickup:'paused',cash_out:'unknown'});
+  await privatePolicy.seed(pool);
+  await sql("UPDATE logistics_parcel_config SET value='-1'::jsonb WHERE key='per_km_minor_usd'");
+  await sql("DELETE FROM credit_cashback_config WHERE key='station_provisional_caps_minor'");
+  assert.deepEqual((await board(f.lead,f.token).expect(200)).body.status,{food:'candidate',pickup:'unknown',cash_out:'unknown'});
+  await privatePolicy.seed(pool);
+  // Actual query failure on one canonical source should not poison the
+  // other lane or the transaction (savepoint rollback is part of the proof).
+  await sql('ALTER TABLE logistics_parcel_config RENAME TO logistics_parcel_config_unavailable');
+  try{
+    assert.deepEqual((await board(f.lead,f.token).expect(200)).body.status,{food:'candidate',pickup:'unknown',cash_out:'candidate'});
+  }finally{await sql('ALTER TABLE logistics_parcel_config_unavailable RENAME TO logistics_parcel_config');}
+});
+test('S02/S07 config pause committed while a private board waits defeats a prior positive observation',async()=>{
+  const f=await privateSite(),writer=await pool.connect(),reader=await pool.connect();
+  let pending;
+  try{
+    assert.notEqual(writer.processID,reader.processID);
+    await writer.query('BEGIN');
+    await writer.query("UPDATE logistics_parcel_config SET value='false'::jsonb WHERE key='enabled'");
+    const pinned={connect:async()=>({query:reader.query.bind(reader),release(){}})};
+    pending=verifiedReview(pinned,{user:{id:f.lead.userId,role:'customer'}},
+      {linkId:f.link,dutyId:f.lead.dutyId},f.token,{action:'availability'},privatePolicy.readers);
+    let blocked=false;const start=Date.now();
+    while(!blocked&&Date.now()-start<2000){
+      blocked=(await pool.query('SELECT $1::int=ANY(pg_blocking_pids($2)) AS waiting',[writer.processID,reader.processID])).rows[0].waiting;
+      if(!blocked)await new Promise(r=>setTimeout(r,5));
+    }
+    assert.ok(blocked);await writer.query('COMMIT');
+    const result=await pending;
+    assert.deepEqual(result.status,{food:'candidate',pickup:'paused',cash_out:'candidate'});
+  }finally{await writer.query('ROLLBACK');if(pending)await pending;writer.release();reader.release();}
+});
+test('S04 verified queue and reassignment: expired employee denied, qualified lead reassigns exact task and revision once',async()=>{
+  const f=await privateSite(),other=await fixture();
+  const parcelId=(await observations(f.prev)).find(o=>o.kind==='parcel').source_id,arrivalId=id(),task=id();
+  await sql("INSERT INTO logistics_custody_events VALUES($1,$2,$3,'arrived_dest')",[arrivalId,parcelId,f.station]);
+  // Creating new work remains outside the verified mounted route. Start
+  // from an already observed task in the legacy disposable fixture.
+  await review(pool,f.lead,{action:'parcel',deskId:f.prev,requestId:task,assignedId:f.clerk.dutyId,parcelId,arrivalId});
+  await privateQueue(f.lead,f.token,session(other.lead)).expect(403,deniedBody);
+  let q=await privateQueue(f.clerk,f.token).expect(200);
+  assert.equal(q.body.reviews[0].state,'needs_review');
+  await sql('UPDATE restaurant_training_completions SET expires_at=clock_timestamp() WHERE id=$1',[f.n+12]);
+  await privateQueue(f.clerk,f.token).expect(403,deniedBody);
+  q=await privateQueue(f.lead,f.token).expect(200);
+  assert.equal(q.body.reviews[0].state,'reassign');
+  const move={action:'reassign',deskId:f.prev,requestId:id(),assignedId:f.helper.dutyId,taskId:task,previousId:task};
+  await reassignment(f.lead,f.token,{...move,action:'parcel'}).expect(400);
+  await reassignment(f.lead,f.token,{...move,assignedId:other.helper.dutyId}).expect(403,deniedBody);
+  await reassignment(f.clerk,f.token,move).expect(403,deniedBody);
+  await reassignment(f.lead,f.token,move).expect(200,{recorded:move.requestId,replay:false});
+  await reassignment(f.lead,f.token,move).expect(200,{recorded:move.requestId,replay:true});
+  const newView=await privateQueue(f.helper,f.token).expect(200);
+  assert.equal(newView.body.reviews[0].revision,move.requestId);
+  const trail=(await sql('SELECT assigned_id,previous_id FROM staffed_station.routing WHERE task_id=$1 ORDER BY seq',[task])).rows;
+  assert.deepEqual(trail,[{assigned_id:f.clerk.dutyId,previous_id:null},{assigned_id:f.helper.dutyId,previous_id:task}]);
+});
+
+test('S04 verified reassignment waits behind target qualification revocation and preserves earlier task revision',async()=>{
+  const f=await privateSite(),parcelId=(await observations(f.prev)).find(o=>o.kind==='parcel').source_id,arrivalId=id(),task=id();
+  await sql("INSERT INTO logistics_custody_events VALUES($1,$2,$3,'arrived_dest')",[arrivalId,parcelId,f.station]);
+  await review(pool,f.lead,{action:'parcel',deskId:f.prev,requestId:task,assignedId:f.clerk.dutyId,parcelId,arrivalId});
+  const move={action:'reassign',deskId:f.prev,requestId:id(),assignedId:f.helper.dutyId,taskId:task,previousId:task};
+  const writer=await pool.connect(),reader=await pool.connect();
+  let pending;
+  try{
+    assert.notEqual(writer.processID,reader.processID);
+    await writer.query('BEGIN');
+    await writer.query('UPDATE restaurant_training_completions SET passed=false WHERE id=$1',[f.n+14]);
+    const pinned={connect:async()=>({query:reader.query.bind(reader),release(){}})};
+    pending=reject(verifiedReview(pinned,{user:{id:f.lead.userId,role:'customer'}},
+      {linkId:f.link,dutyId:f.lead.dutyId},f.token,move,privatePolicy.readers));
+    let blocked=false;const start=Date.now();
+    while(!blocked&&Date.now()-start<2000){
+      blocked=(await pool.query('SELECT $1::int=ANY(pg_blocking_pids($2)) AS waiting',[writer.processID,reader.processID])).rows[0].waiting;
+      if(!blocked)await new Promise(r=>setTimeout(r,5));
+    }
+    assert.ok(blocked);await writer.query('COMMIT');await pending;
+    const trail=(await sql('SELECT assigned_id,previous_id FROM staffed_station.routing WHERE task_id=$1 ORDER BY seq',[task])).rows;
+    assert.deepEqual(trail,[{assigned_id:f.clerk.dutyId,previous_id:null}]);
+  }finally{await writer.query('ROLLBACK');if(pending)await pending;writer.release();reader.release();}
 });

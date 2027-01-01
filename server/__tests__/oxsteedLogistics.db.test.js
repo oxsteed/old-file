@@ -8,6 +8,21 @@
 jest.unmock('pg');
 jest.unmock('../db');
 jest.unmock('../utils/transaction');
+// Ordinary existing cases continue to exercise the actual literal-OFF path.
+// Only the dedicated outcome cohort switches its exact source in a VM.
+let mockClaimOutcomeEnabled=false;
+jest.mock('../services/parcelClaimOutcomeGuard',()=>{
+  const actual=jest.requireActual('../services/parcelClaimOutcomeGuard');
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const source=fs.readFileSync(path.join(__dirname,'../services/parcelClaimOutcomeGuard.js'),'utf8');
+  if(source.split('const ENABLED = false;').length!==2)throw Error('Claim outcome literal changed');
+  const module={exports:{}};
+  vm.runInNewContext(source.replace('const ENABLED = false;','const ENABLED = true;'),{module,exports:module.exports});
+  const strict=module.exports;
+  return {...actual,enabled:()=>mockClaimOutcomeEnabled?strict.enabled():actual.enabled(),
+    pendingPredicate:()=>mockClaimOutcomeEnabled?strict.pendingPredicate():actual.pendingPredicate()};
+});
+
 // Real route handlers, synthetic identity only; no credentials or providers.
 jest.mock('../middleware/auth',()=>({authenticate:(req,res,next)=>{
   const actor=req.get('x-mail-fixture-actor');
@@ -988,6 +1003,89 @@ describeDb('oxsteed logistics parcels', () => {
     expect(resolved3.senderRefundMinor)
       .toBe(third.quote.totalMinor - third.quote.insuranceMinor);
     expect(await balance(sender)).toBe(senderBefore3 + resolved3.senderRefundMinor);
+  });
+
+  test('staged claim outcome: stale loss cannot pay after a recorded return; terminal refund stays closed after late damage', async()=>{
+    expect(jest.requireActual('../services/parcelClaimOutcomeGuard').enabled()).toBe(false);
+    mockClaimOutcomeEnabled=true;
+    try {
+      const {shipment}=await create('outcome-returned');
+      await svc.intake({shipmentId:shipment.id,userId:originOwner});
+      const loss=(await svc.openClaim({shipmentId:shipment.id,userId:sender,kind:'loss',amountMinor:1,evidence:'synthetic missing parcel'})).claim;
+      await expect(svc.returnShipment({shipmentId:shipment.id,userId:recipient,note:'foreign custody'})).rejects.toMatchObject({code:'parcel_forbidden'});
+      await svc.returnShipment({shipmentId:shipment.id,userId:originOwner,note:'fixture recovered'});
+      const before=await balance(sender);
+      const payoutCount=async()=>Number((await pool.query("SELECT count(*)::int n FROM logistics_escrow_entries WHERE shipment_id=$1 AND kind='claim_payout'",[shipment.id])).rows[0].n);
+      await expect(svc.resolveEscrow({shipmentId:shipment.id,adminUserId:admin})).rejects.toMatchObject({code:'parcel_claim_open'});
+      await expect(svc.decideClaim({claimId:loss.id,adminUserId:admin,approve:'false',attribution:'unattributed'})).rejects.toMatchObject({code:'parcel_claim_decision_invalid'});
+      // Mounted real admin middleware and permission path: this synthetic
+      // superadmin has an exact canonical contact and TOTP eligibility.
+      const crypto=require('node:crypto'),id=crypto.randomUUID(),email='parcel-claim-review-'+id+'@example.invalid';
+      const {fixtureContactParams}=require('./helpers/canonicalFixtureContact');
+      await pool.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,totp_enabled,email_verified,email_encrypted,email_blind_index,phone_encrypted,phone_blind_index)
+         VALUES($1,$2,'fixture-unusable','Parcel','Reviewer','super_admin',TRUE,TRUE,TRUE,$3,$4,$5,$6)`,[id,email,...fixtureContactParams(id,email)]);
+      const express=require('express'),request=require('supertest'),jwt=require('jsonwebtoken'),app=express();
+      app.use(express.json());app.use('/api/parcels',require('../routes/oxsteedLogistics'));app.use(require('../middleware/errorHandler').errorHandler);
+      const decision='/api/parcels/admin/claims/'+loss.id+'/decide';
+      const token=jwt.sign({typ:'access',sid:crypto.randomUUID(),id,role:'super_admin'},process.env.JWT_SECRET,{expiresIn:'15m'});
+      const bad=await request(app).post(decision).set('x-mail-fixture-actor',id).set('Authorization','Bearer '+token).send({approve:'false',attribution:'unattributed'});
+      expect(bad.status).toBe(400);expect(bad.body.code).toBe('parcel_claim_decision_invalid');
+      const absent=await request(app).post(decision).set('x-mail-fixture-actor',id).send({approve:true,attribution:'unattributed'});
+      expect(absent.status).toBe(401);
+      await expect(svc.decideClaim({claimId:loss.id,adminUserId:admin,approve:true,attribution:'unattributed'})).rejects.toMatchObject({code:'parcel_claim_outcome_conflict'});
+      expect(await balance(sender)).toBe(before);expect(await payoutCount()).toBe(0);
+      expect((await pool.query("SELECT status FROM logistics_parcel_claims WHERE id=$1",[loss.id])).rows[0].status).toBe('open');
+      const denied=await request(app).post(decision).set('x-mail-fixture-actor',id).set('Authorization','Bearer '+token).send({approve:false});
+      expect(denied.status).toBe(200);expect(denied.body.claim.status).toBe('denied');
+      await svc.resolveEscrow({shipmentId:shipment.id,adminUserId:admin});
+      const resolvedBalance=await balance(sender);
+      const damage=(await svc.openClaim({shipmentId:shipment.id,userId:sender,kind:'damage',amountMinor:1,evidence:'synthetic damage after return'})).claim;
+      await svc.decideClaim({claimId:damage.id,adminUserId:admin,approve:false});
+      const closure=(await pool.query("SELECT status,escrow_state,sender_paid_minor,prepaid_funded_minor FROM logistics_shipments WHERE id=$1",[shipment.id])).rows[0];
+      expect(closure.status).toBe('returned');expect(closure.escrow_state).toBe('refunded');
+      expect(Number(closure.sender_paid_minor)).toBe(0);expect(Number(closure.prepaid_funded_minor)).toBe(0);
+      expect((await svc.resolveEscrow({shipmentId:shipment.id,adminUserId:admin})).replayed).toBe(true);
+      expect(await balance(sender)).toBe(resolvedBalance);expect(await payoutCount()).toBe(0);
+      // A valid independently adjudicated damage claim is distinct from
+      // the already closed shipping refund. Its synthetic insurance payout
+      // must not resurrect the prior exit or post it a second time.
+      const validDamage=(await svc.openClaim({shipmentId:shipment.id,userId:sender,kind:'damage',amountMinor:1,evidence:'synthetic adjudicated damage'})).claim;
+      expect((await svc.decideClaim({claimId:validDamage.id,adminUserId:admin,approve:true})).claim.status).toBe('paid');
+      expect(await payoutCount()).toBe(1);expect(await balance(sender)).toBe(resolvedBalance+1);
+      expect((await svc.resolveEscrow({shipmentId:shipment.id,adminUserId:admin})).replayed).toBe(true);
+      expect(await balance(sender)).toBe(resolvedBalance+1);
+      expect((await pool.query("SELECT escrow_state FROM logistics_shipments WHERE id=$1",[shipment.id])).rows[0].escrow_state).toBe('refunded');
+      expect((await pool.query("SELECT count(*)::int n FROM logistics_custody_events WHERE shipment_id=$1 AND event_type='escrow_resolved'",[shipment.id])).rows[0].n).toBe(1);
+    } finally {mockClaimOutcomeEnabled=false;}
+  });
+
+  test('staged historical approved-unpaid claim blocks pickup, duplicate claim and escrow exit', async()=>{
+    mockClaimOutcomeEnabled=true;
+    try{
+      const {shipment}=await create('outcome-approved-pending');
+      await toDest(shipment.id);
+      const claim=(await svc.openClaim({shipmentId:shipment.id,userId:sender,kind:'damage',amountMinor:1,evidence:'fixture damaged'})).claim;
+      await pool.query("UPDATE logistics_parcel_claims SET status='approved' WHERE id=$1",[claim.id]);
+      const express=require('express'),request=require('supertest'),app=express();
+      app.use(express.json());app.use('/api/parcels',require('../routes/oxsteedLogistics'));app.use(require('../middleware/errorHandler').errorHandler);
+      const post=(path,actor,body)=>request(app).post('/api/parcels'+path).set('x-mail-fixture-actor',actor).send(body);
+      const base='/shipments/'+shipment.id;
+      const duplicate=await post(base+'/claims',sender,{kind:'damage',amountMinor:1,evidence:'retry'});
+      expect(duplicate.status).toBe(409);expect(duplicate.body.code||duplicate.body.error).toBe('parcel_claim_duplicate');
+      const foreign=await post(base+'/claims',driver,{kind:'damage',amountMinor:1,evidence:'foreign'});
+      expect(foreign.status).toBe(403);
+      await expect(svc.deliver({shipmentId:shipment.id,userId:destOwner,pickupCode:'000000'})).rejects.toMatchObject({code:'parcel_claim_open'});
+      await svc.returnShipment({shipmentId:shipment.id,userId:destOwner,note:'unclaimed fixture'});
+      const before=await balance(sender);
+      await expect(svc.resolveEscrow({shipmentId:shipment.id,adminUserId:admin})).rejects.toMatchObject({code:'parcel_claim_open'});
+      expect(await balance(sender)).toBe(before);
+      // No automated re-decision of historical approved/unpaid claims. The
+      // fixture deliberately restores its original state for normal cleanup.
+      await expect(svc.decideClaim({claimId:claim.id,adminUserId:admin,approve:false})).rejects.toMatchObject({code:'parcel_claim_decided'});
+      await pool.query("UPDATE logistics_parcel_claims SET status='open' WHERE id=$1",[claim.id]);
+      await svc.decideClaim({claimId:claim.id,adminUserId:admin,approve:false});
+      await svc.resolveEscrow({shipmentId:shipment.id,adminUserId:admin});
+    }finally{mockClaimOutcomeEnabled=false;}
   });
 
   test('uninsured parcels have no claim on the pool', async () => {

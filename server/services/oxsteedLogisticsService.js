@@ -53,6 +53,7 @@ const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
 const mail = require('./oxsteedMailService');
 const mailDelivery = require('./oxsteedMailDeliveryService');
+const claimOutcome = require('./parcelClaimOutcomeGuard');
 const { minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const DEFAULTS = Object.freeze({
@@ -1091,7 +1092,7 @@ function assertFunded(shipment) {
 async function assertNoOpenClaim(client, shipmentId) {
   const { rows } = await client.query(
     `SELECT id FROM logistics_parcel_claims
-      WHERE shipment_id = $1 AND status = 'open' LIMIT 1`, [shipmentId]);
+      WHERE shipment_id = $1 AND ${claimOutcome.pendingPredicate()} LIMIT 1`, [shipmentId]);
   if (rows[0]) {
     fail('An open claim holds this parcel until it is decided',
       'parcel_claim_open', 409);
@@ -2136,7 +2137,7 @@ async function openClaim({ shipmentId, userId, kind, amountMinor, evidence }) {
     const existing = await client.query(
       `SELECT COALESCE(SUM(amount_minor) FILTER
                 (WHERE status IN ('open','approved','paid')),0) AS committed,
-              COUNT(*) FILTER (WHERE status = 'open' AND kind = $2) AS open_same
+              COUNT(*) FILTER (WHERE ${claimOutcome.pendingPredicate()} AND kind = $2) AS open_same
          FROM logistics_parcel_claims WHERE shipment_id = $1`,
       [shipmentId, kind]);
     if (Number(existing.rows[0].open_same) > 0) {
@@ -2184,6 +2185,17 @@ function restoredEscrowState(shipment) {
     && !shipment.recipient_consent_at) return 'pending_recipient';
   return 'held';
 }
+async function restoredEscrowAfterClaim(client, shipment) {
+  if (claimOutcome.enabled() && shipment.escrow_state === 'refunded'
+      && shipment.status !== 'cancelled') {
+    if (!(await claimOutcome.closedReturnEscrow(client, shipment))) {
+      fail('Final escrow resolution evidence is inconsistent; independent review is required',
+        'parcel_claim_outcome_conflict', 409);
+    }
+    return 'refunded';
+  }
+  return restoredEscrowState(shipment);
+}
 // Claims pay only from premiums actually collected into the pool
 // plus bond forfeitures credited to it, never above the pool cap
 // on the pool-funded remainder, under a per-currency lock so
@@ -2194,18 +2206,33 @@ function restoredEscrowState(shipment) {
 // reservation frees, and only when the custody record supports it;
 // station, unattributed, and exculpated losses free the bond.
 async function decideClaim({ claimId, adminUserId, approve, note, attribution }) {
+  if (claimOutcome.enabled() && typeof approve !== 'boolean') {
+    fail('Select an explicit claim decision', 'parcel_claim_decision_invalid');
+  }
   if (!isUuid(claimId || '')) fail('Claim not found', 'parcel_claim_not_found', 404);
   if (attribution != null && !LOSS_ATTRIBUTIONS.includes(attribution)) {
     fail('Unknown loss attribution', 'parcel_claim_attribution_invalid');
   }
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
+    // Strict candidate takes the same shipment-first lock ordering as
+    // claim intake, return and escrow resolution. Recheck the exact claim
+    // binding after acquiring that lock; the initial lookup is not evidence.
+    let shipment;
+    if (claimOutcome.enabled()) {
+      const located = await client.query('SELECT shipment_id FROM logistics_parcel_claims WHERE id = $1', [claimId]);
+      if (located.rows.length !== 1) fail('Claim not found', 'parcel_claim_not_found', 404);
+      shipment = await loadShipment(client, located.rows[0].shipment_id, { forUpdate: true });
+    }
     const { rows } = await client.query(
       'SELECT * FROM logistics_parcel_claims WHERE id = $1 FOR UPDATE', [claimId]);
     const claim = rows[0];
     if (!claim) fail('Claim not found', 'parcel_claim_not_found', 404);
     if (claim.status !== 'open') fail('Claim is already decided', 'parcel_claim_decided', 409);
-    const shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
+    if (claimOutcome.enabled() && claim.shipment_id !== shipment.id) {
+      fail('Claim custody changed; independent review is required', 'parcel_claim_outcome_conflict', 409);
+    }
+    if (!shipment) shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
     if (partyRoles(shipment, adminUserId, false).length
       || claim.claimant_user_id === adminUserId) {
       fail('A party to this parcel cannot decide its claim',
@@ -2216,6 +2243,15 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
         + 'bond is never slashed for damage or delay',
       'parcel_claim_attribution_invalid');
     }
+    if (claimOutcome.enabled() && (shipment.escrow_state === 'refunded' && shipment.status !== 'cancelled')) {
+      // Validate final closure before any payout/bond changes, not only the
+      // later state restoration after the final pending claim is decided.
+      await restoredEscrowAfterClaim(client, shipment);
+    }
+    if (claimOutcome.enabled() && approve && !claimOutcome.currentPayableClaim(claim, shipment, CLAIM_STATUSES)) {
+      fail('Claim conflicts with the current custody or financial record; independent review is required',
+        'parcel_claim_outcome_conflict', 409);
+    }
     if (!approve) {
       const upd = await client.query(
         `UPDATE logistics_parcel_claims SET status = 'denied', decided_by = $2,
@@ -2224,13 +2260,13 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
         [claimId, adminUserId, note || null, attribution || null]);
       const stillOpen = await client.query(
         `SELECT id FROM logistics_parcel_claims
-          WHERE shipment_id = $1 AND status = 'open' LIMIT 1`,
+          WHERE shipment_id = $1 AND ${claimOutcome.pendingPredicate()} LIMIT 1`,
         [claim.shipment_id]);
       if (!stillOpen.rows[0]) {
         await client.query(
           `UPDATE logistics_shipments SET escrow_state = $2, updated_at = NOW()
             WHERE id = $1`,
-          [claim.shipment_id, restoredEscrowState(shipment)]);
+          [claim.shipment_id, await restoredEscrowAfterClaim(client, shipment)]);
       }
       return { claim: presentClaim(upd.rows[0]) };
     }
@@ -2374,13 +2410,13 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
     } else {
       const stillOpen = await client.query(
         `SELECT id FROM logistics_parcel_claims
-          WHERE shipment_id = $1 AND status = 'open' LIMIT 1`,
+          WHERE shipment_id = $1 AND ${claimOutcome.pendingPredicate()} LIMIT 1`,
         [claim.shipment_id]);
       if (!stillOpen.rows[0]) {
         await client.query(
           `UPDATE logistics_shipments SET escrow_state = $2, updated_at = NOW()
             WHERE id = $1`,
-          [claim.shipment_id, restoredEscrowState(shipment)]);
+          [claim.shipment_id, await restoredEscrowAfterClaim(client, shipment)]);
       }
       if (claim.kind === 'loss') {
         // Already-terminal parcel (for example returned after the
@@ -2420,6 +2456,10 @@ async function resolveEscrow({ shipmentId, adminUserId, note }) {
         'parcel_self_approve_forbidden', 403);
     }
     if (shipment.escrow_state === 'refunded') {
+      if (claimOutcome.enabled() && !(await claimOutcome.closedReturnEscrow(client, shipment))) {
+        fail('Final escrow resolution evidence is inconsistent; independent review is required',
+          'parcel_claim_outcome_conflict', 409);
+      }
       return { shipment: presentShipment(shipment, cfg, ['admin'], adminUserId), replayed: true };
     }
     if (!['returned', 'lost'].includes(shipment.status)) {
