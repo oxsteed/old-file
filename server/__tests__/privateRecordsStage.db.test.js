@@ -30,3 +30,7 @@ test('staged private-record SQL and exact registry proposal', () => {
 (database ? test : test.skip)('mounted private record workflows in a new native PostgreSQL database', () => {
   runIsolated('scripts/privateRecords.native.test.cjs', 12, database);
 }, 260000);
+
+(database ? test : test.skip)('native clinic invoice maintenance retained custody and concurrent refusal', () => {
+  runIsolated('scripts/clinicInvoicePrivateMaintenance.native.test.cjs', 3, database);
+}, 30000);

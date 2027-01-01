@@ -719,6 +719,8 @@ jobs:
             node --test server/scripts/creditBankExportCongruence.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PAYROLL_WAGE_CONGRUENCE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/payrollWageCongruence.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PRIVATE_RECORD_SCOPE_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/privateRecordOwnerScope.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test scripts/provision-internal-tls.test.cjs
           # Synthetic TLS-only Redis/PG fixture: no production/network credentials.
           if ! command -v redis-server >/dev/null; then
