@@ -47,6 +47,10 @@ function seedBusinessHub(fixture, businessId = 4) {
       permissions: { canReply: true },
       conversations: [{
         id: conv,
+        business_id: businessId,
+        status: 'active',
+        conversation_type: 'customer',
+        customer_id: 'cust-1',
         subject: 'Customer inquiry',
         customer_name: 'Alex Customer',
         last_message_preview: 'Any updates on the quote?',
@@ -54,7 +58,7 @@ function seedBusinessHub(fixture, businessId = 4) {
         unread_count: 0,
         message_count: 3,
       }],
-      hasMore: false,
+      total: 1,
     },
     [`/api/businesses/${businessId}/messages/${conv}`]: {
       permissions: { canReply: true },
@@ -133,7 +137,10 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       await page.goto(`${fixture.origin}/business/4/workspace/messages`, { waitUntil: 'domcontentloaded' });
       await page.locator('.messages-embedded-workspace').waitFor({ timeout: 120000 });
       await page.getByText('Customer inquiry', { exact: true }).first().click({ timeout: 60000 });
+      assert.ok(fixture.state.requests.some(({method,path,search}) => method === 'GET' && path === '/api/businesses/4/messages' && new URLSearchParams(search).get('limit') === '50' && new URLSearchParams(search).get('offset') === '0'));
+      assert.ok(fixture.state.requests.some(({method,path,search}) => method === 'GET' && path === '/api/messages/guest-inquiries' && new URLSearchParams(search).get('business_id') === '4'));
       await page.locator('.messages-page.has-thread').waitFor({ timeout: 60000 });
+      await page.locator('.messages-thread-scroll .messages-bubble').filter({hasText:'Any updates on the quote?'}).waitFor();
       const composer = page.getByRole('textbox', { name: /message|reply/i }).first();
       await composer.waitFor({ state: 'visible' });
       await composer.fill('Synthetic unsent draft');
@@ -198,6 +205,7 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
       await page.goto(`${fixture.origin}/business/4/workspace/messages`, { waitUntil: 'domcontentloaded' });
       await page.locator('.messages-embedded-workspace').waitFor();
       await page.getByText('Customer inquiry', { exact: true }).first().click();
+      await page.locator('.messages-thread-scroll .messages-bubble').filter({hasText:'Any updates on the quote?'}).waitFor();
       await page.locator('.messages-thread-scroll').evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await page.locator('.messages-embedded-workspace textarea:visible').last().waitFor();
       const overlap = await page.evaluate(() => {
@@ -209,6 +217,7 @@ test('PR #1660 round 2: real routes at phone/desktop keyboard sizes', { timeout:
         const bad = lr && cr && lr.bottom > cr.top + 4 && lr.top < cr.bottom;
         return { badOverlap: Boolean(bad), lastBottom: lr?.bottom, composerTop: cr?.top };
       });
+      assert.ok(Number.isFinite(overlap.lastBottom) && Number.isFinite(overlap.composerTop), JSON.stringify(overlap));
       assert.equal(overlap.badOverlap, false, JSON.stringify(overlap));
       await page.screenshot({ path: path.join(artifacts, 'r2e-05-business-hub-phone412-top.png') });
       await context.close();

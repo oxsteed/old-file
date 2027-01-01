@@ -487,3 +487,10 @@
   .bh-page .bct-modal-foot, .bh-page .bct-modal-actions { width: 100%; }
   .bh-page .bct-modal-actions button { flex: 1 1 auto; }
 }
+
+/* Keep directory rows compact and prevent contact text/control overflow. */
+.bh-page .bct-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:.65rem; }
+.bh-page .bct-card { padding:.7rem; gap:.45rem; }
+.bh-page .bct-card-main { min-inline-size:0; }
+.bh-page .bct-summary > div { padding:.55rem; }
+.bh-page .bct-root fieldset { border:0; margin:0; padding:0; min-inline-size:0; }

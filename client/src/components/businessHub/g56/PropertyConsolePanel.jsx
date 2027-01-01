@@ -70,8 +70,7 @@ export default function PropertyConsolePanel({ businessId }) {
       <UpkeepSection base={base} />
       <VendorsSection base={base} />
       <WorkOrdersSection base={base} />
-      <OwnerApprovalsSection />
-      <OwnerIncidentsSection />
+      {/* Personal owner approvals and incidents stay in /my-properties, never in a selected tenant workspace. */}
     </section>
   );
 }

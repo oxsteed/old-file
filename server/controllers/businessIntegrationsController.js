@@ -459,6 +459,7 @@ async function getIntegrations(req, res, next) {
       test_webhooks_count:    parseInt(webhookCount.rows[0].test_cnt, 10) || 0,
       sms_enabled:            !!(sms.is_enabled),
       calendar_sync_enabled:  !!(calendar.is_enabled || calendar.is_connected),
+      calendar_connected: !!calendar.is_connected,
       calendar_setup_status:  (calendar.config_json && calendar.config_json.setup_status) || null,
       api_key_masked:        apiKeyMasked,
       previous_api_key_masked: previousApiKeyMasked,
@@ -1257,7 +1258,7 @@ async function listWebhooks(req, res, next) {
               w.event_types   AS events,
               w.is_active,
               w.environment,
-              w.webhook_secret_last4 AS secret_last4,
+              w.webhook_secret_last4 AS secret_last4, w.updated_at::text AS rotation_version,
               MAX(d.created_at) AS last_delivery_at,
               MAX(d.completed_at) AS last_success_at,
               (SELECT d2.completed_at
@@ -1292,7 +1293,7 @@ async function listWebhooks(req, res, next) {
     })));
   } catch (err) {
     // Table may not exist yet — return empty array so UI doesn't crash
-    if (err.code === '42P01') return res.json([]);
+    if (err.code === '42P01') return res.status(503).json({error:'Business webhook tables are not yet migrated.'});
     next(err);
   }
 }
@@ -1412,16 +1413,14 @@ async function createWebhook(req, res, next) {
       RETURNING id, webhook_url AS url, event_types AS events, is_active,
         environment, webhook_secret_last4 AS secret_last4, created_at`;
     const insertParams = [businessId, url, minted.encrypted, minted.hash, minted.last4, events, req.user.id, pinnedIp, businessId, url, events, environment];
-    let rows;
-    try {
-      ({ rows } = await pool.query(insertSql('$1::text::integer'), insertParams));
-    } catch (insertErr) {
-      // Fallback: business_id might be UUID type in older DBs
-      ({ rows } = await pool.query(insertSql('$1'), insertParams));
-    }
-    // The NOT EXISTS guard makes the duplicate check race-free: a
-    // concurrent duplicate registration inserts zero rows instead of a
-    // second webhook.
+    const rows = await withTransaction(pool,async client=>{
+      // A NOT EXISTS snapshot alone races concurrent inserts. Serialize
+      // the exact business/environment/URL, then recheck in a new statement
+      // so overlapping event subscriptions cannot create duplicate delivery.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[JSON.stringify(['webhook-create',String(businessId),environment,url])]);
+      const cast=/^\d+$/.test(String(businessId))?'$1::text::integer':'$1';
+      return (await client.query(insertSql(cast),insertParams)).rows;
+    },'business_webhook_create');
     if (!rows || rows.length === 0) {
       return res.status(409).json({
         error: 'A webhook for this URL already receives one of these events',
@@ -1478,6 +1477,7 @@ async function deleteWebhook(req, res, next) {
 async function rotateWebhookSecret(req, res, next) {
   const { businessId, webhookId } = req.params;
   try {
+    const version=req.body?.expectedVersion;
     const { rows: owned } = await pool.query(
       `SELECT id FROM business_webhooks
         WHERE id = $1 AND business_id::text = $2::text`,
@@ -1485,6 +1485,8 @@ async function rotateWebhookSecret(req, res, next) {
     );
     // WP-056: another business's (or an unknown) webhook id is a plain 404.
     if (!owned.length) return res.status(404).json({ error: 'Not found' });
+    if(typeof version!=='string'||version.length>64||!/^\d{4}-\d{2}-\d{2} /.test(version))return res.status(400).json({error:'Reload the current webhook before rotating',code:'webhook_version_required'});
+
     const minted = createWebhookSecret();
     const { rows } = await pool.query(
       `UPDATE business_webhooks
@@ -1493,11 +1495,12 @@ async function rotateWebhookSecret(req, res, next) {
               webhook_secret_last4 = $4,
               webhook_secret = NULL,
               updated_at = NOW()
-        WHERE id = $1
+        WHERE id = $1 AND business_id::text=$5::text AND updated_at::text=$6
         RETURNING id, webhook_url AS url, event_types AS events, is_active,
           webhook_secret_last4 AS secret_last4`,
-      [webhookId, minted.encrypted, minted.hash, minted.last4]
+      [webhookId, minted.encrypted, minted.hash, minted.last4,businessId,version]
     );
+    if(!rows.length)return res.status(409).json({error:'Webhook changed; reload before rotating again',code:'webhook_version_changed'});
     await logBusinessAction(req, {
       business_id: businessId,
       action: 'business.integration.webhook_secret_rotated',

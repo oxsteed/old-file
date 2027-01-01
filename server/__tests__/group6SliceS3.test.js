@@ -15,6 +15,7 @@ jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: j
 jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn().mockResolvedValue({ success: true }) }));
 jest.mock('../services/socketService', () => ({ broadcastToUser: jest.fn(), broadcastToConversation: jest.fn(), io: null }));
 jest.mock('../services/bookingRequestLifecycle', () => ({
+  lockBusinessAppointments: (db,businessId)=>db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`business_appointments:${businessId}`]),
   listIncomingForProvider: jest.fn(),
   loadBooking: jest.fn(),
   isBookingManagerForBooking: jest.fn().mockResolvedValue(true),
@@ -250,6 +251,27 @@ describe('S3-5 booking transfer moves business appointment staff', () => {
     expect(upd[1]).toContain(TO);
     const sql = pool.query.mock.calls.map(c => String(c[0])).join('\n');
     expect(sql).toMatch(/INSERT INTO business_appointment_assignment_events/);
+  });
+  test.each(['transfer','dispatch'])('%s rechecks service qualification under removal mutex',async kind=>{
+    lifecycle.loadBooking.mockResolvedValue({...booking,service_id:'8',status:kind==='transfer'?'accepted':'pending'});
+    lifecycle.isBookingManagerForBooking.mockResolvedValue(true);
+    let locked=false;
+    pool.query.mockImplementation(async sql=>{
+      const text=String(sql);
+      if(text.includes('pg_advisory_xact_lock')){locked=true;return {rows:[]};}
+      if(text.includes('FROM users WHERE id'))return {rows:[{id:TO,role:'helper',is_active:true,deleted_at:null}]};
+      if(text.includes('FROM businesses WHERE id = $1 AND user_id')&&text.includes('UNION'))return {rows:[{ok:1}]};
+      if(text.includes('FROM businesses WHERE id = $1 AND user_id'))return {rows:[]};
+      if(text.includes('SELECT ss.is_available'))return {rows:[{is_available:!locked}]};
+      return {rows:[]};
+    });
+    const res=mockRes();
+    const req={params:{bookingId:'bk1'},user:{id:MGR},body:kind==='transfer'?{newHelperId:TO}:{memberId:TO}};
+    if(kind==='transfer')await bookingController.transferBookingRequest(req,res);
+    else await bookingController.dispatchBookingRequest(req,res);
+    expect(locked).toBe(true);expect(res.statusCode).toBe(409);
+    expect(res.body.code).toBe(kind+'_unqualified');
+    expect(pool.query.mock.calls.some(([sql])=>/UPDATE booking_requests/.test(String(sql)))).toBe(false);
   });
   test('overlap for new provider fails closed 409 before any staff move', async () => {
     setup({ conflict: true });

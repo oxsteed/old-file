@@ -17,7 +17,7 @@ function InvoiceOverview({ businessId }) {
   // D-2172 (BO-B10): mixed-currency invoices render per currency, never summed.
   const groups = p.data.mixed_currency
     ? p.data.by_currency.map(c => ({ code: c.currency_code, totals: c.totals }))
-    : [{ code: p.data.totals_currency_code || p.data.currency_code, totals: tt }];
+    : [{ code: p.data.totals_currency_code, totals: tt }];
   return (
     <div>
       <h4>{p.tr('invoices')}</h4>
@@ -75,11 +75,11 @@ function RefundTracker({ businessId }) {
   );
 }
 
-function Reconciliation({ businessId }) {
+function Reconciliation({ businessId,canWrite }) {
   const p = useBizG56(`/businesses/${businessId}/owner/payout-reconciliation`, 'finance');
   const money = useMoney(p.data?.currency_code);
   const [picked, setPicked] = useState({});
-  const [f, setF] = useState({ amount: '', date: '', reference: '' });
+  const [f, setF] = useState({ amount: '', date: '', reference: '',currency:'' });
   if (!p.data) return <G56ReadState resource={p} label={p.tr('reconcile')} />;
   const key = u => `${u.source}:${u.source_id}`;
   const items = p.data.unmatched.filter(u => picked[key(u)]).map(u => ({ source: u.source, source_id: u.source_id }));
@@ -89,11 +89,14 @@ function Reconciliation({ businessId }) {
     const code = u.currency_code || '';
     selectedByCurrency[code] = (selectedByCurrency[code] || 0) + Number(u.amount_cents);
   }
+  const selectedCurrencies=Object.keys(selectedByCurrency);
+  const depositCurrency=selectedCurrencies.length===1?selectedCurrencies[0]:f.currency;
+  const canRecord=Boolean(depositCurrency&&selectedCurrencies.length<=1&&!selectedCurrencies.includes(''));
   const selectedLabel = Object.entries(selectedByCurrency)
     .map(([code, cents]) => moneyFmt(cents, code || null)).join(' · ') || money(0);
   const record = async () => {
-    const ok = await p.send('post', `/businesses/${businessId}/owner/payout-deposits`, { amount_cents: Math.round(Number(f.amount) * 100), deposited_on: f.date, reference: f.reference || null, items });
-    if (ok) { setPicked({}); setF({ amount: '', date: '', reference: '' }); }
+    const ok = await p.send('post', `/businesses/${businessId}/owner/payout-deposits`, { amount_cents: Math.round(Number(f.amount) * 100), currency_code:depositCurrency,deposited_on: f.date, reference: f.reference || null, items });
+    if (ok) { setPicked({}); setF({ amount: '', date: '', reference: '',currency:'' }); }
   };
   return (
     <div>
@@ -101,31 +104,31 @@ function Reconciliation({ businessId }) {
       <p>{p.tr('reconcileHelp')}</p>
       <p>{p.tr('unmatched')}: {p.data.mixed_currency
         ? p.data.unmatched_by_currency.map(c => `${c.currency_code || p.tr('currencyUnset')}: ${moneyFmt(c.cents, c.currency_code)}`).join(' · ')
-        : money(p.data.unmatched_cents)}{p.data.unmatched_total > p.data.unmatched.length ? ` · ${p.tr('showingOf', { shown: p.data.unmatched.length, total: p.data.unmatched_total })}` : ''}</p>
+        : moneyFmt(p.data.unmatched_cents,p.data.unmatched_currency_code)}{p.data.unmatched_total > p.data.unmatched.length ? ` · ${p.tr('showingOf', { shown: p.data.unmatched.length, total: p.data.unmatched_total })}` : ''}</p>
       {p.data.mixed_currency && <p>{p.tr('mixedCurrency')}</p>}
       <ul className="g56-list">
         {p.data.unmatched.map(u => (
           <li key={key(u)}>
-            <label><input type="checkbox" checked={!!picked[key(u)]} onChange={e => setPicked({ ...picked, [key(u)]: e.target.checked })} data-track="ui.a1f0c2d901.1" /> {p.tr(`source.${u.source}`)} {u.label} · {p.tr(`method.${u.payment_method || 'unknown'}`)} · {moneyFmt(u.amount_cents, u.currency_code)} · {u.paid_at ? p.time(u.paid_at) : p.tr('paidDateUnknown')}</label>
+            <label><input type="checkbox" disabled={!canWrite||!u.currency_code||p.busy} checked={!!picked[key(u)]} onChange={e => setPicked({ ...picked, [key(u)]: e.target.checked })} data-track="ui.a1f0c2d901.1" /> {p.tr(`source.${u.source}`)} {u.label} · {p.tr(`method.${u.payment_method || 'unknown'}`)} · {moneyFmt(u.amount_cents, u.currency_code)} · {u.paid_at ? p.time(u.paid_at) : p.tr('paidDateUnknown')}</label>
           </li>
         ))}
       </ul>
-      <fieldset disabled={p.busy} className="g56-row">
+      {canWrite&&<fieldset disabled={p.busy} className="g56-row">
         <label>{p.tr('depositAmount')}<input type="number" min="0" step="0.01" inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>
         <label>{p.tr('depositDate')}<input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
         <label>{p.tr('reference')}<input maxLength={100} value={f.reference} onChange={e => setF({ ...f, reference: e.target.value })} /></label>
-        <span>{p.tr('selected')}: {selectedLabel}</span>
-        <button type="button" disabled={!f.amount || !f.date} onClick={record} data-track="ui.a1f0c2d901.2">{p.tr('recordDeposit')}</button>
-      </fieldset>
+        <span>{p.tr('selected')}: {selectedLabel}</span><label>{p.tr('currency')}<input value={depositCurrency||''} maxLength={3} disabled={p.busy||selectedCurrencies.length>0} onChange={e=>setF({...f,currency:e.target.value.toUpperCase()})}/></label>
+        <button type="button" disabled={!f.amount || !f.date || !canRecord} onClick={record} data-track="ui.a1f0c2d901.2">{p.tr('recordDeposit')}</button>
+      </fieldset>}
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
       {p.data.deposits_total > p.data.deposits.length && <p>{p.tr('showingOf', { shown: p.data.deposits.length, total: p.data.deposits_total })}</p>}
       <ul className="g56-list">
         {p.data.deposits.map(d => (
           <li key={d.id}>
-            {d.deposited_on?.slice(0, 10)} · {money(d.amount_cents)} · {p.tr('matched', { count: d.items })} {money(d.matched_cents)}
-            {' '}<span className={d.variance_cents === 0 ? 'g56-ok' : 'g56-miss'}>{d.variance_cents === 0 ? p.tr('balanced') : `${p.tr('variance')}: ${money(d.variance_cents)}`}</span>
+            {d.deposited_on?.slice(0, 10)} · {d.currency_code?moneyFmt(d.amount_cents,d.currency_code):'—'} · {p.tr('matched', { count: d.items })} {d.currency_code?moneyFmt(d.matched_cents,d.currency_code):'—'}
+            {' '}<span className={d.variance_cents === 0 ? 'g56-ok' : 'g56-miss'}>{d.variance_cents === 0 ? p.tr('balanced') : `${p.tr('variance')}: ${d.currency_code?moneyFmt(d.variance_cents,d.currency_code):'—'}`}</span>
             {d.reference && ` · ${d.reference}`}
-            {' '}<button type="button" disabled={p.busy} onClick={() => p.send('delete', `/businesses/${businessId}/owner/payout-deposits/${d.id}`)} data-track="ui.a1f0c2d901.3">{p.tr('remove')}</button>
+            {' '}{canWrite&&<button type="button" disabled={p.busy} onClick={() => p.send('delete', `/businesses/${businessId}/owner/payout-deposits/${d.id}`)} data-track="ui.a1f0c2d901.3">{p.tr('remove')}</button>}
           </li>
         ))}
       </ul>
@@ -136,7 +139,7 @@ function Reconciliation({ businessId }) {
           {p.data.credit_invoices_truncated && <p>{p.tr('showingOf', { shown: p.data.creditInvoices.length, total: p.data.credit_invoices_total })}</p>}
           <ul className="g56-list">
             {p.data.creditInvoices.map(ci => (
-              <li key={ci.source_id}>{ci.invoice_number} · {ci.client_name} · {moneyFmt(ci.credit_paid_cents, ci.currency_code || p.data.currency_code)} · {ci.paid_at ? p.time(ci.paid_at) : p.tr('paidDateUnknown')}</li>
+              <li key={ci.source_id}>{ci.invoice_number} · {ci.client_name} · {moneyFmt(ci.credit_paid_cents, ci.currency_code)} · {ci.paid_at ? p.time(ci.paid_at) : p.tr('paidDateUnknown')}</li>
             ))}
           </ul>
         </>
@@ -145,7 +148,7 @@ function Reconciliation({ businessId }) {
   );
 }
 
-function ExpenseCategories({ businessId }) {
+function ExpenseCategories({ businessId,canWrite }) {
   const p = useBizG56(`/businesses/${businessId}/owner/expense-categories`, 'finance');
   const money = useMoney(p.data?.currency_code);
   const [f, setF] = useState({ name: '', base: 'materials' });
@@ -158,31 +161,31 @@ function ExpenseCategories({ businessId }) {
       <ul className="g56-list">
         {p.data.categories.map(c => (
           <li key={c.id}>
-            {c.name} · {p.t(`businessHub.expenseTracker.categories.${c.base_category}`, { defaultValue: c.base_category })} · {money(c.total_cents)} ({c.expenses})
+            {c.name} · {p.t(`businessHub.expenseTracker.categories.${c.base_category}`, { defaultValue: c.base_category })} · {moneyFmt(c.total_cents,c.currency_code)} ({c.expenses})
             {c.is_archived && <span className="g56-badge"> {p.tr('archived')}</span>}
-            {' '}<button type="button" disabled={p.busy} onClick={() => p.send('put', `/businesses/${businessId}/owner/expense-categories/${c.id}`, { name: c.name, base_category: c.base_category, is_archived: !c.is_archived })} data-track="ui.a1f0c2d901.4">{c.is_archived ? p.tr('restore') : p.tr('archive')}</button>
+            {' '}{canWrite&&<button type="button" disabled={p.busy} onClick={() => p.send('put', `/businesses/${businessId}/owner/expense-categories/${c.id}`, { name: c.name, base_category: c.base_category, is_archived: !c.is_archived })} data-track="ui.a1f0c2d901.4">{c.is_archived ? p.tr('restore') : p.tr('archive')}</button>}
           </li>
         ))}
       </ul>
-      <fieldset disabled={p.busy} className="g56-row">
+      {canWrite&&<fieldset disabled={p.busy} className="g56-row">
         <label>{p.tr('categoryName')}<input maxLength={60} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
         <label>{p.tr('baseCategory')}<select value={f.base} onChange={e => setF({ ...f, base: e.target.value })}>{BASE.map(b => <option key={b} value={b}>{p.t(`businessHub.expenseTracker.categories.${b}`, { defaultValue: b })}</option>)}</select></label>
         <button type="button" disabled={!f.name.trim()} onClick={add} data-track="ui.a1f0c2d901.5">{p.tr('addCategory')}</button>
-      </fieldset>
+      </fieldset>}
       {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
     </div>
   );
 }
 
-export default function OwnerFinance({ businessId }) {
+export default function OwnerFinance({ businessId,role,permissions=[] }) {
   const p = useBizG56(null, 'finance');
   return (
     <section className="g56-panel">
       <h3>{p.tr('title')}</h3>
       <InvoiceOverview businessId={businessId} />
       <RefundTracker businessId={businessId} />
-      <Reconciliation businessId={businessId} />
-      <ExpenseCategories businessId={businessId} />
+      <Reconciliation businessId={businessId} canWrite={role==='owner'||permissions.includes('payouts.manage')}/>
+      <ExpenseCategories businessId={businessId} canWrite={role==='owner'||permissions.includes('invoices.create')}/>
     </section>
   );
 }

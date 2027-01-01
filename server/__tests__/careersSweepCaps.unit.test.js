@@ -39,7 +39,7 @@ function alertRow(over = {}) {
 function candidateAlertsDb({ hitCount, probeRows }) {
   return fakeDb([
     ['FROM career_candidate_alerts a JOIN businesses', async () => ({ rows: [alertRow()] })],
-    ['FROM restaurant_locations WHERE id', async () => ({ rows: [{ latitude: 25.77, longitude: -80.19 }] })],
+    ['FROM restaurant_locations l JOIN food_restaurants', async () => ({ rows: [{ latitude: 25.77, longitude: -80.19 }] })],
     ['INSERT INTO career_candidate_alert_hits', async () => ({
       rows: Array.from({ length: hitCount }, (_, i) => ({ user_id: `user-${i}` })),
     })],

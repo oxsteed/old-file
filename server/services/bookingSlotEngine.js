@@ -33,6 +33,7 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { localStamp,localInstant }=require('./businessBookingClock');
 
 const SLOT_STATUSES_BLOCKING = ['pending', 'confirmed', 'in_progress', 'completed'];
 
@@ -115,7 +116,7 @@ async function computeSlots(args) {
   // 1) Service row
   const svcRes = await pool.query(
     `SELECT id, business_id, duration_minutes, preparation_minutes, max_capacity,
-            min_notice_hours, is_active, allow_online_booking, deleted_at
+            min_notice_hours, is_active, allow_online_booking, deleted_at, paused_at, paused_until, (SELECT COALESCE(timezone,'America/Chicago') FROM businesses WHERE id=$2) AS timezone
        FROM business_services
       WHERE id = $1 AND business_id = $2`,
     [serviceId, businessId]
@@ -124,9 +125,10 @@ async function computeSlots(args) {
   if (!svc || svc.deleted_at || svc.is_active === false) {
     return { error: 'Service not bookable', slots: [] };
   }
-  if (!svc.allow_online_booking) {
+  if (!svc.allow_online_booking || (svc.paused_at && (!svc.paused_until || new Date(svc.paused_until)>new Date()))) {
     return { error: 'Service not available for online booking', slots: [] };
   }
+  const zone=svc.timezone||'UTC';
   const duration = Number(svc.duration_minutes);
   const capacity = Math.max(1, Number(svc.max_capacity) || 1);
   if (!Number.isFinite(duration) || duration <= 0) {
@@ -136,7 +138,7 @@ async function computeSlots(args) {
   // 2) Booking rules
   const rules = await loadBookingRules(businessId);
   const now = new Date();
-  const earliest = addMinutes(now, (rules.min_advance_booking_hours || 0) * 60);
+  const earliest = addMinutes(now, Math.max(Number(svc.min_notice_hours)||0,Number(rules.min_advance_booking_hours)||0) * 60);
   const latest = addMinutes(now, (rules.max_advance_booking_days || 365) * 24 * 60);
   const rangeStart = fromDate < earliest ? earliest : fromDate;
   const rangeEnd   = toDate > latest ? latest : toDate;
@@ -179,7 +181,7 @@ async function computeSlots(args) {
     );
     availRes = { rows: hoursRes.rows };
   }
-  if (!availRes.rows.length) return { service_id: serviceId, slots: [] };
+  if (!availRes.rows.length) return { service_id: serviceId, slots: [],scheduleConfigured:false,service_duration_minutes:duration };
 
   // 5) Blocked time exclusions in range
   const blockedRes = await pool.query(
@@ -206,10 +208,8 @@ async function computeSlots(args) {
       WHERE business_id = $1 AND service_id = $2
         AND end_time > $3 AND start_time < $4
         AND status = ANY($5)
-        ${staffFilter ? 'AND (staff_id = $6 OR staff_id IS NULL)' : ''}`,
-    staffFilter
-      ? [businessId, serviceId, addMinutes(rangeStart, -240).toISOString(), addMinutes(rangeEnd, 240).toISOString(), SLOT_STATUSES_BLOCKING, staffFilter]
-      : [businessId, serviceId, addMinutes(rangeStart, -240).toISOString(), addMinutes(rangeEnd, 240).toISOString(), SLOT_STATUSES_BLOCKING]
+`,
+    [businessId, serviceId, addMinutes(rangeStart, -240).toISOString(), addMinutes(rangeEnd, 240).toISOString(), SLOT_STATUSES_BLOCKING]
   );
   const appointments = apptRes.rows.map(r => ({
     staff_id: r.staff_id,
@@ -250,18 +250,18 @@ async function computeSlots(args) {
             -- not block customer bookings until a manager publishes them.
             -- A cancelled shift is not a commitment either.
             AND published_at IS NOT NULL AND cancelled_at IS NULL`,
-        [businessId, staffIds, toIso(rangeStart).slice(0, 10), toIso(rangeEnd).slice(0, 10)]
+        [businessId, staffIds, localStamp(addMinutes(rangeStart,-1440),zone).slice(0,10), localStamp(rangeEnd,zone).slice(0,10)]
       ),
     ]);
     for (const c of cross) staffBusy.push({ staff_id: c.userId, start: c.startsAt, end: c.endsAt });
     for (const r of (otherServices.rows || [])) staffBusy.push({ staff_id: r.staff_id, start: new Date(r.start_time), end: new Date(r.end_time) });
     for (const r of (shifts.rows || [])) {
       const list = shiftsByStaff.get(r.user_id) || [];
-      const dayMs = new Date(`${r.shift_date}T00:00:00Z`).getTime();
-      const startMs = dayMs + parseHmsToSeconds(r.start_time) * 1000;
-      let endMs = dayMs + parseHmsToSeconds(r.end_time) * 1000;
-      if (endMs <= startMs) endMs += 86400000; // overnight shift
-      list.push({ start: startMs, end: endMs });
+      const next=new Date(Date.parse(r.shift_date+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+      const overnight=parseHmsToSeconds(r.end_time)<=parseHmsToSeconds(r.start_time);
+      try{const start=localInstant(r.shift_date+'T'+r.start_time,zone).getTime();
+      const end=localInstant((overnight?next:r.shift_date)+'T'+r.end_time,zone).getTime();
+      list.push({start,end});}catch{/* Ambiguous/nonexistent shift must not advertise a guessed appointment. */}
       shiftsByStaff.set(r.user_id, list);
     }
   }
@@ -270,7 +270,7 @@ async function computeSlots(args) {
     const key = String(staffId);
     const shifts = shiftsByStaff.get(key);
     if (shifts && !shifts.some((sh) => sh.start <= slotStart.getTime() && sh.end >= slotEnd.getTime())) return true;
-    return staffBusy.some((b) => b.staff_id === key
+    return staffBusy.concat(appointments).some((b) => String(b.staff_id) === key
       && overlaps(new Date(slotStart.getTime() - bufferMs), new Date(slotEnd.getTime() + bufferMs), b.start, b.end));
   }
 
@@ -290,8 +290,7 @@ async function computeSlots(args) {
   function consumedCapacity(staffId, slotStart, slotEnd) {
     let n = 0;
     for (const a of appointments) {
-      // Appointment consumes capacity if same staff (or staff_id NULL on a service-wide booking)
-      if (staffId && a.staff_id && a.staff_id !== staffId) continue;
+      // Capacity is shared across the service; staff-level conflict is separate.
       if (overlaps(new Date(slotStart.getTime() - bufferMs), new Date(slotEnd.getTime() + bufferMs), a.start, a.end)) n++;
     }
     return n;
@@ -315,7 +314,10 @@ async function computeSlots(args) {
 
   // 7) Generate slots day-by-day for each actor
   const slots = [];
-  for (let day = startOfDayUtc(rangeStart); day < rangeEnd; day = addMinutes(day, 24 * 60)) {
+  const localFirst=new Date(localStamp(rangeStart,zone).slice(0,10)+'T00:00:00Z');
+  const localLast=new Date(localStamp(rangeEnd,zone).slice(0,10)+'T00:00:00Z');
+  const step=args.incrementMinutes===30?30:duration;
+  for (let day=localFirst; day<=localLast; day=addMinutes(day,1440)) {
     const dow = dayOfWeekUtc(day);
     for (const actor of actors) {
       const keyExact = `${actor == null ? '_' : actor}|${dow}`;
@@ -325,20 +327,22 @@ async function computeSlots(args) {
       );
       if (!windows.length) continue;
       for (const w of windows) {
-        for (let sec = w.startSec; sec + duration * 60 <= w.endSec; sec += duration * 60) {
-          const slotStart = new Date(day.getTime() + sec * 1000);
-          const slotEnd   = addMinutes(slotStart, duration);
+        for (let sec = w.startSec; sec + duration * 60 <= w.endSec; sec += step * 60) {
+          let slotStart,slotEnd;
+          try{slotStart=localInstant(new Date(day.getTime()+sec*1000).toISOString().slice(0,19),zone);
+            slotEnd=localInstant(new Date(day.getTime()+(sec+duration*60)*1000).toISOString().slice(0,19),zone);
+          }catch{continue;}
+          if(slotEnd-slotStart!==duration*60000)continue;
           if (slotStart < rangeStart) continue;
           if (slotEnd > rangeEnd) break;
-          if (blockedFor(actor, slotStart, slotEnd)) continue;
-          if (staffUnavailable(actor, slotStart, slotEnd)) continue;
-          const taken = consumedCapacity(actor, slotStart, slotEnd);
-          if (taken >= capacity) continue;
+          const taken=consumedCapacity(actor,slotStart,slotEnd);
+          const available=!blockedFor(actor,slotStart,slotEnd)&&!staffUnavailable(actor,slotStart,slotEnd)&&taken<capacity;
+          if(!available&&!args.includeUnavailable)continue;
           slots.push({
             start: toIso(slotStart),
             end:   toIso(slotEnd),
             staff_id: actor,
-            available_capacity: capacity - taken,
+            available_capacity: available?capacity-taken:0,
           });
         }
       }
@@ -350,6 +354,7 @@ async function computeSlots(args) {
   return {
     service_id: serviceId,
     service_duration_minutes: duration,
+    scheduleConfigured:true,
     max_capacity: capacity,
     rules: {
       min_advance_booking_hours: rules.min_advance_booking_hours,

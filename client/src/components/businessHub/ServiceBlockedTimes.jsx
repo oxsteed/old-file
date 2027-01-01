@@ -8,19 +8,19 @@ import { CalendarOff, Plus, Trash2, X } from 'lucide-react';
 // previously had zero writers; the slot engine already subtracts these blocks,
 // so this UI is what lets a merchant actually block bookings for time off.
 
-function formatBlockRange(startIso, endIso) {
+function formatBlockRange(startIso, endIso,timezone) {
   try {
     const s = new Date(startIso);
     const e = new Date(endIso);
-    const opts = { month: 'short', day: 'numeric' };
-    const timeOpts = { hour: 'numeric', minute: '2-digit' };
-    return `${s.toLocaleDateString(undefined, opts)} ${s.toLocaleTimeString(undefined, timeOpts)} - ${e.toLocaleTimeString(undefined, timeOpts)}`;
+    const opts = { month: 'short', day: 'numeric',timeZone:timezone };
+    const timeOpts = { hour: 'numeric', minute: '2-digit',timeZone:timezone };
+    return `${s.toLocaleDateString(undefined, opts)} ${s.toLocaleTimeString(undefined, timeOpts)} - ${e.toLocaleDateString(undefined, opts)} ${e.toLocaleTimeString(undefined, timeOpts)}`;
   } catch {
     return String(startIso);
   }
 }
 
-export function ServiceBlockedTimes({ businessId, serviceId }) {
+export function ServiceBlockedTimes({ businessId, serviceId,timezone }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [blocks, setBlocks] = useState([]);
@@ -28,16 +28,18 @@ export function ServiceBlockedTimes({ businessId, serviceId }) {
   const [loaded, setLoaded] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ date: '', start: '', end: '', reason: '' });
+  const [failed,setFailed]=useState(false);
+  const [form, setForm] = useState({ date: '', endDate:'', start: '', end: '', reason: '' });
 
   const load = async () => {
-    setLoading(true);
+    setLoading(true);setFailed(false);
     try {
       const res = await api.get(`/businesses/${businessId}/services/${serviceId}/blocked-times`);
-      setBlocks(Array.isArray(res.data) ? res.data : []);
+      if(!Array.isArray(res.data))throw Error('Invalid blocked times response');
+      setBlocks(res.data);
       setLoaded(true);
     } catch {
-      toast.error(t('businessServices.toastBlocksLoadFailed'));
+      setFailed(true);toast.error(t('businessServices.toastBlocksLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -50,25 +52,25 @@ export function ServiceBlockedTimes({ businessId, serviceId }) {
   };
 
   const handleSave = async () => {
-    if (!form.date || !form.start || !form.end) {
+    if (!timezone || !form.date || !form.start || !form.end) {
       toast.error(t('businessServices.toastBlockInvalid'));
       return;
     }
-    const startIso = new Date(`${form.date}T${form.start}:00`).toISOString();
-    const endIso = new Date(`${form.date}T${form.end}:00`).toISOString();
-    if (Number.isNaN(new Date(startIso).getTime()) || new Date(startIso) >= new Date(endIso)) {
+    const startIso=`${form.date}T${form.start}:00`;
+    const endIso=`${form.endDate||form.date}T${form.end}:00`;
+    if (startIso>=endIso) {
       toast.error(t('businessServices.toastBlockInvalid'));
       return;
     }
     setSaving(true);
     try {
       await api.post(`/businesses/${businessId}/services/${serviceId}/blocked-times`, {
-        start_time: startIso,
-        end_time: endIso,
+        start_local: startIso,
+        end_local: endIso,
         reason: form.reason || undefined,
       });
       toast.success(t('businessServices.toastBlockSaved'));
-      setForm({ date: '', start: '', end: '', reason: '' });
+      setForm({ date: '', endDate:'', start: '', end: '', reason: '' });
       setShowForm(false);
       await load();
     } catch (err) {
@@ -99,17 +101,17 @@ export function ServiceBlockedTimes({ businessId, serviceId }) {
       </button>
       {open && (
         <div className="bst-timeoff-body">
-          <p className="bst-timeoff-desc">{t('businessServices.timeOffDesc')}</p>
+          <p className="bst-timeoff-desc">{t('businessServices.timeOffDesc')} {timezone||t('common.unavailable')}</p>
           {loading ? (
             <p className="bst-timeoff-empty">{t('businessServices.loading')}</p>
-          ) : blocks.length === 0 ? (
+          ) : failed ? <button type="button" onClick={load} data-track-private>{t('common.retry')}</button> : blocks.length === 0 ? (
             <p className="bst-timeoff-empty">{t('businessServices.timeOffEmpty')}</p>
           ) : (
             <ul className="bst-timeoff-list">
               {blocks.map((b) => (
                 <li key={b.id} className="bst-timeoff-row">
                   <div>
-                    <div className="bst-timeoff-range">{formatBlockRange(b.start_time, b.end_time)}</div>
+                    <div className="bst-timeoff-range">{formatBlockRange(b.start_time, b.end_time,timezone)}</div>
                     {b.reason && <div className="bst-timeoff-reason">{b.reason}</div>}
                   </div>
                   <button
@@ -135,6 +137,7 @@ export function ServiceBlockedTimes({ businessId, serviceId }) {
                   {t('businessServices.timeOffStart')}
                   <input type="time" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
                 </label>
+                <label>{t('businessServices.timeOffEndDate')}<input type="date" min={form.date} value={form.endDate||form.date} onChange={e=>setForm({...form,endDate:e.target.value})}/></label>
                 <label>
                   {t('businessServices.timeOffEnd')}
                   <input type="time" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />

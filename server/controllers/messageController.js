@@ -22,7 +22,7 @@ const { withTransaction } = require('../utils/transaction');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
 const { conversationParticipantSql, bookingSiteContactClause, assertGuestInquiryAccess: lockGuestInquiryAccess } = require('../services/chatThreadAccess');
 const { AppError } = require('../middleware/errorHandler');
-const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
+const { mirrorExactPrimaryMessage,enqueueBusinessMessageSync,clearBusinessMessageSync } = require('../services/businessConversationSync');
 const { enqueueMessageNotifications } = require('../services/messageNotificationService');
 const { maybeSendAwayAutoReply } = require('../services/msgNotifyService');
 const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
@@ -291,7 +291,10 @@ function mapGuestInquiryRow(r) {
 const getGuestInquiries = async (req, res) => {
   try {
     const userId = req.user.id;
-    const filterBizId = req.query.business_id ? parseInt(req.query.business_id, 10) || null : null;
+    const filterBizId = req.query.business_id == null ? null : Number(req.query.business_id);
+    if (filterBizId !== null && (!Number.isSafeInteger(filterBizId) || filterBizId <= 0))return res.status(400).json({error:'Invalid business id'});
+    const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||100,1),100),offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
+    const search=String(req.query.search||'').trim().slice(0,80);
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
     const inboundStrict=inboundEncryption.READ_GUEST_INBOUND_BODY;
     const inbound = inboundStrict ? inboundEncryption.projection('g',true) : strict ? "CASE WHEN g.message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(g.message,'') IS NOT NULL) AS has_legacy_body" : 'g.message';
@@ -338,10 +341,11 @@ const getGuestInquiries = async (req, res) => {
              ${businessMessageScopeSql({ businessExpr: 'g.business_id', helperExpr: 'g.helper_id', userParam: '$1', action: 'view' })}
            )
          )
-       )
-       ORDER BY COALESCE(latest.created_at, g.last_activity_at, g.created_at) DESC
-       LIMIT 100`,
-      [userId, filterBizId],
+       ) AND g.claimed_user_id IS NULL
+       AND ($3::text='' OR g.guest_name ILIKE '%'||$3||'%' OR g.guest_email ILIKE '%'||$3||'%')
+       ORDER BY COALESCE(latest.created_at, g.last_activity_at, g.created_at) DESC, g.id DESC
+       LIMIT $4 OFFSET $5`,
+      [userId, filterBizId, search, limit, offset],
     );
 
     res.json(result.rows.map(rawRow => {
@@ -1362,6 +1366,7 @@ const sendMessage = async (req, res, next) => {
       }
 
       if(canonicalStage)await verifyCanonicalPrimaryText(client,{conversationId,userId,content,clientMessageId,expectedId:msgResult.rows[0].id});
+      if(conv.business_id)await enqueueBusinessMessageSync(client,{businessId:conv.business_id,conversationId,messageId:msgResult.rows[0].id});
       // Update conversation last_message_at (atomic within transaction)
       await client.query(
         'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
@@ -1448,47 +1453,13 @@ const sendMessage = async (req, res, next) => {
     // remain available; this scoped UX requires owner review before enable.
     if(strictPersonal)return res.status(replayed?200:201).json(fullMessagePayload);
 
-    // Keep the Business Hub copy durable as well as realtime. Profile-chat
-    // creation already uses this bridge, but ordinary customer messages can
-    // arrive through this legacy endpoint too.
-    if (business_id && String(userId) === String(customer_id)) {
-      try {
-        const senderResult = await pool.query(
-          contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1',
-          [userId],
-        );
-        if (contactRead.encrypted && !senderResult.rows[0]) throw new AppError('Sender contact unavailable',503,'contact_unavailable');
-        const sender = contactRead.hydrate(senderResult.rows[0], ['email']) || {};
-        const displayName = [sender.first_name, sender.last_name].filter(Boolean).join(' ') || sender.email || null;
-        const businessConversationId = await ensureBusinessConversation({
-          businessId: business_id,
-          legacyConversationId: conversationId,
-          customerId: userId,
-          customerName: displayName,
-          customerEmail: sender.email || `${userId}@user.local`,
-        });
-        if (businessConversationId) {
-          await mirrorMessage({
-            businessConversationId,
-            senderId: userId,
-            senderName: displayName,
-            senderEmail: sender.email || null,
-            senderType: 'customer',
-            content,
-            messageType: 'text',
-            attachments: messagePayload.attachments || [],
-            legacyConversationId: conversationId,
-            legacyMessageId: messagePayload.id,
-            clientMessageId,
-          });
-        }
-      } catch (mirrorError) {
-        logger.warn('business message mirror failed', {
-          err: mirrorError && mirrorError.message,
-          conversationId,
-          businessId: business_id,
-        });
-      }
+    // A business-scoped thread may be sent from either inbox. Mirror the
+    // exact primary row (party + business + source ID, original timestamp).
+    // Primary delivery remains durable if the mirror is temporarily
+    // unavailable; the authorized linked-read reconciler can repair it.
+    if (business_id) {
+      try { if(await mirrorExactPrimaryMessage({businessId:business_id,conversationId,message:messagePayload,allowCreate:true}))await clearBusinessMessageSync(pool,{businessId:business_id,conversationId,messageId:messagePayload.id}); }
+      catch(err){logger.warn('business message mirror unavailable',{conversationId,businessId:business_id});}
     }
 
     // A retry with the same client ID returns the original message but must

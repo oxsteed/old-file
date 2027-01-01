@@ -16,7 +16,8 @@ describe('open build list — source pins (final pass)', () => {
   test('CREDIT-P2-3: top-up drawer surfaces missing Stripe key', () => {
     const panel = read('client/src/components/credit/OxsteedCreditTopupPanel.jsx');
     expect(panel).toContain('walletTopup.unavailableTitle');
-    expect(panel).toMatch(/if \(!stripePromise\)/);
+    expect(panel).toMatch(/if \(!stripePromise && step !== 'viewing' && !readOnlyRecord\)/);
+    expect(panel).toMatch(/const begin = async[\s\S]*?if\(!stripePromise\|\|disabled\|\|readOnlyRecord/);
   });
 
   test('CREDIT-P2-4: cards CSS uses theme tokens', () => {

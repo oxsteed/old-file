@@ -50,6 +50,8 @@ async function ensureBusinessConversation(args, dbClient = null) {
     customerPhone = null,
     subject = null,
     createdById = null,
+    exactLink = false,
+    originalCreatedAt = null,
   } = args || {};
 
   if (!businessId) return null;
@@ -67,20 +69,26 @@ async function ensureBusinessConversation(args, dbClient = null) {
         [`business-conversation-sync:${lockScope}`]
       );
 
+      if(exactLink&&legacyConversationId){
+        const {rows}=await client.query('SELECT id,business_id,customer_id,conversation_type FROM business_conversations WHERE legacy_conversation_id=$1 LIMIT 2',[legacyConversationId]);
+        if(rows.length>1||rows.some(r=>String(r.business_id)!==String(businessId)||String(r.customer_id)!==String(customerId)||r.conversation_type!=='customer'))throw Error('Ambiguous business conversation link');
+        if(rows[0])return rows[0].id;
+      }
       // 1) If we have a legacy conversation id, prefer matching on that.
       if (legacyConversationId) {
         const existing = await client.query(
           `SELECT id FROM business_conversations
            WHERE business_id = $1 AND legacy_conversation_id = $2 AND conversation_type = 'customer'
              AND customer_id IS NOT DISTINCT FROM $3::uuid
-           LIMIT 1`,
+           LIMIT 2`,
           [businessId, legacyConversationId, customerId]
         ).catch(() => ({ rows: [] }));
+        if (existing.rows.length>1) throw Error('Ambiguous business conversation link');
         if (existing.rows[0]) return existing.rows[0].id;
       }
 
       // 2) Fall back to matching by (business_id, customer_id) or (business_id, customer_email)
-      const byCustomer = await client.query(
+      const byCustomer = exactLink ? {rows:[]} : await client.query(
         customerId
           ? `SELECT id FROM business_conversations
               WHERE business_id = $1 AND conversation_type = 'customer' AND customer_id = $2
@@ -121,7 +129,7 @@ async function ensureBusinessConversation(args, dbClient = null) {
         `INSERT INTO business_conversations
            (business_id, conversation_type, customer_id, customer_name, customer_email, customer_phone,
             created_by_id, subject, status, last_message_at, legacy_conversation_id)
-         VALUES ($1, 'customer', $2, $3, $4, $5, $6, $7, 'active', NOW(), $8)
+         VALUES ($1, 'customer', $2, $3, $4, $5, $6, $7, 'active', COALESCE($9::timestamptz,NOW()), $8)
          RETURNING id`,
         [
           businessId,
@@ -132,6 +140,7 @@ async function ensureBusinessConversation(args, dbClient = null) {
           creatorId,
           subject,
           legacyConversationId,
+          originalCreatedAt,
         ]
       );
       return inserted.rows[0] ? inserted.rows[0].id : null;
@@ -177,6 +186,8 @@ async function mirrorMessage(args, dbClient = null) {
     attachments = [],
     legacyMessageId = null,
     clientMessageId = null,
+    createdAt = null,
+    onMirrored=null,
   } = args || {};
 
   if (!businessConversationId) return null;
@@ -207,8 +218,8 @@ async function mirrorMessage(args, dbClient = null) {
       const inserted = await client.query(
         `INSERT INTO business_messages
            (conversation_id, sender_id, sender_name, sender_email, sender_type,
-            content, message_type, legacy_message_id, client_message_id)
-         SELECT $1, $2, $3, $4, $5::varchar, $6, $7, $8, $9
+            content, message_type, legacy_message_id, client_message_id, created_at)
+         SELECT $1, $2, $3, $4, $5::varchar, $6, $7, $8, $9, COALESCE($11::timestamptz,NOW())
           WHERE EXISTS (
             SELECT 1 FROM business_conversations
              WHERE id = $1 AND status NOT IN ('archived', 'spam')
@@ -228,6 +239,7 @@ async function mirrorMessage(args, dbClient = null) {
           legacyMessageId,
           clientMessageId,
           legacyConversationId,
+          createdAt,
         ]
       );
       let messageId = inserted.rows[0] && inserted.rows[0].id;
@@ -268,10 +280,11 @@ async function mirrorMessage(args, dbClient = null) {
 
     await (dbClient||pool).query(
       `UPDATE business_conversations
-         SET last_message_at = NOW(), updated_at = NOW()
+         SET last_message_at = GREATEST(last_message_at,COALESCE($2::timestamptz,NOW())), updated_at = NOW()
        WHERE id = $1`,
-      [businessConversationId]
+      [businessConversationId,createdAt]
     );
+    if(onMirrored)onMirrored({conversation_id:businessConversationId,message_id:messageId,sender_type:senderType,created_at:createdAt||new Date().toISOString()});
     if(dbClient)return messageId;
 
     // Broadcast to the business inbox so all online team members see it in real time.
@@ -286,7 +299,7 @@ async function mirrorMessage(args, dbClient = null) {
           conversation_id: businessConversationId,
           message_id: messageId,
           sender_type: senderType,
-          created_at: new Date().toISOString(),
+          created_at: createdAt || new Date().toISOString(),
         });
       }
     } catch (broadcastErr) {
@@ -364,6 +377,8 @@ async function ensureLegacyConversationLink({ businessConversationId, businessId
       }
 
       if (!legacyId) return null;
+      const linked=await client.query('SELECT id FROM business_conversations WHERE legacy_conversation_id=$1 AND id<>$2 LIMIT 1',[legacyId,businessConversationId]);
+      if(linked.rows.length)return null;
       await client.query(
         `UPDATE business_conversations
             SET legacy_conversation_id = $1, updated_at = NOW()
@@ -426,9 +441,119 @@ async function mirrorLegacyMessage({ legacyConversationId, businessId = null, me
   }
 }
 
+// Only explicit business-scoped canonical rows are eligible. New senders
+// have already passed the legacy endpoint's permission checks. Recovery of
+// old history is limited to a unique existing link and exact source IDs.
+async function mirrorExactPrimaryMessage({businessId,conversationId,message,allowCreate=false,onMirrored=null},db=pool){
+ if(!businessId||!conversationId||!message?.id)return null;
+ if(db===pool){
+   // Re-read and lock the canonical message before copying a post-commit
+   // send or queued retry. A later delete/edit must serialize with this
+   // copy, rather than resurrecting a stale in-memory body.
+   let event=null;
+   const id=await withTransaction(pool,async client=>{
+     const primary=require('../security/primaryMessageContentEncryption');
+     const {rows:[current]}=await client.query(`SELECT ${primary.fullProjection('m')} FROM messages m
+       JOIN conversations c ON c.id=m.conversation_id AND c.business_id=$3
+       WHERE m.id=$1 AND m.conversation_id=$2 AND m.deleted_at IS NULL FOR SHARE OF m`,[message.id,conversationId,businessId]);
+     return current?mirrorExactPrimaryMessage({businessId,conversationId,message:primary.present(current,conversationId),allowCreate,onMirrored:value=>{event=value;}},client):null;
+   },'mirror_exact_primary_message');
+   if(event)await socketService.broadcastToBusinessInbox(businessId,'business_inbox:message',event);
+   return id;
+ }
+ const {rows:[source]}=await db.query(`SELECT c.id,c.business_id,c.customer_id,c.helper_id,b.user_id AS business_owner,
+   u.first_name,u.last_name,${contactRead.projectJoined([{alias:'u',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}])}
+   FROM conversations c JOIN businesses b ON b.id=c.business_id AND b.is_active AND b.deleted_at IS NULL
+   JOIN users u ON u.id=c.customer_id AND u.deleted_at IS NULL
+   WHERE c.id=$1 AND c.business_id=$2 AND c.customer_id<>c.helper_id`,[conversationId,businessId]);
+ if(!source||String(message.conversation_id)!==String(source.id)||message.deleted_at||!['text','system','action','attachment'].includes(message.message_type||'text'))return null;
+ const sender=String(message.sender_id);
+ // Do not treat arbitrary crew/support or nonparticipant history as a
+ // business team message. Exact customer/helper or historical accepted
+ // business membership only (accepted before the original send).
+ if(sender!==String(source.customer_id)&&sender!==String(source.helper_id)&&!(allowCreate&&sender===String(source.business_owner))){
+   const {rows}=await db.query(`SELECT id FROM business_members WHERE business_id=$1 AND member_id=$2
+     AND accepted_at IS NOT NULL AND accepted_at<=$3::timestamptz LIMIT 1`,[businessId,message.sender_id,message.created_at]);
+   if(!rows.length)return null;
+ }
+ const {rows:links}=await db.query(`SELECT id,business_id,customer_id,conversation_type,status FROM business_conversations
+   WHERE legacy_conversation_id=$1 LIMIT 2`,[conversationId]);
+ if(links.length>1)return null;
+ let link=links[0];
+ if(link&&(String(link.business_id)!==String(businessId)||String(link.customer_id)!==String(source.customer_id)||link.conversation_type!=='customer'||['archived','spam'].includes(link.status)))return null;
+ const customer=contactRead.hydrateJoined(source,[{alias:'u',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}]);
+ const name=[customer.first_name,customer.last_name].filter(Boolean).join(' ')||null;
+ const tx=db===pool?null:db;
+ if(!link&&allowCreate){
+   const id=await ensureBusinessConversation({businessId,legacyConversationId:conversationId,customerId:source.customer_id,customerName:name,
+      customerEmail:customer.customer_email||`${source.customer_id}@user.local`,exactLink:true,originalCreatedAt:message.created_at},tx);
+   if(id)link={id};
+ }
+ if(!link)return null;
+ return mirrorMessage({businessConversationId:link.id,legacyConversationId:conversationId,legacyMessageId:message.id,
+   senderId:message.sender_id,senderName:sender===String(source.customer_id)?name:null,senderEmail:sender===String(source.customer_id)?customer.customer_email:null,
+   senderType:sender===String(source.customer_id)?'customer':'team_member',content:message.content,messageType:message.message_type==='attachment'?'text':message.message_type||'text',
+   attachments:message.attachments||[],clientMessageId:message.client_message_id||null,createdAt:message.created_at,onMirrored},tx);
+}
+async function reconcileLinkedBusinessConversation(db,{businessId,businessConversationId,limit=50,dryRun=false}){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Invalid reconciliation limit');
+ const {rows:[link]}=await db.query(`SELECT bc.id,bc.legacy_conversation_id,c.id AS primary_id
+   FROM business_conversations bc JOIN conversations c ON c.id=bc.legacy_conversation_id AND c.business_id=bc.business_id AND c.customer_id=bc.customer_id
+   WHERE bc.id=$1 AND bc.business_id=$2 AND bc.conversation_type='customer' AND bc.status NOT IN('archived','spam')
+   AND NOT EXISTS(SELECT 1 FROM business_conversations other WHERE other.legacy_conversation_id=bc.legacy_conversation_id AND other.id<>bc.id)
+   FOR UPDATE OF bc`,[businessConversationId,businessId]);
+ if(!link)return {eligible:false,examined:0,recovered:0,unresolved:0,more:false};
+ const primary=require('../security/primaryMessageContentEncryption');
+ const {rows}=await db.query(`SELECT ${dryRun?'m.id':primary.fullProjection('m')} FROM messages m
+   WHERE m.conversation_id=$1 AND m.deleted_at IS NULL
+     AND NOT EXISTS(SELECT 1 FROM business_messages bm WHERE bm.legacy_message_id=m.id AND bm.conversation_id=$2)
+   ORDER BY m.created_at,m.id LIMIT $3 ${dryRun?'':'FOR SHARE OF m SKIP LOCKED'}`,[link.primary_id,link.id,limit+1]);
+ let recovered=0,unresolved=0;
+ for(const row of rows.slice(0,limit)){
+   if(dryRun)continue;
+   const message=primary.present(row,link.primary_id);
+   if(await mirrorExactPrimaryMessage({businessId,conversationId:link.primary_id,message},db))recovered++;
+   else unresolved++;
+ }
+ return {eligible:true,examined:Math.min(rows.length,limit),recovered,unresolved,more:rows.length>limit,dryRun};
+}
+
+async function enqueueBusinessMessageSync(db,{businessId,conversationId,messageId}){
+ if(!businessId||!messageId)return;
+ await db.query(`INSERT INTO business_message_sync_queue(primary_message_id,conversation_id,business_id)
+  SELECT m.id,c.id,c.business_id FROM messages m JOIN conversations c ON c.id=m.conversation_id
+  WHERE m.id=$1 AND c.id=$2 AND c.business_id=$3 AND m.deleted_at IS NULL ON CONFLICT(primary_message_id) DO NOTHING`,[messageId,conversationId,businessId]);
+}
+async function clearBusinessMessageSync(db,{businessId,conversationId,messageId}){
+ await db.query(`DELETE FROM business_message_sync_queue q WHERE q.primary_message_id=$1 AND q.conversation_id=$2 AND q.business_id=$3
+ AND EXISTS(SELECT 1 FROM business_conversations bc JOIN business_messages bm ON bm.conversation_id=bc.id
+ JOIN conversations c ON c.id=bc.legacy_conversation_id AND c.business_id=bc.business_id AND c.customer_id=bc.customer_id
+ WHERE c.id=q.conversation_id AND bc.business_id=q.business_id AND bm.legacy_message_id=q.primary_message_id AND bm.deleted_at IS NULL
+ AND NOT EXISTS(SELECT 1 FROM business_conversations other WHERE other.legacy_conversation_id=c.id AND other.id<>bc.id))`,[messageId,conversationId,businessId]);
+}
+async function recoverPendingBusinessMessages(db,{businessId,limit=20,dryRun=false}){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Invalid reconciliation limit');
+ const primary=require('../security/primaryMessageContentEncryption');
+ const {rows}=await db.query(`SELECT q.primary_message_id,q.conversation_id,q.business_id,m.deleted_at,
+ ${dryRun?'m.id':primary.fullProjection('m')} FROM business_message_sync_queue q
+ JOIN conversations c ON c.id=q.conversation_id AND c.business_id=q.business_id
+ JOIN messages m ON m.id=q.primary_message_id AND m.conversation_id=c.id
+ WHERE q.business_id=$1 ORDER BY q.queued_at,q.primary_message_id LIMIT $2`,[businessId,limit+1]);
+ let recovered=0,unresolved=0;
+ for(const row of rows.slice(0,limit)){
+   if(dryRun)continue;
+   if(row.deleted_at){await db.query('DELETE FROM business_message_sync_queue WHERE primary_message_id=$1 AND business_id=$2',[row.primary_message_id,businessId]);continue;}
+   const message=primary.present(row,row.conversation_id);
+   const id=await mirrorExactPrimaryMessage({businessId,conversationId:row.conversation_id,message,allowCreate:true},db);
+   if(id){await clearBusinessMessageSync(db,{businessId,conversationId:row.conversation_id,messageId:row.primary_message_id});recovered++;}
+   else unresolved++;
+ }
+ return {examined:Math.min(rows.length,limit),recovered,unresolved,more:rows.length>limit,dryRun};
+}
 module.exports = {
   ensureBusinessConversation,
   ensureLegacyConversationLink,
   mirrorMessage,
   mirrorLegacyMessage,
+  mirrorExactPrimaryMessage,reconcileLinkedBusinessConversation,enqueueBusinessMessageSync,clearBusinessMessageSync,recoverPendingBusinessMessages,
 };

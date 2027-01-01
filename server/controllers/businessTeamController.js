@@ -18,6 +18,7 @@
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const MEMBER_CONTACT=[{alias:'u',prefix:'member',fields:{email:'user_email'},deleted:'null'}];
 const pool = require('../db');
+const workforce = require('../services/restaurantWorkforceScope');
 const { sendError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { sendNotification } = require('../services/notificationService');
@@ -43,29 +44,40 @@ function parsePositiveInteger(value) {
 
 exports.listMemberships = async (req, res, next) => {
   try {
+    const ctx = await workforce.context(req);
+    const params = [req.business.id];
+    const storeFilter = workforce.staffClause(ctx, 'bm.member_id', params);
+    const locationGate=ctx?.scope?.mode==='assigned' ? ` AND lm.location_id=ANY($${params.length}::bigint[])` : '';
     const { rows } = await pool.query(
       `SELECT bm.id, bm.business_id, bm.member_id, bm.role, bm.status,
-              bm.invite_email, bm.invited_at, bm.accepted_at,
+              bm.invite_email, bm.invited_at, bm.accepted_at, bm.expires_at,
+              bm.member_type, bm.company_name, bm.rehire_owner_approval_required, bm.rehire_owner_approved_at,
+              EXISTS (SELECT 1 FROM business_access_code_redemptions rd WHERE rd.membership_id=bm.id) AS via_access_code,
+              (SELECT COALESCE(json_agg(json_build_object('id',l.id,'name',l.name) ORDER BY l.name,l.id),'[]'::json)
+                 FROM restaurant_location_memberships lm JOIN restaurant_locations l ON l.id=lm.location_id AND l.restaurant_id=lm.restaurant_id
+                 JOIN food_restaurants fr ON fr.id=l.restaurant_id AND fr.business_id=bm.business_id
+                WHERE lm.membership_id=bm.id AND lm.status='active'${locationGate}) AS locations,
               u.first_name, u.last_name, ${contactRead.projectJoined(MEMBER_CONTACT)}, u.profile_photo_url
          FROM business_members bm
          LEFT JOIN users u ON u.id = bm.member_id
-        WHERE bm.business_id = $1
+        WHERE bm.business_id = $1 AND bm.status <> 'revoked'${storeFilter}
         ORDER BY (bm.status = 'active') DESC, (bm.status = 'pending') DESC, bm.id ASC`,
-      [req.business.id]
+      params
     );
 
     // Raw per-membership overrides (S-08: the Team permissions editor needs
     // the override set itself, not just the resolved permissions).
-    const overrideRows = await pool.query(
+    const canInspectPermissions = req.businessRole === 'owner' || (ctx?.scope?.mode !== 'assigned' && req.permissions?.has('team.assign_permissions') && req.permissions?.has('team.assign_roles'));
+    const overrideRows = canInspectPermissions ? await pool.query(
       `SELECT mpo.membership_id, p.code AS permission_code, mpo.effect,
               mpo.reason, mpo.expires_at
          FROM membership_permission_overrides mpo
          JOIN team_permissions p ON p.id = mpo.permission_id
          JOIN business_members bm ON bm.id = mpo.membership_id
-        WHERE bm.business_id = $1
+        WHERE bm.business_id = $1 AND bm.id=ANY($2::bigint[])
         ORDER BY mpo.id ASC`,
-      [req.business.id]
-    );
+      [req.business.id, rows.filter(row=>canActOnRole(req.businessRole,row.role)&&String(row.member_id)!==String(req.user.id)).map(row => row.id)]
+    ) : {rows: []};
     const overridesByMembership = new Map();
     for (const o of overrideRows.rows) {
       if (!overridesByMembership.has(o.membership_id)) overridesByMembership.set(o.membership_id, []);
@@ -81,8 +93,8 @@ exports.listMemberships = async (req, res, next) => {
     const enriched = await Promise.all(
       rows.map(async (raw) => {
         const row=contactRead.hydrateJoined(raw,MEMBER_CONTACT);
-        const overrides = overridesByMembership.get(row.id) || [];
-        if (row.status !== 'active' || !row.member_id) {
+        const overrides = canInspectPermissions ? (overridesByMembership.get(row.id) || []) : [];
+        if (!canInspectPermissions || !canActOnRole(req.businessRole,row.role) || String(row.member_id)===String(req.user.id) || row.status !== 'active' || !row.member_id) {
           return { ...row, permissions: [], overrides };
         }
         const { permissions } = await permissionsService.getEffectivePermissions({
@@ -95,7 +107,7 @@ exports.listMemberships = async (req, res, next) => {
       })
     );
 
-    res.json({ data: enriched });
+    res.json({ data: enriched, scope: ctx?.scope?.mode === 'assigned' ? 'assigned' : 'all' });
   } catch (err) {
     next(err);
   }
@@ -213,6 +225,7 @@ exports.changeMembershipRole = async (req, res, next) => {
  */
 exports.setMembershipOverrides = async (req, res, next) => {
   try {
+    if ((await workforce.context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const mid = parsePositiveInteger(req.params.membershipId);
     if (!Number.isFinite(mid)) {
       return sendError(res, 400, 'Invalid membership id.', 'invalid_membership_id');

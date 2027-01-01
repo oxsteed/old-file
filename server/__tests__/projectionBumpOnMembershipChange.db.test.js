@@ -194,7 +194,7 @@ dbDescribe('projection bump on membership change (G-27)', () => {
     const cleared = await call(locationCtrl.clear, {
       user: { id: OWNER },
       params: { restaurantId: String(restaurantId), membershipId: String(locMembershipId) },
-      body: {},
+      body: {scope:'all',confirm:true,expectedLocationIds:[loc1Id,loc2Id]},
     });
     expect(cleared.error).toBeNull();
     expect(cleared.res.statusCode).toBe(200);

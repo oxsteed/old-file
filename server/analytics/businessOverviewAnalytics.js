@@ -1,6 +1,5 @@
 'use strict';
 
-const logger = require('../utils/logger');
 
 // Business workspace overview analytics, contract 'business-overview-v1'.
 //
@@ -74,97 +73,43 @@ const INVOICE_SUMMARY_SQL = `
   WHERE business_id = $1
 `;
 
-const round2 = (n) => Math.round((parseFloat(n) || 0) * 100) / 100;
+// Overview money is invoice-only, explicitly denominated; personal payout
+// records and currencyless expenses cannot establish tenant financial profit.
+const OVERVIEW_SQL = `
+WITH bounds AS (SELECT date_trunc('month', CURRENT_DATE) AS current_month,
+                       date_trunc('year', CURRENT_DATE) AS year_start),
+accounts AS (SELECT DISTINCT UPPER(currency_code) AS currency FROM business_invoices WHERE business_id=$1 AND currency_code IS NOT NULL),
+selected AS (SELECT COALESCE($2::text,(SELECT currency FROM accounts ORDER BY currency LIMIT 1)) AS currency),
+months AS (SELECT generate_series(current_month - interval '5 months',current_month,interval '1 month') AS month FROM bounds),
+paid AS (SELECT i.total,i.paid_at FROM business_invoices i,selected s,bounds b
+  WHERE i.business_id=$1 AND UPPER(i.currency_code)=s.currency AND i.status='paid'
+  AND i.paid_at >= LEAST(b.year_start,b.current_month - interval '5 months') AND i.paid_at < b.current_month + interval '1 month'),
+series AS (SELECT TO_CHAR(m.month,'YYYY-MM') AS month,COALESCE(SUM(p.total),0)::text AS revenue
+  FROM months m LEFT JOIN paid p ON p.paid_at>=m.month AND p.paid_at<m.month + interval '1 month' GROUP BY m.month ORDER BY m.month)
+SELECT (SELECT currency FROM selected) AS currency_code,
+  ARRAY(SELECT currency FROM accounts ORDER BY currency) AS accounts,
+  (SELECT json_agg(series ORDER BY month) FROM series) AS monthly,
+  (SELECT COALESCE(SUM(p.total),0)::text FROM paid p,bounds b WHERE p.paid_at>=b.year_start) AS ytd_revenue,
+  (SELECT COALESCE(SUM(GREATEST(i.total-i.amount_paid,0)),0)::text FROM business_invoices i,selected s WHERE i.business_id=$1 AND UPPER(i.currency_code)=s.currency AND i.status IN ('sent','overdue','partial')) AS outstanding,
+  (SELECT COALESCE(SUM(GREATEST(i.total-i.amount_paid,0)),0)::text FROM business_invoices i,selected s WHERE i.business_id=$1 AND UPPER(i.currency_code)=s.currency AND i.status='overdue') AS overdue,
+  (SELECT COUNT(*)::int FROM business_invoices i,selected s WHERE i.business_id=$1 AND UPPER(i.currency_code)=s.currency AND i.status='sent') AS sent_count,
+  (SELECT COUNT(*)::int FROM business_invoices i,selected s WHERE i.business_id=$1 AND UPPER(i.currency_code)=s.currency AND i.status='overdue') AS overdue_count
+`;
 
-function generateLast6Months() {
-  const months = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+async function businessOverviewAnalytics(db, {businessId,currencyCode}) {
+  if (currencyCode != null && !Intl.supportedValuesOf('currency').includes(String(currencyCode).toUpperCase())) {
+    const AppError = require('../utils/appError');
+    throw new AppError('Invalid currency',400,'invalid_currency');
   }
-  return months;
+  const {rows:[row]} = await db.query(OVERVIEW_SQL,[businessId,currencyCode ? String(currencyCode).toUpperCase() : null]);
+  if (!row || !Array.isArray(row.monthly)) throw new Error('Invalid overview response');
+  const currency = row.currency_code;
+  const monthly = row.monthly.map(m=>({ month:m.month,revenue:currency ? m.revenue : null,expenses:null,profit:null }));
+  return {contract:CONTRACT,business_id:businessId,currency_code:currency,accounts:row.accounts,
+    basis:'paid_invoice_gross_only',monthly,mtd:monthly.at(-1),last_month:monthly.at(-2),
+    ytd:{revenue:currency ? row.ytd_revenue : null,expenses:null,profit:null},
+    invoices:{outstanding_total:currency ? row.outstanding : null,overdue_total:currency ? row.overdue : null,sent:row.sent_count,overdue_count:row.overdue_count},
+    jobs:{completed_6m:null,avg_value:null,max_value:null}};
 }
 
-async function queryOrEmpty(db, sql, params, fallbackRows = []) {
-  try {
-    return await db.query(sql, params);
-  } catch (err) {
-    logger.warn('businessOverviewAnalytics source query failed', { err: err.message });
-    return { rows: fallbackRows };
-  }
-}
-
-async function businessOverviewAnalytics(db, { businessId, ownerId, isPrimary }) {
-  const [invoiceRevRes, oxsteedRevRes, expenseRes, jobStatsRes, invoiceSummaryRes] = await Promise.all([
-    queryOrEmpty(db, INVOICE_REVENUE_SQL, [businessId]),
-    isPrimary
-      ? queryOrEmpty(db, JOB_PAYOUT_REVENUE_SQL, [ownerId])
-      : Promise.resolve({ rows: [] }),
-    queryOrEmpty(db, EXPENSE_SQL, [businessId]),
-    isPrimary
-      ? queryOrEmpty(db, JOB_STATS_SQL, [ownerId], [{ jobs_completed: 0, avg_job_value: 0, max_job_value: 0 }])
-      : Promise.resolve({ rows: [{ jobs_completed: 0, avg_job_value: 0, max_job_value: 0 }] }),
-    queryOrEmpty(db, INVOICE_SUMMARY_SQL, [businessId],
-      [{ outstanding: 0, overdue: 0, sent_count: 0, overdue_count: 0 }]),
-  ]);
-
-  const months = generateLast6Months();
-  const invoiceByMonth = Object.fromEntries(invoiceRevRes.rows.map((r) => [r.month, parseFloat(r.revenue)]));
-  const oxsteedByMonth = Object.fromEntries(oxsteedRevRes.rows.map((r) => [r.month, parseFloat(r.revenue)]));
-  const expenseByMonth = Object.fromEntries(expenseRes.rows.map((r) => [r.month, parseFloat(r.expenses)]));
-
-  const monthly = months.map((m) => {
-    const revenue = round2((invoiceByMonth[m] || 0) + (oxsteedByMonth[m] || 0));
-    const expenses = round2(expenseByMonth[m] || 0);
-    return { month: m, revenue, expenses, profit: round2(revenue - expenses) };
-  });
-
-  const thisMo = monthly[monthly.length - 1];
-  const lastMo = monthly[monthly.length - 2];
-
-  const currentYear = new Date().getFullYear().toString();
-  const ytd = monthly
-    .filter((m) => m.month.startsWith(currentYear))
-    .reduce(
-      (acc, m) => ({
-        revenue: round2(acc.revenue + m.revenue),
-        expenses: round2(acc.expenses + m.expenses),
-        profit: round2(acc.profit + m.profit),
-      }),
-      { revenue: 0, expenses: 0, profit: 0 },
-    );
-
-  const jobStats = jobStatsRes.rows[0] || { jobs_completed: 0, avg_job_value: 0, max_job_value: 0 };
-  const invSummary = invoiceSummaryRes.rows[0] || {};
-
-  return {
-    contract: CONTRACT,
-    business_id: businessId,
-    monthly,
-    mtd: thisMo || { revenue: 0, expenses: 0, profit: 0 },
-    last_month: lastMo || { revenue: 0, expenses: 0, profit: 0 },
-    ytd,
-    invoices: {
-      outstanding_total: round2(parseFloat(invSummary.outstanding || 0)),
-      overdue_total: round2(parseFloat(invSummary.overdue || 0)),
-      sent: parseInt(invSummary.sent_count || 0, 10),
-      overdue_count: parseInt(invSummary.overdue_count || 0, 10),
-    },
-    jobs: {
-      completed_6m: parseInt(jobStats.jobs_completed || 0, 10),
-      avg_value: round2(parseFloat(jobStats.avg_job_value || 0)),
-      max_value: round2(parseFloat(jobStats.max_job_value || 0)),
-    },
-  };
-}
-
-module.exports = {
-  CONTRACT,
-  INVOICE_REVENUE_SQL,
-  JOB_PAYOUT_REVENUE_SQL,
-  EXPENSE_SQL,
-  JOB_STATS_SQL,
-  INVOICE_SUMMARY_SQL,
-  businessOverviewAnalytics,
-};
+module.exports = {CONTRACT,INVOICE_REVENUE_SQL,JOB_PAYOUT_REVENUE_SQL,EXPENSE_SQL,JOB_STATS_SQL,INVOICE_SUMMARY_SQL,OVERVIEW_SQL,businessOverviewAnalytics};

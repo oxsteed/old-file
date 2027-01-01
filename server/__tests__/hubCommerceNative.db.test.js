@@ -53,6 +53,7 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   await pool.query("INSERT INTO wms_policies(custody_id,version,strategy,cold_chain,fast_pick) VALUES($1,1,'FIFO',false,false)",[site]);
   product=(await row("INSERT INTO business_products(business_id,name,sku,price_cents,is_active) VALUES($1,'Synthetic soap','SOAP-PRODUCT',500,true) RETURNING id",[business])).id;
   variant=(await row("INSERT INTO business_product_variants(product_id,variant_name,sku) VALUES($1,'Bar','SOAP-BAR') RETURNING id",[product])).id;
+  await pool.query('INSERT INTO business_product_inventory(variant_id,stock_quantity,reserved_quantity) VALUES($1,0,0)',[variant]);
   await pool.query("INSERT INTO wms_commerce_grants VALUES($1,$2,true)",[site,merchant]);
   await pool.query("INSERT INTO wms_commerce_hold_grants VALUES($1,$2,true)",[site,operator]);
   const floor=require('../services/warehouseCustodyService'), op={userId:operator,country:'HT'};
@@ -105,6 +106,44 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   const p=await svc.publish(req);marketId=p.productId;offer=p.offerId;
   expect((await row('SELECT source,currency FROM marketplace_products WHERE id=$1',[marketId]))).toMatchObject({source:'hub_wms',currency:'HTG'});
   expect((await row('SELECT available FROM hub_marketplace_catalog WHERE marketplace_product_id=$1',[marketId])).available).toBe('100');
+  // Same canonical publication enters the legacy Business Hub as a scoped
+  // projection only. No private custody link or legacy stock/currency,
+  // including when the canonical market row or feature switch is paused.
+  const products=require('../controllers/businessProductsController');
+  const callProduct=(fn,businessId=business,body={})=>new Promise((resolve,reject)=>fn(
+    {params:{businessId,productId:product,variantId:variant},query:{},body,user:{id:merchant},businessRole:'owner'},
+    {json:resolve},reject));
+  const projection=async()=>{
+    const list=await callProduct(products.listProducts);
+    const detail=(await callProduct(products.getProduct)).data;
+    const item=list.data.find(p=>p.id===product);
+    expect(item).toBeDefined();expect(detail).toBeDefined();
+    for(const value of [item,detail]){expect(value.inventorySource).toBe('wms');expect(value.currencyCode).toBe('HTG');expect(value.price).toBeNull();expect(value).not.toHaveProperty('custodyId');}
+    return [item,detail];
+  };
+  for(const value of await projection())expect(value).toMatchObject({isPublished:true,availableStock:100,priceRangeMinor:{min:'500',max:'500'}});
+  expect((await callProduct(products.listProducts,operatorBusiness)).data).toEqual([]);
+  await expect(callProduct(products.getProduct,operatorBusiness)).rejects.toMatchObject({status:404});
+  // The canonical view itself does not filter marketplace active. The
+  // projection must not present a disabled listing as sellable.
+  await pool.query('UPDATE marketplace_products SET is_active=false WHERE id=$1',[marketId]);
+  try {for(const value of await projection())expect(value).toMatchObject({isPublished:false,availableStock:null,priceRangeMinor:null});}
+  finally{await pool.query('UPDATE marketplace_products SET is_active=true WHERE id=$1',[marketId]);}
+  await pool.query('UPDATE marketplace_products SET source_business_id=$2 WHERE id=$1',[marketId,operatorBusiness]);
+  try{for(const value of await projection())expect(value).toMatchObject({isPublished:false,availableStock:null,priceRangeMinor:null});}
+  finally{await pool.query('UPDATE marketplace_products SET source_business_id=$2 WHERE id=$1',[marketId,business]);}
+  process.env.OXSTEED_HUB_COMMERCE_ENABLED='false';
+  try{
+    for(const value of await projection())expect(value).toMatchObject({isPublished:false,availableStock:null,priceRangeMinor:null});
+    await expect(callProduct(products.updateVariantInventory,business,{quantityChange:1})).rejects.toMatchObject({status:409,code:'warehouse_managed_product'});
+    await expect(callProduct(products.createVariant,business,{variantName:'Forbidden',sku:'FORBIDDEN'})).rejects.toMatchObject({status:409,code:'warehouse_managed_product'});
+    await expect(callProduct(products.updateProduct,business,{price:1})).rejects.toMatchObject({status:409,code:'warehouse_managed_product'});
+    await expect(callProduct(products.deleteProduct)).rejects.toMatchObject({status:409,code:'warehouse_managed_product'});
+    // The actual DB trigger independently rejects bypassed legacy DML.
+    await expect(pool.query('UPDATE business_product_inventory SET stock_quantity=1 WHERE variant_id=$1',[variant])).rejects.toMatchObject({code:'23514'});
+    expect((await row('SELECT stock_quantity FROM business_product_inventory WHERE variant_id=$1',[variant])).stock_quantity).toBe(0);
+  }finally{process.env.OXSTEED_HUB_COMMERCE_ENABLED='true';}
+
   // Actual published inventory, exact current offer and independent
   // fee proposal/consent. No preview becomes a charge or ledger movement.
   const fees=require('../services/hubMerchantFeeService'),feeAdmin=await user('super_admin');

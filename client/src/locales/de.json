@@ -3570,7 +3570,9 @@
     "unblockUser": "Blockierung aufheben",
     "userUnblocked": "Blockierung aufgehoben.",
     "unblockFailed": "Die Blockierung dieses Benutzers konnte nicht aufgehoben werden.",
-    "unblockConfirm": "Möchten Sie die Blockierung dieser Person aufheben, damit Sie sich wieder Nachrichten schreiben können?"
+    "unblockConfirm": "Möchten Sie die Blockierung dieser Person aufheben, damit Sie sich wieder Nachrichten schreiben können?",
+    "businessEmptyTitle": "Noch keine geschäftlichen Unterhaltungen",
+    "businessEmptyDescription": "Kundennachrichten und diesem Unternehmen zugewiesene Gastanfragen erscheinen hier. Persönliche Chats bleiben in deinem persönlichen Posteingang."
   },
   "dashboard": {
     "welcome": "Willkommen zurück, {{name}}!",
@@ -7142,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Arbeitsbereich",
+      "commerce": "Geschäft",
+      "people": "Team",
+      "management": "Verwaltung"
+    },
     "invoiceAmountsLocked": "Nach dem Versand einer Rechnung können Positionen und Summen nicht mehr geändert werden.",
     "financialAmountUnavailable": "Währung oder Betrag konnte nicht verifiziert werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen.",
     "procurement": {
@@ -7612,7 +7620,9 @@
       "showGallery": "Galerie anzeigen",
       "showHours": "Öffnungszeiten anzeigen",
       "showPolicies": "Richtlinien anzeigen",
-      "showFaqs": "FAQs anzeigen"
+      "showFaqs": "FAQs anzeigen",
+      "photosSavedTextFailed": "Die Fotos wurden gespeichert, aber die Profildetails nicht. Dein verbleibender Entwurf bleibt erhalten.",
+      "reloadDiscard": "Das aktuell gespeicherte Profil neu laden und deine nicht gespeicherten Änderungen verwerfen?"
     },
     "kpiMtdRevenue": "Umsatz im laufenden Monat",
     "kpiMtdProfit": "Gewinn im laufenden Monat",
@@ -8410,7 +8420,11 @@
       "testStatusFailed": "Test fehlgeschlagen",
       "testStatusUntestable": "Nicht testbar",
       "webhookEnvironment": "Umgebung",
-      "webhookEnvironmentHint": "Test-Webhooks erhalten nur Testzustellungen. Produktions-Webhooks erhalten Live-Ereignisse."
+      "webhookEnvironmentHint": "Test-Webhooks erhalten nur Testzustellungen. Produktions-Webhooks erhalten Live-Ereignisse.",
+      "rotationUncertain": "Die Rotation wurde möglicherweise abgeschlossen. Lade neu und überprüfe den Empfänger, bevor du erneut rotierst.",
+      "setupPending": "Einrichtung angefordert",
+      "enabledUnverified": "Aktiviert / Zustellung nicht verifiziert",
+      "calendarRequestOnly": "Google-Kalender-Einrichtung anfordern. Dadurch wird kein Kalender verbunden oder synchronisiert."
     },
     "pricingRules": {
       "title": "Preisregeln",
@@ -10079,7 +10093,25 @@
       "visit_in_progress": "Besuch läuft",
       "clocked_in": "eingestempelt",
       "none": "keine"
-    }
+    },
+    "people": {
+      "allStatuses": "Alle Status",
+      "otherHiringTools": "Weitere Einstellungstools",
+      "store": "Filiale",
+      "allStores": "Alle Filialen",
+      "selectStore": "Filiale auswählen",
+      "employeePortal": "Mitarbeiterportal öffnen",
+      "planningTools": "Tools zur Dienstplanung",
+      "readFailed": "Dieser Bereich konnte nicht geladen werden. Versuche es vor Änderungen erneut.",
+      "assignedRoster": "Es werden Mitarbeitende deiner zugewiesenen Filialen angezeigt. Unternehmensweite Zugriffsänderungen erfordern eine Leitung aller Filialen.",
+      "noMatchingMembers": "Keine passenden Teammitglieder."
+    },
+    "invoiceResend": "Rechnung erneut senden",
+    "invoiceReplaceLink": "Diese Rechnung erneut senden und den bisherigen öffentlichen Link ersetzen?",
+    "invoiceVoid": "Rechnung stornieren",
+    "invoiceVoidReason": "Grund für die Rechnungsstornierung (löst keine Rückerstattung aus)",
+    "invoiceTermsInvalid": "Gib gültige Mengen, Preise und Steuern in der Rechnungswährung ein.",
+    "invoiceRetryOriginal": "Diese Rechnung wurde möglicherweise bereits erstellt. Wiederhole die ursprünglichen Angaben, bevor du eine andere Rechnung erstellst."
   },
   "plans": {
     "free": "Kostenlos",
@@ -25858,7 +25890,24 @@
     "toastBlockRemoved": "Blockierung entfernt.",
     "toastBlockFailed": "Diese Änderung konnte nicht gespeichert werden.",
     "toastBlockInvalid": "Geben Sie ein gültiges Datum ein, bei dem die Endzeit nach der Startzeit liegt.",
-    "fieldOnlineBooking": "Für Online-Buchung verfügbar"
+    "fieldOnlineBooking": "Für Online-Buchung verfügbar",
+    "confirmReactivate": "Diese Dienstleistung wieder aktivieren?",
+    "quickAddDisplayOnly": "Schnell eine nur angezeigte Dienstleistung hinzufügen",
+    "cancellationHours": "Stornierungsfrist (Stunden)",
+    "statusInactive": "Inaktiv",
+    "statusPaused": "Pausiert",
+    "statusBookable": "Onlinebuchung aktiviert",
+    "statusDisplayOnly": "Nur Anzeige",
+    "timeOffEndDate": "Enddatum",
+    "weeklyAvailability": "Wöchentliche Servicezeiten",
+    "inheritBusinessHours": "Geschäftszeiten verwenden",
+    "assignStaff": "Personal zuweisen",
+    "scheduleSaved": "Wochenzeiten gespeichert",
+    "staffAssignedSuccess": "Personalzuweisung gespeichert",
+    "confirmRemoveStaff": "{{name}} aus {{service}} entfernen? Bestehende Arbeiten und der Verlauf bleiben erhalten.",
+    "staffRemovalBlocked": "Weise die aktuellen Buchungen dieser Person neu zu oder kläre sie, bevor du sie entfernst.",
+    "staffLastOnline": "Weise Ersatzpersonal zu oder deaktiviere Onlinebuchungen, bevor du die letzte zugewiesene Person entfernst.",
+    "staffRemoved": "Personalzuweisung entfernt."
   },
   "businessClients": {
     "modalEdit": "Kunden bearbeiten",
@@ -25963,7 +26012,8 @@
     "avgJobValue": "Durchschnittlicher Auftragswert",
     "expenses": "Ausgaben",
     "profit": "Gewinn",
-    "month": "Monat"
+    "month": "Monat",
+    "invoiceOnlyNote": "Nur Einnahmen aus bezahlten Rechnungen. Unternehmensweite Ausgaben, Gewinn und Gesamtauszahlungen für Aufträge sind erst verfügbar, wenn Währung und Unternehmenszuordnung geprüft werden können."
   },
   "businessMessaging": {
     "title": "Gespräche",
@@ -26079,7 +26129,10 @@
       "copyLink": "Neuen öffentlichen Link kopieren"
     },
     "toastSentLinkCopied": "Angebot gesendet. Link kopiert.",
-    "toastLinkRotated": "Neuer Link kopiert. Der alte Link funktioniert nicht mehr."
+    "toastLinkRotated": "Neuer Link kopiert. Der alte Link funktioniert nicht mehr.",
+    "confirmReplaceLink": "Diesen Link ersetzen? Der bisherige Kundenlink funktioniert dann nicht mehr.",
+    "linkReady": "Der Angebotslink ist zum Teilen bereit. Er wurde noch nicht kopiert oder zugestellt.",
+    "discardDraft": "Nicht gespeicherte Angebotsänderungen verwerfen?"
   },
   "investorDashboard": {
     "header": {
@@ -43857,7 +43910,10 @@
     "sku": "SKU",
     "variantCreated": "Variante erstellt",
     "variantName": "Variantenname",
-    "variants": "Varianten"
+    "variants": "Varianten",
+    "publishMarketplace": "Auf dem Marktplatz veröffentlichen",
+    "unpublishMarketplace": "Marktplatzangebot entfernen",
+    "sourceManagedWarehouse": "Von der Lagerverwaltung (WMS) verwaltet"
   },
   "inventory": {
     "initialStock": "Anfangsbestand",
@@ -45985,7 +46041,16 @@
     "postFailed": "Konnte nicht veröffentlicht werden",
     "post": "Veröffentlichen",
     "composePlaceholder": "Teilen Sie ein Update von Ihrem Unternehmen...",
-    "empty": "Noch keine Beiträge. Teilen Sie oben Ihr erstes Update."
+    "empty": "Noch keine Beiträge. Teilen Sie oben Ihr erstes Update.",
+    "retryOriginal": "Ein früherer Beitrag wurde möglicherweise gespeichert. Wiederhole genau diese Änderung, bevor du einen anderen Beitrag erstellst.",
+    "verificationRequired": "Zum Veröffentlichen sind Unternehmensverifizierung und ein aktiver Status erforderlich. Bestehende Beiträge kannst du weiterhin ansehen.",
+    "notPublic": "Nicht öffentlich sichtbar",
+    "newest": "Neueste Beiträge",
+    "status_draft": "Entwurf",
+    "status_quarantine": "Sicherheitsprüfung ausstehend",
+    "status_failed": "Verarbeitung fehlgeschlagen",
+    "status_blocked": "Gesperrt",
+    "status_ready": "Bereit"
   },
   "profileMedia": {
     "posted": "Veröffentlicht",
@@ -48135,7 +48200,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Buchung",
-      "order": "Bestellung"
+      "order": "Bestellung",
+      "message": "Nachrichten"
     },
     "appointmentStatus": {
       "pending": "Ausstehend",
@@ -48806,7 +48872,10 @@
       "vendor_insurance_expired": "Die Versicherung dieses Lieferanten ist abgelaufen.",
       "assignee_not_team_member": "Die zugewiesene Person muss der Eigentümer oder ein aktuelles Teammitglied sein.",
       "unit_contact_scope": "Sie können dies nur für Ihre eigene Einheit tun.",
-      "request_closed": "Diese Anfrage ist geschlossen."
+      "request_closed": "Diese Anfrage ist geschlossen.",
+      "approval_terms_changed": "Die Genehmigungsbedingungen wurden geändert. Lade neu und überprüfe die aktuellen Angaben.",
+      "expense_currency_unverified": "Die Ausgabenwährung ist nicht verifiziert.",
+      "deposit_currency_unverified": "Die Einzahlungswährung ist nicht verifiziert."
     },
     "launch": {
       "title": "Launch status",
@@ -49099,7 +49168,8 @@
         "stripe": "Karte online",
         "credit": "OxSteed Credit",
         "unknown": "Methode nicht erfasst"
-      }
+      },
+      "currency": "Währung der Einzahlung"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49252,7 +49322,9 @@
       "setAccess": "Zugriffsende festlegen",
       "revokeAccess": "Zugriff jetzt widerrufen",
       "revokeConfirm": "Den Zugriff dieses ehemaligen Mitglieds auf seine Datensätze jetzt beenden? Die Datensätze bleiben gespeichert.",
-      "accessRevoked": "Zugriff beendet"
+      "accessRevoked": "Zugriff beendet",
+      "revealSecrets": "Geheimnisse anzeigen",
+      "hideSecrets": "Geheimnisse ausblenden"
     },
     "former": {
       "title": "Past workplaces",
@@ -57989,7 +58061,8 @@
       "confirmBookings": "Buchungen, die auf Bestätigung warten: {{count}}",
       "replyToMessages": "Kundenunterhaltungen, die auf eine Antwort warten: {{count}}",
       "followUpInvoices": "Überfällige Rechnungen zum Nachfassen: {{count}}",
-      "reviewSetup": "Schließen Sie die Einrichtung Ihres Unternehmens ab"
+      "reviewSetup": "Schließen Sie die Einrichtung Ihres Unternehmens ab",
+      "reviewBookingRequests": "Buchungsanfragen zur Prüfung: {{count}}"
     },
     "startBooking": "Leistung starten",
     "inProgress": "In Bearbeitung",

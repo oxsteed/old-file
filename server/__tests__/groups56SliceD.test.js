@@ -110,6 +110,7 @@ describe('Groups 5+6 slice D', () => {
   test('G5-R16: the inbox gains an unread-conversations kind from existing counts', async () => {
     pool.query.mockImplementation((sql) => {
       const text = String(sql);
+      if (text.includes("'owner' AS role") && text.includes('business_members bm')) return Promise.resolve({rows:[{business_id:7,role:'owner',membership_id:null}]});
       if (text.includes('business_work_inbox_state')) return Promise.resolve({ rows: [] });
       if (text.includes('business_conversations bc')) {
         return Promise.resolve({ rows: [{

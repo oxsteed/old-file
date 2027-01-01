@@ -1,143 +1,26 @@
 'use strict';
-
-// Business analytics overview on the metrics layer: the tab's numbers must
-// come from the registered canonical definitions, and each source must fail
-// independently (zeroed KPIs, never a 500).
-jest.mock('../utils/logger', () => ({
-  warn: jest.fn(),
-  error: jest.fn(),
-  info: jest.fn(),
-  debug: jest.fn(),
-}));
-
-const { METRICS } = require('../analytics/metricsRegistry');
-const {
-  CONTRACT,
-  INVOICE_REVENUE_SQL,
-  JOB_PAYOUT_REVENUE_SQL,
-  EXPENSE_SQL,
-  JOB_STATS_SQL,
-  INVOICE_SUMMARY_SQL,
-  businessOverviewAnalytics,
-} = require('../analytics/businessOverviewAnalytics');
-
-const BUSINESS_METRICS = [
-  'business_invoice_revenue',
-  'business_job_payout_revenue',
-  'business_expense_total',
-  'business_job_stats_6m',
-  'business_invoice_outstanding',
-];
-
-describe('business metrics registry', () => {
-  test('all five overview metrics are registered under business/finance', () => {
-    for (const name of BUSINESS_METRICS) {
-      expect(METRICS[name]).toBeDefined();
-      expect(METRICS[name].name).toBe(name);
-      expect(METRICS[name].owner).toBe('business/finance');
-    }
-  });
-
-  test('the module SQL is the canonical registered SQL (no drift)', () => {
-    // The registry is the definition of record; the module carries the
-    // executable copy. Key table/filter fragments must agree.
-    expect(INVOICE_REVENUE_SQL).toContain('business_invoices');
-    expect(INVOICE_REVENUE_SQL).toContain("status = 'paid'");
-    expect(JOB_PAYOUT_REVENUE_SQL).toContain('payments');
-    expect(JOB_PAYOUT_REVENUE_SQL).toContain("status = 'captured'");
-    expect(EXPENSE_SQL).toContain('expenses');
-    expect(EXPENSE_SQL).toContain("type = 'expense'");
-    expect(JOB_STATS_SQL).toContain('helper_payout');
-    expect(INVOICE_SUMMARY_SQL).toContain('total - amount_paid');
-  });
+const {METRICS}=require('../analytics/metricsRegistry');
+const {CONTRACT,OVERVIEW_SQL,businessOverviewAnalytics}=require('../analytics/businessOverviewAnalytics');
+const rows=[{currency_code:'HTG',accounts:['HTG','USD'],monthly:Array.from({length:6},(_,i)=>({month:'2026-0'+(i+1),revenue:i===5?'90071992547409.93':'0'})),ytd_revenue:'90071992547410.03',outstanding:'3.10',overdue:'2.20',sent_count:1,overdue_count:1}];
+test('overview uses one currency and full calendar YTD; no owner attribution or currencyless expense aggregation',async()=>{
+ const db={query:jest.fn().mockResolvedValue({rows})};
+ const out=await businessOverviewAnalytics(db,{businessId:7,ownerId:'private-owner',isPrimary:true,currencyCode:'HTG'});
+ expect(db.query).toHaveBeenCalledWith(OVERVIEW_SQL,[7,'HTG']);
+ expect(OVERVIEW_SQL).toContain("date_trunc('year', CURRENT_DATE)");
+ expect(OVERVIEW_SQL).toContain('LEAST(b.year_start');
+ expect(OVERVIEW_SQL).toContain('UPPER(i.currency_code)=s.currency');
+ expect(OVERVIEW_SQL).not.toMatch(/payee_id|FROM expenses/);
+ expect(out).toMatchObject({contract:CONTRACT,basis:'paid_invoice_gross_only',currency_code:'HTG',mtd:{revenue:'90071992547409.93',expenses:null,profit:null},ytd:{revenue:'90071992547410.03'},jobs:{completed_6m:null},invoices:{outstanding_total:'3.10'}});
+ expect(METRICS.business_invoice_revenue.dimensions).toContain('currency');
 });
-
-function mockDb(handlers) {
-  return {
-    query: jest.fn(async (sql) => {
-      for (const [fragment, result] of handlers) {
-        if (sql.includes(fragment)) {
-          if (result instanceof Error) throw result;
-          return { rows: result };
-        }
-      }
-      return { rows: [] };
-    }),
-  };
-}
-
-describe('businessOverviewAnalytics', () => {
-  // Month buckets end at the real current month, so seed rows must tag the
-  // current month, not a hardcoded one, or this test breaks every month rollover.
-  const currentMonth = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  };
-
-  test('merges invoice + job revenue and expenses into the overview contract', async () => {
-    const db = mockDb([
-      ['business_invoices', [{ month: currentMonth(), revenue: '100.00' }]],
-      ['helper_payout', [{ month: currentMonth(), revenue: '50' }]],
-      ['expenses', [{ month: currentMonth(), expenses: '30' }]],
-    ]);
-    const out = await businessOverviewAnalytics(db, {
-      businessId: 7,
-      ownerId: 'owner-1',
-      isPrimary: true,
-    });
-    expect(out.contract).toBe(CONTRACT);
-    expect(out.business_id).toBe(7);
-    expect(out.monthly).toHaveLength(6);
-    const current = out.monthly[out.monthly.length - 1];
-    expect(current).toEqual({ month: currentMonth(), revenue: 150, expenses: 30, profit: 120 });
-    expect(out.mtd).toEqual(current);
-    expect(out.ytd.revenue).toBe(150);
-  });
-
-  test('non-primary businesses skip the owner-payee sources', async () => {
-    const db = mockDb([]);
-    const out = await businessOverviewAnalytics(db, {
-      businessId: 7,
-      ownerId: 'owner-1',
-      isPrimary: false,
-    });
-    expect(out.jobs.completed_6m).toBe(0);
-    expect(out.monthly).toHaveLength(6);
-  });
-
-  test('a failing source zeroes its KPIs but keeps the payload', async () => {
-    const db = mockDb([
-      ['business_invoices', new Error('invoices down')],
-      ['expenses', [{ month: currentMonth(), expenses: '30' }]],
-    ]);
-    const out = await businessOverviewAnalytics(db, {
-      businessId: 7,
-      ownerId: 'owner-1',
-      isPrimary: true,
-    });
-    expect(out.monthly).toHaveLength(6);
-    expect(out.invoices.outstanding_total).toBe(0);
-    expect(out.invoices.sent).toBe(0);
-    // The expense source still merged.
-    expect(out.monthly[out.monthly.length - 1].expenses).toBe(30);
-  });
-
-  test('invoice summary and job stats populate the nested KPI shapes', async () => {
-    const db = mockDb([
-      ['total - amount_paid', [{ outstanding: '200.50', overdue: '40', sent_count: '3', overdue_count: '1' }]],
-      ['helper_payout', [{ jobs_completed: 9, avg_job_value: '11.5', max_job_value: '20' }]],
-    ]);
-    const out = await businessOverviewAnalytics(db, {
-      businessId: 7,
-      ownerId: 'owner-1',
-      isPrimary: true,
-    });
-    expect(out.invoices).toEqual({
-      outstanding_total: 200.5,
-      overdue_total: 40,
-      sent: 3,
-      overdue_count: 1,
-    });
-    expect(out.jobs).toEqual({ completed_6m: 9, avg_value: 11.5, max_value: 20 });
-  });
+test('unavailable query rejects rather than creating zero KPI',async()=>{
+ await expect(businessOverviewAnalytics({query:jest.fn().mockRejectedValue(Error('offline'))},{businessId:1})).rejects.toThrow('offline');
+});
+test('no currency evidence displays unavailable monetary amounts, not inferred USD',async()=>{
+ let row={...rows[0],currency_code:null,accounts:[]};
+ const out=await businessOverviewAnalytics({query:jest.fn().mockResolvedValue({rows:[row]})},{businessId:2});
+ expect(out.mtd.revenue).toBeNull();expect(out.invoices.outstanding_total).toBeNull();
+});
+test('unsupported currency rejected before query',async()=>{
+ const db={query:jest.fn()};await expect(businessOverviewAnalytics(db,{businessId:1,currencyCode:'BAD'})).rejects.toMatchObject({code:'invalid_currency'});expect(db.query).not.toHaveBeenCalled();
 });

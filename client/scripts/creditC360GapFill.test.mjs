@@ -121,7 +121,7 @@ test("gap fill 14: business Customer 360 pages with an opaque cursor and reads e
   assert.doesNotMatch(svc, /OFFSET \$\d/);
   assert.match(svc, /for await \(const id of businessRestaurantIds\(req\.business\.id, db\)\)/);
   const ui = read(client, "components/businessHub/BusinessCustomer360.jsx");
-  assert.match(ui, /cursor: cursor \|\| undefined/);
+  assert.match(ui, /cursor:\s*cursor\s*\|\|\s*undefined/);
   assert.match(ui, /list\.nextCursor &&/);
   assert.doesNotMatch(ui, /nextOffset/);
 });
@@ -138,7 +138,8 @@ test("domain 1 #9: BusinessCustomer360 paging failure keeps the list and shows a
   const ui = read(client, "components/businessHub/BusinessCustomer360.jsx");
   // A failed "Load more" must not flip the whole page to its error branch.
   assert.doesNotMatch(ui, /load\(list\.nextCursor\)\.catch\(\(\) => setState\('error'\)\)/);
-  assert.match(ui, /load\(list\.nextCursor\)\.catch\(\(\) => setMoreError\(true\)\)/);
+  assert.match(ui, /catch\(e\)\s*\{if\(current\(\)\)\{if\(cursor\)setMoreError\(true\);else setState\(/);
+  assert.match(ui, /onClick=\{\(\) => load\(list\.nextCursor\)\}/);
   assert.match(ui, /\{moreError && <p role="alert">\{copy\('moreFailed'\)\}<\/p>\}/);
   // The new copy exists in every legacy locale and is translated in the core four.
   const legacyLangs = fs.readdirSync(new URL("locales/", client)).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));

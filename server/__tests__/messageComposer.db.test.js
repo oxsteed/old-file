@@ -127,7 +127,7 @@ describeDb('message composer (slice C)', () => {
     )`);
     await db.query(`CREATE TABLE business_messages (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),conversation_id UUID,sender_id UUID,sender_name TEXT,sender_email TEXT,
-      sender_type TEXT,content TEXT,message_type TEXT,legacy_message_id UUID,client_message_id UUID,deleted_at timestamptz
+      sender_type TEXT,content TEXT,message_type TEXT,legacy_message_id UUID,client_message_id UUID,deleted_at timestamptz,created_at timestamptz DEFAULT now()
     )`);
     await db.query('CREATE UNIQUE INDEX business_message_request ON business_messages(conversation_id,client_message_id) WHERE client_message_id IS NOT NULL');
     await db.query('CREATE TABLE msg_conversation_pauses(id UUID DEFAULT gen_random_uuid(),conversation_id UUID,paused_by UUID,paused_at timestamptz DEFAULT NOW(),expires_at timestamptz,resumed_at timestamptz,resumed_by UUID)');
@@ -352,7 +352,7 @@ describeDb('message composer (slice C)', () => {
     const scheduled = await db.query('SELECT * FROM scheduled_messages WHERE id = $1', [row.id]);
     expect(scheduled.rows[0].status).toBe('sent');
     expect(scheduled.rows[0].sent_message_id).toBe(messages.rows[0].id);
-    expect((await db.query('SELECT content FROM business_messages WHERE legacy_message_id=$1',[messages.rows[0].id])).rows).toEqual([{content:'On my way'}]);
+    expect((await db.query('SELECT content,created_at FROM business_messages WHERE legacy_message_id=$1',[messages.rows[0].id])).rows).toEqual([{content:'On my way',created_at:messages.rows[0].created_at}]);
 
     const second = await deliverDueScheduledMessages(db, {});
     expect(second.delivered).toBe(0);

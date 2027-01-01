@@ -143,7 +143,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [loadError, setLoadError] = useState('');
   // Pagination internals live in a ref so fetchConversations keeps a stable
   // identity; the button only needs the rendered hasMore/loading flags.
-  const convPageRef = useRef({ offset: 0, hasMore: false, loadingMore: false });
+  const convPageRef = useRef({ offset: 0, guestOffset:0, regularMore:false, guestMore:false, hasMore: false, loadingMore: false });
   // D-2465: latest fetch wins. Resume, socket fallback, filter change,
   // and manual refresh can overlap; a slower earlier response must
   // never overwrite the newer list or clear its loading state.
@@ -431,32 +431,23 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         setLoading(true);
       }
       if (businessId) {
-        const offset = append ? page.offset : 0;
-        const settled = await settleSections({
-          conversations: getBusinessConversations(businessId, { limit: 100, offset }),
-          guestInquiries: append ? Promise.resolve({ data: [] }) : api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
+        const offset=append?page.offset:0,guestOffset=append?page.guestOffset:0;
+        const readRegular=!append||page.regularMore,readGuests=!append||page.guestMore;
+        const settled=await settleSections({
+          conversations:readRegular?getBusinessConversations(businessId,{limit:50,offset,search:query||undefined}).then(value=>{if(!Array.isArray(value?.conversations)||!Number.isSafeInteger(Number(value?.total))||value.total==null||Number(value.total)<0)throw new Error('Invalid scoped conversation page');return value;}):Promise.resolve(null),
+          guestInquiries:readGuests?api.get('/messages/guest-inquiries',{params:{business_id:businessId,limit:50,offset:guestOffset,search:query||undefined}}).then(value=>{if(!Array.isArray(value?.data))throw new Error('Invalid scoped guest page');return value;}):Promise.resolve(null)
         });
-        if (!isCurrentFetch()) return;
-        if (append && settled.errors.conversations) throw settled.errors.conversations;
-        const payload = settled.values.conversations;
-        setBusinessCanReply(payload?.permissions?.canReply === true);
-        if (settled.allFailed) throw settled.errors.conversations;
-        if (settled.hasFailure) {
-          setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
-            ? t('messages.rateLimitedWait') : t('messages.partialLoadFailed'));
-        }
-        const businessConversations = (settled.values.conversations?.conversations || [])
-          .map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
-        const guestInquiries = Array.isArray(settled.values.guestInquiries?.data)
-          ? settled.values.guestInquiries.data : [];
-        setConversations(previous => {
-          const initial = append ? previous : guestInquiries;
-          const seen = new Set(initial.map(item => String(item.id)));
-          return sortConversationsByActivity([...initial, ...businessConversations.filter(item => !seen.has(String(item.id)))]);
-        });
-        page.offset = offset + businessConversations.length;
-        page.hasMore = businessConversations.length > 0 && page.offset < Number(payload?.total);
-        setConvHasMore(page.hasMore);
+        if(!isCurrentFetch())return;
+        if(settled.allFailed)throw settled.errors.conversations||settled.errors.guestInquiries;
+        const payload=settled.values.conversations;
+        if(readRegular&&!settled.errors.conversations)setBusinessCanReply(payload?.permissions?.canReply===true);
+        if(settled.hasFailure)setLoadError(isRateLimited(settled.errors.guestInquiries||settled.errors.conversations)?t('messages.rateLimitedWait'):t('messages.partialLoadFailed'));
+        const regular=(payload?.conversations||[]).map(conversation=>normalizeBusinessConversation(conversation,{team:t('messages.teamConversation'),business:t('messages.businessConversation')}));
+        const guest=Array.isArray(settled.values.guestInquiries?.data)?settled.values.guestInquiries.data:[];
+        setConversations(previous=>{const initial=append?previous:[];const seen=new Set(initial.map(item=>String(item.id)));return sortConversationsByActivity([...initial,...[...guest,...regular].filter(item=>!seen.has(String(item.id)))]);});
+        if(readRegular&&!settled.errors.conversations){page.offset=offset+regular.length;page.regularMore=page.offset<Number(payload?.total)&&regular.length>0;}else if(!append){page.offset=0;page.regularMore=true;}
+        if(readGuests&&!settled.errors.guestInquiries){page.guestOffset=guestOffset+guest.length;page.guestMore=guest.length===50;}else if(!append){page.guestOffset=0;page.guestMore=true;}
+        page.hasMore=page.regularMore||page.guestMore;setConvHasMore(page.hasMore);
         return;
       }
       const baseParams = businessFilter !== 'all' ? { business_id: businessFilter } : undefined;
@@ -506,7 +497,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         setConvLoadingMore(false);
       }
     }
-  }, [businessId, businessFilter, t]);
+  }, [businessId, businessFilter, businessId?query:'', t]);
 
   const fetchArchived = useCallback(async ({ append = false } = {}) => {
     // D-2465: a refresh after archive/restore supersedes an in-flight
@@ -796,6 +787,22 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return () => { cancelled = true; };
   }, [location.search, basePath, businessId, navigate, t]);
 
+  const seededId=embedded&&businessId?searchParams.get('conversationId'):null;
+  const clearSeed=()=>{if(seededId)setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete('conversationId');return next;},{replace:true});};
+  useEffect(()=>{
+    if(!seededId||!businessId||!embedded)return;
+    let current=true;const abort=new AbortController();
+    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(seededId)){setLoadError(t('messages.loadFailed'));return;}
+    api.get(`/businesses/${businessId}/messages/${seededId}`,{params:{limit:1,markRead:false},signal:abort.signal}).then(({data})=>{
+      if(!current)return;
+      if(String(data?.id)!==seededId||String(data?.business_id)!==String(businessId))throw Error('scope mismatch');
+      const row=normalizeBusinessConversation(data,{team:t('messages.teamConversation'),business:t('messages.businessConversation')});
+      setConversations(prev=>prev.some(x=>String(x.id)===seededId)?prev:[row,...prev]);
+      setEmbeddedInquiryId(null);setEmbeddedConversationId(seededId);
+    }).catch(()=>{if(current){setEmbeddedConversationId(null);setLoadError(t('messages.loadFailed'));}});
+    return()=>{current=false;abort.abort();};
+  },[seededId,businessId,embedded,userId,t]);
+
   // Slice A (item 4, D-1457): muted rows show no badge and count toward no
   // unread total. Slice A (item 1): the needs-reply total drives the filter chip.
   const unreadCount = useMemo(
@@ -832,14 +839,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       matchesListFilter(conv, filter, { userId, newInbound })
       && conversationMatchesSide(userId, conv, sideFilter)
       && (businessFilter === 'all' || String(conv.business_id) === String(businessFilter))
-      && conversationMatchesQuery(conv, query)
+      && (businessId || conversationMatchesQuery(conv, query))
     ));
     // Keep keyboard navigation in the same order as the flat customer inbox.
     if (!embedded && inboxPersona === 'customer') {
       visible.sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
     }
     return visible;
-  }, [conversations, query, filter, sideFilter, businessFilter, newInbound, userId, embedded, inboxPersona]);
+  }, [conversations, query, filter, sideFilter, businessFilter, newInbound, userId, embedded, inboxPersona, businessId]);
 
   const filteredArchivedConversations = useMemo(
     () => archivedConversations.filter((conv) => conversationMatchesQuery(conv, query)),
@@ -912,6 +919,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     // Slice G (item 64): opts.messageId opens the thread at that bubble via
   // the shared #msg-<messageId> deep link (slice B renders the element id).
   const handleOpen = (conv, opts = {}) => {
+    clearSeed();
     const convId = conv.id;
     const messageId = opts?.messageId || null;
     setNewInbound((prev) => {
@@ -1170,6 +1178,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   };
 
   const closeThread = (archiveOverride) => {
+    clearSeed();
     if (embedded) {
       setEmbeddedConversationId(null);
       setEmbeddedInquiryId(null);
@@ -1226,7 +1235,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     + (sideFilter !== 'all' ? 1 : 0)
     + (businessFilter !== 'all' ? 1 : 0)
     + (showArchived ? 1 : 0);
-  const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
+  const showStandaloneEmpty = !businessId && !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
 
   const workspaceContent = (
     <div
@@ -1423,7 +1432,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   )}
                 </div>
               )}
-              {embedded && !hintSeen && (
+              {embedded && !hintSeen && (!businessId || conversations.length > 0) && (
                 <div className="msg-gesture-hint" role="note">
                   <p>{t('msgShell.gestureHint')}</p>
                   <button type="button" onClick={dismissHint} aria-label={t('msgShell.dismissHint')} data-track-private>
@@ -1636,6 +1645,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </div>
             ) : conversations.length === 0 ? (
               hasThread ? <ConversationRailEmpty t={t} onClose={closeThread} />
+                : businessId ? <div className="business-inbox-empty"><MessageSquare size={24} aria-hidden/><h2>{t('messages.businessEmptyTitle')}</h2><p>{t('messages.businessEmptyDescription')}</p><button type="button" className="bh-btn" onClick={()=>fetchConversations()} data-track-private>{t('common.refresh')}</button></div>
                 : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
             ) : filteredConversations.length === 0 ? (
               <div className="messages-empty compact">
@@ -1781,7 +1791,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   </>
                 )}
               </div>
-            ) : (
+            ) : businessId && conversations.length === 0 ? null : (
               <div className="messages-thread-empty desktop-only">
                 <MessageSquare size={32} />
                 <h2>{t('messages.selectConversation')}</h2>

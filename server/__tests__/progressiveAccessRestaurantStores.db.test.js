@@ -91,7 +91,7 @@ ddescribe('restaurant assigned store scope (WP-061, real database)', () => {
        VALUES ($1, $2, $3, $4, $5, 'active', NOW()) RETURNING id`, [biz, owner, user, role, `${role}-${user}@example.invalid`])).rows[0].id;
   }
   const put = (u, r, m, body) => request(app).put(`/api/restaurants/${r}/location-access/${m}`).set('x-test-user', u).send(body);
-  const clear = (u, r, m) => request(app).delete(`/api/restaurants/${r}/location-access/${m}`).set('x-test-user', u);
+  const clear = (u, r, m, body={}) => request(app).delete(`/api/restaurants/${r}/location-access/${m}`).set('x-test-user', u).send(body);
   const menuPatch = (u, r, l, item) => request(app).patch(`/api/restaurants/${r}/locations/${l}/menu-items/${item}`).set('x-test-user', u).send({ isAvailable: false });
 
   beforeAll(async () => {
@@ -140,7 +140,12 @@ ddescribe('restaurant assigned store scope (WP-061, real database)', () => {
 
     // The owner is not store-scoped.
     expect((await put(owner, r, empM, { locationIds: [storeA, storeB] })).status).toBe(200);
-    expect((await clear(owner, r, empM)).status).toBe(200);
+    expect((await clear(owner, r, empM)).body.code).toBe('all_store_confirmation_required');
+    expect((await clear(owner, r, empM,{scope:'all',confirm:true,expectedLocationIds:[storeA]})).body.code).toBe('store_scope_changed');
+    expect((await pool.query("SELECT count(*)::int n FROM restaurant_location_memberships WHERE membership_id=$1 AND status='active'",[empM])).rows[0].n).toBe(2);
+    const valid={scope:'all',confirm:true,expectedLocationIds:[storeA,storeB]};
+    expect((await clear(owner, r, empM,valid)).status).toBe(200);
+    expect((await clear(owner,r,empM,valid)).body.code).toBe('store_scope_changed');
     const audit = await pool.query(
       `SELECT action FROM business_audit_log WHERE business_id = $1 AND action LIKE 'restaurant.location_memberships.%' ORDER BY id`, [biz]);
     expect(audit.rows.map((x) => x.action)).toEqual([

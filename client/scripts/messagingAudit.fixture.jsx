@@ -30,7 +30,7 @@ const merchant = {
 const staff = { ...merchant, id: 'staff', conversation_type: 'team', subject: 'Staff huddle',
   customer_id: null, customer_name: null, legacy_conversation_id: null, unread_count: 0 };
 window.merchant = {
-  reads: [], offsets: [], canReply: !location.search.includes('viewer'), posts: [],
+  reads: [], offsets: [], regularRequests: [], guestRequests: [], canReply: !location.search.includes('viewer'), posts: [],
   rail: { state: 'single', order: { id: 'order1', status: 'preparing', paymentStatus: 'paid',
     queueNumber: 7, fulfillmentType: 'pickup', pickupCodeState: 'pending', totalCents: 2599, currencyCode: 'HTG',
     items: [{ name: 'Fixture plate', quantity: 2, lineTotalCents: 2599 }] } },
@@ -41,9 +41,20 @@ window.api = {
     const permissions = { canReply: shop.canReply, all: false, canAssign: false };
     if (url === '/businesses/41/messages') {
       shop.offsets.push(params.offset);
+      shop.regularRequests.push(params);
       const list = location.search.includes('pages') ? [merchant, ...Array.from({ length: 99 }, (_, i) =>
         ({ ...staff, id: 'row' + i, subject: 'Fixture ' + i })), staff] : [merchant, staff];
       return { data: { permissions, conversations: list.slice(params.offset, params.offset + params.limit), total: list.length } };
+    }
+    if (url === '/messages/guest-inquiries') {
+      const list = location.search.includes('guestPages') && String(params.business_id) === '41'
+        ? Array.from({length: 51}, (_, i) => ({
+            id: 'guest-inquiry-' + i, is_guest_inquiry: true, business_id: 41,
+            helper_id: user.id, status: 'active', other_user_name: 'Guest fixture ' + i,
+            last_message_at: '2026-01-03', last_message: 'Guest inquiry', unread_count: 0,
+          })) : [];
+      shop.guestRequests.push(params);
+      return {data: list.slice(params.offset || 0, (params.offset || 0) + (params.limit || 100))};
     }
     if (url.startsWith('/businesses/41/messages/')) {
       shop.reads.push(params);

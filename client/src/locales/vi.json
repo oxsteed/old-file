@@ -3570,7 +3570,9 @@
     "unblockUser": "Bỏ chặn",
     "userUnblocked": "Đã bỏ chặn người dùng.",
     "unblockFailed": "Không thể bỏ chặn người dùng này.",
-    "unblockConfirm": "Bỏ chặn người này để hai bạn có thể nhắn tin cho nhau lại?"
+    "unblockConfirm": "Bỏ chặn người này để hai bạn có thể nhắn tin cho nhau lại?",
+    "businessEmptyTitle": "Chưa có cuộc trò chuyện của doanh nghiệp",
+    "businessEmptyDescription": "Tin nhắn khách hàng và yêu cầu của khách được phân công cho doanh nghiệp này sẽ xuất hiện tại đây. Trò chuyện cá nhân vẫn nằm trong hộp thư cá nhân."
   },
   "dashboard": {
     "welcome": "Chào mừng {{name}} trở lại!",
@@ -7142,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Không gian làm việc",
+      "commerce": "Thương mại",
+      "people": "Đội ngũ",
+      "management": "Quản lý"
+    },
     "invoiceAmountsLocked": "Không thể thay đổi các mục và tổng tiền sau khi hóa đơn được gửi.",
     "financialAmountUnavailable": "Không thể xác minh tiền tệ hoặc số tiền. Hãy làm mới trước khi thay đổi.",
     "procurement": {
@@ -7612,7 +7620,9 @@
       "showGallery": "Hiển thị thư viện ảnh",
       "showHours": "Hiển thị giờ mở cửa",
       "showPolicies": "Hiển thị chính sách",
-      "showFaqs": "Hiển thị câu hỏi thường gặp"
+      "showFaqs": "Hiển thị câu hỏi thường gặp",
+      "photosSavedTextFailed": "Ảnh đã được lưu nhưng chi tiết hồ sơ chưa được lưu. Phần bản nháp còn lại của bạn được giữ nguyên.",
+      "reloadDiscard": "Tải lại hồ sơ hiện đã lưu và hủy các thay đổi chưa lưu của bạn?"
     },
     "kpiMtdRevenue": "Doanh thu tháng này",
     "kpiMtdProfit": "Lợi nhuận tháng này",
@@ -8410,7 +8420,11 @@
       "testStatusFailed": "Kiểm tra thất bại",
       "testStatusUntestable": "Không thể kiểm tra",
       "webhookEnvironment": "Môi trường",
-      "webhookEnvironmentHint": "Webhook kiểm tra chỉ nhận các bản gửi kiểm tra. Webhook production nhận các sự kiện trực tiếp."
+      "webhookEnvironmentHint": "Webhook kiểm tra chỉ nhận các bản gửi kiểm tra. Webhook production nhận các sự kiện trực tiếp.",
+      "rotationUncertain": "Có thể đã hoàn tất việc xoay vòng. Tải lại và kiểm tra bên nhận trước khi xoay vòng lần nữa.",
+      "setupPending": "Đã yêu cầu thiết lập",
+      "enabledUnverified": "Đã bật / chưa xác minh việc gửi",
+      "calendarRequestOnly": "Yêu cầu thiết lập Google Calendar. Điều này không kết nối hoặc đồng bộ hóa lịch."
     },
     "pricingRules": {
       "title": "Quy tắc giá",
@@ -10079,7 +10093,25 @@
       "visit_in_progress": "lượt thăm đang diễn ra",
       "clocked_in": "đã chấm công vào",
       "none": "không có"
-    }
+    },
+    "people": {
+      "allStatuses": "Tất cả trạng thái",
+      "otherHiringTools": "Thêm công cụ tuyển dụng",
+      "store": "Cửa hàng",
+      "allStores": "Tất cả cửa hàng",
+      "selectStore": "Chọn một cửa hàng",
+      "employeePortal": "Mở cổng thông tin nhân viên",
+      "planningTools": "Công cụ lập lịch làm việc",
+      "readFailed": "Không tải được phần này. Hãy thử lại trước khi thay đổi.",
+      "assignedRoster": "Đang hiển thị nhân viên của các cửa hàng được phân công cho bạn. Thay đổi quyền truy cập toàn doanh nghiệp cần người quản lý tất cả cửa hàng.",
+      "noMatchingMembers": "Không có thành viên nhóm phù hợp."
+    },
+    "invoiceResend": "Gửi lại hóa đơn",
+    "invoiceReplaceLink": "Gửi lại hóa đơn này và thay thế liên kết công khai trước đó?",
+    "invoiceVoid": "Vô hiệu hóa hóa đơn",
+    "invoiceVoidReason": "Lý do vô hiệu hóa hóa đơn (không hoàn tiền)",
+    "invoiceTermsInvalid": "Nhập số lượng, giá và thuế hợp lệ theo tiền tệ của hóa đơn.",
+    "invoiceRetryOriginal": "Hóa đơn này có thể đã được tạo. Hãy thử lại với các chi tiết ban đầu trước khi tạo hóa đơn khác."
   },
   "plans": {
     "free": "Miễn phí",
@@ -25858,7 +25890,24 @@
     "toastBlockSaved": "Đã chặn thời gian.",
     "toastBlockRemoved": "Đã xóa khung giờ chặn.",
     "toastBlockFailed": "Không thể lưu thay đổi này.",
-    "toastBlockInvalid": "Vui lòng nhập ngày hợp lệ với thời gian kết thúc sau thời gian bắt đầu."
+    "toastBlockInvalid": "Vui lòng nhập ngày hợp lệ với thời gian kết thúc sau thời gian bắt đầu.",
+    "confirmReactivate": "Kích hoạt lại dịch vụ này?",
+    "quickAddDisplayOnly": "Thêm nhanh dịch vụ chỉ hiển thị",
+    "cancellationHours": "Thời hạn thông báo hủy (giờ)",
+    "statusInactive": "Không hoạt động",
+    "statusPaused": "Tạm dừng",
+    "statusBookable": "Đã bật đặt chỗ trực tuyến",
+    "statusDisplayOnly": "Chỉ hiển thị",
+    "timeOffEndDate": "Ngày kết thúc",
+    "weeklyAvailability": "Giờ dịch vụ hằng tuần",
+    "inheritBusinessHours": "Sử dụng giờ làm việc của doanh nghiệp",
+    "assignStaff": "Phân công nhân viên",
+    "scheduleSaved": "Đã lưu giờ hằng tuần",
+    "staffAssignedSuccess": "Đã lưu phân công nhân viên",
+    "confirmRemoveStaff": "Gỡ phân công {{name}} khỏi {{service}}? Công việc và lịch sử hiện có sẽ được giữ lại.",
+    "staffRemovalBlocked": "Phân công lại hoặc xử lý các lịch đặt hiện tại của nhân viên này trước khi gỡ phân công.",
+    "staffLastOnline": "Phân công nhân viên thay thế hoặc tắt đặt lịch trực tuyến trước khi gỡ nhân viên cuối cùng được phân công.",
+    "staffRemoved": "Đã gỡ phân công nhân viên."
   },
   "businessClients": {
     "modalEdit": "Chỉnh sửa khách hàng",
@@ -25963,7 +26012,8 @@
     "avgJobValue": "Giá trị việc trung bình",
     "expenses": "Chi phí",
     "profit": "Lợi nhuận",
-    "month": "Tháng"
+    "month": "Tháng",
+    "invoiceOnlyNote": "Chỉ doanh thu từ hóa đơn đã thanh toán. Chi phí, lợi nhuận và tổng khoản thanh toán công việc của toàn doanh nghiệp chưa có cho đến khi xác minh được tiền tệ và doanh nghiệp liên quan."
   },
   "businessMessaging": {
     "title": "Cuộc trò chuyện",
@@ -26079,7 +26129,10 @@
       "copyLink": "Sao chép liên kết công khai mới"
     },
     "toastSentLinkCopied": "Đã gửi báo giá. Đã sao chép liên kết.",
-    "toastLinkRotated": "Đã sao chép liên kết mới. Liên kết cũ không còn hoạt động."
+    "toastLinkRotated": "Đã sao chép liên kết mới. Liên kết cũ không còn hoạt động.",
+    "confirmReplaceLink": "Thay thế liên kết này? Liên kết trước của khách hàng sẽ không còn hoạt động.",
+    "linkReady": "Liên kết báo giá đã sẵn sàng để chia sẻ. Liên kết chưa được sao chép hoặc gửi.",
+    "discardDraft": "Hủy những thay đổi báo giá chưa lưu?"
   },
   "investorDashboard": {
     "header": {
@@ -43837,7 +43890,10 @@
     "sku": "SKU",
     "variantCreated": "Đã tạo biến thể",
     "variantName": "Tên biến thể",
-    "variants": "Biến thể"
+    "variants": "Biến thể",
+    "publishMarketplace": "Đăng lên Sàn giao dịch",
+    "unpublishMarketplace": "Gỡ danh sách khỏi Sàn giao dịch",
+    "sourceManagedWarehouse": "Được quản lý bằng hệ thống quản lý kho (WMS)"
   },
   "inventory": {
     "initialStock": "Tồn kho ban đầu",
@@ -45965,7 +46021,16 @@
     "postFailed": "Không đăng được",
     "post": "Đăng",
     "composePlaceholder": "Chia sẻ tin tức từ doanh nghiệp của quý khách...",
-    "empty": "Chưa có bài đăng nào. Chia sẻ cập nhật đầu tiên của quý khách ở trên."
+    "empty": "Chưa có bài đăng nào. Chia sẻ cập nhật đầu tiên của quý khách ở trên.",
+    "retryOriginal": "Bài đăng trước đó có thể đã được lưu. Hãy thử lại đúng bản cập nhật đó trước khi đăng bài khác.",
+    "verificationRequired": "Cần xác minh doanh nghiệp và trạng thái hoạt động để đăng bài. Bạn vẫn có thể xem lại các bài đăng hiện có.",
+    "notPublic": "Không hiển thị công khai",
+    "newest": "Bài đăng mới nhất",
+    "status_draft": "Bản nháp",
+    "status_quarantine": "Đang chờ kiểm tra an toàn",
+    "status_failed": "Xử lý thất bại",
+    "status_blocked": "Đã chặn",
+    "status_ready": "Sẵn sàng"
   },
   "profileMedia": {
     "posted": "Đã đăng",
@@ -48042,7 +48107,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Lịch hẹn",
-      "order": "Đơn hàng"
+      "order": "Đơn hàng",
+      "message": "Tin nhắn"
     },
     "appointmentStatus": {
       "pending": "Đang chờ",
@@ -48713,7 +48779,10 @@
       "vendor_insurance_expired": "Bảo hiểm của nhà cung cấp này đã hết hạn.",
       "assignee_not_team_member": "Người được phân công phải là chủ sở hữu hoặc thành viên hiện tại của nhóm.",
       "unit_contact_scope": "Bạn chỉ có thể thực hiện việc này cho căn hộ của mình.",
-      "request_closed": "Yêu cầu này đã đóng."
+      "request_closed": "Yêu cầu này đã đóng.",
+      "approval_terms_changed": "Điều khoản phê duyệt đã thay đổi. Hãy tải lại và xem xét chi tiết hiện tại.",
+      "expense_currency_unverified": "Tiền tệ của khoản chi chưa được xác minh.",
+      "deposit_currency_unverified": "Tiền tệ của khoản tiền gửi chưa được xác minh."
     },
     "launch": {
       "title": "Launch status",
@@ -49006,7 +49075,8 @@
         "stripe": "Thẻ trực tuyến",
         "credit": "OxSteed Credit",
         "unknown": "Chưa ghi phương thức"
-      }
+      },
+      "currency": "Tiền tệ của khoản tiền gửi"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49159,7 +49229,9 @@
       "setAccess": "Đặt thời điểm kết thúc quyền truy cập",
       "revokeAccess": "Thu hồi quyền truy cập ngay",
       "revokeConfirm": "Kết thúc quyền truy cập hồ sơ của cựu thành viên này ngay bây giờ? Hồ sơ của họ vẫn được lưu.",
-      "accessRevoked": "Quyền truy cập đã kết thúc"
+      "accessRevoked": "Quyền truy cập đã kết thúc",
+      "revealSecrets": "Hiển thị thông tin bí mật",
+      "hideSecrets": "Ẩn thông tin bí mật"
     },
     "former": {
       "title": "Past workplaces",
@@ -57964,7 +58036,8 @@
       "confirmBookings": "Đặt lịch đang chờ xác nhận: {{count}}",
       "replyToMessages": "Cuộc trò chuyện với khách hàng đang chờ trả lời: {{count}}",
       "followUpInvoices": "Hóa đơn quá hạn cần theo dõi: {{count}}",
-      "reviewSetup": "Hoàn tất thiết lập doanh nghiệp của bạn"
+      "reviewSetup": "Hoàn tất thiết lập doanh nghiệp của bạn",
+      "reviewBookingRequests": "Yêu cầu đặt chỗ đang chờ xem xét: {{count}}"
     },
     "startBooking": "Bắt đầu dịch vụ",
     "inProgress": "Đang thực hiện",

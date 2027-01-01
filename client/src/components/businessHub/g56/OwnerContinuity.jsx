@@ -10,6 +10,7 @@ function Transfer({ businessId, owner }) {
   const p = useBizG56(url, 'continuity');
   const [f, setF] = useState({ to: '', name: '', note: '' });
   const [accepted, setAccepted] = useState(null);
+  const [revealed,setRevealed]=useState(false);const [copyError,setCopyError]=useState(false);const [copied,setCopied]=useState(null);
   if (!p.data) return <G56ReadState resource={p} label={p.tr('transfer')} />;
   const { open, mine, candidates } = p.data;
   return (
@@ -23,21 +24,24 @@ function Transfer({ businessId, owner }) {
         </div>
       )}
       {accepted?.credentials_rotated && (
-        <div role="status">
-          <p>{p.tr('credentialsRotated', { apiKeys: accepted.credentials_rotated.api_keys, integrations: accepted.credentials_rotated.integrations, webhooks: accepted.credentials_rotated.webhooks })}</p>
+        <div>
+          <p role="status">{p.tr('credentialsRotated', { apiKeys: accepted.credentials_rotated.api_keys, integrations: accepted.credentials_rotated.integrations, webhooks: accepted.credentials_rotated.webhooks })}</p>
           {accepted.rotated_webhook_secrets?.length > 0 && (
             <div>
               <p>{p.tr('newWebhookSecrets')}</p>
               <ul>
                 {accepted.rotated_webhook_secrets.map(s => (
                   <li key={s.webhook_id}>
-                    <span>{s.webhook_url}</span> <code>{s.webhook_secret}</code>{' '}
-                    <button type="button" onClick={() => navigator.clipboard.writeText(s.webhook_secret)} aria-label={p.tr('copySecret')} data-track="ui.c3d9e8f117.11">{p.tr('copySecret')}</button>
+                    <span>{s.webhook_url}</span> <code>{revealed?s.webhook_secret:'••••••••'}</code>{' '}
+                    <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(s.webhook_secret);setCopied(s.webhook_id);setCopyError(false);}catch{setCopyError(true);setCopied(null);}}} aria-label={p.tr('copySecret')} data-track="ui.c3d9e8f117.11">{copied===s.webhook_id?p.t('common.copied'):p.tr('copySecret')}</button>
                   </li>
                 ))}
               </ul>
+              <button type="button" onClick={()=>setRevealed(v=>!v)} data-track-private>{p.tr(revealed?'hideSecrets':'revealSecrets')}</button>
+              {copyError&&<p role="alert">{p.t('bizG56.errors.saveError')}</p>}
             </div>
           )}
+          <button type="button" onClick={()=>{setAccepted(null);setCopied(null);setRevealed(false);setCopyError(false);}} data-track-private>{p.t('common.dismiss')}</button>
         </div>
       )}
       {open ? (

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback,useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import OxsteedCreditTopupPanel from '../../credit/OxsteedCreditTopupPanel';
@@ -14,6 +14,8 @@ function BusinessCreditFundingTab({ businessId, members, currency, canFund, scop
   const { t } = useTranslation();
   const { t: ct } = useTranslation('credit');
   const [historyOffset, setHistoryOffset] = useState(0);
+  const [selected,setSelected]=useState(null);
+  const funding=useMemo(()=>({businessId,members}),[businessId,members]);
   const read = useCallback(() => listBusinessCreditTopupPage(businessId, { offset: historyOffset }), [businessId, historyOffset]);
   const resource = useWorkspaceResource({ scopeKey: JSON.stringify([scopeKey, businessId, historyOffset]), enabled: true, read });
   const history = resource.data?.topups || [];
@@ -27,11 +29,9 @@ function BusinessCreditFundingTab({ businessId, members, currency, canFund, scop
   };
   return (
     <div>
-      {canFund && <OxsteedCreditTopupPanel
-        currency={currency || 'USD'}
-        businessFunding={{ businessId, members }}
-        onCredited={loadHistory}
-      />}
+      {(canFund||selected)&&<section className="bh-card">{selected&&<button className="bh-btn" type="button" onClick={()=>setSelected(null)} data-track-private>{t('common.close')}</button>}<OxsteedCreditTopupPanel key={selected||'new'}
+        currency={currency} businessFunding={funding} initialTopupId={selected} disabled={!canFund} readOnlyRecord={!canFund}
+        onCredited={loadHistory}/></section>}
       <section className="bh-card" aria-labelledby="bh-credit-history">
         <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle')}</h2>
         {historyLoading ? <p className="bh-loading" role="status">{t('businessHub.loading')}</p> : historyError ? (
@@ -42,8 +42,8 @@ function BusinessCreditFundingTab({ businessId, members, currency, canFund, scop
         ) : history.length === 0 ? (
           <p>{t('businessHub.creditHistoryEmpty')}</p>
         ) : (
-          <table className="bh-table">
-            <thead><tr><th>{t('businessHub.creditHistoryMember')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditHistoryApproval')}</th><th>{t('businessHub.creditHistoryReason')}</th></tr></thead>
+          <div className="bh-table-wrap" role="region" tabIndex={0} aria-label={t('businessHub.creditHistoryTitle')}><table className="bh-table">
+            <thead><tr><th>{t('businessHub.creditHistoryMember')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditHistoryApproval')}</th><th>{t('businessHub.creditHistoryReason')}</th><th>{t('businessHub.colDue')}</th><th>{t('businessHub.colActions')}</th></tr></thead>
             <tbody>
               {history.map((row) => (
                 <tr key={row.id}>
@@ -51,11 +51,11 @@ function BusinessCreditFundingTab({ businessId, members, currency, canFund, scop
                   <td>{hubMinor(row.amountCents, row.currencyCode, t, row.currencyMinorUnits)}</td>
                   <td>{ct(`walletTopup.status.${row.status}`, { defaultValue: row.status })}</td>
                   <td>{row.fundingState ? ct(`walletTopup.fundingState_${row.fundingState}`, { defaultValue: row.fundingState }) : '-'}</td>
-                  <td>{row.fundingReason || '-'}</td>
+                  <td>{row.fundingReason || '-'}</td><td>{fmtDate(row.createdAt)}</td><td><button className="bh-btn" type="button" onClick={()=>setSelected(row.id)} data-track-private>{t('common.view')}</button></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))} data-track-private>{t('reviewW11Learn.previousPage')}</button>}
         {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)} data-track-private>{t('reviewW11Learn.nextPage')}</button>}
@@ -167,7 +167,7 @@ function BusinessCreditRevenueSection({ businessId, scopeKey }) {
           {revenue.settlements?.length === 0 ? (
             <p>{t('businessHub.creditRevenueNoSettlements')}</p>
           ) : (
-            <table className="bh-table">
+            <div className="bh-table-wrap" role="region" tabIndex={0} aria-label={t('businessHub.creditRevenueSettlements')}><table className="bh-table">
               <thead><tr><th>{t('businessHub.creditRevenuePeriod')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditRevenueNet')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditRevenuePayout')}</th><th>{t('businessHub.creditRevenuePaidAt')}</th></tr></thead>
               <tbody>
                 {revenue.settlements.map((settlement) => (
@@ -181,7 +181,7 @@ function BusinessCreditRevenueSection({ businessId, scopeKey }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
           {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))} data-track-private>{t('reviewW11Learn.previousPage')}</button>}
           {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)} data-track-private>{t('reviewW11Learn.nextPage')}</button>}
@@ -194,7 +194,7 @@ function BusinessCreditRevenueSection({ businessId, scopeKey }) {
 
 export default function BusinessCreditWorkspace({ businessId, members, currency, scopeKey, canReadRevenue, canReadFunding, canFund }) {
   return <>
-    {canReadRevenue && <BusinessCreditRevenueSection key={businessId} businessId={businessId} scopeKey={scopeKey} />}
-    {canReadFunding && <BusinessCreditFundingTab key={businessId} businessId={businessId} members={members} currency={currency} scopeKey={scopeKey} canFund={canFund} />}
+    {canReadRevenue && <BusinessCreditRevenueSection key={scopeKey||businessId} businessId={businessId} scopeKey={scopeKey} />}
+    {canReadFunding && <BusinessCreditFundingTab key={scopeKey||businessId} businessId={businessId} members={members} currency={currency} scopeKey={scopeKey} canFund={canFund} />}
   </>;
 }

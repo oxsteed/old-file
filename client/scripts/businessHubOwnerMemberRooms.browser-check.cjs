@@ -91,12 +91,20 @@ test('real Owner console and My Work share scoped loading, failure/retry, dialog
     const errors=[];page.on('pageerror',err=>{errors.push(err.message);console.error('fixture page error',err.message)});
     await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:')?route.continue():route.abort());
     await page.goto('http://127.0.0.1:'+server.address().port);
+    const ownerNav=language=>page.getByRole('navigation',{name:language.bizG56.tabs.ownerConsole});
+    const workNav=language=>page.getByRole('navigation',{name:language.bizG56.tabs.myWork});
+    async function choose(nav,label){const button=nav.getByRole('button',{name:label,exact:true});await button.waitFor();if(await button.getAttribute('aria-pressed')!=='true')await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');}
+    // Default task-first Operations does not eagerly read launch/reports.
+    await ownerNav(en).getByRole('button',{name:en.bizG56.oversight.title,exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.fixture.calls.some(p=>p.endsWith('/owner/launch-readiness'))),false);
+    await choose(ownerNav(en),en.bizG56.launch.title);
     const launch=page.locator('.g56-state-panel').filter({has:page.getByRole('heading',{name:en.bizG56.launch.title,exact:true})});
     await launch.getByRole('alert').waitFor();
     await page.evaluate(()=>window.fixture.launch='ready');
     await launch.getByRole('button',{name:en.common.retry}).click();
     await page.getByText(en.bizG56.launch.noServices,{exact:true}).waitFor();
     await page.evaluate(()=>window.renderFixture('work',401));
+    await choose(workNav(en),en.bizG56.work.inbox);
     const inbox=page.locator('.g56-state-panel').filter({has:page.getByRole('heading',{name:en.bizG56.work.inbox,exact:true})});
     await inbox.getByRole('alert').waitFor();
     await page.evaluate(()=>window.fixture.inbox='ready');
@@ -110,10 +118,12 @@ test('real Owner console and My Work share scoped loading, failure/retry, dialog
     await dialog.waitFor({state:'detached'});
     assert.equal(await open.evaluate(el=>el===document.activeElement),true);
     await page.evaluate(()=>{window.fixture.delay='/businesses/402/work/inbox';window.fixture.board='malformed';window.renderFixture('work',402)});
+    await choose(workNav(en),en.bizG56.work.inbox);
     await page.waitForFunction(()=>typeof window.fixture.resolveDelayed==='function');
     assert.equal(await page.getByText('Prior tenant note',{exact:false}).count(),0);
     await page.evaluate(()=>window.fixture.resolveDelayed({data:{unread:0,items:[]}}));
     await page.getByText(en.bizG56.work.inboxEmpty,{exact:true}).waitFor();
+    await choose(workNav(en),en.bizG56.work.board);
     const boardError=page.locator('.g56-state-panel').filter({has:page.getByRole('heading',{name:en.bizG56.work.board,exact:true})});
     await boardError.getByRole('alert').waitFor();
     await page.evaluate(()=>window.fixture.board='valid');
@@ -123,6 +133,7 @@ test('real Owner console and My Work share scoped loading, failure/retry, dialog
     await page.evaluate(()=>window.arabic());
     await page.getByRole('heading',{name:ar.bizG56.tabs.myWork,exact:true,level:2}).waitFor();
     await page.evaluate(()=>{window.fixture.delay=null;window.dispatchEvent(new Event('oxsteed:access-changed'))});
+    await choose(workNav(ar),ar.bizG56.work.inbox);
     await page.getByText('Current tenant note',{exact:false}).waitFor();
     await page.getByRole('button',{name:ar.bizG56.work.open,exact:true}).first().click();
     const mobileDialog=page.getByRole('dialog',{name:ar.bizG56.job.title});
@@ -143,11 +154,17 @@ test('real Owner console and My Work share scoped loading, failure/retry, dialog
     const heatRegion=oversight.locator('.g56-state-panel').filter({has:page.getByRole('alert')}).first();await heatRegion.getByRole('alert').waitFor();
     await page.evaluate(()=>window.fixture.heat='ready');await heatRegion.getByRole('button',{name:ar.common.retry}).click();
     await oversight.getByRole('cell',{name:ar.bizG56.oversight.cellTitle.replace('{{hour}}','7').replace('{{booked}}','3').replace('{{staffed}}','2'),exact:true}).waitFor();
+    await choose(ownerNav(ar),ar.bizG56.reports.title);
     const reports=page.locator('.g56-panel').filter({has:page.getByRole('heading',{name:ar.bizG56.reports.title,exact:true,level:3})});
     await reports.getByText('Fixture 90-day quote reviewer',{exact:true}).waitFor();
     await reports.getByLabel(ar.bizG56.reports.period,{exact:true}).first().selectOption('30d');
     await reports.getByText('Fixture 30-day quote reviewer',{exact:true}).waitFor();
     assert.equal(await reports.getByText('Fixture 90-day quote reviewer',{exact:true}).count(),0);
+    await page.setViewportSize({width:320,height:800});await page.evaluate(()=>document.documentElement.dir='rtl');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+    assert.ok(await reports.locator('.g56-data-table').count()>0);
+    assert.equal(await reports.locator('.g56-data-table').first().getAttribute('tabindex'),'0');
+    await choose(ownerNav(ar),ar.bizG56.oversight.title);
     const dispatch=page.locator('.g56-panel').filter({has:page.getByRole('heading',{name:ar.bizG56.team.dispatch,exact:true,level:3})});
     const details=dispatch.getByRole('button',{name:ar.bizG56.team.details,exact:true});
     await details.first().click();await dispatch.getByText('Fixture first candidate',{exact:false}).waitFor();
@@ -156,11 +173,9 @@ test('real Owner console and My Work share scoped loading, failure/retry, dialog
     assert.equal(await dispatch.getByLabel(ar.bizG56.team.docTitle,{exact:true}).inputValue(),'');
     assert.equal(await dispatch.getByText('Fixture first candidate',{exact:false}).count(),0);
     assert.equal(await details.nth(1).getAttribute('aria-expanded'),'true');
-    await page.setViewportSize({width:320,height:800});await page.evaluate(()=>document.documentElement.dir='rtl');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
-    assert.ok(await reports.locator('.g56-data-table').count()>0);
-    assert.equal(await reports.locator('.g56-data-table').first().getAttribute('tabindex'),'0');
     await page.evaluate(()=>window.renderFixture('work',403));
+    await choose(workNav(ar),ar.bizG56.work.board);
     await page.getByText('Fixture original day visit',{exact:false}).waitFor();
     const day=page.locator('.g56-panel').filter({has:page.getByRole('heading',{name:ar.bizG56.work.day,exact:true,level:3})});
     await day.getByLabel(ar.bizG56.work.date,{exact:true}).fill('2026-12-02');
@@ -172,9 +187,11 @@ test('real Owner console and My Work share scoped loading, failure/retry, dialog
     await page.evaluate(()=>window.fixture.day='ready');
     await day.getByRole('button',{name:ar.common.retry,exact:true}).click();
     await day.getByText('Fixture selected day visit',{exact:false}).waitFor();
+    await choose(workNav(ar),ar.bizG56.sched.coverage);
     await page.getByText('Fixture coverage member',{exact:false}).waitFor();
     await page.getByText('Fixture read-only handover',{exact:false}).waitFor();
     await page.getByText('Fixture feedback text',{exact:false}).waitFor();
+    await choose(workNav(ar),ar.bizG56.work.board);
     const board=page.locator('.g56-panel').filter({has:page.getByRole('heading',{name:ar.bizG56.work.board,exact:true,level:3})});
     await board.getByRole('button',{name:ar.bizG56.work.open,exact:true}).first().click();
     const successfulDetail=page.getByRole('dialog',{name:ar.bizG56.job.title});

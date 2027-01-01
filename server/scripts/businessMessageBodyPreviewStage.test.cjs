@@ -65,11 +65,14 @@ test('exact canonical writer SQL, authenticated preview, tenant/row/mirror bindi
   assert.throws(()=>hydrate(strictRow,2));assert.throws(()=>hydrate({...strictRow,id:foreign},1));
   assert.throws(()=>hydrate({...strictRow,_body_latest:{...strictRow._body_latest,legacy_message_id:null}},1));
   assert.throws(()=>stage.testOnly.open(strictRow._body_latest,{}));
-  // Actual customer mirror insert with a distinct identity and scope.
+  // Actual customer mirror insert with a distinct identity, scope and original timestamp.
+  const {rows:[{source_at:sourceAt}]}=await pg.query("SELECT created_at + interval '1 second' AS source_at FROM business_messages WHERE id=$1",[first]);
   const second=await tx(async()=>{await pg.query('SELECT id FROM business_conversations WHERE id=$1 FOR SHARE',[thread]);
-   const {rows:[m]}=await pg.query(mirror,[thread,v,'Synthetic Customer',null,'customer','second exact body','text',original2,id(42),legacy]);
+   const {rows:[m]}=await pg.query(mirror,[thread,v,'Synthetic Customer',null,'customer','second exact body','text',original2,id(42),legacy,sourceAt]);
    // Distinct source identity; real service preserves its earlier advisory replay lookup.
    await capture(m.id,thread,1);return m.id;});
+  const {rows:[mirrored]}=await pg.query('SELECT created_at FROM business_messages WHERE id=$1',[second]);
+  assert.equal(mirrored.created_at.toISOString(),sourceAt.toISOString());
   const newRow=await preview(thread,1);assert.equal(hydrate(newRow,1).last_message,'second exact body');
   assert.throws(()=>hydrate({...newRow,_body_latest:{...newRow._body_latest,content_encrypted:strictRow._body_latest.content_encrypted}},1));
   await assert.rejects(tx(()=>capture(second,thread,2)));

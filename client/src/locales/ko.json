@@ -3570,7 +3570,9 @@
     "unblockUser": "차단 해제",
     "userUnblocked": "사용자 차단이 해제되었습니다.",
     "unblockFailed": "이 사용자의 차단을 해제할 수 없습니다.",
-    "unblockConfirm": "이 사람의 차단을 해제하면 다시 서로 메시지를 주고받을 수 있습니다. 해제하시겠어요?"
+    "unblockConfirm": "이 사람의 차단을 해제하면 다시 서로 메시지를 주고받을 수 있습니다. 해제하시겠어요?",
+    "businessEmptyTitle": "아직 사업체 대화가 없습니다",
+    "businessEmptyDescription": "이곳에는 이 사업체의 고객 메시지와 배정된 게스트 문의가 표시됩니다. 개인 채팅은 개인 받은편지함에 유지됩니다."
   },
   "dashboard": {
     "welcome": "돌아오신 것을 환영합니다, {{name}}님!",
@@ -7142,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "작업 공간",
+      "commerce": "상거래",
+      "people": "팀",
+      "management": "관리"
+    },
     "invoiceAmountsLocked": "청구서를 보낸 후에는 항목과 총액을 변경할 수 없습니다.",
     "financialAmountUnavailable": "통화 또는 금액을 확인할 수 없습니다. 변경하기 전에 새로고침하세요.",
     "procurement": {
@@ -7612,7 +7620,9 @@
       "showGallery": "갤러리 표시",
       "showHours": "영업 시간 표시",
       "showPolicies": "정책 표시",
-      "showFaqs": "FAQ 표시"
+      "showFaqs": "FAQ 표시",
+      "photosSavedTextFailed": "사진은 저장되었지만 프로필 상세 정보는 저장되지 않았습니다. 남은 초안은 보존됩니다.",
+      "reloadDiscard": "현재 저장된 프로필을 다시 불러오고 저장되지 않은 변경 사항을 삭제하시겠습니까?"
     },
     "kpiMtdRevenue": "당월 누적 수익",
     "kpiMtdProfit": "당월 누적 이익",
@@ -8410,7 +8420,11 @@
       "testStatusFailed": "테스트 실패",
       "testStatusUntestable": "테스트할 수 없음",
       "webhookEnvironment": "환경",
-      "webhookEnvironmentHint": "테스트 웹훅은 테스트 전송만 받습니다. 운영 웹훅은 실제 이벤트를 받습니다."
+      "webhookEnvironmentHint": "테스트 웹훅은 테스트 전송만 받습니다. 운영 웹훅은 실제 이벤트를 받습니다.",
+      "rotationUncertain": "회전 작업이 완료되었을 수 있습니다. 다시 회전하기 전에 새로고침하고 수신자를 검토하세요.",
+      "setupPending": "설정 요청됨",
+      "enabledUnverified": "활성화 / 전송 미확인",
+      "calendarRequestOnly": "Google Calendar 설정을 요청합니다. 캘린더를 연결하거나 동기화하지 않습니다."
     },
     "pricingRules": {
       "title": "가격 규칙",
@@ -10079,7 +10093,25 @@
       "visit_in_progress": "방문 진행 중",
       "clocked_in": "출근 중",
       "none": "없음"
-    }
+    },
+    "people": {
+      "allStatuses": "모든 상태",
+      "otherHiringTools": "추가 채용 도구",
+      "store": "매장",
+      "allStores": "모든 매장",
+      "selectStore": "매장 선택",
+      "employeePortal": "직원 포털 열기",
+      "planningTools": "일정 계획 도구",
+      "readFailed": "이 섹션을 불러올 수 없습니다. 변경하기 전에 다시 시도하세요.",
+      "assignedRoster": "배정된 매장의 직원이 표시됩니다. 사업 전체의 접근 권한을 변경하려면 모든 매장의 관리자여야 합니다.",
+      "noMatchingMembers": "일치하는 팀원이 없습니다."
+    },
+    "invoiceResend": "청구서 다시 보내기",
+    "invoiceReplaceLink": "이 청구서를 다시 보내고 이전 공개 링크를 교체하시겠습니까?",
+    "invoiceVoid": "청구서 무효화",
+    "invoiceVoidReason": "청구서를 무효화하는 이유(환불되지 않음)",
+    "invoiceTermsInvalid": "청구서 통화로 유효한 수량, 가격 및 세금을 입력하세요.",
+    "invoiceRetryOriginal": "이 청구서가 이미 생성되었을 수 있습니다. 다른 청구서를 생성하기 전에 원래 세부 정보로 다시 시도하세요."
   },
   "plans": {
     "free": "무료",
@@ -25858,7 +25890,24 @@
     "toastBlockSaved": "시간이 차단되었습니다.",
     "toastBlockRemoved": "차단이 삭제되었습니다.",
     "toastBlockFailed": "이 변경 사항을 저장하지 못했습니다.",
-    "toastBlockInvalid": "종료 시간이 시작 시간보다 늦은 유효한 날짜를 입력하십시오."
+    "toastBlockInvalid": "종료 시간이 시작 시간보다 늦은 유효한 날짜를 입력하십시오.",
+    "confirmReactivate": "이 서비스를 다시 활성화하시겠습니까?",
+    "quickAddDisplayOnly": "표시 전용 서비스를 빠르게 추가",
+    "cancellationHours": "취소 통지 시간(시간)",
+    "statusInactive": "비활성",
+    "statusPaused": "일시 정지됨",
+    "statusBookable": "온라인 예약 활성화됨",
+    "statusDisplayOnly": "표시 전용",
+    "timeOffEndDate": "종료일",
+    "weeklyAvailability": "주간 서비스 시간",
+    "inheritBusinessHours": "사업체 영업시간 사용",
+    "assignStaff": "직원 배정",
+    "scheduleSaved": "주간 시간이 저장되었습니다",
+    "staffAssignedSuccess": "직원 배정이 저장되었습니다",
+    "confirmRemoveStaff": "{{service}}에서 {{name}}님의 배정을 해제할까요? 기존 작업과 기록은 보존됩니다.",
+    "staffRemovalBlocked": "이 직원의 배정을 해제하기 전에 현재 예약을 재배정하거나 처리하세요.",
+    "staffLastOnline": "마지막으로 배정된 직원의 배정을 해제하기 전에 대체 직원을 배정하거나 온라인 예약을 비활성화하세요.",
+    "staffRemoved": "직원 배정이 해제되었습니다."
   },
   "businessClients": {
     "modalEdit": "고객 편집",
@@ -25963,7 +26012,8 @@
     "avgJobValue": "평균 작업 금액",
     "expenses": "비용",
     "profit": "이익",
-    "month": "월"
+    "month": "월",
+    "invoiceOnlyNote": "결제 완료된 청구서 매출만 표시합니다. 통화와 사업체 귀속을 확인할 수 있을 때까지 사업 전체 비용, 이익 및 작업 지급액 합계는 사용할 수 없습니다."
   },
   "businessMessaging": {
     "title": "대화",
@@ -26079,7 +26129,10 @@
       "copyLink": "새 공개 링크 복사"
     },
     "toastSentLinkCopied": "견적을 보냈습니다. 링크가 복사되었습니다.",
-    "toastLinkRotated": "새 링크가 복사되었습니다. 이전 링크는 더 이상 사용할 수 없습니다."
+    "toastLinkRotated": "새 링크가 복사되었습니다. 이전 링크는 더 이상 사용할 수 없습니다.",
+    "confirmReplaceLink": "이 링크를 교체하시겠습니까? 이전 고객 링크는 더 이상 작동하지 않습니다.",
+    "linkReady": "견적 링크를 공유할 준비가 되었습니다. 아직 복사되거나 전달되지 않았습니다.",
+    "discardDraft": "저장하지 않은 견적 변경 사항을 삭제하시겠습니까?"
   },
   "investorDashboard": {
     "header": {
@@ -43837,7 +43890,10 @@
     "sku": "SKU",
     "variantCreated": "변형이 생성되었습니다.",
     "variantName": "변형 이름",
-    "variants": "변형"
+    "variants": "변형",
+    "publishMarketplace": "마켓플레이스에 게시",
+    "unpublishMarketplace": "마켓플레이스 등록 삭제",
+    "sourceManagedWarehouse": "창고 관리 시스템(WMS)에서 관리"
   },
   "inventory": {
     "initialStock": "초기 재고",
@@ -45965,7 +46021,16 @@
     "postFailed": "게시할 수 없습니다",
     "post": "게시",
     "composePlaceholder": "비즈니스 소식을 공유하세요…",
-    "empty": "아직 게시물이 없습니다. 위에서 첫 소식을 공유하세요."
+    "empty": "아직 게시물이 없습니다. 위에서 첫 소식을 공유하세요.",
+    "retryOriginal": "이전 게시물이 저장되었을 수 있습니다. 다른 게시물을 작성하기 전에 정확히 동일한 업데이트를 다시 시도하세요.",
+    "verificationRequired": "게시하려면 사업체 인증과 활성 상태가 필요합니다. 기존 게시물은 계속 검토할 수 있습니다.",
+    "notPublic": "공개되지 않음",
+    "newest": "최신 게시물",
+    "status_draft": "초안",
+    "status_quarantine": "안전 검토 대기 중",
+    "status_failed": "처리 실패",
+    "status_blocked": "차단됨",
+    "status_ready": "준비 완료"
   },
   "profileMedia": {
     "posted": "게시됨",
@@ -48042,7 +48107,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "예약",
-      "order": "주문"
+      "order": "주문",
+      "message": "메시지"
     },
     "appointmentStatus": {
       "pending": "대기 중",
@@ -48713,7 +48779,10 @@
       "vendor_insurance_expired": "이 업체의 보험이 만료되었습니다.",
       "assignee_not_team_member": "담당자는 소유자이거나 현재 팀원이어야 합니다.",
       "unit_contact_scope": "본인의 유닛에 대해서만 이 작업을 수행할 수 있습니다.",
-      "request_closed": "이 요청은 마감되었습니다."
+      "request_closed": "이 요청은 마감되었습니다.",
+      "approval_terms_changed": "승인 조건이 변경되었습니다. 새로고침하고 현재 세부 정보를 검토하세요.",
+      "expense_currency_unverified": "비용 통화가 확인되지 않았습니다.",
+      "deposit_currency_unverified": "입금 통화가 확인되지 않았습니다."
     },
     "launch": {
       "title": "Launch status",
@@ -49006,7 +49075,8 @@
         "stripe": "온라인 카드",
         "credit": "OxSteed Credit",
         "unknown": "방식 미기록"
-      }
+      },
+      "currency": "입금 통화"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49159,7 +49229,9 @@
       "setAccess": "접근 종료 시점 설정",
       "revokeAccess": "지금 접근 취소",
       "revokeConfirm": "이 전 팀원의 기록 접근을 지금 종료하시겠습니까? 해당 기록은 저장된 상태로 유지됩니다.",
-      "accessRevoked": "접근 종료됨"
+      "accessRevoked": "접근 종료됨",
+      "revealSecrets": "시크릿 표시",
+      "hideSecrets": "시크릿 숨기기"
     },
     "former": {
       "title": "Past workplaces",
@@ -57964,7 +58036,8 @@
       "confirmBookings": "확인을 기다리는 예약: {{count}}",
       "followUpInvoices": "후속 조치가 필요한 연체 송장: {{count}}",
       "replyToMessages": "답변을 기다리는 고객 대화: {{count}}",
-      "reviewSetup": "사업체 설정을 완료하세요"
+      "reviewSetup": "사업체 설정을 완료하세요",
+      "reviewBookingRequests": "검토 대기 중인 예약 요청: {{count}}건"
     },
     "timezone": "오늘은 사업체 시간대를 기준으로 합니다: {{timezone}}.",
     "title": "오늘의 업무",

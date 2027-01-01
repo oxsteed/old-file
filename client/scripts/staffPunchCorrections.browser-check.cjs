@@ -21,6 +21,7 @@ const catalogs = Object.fromEntries(['en'].map(language => {
 
 const fixtureApi = `export default {
   get: async path => {
+    if (String(path).includes('/staff/locations')) return {data:{locations:[{id:7,restaurant_id:4,name:'Main store'}]}};
     if (String(path).includes('/staff/time-entry-corrections')) return { data: window.fixtureCorrections };
     if (String(path).includes('/staff/time-entries')) return { data: window.fixtureEntries };
     if (String(path).includes('/members')) return { data: { members: [] } };
@@ -87,6 +88,8 @@ test('manager time tab reviews punch corrections and runs close-of-day', { timeo
     await page.evaluate(()=>{document.documentElement.dir='rtl';document.documentElement.classList.add('dark');window.fixtureRender(true);});
     await page.locator('.food-restaurant-scheduler').waitFor();
     const clock=page.locator('[data-track="ui.34ed3b0a4c.1"]');
+    await page.locator('select').first().selectOption('7');
+    assert.equal(await clock.getAttribute('href'),'/restaurants/4/portal?store=7');
     assert.equal(await clock.evaluate(el=>el.getBoundingClientRect().height>=44),true);
     await page.getByRole('tab',{name:'Time Entries'}).click();
     await page.getByText('Punch corrections').waitFor();

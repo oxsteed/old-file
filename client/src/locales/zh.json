@@ -3570,7 +3570,9 @@
     "unblockUser": "取消阻止",
     "userUnblocked": "已取消阻止该用户。",
     "unblockFailed": "无法取消阻止此用户。",
-    "unblockConfirm": "取消阻止此人，以便你们可以再次互发消息吗？"
+    "unblockConfirm": "取消阻止此人，以便你们可以再次互发消息吗？",
+    "businessEmptyTitle": "尚无企业会话",
+    "businessEmptyDescription": "此处将显示客户消息以及分配给此企业的访客咨询。个人聊天仍保留在您的个人收件箱中。"
   },
   "dashboard": {
     "welcome": "欢迎回来，{{name}}！",
@@ -7142,6 +7144,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "工作区",
+      "commerce": "商务",
+      "people": "团队",
+      "management": "管理"
+    },
     "invoiceAmountsLocked": "发票发送后，明细项目和总金额无法更改。",
     "financialAmountUnavailable": "无法验证货币或金额。请在修改前刷新页面。",
     "procurement": {
@@ -7612,7 +7620,9 @@
       "showGallery": "显示图库",
       "showHours": "显示营业时间",
       "showPolicies": "显示政策",
-      "showFaqs": "显示常见问题"
+      "showFaqs": "显示常见问题",
+      "photosSavedTextFailed": "照片已保存，但个人资料详情未保存。您的其余草稿已保留。",
+      "reloadDiscard": "重新加载当前已保存的资料并放弃未保存的更改？"
     },
     "kpiMtdRevenue": "本月至今收入",
     "kpiMtdProfit": "本月至今利润",
@@ -8410,7 +8420,11 @@
       "testStatusFailed": "测试失败",
       "testStatusUntestable": "无法测试",
       "webhookEnvironment": "环境",
-      "webhookEnvironmentHint": "测试 Webhook 仅接收测试投递。生产 Webhook 接收实时事件。"
+      "webhookEnvironmentHint": "测试 Webhook 仅接收测试投递。生产 Webhook 接收实时事件。",
+      "rotationUncertain": "轮换可能已经完成。请重新加载并检查接收端，然后再进行轮换。",
+      "setupPending": "已请求设置",
+      "enabledUnverified": "已启用／投递未验证",
+      "calendarRequestOnly": "请求设置 Google 日历。此操作不会连接或同步日历。"
     },
     "pricingRules": {
       "title": "定价规则",
@@ -10079,7 +10093,25 @@
       "visit_in_progress": "上门服务进行中",
       "clocked_in": "已打卡上班",
       "none": "无"
-    }
+    },
+    "people": {
+      "allStatuses": "所有状态",
+      "otherHiringTools": "更多招聘工具",
+      "store": "门店",
+      "allStores": "所有门店",
+      "selectStore": "选择门店",
+      "employeePortal": "打开员工门户",
+      "planningTools": "排班规划工具",
+      "readFailed": "无法加载此部分。请重试后再进行更改。",
+      "assignedRoster": "正在显示分配给您的门店员工。更改整个企业的访问权限需要全门店管理员。",
+      "noMatchingMembers": "没有匹配的团队成员。"
+    },
+    "invoiceResend": "重新发送发票",
+    "invoiceReplaceLink": "重新发送此发票并替换之前的公开链接？",
+    "invoiceVoid": "作废发票",
+    "invoiceVoidReason": "发票作废原因（不会退款）",
+    "invoiceTermsInvalid": "请使用发票币种输入有效的数量、价格和税额。",
+    "invoiceRetryOriginal": "此发票可能已创建。请使用原始详细信息重试后再创建其他发票。"
   },
   "plans": {
     "free": "免费",
@@ -25858,7 +25890,24 @@
     "toastBlockSaved": "休息时间已添加。",
     "toastBlockRemoved": "休息时间已删除。",
     "toastBlockFailed": "无法保存此更改。",
-    "toastBlockInvalid": "请输入有效日期，且结束时间晚于开始时间。"
+    "toastBlockInvalid": "请输入有效日期，且结束时间晚于开始时间。",
+    "confirmReactivate": "重新启用此服务？",
+    "quickAddDisplayOnly": "快速添加仅展示的服务",
+    "cancellationHours": "取消通知期限（小时）",
+    "statusInactive": "未启用",
+    "statusPaused": "已暂停",
+    "statusBookable": "已启用在线预约",
+    "statusDisplayOnly": "仅展示",
+    "timeOffEndDate": "结束日期",
+    "weeklyAvailability": "每周服务时间",
+    "inheritBusinessHours": "使用企业营业时间",
+    "assignStaff": "分配员工",
+    "scheduleSaved": "每周时间已保存",
+    "staffAssignedSuccess": "员工分配已保存",
+    "confirmRemoveStaff": "从 {{service}} 中移除 {{name}} 的分配？现有工作和历史记录将被保留。",
+    "staffRemovalBlocked": "移除该员工前，请重新分配或处理其当前预约。",
+    "staffLastOnline": "在移除最后一名已分配员工前，请分配替代员工或关闭在线预约。",
+    "staffRemoved": "已移除员工分配。"
   },
   "businessClients": {
     "modalEdit": "编辑客户",
@@ -25963,7 +26012,8 @@
     "avgJobValue": "平均工作价值",
     "expenses": "支出",
     "profit": "利润",
-    "month": "月份"
+    "month": "月份",
+    "invoiceOnlyNote": "仅显示已付款发票的收入。在核实币种及企业归属之前，无法提供整个企业的支出、利润和工作付款总额。"
   },
   "businessMessaging": {
     "title": "会话",
@@ -26079,7 +26129,10 @@
       "copyLink": "复制新的公开链接"
     },
     "toastSentLinkCopied": "报价已发送。链接已复制。",
-    "toastLinkRotated": "新链接已复制。旧链接已失效。"
+    "toastLinkRotated": "新链接已复制。旧链接已失效。",
+    "confirmReplaceLink": "替换此链接？以前的客户链接将无法使用。",
+    "linkReady": "报价链接已准备好分享。尚未复制或发送。",
+    "discardDraft": "放弃未保存的报价更改？"
   },
   "investorDashboard": {
     "header": {
@@ -43837,7 +43890,10 @@
     "sku": "SKU",
     "variantCreated": "创建变体",
     "variantName": "变体名称",
-    "variants": "变种"
+    "variants": "变种",
+    "publishMarketplace": "发布到市场",
+    "unpublishMarketplace": "移除市场商品列表",
+    "sourceManagedWarehouse": "由仓库管理系统（WMS）管理"
   },
   "inventory": {
     "initialStock": "初始库存",
@@ -45965,7 +46021,16 @@
     "postFailed": "无法发布",
     "post": "发布",
     "composePlaceholder": "分享您企业的动态…",
-    "empty": "暂无帖子，在上方分享您的第一条动态。"
+    "empty": "暂无帖子，在上方分享您的第一条动态。",
+    "retryOriginal": "之前的帖子可能已经保存。发布其他帖子之前，请重新尝试完全相同的更新。",
+    "verificationRequired": "发布需要企业认证且处于有效状态。您仍可查看现有帖子。",
+    "notPublic": "不公开显示",
+    "newest": "最新帖子",
+    "status_draft": "草稿",
+    "status_quarantine": "等待安全审查",
+    "status_failed": "处理失败",
+    "status_blocked": "已阻止",
+    "status_ready": "准备就绪"
   },
   "profileMedia": {
     "posted": "已发布",
@@ -48042,7 +48107,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "预约",
-      "order": "订单"
+      "order": "订单",
+      "message": "留言"
     },
     "appointmentStatus": {
       "pending": "待确认",
@@ -48713,7 +48779,10 @@
       "vendor_insurance_expired": "此供应商的保险已过期。",
       "assignee_not_team_member": "被指派人必须是所有者或当前团队成员。",
       "unit_contact_scope": "您只能对自己的单元执行此操作。",
-      "request_closed": "此请求已关闭。"
+      "request_closed": "此请求已关闭。",
+      "approval_terms_changed": "批准条款已更改。请重新加载并查看当前详细信息。",
+      "expense_currency_unverified": "费用币种尚未验证。",
+      "deposit_currency_unverified": "存款币种尚未验证。"
     },
     "launch": {
       "title": "Launch status",
@@ -49006,7 +49075,8 @@
         "stripe": "在线银行卡支付",
         "credit": "OxSteed Credit",
         "unknown": "未记录支付方式"
-      }
+      },
+      "currency": "存款币种"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49159,7 +49229,9 @@
       "setAccess": "设置访问结束时间",
       "revokeAccess": "立即撤销访问",
       "revokeConfirm": "现在结束此前成员的记录访问权限？其记录将被保留。",
-      "accessRevoked": "访问已结束"
+      "accessRevoked": "访问已结束",
+      "revealSecrets": "显示密钥信息",
+      "hideSecrets": "隐藏密钥信息"
     },
     "former": {
       "title": "Past workplaces",
@@ -57964,7 +58036,8 @@
       "confirmBookings": "等待确认的预订：{{count}}",
       "followUpInvoices": "需要跟进的逾期发票：{{count}}",
       "replyToMessages": "等待回复的客户对话：{{count}}",
-      "reviewSetup": "完成您的企业设置"
+      "reviewSetup": "完成您的企业设置",
+      "reviewBookingRequests": "等待审核的预约请求：{{count}}"
     },
     "timezone": "今天按您的业务时区显示：{{timezone}}。",
     "title": "今日工作",

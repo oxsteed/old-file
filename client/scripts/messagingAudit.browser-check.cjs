@@ -639,9 +639,20 @@ test('merchant active inbox can reach the 101st thread and send a team message o
   await merchantRow(page).waitFor();
   const more = page.locator('.messages-archive-more');
   assert.equal(await more.count(), 1);
+  const last = page.locator('.messages-row').filter({ hasText: 'Staff huddle' });
+  assert.equal(await page.locator('.messages-row').count(), 50);
+  assert.equal(await last.count(), 0);
   await more.click();
-  await page.waitForFunction(() => merchant.offsets.includes(100));
-  await page.locator('.messages-row').filter({ hasText: 'Staff huddle' }).first().click();
+  await page.waitForFunction(() => document.querySelectorAll('.messages-row').length === 100);
+  assert.equal(await last.count(), 0);
+  assert.equal(await more.isEnabled(), true);
+  await more.click();
+  await last.waitFor();
+  assert.equal(await page.locator('.messages-row').count(), 101);
+  await more.waitFor({state: 'detached'});
+  assert.deepEqual(await page.evaluate(() => merchant.regularRequests.map(({offset,limit})=>[offset,limit])), [[0,50],[50,50],[100,50]]);
+  assert.deepEqual(await page.evaluate(() => merchant.guestRequests.map(({business_id,offset,limit})=>[String(business_id),offset,limit])), [['41',0,50]]);
+  await last.click();
   const composer = page.locator('.msg-mobile-sheet textarea:visible');
   await composer.fill('Staff fixture');
   await page.locator('.msg-mobile-sheet button[type=submit]').click();
@@ -649,6 +660,21 @@ test('merchant active inbox can reach the 101st thread and send a team message o
   assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
   assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
   if (await page.locator(actionTrigger).count()) { await openActions(page); assert.equal(await page.locator(quoteButton).count(), 0); await closeActions(page); }
+});
+test('merchant scoped guest inbox keeps an independent page cursor after regular threads are exhausted', async t => {
+  const page = await open(t, shopRoute + '?guestPages', 375, 667);
+  const first = page.locator('.messages-row').filter({ hasText: 'Guest fixture 0' });
+  const last = page.locator('.messages-row').filter({ hasText: 'Guest fixture 50' });
+  const more = page.locator('.messages-archive-more');
+  await first.waitFor();
+  assert.equal(await page.locator('.messages-row').count(), 52);
+  assert.equal(await last.count(), 0);
+  await more.click();
+  await last.waitFor();
+  assert.equal(await page.locator('.messages-row').count(), 53);
+  await more.waitFor({state: 'detached'});
+  assert.deepEqual(await page.evaluate(() => merchant.regularRequests.map(({offset,limit})=>[offset,limit])), [[0,50]]);
+  assert.deepEqual(await page.evaluate(() => merchant.guestRequests.map(({business_id,offset,limit})=>[String(business_id),offset,limit])), [['41',0,50],['41',50,50]]);
 });
 test('merchant order update clears stale details and never marks a background refresh read', async t => {
   const page = await open(t, shopRoute, 375, 667);

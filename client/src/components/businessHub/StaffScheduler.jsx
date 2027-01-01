@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useId } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { useAuth } from '../../hooks/useAuth';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Clock, Users, LogIn, LogOut, Send, CalendarOff, Scale } from 'lucide-react';
+import SectionLoadError from '../SectionLoadError';
 import ConfirmDialog from '../../admin/lib/ConfirmDialog';
 import StaffLaborRulesPanel from './StaffLaborRulesPanel';
 import './StaffScheduler.css';
@@ -12,8 +13,13 @@ import '../../styles/FoodWorkforceExperience.css';
 
 const TABS = ['shifts', 'time', 'timeOff'];
 
-export function StaffScheduler({ businessId, isManager = false, restaurantExperience = false }) {
+export function StaffScheduler({ businessId, isManager = false, restaurantExperience = false, canViewAll = isManager, canManageSelf = true, canViewPayroll = isManager }) {
   const { t, i18n } = useTranslation();
+  const [locations,setLocations]=useState(null);
+  const [store,setStore]=useState('');
+  const [locationError,setLocationError]=useState(false);
+  const [readErrors,setReadErrors]=useState({});
+  const markRead=(key,failed)=>setReadErrors(old=>({...old,[key]:failed}));
   const [tab, setTab] = useState('shifts');
   const [shifts, setShifts] = useState([]);
   const [timeEntries, setTimeEntries] = useState([]);
@@ -80,31 +86,40 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   const toEndFieldId = useId();
   const toReasonFieldId = useId();
 
+  const loadLocations = async () => {
+    setLocationError(false);
+    try { const res=await api.get(`/businesses/${businessId}/staff/locations`); if(!Array.isArray(res.data?.locations))throw new Error('invalid locations');setLocations(res.data.locations); } catch {setLocations(null);setLocationError(true);}
+  };
+  useEffect(()=>{if(restaurantExperience)loadLocations();},[businessId,restaurantExperience]);
   useEffect(() => {
     if (tab === 'shifts') loadShifts();
     else if (tab === 'time') loadTime();
-    else loadTimeOff();
-  }, [businessId, tab]);
+    else if(tab==='timeOff') loadTimeOff();
+  }, [businessId, tab, weekStart]);
 
   useEffect(() => {
     let cancelled = false;
-    api.get(`/businesses/${businessId}/members`)
+    if (!isManager && !canManageSelf) return undefined;
+    api.get(`/businesses/${businessId}/${isManager?'members':'staff/swap-targets'}`)
       .then((res) => {
         if (cancelled) return;
-        const members = (res.data?.members || []).filter((m) => m.user_id && m.status === 'active');
+        const members = (res.data?.members || []).filter((m) => m.user_id && (!isManager||m.status === 'active'));
         setStaffMembers(members);
       })
       .catch(() => { if (!cancelled) setStaffMembers([]); });
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId,isManager,canManageSelf]);
 
-  const staffName = (m) => [m.first_name, m.last_name].filter(Boolean).join(' ') || m.member_email || m.user_id;
+  const staffName = (m) => m.name || [m.first_name, m.last_name].filter(Boolean).join(' ') || m.member_email || m.user_id;
 
+  const shiftRequest=useRef(0);
   const loadShifts = async () => {
+    const request=++shiftRequest.current;
     setLoading(true);
-    try { const res = await api.get(`/businesses/${businessId}/staff/shifts`); setShifts(res.data || []); }
-    catch { toast.error(t('businessHub.staffScheduler.toastLoadShiftsFail')); }
-    finally { setLoading(false); }
+    try { const res = await api.get(`/businesses/${businessId}/staff/shifts`,{params:{from:dayKey(weekDays[0]),to:dayKey(weekDays[6])}}); if(request===shiftRequest.current){setShifts(res.data || []); markRead('shifts',false);} }
+    catch { if(request===shiftRequest.current){setShifts([]);markRead('shifts',true);toast.error(t('businessHub.staffScheduler.toastLoadShiftsFail'));} }
+    finally { if(request===shiftRequest.current)setLoading(false); }
+    if(request!==shiftRequest.current)return;
     loadSwaps();
     loadForecast();
     loadTemplates();
@@ -115,10 +130,11 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   // to decide yet.
   const loadSwaps = async () => {
     if (!isManager) { setSwapRequests([]); return; }
+    markRead('swaps',false);
     try {
       const res = await api.get(`/businesses/${businessId}/staff/shift-swaps`);
       setSwapRequests((res.data?.requests || []).filter((r) => r.status === 'target_accepted'));
-    } catch { setSwapRequests([]); }
+    } catch { markRead('swaps',true); setSwapRequests([]); }
   };
 
   const decideSwap = async (id, decision) => {
@@ -185,24 +201,25 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   const loadTime = async () => {
     setLoading(true);
     try {
-      const res = await api.get(`/businesses/${businessId}/staff/time-entries`); setTimeEntries(res.data || []);
+      const res = await api.get(`/businesses/${businessId}/staff/time-entries${canViewAll ? '' : '/mine'}`); setTimeEntries(canViewAll ? (res.data || []) : (res.data?.entries || []));markRead('time',false);
       // Phase 2: managers review pending punch corrections on the time tab.
       if (isManager) {
+        markRead('corrections',false);markRead('conflicts',false);markRead('disputes',false);
         try {
           const corr = await api.get(`/businesses/${businessId}/staff/time-entry-corrections`, { params: { status: 'pending' } });
           setCorrections(Array.isArray(corr.data) ? corr.data : []);
-        } catch { setCorrections([]); }
+        } catch { setCorrections([]);markRead('corrections',true); }
         try {
           const conf = await api.get(`/businesses/${businessId}/staff/offline-punch/conflicts`);
           setOfflineConflicts((conf.data?.conflicts || []).filter((c) => !c.resolved));
-        } catch { setOfflineConflicts([]); }
+        } catch { setOfflineConflicts([]);markRead('conflicts',true); }
         try {
           const disp = await api.get(`/businesses/${businessId}/staff/shift-ledger-disputes`, { params: { status: 'open' } });
           setLedgerDisputes(Array.isArray(disp.data?.disputes) ? disp.data.disputes : []);
-        } catch { setLedgerDisputes([]); }
+        } catch { setLedgerDisputes([]);markRead('disputes',true); }
       }
     }
-    catch { toast.error(t('businessHub.staffScheduler.toastLoadTimeFail')); }
+    catch { setTimeEntries([]);markRead('time',true);toast.error(t('businessHub.staffScheduler.toastLoadTimeFail')); }
     finally { setLoading(false); }
   };
 
@@ -258,8 +275,8 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
 
   const loadTimeOff = async () => {
     setLoading(true);
-    try { const res = await api.get(`/businesses/${businessId}/staff/time-off`); setTimeOff(res.data?.requests || []); }
-    catch { toast.error(t('businessHub.staffScheduler.timeOff.toastLoadFail')); }
+    try { const res = await api.get(`/businesses/${businessId}/staff/time-off`); setTimeOff(res.data?.requests || []);markRead('timeOff',false); }
+    catch { setTimeOff([]);markRead('timeOff',true);toast.error(t('businessHub.staffScheduler.timeOff.toastLoadFail')); }
     finally { setLoading(false); }
     loadBalances();
   };
@@ -267,10 +284,11 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   // Phase 4 Track B: PTO balances (own for staff, everyone for a
   // manager), copy-week, templates, and the scheduled-cost forecast.
   const loadBalances = async () => {
+    markRead('balances',false);
     try {
       const res = await api.get(`/businesses/${businessId}/staff/time-off/balances`);
       setBalances(res.data?.balances || []);
-    } catch { setBalances([]); }
+    } catch { markRead('balances',true); setBalances([]); }
   };
 
   const balanceFor = (userId, type) => balances.find((b) => String(b.user_id) === String(userId) && b.request_type === type);
@@ -293,6 +311,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
     const rangeFrom = from || mondayOf(new Date().toISOString().slice(0, 10));
     const rangeTo = to || addDaysIso(rangeFrom, 6);
     setForecastRange({ from: rangeFrom, to: rangeTo });
+    markRead('forecast',false);
     try {
       const res = await api.get(`/businesses/${businessId}/staff/shifts/forecast`, { params: { from: rangeFrom, to: rangeTo } });
       // The forecast must be an object with a per_person array; anything
@@ -300,15 +319,16 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
       // the render at forecast.per_person.map, so treat it as no forecast.
       const data = res.data;
       setForecast(data && typeof data === 'object' && !Array.isArray(data) && Array.isArray(data.per_person) ? data : null);
-    } catch { setForecast(null); }
+    } catch { markRead('forecast',true); setForecast(null); }
   };
 
   const loadTemplates = async () => {
     if (!isManager) return;
+    markRead('templates',false);
     try {
       const res = await api.get(`/businesses/${businessId}/staff/shift-templates`);
       setTemplates(res.data?.templates || []);
-    } catch { setTemplates([]); }
+    } catch { markRead('templates',true); setTemplates([]); }
   };
 
   const runCopyWeek = async () => {
@@ -395,13 +415,14 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   };
 
   const saveShift = async () => {
+    if (!isManager || (restaurantExperience&&(!locations || (!editingId&&!store)))) return;
     if (!form.user_id) return toast.error(t('businessHub.staffScheduler.toastStaffRequired'));
     if (!form.shift_start || !form.shift_end) return toast.error(t('businessHub.staffScheduler.toastShiftTimesRequired'));
     setFormViolations([]);
     try {
       const res = editingId
-        ? await api.put(`/businesses/${businessId}/staff/shifts/${editingId}`, { ...form })
-        : await api.post(`/businesses/${businessId}/staff/shifts`, { ...form });
+        ? await api.put(`/businesses/${businessId}/staff/shifts/${editingId}`, {shift_start:form.shift_start,shift_end:form.shift_end,role:form.role,notes:form.notes})
+        : await api.post(`/businesses/${businessId}/staff/shifts`, { ...form, ...(restaurantExperience?{location_id:store}:{}) });
       toast.success(t(editingId ? 'businessHub.staffScheduler.toastShiftUpdated' : 'businessHub.staffScheduler.toastShiftAdded'));
       // Phase 4 Track A: availability warnings do not block the save;
       // they are shown above the shift list until dismissed.
@@ -459,8 +480,9 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   // violation(s) inline, so the manager can fix the shift and retry.
   const [publishViolations, setPublishViolations] = useState([]);
   const publishDrafts = async () => {
+    if (!isManager || !draftCount || (restaurantExperience && !store))return;
     try {
-      const res = await api.post(`/businesses/${businessId}/staff/shifts/publish`, {});
+      const res = await api.post(`/businesses/${businessId}/staff/shifts/publish`, {shift_ids:weekShifts.filter(s=>!s.published).map(s=>s.id)});
       toast.success(t('businessHub.staffScheduler.toastPublished', { count: res.data?.published ?? 0 }));
       setRuleWarnings(res.data?.rule_warnings || []);
       setPublishViolations([]);
@@ -560,7 +582,8 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
     return d;
   });
   const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const shiftsByDay = shifts.reduce((acc, s) => {
+  const weekShifts=shifts.filter(s=>String(s.shift_date||s.shift_start||'').slice(0,10)>=dayKey(weekDays[0])&&String(s.shift_date||s.shift_start||'').slice(0,10)<=dayKey(weekDays[6])&&(!store||String(s.location_id)===String(store)));
+  const shiftsByDay = weekShifts.reduce((acc, s) => {
     const key = String(s.shift_start || '').slice(0, 10);
     if (!key) return acc;
     (acc[key] = acc[key] || []).push(s);
@@ -594,12 +617,12 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
     }
   };
 
-  const draftCount = shifts.filter((s) => !s.published).length;
+  const draftCount = weekShifts.filter((s) => !s.published).length;
   const tabDefs = [
     ['shifts', t('businessHub.staffScheduler.tabs.shifts'), <Users size={14} />],
     ['time', t('businessHub.staffScheduler.tabs.timeEntries'), <Clock size={14} />],
     ['timeOff', t('businessHub.staffScheduler.tabs.timeOff'), <CalendarOff size={14} />],
-    ...(isManager ? [['labor', t('businessHub.staffScheduler.tabs.labor'), <Scale size={14} />]] : []),
+    ...(canViewPayroll && isManager ? [['labor', t('businessHub.staffScheduler.tabs.labor'), <Scale size={14} />]] : []),
   ];
   const activeTabIndex = Math.max(0, tabDefs.findIndex(([id]) => id === tab));
 
@@ -607,7 +630,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
   const onTabKeyDown = (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
-    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    const dir = (e.key === 'ArrowRight' ? 1 : -1) * (getComputedStyle(e.currentTarget).direction==='rtl'?-1:1);
     const next = tabDefs[(activeTabIndex + dir + tabDefs.length) % tabDefs.length][0];
     setTab(next);
     document.getElementById(`staff-sched-tab-${next}`)?.focus();
@@ -623,20 +646,31 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
           <p style={{ margin: '0.25rem 0 0', color: 'var(--muted-text)', fontSize: '0.875rem' }}>{t('businessHub.staffScheduler.subtitle')}</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button className={restaurantExperience ? 'food-button food-button--secondary staff-sched-restaurant-secondary' : undefined} onClick={clockIn} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#10b981', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.1">
+          {canManageSelf && (restaurantExperience ?
+            <a className="food-button food-button--secondary staff-sched-restaurant-secondary" href={locations?.find(l=>String(l.id)===String(store)) ? `/restaurants/${locations.find(l=>String(l.id)===String(store)).restaurant_id}/portal?store=${encodeURIComponent(store)}` : undefined} aria-disabled={!store||!locations?.some(l=>String(l.id)===String(store))} data-track="ui.34ed3b0a4c.1">{t('businessHub.people.employeePortal')}</a> : <button className={restaurantExperience ? 'food-button food-button--secondary staff-sched-restaurant-secondary' : undefined} onClick={clockIn} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#10b981', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.1">
             <LogIn size={14} /> {t('businessHub.staffScheduler.clockIn')}
-          </button>
-          {tab === 'shifts' && <button className={restaurantExperience ? (draftCount > 0 ? 'food-button food-button--secondary staff-sched-restaurant-secondary' : 'food-button food-button--primary staff-sched-restaurant-primary') : undefined} onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.2">
+          </button>)}
+
+          {tab === 'shifts' && isManager && <button disabled={loading || (restaurantExperience&&(!locations||!store))} className={restaurantExperience ? (draftCount > 0 ? 'food-button food-button--secondary staff-sched-restaurant-secondary' : 'food-button food-button--primary staff-sched-restaurant-primary') : undefined} onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.2">
             <Plus size={14} /> {t('businessHub.staffScheduler.addShift')}
           </button>}
-          {tab === 'shifts' && isManager && draftCount > 0 && (
-            <button className={restaurantExperience ? 'food-button food-button--primary staff-sched-restaurant-primary' : undefined} onClick={publishDrafts} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.8">
+          {tab === 'shifts' && isManager && draftCount > 0 && (!restaurantExperience||Boolean(store)) && (
+            <button className={restaurantExperience ? 'food-button food-button--primary staff-sched-restaurant-primary' : undefined} disabled={loading || readErrors.shifts} onClick={publishDrafts} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.8">
               <Send size={14} /> {t('businessHub.staffScheduler.publishDrafts', { count: draftCount })}
             </button>
           )}
         </div>
       </div>
 
+      {restaurantExperience && <div className="staff-sched-form-row">
+        <label>{t('businessHub.people.store')} <select className="staff-sched-field-input" value={store} onChange={e=>{setStore(e.target.value);closeForm();}} disabled={!locations}>
+          <option value="">{t('businessHub.people.allStores')}</option>
+          {(locations||[]).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+        </select></label>
+        {locationError&&<SectionLoadError compact onRetry={loadLocations}/>}
+        {!store&&<p role="status">{t('businessHub.people.selectStore')}</p>}
+      </div>}
+      {Object.values(readErrors).some(Boolean)&&<SectionLoadError compact onRetry={()=>{if(tab==='shifts')loadShifts();else if(tab==='time')loadTime();else if(tab==='timeOff')loadTimeOff();}}/>}
       {/* S-20: jurisdiction warnings from the last publish. */}
       {ruleWarnings.length > 0 && (
         <div role="alert" style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '0.5rem' }}>
@@ -717,7 +751,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div style={{ gridColumn: '1 / -1' }}>
               <label htmlFor={staffFieldId} style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.25rem', color: 'var(--muted-text)' }}>{t('businessHub.staffScheduler.fields.staff')}</label>
-              <select id={staffFieldId} value={form.user_id} onChange={e => setForm(f => ({ ...f, user_id: e.target.value }))} style={{ width: '100%', padding: '0.6rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem', background: 'var(--card-bg)', color: 'var(--app-text)', boxSizing: 'border-box' }}>
+              <select id={staffFieldId} disabled={Boolean(editingId)} value={form.user_id} onChange={e => setForm(f => ({ ...f, user_id: e.target.value }))} style={{ width: '100%', padding: '0.6rem', border: '1px solid var(--border-color)', borderRadius: '0.5rem', background: 'var(--card-bg)', color: 'var(--app-text)', boxSizing: 'border-box' }}>
                 <option value="">{t('businessHub.staffScheduler.fields.staffPlaceholder')}</option>
                 {staffMembers.map(m => (
                   <option key={m.user_id} value={m.user_id}>{staffName(m)}</option>
@@ -757,6 +791,36 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
 
       {loading ? <p style={{ color: 'var(--muted-text)' }}>{t('common.loading')}</p> : tab === 'shifts' ? (
         <>
+          {/* G5-46 (276): week grid over the same loaded shift list. */}
+          <div className="staff-sched-card">
+            <div className="staff-sched-week-head">
+              <h4 className="staff-sched-section-title">{t('businessHub.staffScheduler.weekGrid.title')}</h4>
+              <span className="staff-sched-text-muted">{t('businessHub.staffScheduler.weekGrid.weekOf', { date: fmtDate(weekStart) })}</span>
+              <div className="staff-sched-actions-row">
+                <button type="button" onClick={() => setWeekStart((w) => { const d = new Date(w); d.setDate(d.getDate() - 7); return d; })} className="staff-sched-btn-cancel" data-track="ui.34ed3b0a4c.29">{t('businessHub.staffScheduler.weekGrid.prevWeek')}</button>
+                <button type="button" onClick={() => setWeekStart(resetWeek)} className="staff-sched-btn-cancel" data-track="ui.34ed3b0a4c.30">{t('businessHub.staffScheduler.weekGrid.thisWeek')}</button>
+                <button type="button" onClick={() => setWeekStart((w) => { const d = new Date(w); d.setDate(d.getDate() + 7); return d; })} className="staff-sched-btn-cancel" data-track="ui.34ed3b0a4c.31">{t('businessHub.staffScheduler.weekGrid.nextWeek')}</button>
+              </div>
+            </div>
+            <div className="staff-sched-week-scroll">
+              <div className="staff-sched-week-grid">
+                {weekDays.map((d) => {
+                  const dayShifts = shiftsByDay[dayKey(d)] || [];
+                  return (
+                    <div key={dayKey(d)} className="staff-sched-week-day">
+                      <div className="staff-sched-week-day-head">{shiftWeekDay(d)} · {fmtDate(d)}</div>
+                      {dayShifts.length === 0 ? <p className="staff-sched-empty-note">{t('businessHub.staffScheduler.weekGrid.noShifts')}</p> : dayShifts.map((s) => (
+                        <div key={s.id} className="staff-sched-week-shift">
+                          <span className="staff-sched-bold">{s.user_name || t('businessHub.staffScheduler.unassigned')}</span>
+                          <span className="staff-sched-text-muted">{String(s.shift_start || '').slice(11, 16)} – {String(s.shift_end || '').slice(11, 16)}{s.role ? ` · ${s.role}` : ''}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
           {/* Phase 4 Track A: swaps the target already accepted, waiting on
               a manager. A validation failure stays on the request inline;
               the swap stays pending so it can be approved once fixed. */}
@@ -801,7 +865,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
               })}
             </div>
           )}
-          {/* Phase 4 Track B: scheduled-cost forecast over draft shifts,
+          {isManager&&<details className="staff-sched-card"><summary>{t('businessHub.people.planningTools')}</summary>          {/* Phase 4 Track B: scheduled-cost forecast over draft shifts,
               copy-week, and shift templates (manager only). The forecast
               is a projection, not pay. */}
           {isManager && (
@@ -818,7 +882,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
                 </div>
                 <button onClick={() => loadForecast(forecastRange.from, forecastRange.to)} className="staff-sched-btn-blue" data-track="ui.34ed3b0a4c.21">{t('businessHub.staffScheduler.forecast.refresh')}</button>
               </div>
-              {!forecast ? <p className="staff-sched-empty-note">{t('businessHub.staffScheduler.forecast.empty')}</p> : (
+              {!forecast && readErrors.forecast ? null : !forecast ? <p className="staff-sched-empty-note">{t('businessHub.staffScheduler.forecast.empty')}</p> : (
                 <div>
                   <p className="staff-sched-para">
                     {t('businessHub.staffScheduler.forecast.totals', { hours: forecast.total_hours, overtime: forecast.total_overtime_hours, cost: formatMoney(forecast.total_cost_cents, forecast.currency_code) })}
@@ -896,7 +960,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
                   <input id="template-target" type="date" value={templateTargetWeek} onChange={(e) => setTemplateTargetWeek(e.target.value)} className="staff-sched-field-input" />
                 </div>
               </div>
-              {templates.length === 0 ? <p className="staff-sched-empty-note">{t('businessHub.staffScheduler.templates.empty')}</p> : templates.map((tpl) => (
+              {templates.length === 0 && !readErrors.templates ? <p className="staff-sched-empty-note">{t('businessHub.staffScheduler.templates.empty')}</p> : templates.map((tpl) => (
                 <div key={tpl.id} className="staff-sched-template-row">
                   <span className="staff-sched-row-title">{tpl.name} · {t('businessHub.staffScheduler.templates.shiftCount', { count: tpl.shift_count })}</span>
                   <button onClick={() => applyTemplate(tpl.id)} className="staff-sched-btn-approve" data-track="ui.34ed3b0a4c.24">{t('businessHub.staffScheduler.templates.apply')}</button>
@@ -905,41 +969,12 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
               ))}
             </div>
           )}
-          {/* G5-46 (276): week grid over the same loaded shift list. */}
-          <div className="staff-sched-card">
-            <div className="staff-sched-week-head">
-              <h4 className="staff-sched-section-title">{t('businessHub.staffScheduler.weekGrid.title')}</h4>
-              <span className="staff-sched-text-muted">{t('businessHub.staffScheduler.weekGrid.weekOf', { date: fmtDate(weekStart) })}</span>
-              <div className="staff-sched-actions-row">
-                <button type="button" onClick={() => setWeekStart((w) => { const d = new Date(w); d.setDate(d.getDate() - 7); return d; })} className="staff-sched-btn-cancel" data-track="ui.34ed3b0a4c.29">{t('businessHub.staffScheduler.weekGrid.prevWeek')}</button>
-                <button type="button" onClick={() => setWeekStart(resetWeek)} className="staff-sched-btn-cancel" data-track="ui.34ed3b0a4c.30">{t('businessHub.staffScheduler.weekGrid.thisWeek')}</button>
-                <button type="button" onClick={() => setWeekStart((w) => { const d = new Date(w); d.setDate(d.getDate() + 7); return d; })} className="staff-sched-btn-cancel" data-track="ui.34ed3b0a4c.31">{t('businessHub.staffScheduler.weekGrid.nextWeek')}</button>
-              </div>
-            </div>
-            <div className="staff-sched-week-scroll">
-              <div className="staff-sched-week-grid">
-                {weekDays.map((d) => {
-                  const dayShifts = shiftsByDay[dayKey(d)] || [];
-                  return (
-                    <div key={dayKey(d)} className="staff-sched-week-day">
-                      <div className="staff-sched-week-day-head">{shiftWeekDay(d)} · {fmtDate(d)}</div>
-                      {dayShifts.length === 0 ? <p className="staff-sched-empty-note">{t('businessHub.staffScheduler.weekGrid.noShifts')}</p> : dayShifts.map((s) => (
-                        <div key={s.id} className="staff-sched-week-shift">
-                          <span className="staff-sched-bold">{s.user_name || t('businessHub.staffScheduler.unassigned')}</span>
-                          <span className="staff-sched-text-muted">{String(s.shift_start || '').slice(11, 16)} – {String(s.shift_end || '').slice(11, 16)}{s.role ? ` · ${s.role}` : ''}</span>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-          {shifts.length === 0 ? <div className="staff-sched-empty-state"><Users size={48} className="staff-sched-empty-icon" /><p>{t('businessHub.staffScheduler.emptyShifts')}</p></div>
-        : shifts.map(s => {
+</details>}
+          {weekShifts.length === 0 && !readErrors.shifts ? <div className="staff-sched-empty-state"><Users size={48} className="staff-sched-empty-icon" /><p>{t('businessHub.staffScheduler.emptyShifts')}</p></div>
+        : weekShifts.map(s => {
           // G5-26 (278): a manager may request a swap for any shift; a
           // member only for their own. The server enforces the same rule.
-          const canSwap = isManager || String(s.user_id) === String(user?.id);
+          const canSwap = canManageSelf && (isManager || String(s.user_id) === String(user?.id));
           const swapOpen = swapForm.shiftId === s.id;
           return (
           <div key={s.id} className="staff-sched-shift-row">
@@ -952,7 +987,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
                 <div className="staff-sched-shift-row-sub">{new Date(s.shift_start).toLocaleString(i18n.language)} – {new Date(s.shift_end).toLocaleString(i18n.language)}</div>
               </div>
               {isManager && <button onClick={() => startEdit(s)} aria-label={t('businessHub.staffScheduler.editShiftLabel', { name: s.user_name || '' })} className="staff-sched-btn-edit-sm" data-track="ui.34ed3b0a4c.17">{t('common.edit')}</button>}
-              <button onClick={() => setDeleteTarget(s.id)} aria-label={t('businessHub.staffScheduler.deleteShiftLabel')} className="staff-sched-delete-btn" data-track="ui.34ed3b0a4c.6"><Trash2 size={14} /></button>
+              {isManager && <button onClick={() => setDeleteTarget(s.id)} aria-label={t('businessHub.staffScheduler.deleteShiftLabel')} className="staff-sched-delete-btn" data-track="ui.34ed3b0a4c.6"><Trash2 size={14} /></button>}
             </div>
             {canSwap && (
               <div className="staff-sched-swap-form">
@@ -1075,7 +1110,7 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
               ))}
             </div>
           )}
-          {timeEntries.length === 0 ? <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted-text)' }}><Clock size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} /><p>{t('businessHub.staffScheduler.emptyTime')}</p></div>
+          {timeEntries.length === 0 && !readErrors.time ? <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted-text)' }}><Clock size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} /><p>{t('businessHub.staffScheduler.emptyTime')}</p></div>
         : timeEntries.map(e => (
           <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.5rem', padding: '0.75rem 1rem', marginBottom: '0.5rem' }}>
             <div style={{ flex: 1 }}>
@@ -1088,11 +1123,11 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
               </div>
             </div>
             <div style={{ fontWeight: 600, color: e.clock_out ? '#10b981' : '#f59e0b' }}>{formatDuration(parseFloat(e.hours))}</div>
-            {!e.clock_out && <button onClick={() => clockOut(e.id)} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.4rem 0.75rem', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }} data-track="ui.34ed3b0a4c.7"><LogOut size={12} /> {t('businessHub.staffScheduler.time.clockOut')}</button>}
+            {canManageSelf && !restaurantExperience && String(e.user_id)===String(user?.id) && !e.clock_out && <button onClick={() => clockOut(e.id)} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', padding: '0.4rem 0.75rem', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }} data-track="ui.34ed3b0a4c.7"><LogOut size={12} /> {t('businessHub.staffScheduler.time.clockOut')}</button>}
           </div>
         ))}
         </div>
-      ) : (
+       ) : tab === 'timeOff' ? (
         <div>
           {/* Phase 4 Track B: manager sets accrual policies and grants
               accrual; balances are listed here so approvals are not blind. */}
@@ -1192,10 +1227,10 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
               </p>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-              <button onClick={requestTimeOff} style={{ padding: '0.5rem 1rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 600 }} data-track="ui.34ed3b0a4c.9">{t('businessHub.staffScheduler.timeOff.request')}</button>
+              <button disabled={!canManageSelf} onClick={requestTimeOff} style={{ padding: '0.5rem 1rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 600 }} data-track="ui.34ed3b0a4c.9">{t('businessHub.staffScheduler.timeOff.request')}</button>
             </div>
           </div>
-          {timeOff.length === 0 ? (
+          {timeOff.length === 0 && !readErrors.timeOff ? (
             <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted-text)' }}><CalendarOff size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} /><p>{t('businessHub.staffScheduler.timeOff.empty')}</p></div>
           ) : timeOff.map(r => (
             <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.5rem', padding: '0.75rem 1rem', marginBottom: '0.5rem' }}>
@@ -1222,14 +1257,14 @@ export function StaffScheduler({ businessId, isManager = false, restaurantExperi
                   <button onClick={() => decideTimeOff(r.id, 'denied')} style={{ padding: '0.4rem 0.75rem', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }} data-track="ui.34ed3b0a4c.11">{t('businessHub.staffScheduler.timeOff.deny')}</button>
                 </div>
               )}
-              {r.status === 'pending' && !isManager && (
+              {r.status === 'pending' && canManageSelf && !isManager && (
                 <button onClick={() => cancelTimeOff(r.id)} style={{ padding: '0.4rem 0.75rem', background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.75rem', color: 'var(--app-text)' }} data-track="ui.34ed3b0a4c.12">{t('businessHub.staffScheduler.timeOff.cancel')}</button>
               )}
             </div>
           ))}
         </div>
-      )}
-      {tab === 'labor' && isManager && (
+      ) : null}
+      {tab === 'labor' && isManager && canViewPayroll && (
         <StaffLaborRulesPanel businessId={businessId} staffMembers={staffMembers} staffName={staffName} />
       )}
       </div>
