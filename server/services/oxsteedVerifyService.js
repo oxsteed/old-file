@@ -1726,13 +1726,17 @@ async function tenantTierAttestation({ tenant, oxsteedId, currencyCode = 'USD', 
     let consent = null;
     if (identity) {
       const consumed = await client.query(
-        `UPDATE verify_consent_receipts SET consumed_at=now()
+        `UPDATE verify_consent_receipts SET consumed_at=clock_timestamp()
          WHERE id = (SELECT id FROM verify_consent_receipts
                      WHERE identity_id=$1 AND purpose='tier_attestation'
                        AND revoked_at IS NULL AND consumed_at IS NULL
-                       AND (expires_at IS NULL OR expires_at > now())
+                       AND (expires_at IS NULL OR expires_at > clock_timestamp())
                        AND evidence->>'tenantId' = $2
                      ORDER BY granted_at DESC LIMIT 1)
+           AND identity_id=$1 AND purpose='tier_attestation'
+           AND revoked_at IS NULL AND consumed_at IS NULL
+           AND (expires_at IS NULL OR expires_at > clock_timestamp())
+           AND evidence->>'tenantId' = $2
          RETURNING id`, [identity.id, tenant.id]);
       consent = consumed.rows[0] || null;
     }

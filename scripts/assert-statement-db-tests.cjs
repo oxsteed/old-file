@@ -9,6 +9,7 @@ const REQUIRED = [
   'marketplaceFulfillment.db.test.js', 'marketplacePhysicalReturns.db.test.js', 'affiliateSupplierReturns.db.test.js', 'affiliateSupplierFulfillment.db.test.js', 'checkoutCreditTender.db.test.js', 'bonusTender.db.test.js',
   'supportRoutingPass6.db.test.js', 'auditPass6NativeBookings.db.test.js',
   'supportSlaLifecycle.db.test.js', 'supportCaseSlaJob.db.test.js',
+  'oxsteedVerify.db.test.js',
   'metricsRegistrySla.db.test.js', 'slaUpcomingBreaches.db.test.js',
   'guestInquiryAuditPass6.test.js', 'messagingRetryAuditPass6.test.js',
   'verificationResendMountedStrict.db.test.js', 'verificationResendMountedLegacy.db.test.js', 'verificationResendRecoveryRollback.db.test.js', 'usersOtpPurposeCohort.db.test.js',
@@ -28,6 +29,10 @@ function assertRequiredResults(report) {
     }
     const skipped = suite.assertionResults.filter((test) => test.status !== 'passed');
     if (skipped.length) throw new Error(`Required DB suite has skipped/failed tests: ${file}`);
+    if (file === 'oxsteedVerify.db.test.js' && !suite.assertionResults.some(test =>
+      test.title === 'concurrent distinct tenant request keys consume exactly one live consent receipt' && test.status === 'passed')) {
+      throw new Error('Required Verify consent concurrency fixture did not execute');
+    }
   }
   return REQUIRED.length;
 }

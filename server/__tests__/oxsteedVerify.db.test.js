@@ -340,6 +340,130 @@ describeDb('oxsteed verify', () => {
       .rejects.toMatchObject({ code: 'verify_tenant_key_invalid' });
   });
 
+  test('concurrent distinct tenant request keys consume exactly one live consent receipt', async () => {
+    const tenant = await verify.createTenant({
+      name: `${tag} consent-race`, pricing: { tier_attestation: { USD: 17 } }, actorUserId: admin,
+    });
+    const issued = await verify.issueTenantKey({ tenantId: tenant.id, scopes: ['tier_attestation'], actorUserId: admin });
+    const auth = await verify.authenticateTenantKey(issued.key);
+    const { identity } = await verify.getMyIdentity(alice);
+    const { consent } = await verify.grantConsent({
+      userId: alice, purpose: 'tier_attestation', locale: 'ht', evidence: { tenantId: tenant.id },
+    });
+    const keys = [`${tag}-consent-race-a`, `${tag}-consent-race-b`];
+    const call = idempotencyKey => verify.tenantTierAttestation({
+      tenant: auth, oxsteedId: identity.oxsteedId, currencyCode: 'USD', idempotencyKey,
+    });
+    const waitOnConsentUpdate = async (blocker, blockerPid, expected) => {
+      const deadline = Date.now() + 5000;
+      let waiters = 0;
+      do {
+        await blocker.query('SELECT pg_stat_clear_snapshot()');
+        const { rows: [observation] } = await blocker.query(
+          `WITH RECURSIVE chain(first_pid,pid) AS (
+             SELECT pid,pid FROM pg_stat_activity
+              WHERE datname=current_database() AND pid<>pg_backend_pid()
+                AND state='active' AND wait_event_type='Lock'
+                AND query LIKE '%UPDATE verify_consent_receipts SET consumed_at=%'
+             UNION
+             SELECT c.first_pid,b.pid FROM chain c
+              CROSS JOIN LATERAL unnest(pg_blocking_pids(c.pid)) AS b(pid)
+           )
+           SELECT count(DISTINCT first_pid)::int AS n FROM chain WHERE pid=$1`, [blockerPid]);
+        waiters = observation.n;
+        if (waiters === expected) break;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      } while (Date.now() < deadline);
+      expect(waiters).toBe(expected);
+    };
+    const blocker = await pool.connect();
+    let settled;
+    try {
+      await blocker.query('BEGIN');
+      const { rows: [session] } = await blocker.query('SELECT pg_backend_pid() AS pid');
+      await blocker.query('SELECT id FROM verify_consent_receipts WHERE id=$1 FOR UPDATE', [consent.id]);
+      // Both actual service transactions must reach the same UPDATE and
+      // wait on this exact blocker (directly or through the other waiter).
+      // Observe real PG locks, not a fixed sleep or a mocked transaction.
+      settled = Promise.allSettled(keys.map(call));
+      await waitOnConsentUpdate(blocker, session.pid, 2);
+      await blocker.query('COMMIT');
+    } finally {
+      await blocker.query('ROLLBACK').catch(() => {});
+      blocker.release();
+      if (settled) await settled;
+    }
+    const outcomes = await settled;
+    expect(outcomes.map(x => x.status)).toEqual(['fulfilled', 'fulfilled']);
+    const answers = outcomes.map(x => x.value);
+    expect(answers.map(x => x.verdict).sort()).toEqual(['attested', 'not_attested']);
+    expect(answers.find(x => x.verdict === 'attested')).toMatchObject({
+      tier: identity.tier, oxsteedId: identity.oxsteedId, priceMinor: 17, currencyCode: 'USD',
+    });
+    const denied = answers.find(x => x.verdict === 'not_attested');
+    expect(denied).toMatchObject({ tier: null, priceMinor: 17, currencyCode: 'USD' });
+    expect(Object.keys(denied).sort()).toEqual(['currencyCode','eventId','priceMinor','tier','verdict']);
+    const { rows: events } = await pool.query(
+      `SELECT id,idempotency_key,verdict,consent_receipt_id,price_minor,currency_code
+         FROM verify_events WHERE tenant_id=$1 AND idempotency_key=ANY($2::text[])`, [tenant.id, keys]);
+    expect(events).toHaveLength(2);
+    expect(events.filter(e => e.consent_receipt_id === consent.id)).toHaveLength(1);
+    expect(events.find(e => e.verdict === 'not_attested').consent_receipt_id).toBeNull();
+    expect(events.every(e => Number(e.price_minor) === 17 && e.currency_code === 'USD')).toBe(true);
+    // Each refusal or approval is its own priced verification event,
+    // not a payment: retries do not add another event or consume consent.
+    for (let i = 0; i < keys.length; i++) {
+      const replay = await call(keys[i]);
+      expect(replay).toMatchObject({
+        eventId: answers[i].eventId, verdict: answers[i].verdict,
+        tier: answers[i].tier, priceMinor: 17, replayed: true,
+      });
+      if (answers[i].verdict === 'not_attested') expect(replay).not.toHaveProperty('oxsteedId');
+    }
+    const { rows: [after] } = await pool.query(
+      `SELECT (SELECT count(*)::int FROM verify_events WHERE tenant_id=$1 AND idempotency_key=ANY($2::text[])) AS events,
+              (SELECT count(*)::int FROM verify_consent_receipts WHERE id=$3 AND consumed_at IS NOT NULL) AS consumed,
+              (SELECT count(*)::int FROM verify_events WHERE consent_receipt_id=$3) AS uses`,
+      [tenant.id, keys, consent.id]);
+    expect(after).toEqual({ events: 2, consumed: 1, uses: 1 });
+    // A receipt revoked or expired by a concurrent custodian while
+    // UPDATE is waiting does not grant a newly completed answer.
+    for (const scenario of ['revoked', 'expired']) {
+      const { consent: fresh } = await verify.grantConsent({
+        userId: alice, purpose: 'tier_attestation', locale: 'ht', evidence: { tenantId: tenant.id },
+      });
+      const change = await pool.connect();
+      let pending;
+      try {
+        await change.query('BEGIN');
+        const { rows: [session] } = await change.query('SELECT pg_backend_pid() AS pid');
+        // Model the exact row transition while the old visible version
+        // is still valid; commit only after actual service UPDATE waits.
+        const sql = scenario === 'revoked'
+          ? 'UPDATE verify_consent_receipts SET revoked_at=clock_timestamp() WHERE id=$1'
+          : "UPDATE verify_consent_receipts SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1";
+        await change.query(sql, [fresh.id]);
+        pending = Promise.allSettled([call(`${tag}-consent-race-${scenario}`)]);
+        await waitOnConsentUpdate(change, session.pid, 1);
+        await change.query('COMMIT');
+      } finally {
+        await change.query('ROLLBACK').catch(() => {});
+        change.release();
+        if (pending) await pending;
+      }
+      const [outcome] = await pending;
+      expect(outcome.status).toBe('fulfilled');
+      expect(outcome.value).toMatchObject({ verdict:'not_attested', tier:null, priceMinor:17 });
+      expect(outcome.value).not.toHaveProperty('oxsteedId');
+      const { rows:[state] } = await pool.query(
+        `SELECT consumed_at IS NULL AS unconsumed,
+             (SELECT count(*)::int FROM verify_events WHERE consent_receipt_id=$1) AS uses
+           FROM verify_consent_receipts WHERE id=$1`, [fresh.id]);
+      expect(state).toEqual({ unconsumed:true, uses:0 });
+    }
+    await verify.revokeTenantKey({ keyId: issued.id, actorUserId: admin });
+  });
+
   test('revoking face consent deletes the template; model switch reviews, reject keeps tier', async () => {
     await verify.enroll({ userId: carol, dateOfBirth: '1992-07-07' });
     await verify.grantConsent({ userId: carol, purpose: 'face_dedup', locale: 'es' });
