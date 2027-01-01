@@ -6496,6 +6496,7 @@
       "queueAhead": "このキューで対応待ち {{count}} 件",
       "medianWait": "通常の初回返信：約{{minutes}}分",
       "slaTarget": "初回返信の目標：{{hours}}時間以内",
+      "slaTargetMinutes": "初回返信の目標：{{minutes}}分以内",
       "chooseArea": "まずカテゴリを選択してください",
       "areasUnavailable": "現在、対応可能な担当者を読み込めませんでした。それでもメッセージを送信でき、キューで順次対応します。",
       "name": "お名前",
@@ -39375,6 +39376,12 @@
     "failedMessage": "サポートの指標を読み込めませんでした。"
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "初回応答期限の遵守率",
+    "storedDeadlines": "各会話に記録された期限に基づいて測定します。",
+    "excludedOutcomes": "保留 {{pending}} 件 · 期限または結果不明 {{unknown}} 件（除外）",
+    "completedOnly": "完了した段階のみ、過去30日間",
+    "allTimeCompliance": "全期間（同一定義）：{{value}}",
+    "allTimeViolations": "全期間：初回応答期限超過 {{count}} 件",
     "title": "SLAダッシュボード",
     "subtitle": "サービスレベル合意の遵守状況を追跡します。",
     "refresh": "SLAデータを更新",

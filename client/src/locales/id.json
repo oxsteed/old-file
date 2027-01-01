@@ -6496,6 +6496,7 @@
       "queueAhead": "{{count}} terbuka dalam antrean ini",
       "medianWait": "Balasan pertama umumnya: sekitar {{minutes}} menit",
       "slaTarget": "Target balasan pertama: dalam {{hours}} jam",
+      "slaTargetMinutes": "Target balasan pertama: dalam {{minutes}} menit",
       "chooseArea": "Pilih area terlebih dahulu",
       "areasUnavailable": "Kami tidak dapat memuat siapa yang tersedia saat ini. Anda tetap dapat mengirim pesan dan pesan itu akan menunggu dalam antrean.",
       "name": "Nama Anda",
@@ -39375,6 +39376,12 @@
     "failedMessage": "Tidak dapat memuat metrik dukungan."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Kepatuhan tenggat respons pertama",
+    "storedDeadlines": "Diukur berdasarkan tenggat yang tercatat untuk setiap percakapan.",
+    "excludedOutcomes": "{{pending}} tertunda · {{unknown}} tenggat atau hasil tidak diketahui (dikecualikan)",
+    "completedOnly": "Hanya tahapan selesai, 30 hari terakhir",
+    "allTimeCompliance": "Sepanjang waktu (definisi sama): {{value}}",
+    "allTimeViolations": "Sepanjang waktu: {{count}} pelanggaran tenggat respons pertama",
     "title": "Dasbor SLA",
     "subtitle": "Pelacakan kepatuhan perjanjian tingkat layanan.",
     "refresh": "Muat ulang data SLA",

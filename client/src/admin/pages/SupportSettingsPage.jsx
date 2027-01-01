@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import {useAuth} from '../../hooks/useAuth';
+import {adminRoute} from '../adminRouteManifest';
+import {supportSlaPolicyText} from './super/supportSlaPolicyText';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../lib/adminApi';
 import AdminErrorState from '../lib/AdminErrorState';
@@ -535,7 +538,9 @@ function WorkingHoursSettings({ settings, onUpdate }) {
 
 // Main Settings Page
 export default function SupportSettingsPage() {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
+  const {user}=useAuth();
+  const policyLink=user?.role==='super_admin'?<Link className="inline-block rounded-lg border border-line-orange-500 px-4 py-2 my-3 text-fg-orange-muted" to={adminRoute('supportSlaPolicy').path}>{supportSlaPolicyText(i18n.resolvedLanguage||i18n.language)[0]}</Link>:null;
   const { businessId } = useParams();
   const [activeTab, setActiveTab] = useState('general');
   const [settings, setSettings] = useState({});
@@ -595,6 +600,7 @@ export default function SupportSettingsPage() {
   if (loadError) {
     return (
       <div className="p-6 max-w-5xl mx-auto">
+        {policyLink}
         <AdminErrorState
           title={t('adminSupportSettings.loadErrorTitle')}
           message={loadError?.response?.data?.error || t('adminSupportSettings.loadErrorMessage')}
@@ -607,6 +613,7 @@ export default function SupportSettingsPage() {
   return (
     <div className="p-6 max-w-5xl mx-auto">
       <SupportSubNav />
+      {policyLink}
       {/* Header */}
       <div className="flex items-start justify-between mb-8">
         <div>

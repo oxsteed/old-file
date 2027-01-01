@@ -194,24 +194,6 @@ async function createConversation(req, res) {
       return sendValidationError(res, { channel: 'Invalid support channel' });
     }
 
-    // Get SLA targets for this priority
-    const slaResult = await query(
-      `SELECT first_response_target_minutes, resolution_target_hours
-       FROM support_sla_targets
-       WHERE business_id = $1 AND priority = $2`,
-      [businessId, priority || 'normal']
-    );
-
-    let slaFirstResponseTarget = null;
-    let slaResolutionTarget = null;
-
-    if (slaResult.rows.length) {
-      const sla = slaResult.rows[0];
-      const now = new Date();
-      slaFirstResponseTarget = new Date(now.getTime() + sla.first_response_target_minutes * 60000);
-      slaResolutionTarget = new Date(now.getTime() + sla.resolution_target_hours * 3600000);
-    }
-
     const { conversation, replayed } = await withTransaction(pool, async (client) => {
       // Create conversation and queue it in the same transaction. A response
       // loss must never leave a durable conversation without a queue entry.
@@ -237,8 +219,8 @@ async function createConversation(req, res) {
           category || 'general',
           priority || 'normal',
           channel,
-          slaFirstResponseTarget,
-          slaResolutionTarget,
+          null, // canonical database policy snapshots the first-response target
+          null, // canonical database policy snapshots the resolution target
           ...(clientRequestId ? [clientRequestId] : []),
         ]
       );
@@ -386,6 +368,10 @@ async function getConversation(req, res) {
     const result = await query(
       `SELECT
         sc.*,
+        sc.sla_first_response_target AT TIME ZONE 'UTC' AS sla_first_response_target,
+        sc.sla_resolution_target AT TIME ZONE 'UTC' AS sla_resolution_target,
+        sc.first_response_at AT TIME ZONE 'UTC' AS first_response_at,
+        sc.resolved_at AT TIME ZONE 'UTC' AS resolved_at,
         (
           SELECT jsonb_build_object(
             'id', scr.id,
@@ -2063,7 +2049,7 @@ async function updateConversationStatus(req, res) {
            WHERE conversation_id = $1 AND status = 'active'`,
           [conversationId]
         );
-      } else if (normalizedStatus === 'open' || normalizedStatus === 'pending' || normalizedStatus === 'reopened') {
+      } else if (!['resolved','closed'].includes(currentStatus) && (normalizedStatus === 'open' || normalizedStatus === 'pending' || normalizedStatus === 'reopened')) {
         await client.query(
           `UPDATE support_queue
            SET status = 'waiting', removed_at = NULL, reason_removed = NULL,
@@ -2294,16 +2280,12 @@ async function addMessage(req, res) {
              ${countCol} = ${countCol} + 1,
              last_channel_message_at = NOW(),
              updated_at = NOW(),
-             first_response_at = CASE
-               WHEN $2::boolean AND first_response_at IS NULL THEN NOW()
-               ELSE first_response_at
-             END,
              status = CASE
                WHEN $2::boolean AND status IN ('open', 'pending', 'reopened', 'waiting_for_agent') THEN 'in_progress'
                ELSE status
              END
          WHERE id = $1`,
-        [conversationId, isAgent]
+        [conversationId, isAgent && !isInternalMessage]
       );
 
       if (!isAgent && conversation.status === 'waiting_for_customer') {
@@ -2562,7 +2544,6 @@ async function sendConversationEmail(req, res) {
       `UPDATE support_conversations
        SET message_count = message_count + 1,
            agent_message_count = agent_message_count + 1,
-           first_response_at = COALESCE(first_response_at, NOW()),
            updated_at = NOW()
        WHERE id = $1`,
       [conversationId]

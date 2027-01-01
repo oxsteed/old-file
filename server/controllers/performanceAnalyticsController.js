@@ -1,5 +1,10 @@
 const { query } = require('../db');
 const { sendError } = require('../utils/apiError');
+const {slaOutcomeSql,slaCycleStartSql}=require('../analytics/metricsRegistry');
+const cycle=slaCycleStartSql('sc');
+const ratio=kind=>{const outcome=slaOutcomeSql(kind,'sc');return `COUNT(*) FILTER(WHERE ${outcome}='met')::numeric / NULLIF(COUNT(*) FILTER(WHERE ${outcome} IN ('met','violated')),0)`;};
+const currentWindow=(days='$2')=>`${cycle}>CURRENT_DATE-INTERVAL '1 day'*${days} AND ${cycle}<NOW() AND sc.status<>'merged'`;
+const memberOfTeam=team=>`EXISTS(SELECT 1 FROM team_members tm WHERE tm.agent_id=sc.agent_id AND tm.team_id=${team} AND tm.joined_at<=${cycle} AND (tm.left_at IS NULL OR tm.left_at>=${cycle}))`;
 const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
 const { supportScopeSatisfies } = require('../middleware/scopeGates');
@@ -51,15 +56,15 @@ async function getAgentLeaderboard(req, res) {
         ROUND(AVG(adp.avg_csat_score), 2) as avg_csat,
         ROUND(AVG(adp.avg_first_response_seconds)/60, 1) as avg_first_response_minutes,
         ROUND(AVG(adp.avg_resolution_seconds)/3600, 1) as avg_resolution_hours,
-        ROUND(100.0 * SUM(adp.sla_first_response_met_count) / NULLIF(SUM(adp.sla_first_response_met_count + adp.sla_first_response_violated_count), 0), 2) as sla_compliance
+        (SELECT ROUND(100.0*(${ratio('first_response')}),2) FROM support_conversations sc WHERE sc.agent_id=sa.id AND sc.business_id=$3 AND ${currentWindow()}) as sla_compliance
       FROM support_agents sa
       LEFT JOIN users u ON sa.user_id = u.id
       LEFT JOIN agent_daily_performance adp ON sa.id = adp.agent_id
       WHERE sa.employer_id = $1
-      AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
+      AND adp.business_id=$3 AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
       GROUP BY sa.id, sa.user_id, NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.profile_photo_url
       ORDER BY ${orderClause}`,
-      [employerId, reportDays]
+      [employerId, reportDays,businessId]
     );
 
     res.json({ success: true, data: result.rows });
@@ -85,13 +90,13 @@ async function getAgentMetrics(req, res) {
         ROUND(adp.avg_csat_score, 2) as avg_csat,
         ROUND(adp.avg_first_response_seconds/60, 1) as avg_first_response_minutes,
         ROUND(adp.avg_resolution_seconds/3600, 1) as avg_resolution_hours,
-        ROUND(100.0 * adp.sla_first_response_met_count / NULLIF(adp.sla_first_response_met_count + adp.sla_first_response_violated_count, 0), 2) as sla_compliance,
+        (SELECT ROUND(100.0*(${ratio('first_response')}),2) FROM support_conversations sc WHERE sc.agent_id=$1 AND sc.business_id=$3 AND ${cycle}>=adp.performance_date AND ${cycle}<adp.performance_date+1 AND sc.status<>'merged') AS sla_compliance,
         adp.total_worked_minutes,
         adp.conversations_escalated
       FROM agent_daily_performance adp
-      WHERE adp.agent_id = $1 AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
+      WHERE adp.agent_id = $1 AND adp.business_id=$3 AND adp.performance_date > CURRENT_DATE - INTERVAL '1 day' * $2
       ORDER BY adp.performance_date DESC`,
-      [agentId, reportDays]
+      [agentId, reportDays,businessId]
     );
 
     const summary = await query(
@@ -103,8 +108,8 @@ async function getAgentMetrics(req, res) {
         ROUND(AVG(avg_resolution_seconds)/3600, 1) as avg_resolution_hours,
         SUM(conversations_escalated) as total_escalations
       FROM agent_daily_performance
-      WHERE agent_id = $1 AND performance_date > CURRENT_DATE - INTERVAL '1 day' * $2`,
-      [agentId, reportDays]
+      WHERE agent_id = $1 AND business_id=$3 AND performance_date > CURRENT_DATE - INTERVAL '1 day' * $2`,
+      [agentId, reportDays,businessId]
     );
 
     res.json({
@@ -134,7 +139,7 @@ async function getTeamPerformance(req, res) {
         SUM(tdp.conversations_resolved) as total_resolved,
         ROUND(AVG(tdp.avg_csat_score), 2) as avg_csat,
         ROUND(AVG(tdp.avg_resolution_time_seconds)/3600, 1) as avg_resolution_hours,
-        ROUND(AVG(tdp.sla_compliance_percent), 2) as sla_compliance,
+        (SELECT ROUND(${ratio('first_response')},2) FROM support_conversations sc WHERE sc.business_id=$1 AND ${memberOfTeam('st.id')} AND ${currentWindow()}) AS sla_compliance,
         SUM(tdp.escalations_received) as escalations_received,
         SUM(tdp.escalations_sent_to_next_level) as escalations_sent
       FROM support_teams st
@@ -166,8 +171,8 @@ async function getBusinessMetrics(req, res) {
         ROUND(AVG(avg_first_response_seconds)/60, 1) as avg_first_response_minutes,
         ROUND(AVG(avg_resolution_seconds)/3600, 1) as avg_resolution_hours,
         ROUND(AVG(avg_csat_score), 2) as avg_csat,
-        ROUND(AVG(sla_first_response_compliance), 2) as sla_first_response_compliance,
-        ROUND(AVG(sla_resolution_compliance), 2) as sla_resolution_compliance,
+        (SELECT ROUND(${ratio('first_response')},2) FROM support_conversations sc WHERE sc.business_id=$1 AND ${currentWindow()}) AS sla_first_response_compliance,
+        (SELECT ROUND(${ratio('resolution')},2) FROM support_conversations sc WHERE sc.business_id=$1 AND ${currentWindow()}) AS sla_resolution_compliance,
         AVG(queue_length_avg) as avg_queue_length,
         AVG(avg_wait_time_seconds) as avg_wait_time_seconds
       FROM business_daily_metrics
@@ -181,10 +186,10 @@ async function getBusinessMetrics(req, res) {
         total_conversations_created,
         total_conversations_resolved,
         avg_csat_score,
-        sla_first_response_compliance,
-        sla_resolution_compliance,
+        (SELECT ROUND(${ratio('first_response')},2) FROM support_conversations sc WHERE sc.business_id=$1 AND ${cycle}>=bdm.metric_date AND ${cycle}<bdm.metric_date+1 AND sc.status<>'merged') AS sla_first_response_compliance,
+        (SELECT ROUND(${ratio('resolution')},2) FROM support_conversations sc WHERE sc.business_id=$1 AND ${cycle}>=bdm.metric_date AND ${cycle}<bdm.metric_date+1 AND sc.status<>'merged') AS sla_resolution_compliance,
         queue_length_peak
-      FROM business_daily_metrics
+      FROM business_daily_metrics bdm
       WHERE business_id = $1 AND metric_date > CURRENT_DATE - INTERVAL '1 day' * $2
       ORDER BY metric_date DESC`,
       [businessId, reportDays]

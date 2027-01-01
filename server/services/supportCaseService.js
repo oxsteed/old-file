@@ -20,14 +20,8 @@ const CASE_AREAS = [
   'other',
 ];
 
-// Claim windows, unchanged from the ticket SLA era (migration 828 and
-// supportCaseSlaJob): the case must be claimed before sla_due_at.
-const SLA_WINDOW_MS = {
-  urgent: 60 * 60 * 1000,
-  high: 4 * 60 * 60 * 1000,
-  normal: 24 * 60 * 60 * 1000,
-  low: 72 * 60 * 60 * 1000,
-};
+// Deadline intervals live in the canonical support_sla_policy SQL resolver.
+const VALID_PRIORITIES = new Set(['urgent','high','normal','low']);
 
 function normalizeArea(area, category) {
   const raw = String(area || category || '')
@@ -39,9 +33,10 @@ function normalizeArea(area, category) {
   // Hub registry ids (validation/supportAreas) name the same nine
   // areas with shorter ids; fold them onto the case spellings so a
   // hub submission keeps its area instead of landing in 'other'.
-  if (raw === 'jobs') return 'jobs_bookings';
-  if (raw === 'account_verify' || raw === 'account' || raw === 'verification') return 'account_verification';
+  if (raw === 'jobs' || raw === 'dispute') return 'jobs_bookings';
+  if (raw === 'account_verify' || raw === 'account' || raw === 'verification' || raw === 'accessibility') return 'account_verification';
   if (raw === 'logistics_station') return 'logistics_stations';
+  if (raw === 'sales') return 'business';
   if (raw === 'general') return 'other';
   return 'other';
 }
@@ -77,7 +72,7 @@ async function createSupportCase(client, {
   const content = String(message || '').trim().slice(0, 10000);
   if (!content) throw new Error('A case needs a first message');
 
-  const safePriority = Object.prototype.hasOwnProperty.call(SLA_WINDOW_MS, priority)
+  const safePriority = VALID_PRIORITIES.has(priority)
     ? priority
     : 'normal';
   const safeArea = normalizeArea(area, category);
@@ -91,7 +86,7 @@ async function createSupportCase(client, {
   const guestEmail = userId
     ? null
     : (String(email || '').trim().toLowerCase().slice(0, 320) || null);
-  const slaDueAt = new Date(now.getTime() + SLA_WINDOW_MS[safePriority]);
+  // SLA timestamps are materialized in the canonical database insert trigger.
 
   const safeMetadata = metadata && typeof metadata === 'object' ? metadata : {};
   const insert = await client.query(
@@ -117,13 +112,13 @@ async function createSupportCase(client, {
     clientRequestId
       ? [
           businessId, userId, guestName, guestEmail, safeSubject,
-          safeCategory, safeArea, safePriority, slaDueAt,
+          safeCategory, safeArea, safePriority, null,
           linkedType, linkedId == null ? null : String(linkedId),
           JSON.stringify(safeMetadata), clientRequestId, channel, now,
         ]
       : [
           businessId, userId, guestName, guestEmail, safeSubject,
-          safeCategory, safeArea, safePriority, slaDueAt,
+          safeCategory, safeArea, safePriority, null,
           linkedType, linkedId == null ? null : String(linkedId),
           JSON.stringify(safeMetadata), channel, now,
         ],
@@ -200,7 +195,6 @@ function hashCaseAccessToken(token) {
 module.exports = {
   createSupportCase,
   CASE_AREAS,
-  SLA_WINDOW_MS,
   normalizeArea,
   generateCaseAccessToken,
   hashCaseAccessToken,

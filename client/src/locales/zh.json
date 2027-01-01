@@ -6496,6 +6496,7 @@
       "queueAhead": "此队列中有 {{count}} 个待处理",
       "medianWait": "首次回复通常约需 {{minutes}} 分钟",
       "slaTarget": "首次回复目标：在 {{hours}} 小时内",
+      "slaTargetMinutes": "首次回复目标：{{minutes}} 分钟内",
       "chooseArea": "请先选择一个类别",
       "areasUnavailable": "我们无法加载当前的在线人员信息。您仍可以发送消息，消息会留在队列中等待处理。",
       "name": "您的姓名",
@@ -39375,6 +39376,12 @@
     "failedMessage": "无法加载支持指标。"
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "首次响应时限达标率",
+    "storedDeadlines": "根据每个会话中记录的截止时间衡量。",
+    "excludedOutcomes": "{{pending}} 待处理 · {{unknown}} 截止时间或结果未知（不计入）",
+    "completedOnly": "仅计算已完成的阶段，最近30天",
+    "allTimeCompliance": "全部时间（相同定义）：{{value}}",
+    "allTimeViolations": "全部时间：首次响应超时 {{count}} 次",
     "title": "SLA仪表板",
     "subtitle": "服务级别协议合规性跟踪。",
     "refresh": "刷新SLA数据",

@@ -13,8 +13,9 @@
  *  - resolved: resolved_at set
  *  - first response / resolution averages: seconds from created_at
  *  - SLA met/violated: registry first-response and resolution targets;
- *    violated = breached flag, late response, or still none once the target
- *    has passed at rollup time (targets still ahead count as neither)
+ *    violated = observed late response, or open overdue obligation;
+ *    no stored target or terminal without evidence stays unknown. Pending
+ *    obligations count as neither (not a verified success).
  *  - CSAT: mean review rating (1-5) per conversation, then averaged
  *  - compliance columns are fractions 0..1 (their DECIMAL(3,2) type)
  * Queue length and wait-time columns have no recorded source and stay NULL.
@@ -23,30 +24,26 @@
 const registry = require('./metricsRegistry');
 
 function conversationCte() {
-  const fr = registry.slaFirstResponseTargetSql('sc', 'sla_tgt');
-  const rs = registry.slaResolutionTargetSql('sc', 'sla_tgt');
+  const fr = registry.slaOutcomeSql('first_response');
+  const rs = registry.slaOutcomeSql('resolution');
+  const cycle=registry.slaCycleStartSql('sc');
   return `day_conv AS (
-    SELECT sc.id, sc.business_id, sc.agent_id, sc.created_at, sc.first_response_at, sc.resolved_at,
+    SELECT sc.id, sc.business_id, sc.agent_id, ${cycle} AS created_at, sc.first_response_at, CASE WHEN sc.status IN ('resolved','closed') THEN sc.resolved_at END AS resolved_at,
            sc.escalated_at, COALESCE(sc.agent_message_count, 0) AS agent_messages,
            (SELECT AVG(r.rating) FROM support_conversation_reviews r
              WHERE r.conversation_id = sc.id AND r.rating BETWEEN 1 AND 5) AS csat,
-           CASE WHEN sc.first_response_at IS NOT NULL AND sc.first_response_at <= (${fr}) THEN 1 ELSE 0 END AS fr_met,
-           CASE WHEN sc.sla_first_response_breached IS TRUE
-                  OR (sc.first_response_at IS NOT NULL AND sc.first_response_at > (${fr}))
-                  OR (sc.first_response_at IS NULL AND (${fr}) < NOW()) THEN 1 ELSE 0 END AS fr_violated,
-           CASE WHEN sc.resolved_at IS NOT NULL AND sc.resolved_at <= (${rs}) THEN 1 ELSE 0 END AS rs_met,
-           CASE WHEN sc.sla_resolution_breached IS TRUE
-                  OR (sc.resolved_at IS NOT NULL AND sc.resolved_at > (${rs}))
-                  OR (sc.resolved_at IS NULL AND (${rs}) < NOW()) THEN 1 ELSE 0 END AS rs_violated
+           CASE WHEN ${fr}='met' THEN 1 ELSE 0 END AS fr_met,
+           CASE WHEN ${fr}='violated' THEN 1 ELSE 0 END AS fr_violated,
+           CASE WHEN ${rs}='met' THEN 1 ELSE 0 END AS rs_met,
+           CASE WHEN ${rs}='violated' THEN 1 ELSE 0 END AS rs_violated
       FROM support_conversations sc
-      ${registry.slaTargetsJoinSql('sc', 'sla_tgt')}
-     WHERE sc.created_at >= $1::DATE AND sc.created_at < $1::DATE + 1
+     WHERE ${cycle} >= $1::DATE AND ${cycle} < $1::DATE + 1
        AND COALESCE(sc.status, '') <> 'merged' AND sc.merged_into_conversation_id IS NULL
   )`;
 }
 
-const AVG_FR = `ROUND(AVG(EXTRACT(EPOCH FROM (c.first_response_at - c.created_at))) FILTER (WHERE c.first_response_at >= c.created_at))::INT`;
-const AVG_RS = `ROUND(AVG(EXTRACT(EPOCH FROM (c.resolved_at - c.created_at))) FILTER (WHERE c.resolved_at >= c.created_at))::INT`;
+const AVG_FR = `ROUND(AVG(EXTRACT(EPOCH FROM (c.first_response_at - c.created_at))) FILTER (WHERE c.first_response_at BETWEEN c.created_at AND NOW()))::INT`;
+const AVG_RS = `ROUND(AVG(EXTRACT(EPOCH FROM (c.resolved_at - c.created_at))) FILTER (WHERE c.resolved_at BETWEEN c.created_at AND NOW()))::INT`;
 const CSAT = 'ROUND(AVG(c.csat), 2)';
 const FRAC = (met, violated) => `ROUND(SUM(${met})::NUMERIC / NULLIF(SUM(${met}) + SUM(${violated}), 0), 2)`;
 

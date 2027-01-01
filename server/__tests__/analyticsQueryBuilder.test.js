@@ -280,7 +280,7 @@ describeDb('analytics query builder', () => {
       quantity INT, line_total_cents BIGINT)`);
     await db.query(`CREATE TABLE ${schema}.support_conversations (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), business_id INTEGER, status TEXT,
-      priority TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), first_response_at TIMESTAMPTZ,
+      priority TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), reopened_at TIMESTAMPTZ, guest_verified_at TIMESTAMPTZ, first_response_at TIMESTAMPTZ, resolved_at TIMESTAMPTZ,
       sla_first_response_target TIMESTAMPTZ, sla_resolution_target TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE ${schema}.support_conversation_reviews (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID,

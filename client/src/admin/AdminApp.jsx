@@ -189,6 +189,7 @@ const SupportCSATAnalytics = lazyWithRetry(() => import('./pages/SupportCSATAnal
 const SupportEscalationManager = lazyWithRetry(() => import('./pages/SupportEscalationManager'));
 const SupportTeamHierarchy = lazyWithRetry(() => import('./pages/SupportTeamHierarchy'));
 const SupportSettingsPage = lazyWithRetry(() => import('./pages/SupportSettingsPage'));
+const SupportSLAPolicyPage = lazyWithRetry(() => import('./pages/super/SupportSLAPolicyPage'));
 const SupportAuditLog = lazyWithRetry(() => import('./pages/SupportAuditLog'));
 const SupportAgentDashboard = lazyWithRetry(() => import('./pages/SupportAgentDashboard'));
 const SupportAgentOnboarding = lazyWithRetry(() => import('./pages/SupportAgentOnboarding'));
@@ -421,6 +422,7 @@ export default function AdminApp() {
           <Route path={adminRoute('supportEscalations').relative} element={<GrantGuard grant={adminRoute('supportEscalations').grant}><SupportEscalationManager /></GrantGuard>} />
           <Route path={adminRoute('supportTeamHierarchy').relative} element={<GrantGuard grant={adminRoute('supportTeamHierarchy').grant}><SupportTeamHierarchy /></GrantGuard>} />
           <Route path={adminRoute('supportSettings').relative} element={<GrantGuard grant={adminRoute('supportSettings').grant}><SupportSettingsPage /></GrantGuard>} />
+          <Route path={adminRoute('supportSlaPolicy').relative} element={<AdminGuard superOnly={adminRoute('supportSlaPolicy').superOnly}><SupportSLAPolicyPage /></AdminGuard>} />
           <Route path={adminRoute('supportAudit').relative} element={<GrantGuard grant={adminRoute('supportAudit').grant}><SupportAuditLog /></GrantGuard>} />
 
           {/* Learn Mode */}

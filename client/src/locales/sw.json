@@ -6385,6 +6385,7 @@
       "queueAhead": "{{count}} ziko wazi katika foleni hii",
       "medianWait": "Jibu la kwanza la kawaida: takriban dakika {{minutes}}",
       "slaTarget": "Lengo la jibu la kwanza: ndani ya saa {{hours}}",
+      "slaTargetMinutes": "Lengo la jibu la kwanza: ndani ya dakika {{minutes}}",
       "chooseArea": "Chagua eneo kwanza",
       "areasUnavailable": "Hatukuweza kupakia ni nani anayepatikana kwa sasa. Bado unaweza kutuma ujumbe na utasubiri kwenye foleni.",
       "name": "Jina lako",
@@ -39234,6 +39235,12 @@
     "failedMessage": "Haikuweza kupakia vipimo vya usaidizi."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Uzingatiaji wa muda wa jibu la kwanza",
+    "storedDeadlines": "Hupimwa kulingana na muda uliorekodiwa kwa kila mazungumzo.",
+    "excludedOutcomes": "{{pending}} zinasubiri · {{unknown}} muda au matokeo hayajulikani (zimeondolewa)",
+    "completedOnly": "Hatua zilizokamilika pekee, siku 30 zilizopita",
+    "allTimeCompliance": "Tangu mwanzo (ufafanuzi huo huo): {{value}}",
+    "allTimeViolations": "Tangu mwanzo: {{count}} ukiukaji wa muda wa jibu la kwanza",
     "title": "Dashibodi ya SLA",
     "subtitle": "Ufuatiliaji wa kufuata makubaliano ya kiwango cha huduma.",
     "refresh": "Onyesha upya data ya SLA",

@@ -74,6 +74,12 @@ function SupportTicketFormContent({ user, initialArea = '', initialMessage = '',
   // Mirrors the server derivation so the SLA line tells the truth:
   // safety starts high, everything else normal.
   const derivedPriority = selected === 'safety' ? 'high' : 'normal';
+  const replyMinutes = actualTotal(truth?.firstReplyMinutes?.[derivedPriority]);
+  const replyTarget = replyMinutes != null && replyMinutes > 0
+    ? replyMinutes % 60 === 0
+      ? t('support.hub.slaTarget', { hours: new Intl.NumberFormat(i18n.language).format(replyMinutes / 60) })
+      : t('support.hub.slaTargetMinutes', { minutes: new Intl.NumberFormat(i18n.language).format(replyMinutes) })
+    : null;
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
 
   async function submit(event) {
@@ -209,14 +215,14 @@ function SupportTicketFormContent({ user, initialArea = '', initialMessage = '',
           <SectionLoadError compact onRetry={loadAreas} />
         </div>
       )}
-      {truth && typeof truth.staffed==='boolean'&&typeof truth.fallbackStaffed==='boolean'&&actualTotal(truth.openQueue)!=null&&actualTotal(truth.slaHours?.[derivedPriority])!=null ? (
+      {truth && typeof truth.staffed==='boolean'&&typeof truth.fallbackStaffed==='boolean'&&actualTotal(truth.openQueue)!=null ? (
         <div className="mt-4 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate-strong" aria-live="polite">
           <p>{truth.staffed ? t('support.hub.staffed') : truth.fallbackStaffed ? t('support.hub.generalFallback') : t('support.hub.noStaff')}</p>
           <p className="mt-1">{t('support.hub.queueAhead', { count: truth.openQueue })}</p>
           {actualTotal(truth.medianWaitMinutes)!=null && (
             <p className="mt-1">{t('support.hub.medianWait', { minutes: truth.medianWaitMinutes })}</p>
           )}
-          <p className="mt-1">{t('support.hub.slaTarget', { hours: truth.slaHours?.[derivedPriority] })}</p>
+          <p className="mt-1">{replyTarget || `${t('support.workspace.firstResponse')}: ${t('common.unavailable')}`}</p>
         </div>
       ) : areas&&!areasError?<p className="mt-4 text-sm text-fg-slate" role="status">{t('support.hub.areasUnavailable')}</p>:null}
 

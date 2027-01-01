@@ -9520,6 +9520,7 @@
       "queueAhead": "{{count}} open in this queue",
       "medianWait": "Typical first reply: about {{minutes}} minutes",
       "slaTarget": "First reply target: within {{hours}} hours",
+      "slaTargetMinutes": "First reply target: within {{minutes}} minutes",
       "chooseArea": "Choose an area first",
       "areasUnavailable": "We could not load who is available right now. You can still send a message and it will wait in the queue.",
       "name": "Your name",
@@ -45274,6 +45275,12 @@
     "failedMessage": "Could not load support metrics."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "First-response compliance",
+    "storedDeadlines": "Measured against each conversation’s recorded deadline.",
+    "excludedOutcomes": "{{pending}} pending · {{unknown}} unknown deadline or outcome (excluded)",
+    "completedOnly": "Completed milestones only, last 30 days",
+    "allTimeCompliance": "All time (same definition): {{value}}",
+    "allTimeViolations": "All time: {{count}} first-response breaches",
     "governedWindow": "Last 30 days: {{met}} of {{eligible}} first responses on time (governed metric)",
     "legacyAllTime": "Previous definition (all time): {{value}}",
     "viewEvidence": "View underlying conversations",

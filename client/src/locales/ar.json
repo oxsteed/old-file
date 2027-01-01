@@ -9520,6 +9520,7 @@
       "queueAhead": "{{count}} مفتوحة في هذه القائمة",
       "medianWait": "أول رد معتاد: حوالي {{minutes}} دقيقة",
       "slaTarget": "هدف أول رد: خلال {{hours}} ساعة",
+      "slaTargetMinutes": "هدف أول رد: خلال {{minutes}} دقيقة",
       "chooseArea": "اختر مجالا أولا",
       "areasUnavailable": "تعذر تحميل من هو متاح الآن. ما زال بإمكانك إرسال رسالة وستنتظر في قائمة الانتظار.",
       "name": "اسمك",
@@ -45389,6 +45390,12 @@
     "failedMessage": "تعذر تحميل مقاييس الدعم."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "الالتزام بموعد الرد الأول",
+    "storedDeadlines": "يُقاس وفق الموعد النهائي المسجل لكل محادثة.",
+    "excludedOutcomes": "{{pending}} قيد الانتظار · {{unknown}} موعد أو نتيجة غير معروفة (مستبعدة)",
+    "completedOnly": "المراحل المكتملة فقط، آخر 30 يومًا",
+    "allTimeCompliance": "كل الوقت (التعريف نفسه): {{value}}",
+    "allTimeViolations": "كل الوقت: {{count}} تجاوزًا لموعد الرد الأول",
     "governedWindow": "آخر 30 يومًا: {{met}} من {{eligible}} ردود أولى في الوقت المحدد (مؤشر معتمد)",
     "legacyAllTime": "التعريف السابق (طوال الفترة): {{value}}",
     "viewEvidence": "عرض المحادثات الأساسية",

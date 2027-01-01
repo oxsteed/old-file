@@ -6496,6 +6496,7 @@
       "queueAhead": "이 대기열에 {{count}}건 열려 있음",
       "medianWait": "일반적인 첫 답변: 약 {{minutes}}분",
       "slaTarget": "첫 답변 목표: {{hours}}시간 이내",
+      "slaTargetMinutes": "첫 답변 목표: {{minutes}}분 이내",
       "chooseArea": "먼저 영역을 선택하세요",
       "areasUnavailable": "지금 누가 상담 가능한지 불러올 수 없습니다. 그래도 메시지를 보내실 수 있으며 대기열에서 기다립니다.",
       "name": "이름",
@@ -39375,6 +39376,12 @@
     "failedMessage": "지원 지표를 로드할 수 없습니다."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "첫 응답 기한 준수율",
+    "storedDeadlines": "각 대화에 기록된 기한을 기준으로 측정합니다.",
+    "excludedOutcomes": "대기 {{pending}}건 · 기한 또는 결과 불명 {{unknown}}건(제외)",
+    "completedOnly": "완료된 단계만, 최근 30일",
+    "allTimeCompliance": "전체 기간(동일한 정의): {{value}}",
+    "allTimeViolations": "전체 기간: 첫 응답 기한 위반 {{count}}건",
     "title": "SLA 대시보드",
     "subtitle": "서비스 수준 계약 준수 추적.",
     "refresh": "SLA 데이터 새로 고침",

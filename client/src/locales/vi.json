@@ -6496,6 +6496,7 @@
       "queueAhead": "{{count}} yêu cầu đang mở trong hàng đợi này",
       "medianWait": "Phản hồi đầu tiên thường mất: khoảng {{minutes}} phút",
       "slaTarget": "Mục tiêu phản hồi đầu tiên: trong vòng {{hours}} giờ",
+      "slaTargetMinutes": "Mục tiêu phản hồi đầu tiên: trong vòng {{minutes}} phút",
       "chooseArea": "Hãy chọn một lĩnh vực trước",
       "areasUnavailable": "Chúng tôi không tải được thông tin ai đang sẵn sàng lúc này. Bạn vẫn có thể gửi tin nhắn và tin nhắn sẽ chờ trong hàng đợi.",
       "name": "Tên của bạn",
@@ -39375,6 +39376,12 @@
     "failedMessage": "Không thể tải chỉ số hỗ trợ."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Tuân thủ thời hạn phản hồi đầu tiên",
+    "storedDeadlines": "Đo theo thời hạn đã lưu của từng cuộc hội thoại.",
+    "excludedOutcomes": "{{pending}} đang chờ · {{unknown}} không rõ thời hạn hoặc kết quả (không tính)",
+    "completedOnly": "Chỉ các mốc đã hoàn thành, 30 ngày qua",
+    "allTimeCompliance": "Toàn thời gian (cùng định nghĩa): {{value}}",
+    "allTimeViolations": "Toàn thời gian: {{count}} lần vi phạm thời hạn phản hồi đầu tiên",
     "title": "Bảng điều khiển SLA",
     "subtitle": "Theo dõi tuân thủ thỏa thuận mức dịch vụ.",
     "refresh": "Làm mới dữ liệu SLA",

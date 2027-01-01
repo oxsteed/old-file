@@ -1,3 +1,4 @@
+import { activeSupportSlaTargets, relativeSlaTime } from './supportSlaPresentation.mjs';
 import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -79,30 +80,18 @@ function messageBody(message) {
   return message.content || message.text || '';
 }
 
-function formatRemaining(milliseconds) {
-  const totalMinutes = Math.max(0, Math.ceil(Math.abs(milliseconds) / 60000));
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
-}
-
-function SlaTimer({ target, label }) {
+function SlaTimer({ kind, target, label, locale, overdueLabel }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
-  }, []);
-
-  const targetTime = new Date(target).getTime();
-  if (!target || Number.isNaN(targetTime)) return null;
-  const remaining = targetTime - now;
-  const breached = remaining < 0;
+  }, [target]);
+  const timing = relativeSlaTime(target, now, locale);
+  if (!timing) return null;
   return (
-    <span className={breached ? 'font-semibold text-fg-red' : 'font-semibold text-fg-emerald'}>
-      {label} SLA {breached ? `breached ${formatRemaining(remaining)} ago` : `due in ${formatRemaining(remaining)}`}
+    <span data-sla-obligation={kind} className={timing.overdue ? 'font-semibold text-fg-red' : 'font-semibold text-fg-emerald'}>
+      {label} · {timing.overdue && <>{overdueLabel} · </>}<time dateTime={target} title={formatWhen(target)}>{timing.text}</time>
     </span>
   );
 }
@@ -185,6 +174,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMoreConversations, setHasMoreConversations] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [slaRefreshing, setSlaRefreshing] = useState(false);
   const [customer360, setCustomer360] = useState(null);
   const [customer360Loading, setCustomer360Loading] = useState(false);
   const [lifecycle, setLifecycle] = useState([]);
@@ -294,14 +284,16 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
     }
   }, [businessId, channelFilter, search, t,current]);
 
-  const loadDetail = useCallback(async (conversationId, { quiet = false } = {}) => {
+  const loadDetail = useCallback(async (conversationId, { quiet = false, refreshObligations = false } = {}) => {
     if(!currentSelection(conversationId))return;
     const requestId = detailRequestRef.current + 1;
     detailRequestRef.current = requestId;
+    if (refreshObligations) setSlaRefreshing(true);
     if (!conversationId) {
       setDetail(null);
       detailLoadingRequestRef.current = null;
       setDetailLoading(false);
+      setSlaRefreshing(false);
       return;
     }
     if (!quiet) {
@@ -317,6 +309,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
     } catch {
       if (currentSelection(conversationId)&&requestId === detailRequestRef.current){setDetail(null);markSectionError('detail');}
     } finally {
+      if (currentSelection(conversationId)&&requestId===detailRequestRef.current) setSlaRefreshing(false);
       if (!quiet && detailLoadingRequestRef.current === requestId) {
         detailLoadingRequestRef.current = null;
         setDetailLoading(false);
@@ -1118,7 +1111,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
       pendingMessageIdRef.current = null;
       setReply('');
       setAttachment(null);
-      void loadDetail(selected.id, { quiet: true });
+      void loadDetail(selected.id, { quiet: true, refreshObligations: !internalNote });
       void loadCustomer360(selected.id);
       agentSocketRef.current?.emit('agent:typing', { ticketId: selected.id, isTyping: false });
       window.clearTimeout(typingTimerRef.current);
@@ -1497,8 +1490,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
                       <span>{copy('opened')} {formatWhen(selected.created_at)}</span>
                       <span>{selected.agent_name ? copy('assignedTo', { name: selected.agent_name }) : selected.agent_id?'—':copy('stats.unassigned')}</span>
                       {selected.first_response_at && <span>{copy('firstResponse')} {formatWhen(selected.first_response_at)}</span>}
-                      <SlaTimer target={selected.sla_first_response_target} label={copy('firstResponse')} />
-                      <SlaTimer target={selected.sla_resolution_target} label={copy('resolution')} />
+                      {!busy && !slaRefreshing && !detailLoading && activeSupportSlaTargets(selected, { includeClaim: true }).map(({kind,target}) => <SlaTimer key={kind} kind={kind} target={target} label={copy(kind)} locale={i18n.language} overdueLabel={t('common.overdue')} />)}
                     </div>
                     {(sectionErrors.detail || sectionErrors.channelDeliveries) && (
                       <div className="mt-3">

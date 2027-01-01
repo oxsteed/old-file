@@ -303,7 +303,7 @@ source(
   "support",
   "support_conversations",
   customer,
-  `${base("r.subject")}, r.case_number AS ticket_number, r.priority, r.agent_id AS assigned_to, r.channel, r.resolution_status, r.sla_due_at, r.sla_first_response_breached, r.sla_resolution_breached, r.resolved_at`,
+  `${base("r.subject")}, r.case_number AS ticket_number, r.priority, r.agent_id AS assigned_to, r.channel, r.resolution_status, r.sla_due_at, r.sla_first_response_target AT TIME ZONE 'UTC' AS sla_first_response_target, r.sla_resolution_target AT TIME ZONE 'UTC' AS sla_resolution_target, r.first_response_at AT TIME ZONE 'UTC' AS first_response_at, r.sla_first_response_breached, r.sla_resolution_breached, r.resolved_at AT TIME ZONE 'UTC' AS resolved_at`,
   { grant: "manage_support", route: "/admin/support" },
 );
 source(

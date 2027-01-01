@@ -14,7 +14,6 @@ const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const { AppError } = require('../middleware/errorHandler');
 const {
-  SLA_WINDOW_MS,
   hashCaseAccessToken,
 } = require('../services/supportCaseService');
 
@@ -52,12 +51,20 @@ function presentCase(row) {
     updated_at: row.updated_at,
     last_message_at: row.last_message_at,
     message_count: row.message_count,
+    sla_first_response_target: row.sla_first_response_target || null,
+    sla_resolution_target: row.sla_resolution_target || null,
+    first_response_at: row.first_response_at || null,
+    resolved_at: row.resolved_at || null,
   };
 }
 
 const CASE_COLUMNS = `id, case_number, subject, area, category, priority,
   status, reopened_at, linked_type, linked_id, merged_into_conversation_id, created_at, updated_at,
-  last_message_at, message_count`;
+  last_message_at, message_count,
+  sla_first_response_target AT TIME ZONE 'UTC' AS sla_first_response_target,
+  sla_resolution_target AT TIME ZONE 'UTC' AS sla_resolution_target,
+  first_response_at AT TIME ZONE 'UTC' AS first_response_at,
+  resolved_at AT TIME ZONE 'UTC' AS resolved_at`;
 
 async function loadOwnedCase(caseId, userId, client = db) {
   const { rows } = await client.query(
@@ -165,7 +172,6 @@ async function appendCustomerMessage(client, { caseRow, userId, name, email, con
 // notified but does not own it, and the response clock restarts so a
 // reopened case cannot sit unclaimed (the ticket #1001 failure mode).
 async function reopenCaseRow(client, caseRow) {
-  const windowMs = SLA_WINDOW_MS[caseRow.priority] || SLA_WINDOW_MS.normal;
   const { rows } = await client.query(
     `UPDATE support_conversations
         SET status = 'open',
@@ -177,32 +183,12 @@ async function reopenCaseRow(client, caseRow) {
             resolution_status = NULL,
             resolution_summary = NULL,
             resolution_reason_code = NULL,
-            sla_due_at = $2,
             sla_escalated_at = NULL,
             updated_at = NOW()
       WHERE id = $1
       RETURNING ${CASE_COLUMNS}`,
-    [caseRow.id, new Date(Date.now() + windowMs)],
+    [caseRow.id],
   );
-  await releaseCaseAssignments(client, caseRow.id);
-  if (caseRow.business_id != null) {
-    // Restore only one queue entry; retire historical duplicates.
-    await client.query(
-      `UPDATE support_queue SET status = 'removed', removed_at = NOW()
-        WHERE conversation_id = $1 AND status <> 'removed'`, [caseRow.id]);
-    const restored = await client.query(
-      `UPDATE support_queue
-          SET status = 'waiting', removed_at = NULL, reason_removed = NULL,
-              routed_to_agent_id = NULL, claimed_at = NULL, queued_at = NOW(),
-              time_in_queue_seconds = NULL, priority = $2
-        WHERE id = (SELECT id FROM support_queue WHERE conversation_id = $1
-                     AND business_id = $3 ORDER BY created_at DESC, id DESC LIMIT 1)
-        RETURNING id`, [caseRow.id, caseRow.priority, caseRow.business_id]);
-    if (!restored.rows.length) {
-      await client.query(`INSERT INTO support_queue (business_id, conversation_id, priority, status)
-        VALUES ($1, $2, $3, 'waiting')`, [caseRow.business_id, caseRow.id, caseRow.priority]);
-    }
-  }
   return rows[0];
 }
 

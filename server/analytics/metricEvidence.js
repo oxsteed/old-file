@@ -71,15 +71,17 @@ function metricEvidenceSql(query, scope, registry, summary) {
         WHERE status='failed' AND ${window('p')} AND created_at<NOW() ORDER BY created_at DESC,id`;
       columns=['payout_id','status','currency_code','amount_cents','created_at']; break;
     case 'sla_first_response_compliance_pct': {
-      const target=registry.slaFirstResponseTargetSql('sc','sla_tgt');
+      const target=registry.slaFirstResponseTargetSql('sc');
+      const outcome=registry.slaOutcomeSql('first_response','sc');
+      const cycle=registry.slaCycleStartSql('sc');
       if (query.filters.businessId!=null) params.push(query.filters.businessId);
       text=`SELECT sc.id AS conversation_id,sc.business_id,sc.priority,sc.first_response_at,${target} AS target_at,
-        (sc.first_response_at IS NOT NULL AND sc.first_response_at<=${target}) AS met,sc.created_at
-        FROM support_conversations sc ${registry.slaTargetsJoinSql('sc','sla_tgt')}
-        WHERE sc.status<>'merged' AND ${window('sc')}
-          AND (sc.first_response_at IS NOT NULL OR NOW()>${target})
+        (${outcome}='met') AS met,${cycle} AS cycle_started_at,sc.created_at
+        FROM support_conversations sc
+        WHERE sc.status<>'merged' AND ${cycle}>=NOW()-$1::interval
+          AND ${cycle}<NOW() AND ${outcome} IN ('met','violated')
           ${params.length>1?'AND sc.business_id=$2::integer':''} ORDER BY sc.created_at DESC,sc.id`;
-      columns=['conversation_id','business_id','priority','first_response_at','target_at','met','created_at']; break;
+      columns=['conversation_id','business_id','priority','first_response_at','target_at','met','cycle_started_at','created_at']; break;
     }
     case 'support_nps_index':
       if(query.filters.businessId!=null) params.push(query.filters.businessId);

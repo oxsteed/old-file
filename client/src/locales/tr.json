@@ -6496,6 +6496,7 @@
       "queueAhead": "Bu kuyrukta {{count}} açık öğe var",
       "medianWait": "Tipik ilk yanıt süresi: yaklaşık {{minutes}} dakika",
       "slaTarget": "İlk yanıt hedefi: {{hours}} saat içinde",
+      "slaTargetMinutes": "İlk yanıt hedefi: {{minutes}} dakika içinde",
       "chooseArea": "Önce bir alan seçin",
       "areasUnavailable": "Şu anda kimin müsait olduğunu yükleyemedik. Yine de mesaj gönderebilirsiniz; mesajınız kuyrukta bekleyecek.",
       "name": "Adınız",
@@ -39375,6 +39376,12 @@
     "failedMessage": "Destek ölçütleri yüklenemedi."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "İlk yanıt süresine uyum",
+    "storedDeadlines": "Her görüşme için kayıtlı son tarihe göre ölçülür.",
+    "excludedOutcomes": "{{pending}} beklemede · {{unknown}} son tarih veya sonuç bilinmiyor (hariç)",
+    "completedOnly": "Yalnızca tamamlanan aşamalar, son 30 gün",
+    "allTimeCompliance": "Tüm zamanlar (aynı tanım): {{value}}",
+    "allTimeViolations": "Tüm zamanlar: {{count}} ilk yanıt süresi ihlali",
     "title": "SLA Paneli",
     "subtitle": "Hizmet seviyesi anlaşması uyumluluk takibi.",
     "refresh": "SLA verilerini yenile",
