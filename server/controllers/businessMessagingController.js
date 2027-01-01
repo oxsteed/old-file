@@ -11,6 +11,7 @@ const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { canAccessBusinessTeam } = require('../utils/businessOwnership');
 const { getClientRequestId } = require('../utils/idempotency');
+const { likeContains } = require('../utils/likeEscape');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const { messageRecipientsSql } = require('../services/businessMemberScope');
@@ -99,7 +100,7 @@ async function getConversations(req, res, next) {
     const requestedLimit = Number.parseInt(limit, 10);
     const requestedOffset = Number.parseInt(offset, 10);
     const safeLimit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
-    const safeOffset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
+    const safeOffset = Number.isSafeInteger(requestedOffset) ? Math.max(requestedOffset, 0) : 0;
     const statusFilter = archivedOnly === 'true'
       ? "bc.status = 'archived'"
       : includeArchived === 'true'
@@ -111,9 +112,10 @@ async function getConversations(req, res, next) {
       filters.push(`bc.conversation_type = $${filterParams.length + 1}`);
       filterParams.push(type);
     }
-    if (search) {
-      filters.push(`(bc.subject ILIKE $${filterParams.length + 1} OR bc.customer_name ILIKE $${filterParams.length + 1})`);
-      filterParams.push(`%${search}%`);
+    const searchPattern = search ? likeContains(search) : null;
+    if (searchPattern) {
+      filters.push(`(bc.subject ILIKE $${filterParams.length + 1} ESCAPE '\\' OR bc.customer_name ILIKE $${filterParams.length + 1} ESCAPE '\\')`);
+      filterParams.push(searchPattern);
     }
 
     const scope = messageScopeClause(req, filterParams, 'bc');
@@ -151,9 +153,9 @@ async function getConversations(req, res, next) {
       totalFilters.push(`conversation_type = $${totalParams.length + 1}`);
       totalParams.push(type);
     }
-    if (search) {
-      totalFilters.push(`(subject ILIKE $${totalParams.length + 1} OR customer_name ILIKE $${totalParams.length + 1})`);
-      totalParams.push(`%${search}%`);
+    if (searchPattern) {
+      totalFilters.push(`(subject ILIKE $${totalParams.length + 1} ESCAPE '\\' OR customer_name ILIKE $${totalParams.length + 1} ESCAPE '\\')`);
+      totalParams.push(searchPattern);
     }
     const totalScope = messageScopeClause(req, totalParams);
     const totalResult = await pool.query(

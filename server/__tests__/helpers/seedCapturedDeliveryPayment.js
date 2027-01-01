@@ -7,8 +7,12 @@
 async function seedCapturedDeliveryPayment(db,job){
  const raw=process.env.STATEMENT_TEST_DATABASE_URL||'';
  let url;try{url=new URL(raw);}catch{throw Error('Delivery funding fixture requires a disposable database');}
+ // The courier receipt gate runs against its own migrated clone. Match its
+ // exact URL contract without relaxing the existing statement fixture names.
+ const receiptClone=url.pathname==='/marketplace_courier_receipt_test'&&!url.search&&!url.hash;
  if(process.env.NODE_ENV!=='test'||!['postgres:','postgresql:'].includes(url.protocol)||
-    !['127.0.0.1','localhost','[::1]'].includes(url.hostname)||!/^\/credit_statement_test(_pr804_d|_group9g)?$/.test(url.pathname))
+    !['127.0.0.1','localhost','[::1]'].includes(url.hostname)||
+    !(receiptClone||/^\/credit_statement_test(_pr804_d|_group9g)?$/.test(url.pathname)))
   throw Error('Delivery funding fixture requires a disposable database');
  const {rows:[scope]}=await db.query('SELECT current_database() AS name');
  if(scope?.name!==url.pathname.slice(1))throw Error('Incorrect delivery funding fixture database');

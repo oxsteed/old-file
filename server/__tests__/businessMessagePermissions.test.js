@@ -39,6 +39,16 @@ test('list and total scope private customer threads while retaining shared team 
   expect(total[1]).toEqual(['4',self]);
   expect(f.res.json.mock.calls[0][0]).toMatchObject({total:0,permissions:{all:false,canReply:false}});
 });
+test('business inbox list and count apply the same literal search within the assignment scope',async()=>{
+  const f=grant(['messages.view_assigned']);
+  f.req.query={search:'20%_off\\today'};
+  mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{count:'0'}]});
+  await controller.getConversations(f.req,f.res,jest.fn());
+  const [list,total]=mockQuery.mock.calls;
+  expect(list[1]).toEqual(['4',self,'%20\\%\\_off\\\\today%',self,50,0]);
+  expect(total[1]).toEqual(['4','%20\\%\\_off\\\\today%',self]);
+  for(const [sql] of [list,total])expect(sql).toContain("ESCAPE '\\'");
+});
 test.each(['getConversation','sendMessage','uploadAttachment'])('%s refuses an inaccessible thread before storage or message writes',async method=>{
   const f=grant(['messages.view_assigned','messages.reply'],method==='getConversation'?'view':'reply');
   f.req.body={content:'Synthetic reply'};

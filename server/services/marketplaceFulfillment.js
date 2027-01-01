@@ -5,14 +5,25 @@ const {withTransaction}=require('../utils/transaction');
 const permissions=require('./permissionsService');
 const {AppError}=require('../middleware/errorHandler');
 const fail=(message,status=409,code='marketplace_fulfillment_conflict')=>new AppError(message,status,code);
-const id=value=>{const string=String(value||'');if(!/^[1-9]\d{0,18}$/.test(string))throw fail('Invalid order identifier',400,'invalid_id');return string;};
+function id(value) {
+ const text=Number.isSafeInteger(value)?String(value):value;
+ if(typeof text!=='string'||!/^[1-9]\d{0,18}$/.test(text)||BigInt(text)>9223372036854775807n)
+  throw fail('Invalid order identifier',400,'invalid_id');
+ return text;
+}
 const scope=(column,rowId)=>({purpose:column==='pickup_location_encrypted'?'address':'tokens',table:'marketplace_shipments',column,rowId});
 const uuid=value=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value)))throw fail('Shipment not found',404,'shipment_not_found');return String(value);};
 function normalizeParcel(input={}) {
+ if(!input||typeof input!=='object'||Array.isArray(input))throw fail('Invalid parcel details',400);
  const key=input.clientRequestId||input.idempotencyKey;
  if(typeof key!=='string'||!/^[A-Za-z0-9:._-]{8,120}$/.test(key))throw fail('A request identifier is required',400,'marketplace_fulfillment_key_required');
  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.length>100)throw fail('Specify parcel item quantities',400);
- const seen=new Set(),lines=input.lines.map(l=>{const itemId=id(l.itemId),quantity=l.quantity;if(seen.has(itemId)||!Number.isSafeInteger(quantity)||quantity<1)throw fail('Invalid parcel quantity',400);seen.add(itemId);return {itemId,quantity};}).sort((a,b)=>a.itemId.localeCompare(b.itemId));
+ const seen=new Set(),lines=input.lines.map(line=>{
+  const itemId=id(line?.itemId),quantity=line?.quantity;
+  if(seen.has(itemId)||!Number.isSafeInteger(quantity)||quantity<1)throw fail('Invalid parcel quantity',400);
+  seen.add(itemId);
+  return {itemId,quantity};
+ }).sort((a,b)=>a.itemId.localeCompare(b.itemId));
  const carrier=String(input.carrier||'').trim(),trackingNumber=String(input.trackingNumber||'').trim();
  if(carrier.length>120||trackingNumber.length>255)throw fail('Invalid carrier or tracking number',400);
  return {key,lines,carrier,trackingNumber};
@@ -134,9 +145,14 @@ async function aggregate(client,order,userId) {
 }
 async function adminShipLocked(client,order,userId,input) {
  const {rows:children}=await client.query('SELECT * FROM marketplace_suborders WHERE order_id=$1 ORDER BY id FOR UPDATE',[order.id]);
- if(!children.length)return null;
- const child=input.suborderId?children.find(s=>String(s.id)===id(input.suborderId)):children.length===1?children[0]:null;
+ if(!children.length){
+  if(input.suborderId!==undefined||input.lines!==undefined)throw fail('Seller order not found',404,'order_not_found');
+  return null;
+ }
+ const child=input.suborderId!==undefined?children.find(s=>String(s.id)===id(input.suborderId)):children.length===1?children[0]:null;
  if(!child)throw fail('Select the seller order to fulfill',409,'marketplace_suborder_required');
+ // Only an omitted line list requests the legacy whole-order action.
+ if(input.lines!==undefined&&!Array.isArray(input.lines))throw fail('Specify parcel item quantities',400);
  const {rows:items}=await client.query(`SELECT i.id,i.quantity-COALESCE((SELECT sum(l.quantity) FROM marketplace_shipment_lines l WHERE l.order_item_id=i.id),0)::int AS remaining
    FROM marketplace_order_items i WHERE i.suborder_id=$1 AND i.order_id=$2 ORDER BY i.id`,[child.id,order.id]);
  const lines=input.lines||items.filter(i=>Number(i.remaining)>0).map(i=>({itemId:String(i.id),quantity:Number(i.remaining)}));

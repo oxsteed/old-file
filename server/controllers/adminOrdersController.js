@@ -14,7 +14,7 @@ function orderSearch(term, params) {
 }
 const pool = require('../db');
 const logger = require('../utils/logger');
-const { sendError, sendValidationError } = require('../utils/apiError');
+const { AppError, sendError, sendValidationError } = require('../utils/apiError');
 const { withTransaction } = require('../utils/transaction');
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
@@ -284,11 +284,14 @@ async function getOrder(req, res) {
 async function markShipped(req, res) {
   try {
     const { orderId } = req.params;
-    const { trackingNumber, carrier } = req.body;
+    const { trackingNumber, carrier } = req.body || {};
     const adminId = req.user?.id;
 
-    if (!orderId || isNaN(orderId)) {
+    if (!/^[1-9]\d{0,18}$/.test(orderId) || BigInt(orderId) > 9223372036854775807n) {
       return sendValidationError(res, { orderId: 'Invalid order ID' });
+    }
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return sendValidationError(res, { shipment: 'Invalid shipment details' });
     }
 
     const order = await withTransaction(pool, async (client) => {
@@ -298,7 +301,7 @@ async function markShipped(req, res) {
       );
 
       if (!orderResult.rows.length) {
-        throw new Error('Order not found');
+        throw new AppError('Order not found', 404, 'order_not_found');
       }
 
       const order = orderResult.rows[0];
@@ -360,6 +363,9 @@ async function markShipped(req, res) {
       }
     });
   } catch (error) {
+    if (error instanceof AppError && [400, 404].includes(error.status)) {
+      return sendError(res, error.status, error.message, error.code);
+    }
     logger.error('Error marking order as shipped', { error, orderId: req.params.orderId });
     // ADM-063: surface invalid transitions as 409, including violations of
     // the migration-603 database guard (ERRCODE 23514) as a second line of

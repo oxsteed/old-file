@@ -28,6 +28,7 @@ const { maybeSendAwayAutoReply } = require('../services/msgNotifyService');
 const { canCrewMessageJob, isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
 // Dec 1 audit batch (B2, D-1133): message search uses the shared LIKE escaper.
 const { likeContains } = require('../utils/likeEscape');
+const { strictInteger } = require('../utils/strictInteger');
 const { msgMediaKind } = require('../utils/msgMediaKind');
 const memberScope = require('../services/businessMemberScope');
 const { businessMessageScopeSql, businessHelperPartySql, helperPartyAllowed } = memberScope;
@@ -291,9 +292,12 @@ function mapGuestInquiryRow(r) {
 const getGuestInquiries = async (req, res) => {
   try {
     const userId = req.user.id;
-    const filterBizId = req.query.business_id == null ? null : Number(req.query.business_id);
-    if (filterBizId !== null && (!Number.isSafeInteger(filterBizId) || filterBizId <= 0))return res.status(400).json({error:'Invalid business id'});
-    const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||100,1),100),offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
+    const filterBizId = strictInteger(req.query.business_id, { max: 2147483647 });
+    if (req.query.business_id != null && filterBizId === null) return res.status(400).json({error:'Invalid business id'});
+    const pageSize = strictInteger(req.query.limit ?? 100);
+    const offset = strictInteger(req.query.offset ?? 0, { min: 0 });
+    if (pageSize === null || offset === null) return res.status(400).json({error:'Invalid guest inquiry page'});
+    const limit = Math.min(pageSize, 100);
     const search=String(req.query.search||'').trim().slice(0,80);
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
     const inboundStrict=inboundEncryption.READ_GUEST_INBOUND_BODY;
@@ -342,10 +346,10 @@ const getGuestInquiries = async (req, res) => {
            )
          )
        ) AND g.claimed_user_id IS NULL
-       AND ($3::text='' OR g.guest_name ILIKE '%'||$3||'%' OR g.guest_email ILIKE '%'||$3||'%')
+       AND ($3::text IS NULL OR g.guest_name ILIKE $3 ESCAPE '\\' OR g.guest_email ILIKE $3 ESCAPE '\\')
        ORDER BY COALESCE(latest.created_at, g.last_activity_at, g.created_at) DESC, g.id DESC
        LIMIT $4 OFFSET $5`,
-      [userId, filterBizId, search, limit, offset],
+      [userId, filterBizId, search ? likeContains(search) : null, limit, offset],
     );
 
     res.json(result.rows.map(rawRow => {

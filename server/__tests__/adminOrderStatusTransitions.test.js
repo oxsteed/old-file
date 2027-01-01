@@ -46,6 +46,23 @@ beforeEach(() => {
   resetMocks();
 });
 
+test.each([
+  [[], { suborderId:'9', lines:[{itemId:'10',quantity:1}] }, 404],
+  [[{id:9}], { lines:null }, 400],
+  [[{id:9}], { suborderId:0 }, 400],
+  [[{id:9}], { lines:[null] }, 400],
+])('an invalid partial shipment never defaults to shipping the entire order (%j, %j)', async (children, body, status) => {
+  mockQuery.mockImplementation(async sql => {
+    if (sql.includes('FROM marketplace_orders WHERE id')) return {rows:[{id:7,status:'paid'}]};
+    if (sql.includes('FROM marketplace_suborders WHERE order_id')) return {rows:children};
+    return {rows:[]};
+  });
+  const res = mockRes();
+  await ctrl.markShipped({...mockReq('paid'),body},res);
+  expect(res.status).toHaveBeenCalledWith(status);
+  expect(mockQuery.mock.calls.some(([sql]) => /^\s*(UPDATE|INSERT|DELETE)\b/.test(sql))).toBe(false);
+});
+
 describe.each([
   ['pending', 409],
   ['completed', 409],
