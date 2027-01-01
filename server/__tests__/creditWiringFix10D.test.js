@@ -60,6 +60,9 @@ function routes(history) {
   mockQuery.mockImplementation(async (sql) => {
     const text = String(sql);
     if (/FROM money_movement_approvals/.test(text)) return approvalResult(text, history);
+    if (/SELECT id FROM marketplace_transaction_refunds/.test(text)) {
+      return { rows: [{ id: refundRow.id }], rowCount: 1 };
+    }
     if (/SELECT \* FROM marketplace_transaction_refunds WHERE id/.test(text)) {
       return { rows: [refundRow], rowCount: 1 };
     }

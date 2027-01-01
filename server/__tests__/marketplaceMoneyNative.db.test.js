@@ -15,7 +15,7 @@ jest.mock('../services/affiliateSupplierReturns',()=>({findReturnRefundLink:jest
 jest.mock('../services/marketplaceLineRefundAllocations',()=>({exactSettledTargets:jest.fn().mockResolvedValue(null)}));
 jest.mock('../services/retailCashbackService',()=>({hookRetailCashback:jest.fn()}));
 jest.mock('../services/refundNotification',()=>({notifyRefundIssued:jest.fn().mockResolvedValue(null)}));
-const {processMarketplaceRefund}=require('../services/marketplaceRefundService');
+const {processMarketplaceRefund,reserveRefund,reconcileMarketplaceRefundReservation}=require('../services/marketplaceRefundService');
 const manual=require('../services/marketplaceManualRefundService');
 const stripe=require('stripe')();
 const url=process.env.MARKETPLACE_MONEY_TEST_DATABASE_URL;
@@ -32,10 +32,12 @@ describeDb('marketplace refund and outside payment evidence native',()=>{
  const row=async(sql,args=[])=> (await mockNative.query(sql,args)).rows[0];
  beforeAll(async()=>{
   const {Pool}=jest.requireActual('pg');
-  mockNative=new Pool({connectionString:url,max:8});
+  // Exercise the unzoned refund timestamp with a non-UTC database session.
+  mockNative=new Pool({connectionString:url,max:8,options:'-c timezone=Australia/Brisbane'});
   const proof=await row("SELECT current_database() name,(SELECT count(*) FROM pg_tables WHERE schemaname='public') n");
   if(proof.name!=='marketplace_money_test'||Number(proof.n)!==0)throw Error('Refusing nonempty fixture');
   await mockNative.query(`CREATE TABLE users(id UUID PRIMARY KEY); CREATE TABLE businesses(id INT PRIMARY KEY); CREATE TABLE shopping_carts(id UUID PRIMARY KEY); CREATE TABLE marketplace_products(id UUID PRIMARY KEY); CREATE TABLE affiliate_links_log(id UUID PRIMARY KEY); CREATE TABLE main_app_payment_requests(id BIGSERIAL PRIMARY KEY);
+    CREATE TABLE money_movement_approvals(id BIGSERIAL PRIMARY KEY,movement_type text,payload jsonb,status text);
     INSERT INTO users VALUES('${buyer}'),('${merchant}'),('${stranger}');`);
   const original=read('129_marketplace_orders_transactions.sql');
   await mockNative.query(original.slice(0,original.indexOf('-- Affiliate link click tracking')));
@@ -95,14 +97,30 @@ describeDb('marketplace refund and outside payment evidence native',()=>{
    expect((await first).order.status).toBe('refunded');
    expect(stripe.refunds.create).toHaveBeenCalledTimes(1);
  });
- test('uncertain old provider attempt cannot charge refund rail twice or reserve a new key',async()=>{
+ test('an in-window retry reuses the original provider key across time zones',async()=>{
    const f=await seed();
    stripe.refunds.create.mockRejectedValueOnce(new Error('synthetic response lost'));
    await expect(refund(f)).rejects.toMatchObject({code:'refund_reconciliation_required'});
-   await mockNative.query("UPDATE marketplace_transaction_refunds SET created_at=NOW()-interval '25 hours' WHERE order_id=$1",[f.o.id]);
+   await mockNative.query("UPDATE marketplace_transaction_refunds SET created_at=NOW()-interval '22 hours' WHERE order_id=$1",[f.o.id]);
+   expect((await refund(f)).order.status).toBe('refunded');
+   expect(stripe.refunds.create).toHaveBeenCalledTimes(2);
+   expect(stripe.refunds.create.mock.calls[1][1].idempotencyKey).toBe(stripe.refunds.create.mock.calls[0][1].idempotencyKey);
+ });
+ test.each(['-23 hours','-25 hours','1 hour'])('an uncertain provider attempt at %s cannot create another refund or reserve a new key',async offset=>{
+   const f=await seed();
+   stripe.refunds.create.mockRejectedValueOnce(new Error('synthetic response lost'));
+   await expect(refund(f)).rejects.toMatchObject({code:'refund_reconciliation_required'});
+   await mockNative.query('UPDATE marketplace_transaction_refunds SET created_at=NOW()+$2::interval WHERE order_id=$1',[f.o.id,offset]);
    await expect(refund(f)).rejects.toMatchObject({code:'refund_reconciliation_required'});
    await expect(refund(f,{requestId:'other-full-retry'})).rejects.toMatchObject({code:'refund_pending'});
    expect(stripe.refunds.create).toHaveBeenCalledTimes(1);
+ });
+ test('reconciliation rechecks a pending snapshot canceled since the batch was read',async()=>{
+   const {o}=await seed();
+   const reservation=await reserveRefund({orderId:o.id,fullRefund:true,cancellation:true,reason:'Buyer cancellation',actorUserId:buyer,requestId:'cancel-'+o.id});
+   await mockNative.query("UPDATE marketplace_transaction_refunds SET status='canceled' WHERE id=$1",[reservation.refund.id]);
+   await expect(reconcileMarketplaceRefundReservation(reservation)).rejects.toMatchObject({code:'refund_reconciliation_required'});
+   expect(stripe.refunds.create).not.toHaveBeenCalled();
  });
  test('manual positive payment cannot touch provider; distinct scoped evidence confirms actual receipt only',async()=>{
    const f=await seed(true);const pending=await refund(f);

@@ -334,12 +334,25 @@ async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason
   }, 'marketplace_refund_reservation');
 }
 
-function assertProviderRetryWindow(refund) {
-  if(refund.provider_refund_id)return;
-  const age=Date.now()-new Date(refund.created_at).getTime();
-  // A refund provider idempotency key may expire; an uncertain historical
-  // attempt cannot safely make a second create after that boundary.
-  if(!Number.isFinite(age)||age<0||age>=23*60*60*1000)throw new AppError('Refund provider result requires reconciliation before retry',503,'refund_reconciliation_required');
+async function assertProviderRetryWindow({ order, refund, transaction }) {
+  if (refund.provider_refund_id) return;
+  // Migration 596 stores a timestamp without a time zone. Compare against
+  // the database clock in the same session time zone used for writes, so
+  // Node's local time zone cannot shorten or extend the 23-hour window.
+  // Recheck the pending reservation right before a provider create, even
+  // when it came from an earlier reconciliation batch.
+  const { rows } = await pool.query(
+    `SELECT id FROM marketplace_transaction_refunds
+      WHERE id = $1 AND order_id = $2 AND transaction_id = $3
+        AND idempotency_key = $4 AND amount_cents = $5 AND payment_intent_id = $6
+        AND status = 'pending' AND provider_refund_id IS NULL
+        AND created_at::timestamptz <= statement_timestamp()
+        AND created_at::timestamptz > statement_timestamp() - INTERVAL '23 hours'`,
+    [refund.id, order.id, transaction.id, refund.idempotency_key, refund.amount_cents, transaction.payment_intent_id]
+  );
+  if (rows.length !== 1) {
+    throw new AppError('Refund provider result requires reconciliation before retry', 503, 'refund_reconciliation_required');
+  }
 }
 
 function verifyProviderRefund(refund, reservation) {
@@ -955,7 +968,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   }
   if(paymentKind(reservation.transaction)!=='card')throw new AppError('Payment requires reconciliation',409,'refund_reconciliation_required');
   if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.',503,'refund_unavailable');
-  assertProviderRetryWindow(reservation.refund);
+  await assertProviderRetryWindow(reservation);
   let providerRefund;
   try {
     providerRefund = reservation.refund.provider_refund_id
@@ -1039,7 +1052,7 @@ async function reconcileMarketplaceRefundReservation(reservation) {
   if(paymentKind(reservation.transaction)!=='card')throw new AppError('External payment requires separate refund evidence',409,'manual_refund_confirmation_required');
   await assertNoPendingDualApproval(reservation);
   if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
-  assertProviderRetryWindow(reservation.refund);
+  await assertProviderRetryWindow(reservation);
   let providerRefund;
   try {
     providerRefund = reservation.refund.provider_refund_id
