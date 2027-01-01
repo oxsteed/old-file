@@ -84,7 +84,7 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.query("INSERT INTO messages VALUES($1,$2,$3,'deleted hidden',false,NOW(),NOW())",[uuid(90),uuid(11),customer]);
   mockQuery.mockImplementation(async(sql,p)=>{
    if(sql.includes('SELECT b.id, b.business_name, b.business_type, b.active_template, b.user_id'))return {rows:[{id:Number(p[0]),business_name:'Fixture',business_type:'services',user_id:owner}]};
-   if(isPreviewQuery(sql)||isMobilePreview(sql))return db.query(sql,p);
+   if(isPreviewQuery(sql)||isMobilePreview(sql)||/^(BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY|COMMIT|ROLLBACK)$/.test(sql))return db.query(sql,p);
    return {rows:[]};
   });
   const a=app(),get=(url,who=actor)=>request(a).get(url).set('x-fixture-actor',who);
@@ -104,11 +104,16 @@ const modulePath=process.env.PGLITE_MODULE;
    expect(full.body.data.messages.map(r=>r.last_message).sort()).toEqual(['assigned live','direct customer live','unassigned hidden'].sort());
   }
   for(const n of [2,3,4])expect((await get('/business/'+n)).body.data.messages).toEqual([]);
+  // A separate canonical business thread for an actor with no enrolled
+  // personal messages; activity admission is party-bound, not all-business.
+  await db.query("INSERT INTO conversations VALUES($1,$2,$3,1,null,'active',null,NOW(),NOW())",[uuid(95),other,owner]);
+  await db.query("INSERT INTO messages VALUES($1,$2,$3,'unrelated % literal',false,NOW(),null)",[uuid(96),uuid(95),other]);
   // Test injection only: checked source literal remains false.
   expect(personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT).toBe(false);
   await db.query('INSERT INTO personal_direct_strict_cohorts VALUES($1,$2,$3)',[uuid(10),customer,actor]);
   // While OFF the original route remains exact, even with the synthetic marker.
   expect((await get('/mobile')).body.data.conversations.find(r=>r.id===uuid(10)).last_message).toBe('direct live');
+  expect((await get('/activity?paged=1&filter=messages&q=direct')).body.events.map(e=>e.detail)).toContain('direct live');
   personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=true;
   try{
    const marked=await get('/mobile');
@@ -119,24 +124,68 @@ const modulePath=process.env.PGLITE_MODULE;
    expect((await get('/mobile',customer)).body.data.conversations.find(r=>r.id===uuid(10)).last_message).toBeNull();
    expect((await get('/mobile',other)).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
    expect((await get('/mobile').set('x-fixture-impersonated','1')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   // Activity cards are discovery metadata for the marked personal scope.
+   // The original body must not be returned, even while unmarked results
+   // continue to use legacy search and the existing exact pagination contract.
+   const activity='/activity?paged=1&filter=messages';
+   const source=r=>r.body.contract.sources.find(s=>s.key==='messages');
+   const event=r=>r.body.events.find(e=>e.sourceId===uuid(60));
+   for(const url of ['/activity',activity]){
+    const card=await get(url);expect(card.status).toBe(200);expect(source(card).status).toBe('ok');
+    expect(event(card).detail).toBeNull();expect(JSON.stringify(card.body)).not.toContain('direct live');
+    expect(card.body.events.filter(e=>e.sourceId!==uuid(60)).map(e=>e.detail).sort()).toEqual(['assigned live','direct customer live'].sort());
+    expect(event(await get(url,customer)).detail).toBeNull();
+    expect(event(await get(url,other))).toBeUndefined();
+    expect(event(await get(url).set('x-fixture-impersonated','1'))).toBeUndefined();
+   }
+   // An authorized marked row could match even a query with no known
+   // plaintext hit: explicitly degrade the whole message keyword source.
+   for(const q of ['direct','assigned','nonmatching']){
+    const before=mockQuery.mock.calls.length;
+    const denied=await get(activity+'&q='+q);expect(denied.status).toBe(200);
+    expect(source(denied)).toMatchObject({status:'degraded',errorCode:'primary_message_encrypted_search_not_available',count:0});
+    expect(denied.body.events).toEqual([]);
+    const trace=mockQuery.mock.calls.slice(before).map(([sql])=>sql);
+    expect(trace).toContain('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    expect(trace).toContain('ROLLBACK');
+    expect(trace.some(sql=>isPreviewQuery(sql)&&/ILIKE/.test(sql))).toBe(false);
+   }
+   // Unrelated authorized business-only searches and escaped wildcard
+   // semantics remain unchanged. No marked body was used in either query.
+   const beforeAllowed=mockQuery.mock.calls.length;
+   const allowed=await get(activity+'&q=unrelated',owner);expect(source(allowed).status).toBe('ok');
+   expect(allowed.body.events.map(e=>e.detail)).toEqual(['unrelated % literal']);
+   const allowedTrace=mockQuery.mock.calls.slice(beforeAllowed).map(([sql])=>sql);
+   expect(allowedTrace).toContain('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+   expect(allowedTrace).toContain('COMMIT');
+   const maskedQuery=allowedTrace.find(sql=>isPreviewQuery(sql)&&/ILIKE/.test(sql));
+   expect(maskedQuery).toContain('THEN NULL::text ELSE m.content END ILIKE');
+   const wildcard=await get(activity+'&q=%25',owner);expect(source(wildcard).status).toBe('ok');expect(wildcard.body.events.map(e=>e.detail)).toEqual(['unrelated % literal']);
+   const underscore=await get(activity+'&q=_',owner);expect(source(underscore).status).toBe('ok');expect(underscore.body.events).toEqual([]);
+   const impersonated=await get(activity+'&q=assigned').set('x-fixture-impersonated','1');
+   expect(source(impersonated).status).toBe('ok');expect(impersonated.body.events.map(e=>e.detail)).toEqual(['assigned live']);
    // Broad legacy scope is not admission for a marked nonretained pair.
    await db.query('UPDATE users SET deletion_finalized_at=NOW() WHERE id=$1',[customer]);
    expect((await get('/mobile')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   expect(event(await get(activity))).toBeUndefined();
    await db.query('UPDATE users SET deletion_finalized_at=NULL WHERE id=$1',[customer]);
    await db.query('INSERT INTO msg_conversation_leaves VALUES($1)',[uuid(10)]);
    expect((await get('/mobile')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   expect(event(await get(activity))).toBeUndefined();
    await db.exec('DELETE FROM msg_conversation_leaves');
    await db.query('UPDATE personal_direct_strict_cohorts SET helper_id=$1 WHERE conversation_id=$2',[other,uuid(10)]);
    expect((await get('/mobile')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   expect(event(await get(activity))).toBeUndefined();
    // The whole-primary and scoped stages must not share a partial projection.
    expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
    primary.READ_PRIMARY_MESSAGES=true;
-   try{expect((await get('/mobile')).status).toBe(503);}
+   try{expect((await get('/mobile')).status).toBe(503);expect(source(await get(activity)).status).toBe('degraded');}
    finally{primary.READ_PRIMARY_MESSAGES=false;}
    // Missing protected schema cannot masquerade as an empty successful feed.
    await db.exec('DROP TABLE personal_direct_strict_cohorts');
    const unavailable=await get('/mobile');expect(unavailable.status).toBe(503);
    expect(JSON.stringify(unavailable.body)).not.toContain('personal_direct_strict_cohorts');
+   const degraded=await get(activity);expect(source(degraded).status).toBe('degraded');expect(JSON.stringify(degraded.body)).not.toContain('personal_direct_strict_cohorts');
   }finally{personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=false;}
 
  }finally{await db.close();}

@@ -6719,6 +6719,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Pencarian teks pada notifikasi pesan sementara tidak tersedia. Hasil dari aktivitas lain ditampilkan.",
+    "messageBodySearchLimited": "Pencarian teks pesan sementara tidak tersedia. Hasil aktivitas lain mungkin masih ditampilkan.",
     "title": "Aktivitas",
     "liveHistory": "Riwayat live",
     "description": "Satu tempat untuk tawaran, pesanan, pemesanan, pesan, kasus dukungan, dan tanda terima pembayaran langsung sehingga bukti dan riwayat tidak pernah hilang.",

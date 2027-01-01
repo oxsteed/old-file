@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path');
 const {build}=require('esbuild'),{chromium}=require('playwright-core');
 const locale=lang=>require('../src/locales/'+lang+'.json').activity;
-test('actual Activity page visibly reports partial encrypted message notification search in English and Arabic, keeps other results and clears on filter change',async()=>{
+test('actual Activity page separately reports encrypted message and notification search limits in English and Arabic, keeps other results and clears on filter change',async()=>{
  const mocks={
   '../components/Navbar':{loader:'jsx',contents:'export default function Navbar(){return null}'},
   '../components/Footer':{loader:'jsx',contents:'export default function Footer(){return null}'},
@@ -19,8 +19,11 @@ test('actual Activity page visibly reports partial encrypted message notificatio
   '../api/axios':{loader:'js',contents:`export default {get:async(url,{params}={})=>{
     if(url.includes('payment-requests'))return {data:{paymentRequests:[]}};
     const limited=Boolean(params?.q)&&['all','notifications'].includes(params.filter);
-    return {data:{events:[{id:'ordinary-fixture',source:'notification',sourceId:'2',type:'notification',title:'Ordinary matching fixture',subtitle:'Retained result',eventAt:'2026-01-01T00:00:00Z',isUnread:false}],nextCursor:null,hasMore:false,
-      contract:{sources:[{key:'notifications',status:limited?'degraded':'ok',errorCode:limited?'new_message_notification_encrypted_search_not_available':null,count:1}]}}};
+    const bodyLimited=Boolean(params?.q)&&['all','messages'].includes(params.filter);
+    const events=params.filter==='messages'?[]:[{id:'ordinary-fixture',source:'notification',sourceId:'2',type:'notification',title:'Ordinary matching fixture',subtitle:'Retained result',eventAt:'2026-01-01T00:00:00Z',isUnread:false}];
+    return {data:{events,nextCursor:null,hasMore:false,
+      contract:{sources:[{key:'notifications',status:limited?'degraded':'ok',errorCode:limited?'new_message_notification_encrypted_search_not_available':null,count:events.length},
+        {key:'messages',status:bodyLimited?'degraded':'ok',errorCode:bodyLimited?'primary_message_encrypted_search_not_available':null,count:0}]}}};
   }};`},
  };
  const result=await build({
@@ -46,14 +49,22 @@ test('actual Activity page visibly reports partial encrypted message notificatio
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.address().port+'/'+lang);
    const notice=page.getByText(locale(lang).messageNotificationSearchLimited,{exact:true});
+   const messageNotice=page.getByText(locale(lang).messageBodySearchLimited,{exact:true});
    await page.getByText('Ordinary matching fixture').waitFor();
-   assert.equal(await notice.count(),0);
+   assert.equal(await notice.count(),0);assert.equal(await messageNotice.count(),0);
    await page.locator('input[type=search]').fill('fixture');
-   await notice.waitFor({state:'visible'});
-   assert.equal(await notice.getAttribute('role'),'status');
+   await notice.waitFor({state:'visible'});await messageNotice.waitFor({state:'visible'});
+   assert.equal(await notice.getAttribute('role'),'status');assert.equal(await messageNotice.getAttribute('role'),'status');
    assert.equal(await page.getByText('Ordinary matching fixture').isVisible(),true);
+   await page.getByRole('button',{name:locale(lang).filters.messages,exact:true}).click();
+   await notice.waitFor({state:'hidden'});await messageNotice.waitFor({state:'visible'});
+   assert.equal(await page.getByText('Ordinary matching fixture').count(),0);
+   assert.equal(await page.getByText(locale(lang).searchEmptyTitle,{exact:true}).count(),0);
+   await page.getByRole('button',{name:locale(lang).filters.notifications,exact:true}).click();
+   await messageNotice.waitFor({state:'hidden'});await notice.waitFor({state:'visible'});
+   await page.getByText('Ordinary matching fixture').waitFor({state:'visible'});
    await page.getByRole('button',{name:locale(lang).filters.bids,exact:true}).click();
-   await notice.waitFor({state:'hidden'});
+   await notice.waitFor({state:'hidden'});await messageNotice.waitFor({state:'hidden'});
    assert.deepEqual(errors,[]);
    await page.close();
   }

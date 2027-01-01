@@ -9,7 +9,7 @@
  *  - a configured CA expires within 30 days,
  *  - --strict is passed (post-cutover) and primary Redis is unconfigured,
  *    either primary dependency, configured Growth Redis or configured
- *    migration/WMS database authority is plaintext
+ *    migration/WMS/Hub/Dock database authority is plaintext
  *    or skip-verify, or DATABASE_SSL_REQUIRE_TLS / REDIS_SSL_REQUIRE_TLS
  *    is not set. Strict mode is the regression gate that keeps the
  *    plaintext bridge deleted once certs are live.
@@ -28,7 +28,15 @@ const { describeRedisTlsPosture } = require(
 );
 
 const EXPIRY_WARN_MS = 30 * 24 * 3600 * 1000;
-const AUXILIARY_DATABASE_KEYS=Object.freeze(['MIGRATION_DATABASE_URL','WMS_OPERATOR_DATABASE_URL','WMS_CLIENT_DATABASE_URL']);
+const {hubOperationsEnabled}=require(path.join(__dirname,'..','server','services','hubOperationsGate'));
+const WAREHOUSE_DATABASE_KEYS=Object.freeze(['WMS_OPERATOR_DATABASE_URL','WMS_CLIENT_DATABASE_URL']);
+const HUB_DATABASE_KEYS=Object.freeze([
+  'HUB_MERCHANT_DATABASE_URL','HUB_OPERATOR_DATABASE_URL','HUB_DOCK_DATABASE_URL',
+  'HUB_DOCK_OPERATIONS_READ_DATABASE_URL','HUB_DOCK_OPERATIONS_WRITE_DATABASE_URL',
+  'HUB_DOCK_YARD_READ_DATABASE_URL','HUB_DOCK_YARD_WRITE_DATABASE_URL',
+]);
+const HUB_COMMERCE_DATABASE_KEY='HUB_COMMERCE_DATABASE_URL';
+const AUXILIARY_DATABASE_KEYS=Object.freeze(['MIGRATION_DATABASE_URL',...WAREHOUSE_DATABASE_KEYS,...HUB_DATABASE_KEYS,HUB_COMMERCE_DATABASE_KEY]);
 
 function expiryProblems(label, posture, now = Date.now()) {
   return (posture.caExpiresAt || [])
@@ -36,7 +44,7 @@ function expiryProblems(label, posture, now = Date.now()) {
     .map((iso) => `${label} CA expires ${iso} (within 30 days); rotate (docs/postgres-redis-tls-runbook.md)`);
 }
 
-function evaluatePosture({ database, redis, growthRedis = { configured: false }, auxiliaryDatabases = {}, warehouseEnabled = false, strict, now = Date.now() }) {
+function evaluatePosture({ database, redis, growthRedis = { configured: false }, auxiliaryDatabases = {}, warehouseEnabled = false, hubEnabled = false, hubCommerceEnabled = false, strict, now = Date.now() }) {
   const problems = [
     ...expiryProblems('database', database, now),
     ...expiryProblems('redis', redis, now),
@@ -65,8 +73,14 @@ function evaluatePosture({ database, redis, growthRedis = { configured: false },
     }
     for (const name of AUXILIARY_DATABASE_KEYS) {
       const posture = auxiliaryDatabases[name];
-      if (warehouseEnabled && name.startsWith('WMS_') && !posture) {
+      if (warehouseEnabled && WAREHOUSE_DATABASE_KEYS.includes(name) && !posture) {
         problems.push(`${name} is required when warehouse runtime is enabled`);
+      }
+      if (hubEnabled && HUB_DATABASE_KEYS.includes(name) && !posture) {
+        problems.push(`${name} is required when Hub operational runtime is enabled`);
+      }
+      if (hubCommerceEnabled && name===HUB_COMMERCE_DATABASE_KEY && !posture) {
+        problems.push(`${name} is required when Hub Commerce runtime is enabled`);
       }
       if (posture && (posture.mode !== 'verified-tls' || !posture.requireTls || !['TLSv1.2', 'TLSv1.3'].includes(posture.minVersion))) {
         problems.push(`${name} must use verified TLS with explicit TLSv1.2+ and DATABASE_SSL_REQUIRE_TLS=true in strict mode`);
@@ -115,7 +129,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
     // Field label and transport posture only: no role, DSN, password or DB name.
     console.log(`${name}: mode=${posture.mode} requireTls=${posture.requireTls} minVersion=${posture.minVersion || '(default)'}`);
   }
-  const problems = evaluatePosture({ database, redis, growthRedis, auxiliaryDatabases, warehouseEnabled:env.WMS_RUNTIME_ENABLED==='true', strict });
+  const problems = evaluatePosture({ database, redis, growthRedis, auxiliaryDatabases, warehouseEnabled:env.WMS_RUNTIME_ENABLED==='true', hubEnabled:hubOperationsEnabled(env), hubCommerceEnabled:hubOperationsEnabled(env)&&env.OXSTEED_HUB_COMMERCE_ENABLED==='true', strict });
   for (const problem of problems) console.error(`tls-posture: FAIL ${problem}`);
   if (problems.length) return 1;
   console.log(`tls-posture: ok${strict ? ' (strict)' : ''}`);

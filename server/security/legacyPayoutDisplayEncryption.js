@@ -79,6 +79,21 @@ async function persistNew(client,row,expectedOwner,keys){
     assert(rows.length===1&&inspect({...row,...rows[0]},keys)==='authenticatedCurrent');
   }catch{throw failure();}
 }
+// The owner and display stages must both be ready before either display
+// field can be returned through the strict method reader.
+function readDisplay(row,expectedOwner,keys){
+  try{
+    assert(require('./privateRecordActivation').payout.strictRead&&activation.dualWrite);
+    assert(ownerId(row.helper_id)===ownerId(expectedOwner.toLowerCase())&&row.sidecar_id===recordId(row.id));
+    const values={};
+    for(const field of FIELDS){
+      const {value}=authenticate(row,field,keys);
+      assert(value===row[field]);
+      values[field]=value;
+    }
+    return values;
+  }catch{throw failure();}
+}
 async function schema(client){
   const pk=await client.query(`SELECT a.attname AS name,format_type(a.atttypid,a.atttypmod) AS type
     FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
@@ -171,4 +186,4 @@ async function runOwnerMaintenance({pool,mode='verify',options}={}){
   try{return mode==='verify'?await verify(client,{...options,env:process.env}):await repair(client,{...options,env:process.env,mode});}
   finally{client.release();}
 }
-module.exports={prepareKeys,persistNew,runOwnerMaintenance,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({encode,authenticate,inspect,verify,repair})}:{})};
+module.exports={prepareKeys,persistNew,readDisplay,runOwnerMaintenance,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({encode,authenticate,inspect,verify,repair})}:{})};

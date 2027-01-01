@@ -57,11 +57,19 @@ async function proveScope(c, scope) {
     current_setting('row_security') rls,current_setting('session_replication_role') replication,
     current_setting('search_path') path,pg_catalog.pg_my_temp_schema()::int temp,
     pg_catalog.pg_is_in_recovery() recovery,current_setting('server_version_num')::int version,
-    (SELECT rolsuper OR rolbypassrls FROM pg_catalog.pg_roles WHERE rolname=current_user) privileged`);
+    (SELECT rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit OR NOT rolcanlogin
+      FROM pg_catalog.pg_roles WHERE rolname=current_user) privileged,
+    NOT EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles r
+      ON r.oid=m.member OR r.oid=m.roleid WHERE r.rolname=current_user) isolated_role,
+    NOT pg_catalog.has_database_privilege(current_database(),'CREATE')
+      AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace ns
+        WHERE ns.nspname NOT LIKE 'pg_%' AND ns.nspname<>'information_schema'
+          AND pg_catalog.has_schema_privilege(current_user,ns.oid,'CREATE')) no_schema_create`);
   need(identity?.db===scope.databaseName&&identity.role===scope.roleName&&identity.login===scope.roleName
     &&identity.isolation==='repeatable read'&&identity.ro==='off'&&identity.rls==='off'&&identity.replication==='origin'
     &&identity.path==='pg_catalog, public, pg_temp'&&identity.temp===0&&identity.recovery===false
-    &&identity.version>=160000&&identity.version<170000&&identity.privileged===false,'scope');
+    &&identity.version>=160000&&identity.version<170000&&identity.privileged===false
+    &&identity.isolated_role===true&&identity.no_schema_create===true,'scope');
   const catalog=(await c.query(`SELECT filename,status,checksum FROM public._migrations ORDER BY filename COLLATE "C" LIMIT $1`,
     [scope.schemaMigrationCount+1])).rows;
   need(catalog.length===scope.schemaMigrationCount&&new Set(catalog.map(r=>r.filename)).size===catalog.length
@@ -72,6 +80,33 @@ async function proveScope(c, scope) {
     [['_migrations','message_content_envelopes','messages','users']])).rows;
   need(relations.length===4&&relations.every((r,i)=>r.relname===['_migrations','message_content_envelopes','messages','users'][i]
     &&r.relkind==='r'&&r.relpersistence==='p'&&r.relrowsecurity===false&&r.relforcerowsecurity===false&&r.relispartition===false),'scope');
+  // Table UPDATE (not just column UPDATE) is required by the PG16 SHARE
+  // locks. This is a temporary, separately authorized operator credential,
+  // not a normal application login. Prove effective permissions, not only
+  // direct acl entries or a claimed role name; never grant permissions here.
+  const {rows:[acl]}=await c.query(`SELECT
+    count(*)::int AS relation_count,
+    bool_and(NOT pg_catalog.pg_has_role(current_user,c.relowner,'MEMBER')
+      AND pg_catalog.has_table_privilege(current_user,c.oid,'SELECT')
+      AND pg_catalog.has_table_privilege(current_user,c.oid,'UPDATE')
+      AND (pg_catalog.has_table_privilege(current_user,c.oid,'INSERT')=(c.relname='message_content_envelopes'))
+      AND (pg_catalog.has_any_column_privilege(current_user,c.oid,'INSERT')=(c.relname='message_content_envelopes'))
+      AND NOT pg_catalog.has_table_privilege(current_user,c.oid,'DELETE,TRUNCATE,REFERENCES,TRIGGER')
+      AND NOT pg_catalog.has_any_column_privilege(current_user,c.oid,'REFERENCES')
+      AND NOT pg_catalog.has_table_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION,UPDATE WITH GRANT OPTION,INSERT WITH GRANT OPTION')
+      AND NOT pg_catalog.has_any_column_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION,UPDATE WITH GRANT OPTION,INSERT WITH GRANT OPTION')) AS exact
+    FROM pg_catalog.pg_class c WHERE c.relnamespace='public'::regnamespace
+      AND c.relname=ANY(ARRAY['_migrations','users','messages','message_content_envelopes'])`);
+  need(acl?.relation_count===4&&acl.exact===true,'scope');
+  const {rows:[external]}=await c.query(`SELECT NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace ns ON ns.oid=c.relnamespace
+    WHERE ns.nspname NOT LIKE 'pg_%' AND ns.nspname<>'information_schema'
+      AND c.relkind IN('r','p','v','m','f') AND NOT (ns.nspname='public'
+        AND c.relname=ANY(ARRAY['_migrations','users','messages','message_content_envelopes']))
+      AND (pg_catalog.pg_has_role(current_user,c.relowner,'MEMBER')
+        OR pg_catalog.has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        OR pg_catalog.has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES'))) AS no_other_mutations`);
+  need(external?.no_other_mutations===true,'scope');
   const {rows:[inheritance]}=await c.query(`SELECT count(*)::text n FROM pg_catalog.pg_inherits WHERE inhparent=ANY(ARRAY['public.users'::regclass,'public.messages'::regclass,'public._migrations'::regclass,'public.message_content_envelopes'::regclass]) OR inhrelid=ANY(ARRAY['public.users'::regclass,'public.messages'::regclass,'public._migrations'::regclass,'public.message_content_envelopes'::regclass])`);
   need(n(inheritance.n)===0,'scope');
   const {rows:triggers}=await c.query(`SELECT tgenabled FROM pg_catalog.pg_trigger WHERE tgrelid='public.messages'::regclass

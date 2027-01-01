@@ -10506,6 +10506,7 @@
   },
   "activity": {
     "messageNotificationSearchLimited": "Rechèch tèks nan notifikasyon mesaj yo pa disponib pou yon ti tan. N ap montre rezilta lòt aktivite yo.",
+    "messageBodySearchLimited": "Rechèch nan tèks mesaj yo pa disponib pou yon ti tan. Rezilta lòt aktivite yo ka toujou parèt.",
     "title": "Aktivite",
     "liveHistory": "Istwa an dirèk",
     "description": "Yon sèl kote pou òf, kòmand, rezèvasyon, mesaj, dosye sipò, ak resi peman dirèk pou prèv ak istwa pa janm disparèt.",

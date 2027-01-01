@@ -25,6 +25,7 @@ const {
 const logger = require('../utils/logger');
 const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
+const strictPush = require('../security/mobilePushTokenEncryption');
 const { userContactColumns } = require('../security/contactFields');
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
@@ -1638,6 +1639,7 @@ exports.registerPushToken = async (req, res, next) => {
     // owning user, re-encrypted here on every register so an ownership
     // move rebinds it) plus a SHA-256 hash for dedupe; plaintext is
     // never persisted by new code.
+    const staged = strictPush.strict ? strictPush.issue(token, req.user.id) : null;
     const { rows } = await pool.query(
       `INSERT INTO mobile_push_tokens (
          user_id, token, token_encrypted, token_hash, provider, platform,
@@ -1662,8 +1664,8 @@ exports.registerPushToken = async (req, res, next) => {
        RETURNING id, provider, platform, enabled, last_seen_at`,
       [
         req.user.id,
-        encryptPushToken(token, req.user.id),
-        hashPushToken(token),
+        staged ? staged.ciphertext : encryptPushToken(token, req.user.id),
+        staged ? staged.hash : hashPushToken(token),
         provider,
         platform,
         deviceId,
@@ -1687,12 +1689,20 @@ exports.unregisterPushToken = async (req, res, next) => {
       });
     }
 
+    if (strictPush.strict) {
+      await pool.query(
+        `UPDATE mobile_push_tokens SET enabled = FALSE, disabled_at = NOW(), updated_at = NOW()
+         WHERE user_id = $1 AND token_hash = $2`,
+        [req.user.id, hashPushToken(token)]
+      );
+    } else {
     await pool.query(
       `UPDATE mobile_push_tokens
        SET enabled = FALSE, disabled_at = NOW(), updated_at = NOW()
        WHERE user_id = $1 AND (token_hash = $2 OR token = $3)`,
       [req.user.id, hashPushToken(token), token]
     );
+    }
 
     res.json({ success: true });
   } catch (err) {
