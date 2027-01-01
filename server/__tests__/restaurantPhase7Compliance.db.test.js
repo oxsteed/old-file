@@ -276,12 +276,14 @@ ddescribe('Phase 7: compliance on the migrated schema', () => {
     );
     // Use the database clock, also used by the retention predicate. A
     // fixed calendar date silently changes this fixture into an expired band.
-    ({ rows: [{ minor_until: currentMinorUntil }] } = await pool.query(
+    const { rows: [currentMinor] } = await pool.query(
       `INSERT INTO business_staff_labor_profiles (business_id, user_id, minor_band, minor_until)
        VALUES ($1, $2, 'age_16_17', CURRENT_DATE + 30)
-       RETURNING minor_until::text AS minor_until`,
+       RETURNING minor_until::text AS minor_until, minor_until > CURRENT_DATE AS still_current`,
       [businessId, staffId],
-    ));
+    );
+    expect(currentMinor.still_current).toBe(true);
+    currentMinorUntil = currentMinor.minor_until;
     await pool.query(
       `INSERT INTO staff_offboarding_records
          (business_id, user_id, removed_by, reason, retain_until)

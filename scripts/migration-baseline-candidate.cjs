@@ -48,8 +48,9 @@ function compareSchema(reference,candidate,root=ROOT){
  const {m,seeds}=verify(root);
  const evidence=require('./migration-baseline-reference-evidence.cjs');
  const a=evidence.artifactEvidence(reference),b=evidence.artifactEvidence(candidate);
- need(a.schemaSha256===m.referenceSchemaSha256&&a.catalogAclSha256===m.referenceCatalogAclSha256,'reference_schema_catalog');
- const parity=require('./migration-baseline-schema-parity.cjs').compare(read(reference,'schema.sql'),read(candidate,'schema.sql'));
+ const schemaParity=require('./migration-baseline-schema-parity.cjs');
+ const parity=schemaParity.compare(read(reference,'schema.sql'),read(candidate,'schema.sql'),schemaParity.readWindowEvidence(reference));
+ need(parity.referenceNormalizedSchemaSha256===m.referenceSchemaSha256&&parity.referenceObservedNormalizedSchemaSha256===a.schemaSha256&&a.catalogAclSha256===m.referenceCatalogAclSha256,'reference_schema_catalog');
  need(read(candidate,'schema-truth-proof.txt').toString('utf8')==='schema_cast_and_truth_verified\n','native_truth_proof_missing');
  need(b.catalogAclSha256===a.catalogAclSha256,'candidate_catalog_acl_mismatch');
  const ledger=JSON.parse(read(candidate,'ledger.json'));

@@ -75,6 +75,8 @@ describe('tax documents honesty (P3-10-F16)', () => {
 
     const payload = res.json.mock.calls[0][0];
     const form1099 = payload.documents.find((d) => d.type === 'form_1099' && d.year === earnings.tax_year);
+    expect(form1099).toBeTruthy();
+    expect(form1099.earnedCents).toBe(75000);
     expect(form1099.status).toBe('action_required');
     expect(form1099.downloadAvailable).toBe(false);
     expect(payload.taxIdentity.w9Completed).toBe(false);

@@ -241,9 +241,10 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     settlementWindows = clock.windows;
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id`,
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
       [partnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
+    expect(agreement.active_now).toBe(true);
     agreementId = agreement.id;
 
     await seedPartnerFunding(partnerId);
@@ -264,9 +265,10 @@ dbDescribe('RC-21: settlement approve/pay/fail/reverse notify the partner', () =
     restaurantPartnerId = rPartner.id;
     const { rows: [rAgreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id`,
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
       [restaurantPartnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
+    expect(rAgreement.active_now).toBe(true);
     restaurantAgreementId = rAgreement.id;
   });
 

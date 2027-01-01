@@ -229,9 +229,10 @@ dbDescribe('RC-17: business partner settlement cycle', () => {
     settlementWindows = clock.windows;
     const { rows: [agreement] } = await pool.query(
       `INSERT INTO oxsteed_credit_partner_agreements (partner_id, version, status, starts_at, ends_at, approved_by, created_by)
-       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id`,
+       VALUES ($1, 1, 'active', $3::timestamptz, $4::timestamptz, $2, $2) RETURNING id, starts_at <= NOW() AND ends_at > NOW() AS active_now`,
       [partnerId, ADMIN_ID, settlementWindows[0], clock.agreementEnd],
     );
+    expect(agreement.active_now).toBe(true);
     agreementId = agreement.id;
 
     // Fresh 'clear' sanctions screening so the manual-review default

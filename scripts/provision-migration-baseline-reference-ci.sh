@@ -97,6 +97,7 @@ export DATABASE_URL="postgresql://$owner:$pw@127.0.0.1:5432/$db?sslmode=disable"
 export MIGRATION_DATABASE_URL="$DATABASE_URL"
 psql_fixture(){ PGPASSWORD="$pw" "$pg/psql" -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" "$@"; }
 fixture_start="$(psql_fixture -c 'SELECT clock_timestamp()')"
+replay_start_month="$(psql_fixture -c "SELECT to_char(date_trunc('month',now()),'YYYY_MM')")"
 cutoff=20261229125300_practice_account_sandbox.sql
 # EXACT deployed historical runner, twice; no SQL concatenation or fake
 # markers. Future appended migrations intentionally not part of this epoch.
@@ -123,6 +124,12 @@ psql_fixture -c "SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filenam
 # Schema-only dump from fresh synthetic database (never owner production).
 # Keep ownership/ACL in output; role metadata is separately captured.
 PGPASSWORD="$pw" "$pg/pg_dump" --schema-only --no-password --lock-wait-timeout=5s -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" > "$out/schema.sql"
+# The 760 historical migration is calendar-relative. Bind the genuine
+# source replay month before/after capture; crossing midnight into a new
+# month during either exact legacy run refuses instead of guessing.
+replay_end_month="$(psql_fixture -c "SELECT to_char(date_trunc('month',now()),'YYYY_MM')")"
+[[ "$replay_start_month" =~ ^20[0-9]{2}_(0[1-9]|1[0-2])$ && "$replay_start_month" == "$replay_end_month" ]]
+printf '{"version":1,"replayStartMonth":"%s","replayEndMonth":"%s"}\n' "$replay_start_month" "$replay_end_month" > "$out/job-revision-window.json"
 # Metadata only; no rolpassword, DSNs, runtime keys or raw application rows.
 psql_fixture -f scripts/migration-baseline-reference-catalog.sql > "$out/catalog.json"
 # Inventory seed candidates by exact row count + ordered SHA256 of canonical

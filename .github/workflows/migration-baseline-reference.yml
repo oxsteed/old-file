@@ -98,7 +98,7 @@ jobs:
           const crypto=require('node:crypto');
           const evidence=require('./scripts/migration-baseline-reference-evidence.cjs');
           const out=process.argv[2];
-          const names=['catalog.json','ledger.json','reference-evidence.json','schema.sql','seed-candidates.ndjson'];
+          const names=['catalog.json','job-revision-window.json','ledger.json','reference-evidence.json','schema.sql','seed-candidates.ndjson'];
           assert.deepEqual(fs.readdirSync(out).sort(),names);
           for(const name of names){
             const info=fs.lstatSync(path.join(out,name));
@@ -111,6 +111,15 @@ jobs:
           assert.equal(receipt.candidateBootstrapVerified,false);
           assert.equal(receipt.baselineActivationAuthorized,false);
           for(const [k,v] of Object.entries(evidence.artifactEvidence(out)))assert.equal(receipt[k],v);
+          // The only new allowed artifact is exact, nonsecret PG replay-month
+          // metadata. Validate it against the observed full schema before upload;
+          // every other schema byte and the original pinned parity remain strict.
+          const parity=require('./scripts/migration-baseline-schema-parity.cjs');
+          const window=parity.readWindowEvidence(out);
+          assert(window,'required historical replay-window metadata missing');
+          const proof=parity.transformation(fs.readFileSync(path.join(out,'schema.sql')),window);
+          assert.equal(proof.referenceObservedNormalizedSchemaSha256,receipt.schemaSha256);
+          assert.equal(proof.referenceJobRevisionFirstMonth,window.replayStartMonth);
           const expected=crypto.createHash('sha256').update(fs.readFileSync('docs/migration-consolidation/historical-migration-inventory-1640.json')).digest('hex');
           assert.equal(receipt.historicalManifestSha256,expected);
           JS
@@ -121,6 +130,7 @@ jobs:
           path: |
             ${{ runner.temp }}/migration-baseline-reference-1640/schema.sql
             ${{ runner.temp }}/migration-baseline-reference-1640/catalog.json
+            ${{ runner.temp }}/migration-baseline-reference-1640/job-revision-window.json
             ${{ runner.temp }}/migration-baseline-reference-1640/seed-candidates.ndjson
             ${{ runner.temp }}/migration-baseline-reference-1640/ledger.json
             ${{ runner.temp }}/migration-baseline-reference-1640/reference-evidence.json
