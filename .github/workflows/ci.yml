@@ -664,6 +664,8 @@ jobs:
             node --test server/scripts/rehearse-recovery-contact-cohort.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_ADMIN_ACTOR_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-admin-actor-contact.native.test.cjs
+          bash server/scripts/test-admin-message-recipient-contact.sh
+          bash server/scripts/test-admin-permission-grant-contact.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PASSKEY_BINDING_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-user-passkey-challenge-binding.native.test.cjs
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
