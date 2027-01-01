@@ -27,7 +27,9 @@ const { locationsInScope } = require('./access');
 const DAILY_APPLY_LIMIT = 20;
 const GUEST_EMAIL_DAILY_LIMIT = 3;
 const GUEST_IP_DAILY_LIMIT = 10;
-const { insertGuestRequest, readPayload } = require('../../security/careerGuestApplicationPayload');
+const pendingPrivate = require('../../security/careerGuestApplicationPayload');
+const { insertGuestRequest, readPayload } = pendingPrivate;
+const privateCoverLetter = require('../../security/careerApplicationCoverLetter');
 const { readAnswers } = require('../../security/careerScreenerAnswers');
 const GUEST_TOKEN_TTL_HOURS = 24;
 
@@ -167,7 +169,7 @@ async function applyAsUser(db, { opening, user, body, req }) {
         text(body.city, 120) || null,
         isValidTimeZone(body.timezone) ? body.timezone : null,
         normalizeLocale(body.locale || account.preferred_language || req?.headers?.['accept-language']),
-        value.resume_url, profile?.resume_storage_key || null, value.cover_letter,
+        value.resume_url, profile?.resume_storage_key || null, privateCoverLetter.initialValue(value.cover_letter),
         workAuthorizationStatus(value.authorized_to_work, value.needs_sponsorship),
         bool(body.willing_to_relocate),
         value.languages.length ? value.languages.map((l) => l.split(':')[0]) : (profile?.languages || []),
@@ -181,6 +183,8 @@ async function applyAsUser(db, { opening, user, body, req }) {
     if (err.code === '23505') throw new AppError('You already applied to this role', 409, 'already_applied');
     throw err;
   }
+  await privateCoverLetter.writeNewCoverLetterIfActive(db,{application,opening,actor:{kind:'user',userId:user.id},value:value.cover_letter});
+  const preparedScreenerWrite=await screeners().prepareOutcomeIfActive(db,{application,opening,screen,actor:{kind:'user',userId:user.id}});
   const event = await shareWithApplication(db, user.id, {
     applicationId: application.id, businessId: opening.business_id, openingId: opening.id, factTypes, req,
   });
@@ -193,7 +197,7 @@ async function applyAsUser(db, { opening, user, body, req }) {
     params: { openingTitle: opening.title, employerName: employerName(opening) },
     deliveryKey: `career_app_received:${application.id}`,
   });
-  const screenResult = await screeners().applyOutcome(db, { application, opening, screen });
+  const screenResult = await screeners().applyOutcome(db, { application, opening, screen, actor:{kind:'user',userId:user.id}, preparedWrite:preparedScreenerWrite });
   if (screen.answers && bool(body.save_screener_defaults)) {
     await screeners().saveDefaults(db, user.id, screen.answers.filter((a) => a.preset_code));
   }
@@ -238,6 +242,7 @@ function guestDetails(body, opening) {
  * email a one-time link. Nothing reaches the employer until confirmed.
  */
 async function startGuestApplication(db, { opening, body, ipHash, sendEmail }) {
+  privateCoverLetter.assertPendingWriterCompatible(pendingPrivate);
   if (!opening.is_accepting) throw new AppError('This role is not accepting applications', 404, 'not_found');
   if (!opening.allow_guest_applications) throw new AppError('This opening needs an OxSteed account to apply', 403, 'guest_not_allowed');
   if (body.eeo) throw new AppError('Validation failed', 400, 'validation_failed', { eeo: 'Create an account to fill in the voluntary EEO form' });
@@ -266,6 +271,7 @@ async function startGuestApplication(db, { opening, body, ipHash, sendEmail }) {
 }
 
 async function confirmGuestApplication(db, { opening, token }) {
+  privateCoverLetter.assertPendingWriterCompatible(pendingPrivate);
   if (!token) throw new AppError('Validation failed', 400, 'validation_failed', { token: 'Missing confirmation link' });
   const { rows: [request] } = await db.query(
     `SELECT * FROM career_guest_apply_requests WHERE token_hash = $1 AND opening_id = $2 FOR UPDATE`,
@@ -292,7 +298,7 @@ async function confirmGuestApplication(db, { opening, token }) {
                  TRUE, NOW(), TRUE)
        RETURNING *`,
       [
-        opening.id, request.email, p.first_name, p.last_name, p.phone, p.city, request.locale, p.resume_url, p.cover_letter,
+        opening.id, request.email, p.first_name, p.last_name, p.phone, p.city, request.locale, p.resume_url, privateCoverLetter.initialValue(p.cover_letter),
         workAuthorizationStatus(p.authorized_to_work, p.needs_sponsorship),
         (p.languages || []).map((l) => String(l).split(':')[0]), p.preferred_location_ids || [], opening.country_code || null,
         p.authorized_to_work, p.needs_sponsorship, p.accommodation_requested, Boolean(opening.ai_ranking_enabled), applicantNumber,
@@ -303,13 +309,15 @@ async function confirmGuestApplication(db, { opening, token }) {
     throw err;
   }
   await db.query('UPDATE career_guest_apply_requests SET confirmed_at = NOW(), application_id = $2 WHERE id = $1', [request.id, application.id]);
+  await privateCoverLetter.writeNewCoverLetterIfActive(db,{application,opening,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash},value:p.cover_letter});
+  const preparedScreenerWrite=await screeners().prepareOutcomeIfActive(db,{application,opening,screen,actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash}});
   await recordEvent(db, { applicationId: application.id, actorId: null, from: null, to: 'received', note: null, metadata: { guest: true } });
   await notifyApplicant(db, application, {
     type: 'career_application_received',
     params: { openingTitle: opening.title, employerName: employerName(opening) },
     deliveryKey: `career_app_received:${application.id}`,
   });
-  await screeners().applyOutcome(db, { application, opening, screen });
+  await screeners().applyOutcome(db, { application, opening, screen, actor:{kind:'guest',requestId:request.id,tokenHash:request.token_hash}, preparedWrite:preparedScreenerWrite });
   await notifyHiringTeam(db, opening, {
     type: 'career_new_applicant',
     params: { openingTitle: opening.title, applicantNumber },
@@ -577,7 +585,7 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     needs_sponsorship: app.needs_sponsorship,
     work_auth_country: app.work_auth_country,
     preferred_location_ids: app.preferred_location_ids,
-    cover_letter: hide ? null : app.cover_letter,
+    cover_letter: hide ? null : privateCoverLetter.readCoverLetter(app.cover_letter,app.id,{openingId:app.opening_id,anonymizedAt:app.anonymized_at}),
     has_resume: Boolean(app.resume_storage_key || app.resume_url),
     resume_url: hide ? null : app.resume_url,
     accommodation_requested: app.accommodation_requested,
@@ -586,7 +594,7 @@ function presentForEmployer(app, { checklist = null, interviews = [], offers = [
     checklist,
     rejection_reason_code: app.rejection_reason_code,
     screener_passed: app.screener_passed ?? null,
-    ...(includeScreenerAnswers ? { screener_answers: hide ? null : (readAnswers(app.screener_answers, app.id) || null) } : {}),
+    ...(includeScreenerAnswers ? { screener_answers: hide ? null : (readAnswers(app.screener_answers, app.id, {openingId:app.opening_id,anonymizedAt:app.anonymized_at}) || null) } : {}),
     created_at: app.created_at,
     updated_at: app.updated_at,
     interviews,

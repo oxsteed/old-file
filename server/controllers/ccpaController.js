@@ -1,4 +1,5 @@
 const { exportPrimaryMessages } = require('../services/primaryMessageSubjectExport');
+const personalStrictCohort = require('../security/personalDirectStrictCohort');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const ccpaContact=[{alias:'u',prefix:'subject',fields:{email:'user_email'},deleted:'null'}];
 // CCPA Data Request Controller - Privacy Rights Management
@@ -500,7 +501,10 @@ async function sendCCPANotification(req, res, next) {
         // log. The delivery record keeps the fields assertAccessDelivery
         // requires (status 'accepted', provider_reference, sha256,
         // accepted_at) and adds the export id + download expiry.
-        const userData = await compileUserData(request.user_id, request.request_type);
+        if (personalStrictCohort.enabled() && (req.isImpersonated || req.impersonatedBy)) {
+          throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
+        }
+        const userData = await compileUserData(request.user_id, request.request_type, userEmail);
         if (!userData.profile || userData.profile.email?.toLowerCase() !== userEmail?.toLowerCase()) {
           throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
         }
@@ -697,7 +701,7 @@ const USER_PROFILE_EXPORT_COLUMNS = [
 ];
 
 // Helper: Compile user data for CCPA access request
-async function compileUserData(userId, requestType) {
+async function compileUserData(userId, requestType, expectedEmail) {
   try {
     const userData = {};
 
@@ -712,6 +716,13 @@ async function compileUserData(userId, requestType) {
         userData.profile=contactRead.encrypted&&row.deleted_at?{...Object.fromEntries(USER_PROFILE_EXPORT_COLUMNS.filter(k=>!['email','phone'].includes(k)).map(k=>[k,row[k]])),email:null,phone:null}:contactRead.hydrate(row,['email','phone']);
       }
 
+      // During the scoped stage verify delivery subject before opening any
+      // message bodies, not merely before storing the assembled artifact.
+      if (personalStrictCohort.enabled() &&
+          (!userData.profile || typeof expectedEmail !== 'string' ||
+            userData.profile.email?.toLowerCase() !== expectedEmail.toLowerCase())) {
+        throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
+      }
       // Messages
       userData.messages = await exportPrimaryMessages(pool,String(userId));
 

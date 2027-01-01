@@ -210,30 +210,41 @@ async function addAttachment(applicantId, requestId, file) {
     await assertCapacity(client, row);
     return row;
   });
+  // The legacy writer remains byte-for-byte unchanged while OFF. A future
+  // staged writer may not fall back to its unconditional original PUT.
+  if(encryption.STAGE_ACCESS_REQUEST_ATTACHMENT)encryption.requireConditionalStorage(storage);
   const storageKey = generateKey(`access-requests/${request.id}`, fileName, file.buffer);
   const reason = 'access-request-attachment-upload';
-  if (!storageKey || !await enqueueStorageDeletion(storageKey, reason)) {
+  const staged=encryption.STAGE_ACCESS_REQUEST_ATTACHMENT, reservationReason=staged?encryption.CONDITIONAL_HOLD:reason;
+  if (!storageKey || !(staged?await encryption.reserveConditionalKey(pool,storageKey):await enqueueStorageDeletion(storageKey, reason))) {
     throw err(500, 'internal_error', 'The file could not be stored.');
   }
   try {
-    if (await uploadFile(storageKey, file.buffer, mimeType, { originalName: fileName }) !== storageKey) {
+    if (!encryption.STAGE_ACCESS_REQUEST_ATTACHMENT && await uploadFile(storageKey, file.buffer, mimeType, { originalName: fileName }) !== storageKey) {
       throw err(500, 'internal_error', 'The file could not be stored.');
     }
     return await access._internal.tx(async client => {
       const { rows: reservation } = await client.query(
         `SELECT id FROM storage_deletion_queue
           WHERE storage_key=$1 AND reason=$2 AND deleted_at IS NULL
-            AND not_before > clock_timestamp() FOR UPDATE`, [storageKey, reason]);
+            AND not_before > clock_timestamp() FOR UPDATE`, [storageKey, reservationReason]);
       if (reservation.length !== 1) throw err(500, 'internal_error', 'The file could not be stored.');
       const row = await loadOwnRequest(client, applicantId, requestId);
       await assertCapacity(client, row);
+      // Stage only under the authoritative applicant, editable-state and
+      // durable reservation locks. Legacy OFF still writes before this
+      // transaction, exactly as before.
+      if(encryption.STAGE_ACCESS_REQUEST_ATTACHMENT) {
+        await encryption.putExactConditional({storage,key:storageKey,bytes:file.buffer,contentType:mimeType,originalName:fileName});
+        await encryption.promoteConditionalReservation(client,storageKey,reason);
+      }
       const { rows } = await client.query(
         `INSERT INTO access_request_attachments (request_id, file_name, mime_type, size_bytes, storage_key, uploaded_by)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
         [row.id, fileName, mimeType, file.buffer.length, storageKey, applicantId],
       );
       const attachment = encryption.STAGE_ACCESS_REQUEST_ATTACHMENT
-        ? await encryption.stageShadow({row:rows[0],bytes:file.buffer,client,storage,queue:enqueueStorageDeletion})
+        ? await encryption.stageShadow({row:rows[0],bytes:file.buffer,client,storage,queue:enqueueStorageDeletion,reserve:key=>encryption.reserveConditionalKey(pool,key)})
         : rows[0];
       await access._internal.writeDecision(client, row, {
         action: 'attach', toStatus: row.status, actorId: applicantId, actorType: 'applicant',
@@ -250,7 +261,7 @@ async function addAttachment(applicantId, requestId, file) {
   } catch (error) {
     // An uncertain COMMIT may already have a durable reference; never
     // directly remove the bytes. Do not override a later detach reservation.
-    await refreshStagedUploadReservation(storageKey, reason);
+    if(!staged)await refreshStagedUploadReservation(storageKey, reason);
     throw error;
   }
 }

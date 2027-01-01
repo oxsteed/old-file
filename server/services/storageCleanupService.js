@@ -96,15 +96,16 @@ async function enqueueStorageDeletion(keyOrUrl, reason, { client = db, graceHour
   const key = resolveKey(keyOrUrl);
   if (!key) return false;
   try {
-    await client.query(
+    const scheduled=await client.query(
       `INSERT INTO storage_deletion_queue (storage_key, reason, not_before)
        VALUES ($1, $2, NOW() + ($3::numeric * INTERVAL '1 hour'))
        ON CONFLICT (storage_key) DO UPDATE
          SET reason = EXCLUDED.reason, not_before = EXCLUDED.not_before,
-             deleted_at = NULL, attempts = 0, last_error = NULL`,
+             deleted_at = NULL, attempts = 0, last_error = NULL
+         WHERE storage_deletion_queue.reason <> 'access-request-attachment-conditional-unverified'`,
       [key, String(reason || 'replaced').slice(0, 120), graceHours],
     );
-    return true;
+    return scheduled?.rowCount!==0;
   } catch (err) {
     logger.warn('Failed to queue replaced file for deletion', { key, reason, error: err.message });
     return false;
@@ -266,6 +267,9 @@ async function processFencedUploadReservation(row) {
       [row.id, row.storage_key, MAX_ATTEMPTS],
     );
     if (!locked.length) return 'skipped';
+    // An unproved conditional object could be a pre-existing collision.
+    // Never turn this new hold into a deletion claim.
+    if(locked[0].reason==='access-request-attachment-conditional-unverified')return 'kept';
     if(isMailDigitalKey(row.storage_key)) {
       // A ready object always keeps its durable retention reservation, even
       // if the queue became due early. Do not discard its future deletion.

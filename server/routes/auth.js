@@ -4,6 +4,8 @@
 const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
+const { guardTyped } = require('../security/usersOtpPurpose');
+const usersOtpPurposeAdmission = guardTyped(authenticate);
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { authLimiter, loginLimiter, authSessionLimiter, authSessionTokenLimiter, authLookupLimiter, strictLimiter, passwordResetLimiter, passwordResetVerifyLimiter } = require('../middleware/rateLimiter');
 const { verifyCaptcha, captchaClientConfig } = require('../middleware/verifyCaptcha'); // audit L1 hook point (off by default)
@@ -51,11 +53,11 @@ router.post('/internal-access/login', loginLimiter, logisticsInternalAccessCtrl.
 // the send; we still rate-limit the endpoint to prevent allowlist enumeration.
 router.post('/internal-access/recovery/request', strictLimiter, logisticsInternalAccessCtrl.requestRecovery);
 router.post('/internal-access/recovery/use', strictLimiter, logisticsInternalAccessCtrl.useRecovery);
-router.post('/otp/request', authLimiter, requestOTP);
-router.post('/otp/verify', authLimiter, verifyOTP);
+router.post('/otp/request', authLimiter, usersOtpPurposeAdmission, requestOTP);
+router.post('/otp/verify', authLimiter, usersOtpPurposeAdmission, verifyOTP);
 // Backward-compatible aliases used by older web/mobile clients.
-router.post('/request-otp', authLimiter, requestOTP);
-router.post('/verify-otp', authLimiter, verifyOTP);
+router.post('/request-otp', authLimiter, usersOtpPurposeAdmission, requestOTP);
+router.post('/verify-otp', authLimiter, usersOtpPurposeAdmission, verifyOTP);
 router.post('/forgot-password', passwordResetLimiter, forgotPassword);
 // L2: /reset-password only reads {token, password}; it gets its own
 // token-keyed limiter (the email-keyed one above always missed here).

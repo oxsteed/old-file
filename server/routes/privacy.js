@@ -1,5 +1,6 @@
 const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const { exportPrimaryMessages } = require('../services/primaryMessageSubjectExport');
+const personalStrictCohort = require('../security/personalDirectStrictCohort');
 const { privacyInvoiceExportQuery } = require('../services/privacyInvoiceExportQuery');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const express = require('express');
@@ -325,6 +326,9 @@ router.post('/export/verification/verify', authenticate, async (req, res) => {
 // GET /api/privacy/export - Export all user data (CCPA right to know)
 router.get('/export', authenticate, async (req, res) => {
   try {
+    if (personalStrictCohort.enabled() && (req.isImpersonated || req.impersonatedBy)) {
+      return verificationError(res, 403, 'EXPORT_VERIFICATION_REQUIRED', 'Verify your own account before exporting data.');
+    }
     const userId = req.user.id;
     const exportToken = req.get('X-Export-Verification-Token');
     if (!exportToken) {

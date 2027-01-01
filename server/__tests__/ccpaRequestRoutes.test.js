@@ -306,3 +306,22 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
     expect(response.status).toBe(403);
   });
 });
+
+test('scoped CCPA access delivery verifies exact current subject email before opening any message bodies',async()=>{
+ const personal=require('../security/personalDirectStrictCohort'),{sendEmail}=require('../utils/email');
+ expect(personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT).toBe(false);sendEmail.mockClear();
+ personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=true;
+ try{
+  const subject='11111111-1111-4111-8111-111111111111';
+  mockQuery.mockImplementation(async(text)=>{
+   const sql=String(text);
+   if(sql.includes('FROM ccpa_data_requests WHERE id = $1'))return {rows:[{id:7,user_id:subject,request_type:'access',email:'old@example.invalid',status:'pending'}]};
+   if(sql.includes('FROM users WHERE id = $1'))return {rows:[{id:subject,email:'current@example.invalid',preferred_language:'en'}]};
+   return {rows:[],rowCount:0};
+  });
+  const response=await applyHeaders(request(buildApp()).post('/api/legal/ccpa-requests/7/send-notification').send({attachData:true}),userHeaders('admin-1','super_admin'));
+  expect(response.status).toBe(409);expect(response.body.code).toBe('ccpa_subject_required');
+  expect(mockQuery.mock.calls.some(([sql])=>String(sql).includes('WITH candidates AS MATERIALIZED')||String(sql).includes('INSERT INTO ccpa_data_exports'))).toBe(false);
+  expect(sendEmail).not.toHaveBeenCalled();
+ }finally{personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=false;}
+});

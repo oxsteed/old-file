@@ -1519,7 +1519,7 @@
         "OXSTEED_BLIND_INDEX_KEY"
       ],
       "calls": {
-        "finishUserContactSuccessorWrite": 2,
+        "finishUserContactSuccessorWrite": 4,
         "userContactColumns": 1
       },
       "columns": [
@@ -1962,6 +1962,15 @@
       "env": [
         "OXSTEED_BLIND_INDEX_KEY"
       ],
+      "calls": {},
+      "columns": []
+    },
+    "security/mobileProfileContactCohort.js": {
+      "imports": [
+        "blindIndex",
+        "userContactRead"
+      ],
+      "env": [],
       "calls": {},
       "columns": []
     },

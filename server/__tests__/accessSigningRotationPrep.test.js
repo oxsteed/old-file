@@ -97,9 +97,9 @@ function runtimeFixture({verify=true,sign=false,retire=false,phase='compatibilit
  const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
  const root=path.resolve(__dirname,'..'),cache=new Map();
  const env={JWT_SECRET:LEGACY,JWT_EXPIRES_IN:'15m',REFRESH_EXPIRES_IN:'7d',NODE_ENV:'test',
-   OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED:'true',
+   ...(verify?{OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED:'true',
    OXSTEED_ACCESS_SIGNING_KEYRING_SIGN_ENABLED:phase==='compatibility'?'false':'true',
-   OXSTEED_ACCESS_SIGNING_KEYRING_JSON:JSON.stringify(config(phase)),...envPatch};
+   OXSTEED_ACCESS_SIGNING_KEYRING_JSON:JSON.stringify(config(phase))}:{}),...envPatch};
  const files=['utils/accessToken.js','utils/accessSigningRotationPrep.cjs','middleware/auth.js','services/authService.js'];
  const deny=()=>{throw Error('unexpected synthetic provider/DB request');};
  const stubs={
@@ -132,6 +132,44 @@ function runtimeFixture({verify=true,sign=false,retire=false,phase='compatibilit
  }
  return {env,access:load('utils/accessToken.js'),auth:()=>load('middleware/auth.js'),adminVerifier:()=>load('services/authService.js')};
 }
+testCase('source OFF accepts only exact unrequested legacy settings without examining other key material',()=>{
+ const v='OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED',s='OXSTEED_ACCESS_SIGNING_KEYRING_SIGN_ENABLED',k='OXSTEED_ACCESS_SIGNING_KEYRING_JSON';
+ for(const verify of [undefined,'','false'])for(const sign of [undefined,'','false'])for(const raw of [undefined,'']){
+  const env=new Proxy({[v]:verify,[s]:sign,[k]:raw},{get(target,name){assert([v,s,k].includes(name));return target[name];}});
+  assert.equal(prep.getRuntimeAccessSigningAdapter(undefined,env),null);
+ }
+ for(const invalid of ['true','1','yes','on','TRUE','0','False','off',' ',' false ','typo',null,false,0]){
+  refuses(()=>prep.getRuntimeAccessSigningAdapter(undefined,{[v]:invalid}));
+  refuses(()=>prep.getRuntimeAccessSigningAdapter(undefined,{[s]:invalid}));
+ }
+ for(const raw of ['{}','malformed',' ',JSON.stringify(config('compatibility')),null,false,0]){
+  refuses(()=>prep.getRuntimeAccessSigningAdapter(undefined,{[v]:'false',[s]:'false',[k]:raw}));
+ }
+});
+testCase('source OFF startup, issuer, verifier and optional guest fallback refuse configuration requests or drift',()=>{
+ const v='OXSTEED_ACCESS_SIGNING_KEYRING_VERIFY_ENABLED',s='OXSTEED_ACCESS_SIGNING_KEYRING_SIGN_ENABLED',k='OXSTEED_ACCESS_SIGNING_KEYRING_JSON';
+ for(const envPatch of [{[v]:'true'},{[s]:'true'},{[k]:JSON.stringify(config('compatibility'))},{[v]:'garbage'},
+  {[v]:'true',[s]:'true',[k]:JSON.stringify(config('active'))},{[v]:'false',[s]:'false',[k]:'{}'}]){
+  const f=runtimeFixture({verify:false,envPatch});
+  refuses(()=>f.access.assertAccessSigningRuntime(f.env));
+  refuses(()=>f.access.verifyAccessToken(original(),LEGACY));
+  refuses(()=>f.access.signAccessToken(access,LEGACY,{algorithm:'HS256',expiresIn:'5m'}));
+  assert.equal(f.access.allowsLegacyGuestTokenFallback(LEGACY),false);
+ }
+ for(const mode of ['standard','practice']){
+  const f=runtimeFixture({verify:false,envPatch:{OXSTEED_APP_MODE:mode,[v]:'false',[s]:'false',[k]:''}});
+  f.access.assertAccessSigningRuntime(f.env);assert.equal(f.access.verifyAccessToken(original(),LEGACY).sid,access.sid);
+  assert.equal(f.access.allowsLegacyGuestTokenFallback(LEGACY),true);
+  f.env[k]='{}';refuses(()=>f.access.verifyAccessToken(original(),LEGACY));
+  assert.equal(f.access.allowsLegacyGuestTokenFallback(LEGACY),false);
+ }
+ // A future source-enabled standard release still isolates practice;
+ // false-like typos and staged keyring configuration are not legacy mode.
+ for(const envPatch of [{[v]:'garbage',[s]:'false',[k]:''},{[v]:'false',[s]:'false',[k]:'{}'}]){
+  const f=runtimeFixture({envPatch:{OXSTEED_APP_MODE:'practice',...envPatch}});
+  refuses(()=>f.access.assertAccessSigningRuntime(f.env));
+ }
+});
 testCase('real issuer and signature callpaths retain default, compatibility and active refresh/session contracts',()=>{
  const user={id:access.id,email:'synthetic@example.invalid',role:'customer'};
  const legacy=runtimeFixture({verify:false});
