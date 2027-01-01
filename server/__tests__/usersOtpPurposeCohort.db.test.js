@@ -33,7 +33,7 @@ native('actual mounted users OTP purpose and issuer/consumer matrix',()=>{
  const query=(q,a)=>pool.query(q,a);
  beforeAll(async()=>{
   expect(process.env.NODE_ENV).toBe('test');
-  keys.OXSTEED_DEK_KEYRING=JSON.stringify(require('../utils/encryptionKeyring').generateExplicitKeyring({newKekHex:keys.OXSTEED_KEK,oldEncryptionKeyHex:keys.ENCRYPTION_KEY,version:'otppurposefixture'}));
+  keys.OXSTEED_DEK_KEYRING=JSON.stringify(require('../utils/encryptionKeyring').generateExplicitKeyring({newKekHex:keys.OXSTEED_KEK,oldEncryptionKeyHex:keys.ENCRYPTION_KEY,version:'otppurposefix'}));
   prior=Object.fromEntries([...Object.keys(keys),'DATABASE_URL'].map(k=>[k,process.env[k]]));Object.assign(process.env,keys,{DATABASE_URL:url});
   pool=require('../db');expect((await query('SELECT current_database() db')).rows[0]).toEqual({db:'credit_statement_test'});await assertMigratedSchema(pool);
   sendOTPEmail=require('../utils/email').sendOTPEmail;sendOTPSMS=require('../utils/sms').sendOTPSMS;

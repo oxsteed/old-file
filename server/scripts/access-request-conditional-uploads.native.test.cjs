@@ -82,8 +82,13 @@ test('actual access request upload, conditional source+shadow, native custody an
   // Existing canonical queue UPSERT may never overwrite an unproved hold.
   const cleanupSource=fs.readFileSync(path.join(__dirname,'../services/storageCleanupService.js'),'utf8');
   const upsert=cleanupSource.match(/INSERT INTO storage_deletion_queue \(storage_key, reason, not_before\)[\s\S]*?WHERE storage_deletion_queue.reason <> 'access-request-attachment-conditional-unverified'/)[0];
+  const ordinary='business-covers/synthetic-fixture.jpg';
+  a.equal((await pool.query(upsert,[ordinary,'synthetic ordinary insert',24])).rowCount,1);
+  a.equal((await pool.query(upsert,[ordinary,'synthetic ordinary update',24])).rowCount,1);
+  a.equal((await owner.query('SELECT reason FROM storage_deletion_queue WHERE storage_key=$1',[ordinary])).rows[0].reason,'synthetic ordinary update');
   a.equal((await pool.query(upsert,[collision,'synthetic cleanup',0])).rowCount,0);
   a.equal((await owner.query("SELECT reason FROM storage_deletion_queue WHERE storage_key=$1",[collision])).rows[0].reason,enc.CONDITIONAL_HOLD);
+  a.equal(objects.get(collision).toString(),'prior synthetic object');
   const alreadyQueued='access-requests/1/'+String(sourceNum).padStart(32,'0')+'.pdf';
   await queue(alreadyQueued,'synthetic pre-existing queue');const beforeCount=conditionalWrites;
   await a.rejects(svc.addAttachment(ownerId,'1',file()));a.equal(conditionalWrites,beforeCount);
