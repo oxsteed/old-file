@@ -135,6 +135,12 @@ async function main(){
   await app.query('BEGIN');await assert.rejects(writeScopedApplicationAnswers(app,foreignArgs),/unauthenticated/);await app.query('ROLLBACK');
   assert.deepEqual(await read(foreign),beforeDrift);assert.deepEqual(await read(userApp),saved);
   await db.query('DROP TRIGGER synthetic_z_answer_drift ON public.career_applications;DROP FUNCTION synthetic_z_answer_drift()');
+  await db.query(`CREATE FUNCTION synthetic_after_answer_drift() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+   UPDATE public.career_applications SET screener_passed=NOT screener_passed WHERE id=NEW.id;RETURN NULL;END$$;
+   CREATE TRIGGER synthetic_after_answer_drift AFTER UPDATE OF screener_answers ON public.career_applications FOR EACH ROW EXECUTE FUNCTION synthetic_after_answer_drift()`);
+  await app.query('BEGIN');await assert.rejects(writeScopedApplicationAnswers(app,foreignArgs),/unauthenticated/);await app.query('ROLLBACK');
+  assert.deepEqual(await read(foreign),beforeDrift);assert.deepEqual(await read(userApp),saved);
+  await db.query('DROP TRIGGER synthetic_after_answer_drift ON career_applications;DROP FUNCTION synthetic_after_answer_drift()');
   // Staged cover-letter DDL only: no active migration or actual ciphertext.
   await db.query(fs.readFileSync(path.join(__dirname,'../staging/career-application-cover-letter/schema.sql'),'utf8'));
   const coverShadow='v2.synthetic.'+'a'.repeat(60);

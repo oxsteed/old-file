@@ -5,7 +5,7 @@ test('mounted SLA reports display unknown outcomes, recorded deadlines and separ
  const root=path.resolve(__dirname,'..');
  const en=JSON.parse(fs.readFileSync(path.join(root,'src/locales/en.json')));
  const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {MemoryRouter,Routes,Route} from 'react-router-dom';import {createInstance} from 'i18next';import {I18nextProvider} from 'react-i18next';import Sla from './src/admin/pages/SupportSLADashboard';import Privacy from './src/admin/pages/AdminCCPARequestsPage';
- const i18n=createInstance();await i18n.init({lng:'en',resources:{en:{translation:${JSON.stringify(en)}}}});const root=createRoot(document.getElementById('root'));window.mountGlobal=()=>root.render(<I18nextProvider i18n={i18n}><MemoryRouter key='global' initialEntries={['/sla']}><Routes><Route path='/sla' element={<Sla/>}/></Routes></MemoryRouter></I18nextProvider>);window.mountPrivacy=()=>root.render(<I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/privacy']}><Privacy/></MemoryRouter></I18nextProvider>);root.render(<I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/sla/42']}><Routes><Route path='/sla/:businessId' element={<Sla/>}/></Routes></MemoryRouter></I18nextProvider>);`},bundle:true,write:false,format:'esm',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'},plugins:[{name:'fixture',setup(p){
+ const i18n=createInstance();await i18n.init({lng:'en',resources:{en:{translation:${JSON.stringify(en)}}}});const root=createRoot(document.getElementById('root'));window.mountGlobal=()=>root.render(<I18nextProvider i18n={i18n}><MemoryRouter key='global' initialEntries={['/sla']}><Routes><Route path='/sla' element={<Sla/>}/></Routes></MemoryRouter></I18nextProvider>);window.mountPrivacy=()=>root.render(<I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/privacy']}><Privacy/></MemoryRouter></I18nextProvider>);root.render(<I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/sla/42']}><Routes><Route path='/sla/:businessId' element={<Sla/>}/></Routes></MemoryRouter></I18nextProvider>);`},bundle:true,write:false,metafile:true,format:'esm',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'},plugins:[{name:'fixture',setup(p){
  const mocks={
  // Keep the actual MarketplaceSlaPolicy component, but provide its actor/HTTP
  // boundary just like the existing adminApi fixture. Otherwise this standalone
@@ -21,6 +21,7 @@ test('mounted SLA reports display unknown outcomes, recorded deadlines and separ
  p.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);
  p.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));
  }}]});
+ assert.ok(!Object.keys(bundle.metafile.inputs).some(name=>/(?:^|\/)src\/(?:i18n\/index\.js|locales\/generated\/)/.test(name)), 'Scoped fixture must use its own translation provider, not bundle the application locale graph');
  // Loopback-only exact fixture paths eliminate interception of incidental
  // navigation requests as HTML. The real assertions, not network idle/load,
  // determine whether React has mounted successfully.

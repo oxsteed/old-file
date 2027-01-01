@@ -103,3 +103,27 @@ test('uncertain timeout poisons instance and denies late ACK',async()=>{
   a.equal(w.calls.length,prior+1);a(w.objects.has(key(1)));
  }finally{p.close();}
 });
+
+// Synthetic lender evidence remains detached. Receipt domain separation and
+// exact fixed namespace are necessary before any authorized canonical lender
+// custody bridge can be mounted. No deletion or historical adoption API.
+test('lender conditional capability rejects cross-cohort receipts, collision, and tampered bytes',async()=>{
+ const w=wire(),access=commandFixture({config:cfg,send:w.send}),lender=impl.testOnly.lenderCommandFixture({config:cfg,send:w.send});
+ const source=n=>'lender-payment-proofs/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002/'+n.toString(16).padStart(32,'0')+'.pdf';
+ const encrypted=n=>'private/encrypted-lender-proofs/'+n.toString(16).padStart(64,'0')+'.enc';
+ try{
+  a.equal(impl.ENABLED,false);a.throws(()=>impl.createLender(cfg),{code:errorCode});a.notEqual(access.profileHash,lender.profileHash);
+  for(const bad of [key(1),shadow(1),source(1).replace('000000000001','00000000001x'),'practice-worlds/1/'+source(1)])await deny(lender.putObjectIfAbsent(bad,bytes,opts));
+  await deny(access.putObjectIfAbsent(source(1),bytes,opts));await deny(access.putObjectIfAbsent(encrypted(1),bytes,{contentType:'application/octet-stream'}));
+  await deny(lender.putObjectIfAbsent(source(1),bytes,{contentType:'image/gif'}));a.equal(w.calls.length,0);
+  a.equal((await lender.putObjectIfAbsent(source(1),bytes,opts)).stored,true);
+  const first=await lender.readExactWithReceipt(source(1),read);a.deepEqual(first.bytes,bytes);a.equal(first.receipt.profileHash,lender.profileHash);
+  await deny(access.readVerifiedReceipt(first.receipt));await deny(lender.readExact(source(1),read));
+  await deny(lender.putObjectIfAbsent(source(1),Buffer.from('replacement'),opts));a.deepEqual(w.objects.get(source(1)).body,bytes);
+  await lender.putObjectIfAbsent(encrypted(1),bytes,{contentType:'application/octet-stream'});
+  w.set('tamper');await deny(lender.readExact(encrypted(1),read));await deny(lender.readExact(encrypted(1),read));a.deepEqual(w.objects.get(encrypted(1)).body,bytes);
+  w.set('lost');await deny(lender.putObjectIfAbsent(source(2),bytes,opts));await deny(lender.readExact(source(2),read));a(w.objects.has(source(2)));
+  a.equal(typeof lender.deleteObject,'undefined');a.equal(typeof lender.uploadFile,'undefined');
+  a.deepEqual(w.calls.map(c=>c.method),['PUT','GET','PUT','PUT','GET','PUT']);
+ }finally{lender.close();access.close();}
+});

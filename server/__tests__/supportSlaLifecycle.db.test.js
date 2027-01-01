@@ -159,6 +159,30 @@ describeDb('authoritative SLA policy on migrated cases', () => {
     const { rows:messages } = await client.query(
       'SELECT sender_id,is_agent,message_type FROM support_conversation_messages WHERE conversation_id=$1',[internal.id]);
     expect(messages).toEqual([{sender_id:null,is_agent:false,message_type:'system'}]);
+    // Internal Marketplace obligations retain their independent lifecycle on reopen.
+    await client.query("UPDATE support_conversations SET status='resolved',resolved_at=NOW() WHERE id=$1",[internal.id]);
+    await client.query("UPDATE support_conversations SET status='open' WHERE id=$1",[internal.id]);
+    const {rows:[reopenedInternal]}=await client.query("SELECT sla_due_at,sla_first_response_target,sla_resolution_target,customer_message_count FROM support_conversations WHERE id=$1",[internal.id]);
+    expect(reopenedInternal).toEqual({sla_due_at:null,sla_first_response_target:null,sla_resolution_target:null,customer_message_count:0});
+    await expect(createSupportCase(client,{userId,message:'Synthetic attempt',linkedType:'marketplace_sla_obligation',linkedId:crypto.randomUUID()})).rejects.toThrow('Invalid internal SLA case');
+    // Bypass createSupportCase entirely: the database trigger itself must
+    // exclude the reserved internal obligation from the generic SLA clock.
+    const {rows:[direct]}=await client.query(`INSERT INTO support_conversations(subject,area,category,priority,status,created_at,linked_type,linked_id)
+      VALUES('Synthetic direct internal','business','marketplace_sla','normal','open',NOW(),'marketplace_sla_obligation',$1)
+      RETURNING id,sla_due_at,sla_first_response_target,sla_resolution_target,first_response_at`,[crypto.randomUUID()]);
+    const directClocks={sla_due_at:null,sla_first_response_target:null,sla_resolution_target:null,first_response_at:null};
+    expect(direct).toEqual(expect.objectContaining(directClocks));
+    const directState=async()=>(await client.query('SELECT sla_due_at,sla_first_response_target,sla_resolution_target,first_response_at FROM support_conversations WHERE id=$1',[direct.id])).rows[0];
+    await client.query("UPDATE support_conversations SET status='resolved',resolved_at=NOW() WHERE id=$1",[direct.id]);
+    await client.query("UPDATE support_conversations SET status='open' WHERE id=$1",[direct.id]);
+    expect(await directState()).toEqual(directClocks);
+    const {rows:[publicMessage]}=await client.query(`INSERT INTO support_conversation_messages(conversation_id,sender_id,content,is_agent,message_type,status)
+      VALUES($1,$2,'Synthetic public acknowledgement',TRUE,'outbound_channel','sending') RETURNING id`,[direct.id,userId]);
+    await client.query("UPDATE support_conversation_messages SET status='sent' WHERE id=$1",[publicMessage.id]);
+    expect(await directState()).toEqual(directClocks);
+    await client.query(`INSERT INTO support_conversation_messages(conversation_id,sender_id,content,is_agent,message_type,status)
+      VALUES($1,$2,'Synthetic public message',TRUE,'text','sent')`,[direct.id,userId]);
+    expect(await directState()).toEqual(directClocks);
     const ordinary = await createSupportCase(client,{userId,message:'Synthetic ordinary case',area:'safety',priority:'high'});
     await client.query(`UPDATE support_conversations SET status='resolved',resolved_at=NOW(),sla_escalated_at=NOW()-INTERVAL '1 hour',
         metadata=jsonb_build_object('sla_first_notification_pending',TRUE,'sla_escalation_count',2)

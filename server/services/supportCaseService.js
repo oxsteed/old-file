@@ -89,7 +89,7 @@ async function createSupportCase(client, {
     : (String(email || '').trim().toLowerCase().slice(0, 320) || null);
   // Only the internal Marketplace SLA scheduler can originate this kind
   // of case. It must not appear as a guest/customer-authored request.
-  if (systemInitiated && (linkedType !== 'marketplace_sla_obligation' || userId || businessId || name || email)) throw new Error('Invalid internal SLA case');
+  if (systemInitiated !== (linkedType === 'marketplace_sla_obligation') || (systemInitiated && (userId || businessId || name || email))) throw new Error('Invalid internal SLA case');
   // SLA timestamps are materialized in the canonical database insert trigger.
 
   const safeMetadata = metadata && typeof metadata === 'object' ? metadata : {};

@@ -75,6 +75,8 @@ before(()=>{
  UPDATE logistics_shipments SET payment_mode='prepaid_partner',sender_paid_minor=0,prepaid_funded_minor=50 WHERE id='${u(6)}';
  INSERT INTO logistics_mail_driver_splits(shipment_id,linehaul_driver_user_id,linehaul_pay_minor,last_mile_pay_minor)
  VALUES ('${u(6)}','${u(806)}',20,5);`);
+ assert.equal(run('psql',common,'SELECT count(*)::int FROM logistics_mail_driver_splits;').trim(),'1');
+ assert.equal(run('psql',common,`SELECT count(*)::int FROM logistics_mail_driver_splits WHERE shipment_id <> '${u(6)}';`).trim(),'0');
 });
 after(()=>{for(const p of clients)if(!p.stdin.writableEnded)p.stdin.end('\\q\n');if(started)run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);fs.rmSync(root,{recursive:true,force:true});});
 test('literal OFF unchanged, selected strict rejects stale loss, nonparty/currency/actor and nonboolean before any payout',async()=>{

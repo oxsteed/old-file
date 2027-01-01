@@ -73,53 +73,62 @@ async function main(){
  // Actual service methods with synthetic PostgreSQL row schema and actual
  // transaction boundaries. Unrelated payment/provider dependencies are
  // deliberately inert and any unexpected SQL fails rather than succeeding.
- await db.query(`CREATE TABLE logistics_parcel_config(key text PRIMARY KEY,value jsonb);
- CREATE TABLE users(id uuid PRIMARY KEY);
+ await db.query(`CREATE TABLE users(id uuid PRIMARY KEY);
+ CREATE TABLE logistics_parcel_config(key text PRIMARY KEY,value jsonb);
  CREATE TABLE credit_stations(id uuid PRIMARY KEY,owner_user_id uuid,name text);
  CREATE TABLE logistics_shipments(id uuid PRIMARY KEY,status text,service_type text,cold_chain bool,sender_user_id uuid,recipient_user_id uuid,driver_user_id uuid,origin_station_id uuid,dest_station_id uuid,
  pending_handoff text,pending_handoff_by uuid,pending_handoff_at timestamptz,arrived_dest_at timestamptz,updated_at timestamptz,created_at timestamptz,exception_from_status text,escrow_state text,total_minor bigint DEFAULT 0,
- price_breakdown jsonb DEFAULT '{}',currency text DEFAULT 'HTG');
+ price_breakdown jsonb DEFAULT '{}',currency text DEFAULT 'HTG',mail_box_id uuid,mail_delivery_route_id uuid,mail_destination_ciphertext text);
  CREATE TABLE logistics_custody_events(shipment_id uuid,event_type text,actor_user_id uuid,actor_role text,station_id uuid,note text);
  GRANT SELECT ON logistics_parcel_config,credit_stations,logistics_shipments TO fixture_floor;
  GRANT UPDATE(status,pending_handoff,pending_handoff_by,pending_handoff_at,arrived_dest_at,updated_at,exception_from_status) ON logistics_shipments TO fixture_floor;
  GRANT INSERT ON logistics_custody_events TO fixture_floor;`);
- // The canonical loadShipment projection now joins immutable Mail driver
- // compensation splits. Apply their exact additive DDL, empty for these
- // synthetic non-Mail parcels; do not bypass the production join.
- const recoveryDdl=fs.readFileSync(path.join(root,'migrations/20270101113040_mail_delivery_recovery.sql'),'utf8');
- const splitDdl=recoveryDdl.slice(recoveryDdl.indexOf('CREATE TABLE logistics_mail_driver_splits'));
- assert(splitDdl.startsWith('CREATE TABLE logistics_mail_driver_splits'));
- await db.query(splitDdl);
- await db.query('GRANT SELECT ON logistics_mail_driver_splits TO fixture_floor');
-
+ // The actual shared shipment loader now joins the Mail recovery relation.
+ // Run its exact committed migration in this disposable projected schema;
+ // the cold fixture has no Mail records or split command authority.
+ await db.query(fs.readFileSync(path.join(root,'migrations/20270101113040_mail_delivery_recovery.sql'),'utf8'));
+ await db.query('GRANT SELECT(shipment_id,linehaul_driver_user_id,linehaul_pay_minor,last_mile_pay_minor) ON logistics_mail_driver_splits TO fixture_floor');
+ const splitPrivileges=(await f.query("SELECT has_table_privilege(current_user,'logistics_mail_driver_splits','INSERT,UPDATE,DELETE') write, has_column_privilege(current_user,'logistics_mail_driver_splits','shipment_id','SELECT') AND has_column_privilege(current_user,'logistics_mail_driver_splits','linehaul_driver_user_id','SELECT') AND has_column_privilege(current_user,'logistics_mail_driver_splits','linehaul_pay_minor','SELECT') AND has_column_privilege(current_user,'logistics_mail_driver_splits','last_mile_pay_minor','SELECT') readable, has_column_privilege(current_user,'logistics_mail_driver_splits','consented_at','SELECT') extra")).rows[0];
+ assert.deepEqual(splitPrivileges,{write:false,readable:true,extra:false});
  const sender=id(201),recipient=id(202),driver=id(203),origin=id(204),dest=id(205),originStation=id(206),destStation=id(207),shipment=id(208),normal=id(209),foreign=id(210);
  await db.query("INSERT INTO credit_stations VALUES($1,$2,'synthetic origin'),($3,$4,'synthetic destination')",[originStation,origin,destStation,dest]);
  await db.query("INSERT INTO logistics_shipments(id,status,service_type,cold_chain,sender_user_id,recipient_user_id,driver_user_id,origin_station_id,dest_station_id,pending_handoff,pending_handoff_by,created_at,escrow_state) VALUES($1,'in_transit','cold_chain',false,$3,$4,$5,$6,$7,'dest_receipt',$5,NOW(),'held'),($2,'in_transit','station_station',false,$3,$4,$5,$6,$7,'dest_receipt',$5,NOW(),'held')",[shipment,normal,sender,recipient,driver,originStation,destStation]);
  const servicePath=path.join(root,'services/oxsteedLogisticsService.js'),source=fs.readFileSync(servicePath,'utf8'),m=new Module(servicePath,module);m.filename=servicePath;m.paths=module.paths;
+ const mailPath=path.join(root,'services/oxsteedMailDeliveryService.js'),mailModule=new Module(mailPath,module);mailModule.filename=mailPath;mailModule.paths=module.paths;
  const original=Module._load;
  class AppError extends Error{constructor(message,status,code){super(message);this.status=status;this.code=code;}}
  const withTransaction=async(pool,fn)=>{await f.query('BEGIN');try{const result=await fn(f);await f.query('COMMIT');return result;}catch(e){await f.query('ROLLBACK');throw e;}};
+ // Execute the exact current non-Mail helper semantics, with any unrelated
+ // Mail SQL, encryption or capability access failing the fixture.
+ const denyMail=()=>{throw Error('unexpected Mail operation in cold containment fixture');};
+ const plainMailHelpers={};
+ for(const key of ['revealDestination','effectiveBooking','windowExpired','canRebook'])plainMailHelpers[key]=(row,...args)=>{
+  assert.equal(row.mail_box_id,null);assert.equal(row.mail_delivery_route_id,null);assert.equal(row.mail_destination_ciphertext,null);
+  return mailModule.exports[key](row,...args);
+ };
  Module._load=function(request,parent,...rest){
+  if(parent===mailModule){
+   if(request==='crypto')return original.call(this,request,parent,...rest);
+   if(request==='../db')return {query:denyMail,connect:denyMail};
+   if(request==='../utils/transaction')return {withTransaction:denyMail};
+   if(request==='../middleware/errorHandler')return {AppError};
+   if(request==='../utils/encryption')return {encrypt:denyMail,decrypt:denyMail};
+   if(request==='./oxsteedMailCapabilities')return {requireCapability:denyMail,getCapabilities:denyMail};
+   throw Error('unexpected Mail fixture dependency '+request);
+  }
   if(parent===m){
    if(request==='../db')return f;
    if(request==='../utils/transaction')return {withTransaction};
    if(request==='../middleware/errorHandler')return {AppError};
    if(request==='./parcelColdChainContainment')return g;
    if(request==='./creditCashbackService'||request==='./oxsteedMailService'||request==='./parcelClaimOutcomeGuard')return {};
-   if(request==='./oxsteedMailDeliveryService'){
-    // These non-Mail cold-chain rows have no booking. Never allow this
-    // fixture adapter to manufacture a release or a Mail route.
-    const absentBooking=row=>{assert(!row.mail_delivery_route_id);return null;};
-    return {revealDestination:absentBooking,effectiveBooking:absentBooking,
-      windowExpired:row=>{absentBooking(row);return false;},
-      canRebook:row=>{absentBooking(row);return false;}};
-   }
+   if(request==='./oxsteedMailDeliveryService')return plainMailHelpers;
    if(request==='../utils/currencyPrecision')return {minorUnitDecimals:()=>2};
    if(request==='./stationParcelReleaseFence')return {wrap:(_,fn)=>fn};
   }
   return original.call(this,request,parent,...rest);
  };
- try{m._compile(source,servicePath);}finally{Module._load=original;}
+ try{mailModule._compile(fs.readFileSync(mailPath,'utf8'),mailPath);m._compile(source,servicePath);}finally{Module._load=original;}
  const svc=m.exports,call=(method,s,user)=>svc[method]({shipmentId:s,userId:user});
  await assert.rejects(svc.quote({serviceType:'cold_chain',coldChain:false}),e=>e.code===g.reason);
  await assert.rejects(call('confirmHandoff',shipment,foreign),e=>e.code==='parcel_forbidden');
@@ -134,6 +143,7 @@ async function main(){
  await assert.rejects(call('cancel',shipment,sender),e=>e.code===g.reason);
  assert.equal((await db.query('SELECT count(*)::int n FROM logistics_custody_events WHERE shipment_id=$1',[shipment])).rows[0].n,3);
  const normalArrival=await call('confirmHandoff',normal,dest);assert.equal(normalArrival.shipment.status,'at_dest_station');
+ assert.equal((await db.query('SELECT count(*)::int n FROM logistics_mail_driver_splits')).rows[0].n,0);
  console.log('PASS actual parcel service restricted native transaction: unauthorized/self confirmation denied, contradictory cold flag destination physical custody+exception retained atomically, no delivery/resume/return/cancel or settlement, ambient normal');
  console.log('PASS native staged cold containment: real restricted LOGIN, exact latest balance/dispatch view shape, missing/unknown/in-range/out-of-range point readings never clear, wrong custody denied, physical quarantine/unreserve retained, ambient unaffected, no policy rewrite or callable guard');
  }finally{for(const c of clients.reverse())await c.end().catch(()=>{});if(started){try{run('pg_ctl',['-D',data,'-m','fast','-w','stop']);stopped=true;}catch{process.exitCode=1;}}if(!started||stopped)fs.rmSync(dir,{recursive:true,force:true});}

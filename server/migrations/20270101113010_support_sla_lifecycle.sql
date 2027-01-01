@@ -64,6 +64,10 @@ DECLARE
   cycle_at timestamptz;
   reopening boolean := false;
 BEGIN
+  -- Marketplace internal obligations have their own independent SLA lifecycle.
+  IF NEW.linked_type IS NOT DISTINCT FROM 'marketplace_sla_obligation' THEN
+    RETURN NEW;
+  END IF;
   IF NEW.status IN ('resolved','closed','merged','pending_verification') THEN
     RETURN NEW;
   END IF;
@@ -180,6 +184,7 @@ BEGIN
   UPDATE support_conversations sc SET first_response_at=acknowledged_at
    WHERE sc.id=NEW.conversation_id AND sc.first_response_at IS NULL
      AND sc.status NOT IN ('resolved','closed','merged','pending_verification')
+     AND sc.linked_type IS DISTINCT FROM 'marketplace_sla_obligation'
      AND (sc.reopened_at IS NULL OR NEW.created_at >= sc.reopened_at AT TIME ZONE 'UTC')
      AND (sc.guest_verified_at IS NULL OR NEW.created_at >= sc.guest_verified_at AT TIME ZONE 'UTC');
   RETURN NEW;
