@@ -173,7 +173,16 @@ test('delivery guest estimate, own request and job detail, scoped driver earning
    await page.getByText(t('delivery.source.unavailable'),{exact:true}).waitFor();assert.equal(await sourceForm.count(),0);
    assert.deepEqual(await page.evaluate(()=>window.writes),[]);
    await show('source',{...fx,getDeliverySource:{success:true,source:{canRequest:false,linked:true,status:'delivered',verifiedDelivery:true,jobId:'77'}}});
-   await page.getByRole('link',{name:t('delivery.operations.viewDelivery'),exact:true}).waitFor();
+   const linkedJob=page.getByRole('link',{name:t('delivery.operations.viewDelivery'),exact:true});
+   await linkedJob.waitFor();
+   assert.equal(await linkedJob.getAttribute('href'),'/delivery/jobs/77');
+   assert.equal(await sourceForm.count(),0);
+   // Only a server-projected canonical positive bigint job identifier can
+   // produce the protected detail-route link, never arbitrary path input.
+   await show('source',{...fx,getDeliverySource:{success:true,source:{canRequest:false,linked:true,status:'delivered',verifiedDelivery:true,jobId:'77/../88'}}});
+   await page.getByRole('heading',{name:t('delivery.source.linkedSource'),exact:true}).waitFor();
+   await page.getByText(t('delivery.helper.status.delivered'),{exact:true}).waitFor();
+   assert.equal(await linkedJob.count(),0);
    assert.equal(await sourceForm.count(),0);
    // Restaurant source requirements are pinned and never auto-posted.
    const foodRoute={...sourceRoute,restaurantOrder:{originContact:{name:'Fixture Restaurant',phone:'5550100111'},destinationContact:{name:'Fixture Recipient',phone:'5550100222'}}};

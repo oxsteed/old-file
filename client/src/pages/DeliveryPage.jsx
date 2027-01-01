@@ -2063,7 +2063,7 @@ function DeliveryWorkspace({source}) {
               <h2>{t('delivery.source.linkedSource')}</h2><p>{source.type==='restaurant_order'?restaurantCourierMessage(i18n.resolvedLanguage||i18n.language):t('delivery.source.separatePayment')}</p>
               {sourceState==='loading'&&<p role="status">{t('common.loading')}</p>}
               {['unavailable','error'].includes(sourceState)&&<p role="alert">{t('delivery.source.unavailable')}</p>}
-              {sourceState==='linked'&&<>{sourceInfo.status==='delivered'&&sourceInfo.verifiedDelivery!==true?<p role="alert">{t('delivery.source.unavailable')}</p>:<p>{statusLabel(sourceInfo.status,t)}</p>}{sourceInfo.jobId&&<Link to={'/delivery/jobs/'+encodeURIComponent(sourceInfo.jobId)}>{t('delivery.operations.viewDelivery')}</Link>}</>}
+              {sourceState==='linked'&&<>{sourceInfo.status==='delivered'&&sourceInfo.verifiedDelivery!==true?<p role="alert">{t('delivery.source.unavailable')}</p>:<p>{statusLabel(sourceInfo.status,t)}</p>}{typeof sourceInfo.jobId==='string'&&/^[1-9]\d{0,18}$/.test(sourceInfo.jobId)&&BigInt(sourceInfo.jobId)<=9223372036854775807n&&<Link to={`/delivery/jobs/${encodeURIComponent(sourceInfo.jobId)}`}>{t('delivery.operations.viewDelivery')}</Link>}</>}
             </section>}
             {showFullForm && (!source||sourceState==='ready') && (
               <div ref={formRef} className="delivery-booking-form">
