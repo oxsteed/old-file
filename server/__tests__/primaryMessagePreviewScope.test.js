@@ -2,11 +2,12 @@
 const express=require('express'),request=require('supertest');
 const {mockQuery,resetMocks}=require('./setup');
 const main=require('../controllers/mainAppController'),mobile=require('../controllers/mobileController');
+const personal=require('../security/personalDirectStrictCohort'),primary=require('../security/primaryMessageContentEncryption');
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const actor=uuid(1),owner=uuid(2),other=uuid(3),allMember=uuid(4),customer=uuid(5);
 function app(){
  const a=express();
- a.use((req,res,next)=>{req.user={id:req.headers['x-fixture-actor']||actor,role:'customer',first_name:'Fixture'};next();});
+ a.use((req,res,next)=>{req.user={id:req.headers['x-fixture-actor']||actor,role:'customer',first_name:'Fixture'};req.isImpersonated=req.headers['x-fixture-impersonated']==='1';next();});
  a.get('/activity',main.getActivityFeed);a.get('/mobile',mobile.getFeed);a.get('/business/:businessId',mobile.getBusinessMobileSummary);
  a.use((error,req,res,next)=>res.status(error.status||500).json({error:error.message,code:error.code}));
  return a;
@@ -44,7 +45,9 @@ const modulePath=process.env.PGLITE_MODULE;
  const {PGlite}=require(modulePath),db=new PGlite();
  try{
   await db.exec(`
-   CREATE TABLE users(id uuid PRIMARY KEY,first_name text,last_name text);
+   CREATE TABLE users(id uuid PRIMARY KEY,first_name text,last_name text,is_active bool DEFAULT true,deleted_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz);
+   CREATE TABLE personal_direct_strict_cohorts(conversation_id uuid PRIMARY KEY,customer_id uuid NOT NULL,helper_id uuid NOT NULL);
+   CREATE TABLE msg_conversation_leaves(conversation_id uuid NOT NULL);
    CREATE TABLE businesses(id bigint PRIMARY KEY,user_id uuid,is_active bool,business_name text,business_type text,active_template text);
    CREATE TABLE jobs(id uuid PRIMARY KEY,title text);
    CREATE TABLE conversations(id uuid PRIMARY KEY,customer_id uuid,helper_id uuid,business_id bigint,job_id uuid,status text,archived_at timestamptz,last_message_at timestamptz,created_at timestamptz);
@@ -101,5 +104,40 @@ const modulePath=process.env.PGLITE_MODULE;
    expect(full.body.data.messages.map(r=>r.last_message).sort()).toEqual(['assigned live','direct customer live','unassigned hidden'].sort());
   }
   for(const n of [2,3,4])expect((await get('/business/'+n)).body.data.messages).toEqual([]);
+  // Test injection only: checked source literal remains false.
+  expect(personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT).toBe(false);
+  await db.query('INSERT INTO personal_direct_strict_cohorts VALUES($1,$2,$3)',[uuid(10),customer,actor]);
+  // While OFF the original route remains exact, even with the synthetic marker.
+  expect((await get('/mobile')).body.data.conversations.find(r=>r.id===uuid(10)).last_message).toBe('direct live');
+  personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=true;
+  try{
+   const marked=await get('/mobile');
+   expect(marked.status).toBe(200);
+   const row=marked.body.data.conversations.find(r=>r.id===uuid(10));expect(row.last_message).toBeNull();
+   expect(marked.body.data.conversations.filter(r=>r.id!==uuid(10)).map(r=>r.last_message).sort()).toEqual(['assigned live','direct customer live'].sort());
+   expect(JSON.stringify(marked.body)).not.toContain('direct live');
+   expect((await get('/mobile',customer)).body.data.conversations.find(r=>r.id===uuid(10)).last_message).toBeNull();
+   expect((await get('/mobile',other)).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   expect((await get('/mobile').set('x-fixture-impersonated','1')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   // Broad legacy scope is not admission for a marked nonretained pair.
+   await db.query('UPDATE users SET deletion_finalized_at=NOW() WHERE id=$1',[customer]);
+   expect((await get('/mobile')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   await db.query('UPDATE users SET deletion_finalized_at=NULL WHERE id=$1',[customer]);
+   await db.query('INSERT INTO msg_conversation_leaves VALUES($1)',[uuid(10)]);
+   expect((await get('/mobile')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   await db.exec('DELETE FROM msg_conversation_leaves');
+   await db.query('UPDATE personal_direct_strict_cohorts SET helper_id=$1 WHERE conversation_id=$2',[other,uuid(10)]);
+   expect((await get('/mobile')).body.data.conversations.some(r=>r.id===uuid(10))).toBe(false);
+   // The whole-primary and scoped stages must not share a partial projection.
+   expect(primary.READ_PRIMARY_MESSAGES).toBe(false);
+   primary.READ_PRIMARY_MESSAGES=true;
+   try{expect((await get('/mobile')).status).toBe(503);}
+   finally{primary.READ_PRIMARY_MESSAGES=false;}
+   // Missing protected schema cannot masquerade as an empty successful feed.
+   await db.exec('DROP TABLE personal_direct_strict_cohorts');
+   const unavailable=await get('/mobile');expect(unavailable.status).toBe(503);
+   expect(JSON.stringify(unavailable.body)).not.toContain('personal_direct_strict_cohorts');
+  }finally{personal.STAGE_PERSONAL_DIRECT_STRICT_COHORT=false;}
+
  }finally{await db.close();}
 },30000);

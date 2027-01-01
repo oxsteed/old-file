@@ -88,6 +88,12 @@ async function capture(client,intakeId,sessionId,env=process.env){
       VALUES($1,$2,$3) ON CONFLICT(intake_id) DO UPDATE SET fields_encrypted=EXCLUDED.fields_encrypted,responses_encrypted=EXCLUDED.responses_encrypted`,
     [row.id,shadow.fields_encrypted,shadow.responses_encrypted]);
   requireOk(inserted.rowCount===1);
+  // Compatibility writer first must prove the persisted sidecar before its
+  // transaction commits, even while the strict reader remains OFF.
+  const activeKeyId=keyringStatus(env).activeKeyIds?.jsonb;
+  const {rows:[persisted]}=await client.query(
+    'SELECT fields_encrypted,responses_encrypted FROM public.guest_intake_jsonb_envelopes WHERE intake_id=$1',[row.id]);
+  requireOk(persisted&&activeKeyId&&currentGeneration(persisted,activeKeyId)&&parity(row,persisted,env));
 }
 async function captureIfStaged(client,intakeId,sessionId){
   if(STAGE_GUEST_INTAKE_JSONB)await capture(client,intakeId,sessionId);

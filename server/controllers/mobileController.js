@@ -2,6 +2,7 @@ const { userContactRead: contactRead, authUserProjection } = require('../securit
 const pool = require('../db');
 const { businessHelperPartySql, businessMessageScopeSql } = require('../services/businessMemberScope');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const personalStrictCohort = require('../security/personalDirectStrictCohort');
 const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
 const {
@@ -81,7 +82,12 @@ async function safeQuery(sql, params = [], fallback = []) {
 // The legacy summary treats missing optional tables as empty. A strict
 // body query must instead fail explicitly on unavailable ciphertext,
 // schema or scope, never return a misleading empty preview collection.
-async function readMobileMessagePreviews(sql, params) {
+async function readMobileMessagePreviews(sql, params, scopedPersonal = false) {
+  if (scopedPersonal) {
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) throw personalStrictCohort.unavailable();
+    try { return (await pool.query(sql, params)).rows; }
+    catch { throw personalStrictCohort.unavailable(); }
+  }
   if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return safeQuery(sql, params);
   const { rows } = await pool.query(sql, params);
   return rows.map(row => {
@@ -1139,6 +1145,8 @@ exports.updateMobileProfile = async (req, res, next) => {
 exports.getFeed = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const scopedPersonal = personalStrictCohort.enabled();
+    if (scopedPersonal && primaryMessageEncryption.READ_PRIMARY_MESSAGES) throw personalStrictCohort.unavailable();
     const sectionErrors = [];
     const feedQuery = (section,sql,params) => pool.query(sql,params).then(r=>r.rows).catch(err=>{sectionErrors.push(section);return [];});
 
@@ -1221,17 +1229,17 @@ exports.getFeed = async (req, res, next) => {
            FROM conversations c
            LEFT JOIN jobs j ON j.id = c.job_id
            LEFT JOIN LATERAL (
-             SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m','latest') : 'content'} FROM messages m
+             SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m','latest') : personalStrictCohort.inboxPreviewContentSql()} FROM messages m
               WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
               ORDER BY m.created_at DESC
               LIMIT 1
            ) lm ON TRUE
            LEFT JOIN messages um ON um.conversation_id = c.id
-          WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+          WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})${personalStrictCohort.inboxScopeFilter('c',req)}
           GROUP BY c.id, j.title, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? 'to_jsonb(lm)' : 'lm.content'}
           ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
           LIMIT 6`,
-        [userId]
+        [userId], scopedPersonal
       ),
       safeQuery(
         `SELECT

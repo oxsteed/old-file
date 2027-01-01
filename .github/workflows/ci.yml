@@ -706,6 +706,8 @@ jobs:
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/career-job-alert-notification-private-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/career-guest-private-text-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node --test server/scripts/business-client-address-full-scope.native.test.cjs server/scripts/business-client-address-route.native.test.cjs
@@ -776,7 +778,7 @@ jobs:
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules CREDIT_PRINT_PGLITE_MODULE="$PGLITE_MODULE" \
             node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/creditPrintDatabase.test.js __tests__/creditPrintTerminalRegistry.test.js __tests__/creditPrintPrivacyRetention.test.js __tests__/creditPrintMerchantNotices.test.js)
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules PGLITE_MODULE="$PGLITE_MODULE" \
-            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/scheduledMessageStrictRoute.test.js __tests__/scheduledMessageDeliverySafety.test.js __tests__/messageEditHistoryEncryption.test.js)
+            node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/scheduledMessageStrictRoute.test.js __tests__/scheduledMessageDeliverySafety.test.js __tests__/messageEditHistoryEncryption.test.js __tests__/primaryMessagePreviewScope.test.js)
           # Exact synthetic pricing-policy, immutable reserve quote and QR payment evidence.
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules PGLITE_MODULE="$PGLITE_MODULE" \
             node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/operationalPricingPolicies.test.js __tests__/restaurantReserveOperationalPricing.test.js)

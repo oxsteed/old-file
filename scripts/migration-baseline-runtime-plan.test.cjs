@@ -77,6 +77,18 @@ test('reviewed real outer transactions preserve exact source marker checksum and
   assert.equal(atomicBody(sql,unit),sql.slice(7,-8));
   assert.throws(()=>atomicBody(sql+'-- changed\n',{...unit,sha256:sha(sql+'-- changed\n')}),{code:'TAIL_REVIEWED_WRAPPER_HASH'});
  }
+ const filename='20270101014550_qr_export_operational_price_attempts.sql';
+ const qr=fs.readFileSync(path.join(__dirname,'../server/migrations',filename),'utf8');
+ const preamble='-- Preserve every legacy $1 purchase and its original Stripe reference.\n'+
+  '-- A reviewed operational rate applies only to a newly pinned export.\n';
+ const pinned='69ab3b874b897209de4efb423f872efaaf5b53a6f3304c1f63cd34f12fa4b4e5';
+ assert.equal(sha(qr),pinned);
+ assert.ok(qr.startsWith(preamble+'BEGIN;\n')&&qr.endsWith('COMMIT;\n'));
+ assert.equal(atomicBody(qr,{filename,sha256:pinned}),preamble+qr.slice(preamble.length+7,-8));
+ for(const changed of [qr.replace('legacy $1','legacy $2'),qr.replace('BEGIN;','START TRANSACTION;'),qr.replace('COMMIT;','ROLLBACK;'),qr.replace('ALTER TABLE','COMMIT;\nALTER TABLE')]){
+  assert.throws(()=>atomicBody(changed,{filename,sha256:sha(changed)}),{code:'TAIL_REVIEWED_WRAPPER_HASH'});
+ }
+ assert.throws(()=>atomicBody(qr,{filename:'20990101000000_unknown.sql',sha256:pinned}),{code:'TAIL_TRANSACTION_BOUNDARY'});
  const unknown='BEGIN;\nSELECT 1;\nCOMMIT;\n';
  assert.throws(()=>atomicBody(unknown,{filename:'20990101000000_unknown.sql',sha256:sha(unknown)}),{code:'TAIL_TRANSACTION_BOUNDARY'});
 });
