@@ -54,6 +54,7 @@ describeDb('support case SLA sweeper', () => {
       agent_id INTEGER,
       business_id INTEGER,
       subject TEXT,
+      linked_type TEXT,
       assigned_at TIMESTAMPTZ,
       reopened_at TIMESTAMPTZ,
       resolved_at TIMESTAMPTZ,
@@ -351,6 +352,25 @@ describeDb('support case SLA sweeper', () => {
     expect(notification.sendNotification).not.toHaveBeenCalled();
     expect((await state(t.id)).sla_first_response_breached).toBe(false);
     expect((await state(t.id)).sla_resolution_breached).toBe(false);
+  });
+
+  test('Marketplace internal obligation cases bypass both general SLA alert workers', async () => {
+    const unclaimed = await supportCase();
+    const assigned = await generalConversation();
+    await db.query(
+      "UPDATE support_conversations SET linked_type='marketplace_sla_obligation' WHERE id IN ($1,$2)",
+      [unclaimed.id, assigned.id],
+    );
+    fakeStaff();
+    expect(await sweepSupportCaseSla(db)).toEqual({ escalated: 0, reescalated: 0 });
+    expect(await runSupportSlaMonitor()).toEqual({ locked: true, updated: 0 });
+    expect((await state(unclaimed.id)).sla_escalated_at).toBeNull();
+    expect((await state(assigned.id)).sla_first_response_breached).toBe(false);
+    expect((await state(assigned.id)).sla_resolution_breached).toBe(false);
+    expect(staff.notifySupportStaff).not.toHaveBeenCalled();
+    expect(notification.sendNotification).not.toHaveBeenCalled();
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+    expect(websocket.broadcastToAdmins).not.toHaveBeenCalled();
   });
 
   test('general monitor recalculates breach kind and assignee after selection', async () => {

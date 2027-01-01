@@ -32,7 +32,7 @@ function itemRow(extra = {}) {
   };
 }
 
-let queue=[],fixtureItem,fixturePendings,fixtureAttempt;
+let queue=[],fixtureItem,fixturePendings,fixtureAttempt,fixtureShippingPolicy;
 const responses={
  mockResolvedValueOnce(value){queue.push({value});return this;},
  mockRejectedValueOnce(error){queue.push({error});return this;},
@@ -46,7 +46,7 @@ function mockUpdate(response){
 // D-3170 query sequence: cart lock, cart, items, open manual check,
 // pending orders, bonus quote (3), credit balance, then order tx.
 function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item = itemRow(), pendings = [], pendingLineRows = null, policyRows=null } = {}) {
-  fixtureItem=item;fixturePendings=pendings;
+  fixtureItem=item;fixturePendings=pendings;fixtureShippingPolicy=policyRows||[];
   responses
     .mockResolvedValueOnce({ rows: [] }) // SET lock_timeout
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
@@ -55,7 +55,6 @@ function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item =
     .mockResolvedValueOnce({ rows: [] }) // open manual record
     .mockResolvedValueOnce({ rows: pendings }); // pending orders
   if(pendingLineRows)responses.mockResolvedValueOnce({rows:pendingLineRows});
-  if(policyRows)responses.mockResolvedValueOnce({rows:policyRows});
   responses.mockResolvedValueOnce({ rows: [{ key: 'enabled', value: true }] }) // bonus config
     .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus lots
     .mockResolvedValueOnce({ rows: [] }) // bonus account
@@ -63,8 +62,16 @@ function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item =
 }
 
 beforeEach(() => {
-  resetMocks();queue=[];fixtureAttempt=null;
+  resetMocks();queue=[];fixtureAttempt=null;fixtureShippingPolicy=[];
   mockQuery.mockImplementation(async(sql,args)=>{
+    // Operational pricing has separate reviewed policies. Shipping's
+    // approved terms never stand in for a reviewed return allocation;
+    // this fixture intentionally has no independent return policy.
+    if(sql.includes('FROM pricing_operational_policies')){
+      if(args[0]==='retail_shipping')return {rows:fixtureShippingPolicy};
+      if(args[0]==='retail_return_allocation')return {rows:[]};
+      throw Error('Unexpected operational policy lookup: '+args[0]);
+    }
     // Ordinary personal checkout: explicit negative source-link lookup,
     // not the next unrelated response from the legacy sequential fixture.
     if(sql.includes('FROM marketplace_shared_cart_checkouts WHERE payer_cart_id=$1')||sql.includes('FROM shared_carts WHERE cart_id=$1 AND customer_id IS NOT NULL'))return {rows:[]};
@@ -347,7 +354,11 @@ test('new card intent uses reviewed retail shipping and persists the exact polic
   const pi={id:'pi_reviewed',client_secret:'fixture',status:'requires_payment_method',amount:3394};
   mockCreate(pi);mockUpdate(pi);
   const response=res();await controller.createPaymentIntent({user:{id:'customer-1'},body:SHIPPING_BODY},response);
+  expect(response.statusCode).toBe(200);
   expect(response.body.data).toMatchObject({orderId:94,shipping:750,total:3394});
+  expect(mockQuery.mock.calls.filter(([sql])=>sql.includes('FROM pricing_operational_policies')).map(([,args])=>args))
+    .toEqual([['retail_shipping'],['retail_return_allocation']]);
+  expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO marketplace_return_allocation_orders'))).toBe(false);
   expect(stripeMock.paymentIntents.create.mock.calls[0][0].amount).toBe(3394);
   expect(stripeMock.paymentIntents.create.mock.calls[0][1].idempotencyKey).toBe('marketplace-checkout-attempt:'+fixtureAttempt.id);
   const insert=mockQuery.mock.calls.find(([sql])=>sql.includes('INSERT INTO marketplace_orders'));
@@ -364,7 +375,7 @@ test('changed other pending terms plus changed shipping preserve original order 
    shipping_address:{city:'Springfield',state:'OH',zip:'45501',country:'US',street:'1 Main St',unit:null},created_at:new Date().toISOString(),
    payment_intent_id:'pi-existing',transaction_status:'requires_payment_method',promo_code:null
   }]});
-  responses.mockResolvedValueOnce({rows:[{revision:9,terms:{...defaults,continental_us_base:750}}]});
+  fixtureShippingPolicy=[{revision:9,terms:{...defaults,continental_us_base:750}}];
   const response=res();await controller.createPaymentIntent({user:{id:'customer-1'},body:SHIPPING_BODY},response);
   expect(response.statusCode).toBe(409);expect(response.body).toMatchObject({code:'checkout_shipping_terms_changed',pendingOrderId:95});
   expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();expect(mockQuery.mock.calls.some(([sql])=>/INSERT INTO marketplace_orders|UPDATE marketplace_orders/.test(sql))).toBe(false);
