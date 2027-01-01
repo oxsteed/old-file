@@ -22671,6 +22671,16 @@
     "responseTime": "Chúng tôi hướng tới phản hồi về khả năng tiếp cận trong vòng 2 ngày làm việc."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Đặt và thanh toán dịch vụ giao hàng tách biệt với đơn hàng hoặc lượt thuê ban đầu. Bằng chứng giao hàng không hoàn tất đơn hàng hoặc lượt thuê đó.",
+      "reviewOrders": "Xem xét đơn hàng để giao bằng dịch vụ chuyển phát",
+      "noEligibleOrders": "Không có đơn hàng để xem xét.",
+      "sellerOrder": "Đơn hàng của người bán",
+      "toolOutbound": "Xem xét giao chiều đi",
+      "toolReturn": "Xem xét giao hoàn trả",
+      "linkedSource": "Yêu cầu giao hàng liên kết",
+      "unavailable": "Không thể đặt dịch vụ giao hàng liên kết cho bản ghi này."
+    },
     "captcha": {
       "label": "Kiểm tra bảo mật nhanh",
       "required": "Hoàn tất kiểm tra bảo mật để nhận ước tính.",
@@ -23748,6 +23758,8 @@
         "other": "Khác"
       },
       "stopsTitle": "Điểm dừng",
+      "remainingStops": "Điểm dừng bổ sung còn lại: {{count}}",
+      "finishStopsBeforeProof": "Hoàn thành hoặc bỏ qua rõ ràng từng điểm dừng bổ sung và xác nhận nhận hàng trước khi gửi bằng chứng cuối cùng.",
       "stopTypes": {
         "pickup": "Lấy hàng",
         "dropoff": "Giao hàng"
@@ -60506,6 +60518,15 @@
     "deliveryPreference": "Tùy chọn giao hàng",
     "deliveryPreferenceHelp": "Chọn khung giờ theo lịch và chấp thuận phí giao hàng đã công bố cho các lô hàng tương lai. Người gửi không bao giờ thấy điểm đến riêng tư của bạn.",
     "deliveryWindow": "Khung giờ giao hàng",
+    "rebookWindow": "Chọn khung giờ giao hàng khác",
+    "rebookNoRoutes": "Không có khung giờ giao hàng phù hợp.",
+    "rebookConfirm": "Xác nhận khung giờ mới với cùng mức phí đã thanh toán",
+    "releaseDriver": "Hủy phân công tài xế trước khi gửi đi",
+    "returnToStation": "Đưa kiện hàng trở lại Trạm đích",
+    "releaseDriverSplit": "Chấp nhận chia tiền công và hủy phân công",
+    "releaseLastMileDriver": "Hủy phân công chặng cuối trước khi bàn giao",
+    "driverSplitTerms": "Khi giao hàng thành công: tiền công chặng chính của bạn {{linehaul}}, tiền công người giao thay thế {{lastMile}}. Không tính phí mới.",
+    "lastMileOnly": "Giao hàng chặng cuối",
     "noDeliveryRoutes": "Không có khung giờ giao hàng được phê duyệt tại trạm của bạn.",
     "routeFee": "Phí giao hàng",
     "routeWeight": "Trọng lượng bưu kiện tối đa",

@@ -22530,6 +22530,16 @@
     "responseTime": "Tunalenga kujibu maoni ya ufikiaji ndani ya siku 2 za kazi."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Uhifadhi wa nafasi na malipo ya mjumbe ni tofauti na agizo au ukodishaji wa awali. Uthibitisho wa uwasilishaji haukamilishi agizo au ukodishaji huo.",
+      "reviewOrders": "Kagua maagizo kwa ajili ya uwasilishaji wa mjumbe",
+      "noEligibleOrders": "Hakuna maagizo ya kukagua.",
+      "sellerOrder": "Agizo la muuzaji",
+      "toolOutbound": "Kagua uwasilishaji wa kwenda",
+      "toolReturn": "Kagua uwasilishaji wa kurudisha",
+      "linkedSource": "Ombi la uwasilishaji lililounganishwa",
+      "unavailable": "Uhifadhi wa nafasi wa mjumbe uliounganishwa haupatikani kwa rekodi hii."
+    },
     "captcha": {
       "label": "Ukaguzi wa haraka wa usalama",
       "required": "Kamilisha ukaguzi wa usalama ili upate makadirio.",
@@ -23607,6 +23617,8 @@
         "other": "Nyingine"
       },
       "stopsTitle": "Vituo",
+      "remainingStops": "Vituo vya ziada vilivyosalia: {{count}}",
+      "finishStopsBeforeProof": "Kamilisha au ruka kwa uwazi kila kituo cha ziada na uthibitishe uchukuaji kabla ya kuwasilisha uthibitisho wa mwisho.",
       "stopTypes": {
         "pickup": "Kuchukua",
         "dropoff": "Kuwasilisha"
@@ -60506,6 +60518,15 @@
     "deliveryPreference": "Chaguo la uwasilishaji",
     "deliveryPreferenceHelp": "Chagua muda uliopangwa na idhinisha ada iliyotangazwa kwa mizigo ya baadaye. Mtumaji hataona eneo lako binafsi la kupeleka.",
     "deliveryWindow": "Muda wa uwasilishaji",
+    "rebookWindow": "Chagua muda mwingine wa kupeleka",
+    "rebookNoRoutes": "Hakuna muda wa kupeleka unaolingana unaopatikana.",
+    "rebookConfirm": "Thibitisha muda mpya kwa ada ileile iliyolipwa",
+    "releaseDriver": "Ondoa mgawo wa dereva kabla ya kutuma",
+    "returnToStation": "Rudisha kifurushi kwenye Kituo cha mwisho",
+    "releaseDriverSplit": "Kubali mgawanyo wa malipo na uondoe mgawo",
+    "releaseLastMileDriver": "Ondoa mgawo wa hatua ya mwisho kabla ya makabidhiano",
+    "driverSplitTerms": "Baada ya kufikisha kifurushi kwa mafanikio: malipo yako ya usafiri mkuu {{linehaul}}, ya mjumbe mbadala {{lastMile}}. Hakuna ada mpya.",
+    "lastMileOnly": "Uwasilishaji wa hatua ya mwisho",
     "noDeliveryRoutes": "Hakuna vipindi vya uwasilishaji vilivyoidhinishwa kwa kituo chako.",
     "routeFee": "Ada ya uwasilishaji",
     "routeWeight": "Uzito wa juu wa kifurushi",

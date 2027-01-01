@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..');
 const catalogs=Object.fromEntries(['en','ar'].map(l=>[l,{translation:JSON.parse(fs.readFileSync(path.join(root,`src/locales/${l}.json`)))}]));
 const source=fs.readFileSync(path.join(root,'src/api/delivery.js'),'utf8');
 const names=[...new Set([...source.matchAll(/export\s+(?:(?:async\s+)?function|const)\s+(\w+)/g)].map(m=>m[1]))];
-const readNames=new Set(['estimateDelivery','estimateDeliveryPublic','getDeliveryPublicCaptchaConfig','listDeliveryJobs','quoteDelivery','getDelivery','getJobExceptions','listJobDocuments','listJobDisputes','getDriverProfile','listMyDriverPayouts','getDriverReadiness','listDriverVehicles','listDriverDocuments','getCustomerTrackingState']);
+const readNames=new Set(['estimateDelivery','estimateDeliveryPublic','getDeliveryPublicCaptchaConfig','listDeliveryJobs','quoteDelivery','getDelivery','getJobExceptions','listJobDocuments','listJobDisputes','getDriverProfile','listMyDriverPayouts','getDriverReadiness','listDriverVehicles','listDriverDocuments','getCustomerTrackingState','getDeliverySource','listMarketplaceCourierSources','getDeliveryAssignmentMessages']);
 const moneyFns=`
 export const deliveryLocale=(language='en')=>language==='ht'?'fr-HT':language;
 export const deliveryMoney=(cents,language='en',currency='USD')=>cents==null?'—':new Intl.NumberFormat(deliveryLocale(language),{style:'currency',currency:currency||'USD'}).format(Number(cents)/100);
@@ -39,6 +39,7 @@ async function fixture(name,args){
   const entry=cfg.details?.[String(args[0])];if(entry?.delay)await new Promise(r=>setTimeout(r,entry.delay));
   if(entry?.status)throw Object.assign(new Error('Synthetic detail failure'),{response:{status:entry.status}});return entry?.data;
  }
+ if(name==='getDeliveryAssignmentMessages')return {enabled:false,available:false};
  if(name==='createDelivery'){window.writes.push({name,args});return {job:{id:77,reference:'FIXTURE-POSTED'}};}
  if(name==='updateDriverProfile'){window.writes.push({name,args});return {profile:cfg.getDriverProfile?.profile};}
  if(!window.readNames.includes(name)){window.writes.push({name,args});throw new Error('Unrequested mutation '+name);}
@@ -65,12 +66,12 @@ test('delivery guest estimate, own request and job detail, scoped driver earning
  const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:`
   import React from 'react';import {createRoot} from 'react-dom/client';import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';
   import i18n from'i18next';import{initReactI18next}from'react-i18next';
-  import Landing from'./src/pages/DeliveryLandingPage';import Delivery from'./src/pages/DeliveryPage';import Detail from'./src/pages/DeliveryDetailPage';
+  import CourierSources from './src/components/delivery/MarketplaceCourierSources';import Landing from'./src/pages/DeliveryLandingPage';import Delivery from'./src/pages/DeliveryPage';import Detail from'./src/pages/DeliveryDetailPage';
   i18n.use(initReactI18next).init({lng:'en',resources:window.catalogs,interpolation:{escapeValue:false}});window.i18n=i18n;
   const root=createRoot(document.getElementById('root'));
-  function Router({kind}){const nav=useNavigate();window.navigate=nav;return <Routes><Route path="/delivery" element={kind==='landing'?<Landing/>:<Delivery/>}/><Route path="/delivery/jobs/:id" element={<Detail/>}/><Route path="/login" element={<p>Fixture login</p>}/></Routes>;}
-  window.render=(kind,key,id)=>root.render(<MemoryRouter key={key} initialEntries={[kind==='detail'?'/delivery/jobs/'+id:'/delivery']}><Router kind={kind}/></MemoryRouter>);
- `},bundle:true,write:false,outdir:'fixture',format:'esm',jsx:'automatic',loader:{'.css':'css'},define:{'import.meta.env':'{}'},plugins:[{name:'delivery-fixture',setup(b){
+  function Router({kind}){const nav=useNavigate();window.navigate=nav;return <Routes><Route path="/delivery" element={kind==='landing'?<Landing/>:<Delivery/>}/><Route path="/delivery/jobs/:id" element={<Detail/>}/><Route path="/source-orders" element={<CourierSources businessId={1}/>}/><Route path="/login" element={<p>Fixture login</p>}/></Routes>;}
+  window.render=(kind,key,id)=>root.render(<MemoryRouter key={key} initialEntries={[kind==='detail'?'/delivery/jobs/'+id:kind==='source'?'/delivery?sourceType=marketplace_suborder&sourceId=101&leg=dispatch':kind==='restaurant-source'?'/delivery?sourceType=restaurant_order&sourceId=42&leg=dispatch':kind==='source-orders'?'/source-orders':'/delivery']}><Router kind={kind}/></MemoryRouter>);
+ `},bundle:true,write:false,outdir:'fixture',format:'esm',jsx:'automatic',loader:{'.css':'css'},define:{'import.meta.env':JSON.stringify({VITE_DELIVERY_SOURCE_BINDINGS_ENABLED:'true'})},plugins:[{name:'delivery-fixture',setup(b){
    b.onResolve({filter:/api\/delivery$/},()=>({path:'delivery-api',namespace:'fixture'}));
    b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.path==='delivery-api'?apiMock:mocks[a.path],loader:'jsx',resolveDir:root}));
@@ -80,7 +81,7 @@ test('delivery guest estimate, own request and job detail, scoped driver earning
   res.setHeader('content-type','text/html; charset=utf-8');
   res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--font-body:Arial,sans-serif;--color-bg:#f8f8f5;--color-surface:white;--color-border-strong:#d8d9d8;--color-text:#16213e;--color-text-muted:#465164;--color-action:#b33e00;--color-on-action:white;--color-action-hover:#9a3412}.dark{--color-bg:#0b1220;--color-surface:#162133;--color-border-strong:#475569;--color-text:#e2e8f0;--color-text-muted:#cbd5e1;--color-action:#fb923c;--color-action-hover:#fdba74;--color-on-action:#1a110b}html{font-family:Arial;background:var(--color-bg);color:var(--color-text)}body{margin:0}*{box-sizing:border-box}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit}button:disabled{opacity:.5}.flex{display:flex}.flex-wrap{flex-wrap:wrap}.gap-3{gap:.65rem}.min-w-0{min-width:0}.flex-1{flex:1}.shrink-0{flex-shrink:0}.px-3{padding-inline:12px}.rounded-xl{border-radius:12px}${css}</style><div id="root"></div><script>window.catalogs=${JSON.stringify(catalogs)};window.fx={};window.calls=[];window.writes=[];window.readNames=${JSON.stringify([...readNames])};window.fixtureUser={id:'viewer',first_name:'Fixture',last_name:'Person',phone:'5550100111'};Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok,fail)=>fail({code:1})}});</script><script type="module" src="/fixture.js"></script>`);
  });
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({...(process.env.DELIVERY_BROWSER_EXECUTABLE?{executablePath:process.env.DELIVERY_BROWSER_EXECUTABLE}:{channel:'chrome'}),headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});
  page.setDefaultTimeout(8000);await page.route('**/*',r=>r.request().url().startsWith(`http://127.0.0.1:${server.address().port}/`)?r.continue():r.abort());
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('Fixture browser error:',e.message);});let rev=0;
  const t=(key)=>key.split('.').reduce((o,k)=>o?.[k],catalogs.en.translation);
@@ -148,6 +149,55 @@ test('delivery guest estimate, own request and job detail, scoped driver earning
    await show('detail',fx,99);await page.getByRole('heading',{name:'FIXTURE-OFFER',exact:true}).waitFor();
    assert.equal(await page.getByRole('heading',{name:t('delivery.detail.documentsTitle'),exact:true}).count(),0);
    assert.equal(await page.evaluate(()=>window.calls.some(c=>['listJobDocuments','getJobExceptions','listJobDisputes'].includes(c.name))),false);
+   // Source picker uses exact selected Business Hub scope; GET never creates a courier.
+   const sourceMeta={type:'marketplace_suborder',id:'101',leg:'dispatch'};
+   const sourceRoute={origin:{address:'Fixture origin',city:'Boston',state:'MA',country:'US',lat:42.3,lng:-71.05},destination:{address:'Fixture recipient address',city:'Cambridge',state:'MA',country:'US',lat:42.3,lng:-71.10}};
+   await show('source-orders',{...fx,listMarketplaceCourierSources:{success:true,sources:[{id:'101'}]},getDeliverySource:{success:true,source:{canRequest:true,linked:false,route:sourceRoute}},quoteTTL:120000});
+   await page.getByRole('button',{name:t('delivery.source.reviewOrders'),exact:true}).click();
+   await page.getByRole('link',{name:t('delivery.source.sellerOrder')+' #101',exact:true}).click();
+   await page.getByText(t('delivery.source.separatePayment'),{exact:true}).waitFor();
+   const sourceForm=page.locator('.delivery-panel--form');await sourceForm.waitFor();
+   assert.ok((await sourceForm.getByLabel(t('delivery.customer.pickup'),{exact:true}).inputValue()).includes('Fixture origin'));
+   await sourceForm.getByLabel(t('delivery.operations.declaredValue'),{exact:true}).fill('25.00');
+   await sourceForm.getByLabel(t('delivery.operations.pickupContact'),{exact:true}).fill('Fixture Sender');
+   await sourceForm.getByLabel(t('delivery.operations.pickupPhone'),{exact:true}).fill('5550100111');
+   await sourceForm.getByLabel(t('delivery.operations.dropoffContact'),{exact:true}).fill('Fixture recipient');
+   await sourceForm.getByLabel(t('delivery.operations.dropoffPhone'),{exact:true}).fill('5550100222');
+   assert.equal(await page.evaluate(()=>window.writes.length),0);
+   await sourceForm.getByRole('button',{name:t('delivery.customer.getQuote'),exact:true}).click();
+   const sourcePost=page.getByRole('button',{name:t('delivery.customer.post'),exact:true});await sourcePost.waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.calls.find(c=>c.name==='quoteDelivery').args[0].source),sourceMeta);
+   await sourcePost.click();await page.waitForFunction(()=>window.writes.some(w=>w.name==='createDelivery'));
+   assert.deepEqual(await page.evaluate(()=>window.writes.find(w=>w.name==='createDelivery').args[0].source),sourceMeta);
+   await show('source',{...fx,getDeliverySource:{success:true,source:{canRequest:false,linked:false}}});
+   await page.getByText(t('delivery.source.unavailable'),{exact:true}).waitFor();assert.equal(await sourceForm.count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.writes),[]);
+   await show('source',{...fx,getDeliverySource:{success:true,source:{canRequest:false,linked:true,status:'delivered',verifiedDelivery:true,jobId:'77'}}});
+   await page.getByRole('link',{name:t('delivery.operations.viewDelivery'),exact:true}).waitFor();
+   assert.equal(await sourceForm.count(),0);
+   // Restaurant source requirements are pinned and never auto-posted.
+   const foodRoute={...sourceRoute,restaurantOrder:{originContact:{name:'Fixture Restaurant',phone:'5550100111'},destinationContact:{name:'Fixture Recipient',phone:'5550100222'}}};
+   await show('restaurant-source',{...fx,getDeliverySource:{success:true,source:{canRequest:true,linked:false,route:foodRoute}}});
+   await page.locator('.delivery-panel--form').waitFor();
+   assert.equal(await page.getByLabel(t('delivery.operations.contents'),{exact:true}).inputValue(),'food');
+   assert.equal(await page.getByLabel(t('delivery.operations.proof'),{exact:true}).inputValue(),'pin');
+   assert.equal(await page.getByLabel(t('delivery.operations.perishable'),{exact:true}).isChecked(),true);
+   assert.equal(await page.getByLabel(t('delivery.operations.pickupPhone'),{exact:true}).inputValue(),'5550100111');
+   assert.equal(await page.getByLabel(t('delivery.operations.dropoffPhone'),{exact:true}).inputValue(),'5550100222');
+   assert.equal(await page.locator('.delivery-panel--form').getByLabel(t('delivery.customer.pickup'),{exact:true}).getAttribute('readonly'),'');
+   assert.deepEqual(await page.evaluate(()=>window.writes),[]);
+   // A driver cannot submit final proof with an outstanding additional stop.
+   const driverJob={...job,id:72,reference:'FIXTURE-CUSTODY',customer_user_id:'other',status:'in_transit',picked_up_at:'2027-01-01T10:00:00Z',is_assigned_operator:true,proof_preference:'pin'};
+   const stops=[{id:1,stop_order:1,stop_type:'pickup',is_core:true,status:'completed'},{id:3,stop_order:2,stop_type:'dropoff',status:'pending',address:'Additional Office'},{id:2,stop_order:3,stop_type:'dropoff',is_core:true,status:'pending'}];
+   const driverFixture={...fx,details:{'72':{data:{job:driverJob,stops,activity:[],proofs:[],extras:[],issues:[],payments:[]}}}};
+   await show('detail',driverFixture,72);
+   await page.getByRole('heading',{name:'FIXTURE-CUSTODY',exact:true}).waitFor();
+   await page.getByText(t('delivery.driver.finishStopsBeforeProof'),{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:t('delivery.detail.markDelivered'),exact:true}).count(),0);
+   assert.equal(await page.getByRole('button',{name:t('delivery.driver.stopComplete'),exact:true}).count(),1);
+   stops[1].status='completed';await show('detail',driverFixture,72);
+   await page.getByRole('button',{name:t('delivery.detail.markDelivered'),exact:true}).waitFor();
+   assert.equal(await page.getByText(t('delivery.driver.finishStopsBeforeProof'),{exact:true}).count(),0);
    assert.deepEqual(await page.evaluate(()=>window.writes),[]);assert.deepEqual(errors,[]);
  }catch(error){await page.screenshot({path:'/tmp/delivery-customer-failure.png',fullPage:true});throw error;}finally{await browser.close();server.closeAllConnections?.();await new Promise(r=>server.close(r));}
 });

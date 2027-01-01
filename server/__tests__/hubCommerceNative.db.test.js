@@ -181,6 +181,12 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   await expect(svc.shelve({userId:buyer,orderId,packageCode:'BOX1',shelfCode:'A1'})).rejects.toMatchObject({code:'hub_commerce_scope'});
   expect((await svc.shelve({userId:operator,orderId,packageCode:'BOX1',shelfCode:'A1'})).state).toBe('at_station');
   const logistics=require('../services/oxsteedLogisticsService');
+  await expect(logistics.outForDelivery({shipmentId:shipment,userId:operator})).rejects.toMatchObject({code:'hub_station_pickup_required'});
+  // Even a stale pre-fix pending release must not move the parcel.
+  await pool.query("UPDATE logistics_shipments SET pending_handoff='last_mile_release',pending_handoff_by=$2,pending_handoff_at=NOW() WHERE id=$1",[shipment,merchant]);
+  await expect(logistics.confirmHandoff({shipmentId:shipment,userId:operator})).rejects.toMatchObject({code:'hub_station_pickup_required'});
+  await pool.query("UPDATE logistics_shipments SET pending_handoff=NULL,pending_handoff_by=NULL,pending_handoff_at=NULL WHERE id=$1",[shipment]);
+  expect((await row('SELECT status FROM logistics_shipments WHERE id=$1',[shipment])).status).toBe('at_dest_station');
   await expect(logistics.issuePickupCode({shipmentId:shipment,userId:merchant})).rejects.toMatchObject({code:'parcel_forbidden'});
   const {pickupCode}=await logistics.issuePickupCode({shipmentId:shipment,userId:buyer});
   const before=await row("SELECT balance_cents,reserved_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer]);

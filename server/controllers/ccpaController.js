@@ -504,7 +504,7 @@ async function sendCCPANotification(req, res, next) {
         if (personalStrictCohort.enabled() && (req.isImpersonated || req.impersonatedBy)) {
           throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
         }
-        const userData = await compileUserData(request.user_id, request.request_type, userEmail);
+        const userData = await compileUserData(request.user_id, request.request_type, userEmail,{impersonated:Boolean(req.isImpersonated||req.impersonatedBy)});
         if (!userData.profile || userData.profile.email?.toLowerCase() !== userEmail?.toLowerCase()) {
           throw new AppError('Verified delivery account does not match the request', 409, 'ccpa_subject_required');
         }
@@ -701,7 +701,7 @@ const USER_PROFILE_EXPORT_COLUMNS = [
 ];
 
 // Helper: Compile user data for CCPA access request
-async function compileUserData(userId, requestType, expectedEmail) {
+async function compileUserData(userId, requestType, expectedEmail,{impersonated=false}={}) {
   try {
     const userData = {};
 
@@ -725,6 +725,13 @@ async function compileUserData(userId, requestType, expectedEmail) {
       }
       // Messages
       userData.messages = await exportPrimaryMessages(pool,String(userId));
+      // Never decrypt a delivery message before verifying the delivery
+      // account, even while the new chat feature is paused.
+      if (!userData.profile || typeof expectedEmail!=='string' || userData.profile.email?.toLowerCase()!==expectedEmail.toLowerCase()) {
+        throw new AppError('Verified delivery account does not match the request',409,'ccpa_subject_required');
+      }
+      const deliveryMessages=await require('../services/deliveryAssignmentChatService').exportSubject(pool,String(userId),{allowReceived:false,impersonated});
+      if(deliveryMessages.length)userData.delivery_messages=deliveryMessages;
 
       // Payments
       const paymentsResult = await pool.query(

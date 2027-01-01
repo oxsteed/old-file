@@ -89,6 +89,7 @@ test('data delivery is recorded only after provider acceptance and binds the del
     if (sql.includes('SELECT * FROM ccpa_data_requests')) return { rows: [{ id: 5, user_id: userId, status: 'processing', request_type: 'access', email: 'fixture@example.invalid' }] };
     if (sql.includes('FROM users WHERE')) return { rows: [{ id: userId, email: 'fixture@example.invalid', preferred_language: 'fr' }] };
     if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false, over_limit:false, rows:[] }] };
+      if (sql.includes('FROM delivery_assignment_messages')) return { rows: [{present:false}] };
     // Dec 2 audit batch (A11, D-1104): the access delivery stores the
     // export server-side; the store must return its row.
     if (sql.includes('INSERT INTO ccpa_data_exports')) return { rows: [{ id: 'export-1' }] };

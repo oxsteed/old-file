@@ -26963,6 +26963,16 @@
     "responseTime": "Bay paj, travay, aparèy, navigatè ak teknoloji asistans si sa konsène. Di nou ki lòt fòma oswa èd ou bezwen. Nou egzamine rapò epi bay baryè aksè priyorite."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Rezèvasyon ak peman kourye a separe ak kòmand oswa lokasyon orijinal la. Prèv livrezon pa fèmen kòmand oswa lokasyon sa a.",
+      "reviewOrders": "Revize kòmand pou livrezon pa kourye",
+      "noEligibleOrders": "Pa gen kòmand pou revize.",
+      "sellerOrder": "Kòmand vandè",
+      "toolOutbound": "Revize livrezon ale pa kourye",
+      "toolReturn": "Revize retou pa kourye",
+      "linkedSource": "Demann livrezon ki lye",
+      "unavailable": "Rezèvasyon kourye ki lye pa disponib pou sous sa a."
+    },
     "captcha": {
       "label": "Ti verifikasyon sekirite",
       "required": "Fè verifikasyon sekirite a pou w jwenn yon estimasyon.",
@@ -28242,6 +28252,8 @@
         "other": "Lòt"
       },
       "stopsTitle": "Arè",
+      "remainingStops": "Arè anplis ki rete: {{count}}",
+      "finishStopsBeforeProof": "Fini oswa make chak arè anplis kòm sote, epi konfime ranmasaj la anvan ou soumèt prèv final la.",
       "stopTypes": {
         "pickup": "Ramase",
         "dropoff": "Depo"
@@ -61219,6 +61231,15 @@
     "deliveryPreference": "Preferans livrezon",
     "deliveryPreferenceHelp": "Chwazi yon lè livrezon epi apwouve frè ki afiche a pou pwochen pakè yo. Moun k ap voye a pa janm wè destinasyon prive w la.",
     "deliveryWindow": "Lè livrezon",
+    "rebookWindow": "Chwazi yon lòt lè livrezon",
+    "rebookNoRoutes": "Pa gen lòt lè livrezon ki koresponn disponib.",
+    "rebookConfirm": "Konfime nouvo lè sa a ak menm frè ki deja peye a",
+    "releaseDriver": "Lage asignasyon chofè a anvan ekspedisyon",
+    "returnToStation": "Retounen pakè a nan Estasyon destinasyon an",
+    "releaseDriverSplit": "Aksepte pataj la epi lage asignasyon an",
+    "releaseLastMileDriver": "Lage asignasyon dènye etap livrezon an anvan remiz",
+    "driverSplitTerms": "Lè livrezon an reyisi : peman ou pou transpò prensipal la {{linehaul}}, peman kousye ranplasman an {{lastMile}}. Pa gen nouvo frè.",
+    "lastMileOnly": "Livrezon dènye etap",
     "noDeliveryRoutes": "Pa gen okenn lè livrezon apwouve ki disponib pou Estasyon ou an.",
     "routeFee": "Frè livrezon",
     "routeWeight": "Pwa maksimòm pakè a",

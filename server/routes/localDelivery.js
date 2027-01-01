@@ -9,6 +9,7 @@ const proofController = require('../controllers/localDeliveryProofController');
 const itemPhotoController = require('../controllers/localDeliveryItemPhotoController');
 const trackingOpsController = require('../controllers/deliveryTrackingOpsController');
 const trackingLinkController = require('../controllers/deliveryTrackingLinkController');
+const assignmentChat = require('../controllers/deliveryAssignmentChatController');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { authenticatedLimiter, generalLimiter, strictLimiter, deliveryPublicEstimateLimiter } = require('../middleware/rateLimiter');
@@ -19,6 +20,8 @@ const router = express.Router();
 router.use(authenticatedLimiter);
 
 router.post('/quote', requireAuth, rejectImpersonated, controller.quote);
+router.get('/marketplace-sources/:businessId',requireAuth,rejectImpersonated,controller.listMarketplaceSources);
+router.get('/sources/:type/:id/:leg',requireAuth,rejectImpersonated,controller.getSourceDelivery);
 router.post('/estimate', requireAuth, rejectImpersonated, controller.estimate);
 // Signed-out instant estimate: strict per-IP limit, bot-check hook (off until
 // CAPTCHA_ENABLED), no auth, nothing stored.
@@ -30,6 +33,9 @@ router.post('/public/estimate', deliveryPublicEstimateLimiter, verifyCaptcha, co
 router.post('/jobs', requireAuth, rejectImpersonated, controller.create);
 router.get('/jobs', requireAuth, controller.list);
 router.get('/jobs/:id', requireAuth, controller.get);
+// Exact current delivery assignment only. No impersonated access, no generic DM.
+router.get('/jobs/:id/messages', requireAuth, rejectImpersonated, assignmentChat.read);
+router.post('/jobs/:id/messages', strictLimiter, requireAuth, rejectImpersonated, assignmentChat.send);
 // Review P2-7-F07: checkout surfaces honor admin checkout restrictions.
 router.post('/jobs/:id/checkout', strictLimiter, requireAuth, rejectImpersonated, checkRestrictions('checkout'), controller.createBaseCheckout);
 router.post('/jobs/:id/proof-upload', requireAuth, rejectImpersonated, proofController.uploadGuard, upload.single('image'), validateFileUpload, proofController.upload);

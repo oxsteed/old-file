@@ -546,6 +546,9 @@ function OrderDetailsPageContent() {
                           ? ` · ${t('orders.creditAllocation')}: ${displayOrderMoney(sub.credit_paid_minor, currencyOptions)}`
                           : ''}
                         {` · ${statusText(sub.status, t)}`}
+                        {import.meta.env.VITE_DELIVERY_SOURCE_BINDINGS_ENABLED==='true' && order.fulfillment_method==='shipping' && !isFoodOrder && (
+                          <div><Link className="order-details-link" to={'/delivery?sourceType=marketplace_suborder&sourceId='+encodeURIComponent(String(sub.id))+'&leg=dispatch'}>{t('delivery.source.linkedSource')}</Link></div>
+                        )}
                       </DetailLine>
                     ))}
                     {order.manual_payment && (

@@ -22671,6 +22671,16 @@
     "responseTime": "접근성 피드백에 2영업일 이내에 답변하는 것을 목표로 합니다."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "배송 예약 및 결제는 원래 주문 또는 대여와 별개입니다. 배송 증명으로 해당 주문이나 대여가 완료되지 않습니다.",
+      "reviewOrders": "배송할 주문 검토",
+      "noEligibleOrders": "검토할 주문이 없습니다.",
+      "sellerOrder": "판매자 주문",
+      "toolOutbound": "보내는 배송 검토",
+      "toolReturn": "반납 배송 검토",
+      "linkedSource": "연결된 배송 요청",
+      "unavailable": "이 원본 거래에 연결된 배송을 예약할 수 없습니다."
+    },
     "captcha": {
       "label": "간단한 보안 확인",
       "required": "견적을 받으려면 보안 확인을 완료하세요.",
@@ -23748,6 +23758,8 @@
         "other": "기타"
       },
       "stopsTitle": "정차 지점",
+      "remainingStops": "남은 추가 경유지: {{count}}",
+      "finishStopsBeforeProof": "최종 증빙을 제출하기 전에 모든 추가 경유지를 완료하거나 명시적으로 건너뛰고 픽업을 확인하세요.",
       "stopTypes": {
         "pickup": "픽업",
         "dropoff": "도착지"
@@ -60506,6 +60518,15 @@
     "deliveryPreference": "배송 환경설정",
     "deliveryPreferenceHelp": "예정 시간대를 선택하고 이후 배송에 대한 공시 배송료를 승인하세요. 발송인은 비공개 목적지를 볼 수 없습니다.",
     "deliveryWindow": "배송 시간대",
+    "rebookWindow": "다른 배송 시간대 선택",
+    "rebookNoRoutes": "조건에 맞는 배송 시간대가 없습니다.",
+    "rebookConfirm": "이미 결제한 동일 요금으로 새 시간대 확정",
+    "releaseDriver": "발송 전에 기사 배정 해제",
+    "returnToStation": "소포를 목적지 스테이션으로 반환",
+    "releaseDriverSplit": "보수 분할에 동의하고 배정 해제",
+    "releaseLastMileDriver": "인계 전에 마지막 구간 배정 해제",
+    "driverSplitTerms": "배송 완료 시: 본선 운송에 대한 본인 보수 {{linehaul}}, 대체 배송기사 보수 {{lastMile}}. 추가 요금 없음.",
+    "lastMileOnly": "마지막 구간 배송",
     "noDeliveryRoutes": "현재 스테이션에 승인된 배송 시간대가 없습니다.",
     "routeFee": "배송료",
     "routeWeight": "최대 소포 무게",

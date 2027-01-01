@@ -5,6 +5,7 @@ const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { logAdminAction } = require('./auditService');
 const { resolveStripeTaxCode } = require('../pricing/pricingRegistry');
+const { assertLinkedDeliverySource } = require('./localDeliveryFunding');
 
 const SOURCE = 'local_delivery_v1';
 const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
@@ -18,6 +19,15 @@ const cents = value => {
   }
   return Number(value);
 };
+
+// Local courier payments today are a separate Stripe card obligation.
+// The Credit 'delivery' participant capability is vocabulary, not an
+// implemented local-courier ledger, agreement or reimbursement rail.
+function assertCheckoutMethod(method) {
+  if (method !== undefined && method !== null && method !== 'card' && method !== 'stripe') {
+    fail('This courier payment supports card checkout only', 'delivery_payment_method_unsupported', 409);
+  }
+}
 
 function checkoutUrlForSession(session, payment) {
   if (session?.status !== 'open' || payment?.captured_at) return null;
@@ -51,7 +61,8 @@ function createService({ db = pool, getStripe = () => {
   return require('../practice/stripeClient.js').getStripeClient();
 }, issueRefund = (...args) => require('./stripeService').issueRefund(...args),
 now = () => Date.now(), appUrl = () => process.env.APP_URL || process.env.CLIENT_URL,
-paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED || '') } = {}) {
+paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED || ''),
+assertSource = assertLinkedDeliverySource } = {}) {
   const tx = operation => withTransaction(db, operation, 'local_delivery_payment');
 
   function metadata(payment, generation) {
@@ -73,10 +84,10 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
 
   function retrySafe(createdAt) {
     const age = now() - new Date(createdAt).getTime();
-    // A provider timeout can leave a durable attempt older than the normal
-    // retry window. Reconcile that exact idempotency key instead of creating
-    // a second charge; only malformed or future timestamps are unsafe.
-    if (!Number.isFinite(age)) {
+    // Beyond provider idempotency retention an uncertain create cannot be
+    // retried safely with the same key (it could create a second charge).
+    // A known provider session remains retrievable by its stored ID.
+    if (!Number.isFinite(age) || age < 0 || age >= RETRY_WINDOW_MS) {
       fail('Uncertain provider result requires reconciliation before retry', 'delivery_payment_reconciliation_required');
     }
   }
@@ -85,7 +96,7 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
     return { payment: {
       id: payment.id, delivery_job_id: payment.delivery_job_id,
       delivery_extra_id: payment.delivery_extra_id, amount_cents: payment.amount_cents,
-      currency: payment.currency, status: payment.status,
+      currency: payment.currency, status: payment.status, paymentMethod: 'card',
       refunded_amount_cents: payment.refunded_amount_cents,
       receipt_url: payment.receipt_url || null,
       created_at: payment.created_at, updated_at: payment.updated_at,
@@ -173,8 +184,28 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
     }
     const status = refunded === Number(payment.amount_cents) ? 'refunded'
       : paid || payment.captured_at ? 'paid'
-        : session.status === 'expired' ? 'cancelled'
+        : session.status === 'expired' ? 'failed'
           : intent?.last_payment_error ? 'failed' : 'pending';
+    // Preserve the database payment state graph (migration 604). An
+    // expired session is an attempt failure, not a cancelled obligation.
+    // Provider recovery may discover a failed payment actually captured, or
+    // a captured charge already fully refunded, in one verified snapshot.
+    // Traverse legal intermediate states atomically; no intermediate money
+    // state is observable outside this transaction.
+    if (payment.status === 'cancelled') {
+      // Old expired attempts were incorrectly recorded as terminal. Only
+      // the exact expired, unpaid attempt may reserve a new generation.
+      if (session.status !== 'expired' || paid || payment.captured_at || refunded !== 0) {
+        fail('Cancelled payment requires reconciliation', 'delivery_payment_reconciliation_required');
+      }
+      return publicResult(payment, session);
+    }
+    if (payment.status === 'failed' && status !== 'failed') {
+      await client.query("UPDATE delivery_payments SET status='pending' WHERE id=$1", [payment.id]);
+    }
+    if (status === 'refunded' && !['paid','refunded'].includes(payment.status)) {
+      await client.query("UPDATE delivery_payments SET status='paid' WHERE id=$1", [payment.id]);
+    }
     await client.query(
       `UPDATE delivery_payment_attempts SET checkout_session_id = $2,
        payment_intent_id = COALESCE($3, payment_intent_id), status = $4 WHERE id = $1`,
@@ -247,6 +278,7 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
       let payment = payments[0];
       if (payment?.captured_at) return payment.id;
       if (['cancelled', 'failed', 'returned'].includes(job.status)) fail('Delivery is not payable');
+      await assertSource(client, job);
       const { rows: [quote] } = await client.query('SELECT * FROM delivery_quotes WHERE id = $1', [job.quote_id]);
       if (!quote || String(quote.delivery_job_id) !== String(job.id) || !quote.accepted_at
         || String(quote.accepted_by_user_id) !== String(customerUserId)
@@ -296,7 +328,7 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
       await client.query(
         `INSERT INTO delivery_payment_attempts (payment_id, generation, idempotency_key, request_snapshot)
          VALUES ($1,$2,$3,$4::jsonb)`,
-        [payment.id, generation, clientRequestId || `${payment.idempotency_key}:checkout:${generation}`, JSON.stringify(request)]);
+        [payment.id, generation, (generation === 1 && clientRequestId) || `${payment.idempotency_key}:checkout:${generation}`, JSON.stringify(request)]);
       // A replacement is allowed only after retrieving a definitively expired,
       // unpaid session; historical session/intent IDs remain in the attempts table.
       if (attempt) await client.query(
@@ -306,16 +338,34 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
     });
   }
 
+  async function suppressInvalidSourceCheckout(client, payment, result) {
+    if (!result.checkoutUrl) return result;
+    const { rows: [job] } = await client.query('SELECT * FROM delivery_jobs WHERE id = $1', [payment.delivery_job_id]);
+    if (!job || ['cancelled','failed','returned'].includes(job.status)) return {...result, checkoutUrl:null, checkoutUnavailable:true};
+    try {
+      await assertSource(client, job);
+    } catch(error) {
+      if (['delivery_source_ineligible','delivery_source_not_found','restaurant_delivery_source_ineligible','restaurant_delivery_source_not_found'].includes(error.code)) {
+        // Keep reconciliation truthful even if the source has subsequently
+        // changed. Do not hand out an actionable open Checkout URL again.
+        return {...result, checkoutUrl:null, checkoutUnavailable:true};
+      }
+      throw error;
+    }
+    return result;
+  }
+
   async function executeCheckout(paymentId, customerUserId) {
     return tx(async client => {
       const payment = await lockedPayment(client, paymentId, customerUserId);
       const attempt = await latestAttempt(client, payment.id);
-      if (attempt?.checkout_session_id) return retrieveAndReconcile(client, payment, attempt);
+      if (attempt?.checkout_session_id) return suppressInvalidSourceCheckout(client,payment,await retrieveAndReconcile(client, payment, attempt));
       if (!attempt || payment.captured_at) fail('Payment requires reconciliation', 'delivery_payment_reconciliation_required');
       // The reservation committed in an earlier transaction. Recheck approval
       // under the same job lock before any possible provider creation/replay.
       const { rows: [job] } = await client.query('SELECT * FROM delivery_jobs WHERE id = $1', [payment.delivery_job_id]);
       if (!job || ['cancelled', 'failed', 'returned'].includes(job.status)) fail('Delivery is not payable');
+      await assertSource(client, job);
       if (payment.delivery_extra_id != null) {
         const { rows: [extra] } = await client.query('SELECT * FROM delivery_extras WHERE id = $1 FOR UPDATE', [payment.delivery_extra_id]);
         if (!extra || extra.status !== 'approved' || !extra.reviewed_at
@@ -333,23 +383,25 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
   }
 
   async function createCheckout(args) {
+    assertCheckoutMethod(args.paymentMethod);
     const paymentId = await reserveCheckout(args);
     const result = await executeCheckout(paymentId, args.customerUserId);
     if (!result.expired) return result;
     return executeCheckout(await reserveCheckout(args), args.customerUserId);
   }
 
-  async function createExtraCheckout({ extraId, customerUserId, clientRequestId = null }) {
+  async function createExtraCheckout({ extraId, customerUserId, clientRequestId = null, paymentMethod }) {
+    assertCheckoutMethod(paymentMethod);
     const { rows: [extra] } = await db.query('SELECT delivery_job_id FROM delivery_extras WHERE id = $1', [extraId]);
     if (!extra) fail('Extra not found', 'delivery_extra_not_found', 404);
-    return createCheckout({ deliveryJobId: extra.delivery_job_id, extraId, customerUserId, clientRequestId });
+    return createCheckout({ deliveryJobId: extra.delivery_job_id, extraId, customerUserId, clientRequestId, paymentMethod });
   }
 
   async function syncPayment({ paymentId, customerUserId }) {
     if (!customerUserId) fail('Authentication required', 'unauthorized', 401);
     return tx(async client => {
       const payment = await lockedPayment(client, paymentId, customerUserId);
-      return retrieveAndReconcile(client, payment, await latestAttempt(client, paymentId));
+      return suppressInvalidSourceCheckout(client,payment,await retrieveAndReconcile(client, payment, await latestAttempt(client, paymentId)));
     });
   }
 
@@ -387,25 +439,29 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
         refund = await issueRefund(payment.payment_intent_id, Number(request.amount_cents), request.idempotency_key);
       }
       await applyRefundResponse(client, payment, request, refund);
-      // P3-11-F09: audit the admin-issued parcel refund with the same
-      // fail-closed contract as the capture above.
+      // Audit actual reconciled provider state, not the requested target.
+      // A pending/failed refund may not yet have returned any money.
+      const result = await retrieveAndReconcile(client, payment, await latestAttempt(client, paymentId));
+      const previousRefunded = Number(payment.refunded_amount_cents || 0);
+      const actualRefunded = Number(result.payment.refunded_amount_cents || 0);
       await logAdminAction({
         client,
         adminId: actor.id,
-        action: 'delivery_payment_refunded',
+        action: actualRefunded > previousRefunded ? 'delivery_payment_refunded' : 'delivery_payment_refund_reviewed',
         targetType: 'delivery_payment',
         targetId: String(paymentId),
-        description: `Parcel delivery payment ${paymentId} refunded ${request.amount_cents} ${payment.currency}: ${reason.trim()}`,
-        before: { refunded_amount_cents: Number(payment.refunded_amount_cents || 0) },
+        description: `Parcel delivery payment ${paymentId} refund provider status: ${refund.status}; reconciled refunded total ${actualRefunded} ${payment.currency}`,
+        before: { refunded_amount_cents: previousRefunded },
         after: {
-          refunded_amount_cents: Number(request.target_refunded_cents),
-          refund_cents: Number(request.amount_cents),
+          refunded_amount_cents: actualRefunded,
+          target_refunded_cents: Number(request.target_refunded_cents),
+          requested_refund_cents: Number(request.amount_cents),
+          provider_status: refund.status,
           currency: payment.currency,
           provider_refund_id: refund.id,
           reason: reason.trim(),
         },
       });
-      const result = await retrieveAndReconcile(client, payment, await latestAttempt(client, paymentId));
       return { ...result, refundId: refund.id, refundStatus: refund.status };
     });
   }
@@ -497,7 +553,7 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
     });
   }
 
-  return { createBaseCheckout: args => createCheckout({ deliveryJobId: args.deliveryJobId, customerUserId: args.customerUserId }),
+  return { createBaseCheckout: args => createCheckout({ deliveryJobId: args.deliveryJobId, customerUserId: args.customerUserId, paymentMethod: args.paymentMethod }),
     createExtraCheckout, syncPayment, refundPayment, handleStripeEvent };
 }
 

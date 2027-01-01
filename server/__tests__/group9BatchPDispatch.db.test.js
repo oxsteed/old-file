@@ -245,6 +245,8 @@ ddescribe('Group 9 partials Wave 2 Batch P: dispatch (481, 482, 485)', () => {
       driverId: claimerId, status: 'assigned', dispatchState: 'assigned', fulfillmentSource: 'marketplace',
     });
     const reviewJob = await makeJob(customerId, { status: 'posted', dispatchState: 'internal_review' });
+    const travellingJob = await makeJob(customerId,{driverId:claimerId,status:'in_transit',dispatchState:'assigned',fulfillmentSource:'marketplace'});
+    const custodyJob = await makeJob(customerId,{driverId:claimerId,status:'picked_up',dispatchState:'assigned',fulfillmentSource:'marketplace'});
 
     const { res, next } = await call(localDelivery.internalQueue, { query: {} });
     expect(next).not.toHaveBeenCalled();
@@ -255,6 +257,11 @@ ddescribe('Group 9 partials Wave 2 Batch P: dispatch (481, 482, 485)', () => {
       helper_first_name: 'Test', helper_email: expect.stringContaining('g9p-'),
     });
     expect(byId.get(reviewJob.id)).toBeDefined();
+    expect(byId.get(travellingJob.id)?.status).toBe('in_transit');
+    expect(byId.get(custodyJob.id)?.status).toBe('picked_up');
+    const detail=await call(localDelivery.getInternalJob,{params:{id:String(travellingJob.id)}});
+    expect(detail.next.error).toBeUndefined();
+    expect(detail.res.payload.stops.map(s=>s.stop_type)).toEqual(['pickup','dropoff']);
     expect(typeof res.payload.total).toBe('number');
     expect(res.payload.total).toBeGreaterThanOrEqual(2);
     expect(res.payload.page).toBe(1);

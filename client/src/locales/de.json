@@ -22671,6 +22671,16 @@
     "responseTime": "Wir bemühen uns, innerhalb von 2 Werktagen auf Feedback zur Barrierefreiheit zu antworten."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Kurierbuchung und Zahlung sind von der ursprünglichen Bestellung oder Miete getrennt. Der Liefernachweis schließt diese Bestellung oder Miete nicht ab.",
+      "reviewOrders": "Bestellungen für Kurierlieferung prüfen",
+      "noEligibleOrders": "Keine Bestellungen zur Prüfung vorhanden.",
+      "sellerOrder": "Verkäuferbestellung",
+      "toolOutbound": "Kurier-Hinlieferung prüfen",
+      "toolReturn": "Kurier-Rücklieferung prüfen",
+      "linkedSource": "Verknüpfte Lieferanfrage",
+      "unavailable": "Für diesen Vorgang ist keine verknüpfte Kurierbuchung verfügbar."
+    },
     "captcha": {
       "label": "Kurze Sicherheitsprüfung",
       "required": "Schließe die Sicherheitsprüfung ab, um eine Schätzung zu erhalten.",
@@ -23748,6 +23758,8 @@
         "other": "Sonstiges"
       },
       "stopsTitle": "Stopps",
+      "remainingStops": "Verbleibende zusätzliche Stopps: {{count}}",
+      "finishStopsBeforeProof": "Schließen Sie jeden zusätzlichen Stopp ab oder überspringen Sie ihn ausdrücklich und bestätigen Sie die Abholung vor dem endgültigen Nachweis.",
       "stopTypes": {
         "pickup": "Abholung",
         "dropoff": "Zustellung"
@@ -60531,6 +60543,15 @@
     "deliveryPreference": "Zustellpräferenz",
     "deliveryPreferenceHelp": "Wählen Sie ein geplantes Zeitfenster und genehmigen Sie dessen veröffentlichtes Zustellentgelt für zukünftige Sendungen. Der Absender sieht niemals Ihr privates Zustellziel.",
     "deliveryWindow": "Zustellzeitfenster",
+    "rebookWindow": "Anderes Lieferzeitfenster wählen",
+    "rebookNoRoutes": "Keine passenden Lieferzeitfenster verfügbar.",
+    "rebookConfirm": "Neues Zeitfenster zum gleichen bereits bezahlten Preis bestätigen",
+    "releaseDriver": "Fahrerzuweisung vor dem Versand aufheben",
+    "returnToStation": "Paket zur Zielstation zurückbringen",
+    "releaseDriverSplit": "Aufteilung akzeptieren und Zuweisung aufheben",
+    "releaseLastMileDriver": "Zuweisung für die letzte Meile vor der Übergabe aufheben",
+    "driverSplitTerms": "Nach erfolgreicher Zustellung: Ihre Vergütung für den Haupttransport {{linehaul}}, die des Ersatzkuriers {{lastMile}}. Keine neue Gebühr.",
+    "lastMileOnly": "Zustellung auf der letzten Meile",
     "noDeliveryRoutes": "Für Ihre Station sind keine genehmigten Zustellzeitfenster verfügbar.",
     "routeFee": "Zustellgebühr",
     "routeWeight": "Maximales Paketgewicht",

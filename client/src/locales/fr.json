@@ -26963,6 +26963,16 @@
     "responseTime": "Indiquez la page, la tâche, l’appareil, le navigateur et, le cas échéant, la technologie d’assistance. Précisez le format ou l’aide souhaitée. Nous examinons les signalements et priorisons les obstacles d’accès."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "La réservation et le paiement du coursier sont distincts de la commande ou location d’origine. La preuve de livraison ne clôture pas cette commande ou location.",
+      "reviewOrders": "Examiner les commandes à livrer par coursier",
+      "noEligibleOrders": "Aucune commande à examiner.",
+      "sellerOrder": "Commande du vendeur",
+      "toolOutbound": "Examiner la livraison aller par coursier",
+      "toolReturn": "Examiner le retour par coursier",
+      "linkedSource": "Demande de livraison liée",
+      "unavailable": "La réservation de coursier liée n’est pas disponible pour cette source."
+    },
     "captcha": {
       "label": "Vérification de sécurité rapide",
       "required": "Effectuez la vérification de sécurité pour obtenir une estimation.",
@@ -28242,6 +28252,8 @@
         "other": "Autre"
       },
       "stopsTitle": "Arrêts",
+      "remainingStops": "Arrêts supplémentaires restants : {{count}}",
+      "finishStopsBeforeProof": "Terminez ou ignorez explicitement chaque arrêt supplémentaire et confirmez le ramassage avant de soumettre la preuve finale.",
       "stopTypes": {
         "pickup": "Ramassage",
         "dropoff": "Dépôt"
@@ -61219,6 +61231,15 @@
     "deliveryPreference": "Préférence de livraison",
     "deliveryPreferenceHelp": "Choisissez un créneau planifié et approuvez son tarif affiché pour les futurs envois. L’expéditeur ne voit jamais votre destination privée.",
     "deliveryWindow": "Créneau de livraison",
+    "rebookWindow": "Choisir un autre créneau de livraison",
+    "rebookNoRoutes": "Aucun créneau de livraison correspondant n’est disponible.",
+    "rebookConfirm": "Confirmer ce nouveau créneau au même tarif payé",
+    "releaseDriver": "Libérer l’affectation du chauffeur avant l’expédition",
+    "returnToStation": "Retourner le colis à la Station de destination",
+    "releaseDriverSplit": "Accepter le partage et libérer l’affectation",
+    "releaseLastMileDriver": "Libérer l’affectation du dernier kilomètre avant la remise",
+    "driverSplitTerms": "Après livraison réussie : votre rémunération pour le transport principal {{linehaul}}, celle du coursier remplaçant {{lastMile}}. Aucun nouveau frais.",
+    "lastMileOnly": "Livraison du dernier kilomètre",
     "noDeliveryRoutes": "Aucun créneau approuvé n’est disponible pour votre Station.",
     "routeFee": "Frais de livraison",
     "routeWeight": "Poids maximal du colis",

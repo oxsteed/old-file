@@ -446,6 +446,36 @@ jobs:
           PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE mail_station_test TEMPLATE credit_statement_test'
           npx jest --runInBand --runTestsByPath __tests__/oxsteedMailStationNative.db.test.js
 
+      - name: Native local delivery payment and refund integrity
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_PAYMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/delivery_payment_test
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE delivery_payment_test'
+          npx jest --runInBand --runTestsByPath __tests__/localDeliveryPaymentService.test.js --json --outputFile=delivery-payment-test-results.json
+          node -e 'const r=require("./delivery-payment-test-results.json"); if (!r.success || r.numPassedTests < 44 || r.numPendingTests !== 0) process.exit(1)'
+
+      - name: Native marketplace goods funding evidence for courier admission
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_MARKETPLACE_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/delivery_marketplace_test
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE delivery_marketplace_test'
+          npx jest --runInBand --runTestsByPath __tests__/deliveryMarketplaceFunding.test.js --json --outputFile=delivery-marketplace-test-results.json
+          node -e 'const r=require("./delivery-marketplace-test-results.json"); if (!r.success || r.numPassedTests < 17 || r.numPendingTests !== 0) process.exit(1)'
+
+      - name: Native source-bound courier admission and custody
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_SOURCE_DB_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+        run: node --test scripts/deliverySourceBinding.test.cjs
+
       - name: Native operational Hub ledger, commerce and procurement acceptance
         if: matrix.shard == 1
         working-directory: server

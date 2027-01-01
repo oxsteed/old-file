@@ -22671,6 +22671,16 @@
     "responseTime": "Kami bertujuan merespons umpan balik aksesibilitas dalam 2 hari kerja."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Pemesanan dan pembayaran kurir terpisah dari pesanan atau sewa awal. Bukti pengiriman tidak menyelesaikan pesanan atau sewa tersebut.",
+      "reviewOrders": "Tinjau pesanan untuk pengiriman kurir",
+      "noEligibleOrders": "Tidak ada pesanan untuk ditinjau.",
+      "sellerOrder": "Pesanan penjual",
+      "toolOutbound": "Tinjau pengiriman pergi",
+      "toolReturn": "Tinjau pengiriman kembali",
+      "linkedSource": "Permintaan pengiriman terkait",
+      "unavailable": "Pemesanan kurir terkait tidak tersedia untuk sumber ini."
+    },
     "captcha": {
       "label": "Pemeriksaan keamanan singkat",
       "required": "Selesaikan pemeriksaan keamanan untuk mendapatkan perkiraan.",
@@ -23748,6 +23758,8 @@
         "other": "Lainnya"
       },
       "stopsTitle": "Pemberhentian",
+      "remainingStops": "Pemberhentian tambahan tersisa: {{count}}",
+      "finishStopsBeforeProof": "Selesaikan atau lewati secara eksplisit setiap pemberhentian tambahan dan konfirmasi pengambilan sebelum mengirim bukti akhir.",
       "stopTypes": {
         "pickup": "Penjemputan",
         "dropoff": "Pengantaran"
@@ -60531,6 +60543,15 @@
     "deliveryPreference": "Preferensi pengantaran",
     "deliveryPreferenceHelp": "Pilih rentang waktu terjadwal dan setujui tarif pengantarannya yang dipublikasikan untuk kiriman mendatang. Pengirim tidak akan melihat tujuan pribadi Anda.",
     "deliveryWindow": "Rentang waktu pengantaran",
+    "rebookWindow": "Pilih waktu pengiriman lain",
+    "rebookNoRoutes": "Tidak ada waktu pengiriman yang sesuai.",
+    "rebookConfirm": "Konfirmasikan waktu baru dengan biaya yang sama seperti yang sudah dibayar",
+    "releaseDriver": "Lepaskan penugasan pengemudi sebelum pengiriman",
+    "returnToStation": "Kembalikan paket ke Stasiun tujuan",
+    "releaseDriverSplit": "Setujui pembagian dan lepaskan penugasan",
+    "releaseLastMileDriver": "Lepaskan penugasan tahap akhir sebelum serah terima",
+    "driverSplitTerms": "Setelah pengiriman berhasil: bayaran angkutan utama Anda {{linehaul}}, kurir pengganti {{lastMile}}. Tanpa biaya baru.",
+    "lastMileOnly": "Pengiriman tahap akhir",
     "noDeliveryRoutes": "Tidak ada rentang waktu pengantaran yang disetujui untuk stasiun Anda.",
     "routeFee": "Biaya pengantaran",
     "routeWeight": "Berat maksimum paket",

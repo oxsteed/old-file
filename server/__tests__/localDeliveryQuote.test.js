@@ -8,6 +8,7 @@ const express = require('express');
 const request = require('supertest');
 const { errorHandler } = require('../middleware/errorHandler');
 
+jest.mock('../controllers/geoController',()=>({...jest.requireActual('../controllers/geoController'),geocodeAddress:jest.fn()}));
 jest.mock('../db', () => ({ query: jest.fn(), connect: jest.fn() }));
 jest.mock('../services/deliveryJobStopsService',()=>({...jest.requireActual('../services/deliveryJobStopsService'),ensureJobStops:jest.fn().mockResolvedValue([])}));
 const pool = require('../db');
@@ -22,6 +23,7 @@ function buildApp(user = { id: USER_ID }) {
     next();
   });
   app.post('/delivery/quote', express.json(), localDelivery.quote);
+  app.get('/delivery/sources/:type/:id/:leg',localDelivery.getSourceDelivery);
   app.post('/delivery/estimate', express.json(), localDelivery.estimate);
   app.post('/delivery/public-estimate', express.json(), localDelivery.publicEstimate);
   app.post('/delivery/create', express.json(), localDelivery.create);
@@ -199,4 +201,63 @@ test('reviewed delivery policy pins existing quote price and payout across polic
   expect(JSON.parse(inserted[21])).toMatchObject({pricingVersion:'local-delivery-v1/op-7',operationalPolicyVersion:7});
   expect(query.mock.calls.some(([sql])=>sql.includes('pricing_operational_policies'))).toBe(false);
  }finally{if(env===undefined)delete process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED;else process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED=env;}
+});
+
+test('linked seller courier uses exact source addresses and own quote, then atomically binds without charging or completing source',async()=>{
+ const old=process.env.DELIVERY_SOURCE_BINDINGS_ENABLED;
+ try{
+  const buyer='00000000-0000-4000-8000-000000000124';
+  const src={type:'marketplace_suborder',id:'101',leg:'dispatch'};
+  const body=payload({source:src});
+  const app=buildApp(),geo=require('../controllers/geoController').geocodeAddress;
+  geo.mockImplementation(async address=>address.startsWith('1 W Main St')?{lat:39.9242,lng:-83.8088}:{lat:39.953,lng:-83.81});
+  const mockQuery=pool.query.getMockImplementation();
+  const order={id:1,customer_id:buyer,status:'paid',currency_code:'USD',fulfillment_method:'shipping',total_cents:5000,shipping_address:{street:'2 E High St',city:'Springfield',state:'OH',country:'US',zip:'45502'}};
+  const row={id:101,seller_business_id:1,current_owner:USER_ID,seller_owner_id:USER_ID,status:'paid',currency_code:'USD',manual_paid_minor:0,address_street:'1 W Main St',address_city:'Springfield',address_state:'OH',address_country:'US',address_zip:'45501'};
+  const sourceQuery=(sql)=>{
+   if(sql.includes('SELECT o.* FROM marketplace_orders')) return {rows:[order]};
+   if(sql.includes('SELECT s.*, b.user_id')) return {rows:[row]};
+   if(sql.includes('FROM marketplace_transactions t')) return {rows:[{}]};
+   if(sql.includes('FROM delivery_source_bindings x JOIN delivery_jobs')) return {rows:[]};
+   return null;
+  };
+  pool.query.mockImplementation(async(sql,args)=>sourceQuery(sql)||mockQuery(sql,args));
+  delete process.env.DELIVERY_SOURCE_BINDINGS_ENABLED;
+  expect((await request(app).post('/delivery/quote').send(body)).status).toBe(409);
+  expect(insertCalls()).toHaveLength(0);
+  process.env.DELIVERY_SOURCE_BINDINGS_ENABLED='true';
+  expect((await request(app).get('/delivery/sources/marketplace_suborder/101/dispatch')).body.source.canRequest).toBe(true);
+  expect((await request(buildApp({id:buyer})).post('/delivery/quote').send(body)).status).toBe(404);
+  const standalone=await request(app).post('/delivery/quote').send({...body,source:undefined});
+  expect(standalone.status).toBe(200);
+  const quote=await request(app).post('/delivery/quote').send({...body,origin:{...body.origin,lat:0,lng:0,display:'forged'}});
+  expect(quote.status).toBe(200);
+  expect(quote.body.quote.origin.lat).toBe(body.origin.lat);
+  expect(geo.mock.calls.some(([address])=>address.includes('45501'))).toBe(true);
+  expect(geo.mock.calls.every(([address])=>!address.includes('forged'))).toBe(true);
+  expect(quote.body.quote.requestHash).not.toBe(standalone.body.quote.requestHash);
+  const query=jest.fn(async(sql,args)=>{
+    const sourceResult=sourceQuery(sql);if(sourceResult)return sourceResult;
+    if(sql.includes('INSERT INTO delivery_request_idempotency'))return {rows:[{customer_user_id:USER_ID}]};
+    if(sql.includes('SELECT * FROM delivery_quotes'))return {rows:[liveQuote]};
+    if(sql.includes('INSERT INTO delivery_jobs'))return {rows:[{id:123,customer_user_id:USER_ID,reference:args[0],customer_total_cents:args[22],driver_payout_cents:args[23],status:'posted'}]};
+    if(sql.includes('INSERT INTO delivery_source_bindings'))return {rows:[{delivery_job_id:123}]};
+    if(sql.includes('INSERT INTO delivery_events'))return {rows:[{id:1}]};
+    return {rows:[]};
+  });
+  pool.connect.mockResolvedValue({query,release:jest.fn()});
+  const accepted={...body,origin:quote.body.quote.origin,destination:quote.body.quote.destination,quoteId:quote.body.quote.id};
+  const changed=await request(app).post('/delivery/create').set('Idempotency-Key','source-omitted').send({...accepted,source:undefined});
+  expect(changed.status).toBe(409);expect(changed.body.code).toBe('delivery_quote_mismatch');
+  query.mockClear();
+  const created=await request(app).post('/delivery/create').set('Idempotency-Key','source-exact').send(accepted);
+  expect(created.status).toBe(201);
+  const sql=query.mock.calls.map(([s])=>s);
+  expect(sql.findIndex(s=>s.includes('FOR UPDATE OF o'))).toBeLessThan(sql.findIndex(s=>s.includes('INSERT INTO delivery_jobs')));
+  const bindingIndex=sql.findIndex(s=>s.includes('INSERT INTO delivery_source_bindings'));
+  expect(bindingIndex).toBeGreaterThan(sql.findIndex(s=>s.includes('INSERT INTO delivery_jobs')));
+  expect(bindingIndex).toBeLessThan(sql.lastIndexOf('COMMIT'));
+  expect(query.mock.calls[bindingIndex][1]).toEqual([123,'marketplace_suborder','101','dispatch',USER_ID]);
+  expect(sql.some(s=>/UPDATE marketplace_orders|INSERT INTO delivery_payments/.test(s))).toBe(false);
+ }finally{if(old===undefined)delete process.env.DELIVERY_SOURCE_BINDINGS_ENABLED;else process.env.DELIVERY_SOURCE_BINDINGS_ENABLED=old;}
 });

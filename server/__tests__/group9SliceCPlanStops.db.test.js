@@ -236,65 +236,41 @@ ddescribe('Group 9 Slice C: driver plan stops (461-465)', () => {
     expect(detail.res.payload.stops).toHaveLength(2);
   });
 
-  test('462: shipper adds a stop, driver reorders and completes, job status never moves', async () => {
+  test('462: core endpoints stay fixed; final proof cannot bypass additional stops', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const customerId = await makeUser('customer');
     const job = await makeJob(customerId, { driverId });
-    const before = await pool.query('SELECT customer_total_cents, driver_payout_cents, duration_minutes FROM delivery_jobs WHERE id = $1', [job.id]);
-
-    const added = await call(localDelivery.addStop, {
-      params: { id: String(job.id) },
-      user: customerUser(customerId),
-      body: { stopType: 'pickup', address: '9 Key Office', city: 'Columbus', state: 'OH', contactName: 'Key Keeper' },
-    });
-    expect(added.next).not.toHaveBeenCalled();
-    expect(added.res.statusCode).toBe(201);
-    expect(added.res.payload.stop.stop_order).toBe(3);
-    expect(added.res.payload.stop.stop_type).toBe('pickup');
-    // Adding materialized the two virtual stops as stored rows.
-    const stored = await pool.query('SELECT COUNT(*)::int AS n FROM delivery_job_stops WHERE delivery_job_id = $1', [job.id]);
-    expect(stored.rows[0].n).toBe(3);
-
-    const listed = await call(localDelivery.listStops, { params: { id: String(job.id) }, user: helperUser(driverId) });
-    const ids = listed.res.payload.stops.map((stop) => stop.id);
-    const reordered = await call(localDelivery.reorderStops, {
-      params: { id: String(job.id) },
-      user: helperUser(driverId),
-      body: { stopIds: [ids[2], ids[0], ids[1]] },
-    });
-    expect(reordered.next).not.toHaveBeenCalled();
-    expect(reordered.res.payload.stops.map((stop) => stop.stop_type)).toEqual(['pickup', 'pickup', 'dropoff']);
-    expect(reordered.res.payload.stops[0].address).toBe('9 Key Office');
-
-    const firstStop = reordered.res.payload.stops[0];
-    const completed = await call(localDelivery.completeStop, {
-      params: { id: String(job.id), stopId: String(firstStop.id) },
-      user: helperUser(driverId),
-    });
-    expect(completed.next).not.toHaveBeenCalled();
-    expect(completed.res.payload.stop.status).toBe('completed');
-    expect(completed.res.payload.stop.completed_by_user_id).toBe(driverId);
-
-    // Completing the last dropoff does not deliver the job: the job
-    // status, payout, and ETA stay whole-job and unchanged.
-    const dropoff = reordered.res.payload.stops.find((stop) => stop.stop_type === 'dropoff');
-    await call(localDelivery.completeStop, {
-      params: { id: String(job.id), stopId: String(dropoff.id) },
-      user: helperUser(driverId),
-    });
-    const after = await pool.query('SELECT status, customer_total_cents, driver_payout_cents, duration_minutes FROM delivery_jobs WHERE id = $1', [job.id]);
-    expect(after.rows[0].status).toBe('assigned');
-    expect(after.rows[0].customer_total_cents).toBe(before.rows[0].customer_total_cents);
-    expect(after.rows[0].driver_payout_cents).toBe(before.rows[0].driver_payout_cents);
-    expect(after.rows[0].duration_minutes).toBe(before.rows[0].duration_minutes);
-
-    // A completed stop cannot be completed again.
-    const again = await call(localDelivery.completeStop, {
-      params: { id: String(job.id), stopId: String(firstStop.id) },
-      user: helperUser(driverId),
-    });
-    expect(again.next.error?.code || again.next.error?.status).toBeTruthy();
-    expect(again.next.mock.calls[0][0].status).toBe(409);
+    const params = { id: String(job.id) }, user = helperUser(driverId);
+    const add = (key,address) => call(localDelivery.addStop,{params,user:customerUser(customerId),body:{clientRequestId:key,stopType:'dropoff',address}});
+    const first = await add('plan-stop-first','9 Key Office');
+    expect(first.next.error).toBeUndefined();
+    const second = await add('plan-stop-second','10 Additional Office');
+    expect(second.next.error).toBeUndefined();
+    const replay = await add('plan-stop-first','9 Key Office');
+    expect(replay.res.payload.duplicate).toBe(true);
+    const listing = await call(localDelivery.listStops,{params,user});
+    const ids = listing.res.payload.stops.map(s=>s.id);
+    expect(ids).toHaveLength(4);
+    expect(listing.res.payload.stops.map(s=>s.stop_type)).toEqual(['pickup','dropoff','dropoff','dropoff']);
+    const invalid = await call(localDelivery.reorderStops,{params,user,body:{stopIds:[ids[1],ids[0],ids[2],ids[3]]}});
+    expect(invalid.next.error?.code).toBe('delivery_stop_order_invalid');
+    const reordered=await call(localDelivery.reorderStops,{params,user,body:{stopIds:[ids[0],ids[2],ids[1],ids[3]]}});
+    expect(reordered.next.error).toBeUndefined();
+    const complete=(id,key)=>call(localDelivery.completeStop,{params:{...params,stopId:String(id)},user,body:{clientRequestId:key}});
+    expect((await complete(ids[0],'plan-manual-core')).next.error?.code).toBe('delivery_stop_core_requires_status');
+    expect((await complete(ids[2],'plan-before-pickup')).next.error?.code).toBe('delivery_stop_unavailable');
+    // Synthetic already-confirmed custody, not a substitute for payment/proof tests.
+    await pool.query("UPDATE delivery_jobs SET status='picked_up',picked_up_at=NOW() WHERE id=$1",[job.id]);
+    await pool.query("UPDATE delivery_jobs SET status='in_transit' WHERE id=$1",[job.id]);
+    expect((await complete(ids[1],'plan-out-of-order')).next.error?.code).toBe('delivery_stop_order_invalid');
+    const results=await Promise.all([complete(ids[2],'plan-complete-first'),complete(ids[2],'plan-complete-first')]);
+    for(const result of results)expect(result.next.error).toBeUndefined();
+    expect(results.filter(result=>result.res.payload.duplicate)).toHaveLength(1);
+    expect((await complete(ids[3],'plan-manual-dropoff')).next.error?.code).toBe('delivery_stop_core_requires_status');
+    const done=await complete(ids[1],'plan-complete-second');
+    expect(done.res.payload.stop.status).toBe('completed');
+    const {rows:[after]}=await pool.query('SELECT status,customer_total_cents,driver_payout_cents FROM delivery_jobs WHERE id=$1',[job.id]);
+    expect(after).toMatchObject({status:'in_transit',customer_total_cents:job.customer_total_cents,driver_payout_cents:job.driver_payout_cents});
   });
 
   test('462: the shipper cannot complete a stop, and no stop can be added after pickup', async () => {
@@ -314,7 +290,7 @@ ddescribe('Group 9 Slice C: driver plan stops (461-465)', () => {
     const late = await call(localDelivery.addStop, {
       params: { id: String(pickedUp.id) },
       user: customerUser(customerId),
-      body: { stopType: 'dropoff', address: '3 Late Way' },
+      body: { clientRequestId:'plan-stop-late', stopType: 'dropoff', address: '3 Late Way' },
     });
     expect(late.next.mock.calls[0][0].status).toBe(409);
     expect(late.next.mock.calls[0][0].code).toBe('delivery_stop_unavailable');

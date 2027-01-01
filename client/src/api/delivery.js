@@ -54,7 +54,7 @@ export const declineDeliveryJob = (id, payload) => mutate('post', `/delivery/job
 export const listDeliveryStops = (id) => api.get(`/delivery/jobs/${id}/stops`).then((response) => response.data);
 export const addDeliveryStop = (id, payload) => mutate('post', `/delivery/jobs/${id}/stops`, payload);
 export const reorderDeliveryStops = (id, stopIds) => mutate('post', `/delivery/jobs/${id}/stops/reorder`, { stopIds });
-export const completeDeliveryStop = (id, stopId) => mutate('post', `/delivery/jobs/${id}/stops/${stopId}/complete`);
+export const completeDeliveryStop = (id, stopId, details = {}) => mutate('post', `/delivery/jobs/${id}/stops/${stopId}/complete`, details);
 export const skipDeliveryStop = (id, stopId, reason) => mutate('post', `/delivery/jobs/${id}/stops/${stopId}/skip`, { reason });
 // Group 9 partials Wave 2 Batch O (462/464/469/470/475): the driver
 // note on a stop (G9-A13), the free waiting notice (G9-A10), the
@@ -305,6 +305,7 @@ export function deliveryDate(value, language) {
 export function deliveryError(error, t, fallback = 'delivery.errors.status') {
   const status = error?.response?.status;
   const code = error?.response?.data?.code || error?.response?.data?.error?.code;
+  if (code === 'delivery_stops_pending' || code === 'delivery_stop_core_requires_status' || code === 'delivery_stop_core_skipped') return t('delivery.driver.finishStopsBeforeProof');
   const mappings = {
     usOnly: ['delivery_country_mismatch', 'delivery_domestic_only', 'delivery_service_area_unsupported', 'delivery_scope_unsupported'],
     notLocatable: ['delivery_address_not_locatable'],
@@ -430,3 +431,10 @@ export function deliveryClaimReasons(error, t) {
     return key ? t(`delivery.driver.readiness.${key}`) : String(reason);
   });
 }
+
+// Source handoff is a separate local courier booking and never charges the source order.
+export const getDeliverySource = ({type,id,leg}) => api.get('/delivery/sources/'+encodeURIComponent(type)+'/'+encodeURIComponent(id)+'/'+encodeURIComponent(leg)).then(r=>r.data);
+export const listMarketplaceCourierSources = businessId => api.get('/delivery/marketplace-sources/'+encodeURIComponent(businessId)).then(r=>r.data);
+// Delivery-local assignment messages; never a generic direct conversation.
+export const getDeliveryAssignmentMessages=(id,params={})=>api.get(`/delivery/jobs/${id}/messages`,{params}).then(response=>response.data);
+export const sendDeliveryAssignmentMessage=(id,payload)=>api.post(`/delivery/jobs/${id}/messages`,payload).then(response=>response.data);

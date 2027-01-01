@@ -327,6 +327,106 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
     expect(delay.res.payload.issue.metadata).toEqual({});
   });
 
+  test('delivery support handoff isolates participants who reuse the same request key and rejects changed evidence', async () => {
+    const driverId = await makeUser('helper', {defaultMode:'helper'});
+    const customerId = await makeUser('customer');
+    const strangerId = await makeUser('customer');
+    const job=await makeJob(customerId,{driverId});
+    const requestKey=key('g9e-shared-key');
+    const body={code:'damage',description:'Synthetic damage report',evidenceUrl:'https://example.invalid/proof-a.jpg'};
+    const report=(user,details=body)=>call(localDelivery.createIssue,{params:{id:String(job.id)},user,headers:{'idempotency-key':requestKey},body:details});
+    const driver=await report(helperUser(driverId));
+    const customer=await report(customerUser(customerId));
+    expect(driver.next).not.toHaveBeenCalled();expect(customer.next).not.toHaveBeenCalled();
+    const d=driver.res.payload,c=customer.res.payload;
+    expect(d.issue.id).not.toBe(c.issue.id);
+    expect(d.supportTicket.id).not.toBe(c.supportTicket.id);
+    const {rows:cases}=await pool.query('SELECT id,customer_id,area,category,linked_type,linked_id,metadata FROM support_conversations WHERE id=ANY($1::uuid[])',[ [d.supportTicket.id,c.supportTicket.id] ]);
+    for(const [result,actor] of [[d,driverId],[c,customerId]]) {
+      const support=cases.find(row=>row.id===result.supportTicket.id);
+      expect(support).toMatchObject({customer_id:actor,area:'logistics_stations',category:'delivery_exception',linked_type:'delivery_issue',linked_id:String(result.issue.id),metadata:{deliveryJobId:String(job.id)}});
+    }
+    const duplicate=await report(helperUser(driverId));
+    expect(duplicate.next).not.toHaveBeenCalled();expect(duplicate.res.payload).toMatchObject({duplicate:true,issue:{id:d.issue.id},supportTicket:{id:d.supportTicket.id}});
+    const changed=await report(helperUser(driverId),{...body,evidenceUrl:'https://example.invalid/proof-b.jpg'});
+    expect(changed.next.error).toMatchObject({code:'delivery_idempotency_conflict',status:409});
+    const read=(user)=>call(localDelivery.getJobExceptions,{params:{id:String(job.id)},user});
+    for(const [actor,own,other] of [[helperUser(driverId),d,c],[customerUser(customerId),c,d]]) {
+      const result=await read(actor);expect(result.next).not.toHaveBeenCalled();
+      const byId=new Map(result.res.payload.events.map(event=>[event.id,event]));
+      expect(byId.get('issue-'+own.issue.id).supportCase).toMatchObject({id:own.supportTicket.id,status:'open'});
+      expect(byId.get('issue-'+other.issue.id)).toMatchObject({supportCase:null,supportTicketId:null});
+      expect(JSON.stringify(result.res.payload)).not.toContain(other.supportTicket.id);
+    }
+    expect((await read(customerUser(strangerId))).next.error).toMatchObject({status:404});
+    const {rows:[count]}=await pool.query('SELECT COUNT(*)::int AS count FROM delivery_issues WHERE delivery_job_id=$1',[job.id]);
+    expect(count.count).toBe(2);
+  });
+
+  test('assignment chat is ciphertext-only, scoped to exact live reservation, and honors export/erasure and key rotation', async()=>{
+    const customerId=await makeUser('customer'),driverId=await makeUser('helper',{defaultMode:'helper'}),replacementId=await makeUser('helper',{defaultMode:'helper'}),strangerId=await makeUser('customer');
+    const job=await makeJob(customerId,{driverId});
+    const {rows:[reservation]}=await pool.query(`INSERT INTO delivery_assignment_reservations(delivery_job_id,driver_user_id,starts_at,ends_at)
+      VALUES($1,$2,$3,$4) RETURNING id`,[job.id,driverId,job.pickup_window_start,job.delivery_window_end]);
+    const chat=require('../controllers/deliveryAssignmentChatController'),service=require('../services/deliveryAssignmentChatService'),ring=require('../utils/encryptionKeyring');
+    const {ENCRYPTED_COLUMNS,contextFor}=require('../security/encryptedColumns');
+    const flagNames=['DELIVERY_ASSIGNMENT_CHAT_ENABLED','OXSTEED_KEK','OXSTEED_DEK_KEYRING'];
+    const originals=Object.fromEntries(flagNames.map(name=>[name,process.env[name]]));
+    const kek=crypto.randomBytes(32).toString('hex'),keys=ring.generateExplicitKeyring({newKekHex:kek,version:'dlvtest1'});
+    const read=(user,query={})=>call(chat.read,{params:{id:String(job.id)},user,query});
+    const msg=(user,content,clientMessageId=crypto.randomUUID(),expectedReservationId=String(reservation.id))=>call(chat.send,{params:{id:String(job.id)},user,body:{content,clientMessageId,expectedReservationId}});
+    try{
+      process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='false';
+      expect((await read(customerUser(customerId))).res.payload).toEqual({enabled:false,available:false});
+      process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='true';process.env.OXSTEED_KEK=kek;process.env.OXSTEED_DEK_KEYRING=JSON.stringify(keys);ring.resetKeyringCacheForTests();
+      expect((await read(customerUser(customerId))).res.payload).toMatchObject({available:true,reservationId:String(reservation.id),messages:[]});
+      expect((await read(customerUser(strangerId))).next.error).toMatchObject({code:'delivery_not_found',status:404});
+      const clientId=crypto.randomUUID(),text='Synthetic delivery message';
+      const sent=await msg(customerUser(customerId),text,clientId);expect(sent.next).not.toHaveBeenCalled();expect(sent.res.payload.message).toMatchObject({content:text,mine:true,clientMessageId:clientId});
+      expect((await msg(customerUser(customerId),text,clientId)).res.payload.duplicate).toBe(true);
+      expect((await msg(customerUser(customerId),'Changed',clientId)).next.error).toMatchObject({code:'delivery_chat_retry_conflict',status:409});
+      expect((await read(helperUser(driverId))).res.payload.messages[0]).toMatchObject({content:text,mine:false});
+      const {rows:[stored]}=await pool.query('SELECT * FROM delivery_assignment_messages WHERE delivery_job_id=$1',[job.id]);
+      expect(stored.body_encrypted).toMatch(/^v2\.messaging-dlvtest1\./);
+      expect(stored.body_encrypted).not.toContain(text);
+      const column=ENCRYPTED_COLUMNS.find(col=>col.table==='public.delivery_assignment_messages');
+      expect(ring.decryptValue(stored.body_encrypted,contextFor(column,stored))).toBe(text);
+      process.env.OXSTEED_DEK_KEYRING=JSON.stringify([...keys.map(key=>({...key,status:'retired'})),...ring.generateExplicitKeyring({newKekHex:kek,version:'dlvtest2'})]);ring.resetKeyringCacheForTests();
+      const rotated=ring.encryptValue(ring.decryptValue(stored.body_encrypted,contextFor(column,stored)),contextFor(column,stored));
+      await pool.query('UPDATE delivery_assignment_messages SET body_encrypted=$2 WHERE id=$1',[stored.id,rotated]);
+      expect((await read(helperUser(driverId))).res.payload.messages[0].content).toBe(text);
+      expect((await service.exportSubject(pool,driverId))[0].content).toBe(text);
+      await expect(service.exportSubject(pool,driverId,{allowReceived:false})).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
+      expect(await service.exportSubject(pool,strangerId)).toEqual([]);
+      await pool.query('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES($1,$2)',[driverId,customerId]);
+      expect((await read(helperUser(driverId))).res.payload.available).toBe(false);
+      expect((await msg(customerUser(customerId),'Cannot send while blocked')).next.error).toMatchObject({code:'delivery_chat_assignment_changed'});
+      await pool.query('DELETE FROM user_blocks WHERE blocker_id=$1 AND blocked_id=$2',[driverId,customerId]);
+      const conn=await pool.connect();
+      try{await conn.query('BEGIN');await conn.query('SELECT id FROM delivery_jobs WHERE id=$1 FOR UPDATE',[job.id]);
+        await conn.query("UPDATE delivery_assignment_reservations SET status='released' WHERE id=$1",[reservation.id]);
+        await conn.query('UPDATE delivery_jobs SET helper_user_id=$2 WHERE id=$1',[job.id,replacementId]);
+        await conn.query('INSERT INTO delivery_assignment_reservations(delivery_job_id,driver_user_id,starts_at,ends_at) VALUES($1,$2,$3,$4)',[job.id,replacementId,job.pickup_window_start,job.delivery_window_end]);
+        await conn.query('COMMIT');
+      }catch(error){await conn.query('ROLLBACK');throw error;}finally{conn.release();}
+      expect((await read(helperUser(driverId))).next.error).toMatchObject({code:'delivery_not_found'});
+      expect((await read(helperUser(replacementId))).res.payload.messages).toEqual([]);
+      expect((await msg(customerUser(customerId),'Stale reviewed assignment')).next.error).toMatchObject({code:'delivery_chat_assignment_changed'});
+      await expect(service.exportSubject(pool,driverId)).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
+      process.env.DELIVERY_ASSIGNMENT_CHAT_ENABLED='false';expect((await service.exportSubject(pool,customerId))[0].content).toBe(text);
+      await pool.query('UPDATE users SET deleted_at=NOW() WHERE id=$1',[customerId]);
+      expect((await pool.query('SELECT body_encrypted FROM delivery_assignment_messages WHERE id=$1',[stored.id])).rows[0].body_encrypted).toBe(rotated);
+      await pool.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[customerId]);
+      const redacted=(await pool.query('SELECT body_encrypted,erased_at FROM delivery_assignment_messages WHERE id=$1',[stored.id])).rows[0];
+      expect(redacted.body_encrypted).toBeNull();expect(redacted.erased_at).toBeTruthy();
+      await expect(pool.query('UPDATE delivery_assignment_messages SET body_encrypted=$2,erased_at=NULL WHERE id=$1',[stored.id,rotated])).rejects.toMatchObject({code:'23514'});
+    }finally{
+      await pool.query('DELETE FROM delivery_assignment_messages WHERE delivery_job_id=$1',[job.id]);
+      for(const name of flagNames){if(originals[name]===undefined)delete process.env[name];else process.env[name]=originals[name];}
+      ring.resetKeyringCacheForTests();
+    }
+  });
+
   test('477 (verify): the damage intake still opens a high-priority ticket with the evidence URL', async () => {
     const driverId = await makeUser('helper', { defaultMode: 'helper' });
     const customerId = await makeUser('customer');

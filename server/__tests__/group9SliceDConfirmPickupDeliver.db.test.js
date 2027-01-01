@@ -460,6 +460,12 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     const customerId = await makeUser('customer');
     const job = await makeJob(customerId, { driverId });
 
+    const added=await call(localDelivery.addStop,{
+      params:{id:String(job.id)},user:customerUser(customerId),
+      headers:{'idempotency-key':key('g9d-stop')},body:{stopType:'dropoff',address:'3 Extra Office'},
+    });
+    expect(added.next.error).toBeUndefined();
+    const addedStop=added.res.payload.stop;
     const picked = await pickUp(job, driverId);
     expect(picked.next).not.toHaveBeenCalled();
     const inTransit = await call(localDelivery.updateStatus, {
@@ -469,6 +475,21 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     });
     expect(inTransit.next).not.toHaveBeenCalled();
 
+    const earlyProof=await call(localDelivery.updateStatus,{
+      params:{id:String(job.id)},user:helperUser(driverId),
+      headers:{'idempotency-key':key('g9d-status')},
+      body:{status:'delivered',proofType:'pin',proofValue:'123456'},
+    });
+    expect(earlyProof.next.error?.code).toBe('delivery_stops_pending');
+    const rejected=await pool.query('SELECT status FROM delivery_jobs WHERE id=$1',[job.id]);
+    expect(rejected.rows[0].status).toBe('in_transit');
+    expect((await pool.query('SELECT * FROM delivery_proofs WHERE delivery_job_id=$1',[job.id])).rowCount).toBe(0);
+    expect((await pool.query('SELECT * FROM delivery_driver_payouts WHERE delivery_job_id=$1',[job.id])).rowCount).toBe(0);
+    const completed=await call(localDelivery.completeStop,{
+      params:{id:String(job.id),stopId:String(addedStop.id)},user:helperUser(driverId),
+      headers:{'idempotency-key':key('g9d-stop')},
+    });
+    expect(completed.next.error).toBeUndefined();
     const noProof = await call(localDelivery.updateStatus, {
       params: { id: String(job.id) }, user: helperUser(driverId),
       headers: { 'idempotency-key': key('g9d-status') },
@@ -486,6 +507,8 @@ ddescribe('Group 9 Slice D: confirm pickup + deliver goods (466-475)', () => {
     expect(res.payload.job.status).toBe('delivered');
 
     const detail = await call(localDelivery.get, { params: { id: String(job.id) }, user: customerUser(customerId) });
+    expect(detail.res.payload.stops).toHaveLength(3);
+    expect(detail.res.payload.stops.every(stop=>stop.status==='completed')).toBe(true);
     expect(detail.res.payload.proofs).toHaveLength(1);
     expect(detail.res.payload.proofs[0].proof_type).toBe('pin');
     expect(detail.res.payload.proofs[0].verification_status).toBe('verified');

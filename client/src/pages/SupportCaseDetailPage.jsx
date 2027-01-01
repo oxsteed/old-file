@@ -13,7 +13,7 @@ export default function SupportCaseDetailPage() {
   const {t}=useTranslation();
   const {caseId}=useParams();
   const path=useLocation().state?.returnTo;
-  const returnPath=typeof path==='string' && /^\/statements\/[a-zA-Z0-9_%.-]+\/entries\/[a-zA-Z0-9_%.-]+$/.test(path)?path:null;
+  const returnPath=typeof path==='string' && (/^\/statements\/[a-zA-Z0-9_%.-]+\/entries\/[a-zA-Z0-9_%.-]+$/.test(path)||/^\/delivery\/jobs\/[1-9]\d*$/.test(path))?path:null;
   const {user}=useAuth();
   const scope=JSON.stringify([user?.id??null,currentAuthEpoch(),caseId]);
   return <div className="min-h-screen bg-surf-slate-950 text-fg-white">
