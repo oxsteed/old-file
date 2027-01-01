@@ -46,7 +46,7 @@ before(async () => {
           AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
           useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
           axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
-          Navbar: 'export default () => <nav style={{flex:"0 0 56px"}}/>',
+          Navbar: 'export default () => <nav className="ox-navbar" style={{flex:"0 0 56px"}}/>',
           Footer: 'export default () => <footer className="site-footer">Footer</footer>',
           PageMeta: 'export default () => null',
         })[id],
@@ -194,6 +194,144 @@ test('mobile overflow remains within measured viewport for Hiring, Guest and Bus
     await closeActions(page);
     await page.close();
   }
+});
+async function installTypingViewport(page) {
+  const source = read('utils/mobileViewport.js').replace(/^export /gm, '');
+  await page.addScriptTag({content:'(()=>{'+source+'\nwindow.stopMobileViewport=observeMobileViewport();})();'});
+}
+async function keyboardViewport(page, height, offsetTop = 0) {
+  await page.evaluate(({height,offsetTop})=>{
+    Object.defineProperty(visualViewport,'height',{value:height,configurable:true});
+    Object.defineProperty(visualViewport,'offsetTop',{value:offsetTop,configurable:true});
+    visualViewport.dispatchEvent(new Event('resize'));
+  },{height,offsetTop});
+}
+async function restoreKeyboardViewport(page) {
+  await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'));});
+}
+test('typing focus fills the mobile keyboard viewport, restores the normal header and preserves drafts across roles', async t=>{
+  const guest='11111111-1111-4111-8111-111111111111';
+  for (const scenario of [
+    {route:'/messages/one?lead',width:320,offset:0,height:410},
+    {route:'/helper/messages/one',width:390,offset:22,height:420},
+    {route:'/helper/messages/guest/'+guest,width:430,offset:32,height:450,guest:true,rtl:true},
+    {route:'/business/41/workspace/messages',width:390,offset:0,height:320,row:'Staff huddle'},
+    {route:'/business/41/workspace/messages',width:430,offset:0,height:350,row:'Jamie'},
+  ]) {
+    const page=await open(t,scenario.route,scenario.width,850,scenario.rtl);
+    if(scenario.row) await page.locator('.messages-row').filter({hasText:scenario.row}).first().click();
+    const header=page.locator(scenario.guest?'.messages-guest-thread-head':'.messages-thread-head');
+    const composer=page.locator(scenario.guest?'.messages-guest-composer':'.msg-mobile-sheet:visible');
+    const input=composer.locator('textarea:visible').first();
+    const exit=header.locator('.msg-typing-focus-exit');
+    const tray=page.locator(scenario.guest?'.messages-guest-quick-section':'.msg-mobile-quick-disclosure');
+    await input.waitFor();
+    await installTypingViewport(page);
+    assert.equal(await exit.isVisible(),false);
+    const calls=await header.locator('.inbox-call').count();
+    if(scenario.guest||scenario.row)assert.equal(calls,0);
+    const controlsBefore=await composer.locator('button[type=submit],input[type=file]').count();
+    await input.fill('Keep this unsent draft');
+    assert.equal(await exit.isVisible(),false,'hardware keyboard/focus alone must not compact layout');
+    await keyboardViewport(page,scenario.height,scenario.offset);
+    await exit.waitFor({state:'visible'});
+    const g=await composer.evaluate((el)=>{
+      const header=el.closest('.messages-thread,.messages-guest-card').querySelector('.messages-thread-head,.messages-guest-thread-head');
+      const bar=el.getBoundingClientRect(),h=header.getBoundingClientRect(),field=el.querySelector('textarea').getBoundingClientRect();
+      const history=el.closest('.messages-thread,.messages-guest-card').querySelector('.messages-thread-scroll,.messages-guest-scroll').getBoundingClientRect();
+      return {top:h.top,headerHeight:h.height,bottom:bar.bottom,fieldTop:field.top,fieldBottom:field.bottom,history:history.height,viewportBottom:visualViewport.offsetTop+visualViewport.height,viewportTop:visualViewport.offsetTop,
+        children:[...el.closest('.messages-thread,.messages-guest-card').children].map(x=>[x.className,x.getBoundingClientRect().height]), composerChildren:[...el.children].map(x=>[x.className,x.getBoundingClientRect().height]),controls:[...header.querySelectorAll('button,a')].filter(x=>x.getClientRects().length).map(x=>({left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right,width:x.getBoundingClientRect().width}))};
+    });
+    assert.ok(Math.abs(g.top-g.viewportTop)<=2&&g.headerHeight<=54,JSON.stringify({scenario,g}));
+    assert.ok(Math.abs(g.bottom-g.viewportBottom)<=2&&g.fieldBottom<=g.viewportBottom+2&&g.history>45,JSON.stringify({scenario,g}));
+    assert.ok(g.controls.every(x=>x.left>=-1&&x.right<=scenario.width+1),JSON.stringify({scenario,g}));
+    assert.equal(await tray.isVisible(),false);
+    if(scenario.guest) assert.equal(await header.locator('.msg-typing-guest-label').isVisible(),true);
+    if(!scenario.row)assert.equal(await page.locator('.ox-navbar').isVisible(),false);
+    assert.equal(await header.locator('.inbox-call').count(),calls,'no changed call authorization');
+    assert.equal(await composer.locator('button[type=submit],input[type=file]').count(),controlsBefore);
+    await exit.click();
+    await restoreKeyboardViewport(page);
+    await exit.waitFor({state:'hidden'});
+    assert.equal(await input.inputValue(),'Keep this unsent draft');
+    assert.equal(await tray.isVisible(),true);
+    if(scenario.guest) assert.equal(await header.locator('.msg-typing-guest-label').isVisible(),false);
+    if(!scenario.row)assert.equal(await page.locator('.ox-navbar').isVisible(),true);
+    assert.equal(await page.evaluate(()=>document.activeElement?.matches?.('textarea')),false);
+    // A second keyboard session and normal OS dismissal restore everything too.
+    await input.focus();
+    await keyboardViewport(page,scenario.height,scenario.offset);
+    await exit.waitFor({state:'visible'});
+    await restoreKeyboardViewport(page);
+    await exit.waitFor({state:'hidden'});
+    assert.equal(await input.inputValue(),'Keep this unsent draft');
+    await page.close();
+  }
+});
+test('typing focus requests native fullscreen once when permitted, and releases it on exit or keyboard dismissal',async t=>{
+  const page=await open(t,'/messages/one?lead',390,850);
+  const input=page.locator('.msg-mobile-sheet textarea:visible');
+  const exit=page.locator('.messages-thread-head .msg-typing-focus-exit');
+  await input.waitFor();
+  // Stub browser capability and ownership; the app uses the real observer.
+  // This exercises requested/rejected/exited API lifecycles, not physical OS behavior.
+  await page.evaluate(()=>{
+    const original=window.matchMedia.bind(window);
+    window.matchMedia=(query)=>query==='(pointer: coarse)'?{matches:true}:original(query);
+    Object.defineProperty(navigator,'userActivation',{configurable:true,value:{isActive:true}});
+    let element=null;window.fullscreenRequests=0;window.fullscreenExits=0;window.rejectFullscreen=false;
+    Object.defineProperty(document,'fullscreenEnabled',{configurable:true,get:()=>true});
+    Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>element});
+    document.documentElement.requestFullscreen=async ()=>{
+      window.fullscreenRequests++;if(window.rejectFullscreen)throw new Error('Not allowed');
+      element=document.documentElement;document.dispatchEvent(new Event('fullscreenchange'));
+    };
+    document.exitFullscreen=async ()=>{window.fullscreenExits++;element=null;document.dispatchEvent(new Event('fullscreenchange'));};
+  });
+  await installTypingViewport(page);
+  await input.fill('draft stays');
+  await keyboardViewport(page,450);
+  await exit.waitFor();
+  await page.waitForFunction(()=>window.fullscreenRequests===1&&document.fullscreenElement===document.documentElement);
+  await keyboardViewport(page,430);
+  assert.equal(await page.evaluate(()=>window.fullscreenRequests),1);
+  await exit.click();
+  await restoreKeyboardViewport(page);
+  await page.waitForFunction(()=>window.fullscreenExits===1&&!document.fullscreenElement);
+  assert.equal(await input.inputValue(),'draft stays');
+  await input.focus();
+  await keyboardViewport(page,450);
+  await page.waitForFunction(()=>window.fullscreenRequests===2);
+  // A completed typing session, not a browser that collapses its keyboard on entry.
+  await page.waitForTimeout(400);
+  await restoreKeyboardViewport(page);
+  await page.waitForFunction(()=>window.fullscreenExits===2&&!document.fullscreenElement);
+  await input.focus();
+  await keyboardViewport(page,450);
+  await page.waitForFunction(()=>window.fullscreenRequests===3);
+  // Browser's own Back/Escape exits fullscreen, and typing mode exits with it.
+  await page.evaluate(()=>document.exitFullscreen());
+  await restoreKeyboardViewport(page);
+  await exit.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement?.matches?.('textarea')),false);
+  await page.evaluate(()=>{window.rejectFullscreen=true;});
+  await input.focus();
+  await keyboardViewport(page,450);
+  await exit.waitFor();
+  await page.waitForFunction(()=>window.fullscreenRequests===4);
+  assert.equal(await page.evaluate(()=>document.fullscreenElement),null);
+  await keyboardViewport(page,430);
+  assert.equal(await page.evaluate(()=>window.fullscreenRequests),4);
+  await exit.click();
+  await restoreKeyboardViewport(page);
+  await exit.waitFor({state:'hidden'});
+  await input.focus();
+  await keyboardViewport(page,450);
+  await exit.waitFor();
+  assert.equal(await page.evaluate(()=>window.fullscreenRequests),4);
+  await exit.click();
+  await restoreKeyboardViewport(page);
+  assert.equal(await input.inputValue(),'draft stays');
 });
 test('two participants can minimize, send and open a quote', async t => {
   const pair = {};

@@ -4103,6 +4103,7 @@
     "failed": "无法确认验证结果。请登录后重试，或联系隐私支持团队。"
   },
   "messagingV2": {
+    "exitTypingFocus": "退出输入模式",
     "quickThanks": "谢谢",
     "quickTalkTomorrow": "明天聊",
     "messageTo": "发消息给{{name}}…",

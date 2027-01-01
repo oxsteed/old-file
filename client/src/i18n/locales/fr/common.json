@@ -9734,6 +9734,7 @@
     "failed": "La vérification n’a pas pu être confirmée. Connectez-vous et réessayez, ou contactez le service de confidentialité."
   },
   "messagingV2": {
+    "exitTypingFocus": "Quitter le mode de saisie",
     "quickThanks": "Merci",
     "quickTalkTomorrow": "On se parle demain",
     "messageTo": "Message à {{name}}…",

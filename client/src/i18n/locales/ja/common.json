@@ -4103,6 +4103,7 @@
     "failed": "確認結果を確定できませんでした。ログインして再試行するか、プライバシーサポートにお問い合わせください。"
   },
   "messagingV2": {
+    "exitTypingFocus": "入力モードを終了",
     "quickThanks": "ありがとう",
     "quickTalkTomorrow": "明日話そう",
     "messageTo": "{{name}}にメッセージ…",

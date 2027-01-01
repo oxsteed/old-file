@@ -4101,6 +4101,7 @@
     "failed": "Uthibitishaji haukuweza kukamilika. Ingia na ujaribu tena, au wasiliana na huduma ya faragha."
   },
   "messagingV2": {
+    "exitTypingFocus": "Ondoka kwenye hali ya kuandika",
     "quickThanks": "Asante",
     "quickTalkTomorrow": "Tuongee kesho",
     "messageTo": "Ujumbe kwa {{name}}…",

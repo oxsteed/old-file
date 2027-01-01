@@ -9734,6 +9734,7 @@
     "failed": "Verification could not be confirmed. Sign in and try again, or contact privacy support."
   },
   "messagingV2": {
+    "exitTypingFocus": "Exit typing mode",
     "quickThanks": "Thanks",
     "quickTalkTomorrow": "Talk tomorrow",
     "messageTo": "Message {{name}}…",

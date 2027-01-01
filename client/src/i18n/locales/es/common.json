@@ -9734,6 +9734,7 @@
     "failed": "No se pudo confirmar la verificación. Inicia sesión e inténtalo de nuevo o contacta con el servicio de privacidad."
   },
   "messagingV2": {
+    "exitTypingFocus": "Salir del modo de escritura",
     "quickThanks": "Gracias",
     "quickTalkTomorrow": "Hablamos mañana",
     "messageTo": "Mensaje a {{name}}…",
