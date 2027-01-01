@@ -242,6 +242,7 @@ function MoneyOutWorkspace({ busy = false }) {
     try {
       const feePayload = {
         fixedCents, percentageBps, minFeeCents, maxFeeCents,
+        ...(row.version?{expectedVersion:row.version}:{}),
         reason: 'Fee schedule updated from the admin money-out page',
       };
       const response = await adminApi.post('/admin/super/oxsteed-credit/stepup-challenges', {

@@ -245,7 +245,8 @@ function CreditWalletBody() {
   // Global notifications outlive the workspace, so suppress old-session
   // results even when an already-issued request completes after unmount.
   const toast={success:(...args)=>{if(current())notificationToast.success(...args);},error:(...args)=>{if(current())notificationToast.error(...args);}};
-  const { t } = useTranslation('credit');
+  const { t,i18n } = useTranslation('credit');
+  const totalSenderLabel=({en:'Total sender debit',fr:'Total débité à l’expéditeur',ht:'Total debite nan kont moun k ap voye a',es:'Débito total del remitente',ar:'إجمالي الخصم من المرسل'}[(i18n?.resolvedLanguage||i18n?.language||'en').split('-')[0]])||'Total sender debit';
   const [searchParams] = useSearchParams();
   // Credit redesign (D-802): the currency and activity tab persist per
   // browser profile in localStorage; the first load honors the stored
@@ -346,7 +347,7 @@ function CreditWalletBody() {
   // and confirm, since the fee is still charged server-side on POST.
   const [transferFeeQuoteError, setTransferFeeQuoteError] = useState('');
   const [transferFeeQuoteLoading, setTransferFeeQuoteLoading] = useState(false);
-  const transferQuoteTimerRef = useRef(null);
+  const transferQuoteTimerRef = useRef(null),transferQuoteSequence=useRef(0);
   const transferIdempotencyRef = useRef(null);
   const [restaurantConversionDirection, setRestaurantConversionDirection] = useState('to_restaurant');
   const [restaurantConversionRestaurantId, setRestaurantConversionRestaurantId] = useState('');
@@ -1093,7 +1094,9 @@ function CreditWalletBody() {
   };
 
   const refreshTransferFeeQuote = (rawAmount, { immediate = false } = {}) => {
+    const version=++transferQuoteSequence.current;
     if (transferQuoteTimerRef.current) clearTimeout(transferQuoteTimerRef.current);
+    setTransferFeeQuote(null);
     const amountCents = parseCreditMajorAmount(rawAmount, selectedCurrency, railStatus?.currencyMetadata);
     if (!amountCents) {
       setTransferFeeQuote(null);
@@ -1110,12 +1113,15 @@ function CreditWalletBody() {
       setTransferFeeQuoteLoading(true);
       try {
         const quote = await getOxsteedCreditFeeQuote({ operation: 'transfer', amountCents, currencyCode: selectedCurrency });
+        if(!current()||version!==transferQuoteSequence.current)return;
+        if(quote?.amountCents!==amountCents||quote.currencyCode!==selectedCurrency||!Number.isSafeInteger(quote.feeCents)||quote.feeCents<0)throw Error('Invalid fee quote');
         setTransferFeeQuote(quote);
       } catch (error) {
+        if(!current()||version!==transferQuoteSequence.current)return;
         setTransferFeeQuote(null);
         setTransferFeeQuoteError(t('errorLoad'));
       } finally {
-        setTransferFeeQuoteLoading(false);
+        if(current()&&version===transferQuoteSequence.current)setTransferFeeQuoteLoading(false);
       }
     };
     if (immediate) {
@@ -1183,6 +1189,7 @@ function CreditWalletBody() {
       const result = await createOxsteedCreditTransfer({
         recipientCustomerId: transferRecipient.customerId,
         amountCents,
+        expectedFeeCents:transferFeeQuote.feeCents,
         currencyCode: selectedCurrency,
         ...(transferDescription.trim() ? { description: transferDescription.trim() } : {}),
         ...(stepup ? { stepupChallengeId: stepup.challengeId, stepupCode: stepup.code } : {}),
@@ -1198,7 +1205,11 @@ function CreditWalletBody() {
       toast.success(t('transferSent'));
     } catch (error) {
       if(!current())return;
-      if (error?.response?.data?.code === 'credit_stepup_challenge_required' && !stepup) {
+      if(error?.response?.data?.code==='credit_fee_quote_changed'){
+        setTransferReview(false);setTransferChallenge(null);setTransferCode('');setTransferFeeQuote(null);
+        refreshTransferFeeQuote(transferAmount,{immediate:true});
+        toast.error(t('transferFeeQuoteFailed'));
+      } else if (error?.response?.data?.code === 'credit_stepup_challenge_required' && !stepup) {
         // Large transfer: get a verification code, then resubmit with it.
         try {
           const issued = await issueOxsteedCreditMoneyOutStepup({ actionType: 'customer_transfer', amountCents, currencyCode: selectedCurrency });
@@ -1576,7 +1587,7 @@ function CreditWalletBody() {
                 summary failed to load, limitSummary is null and the panel
                 stays hidden (fail closed); the server gate still enforces
                 on submit. */
-accountStatus === 'active' && limitSummary?.transfers?.enabled && <section className="ox-credit-panel ox-credit-transfer-panel" aria-labelledby="credit-transfer-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('transferEyebrow')}</p><h2 id="credit-transfer-heading">{t('transferTitle')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('transferCopy')}</p><form className="ox-credit-authorize-form" onSubmit={(event) => submitTransfer(event)}><label>{t('transferRecipientLabel')}<input required value={transferRecipientId} onChange={(event) => { setTransferRecipientId(event.target.value); setTransferReview(false); setCreatedTransfer(null); setTransferChallenge(null); setTransferCode(''); scheduleTransferRecipientLookup(event.target.value); }} placeholder={t('redesign.transferRecipientPlaceholder')} /></label>{transferRecipientLoading && <p className="ox-credit-panel-copy" role="status">{t('transferRecipientLookingUp')}</p>}{transferRecipient?.displayName && <p className="ox-credit-panel-copy" role="status">{t('transferRecipientResolved', { name: transferRecipient.displayName })}</p>}{transferRecipientError && <p className="ox-credit-panel-copy" role="alert">{transferRecipientError}</p>}{transferRecipientId.trim() && classifyRecipientInput(transferRecipientId) === 'unknown' && <p className="ox-credit-panel-copy" role="alert">{t('transferRecipientInvalid')}</p>}<label>{t('amount')}<input required inputMode="decimal" value={transferAmount} onChange={onTransferAmountChange} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><label>{t('transferDescriptionLabel')}<input value={transferDescription} onChange={(event) => setTransferDescription(event.target.value)} maxLength={200} placeholder={t('transferDescriptionPlaceholder')} /></label><button type="submit" disabled={transferSubmitting || transferReviewBlocked}>{transferSubmitting ? t('transferringTransfer') : t('transferReviewButton')}</button></form><p className="ox-credit-panel-copy">{t('redesign.transferRecipientHint')}</p>{transferFeeQuoteError && <div className="ox-credit-fee-quote" role="alert"><span>{t('transferFeeQuoteFailed')}</span><span>{transferFeeQuoteError}</span><button type="button" className="ox-credit-refresh" onClick={() => refreshTransferFeeQuote(transferAmount, { immediate: true })}>{t('retry')}</button></div>}{transferFeeQuoteLoading && !transferFeeQuoteError && <div className="ox-credit-fee-quote" role="status"><span>{t('transferFeeQuoteLoading')}</span></div>}{transferFeeQuote && <div className="ox-credit-fee-quote" role="status"><span>{t('transferFeeBreakdown', { fee: money(transferFeeQuote.feeCents, transferFeeQuote.currencyCode), net: money(Math.max(0, (parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata) || 0) - transferFeeQuote.feeCents), transferFeeQuote.currencyCode) })}</span></div>}{transferReview && <div className="ox-credit-created-hold" role="status"><strong>{t('transferConfirmTitle')}</strong><span>{t('transferConfirmCopy', { recipient: transferRecipient?.displayName || transferRecipientId.trim(), amount: money(parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata) || 0, selectedCurrency) })}</span><span>{t('transferRecipientIdDetail', { recipientId: transferRecipientId.trim() })}</span>{transferFeeQuote && <span>{t('transferFeeBreakdown', { fee: money(transferFeeQuote.feeCents, transferFeeQuote.currencyCode), net: money(Math.max(0, (parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata) || 0) - transferFeeQuote.feeCents), transferFeeQuote.currencyCode) })}</span>}<button type="button" onClick={(event) => submitTransfer(event)} disabled={transferSubmitting || transferConfirmBlocked}>{transferSubmitting ? t('transferringTransfer') : t('transferConfirmButton')}</button><button type="button" onClick={() => setTransferReview(false)}>{t('transferEditButton')}</button></div>}{transferChallenge && <form className="ox-credit-stepup-form" onSubmit={confirmTransferStepup}><strong>{t('verificationRequired')}</strong><span>{t('verificationCodeSentCopy')}</span><label>{t('verificationCode')}<input required inputMode="numeric" value={transferCode} onChange={(event) => setTransferCode(event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder={t('verificationCodePlaceholder')} /></label><button type="submit" disabled={transferSubmitting}>{transferSubmitting ? t('transferConfirming') : t('transferConfirmStepup')}</button></form>}{createdTransfer?.transaction?.id && <div className="ox-credit-created-hold"><strong>{t('transferSent')}</strong><span>{t('transferSentCopy', { amount: money(createdTransfer.transaction.amountCents, createdTransfer.transaction.currencyCode) })}</span><code>{createdTransfer.transaction.id}</code></div>}</section>
+accountStatus === 'active' && limitSummary?.transfers?.enabled && <section className="ox-credit-panel ox-credit-transfer-panel" aria-labelledby="credit-transfer-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('transferEyebrow')}</p><h2 id="credit-transfer-heading">{t('transferTitle')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('transferCopy')}</p><form className="ox-credit-authorize-form" onSubmit={(event) => submitTransfer(event)}><label>{t('transferRecipientLabel')}<input required value={transferRecipientId} onChange={(event) => { setTransferRecipientId(event.target.value); setTransferReview(false); setCreatedTransfer(null); setTransferChallenge(null); setTransferCode(''); scheduleTransferRecipientLookup(event.target.value); }} placeholder={t('redesign.transferRecipientPlaceholder')} /></label>{transferRecipientLoading && <p className="ox-credit-panel-copy" role="status">{t('transferRecipientLookingUp')}</p>}{transferRecipient?.displayName && <p className="ox-credit-panel-copy" role="status">{t('transferRecipientResolved', { name: transferRecipient.displayName })}</p>}{transferRecipientError && <p className="ox-credit-panel-copy" role="alert">{transferRecipientError}</p>}{transferRecipientId.trim() && classifyRecipientInput(transferRecipientId) === 'unknown' && <p className="ox-credit-panel-copy" role="alert">{t('transferRecipientInvalid')}</p>}<label>{t('amount')}<input required inputMode="decimal" value={transferAmount} onChange={onTransferAmountChange} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><label>{t('transferDescriptionLabel')}<input value={transferDescription} onChange={(event) => setTransferDescription(event.target.value)} maxLength={200} placeholder={t('transferDescriptionPlaceholder')} /></label><button type="submit" disabled={transferSubmitting || transferReviewBlocked}>{transferSubmitting ? t('transferringTransfer') : t('transferReviewButton')}</button></form><p className="ox-credit-panel-copy">{t('redesign.transferRecipientHint')}</p>{transferFeeQuoteError && <div className="ox-credit-fee-quote" role="alert"><span>{t('transferFeeQuoteFailed')}</span><span>{transferFeeQuoteError}</span><button type="button" className="ox-credit-refresh" onClick={() => refreshTransferFeeQuote(transferAmount, { immediate: true })}>{t('retry')}</button></div>}{transferFeeQuoteLoading && !transferFeeQuoteError && <div className="ox-credit-fee-quote" role="status"><span>{t('transferFeeQuoteLoading')}</span></div>}{transferFeeQuote && <div className="ox-credit-fee-quote" role="status"><span>{t('transferFeeBreakdown', { fee: money(transferFeeQuote.feeCents, transferFeeQuote.currencyCode), net: money((parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata) || 0), transferFeeQuote.currencyCode) })} · {totalSenderLabel}: {money((parseCreditMajorAmount(transferAmount,selectedCurrency,railStatus?.currencyMetadata)||0)+transferFeeQuote.feeCents,transferFeeQuote.currencyCode)}</span></div>}{transferReview && <div className="ox-credit-created-hold" role="status"><strong>{t('transferConfirmTitle')}</strong><span>{t('transferConfirmCopy', { recipient: transferRecipient?.displayName || transferRecipientId.trim(), amount: money(parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata) || 0, selectedCurrency) })}</span><span>{t('transferRecipientIdDetail', { recipientId: transferRecipientId.trim() })}</span>{transferFeeQuote && <span>{t('transferFeeBreakdown', { fee: money(transferFeeQuote.feeCents, transferFeeQuote.currencyCode), net: money((parseCreditMajorAmount(transferAmount, selectedCurrency, railStatus?.currencyMetadata) || 0), transferFeeQuote.currencyCode) })} · {totalSenderLabel}: {money((parseCreditMajorAmount(transferAmount,selectedCurrency,railStatus?.currencyMetadata)||0)+transferFeeQuote.feeCents,transferFeeQuote.currencyCode)}</span>}<button type="button" onClick={(event) => submitTransfer(event)} disabled={transferSubmitting || transferConfirmBlocked}>{transferSubmitting ? t('transferringTransfer') : t('transferConfirmButton')}</button><button type="button" onClick={() => setTransferReview(false)}>{t('transferEditButton')}</button></div>}{transferChallenge && <form className="ox-credit-stepup-form" onSubmit={confirmTransferStepup}><strong>{t('verificationRequired')}</strong><span>{t('verificationCodeSentCopy')}</span><label>{t('verificationCode')}<input required inputMode="numeric" value={transferCode} onChange={(event) => setTransferCode(event.target.value.replace(/\D/g, '').slice(0, 12))} placeholder={t('verificationCodePlaceholder')} /></label><button type="submit" disabled={transferSubmitting}>{transferSubmitting ? t('transferConfirming') : t('transferConfirmStepup')}</button></form>}{createdTransfer?.transaction?.id && <div className="ox-credit-created-hold"><strong>{t('transferSent')}</strong><span>{t('transferSentCopy', { amount: money(createdTransfer.transaction.amountCents, createdTransfer.transaction.currencyCode) })}</span><code>{createdTransfer.transaction.id}</code></div>}</section>
               
             ) : (
               <p className="ox-credit-panel-copy" role="status">{t('redesign.transfersUnavailable')}</p>

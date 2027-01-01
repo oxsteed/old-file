@@ -115,3 +115,27 @@ cost. A duplicate binding, refund or missing payment proof, unsealed issue or
 unexplained quantity movement makes the entire linked aggregate unavailable and
 blocks verified operating margin, rather than publishing a partial sum as a
 total. This does not automatically restock, refund or value unlinked goods.
+
+## Optional procurement service fee (planning only)
+
+The merchant's scoped supplier-material workspace includes an illustrative
+0–200 basis-point service-fee calculator. A current authorized supplier
+quote may also be previewed using the same exact quote, source, payer and
+expiry checks as the canonical conversion review. The server uses that
+quote's verified USD target, HTG conversion principal and fee; it does not
+create a new quote or accept browser-provided monetary fields in this mode.
+In illustrative mode all amounts are unverified, and no actual FX rate is
+derived. Both modes explicitly separate supplier principal, FX fee and a
+hypothetical service fee calculated on HTG supplier principal only. HTG
+illustrations cannot invent an FX conversion fee. The hypothetical total is
+principal + FX fee + proposed service fee, while the actual additional fee is
+always zero and no fee-tax allocation is asserted. Current quote evidence is
+not payment evidence.
+
+The preview never changes invoice, wallet, quote, journal, receipt,
+procurement quantity or raw-material cost. Canonically posted supplier + FX
+cost remains the only recognized source-cost evidence; the proposed service
+fee does not enter the funding confirmation or operating margin. Actual
+charging would require independently approved terms, tax basis, ledger and
+reversal policy, and explicit payer authorization. Existing supported USD
+invoice conversion+payment remains exactly unchanged.

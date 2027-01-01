@@ -857,6 +857,7 @@ async function transferMyCredit(req, res, next) {
       senderCustomerId: req.user.id,
       recipientCustomerId,
       amountCents: req.body?.amountCents ?? req.body?.amount_cents,
+      expectedFeeCents:req.body?.expectedFeeCents,
       currencyCode: req.body?.currencyCode || req.body?.currency_code,
       idempotencyKey: getIdempotencyKey(req),
       ...getRequestContext(req),

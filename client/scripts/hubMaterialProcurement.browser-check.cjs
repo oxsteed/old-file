@@ -24,6 +24,7 @@ post:async(url,body)=>{window.calls.push({url,body});if(url.endsWith('/supplier-
 if(url.endsWith('/supplier-propose'))proposed=true;
 else if(url.endsWith('/attest'))attested=true;
 else if(url.endsWith('/live-quote')||url.endsWith('/quote'))return {data:{data:quote}};
+else if(url.endsWith('/pricing-preview')||url.endsWith('/procurement-pricing-preview'))return {data:{data:{mode:'simulation_only',activationAllowed:false,actualFeeMinor:'0',quoteEvidenceVerified:url.includes('/supplier/'),sourceCostMinor:'392',proposedServiceFeeMinor:'7',hypotheticalTotalHtgMinor:'399'}}};
 else if(url.endsWith('/fund'))funded=true;
 else if(url.includes('/supplier/')&&url.endsWith('/allocate'))receiptAllocated=true;
 else if(url.endsWith('/bind'))linked=true;else if(url.endsWith('/allocate'))allocated=true;else throw Error('unexpected path');return{data:{data:{orderId:source.orderId}}};}}
@@ -62,6 +63,16 @@ test('mounted merchant exact paid order binding, independent operator receipt ma
   // native database regression owns the actual journal and receipt validation.
   await page.evaluate(()=>window.switchScope('merchant','site-one','en'));
   await page.getByRole('button',{name:'Supplier invoices and foreign currency'}).click();
+  await page.getByText('Procurement fee planning',{exact:true}).click();
+  await page.getByLabel('Supplier amount (minor units)').fill('3');
+  await page.getByLabel('HTG principal (centimes)').fill('390');
+  await page.getByLabel('FX fee (HTG centimes)').fill('2');
+  await page.getByRole('spinbutton',{name:'Proposed fee (basis points, 100 = 1%)'}).fill('200');
+  await page.getByRole('button',{name:'Calculate preview'}).click();
+  await page.getByText('HTG 3.99',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls.find(x=>x.url.endsWith('/procurement-pricing-preview')).body),
+    {supplierCurrency:'USD',supplierMinor:'3',verifiedTargetMinor:'3',fxSourcePrincipalMinor:'390',fxFeeMinor:'2',serviceRateBps:200});
+  await page.getByText('Procurement fee planning',{exact:true}).click();
   await page.getByLabel('Invoice ID (from the invoice details or link)').fill('321');
   await page.getByRole('button',{name:'Find exact invoice'}).click();
   await page.getByLabel('Select inbound notice').selectOption('asn-usd');
@@ -78,6 +89,11 @@ test('mounted merchant exact paid order binding, independent operator receipt ma
   await page.getByRole('button',{name:'Supplier invoices and foreign currency'}).click();
   await page.getByRole('button',{name:'Get current exact HTG quote'}).click();
   await page.getByText('HTG 3.92',{exact:true}).waitFor();
+  await page.getByRole('spinbutton',{name:'Proposed fee (basis points, 100 = 1%)'}).fill('200');
+  await page.getByRole('button',{name:'Calculate preview'}).click();
+  await page.getByText('HTG 3.99',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls.find(x=>x.url.includes('/supplier/')&&x.url.endsWith('/pricing-preview')).body),{quoteId:'22',serviceRateBps:200});
+  assert.equal(await page.evaluate(()=>window.calls.some(x=>x.url.endsWith('/fund'))),false);
   await page.getByRole('button',{name:'Approve conversion and pay invoice'}).click();
   assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.url.endsWith('/fund')).length),0);
   await page.getByText('I authorize this exact HTG debit (including conversion fee) and USD invoice payment together.').click();

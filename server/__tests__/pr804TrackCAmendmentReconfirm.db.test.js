@@ -62,6 +62,11 @@ const {
 
 jest.setTimeout(180000);
 
+// Keep proposed deadlines genuinely future-facing for the native service's
+// current clock. Tests below explicitly age persisted deadlines with NOW()
+// to exercise the real expired-window behavior.
+const daysFromNow = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
 describe('R-5 amendment reconfirmation fail-closed', () => {
   let superAdminId;
   let reviewerId;
@@ -79,6 +84,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
   let version1Id;
   let version2Id;
   let amendmentId;
+  let reconfirmationDeadline;
   let commitmentBId;
   let railWasEnabled = null;
   const createdUsers = [];
@@ -233,7 +239,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       purpose: 'Test raise',
       targetCents: 10000,
       minimumCents: 0,
-      deadlineAt: new Date('2027-06-01T00:00:00Z').toISOString(),
+      deadlineAt: daysFromNow(180),
       valuationRule: 'Revenue share of 5 percent of monthly revenue.',
       useOfProceeds: 'Test use of proceeds.',
     });
@@ -266,7 +272,10 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       newAgreementVersionId: version2Id,
     });
     amendmentId = amendment.id;
-    await proposeAmendment(entityOwnerId, opportunityId, amendmentId, '2027-01-01T00:00:00Z');
+    reconfirmationDeadline = daysFromNow(7);
+    await expect(proposeAmendment(entityOwnerId, opportunityId, amendmentId, daysFromNow(-1)))
+      .rejects.toMatchObject({ code: 'invest_amendment_deadline_invalid' });
+    await proposeAmendment(entityOwnerId, opportunityId, amendmentId, reconfirmationDeadline);
   });
 
   afterAll(async () => {
@@ -291,7 +300,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
     expect(rows.map((row) => row.user_id).sort()).toEqual([investorAId, investorBId].sort());
     for (const row of rows) {
       expect(row.title).toBe('Reconfirmation requested');
-      expect(row.body).toContain('2027-01-01');
+      expect(row.body).toContain(reconfirmationDeadline.slice(0, 10));
       expect(row.action_url).toBe('/invest/my-investments');
     }
   });
@@ -356,7 +365,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       changes: { description: 'A second amendment that will be rejected.' },
       newAgreementVersionId: version3.id,
     });
-    await proposeAmendment(entityOwnerId, opportunityId, second.id, '2027-01-01T00:00:00Z');
+    await proposeAmendment(entityOwnerId, opportunityId, second.id, daysFromNow(7));
     const decided = await reviewAmendment({
       amendmentId: second.id, reviewerUserId: reviewerId, decision: 'rejected', expectedVersion: null,
     });
@@ -438,7 +447,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       purpose: 'Test late reconfirmation',
       targetCents: 5000,
       minimumCents: 0,
-      deadlineAt: new Date('2027-06-01T00:00:00Z').toISOString(),
+      deadlineAt: daysFromNow(180),
       valuationRule: 'Revenue share of 5 percent of monthly revenue.',
       useOfProceeds: 'Test use of proceeds.',
     })).id;
@@ -468,7 +477,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
     const amd = await createAmendment(entityOwnerId, opp2, {
       changes: { description: 'Late test amendment.' }, newAgreementVersionId: v2.id,
     });
-    await proposeAmendment(entityOwnerId, opp2, amd.id, '2027-01-01T00:00:00Z');
+    await proposeAmendment(entityOwnerId, opp2, amd.id, daysFromNow(7));
     // Deadline escape: effective with D unreconfirmed.
     await pool.query(
       `UPDATE investment_amendments SET reconfirmation_deadline_at = NOW() - INTERVAL '1 day' WHERE id = $1`,
@@ -498,7 +507,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
     const amd3 = await createAmendment(entityOwnerId, opp2, {
       changes: { description: 'Late test amendment 3.' }, newAgreementVersionId: v3.id,
     });
-    await proposeAmendment(entityOwnerId, opp2, amd3.id, '2027-01-01T00:00:00Z');
+    await proposeAmendment(entityOwnerId, opp2, amd3.id, daysFromNow(7));
     await pool.query(
       `UPDATE investment_amendments SET reconfirmation_deadline_at = NOW() - INTERVAL '1 day' WHERE id = $1`,
       [amd3.id],

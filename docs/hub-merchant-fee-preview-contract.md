@@ -139,3 +139,50 @@ A payout cannot erase or count the same obligation twice. Only after the
 canonical journal, signed settlement contract, all external refund writers and
 native integration tests support these approved decisions can a new, explicitly
 assented fee policy replace the zero-only guard.
+
+## Implemented scenario calculator (not a settlement instruction)
+
+The server-only `hubPricingAccountingPreview.js` models an explicit proposed
+merchandise-only rate, including 300 and 500 basis points. It accepts exact
+minor-unit allocations of the original merchandise, buyer tax, shipping and
+refundable deposit, with explicitly allocated refund events in chronological
+UTC calendar-month buckets. These are scenario values, not imported journal
+evidence: no external purchase reversal, chargeback, provider receipt or
+dispute is verified merely because a caller gives an event reference.
+
+The proposed fee is floored once on original merchandise; each modeled
+refund reverses the increment of
+`floor(original_fee * cumulative_eligible_merchandise_refund / original_merchandise)`.
+Every original component is independently capped, a duplicate event reference
+is rejected and a full eligible merchandise refund reverses the original fee
+exactly, even after rounding several partial returns. Tax-only, shipping-only
+and deposit-only refunds do not reduce the modeled merchandise fee. Later
+periods report separate nonnegative fee debits and credits and a signed net fee
+(negative for a credit-only month); earlier closed periods are unchanged.
+The merchandise-net subtotal excludes shipping, deposit and buyer tax; it is
+neither a payout nor a verified profit. No fee-tax allocation is assumed.
+
+The existing journal direction constraint in
+`20261216160000_credit_stations_followups.sql` requires a fee's agreement to
+be NULL and direction payable → revenue. The manual agreement-scoped
+aggregation in `oxsteedCreditAdminService.js` and automatic aggregation in
+`oxsteedCreditSettlementCycle.js` aggregate positive fee transactions only.
+Therefore these scenario results must not be posted, netted into a payout,
+or represented as actual money. The calculator has no ledger, tax engine, DB
+or payment writer dependency; actual fees stay zero. An independently
+approved exact taxable policy, reciprocal original-fee journal type, immutable
+cross-period settlement/receipt contract and fresh merchant authorization
+remain prerequisites. A pricing proposal is not such authorization.
+
+The centralized Pricing administrator panel reuses the merchant-scoped
+revision workflow, with editable draft suggestions of 300 bps for
+self-service and 500 bps for managed fulfillment. These suggestions never
+select an active rate. The admin scenario endpoint requires independent
+financial and operations permissions and the approved merchant custody;
+its original amounts are explicitly hypothetical. The merchant refund
+scenario pins the recorded preview's original subtotal, buyer tax and
+rate, rather than accepting substituted original amounts; no shipping or
+deposit was included in that recorded preview. Both calculators are
+read-only, with hypothetical refund allocations and signed period views.
+The authenticated UI discards stale-session responses and does not submit
+a proposal after the authentication epoch changes.

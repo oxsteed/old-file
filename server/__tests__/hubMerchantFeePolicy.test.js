@@ -85,6 +85,18 @@ const modulePath=process.env.HUB_MERCHANT_FEE_PGLITE_MODULE;
   await expect(tx(svc.createPreview,{...v,actorUserId:outsider})).rejects.toMatchObject({code:'hub_fee_scope'});
   const preview=await tx(svc.createPreview,v);expect(preview).toMatchObject({subtotalMinor:'1500',proposedFeeMinor:'49',buyerTaxMinor:'0',actualFeeMinor:'0'});
   expect((await tx(svc.createPreview,v)).replayed).toBe(true);
+  const refund={referenceId:'partial_sim',period:'2027-02',merchandiseMinor:'750',buyerTaxMinor:'0',shippingMinor:'0',depositMinor:'0'};
+  const refundArgs={actorUserId:owner,custodyId:site,previewId:preview.id,body:{salePeriod:'2027-01',refunds:[refund]}};
+  const simulated=await tx(svc.simulateRecordedRefund,refundArgs);
+  expect(simulated).toMatchObject({previewId:preview.id,proposedFeeMinor:'49',proposedFeeReversalMinor:'24',proposedNetFeeMinor:'25',actualFeeMinor:'0',activationAllowed:false,feeTaxAllocation:null});
+  expect(simulated.periods[1]).toMatchObject({period:'2027-02',signedFeeMinor:'-24'});
+  await expect(tx(svc.simulateRecordedRefund,{...refundArgs,actorUserId:outsider})).rejects.toMatchObject({code:'hub_fee_scope'});
+  await expect(tx(svc.simulateRecordedRefund,{...refundArgs,body:{...refundArgs.body,rateBps:500}})).rejects.toMatchObject({code:'hub_fee_input'});
+  const draft={actorUserId:admin,custodyId:site,body:{merchandiseMinor:'1500',buyerTaxMinor:'100',shippingMinor:'50',depositMinor:'200',rateBps:500,salePeriod:'2027-01',refunds:[refund,{...refund,referenceId:'full_sim',period:'2027-03',buyerTaxMinor:'100',shippingMinor:'50',depositMinor:'200'}]}};
+  expect(await tx(svc.simulateDraft,draft)).toMatchObject({proposedFeeMinor:'75',proposedFeeReversalMinor:'75',proposedNetFeeMinor:'0',actualFeeMinor:'0'});
+  await expect(tx(svc.simulateDraft,{...draft,actorUserId:owner})).rejects.toMatchObject({code:'hub_fee_scope'});
+  expect((await db.query('SELECT count(*)::int n FROM hub_merchant_fee_previews')).rows[0].n).toBe(1);
+
   const decision={actorUserId:owner,custodyId:site,proposalId:p.id,body:{digest:p.digest,decision:'accepted_preview_only',confirmed:true}};
   expect(await tx(svc.decide,decision)).toMatchObject({decision:'accepted_preview_only',actualFeeMinor:'0'});
   expect((await tx(svc.decide,decision)).replayed).toBe(true);

@@ -100,6 +100,21 @@ async function quotePreview(db,{custodyId,user,sourceId,body}){
  const q=await one(db,"SELECT id::text,source_amount_minor_units::text,target_amount_minor_units::text,fee_amount_minor_units::text,rate_numerator::text,rate_denominator::text,expires_at FROM oxsteed_credit_currency_quotes WHERE id=$1 AND customer_id=$2 AND status='open' AND expires_at>clock_timestamp() AND source_currency_code='HTG' AND target_currency_code='USD' AND target_amount_minor_units=$3",[integer(body.quoteId),user.id,s.original_minor]);need(q,'quote');
  return {quoteId:q.id,sourceMinor:q.source_amount_minor_units,targetMinor:q.target_amount_minor_units,feeMinor:q.fee_amount_minor_units,totalHtgMinor:(BigInt(q.source_amount_minor_units)+BigInt(q.fee_amount_minor_units)).toString(),rateNumerator:q.rate_numerator,rateDenominator:q.rate_denominator,expiresAt:q.expires_at,invoiceDigest:s.invoice_digest};
 }
+// Preview-only supplier pricing. The existing quote is validated afresh by
+// the same scoped source and canonical quote reader as payment review. Never
+// invoke quote creation, conversion, funding or invoice sync from this route.
+async function pricingPreview(db,{custodyId,user,sourceId,body}){
+ const {procurementPreview}=require('./hubPricingAccountingPreview');
+ if(sourceId){
+  shape(body,['quoteId','serviceRateBps']);
+  const q=await quotePreview(db,{custodyId,user,sourceId,body:{quoteId:body.quoteId}});
+  return {...procurementPreview({supplierMinor:q.targetMinor,supplierCurrency:'USD',fxSourcePrincipalMinor:q.sourceMinor,
+   fxFeeMinor:q.feeMinor,verifiedTargetMinor:q.targetMinor,serviceRateBps:body.serviceRateBps}),
+   quoteEvidenceVerified:true,quoteId:q.quoteId,quoteExpiresAt:q.expiresAt};
+ }
+ await scope(db,custodyId,user.id,'merchant');
+ return {...procurementPreview(body),quoteEvidenceVerified:false};
+}
 async function fund(db,{custodyId,user,sourceId,body,requestIp}){
  await scope(db,custodyId,user.id,'merchant');need(hasCreditWalletCapability(user.role),'wallet',403);
  shape(body,['quoteId','sourceMinor','targetMinor','feeMinor','invoiceDigest','confirmed']);
@@ -131,4 +146,4 @@ async function allocate(db,{custodyId,user,sourceId,body}){
  const r=await one(db,'SELECT id,lpn_id FROM wms_receipt_lines WHERE id=$1 AND custody_id=$2',[lineId,custodyId]);need(r,'receipt',404);
  await db.query('INSERT INTO hub_supplier_material_allocations(source_id,custody_id,line_id,lpn_id,operator_user_id,package_digest) VALUES($1,$2,$3,$4,$5,$6)',[s.id,custodyId,lineId,r.lpn_id,user.id,s.package_digest]);return {sourceId:s.id,lineId,replayed:false};
 }
-module.exports={candidates,propose,supplierList,attest,list,quoteScope,quotePreview,fund,allocate,proof};
+module.exports={candidates,propose,supplierList,attest,list,quoteScope,quotePreview,pricingPreview,fund,allocate,proof};

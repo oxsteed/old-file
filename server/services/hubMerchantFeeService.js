@@ -143,4 +143,20 @@ async function createPreview(db,{custodyId,actorUserId,proposalId,body}){
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,[id,p.id,s.id,product,offerId,actorUserId,quantity,c.unit_minor,String(subtotal),buyerTax.taxCents,buyerTax.rateBp,p.rate_bps,proposed]);
  return preview(row);
 }
-module.exports={adminSites,offer,workspace,decide,createPreview,quoteAmount,hash};
+// Draft and recorded-preview calculations are hypothetical only. The merchant
+// scenario binds the exact immutable preview basis/rate, never current prices
+// or a client-supplied original amount. No preview creates a payment or claim.
+async function simulateDraft(db,{custodyId,actorUserId,body}){
+ gate();shape(body,['merchandiseMinor','buyerTaxMinor','shippingMinor','depositMinor','rateBps','salePeriod','refunds']);
+ await scope(db,custodyId,actorUserId,'admin');int(body.rateBps,9999);
+ return require('./hubPricingAccountingPreview').marketplacePreview(body);
+}
+async function simulateRecordedRefund(db,{custodyId,actorUserId,previewId,body}){
+ gate();shape(body,['salePeriod','refunds']);const s=await scope(db,custodyId,actorUserId,'merchant');
+ const v=await one(db,`SELECT v.* FROM hub_merchant_fee_previews v JOIN hub_merchant_fee_proposals p ON p.id=v.proposal_id AND p.custody_id=v.custody_id
+ WHERE v.id=$1 AND v.custody_id=$2 AND v.merchant_user_id=$3 AND p.merchant_user_id=$3 AND p.seller_business_id=$4`,[uuid(previewId),s.id,actorUserId,s.seller_business_id],'preview');
+ const result=require('./hubPricingAccountingPreview').marketplacePreview({merchandiseMinor:String(v.subtotal_minor),buyerTaxMinor:String(v.buyer_tax_minor),shippingMinor:'0',depositMinor:'0',rateBps:v.rate_bps,...body});
+ check(result.proposedFeeMinor===String(v.proposed_fee_minor),'terms');
+ return {...result,previewId:v.id,proposalId:v.proposal_id};
+}
+module.exports={adminSites,offer,workspace,decide,createPreview,quoteAmount,hash,simulateDraft,simulateRecordedRefund};

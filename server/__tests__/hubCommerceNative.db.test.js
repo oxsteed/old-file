@@ -127,6 +127,13 @@ else if(process.env.HUB_COMMERCE_REQUIRE_DB_TESTS==='true')throw Error('Hub fina
   const hypothetical=await tx(fees.createPreview,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:previewBody});
   expect(hypothetical).toMatchObject({quantity:3,subtotalMinor:'1500',buyerTaxMinor:'0',proposedFeeMinor:'49',actualFeeMinor:'0'});
   expect((await tx(fees.createPreview,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:previewBody})).replayed).toBe(true);
+  const refund={referenceId:'partial_sim',period:'2027-02',merchandiseMinor:'750',buyerTaxMinor:'0',shippingMinor:'0',depositMinor:'0'};
+  const refundArgs={actorUserId:merchant,custodyId:site,previewId:hypothetical.id,body:{salePeriod:'2027-01',refunds:[refund]}};
+  expect(await tx(fees.simulateRecordedRefund,refundArgs)).toMatchObject({previewId:hypothetical.id,proposedFeeMinor:'49',proposedFeeReversalMinor:'24',proposedNetFeeMinor:'25',actualFeeMinor:'0',activationAllowed:false});
+  await expect(tx(fees.simulateRecordedRefund,{...refundArgs,actorUserId:buyer})).rejects.toMatchObject({code:'hub_fee_scope'});
+  const draft={actorUserId:feeAdmin,custodyId:site,body:{merchandiseMinor:'1500',buyerTaxMinor:'100',shippingMinor:'50',depositMinor:'200',rateBps:500,salePeriod:'2027-01',refunds:[refund,{...refund,referenceId:'full_sim',period:'2027-03',buyerTaxMinor:'100',shippingMinor:'50',depositMinor:'200'}]}};
+  expect(await tx(fees.simulateDraft,draft)).toMatchObject({proposedFeeMinor:'75',proposedFeeReversalMinor:'75',proposedNetFeeMinor:'0',actualFeeMinor:'0'});
+
   await expect(pool.query('UPDATE hub_merchant_fee_previews SET actual_fee_minor=1 WHERE id=$1',[hypothetical.id])).rejects.toBeDefined();
   await expect(tx(fees.decide,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:{decision:'accepted_preview_only',digest:'0'.repeat(64),confirmed:true}})).rejects.toMatchObject({code:'hub_fee_terms'});
   const acknowledged=await tx(fees.decide,{actorUserId:merchant,custodyId:site,proposalId:proposal.id,body:{decision:'accepted_preview_only',digest:proposal.digest,confirmed:true}});

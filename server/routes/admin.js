@@ -1090,8 +1090,32 @@ router.get('/super/oxsteed-credit/restaurant-conversions', requireAdmin, require
 router.get('/super/oxsteed-credit/fee-schedule', requireAdmin, requirePermission('view_financials'), async (req, res, next) => {
   try {
     const schedule = await oxsteedCreditFeeScheduleService.listFeeSchedule();
-    res.json({ schedule });
+    res.set('Cache-Control','private, no-store');
+    res.json({ schedule:schedule.map(oxsteedCreditFeeScheduleService.publicFeeRow),creatableCurrencies:oxsteedCreditFeeScheduleService.creatableFeeCurrencies(schedule) });
   } catch (err) { next(err); }
+});
+// Quote the effective canonical schedule, not the draft or dormant fees.
+router.get('/super/oxsteed-credit/fee-schedule/quote',requireAdmin,rejectImpersonated,requirePermission('view_financials'),async(req,res,next)=>{
+  try{res.set('Cache-Control','private, no-store');const operationType=String(req.query.operationType||'');
+    if(operationType!=='transfer')throw new AppError('This schedule is not connected to this operation',400,'credit_fee_operation_invalid');
+    const quote=await oxsteedCreditFeeScheduleService.quoteFee({operationType,currencyCode:String(req.query.currencyCode||''),amountCents:req.query.amountCents});
+    res.json({quote});
+  }catch(err){next(err);}
+});
+// A preview is read-only. A missing supported currency creates no rate
+// until a distinct checker approves the exact submitted draft.
+router.post('/super/oxsteed-credit/fee-schedule/draft-preview',requireAdmin,rejectImpersonated,requirePermission('manage_financials'),creditAdminMutationLimiter,async(req,res,next)=>{
+  try{res.set('Cache-Control','private, no-store');res.json(await oxsteedCreditFeeScheduleService.previewNewFeeChange(pool,req.body||{}));}catch(err){next(err);}
+});
+router.post('/super/oxsteed-credit/fee-schedule/drafts',requireAdmin,rejectImpersonated,requirePermission('manage_financials'),creditAdminMutationLimiter,async(req,res,next)=>{
+  try{
+    const change=await oxsteedCreditFeeScheduleService.prepareNewFeeChange(pool,req.body||{});
+    const reason=typeof req.body?.reason==='string'?req.body.reason.trim():'';
+    if(!reason||reason.length>500)throw new AppError('Pricing change reason is required',400,'credit_fee_terms_invalid');
+    await verifyStepupChallenge({challengeId:req.body?.stepupChallengeId,actorUserId:req.user?.id||null,actionType:'pending_action_request',code:req.body?.stepupCode});
+    const result=await requestPendingAction({actionType:'credit_fee_schedule_update',payload:{...change,reason},requestedBy:req.user?.id||null,idempotencyKey:req.get('Idempotency-Key'),requestIp:req.ip||null,correlationId:req.correlationId||req.get('X-Request-ID')||null});
+    sendPendingActionResult(res,result,200);
+  }catch(err){next(err);}
 });
 // Phase 6: fee schedule (gap 12). Reads are plain; updates are audited.
 // Phase 7 (gap 9): updates queue as pending actions for checker approval;
@@ -1100,9 +1124,18 @@ router.put('/super/oxsteed-credit/fee-schedule/:id', requireAdmin, rejectImperso
   try {
     // Fast 404 for the maker when the row does not exist.
     const schedule = await oxsteedCreditFeeScheduleService.listFeeSchedule();
-    if (!schedule.some((row) => String(row.id) === String(req.params.id))) {
+    const row=schedule.find(row=>String(row.id)===String(req.params.id));
+    if (!row) {
       throw new AppError('Fee schedule row was not found', 404, 'credit_fee_schedule_not_found');
     }
+    const change=oxsteedCreditFeeScheduleService.prepareFeeChange(row,{
+      fixedCents:req.body?.fixedCents??req.body?.fixed_cents,
+      percentageBps:req.body?.percentageBps??req.body?.percentage_bps,
+      minFeeCents:req.body?.minFeeCents??req.body?.min_fee_cents,
+      maxFeeCents:req.body?.maxFeeCents!==undefined?req.body.maxFeeCents:req.body?.max_fee_cents,
+      isActive:req.body?.isActive??req.body?.is_active,
+      expectedVersion:req.body?.expectedVersion,
+    });
     // Domain 6 finding 5 (2026-11-13): this dedicated maker route called
     // requestPendingAction directly, bypassing the maker step-up choke
     // point. Verify a fresh pending_action_request step-up first. Fee
@@ -1119,11 +1152,7 @@ router.put('/super/oxsteed-credit/fee-schedule/:id', requireAdmin, rejectImperso
       actionType: 'credit_fee_schedule_update',
       payload: {
         id: req.params.id,
-        fixedCents: req.body?.fixedCents ?? req.body?.fixed_cents,
-        percentageBps: req.body?.percentageBps ?? req.body?.percentage_bps,
-        minFeeCents: req.body?.minFeeCents ?? req.body?.min_fee_cents,
-        maxFeeCents: req.body?.maxFeeCents ?? req.body?.max_fee_cents ?? undefined,
-        isActive: req.body?.isActive ?? req.body?.is_active,
+        ...change,
         reason: req.body?.reason || 'Fee schedule updated',
       },
       requestedBy: req.user?.id || null,

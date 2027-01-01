@@ -163,6 +163,13 @@ else if(process.env.HUB_MATERIAL_REQUIRE_DB_TESTS==='true')throw Error('Hub mate
     const q=(await fx.createCurrencyQuote({sourceCurrencyCode:'HTG',targetCurrencyCode:'USD',sourceAmountMinorUnits:390,targetAmountMinorUnits:3,feeAmountMinorUnits:2,rateNumerator:'1',rateDenominator:'130',provider:'synthetic-reviewed-fixture',providerQuoteReference:source,customerId:buyer,actorUserId:admin,reason:'Synthetic manual exact unit test',idempotencyKey:'test-supplier-quote-'+source})).quote;
     const quote=await tx(supplier.quotePreview,{custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id}});
     expect(quote).toMatchObject({sourceMinor:'390',targetMinor:'3',feeMinor:'2',totalHtgMinor:'392'});
+    const priced=await tx(supplier.pricingPreview,{custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id,serviceRateBps:200}});
+    expect(priced).toMatchObject({quoteEvidenceVerified:true,sourceEvidenceVerified:false,sourceCostMinor:'392',proposedServiceFeeMinor:'7',hypotheticalTotalHtgMinor:'399',actualFeeMinor:'0',activationAllowed:false});
+    await expect(tx(supplier.pricingPreview,{custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id,serviceRateBps:201}})).rejects.toMatchObject({status:400});
+    await expect(tx(supplier.pricingPreview,{custodyId:site,user:op,sourceId:source,body:{quoteId:q.id,serviceRateBps:200}})).rejects.toMatchObject({status:403});
+    await expect(tx(supplier.pricingPreview,{custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id,serviceRateBps:200,fxFeeMinor:'0'}})).rejects.toMatchObject({status:400});
+    const stillOpen=await pool.query('SELECT status FROM oxsteed_credit_currency_quotes WHERE id=$1',[q.id]);
+    expect(stillOpen.rows[0].status).toBe('open');
     const pay={custodyId:site,user:merchant,sourceId:source,body:{quoteId:q.id,sourceMinor:'390',targetMinor:'3',feeMinor:'2',invoiceDigest:candidate.invoiceDigest,confirmed:true}};
     const balance=async()=>String((await row("SELECT balance_cents FROM oxsteed_credit_accounts WHERE customer_id=$1 AND currency_code='HTG' AND account_type='customer_wallet'",[buyer])).balance_cents);
     const before=await balance();

@@ -11,6 +11,7 @@ const { issueAdminActionStepup, requireAdminActionStepup } = require('../middlew
 
 function fail(res, err) {
   const status = err.code === 'pricing_two_admin_required' ? 403
+    : ['pricing_schedule_conflict','pricing_scope_charge_parity_pending'].includes(err.code) ? 409
     : err.code === 'pricing_registry_unavailable' ? 503
     : /missing|not_draft|no_rollback/.test(err.code || '') ? 404 : 400;
   return res.status(status).json({ error: err.message, code: err.code || 'pricing_error' });
@@ -67,7 +68,8 @@ router.post('/quotes', authenticate, strictLimiter, rejectImpersonated, async (r
 // impact. Mutations carry the same bar as fee_config changes: super
 // admin, no impersonation, fresh fee_config_update step-up, plus a
 // second admin approver for activation.
-router.get('/admin/rules', requireSuperAdmin, async (req, res) => {
+router.get('/admin/rules', requireSuperAdmin, rejectImpersonated, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const status = ['active', 'draft', 'superseded'].includes(req.query.status)
       ? req.query.status : null;
@@ -82,7 +84,9 @@ const ratePath='/admin/warehouse-rates/:custodyId';
 const rateHandler=fn=>async(req,res,next)=>{
   res.set('Cache-Control','private, no-store');
   try{
-    const data=await fn(db,req.user.id,req.params.custodyId,req.body,req.params.id);
+    const body=req.body&&typeof req.body==='object'&&!Array.isArray(req.body)
+      ? Object.fromEntries(Object.entries(req.body).filter(([k])=>!['stepupChallengeId','stepupCode','stepup_challenge_id','stepup_code'].includes(k))) : req.body;
+    const data=await fn(db,req.user.id,req.params.custodyId,body,req.params.id);
     return res.status(data.replay===false?201:200).json({data});
   }catch(err){
     if(err.constraint==='wms_client_denied')return res.status(403).json({code:'wms_permission'});
@@ -91,11 +95,42 @@ const rateHandler=fn=>async(req,res,next)=>{
     return next(err);
   }
 };
+router.get('/admin/warehouse-rates/sites',requireSuperAdmin,rejectImpersonated,rateHandler(warehouseRates.sites));
 router.get(ratePath,requireSuperAdmin,rejectImpersonated,rateHandler(warehouseRates.list));
 router.post(ratePath+'/drafts',requireSuperAdmin,strictLimiter,rejectImpersonated,
   requireAdminActionStepup('fee_config_update'),rateHandler(warehouseRates.draft));
 router.post(ratePath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejectImpersonated,
   requireAdminActionStepup('fee_config_update'),rateHandler(warehouseRates.approve));
+
+// Mail pricing reviews use the canonical parcel config release fence. HTG
+// pilot drafts are never read as live charges. Strip only the four step-up
+// transport fields after verification, leaving all other validation strict.
+const mailRates=require('../pricing/mailRates');
+const mailRatePath='/admin/mail-rates';
+const pricingReviewHandler=(fn,mutation=false)=>async(req,res,next)=>{
+  res.set('Cache-Control','private, no-store');
+  try{
+    const body=req.body&&typeof req.body==='object'&&!Array.isArray(req.body)
+      ? Object.fromEntries(Object.entries(req.body).filter(([k])=>!['stepupChallengeId','stepupCode','stepup_challenge_id','stepup_code'].includes(k))) : req.body;
+    const data=await fn(db,req.user.id,body,req.params.id);
+    return res.status(mutation&&data.replay===false?201:200).json({data});
+  }catch(err){return next(err);}
+};
+router.get(mailRatePath,requireSuperAdmin,rejectImpersonated,pricingReviewHandler(mailRates.list));
+router.post(mailRatePath+'/drafts',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),pricingReviewHandler(mailRates.draft,true));
+router.post(mailRatePath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),pricingReviewHandler(mailRates.approve,true));
+
+// The Haiti pilot worksheet is explicitly planning-only. None of these
+// rows is consumed by a customer quote, payment, or canonical fee writer.
+const pilotPlans=require('../pricing/pilotPlans');
+const pilotPath='/admin/pilot-plans';
+router.get(pilotPath,requireSuperAdmin,rejectImpersonated,pricingReviewHandler(pilotPlans.list));
+router.post(pilotPath+'/drafts',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),pricingReviewHandler(pilotPlans.draft,true));
+router.post(pilotPath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),pricingReviewHandler(pilotPlans.approve,true));
 
 router.post('/admin/drafts', requireSuperAdmin, strictLimiter, rejectImpersonated,
   requireAdminActionStepup('fee_config_update'), async (req, res) => {
@@ -128,7 +163,8 @@ router.post('/admin/rollback', requireSuperAdmin, strictLimiter, rejectImpersona
       }) });
     } catch (err) { fail(res, err); }
   });
-router.get('/admin/audit', requireSuperAdmin, async (req, res) => {
+router.get('/admin/audit', requireSuperAdmin, rejectImpersonated, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const { rows } = await db.query(
       'SELECT * FROM pricing_rule_audit ORDER BY created_at DESC LIMIT 100');

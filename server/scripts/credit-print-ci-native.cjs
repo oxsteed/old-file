@@ -14,6 +14,7 @@ original.pathname = '/postgres';
 const cases = [
   ['credit_print_ledger_test', 'CREDIT_PRINT_TEST_DATABASE_URL', 'creditPrintNativeLedger.db.test.js'],
   ['credit_print_terminal_test', 'CREDIT_PRINT_TERMINAL_TEST_DATABASE_URL', 'creditPrintTerminalRegistryNative.db.test.js'],
+  ['credit_fee_pricing_test', 'CREDIT_FEE_PRICING_TEST_DB_URL', 'creditFeePricingNative.db.test.js'],
 ];
 async function main() {
   const admin = new Pool({connectionString: original.href});
@@ -30,6 +31,7 @@ async function main() {
       const testURL = new URL(url);
       testURL.pathname = '/' + database;
       const env = {...process.env,NODE_ENV:'test',CREDIT_PRINT_REQUIRE_DB_TESTS:'true',[key]:testURL.href};
+      if (key==='CREDIT_FEE_PRICING_TEST_DB_URL') env.CREDIT_FEE_PRICING_REQUIRE_DB_TESTS='true';
       delete env.STATEMENT_TEST_DATABASE_URL;
       delete env.DATABASE_URL;
       execFileSync(process.execPath, [path.resolve(__dirname,'../node_modules/jest/bin/jest.js'),'--runInBand','--forceExit','--runTestsByPath',path.resolve(__dirname,'../__tests__',file)], {cwd:path.resolve(__dirname,'..'),env,stdio:'inherit'});

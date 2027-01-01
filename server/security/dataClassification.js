@@ -111,6 +111,18 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Haiti pilot worksheet: typed planning metadata only, never billing.
+  'public.haiti_pilot_pricing_plans.service_key': ['O1','plaintext-justified','Closed pricing planning service enum; no customer or user content.'],
+  'public.haiti_pilot_pricing_plans.min_value': ['O1','plaintext-justified','Bounded proposed price or basis-point lower range; not a live charge.'],
+  'public.haiti_pilot_pricing_plans.max_value': ['O1','plaintext-justified','Bounded proposed price or basis-point upper range; not a live charge.'],
+  'public.haiti_pilot_pricing_plans.revision': ['O1','plaintext-justified','Monotonic proposal revision, never a payment authorization.'],
+  'public.haiti_pilot_pricing_plans.created_by': ['O1','plaintext-justified','Opaque UUID reference to the authorized administrative planning author.'],
+  'public.haiti_pilot_pricing_plans.approved_by': ['O1','plaintext-justified','Opaque UUID reference to the independent administrative planning reviewer.'],
+  // Mail pricing review identities are operational admin references only.
+  'public.mail_shared_rate_drafts.created_by': ['O1','plaintext-justified','UUID reference to the authorized administrative price-draft author, not user content.'],
+  'public.mail_shared_rate_drafts.approved_by': ['O1','plaintext-justified','UUID reference to the independent administrative price approver, not user content.'],
+  'public.mail_haiti_pilot_drafts.created_by': ['O1','plaintext-justified','UUID reference to the authorized administrative pilot-proposal author, not user content.'],
+  'public.mail_haiti_pilot_drafts.approved_by': ['O1','plaintext-justified','UUID reference to the independent administrative planning reviewer, not user content.'],
   // Explicit overseas settlement policy and signed reconciliation events.
   'public.oxsteed_mail_payment_events.event_key': ['O1','plaintext-justified','Carrier-scoped opaque UUID event identity used for replay protection; not provider account credentials.'],
   'public.oxsteed_mail_settlement_policies.approved_by': ['O1','plaintext-justified','UUID reference to independently authorized admin settlement-policy approver.'],

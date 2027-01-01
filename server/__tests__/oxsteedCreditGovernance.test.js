@@ -19,7 +19,7 @@ jest.mock('../services/stepupChallengeService', () => {
 });
 jest.mock('../services/oxsteedCreditFeeScheduleService', () => {
   const actual = jest.requireActual('../services/oxsteedCreditFeeScheduleService');
-  return { ...actual, updateFeeScheduleRow: jest.fn() };
+  return { ...actual, updateFeeScheduleRow: jest.fn(),insertNewFeeScheduleRow:jest.fn() };
 });
 jest.mock('../services/incidentStore', () => ({
   recordIncident: jest.fn().mockResolvedValue({ id: 'incident-1' }),
@@ -62,12 +62,13 @@ const ACTION_ID = 'cccccccc-cccc-4ccc-cccc-cccccccccccc';
 let railEnabled = true;
 let railFrozen = false;
 let decidedStatus = 'pending';
+let pendingPayload={id:'7',fixedCents:100};
 
 function pendingRow(overrides = {}) {
   return {
     id: ACTION_ID,
     action_type: 'credit_fee_schedule_update',
-    payload: { id: '7', fixedCents: 100 },
+    payload: pendingPayload,
     requested_by: MAKER_ID,
     requested_at: '2026-10-01T10:00:00.000Z',
     status: 'pending',
@@ -106,6 +107,7 @@ function installRouter() {
       return { rows: [pendingRow({ status, decided_by: CHECKER_ID, execution_refs: { feeScheduleRow: { id: 7 } } })] };
     }
     if (s.includes('FROM oxsteed_credit_pending_actions WHERE id = $1')) return { rows: [pendingRow({ status: decidedStatus })] };
+    if(s.includes('FROM oxsteed_credit_fee_schedule'))return {rows:[{id:7,operation_type:'transfer',currency_code:'USD',fixed_cents:0,percentage_bps:0,min_fee_cents:0,max_fee_cents:null,is_active:true,updated_at:'2026-12-31T00:00:00Z'}]};
     // Audit events.
     if (s.includes('INSERT INTO oxsteed_credit_audit_events')) return { rows: [] };
     // Reservations.
@@ -124,6 +126,9 @@ beforeEach(() => {
   resetMocks();
   railEnabled = true;
   railFrozen = false;
+  pendingPayload={id:'7',fixedCents:100};
+  feeScheduleService.insertNewFeeScheduleRow.mockReset();
+  feeScheduleService.insertNewFeeScheduleRow.mockResolvedValue({id:'new-fee',currency_code:'HTG',is_active:false});
   feeScheduleService.updateFeeScheduleRow.mockReset();
   feeScheduleService.updateFeeScheduleRow.mockResolvedValue({ id: 7, fixed_cents: 100 });
   recordIncident.mockClear();
@@ -172,6 +177,18 @@ describe('maker-checker queue', () => {
     });
     expect(second.replayed).toBe(true);
     expect(feeScheduleService.updateFeeScheduleRow).toHaveBeenCalledTimes(1);
+  });
+
+  test('new currency draft goes through distinct checker and executes exactly once',async()=>{
+    pendingPayload={create:true,operationType:'transfer',currencyCode:'HTG',expectedVersion:'absent',fixedCents:25,percentageBps:100,minFeeCents:0,maxFeeCents:null,isActive:false,reason:'Synthetic pricing'};
+    await expect(decidePendingAction({actionId:ACTION_ID,decidedBy:MAKER_ID,decision:'approve',stepupChallengeId:'challenge-1',stepupCode:'123456'})).rejects.toMatchObject({code:'credit_self_approval_forbidden'});
+    expect(feeScheduleService.insertNewFeeScheduleRow).not.toHaveBeenCalled();
+    const first=await decidePendingAction({actionId:ACTION_ID,decidedBy:CHECKER_ID,decision:'approve',stepupChallengeId:'challenge-1',stepupCode:'123456'});
+    expect(first.pendingAction.status).toBe('approved');
+    expect(feeScheduleService.insertNewFeeScheduleRow).toHaveBeenCalledWith(expect.anything(),expect.objectContaining(pendingPayload));
+    expect(feeScheduleService.updateFeeScheduleRow).not.toHaveBeenCalled();
+    const second=await decidePendingAction({actionId:ACTION_ID,decidedBy:CHECKER_ID,decision:'approve',stepupChallengeId:'challenge-1',stepupCode:'123456'});
+    expect(second.replayed).toBe(true);expect(feeScheduleService.insertNewFeeScheduleRow).toHaveBeenCalledTimes(1);
   });
 
   test('the maker cannot approve their own action (403)', async () => {
@@ -279,6 +296,7 @@ describe('maker-checker queue', () => {
         error.code = '23505';
         throw error;
       }
+      if(s.includes('FROM oxsteed_credit_fee_schedule'))return {rows:[{id:7,operation_type:'transfer',currency_code:'USD',fixed_cents:0,percentage_bps:0,min_fee_cents:0,max_fee_cents:null,is_active:true,updated_at:'2026-12-31T00:00:00Z'}]};
       if (s.includes('WHERE idempotency_key = $1')) return { rows: [existingRow] };
       return { rows: [] };
     });

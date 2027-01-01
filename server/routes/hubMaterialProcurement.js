@@ -25,6 +25,8 @@ router.get('/:custodyId/supplier-sources',haiti,generalized(supplier.list));
 router.post('/:custodyId/supplier-candidates',haiti,strictLimiter,generalized(supplier.candidates));
 router.post('/:custodyId/supplier-propose',haiti,verify,terms,strictLimiter,generalized(supplier.propose));
 router.post('/:custodyId/supplier/:sourceId/quote',haiti,strictLimiter,generalized(supplier.quotePreview));
+router.post('/:custodyId/procurement-pricing-preview',haiti,strictLimiter,generalized(supplier.pricingPreview));
+router.post('/:custodyId/supplier/:sourceId/pricing-preview',haiti,strictLimiter,generalized(supplier.pricingPreview));
 router.post('/:custodyId/supplier/:sourceId/live-quote',haiti,verify,terms,restriction,paymentsLimiter,async(req,res,next)=>{
  try{
   const args={custodyId:req.params.custodyId,sourceId:req.params.sourceId,user:req.user};

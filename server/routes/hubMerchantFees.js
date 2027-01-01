@@ -12,9 +12,11 @@ router.use(requireAuth,requireHubOperations,rejectImpersonated,(req,res,next)=>{
 const tx=fn=>(req,res,next)=>withTransaction(pool,db=>fn(db,req),'hub_merchant_fee_preview').then(data=>res.json({data})).catch(next);
 const actor=req=>({actorUserId:req.user.id,custodyId:req.params.custodyId,proposalId:req.params.proposalId,body:req.body});
 router.get('/admin',requireAdmin,requirePermission('manage_financials'),requirePermission('manage_operations'),authenticatedReadLimiter,tx((db,req)=>svc.adminSites(db,actor(req))));
+router.post('/admin/:custodyId/simulate',requireAdmin,requirePermission('manage_financials'),requirePermission('manage_operations'),authenticatedReadLimiter,tx((db,req)=>svc.simulateDraft(db,actor(req))));
 router.post('/admin/:custodyId/proposals',requireAdmin,requirePermission('manage_financials'),requirePermission('manage_operations'),strictLimiter,requireSensitiveReauth,tx((db,req)=>svc.offer(db,{...actor(req),body:{requestId:req.body?.requestId,rateBps:req.body?.rateBps,taxTreatment:req.body?.taxTreatment,confirmed:req.body?.confirmed}})));
 router.use('/merchant',requireCountryOnFile(),(req,res,next)=>req.buyerCountry==='HT'?next():res.status(404).json({code:'hub_fee_scope'}),requireLogisticsCapability('warehouse.view'));
 router.get('/merchant/:custodyId',authenticatedReadLimiter,tx((db,req)=>svc.workspace(db,actor(req))));
+router.post('/merchant/:custodyId/previews/:previewId/refund-preview',authenticatedReadLimiter,tx((db,req)=>svc.simulateRecordedRefund(db,{...actor(req),previewId:req.params.previewId})));
 router.post('/merchant/:custodyId/proposals/:proposalId/decision',strictLimiter,tx((db,req)=>svc.decide(db,actor(req))));
 router.post('/merchant/:custodyId/proposals/:proposalId/previews',strictLimiter,tx((db,req)=>svc.createPreview(db,actor(req))));
 module.exports=router;

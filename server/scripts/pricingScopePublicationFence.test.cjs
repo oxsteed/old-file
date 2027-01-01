@@ -139,6 +139,7 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
     const global=await insert({country:null,currency:null,version:8});
     await oldApproval(global);
     assert.equal((await pool.query('SELECT status FROM pricing_rules WHERE id=$1',[global])).rows[0].status,'active');
+    await require('./pricingApprovalScheduleAssertions.cjs').verifyApprovalSchedule(pool,actor,reviewer);
     // ON DELETE SET NULL attribution must not prevent user deletion.
     await pool.query('DELETE FROM users WHERE id=$1',[actor]);
     assert.equal((await pool.query('SELECT created_by FROM pricing_rules WHERE id=$1',[historic])).rows[0].created_by,null);

@@ -29,3 +29,28 @@ pre-custody cancellation/reconciliation. See the international adapter contract
 for readiness, environment, signed callbacks and limitations. No payment mode is
 activated by migration; carrier contract, merchant agreement, live payment
 provider configuration, customs and operational approvals remain prerequisites.
+
+### Pricing review
+
+The super-admin pricing workspace now exposes the authoritative shared USD
+parcel configuration and separately lists the approved home/community and
+international route prices. Shared updates require an exact current
+configuration fingerprint, an immutable draft, a different super-admin's
+step-up approval, and the existing parcel config release fence. Only the
+canonical parcel table is updated atomically; existing Mail quote snapshots
+remain untouched. Storage changes are refused while a nonterminal legacy
+parcel would be affected through a live or missing snapshot. Direct HTTP
+price-key updates are refused; operational switches remain on the established
+parcel configuration endpoint.
+
+The Haiti pilot fields are **planning proposals only**: free permanent Box
+address, 50 HTG sealed letter, 150 HTG local parcel up to 1 kg plus 75 HTG/kg,
+intercity from 250 HTG, home delivery 150–250 HTG, express +25–50%, first 7
+days holding free then 20 HTG/day with proposed cap to be decided, international
+carrier cost plus 10–15% OR an alternative fixed handling fee. Neither
+proposal review nor migration activates these numbers. The proposal uses
+exact integer minor units, mutually exclusive forwarding alternatives, and
+review history without user-contact content. Flat letter/first kilo billing,
+HTG source tariff rules, cumulative holding caps and actual carrier
+cost-plus settlement require separate canonical route/payment implementation
+and operational approval; do not treat those suggestions as live charges.
