@@ -34,7 +34,22 @@ const { assertRequiredResults, REQUIRED } = require('../../scripts/assert-statem
 test('DB opt-in and required-suite gate reject unsafe targets and hidden skips', () => {
   expect(isDisposableDatabase('postgresql://remote.example/credit_statement_test')).toBe(false);
   expect(isDisposableDatabase('postgresql://localhost/production')).toBe(false);
-  const report = { testResults: REQUIRED.map(name => ({ name, status: 'passed', assertionResults: [{ status: 'passed' }, { status: 'passed' }] })) };
+  const verifyTitle = 'concurrent distinct tenant request keys consume exactly one live consent receipt';
+  const report = { testResults: REQUIRED.map(name => ({
+    name, status: 'passed',
+    assertionResults: [
+      { title: 'synthetic required test', status: 'passed' },
+      { title: name === 'oxsteedVerify.db.test.js' ? verifyTitle : 'synthetic second required test', status: 'passed' },
+    ],
+  })) };
+  expect(assertRequiredResults(report)).toBe(REQUIRED.length);
+  const verifyAssertion = report.testResults.find(suite => suite.name === 'oxsteedVerify.db.test.js').assertionResults[1];
+  verifyAssertion.title = 'wrong Verify assertion';
+  expect(() => assertRequiredResults(report)).toThrow('concurrency fixture did not execute');
+  verifyAssertion.title = verifyTitle;
+  verifyAssertion.status = 'pending';
+  expect(() => assertRequiredResults(report)).toThrow('skipped');
+  verifyAssertion.status = 'passed';
   expect(assertRequiredResults(report)).toBe(REQUIRED.length);
   report.testResults[0].assertionResults[1].status = 'pending';
   expect(() => assertRequiredResults(report)).toThrow('skipped');
