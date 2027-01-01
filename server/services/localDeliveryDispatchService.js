@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const AppError = require('../utils/appError');
 const integrity = require('./localDeliveryIntegrity');
+const { assertDeliveryFunding } = require('./localDeliveryFunding');
 // G-46: the claim gate admits logistics.ship holders, not only legacy helpers.
 const { canDriveMarketplace } = require('./deliveryDriverAdmission');
 
@@ -394,6 +395,7 @@ function createDispatchService(deps = {}) {
       // mid-route transfer path moves the job.
       if (!['posted', 'assigned'].includes(job.status) || pickedUp(job)
         || !['internal_review', 'internal_assignment_attempt', 'internal_assigned', 'exception', 'assigned'].includes(job.dispatch_state)) throw fail('Delivery is not available for internal assignment', 'delivery_dispatch_conflict');
+      await assertDeliveryFunding(client, job);
       await ensureNoOpenRecovery(client, job);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.body?.driverUserId || '')) throw fail('A valid driver is required', 'delivery_driver_invalid', 400);
       const assignment = { driverId: req.body.driverUserId.toLowerCase(), vehicleId: positiveId(req.body.vehicleId) };
@@ -639,16 +641,7 @@ function createDispatchService(deps = {}) {
       if (job.offer_expired_at || (job.offer_expires_at && new Date(job.offer_expires_at).getTime() <= now.getTime())) {
         throw fail('This delivery offer has expired', 'delivery_offer_expired', 409);
       }
-      // Payment gate: cannot claim an unpaid job (unless COD).
-      const { rows: payments } = await client.query(
-        `SELECT captured_at, status FROM delivery_payments WHERE delivery_job_id=$1 AND delivery_extra_id IS NULL ORDER BY created_at DESC LIMIT 1`,
-        [job.id]
-      );
-      const payment = payments[0];
-      const isCod = job.metadata?.payment_mode === 'cod' || job.metadata?.paymentMode === 'cod';
-      if (!isCod && (!payment || (!payment.captured_at && payment.status !== 'paid'))) {
-        throw fail('Delivery cannot be claimed until payment is captured', 'delivery_unpaid', 409);
-      }
+      await assertDeliveryFunding(client, job);
       await ensureNoOpenRecovery(client, job);
       const assignment = { driverId: req.user.id, vehicleId: null };
       await lockResources(client, assignment);

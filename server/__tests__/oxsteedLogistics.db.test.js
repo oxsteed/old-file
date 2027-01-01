@@ -403,6 +403,86 @@ describeDb('oxsteed logistics parcels', () => {
       await delivery.savePreference(recipient,{revision:p2,routeId:community.id,feeUsdMinor:100,consent:true});
       const cq=(await as('post','/quote',sender,{...draft,mailDeliveryMode:'community'})).body.quote;
       expect(cq.mailDelivery.mode).toBe('community');
+      // Reproduce the missed-window / substitute-driver workflow through
+      // real parcel routes, exact capacity rows, Credit escrow and PIN.
+      await turn('home',true);
+      const recoveryNow=Date.now();
+      const scheduleAt=(starts,ends,cutoff,fee=100)=>({...schedule,mode:'home',
+        startsAt:new Date(recoveryNow+starts).toISOString(),endsAt:new Date(recoveryNow+ends).toISOString(),
+        bookingClosesAt:new Date(recoveryNow+cutoff).toISOString(),feeUsdMinor:fee});
+      const {route:missed}=await delivery.adminCreateRoute(admin,scheduleAt(600000,1200000,300000));
+      const {route:alternate}=await delivery.adminCreateRoute(admin,scheduleAt(2400000,3600000,1800000));
+      const {route:wrongFee}=await delivery.adminCreateRoute(admin,scheduleAt(2400000,3600000,1800000,110));
+      const currentPreference=(await delivery.getPreference(recipient)).revision;
+      await delivery.savePreference(recipient,{revision:currentPreference,routeId:missed.id,feeUsdMinor:100,consent:true,destination:home});
+      const recoveryQuote=(await as('post','/quote',sender,hd)).body.quote;
+      const recoveryParcel=(await as('post','/shipments',sender,{...hd,mailBoxRevision:box.revision,
+        mailQuoteHash:recoveryQuote.mailBox.quoteHash,idempotencyKey:tag+'-recovery'})).body.shipment;
+      const replacementUser=(await pool.query(
+        `INSERT INTO users(email,password_hash,first_name,last_name,role)
+         VALUES($1,'x','Synthetic replacement','Test','customer') RETURNING id`,[tag+'-mail-replacement@example.invalid'])).rows[0].id;
+      await seed(replacementUser,200000,'mail-replacement-bond');
+      await svc.registerDriver({userId:replacementUser,vehicleType:'moto',bondMinor:50000,bondCurrency:'EUR',idempotencyKey:tag+'-mail-replacement-register'});
+      await svc.intake({shipmentId:recoveryParcel.id,userId:originOwner});
+      await svc.driverAccept({shipmentId:recoveryParcel.id,userId:driver});
+      const initialRelease=(await svc.getShipment({shipmentId:recoveryParcel.id,userId:driver})).shipment.mail_driver_release_token;
+      expect(initialRelease).toBeTruthy();
+      expect((await as('post','/shipments/'+recoveryParcel.id+'/mail-release-driver',recipient,{expectedAssignment:initialRelease})).status).toBe(404);
+      expect((await as('post','/shipments/'+recoveryParcel.id+'/mail-release-driver',driver,{expectedAssignment:'stale'})).status).toBe(409);
+      expect((await as('post','/shipments/'+recoveryParcel.id+'/mail-release-driver',driver,{expectedAssignment:initialRelease})).status).toBe(200);
+      expect((await as('post','/shipments/'+recoveryParcel.id+'/driver-accept',replacementUser,{})).status).toBe(200);
+      await svc.confirmHandoff({shipmentId:recoveryParcel.id,userId:originOwner});
+      await svc.arriveDest({shipmentId:recoveryParcel.id,userId:replacementUser});
+      await svc.confirmHandoff({shipmentId:recoveryParcel.id,userId:destOwner});
+      const receiptClock=jest.spyOn(Date,'now').mockReturnValue(recoveryNow+1200001);
+      try{
+        await svc.markException({shipmentId:recoveryParcel.id,userId:destOwner,note:'missed booked window'});
+        await expect(svc.resumeException({shipmentId:recoveryParcel.id,userId:destOwner})).rejects.toMatchObject({code:'mail_route_not_active'});
+        expect((await as('get','/mail/delivery/shipments/'+recoveryParcel.id+'/recovery-options',sender)).status).toBe(404);
+        const available=await as('get','/mail/delivery/shipments/'+recoveryParcel.id+'/recovery-options',recipient);
+        expect(available.status).toBe(200);
+        expect(available.body.routes.map(x=>x.id)).toContain(alternate.id);
+        expect(available.body.routes.map(x=>x.id)).not.toContain(wrongFee.id);
+        const recoveryPayload={routeId:alternate.id,expectedRouteId:missed.id,consent:true};
+        expect((await as('post','/mail/delivery/shipments/'+recoveryParcel.id+'/rebook',recipient,{...recoveryPayload,routeId:wrongFee.id})).status).toBe(409);
+        expect((await as('post','/mail/delivery/shipments/'+recoveryParcel.id+'/rebook',sender,recoveryPayload)).status).toBe(404);
+        expect((await as('post','/mail/delivery/shipments/'+recoveryParcel.id+'/rebook',recipient,recoveryPayload)).status).toBe(200);
+        expect((await as('post','/mail/delivery/shipments/'+recoveryParcel.id+'/rebook',recipient,recoveryPayload)).body.replayed).toBe(true);
+        await svc.resumeException({shipmentId:recoveryParcel.id,userId:destOwner});
+        const stored=(await pool.query('SELECT mail_delivery_route_id,price_breakdown,total_minor FROM logistics_shipments WHERE id=$1',[recoveryParcel.id])).rows[0];
+        expect(stored.mail_delivery_route_id).toBe(alternate.id);
+        expect(stored.price_breakdown.mailDelivery.routeId).toBe(missed.id);
+        expect(stored.price_breakdown.mailDeliveryRecovery.routeId).toBe(alternate.id);
+        expect(Number(stored.total_minor)).toBe(recoveryQuote.totalMinor);
+        const volunteering=(await svc.getShipment({shipmentId:recoveryParcel.id,userId:replacementUser})).shipment;
+        const split=volunteering.mail_driver_split_preview;
+        expect(split.linehaulPayMinor).toBeGreaterThan(0);expect(split.lastMilePayMinor).toBeGreaterThan(0);
+        const splitBody={expectedAssignment:volunteering.mail_driver_release_token,confirmSplit:true,
+          expectedLinehaulMinor:split.linehaulPayMinor,expectedLastMileMinor:split.lastMilePayMinor};
+        expect((await as('post','/shipments/'+recoveryParcel.id+'/mail-release-driver',destOwner,splitBody)).status).toBe(409);
+        expect((await as('post','/shipments/'+recoveryParcel.id+'/mail-release-driver',replacementUser,{...splitBody,confirmSplit:false})).status).toBe(409);
+        expect((await as('post','/shipments/'+recoveryParcel.id+'/mail-release-driver',replacementUser,splitBody)).status).toBe(200);
+        const proof=(await pool.query('SELECT * FROM logistics_mail_driver_splits WHERE shipment_id=$1',[recoveryParcel.id])).rows[0];
+        expect(proof.linehaul_driver_user_id).toBe(replacementUser);
+        expect(Number(proof.linehaul_pay_minor)).toBe(split.linehaulPayMinor);
+        expect(Number(proof.last_mile_pay_minor)).toBe(split.lastMilePayMinor);
+        await expect(pool.query('UPDATE logistics_mail_driver_splits SET last_mile_pay_minor=999 WHERE shipment_id=$1',[recoveryParcel.id])).rejects.toThrow(/immutable/);
+        expect((await svc.driverOffers({userId:driver})).offers.find(x=>x.id===recoveryParcel.id)).toMatchObject({mail_last_mile_only:true,driver_pay_minor:split.lastMilePayMinor});
+        await svc.driverAccept({shipmentId:recoveryParcel.id,userId:driver});
+        expect((await svc.getShipment({shipmentId:recoveryParcel.id,userId:driver})).shipment.mail_destination).toBeUndefined();
+        await expect(svc.confirmHandoff({shipmentId:recoveryParcel.id,userId:destOwner})).rejects.toMatchObject({code:'mail_route_not_active'});
+        receiptClock.mockReturnValue(recoveryNow+2500000);
+        await svc.confirmHandoff({shipmentId:recoveryParcel.id,userId:destOwner});
+        expect((await svc.getShipment({shipmentId:recoveryParcel.id,userId:driver})).shipment.mail_destination).toEqual(home);
+        const beforeLinehaul=await balance(replacementUser),beforeLastMile=await balance(driver),beforeSender=await balance(sender);
+        const recoveredPin=await codeFor(recoveryParcel.id);
+        await svc.deliver({shipmentId:recoveryParcel.id,userId:driver,pickupCode:recoveredPin});
+        await svc.deliver({shipmentId:recoveryParcel.id,userId:driver,pickupCode:recoveredPin});
+        expect(await balance(replacementUser)).toBe(beforeLinehaul+split.linehaulPayMinor);
+        expect(await balance(driver)).toBe(beforeLastMile+split.lastMilePayMinor);
+        expect(await balance(sender)).toBe(beforeSender);
+      }finally{receiptClock.mockRestore();}
+
     }finally{
       await pool.query("UPDATE users SET role='admin' WHERE id=$1",[admin]);
       for(const r of prior)await pool.query('UPDATE oxsteed_mail_capabilities SET enabled=$2,revision=$3,approved_by=$4,approved_at=$5,readiness_ref=$6 WHERE capability_key=$1',[r.capability_key,r.enabled,r.revision,r.approved_by,r.approved_at,r.readiness_ref]);

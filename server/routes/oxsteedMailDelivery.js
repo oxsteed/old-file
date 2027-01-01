@@ -11,6 +11,8 @@ router.use(authenticate,authenticatedLimiter,rejectImpersonated);
 router.get('/preference',wrap(async(req,res)=>res.json(await service.getPreference(req.user.id))));
 router.get('/routes',wrap(async(req,res)=>res.json(await service.listRoutes(req.user.id))));
 router.put('/preference',strictLimiter,wrap(async(req,res)=>res.json(await service.savePreference(req.user.id,req.body||{}))));
+router.get('/shipments/:id/recovery-options',strictLimiter,wrap(async(req,res)=>res.json(await service.recoveryOptions(req.user.id,req.params.id))));
+router.post('/shipments/:id/rebook',strictLimiter,wrap(async(req,res)=>res.json(await require('../services/oxsteedLogisticsService').rebookMailShipment({...req.body,shipmentId:req.params.id,userId:req.user.id}))));
 const admin=[requireAdmin,requirePermission('manage_operations')];
 router.get('/admin/routes',...admin,wrap(async(req,res)=>res.json(await service.adminListRoutes(req.user.id))));
 router.post('/admin/routes',...admin,strictLimiter,wrap(async(req,res)=>res.status(201).json(await service.adminCreateRoute(req.user.id,req.body||{}))));

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { deliveryStopPlan } from './deliveryStopPlan';
 
 // Group 9 Slice C (items 462/463/465): the multi-stop sequence UI — the
 // driver's working order for a job, the window warnings on it, and the
@@ -82,14 +83,15 @@ export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwne
   const [form, setForm] = useState({ stopType: 'dropoff', address: '', city: '', state: '', country: '', contactName: '', contactPhone: '', instructions: '', windowStart: '', windowEnd: '' });
   const [noteDrafts, setNoteDrafts] = useState({});
   const [formOpen, setFormOpen] = useState(false);
-  const canAdd = isOwner && ['posted', 'assigned'].includes(job?.status);
-  const canNote = isAssigned && !['delivered', 'cancelled', 'returned'].includes(job?.status);
+  const plan = deliveryStopPlan(job, stops || []);
+  const canAdd = plan.valid && isOwner && !job?.source_binding_required && ['posted', 'assigned'].includes(job?.status);
+  const canNote = isAssigned && plan.canWork;
   const warningByStop = new Map((warnings || []).map((warning) => [String(warning.stopId), warning]));
   const move = (stop, direction) => {
-    const ordered = [...stops].sort((a, b) => a.stop_order - b.stop_order);
+    const ordered = [plan.pickup, ...plan.extras, plan.dropoff];
     const index = ordered.findIndex((entry) => String(entry.id) === String(stop.id));
     const target = index + direction;
-    if (index < 0 || target < 0 || target >= ordered.length) return;
+    if (index <= 0 || target <= 0 || target >= ordered.length - 1 || ordered[target].status !== 'pending') return;
     const next = [...ordered];
     [next[index], next[target]] = [next[target], next[index]];
     onMove(next.map((entry) => entry.id));
@@ -116,10 +118,14 @@ export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwne
   return (
     <div className="delivery-stops">
       <h3>{t('delivery.driver.stopsTitle')}</h3>
+      {plan.canWork && <p role="status">{t('delivery.driver.remainingStops', { count: plan.pendingExtras.length })}</p>}
       <ol className="delivery-stops__list">
         {[...stops].sort((a, b) => a.stop_order - b.stop_order).map((stop) => {
           const warning = warningByStop.get(String(stop.id));
           const done = stop.status !== 'pending';
+          const core = plan.core.has(String(stop.id));
+          const nextExtra = String(plan.pendingExtras[0]?.id) === String(stop.id);
+          const extraIndex = plan.extras.findIndex(s=>String(s.id)===String(stop.id));
           return (
             <li key={stop.id} className={`delivery-stops__stop${done ? ' delivery-stops__stop--done' : ''}`}>
               <div>
@@ -158,22 +164,23 @@ export default function DeliveryStops({ job, stops, warnings, isAssigned, isOwne
                 {done && <p>{stop.status === 'skipped' ? t('delivery.driver.stopSkipped') : t('delivery.driver.stopCompleted')}</p>}
                 <NavigationLinks stop={stop} t={t} />
               </div>
-              {isAssigned && !done && (
+              {isAssigned && plan.canWork && !done && core && <p>{t(stop.stop_type==='pickup'?'delivery.offline.confirmPickup':'delivery.detail.submitProof')}</p>}
+              {isAssigned && plan.canWork && !done && !core && (
                 <div className="delivery-stops__actions">
-                  <button type="button" className="delivery-button delivery-button--primary" disabled={busy} onClick={() => onComplete(stop.id)} data-track="ui.68852bb3d7.2">
+                  <button type="button" className="delivery-button delivery-button--primary" disabled={busy || !nextExtra || !plan.hasCustody} onClick={() => onComplete(stop.id)} data-track="ui.68852bb3d7.2">
                     {t('delivery.driver.stopComplete')}
                   </button>
                   {/* D-2060: core pickup/dropoff stops are the job itself
                     and cannot be skipped; only added stops offer skip. */}
-                  {onSkip && stop.is_core !== true && (
+                  {onSkip && nextExtra && (
                     <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => onSkip(stop.id)} data-track="ui.68852bb3d7.12">
                       {t('delivery.driver.stopSkip')}
                     </button>
                   )}
-                  <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || stop.stop_order <= 1} onClick={() => move(stop, -1)} aria-label={t('delivery.driver.stopMoveUp')} data-track="ui.68852bb3d7.3">
+                  <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || job.source_binding_required || extraIndex <= 0 || plan.extras[extraIndex-1]?.status !== 'pending'} onClick={() => move(stop, -1)} aria-label={t('delivery.driver.stopMoveUp')} data-track="ui.68852bb3d7.3">
                     ↑
                   </button>
-                  <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || stop.stop_order >= stops.length} onClick={() => move(stop, 1)} aria-label={t('delivery.driver.stopMoveDown')} data-track="ui.68852bb3d7.4">
+                  <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || job.source_binding_required || extraIndex >= plan.extras.length-1 || plan.extras[extraIndex+1]?.status !== 'pending'} onClick={() => move(stop, 1)} aria-label={t('delivery.driver.stopMoveDown')} data-track="ui.68852bb3d7.4">
                     ↓
                   </button>
                 </div>

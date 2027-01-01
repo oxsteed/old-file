@@ -99,6 +99,7 @@ function JobReview({ detail, handoffs, busy, run, t, language }) {
   const decisions = (item, allowed, callback) => <div className="delivery-dispatch-actions">{allowed.map((decision) => <button key={decision} className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => run(() => callback(item.id, decision))} data-track="ui.49bdb74b31.5">{t(`delivery.ui.decisions.${decision}`)}</button>)}</div>;
   return <section className="delivery-panel delivery-review"><h2>{detail.job.reference} · {t('delivery.ui.review')}</h2>
     <p>{detail.job.origin_address} → {detail.job.destination_address}</p>
+    {Array.isArray(detail.stops) && <section aria-label={t('delivery.driver.stopsTitle')}><h3>{t('delivery.driver.stopsTitle')}</h3><ol>{detail.stops.map(stop=><li key={stop.id}>{t(`delivery.driver.stopTypes.${stop.stop_type}`)} · {stop.status==='completed'?t('delivery.driver.stopCompleted'):stop.status==='skipped'?t('delivery.driver.stopSkipped'):t('delivery.offline.states.pending')}</li>)}</ol></section>}
     <h3>{t('delivery.ui.requests')}</h3>
     {(!Array.isArray(requests) || !Array.isArray(returns) || !Array.isArray(issues)) && <p role="status">{t('delivery.ui.reviewUnavailable')}</p>}
     {requests?.map((item) => <article key={item.id} className="delivery-review-item"><h4>{t('delivery.detail.requestReschedule')} · {label('ui.requestStates', item.status)}</h4><p>{item.reason}</p>
@@ -562,6 +563,7 @@ function DispatchWorkspace() {
         const claimedDriverName = [job.helper_first_name, job.helper_last_name].filter(Boolean).join(' ') || job.helper_email || job.helper_user_id;
         return <article className="delivery-panel" key={job.id}>
           <div className="delivery-job-card__topline"><h2>{job.reference}</h2><span className="delivery-status logistics-status" data-tone={job.dispatch_state === 'exception' ? 'error' : job.dispatch_state === 'completed' ? 'ok' : job.dispatch_state === 'internal_review' ? 'pending' : 'info'}>{label('dispatchStates', job.dispatch_state)}</span></div>
+          <p>{label('helper.status',job.status)}</p>
           <p>{job.origin_city} → {job.destination_city}</p><p>{deliveryUnit(job.weight_lbs, 'pound', i18n.language)} · {deliveryUnit(job.distance_miles, 'mile', i18n.language)}</p>
           <p>{deliveryDate(job.pickup_window_start, i18n.language)} – {deliveryDate(job.delivery_window_end, i18n.language)}</p>
           {/* Group 9 partials Wave 2 Batch P (481, G9-B5, D-553): a
@@ -573,6 +575,7 @@ function DispatchWorkspace() {
             flag — the job is past its ETA and dispatch has the issue. */}
           {job.delay_escalated_at && <p>{t('delivery.dispatch.delayed')}</p>}
           {Number(job.decline_count) > 0 && <p>{t('delivery.dispatch.declinesCount', { count: Number(job.decline_count) })}</p>}
+          {Number(job.open_issue_count) > 0 && <p>{t('delivery.detail.exceptionsOpenCount', { count: Number(job.open_issue_count) })}</p>}
           {dispatchable && <fieldset className="delivery-form-fields" disabled={busy || loading}>
             <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={validDriver ? choice.driverUserId : ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
               <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={validVehicle ? choice.vehicleId : ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label></div>

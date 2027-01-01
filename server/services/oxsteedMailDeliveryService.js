@@ -112,11 +112,75 @@ function revealDestination(row,roles,viewer){
  if(!(roles.includes('recipient')&&row.recipient_user_id===viewer)&&!(roles.includes('driver')&&row.driver_user_id===viewer&&row.status==='out_for_delivery'&&!row.pending_handoff))return null;
  return JSON.parse(decrypt(row.mail_destination_ciphertext,shipmentCtx(row.id)));
 }
+// Original paid tariff snapshot stays immutable. A recipient-approved
+// same-fee reschedule changes only the operational booking and route pointer.
+function effectiveBooking(row){
+ if(!row?.mail_delivery_route_id)return null;
+ const original=row.price_breakdown?.mailDelivery;
+ const recovered=row.price_breakdown?.mailDeliveryRecovery;
+ const terms=recovered?.routeId===row.mail_delivery_route_id?recovered:original;
+ if(!terms||terms.routeId!==row.mail_delivery_route_id||!activeMode(terms.mode)
+    ||terms.mode!==original?.mode||terms.feeUsdMinor!==original?.feeUsdMinor
+    ||!Number.isFinite(Date.parse(terms.startsAt))||!Number.isFinite(Date.parse(terms.endsAt))
+    ||Date.parse(terms.startsAt)>=Date.parse(terms.endsAt))return null;
+ return terms;
+}
+function windowExpired(row){const terms=effectiveBooking(row);return Boolean(row?.mail_delivery_route_id&&(!terms||Date.parse(terms.endsAt)<=Date.now()));}
+function canRebook(row){
+ const state=row.status==='exception'?row.exception_from_status:row.status;
+ return Boolean(row.mail_delivery_route_id&&windowExpired(row)&&!row.pending_handoff
+   &&['dropped_off','at_dest_station','in_transit'].includes(state)
+   &&(row.status==='exception'||state!=='in_transit'));
+}
 async function checkRelease(client,row){
  if(!row.mail_delivery_route_id)return;
- const booked=row.price_breakdown?.mailDelivery;
+ const booked=effectiveBooking(row);
  const now=Date.now(),start=Date.parse(booked?.startsAt),end=Date.parse(booked?.endsAt);
- if(booked?.routeId!==row.mail_delivery_route_id||!Number.isFinite(start)||!Number.isFinite(end)||now<start||now>=end)fail('The scheduled delivery window is not active','mail_route_not_active');
+ if(!booked||now<start||now>=end)fail('The scheduled delivery window is not active','mail_route_not_active');
+}
+async function eligibleRecoveryRoute(client,row,route,{lock=false}={}){
+ const booked=effectiveBooking(row);
+ if(!booked||!route||route.id===row.mail_delivery_route_id||route.station_id!==row.dest_station_id
+    ||!route.approved_by||route.mode!==booked.mode||route.fee_usd_minor!==booked.feeUsdMinor||route.status!=='open'
+    ||new Date(route.booking_closes_at)<=new Date()||new Date(route.starts_at)<=new Date()
+    ||Number(row.actual_weight_grams||row.weight_grams)>route.max_weight_grams)return null;
+ await requireCapability(client,route.mode);
+ if(!await lastMileEnabled(client))fail('Last-mile delivery is paused','mail_capability_unavailable');
+ const station=await require('./oxsteedMailService').getStation(client,row.dest_station_id,{lock});
+ const point=route.mode==='home'
+   ? JSON.parse(decrypt(row.mail_destination_ciphertext,shipmentCtx(row.id)))
+   : JSON.parse(decrypt(route.community_point_ciphertext,routeCtx(route.id)));
+ try{assertCoverage(route,station,point);}catch(error){if(error.code==='mail_route_coverage')return null;throw error;}
+ const {rows:[reserved]}=await client.query("SELECT COUNT(*)::int AS n FROM logistics_shipments WHERE mail_delivery_route_id=$1 AND status NOT IN ('cancelled','returned','lost')",[route.id]);
+ if(reserved.n>=route.capacity)return null;
+ return {route,point};
+}
+async function recoveryOptions(userId,shipmentId){
+ if(!uuid(shipmentId))fail('Shipment not found','parcel_not_found',404);
+ const {rows:[row]}=await pool.query('SELECT * FROM logistics_shipments WHERE id=$1 AND recipient_user_id=$2 AND mail_delivery_route_id IS NOT NULL',[shipmentId,userId]);
+ if(!row)fail('Shipment not found','parcel_not_found',404);
+ if(!canRebook(row))return {routes:[]};
+ const candidates=await availableRoutes(pool,row.dest_station_id),routes=[];
+ for(const candidate of candidates){
+  const eligible=await eligibleRecoveryRoute(pool,row,candidate);
+  if(eligible)routes.push({...routeView(candidate),...(candidate.mode==='community'?{communityPoint:eligible.point}:{})});
+ }
+ return {routes};
+}
+// Caller holds the parcel row FOR UPDATE. Capacity is serialized on the
+// new route row, sharing the lock used by ordinary shipment booking.
+async function rebook(client,row,userId,input){
+ if(row.recipient_user_id!==userId)fail('Shipment not found','parcel_not_found',404);
+ if(!canRebook(row))fail('This shipment does not have a recoverable missed window','mail_rebook_unavailable');
+ if(input.consent!==true||input.expectedRouteId!==row.mail_delivery_route_id)fail('Review and consent to the current recovery booking','mail_rebook_changed');
+ const route=await getRoute(client,input.routeId,true);
+ const eligible=await eligibleRecoveryRoute(client,row,route,{lock:true});
+ if(!eligible)fail('Alternate route is unavailable or changes the paid terms','mail_rebook_unavailable');
+ const from=effectiveBooking(row);
+ const terms={mode:route.mode,routeId:route.id,startsAt:route.starts_at,endsAt:route.ends_at,
+   feeUsdMinor:route.fee_usd_minor,fromRouteId:from.routeId,rebookedAt:new Date().toISOString()};
+ return {routeId:route.id,terms,encryptedDestination:encrypt(JSON.stringify(eligible.point),shipmentCtx(row.id)),
+   evidence:JSON.stringify({fromRouteId:from.routeId,toRouteId:route.id,startsAt:terms.startsAt,endsAt:terms.endsAt,feeUsdMinor:terms.feeUsdMinor})};
 }
 async function assertAdmin(client,actor){
  const {rows}=await client.query(`SELECT u.id FROM users u WHERE u.id=$1 AND u.deleted_at IS NULL AND u.is_active IS TRUE AND COALESCE(u.is_banned,FALSE) IS FALSE AND (u.role='super_admin' OR (u.role='admin' AND EXISTS(SELECT 1 FROM admin_permission_grants g WHERE g.grantee_id=u.id AND g.permissions ? 'manage_operations' AND g.region_id IS NULL AND g.revoked_at IS NULL AND g.expires_at>NOW())))`,[actor]);
@@ -145,4 +209,4 @@ async function adminCloseRoute(actor,id){return withTransaction(pool,async clien
  if(!rows[0])fail('Route not found','mail_route_unavailable',404);return {route:routeView(rows[0])};
  },'mail_route_close');
 }
-module.exports={getPreference,listRoutes,savePreference,resolveBooking,bookingTerms,encryptForShipment,revealDestination,checkRelease,adminListRoutes,adminCreateRoute,adminCloseRoute};
+module.exports={getPreference,listRoutes,savePreference,resolveBooking,bookingTerms,encryptForShipment,revealDestination,effectiveBooking,windowExpired,canRebook,recoveryOptions,rebook,checkRelease,adminListRoutes,adminCreateRoute,adminCloseRoute};

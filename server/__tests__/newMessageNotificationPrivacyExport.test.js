@@ -39,6 +39,8 @@ function fixture(notification){
  mockQuery.mockResolvedValueOnce({rows:[{review_required:false,over_limit:false,rows:[]}]});
  for(let i=0;i<8;i++)mockQuery.mockResolvedValueOnce({rows:[]});
  mockQuery.mockResolvedValueOnce({rows:[notification]});
+ for(let i=0;i<3;i++)mockQuery.mockResolvedValueOnce({rows:[]});
+ mockQuery.mockResolvedValueOnce({rows:[{present:false}]}).mockResolvedValueOnce({rows:[]});
  for(let i=0;i<4;i++)mockQuery.mockResolvedValueOnce({rows:[]});
  mockQuery.mockResolvedValueOnce({rows:[{started:false}]}).mockResolvedValueOnce({rows:[{id:'verification-1'}]});
 }

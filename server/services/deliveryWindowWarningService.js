@@ -40,8 +40,12 @@ async function sweepDeliveryWindowWarnings(db, { now = new Date(), send = null }
       // Jobs created before the stops migration (or inserted directly)
       // have no stop rows: materialize their two legacy stops first so
       // the warning stamps have a row to land on.
-      await ensureJobStops(db, job);
-      const stops = await loadJobStops(db, job);
+      const stops=await withTransaction(db,async client=>{
+        const {rows:[current]}=await client.query('SELECT * FROM delivery_jobs WHERE id=$1 AND status=ANY($2::local_delivery_status[]) AND COALESCE(helper_user_id,internal_driver_user_id)=$3 FOR UPDATE',[job.id,ACTIVE_STATUSES,driverId]);
+        if(!current)return [];
+        await ensureJobStops(client,current);
+        return loadJobStops(client,current);
+      },'delivery-window-materialization');
       const warnings = computeWindowWarnings(stops, new Date(nowMs));
       for (const warning of warnings) {
         const outcome = await withTransaction(db,async db => {

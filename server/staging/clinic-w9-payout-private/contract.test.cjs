@@ -14,7 +14,7 @@ const { inventoryFromMigrations, inventoryFromSqlTexts } = require('../../securi
 const { buildRegistry, verifyRegistry, OVERRIDES } = require('../../security/dataClassification');
 const registered = require('../../security/dataClassificationRegistry.json');
 const proposal = require('./classification.cjs');
-const candidate = '20270101034136_clinic_w9_payout_private.sql';
+const candidate = '20270101113200_clinic_w9_payout_private.sql';
 const sql = fs.readFileSync(path.join(__dirname, candidate), 'utf8');
 const digest = text => createHash('sha256').update(text).digest('hex');
 

@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const REQUIRED = [
   'inactiveAuthRecovery.db.test.js',
+  'group9SliceCPlanStops.db.test.js', 'group9SliceDConfirmPickupDeliver.db.test.js', 'group9SliceEExceptionsDispatch.db.test.js', 'group9SliceFDriverTrackingReview.db.test.js', 'group9BatchOStopsNotesWaiting.db.test.js', 'oxsteedLogistics.db.test.js',
   'supportRoutingPass6.db.test.js', 'auditPass6NativeBookings.db.test.js',
   'guestInquiryAuditPass6.test.js', 'messagingRetryAuditPass6.test.js',
   'verificationResendMountedStrict.db.test.js', 'verificationResendMountedLegacy.db.test.js', 'verificationResendRecoveryRollback.db.test.js', 'usersOtpPurposeCohort.db.test.js',

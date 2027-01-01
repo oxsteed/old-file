@@ -77,6 +77,8 @@ router.post('/shipments/:id/pickup-code', rejectImpersonated, strictLimiter,
   }))));
 action('/shipments/:id/intake', logistics.intake);
 action('/shipments/:id/driver-accept', logistics.driverAccept);
+router.post('/shipments/:id/mail-release-driver', rejectImpersonated, strictLimiter, wrap(async(req,res)=>
+  res.json(await logistics.releaseMailDriver({shipmentId:req.params.id,userId:uid(req),expectedAssignment:req.body?.expectedAssignment,confirmSplit:req.body?.confirmSplit,expectedLinehaulMinor:req.body?.expectedLinehaulMinor,expectedLastMileMinor:req.body?.expectedLastMileMinor}))));
 action('/shipments/:id/arrive', logistics.arriveDest);
 action('/shipments/:id/out-for-delivery', logistics.outForDelivery);
 action('/shipments/:id/confirm-handoff', logistics.confirmHandoff);

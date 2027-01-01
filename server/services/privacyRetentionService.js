@@ -326,7 +326,8 @@ async function retentionSweep() {
     [GDPR_COUNTRIES, GDPR_HISTORY_MONTHS]
   );
   await pool.query(`DELETE FROM payment_fx_quotes WHERE consumed_at IS NULL AND expires_at < NOW() - INTERVAL '30 days'`);
-  return { stripped: stripped || 0, deleted: deleted || 0 };
+  const assignmentMessages=await require('./deliveryAssignmentRetentionService').sweep(pool);
+  return { stripped: stripped || 0, deleted: deleted || 0, ...(assignmentMessages?{assignmentMessages}: {}) };
 }
 
 module.exports = {

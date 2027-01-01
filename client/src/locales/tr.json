@@ -22671,6 +22671,16 @@
     "responseTime": "Erişilebilirlik geri bildirimine 2 iş günü içinde yanıt vermeyi hedefliyoruz."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Kurye rezervasyonu ve ödemesi asıl sipariş veya kiralamadan ayrıdır. Teslimat kanıtı bu siparişi veya kiralamayı tamamlamaz.",
+      "reviewOrders": "Kurye teslimatı için siparişleri incele",
+      "noEligibleOrders": "İncelenecek sipariş yok.",
+      "sellerOrder": "Satıcı siparişi",
+      "toolOutbound": "Gidiş kurye teslimatını incele",
+      "toolReturn": "İade kurye teslimatını incele",
+      "linkedSource": "Bağlantılı teslimat isteği",
+      "unavailable": "Bu kaynak için bağlantılı kurye rezervasyonu kullanılamıyor."
+    },
     "captcha": {
       "label": "Hızlı güvenlik kontrolü",
       "required": "Tahmin almak için güvenlik kontrolünü tamamlayın.",
@@ -23748,6 +23758,8 @@
         "other": "Diğer"
       },
       "stopsTitle": "Duraklar",
+      "remainingStops": "Kalan ek duraklar: {{count}}",
+      "finishStopsBeforeProof": "Nihai kanıtı göndermeden önce her ek durağı tamamlayın veya açıkça atlayın ve teslim almayı onaylayın.",
       "stopTypes": {
         "pickup": "Teslim alma",
         "dropoff": "Teslim etme"
@@ -60531,6 +60543,15 @@
     "deliveryPreference": "Teslimat tercihi",
     "deliveryPreferenceHelp": "Planlanmış bir zaman aralığı seçin ve gelecekteki gönderiler için yayımlanan teslimat ücretini onaylayın. Gönderen özel varış noktanızı asla göremez.",
     "deliveryWindow": "Teslimat zaman aralığı",
+    "rebookWindow": "Başka bir teslimat zamanı seçin",
+    "rebookNoRoutes": "Uygun teslimat zaman aralığı bulunmuyor.",
+    "rebookConfirm": "Yeni zamanı aynı ödenmiş ücretle onaylayın",
+    "releaseDriver": "Gönderimden önce sürücü atamasını kaldırın",
+    "returnToStation": "Paketi varış İstasyonuna geri götürün",
+    "releaseDriverSplit": "Ücret paylaşımını kabul edip atamayı bırakın",
+    "releaseLastMileDriver": "Devirden önce son kilometre atamasını bırakın",
+    "driverSplitTerms": "Başarılı teslimatta: ana taşıma ücretiniz {{linehaul}}, yedek kuryenin ücreti {{lastMile}}. Yeni ücret yok.",
+    "lastMileOnly": "Son kilometre teslimatı",
     "noDeliveryRoutes": "İstasyonunuz için onaylı teslimat zaman aralığı mevcut değil.",
     "routeFee": "Teslimat ücreti",
     "routeWeight": "Maksimum paket ağırlığı",

@@ -22671,6 +22671,16 @@
     "responseTime": "Il nostro obiettivo è rispondere al feedback sull'accessibilità entro 2 giorni lavorativi."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "La prenotazione e il pagamento del corriere sono separati dall’ordine o dal noleggio originale. La prova di consegna non conclude tale ordine o noleggio.",
+      "reviewOrders": "Esamina gli ordini per la consegna tramite corriere",
+      "noEligibleOrders": "Nessun ordine da esaminare.",
+      "sellerOrder": "Ordine del venditore",
+      "toolOutbound": "Esamina la consegna di andata",
+      "toolReturn": "Esamina la consegna di ritorno",
+      "linkedSource": "Richiesta di consegna collegata",
+      "unavailable": "La prenotazione del corriere collegata non è disponibile per questa origine."
+    },
     "captcha": {
       "label": "Controllo di sicurezza rapido",
       "required": "Completa il controllo di sicurezza per ottenere una stima.",
@@ -23748,6 +23758,8 @@
         "other": "Altro"
       },
       "stopsTitle": "Fermate",
+      "remainingStops": "Fermate aggiuntive rimanenti: {{count}}",
+      "finishStopsBeforeProof": "Completa o salta esplicitamente ogni fermata aggiuntiva e conferma il ritiro prima di inviare la prova finale.",
       "stopTypes": {
         "pickup": "Ritiro",
         "dropoff": "Consegna"
@@ -60506,6 +60518,15 @@
     "deliveryPreference": "Preferenza di consegna",
     "deliveryPreferenceHelp": "Scegli una fascia oraria programmata e approva la tariffa di consegna pubblicata per le spedizioni future. Il mittente non vede mai la tua destinazione privata.",
     "deliveryWindow": "Fascia oraria di consegna",
+    "rebookWindow": "Scegli un’altra fascia di consegna",
+    "rebookNoRoutes": "Non sono disponibili fasce di consegna compatibili.",
+    "rebookConfirm": "Conferma la nuova fascia alla stessa tariffa già pagata",
+    "releaseDriver": "Rilascia l’assegnazione del conducente prima della spedizione",
+    "returnToStation": "Riporta il pacco alla Stazione di destinazione",
+    "releaseDriverSplit": "Accetta la ripartizione e rilascia l’assegnazione",
+    "releaseLastMileDriver": "Rilascia l’assegnazione dell’ultimo miglio prima della consegna al corriere",
+    "driverSplitTerms": "A consegna riuscita: il tuo compenso per il trasporto principale {{linehaul}}, quello del corriere sostitutivo {{lastMile}}. Nessun nuovo addebito.",
+    "lastMileOnly": "Consegna dell’ultimo miglio",
     "noDeliveryRoutes": "Non ci sono fasce orarie di consegna approvate per la tua stazione.",
     "routeFee": "Tariffa di consegna",
     "routeWeight": "Peso massimo del pacco",

@@ -230,6 +230,7 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
         return { rows: [{ id: '11111111-1111-4111-8111-111111111111', email: 'user@example.com', preferred_language: 'en' }] };
       }
       if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false,over_limit:false,rows:[] }] };
+      if (sql.includes('FROM delivery_assignment_messages')) return { rows: [{present:false}] };
       if (sql.includes('FROM payments')) return { rows: [] };
       if (sql.includes('INSERT INTO ccpa_data_exports')) return { rows: [{ id: 'export-1' }] };
       if (sql.includes('UPDATE ccpa_data_requests SET data_provided')) return { rows: [] };

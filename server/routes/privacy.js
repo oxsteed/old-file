@@ -52,6 +52,7 @@ const EXPORT_CSV_COLUMNS = {
   // internal entity identifiers and are not part of the portability contract.
   activity_events: ['event_name','occurred_at','route'],
   messages: ['id', 'sender_id', 'receiver_id', 'conversation_id', 'business_id', 'content', 'created_at'],
+  delivery_messages:['id','delivery_job_id','reservation_id','sender_id','receiver_id','content','created_at'],
   payments: ['id', 'job_id', 'payer_id', 'payee_id', 'amount', 'status', 'created_at', 'updated_at'],
   invoices: ['id', 'business_id', 'invoice_number', 'client_name', 'client_email', 'status', 'due_date', 'total', 'amount_paid', 'created_at', 'updated_at'],
   credit_accounts: ['id', 'account_type', 'currency_code', 'balance_cents', 'reserved_cents', 'status', 'created_at', 'updated_at'],
@@ -86,7 +87,7 @@ function buildExportArchive(exportData) {
     archive.append(JSON.stringify(exportData, null, 2), { name: 'data.json' });
     archive.append(rowsToCsv(exportData.user ? [exportData.user] : [], EXPORT_CSV_COLUMNS.user), { name: 'user.csv' });
     for (const [name, columns] of Object.entries(EXPORT_CSV_COLUMNS)) {
-      if (name === 'user') continue;
+      if (name === 'user' || (name==='delivery_messages'&&!Object.hasOwn(exportData,name))) continue;
       archive.append(rowsToCsv(exportData[name] || [], columns), { name: `${name}.csv` });
     }
     archive.append(
@@ -492,6 +493,11 @@ router.get('/export', authenticate, async (req, res) => {
       helper_profiles: helperProfiles,
       notifications: userNotifications,
     };
+    // The verified rights flow is independent of the feature flag,
+    // because disabling chat must not orphan previously written text.
+    const deliveryMessages=await require('../services/deliveryAssignmentChatService').exportSubject(pool,String(userId),{impersonated:Boolean(req.isImpersonated||req.impersonatedBy)});
+    if(deliveryMessages.length)exportData.delivery_messages=deliveryMessages;
+    if(deliveryMessages.retentionErasedCount)exportData.delivery_message_retention={erased_count:deliveryMessages.retentionErasedCount};
     Object.assign(exportData,await require('../services/privacyActivityData').exportData(pool,userId));
     Object.assign(exportData,await require('../growth/rights').exportData(pool,userId));
     Object.assign(exportData,await require('../services/careers/privacy').exportData(pool,userId));
@@ -517,7 +523,7 @@ router.get('/export', authenticate, async (req, res) => {
     res.end(archiveBuffer);
   } catch (err) {
     const requestId = requestIdFor(req);
-    if (['primary_message_export_scope_review_required','primary_message_export_limit','primary_message_export_unavailable'].includes(err.code)) {
+    if (['primary_message_export_scope_review_required','primary_message_export_limit','primary_message_export_unavailable','delivery_chat_export_scope_review_required','delivery_chat_export_limit','delivery_chat_export_unavailable','delivery_chat_export_subject_required'].includes(err.code)) {
       return verificationError(res, err.status || 503, err.code.toUpperCase(),
         'Message export requires a verified delivery workflow. Please contact support.', {requestId});
     }
