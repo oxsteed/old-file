@@ -736,6 +736,7 @@ app.use('/api/didit', diditRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/businesses', businessOperationsRoutes);
 app.use('/api/businesses', businessProductsRoutes);
+app.use('/api/businesses', require('./routes/marketplaceMerchantReturns'));
 app.use('/api/businesses', pricingRulesAdminRoutes);
 app.use('/api/businesses', businessFinanceRoutes);
 app.use('/api/businesses', businessRecurringBillingRoutes);

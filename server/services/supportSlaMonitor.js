@@ -14,7 +14,7 @@ const BATCH_SIZE = 100;
 // Use the same live predicates at selection, dispatch and acknowledgement.
 // Completed late responses are still historical breaches; terminal cases
 // are excluded from live alerts without erasing their reporting fields.
-const ACTIVE = `sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL})`;
+const ACTIVE = `sc.status NOT IN (${TERMINAL_CONVERSATION_STATUS_SQL}) AND sc.linked_type IS DISTINCT FROM 'marketplace_sla_obligation'`;
 const FIRST_RESPONSE_BREACH = `(
   COALESCE(sc.sla_first_response_breached, FALSE) = FALSE
   AND sc.sla_first_response_target IS NOT NULL

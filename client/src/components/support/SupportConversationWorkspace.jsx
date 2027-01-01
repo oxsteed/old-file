@@ -121,8 +121,10 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
   // embedded business workspace never preselects.
   const [selectedId, setSelectedId] = useState(() => {
     if (embedded || typeof window === 'undefined') return null;
-    return new URLSearchParams(window.location.search).get('ticket') || null;
+    const id=new URLSearchParams(window.location.search).get('ticket');
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||'')?id:null;
   });
+  const linkedTicket=useRef(selectedId);
   const [detail, setDetail] = useState(null);
   const selectedScope=useRef(selectedId),active=useRef(false),epoch=currentAuthEpoch();
   selectedScope.current=selectedId;
@@ -271,7 +273,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
         setConversations(nextRows);
         conversationOffsetRef.current = nextRows.length;
         setSelectedId((current) => {
-          if (current && nextRows.some((row) => row.id === current)) return current;
+          if (current && (current===linkedTicket.current||nextRows.some((row) => row.id === current))) return current;
           return nextRows[0]?.id || null;
         });
       }

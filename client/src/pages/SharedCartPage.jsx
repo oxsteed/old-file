@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import '../styles/SharedCartPage.css';
 import { formatMoney } from '../shared/money.js';
 import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
+import approvedMaterialsText from '../utils/approvedMaterialsText';
 
 // D-3201 (WorkList reuse + money truth): the shared cart is a review-and-
 // decide list, so it renders through the shared work-list + decision rail
@@ -38,6 +39,10 @@ function SharedCartReview() {
   const [showApprovalForm, setShowApprovalForm] = useState(false);
   const [approvalNotes, setApprovalNotes] = useState('');
   const [approved, setApproved] = useState(false);
+  const [checkoutState,setCheckoutState]=useState(null);
+  const [checkoutFailed,setCheckoutFailed]=useState(false);
+  const [preparing,setPreparing]=useState(false);
+  const text=approvedMaterialsText(i18n.resolvedLanguage||i18n.language);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +56,14 @@ function SharedCartReview() {
         setCart(response.data);
         setItems(response.data.items || []);
         setError(null);
+        setCheckoutState(null);setCheckoutFailed(false);setApproved(false);
+        if(user?.id&&response.data.customerId&&response.data.sharedCartId){
+          try{const state=await shareApi.getApprovedCheckout(response.data.sharedCartId);
+            if(cancelled)return;
+            if(typeof state.data?.approved!=='boolean')throw Error();
+            setCheckoutState(state.data);setApproved(state.data.approved);
+          }catch{if(!cancelled)setCheckoutFailed(true);}
+        }
         if (user?.id && response.data.sharedCartId) {
           try {
             const key = `ox.shared-cart-note:${response.data.sharedCartId}`;
@@ -90,6 +103,7 @@ function SharedCartReview() {
       if (sharedCartId) await shareApi.approveCartById(sharedCartId, approvalNotes, cart.reviewRevision);
       else await shareApi.approveCart(shareToken, approvalNotes, cart.reviewRevision);
       setApproved(true);
+      if(cart?.customerId){try{const state=await shareApi.getApprovedCheckout(cart.sharedCartId);if(state.data?.approved!==true)throw Error();setCheckoutState(state.data);setCheckoutFailed(false);}catch{setCheckoutFailed(true);}}
       toast.success(t('marketplace.cartApproved'));
       setShowApprovalForm(false);
     } catch (err) {
@@ -103,6 +117,16 @@ function SharedCartReview() {
     } finally {
       setIsApproving(false);
     }
+  };
+
+  const prepareCheckout=async()=>{
+    if(preparing||!checkoutState?.approved||!cart?.customerId)return;
+    setPreparing(true);setCheckoutFailed(false);
+    try{const result=await shareApi.prepareApprovedCheckout(cart.sharedCartId,checkoutState.reviewRevision);
+      if(!result.data?.cartId||result.data.reviewRevision!==checkoutState.reviewRevision)throw Error();
+      navigate(`/checkout/${encodeURIComponent(result.data.cartId)}`);
+    }catch{setCheckoutFailed(true);}
+    finally{setPreparing(false);}
   };
 
   if (loading) {
@@ -124,7 +148,14 @@ function SharedCartReview() {
       <div className="scp-page-success" role="status">
         <CheckCircle className="scp-page-success-icon" />
         <h1>{t('marketplace.thanksForApproving')}</h1>
-        <p>{t('marketplace.yourApprovalHasBeenRecorded')}</p>
+        {checkoutState?.approved&&!checkoutState.status&&<p>{text.noCharge}</p>}
+        {checkoutState?.payerRole&&<p>{text.payer}: {t(checkoutState.payerRole==='customer'?'common.customer':'common.helper')}</p>}
+        {checkoutState?.status&&<p>{t('common.status')}: {['pending','paid','processing','completed','cancelled','refunded'].includes(checkoutState.status)?t(`lifePages.order.statuses.${checkoutState.status}`):t('common.unknown')}</p>}
+        {checkoutState?.delayed&&<p>{text.delayed}</p>}
+        {checkoutState?.orderId&&<a href={`/marketplace/orders/${encodeURIComponent(checkoutState.orderId)}`} data-track-private>{t('checkout.viewOrder')}</a>}
+        {checkoutState?.approved&&(!checkoutState.payerRole||checkoutState.checkoutCartId)&&<button type="button" disabled={preparing} onClick={prepareCheckout} data-track-private>{text.prepare}</button>}
+        {checkoutFailed&&<p role="alert">{text.unavailable}</p>}
+        {checkoutFailed&&<button type="button" onClick={()=>setRevisionTick(tick=>tick+1)} data-track-private>{t('common.retry')}</button>}
       </div>
     );
   }
@@ -176,7 +207,7 @@ function SharedCartReview() {
             note: user?.id ? t('marketplace.youCanReviewAndApproveThisCart') : t('marketplace.signInToApproveCart', 'Sign in to approve this cart. You can review it first.'),
             // Orderable-only: an empty cart has nothing to approve, so
             // the primary action does not render at all.
-            primary: items.length === 0
+            primary: items.length === 0 || cart?.unsupportedVariants
               ? null
               : showApprovalForm
                 ? {
@@ -199,6 +230,7 @@ function SharedCartReview() {
               : null,
           }}
         >
+          {(checkoutFailed||cart?.unsupportedVariants)&&<p role="status">{text.unavailable}</p>}
           {showApprovalForm ? (
             <div className="scp-page-approval-form">
               <label htmlFor="scp-approval-notes">

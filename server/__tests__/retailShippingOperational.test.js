@@ -46,7 +46,10 @@ test('exact accepted manual record replay uses proof fingerprint and old order a
 test('actual manual checkout pricing consumes the same reviewed policy and never trusts submitted shipping amount',async()=>{
  process.env.OXSTEED_OPERATIONAL_PRICING_ENABLED='true';
  const {priceManualProofCart}=require('../services/manualProofPromoService');
- const db={query:jest.fn(async(sql)=>{
+ let sharedSource=false,sharedHandoff=false;
+ const db={query:jest.fn(async(sql,args)=>{
+  if(sql.includes('FROM marketplace_shared_cart_checkouts')){expect(args).toEqual(['cart']);return {rows:sharedHandoff?[{id:'handoff',payer_id:'buyer'}]:[]};}
+  if(sql.includes('FROM shared_carts')){expect(args).toEqual(['cart']);return {rows:sharedSource?[{id:'share'}]:[]};}
   if(sql.includes('FROM shopping_carts'))return {rows:[{id:'cart',currency:'USD'}]};
   if(sql.includes('FROM shopping_cart_items'))return {rows:[{product_id:'product',quantity:1,price_cents:2500,product_currency:'USD',is_active:true,is_available:true}]};
   if(sql.includes('pricing_operational_policies'))return {rows:[{revision:9,terms:{...defaults,continental_us_base:750}}]};
@@ -55,4 +58,13 @@ test('actual manual checkout pricing consumes the same reviewed policy and never
  const priced=await priceManualProofCart(db,{userId:'buyer',cartId:'cart',body:{fulfillmentMethod:'shipping',shippingAddress:address,shippingCents:1}});
  expect(priced).toMatchObject({shippingCents:750,shippingPolicyVersion:9,subtotalCents:2500,taxCents:144,totalCents:3394});
  expect(db.query.mock.calls.some(([sql])=>/INSERT|UPDATE/.test(sql))).toBe(false);
+ const input={userId:'buyer',cartId:'cart',body:{fulfillmentMethod:'shipping',shippingAddress:address}};
+ sharedSource=true;
+ db.query.mockClear();
+ await expect(priceManualProofCart(db,input)).rejects.toMatchObject({code:'shared_cart_explicit_payer_required'});
+ expect(db.query.mock.calls.some(([sql])=>sql.includes('pricing_operational_policies'))).toBe(false);
+ sharedSource=false;sharedHandoff=true;
+ db.query.mockClear();
+ await expect(priceManualProofCart(db,input)).rejects.toMatchObject({code:'shared_cart_manual_checkout_unavailable'});
+ expect(db.query.mock.calls.some(([sql])=>sql.includes('pricing_operational_policies'))).toBe(false);
 });

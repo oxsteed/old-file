@@ -62,7 +62,7 @@ test('actual Mail service and capability gates: default OFF, bootstrap before sc
   const {rows:[meta]}=await owner.query("SELECT current_setting('server_version_num')::int v,current_setting('data_directory') d,inet_server_addr() ip");assert(meta.v>=160000&&meta.v<170000);assert.equal(meta.d,data);assert.equal(meta.ip,null);
   await owner.query(`CREATE TABLE users(id uuid PRIMARY KEY,is_active boolean DEFAULT true,deleted_at timestamptz,is_banned boolean DEFAULT false);
    CREATE TABLE credit_stations(id uuid PRIMARY KEY,owner_user_id uuid,name text,status text,country_code text,training_completed_at timestamptz,identity_verified_at timestamptz,latitude float,longitude float);
-   CREATE TABLE logistics_shipments(id uuid PRIMARY KEY,mail_box_id uuid,recipient_user_id uuid,dest_station_id uuid,currency char(3),tracking_code text,status text,escrow_state text);
+   CREATE TABLE logistics_shipments(id uuid PRIMARY KEY,mail_box_id uuid,recipient_user_id uuid,dest_station_id uuid,currency char(3),tracking_code text,status text,escrow_state text,hub_marketplace_order_id uuid);
    CREATE TABLE logistics_parcel_config(key text PRIMARY KEY,value jsonb);
    CREATE TABLE storage_deletion_queue(id bigserial PRIMARY KEY,storage_key text UNIQUE,reason text NOT NULL,not_before timestamptz NOT NULL DEFAULT NOW()+interval '1 day',deleted_at timestamptz);
    CREATE ROLE fixture_app LOGIN NOSUPERUSER;`);
@@ -72,7 +72,7 @@ test('actual Mail service and capability gates: default OFF, bootstrap before sc
   await owner.query("INSERT INTO credit_stations VALUES($1,$2,'Fixture','active','HT',NOW(),NOW(),18.5,-72.3)",[station,stationOwner]);
   await owner.query("INSERT INTO logistics_parcel_config VALUES ('enabled','true'),('station_parcels_enabled','true'),('mail_boxes_enabled','true'),('storage_free_days','7'),('storage_hold_days','30')");
   for(const [sh,sc] of [[shipment,scan],[shipment2,scan2]]){
-   await owner.query("INSERT INTO logistics_shipments VALUES($1,$2,$3,$4,'HTG','fixture','at_dest_station','held')",[sh,uuid(10),recipient,station]);
+   await owner.query("INSERT INTO logistics_shipments(id,mail_box_id,recipient_user_id,dest_station_id,currency,tracking_code,status,escrow_state) VALUES($1,$2,$3,$4,'HTG','fixture','at_dest_station','held')",[sh,uuid(10),recipient,station]);
    await owner.query("INSERT INTO oxsteed_mail_digital_scans(id,shipment_id,recipient_user_id,station_id,capability_revision,currency,consent_version,consent_expires_at) VALUES($1,$2,$3,$4,1,'HTG','mail-digital-v1',NOW()+interval '1 day')",[sc,sh,recipient,station]);
   }
   pool=new Pool({...config,user:'fixture_app',max:2});assert.equal((await pool.query('SELECT current_user AS u')).rows[0].u,'fixture_app');
@@ -99,6 +99,10 @@ test('actual Mail service and capability gates: default OFF, bootstrap before sc
   await assert.rejects(svc.upload({userId:stationOwner,scanId:scan,file:{buffer:raw}}),{code:'mail_digital_unavailable'});
   assert.equal(writes,0);assert.equal(scans,0);assert.equal((await owner.query('SELECT count(*)::int n FROM storage_deletion_queue')).rows[0].n,0);
   setEnv(current);await svc.authorizeUpload({userId:stationOwner,scanId:scan});
+  await owner.query('UPDATE logistics_shipments SET hub_marketplace_order_id=$2 WHERE id=$1',[shipment2,uuid(11)]);
+  await assert.rejects(svc.authorizeUpload({userId:stationOwner,scanId:scan2}),{code:'mail_digital_not_found'});
+  assert.equal(writes,0);assert.equal(scans,0);
+  await owner.query('UPDATE logistics_shipments SET hub_marketplace_order_id=NULL WHERE id=$1',[shipment2]);
   await assert.rejects(svc.authorizeUpload({userId:outsider,scanId:scan}),{code:'mail_digital_not_found'});
   drift=old;await assert.rejects(svc.upload({userId:stationOwner,scanId:scan,file:{buffer:raw}}),{code:'mail_digital_unavailable'});
   assert.equal((await owner.query('SELECT state FROM oxsteed_mail_digital_scans WHERE id=$1',[scan])).rows[0].state,'consented');

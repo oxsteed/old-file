@@ -327,6 +327,7 @@ router.post('/super/webhook-receipts/:id/resolve', requireSuperAdmin, rejectImpe
 // Domain 8 #13: failed franchise royalty accruals — list open,
 // parked, and resolved outbox rows for operator review.
 router.get('/super/franchise-royalty-failures', requireSuperAdmin, franchiseRoyaltyAdminCtrl.listRoyaltyFailures);
+router.get('/super/marketplace-franchise-royalty-reconciliation', requireSuperAdmin, franchiseRoyaltyAdminCtrl.listMarketplaceReviews);
 router.get('/super/chargebacks', requireSuperAdmin, async (req, res, next) => {
   try {
     const svc = require('../services/chargebackEvidenceService');

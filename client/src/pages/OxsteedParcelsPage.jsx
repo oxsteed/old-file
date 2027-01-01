@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import {retailStationCopy} from './logistics/hub/retailStationCopy';
 import SectionLoadError from '../components/SectionLoadError';
 import OxsteedMailBox from './OxsteedMailBox';
 import MailPhysicalDelivery from './oxsteed-mail/MailPhysicalDelivery';
@@ -27,10 +28,12 @@ const MailExpansionHub=React.lazy(()=>import("./oxsteed-mail/MailExpansionHub"))
 
 export default function OxsteedParcelsPage({mailEntry=false}) {
   const { user } = useAuth();
-  return <ParcelWorkspace key={`${user?.id||'none'}:${mailEntry}`} viewerId={user?.id} mailEntry={mailEntry} />;
+  const requested=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('shipment');
+  const focusShipmentId=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(requested||'')?requested:null;
+  return <ParcelWorkspace key={`${user?.id||'none'}:${mailEntry}:${focusShipmentId||''}`} viewerId={user?.id} mailEntry={mailEntry} focusShipmentId={focusShipmentId} />;
 }
 
-function ParcelWorkspace({ viewerId,mailEntry }) {
+function ParcelWorkspace({ viewerId,mailEntry,focusShipmentId }) {
   const { t, i18n } = useTranslation();
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
@@ -114,9 +117,9 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
     readRevision.current.mine = revision;
     setMineLoading(true);
     try {
-      const res = await api.get('/parcels/shipments/mine', {params:filter==='all'?{}:{mailRole:filter,...(cursor?{cursor}:{})}});
+      const res = focusShipmentId?await api.get('/parcels/shipments/'+encodeURIComponent(focusShipmentId)):await api.get('/parcels/shipments/mine', {params:filter==='all'?{}:{mailRole:filter,...(cursor?{cursor}:{})}});
       if (!mounted.current || readRevision.current.mine !== revision) return;
-      const shipments = authorizedParcelRows(res.data, viewerId);
+      const shipments = focusShipmentId?authorizedParcelRows({userId:res.data?.userId,shipments:res.data?.shipment?.id===focusShipmentId?[{...res.data.shipment,roles:res.data.roles}]:null},viewerId):authorizedParcelRows(res.data, viewerId);
       setMine(previous=>append?[...previous,...shipments.filter(s=>!previous.some(p=>p.id===s.id))]:shipments);
       setNextMailCursor(typeof res.data?.nextMailCursor==='string'?res.data.nextMailCursor:null);setMineLoaded(true); clearSectionError('mine');
       // A code remains visible only while this account still has the
@@ -125,7 +128,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
       setMyCode(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => allowed.has(String(key)))));
     } catch { if (mounted.current && readRevision.current.mine === revision) markSectionError('mine'); }
     finally { if (mounted.current && readRevision.current.mine === revision) setMineLoading(false); }
-  }, [viewerId]);
+  }, [viewerId,focusShipmentId]);
   const loadOffers = useCallback(async () => {
     const revision = (readRevision.current.offers || 0) + 1;
     readRevision.current.offers = revision;
@@ -475,6 +478,7 @@ function ParcelWorkspace({ viewerId,mailEntry }) {
         <label>{t('oxsteedParcels.exceptionNote')}
           <input value={exceptionNote}
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
+        {focusShipmentId&&<a href={mailEntry?'/parcels/mail':'/parcels'} data-track-private>{retailStationCopy(language).allParcels}</a>}
         {sectionErrors.mine && <SectionLoadError onRetry={loadMine} />}
         {mineLoading && <p role="status">{t('common.loading')}</p>}
         {!mineLoading && mineLoaded && records.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}

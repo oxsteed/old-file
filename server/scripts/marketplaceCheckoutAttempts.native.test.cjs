@@ -1,0 +1,78 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const attempts=require('../services/marketplaceCheckoutAttempts'),settle=require('../services/marketplacePaymentSettlement');
+const {isDisposableDatabase}=require('../__tests__/helpers/statementTestDatabase');
+const url=process.env.MARKETPLACE_CHECKOUT_TEST_DATABASE_URL||process.env.STATEMENT_TEST_DATABASE_URL,id=()=>crypto.randomUUID();
+test('native attempt identity survives lost response, canceled generation cannot replay, pinned wallet hold exact buyer/amount/seller', {timeout:30000},async()=>{
+ assert.ok(isDisposableDatabase(url),'Explicit loopback credit_statement_test database required');
+ const {Pool}=require('pg'),pool=new Pool({connectionString:url,max:3}),schema='checkout_attempt_'+crypto.randomBytes(6).toString('hex'),client=await pool.connect();
+ const q=(sql,args)=>client.query(sql,args),db={query:q};
+ // Durable exception service's DB is not part of the isolated test schema.
+ // The actual caller writes an existing reconciliation exception; no live provider.
+ const recon=require('../services/reconciliationExceptions'),oldRecord=recon.recordException;let notices=[];
+ recon.recordException=async value=>{notices.push(value);return id();};
+ try{
+ await q('CREATE SCHEMA '+schema);await q('SET search_path TO '+schema);
+ await q(`
+ CREATE TABLE shopping_carts(id uuid PRIMARY KEY,helper_id uuid);
+ CREATE TABLE marketplace_orders(id bigint PRIMARY KEY,customer_id uuid,cart_id uuid,status text,created_at timestamptz DEFAULT now(),total_cents bigint,currency_code char(3),bonus_paid_minor bigint,credit_paid_minor bigint,payment_method text,hub_marketplace_order_id uuid);
+ CREATE TABLE marketplace_suborders(id bigint PRIMARY KEY,order_id bigint,seller_business_id int,credit_paid_minor bigint);
+ CREATE TABLE marketplace_credit_allocations(id bigint PRIMARY KEY,order_id bigint,suborder_id bigint,seller_business_id int,amount_minor bigint,refunded_minor bigint,status text,hold_id uuid,purchase_transaction_id uuid);
+ CREATE TABLE credit_bonus_spend_allocations(id bigint PRIMARY KEY,user_id uuid,currency_code char(3),reference_type text,reference_id text,amount_minor bigint,restored_minor bigint);
+ CREATE TABLE oxsteed_credit_accounts(id bigint PRIMARY KEY,account_type text,customer_id uuid,currency_code char(3),status text,reserved_cents bigint);
+ CREATE TABLE oxsteed_credit_partners(id bigint PRIMARY KEY,status text,settlement_currency_code char(3));
+ CREATE TABLE credit_participants(id uuid PRIMARY KEY,partner_id bigint,participant_type text,business_id int,status text,didit_verified boolean,didit_verified_at timestamptz,allowed_surfaces text[]);
+ CREATE TABLE oxsteed_credit_partner_agreements(id uuid PRIMARY KEY,partner_id bigint,status text,starts_at timestamptz,ends_at timestamptz);
+ CREATE TABLE oxsteed_credit_holds(id uuid PRIMARY KEY,account_id bigint,customer_id uuid,partner_id bigint,agreement_id uuid,reference_type text,reference_id text,idempotency_key text,amount_cents bigint,currency_code char(3),status text,expires_at timestamptz);
+ `);
+ await q(fs.readFileSync(path.join(__dirname,'../migrations/20270101113019_marketplace_checkout_attempts.sql'),'utf8'));
+ const buyer=id(),other=id(),cart=id(),cart2=id(),terms='a'.repeat(64);
+ await q('INSERT INTO shopping_carts VALUES($1,$2),($3,$2)',[cart,buyer,cart2]);
+ const args={cartId:cart,customerId:buyer,termsHash:terms};
+ const first=await attempts.reserve(db,args),replayed=await attempts.reserve(db,args);
+ assert.equal(first.id,replayed.id);assert.equal(first.status,'reserved');
+ await assert.rejects(attempts.reserve(db,{...args,termsHash:'b'.repeat(64)}),/reconciliation/);
+ await assert.rejects(attempts.reserve(db,{...args,customerId:other}),/reconciliation/);
+ const pi={id:'pi_fixture_'+id().replaceAll('-',''),status:'requires_payment_method',metadata:{marketplaceAttemptId:first.id}};
+ const recorded=await attempts.recordIntent(db,first,pi);
+ assert.equal((await attempts.reserve(db,args)).provider_payment_intent_id,pi.id);
+ await assert.rejects(attempts.recordIntent(db,recorded,{...pi,id:'pi_different'}),/reconciliation/);
+ assert.equal(await attempts.markCancelled(db,recorded,pi.id),true);
+ const next=await attempts.reserve(db,args);assert.notEqual(next.id,first.id);
+ const pi2={id:'pi_new_'+id().replaceAll('-',''),metadata:{marketplaceAttemptId:next.id}};
+ await attempts.recordIntent(db,next,pi2);
+ const hash=attempts.tenderRequestHash({useBonus:true,bonusAmountMinor:100,useCredit:true,creditAmountMinor:200});
+ assert.equal(hash,attempts.tenderRequestHash({use_bonus:true,bonus_amount_minor:'100',use_credit:true,credit_amount_minor:'200'}));
+ assert.notEqual(hash,attempts.tenderRequestHash({useBonus:false,useCredit:true,creditAmountMinor:200}));
+ await q("INSERT INTO marketplace_orders(id,customer_id,cart_id,status,total_cents,currency_code,bonus_paid_minor,credit_paid_minor,checkout_tender_request_hash) VALUES(7,$1,$2,'pending',1000,'USD',100,200,$3)",[buyer,cart,hash]);
+ await attempts.bind(db,next,{orderId:7,customerId:buyer,intentId:pi2.id});
+ const nextGeneration=await attempts.reserve(db,args);assert.notEqual(nextGeneration.id,next.id);
+ await assert.rejects(attempts.findUnboundSuccess(db,{...pi,status:'succeeded'}),/reconciliation/);
+ assert.equal((await q('SELECT status FROM marketplace_checkout_attempts WHERE id=$1',[nextGeneration.id])).rows[0].status,'reconcile_required');
+ await assert.rejects(attempts.reserve(db,args),/reconciliation/);
+ const abandoned=await attempts.reserve(db,{cartId:cart2,customerId:buyer,termsHash:terms});
+ await q("UPDATE marketplace_checkout_attempts SET created_at=now()-interval '23 hours 1 minute' WHERE id=$1",[abandoned.id]);
+ await assert.rejects(attempts.reserve(db,{cartId:cart2,customerId:buyer,termsHash:terms}),/reconciliation/);
+ assert.ok(notices.some(n=>n.referenceId==='marketplace_attempt:'+abandoned.id));
+ const hold=id(),agreement=id(),participant=id();
+ await q("INSERT INTO marketplace_suborders VALUES(8,7,9,200); INSERT INTO oxsteed_credit_partners VALUES(1,'active','USD')");
+ await q("INSERT INTO marketplace_credit_allocations VALUES(1,7,8,9,200,0,'held',$1,NULL)",[hold]);
+ await q("INSERT INTO credit_bonus_spend_allocations VALUES(1,$1,'USD','marketplace_order','7',100,0)",[buyer]);
+ await q("INSERT INTO oxsteed_credit_accounts VALUES(1,'customer_wallet',$1,'USD','active',200)",[buyer]);
+ await q("INSERT INTO credit_participants VALUES($1,1,'product_seller',9,'active',true,now(),ARRAY['products'])",[participant]);
+ await q("INSERT INTO oxsteed_credit_partner_agreements VALUES($1,1,'active',now()-interval '1 day',NULL)",[agreement]);
+ await q("INSERT INTO oxsteed_credit_holds VALUES($1,1,$2,1,$3,'marketplace_order','7','marketplace-credit:7:9',200,'USD','active',now()+interval '1 day')",[hold,buyer,agreement]);
+ await q('BEGIN');
+ const tender=await settle.readPinnedTender(client,{orderId:7,customerId:buyer,cartId:cart,requestHash:hash});
+ assert.deepEqual(tender,{bonusPaidMinor:100,creditPaidMinor:200,creditAllocations:[{sellerBusinessId:9,amountMinor:200}]});
+ await q('COMMIT');
+ await assert.rejects(settle.readPinnedTender(client,{orderId:7,customerId:other,cartId:cart,requestHash:hash}),/reconciliation/);
+ await q("UPDATE oxsteed_credit_holds SET expires_at=now()-interval '1 second' WHERE id=$1",[hold]);
+ await assert.rejects(settle.readPinnedTender(client,{orderId:7,customerId:buyer,cartId:cart,requestHash:hash}),/reconciliation/);
+ await q("UPDATE oxsteed_credit_holds SET expires_at=now()+interval '1 day',customer_id=$2 WHERE id=$1",[hold,other]);
+ await assert.rejects(settle.readPinnedTender(client,{orderId:7,customerId:buyer,cartId:cart,requestHash:hash}),/reconciliation/);
+ await q("UPDATE oxsteed_credit_holds SET customer_id=$2 WHERE id=$1",[hold,buyer]);
+ await q("UPDATE credit_bonus_spend_allocations SET restored_minor=1 WHERE id=1");
+ await assert.rejects(settle.readPinnedTender(client,{orderId:7,customerId:buyer,cartId:cart,requestHash:hash}),/reconciliation/);
+ }finally{recon.recordException=oldRecord;try{await q('ROLLBACK');await q('DROP SCHEMA '+schema+' CASCADE');}finally{client.release();await pool.end();}}
+});

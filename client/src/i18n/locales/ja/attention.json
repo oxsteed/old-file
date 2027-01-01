@@ -60,6 +60,12 @@
     "title": "対応リスト"
   },
   "reasons": {
+    "marketplaceAcceptance": "マーケットプレイス注文 #{{order}} を承認",
+    "marketplaceDispatch": "注文 #{{order}} の残りの商品を準備",
+    "marketplaceReportedDelay": "注文 #{{order}} の遅延報告",
+    "marketplaceReturnReview": "注文 #{{order}} の返品を確認",
+    "marketplaceReturnReceipt": "注文 #{{order}} の返品現物受領を記録",
+    "marketplaceRefundEvidence": "注文 #{{order}} の外部決済返金証拠を記録",
     "amendmentRequest": "修正リクエスト",
     "approvalRestricted": "承認が制限されています",
     "atCapacity": "上限に達しました",

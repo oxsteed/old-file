@@ -61,6 +61,9 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
     [cartId]);
   if (!items.rows.length) throw manualError('promo_manual_cart_empty', 'Cart is empty', 400);
   assertUsdCheckoutItems(items.rows);
+  await require('./sharedCartCheckout').validateApprovedSharedCartCheckout(db,{cartId,payerId:userId,items:items.rows,manual:true});
+  const variantRows=await require('./marketplaceVariants').applySelections(db,items.rows);
+  if(variantRows.some(i=>i.business_variant_id))throw manualError('marketplace_variant_manual_unavailable','Selected variants require the independently verified card checkout');
   if (items.rows.some((item) => item.is_active !== true || item.is_available !== true)) {
     throw manualError('promo_manual_cart_unavailable', 'Some items are no longer available');
   }

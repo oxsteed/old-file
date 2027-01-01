@@ -8,6 +8,7 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     '../api/axios':`export default {get:async(path,options={})=>{
       const config=window.fixtureConfig;window.calls.push({method:'get',path,userId:config.user?.id});
       if(/^\\/jobs\\/[^/]+$/.test(path)){await window.holdResponse('Job',config,path.split('/').at(-1));if(config.jobError)throw new Error('Synthetic job failure');return {data:{...window.baseJob,...config.job,id:path.split('/').at(-1)}};}
+      if(path.startsWith('/shared-carts/material-orders/')){if(config.materialError)throw new Error('Synthetic materials read failure');return {data:{materials:config.materials||[]}};}
       if(path.startsWith('/bids/job/')){await window.holdResponse('Bid',config,path.split('/').at(-1));if(config.bidError)throw new Error('Synthetic bid failure');return {data:config.bids||[]};}
       if(path.endsWith('/eligibility'))return {data:{eligible:config.reviewEligible===true}};
       if(path.startsWith('/helper-quotes/negotiations/jobs/'))return {data:{quotes:[],counters:[],customer:String(config.user?.id)==='1',currency_code:'USD',job_revision:1,open:true}};
@@ -57,7 +58,7 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     window.calls=[];window.revision=0;window.fixtureConfig={user:null,jobId:'initial'};
     function Harness(){const[config,setConfig]=React.useState(window.fixtureConfig);const navigate=useNavigate();window.configure=async options=>{const next={...options,jobId:options.jobId||'qa-'+(++window.revision)};window.fixtureConfig=next;await i18n.changeLanguage(next.language||'en');localStorage.setItem('oxs:language',next.language||'en');document.documentElement.dir=next.language==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=next.theme||'dark';document.documentElement.classList.toggle('dark',next.theme!=='light');setConfig(next);navigate('/jobs/'+next.jobId);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);return next.jobId;};
       return <AuthContext.Provider value={{user:config.user,canApplyToJobs:config.canApply!==false,needsOnboarding:!!config.needsOnboarding,isHelper:config.user?.role==='helper',logout:()=>{}}}><Routes><Route path='/jobs/:id' element={<JobDetailPage/>}/><Route path='*' element={<p>Destination fixture</p>}/></Routes></AuthContext.Provider>;
-    }createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><BrowserRouter><I18nextProvider i18n={i18n}><CookieConsentProvider><Harness/></CookieConsentProvider></I18nextProvider></BrowserRouter></QueryClientProvider>);`,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'esm',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'},plugins:[{name:'job-fixture',setup(plugin){plugin.onResolve({filter:/.*/},args=>args.path.endsWith('/api/axios')?{path:'../api/axios',namespace:'fixture'}:mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);plugin.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'jsx',resolveDir:root}));}}]});
+    }createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><BrowserRouter><I18nextProvider i18n={i18n}><CookieConsentProvider><Harness/></CookieConsentProvider></I18nextProvider></BrowserRouter></QueryClientProvider>);`,resolveDir:root,loader:'jsx'},bundle:true,write:false,format:'esm',jsx:'automatic',loader:{'.css':'empty'},define:{'import.meta.env':'{}'},plugins:[{name:'job-fixture',setup(plugin){plugin.onResolve({filter:/.*/},args=>(args.path.endsWith('/api/axios')||(args.path==='./axios'&&args.importer.endsWith('/api/marketplaceApi.js')))?{path:'../api/axios',namespace:'fixture'}:mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined);plugin.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'jsx',resolveDir:root}));}}]});
   const css='*{box-sizing:border-box}body{margin:0}button{font:inherit}'+fs.readFileSync(path.join(root,'src/index.css'),'utf8').replace(/^@(?:import|config).*$/gm,'')+['components/Navbar.css','components/HelperWorkPanel.css','styles/JobDetailPage.css','components/quick/QuickCompose.css','components/Footer.css','components/JobCancellationConfirmation.css','components/HelperCancellationConfirmation.css'].map(file=>fs.readFileSync(path.join(root,'src',file),'utf8')).join('\n')+`.fixed{position:fixed;inset:0;z-index:100;background:var(--color-surface);overflow:auto;padding:24px}.fixed button{min-height:44px;margin:8px;padding:8px}.ox-navbar .ox-nav-desktop{display:none}.jdp-next-step{scroll-margin-top:100px}`;
   const server=http.createServer((req,res)=>{
     if(req.url==='/app.js'){res.setHeader('Content-Type','application/javascript');res.end(bundle.outputFiles[0].contents);}
@@ -102,6 +103,28 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
         if(process.env.JOB_DETAIL_SCREENSHOT_DIR&&viewer==='owner'&&[390,1600].includes(width)){fs.mkdirSync(process.env.JOB_DETAIL_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.JOB_DETAIL_SCREENSHOT_DIR,`${viewer}-${language}-${theme}-${width}.png`),fullPage:true});}
       }
     }
+    // Keep the real approved-materials panel mounted: exercise its successful
+    // list, payer-only order link and failed-read retry with physical touch
+    // targets. No request should escape the synthetic HTTP fixture.
+    await page.setViewportSize({width:320,height:900});
+    const material={id:'approved-material-1',payerRole:'customer',orderId:'42',status:'processing',ordered:3,fulfilled:1,delayed:true};
+    await configure({user:owner,materials:[material],materialError:true});
+    const materials=page.getByRole('region',{name:'Approved materials'});
+    const materialRetry=materials.getByRole('button',{name:'Retry',exact:true});
+    await materialRetry.waitFor();
+    assert.ok((await materialRetry.boundingBox()).height>=44,'materials retry touch target');
+    await page.evaluate(()=>window.fixtureConfig.materialError=false);
+    await materialRetry.click();
+    const materialOrder=materials.getByRole('link',{name:'View order',exact:false});
+    await materialOrder.waitFor();
+    assert.equal(await materialOrder.getAttribute('href'),'/marketplace/orders/42');
+    assert.ok((await materialOrder.boundingBox()).height>=44,'materials order touch target');
+    assert.match(await materials.textContent(),/Units still to fulfill: 2/);
+    assert.match(await materials.textContent(),/Supplier delay reported/);
+    await configure({user:helper,materials:[{...material,orderId:null}]});
+    await materials.waitFor();assert.equal(await materials.locator('a').count(),0,'nonpayer receives no order link');
+    await configure({user:null,materials:[material]});
+    assert.equal(await materials.count(),0,'guest cannot see approved materials');
     await page.setViewportSize({width:1360,height:900});
     await configure({user:owner,bids:[bid],job:{bid_count:12}});assert.match(await page.locator('.jdp-supporting').textContent(),/October 15, 2026/);await page.getByRole('button',{name:'Review bids',exact:true}).click();
     assert.equal(await page.locator('h2:focus').textContent(),'Bids');assert.match(await page.locator('.jdp-main').textContent(),/Showing 1 of 12 bids/);

@@ -493,6 +493,7 @@ router.get('/export', authenticate, async (req, res) => {
       notifications: userNotifications,
     };
     Object.assign(exportData,await require('../services/privacyActivityData').exportData(pool,userId));
+    Object.assign(exportData,await require('../services/marketplaceFulfillmentPrivacy').exportData(pool,userId));
     Object.assign(exportData,await require('../growth/rights').exportData(pool,userId));
     Object.assign(exportData,await require('../services/careers/privacy').exportData(pool,userId));
     Object.assign(exportData,await require('../services/customer360Privacy').exportData(pool,userId));
@@ -745,6 +746,7 @@ router.delete('/delete-account', strictLimiter, authenticate, requireSensitiveRe
 
     await require('../utils/transaction').withTransaction(pool,async conn=>{
       await require('../services/privacyActivityData').erase(conn,userId);
+      await require('../services/marketplaceFulfillmentPrivacy').erase(conn,userId);
       await require('../services/careers/privacy').erase(conn,userId);
       await require('../services/customer360Privacy').erase(conn,userId);
       await require('../services/access/privacy').revokeForDeletion(conn,userId);

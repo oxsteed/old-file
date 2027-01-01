@@ -7,6 +7,7 @@ const {AppError}=require('../middleware/errorHandler');
 const factories={
  local_delivery:()=>require('./operationalPolicySpecs/local_delivery'),
  retail_shipping:()=>require('./operationalPolicySpecs/retail_shipping'),
+ retail_return_allocation:()=>require('./operationalPolicySpecs/retail_return_allocation'),
  job_cancellation:()=>require('./operationalPolicySpecs/job_cancellation'),
  qr_export:()=>require('./operationalPolicySpecs/qr_export'),
  restaurant_reserve:()=>require('./operationalPolicySpecs/restaurant_reserve'),

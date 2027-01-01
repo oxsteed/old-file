@@ -7,13 +7,13 @@
  */
 
 const { buildItem, makeTracker } = require('../utils');
+const retail = require('./marketplaceAttention');
 
 const NEW_ORDER_HIGH_AFTER_MS = 15 * 60 * 1000; // unaccepted > 15m → high
 const STALLED_READY_AFTER_MS = 30 * 60 * 1000; // ready > 30m → stalled/high
 
 async function collect(business, ctx) {
-  const items = [];
-  const freshness = [];
+  const {items,freshness}=await retail.collectFulfillment(business,ctx);
   const track = makeTracker(freshness, 'food_orders');
 
   if (!(await ctx.tableExists('food_orders'))) {

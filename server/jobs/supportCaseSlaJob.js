@@ -44,6 +44,7 @@ function bumpPriority(priority) {
 // restart the claim deadline and clear the escalation stamp; old selected
 // rows must never notify or update that new cycle.
 const CASE_ELIGIBLE = `status = 'open'
+  AND linked_type IS DISTINCT FROM 'marketplace_sla_obligation'
   AND agent_id IS NULL
   AND case_number IS NOT NULL
   AND sla_due_at IS NOT NULL

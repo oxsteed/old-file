@@ -1739,7 +1739,7 @@ function BusinessHubInner() {
 
             {/* ── Products tab ─────────────────────────────────────── */}
             {tab === 'products' && bizId && canEditBizProfile && LAUNCH_VISIBILITY.businessHubProductCommerce && (
-              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} />
+              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} canViewRetailEvidence={currentRole==='owner'&&hasPermission('payouts.view')} canManageMarketplace={['owner','manager'].includes(currentRole)&&hasPermission('products.manage')} />
             )}
 
             {/* ── Service Pricing tab ──────────────────────────────── */}

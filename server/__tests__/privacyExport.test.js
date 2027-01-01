@@ -211,6 +211,10 @@ describe('GET /api/privacy/export', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ job_id: 'job-1', created_at: '2026-12-25T00:00:00Z', match_count: 3, notify_count: null,
         client_request_id: 'do-not-export', request_hash: 'do-not-export' }] })
+      .mockResolvedValueOnce({ rows: [] }) // buyer parcel export
+      .mockResolvedValueOnce({ rows: [] }) // buyer parcel quantities
+      .mockResolvedValueOnce({ rows: [] }) // subject-only actor evidence
+      .mockResolvedValueOnce({ rows: [] }) // subject-only seller acceptance
       .mockResolvedValueOnce({ rows: [{ started: false }] })
       .mockResolvedValueOnce({ rows: [{ id: 'verification-1' }] });
 
@@ -302,6 +306,10 @@ describe('GET /api/privacy/export (extended sections)', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] }) // buyer parcel export
+      .mockResolvedValueOnce({ rows: [] }) // buyer parcel quantities
+      .mockResolvedValueOnce({ rows: [] }) // subject-only actor evidence
+      .mockResolvedValueOnce({ rows: [] }) // subject-only seller acceptance
       .mockResolvedValueOnce({ rows: [{ started: false }] })
         .mockResolvedValueOnce({ rows: [{ id: 'verification-1' }] });
 

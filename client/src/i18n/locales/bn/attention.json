@@ -60,6 +60,12 @@
     "title": "মনোযোগ ইনবক্স"
   },
   "reasons": {
+    "marketplaceAcceptance": "মার্কেটপ্লেস অর্ডার #{{order}} গ্রহণ করুন",
+    "marketplaceDispatch": "অর্ডার #{{order}}-এর বাকি পণ্য প্রস্তুত করুন",
+    "marketplaceReportedDelay": "অর্ডার #{{order}}-এর বিলম্ব জানানো হয়েছে",
+    "marketplaceReturnReview": "অর্ডার #{{order}}-এর ফেরত পর্যালোচনা করুন",
+    "marketplaceReturnReceipt": "অর্ডার #{{order}}-এর ফেরত পণ্য বাস্তবে পাওয়া নথিভুক্ত করুন",
+    "marketplaceRefundEvidence": "অর্ডার #{{order}}-এর বাইরের পেমেন্টের টাকা ফেরতের প্রমাণ নথিভুক্ত করুন",
     "amendmentRequest": "সংশোধন অনুরোধ",
     "approvalRestricted": "অনুমোদন সীমাবদ্ধ",
     "atCapacity": "ধারণক্ষমতা পূর্ণ",

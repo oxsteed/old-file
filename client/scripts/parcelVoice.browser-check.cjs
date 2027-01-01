@@ -32,7 +32,7 @@ test('Parcel assisted speech uses actual Creole voice, never French substitution
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-parcel-voice-'));
  let browser,server;
  try{
-  for(const name of ['OxsteedParcelsPage.jsx','OxsteedMailBox.jsx','parcelStationReference.js','creditVoice.js','oxsteed-mail/MailPhysicalDelivery.jsx','oxsteed-mail/MailExpansionHub.jsx','oxsteed-mail/MailStationDesk.jsx','oxsteed-mail/MailAssisted.jsx','oxsteed-mail/MailBusiness.jsx','oxsteed-mail/MailInternational.jsx','oxsteed-mail/MailSettlement.jsx','oxsteed-mail/mailSettlementText.js','oxsteed-mail/MailDigital.jsx']){
+  for(const name of ['OxsteedParcelsPage.jsx','OxsteedMailBox.jsx','parcelStationReference.js','creditVoice.js','logistics/hub/retailStationCopy.js','oxsteed-mail/MailPhysicalDelivery.jsx','oxsteed-mail/MailExpansionHub.jsx','oxsteed-mail/MailStationDesk.jsx','oxsteed-mail/MailAssisted.jsx','oxsteed-mail/MailBusiness.jsx','oxsteed-mail/MailInternational.jsx','oxsteed-mail/MailSettlement.jsx','oxsteed-mail/mailSettlementText.js','oxsteed-mail/MailDigital.jsx']){
    const p=path.join(temp,'src/pages',name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,read('client/src/pages/'+name));
   }
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');

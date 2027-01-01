@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate, optionalAuth } = require('../middleware/auth');
 const { generalLimiter } = require('../middleware/rateLimiter');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const sharedCartsController = require('../controllers/sharedCartsController');
 
 router.use(generalLimiter);
@@ -11,6 +12,9 @@ router.post('/', authenticate, sharedCartsController.shareCart);
 
 // List carts shared directly with the logged-in customer
 router.get('/my', authenticate, sharedCartsController.listMySharedCarts);
+router.get('/material-orders/:jobId', authenticate, rejectImpersonated, sharedCartsController.jobMaterialsCheckout);
+router.get('/by-id/:sharedCartId/checkout', authenticate, rejectImpersonated, sharedCartsController.materialCheckoutStatus);
+router.post('/by-id/:sharedCartId/checkout', authenticate, rejectImpersonated, sharedCartsController.prepareMaterialCheckout);
 
 // Authenticated by-id access (D-2821): conversation cards and the
 // customer list carry only the share id, never a usable token.
