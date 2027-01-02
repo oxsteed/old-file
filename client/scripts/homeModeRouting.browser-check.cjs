@@ -62,6 +62,44 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
         assert.ok(await page.getByRole('navigation', { name: catalog.navigation?.main || 'Main navigation' }).count() || await page.locator('.ox-navbar').count());
         assert.equal(await page.locator('.pwa-connection-online').count(), 0);
         assert.deepEqual(errors, [], `${mode} ${width}`);
+        if (mode === 'guest' || (mode === 'customer' && language === 'ar')) {
+          const tabs = page.locator('.hp-search-tabs [role="tab"]');
+          await tabs.first().waitFor();
+          const count = await tabs.count();
+          assert.ok(count >= 2, 'the launch gate controls any optional third tab');
+          const checkSelected = async index => {
+            const states = await tabs.evaluateAll(items => items.map(item => ({
+              selected: item.getAttribute('aria-selected'), tabIndex: item.tabIndex,
+              focused: item === document.activeElement, id: item.id,
+              controls: item.getAttribute('aria-controls'),
+            })));
+            assert.equal(states.filter(item => item.selected === 'true').length, 1);
+            assert.equal(states.filter(item => item.tabIndex === 0).length, 1);
+            assert.equal(states[index].tabIndex, 0);
+            assert.equal(states[index].selected, 'true');
+            assert.equal(states[index].focused, true);
+            assert.equal(states[index].controls, 'hp-search-panel');
+            assert.equal(await page.locator('#hp-search-panel').getAttribute('aria-labelledby'), states[index].id);
+          };
+          const next = language === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+          const previous = language === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+          await tabs.first().focus(); await checkSelected(0);
+          await page.keyboard.press(next); await checkSelected(1);
+          assert.equal(await page.locator('.hp-search-field--loc').count(), 0, 'jobs mode hides location');
+          await page.keyboard.press('End'); await checkSelected(count - 1);
+          await page.keyboard.press(next); await checkSelected(0);
+          await page.keyboard.press(previous); await checkSelected(count - 1);
+          await page.keyboard.press('Home'); await checkSelected(0);
+          await page.keyboard.press('Tab');
+          assert.equal(await page.locator('#hp-search-input').evaluate(el => el === document.activeElement), true, 'Tab moves from the active mode into the form');
+          if (mode === 'guest') {
+            await tabs.first().focus(); await page.keyboard.press(next); await checkSelected(1);
+            await page.locator('#hp-search-input').fill('synthetic review search');
+            await page.locator('.hp-search-form button[type="submit"]').click();
+            await page.waitForURL(url => url.pathname === '/jobs');
+            assert.equal(new URL(page.url()).searchParams.get('q'), 'synthetic review search');
+          }
+        }
         results.push({ mode, width, language, coldMs: Date.now() - start });
       } finally { await context.close(); }
     }
