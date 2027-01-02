@@ -164,6 +164,7 @@ export default function RestaurantOperatorShell({
               >
                 {Icon ? <Icon size={18} aria-hidden="true" /> : null}
                 <span>{tab.label}</span>
+                {tab.badge}
               </button>
             );
           })}

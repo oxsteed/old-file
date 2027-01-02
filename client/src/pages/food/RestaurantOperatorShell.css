@@ -383,3 +383,46 @@
   .ros-shell.food-experience--operator .ros-meta { order: 0; flex: 1 1 100%; }
   .ros-shell.food-experience--operator .ros-powered-by { order: 2; }
 }
+
+/* Keep shared rooms inside the operator rail, including narrow layouts. */
+.ros-shell .ros-hub-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ros-rail-ink);
+  text-underline-offset: 3px;
+}
+.ros-shell .ros-unread {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  background: var(--ros-rail-ink);
+  color: var(--ros-rail-bg-top);
+  font-size: .75rem;
+  line-height: 1.3;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.ros-shell .ros-hub-room .bh-page.bh-page--v2 {
+  max-width: none;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+.ros-shell .ros-hub-room .bh-workspace-layout { display: block; }
+.ros-shell .ros-hub-room .bh-room-content { padding: 0; }
+@media (min-width: 1024px) {
+  .ros-shell .ros-tabs { overflow-y: auto; min-height: 100px; }
+  .ros-shell .ros-tab { flex-shrink: 0; }
+}
+@media (max-width: 1023px) {
+  .ros-shell .ros-tab:has(.ros-unread) { padding-inline-end: 2.25rem; }
+  .ros-shell .ros-unread { position: absolute; inset-inline-end: 4px; top: 4px; }
+  html.mobile-composer-open .ros-shell:has(.ros-hub-room [data-mobile-composer-active]) .ros-side,
+  html.mobile-composer-open .ros-hub-room:has([data-mobile-composer-active]) :is(.bh-room-heading,.bh-support-link-block) {
+    display: none !important;
+  }
+  html.mobile-composer-open .ros-shell.food-experience--operator .ros-main:has(.ros-hub-room [data-mobile-composer-active]) {
+    padding: 0;
+  }
+}
