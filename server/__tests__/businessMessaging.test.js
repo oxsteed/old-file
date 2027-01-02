@@ -1,4 +1,6 @@
 'use strict';
+// These older tests isolate existing thread/attachment SQL; the new action scope is covered by its real SQL suite.
+jest.mock('../services/businessTeamMessageActions',()=>({...jest.requireActual('../services/businessTeamMessageActions'),readActions:jest.fn().mockResolvedValue({canWrite:false,allowed:[],rows:[]})}));
 
 const express = require('express');
 const request = require('supertest');

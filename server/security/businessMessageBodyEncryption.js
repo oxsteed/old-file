@@ -144,7 +144,7 @@ async function readThreadStrict(client,{req,businessId,conversationId,userId,lim
   if(conversation.conversation_type==='customer'&&!conversation.legacy_conversation_id)
     throw new AppError('Customer conversation unavailable',409,'customer_thread_unavailable');
   const {rows}=await client.query(`
-    SELECT ${rowContextProjection()},bm.created_at,
+    SELECT ${rowContextProjection()},bm.created_at,bm.edited_at,
        COALESCE(NULLIF(bm.sender_name,''),NULLIF(TRIM(BOTH FROM CONCAT(COALESCE(u.first_name,''),' ',COALESCE(u.last_name,''))),'') ) AS sender_name,
        COALESCE(attachment_rows.items,'[]'::json) AS attachments
       FROM business_messages bm
@@ -236,7 +236,16 @@ function authenticateReplayIfEnabled(...args) {
   requireOk(READ_BUSINESS_MESSAGE_REPLAY);
   return authenticateReplay(...args);
 }
+async function authenticateEditableTeamMessage(client,{messageId,conversationId,businessId}) {
+  if(!STAGE_BUSINESS_MESSAGE_BODY){
+    const {rows:[row]}=await client.query('SELECT content FROM business_messages WHERE id=$1 AND conversation_id=$2 AND deleted_at IS NULL',[uuid(messageId),uuid(conversationId)]);
+    requireOk(row);return row.content;
+  }
+  const {rows:[row]}=await client.query(`SELECT ${rowContextProjection()} FROM business_messages bm
+    LEFT JOIN business_message_body_private p ON p.message_id=bm.id WHERE bm.id=$1 AND bm.conversation_id=$2 AND bm.deleted_at IS NULL FOR SHARE OF bm`,[uuid(messageId),uuid(conversationId)]);
+  return decodeRow(row,conversationId,businessId,process.env);
+}
 module.exports={STAGE_BUSINESS_MESSAGE_BODY,READ_BUSINESS_MESSAGE_PREVIEW,READ_BUSINESS_MESSAGE_THREAD,READ_BUSINESS_MESSAGE_REPLAY,
-  lockParentIfStaged,captureIfStaged,previewProjection,hydratePreview,
+  authenticateEditableTeamMessage,lockParentIfStaged,captureIfStaged,previewProjection,hydratePreview,
   readThreadStrict:readThreadIfEnabled,readReplayStrict:readReplayIfEnabled,authenticateReplay:authenticateReplayIfEnabled,
   ...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({capture,seal,open,readThreadStrict,readReplayStrict,authenticateReplay})}:{})};

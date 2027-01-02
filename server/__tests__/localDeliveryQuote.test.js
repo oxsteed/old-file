@@ -210,7 +210,8 @@ test('linked seller courier uses exact source addresses and own quote, then atom
   const src={type:'marketplace_suborder',id:'101',leg:'dispatch'};
   const body=payload({source:src});
   const app=buildApp(),geo=require('../controllers/geoController').geocodeAddress;
-  geo.mockImplementation(async address=>address.startsWith('1 W Main St')?{lat:39.9242,lng:-83.8088}:{lat:39.953,lng:-83.81});
+  const location=address=>address.startsWith('1 W Main St')?{lat:39.9242,lng:-83.8088,addressLine1:'1 W Main St',city:'Springfield',state:'OH',country:'USA',zip:'45501'}:{lat:39.953,lng:-83.81,addressLine1:'2 E High St',city:'Springfield',state:'OH',country:'United States',zip:'45502'};
+  geo.mockImplementation(async address=>location(address));
   const mockQuery=pool.query.getMockImplementation();
   const order={id:1,customer_id:buyer,status:'paid',currency_code:'USD',fulfillment_method:'shipping',total_cents:5000,shipping_address:{street:'2 E High St',city:'Springfield',state:'OH',country:'US',zip:'45502'}};
   const row={id:101,order_id:1,total_cents:5000,seller_business_id:1,current_owner:USER_ID,seller_owner_id:USER_ID,status:'paid',currency_code:'USD',manual_paid_minor:0,address_street:'1 W Main St',address_city:'Springfield',address_state:'OH',address_country:'US',address_zip:'45501'};
@@ -233,6 +234,12 @@ test('linked seller courier uses exact source addresses and own quote, then atom
   expect((await request(buildApp({id:buyer})).post('/delivery/quote').send(body)).status).toBe(404);
   const standalone=await request(app).post('/delivery/quote').send({...body,source:undefined});
   expect(standalone.status).toBe(200);
+  geo.mockImplementation(async address=>({...location(address),zip:'99999'}));
+  const wrongPostal=await request(app).post('/delivery/quote').send(body);
+  expect(wrongPostal.status).toBe(409);expect(wrongPostal.body.code).toBe('delivery_source_ineligible');
+  geo.mockImplementation(async address=>({...location(address),addressLine1:'Different Street'}));
+  expect((await request(app).post('/delivery/quote').send(body)).status).toBe(409);
+  geo.mockImplementation(async address=>location(address));
   const quote=await request(app).post('/delivery/quote').send({...body,origin:{...body.origin,lat:0,lng:0,display:'forged'}});
   expect(quote.status).toBe(200);
   expect(quote.body.quote.origin.lat).toBe(body.origin.lat);

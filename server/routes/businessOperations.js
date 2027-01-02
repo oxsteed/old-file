@@ -18,10 +18,24 @@ const businessConversationAssignmentController = require('../controllers/busines
 const businessCalendarController = require('../controllers/businessCalendarController');
 const loyaltyTiersController    = require('../controllers/loyaltyTiersController');
 
+const {messageTriageLimiter}=require('../middleware/rateLimiter');
+const {withTransaction}=require('../utils/transaction');
+const teamActions=require('../services/businessTeamMessageActions');
+const teamAction=action=>async(req,res,next)=>{
+  try{
+    const result=await withTransaction(require('../db'),client=>teamActions.mutate(client,{...req.params,actorId:req.user.id,action},req.body||{}),'business_team_message_action');
+    if(action!=='report')await require('../services/socketService').broadcastToBusinessInbox(req.params.businessId,'business_inbox:conversation',{business_id:req.params.businessId,conversation_id:req.params.conversationId,message_id:req.params.messageId});
+    res.set('Cache-Control','private, no-store');res.json(result);
+  }catch(error){next(error);}
+};
 // ── MESSAGING ROUTES ──────────────────────────────────────────
 router.get ('/:businessId/messages',                                       requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('view'),     businessMessagingController.getConversations);
 router.post('/:businessId/messages',                                       requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('create'),     businessMessagingController.createConversation);
 router.get ('/:businessId/messages/assignments/list',                      requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('assign'),     businessConversationAssignmentController.listAssignments);
+router.put('/:businessId/messages/:conversationId/messages/:messageId', requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'any'}),requireBusinessMessageAccess('reply'),messageTriageLimiter,teamAction('edit'));
+router.post('/:businessId/messages/:conversationId/messages/:messageId/reactions', requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'any'}),requireBusinessMessageAccess('reply'),messageTriageLimiter,teamAction('add'));
+router.delete('/:businessId/messages/:conversationId/messages/:messageId/reactions', requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'any'}),requireBusinessMessageAccess('reply'),messageTriageLimiter,teamAction('remove'));
+router.post('/:businessId/messages/:conversationId/messages/:messageId/report', requireAuth,rejectImpersonated,requireBusinessAccess({minRole:'any'}),requireBusinessMessageAccess('reply'),messageTriageLimiter,teamAction('report'));
 router.get ('/:businessId/messages/:conversationId',                       requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('view'),     businessMessagingController.getConversation);
 router.post('/:businessId/messages/:conversationId/attachments',            requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('reply'),     upload.single('file'), validateFileUpload, businessMessagingController.uploadAttachment);
 router.get ('/:businessId/messages/:conversationId/attachments',            requireAuth, requireBusinessAccess({ minRole: 'any' }), requireBusinessMessageAccess('view'),      businessMessagingController.listConversationAttachments);

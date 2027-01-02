@@ -48,7 +48,7 @@ async function fixture(name,args){
    return actual;
  }
  if(name==='getDeliveryCreditReadiness')return {success:true,readiness:{mode:'readiness_only',paymentMethod:'credit',available:false,authorizationAllowed:false,charged:false,reasonCode:'delivery_credit_settlement_contract_required',amountCents:1700,currency:'USD'}};
- if(name==='createDelivery'){window.writes.push({name,args});return {job:{id:77,reference:'FIXTURE-POSTED'}};}
+ if(name==='createDelivery'){window.writes.push({name,args});if(cfg.lostSourceBooking){cfg.getDeliverySource={success:true,source:{linked:true,canRequest:false,status:'posted',jobId:'77',courierPayment:'required'}};throw new Error('Synthetic lost booking response');}return {success:true,job:{id:77,reference:'FIXTURE-POSTED'}};}
  if(name==='updateDriverProfile'){window.writes.push({name,args});return {profile:cfg.getDriverProfile?.profile};}
  if(!window.readNames.includes(name)){window.writes.push({name,args});throw new Error('Unrequested mutation '+name);}
  const value=cfg[name];if(value?.error)throw new Error('Synthetic read failed');return value;
@@ -217,6 +217,33 @@ test('delivery guest estimate, own request and job detail, scoped driver earning
    assert.deepEqual(await page.evaluate(()=>window.calls.find(c=>c.name==='quoteDelivery').args[0].source),sourceMeta);
    await sourcePost.click();await page.waitForFunction(()=>window.writes.some(w=>w.name==='createDelivery'));
    assert.deepEqual(await page.evaluate(()=>window.writes.find(w=>w.name==='createDelivery').args[0].source),sourceMeta);
+   const separateCheckout=page.getByRole('link',{name:t('delivery.detail.payments'),exact:true});await separateCheckout.waitFor();
+   assert.equal(await separateCheckout.getAttribute('href'),'/delivery/jobs/77');
+   assert.equal(await page.evaluate(()=>window.writes.some(w=>w.name==='createDeliveryCheckout')),false);
+   for(const [state,label] of [['required','delivery.ui.noPayments'],['pending','delivery.detail.paymentStates.pending'],['confirmed','delivery.detail.paymentStates.paid'],['review','delivery.ui.checkPayment']]){
+     await show('source',{...fx,getDeliverySource:{success:true,source:{canRequest:false,linked:true,status:'posted',jobId:'77',courierPayment:state}}});
+     await page.getByText(t('delivery.detail.paymentStatus')+': '+t(label),{exact:true}).waitFor();
+     assert.equal(await page.evaluate(()=>window.writes.length),0);
+     const action=page.getByRole('link',{name:t(state==='confirmed'?'delivery.operations.viewDelivery':'delivery.detail.payments'),exact:true});
+     assert.equal(await action.getAttribute('href'),'/delivery/jobs/77');
+   }
+
+   // Simulate a committed booking whose HTTP acknowledgement is lost.
+   // Server-projected existing identity recovers the same job, no second
+   // booking or automatic payment. The request form disappears.
+   await show('source',{...fx,lostSourceBooking:true,getDeliverySource:{success:true,source:{canRequest:true,linked:false,route:sourceRoute}},quoteTTL:120000});
+   await sourceForm.waitFor();
+   await sourceForm.getByLabel(t('delivery.operations.declaredValue'),{exact:true}).fill('25.00');
+   await sourceForm.getByLabel(t('delivery.operations.pickupContact'),{exact:true}).fill('Fixture Sender');
+   await sourceForm.getByLabel(t('delivery.operations.pickupPhone'),{exact:true}).fill('5550100111');
+   await sourceForm.getByLabel(t('delivery.operations.dropoffContact'),{exact:true}).fill('Fixture recipient');
+   await sourceForm.getByLabel(t('delivery.operations.dropoffPhone'),{exact:true}).fill('5550100222');
+   await sourceForm.getByRole('button',{name:t('delivery.customer.getQuote'),exact:true}).click();
+   await sourcePost.click();
+   await page.getByText(t('delivery.detail.paymentStatus')+': '+t('delivery.ui.noPayments'),{exact:true}).waitFor();
+   assert.equal(await sourceForm.count(),0);
+   assert.equal(await separateCheckout.getAttribute('href'),'/delivery/jobs/77');
+   assert.deepEqual(await page.evaluate(()=>window.writes.map(w=>w.name)),['createDelivery']);
    await show('source',{...fx,getDeliverySource:{success:true,source:{canRequest:false,linked:false}}});
    await page.getByText(t('delivery.source.unavailable'),{exact:true}).waitFor();assert.equal(await sourceForm.count(),0);
    assert.deepEqual(await page.evaluate(()=>window.writes),[]);

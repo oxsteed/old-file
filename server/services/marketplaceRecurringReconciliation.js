@@ -134,4 +134,32 @@ async function handleVerifiedEvent(pool,event,stripe=null){
  return {handled:true};
  },'marketplace_recurring_event');
 }
-module.exports={enabled,policy,snapshot,reconcile,cancel,handleVerifiedEvent};
+// No provider calls or enrollment: discover only existing exact buyer-owned
+// subscriptions whose current reviewed mapping identifies the purchased line.
+// Cached observations are historical, not a bill or entitlement.
+async function listForOrder(db,{orderId,actorId}){
+ if(!pid(orderId)||!uuid(actorId))throw fail('marketplace_recurring_invalid',400);
+ if(!enabled())return {enabled:false,items:[]};
+ const {rows:[owner]}=await db.query('SELECT id FROM marketplace_orders WHERE id=$1 AND customer_id=$2',[orderId,actorId]);
+ if(!owner)throw fail('marketplace_recurring_not_found',404);
+ const {rows}=await db.query(`SELECT s.id AS subscription_row_id,s.api_product_id,oi.id AS order_item_id,oi.product_id
+ FROM api_product_subscriptions s JOIN marketplace_order_items oi ON oi.order_id=s.order_id
+ JOIN api_products ap ON ap.id=s.api_product_id AND ap.pricing_type='recurring'
+ WHERE s.order_id=$1 AND s.customer_id=$2 ORDER BY s.id,oi.id LIMIT 501`,[orderId,actorId]);
+ if(rows.length>500)throw fail('marketplace_recurring_unavailable',503);
+ const items=[];
+ for(const row of rows){
+   const config=policy(row.api_product_id);
+   if(!config||!exact(config.marketplaceProductId,row.product_id))continue;
+   try{
+     const scope=await scoped(db,{actorId,apiProductId:row.api_product_id,orderItemId:row.order_item_id,subscriptionRowId:row.subscription_row_id});
+     const {rows:[saved]}=await db.query('SELECT order_item_id,binding_digest,state,period_start,period_end,refreshed_at FROM marketplace_api_recurring_reconciliations WHERE subscription_row_id=$1',[scope.row.id]);
+     if(saved&&(!exact(saved.order_item_id,row.order_item_id)||saved.binding_digest!==scope.binding))continue;
+     items.push({apiProductId:String(row.api_product_id),orderItemId:String(row.order_item_id),subscriptionRowId:String(row.subscription_row_id),
+       currency:'USD',monthlyMinor:config.monthlyMinor,lastObservation:saved?{status:saved.state,periodStart:saved.period_start,periodEnd:saved.period_end,checkedAt:saved.refreshed_at}:null,
+       entitlementGranted:false,enrollmentAvailable:false});
+   }catch(error){if(!(error instanceof AppError)||![404,409].includes(error.status))throw error;}
+ }
+ return {enabled:true,items};
+}
+module.exports={enabled,policy,snapshot,reconcile,cancel,handleVerifiedEvent,listForOrder};

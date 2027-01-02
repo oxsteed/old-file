@@ -3,7 +3,7 @@ import {useTranslation} from 'react-i18next';
 import api from '../../api/axios';
 import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import {useAuth} from '../../context/AuthContext';
-import {retailSettlementReviewText} from './retailSettlementReviewText';
+import {retailSettlementReviewText,retailSettlementWorksheetText} from './retailSettlementReviewText';
 const base='/credit-cashback/admin/retail-settlement-reviews',PAGE=20;
 const stateIndex={pending_review:8,evidence_confirmed:9,rejected:10};
 export default function RetailSettlementReviewPanel({admin=false,businessId=null,scopeKey}){
@@ -11,7 +11,7 @@ export default function RetailSettlementReviewPanel({admin=false,businessId=null
  return <ReviewWorkspace key={JSON.stringify([user?.id,scopeKey,businessId,admin,currentAuthEpoch()])} admin={admin} businessId={businessId} locale={i18n.resolvedLanguage||i18n.language}/>;
 }
 function ReviewWorkspace({admin,businessId,locale}){
- const w=retailSettlementReviewText(locale),epoch=useRef(currentAuthEpoch()).current,alive=useRef(true),seq=useRef(0),lock=useRef(false);
+ const w=retailSettlementReviewText(locale),planText=retailSettlementWorksheetText(locale),epoch=useRef(currentAuthEpoch()).current,alive=useRef(true),seq=useRef(0),lock=useRef(false);
  const [data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(false),[busy,setBusy]=useState(false);
  const [action,setAction]=useState(null),[confirmed,setConfirmed]=useState(false),[password,setPassword]=useState(''),[totp,setTotp]=useState('');
  const current=()=>alive.current&&isCurrentAuthEpoch(epoch);
@@ -51,6 +51,14 @@ function ReviewWorkspace({admin,businessId,locale}){
    {data.entries.map(e=><article key={e.suborderId} className="rounded border border-line-gray-700 p-3 space-y-2">
      <p><strong>{e.businessName||e.businessId}</strong> · #{e.orderId}/{e.suborderId} · {money(e.grossMinor,e.currencyCode)}</p>
      {!e.reviewable&&<p role="status">{w[1]}</p>}
+     {e.settlementWorksheet&&e.settlementWorksheet.state!=='disabled'&&e.settlementWorksheet.payoutEnabled===false&&e.settlementWorksheet.payableMinor===null&&<div className="border rounded p-3 space-y-2">
+       <p className="font-medium">{planText[0]}</p>
+       {typeof e.settlementWorksheet.basisDigest==='string'?<dl className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+         <div><dt>{planText[1]}</dt><dd>{e.settlementWorksheet.policyRevision}</dd></div>
+         {['refundedMerchandiseMinor','modeledRetainedFeeMinor','modeledFeeReversalMinor','modeledReserveMinor','modeledNetAfterReserveMinor'].map((key,index)=><div key={key}><dt>{planText[index+2]}</dt><dd>{money(e.settlementWorksheet[key],e.currencyCode)}</dd></div>)}
+         {['modeledReturnWindowEndsAt','modeledReserveWindowEndsAt'].map((key,index)=><div key={key}><dt>{planText[index+7]}</dt><dd>{e.settlementWorksheet[key]&&Number.isFinite(Date.parse(e.settlementWorksheet[key]))?new Date(e.settlementWorksheet[key]).toLocaleString(locale):'—'}</dd></div>)}
+       </dl>:<p role="status">{planText[9]}</p>}
+     </div>}
      {e.reviews.map(r=><div key={r.id} className="flex flex-wrap gap-2 items-center">
        <span>{w[stateIndex[r.state]]||w[11]} · {money(r.observedMerchandiseMinor,r.currencyCode)}{!r.current?' · '+w[11]:''}</span>
        {admin&&data.enabled&&r.state==='pending_review'&&<>

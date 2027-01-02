@@ -509,6 +509,42 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       await pool.query("INSERT INTO privacy_erasure_requests(user_id,status) VALUES($1,'requested')",[customerId]);
       expect(await retention.sweep(pool,{env})).toBe(0);
       await pool.query("UPDATE privacy_erasure_requests SET status='completed' WHERE user_id=$1",[customerId]);
+      // Raw older-image redaction cannot bypass reviewed retention.
+      await expect(pool.query('UPDATE delivery_assignment_messages SET body_encrypted=NULL,erased_at=NOW() WHERE id=$1',[aged])).rejects.toMatchObject({code:'23514'});
+      await expect(pool.query('UPDATE delivery_assignment_messages SET body_encrypted=NULL,erased_at=NOW(),retention_erased_at=NOW() WHERE id=$1',[aged])).rejects.toMatchObject({code:'23514'});
+      const {rows:[legalHold]}=await pool.query("INSERT INTO legal_compliance_holds(document_id,hold_reason,held_until,placed_by) VALUES($1,'litigation',now()+interval '1 day',$2) RETURNING id",[doc,reviewer]);
+      expect(await retention.sweep(pool,{env})).toBe(0);
+      await pool.query("UPDATE legal_compliance_holds SET held_until=now()-interval '1 day' WHERE id=$1",[legalHold.id]);
+      // Reopening an old request takes the existing subject lock even
+      // without changing its FK. The sweep must skip while it is uncommitted.
+      const reopening=await pool.connect();
+      try{
+        await reopening.query('BEGIN');
+        await reopening.query("UPDATE privacy_erasure_requests SET status='requested' WHERE user_id=$1",[customerId]);
+        expect(await retention.sweep(pool,{env})).toBe(0);
+        await reopening.query('COMMIT');
+      }finally{await reopening.query('ROLLBACK').catch(()=>{});reopening.release();}
+      expect(await retention.sweep(pool,{env})).toBe(0);
+      await pool.query("UPDATE privacy_erasure_requests SET status='completed' WHERE user_id=$1",[customerId]);
+      // The existing legal hold is extended concurrently, not inserted.
+      // Observe the worker actually waiting on the exact document parent,
+      // then confirm the newly committed hold prevents erasure.
+      const holding=await pool.connect();let swept;
+      try{
+        await holding.query('BEGIN');
+        const {rows:[backend]}=await holding.query('SELECT pg_backend_pid() pid');
+        await holding.query("UPDATE legal_compliance_holds SET held_until=now()+interval '1 day' WHERE id=$1",[legalHold.id]);
+        swept=retention.sweep(pool,{env});
+        let blocked=false;
+        for(let i=0;i<100;i++){
+          const {rows:[wait]}=await pool.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS blocked',[backend.pid]);
+          if(wait.blocked){blocked=true;break;}await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        expect(blocked).toBe(true);
+        await holding.query('COMMIT');
+      }finally{await holding.query('ROLLBACK').catch(()=>{});holding.release();}
+      expect(await swept).toBe(0);
+      await pool.query("UPDATE legal_compliance_holds SET held_until=now()-interval '1 day' WHERE id=$1",[legalHold.id]);
       expect(await retention.sweep(pool,{env:off})).toBe(0);
       expect(await retention.sweep(pool,{env})).toBe(1);expect(await retention.sweep(pool,{env})).toBe(0);
       const direct=await chat.exportSubject(pool,driverId,{env});expect(direct.map(r=>r.content)).toEqual(['Retained exact delivery']);expect(direct.retentionErasedCount).toBe(1);
@@ -519,6 +555,7 @@ ddescribe('Group 9 Slice E: exceptions + dispatch (476-485)', () => {
       await expect(chat.exportSubject(pool,driverId,{env})).rejects.toMatchObject({code:'delivery_chat_export_scope_review_required'});
     }finally{
       await pool.query('DELETE FROM delivery_assignment_messages WHERE delivery_job_id=$1',[job.id]);
+      await pool.query('DELETE FROM legal_compliance_holds WHERE document_id=$1',[doc]);
       await pool.query('DELETE FROM legal_document_versions WHERE document_id=$1',[doc]);
       await pool.query('DELETE FROM legal_documents WHERE id=$1',[doc]);
       await pool.query('DELETE FROM privacy_erasure_requests WHERE user_id=$1',[customerId]);

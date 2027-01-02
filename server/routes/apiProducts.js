@@ -10,6 +10,9 @@ router.post('/', requireAuth, rejectImpersonated, apiProductsController.createAp
 router.get('/creator/all', requireAuth, apiProductsController.getCreatorApiProducts);
 router.post('/:productId/publish', requireAuth, rejectImpersonated, apiProductsController.publishApiProduct);
 
+// Buyer-owned subscription evidence only, never raw provider identity.
+router.get('/orders/:orderId/recurring', strictLimiter, requireAuth, rejectImpersonated, apiProductsController.listRecurringForOrder);
+
 // Public route (no auth needed)
 router.get('/:productId', apiProductsController.getApiProduct);
 
