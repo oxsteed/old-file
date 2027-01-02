@@ -304,7 +304,7 @@ function computeAsapWindows(now = Date.now()) {
   };
 }
 
-function CustomerDelivery({ t, initial, onPosted, source }) {
+function CustomerDelivery({ t, initial, onPosted, source, onLinkedRecovery }) {
   const restaurantSource=source?.type==='restaurant_order';
   const procurementSource=source?.type==='procurement_delivery_order';
   const fixedSource=restaurantSource||procurementSource;
@@ -352,6 +352,7 @@ function CustomerDelivery({ t, initial, onPosted, source }) {
   const [posted, setPosted] = useState(null);
   const [proofPin, setProofPin] = useState('');
   const [clientRequestId, setClientRequestId] = useState('');
+  const postLock=useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Quick create Q5 ("Send something"): pickup, drop-off and "what is it?"
@@ -431,6 +432,7 @@ function CustomerDelivery({ t, initial, onPosted, source }) {
 
   const getQuote = async (event) => {
     event.preventDefault();
+    if(source&&posted)return;
     setError('');
     setPosted(null);
     if (!stopsReadyForPricing(origin, destination)) {
@@ -470,7 +472,9 @@ function CustomerDelivery({ t, initial, onPosted, source }) {
   };
 
   const postDelivery = async () => {
+    if (postLock.current) return;
     if (!quote?.id || !Number.isFinite(expiry) || expiry<=Date.now()) { setError(t('delivery.customer.quoteExpired')); return; }
+    postLock.current=true;
     setError('');
     setBusy(true);
     try {
@@ -482,15 +486,19 @@ function CustomerDelivery({ t, initial, onPosted, source }) {
       // the quote, so the quote's stops are always the current ones. ASAP
       // bookings likewise post the exact windows the quote was priced for.
       const response = await createDelivery({ ...payload(timing === 'asap' ? quotedWindowsRef.current : undefined), origin: quote?.origin || origin, destination: quote?.destination || destination, notes, quoteId: quote?.id, clientRequestId: requestId });
-      setPosted(response.job);
+      if(!response?.success||!response.job?.id||!/^\d+$/.test(String(response.job.id)))throw new Error('Invalid booking response');
+      setPosted({...response.job,newBooking:response.duplicate!==true});
       setProofPin(response.proofPin || '');
       if (!source && quickUser?.id && originText && origin?.lat != null) rememberLastSubmission(quickUser.id, 'delivery', { originText, origin });
       setQuote(null);
       onPosted?.();
     } catch (requestError) {
       setError(deliveryError(requestError, t, 'delivery.errors.create'));
+      // A lost booking response must not lead the seller to create/pay a
+      // second courier. Recover the already-bound job only from the server.
+      if(source)await onLinkedRecovery?.();
     } finally {
-      setBusy(false);
+      postLock.current=false;setBusy(false);
     }
   };
 
@@ -506,7 +514,7 @@ function CustomerDelivery({ t, initial, onPosted, source }) {
         </div>
         {!fixedSource&&<QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" quickLabel={t('quickDelivery.quick')} />}
         <form onSubmit={getQuote} className={`delivery-form${quickMode === 'quick' ? ' qc-compact' : ''}`} data-track="ui.2f5c44f3da.8">
-          <fieldset className="delivery-form-fields" disabled={busy}>
+          <fieldset className="delivery-form-fields" disabled={busy||Boolean(source&&posted)}>
           <div className="delivery-stop-grid">
             <label className="delivery-field">
               <span>{t('delivery.customer.pickup')}</span>
@@ -629,8 +637,9 @@ function CustomerDelivery({ t, initial, onPosted, source }) {
             <CheckCircle2 size={34} aria-hidden="true" />
             <h2>{t('delivery.customer.posted')}</h2>
             <p>{posted.reference}</p>
+            {source&&posted.newBooking&&<p>{t('delivery.ui.noPayments')}</p>}
             {proofPin && <p className="delivery-proof-pin"><ShieldCheck size={15} aria-hidden="true" />{t('delivery.detail.pin')}: <strong>{proofPin}</strong></p>}
-            <Link to={`/delivery/jobs/${posted.id}`} className="delivery-button delivery-button--secondary">{t('delivery.operations.viewDelivery')} <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link to={`/delivery/jobs/${posted.id}`} className="delivery-button delivery-button--secondary">{t(source?'delivery.detail.payments':'delivery.operations.viewDelivery')} <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         ) : (
           <div className="delivery-quote-panel">
@@ -2012,6 +2021,14 @@ function DeliveryWorkspace({source}) {
     }).catch(()=>{if(live)setSourceState('error');});return()=>{live=false;};
   },[source?.type,source?.id,source?.leg]);
 
+  const recoverLinkedSource=async()=>{
+    try {
+      const result=await getDeliverySource(source);
+      if(result?.success&&result.source?.linked===true) {
+        setSourceInfo(result.source);setSourceState('linked');setShowFullForm(false);
+      }
+    }catch { /* uncertain: leave current exact retry/error visible */ }
+  };
   useEffect(() => {
     if (showFullForm && view==='book') formRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block: 'start' });
   }, [showFullForm]);
@@ -2069,7 +2086,7 @@ function DeliveryWorkspace({source}) {
               <h2>{t('delivery.source.linkedSource')}</h2><p>{source.type==='restaurant_order'?restaurantCourierMessage(i18n.resolvedLanguage||i18n.language):t('delivery.source.separatePayment')}</p>
               {sourceState==='loading'&&<p role="status">{t('common.loading')}</p>}
               {['unavailable','error'].includes(sourceState)&&<p role="alert">{t('delivery.source.unavailable')}</p>}
-              {sourceState==='linked'&&<>{sourceInfo.status==='delivered'&&sourceInfo.verifiedDelivery!==true?<p role="alert">{t('delivery.source.unavailable')}</p>:<p>{statusLabel(sourceInfo.status,t)}</p>}{typeof sourceInfo.jobId==='string'&&/^[1-9]\d{0,18}$/.test(sourceInfo.jobId)&&BigInt(sourceInfo.jobId)<=9223372036854775807n&&<Link to={`/delivery/jobs/${encodeURIComponent(sourceInfo.jobId)}`}>{t('delivery.operations.viewDelivery')}</Link>}</>}
+              {sourceState==='linked'&&<>{sourceInfo.status==='delivered'&&sourceInfo.verifiedDelivery!==true?<p role="alert">{t('delivery.source.unavailable')}</p>:<p>{statusLabel(sourceInfo.status,t)}</p>}{typeof sourceInfo.jobId==='string'&&/^[1-9]\d{0,18}$/.test(sourceInfo.jobId)&&BigInt(sourceInfo.jobId)<=9223372036854775807n&&<Link to={`/delivery/jobs/${encodeURIComponent(sourceInfo.jobId)}`}>{t(['posted','assigned'].includes(sourceInfo.status)&&['required','pending','review'].includes(sourceInfo.courierPayment)?'delivery.detail.payments':'delivery.operations.viewDelivery')}</Link>}{sourceInfo.courierPayment&&<p role="status">{t('delivery.detail.paymentStatus')}: {t(({required:'delivery.ui.noPayments',pending:'delivery.detail.paymentStates.pending',confirmed:'delivery.detail.paymentStates.paid',review:'delivery.ui.checkPayment'})[sourceInfo.courierPayment]||'delivery.detail.checkoutUnavailable')}</p>}</>}
             </section>}
             {showFullForm && (!source||sourceState==='ready') && (
               <div ref={formRef} className="delivery-booking-form">
@@ -2078,6 +2095,7 @@ function DeliveryWorkspace({source}) {
                   t={t}
                   initial={prefill}
                   source={source}
+                  onLinkedRecovery={recoverLinkedSource}
                   onPosted={() => setPostedVersion((version) => version + 1)}
                 />
               </div>

@@ -14,6 +14,7 @@ interface Reaction {
 interface MessageReactionsProps {
   conversationId: string | number;
   messageId: string | number;
+  businessId?: string | number | null;
   reactions?: Reaction[];
   onReactionsUpdate?: (reactions: Reaction[]) => void;
 }
@@ -32,10 +33,12 @@ const REACTION_KEYS = Object.keys(REACTION_EMOJI);
 export default function MessageReactions({
   conversationId,
   messageId,
+  businessId = null,
   reactions = [],
   onReactionsUpdate,
 }: MessageReactionsProps) {
   const { t } = useTranslation();
+  const reactionPath=businessId?"/businesses/"+businessId+"/messages/"+conversationId+"/messages/"+messageId+"/reactions":"/messages/conversations/"+conversationId+"/"+messageId+"/reactions";
   const [showPicker, setShowPicker] = useState(false);
   const [loading, setLoading] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -64,7 +67,7 @@ export default function MessageReactions({
     setLoading(true);
     try {
       const response = await api.post(
-        `/messages/conversations/${conversationId}/${messageId}/reactions`,
+        reactionPath,
         { reaction }
       );
       onReactionsUpdate?.(response.data.allReactions);
@@ -86,7 +89,7 @@ export default function MessageReactions({
     setLoading(true);
     try {
       const response = await api.delete(
-        `/messages/conversations/${conversationId}/${messageId}/reactions`,
+        reactionPath,
         { data: { reaction } }
       );
       onReactionsUpdate?.(response.data.allReactions);

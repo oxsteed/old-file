@@ -363,7 +363,7 @@ async function findLiveQuote(userId, inputHash) {
 // composed address parts. A stop with no text at all still fails fast, and
 // an address no provider can locate fails with a plain error instead of
 // telling the customer to pick a suggestion they already picked.
-async function resolveStopCoordinates(body = {}) {
+async function resolveStopCoordinates(body = {}, pinnedMarketplaceRoute = null) {
   const resolved = { ...body };
   for (const key of ['origin', 'destination']) {
     const stop = place(body[key]);
@@ -377,6 +377,22 @@ async function resolveStopCoordinates(body = {}) {
     const located = await geocodeAddress(query);
     if (!located || !Number.isFinite(Number(located.lat)) || !Number.isFinite(Number(located.lng))) {
       throw new AppError('We could not locate that address', 400, 'delivery_address_not_locatable');
+    }
+    if (pinnedMarketplaceRoute) {
+      const pinned=pinnedMarketplaceRoute[key];
+      const normalize=value=>String(value??'').trim().replace(/\s+/g,' ').toLowerCase();
+      // The exact seller and buyer addresses are authoritative. A provider
+      // resolving the same street name in another ZIP/city is NOT fulfillment.
+      // Apartment/unit remains the locked shipping address; geocoding proves
+      // the building, not access to the unit.
+      const street=String(pinned?.address||'').split(',')[0];
+      if(!pinned?.postalCode || located.lat==null || located.lng==null || Math.abs(Number(located.lat))>90 || Math.abs(Number(located.lng))>180 ||
+          normalize(located.zip)!==normalize(pinned.postalCode) ||
+          normalize(located.addressLine1)!==normalize(street) ||
+          normalize(located.city)!==normalize(pinned.city) ||
+          normalize(located.state)!==normalize(pinned.state) ||
+          !['us','usa','united states','united states of america'].includes(normalize(located.country)))
+        throw new AppError('The provider could not verify the linked delivery address and postal code',409,'delivery_source_ineligible');
     }
     resolved[key] = {
       ...stop,
@@ -519,18 +535,19 @@ exports.quote = async (req, res, next) => {
     // body: create() hashes its own body the same way, so the quote only
     // matches when the client posts the located stops it was quoted for.
     const source=sourceBinding.normalizeSource(req.body.source);
-    let input=req.body,sourceContext=null;
+    let input=req.body,sourceContext=null,pinnedMarketplaceRoute=null;
     if(source){
       // Authorize the source before geocoding; browser coordinates/display labels
       // cannot override a paid source address. The exact resolved quote is pinned.
       const context=await sourceBinding.loadSource(pool,source,req.user.id);
+      if(source.type==='marketplace_suborder')pinnedMarketplaceRoute=context;
       const geocodeStop=(submitted,pinned)=>{
         const stop=place(submitted);
         return {...stop,lat:null,lng:null,...(pinned?.postalCode?{display:[pinned.address,pinned.city,pinned.state,pinned.postalCode,pinned.country].join(', ')}:{})};
       };
       input={...req.body,source,origin:geocodeStop(req.body.origin,context.origin),destination:geocodeStop(req.body.destination,context.destination)};
     }
-    const resolved = await resolveStopCoordinates(input);
+    const resolved = await resolveStopCoordinates(input,pinnedMarketplaceRoute);
     if(source){
       resolved.origin={...place(input.origin),lat:resolved.origin.lat,lng:resolved.origin.lng};
       resolved.destination={...place(input.destination),lat:resolved.destination.lat,lng:resolved.destination.lng};
@@ -1066,7 +1083,10 @@ async function finishExtraStop(req,res,next,skip=false) {
     if(!stop)throw new AppError('Delivery stop not found',404,'delivery_stop_not_found');
     if(stop.status!=='pending')throw new AppError('This stop is already done',409,'delivery_stop_conflict');
     assertExtraStopAction(job,stops,stop,{skip});
-    if(!skip&&stop.stop_type==='pickup')await require('../services/localDeliveryFunding').assertDeliveryFunding(client,job);
+    if(!skip&&stop.stop_type==='pickup'){
+      await require('../services/localDeliveryFunding').assertDeliveryFunding(client,job);
+      await require('../services/procurementCourierReconciliation').assertPickup(client,job);
+    }
     const {rows:[changed]}=await client.query(
       `UPDATE delivery_job_stops SET status=$3,completed_at=NOW(),completed_by_user_id=$2,updated_at=NOW()
         WHERE id=$1 AND delivery_job_id=$4 AND status='pending' RETURNING *`,[stop.id,req.user.id,skip?'skipped':'completed',job.id]);
@@ -1426,7 +1446,10 @@ exports.updateStatus = async (req,res,next) => {
     let pickupConfirmation = null;
     if (requested === 'picked_up') pickupConfirmation = normalizePickupConfirmation(req.body, job);
     let payoutEligible = false;
-    if (requested === 'picked_up') await assertDeliveryFunding(client, job);
+    if (requested === 'picked_up') {
+      await assertDeliveryFunding(client, job);
+      await require('../services/procurementCourierReconciliation').assertPickup(client,job);
+    }
     let coreStop = null;
     if (requested === 'picked_up' || requested === 'delivered') {
       const stops = await loadStoredStops(client, job, {kind:'assigned', id:req.user.id});

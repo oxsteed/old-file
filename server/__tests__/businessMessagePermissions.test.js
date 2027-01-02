@@ -1,4 +1,6 @@
 'use strict';
+// These older tests isolate existing thread/attachment SQL; the new action scope is covered by its real SQL suite.
+jest.mock('../services/businessTeamMessageActions',()=>({...jest.requireActual('../services/businessTeamMessageActions'),readActions:jest.fn().mockResolvedValue({canWrite:false,allowed:[],rows:[]})}));
 
 jest.mock('../utils/storage',()=>({ uploadFile: jest.fn(), getSignedDownloadUrl: jest.fn() }));
 jest.mock('../services/businessConversationSync',()=>({...jest.requireActual('../services/businessConversationSync'),ensureLegacyConversationLink: jest.fn()}));
@@ -102,7 +104,7 @@ test('all business messaging HTTP routes register their fine permission gate',()
   const routes=router.stack.filter(layer=>layer.route?.path.includes('/messages'));
   // Slice D (item 36): 12 with the shared-files list route, which carries
   // the same business + fine message gates as the other read routes.
-  expect(routes).toHaveLength(12);
+  expect(routes).toHaveLength(16);
   for(const {route}of routes){
     const handlers=route.stack.map(layer=>layer.handle);
     const business=handlers.findIndex(handler=>handler.scopeGate?.kind==='business');

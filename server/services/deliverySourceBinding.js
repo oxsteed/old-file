@@ -1,5 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
+const {currentFundingSql}=require('./localDeliveryFunding');
 const AppError = require('../utils/appError');
 const restaurantSource = require('./restaurantDeliverySource');
 const procurementSource = require('./procurementDeliverySource');
@@ -106,13 +107,29 @@ async function assertDispatchSource(db,job) {
   if(quote.input_snapshot?.sourceRevision!==sourceRevision(source,context,quote.request_hash))throw unavailable();
   if(manifestMode)await require('./marketplaceCourierReceipt').verifyManifest(db,{job,quote,manifest:context.receiptManifest});
 }
+// Only the courier payer can see the state of their independent base fee.
+ // Paid-looking rows or a goods payment are never sufficient evidence.
+async function readCourierPayment(db,jobId,actor) {
+  const {rows:[payment]}=await db.query(`SELECT ${currentFundingSql('j')} AS funded,
+    (SELECT COUNT(*)::integer FROM delivery_payments p WHERE p.delivery_job_id=j.id AND p.delivery_extra_id IS NULL) AS attempts,
+    EXISTS(SELECT 1 FROM delivery_payments p WHERE p.delivery_job_id=j.id AND p.delivery_extra_id IS NULL
+      AND p.customer_user_id=j.customer_user_id AND p.amount_cents=j.customer_total_cents AND upper(p.currency)='USD'
+      AND p.status='pending' AND p.captured_at IS NULL) AS pending
+    FROM delivery_jobs j WHERE j.id=$1 AND j.customer_user_id=$2`,[jobId,actor]);
+  if(!payment)return null;
+  if(payment.funded===true)return 'confirmed';
+  if(payment.attempts===0)return 'required';
+  if(payment.attempts===1&&payment.pending===true)return 'pending';
+  return 'review';
+}
 async function readSource(db,source,actor) {
   const access=await loadSource(db,source,actor,{read:true});
   const {rows:[job]}=await db.query(`SELECT j.id,j.customer_user_id,j.status,j.proof_verified_at,j.delivered_at,j.picked_up_at,EXISTS(SELECT 1 FROM delivery_proofs p WHERE p.delivery_job_id=j.id AND p.verification_status='verified' AND p.verified_at IS NOT NULL) AS has_verified_proof FROM delivery_source_bindings x JOIN delivery_jobs j ON j.id=x.delivery_job_id WHERE x.source_type=$1 AND x.source_id=$2 AND x.leg=$3`,[source.type,source.id,source.leg]);
   let route=null;
   if(!job&&enabled()&&access.canShip){try{const {receiptManifest,...visible}=await loadSource(db,source,actor);route=visible;}catch(error){if(![404,409].includes(error.statusCode||error.status))throw error;}}
   return {linked:!!job,status:job?.status??null,verifiedDelivery:job?.status==='delivered'&&!!job.proof_verified_at&&!!job.delivered_at&&!!job.picked_up_at&&job.has_verified_proof===true,
-    jobId:job&&same(job.customer_user_id,actor)?String(job.id):null,canRequest:!!route,route};
+    jobId:job&&same(job.customer_user_id,actor)?String(job.id):null,canRequest:!!route,route,
+    ...(job&&same(job.customer_user_id,actor)?{courierPayment:await readCourierPayment(db,job.id,actor)}:{})};
 }
 async function listMarketplaceSources(db,businessId,actor) {
   if(!enabled())return [];

@@ -20,3 +20,24 @@ POST `/:productId/recurring/reconcile` and POST `/:productId/recurring/cancel` o
 Connected account subscription and invoice events are isolated from platform plans. Matching existing reviewed bindings trigger a fresh provider read, not a stale event snapshot. A scoped digest gives exact event replay idempotence in the same database transaction. Recognized invoice-linked charge refunds update evidence and unrelated connected events remain outside this lane. The default-off flag and missing contract mean no production enrollment or active grant is introduced. The current provider-version and connected-event contract must be tested against a non-production approved merchant before configuration.
 
 To launch actual recurring sales, approve the initial purchased-line meaning (setup charge versus first paid recurring period), seller recurring offer, starting billing period, change/proration, tax, merchant receipt, net payable, platform fees and exact full/partial refund reversal/chargeback settlement. Then integrate canonical ledger posting and authoritative recurring entitlements with rollback, privacy retention, buyer UI and native provider sandbox verification. Do not turn on a billing flag merely because synthetic provider tests pass.
+
+## Customer evidence and access safeguards
+
+The buyer order page can show the existing-subscription evidence panel only with
+`VITE_MARKETPLACE_RECURRING_RECONCILIATION=true` and the server's separate
+default-off reviewed configuration. The buyer-scoped
+GET `/api/api-products/orders/:orderId/recurring` returns only exact existing
+subscription and order-line identifiers, configured monthly price (not a bill)
+and the last stored observation, never provider tokens or account references.
+Refreshing performs the existing scoped provider read; customers must affirm
+period-end cancellation before requesting it. An uncertain response never
+claims success; a subsequent read may confirm the actual provider state. No
+new enrollment or subscription key entitlement is enabled. Unlinked recurring
+API products no longer let noncreators create or use keys merely because the
+Marketplace listing link is missing. Creator access and nonrecurring legacy
+unlinked keys retain their prior scope. The actual recurring billing contract,
+settlement, and entitlement lifecycle remain blocked on reviewed policy and
+provider sandbox verification, not a UI toggle.
+
+Local tests use only synthetic provider objects: recurring SQL evidence,
+explicit route authorization and key guards, and mounted buyer/admin UI.

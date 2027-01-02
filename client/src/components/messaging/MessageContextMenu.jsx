@@ -31,6 +31,7 @@ export default function MessageContextMenu({
   canEdit = false,
   canDelete = false,
   canModerate = false,
+  canReport = canModerate,
   canReply = false,
   canStar = false,
   showHistory = false,
@@ -40,7 +41,7 @@ export default function MessageContextMenu({
 }) {
   const { t } = useTranslation();
   const menuRef = useRef(null);
-  const items = buildMessageActionItems({ canEdit, canDelete, canModerate, canReply, canStar, showHistory, isStarred });
+  const items = buildMessageActionItems({ canEdit, canDelete, canModerate:canModerate||canReport, canReply, canStar, showHistory, isStarred }).filter(item=>!['block','sep-block'].includes(item.id)||canModerate);
 
   useEffect(() => {
     if (!touchOpened) {

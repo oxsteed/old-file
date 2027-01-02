@@ -176,7 +176,7 @@ async function generateApiKey(req, res) {
 
     if (!product.rows.length) return sendError(res, 404, 'Product not found');
 
-    if(product.rows[0].marketplace_product_id&&!await digital.mayGenerateKey(pool,{apiProductId:productId,customerId:userId}))return sendError(res,403,'Matching paid entitlement required','digital_entitlement_unavailable');
+    if((product.rows[0].marketplace_product_id||product.rows[0].pricing_type==='recurring')&&!await digital.mayGenerateKey(pool,{apiProductId:productId,customerId:userId}))return sendError(res,403,'Matching paid entitlement required','digital_entitlement_unavailable');
     const apiKey = generateKey();
     const keyHash = hashKey(apiKey);
     const keyPrefix = apiKey.substring(0, 20);
@@ -327,6 +327,8 @@ async function recurringAction(req,res,action){
   try{
     const actorId=req.user?.id;
     if(!actorId)return sendError(res,401,'Unauthorized');
+    res.set('Cache-Control','no-store');
+    if(action==='cancel'&&req.body?.confirmPeriodEnd!==true)return sendError(res,400,'Confirm cancellation at the end of the billing period','marketplace_recurring_cancel_confirmation');
     const result=await recurring[action](pool,{actorId,apiProductId:req.params.productId,
       subscriptionRowId:req.body?.subscriptionRowId,orderItemId:req.body?.orderItemId});
     res.set('Cache-Control','no-store');
@@ -337,10 +339,21 @@ async function recurringAction(req,res,action){
     return sendError(res,503,'Recurring provider state could not be verified','marketplace_recurring_provider_unavailable');
   }
 }
+async function listRecurringForOrder(req,res){
+ res.set('Cache-Control','no-store');
+ try{
+  const result=await recurring.listForOrder(pool,{actorId:req.user?.id,orderId:req.params.orderId});
+  return res.json({success:true,data:result});
+ }catch(error){
+  if(error instanceof AppError)return sendError(res,error.status,error.message,error.code);
+  return sendError(res,503,'Recurring provider state could not be verified','marketplace_recurring_provider_unavailable');
+ }
+}
 const reconcileRecurring=(req,res)=>recurringAction(req,res,'reconcile');
 const cancelRecurring=(req,res)=>recurringAction(req,res,'cancel');
 
 module.exports = {
+  listRecurringForOrder,
   reconcileRecurring,
   cancelRecurring,
   createApiProduct,

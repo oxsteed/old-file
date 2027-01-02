@@ -8,7 +8,7 @@ import './MsgTrust.css';
 // Item 52: report one specific message bubble, not the whole conversation.
 const REPORT_REASONS = ['spam', 'harassment', 'fraud', 'scam', 'inappropriate', 'other'];
 
-export default function ReportMessageModal({ conversationId, messageId, messagePreview, onClose, onSuccess }) {
+export default function ReportMessageModal({ conversationId, businessId = null, messageId, messagePreview, onClose, onSuccess }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('spam');
   const [description, setDescription] = useState('');
@@ -19,9 +19,9 @@ export default function ReportMessageModal({ conversationId, messageId, messageP
     if (saving) return;
     setSaving(true);
     try {
-      await api.post(`/messages/conversations/${conversationId}/messages/${messageId}/report`, {
+      await api.post(businessId?"/businesses/"+businessId+"/messages/"+conversationId+"/messages/"+messageId+"/report":`/messages/conversations/${conversationId}/messages/${messageId}/report`, {
         reason,
-        description: description.trim() || undefined,
+        description: businessId?undefined:description.trim() || undefined,
       });
       toast.success(t('msgTrust.report.submitted'));
       onSuccess?.();
@@ -62,7 +62,7 @@ export default function ReportMessageModal({ conversationId, messageId, messageP
               <option key={value} value={value}>{t(`msgTrust.report.reasons.${value}`)}</option>
             ))}
           </select>
-          <label className="msg-trust-label" htmlFor="msg-trust-report-description">
+          {!businessId && <><label className="msg-trust-label" htmlFor="msg-trust-report-description">
             {t('msgTrust.report.details')}
           </label>
           <textarea
@@ -72,7 +72,7 @@ export default function ReportMessageModal({ conversationId, messageId, messageP
             onChange={(event) => setDescription(event.target.value)}
             maxLength={2000}
             rows={4}
-          />
+          /></>}
           <div className="msg-trust-modal-actions">
             <button type="button" className="msg-trust-btn" onClick={onClose} disabled={saving} data-track-private>
               {t('common.cancel')}

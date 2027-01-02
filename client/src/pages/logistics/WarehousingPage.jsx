@@ -11,6 +11,7 @@ import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill'
 import WarehouseClient from './WarehouseClient';
 import { WorkspaceTabs, WorkspaceList, Fact } from './FulfillmentWorkspacePanels';
 import { useFulfillmentList,listPayload,numberOrNull,localNumber,localDate } from './fulfillmentWorkspaceReads';
+const ProcurementCourierReconciliation=import.meta.env.VITE_DELIVERY_PROCUREMENT_RECONCILIATION_ENABLED==='true'?lazy(()=>import('./ProcurementCourierReconciliation')):null;
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
 import '../../styles/logistics/FulfillmentWorkspace.css';
@@ -80,6 +81,7 @@ function WarehouseResults({tab}){
         {warehouse&&<><Fact label={t('logistics.fulfillment.location')}>{[row.city,row.country].filter(Boolean).join(', ')||'—'}</Fact><Fact label={t('logistics.fulfillment.activeReceipts')}>{n(row.active_receipts)}</Fact>{row.total_sqft!=null&&<Fact label={t('logistics.warehousing.sqft')}>{n(row.total_sqft)}</Fact>}</>}
         </dl>
         {delivery&&import.meta.env.VITE_DELIVERY_PROCUREMENT_SOURCE_ENABLED==='true'&&String(row.recipient_user_id)===String(user?.id)&&user?.id&&row.method==='ship_to_buyer'&&row.allocation_id!=null&&row.id!=null&&<footer><Link className="lx-btn-secondary" to={'/delivery?sourceType=procurement_delivery_order&sourceId='+encodeURIComponent(String(row.id))+'&leg=dispatch'}>{t('delivery.source.linkedSource')}</Link></footer>}
+        {delivery&&ProcurementCourierReconciliation&&canAccessOperationsWorkspace(user)&&user?.logistics_role!=='sourcing_operator'&&row.method==='ship_to_buyer'&&row.allocation_id!=null&&<Suspense fallback={<p role="status">…</p>}><ProcurementCourierReconciliation key={row.id} deliveryId={row.id} deliveryState={row.status} onReconciled={state.retry}/></Suspense>}
         {allocation&&row.id!=null&&<footer><Link to={`/logistics/allocations/${encodeURIComponent(row.id)}`} className="lx-btn-secondary">{t('logistics.fulfillment.viewAllocation')}</Link></footer>}
       </article>;
     })}
