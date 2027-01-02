@@ -718,6 +718,9 @@ function VerifyWorkspace({accountId,epoch}) {
             ))}
           </ul>
           <h3>{t('oxsteedVerify.assistedSettleTitle')}</h3>
+          {capabilities.assistedSettlementAvailable !== true ? (
+            <p role="status" id="verify-assisted-settlement-unavailable">{t('oxsteedVerify.availabilityDisabled')}</p>
+          ) : (
           <form className="verify-form" onSubmit={(e) => e.preventDefault()}>
             <label>{t('supportInfo.assistedSessionId')}
               <input value={assistedSettle.sessionId} required
@@ -754,6 +757,7 @@ function VerifyWorkspace({accountId,epoch}) {
                 ))}
             </div>
           </form>
+          )}
         </section>
       )}
 

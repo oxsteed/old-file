@@ -137,6 +137,7 @@ describeDb('oxsteed verify', () => {
     await expect(enrollFace(bob, vec(1)))
       .rejects.toMatchObject({ code: 'verify_duplicate_face' });
     const mine = await verify.getMyIdentity(bob);
+    expect(mine.capabilities.assistedSettlementAvailable).toBe(false);
     expect(mine.identity.tier).toBe(0);
     const { rows } = await pool.query(
       `SELECT e.purpose FROM verify_embeddings e

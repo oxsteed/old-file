@@ -381,6 +381,9 @@ async function getMyIdentity(userId) {
     credentialConfigured: vc.credentialKeysConfigured(),
     diditConfigured: Boolean(process.env.DIDIT_API_KEY),
     enrollmentEnabled: Boolean(cfg.enrollment_enabled),
+    // The source-only hold forbids new institutional verdict settlement until
+    // beneficiary/session consent binding is proven. Other station tools remain available.
+    assistedSettlementAvailable: false,
     dedupEnabled: Boolean(cfg.dedup_enabled),
     tier0MonthlyCeilingHtgMinor: cfg.tier0_monthly_ceiling_htg_minor,
     printedCardFirstFree: Boolean(cfg.printed_card_first_free),

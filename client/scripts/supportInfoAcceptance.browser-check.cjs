@@ -11,7 +11,7 @@ const auth=`import{useSyncExternalStore}from'react';import {advanceAuthEpoch}fro
 const api=`
 const wait=ms=>new Promise(r=>setTimeout(r,ms));const err=()=>Promise.reject(Object.assign(Error('synthetic'),{response:{status:503,data:{error:{unexpected:'Synthetic object'}}}}));const res=data=>({data});const idFor=a=>a==='actor-a'?'OXP-1111-2222-3333':'OXP-4444-5555-6666';const station={id:'station-1',name:'Synthetic station'};
 const subject='OXP-9000-0000-0001';const job={id:'print-1',oxsteedId:subject,tier:2,priceMinor:1234,currencyCode:'KWD',paymentStatus:'due',status:'queued',stationId:station.id};
-const cap={enrollmentEnabled:true,credentialConfigured:true,printedCardAvailable:true,printedCardNextFree:false,printedCardNextPriceMinor:1234,printedCardCurrency:'KWD',walletAppleAvailable:false,walletGoogleAvailable:false,faceEnrollmentAvailable:false};
+const cap={...(window.missingAssistedCapability?{}:{assistedSettlementAvailable:false}),enrollmentEnabled:true,credentialConfigured:true,printedCardAvailable:true,printedCardNextFree:false,printedCardNextPriceMinor:1234,printedCardCurrency:'KWD',walletAppleAvailable:false,walletGoogleAvailable:false,faceEnrollmentAvailable:false};
 export default{
  async get(url,options={}){const actor=window.fixtureActor;window.reads.push({url,actor,params:options.params});
   if(url==='/verify/me'){
@@ -67,7 +67,7 @@ async function fixture(){
   if(url.pathname==='/catalog.js'){res.setHeader('Content-Type','text/javascript');const lang=url.searchParams.get('lang')||'en';return res.end('window.catalog='+fs.readFileSync(path.join(root,'src/locales',lang+'.json'),'utf8')+';window.commonCatalog='+fs.readFileSync(path.join(root,'src/i18n/locales',lang,'common.json'),'utf8')+';');}
   const lang=url.searchParams.get('lang')||'en',dark=url.searchParams.has('dark'),dir=lang==='ar'?'rtl':'ltr';
   res.setHeader('Content-Type','text/html; charset=utf-8');
-  res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'" style="font-size:'+(url.searchParams.has('large')?'20':'16')+'px"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.fixtureActor="actor-a";window.reads=[];window.writes=[];window.pinMalformed='+url.searchParams.has('pinMalformed')+';window.primaryFail='+url.searchParams.has('primaryFail')+';window.secondaryFail='+url.searchParams.has('secondaryFail')+';window.unknownPrice='+url.searchParams.has('unknownPrice')+';</script><script src="/catalog.js?lang='+lang+'"></script><script src="/app.js"></script></body></html>');
+  res.end('<!doctype html><html lang="'+lang+'" dir="'+dir+'" class="'+(dark?'dark':'')+'" data-theme="'+(dark?'dark':'light')+'" style="font-size:'+(url.searchParams.has('large')?'20':'16')+'px"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script>window.fixtureActor="actor-a";window.missingAssistedCapability=' + url.searchParams.has('missingAssistedCapability') + ';window.reads=[];window.writes=[];window.pinMalformed='+url.searchParams.has('pinMalformed')+';window.primaryFail='+url.searchParams.has('primaryFail')+';window.secondaryFail='+url.searchParams.has('secondaryFail')+';window.unknownPrice='+url.searchParams.has('unknownPrice')+';</script><script src="/catalog.js?lang='+lang+'"></script><script src="/app.js"></script></body></html>');
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],unexpected=[];
@@ -148,6 +148,8 @@ test('Verify: actor scope, exact print price, station recipient card, stale/priv
   assert.equal(await page.locator('main').count(),1);
   assert.match(await page.locator('#verify-credentials').textContent(),/KWD\s+1\.234/);
   const print=page.locator('#verify-station-print'),mark=print.getByRole('button',{name:'Mark printed'});
+  await print.locator('#verify-assisted-settlement-unavailable').waitFor();assert.equal(await print.locator('#verify-assisted-settlement-unavailable').textContent(),'Unavailable');
+  assert.equal(await print.getByRole('button',{name:'Settle as pass',exact:true}).count(),0);
   assert.equal(await mark.isDisabled(),true);
   await print.getByLabel('Current password',{exact:true}).fill('synthetic-pass');
   assert.equal(await mark.isDisabled(),true,'paid print requires attestation');
@@ -185,6 +187,11 @@ test('Verify: actor scope, exact print price, station recipient card, stale/priv
   assert.equal(await page.getByRole('button',{name:'Set station PIN',exact:true}).count(),0);
   await page.screenshot({path:dir+'/verify-partial-error.png',fullPage:true});
   await page.goto(origin+'/verify?primaryFail');await page.getByRole('alert').first().waitFor();assert.equal(await page.getByText('No OxSteed Verify identity enrolled yet.',{exact:true}).count(),0);
+  await page.goto(origin+'/verify?missingAssistedCapability');
+  await page.locator('#verify-assisted-settlement-unavailable').waitFor();
+  assert.equal(await page.getByRole('button',{name:'Settle as pass',exact:true}).count(),0);
+  assert.equal(await page.locator('#verify-station-print').getByRole('button',{name:'Mark printed'}).count(),1);
+  assert.equal((await page.evaluate(()=>window.writes)).filter(w=>w.url.includes('/assisted-sessions/')).length,0);
   for(const [w,lang,dark,large]of[[1280,'en',false,false],[390,'en',false,false],[320,'ar',true,true]]){
    await page.setViewportSize({width:w,height:900});
    await page.goto(origin+'/verify?lang='+lang+(dark?'&dark':'')+(large?'&large':''));
