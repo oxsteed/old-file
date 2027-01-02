@@ -9,3 +9,15 @@ test('immutable preoptimization recipe permits only exact manifest copy compatib
  assert.throws(()=>c.derive(Buffer.concat([d,Buffer.from('\n')]),i));
  assert.throws(()=>c.derive(d,Buffer.concat([i,Buffer.from('\n')])));
 });
+
+test('same-runtime control changes exactly three historical FROM pins and retains all original evidence',()=>{
+ const d=cp.execFileSync('git',['show',c.RECIPE+':Dockerfile']),i=cp.execFileSync('git',['show',c.RECIPE+':.dockerignore']);
+ const baseline=c.derive(d,i,c.OLD_RUNTIME),aligned=c.derive(d,i,c.NEW_RUNTIME);
+ assert.equal(hash(aligned),c.PATCHED_NEW_RUNTIME);
+ assert.equal(aligned.toString().replaceAll('FROM node:'+c.NEW_RUNTIME,'FROM node:'+c.OLD_RUNTIME),baseline.toString());
+ assert.throws(()=>c.derive(d,i,'25.0.0-alpine'));
+ const candidate=Buffer.from(['release-meta','client-build','runtime-base'].map(stage=>'FROM node:'+c.NEW_RUNTIME+' AS '+stage).join('\n'));
+ assert.equal(c.candidateRuntime(candidate),c.NEW_RUNTIME);
+ assert.throws(()=>c.candidateRuntime(Buffer.from(candidate.toString().replace('FROM node:'+c.NEW_RUNTIME,'FROM node:'+c.OLD_RUNTIME))));
+ assert.throws(()=>c.candidateRuntime(Buffer.concat([candidate,Buffer.from('\nFROM node:'+c.NEW_RUNTIME+' AS runtime-base')])));
+});

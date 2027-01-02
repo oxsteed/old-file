@@ -48,7 +48,8 @@ const bcrypt=require('/app/server/node_modules/bcrypt');assert(bcrypt.compareSyn
  assert.equal(metadata.schemaVersion,1);assert.equal(fs.readFileSync('/app/server/.release','utf8').trim(),metadata.release);
  console.log(JSON.stringify({
   server:summarize('/app/server',true),sourceLocales:summarize('/app/client/src',true),
-  browser:summarize('/app/client/dist',false),release:metadata.release,gitSha:metadata.gitSha
+  browser:summarize('/app/client/dist',false),release:metadata.release,gitSha:metadata.gitSha,
+  runtime:{node:process.version,openssl:process.versions.openssl,modules:process.versions.modules}
  }));
 })().catch(e=>{console.error(e.message);process.exitCode=1});
 `;
@@ -173,6 +174,7 @@ async function verify(baseline,candidate) {
     const [before,after]=results;
     assert.notEqual(before.config.id,after.config.id);
     assert.deepEqual(after.config.health,before.config.health);
+    assert.deepEqual(after.files.runtime,before.files.runtime,'baseline must use the exact candidate runtime and native ABI');
     // Same app/server source/dependencies and locales, excluding only release
     // identity file content (candidate and baseline use distinct Git SHAs).
     // Ignore overall server byte count, because release ID strings may vary.
