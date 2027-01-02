@@ -1,6 +1,9 @@
 'use strict';
-const encryption=require('../security/scheduledMessageContentEncryption');
+const ownerGates=require('../security/messageOwnerMaintenanceGates');
 async function main(args){
+  if(!ownerGates.SCHEDULED_MESSAGE_OWNER_MAINTENANCE_APPROVED)
+    throw Object.assign(new Error('disabled'),{code:'scheduled_message_encryption_owner_maintenance_disabled'});
+  const encryption=require('../security/scheduledMessageContentEncryption');
   if(!encryption.STAGE_SCHEDULED_MESSAGES)throw Object.assign(new Error('disabled'),{code:'scheduled_message_encryption_stage_disabled'});
   const [operation,confirmation,afterFlag,rawId,limitFlag,rawLimit]=args;
   const limit=Number(rawLimit);

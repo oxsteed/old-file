@@ -8,6 +8,7 @@ const MESSAGE_NOTIFICATION_OUTBOX_CUTOVER_APPROVED=false;
 if(READ_MESSAGE_NOTIFICATION_OUTBOX&&(!STAGE_MESSAGE_NOTIFICATION_OUTBOX||!MESSAGE_NOTIFICATION_OUTBOX_CUTOVER_APPROVED))
   throw new Error('message_notification_outbox_cutover_not_approved');
 
+const ownerGates=require('./messageOwnerMaintenanceGates');
 const keyring=require('../utils/encryptionKeyring');
 const {AppError}=require('../middleware/errorHandler');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -136,7 +137,7 @@ async function eraseForUser(client,userId){
     WHERE EXISTS(SELECT 1 FROM users u WHERE u.id=$1 AND u.pseudonymized_at IS NOT NULL AND u.deleted_at IS NOT NULL)
       AND (o.recipient_id=$1 OR EXISTS(SELECT 1 FROM messages m WHERE m.id=o.message_id AND m.conversation_id=o.conversation_id AND m.sender_id=$1))`,[userId]);
 }
-async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
+async function ownerRunCore({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
   assert(afterId===null||id(afterId));assert(Number.isSafeInteger(limit)&&limit>=1&&limit<=100&&['backfill','verify','rotate','redact-erased'].includes(mode));
   const activeKeyId=keyId(env);
   const {rows}=await db.query(
@@ -208,6 +209,18 @@ async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',en
   }
   return result;
 }
-async function ownerBatch(options){assert(STAGE_MESSAGE_NOTIFICATION_OUTBOX);return ownerRun(options);}
+function requireOwnerMaintenance(){
+  if(!ownerGates.notificationOutboxOwnerMaintenanceEnabled())
+    throw new AppError('Message notification maintenance is unavailable',503,'message_notification_outbox_owner_maintenance_disabled');
+}
+async function ownerRun(options){
+  requireOwnerMaintenance();
+  return ownerRunCore(options);
+}
+async function ownerBatch(options){
+  requireOwnerMaintenance();
+  assert(STAGE_MESSAGE_NOTIFICATION_OUTBOX);
+  return ownerRun(options);
+}
 module.exports={STAGE_MESSAGE_NOTIFICATION_OUTBOX,READ_MESSAGE_NOTIFICATION_OUTBOX,MESSAGE_NOTIFICATION_OUTBOX_CUTOVER_APPROVED,
   insertIntent,payloadProjection,present,seal,decrypt,ownerRun,ownerBatch,eraseForUser};

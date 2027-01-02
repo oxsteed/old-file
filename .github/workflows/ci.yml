@@ -36,9 +36,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
+
+      - name: Verify default hybrid TLS runtime
+        run: node --test server/scripts/quantum-readiness.native.test.cjs
 
       - name: Install client dependencies
         working-directory: client
@@ -88,7 +91,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -189,7 +192,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -241,7 +244,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -323,7 +326,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -394,7 +397,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -597,7 +600,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -694,6 +697,11 @@ jobs:
           test -x /usr/lib/postgresql/16/bin/initdb
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             bash scripts/verify-external-runtime-role-native.sh
+          # Detached materialized-view owner capability; no runtime mount or migration.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node server/staging/external-runtime-mv/source-proof.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            bash server/staging/external-runtime-mv/native-proof.sh
 
       - name: Native PostgreSQL guest messaging intake transaction races
         working-directory: server
@@ -774,6 +782,14 @@ jobs:
             node server/scripts/career-confirmed-cover-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
             node server/scripts/career-confirmed-cover-present-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node --test server/scripts/w9-tin-integrity-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/w9-tin-integrity-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node --test server/scripts/property-vendor-license-integrity.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/property-vendor-license-integrity-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
@@ -1557,7 +1573,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
       - name: Download shard test results
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -1617,7 +1633,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1669,7 +1685,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
       - name: Run Media harness with PostgreSQL, Redis, ClamAV, and FFmpeg
         env:
@@ -1791,7 +1807,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1832,7 +1848,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 

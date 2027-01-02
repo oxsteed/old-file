@@ -92,7 +92,12 @@ proof, from server/:
 - node scripts/scheduledMessageContentEncryption.js --rotate --owner-approved-bounded-run --after-id START --limit 50
 - node scripts/scheduledMessageContentEncryption.js --redact-erased --owner-approved-bounded-run --after-id START --limit 50
 
-All refuse while stage hard OFF, before DB import. 1..100 UUID keyset
+The CLI refuses before crypto/DB import unless the separate immutable
+scheduled-message owner maintenance approval and writer-stage gates have
+both been explicitly reviewed. Both gates remain hard OFF. The exported
+owner maintenance functions also refuse before reading options, keys or
+DB rows while owner approval is OFF; normal authorized subject erasure
+and existing writer/read paths do not change. 1..100 UUID keyset
 batch; repeat from START after complete staged writer coverage.
 Authenticated source parity and current explicit active key verification,
 conditional rotation without plaintext overwrite. Counts/cursor/key ID

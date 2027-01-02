@@ -160,7 +160,11 @@ After separate reviewed staged deployment, owner custody/recovery:
 - node scripts/newMessageNotificationEncryption.js --rotate --owner-approved-bounded-run --after-id START --limit 50
 - node scripts/newMessageNotificationEncryption.js --redact-erased --owner-approved-bounded-run --after-id START --limit 50
 
-All refuse before DB import while source stage OFF. 1..100 bigint string
+The CLI requires a separate immutable owner-maintenance approval as
+well as the writer-stage gate, before crypto/DB import. Both remain OFF.
+Direct owner maintenance functions refuse before accessing options, keys or
+DB while the owner approval is OFF. Existing authorized runtime behavior
+and subject erasure are unchanged. 1..100 bigint string
 cursor, START null. Complete rescans after writer coverage; investigate
 every skipped/missing/failed/activeKeyMismatch/erasedBlocked/
 ambiguousErasure count. Return only counts, exact cursor and active

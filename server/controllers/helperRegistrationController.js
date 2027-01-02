@@ -12,6 +12,7 @@ const { sendOTPEmail } = require('../utils/email');
 const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
 const { encryptSignature } = require('../security/phase2IdentityFields');
 const w9PrivateFields = require('../security/w9PrivateFields');
+const w9TinIntegrity = require('../security/w9TinIntegrity');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
@@ -741,23 +742,26 @@ async function saveW9(req, res) {
       // The tax record and the user's completion flags are one compliance
       // transition. Never expose an onboarding state that has no matching W-9.
       const privateFields = w9PrivateFields.prepare();
+      const tinCipher=encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId });
+      const tinIntegrity=await w9TinIntegrity.beginIfStaged(client,{userId,tin:sanitizedTIN,cipher:tinCipher});
       const insertW9 = `INSERT INTO w9_records
          (user_id, legal_name, business_name, tax_classification, ssn_last4, tin_encrypted,
           address, signature_data, signature_data_encrypted, signed_at, ip_address, user_agent, year_applicable)
          VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, NOW(), $9, $10, $11)`;
       const inserted = await client.query(
-        w9PrivateFields.insertSql(insertW9, privateFields),
+        w9PrivateFields.insertSql(insertW9, {...privateFields,tinIntegrity}),
         [
           userId, legalName, businessName || null, taxClassification,
-          maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId }),
+          maskTIN(sanitizedTIN).slice(-4), tinCipher,
           address, encryptSignature('w9', userId, signatureData),
           hashIP(req.ip || 'unknown'), req.headers['user-agent'] || '',
           new Date().getUTCFullYear()
         ]
       );
       await w9PrivateFields.finish(client, inserted, userId, privateFields);
+      if(tinIntegrity)await tinIntegrity.verify(inserted);
 
-      await client.query(
+      const completion=await client.query(
         `UPDATE users
          SET w9_completed    = TRUE,
              w9_on_file      = TRUE,
@@ -767,6 +771,7 @@ async function saveW9(req, res) {
          WHERE id = $2`,
         [maskTIN(sanitizedTIN).slice(-4), userId]
       );
+      if(tinIntegrity)await tinIntegrity.verifyCompletion(inserted,completion);
     }, 'save_helper_w9');
 
     return res.json({ message: 'W9 saved successfully' });
