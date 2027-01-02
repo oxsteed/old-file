@@ -178,10 +178,18 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         assert.equal(keyboardLayout.sendHit,true,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
-        await page.waitForFunction(()=>!document.documentElement.classList.contains('mobile-composer-open')&&!document.querySelector('.media-messages-page [data-mobile-composer-active]'));
-        await page.locator('.media-keyboard-open').waitFor({state:'detached'});
+        // The viewport observer and shell rerenders can settle on different
+        // frames. Require the restored viewport, no active keyboard/composer,
+        // and the actual chrome visibility together before the exact checks.
+        await page.waitForFunction((requireNav)=>{
+          const root=document.documentElement,header=document.querySelector('.media-app-header'),nav=document.querySelector('.media-bottom-nav');
+          return !root.classList.contains('pwa-keyboard-open')&&!root.classList.contains('mobile-composer-open')&&
+            !document.querySelector('.media-messages-page [data-mobile-composer-active]')&&!document.querySelector('.media-keyboard-open')&&
+            header&&getComputedStyle(header).visibility==='visible'&&(!requireNav||nav&&getComputedStyle(nav).visibility==='visible');
+        },scenario.height>520,{timeout:5000});
         assert.equal(await page.locator('.media-app-header').evaluate(el=>getComputedStyle(el).visibility),'visible');
         if(scenario.height>520)assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'visible');
+        assert.equal(await composer.inputValue(),'Synthetic unsent draft');
       }
 
       assert.equal(fixture.state.writes.includes('/api/messages/conversations/' + conversation), false);
