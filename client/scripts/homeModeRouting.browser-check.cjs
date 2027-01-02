@@ -398,3 +398,49 @@ test('rare route preload registries stay off the guest shell and denied private 
     } finally { await context.close(); }
   } finally { await browser.close(); await fixture.close(); }
 });
+
+// The synthetic GET fixture exercises the populated list, not only the usual empty state.
+// Confirm is a client-side first click; no delete or notification mutation is issued.
+test('Saved search actions keep accessible names and 44px targets on narrow screens', { timeout: 90000 }, async () => {
+  const fixture = await startPwaFixture();
+  fixture.state.user = { ...fixture.state.user, role: 'customer', default_mode: 'customer' };
+  fixture.state.readResponses['/api/me/access'] = {
+    accountId: String(fixture.state.user.id), flags: { accessProjection: true, accessRequests: true },
+    access: { personal: ['customer'], organizations: [] },
+  };
+  fixture.state.readResponses['/api/saved-searches'] = { searches: [
+    { id: 'fixture-saved-search', name: 'Fixture saved search', search_type: 'job', query: 'synthetic review search', notify: true },
+  ] };
+  const browser = await chromium.launch(chromeOptions);
+  try {
+    for (const width of [320, 390, 1440]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+      await context.addInitScript(() => localStorage.setItem('oxs:language', 'en'));
+      let attemptedMutation = false;
+      await context.route('**/*', route => {
+        const request = route.request(); const url = new URL(request.url());
+        if (url.origin !== fixture.origin) return route.abort();
+        if (url.pathname.startsWith('/api/saved-searches') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
+          attemptedMutation = true; return route.abort();
+        }
+        return route.continue();
+      });
+      try {
+        const page = await context.newPage(); await page.goto(fixture.origin + '/saved-searches');
+        const row = page.locator('li').filter({ hasText: 'Fixture saved search' }); await row.waitFor();
+        const remove = row.getByRole('button', { name: catalogs.en.savedSearch.delete, exact: true });
+        const mute = row.getByRole('button', { name: catalogs.en.savedSearch.muteAlerts, exact: true });
+        const run = row.locator('a[href^="/jobs?"]');
+        for (const action of [remove, mute, run]) {
+          const box = await action.boundingBox();
+          assert.ok(box && box.width >= 43.5 && box.height >= 43.5, `44px action target at ${width}`);
+        }
+        await remove.click();
+        await row.getByRole('button', { name: catalogs.en.savedSearch.confirmDelete, exact: true }).waitFor();
+        assert.equal(attemptedMutation, false);
+        await run.click(); await page.waitForURL(url => url.pathname === '/jobs');
+        assert.equal(new URL(page.url()).searchParams.get('q'), 'synthetic review search');
+      } finally { await context.close(); }
+    }
+  } finally { await browser.close(); await fixture.close(); }
+});
