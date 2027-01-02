@@ -26,7 +26,7 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   const mocks={'locale-bootstrap':`import i18n from'i18next';export default i18n;export const LANGUAGES=[];export const detectInitialLanguage=()=>document.documentElement.lang||'en';export const ensureLanguageLoaded=async()=>{};`,
   PageShell:`export default function PageShell({children,hideNav,hideFooter}){return <div data-hide-nav={String(!!hideNav)} data-hide-footer={String(!!hideFooter)}>{children}</div>}`,
   PageMeta:`export default function PageMeta(){return null}`,
-  useAccessProjection:`export const ACCESS_CHANGED_EVENT='oxsteed:access-changed';export function notifyAccessChanged(){};export const ACCESS_PROJECTION_STATES={ready:'ready'};export default function(use){const pending=new URLSearchParams(location.search).get('projection')==='loading';return pending?{status:'loading'}:{status:'ready',flags:{accessProjection:true,accessRequests:true},access:{personal:['customer'],organizations:[{id:'101',role:'owner'}]}}}`,
+  useAccessProjection:`import {useEffect,useState} from 'react';export const ACCESS_CHANGED_EVENT='oxsteed:access-changed';export function notifyAccessChanged(){};export const ACCESS_PROJECTION_STATES={ready:'ready'};let recovered=false;export default function(){const [didRecover,setDidRecover]=useState(recovered);useEffect(()=>{const retry=()=>{recovered=true;setDidRecover(true)};window.addEventListener(ACCESS_CHANGED_EVENT,retry);return()=>window.removeEventListener(ACCESS_CHANGED_EVENT,retry)},[]);const requested=new URLSearchParams(location.search).get('projection');if(requested==='loading')return {status:'loading'};if(requested==='temporary_failure'&&!didRecover)return {status:'temporary_failure'};return {status:'ready',flags:{accessProjection:true,accessRequests:true},access:{personal:['customer'],organizations:[{id:'101',role:'owner'}]}}}`,
   useCapabilities:`export function useCapabilities(){return {isAvailable:()=>false,capabilities:{}}};export function refreshCapabilities(){return Promise.resolve({})}`,
   LanguageContext:`export const useLanguage=()=>({language:document.documentElement.lang,setLanguage:()=>{},preferredLanguage:document.documentElement.lang,setPreferredLanguage:()=>{},availableLanguages:[{code:'en',name:'English',nativeName:'English'},{code:'ar',name:'Arabic',nativeName:'العربية'}]});`,
   ThemeContext:`export const useTheme=()=>({isDark:document.documentElement.dataset.theme==='dark',toggleTheme:()=>{}});`,
@@ -134,6 +134,18 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
    assert.equal(new URL(page.url()).pathname,'/restaurants/merchant');
    assert.equal(await page.locator('#bh-workspace-scope').count(),0);
  }
+ // Embedded rooms distinguish a temporary projection outage from denied access,
+ // and retry the same restaurant/tab rather than silently showing another room.
+ const beforeProjectionFailure=calls.length;
+ await navigate('/restaurants/merchant?business=101&tab=messages&projection=temporary_failure');
+ const unavailableRoom=page.locator('#merchant-panel-messages').getByRole('alert');
+ await unavailableRoom.getByRole('button',{name:'Try again',exact:true}).waitFor();
+ assert.equal(calls.slice(beforeProjectionFailure).some(x=>x.p==='/api/businesses/101/messages'),false);
+ assert.equal(await page.locator('#merchant-panel-messages [data-bh-active-room]').count(),0);
+ await unavailableRoom.getByRole('button',{name:'Try again',exact:true}).click();
+ await page.locator('#merchant-panel-messages [data-bh-active-room="messages"]').waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('business'),'101');
+ assert.equal(new URL(page.url()).searchParams.get('tab'),'messages');
  await page.locator('#merchant-tab-orders').click();
  await page.locator('.fd-order-list-select').filter({hasText:'Fixture Walk-in'}).click();
  const contact=page.locator('.fd-order-detail-section button[data-track-private]');

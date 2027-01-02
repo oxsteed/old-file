@@ -230,24 +230,48 @@ function signingKey() {
     fail('Credential signing key is not configured; credential issuance is unavailable',
       'verify_signing_key_missing', 503);
   }
-  try { return crypto.createPrivateKey(pem.replace(/\\n/g, '\n')); } catch {
+  let key;
+  try { key = crypto.createPrivateKey(pem.replace(/\\n/g, '\n')); } catch {
     fail('VERIFY_CREDENTIAL_PRIVATE_KEY_PEM is not a valid private key',
       'verify_signing_key_invalid', 503);
   }
+  if (key.asymmetricKeyType !== 'ed25519') {
+    fail('VERIFY_CREDENTIAL_PRIVATE_KEY_PEM must be an Ed25519 key',
+      'verify_signing_key_invalid', 503);
+  }
+  return key;
 }
 function publicKey() {
   const pem = process.env.VERIFY_CREDENTIAL_PUBLIC_KEY_PEM || '';
   if (pem) {
-    try { return crypto.createPublicKey(pem.replace(/\\n/g, '\n')); } catch {
+    let key;
+    try { key = crypto.createPublicKey(pem.replace(/\\n/g, '\n')); } catch {
       fail('VERIFY_CREDENTIAL_PUBLIC_KEY_PEM is not a valid public key',
         'verify_public_key_invalid', 503);
     }
+    if (key.asymmetricKeyType !== 'ed25519') {
+      fail('VERIFY_CREDENTIAL_PUBLIC_KEY_PEM must be an Ed25519 key',
+        'verify_public_key_invalid', 503);
+    }
+    return key;
   }
   // Derive from the private key when only it is configured.
   return crypto.createPublicKey(signingKey());
 }
+function credentialSigningKey() {
+  const key = signingKey();
+  if (process.env.VERIFY_CREDENTIAL_PUBLIC_KEY_PEM) {
+    const derived = crypto.createPublicKey(key).export({ type: 'spki', format: 'der' });
+    const configured = publicKey().export({ type: 'spki', format: 'der' });
+    if (!derived.equals(configured)) {
+      fail('Credential signing and verification keys do not match',
+        'verify_signing_key_invalid', 503);
+    }
+  }
+  return key;
+}
 function credentialKeysConfigured() {
-  try { signingKey(); return true; } catch { return false; }
+  try { credentialSigningKey(); return true; } catch { return false; }
 }
 function b64url(buf) {
   return Buffer.from(buf).toString('base64')
@@ -258,7 +282,7 @@ function fromB64url(s) {
 }
 function signCredential(payload) {
   const body = b64url(JSON.stringify(payload));
-  const sig = crypto.sign(null, Buffer.from(body), signingKey());
+  const sig = crypto.sign(null, Buffer.from(body), credentialSigningKey());
   return `${body}.${b64url(sig)}`;
 }
 function verifyCredentialToken(token, now = new Date()) {

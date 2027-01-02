@@ -152,7 +152,16 @@ export default function BusinessHubPage({ merchantRoom = null } = {}) {
   // flash, not a steady state.
   if (merchantRoom && !hasBusinessHubAccess(projection)) {
     const loading = !projection || ['loading', 'refreshing'].includes(projection.status);
-    return <p role={loading ? 'status' : 'alert'}>{t(loading ? 'businessHub.loadingBusinesses' : 'businessHub.workspaceUnavailableTitle')}</p>;
+    if (loading) return <p role="status">{t('businessHub.loadingBusinesses')}</p>;
+    if (projection.status === 'temporary_failure') {
+      return <div className="ros-hub-room"><div className="bh-page"><div role="alert" className="bh-empty">
+        <p>{t('businessHub.toastLoadBizFail')}</p>
+        <button type="button" className="bh-btn" onClick={() => window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))}>
+          {t('businessHub.tryAgain')}
+        </button>
+      </div></div></div>;
+    }
+    return <p role="alert">{t('businessHub.workspaceUnavailableTitle')}</p>;
   }
   if (!hasBusinessHubAccess(projection)) {
     if(!projection||['loading','refreshing'].includes(projection.status))return <PageShell hideNav hideFooter><div className="bh-page"><p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p></div></PageShell>;

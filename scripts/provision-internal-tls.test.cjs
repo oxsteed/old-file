@@ -26,6 +26,12 @@ test('init issues CA + SAN leaves, check passes, rotate keeps CA, re-init refuse
   assert.equal(fs.statSync(path.join(dir, 'ca.key')).mode & 0o777, 0o600);
   assert.equal(fs.statSync(path.join(dir, 'postgres.key')).mode & 0o777, 0o600);
 
+  for (const name of ['ca', 'postgres', 'redis']) {
+    const cert = new X509Certificate(fs.readFileSync(path.join(dir, name + '.crt')));
+    assert.equal(cert.publicKey.asymmetricKeyType, 'rsa');
+    assert.equal(cert.publicKey.asymmetricKeyDetails.modulusLength, 3072);
+  }
+
   const check = run(['check', dir, 'postgres', 'redis']);
   assert.match(check, /ok postgres\.crt covers postgres/);
   assert.match(check, /ok redis\.crt covers redis/);
@@ -37,6 +43,7 @@ test('init issues CA + SAN leaves, check passes, rotate keeps CA, re-init refuse
   run(['rotate', dir, 'postgres', 'redis']);
   assert.equal(fs.readFileSync(path.join(dir, 'ca.crt'), 'utf8'), caBefore);
   assert.notEqual(fs.readFileSync(path.join(dir, 'postgres.crt'), 'utf8'), leafBefore);
+  assert.equal(new X509Certificate(fs.readFileSync(path.join(dir, 'postgres.crt'))).publicKey.asymmetricKeyDetails.modulusLength, 3072);
   assert.ok(fs.existsSync(path.join(dir, 'postgres.crt.prev')));
   run(['check', dir, 'postgres', 'redis']);
 
@@ -120,5 +127,22 @@ test('invalid host and SAN-list inputs fail before generating any key material',
     const dir = path.join(parent, 'case-' + index);
     assert.throws(() => run(['init', dir, ...hosts], { stdio: 'pipe' }));
     assert.equal(fs.existsSync(dir), false, 'invalid identity must not create a key directory');
+  }
+});
+
+test('rotating leaves under an existing RSA-2048 CA does not replace its trust anchor', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oxsteed-tls-legacy-ca-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', path.join(dir, 'ca.key'), '-out', path.join(dir, 'ca.crt'),
+    '-days', '365', '-sha256', '-subj', '/CN=Legacy OxSteed Test CA',
+    '-addext', 'basicConstraints=critical,CA:TRUE',
+    '-addext', 'keyUsage=critical,keyCertSign,cRLSign'], { stdio: 'pipe' });
+  const ca = fs.readFileSync(path.join(dir, 'ca.crt'));
+  run(['rotate', dir, 'postgres', 'redis']);
+  run(['check', dir, 'postgres', 'redis']);
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'ca.crt')), ca);
+  for (const name of ['postgres', 'redis']) {
+    assert.equal(new X509Certificate(fs.readFileSync(path.join(dir, name + '.crt'))).publicKey.asymmetricKeyDetails.modulusLength, 3072);
   }
 });
