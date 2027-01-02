@@ -37,6 +37,9 @@ const promoted=new Set(Object.values(promotions).flatMap(s=>s.split(' ')));
 // explicitly grandfathered. No actual live registry/migration/route entry
 // for them is allowed. Checkout simulation and scorecard remain isolated.
 const reviewedReferences={
+  // Scoped legacy catalog reads only: recognize immutable binding, project
+  // released active listings, and reject secondary writes before mutation.
+  "controllers/businessProductsController.js": "wms_commerce_bindings",
   "migrations/20261231193010_hub_capacity.sql": "capacity-rate-terms capacity-reservations wms_capacity_entitlements wms_capacity_operator_grants wms_capacity_rate_terms wms_capacity_reservations wms_capacity_resources",
   "migrations/20261231193011_hub_assembly_plan.sql": "assembly-bom assembly-plan wms_assembly_bom_approvals wms_assembly_bom_checks wms_assembly_bom_components wms_assembly_bom_drafts wms_assembly_grants wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_capacity_entitlements wms_capacity_reservations wms_capacity_resources",
   "migrations/20261231193012_hub_assembly_issue.sql": "assembly-issue wms_assembly_bom_approvals wms_assembly_bom_drafts wms_assembly_grants wms_assembly_issue_seals wms_assembly_issues wms_assembly_plan_inputs wms_assembly_plan_seals wms_assembly_plans wms_capacity_entitlements wms_capacity_reservations wms_capacity_resources",
@@ -258,6 +261,21 @@ test('checkout grouping, successor rework, supplier funding and fee preview are 
   assert.match(source('migrations/20261231195240_hub_merchant_fee_previews.sql'),/CHECK\(fee_bps=0 AND fee_minor=0 AND fee_state='not_due' AND fee_transaction_id IS NULL\)/);
 });
 
+test('legacy product surface only reads the reviewed binding and fences operational availability',()=>{
+ const source=file=>fs.readFileSync(path.join(root,file),'utf8');
+ const product=source('controllers/businessProductsController.js'),routes=source('routes/businessProducts.js');
+ assert.doesNotMatch(product,/\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE)\s+(?:public\.)?wms_commerce_bindings\b/i);
+ for(const path of ["'/:businessId/products'","'/:businessId/products/:productId'"]){
+   const route=routes.split('\n').find(line=>line.includes('router.get')&&line.includes(path));
+   assert.match(route,/requireAuth.*requireBusinessAccess.*requirePermission\('products.view'\)/);
+ }
+ assert.match(product,/hubOperationsEnabled\(\).*OXSTEED_HUB_COMMERCE_ENABLED/);
+ assert.match(product,/JOIN marketplace_products m ON m.id=c.marketplace_product_id AND m.is_active AND m.source='hub_wms'/);
+ assert.match(product,/c.business_product_id=p.id AND c.seller_business_id=p.business_id/);
+ assert.match(product,/FROM business_products WHERE id = \$1 AND business_id = \$2 AND deleted_at IS NULL FOR UPDATE/);
+ assert.doesNotMatch(product,/custodyId\s*:/,'no raw custody identifier in legacy DTO');
+});
+
 test('mixed physical pallet stays hard off and outside active migrations/registry',()=>{
   assert.match(fs.readFileSync(path.join(root,'services/hubMixedReceiving.js'),'utf8'),/const MIXED_RECEIPTS_ACTIVE=false;/);
   assert.equal(Object.hasOwn(registry.tables,'public.hub_ops_mixed_receipts'),false);
@@ -271,4 +289,16 @@ test('lot recall projection remains hard off and outside the active migration ru
   for(const m of fs.readdirSync(path.join(root,'migrations')).filter(f=>f.endsWith('.sql')))
     assert.doesNotMatch(fs.readFileSync(path.join(root,'migrations',m),'utf8'),/hub_recall_impact/);
   assert.match(fs.readFileSync(path.join(stage,'hub-recall-impact.sql'),'utf8'),/CREATE FUNCTION public\.hub_recall_impact/);
+});
+
+test('cold chain containment is not a sensor clearance or active migration',()=>{
+  const source=fs.readFileSync(path.join(root,'services/parcelColdChainContainment.js'),'utf8');
+  assert.match(source,/const COLD_CONTAINMENT_ACTIVE=false;/);
+  assert.doesNotMatch(source,/process\.env/);
+  for(const m of fs.readdirSync(path.join(root,'migrations')).filter(f=>f.endsWith('.sql')))
+    assert.doesNotMatch(fs.readFileSync(path.join(root,'migrations',m),'utf8'),/wms_cold_containment_guard/);
+  const sql=fs.readFileSync(path.join(stage,'cold-chain-containment.sql'),'utf8');
+  assert.match(sql,/CREATE TRIGGER zzz_wms_cold_containment/);
+  assert.match(sql,/policy\.cold_chain IS FALSE AND policy\.min_c IS NULL AND policy\.max_c IS NULL/);
+  assert.match(sql,/REVOKE ALL ON FUNCTION public\.wms_cold_containment_guard\(\) FROM PUBLIC/);
 });

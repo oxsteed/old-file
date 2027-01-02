@@ -79,16 +79,16 @@ describe('mystery checks (D-2376)', () => {
 });
 
 describe('retail seller payable (D-2377)', () => {
-  test('refund share comes off the line total, fee unknown stays unknown', () => {
+  test('unallocated refund, fee or nonexistent retail payout rail are never guessed', () => {
     expect(legs.retailSellerPayable({
       lineTotalMinor: 1000, orderTotalMinor: 2000, refundedMinor: 500,
     })).toEqual({
-      grossMinor: 1000, refundShareMinor: 250, payableMinor: 750,
+      grossMinor: 1000, refundShareMinor: null, payableMinor: null,
       platformFeeKnown: false, payoutState: 'rail_not_available',
     });
     expect(legs.retailSellerPayable({
       lineTotalMinor: 1000, orderTotalMinor: 1000, refundedMinor: 99999, platformFeeMinor: 0,
-    })).toMatchObject({ payableMinor: 0, platformFeeKnown: true });
+    })).toMatchObject({ payableMinor: null, refundShareMinor: null, platformFeeKnown: true });
   });
 });
 

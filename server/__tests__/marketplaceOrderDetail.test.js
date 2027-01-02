@@ -27,7 +27,8 @@ test('own order returns order, items, and latest payment', async () => {
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{ payment_intent_id: 'pi_1', status: 'succeeded' }] })
     .mockResolvedValueOnce({ rows: [] }) // cashback receipt lots
-    .mockResolvedValueOnce({ rows: [] }); // cashback earn event
+    .mockResolvedValueOnce({ rows: [] }) // cashback earn event
+    .mockResolvedValueOnce({ rows: [] }); // no managed seller suborders
   const res = mockRes();
   await controller.getMarketplaceOrder({ user: { id: 7 }, params: { orderId: '42' } }, res);
   expect(res.json).toHaveBeenCalledWith({
@@ -39,9 +40,10 @@ test('own order returns order, items, and latest payment', async () => {
       delays: [],
       payment: { payment_intent_id: 'pi_1', status: 'succeeded' },
       cashback: null,
+      suborders: [],
     },
   });
-  expect(mockQuery).toHaveBeenCalledTimes(6);
+  expect(mockQuery).toHaveBeenCalledTimes(7);
   // The receipt lots lookup is scoped to this buyer.
   expect(mockQuery.mock.calls[4][1]).toEqual(['42', 7]);
   const [orderSql, orderArgs] = mockQuery.mock.calls[0];
@@ -54,7 +56,7 @@ test('Hub order returns buyer-scoped HTG record without generic payment or suppl
   mockQuery.mockResolvedValueOnce({rows:[orderRow]}).mockResolvedValueOnce({rows:[{id:1,product_name:'Soap',quantity:10}]});
   const res=mockRes();await controller.getMarketplaceOrder({user:{id:7},params:{orderId:'42'}},res);
   expect(mockQuery.mock.calls[0][0]).toMatch(/currency_code, hub_marketplace_order_id/);
-  expect(mockQuery.mock.calls[0][0]).toMatch(/CASE WHEN hub_marketplace_order_id IS NULL AND status IN/);
+  expect(mockQuery.mock.calls[0][0]).toMatch(/CASE WHEN hub_marketplace_order_id IS NULL AND NOT EXISTS\(SELECT 1 FROM marketplace_suborders/);
   expect(mockQuery).toHaveBeenCalledTimes(2);
   expect(res.json).toHaveBeenCalledWith({success:true,data:{order:orderRow,items:[{id:1,product_name:'Soap',quantity:10}],fulfillment:null,delays:[],payment:null,cashback:null}});
 });

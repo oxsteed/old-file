@@ -19,12 +19,21 @@ export function findScrollContainer(el, getStyle) {
   });
   let node = el?.parentElement || null;
   while (node) {
+    // Body/HTML overflow is the page, never a message list. Short guest
+    // histories have no inner overflow; falling through to the document
+    // moved the whole desktop guest thread below the fixed navbar.
+    if (node.tagName === 'BODY' || node.tagName === 'HTML') return null;
     if (node.classList?.contains?.('messages-thread-scroll')) return node;
     const style = styleOf(node);
     const overflowY = style?.overflowY || style?.overflow || '';
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+    const scrollable=overflowY === 'auto' || overflowY === 'scroll';
+    // Desktop guest thread itself scrolls; the mobile wrapper scrolls
+    // instead. Both are explicit boundaries even with few messages.
+    if (scrollable && (node.classList?.contains?.('messages-guest-thread') || node.classList?.contains?.('messages-guest-scroll'))) return node;
+    if (scrollable && node.scrollHeight > node.clientHeight) {
       return node;
     }
+    if (node.classList?.contains?.('messages-guest-card')) return null;
     node = node.parentElement || null;
   }
   return null;

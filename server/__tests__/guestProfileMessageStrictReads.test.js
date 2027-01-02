@@ -51,6 +51,20 @@ function response(){
   return {status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()};
 }
 
+test('guest list searches for literal name and email characters on the requested business page',async()=>{
+  mockQuery.mockResolvedValueOnce({rows:[]});
+  await request(inboxApp(helper)).get('/inquiries')
+    .query({business_id:'4',limit:'50',offset:'100',search:'20%_off\\today'}).expect(200);
+  const [sql,params]=mockQuery.mock.calls[0];
+  expect(params).toEqual([helper,4,'%20\\%\\_off\\\\today%',50,100]);
+  expect(sql).toContain("ESCAPE '\\'");
+});
+test.each(['business_id=2147483648','business_id=1e3','offset=99999999999999999999'])(
+  'guest list rejects an invalid filter before querying (%s)',async query=>{
+    await request(inboxApp(helper)).get('/inquiries?'+query).expect(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
 test('actual mounted verified guest history strict projection decrypts bound session only; no cipher disclosure or raw fallback',async()=>{
   mockQuery.mockResolvedValueOnce({rows:[...rows].reverse()});
   const res=await request(guestApp()).get('/api/chat/sessions/guest/messages').set('Authorization','Guest fixture-token');

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useLiveRefresh from '../hooks/useLiveRefresh';
-import { Link } from 'react-router-dom';
+import { restaurantCourierMessage } from './delivery/restaurantCourierText';
+import HaitiPlanningPanel from './delivery/HaitiPlanningPanel';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -35,6 +37,7 @@ import {
   claimDeliveryJob,
   declineDeliveryJob,
   createDelivery,
+  getDeliverySource,
   listDeliveryJobs,
   quoteDelivery,
   updateDeliveryStatus,
@@ -301,7 +304,10 @@ function computeAsapWindows(now = Date.now()) {
   };
 }
 
-function CustomerDelivery({ t, initial, onPosted }) {
+function CustomerDelivery({ t, initial, onPosted, source }) {
+  const restaurantSource=source?.type==='restaurant_order';
+  const procurementSource=source?.type==='procurement_delivery_order';
+  const fixedSource=restaurantSource||procurementSource;
   const { i18n } = useTranslation();
   const currency = (cents, code) => deliveryMoney(cents, i18n.language, code);
   const [origin, setOrigin] = useState(initial?.origin || emptyPlace);
@@ -309,7 +315,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
   const [originText, setOriginText] = useState(initial?.originText || '');
   const [destinationText, setDestinationText] = useState(initial?.destinationText || '');
   const [packageType, setPackageType] = useState(initial?.packageType || 'small');
-  const [weightLbs, setWeightLbs] = useState(initial?.weightLbs || '5');
+  const [weightLbs, setWeightLbs] = useState(fixedSource?'':initial?.weightLbs || '5');
   const [serviceLevel, setServiceLevel] = useState('standard');
   // What the item is. Separate from the driver notes below: the notes feed
   // the pickup/drop-off contact instructions, this names the item itself.
@@ -318,13 +324,13 @@ function CustomerDelivery({ t, initial, onPosted }) {
   const [notes, setNotes] = useState('');
   const [pieces, setPieces] = useState('1');
   const [dimensions, setDimensions] = useState({ lengthIn: '', widthIn: '', heightIn: '' });
-  const [contentsCategory, setContentsCategory] = useState('general');
+  const [contentsCategory, setContentsCategory] = useState(restaurantSource?'food':'general');
   const [declaredValue, setDeclaredValue] = useState('');
   const [fragile, setFragile] = useState(false);
-  const [perishable, setPerishable] = useState(false);
-  const [handlingRequirements, setHandlingRequirements] = useState({});
-  const [originContact, setOriginContact] = useState({ name: '', phone: '', instructions: '' });
-  const [destinationContact, setDestinationContact] = useState({ name: '', phone: '', instructions: '' });
+  const [perishable, setPerishable] = useState(restaurantSource);
+  const [handlingRequirements, setHandlingRequirements] = useState(restaurantSource?{temperatureControl:true}:{});
+  const [originContact, setOriginContact] = useState(initial?.originContact || { name: '', phone: '', instructions: '' });
+  const [destinationContact, setDestinationContact] = useState(initial?.destinationContact || { name: '', phone: '', instructions: '' });
   const [pickupWindow, setPickupWindow] = useState(initial?.pickupWindow || { start: '', end: '' });
   const [deliveryWindow, setDeliveryWindow] = useState(initial?.deliveryWindow || { start: '', end: '' });
   // ASAP or scheduled: ASAP picks up in about 15 minutes with a 2-hour
@@ -332,9 +338,9 @@ function CustomerDelivery({ t, initial, onPosted }) {
   // windows are computed once at quote time and kept in a ref so the booking
   // posts the exact windows it was quoted for (the quote hash covers them).
   // Quick create Q5: ASAP is the default unless a prefill (reorder) carries windows.
-  const [timing, setTiming] = useState(() => initial?.timing === 'scheduled' || (initial?.pickupWindow?.start && initial?.deliveryWindow?.start) ? 'scheduled' : 'asap');
+  const [timing, setTiming] = useState(() => fixedSource || initial?.timing === 'scheduled' || (initial?.pickupWindow?.start && initial?.deliveryWindow?.start) ? 'scheduled' : 'asap');
   const quotedWindowsRef = useRef(null);
-  const [proofPreference, setProofPreference] = useState('recipient_confirmation');
+  const [proofPreference, setProofPreference] = useState(fixedSource?'pin':'recipient_confirmation');
   const [quote, setQuote] = useState(null);
   const [quoteNow,setQuoteNow]=useState(Date.now);
   const quotePanelRef=useRef(null);
@@ -355,11 +361,11 @@ function CustomerDelivery({ t, initial, onPosted }) {
   // size. Everything the server needs (both contacts, declared value, proof,
   // windows and the quote hash) is still sent; Detailed shows every field.
   const { user: quickUser } = useAuth();
-  const [quickMode, setQuickMode] = useState('quick');
+  const [quickMode, setQuickMode] = useState(fixedSource?'detailed':'quick');
   const quickTouched = useRef({});
   const quickPrefilled = useRef(false);
   useEffect(() => {
-    if (quickPrefilled.current || !quickUser?.id) return;
+    if (source || quickPrefilled.current || !quickUser?.id) return;
     quickPrefilled.current = true;
     setOriginContact((current) => (current.name || current.phone ? current : {
       ...current,
@@ -398,6 +404,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
       deliveryWindow: { start: deliveryWindow.start ? new Date(deliveryWindow.start).toISOString() : undefined, end: deliveryWindow.end ? new Date(deliveryWindow.end).toISOString() : undefined },
     };
     return {
+    ...(source?{source}:{}),
     origin,
     destination,
     packageType,
@@ -418,7 +425,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
     deliveryWindow: windows.deliveryWindow,
     proofPreference,
     };
-  }, [contentsCategory, declaredValue, deliveryWindow, destination, destinationContact, dimensions, fragile, handlingRequirements, itemDescription, notes, origin, originContact, packageType, perishable, pieces, pickupWindow, proofPreference, serviceLevel, weightLbs]);
+  }, [source, contentsCategory, declaredValue, deliveryWindow, destination, destinationContact, dimensions, fragile, handlingRequirements, itemDescription, notes, origin, originContact, packageType, perishable, pieces, pickupWindow, proofPreference, serviceLevel, weightLbs]);
 
   useEffect(() => { setQuote(null); setClientRequestId(''); }, [payload]);
 
@@ -477,7 +484,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
       const response = await createDelivery({ ...payload(timing === 'asap' ? quotedWindowsRef.current : undefined), origin: quote?.origin || origin, destination: quote?.destination || destination, notes, quoteId: quote?.id, clientRequestId: requestId });
       setPosted(response.job);
       setProofPin(response.proofPin || '');
-      if (quickUser?.id && originText && origin?.lat != null) rememberLastSubmission(quickUser.id, 'delivery', { originText, origin });
+      if (!source && quickUser?.id && originText && origin?.lat != null) rememberLastSubmission(quickUser.id, 'delivery', { originText, origin });
       setQuote(null);
       onPosted?.();
     } catch (requestError) {
@@ -497,13 +504,13 @@ function CustomerDelivery({ t, initial, onPosted }) {
             <p>{t('delivery.customer.body')}</p>
           </div>
         </div>
-        <QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" quickLabel={t('quickDelivery.quick')} />
+        {!fixedSource&&<QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" quickLabel={t('quickDelivery.quick')} />}
         <form onSubmit={getQuote} className={`delivery-form${quickMode === 'quick' ? ' qc-compact' : ''}`} data-track="ui.2f5c44f3da.8">
           <fieldset className="delivery-form-fields" disabled={busy}>
           <div className="delivery-stop-grid">
             <label className="delivery-field">
               <span>{t('delivery.customer.pickup')}</span>
-              <AddressAutocomplete
+              {fixedSource?<input className="delivery-input" value={originText} readOnly aria-label={t('delivery.customer.pickup')}/>:<AddressAutocomplete
                 value={originText}
                 onChange={(value) => { setOriginText(value); setOrigin({ ...emptyPlace(), address: value, display: value }); setQuote(null); }}
                 onSelect={(place) => setOrigin(pointFromSuggestion(place, originText))}
@@ -513,11 +520,11 @@ function CustomerDelivery({ t, initial, onPosted }) {
                 selectFullAddress
                 suppressInitialSuggestions={Boolean(initial?.originText)}
                 required
-              />
+              />}
             </label>
             <label className="delivery-field">
               <span>{t('delivery.customer.dropoff')}</span>
-              <AddressAutocomplete
+              {fixedSource?<input className="delivery-input" value={destinationText} readOnly aria-label={t('delivery.customer.dropoff')}/>:<AddressAutocomplete
                 value={destinationText}
                 onChange={(value) => { setDestinationText(value); setDestination({ ...emptyPlace(), address: value, display: value }); setQuote(null); }}
                 onSelect={(place) => setDestination(pointFromSuggestion(place, destinationText))}
@@ -527,7 +534,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
                 selectFullAddress
                 suppressInitialSuggestions={Boolean(initial?.destinationText)}
                 required
-              />
+              />}
             </label>
           </div>
           <div className="delivery-options-grid qc-adv">
@@ -561,22 +568,22 @@ function CustomerDelivery({ t, initial, onPosted }) {
           <p className="delivery-estimate-defaults qc-adv">{t('delivery.pricing.weight')}</p>
           <div className="delivery-options-grid">
             <label className="delivery-field qc-adv"><span>{t('delivery.operations.pieces')}</span><input className="delivery-input" type="number" min="1" max="1000" step="1" required value={pieces} onChange={(event) => { setPieces(event.target.value); setQuote(null); }} /></label>
-            <label className="delivery-field qc-adv"><span>{t('delivery.operations.contents')}</span><select className="delivery-input" value={contentsCategory} onChange={(event) => { quickTouched.current.contents = true; setContentsCategory(event.target.value); setQuote(null); }}>{CONTENTS.map((category) => <option key={category} value={category}>{t(`delivery.ui.contents.${category}`)}</option>)}</select></label>
+            <label className="delivery-field qc-adv"><span>{t('delivery.operations.contents')}</span><select className="delivery-input" aria-label={t('delivery.operations.contents')} value={contentsCategory} disabled={restaurantSource} onChange={(event) => { quickTouched.current.contents = true; setContentsCategory(event.target.value); setQuote(null); }}>{CONTENTS.map((category) => <option key={category} value={category}>{t(`delivery.ui.contents.${category}`)}</option>)}</select></label>
             <label className="delivery-field"><span>{t('delivery.operations.declaredValue')}</span><input className="delivery-input" type="number" min="0.01" max="10000" step="0.01" required value={declaredValue} onChange={(event) => { setDeclaredValue(event.target.value); setQuote(null); }} placeholder="0.00" /></label>
           </div>
           <div className="delivery-options-grid qc-adv">
             {['lengthIn', 'widthIn', 'heightIn'].map((key) => <label className="delivery-field" key={key}><span>{t(`delivery.operations.${key}`)}</span><input className="delivery-input" type="number" min="0.1" max="120" step="0.1" required value={dimensions[key]} onChange={(event) => { quickTouched.current.dimensions = true; setDimensions((previous) => ({ ...previous, [key]: event.target.value })); setQuote(null); }} /></label>)}
           </div>
           <div className="delivery-options-grid">
-            <label className="delivery-field"><span>{t('delivery.operations.pickupContact')}</span><input className="delivery-input" required value={originContact.name} onChange={(event) => setOriginContact((previous) => ({ ...previous, name: event.target.value }))} /></label>
-            <label className="delivery-field"><span>{t('delivery.operations.pickupPhone')}</span><input className="delivery-input" type="tel" required value={originContact.phone} onChange={(event) => setOriginContact((previous) => ({ ...previous, phone: event.target.value }))} /></label>
-            <label className="delivery-field"><span>{t('delivery.operations.dropoffContact')}</span><input className="delivery-input" required value={destinationContact.name} onChange={(event) => setDestinationContact((previous) => ({ ...previous, name: event.target.value }))} /></label>
-            <label className="delivery-field"><span>{t('delivery.operations.dropoffPhone')}</span><input className="delivery-input" type="tel" required value={destinationContact.phone} onChange={(event) => setDestinationContact((previous) => ({ ...previous, phone: event.target.value }))} /></label>
+            <label className="delivery-field"><span>{t('delivery.operations.pickupContact')}</span><input className="delivery-input" required readOnly={fixedSource} value={originContact.name} onChange={(event) => setOriginContact((previous) => ({ ...previous, name: event.target.value }))} /></label>
+            <label className="delivery-field"><span>{t('delivery.operations.pickupPhone')}</span><input className="delivery-input" type="tel" required readOnly={fixedSource} value={originContact.phone} onChange={(event) => setOriginContact((previous) => ({ ...previous, phone: event.target.value }))} /></label>
+            <label className="delivery-field"><span>{t('delivery.operations.dropoffContact')}</span><input className="delivery-input" required readOnly={fixedSource} value={destinationContact.name} onChange={(event) => setDestinationContact((previous) => ({ ...previous, name: event.target.value }))} /></label>
+            <label className="delivery-field"><span>{t('delivery.operations.dropoffPhone')}</span><input className="delivery-input" type="tel" required readOnly={fixedSource} value={destinationContact.phone} onChange={(event) => setDestinationContact((previous) => ({ ...previous, phone: event.target.value }))} /></label>
           </div>
           <fieldset className="delivery-fieldset">
             <legend>{t('delivery.customer.timingTitle')}</legend>
             <div className="delivery-checkbox-row">
-              <label><input type="radio" name="delivery-timing" checked={timing === 'asap'} onChange={() => { setTiming('asap'); setQuote(null); }} data-track="ui.2f5c44f3da.9" /> {t('delivery.customer.timingAsap')}</label>
+              <label><input type="radio" name="delivery-timing" checked={timing === 'asap'} disabled={fixedSource} onChange={() => { setTiming('asap'); setQuote(null); }} data-track="ui.2f5c44f3da.9" /> {t('delivery.customer.timingAsap')}</label>
               <label><input type="radio" name="delivery-timing" checked={timing === 'scheduled'} onChange={() => { setTiming('scheduled'); setQuote(null); }} data-track="ui.2f5c44f3da.10" /> {t('delivery.customer.timingScheduled')}</label>
             </div>
             {timing === 'asap' && <p className="delivery-estimate-defaults">{t('delivery.customer.asapNote')}</p>}
@@ -591,11 +598,11 @@ function CustomerDelivery({ t, initial, onPosted }) {
           )}
           <div className="delivery-options-grid delivery-checkbox-row">
             <label><input type="checkbox" checked={fragile} onChange={(event) => { quickTouched.current.fragile = true; setFragile(event.target.checked); }} data-track="ui.2f5c44f3da.11" /> {t('delivery.operations.fragile')}</label>
-            <label><input type="checkbox" checked={perishable} onChange={(event) => { quickTouched.current.perishable = true; setPerishable(event.target.checked); }} data-track="ui.2f5c44f3da.12" /> {t('delivery.operations.perishable')}</label>
-            <label className="delivery-field"><span>{t('delivery.operations.proof')}</span><select className="delivery-input" value={proofPreference} onChange={(event) => setProofPreference(event.target.value)}><option value="recipient_confirmation">{t('delivery.proofTypes.recipient_confirmation')}</option><option value="pin">{t('delivery.proofTypes.pin')}</option><option value="signature">{t('delivery.proofTypes.signature')}</option><option value="photo">{t('delivery.proofTypes.photo')}</option></select></label>
+            <label><input type="checkbox" checked={perishable} disabled={restaurantSource} onChange={(event) => { quickTouched.current.perishable = true; setPerishable(event.target.checked); }} data-track="ui.2f5c44f3da.12" /> {t('delivery.operations.perishable')}</label>
+            <label className="delivery-field"><span>{t('delivery.operations.proof')}</span><select className="delivery-input" aria-label={t('delivery.operations.proof')} value={proofPreference} disabled={fixedSource} onChange={(event) => setProofPreference(event.target.value)}><option value="recipient_confirmation">{t('delivery.proofTypes.recipient_confirmation')}</option><option value="pin">{t('delivery.proofTypes.pin')}</option><option value="signature">{t('delivery.proofTypes.signature')}</option><option value="photo">{t('delivery.proofTypes.photo')}</option></select></label>
           </div>
           <fieldset className="delivery-fieldset qc-adv"><legend>{t('delivery.operations.handling')}</legend><div className="delivery-checkbox-row">
-            {['stairs', 'loadingHelp', 'dolly', 'liftgate', 'parkingRequired', 'temperatureControl'].map((key) => <label key={key}><input type="checkbox" checked={handlingRequirements[key] === true} onChange={(event) => setHandlingRequirements((previous) => ({ ...previous, [key]: event.target.checked }))} data-track="ui.2f5c44f3da.13" /> {t(`delivery.operations.${key}`)}</label>)}
+            {['stairs', 'loadingHelp', 'dolly', 'liftgate', 'parkingRequired', 'temperatureControl'].map((key) => <label key={key}><input type="checkbox" checked={handlingRequirements[key] === true} disabled={restaurantSource&&key==='temperatureControl'} onChange={(event) => setHandlingRequirements((previous) => ({ ...previous, [key]: event.target.checked }))} data-track="ui.2f5c44f3da.13" /> {t(`delivery.operations.${key}`)}</label>)}
           </div></fieldset>
           <label className="delivery-field">
             <span>{t('delivery.customer.notes')}</span>
@@ -1955,13 +1962,18 @@ function DeliveryInfo({ t }) {
 
 export default function DeliveryPage() {
   const {user}=useAuth();
-  return <DeliveryWorkspace key={user?.id ?? ''} />;
+  const [params]=useSearchParams();
+  const sourceType=params.get('sourceType'),sourceId=params.get('sourceId'),leg=params.get('leg');
+  const source=useMemo(()=>sourceType||sourceId||leg?{type:sourceType||'',id:sourceId||'',leg:leg||''}:null,[sourceType,sourceId,leg]);
+  return <DeliveryWorkspace key={JSON.stringify([user?.id??'',source])} source={source} />;
 }
 
-function DeliveryWorkspace() {
+function DeliveryWorkspace({source}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [view, setView] = useState('book');
+  const [sourceState,setSourceState]=useState(source?'loading':'none');
+  const [sourceInfo,setSourceInfo]=useState(null);
   const [showFullForm, setShowFullForm] = useState(false);
   const [showEstimate,setShowEstimate]=useState(true);
   const [prefill, setPrefill] = useState(null);
@@ -1974,12 +1986,31 @@ function DeliveryWorkspace() {
   // A visitor who priced a delivery while signed out and then signed in
   // lands back here with that estimate: open the booking form prefilled.
   useEffect(() => {
+    if(source)return;
     const stored = takeEstimatePrefill();
     if (stored) {
       setPrefill({ ...stored, key: Date.now() });
       setShowFullForm(true);setShowEstimate(false);
     }
   }, []);
+
+  useEffect(()=>{
+    if(!source)return;let live=true;
+    getDeliverySource(source).then(result=>{
+      if(!live)return;if(!result?.success||!result.source)throw Error();
+      const info=result.source;setSourceInfo(info);
+      setSourceState(info.linked?'linked':info.canRequest?'ready':'unavailable');
+      if(info.canRequest&&!info.linked){
+        const route=info.route||{};const format=p=>p?[p.address,p.city,p.state,p.postalCode,p.country].filter(Boolean).join(', '):'';
+        const restaurant=source.type==='restaurant_order';
+        const procurement=source.type==='procurement_delivery_order';
+        const contacts=restaurant?route.restaurantOrder:procurement?route.procurementContacts:null;
+        if((restaurant||procurement)&&(!contacts?.originContact?.name||!contacts?.originContact?.phone||!contacts?.destinationContact?.name||!contacts?.destinationContact?.phone)){setSourceState('unavailable');return;}
+        setPrefill({key:Date.now(),...(route.origin?{origin:route.origin,originText:format(route.origin)}:{}),...(route.destination?{destination:route.destination,destinationText:format(route.destination)}:{}),...((restaurant||procurement)?{originContact:contacts.originContact,destinationContact:contacts.destinationContact,timing:'scheduled'}:{})});
+        setShowEstimate(false);setShowFullForm(true);
+      }
+    }).catch(()=>{if(live)setSourceState('error');});return()=>{live=false;};
+  },[source?.type,source?.id,source?.leg]);
 
   useEffect(() => {
     if (showFullForm && view==='book') formRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block: 'start' });
@@ -2026,19 +2057,27 @@ function DeliveryWorkspace() {
                   </li>
                 </ol>
               </div>
-              {!showEstimate && showFullForm && <button className="delivery-button delivery-button--secondary" onClick={scrollToEstimate} type="button" data-track="ui.2f5c44f3da.59">{t('delivery.estimate.title')}</button>}
-              <div hidden={!showEstimate} className="delivery-estimate-wrap"><EstimateCard
+              {!source && !showEstimate && showFullForm && <button className="delivery-button delivery-button--secondary" onClick={scrollToEstimate} type="button" data-track="ui.2f5c44f3da.59">{t('delivery.estimate.title')}</button>}
+              <div hidden={!showEstimate||Boolean(source)} className="delivery-estimate-wrap"><EstimateCard
                 t={t}
                 cardRef={estimateRef}
                 onContinue={(nextPrefill) => { setPrefill({ ...nextPrefill, key: Date.now() }); setShowFullForm(true);setShowEstimate(false); }}
               /></div>
             </header>
-            {showFullForm && (
+            {!source&&<HaitiPlanningPanel language={i18n.resolvedLanguage||i18n.language} t={t}/>}
+            {source&&<section className="delivery-panel" data-track-private>
+              <h2>{t('delivery.source.linkedSource')}</h2><p>{source.type==='restaurant_order'?restaurantCourierMessage(i18n.resolvedLanguage||i18n.language):t('delivery.source.separatePayment')}</p>
+              {sourceState==='loading'&&<p role="status">{t('common.loading')}</p>}
+              {['unavailable','error'].includes(sourceState)&&<p role="alert">{t('delivery.source.unavailable')}</p>}
+              {sourceState==='linked'&&<>{sourceInfo.status==='delivered'&&sourceInfo.verifiedDelivery!==true?<p role="alert">{t('delivery.source.unavailable')}</p>:<p>{statusLabel(sourceInfo.status,t)}</p>}{typeof sourceInfo.jobId==='string'&&/^[1-9]\d{0,18}$/.test(sourceInfo.jobId)&&BigInt(sourceInfo.jobId)<=9223372036854775807n&&<Link to={`/delivery/jobs/${encodeURIComponent(sourceInfo.jobId)}`}>{t('delivery.operations.viewDelivery')}</Link>}</>}
+            </section>}
+            {showFullForm && (!source||sourceState==='ready') && (
               <div ref={formRef} className="delivery-booking-form">
                 <CustomerDelivery
                   key={prefill?.key || 'default'}
                   t={t}
                   initial={prefill}
+                  source={source}
                   onPosted={() => setPostedVersion((version) => version + 1)}
                 />
               </div>

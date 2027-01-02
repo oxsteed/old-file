@@ -60,6 +60,12 @@
     "title": "صندوق الانتباه"
   },
   "reasons": {
+    "marketplaceAcceptance": "قبول طلب السوق #{{order}}",
+    "marketplaceDispatch": "تجهيز العناصر المتبقية للطلب #{{order}}",
+    "marketplaceReportedDelay": "تأخير مُبلّغ عنه للطلب #{{order}}",
+    "marketplaceReturnReview": "مراجعة مرتجع الطلب #{{order}}",
+    "marketplaceReturnReceipt": "تسجيل الاستلام الفعلي للمرتجع للطلب #{{order}}",
+    "marketplaceRefundEvidence": "تسجيل إثبات رد الدفع الخارجي للطلب #{{order}}",
     "amendmentRequest": "طلب تعديل",
     "approvalRestricted": "موافقة مقيدة",
     "atCapacity": "بلغ الحد الأقصى للسعة",

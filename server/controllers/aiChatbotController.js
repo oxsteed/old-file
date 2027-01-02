@@ -157,7 +157,6 @@ async function applyDraft(req, res) {
         `UPDATE support_conversations
          SET message_count = message_count + 1,
              agent_message_count = agent_message_count + 1,
-             first_response_at = COALESCE(first_response_at, NOW()),
              updated_at = NOW()
          WHERE id = $1`,
         [draft.conversation_id]

@@ -7,4 +7,4 @@ trap 'if [[ -s "$dir/data/postmaster.pid" ]]; then pg_ctl -D "$dir/data" -m fast
 unset PGHOST PGHOSTADDR PGPORT PGUSER PGDATABASE PGOPTIONS PGSERVICE PGSERVICEFILE DATABASE_URL
 initdb --no-sync -E UTF8 --locale=C -D "$dir/data" -A trust -U synthetic >/dev/null
 pg_ctl -D "$dir/data" -o "-k $dir -c listen_addresses='' -c shared_buffers=16MB -c jit=off" -l "$dir/log" -w start >/dev/null
-NODE_ENV=test PARCEL_CONFIG_TEST_SOCKET="$dir" node --test scripts/parcelConfigIntegrity.test.cjs
+env -i PATH="$PATH" HOME="$dir" LC_ALL=C NODE_ENV=test PARCEL_CONFIG_TEST_SOCKET="$dir" node --test scripts/parcelConfigIntegrity.test.cjs

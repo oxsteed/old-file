@@ -16,6 +16,7 @@ const {
 } = require("../utils/diditGate");
 const AppError = require("../utils/appError");
 const logger = require("../utils/logger");
+const { isTerminalConversationStatus } = require("./supportConversationTerminal");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTENTION = new Set([
   "failed",
@@ -29,6 +30,21 @@ const ATTENTION = new Set([
   "blocked",
   "needs_review",
 ]);
+// Customer 360 retains historical breaches in the underlying authorized
+// record, but its attention list is for outstanding work. Claim due_at
+// is not a reply deadline and disappears as soon as the case is claimed.
+function supportAttention(row, now = Date.now()) {
+  if (row.status === 'pending_verification' || isTerminalConversationStatus(row.status)) return null;
+  const candidates = [
+    row.status === 'open' && row.assigned_to == null ? row.sla_due_at : null,
+    row.first_response_at == null ? row.sla_first_response_target : null,
+    row.resolved_at == null ? row.sla_resolution_target : null,
+  ].filter(value => value != null && Number.isFinite(new Date(value).getTime()))
+    .sort((a,b) => new Date(a).getTime() - new Date(b).getTime());
+  const dueAt = candidates[0] || null;
+  const overdue = dueAt != null && new Date(dueAt).getTime() <= now;
+  return ATTENTION.has(String(row.status)) || overdue || row.conflict_code ? { dueAt } : null;
+}
 const ROLES = new Set(["helper", "helper_pro", "broker"]);
 
 function filters(query = {}) {
@@ -271,27 +287,19 @@ async function workspace(req) {
   );
   const attention = Object.values(sections)
     .filter((s) => s.state === "ready")
-    .flatMap((s) =>
-      s.records
-        .filter(
-          (r) =>
-            ATTENTION.has(String(r.status)) ||
-            (r.due_at &&
-              new Date(r.due_at) < new Date() &&
-              !["completed", "cancelled"].includes(r.status)) ||
-            r.sla_first_response_breached ||
-            r.sla_resolution_breached ||
-            r.conflict_code,
-        )
-        .map((r) => ({
-          source: s.key,
-          id: r.id,
-          label: r.label,
-          status: r.status,
-          dueAt: r.due_at || r.sla_due_at || null,
-          route: s.route,
-        })),
-    );
+    .flatMap((s) => s.records.flatMap((r) => {
+      const support = s.key === 'tickets' ? supportAttention(r) : null;
+      if (s.key === 'tickets' && !support) return [];
+      if (s.key !== 'tickets' && !(ATTENTION.has(String(r.status)) ||
+          (r.due_at && new Date(r.due_at) < new Date() &&
+            !["completed", "cancelled"].includes(r.status)) ||
+          r.sla_first_response_breached || r.sla_resolution_breached || r.conflict_code)) return [];
+      return [{
+        source: s.key, id: r.id, label: r.label, status: r.status,
+        dueAt: s.key === 'tickets' ? support.dueAt : r.due_at || r.sla_due_at || null,
+        route: s.route,
+      }];
+    }));
   await logAdminAction({
     adminId: req.user.id,
     action: "customer360_workspace_read",
@@ -331,4 +339,5 @@ module.exports = {
   csvCell,
   UUID,
   ATTENTION,
+  supportAttention,
 };

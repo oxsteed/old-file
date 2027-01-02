@@ -89,7 +89,7 @@ describe('listOpenings agency scope', () => {
     expect(storesCall[0]).not.toContain('ANY($2');
   });
 
-  test('a store manager still gets the store-scope filter', async () => {
+  test('a store manager only lists openings wholly contained in their nonempty store scope', async () => {
     businessAccess.mockResolvedValue({
       kind: 'business', businessId: 7, role: 'manager', isOwner: false,
       canHire: true, canApproveAboveRange: false,
@@ -102,7 +102,9 @@ describe('listOpenings agency scope', () => {
     await employerController.listOpenings(req, res, jest.fn());
 
     const openingsCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FROM career_openings o'));
-    expect(openingsCall[0]).toContain('o.location_ids && $2::bigint[]');
+    expect(openingsCall[0]).toContain('cardinality(o.location_ids) > 0 AND o.location_ids <@ $2::bigint[]');
+    expect(openingsCall[0]).not.toContain('o.location_ids &&');
+    expect(openingsCall[0]).not.toContain('cardinality(o.location_ids) = 0');
     expect(openingsCall[1]).toEqual([7, [3, 4]]);
   });
 });

@@ -1,3 +1,4 @@
+import {AdminMarketplaceFulfillment} from '../../components/marketplace/MarketplaceFulfillmentPanel';
 import React, { useRef, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +43,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
   };
 
   // Fetch full order details
-  const { data: fullOrder, isLoading } = useQuery({
+  const { data: fullOrder, isLoading, refetch:refreshDetail } = useQuery({
     queryKey: ['adminOrderDetail', order.id],
     queryFn: async () => {
       const res = await api.get(`/admin/orders/${order.id}`);
@@ -295,7 +296,8 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
             {/* ADM-063: only paid (or already-processing, for tracking updates)
                 orders can be marked shipped. Unpaid, completed, cancelled
                 and refunded orders are rejected server-side with 409. */}
-            {!d.shipping?.trackingNumber && ['paid', 'processing'].includes(d.status) && (
+            <AdminMarketplaceFulfillment order={d} onChanged={async()=>{await refreshDetail();onRefresh();}}/>
+            {!d.fulfillmentSuborders?.length && !d.shipping?.trackingNumber && ['paid', 'processing'].includes(d.status) && (
               <div className="p-4 bg-blue-50 dark:bg-blue-900 rounded-lg">
                 {!showMarkShipped ? (
                   <button

@@ -1,5 +1,7 @@
 import { copyOrSelect } from '../utils/copyOrSelect.mjs';
+import MarketplaceCourierSources from '../components/delivery/MarketplaceCourierSources';
 import { Fragment, lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import { MoreHorizontal, X } from 'lucide-react';
 import { Link, useSearchParams, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -10,8 +12,12 @@ import { WorkspaceDialogLoading } from '../components/businessHub/BusinessWorksp
 import WorkspaceRoomState from '../components/businessHub/WorkspaceRoomState';
 import BusinessCreditWorkspace from '../components/businessHub/finance/BusinessCreditWorkspace';
 import BusinessInvoicesWorkspace from '../components/businessHub/finance/BusinessInvoicesWorkspace';
+import BusinessInvoiceDeepLink from '../components/businessHub/finance/BusinessInvoiceDeepLink';
 import BusinessInvoiceDialogs from '../components/businessHub/finance/BusinessInvoiceDialogs';
 import InvoicePaymentDialog from '../components/businessHub/finance/InvoicePaymentDialog';
+import api from '../api/axios';
+import { createMessageRequestId } from '../lib/messageRequestId';
+import { buildInvoiceDraftAmounts } from '../components/businessHub/finance/invoiceDraftTerms';
 import { validFinancialRows } from '../components/businessHub/finance/financePresentation';
 import { TaxTab, GoalsTab } from '../components/businessHub/finance/BusinessTaxGoalsWorkspaces';
 import { ServicesTab, GalleryTab, PoliciesTab, FAQsTab, HoursTab } from '../components/businessHub/content/BusinessContentWorkspaces';
@@ -115,6 +121,7 @@ import {
   businessWorkspacePath,
 } from '../utils/businessProfileForm';
 import '../styles/BusinessHubPage.css';
+import '../styles/BusinessHubOperational.css';
 import '../styles/FoodExperience.css';
 import '../styles/FoodOperatorExperience.css';
 import './food/OxsteedCreditPage.css';
@@ -187,7 +194,9 @@ function BusinessHubInner() {
   const routeTab = routeParams.tab ? String(routeParams.tab) : null;
   const navigate = useNavigate();
   const [calendarFocus, setCalendarFocus] = useState('all');
-  const [requestedTab, setTab] = useState(() => routeTab || searchParams.get('tab') || 'overview');
+  const [headerActionsOpen, setHeaderActionsOpen] = useState(false);
+  const headerActionsToggle = useRef(null);
+  const [requestedTab, setRequestedTab] = useState(() => routeTab || searchParams.get('tab') || 'overview');
   const {
     businesses, setBusinesses, bizId, setBizId, currentBiz, workspaceMissing,
     loadingBiz, ownedListError, managedListError, storageKey, loadBusinesses,
@@ -206,9 +215,11 @@ function BusinessHubInner() {
   // D-2171 (BO-A4): customers.edit_notes holders (representative/support by
   // default) reach the clients tab scoped to what they can see; status,
   // customer linking and archive stay owner/manager in the tab itself.
-  const canAccessClients = canEditBizProfile
-    || (hasPermission('customers.edit_notes')
-      && (hasPermission('customers.view_all') || hasPermission('customers.view_assigned')));
+  const canAccessClients = hasPermission('customers.view_all') || hasPermission('customers.view_assigned');
+  const canAccessProducts = hasPermission('products.view');
+  const canManageProducts = ['owner','manager'].includes(currentRole) && hasPermission('products.manage') && !loadingBiz;
+  const canAccessTeam = ['owner','manager'].includes(currentRole) && hasPermission('team.view');
+  const canAccessStaff = hasPermission('calendar.view_self') || hasPermission('calendar.view_all');
   // Dec 1 audit batch (A12, D-1128): the hiring tab follows hiring access
   // (owner, or the careers.manage_hiring permission), not the
   // business-profile edit permission. A hiring manager without
@@ -301,7 +312,7 @@ function BusinessHubInner() {
   // S-04: restaurants get the Staff tab (schedules, time clock, time off)
   // without launching it for every service business.
   const candidateTabs = isRestaurantBusiness
-    ? ['messages', 'team', 'staff', 'hiring']
+    ? ['messages', 'my-work', 'team', 'staff', 'hiring']
     : serviceBusinessTabs;
   const visibleTabs = candidateTabs
     .filter((tb) => isBusinessHubTabLaunched(tb) || (isRestaurantBusiness && tb === 'staff'))
@@ -310,7 +321,11 @@ function BusinessHubInner() {
       if (['profile', 'media'].includes(tb) && !canEditBizProfile) return false;
       if (tb === 'clients' && !canAccessClients) return false;
       if (contentTabIds.includes(tb) && !canEditBizProfile) return false;
-      if (['booking-services','appointments','products','service-pricing','product-pricing'].includes(tb) && !canEditBizProfile) return false;
+      if (['booking-services','appointments','service-pricing','product-pricing'].includes(tb) && !canEditBizProfile) return false;
+      if (tb === 'products' && !canAccessProducts) return false;
+      if (tb === 'team' && !canAccessTeam) return false;
+      if (tb === 'staff' && !canAccessStaff) return false;
+      if (tb === 'my-work' && !hasPermission('business.view')) return false;
       if (tb === 'messages' && !canAccessMessages) return false;
       if (tb === 'calendar' && !canAccessCalendar) return false;
       if (tb === 'analytics' && !hasPermission('analytics.view_financial')) return false;
@@ -324,7 +339,7 @@ function BusinessHubInner() {
       // Groups 5-6: owner console is owner/manager; the server re-checks every call.
       if (tb === 'owner-console' && !['owner', 'manager'].includes(currentRole)) return false;
       if (tb === 'quotes' && !canReadQuotes) return false;
-      if (['property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','expenses','recurring','staff','reviews-mgmt','marketing','waitlist','packages','health','leads','msg-templates'].includes(tb) && !canEditBizProfile) return false;
+      if (['property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','expenses','recurring','reviews-mgmt','marketing','waitlist','packages','health','leads','msg-templates'].includes(tb) && !canEditBizProfile) return false;
       return true;
     });
 
@@ -352,11 +367,29 @@ function BusinessHubInner() {
   // without setState during render, and the notice below names the
   // section that could not open. Denied sections keep their existing
   // request-access surface; this covers names that do not exist here.
+  const explicitTab = Boolean(routeTab || searchParams.has('tab'));
+  const deniedRequestedTab = currentBiz && !loadingBiz && explicitTab && deniedTabs.includes(aliasedTab) ? aliasedTab : null;
   const invalidRequestedTab = Boolean(
-    currentBiz && !loadingBiz
+    explicitTab && currentBiz && !loadingBiz
     && !visibleTabs.includes(aliasedTab)
     && !deniedTabs.includes(aliasedTab)
   ) ? requestedTab : null;
+
+  // User navigation pushes history; route synchronization only normalizes
+  // actual aliases. Never carry a conversation/invoice/query to another room.
+  function setTab(nextTab, options = {}) {
+    if (!visibleTabs.includes(nextTab)) return;
+    setRequestedTab(nextTab);
+    if (bizId && !loadingBiz) {
+      const search = options.search || '';
+      navigate({ pathname: businessWorkspacePath(bizId, nextTab), search }, { state: location.state });
+    }
+  }
+
+  const requestRoomAccess = tb => {
+    if (!bizId || !visibleTabs.includes('my-work')) return;
+    setTab('my-work', { search: deniedTabRequestCode[tb] ? `?code=${encodeURIComponent(deniedTabRequestCode[tb])}` : '' });
+  };
 
   // modal state
   const [modal, setModal]     = useState(null); // 'add-biz' | 'add-inv' | 'edit-inv' | 'pay-inv' | 'add-goal' | 'edit-goal' | 'pay-tax'
@@ -378,14 +411,18 @@ function BusinessHubInner() {
   /** True only after GET /analytics fails - avoids flashing error while bizId is set but fetch has not started yet */
   const [analyticsError, setAnalyticsError] = useState(false);
   const [invoiceOffset, setInvoiceOffset] = useState(0);
+  const [invoiceStatus, setInvoiceStatus] = useState('');
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const invoiceCreateAttempt = useRef(null);
+  const invoiceFilter = ({status,search}) => { setInvoiceStatus(status||''); setInvoiceSearch(search||''); setInvoiceOffset(0); };
   const readInvoices = useCallback(async () => {
-    const data = await listInvoices(bizId, { offset: invoiceOffset });
+    const data = await listInvoices(bizId, { offset: invoiceOffset, status: invoiceStatus || undefined, search: invoiceSearch || undefined });
     if (!validFinancialRows(data?.invoices) || !data?.summary || typeof data.summary !== 'object' || !['draft','sent','paid','overdue'].every(key => { const value = data.summary[key]; return (typeof value === 'number' || typeof value === 'string' && /^\d+$/.test(value)) && Number.isSafeInteger(Number(value)) && Number(value) >= 0; })) throw new Error('Invalid invoice response');
     return data;
-  }, [bizId, invoiceOffset]);
+  }, [bizId, invoiceOffset, invoiceStatus, invoiceSearch]);
   const invoiceResource = useWorkspaceResource({
-    scopeKey: JSON.stringify([workspaceScopeKey, invoiceOffset]),
-    enabled: Boolean(bizId && tab === 'invoices' && !loadingBiz && financeAccess.invoiceRead),
+    scopeKey: JSON.stringify([workspaceScopeKey, invoiceOffset, invoiceStatus, invoiceSearch]),
+    enabled: Boolean(bizId && tab === 'invoices' && !loadingBiz && financeAccess.invoiceRead && !searchParams.get('invoiceId')),
     read: readInvoices,
   });
   const loadInvoices = invoiceResource.reload;
@@ -410,7 +447,7 @@ function BusinessHubInner() {
   const [goalsLoading, setGoalsLoading] = useState(false);
 
   const {
-    teamReady, scopedMembers, membersLoading, membersRead, teamReadScope,
+    teamReady, rosterScope, scopedMembers, membersLoading, membersRead, teamReadScope,
     jobRoles, roleChange, setRoleChange, permissionsMember, setPermissionsMember,
     invitations, managedBiz, offboardingRecords, lastOffboarding,
     vortexTokens, tokenForm, setTokenForm, generatingToken,
@@ -432,8 +469,8 @@ function BusinessHubInner() {
 
   const {
     profileForm, setProfileForm, profileLoading, profileSaving, profileErr, profileScopeCurrent,
-    snapshotVersion, logoPreview, setLogoPreview, coverPreview, setCoverPreview,
-    setLogoFile, setCoverFile, loadProfile, handleSaveProfile,
+    snapshotVersion, logoPreview, coverPreview, committedPhotos,
+    handleLogoFile, handleCoverFile, loadProfile, handleSaveProfile,
   } = useBusinessProfileWorkspace({ bizId, workspaceScopeKey, allowed: canEditBizProfile, t });
 
   // content tabs (services, gallery, policies, faqs, hours, skills)
@@ -444,7 +481,7 @@ function BusinessHubInner() {
   }, [bizId]);
   const servicesResource = useWorkspaceResource({
     scopeKey: JSON.stringify([workspaceScopeKey, 'services']),
-    enabled: Boolean(bizId && !loadingBiz && (tab === 'services' || tab === 'workflow')),
+    enabled: Boolean(bizId && !loadingBiz && tab === 'workflow'),
     read: readServices,
   });
   const services = servicesResource.data || [];
@@ -479,20 +516,8 @@ function BusinessHubInner() {
     if (routeBusinessId) return;
     const urlTab = searchParams.get('tab');
     if (!urlTab || urlTab === requestedTab) return;
-    setTab(urlTab);
+    setRequestedTab(urlTab);
   }, [searchParams, requestedTab, routeBusinessId]);
-
-  useEffect(() => {
-    // Only mirror tab into ?tab= when we're on /business-hub (legacy URL).
-    // When on /business/:id/workspace, the tab lives in the path itself.
-    if (routeBusinessId || invalidRequestedTab) return;
-    const urlTab = searchParams.get('tab') || 'overview';
-    if (urlTab === tab) return;
-    const n = new URLSearchParams(searchParams);
-    if (tab === 'overview') n.delete('tab');
-    else n.set('tab', tab);
-    setSearchParams(n, { replace: true });
-  }, [tab, searchParams, setSearchParams, routeBusinessId, invalidRequestedTab]);
 
   // When on the per-business workspace URL, keep state and URL in sync.
   useEffect(() => {
@@ -506,7 +531,7 @@ function BusinessHubInner() {
     // whether the link was wrong or access was removed.
     if (!known) return;
     if (String(bizId) !== routeBusinessId) setBizId(routeBusinessId);
-    if (routeTab && routeTab !== tab) setTab(routeTab);
+    if ((routeTab || 'overview') !== requestedTab) setRequestedTab(routeTab || 'overview');
   }, [routeBusinessId, routeTab, loadingBiz, businesses, navigate]); // intentionally ignore bizId/tab to avoid feedback loop
 
   // When the user switches tab via in-page controls AND we're already on this
@@ -514,28 +539,39 @@ function BusinessHubInner() {
   // Do not rewrite the path while bizId is ahead of the URL (create/switch) —
   // that race used to clobber /workspace/profile down to /workspace.
   useEffect(() => {
-    if (!routeBusinessId || invalidRequestedTab) return;
+    if (!routeBusinessId || invalidRequestedTab || deniedRequestedTab || requestedTab !== (routeTab || 'overview')) return;
     if (!bizId) return;
     if (String(bizId) !== String(routeBusinessId)) return;
     const desiredPath = businessWorkspacePath(bizId, tab);
     if (window.location.pathname !== desiredPath) {
-      navigate(desiredPath, { replace: true, state: location.state });
+      navigate({ pathname: desiredPath, search: location.search }, { replace: true, state: location.state });
     }
-  }, [bizId, tab, routeBusinessId, navigate, location.state, invalidRequestedTab]);
+  }, [bizId, tab, routeBusinessId, routeTab, requestedTab, navigate, location.state, location.search, invalidRequestedTab, deniedRequestedTab]);
 
   // Legacy /business-hub alias → canonical /business/:id/workspace once we
   // have a resolved bizId (from list, LS seed, or create). Keep hub URL while
   // ?create= is open so the wizard still mounts on the alias route.
   useEffect(() => {
-    if (routeBusinessId || invalidRequestedTab) return;
+    if (routeBusinessId || invalidRequestedTab || deniedRequestedTab) return;
     if (loadingBiz) return;
     if (!bizId) return;
     if (searchParams.get('create')) return;
     const desiredPath = businessWorkspacePath(bizId, tab);
     if (window.location.pathname !== desiredPath) {
-      navigate(desiredPath, { replace: true, state: location.state });
+      const query = new URLSearchParams(searchParams);
+      query.delete('biz'); query.delete('tab');
+      navigate({ pathname: desiredPath, search: query.toString() ? '?' + query.toString() : '' }, { replace: true, state: location.state });
     }
-  }, [routeBusinessId, loadingBiz, bizId, tab, searchParams, navigate, location.state, invalidRequestedTab]);
+  }, [routeBusinessId, loadingBiz, bizId, tab, searchParams, navigate, location.state, invalidRequestedTab, deniedRequestedTab]);
+
+  useEffect(()=>{
+    if(tab!=='calendar'||searchParams.get('focus')!=='booking-requests')return undefined;
+    const focus=()=>{const el=document.getElementById('business-booking-requests');if(!el)return false;el.focus({preventScroll:true});el.scrollIntoView({block:'start'});return true;};
+    if(focus())return undefined;
+    const observer=new MutationObserver(()=>{if(focus())observer.disconnect()});
+    observer.observe(document.body,{childList:true,subtree:true});
+    return ()=>observer.disconnect();
+  },[tab,workspaceScopeKey,searchParams]);
 
   // ── load tab data when bizId or tab changes ──────────────────────────────
   const loadAnalytics = useCallback(async () => {
@@ -625,23 +661,36 @@ function BusinessHubInner() {
       loadGoals();
       loadAnalytics();
     }
-    else if (tab === 'team') loadTeam();
+    else if (tab === 'team' && canAccessTeam) loadTeam();
     // Slice C item 16 (BO-14): the Credit tab needs the same team roster
     // the Team tab loads — without this, opening /workspace/credit by
     // direct link passes members=[] to the funding panel and history rows
     // show raw recipient UUIDs. The revenue section above loads its own
     // data; members are the only shared dependency.
-    else if (tab === 'credit') loadTeam();
-  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadSkills, loadAnalytics, loadTax, loadGoals, loadTeam]);
+    else if (tab === 'credit' && canAccessTeam) loadTeam();
+  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadSkills, loadAnalytics, loadTax, loadGoals, loadTeam, canAccessTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
-    if(!businesses.some(row=>String(row.id)===String(id)))return;
+    const target = businesses.find(row=>String(row.id)===String(id));
+    if (!target) return;
+    const role = target._role || target.role;
+    const has = code => role === 'owner' || target.permissions?.includes(code) === true;
+    const restaurant = target.business_kind === 'restaurant' || (!target.business_kind && target.business_mode === 'food');
+    const shared = [
+      ...(has('business.view') && (has('messages.view_all') || has('messages.view_assigned')) ? ['messages'] : []),
+      ...(has('business.view') ? ['my-work'] : []),
+      ...(['owner','manager'].includes(role) && has('team.view') ? ['team'] : []),
+      ...(has('calendar.view_all') || has('calendar.view_self') ? ['staff'] : []),
+      ...(has('careers.manage_hiring') ? ['hiring'] : []),
+    ];
+    const commonServiceRooms=new Set(['overview','calendar','clients','messages','products','invoices','team','hiring','integrations','my-work','owner-console','credit','profile','media','services','analytics','quotes']);
+    const destination = restaurant ? (shared.includes(tab) ? tab : shared[0] || 'my-work') : role==='owner'&&commonServiceRooms.has(tab)?tab:'overview';
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
-    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null); setGoals([]);
+    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setInvoiceStatus(''); setInvoiceSearch(''); setTaxData(null); setGoals([]);
     beginBusinessSwitch();
-    navigate(businessWorkspacePath(id, tab), { replace: true, state: location.state });
+    navigate(businessWorkspacePath(id, destination), { state: location.state });
   }
 
   // ── modal helpers ─────────────────────────────────────────────────────────
@@ -670,7 +719,7 @@ function BusinessHubInner() {
       ? `/restaurants/merchant?business=${encodeURIComponent(business.id)}&setup=1`
       : businessWorkspacePath(business.id, nextTab);
     localStorage.setItem(storageKey, String(business.id));
-    setTab(nextTab);
+    setRequestedTab(nextTab);
     setBusinesses((prev) => mergeBusinessList(prev, [business]));
     setBizId(String(business.id));
     closeModal();
@@ -682,6 +731,9 @@ function BusinessHubInner() {
   // ── invoice CRUD ──────────────────────────────────────────────────────────
   function openInvoiceForm(kind, row, fields) {
     if (!canWriteInvoice || tab !== 'invoices') return;
+    if (kind==='add-inv' && invoiceCreateAttempt.current?.scope===workspaceScopeKey && invoiceCreateAttempt.current.uncertain) {
+      fields=invoiceCreateAttempt.current.form;
+    }
     invoiceEditScope.current = workspaceScopeKey;
     invoiceEditBaseline.current = fields;
     setSelected(row || null); setForm(fields); setFormErr(''); setModal(kind);
@@ -713,40 +765,57 @@ function BusinessHubInner() {
     if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== workspaceScopeKey) return;
     if (!form.client_name?.trim()) { setFormErr(t('businessHub.errClientNameRequired')); return; }
     if (!form.due_date) { setFormErr(t('businessHub.errDueDateRequired')); return; }
-    const draft = modal === 'add-inv' || selected?.status === 'draft';
+    const key = workspaceScopeKey;
+    const current = () => mountedInvoiceScope.current.workspaceScopeKey===key && mountedInvoiceScope.current.allowed && mountedInvoiceScope.current.tab==='invoices' && invoiceEditScope.current===key;
+    const isNew = modal==='add-inv';
+    const draft = isNew || selected?.status === 'draft';
     const baseline = invoiceEditBaseline.current;
-    const moneyChanged = modal === 'add-inv' || (draft && (
+    const moneyChanged = isNew || (draft && (
       JSON.stringify(form.line_items) !== JSON.stringify(baseline?.line_items) ||
       String(form.invoice_tax_rate ?? '') !== String(baseline?.invoice_tax_rate ?? '')
     ));
-    const items = (form.line_items || []).filter(li => li.description?.trim());
-    if (moneyChanged && !items.length) { setFormErr(t('businessHub.errLineItemRequired')); return; }
-    invoiceFormSubmitting.current = true; setSaving(true);
-    try {
-      const payload = {
-        client_name: form.client_name, client_email: form.client_email, client_company: form.client_company,
-        due_date: form.due_date, notes: form.notes,
-      };
-      if (modal === 'add-inv') payload.status = 'draft';
-      if (moneyChanged) {
-        payload.invoice_tax_rate = form.invoice_tax_rate !== '' && form.invoice_tax_rate != null ? parseFloat(form.invoice_tax_rate) : undefined;
-        payload.line_items = items.map(li => ({
-          description: li.description, quantity: parseFloat(li.quantity) || 1,
-          unit_price: parseFloat(li.unit_price) || 0,
-          type: ['item', 'discount', 'fee'].includes(li.type) ? li.type : 'item',
-        }));
+    let exact;
+    if (moneyChanged) {
+      try { exact=buildInvoiceDraftAmounts(form.line_items,form.invoice_tax_rate,isNew?currentBiz?.currency_code:selected?.currency_code); }
+      catch { setFormErr(t('businessHub.invoiceTermsInvalid')); return; }
+    }
+    const payload = {client_name:form.client_name,client_email:form.client_email,client_company:form.client_company,due_date:form.due_date,notes:form.notes};
+    if(isNew){payload.status='draft';payload.expected_currency_code=currentBiz?.currency_code;}
+    else {
+      if(!selected?.payment_review_version){setFormErr(t('businessHub.toastLoadInvoicesFail'));return;}
+      payload.expected_edit_version=selected.payment_review_version;
+      payload.expected_updated_at=selected.updated_at;
+    }
+    if(exact){payload.invoice_tax_rate=exact.invoice_tax_rate;payload.line_items=exact.line_items;}
+    let attempt=null;
+    if(isNew){
+      const fingerprint=JSON.stringify([key,payload]);
+      const previous=invoiceCreateAttempt.current;
+      if(previous?.scope===key&&previous.uncertain&&previous.fingerprint!==fingerprint){
+        setFormErr(t('businessHub.invoiceRetryOriginal'));return;
       }
-      if (modal === 'add-inv') {
-        await createInvoice(bizId, payload);
+      attempt=previous?.fingerprint===fingerprint?previous:{scope:key,fingerprint,id:createMessageRequestId(),form:{...form,line_items:form.line_items.map(row=>({...row}))},uncertain:false};
+      invoiceCreateAttempt.current=attempt;
+    }
+    invoiceFormSubmitting.current=true;setSaving(true);
+    try{
+      if(isNew){
+        attempt.uncertain=true;
+        const saved=await createInvoice(bizId,payload,attempt.id);
+        if(!saved?.id)throw Error('Unconfirmed invoice');
+        if(invoiceCreateAttempt.current===attempt)invoiceCreateAttempt.current=null;
+        if(!current())return;
         toast.success(t('businessHub.toastInvoiceCreated'));
-      } else {
-        await updateInvoice(bizId, selected.id, payload);
+      }else{
+        await updateInvoice(bizId,selected.id,payload);
+        if(!current())return;
         toast.success(t('businessHub.toastInvoiceUpdated'));
       }
-      closeModal();
-      await loadInvoices();
-    } catch (e) { setFormErr(e?.response?.data?.error || t('businessHub.toastInvoiceSaveFail')); }
-    finally { invoiceFormSubmitting.current = false; setSaving(false); }
+      closeModal();await loadInvoices();
+    }catch(e){
+      if(attempt&&e?.response?.status>=400&&e.response.status<500&&e.response.status!==408&&e.response.status!==429&&invoiceCreateAttempt.current===attempt)attempt.uncertain=false;
+      if(current())setFormErr(e?.response?.data?.error||t(attempt?.uncertain?'businessHub.invoiceRetryOriginal':'businessHub.toastInvoiceSaveFail'));
+    }finally{invoiceFormSubmitting.current=false;setSaving(false);}
   }
 
 
@@ -765,8 +834,21 @@ function BusinessHubInner() {
     } finally { invoiceMutation.current = null; setPendingInvoiceAction(null); }
   }
 
+  async function handleVoidInvoice(inv) {
+    if(!canWriteInvoice || invoiceMutation.current || !['draft','sent','overdue'].includes(inv.status) || Number(inv.amount_paid)!==0)return;
+    const key=workspaceScopeKey;
+    const reason=window.prompt(t('businessHub.invoiceVoidReason'));
+    if(!reason?.trim() || mountedInvoiceScope.current.workspaceScopeKey!==key || mountedInvoiceScope.current.tab!=='invoices' || !mountedInvoiceScope.current.allowed)return;
+    invoiceMutation.current=inv.id;setPendingInvoiceAction(inv.id);
+    try {
+      await api.post(`/businesses/${bizId}/invoices/${inv.id}/void`,{reason:reason.trim()});
+      if(mountedInvoiceScope.current.workspaceScopeKey===key){await loadInvoices();}
+    } catch(e){if(mountedInvoiceScope.current.workspaceScopeKey===key)toast.error(e?.response?.data?.error || t('businessHub.toastInvoiceSaveFail'));}
+    finally{invoiceMutation.current=null;setPendingInvoiceAction(null);}
+  }
+
   async function handleSendInvoice(inv) {
-    if (!canWriteInvoice || invoiceMutation.current || !invoiceActions(inv, true).send) return;
+    if (!canWriteInvoice || invoiceMutation.current || !(invoiceActions(inv, true).send || ['sent','partial','overdue'].includes(inv.status))) return;
     invoiceMutation.current = inv.id; setPendingInvoiceAction(inv.id);
     try {
       const result = await sendInvoice(bizId, inv.id);
@@ -776,7 +858,6 @@ function BusinessHubInner() {
         toast.success(t('businessHub.toastInvoiceSentInternal'));
       } else if (publicToken) {
         const publicUrl = `${window.location.origin}/invoice/p/${publicToken}`;
-        toast.success(t('toolRentals.invoiceSent'));
         const copied = await copyOrSelect(publicUrl, {fallback:url=>window.prompt(t('delivery.tracking.customer.copyFailed'),url)});
         if (copied) toast.success(t('common.copiedToClipboard'));
       }
@@ -853,20 +934,10 @@ function BusinessHubInner() {
       return { ...f, line_items: items };
     });
   }
-  function calcTotals(lineItems, taxRate) {
-    // Mirrors the server computeInvoiceTotals: discounts reduce the taxable
-    // subtotal, fees are added after tax.
-    let items = 0, discounts = 0, fees = 0;
-    for (const li of (lineItems || [])) {
-      const amount = (parseFloat(li.quantity) || 0) * (parseFloat(li.unit_price) || 0);
-      if (li.type === 'discount') discounts += amount;
-      else if (li.type === 'fee') fees += amount;
-      else items += amount;
-    }
-    const subtotal = Math.max(0, items - discounts);
-    const taxAmt   = subtotal * ((parseFloat(taxRate) || 0) / 100);
-    return { subtotal, taxAmt, total: subtotal + taxAmt + fees, discountTotal: discounts, feeTotal: fees };
+  function calcTotals(lineItems, taxRate, currencyCode) {
+    try { return buildInvoiceDraftAmounts(lineItems,taxRate,currencyCode); } catch { return null; }
   }
+
 
   // Active content dialogs are tied to the exact read scope and opening room.
   const contentDialog = useRef(null);
@@ -1059,14 +1130,20 @@ function BusinessHubInner() {
     }
   }
 
+  const publishScope = useRef(workspaceScopeKey);
+  publishScope.current = workspaceScopeKey;
   async function handlePublishCurrentBusiness() {
-    if (!currentBiz?.id) return;
+    if (!currentBiz?.id || saving) return;
+    const key=workspaceScopeKey;
+    const current=()=>publishScope.current===key;
     setSaving(true);
     try {
       await completeBusinessOnboarding(currentBiz.id);
+      if(!current())return;
       toast.success(t('businessCreation.published', 'Your business is now live.'));
       await loadBusinesses();
     } catch (error) {
+      if(!current())return;
       if (error?.response?.data?.code === 'access_required') {
         // WP-046: publishing needs an approved application; keep the draft.
         toast.error(accessT('progressiveAccess.accessRequired'));
@@ -1090,24 +1167,29 @@ function BusinessHubInner() {
   return (
     <PageShell hideNav hideFooter>
       <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
-      <div className="bh-page">
+      <div className="bh-page bh-page--v2">
 
         {/* Header: tenant identity leads, workspace label second. */}
-        <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback>
-          {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="lg"/>:(
+        <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback onKeyDown={event => {
+          if (headerActionsOpen && event.key === 'Escape' && headerActionsToggle.current?.checkVisibility()) {
+            event.stopPropagation(); setHeaderActionsOpen(false); headerActionsToggle.current.focus();
+          }
+        }}>
+          {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="sm"/>:(
           <TenantIdentity
             name={currentBiz?.business_name}
             logoUrl={currentBiz?.logo_url}
             workspaceLabel={isRestaurantBusiness
               ? t('tenantIdentity.restaurantOperations')
               : t('tenantIdentity.businessHub')}
-            size="lg"
-          >
-            <p className="bh-header-desc">{isRestaurantBusiness
-              ? t('businessHub.restaurantHeaderDesc')
-              : t('businessHub.serviceHeaderDesc')}</p>
-          </TenantIdentity>)}
-          <div className="bh-header-actions">
+            size="sm"
+          />)}
+          <button className="bh-header-actions-toggle bh-btn" type="button" ref={headerActionsToggle}
+            aria-label={t('common.moreActions')} aria-controls="bh-header-action-controls" aria-expanded={headerActionsOpen}
+            onClick={() => setHeaderActionsOpen(value => !value)} data-track-private>
+            {headerActionsOpen ? <X size={20} aria-hidden="true" /> : <MoreHorizontal size={20} aria-hidden="true" />}
+          </button>
+          <div className="bh-header-actions" id="bh-header-action-controls" data-mobile-open={headerActionsOpen}>
             <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
             <LanguageSelector />
             <ThemeToggle />
@@ -1143,6 +1225,8 @@ function BusinessHubInner() {
         ) : (
           <>
             {(managedListError||ownedListError) && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
+            <div className="bh-workspace-layout">
+            <aside className="bh-workspace-sidebar" aria-label={t('businessHub.menu.aria')}>
             <div className="bh-switcher">
               <label className="bh-switcher-label" htmlFor="bh-workspace-scope">{t('businessHub.switcherLabel')}</label>
               <select id="bh-workspace-scope" value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
@@ -1159,6 +1243,9 @@ function BusinessHubInner() {
                   {t(ROLE_LABEL_KEYS[currentRole])}
                 </span>
               )}
+              <details className="bh-context-actions">
+                <summary><MoreHorizontal size={17} aria-hidden="true" /><span className="bh-context-action-text">{t('common.moreActions')}</span></summary>
+                <div className="bh-context-action-list">
               {bizId && isBusinessPubliclyListed(currentBiz) && (
                 <Link
                   to={isRestaurantBusiness && currentBiz?.restaurant_id
@@ -1195,110 +1282,36 @@ function BusinessHubInner() {
                   {t('businessHub.switchTemplate')} ✨
                 </Link>
               )}
+
+                </div>
+              </details>
             </div>
 
-            {currentBiz && currentRole === 'owner' && currentBiz.setup_status !== 'active' && (isRestaurantBusiness || tab !== 'overview') && (
-              <section className="bh-setup-banner" aria-label={t('businessCreation.setupStatus', 'Business setup status')}>
-                <div>
-                  <span className="bh-setup-status">{t('businessCreation.privateDraft', 'Private setup')}</span>
-                  <h2>{currentBiz.business_kind === 'restaurant'
-                    ? t('businessCreation.finishRestaurant', 'Finish restaurant setup before going live')
-                    : t('businessCreation.finishService', 'Finish the profile and add a service before going live')}</h2>
-                  <p>{currentBiz.business_kind === 'restaurant'
-                    ? t('businessCreation.finishRestaurantHelp', 'Add ordering details, hours, and a menu item. OxSteed publishes the restaurant only after readiness checks pass.')
-                    : t('businessCreation.finishServiceHelp', 'Add a clear profile, location, and active service. OxSteed keeps the business out of Skills until it is ready.')}</p>
-                </div>
-                <div className="bh-setup-actions">
-                  {currentBiz.business_kind === 'restaurant' ? (
-                    <Link className="bh-btn primary" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&setup=1`}>
-                      {t('businessCreation.continueRestaurant', 'Continue restaurant setup')}
-                    </Link>
-                  ) : (
-                    <>
-                      <button className="bh-btn" type="button" onClick={() => setTab('profile')} data-track="ui.83b215c0c9.5">{t('businessCreation.editProfile', 'Edit profile')}</button>
-                      <button className="bh-btn" type="button" onClick={() => setTab('services')} data-track="ui.83b215c0c9.6">{t('businessCreation.addServices', 'Add services')}</button>
-                      <button className="bh-btn primary" type="button" onClick={handlePublishCurrentBusiness} disabled={saving} data-track="ui.83b215c0c9.7">
-                        {saving ? t('businessCreation.checking', 'Checking...') : t('businessCreation.publish', 'Publish business')}
-                      </button>
-                    </>
-                  )}
-                </div>
-              </section>
+            {currentBiz?.id && currentRole === 'owner' && !isRestaurantBusiness && tab === 'overview' && <MarketplaceCourierSources key={String(currentBiz.id)} businessId={currentBiz.id}/> }
+            {currentBiz && currentRole === 'owner' && currentBiz.setup_status !== 'active' && (
+              <div className="bh-setup-compact" aria-label={t('businessCreation.setupStatus', 'Business setup status')}>
+                <span className="bh-setup-status">{t('businessCreation.privateDraft', 'Private setup')}</span>
+                {isRestaurantBusiness ? <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&setup=1`}>{t('businessCreation.continueRestaurant', 'Continue restaurant setup')}</Link>
+                  : visibleTabs.includes('profile') && <button type="button" className="bh-btn" onClick={() => setTab('profile')} data-track="ui.83b215c0c9.5">{t('businessCreation.editProfile', 'Edit profile')}</button>}
+              </div>
             )}
-
-            {currentBiz && canEditBizProfile && (isRestaurantBusiness || tab !== 'overview') && (
-              <section className={`bh-mode-center ${isRestaurantBusiness ? 'restaurant food-experience food-experience--operator' : 'service'}`}>
-                <div className="bh-mode-center-copy">
-                  <span className="bh-mode-kicker">{isRestaurantBusiness
-                    ? t('businessHub.restaurantMode')
-                    : t('businessHub.serviceMode')}</span>
-                  <h2>{isRestaurantBusiness
-                    ? t('businessHub.restaurantCenterTitle')
-                    : t('businessHub.serviceCenterTitle')}</h2>
-                  <p>{isRestaurantBusiness
-                    ? t('businessHub.restaurantCenterHint')
-                    : t('businessHub.serviceCenterHint')}</p>
-                </div>
-
-                <div className="bh-mode-actions" aria-label={t(isRestaurantBusiness?"businessHub.restaurantCenterTitle":"businessHub.serviceCenterTitle")}>
-                  {isRestaurantBusiness ? (
-                    <>
-                      <Link className="bh-mode-action primary" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=orders`}>
-                        <strong>{t('businessHub.restaurantOrders')}</strong>
-                        <span>{t('businessHub.restaurantOrdersHint')}</span>
-                      </Link>
-                      <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=menu`}>
-                        <strong>{t('businessHub.restaurantMenu')}</strong>
-                        <span>{t('businessHub.restaurantMenuHint')}</span>
-                      </Link>
-                      <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=store`}>
-                        <strong>{t('businessHub.restaurantStore')}</strong>
-                        <span>{t('businessHub.restaurantStoreHint')}</span>
-                      </Link>
-                      {currentBiz.restaurant_id && (
-                        <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=home#in-store-screens`}>
-                          <strong>{t('businessHub.restaurantDisplays')}</strong>
-                          <span>{t('businessHub.restaurantDisplaysHint')}</span>
-                        </Link>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      {visibleTabs.includes('services') && (
-                        <button className="bh-mode-action primary" type="button" onClick={() => setTab('services')} data-track="ui.83b215c0c9.8">
-                          <strong>{t('businessHub.serviceList')}</strong>
-                          <span>{t('businessHub.serviceListHint')}</span>
-                        </button>
-                      )}
-                      {visibleTabs.includes('clients') && (
-                        <button className="bh-mode-action" type="button" onClick={() => setTab('clients')} data-track="ui.83b215c0c9.9">
-                          <strong>{t('businessHub.serviceClients')}</strong>
-                          <span>{t('businessHub.serviceClientsHint')}</span>
-                        </button>
-                      )}
-                      {visibleTabs.includes('calendar') && (
-                        <button className="bh-mode-action" type="button" onClick={() => setTab('calendar')} data-track="ui.83b215c0c9.10">
-                          <strong>{t('businessHub.serviceSchedule')}</strong>
-                          <span>{t('businessHub.serviceScheduleHint')}</span>
-                        </button>
-                      )}
-                      {visibleTabs.includes('messages') && (
-                        <button className="bh-mode-action" type="button" onClick={() => setTab('messages')} data-track="ui.83b215c0c9.11">
-                          <strong>{t('businessHub.serviceMessages')}</strong>
-                          <span>{t('businessHub.serviceMessagesHint')}</span>
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </section>
+            {currentBiz && canEditBizProfile && isRestaurantBusiness && (
+              <nav className="bh-restaurant-quick-links" aria-label={t('tenantIdentity.restaurantOperations')}>
+                <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&tab=orders`}>{t('businessHub.restaurantOrders')}</Link>
+                <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&tab=menu`}>{t('businessHub.restaurantMenu')}</Link>
+                <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&tab=store`}>{t('businessHub.restaurantStore')}</Link>
+                {currentBiz.restaurant_id && <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&tab=home#in-store-screens`}>{t('businessHub.restaurantDisplays')}</Link>}
+              </nav>
             )}
 
             <BusinessWorkspaceNavigation
               role={currentRole} roleMenuEnabled={Boolean(bizId && LAUNCH_VISIBILITY.businessHubRoleMenu)}
-              activeTab={tab} availableTabs={visibleTabs} invalidRequestedTab={invalidRequestedTab}
-              onSelectTab={setTab} tabLabel={tabLabel}
+              activeTab={tab} availableTabs={visibleTabs} invalidRequestedTab={invalidRequestedTab} deniedRequestedTab={deniedRequestedTab}
+              onRequestAccess={requestRoomAccess} onSelectTab={setTab} tabLabel={tabLabel}
             />
+            </aside>
+            <section className="bh-room-content" aria-label={tabLabel(tab)} data-bh-active-room={tab}>
+              <div className="bh-room-heading"><span>{t('tenantIdentity.businessHub')}</span><span aria-hidden="true">/</span><strong>{tabLabel(tab)}</strong></div>
 
             <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
 
@@ -1320,6 +1333,7 @@ function BusinessHubInner() {
               ) :
               <BusinessProfileEditor key={workspaceScopeKey}
                 snapshotVersion={snapshotVersion}
+                committedPhotos={committedPhotos} onReload={() => loadProfile({force:true})}
                 active={tab === 'profile'}
                 form={profileForm}
                 logoPreview={logoPreview}
@@ -1329,14 +1343,9 @@ function BusinessHubInner() {
                 currentRole={currentRole}
                 currentBiz={currentBiz}
                 onChange={(patch) => setProfileForm(f => ({ ...f, ...patch }))}
-                onLogoChange={(file) => {
-                  setLogoFile(file);
-                  setLogoPreview(file ? URL.createObjectURL(file) : null);
-                }}
-                onCoverChange={(file) => {
-                  setCoverFile(file);
-                  setCoverPreview(file ? URL.createObjectURL(file) : null);
-                }}
+                onLogoChange={handleLogoFile}
+                onCoverChange={handleCoverFile}
+                publicHref={isBusinessPubliclyListed(currentBiz) ? (isRestaurantBusiness && currentBiz?.restaurant_id ? `/restaurants/r/${currentBiz.restaurant_id}` : !isRestaurantBusiness ? `/business/${bizId}` : null) : null}
                 onSave={handleSaveProfile}
                 onPublish={handlePublishCurrentBusiness}
                 publishing={saving}
@@ -1352,40 +1361,14 @@ function BusinessHubInner() {
             )}
 
             {/* ── Services tab ─────────────────────────────────────── */}
-            {tab === 'services' && (
+            {tab === 'services' && bizId && canEditBizProfile && (
               <TabErrorBoundary label={t('businessHub.tabServicesLabel')} resetKey="services">
-              <div className="space-y-6">
-                <div data-workspace-room="service-catalog" className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
-                  <div className="mb-4">
-                    <h2 className="text-xl font-semibold text-fg-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
-                    <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
-                      {t('businessHub.rooms.servicesBookingDescription')}
-                    </p>
-                  </div>
-                  <WorkspaceRoomState resource={servicesResource} loadingLabel={t('businessHub.loadingServices')}>
-                    <ServicesTab services={services} businessId={bizId}
-                      onNew={() => openContentDialog('add-service', {})}
-                      onEdit={svc => openContentDialog('edit-service', svc, svc)}
-                      onDelete={handleDeleteService}
-                    />
-                  </WorkspaceRoomState>
-                </div>
-                {bizId && canEditBizProfile && (
-                  <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
-                    <div className="mb-4">
-                      <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.rooms.bookableServiceTitle')}</h3>
-                      <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
-                        {t('businessHub.rooms.bookableServiceDescription')}
-                      </p>
-                    </div>
-                    <BusinessServicesTab key={bizId} businessId={bizId} scopeKey={workspaceScopeKey} />
-                  </div>
-                )}
-              </div>
+                <BusinessServicesTab key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey}
+                  currency={currentBiz?.currency_code} timezone={currentBiz?.timezone}
+                  canManageCalendar={hasPermission('calendar.manage_all')} canAssignStaff={hasPermission('jobs.assign')} />
               </TabErrorBoundary>
             )}
 
-            {/* ── Gallery tab ──────────────────────────────────────── */}
             {tab === 'gallery' && (
               galleryLoading ? <p className="bh-loading">{t('businessHub.loadingGallery')}</p> :
               <GalleryTab gallery={gallery} businessId={bizId}
@@ -1449,26 +1432,36 @@ function BusinessHubInner() {
             {tab === 'calendar' && bizId && (
               <TabErrorBoundary label={t('businessHub.tabCalendarLabel')} resetKey="calendar">
               <div className="space-y-6">
-                <div className="bh-calendar-wrap">
-                  <div className="bh-calendar-header">
-                    <h2>{currentBiz?.business_name || t('businessHub.rooms.businessFallback')} {t('businessHub.rooms.scheduleTitleSuffix')}</h2>
-                    <p>
-                      {t('businessHub.rooms.combinedScheduleDescription')}
-                    </p>
+                {canAccessCalendar && (
+                  <div className="bh-calendar-panel">
+                    <AppointmentCalendarView key={workspaceScopeKey} businessId={bizId} initialFilter={calendarFocus} timezone={currentBiz?.timezone||'UTC'} currency={currentBiz?.currency_code||null} />
                   </div>
+                )}
+
+                {/* G5-10 (256): the assignment queue. Members holding
+                    bookings.manage see pending business requests here
+                    instead of only on the helper-only calendar; without
+                    the code the panel (and the requests) stay hidden. */}
+                {/* G6R-N3: the panel is own-scoped server-side, so a
+                    dispatched member without bookings.manage still
+                    reaches their accept/decline leg; it hides itself
+                    when they have no requests of their own. */}
+                <div className="bh-calendar-panel" id="business-booking-requests" tabIndex={-1}>
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold">{t('businessHub.rooms.bookingRequestsTitle')}</h3>
+                  </div>
+                  <BookingRequestsPanel key={workspaceScopeKey} businessId={bizId} compact={false} hideWhenEmpty={!hasPermission('bookings.manage')} />
                 </div>
 
-                <div className="bh-calendar-panel">
-                  <div className="mb-4 flex items-start justify-between gap-4">
-                    <div>
-                      <h3 className="text-lg font-semibold">{t('businessHub.rooms.businessHoursTitle')}</h3>
-                      <p className="bh-calendar-panel-description">
-                        {t('businessHub.rooms.businessHoursDescription')}
-                      </p>
-                    </div>
-                  </div>
+                <details className="bh-calendar-panel">
+                  <summary className="bh-details-summary">{t('businessHub.rooms.businessCalendarTitle')}</summary>
+                  <BusinessCalendarView key={workspaceScopeKey} bizId={bizId} timezone={currentBiz?.timezone||'UTC'} includeAppointments={false} canManage={hasPermission('calendar.view_all') && hasPermission('calendar.manage_all')} />
+                </details>
+
+                <details className="bh-calendar-panel">
+                  <summary className="bh-details-summary">{t('businessHub.rooms.businessHoursTitle')}</summary>
                   <WorkspaceRoomState resource={hoursResource} loadingLabel={t('businessHub.loadingHours')}>
-                    <HoursTab hours={hours} businessId={bizId}
+                    <HoursTab hours={hours} businessId={bizId} canEdit={hasPermission('business.manage_hours')}
                       onEdit={() => {
                         setFormErr('');
                         const formData = {};
@@ -1488,58 +1481,13 @@ function BusinessHubInner() {
                       }}
                     />
                   </WorkspaceRoomState>
-                </div>
+                </details>
 
-                {canAccessCalendar && (
-                  <div className="bh-calendar-panel">
-                    <div className="mb-4">
-                      <h3 className="text-lg font-semibold">{t('businessHub.rooms.appointmentsTitle')}</h3>
-                      <p className="bh-calendar-panel-description">
-                        {t('businessHub.rooms.appointmentsDescription')}
-                      </p>
-                    </div>
-                    <AppointmentCalendarView key={`${user?.id}:${bizId}`} businessId={bizId} initialFilter={calendarFocus} currency={currency} />
-                  </div>
-                )}
-
-                {/* G5-10 (256): the assignment queue. Members holding
-                    bookings.manage see pending business requests here
-                    instead of only on the helper-only calendar; without
-                    the code the panel (and the requests) stay hidden. */}
-                {/* G6R-N3: the panel is own-scoped server-side, so a
-                    dispatched member without bookings.manage still
-                    reaches their accept/decline leg; it hides itself
-                    when they have no requests of their own. */}
-                <div className="bh-calendar-panel">
-                  <div className="mb-4">
-                    <h3 className="text-lg font-semibold">{t('businessHub.rooms.bookingRequestsTitle')}</h3>
-                    <p className="bh-calendar-panel-description">
-                      {t('businessHub.rooms.bookingRequestsDescription')}
-                    </p>
-                  </div>
-                  <BookingRequestsPanel compact={false} hideWhenEmpty={!hasPermission('bookings.manage')} />
-                </div>
-
-                <div className="bh-calendar-panel">
-                  <div className="mb-4">
-                    <h3 className="text-lg font-semibold">{t('businessHub.rooms.businessCalendarTitle')}</h3>
-                    <p className="bh-calendar-panel-description">
-                      {t('businessHub.rooms.businessCalendarDescription')}
-                    </p>
-                  </div>
-                  <BusinessCalendarView bizId={bizId} canManage={hasPermission('calendar.view_all') && hasPermission('calendar.manage_all')} />
-                </div>
-
-                {canEditBizProfile && (
-                  <div className="bh-calendar-panel">
-                    <div className="mb-4">
-                      <h3 className="text-lg font-semibold">{t('businessHub.rooms.waitlistTitle')}</h3>
-                      <p className="bh-calendar-panel-description">
-                        {t('businessHub.rooms.waitlistDescription')}
-                      </p>
-                    </div>
+                {hasPermission('calendar.manage_all') && (
+                  <details className="bh-calendar-panel">
+                    <summary className="bh-details-summary">{t('businessHub.rooms.waitlistTitle')}</summary>
                     <WaitlistManager businessId={bizId} />
-                  </div>
+                  </details>
                 )}
               </div>
               </TabErrorBoundary>
@@ -1547,35 +1495,36 @@ function BusinessHubInner() {
 
             {tab === 'clients' && bizId && canAccessClients && (
               <BusinessClientsTab key={workspaceScopeKey}
+                canEditClients={hasPermission('customers.edit_notes')}
+                canManageClients={['owner','manager'].includes(currentRole)&&hasPermission('customers.edit_notes')}
+                canArchiveClients={['owner','manager'].includes(currentRole)&&hasPermission('customers.view_all')&&hasPermission('customers.edit_notes')}
                 scopeKey={workspaceScopeKey}
                 bizId={bizId}
                 businessName={currentBiz?.business_name}
-                currency={currency}
-                canManageClients={canEditBizProfile}
+                currency={currentBiz?.currency_code||null}
               />
             )}
 
             {tab === 'media' && bizId && canEditBizProfile && (
-              <BusinessMediaTab businessId={bizId} />
+              <BusinessMediaTab key={workspaceScopeKey} businessId={bizId} businessName={currentBiz?.business_name} canPublish={currentBiz?.is_business_verified === true} />
             )}
 
             {/* Group 4 items 199-200: new workspace intro + founder's read-only helper record (owner only; renders nothing otherwise). */}
-            {(tab === 'overview' || tab === 'profile') && bizId && currentRole === 'owner' && <Suspense fallback={null}><BusinessWorkspaceIntro businessId={bizId} /></Suspense>}
             {/* Groups 5-6 (items 201-300): owner console and team member work. */}
-            {tab === 'owner-console' && bizId && <Suspense fallback={null}><BusinessOwnerConsole businessId={bizId} role={currentRole} /></Suspense>}
-            {tab === 'my-work' && bizId && <Suspense fallback={null}><TeamMemberWork businessId={bizId} role={currentRole} /></Suspense>}
+            {tab === 'owner-console' && bizId && <Suspense fallback={null}><BusinessOwnerConsole key={workspaceScopeKey} businessId={bizId} role={currentRole} template={activeTemplate} permissions={currentBiz?.permissions} /></Suspense>}
+            {tab === 'my-work' && bizId && <Suspense fallback={null}><TeamMemberWork key={workspaceScopeKey} businessId={bizId} role={currentRole} template={activeTemplate} /></Suspense>}
             {/* ── Overview tab ────────────────────────────────────── */}
             {tab === 'overview' && bizId && (<>
-              <BusinessOperationsOverview businessId={bizId} viewerId={user?.id} role={currentRole}
-                onOpen={(panel, task) => { setCalendarFocus(task?.type === 'confirmBookings' ? 'pending' : 'all'); setTab(panel); }} availablePanels={visibleTabs} />
+              <BusinessOperationsOverview key={workspaceScopeKey} scopeKey={workspaceScopeKey} businessId={bizId} viewerId={user?.id} role={currentRole}
+                onOpen={(panel, task) => { setCalendarFocus(task?.type === 'confirmBookings' ? 'pending' : 'all'); setTab(panel, task?.type==='reviewBookingRequests'?{search:'?focus=booking-requests'}:{}); }} availablePanels={visibleTabs} />
               {/* G5-35/G5-38 (255): denied sections link to the access-request
                   flow (My Work) instead of silently hiding. The code for the
                   section is prefilled; the owner/manager is notified by the
                   existing permission-request flow. */}
               {currentRole !== 'owner' && deniedTabs.length > 0 && (
-                <div className="bh-calendar-panel">
+                <details className="bh-calendar-panel">
+                  <summary>{t('businessHub.deniedSectionsTitle')}</summary>
                   <div className="mb-4">
-                    <h3 className="text-lg font-semibold">{t('businessHub.deniedSectionsTitle')}</h3>
                     <p className="bh-calendar-panel-description">
                       {t('businessHub.deniedSectionsDescription')}
                     </p>
@@ -1595,12 +1544,14 @@ function BusinessHubInner() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </details>
               )}
             </>)}
 
+            {tab === 'overview' && bizId && currentRole === 'owner' && <Suspense fallback={null}><BusinessWorkspaceIntro businessId={bizId} /></Suspense>}
+
             {tab === 'analytics' && bizId && canViewFinanceHub && (
-              <BusinessAnalyticsTab businessId={bizId} viewerId={user?.id} onInvoices={() => setTab('invoices')} />
+              <BusinessAnalyticsTab key={workspaceScopeKey} businessId={bizId} viewerId={user?.id} onInvoices={(id) => setTab('invoices', id ? {search:'?invoiceId='+encodeURIComponent(id)} : {})} />
             )}
 
             {tab === 'workflow' && bizId && canEditBizProfile && (
@@ -1620,20 +1571,24 @@ function BusinessHubInner() {
             )}
 
             {/* ── Invoices tab ─────────────────────────────────────── */}
-            {tab === 'invoices' && bizId && financeAccess.invoiceRead && (
-              <BusinessInvoicesWorkspace
+            {tab === 'invoices' && bizId && financeAccess.invoiceRead && (searchParams.get('invoiceId') ? (
+              <BusinessInvoiceDeepLink key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} invoiceId={searchParams.get('invoiceId')}
+                canWrite={canWriteInvoice} onBack={()=>setTab('invoices')} onEdit={openInvoiceEdit} onPay={inv=>openInvoiceForm('pay-inv',inv,{})} />
+            ) : (
+              <BusinessInvoicesWorkspace key={workspaceScopeKey}
                 resource={invoiceResource} businessId={bizId} canWrite={canWriteInvoice} mutationBusy={pendingInvoiceAction !== null}
                 onPage={setInvoiceOffset} scopeKey={workspaceScopeKey}
-                onNew={() => openInvoiceForm('add-inv', null, DEFAULT_INV_FORM)}
+                statusFilter={invoiceStatus} search={invoiceSearch} onFilter={invoiceFilter} onVoid={handleVoidInvoice}
+                canCreate={Boolean(currentBiz?.currency_code)} onNew={() => openInvoiceForm('add-inv', null, DEFAULT_INV_FORM)}
                 onEdit={openInvoiceEdit} onSend={handleSendInvoice}
                 onPay={inv => openInvoiceForm('pay-inv', inv, {})}
                 onDelete={handleDeleteInvoice} onAccessRefresh={loadBusinesses}
               />
-            )}
+            ))}
 
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
             {tab === 'credit' && bizId && (financeAccess.creditRevenueRead || financeAccess.creditFundingRead) && (
-              <BusinessCreditWorkspace businessId={bizId} members={scopedMembers} currency={currency} scopeKey={workspaceScopeKey}
+              <BusinessCreditWorkspace key={workspaceScopeKey} businessId={bizId} members={scopedMembers} currency={currentBiz?.currency_code||null} scopeKey={workspaceScopeKey}
                 canReadRevenue={financeAccess.creditRevenueRead} canReadFunding={financeAccess.creditFundingRead}
                 canFund={financeAccess.creditFundingWrite && !loadingBiz} />
             )}
@@ -1674,9 +1629,11 @@ function BusinessHubInner() {
             )}
 
             {/* ── Team tab ─────────────────────────────────────────── */}
-            {tab === 'team' && (
+            {tab === 'team' && canAccessTeam && (
               teamReadScope !== workspaceScopeKey || membersLoading||membersRead==="idle"||membersRead==="loading" ? <p className="bh-loading" role="status">{t('businessHub.loadingTeam')}</p> : membersRead==="error"?<SectionLoadError onRetry={loadTeam}/>:
               <BusinessTeamWorkspace key={workspaceScopeKey}
+                rosterScope={rosterScope} currentRole={currentRole}
+                canInvite={hasPermission('team.invite')} canRemove={hasPermission('team.remove_member')} canAssignRoles={hasPermission('team.assign_roles')}
                 members={scopedMembers}
                 invitations={invitations}
                 managedBiz={managedBiz}
@@ -1710,7 +1667,7 @@ function BusinessHubInner() {
                 onDeny={handleDenyMember}
                 onChangeRole={handleChangeMemberRole}
                 isOwner={currentRole === 'owner'}
-                canEditPermissions={currentRole === 'owner' || currentRole === 'manager'}
+                canEditPermissions={hasPermission('team.assign_roles')&&hasPermission('team.assign_permissions')}
                 onEditPermissions={(m) => setPermissionsMember(m)}
                 onAccept={handleAcceptInvitation}
                 onDecline={handleDeclineInvitation}
@@ -1731,15 +1688,14 @@ function BusinessHubInner() {
                     escalation status for each conversation is shown. */}
                 <div className="bh-support-link-block">
                   <Link className="bh-btn" to={`/support/agent/workspace?business=${bizId}`}>{t('businessHub.openSupportConversations')}</Link>
-                  <p className="bh-support-link-hint">{t('businessHub.supportConversationsHint')}</p>
                 </div>
                 <MessagingWorkspace key={workspaceScopeKey} role="helper" businessId={bizId} embedded />
               </TabErrorBoundary>
             )}
 
             {/* ── Products tab ─────────────────────────────────────── */}
-            {tab === 'products' && bizId && canEditBizProfile && LAUNCH_VISIBILITY.businessHubProductCommerce && (
-              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} />
+            {tab === 'products' && bizId && canAccessProducts && LAUNCH_VISIBILITY.businessHubProductCommerce && (
+              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} canManage={canManageProducts} canManageMarketplace={canManageProducts} canViewRetailEvidence={!loadingBiz&&currentRole==='owner'&&hasPermission('payouts.view')} />
             )}
 
             {/* ── Service Pricing tab ──────────────────────────────── */}
@@ -1778,8 +1734,8 @@ function BusinessHubInner() {
             )}
 
             {/* ── Staff Scheduler ──────────────────────────────────── */}
-            {tab === 'staff' && bizId && canEditBizProfile && (
-              <StaffScheduler key={workspaceScopeKey} businessId={bizId} isManager={canEditBizProfile} restaurantExperience={isRestaurantBusiness} />
+            {tab === 'staff' && bizId && canAccessStaff && (
+              <StaffScheduler key={workspaceScopeKey} businessId={bizId} isManager={['owner','manager'].includes(currentRole)&&hasPermission('calendar.manage_all')} canViewAll={hasPermission('calendar.view_all')} canManageSelf={hasPermission('calendar.manage_self')} canViewPayroll={hasPermission('payroll.view')} restaurantExperience={isRestaurantBusiness} />
             )}
 
             {/* ── Review Manager ───────────────────────────────────── */}
@@ -1812,6 +1768,9 @@ function BusinessHubInner() {
               <MessageTemplatesManager businessId={bizId} />
             )}
             </Suspense>
+            {!loadingBiz&&!workspaceMissing&&currentBiz?.id && (tab === 'team' || tab === 'my-work') && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}
+            </section>
+            </div>
           </>
         )}
 
@@ -1902,16 +1861,16 @@ function BusinessHubInner() {
           </div>
         )}
 
-        {modal === 'invite-member' && inviteDialogScope.current === workspaceScopeKey && (
+        {modal === 'invite-member' && inviteDialogScope.current === workspaceScopeKey && tab === 'team' && teamReady && rosterScope === 'all' && hasPermission('team.invite') && (
           <TeamInviteDialog form={form} fc={fc} currentRole={currentRole} canViewPayroll={hasPermission('payroll.view')}
             jobRoles={teamReady ? jobRoles : []} formErr={formErr} saving={saving} closeModal={closeModal} handleInviteMember={handleInviteMember} />
         )}
-        {roleChange && teamReady && currentRole === 'owner' && (
+        {roleChange && teamReady && rosterScope==='all' && hasPermission('team.assign_roles') && currentRole === 'owner' && (
           <TeamRoleChangeDialog roleChange={roleChange} onReasonChange={reason => setRoleChange({ ...roleChange, reason })}
             formErr={formErr} saving={saving} onClose={() => { setRoleChange(null); setFormErr(''); }} confirmChangeMemberRole={confirmChangeMemberRole} />
         )}
         {/* ── S-08: per-member permission overrides editor ──────────── */}
-        {permissionsMember && teamReady && tab === 'team' && (currentRole === 'owner' || currentRole === 'manager') && scopedMembers.some(m => m.id === permissionsMember.id && m.status === 'active') && (
+        {permissionsMember && teamReady && rosterScope==='all' && hasPermission('team.assign_roles') && hasPermission('team.assign_permissions') && tab === 'team' && (currentRole === 'owner' || currentRole === 'manager') && scopedMembers.some(m => m.id === permissionsMember.id && m.status === 'active') && (
           <Suspense fallback={<WorkspaceDialogLoading onClose={() => setPermissionsMember(null)} />}>
           <MemberPermissionsEditor
             businessId={bizId}
@@ -2007,7 +1966,6 @@ function BusinessHubInner() {
             formErr={formErr} onClose={closeModal} onSave={handleSaveHours} />
         )}
 
-        {!loadingBiz&&!workspaceMissing&&currentBiz?.id && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}
         <PoweredByOxSteed />
       </div>
     </PageShell>

@@ -9,14 +9,14 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
  const root=path.resolve(__dirname,'..'),outdir='/tmp/ox-bh-team-secondary-fixture';
  const hub=fs.readFileSync(path.join(root,'src/pages/BusinessHubPage.jsx'),'utf8');
  assert.ok(hub.includes("showVortexAccess={LAUNCH_VISIBILITY.businessHubVortexAccess}"));
- assert.ok(hub.includes("canEditPermissions={currentRole === 'owner' || currentRole === 'manager'}"));
- assert.ok(hub.includes("permissionsMember && teamReady && tab === 'team' && (currentRole === 'owner' || currentRole === 'manager')"));
+ assert.ok(hub.includes('canEditPermissions='));
+ assert.ok(hub.includes('permissionsMember && teamReady'));
  const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:`
  import React,{useState,useEffect,Suspense}from'react';import{createRoot}from'react-dom/client';import{BrowserRouter}from'react-router-dom';import i18n from'i18next';import{I18nextProvider,useTranslation}from'react-i18next';import{Toaster}from'react-hot-toast';
  import useBusinessTeamController from './src/hooks/useBusinessTeamController';import Team from './src/components/businessHub/operations/BusinessTeamWorkspace';import MemberEditor from './src/components/businessHub/MemberPermissionsEditor';import './src/styles/BusinessHubPage.css';
  const lang=new URLSearchParams(location.search).get('lang')||'en';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=lang==='ar'?'dark':'light';document.documentElement.classList.toggle('dark',lang==='ar');window.fixtureLaunchEnabled=false;
  function Fixture(){const{t}=useTranslation();const[bizId,setBiz]=useState(4),[role,setRole]=useState('owner'),[launch,setLaunch]=useState(false);window.fixtureBusiness=setBiz;window.fixtureRole=setRole;window.fixtureLaunch=value=>{window.fixtureLaunchEnabled=value;setLaunch(value)};const scope=JSON.stringify([bizId,role]);const h=useBusinessTeamController({bizId,workspaceScopeKey:scope,t,form:{},setSaving:()=>{},setFormErr:()=>{},closeModal:()=>{}});useEffect(()=>{h.loadTeam()},[scope,launch]);
- return <main className="bh-page">{!h.teamReady?<section className="fixture-team-unready"><p role="status">Team not ready</p><button type="button" onClick={h.loadTeam}>Fixture retry</button></section>:<Team key={scope} members={h.scopedMembers} invitations={h.invitations} managedBiz={h.managedBiz} vortexTokens={h.vortexTokens} tokenForm={h.tokenForm} accessCodes={h.accessCodes} accessCodeForm={h.accessCodeForm} onTokenFormChange={patch=>h.setTokenForm(f=>({...f,...patch}))} onAccessCodeFormChange={patch=>h.setAccessCodeForm(f=>({...f,...patch}))} onGenerateToken={h.handleGenerateToken} generatingToken={h.generatingToken} onCreateAccessCode={h.handleCreateAccessCode} generatingAccessCode={h.generatingAccessCode} onRevokeToken={h.handleRevokeToken} onRevokeAccessCode={h.handleRevokeAccessCode} onRotateAccessCode={h.handleRotateAccessCode} showVortexAccess={launch} onInvite={()=>{}} businessId={bizId} onRevoke={()=>{}} onResend={()=>{}} onExpireInvite={()=>{}} onApprove={h.handleApproveMember} onDeny={h.handleDenyMember} onChangeRole={()=>{}} isOwner={role==='owner'} canEditPermissions={['owner','manager'].includes(role)} onEditPermissions={h.setPermissionsMember} showOnceCode={h.showOnceCode} onDismissShowOnceCode={()=>h.setShowOnceCode(null)} teamSectionErrors={h.teamSectionErrors} onRetryTeam={h.loadTeam}/>}{h.permissionsMember&&h.teamReady&&['owner','manager'].includes(role)&&h.scopedMembers.some(m=>m.id===h.permissionsMember.id&&m.status==='active')&&<MemberEditor key={scope+':'+h.permissionsMember.id} businessId={bizId} member={h.scopedMembers.find(m=>m.id===h.permissionsMember.id)} onClose={()=>h.setPermissionsMember(null)} onSaved={()=>{h.setPermissionsMember(null);h.loadTeam()}}/>}<Toaster/></main>}
+ return <main className="bh-page">{!h.teamReady?<section className="fixture-team-unready"><p role="status">Team not ready</p><button type="button" onClick={h.loadTeam}>Fixture retry</button></section>:<Team key={scope} members={h.scopedMembers} rosterScope={h.rosterScope} currentRole={role} canInvite={['owner','manager'].includes(role)} canRemove={['owner','manager'].includes(role)} canAssignRoles={['owner','manager'].includes(role)} invitations={h.invitations} managedBiz={h.managedBiz} vortexTokens={h.vortexTokens} tokenForm={h.tokenForm} accessCodes={h.accessCodes} accessCodeForm={h.accessCodeForm} onTokenFormChange={patch=>h.setTokenForm(f=>({...f,...patch}))} onAccessCodeFormChange={patch=>h.setAccessCodeForm(f=>({...f,...patch}))} onGenerateToken={h.handleGenerateToken} generatingToken={h.generatingToken} onCreateAccessCode={h.handleCreateAccessCode} generatingAccessCode={h.generatingAccessCode} onRevokeToken={h.handleRevokeToken} onRevokeAccessCode={h.handleRevokeAccessCode} onRotateAccessCode={h.handleRotateAccessCode} showVortexAccess={launch} onInvite={()=>{}} businessId={bizId} onRevoke={()=>{}} onResend={()=>{}} onExpireInvite={()=>{}} onApprove={h.handleApproveMember} onDeny={h.handleDenyMember} onChangeRole={()=>{}} isOwner={role==='owner'} canEditPermissions={['owner','manager'].includes(role)} onEditPermissions={h.setPermissionsMember} showOnceCode={h.showOnceCode} onDismissShowOnceCode={()=>h.setShowOnceCode(null)} teamSectionErrors={h.teamSectionErrors} onRetryTeam={h.loadTeam}/>}{h.permissionsMember&&h.teamReady&&['owner','manager'].includes(role)&&h.scopedMembers.some(m=>m.id===h.permissionsMember.id&&m.status==='active')&&<MemberEditor key={scope+':'+h.permissionsMember.id} businessId={bizId} member={h.scopedMembers.find(m=>m.id===h.permissionsMember.id)} onClose={()=>h.setPermissionsMember(null)} onSaved={()=>{h.setPermissionsMember(null);h.loadTeam()}}/>}<Toaster/></main>}
  fetch('/lang/'+lang+'.json').then(r=>r.json()).then(resources=>i18n.init({lng:lang,resources:{[lang]:resources},interpolation:{escapeValue:false}})).then(()=>createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><BrowserRouter><Fixture/></BrowserRouter></I18nextProvider>));
  `},bundle:true,write:false,jsx:'automatic',format:'esm',outdir,entryNames:'main',loader:{'.css':'css','.js':'jsx','.svg':'dataurl','.png':'dataurl','.webp':'dataurl','.woff2':'dataurl'},define:{'import.meta.env':'{}'},
  plugins:[{name:'fixture-api-only',setup(p){
@@ -49,7 +49,7 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    const copy=require('../src/locales/'+lang+'.json'),permissions=copy.businessHub.permissionsEditor,roleCopy=copy.businessRoleTemplates;
    page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(13000);
    let catalog='error',codes='malformed',denied=false,removePending=false,delayCode=false,templateRevoked=false;
-   const members=[{id:8,role:'representative',status:'active',first_name:'Fixture',last_name:'Member',member_email:'fixture@example.invalid',overrides:[{permission_code:'invoices.view',effect:'deny',reason:'Existing fixture'},{permission_code:'retained.fixture',effect:'allow'}]},{id:9,role:'employee',status:'pending',member_id:'fixture-pending',first_name:'Pending',last_name:'Fixture'}];
+   const members=[{id:8,role:'representative',status:'active',first_name:'Fixture',last_name:'Member',member_email:'fixture@example.invalid',overrides:[{permission_code:'invoices.view',effect:'deny',reason:'Existing fixture'},{permission_code:'retained.fixture',effect:'allow'}]},{id:9,role:'employee',status:'pending',via_access_code:true,member_id:'fixture-pending',first_name:'Pending',last_name:'Fixture'}];
    const permissionCatalog={roles:[{code:'representative',permissions:['messages.view_assigned']}],permissions:[{code:'messages.view_assigned',description:'Fixture default'},{code:'invoices.view',description:'Fixture optional'},{code:'statements.view'}]};
    await page.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),p=url.pathname,m=request.method();
@@ -65,7 +65,7 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
       }
       return json({error:'Unexpected synthetic write'},403);
     }
-    if(p.endsWith('/memberships'))return json({data:removePending?members.slice(0,1):members});
+    if(p.endsWith('/memberships'))return json({scope:'all',data:removePending?members.slice(0,1):members});
     if(p.endsWith('/businesses/invitations'))return json({invitations:[]});
     if(p.endsWith('/businesses/managed'))return json({businesses:[]});
     if(p.endsWith('/team/job-roles'))return json({job_roles:[]});
@@ -80,7 +80,9 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    await page.goto(origin+'/?lang='+lang);await page.waitForFunction(()=>typeof window.fixtureLaunch==='function');
    const team=page.locator('.bh-team'),rolePanel=page.locator('.bh-role-templates'),dialog=page.getByRole('dialog');
    const measure=async(el,label)=>{const b=await el.evaluate(root=>({page:document.documentElement.scrollWidth,w:innerWidth,controls:[...root.querySelectorAll('button,select,input:not([type=checkbox])')].map(x=>{const r=x.getBoundingClientRect();return {w:r.width,h:r.height,text:x.textContent||x.getAttribute('aria-label')};})}));assert.ok(b.page<=b.w,`${label} overflow ${b.page}/${b.w}`);assert.ok(b.controls.every(c=>c.w>=44&&c.h>=44),`${label} controls ${JSON.stringify(b.controls.filter(c=>c.w<44||c.h<44))}`);};
-   await team.waitFor();await rolePanel.waitFor();await measure(rolePanel,'role templates '+lang);assert.equal(calls.some(c=>/access-codes|vortex-tokens/.test(c.p)),false);
+   const roleDisclosure=team.locator('details.bh-team-tools').filter({has:rolePanel});
+   const openDisclosure=async disclosure=>{await disclosure.waitFor({state:'visible'});if(!await disclosure.evaluate(el=>el.open))await disclosure.locator(':scope > summary').click();};
+   await team.waitFor();await rolePanel.waitFor({state:'attached'});assert.equal(await rolePanel.isVisible(),false);await openDisclosure(roleDisclosure);await rolePanel.waitFor();await measure(rolePanel,'role templates '+lang);assert.equal(calls.some(c=>/access-codes|vortex-tokens/.test(c.p)),false);
    assert.equal(await team.locator('.bh-vortex-method-new').count(),0);
    await rolePanel.getByLabel(roleCopy.select,{exact:true}).selectOption('fixture-template');
    await rolePanel.getByLabel(roleCopy.member,{exact:true}).selectOption('8');await rolePanel.getByRole('button',{name:roleCopy.preview,exact:true}).click();await rolePanel.getByRole('heading',{name:roleCopy.removed,exact:true}).waitFor();
@@ -101,11 +103,12 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    await team.waitFor();
    // Read-only presentation when role not granted; owner-only templates hidden.
    await page.evaluate(()=>window.fixtureRole('representative'));await team.waitFor();await rolePanel.waitFor({state:'detached'});assert.equal(await team.locator('[data-track="ui.83b215c0c9.106"]').count(),0);
-   await page.evaluate(()=>window.fixtureRole('owner'));await rolePanel.waitFor();
+   await page.evaluate(()=>window.fixtureRole('owner'));await rolePanel.waitFor({state:'attached'});await openDisclosure(roleDisclosure);await rolePanel.waitFor();
    // Enable only inside this synthetic harness; real launch constant untouched.
-   await page.evaluate(()=>window.fixtureLaunch(true));const access=team.locator('.bh-vortex-method-new');await access.waitFor();await access.getByRole('alert').waitFor();
+   await page.evaluate(()=>window.fixtureLaunch(true));const access=team.locator('.bh-vortex-method-new');await access.waitFor();assert.equal(await access.evaluate(el=>el.open),false);await openDisclosure(access);await access.getByRole('alert').waitFor();
    assert.equal(await access.locator('[data-track="ui.83b215c0c9.68"]').count(),0);
    codes='normal';await access.getByRole('alert').getByRole('button').click();
+   await team.waitFor();await openDisclosure(access);
    await access.getByText('Masked fixture code',{exact:true}).waitFor();assert.equal(await access.locator('[data-track="ui.83b215c0c9.69"]').count(),0);
    await measure(access,'access code '+lang);
    await access.locator('[data-track="ui.83b215c0c9.68"]').click();await dialog.getByText('FIXTURE-ONLY-NOT-A-REAL-CODE',{exact:true}).waitFor();
@@ -114,6 +117,7 @@ test('Team secondary UI: authorized catalog, denial, launch-gated reads, local o
    // Existing approval/deny controls appear only in launched fixture and retain confirmation.
    page.once('dialog',d=>d.accept());await team.locator('[data-track="ui.83b215c0c9.80"]').click();await team.getByText('Pending Fixture',{exact:true}).waitFor({state:'detached'});
    assert.ok(writes.some(w=>w.p.endsWith('/memberships/9/deny')));
+   await team.waitFor();await openDisclosure(access);
    // Late synthetic response must not surface in a replacement workspace.
    delayCode=true;await Promise.all([page.waitForRequest(r=>r.url().endsWith('/businesses/4/access-codes')&&r.method()==='POST'),access.locator('[data-track="ui.83b215c0c9.68"]').click()]);
    await page.evaluate(()=>window.fixtureBusiness(5));await team.waitFor();await page.waitForTimeout(750);

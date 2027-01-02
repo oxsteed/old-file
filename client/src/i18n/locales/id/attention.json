@@ -60,6 +60,12 @@
     "title": "Kotak masuk perhatian"
   },
   "reasons": {
+    "marketplaceAcceptance": "Terima pesanan Marketplace #{{order}}",
+    "marketplaceDispatch": "Siapkan barang tersisa untuk pesanan #{{order}}",
+    "marketplaceReportedDelay": "Keterlambatan dilaporkan untuk pesanan #{{order}}",
+    "marketplaceReturnReview": "Tinjau retur pesanan #{{order}}",
+    "marketplaceReturnReceipt": "Catat penerimaan fisik retur pesanan #{{order}}",
+    "marketplaceRefundEvidence": "Catat bukti refund pembayaran eksternal pesanan #{{order}}",
     "amendmentRequest": "Permintaan perubahan",
     "approvalRestricted": "Persetujuan dibatasi",
     "atCapacity": "Kapasitas penuh",

@@ -73,7 +73,7 @@ function RepeatCustomers({ businessId }) {
     <h4>{p.tr('repeatTitle')}</h4>
     {!p.data.customers.length ? <p>{p.tr('repeatNone')}</p> : (
       <G56DataTable title={p.tr('repeatTitle')}><table className="g56-table"><thead><tr><th scope="col">{p.tr('customer')}</th><th scope="col">{p.tr('visits')}</th><th scope="col">{p.tr('lastVisit')}</th><th scope="col">{p.tr('every')}</th><th scope="col">{p.tr('lifetime')}</th></tr></thead>
-        <tbody>{p.data.customers.map(c => <tr key={c.customer_key}><td>{c.customer_name}<br /><small>{(c.services || []).join(', ')}</small></td><td>{c.visits}</td><td>{p.time(c.last_visit)}</td><td>{c.avg_days_between != null ? p.tr('days', { n: c.avg_days_between }) : ''}</td><td>{money(c.lifetime_cents, lang, p.data.currency_code)}</td></tr>)}</tbody></table></G56DataTable>)}
+        <tbody>{p.data.customers.map(c => <tr key={c.customer_key}><td>{c.customer_name}<br /><small>{(c.services || []).join(', ')}</small></td><td>{c.visits}</td><td>{p.time(c.last_visit)}</td><td>{c.avg_days_between != null ? p.tr('days', { n: c.avg_days_between }) : ''}</td><td>{c.lifetime_cents!=null&&p.data.currency_code?money(c.lifetime_cents,lang,p.data.currency_code):'—'}</td></tr>)}</tbody></table></G56DataTable>)}
   </>);
 }
 

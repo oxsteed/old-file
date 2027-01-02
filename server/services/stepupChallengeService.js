@@ -99,6 +99,7 @@ const STEPUP_ACTION_TYPES = Object.freeze([
   // request (fees, escrow delay, dual-approval threshold, rail enablement)
   // is a single-admin money-adjacent decision; require a fresh step-up.
   'settings_change_approve',
+  'marketplace_sla_policy_approve',
   // Audit fix (auth finding 15): processing an affiliate payout moves real
   // money on a single admin's say-so; the maker must prove a fresh step-up.
   'affiliate_payout_process',
@@ -146,6 +147,7 @@ const STEPUP_ACTION_TYPES = Object.freeze([
 // the emailed-code method. This set is the single source of truth; the
 // oxsteed-credit controller's ADMIN_STEPUP_ACTION_TYPES is derived from it.
 const TOTP_STEPUP_ACTION_TYPES = Object.freeze([
+  'marketplace_sla_policy_approve',
   'settlement_payout',
   'withdrawal',
   'pending_action_approve',

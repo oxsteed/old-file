@@ -29,3 +29,13 @@
 .bat-invoice-list { display:grid; gap:.5rem; margin:0; padding:0; list-style:none; }
 .bat-invoice-list li { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; padding:.65rem; border:1px solid var(--border-color); border-radius:12px; background:var(--card-bg); overflow-wrap:anywhere; }
 @media(max-width:420px) { .bat-switch button { flex:1 1 auto; } .bat-stats-grid { grid-template-columns:minmax(0,1fr); } }
+
+.bat-revenue-chart { padding:1rem; border:1px solid var(--border-color); border-radius:12px; background:var(--card-bg); min-width:0; }
+.bat-revenue-chart h3 { font-size:.95rem; margin:0 0 .75rem; }
+.bat-revenue-chart dl { margin:0; display:flex; gap:.75rem; overflow-x:auto; align-items:end; padding-block:.25rem; }
+.bat-revenue-chart dl>div { display:flex; flex-direction:column-reverse; align-items:center; gap:.3rem; flex:1 0 5rem; min-width:0; }
+.bat-revenue-chart dt { font-size:.72rem; color:var(--muted-text); }
+.bat-revenue-chart dd { margin:0; display:grid; gap:.35rem; text-align:center; width:100%; font-size:.72rem; color:var(--app-text); font-variant-numeric:tabular-nums; }
+.bat-revenue-chart dd svg { width:100%; max-width:68px; height:90px; display:block; margin:auto; fill:var(--color-action,#c2410c); background:repeating-linear-gradient(to top,transparent 0,transparent 21px,var(--border-color) 22px,transparent 23px); }
+.bat-revenue-snapshot { padding:.8rem 1rem; }
+.bat-revenue-snapshot>p { font-size:.8rem; color:var(--muted-text); }

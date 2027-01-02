@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Delè Marketplace an detay",
+    "description": "Pa gen delè san apwobasyon endepandan. Minit yo se tan ki pase; kite yon chan vid pou dezaktive delè li. Sa aplike sèlman pou nouvo tranzisyon. Dezaktive sispann automatisation k ap fèt. Depasman kreye dosye entèn, pa mesaj ni peman.",
+    "refresh": "Rafrechi",
+    "error": "Rezilta pa konfime; rafrechi anvan ou eseye ankò.",
+    "active": "Règleman apwouve an vigè",
+    "disabled": "Dezaktive",
+    "enabled": "Aktive",
+    "acceptance_minutes": "Minit pou aksepte",
+    "shipment_minutes": "Minit pou prepare ekspedisyon",
+    "return_review_minutes": "Minit pou revize retou resevwa",
+    "refund_evidence_minutes": "Minit pou prèv ranbousman ekstèn",
+    "confirm": "Konfime règleman egzak",
+    "draft": "Anrejistre pwojè",
+    "history": "Istwa revizyon",
+    "reviewed": "Apwouve",
+    "independent": "Yon lòt administratè dwe apwouve.",
+    "approve": "Apwouve règleman"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Enspekte machandiz ki retounen yo epi anrejistre kondisyon reyèl yo.",
+    "remainingUnits": "{{count}} inite ki rete",
+    "receivedQuantity": "Kantite resevwa",
+    "disposition": "Tretman",
+    "restock": "Remete machandiz ki ka vann nan stok",
+    "repair": "Repare",
+    "discard": "Jete",
+    "retryReceipt": "Eseye menm resi a ankò",
+    "receiptRejected": "Nou pa ka konfime. Tcheke retou a epi eseye ankò.",
+    "confirmReceipt": "Konfime resepsyon fizik",
+    "merchantQueue": "Retou Marketplace",
+    "noReturns": "Pa gen retou.",
+    "decisionNote": "Nòt desizyon oswa enspeksyon",
+    "approve": "Apwouve",
+    "decline": "Refize",
+    "receivedAwaitingRefund": "Machandiz resevwa; ranbousman bezwen apwobasyon apa.",
+    "selectReceived": "Chwazi omwen yon atik ou resevwa.",
+    "singleSellerHint": "Chwazi atik yon sèl vandè pou chak retou.",
+    "loading": "Ap chaje…",
+    "refresh": "Rafrechi"
+  },
   "supportInfo": {
     "safetyGuidance": "Konsèy sekirite",
     "expandGuidance": "Louvri chak seksyon pou jwenn konsèy pratik ak sa pou w fè si gen yon pwoblèm.",
@@ -7193,7 +7234,9 @@
     "unblockConfirm": "Debloke moun sa a pou nou ka voye mesaj youn bay lòt ankò?",
     "blockConfirm": "Bloke moun sa a pou li pa voye mesaj ba ou?",
     "businessReadOnly": "Ou ka li konvèsasyon sa a, men ou pa gen pèmisyon pou reponn.",
-    "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj."
+    "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj.",
+    "businessEmptyTitle": "Pa gen konvèsasyon biznis ankò",
+    "businessEmptyDescription": "Mesaj kliyan ak demann envite ki afekte pou biznis sa a ap parèt isit la. Konvèsasyon pèsonèl yo rete nan bwat mesaj pèsonèl ou."
   },
   "msgA11y": {
     "thisChat": "Chat sa a",
@@ -9821,6 +9864,7 @@
       "queueAhead": "{{count}} louvri nan fil sa a",
       "medianWait": "Premye repons abityèl: anviwon {{minutes}} minit",
       "slaTarget": "Objektif premye repons: nan {{hours}} èdtan",
+      "slaTargetMinutes": "Objektif premye repons: nan {{minutes}} minit",
       "chooseArea": "Chwazi yon domèn anvan",
       "areasUnavailable": "Nou pa t kapab chaje ki moun ki disponib kounye a. Ou ka toujou voye yon mesaj epi li pral tann nan liy lan.",
       "name": "Non ou",
@@ -10930,6 +10974,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Espas travay",
+      "commerce": "Komès",
+      "people": "Ekip",
+      "management": "Jesyon"
+    },
     "invoiceAmountsLocked": "Ou pa ka chanje atik ak montan total yo apre ou fin voye yon fakti.",
     "financialAmountUnavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman.",
     "raiseCapital": "Ranmase kapital",
@@ -11631,7 +11681,11 @@
       "testStatusFailed": "Tès echwe",
       "testStatusUntestable": "Pa ka teste",
       "webhookEnvironment": "Anviwònman",
-      "webhookEnvironmentHint": "Webhook tès yo resevwa livrezon tès sèlman. Webhook pwodiksyon yo resevwa evènman reyèl yo."
+      "webhookEnvironmentHint": "Webhook tès yo resevwa livrezon tès sèlman. Webhook pwodiksyon yo resevwa evènman reyèl yo.",
+      "rotationUncertain": "Wotasyon an ka gentan fini. Rechaje epi revize reseptè a anvan ou fè wotasyon ankò.",
+      "setupPending": "Konfigirasyon mande",
+      "enabledUnverified": "Aktive / livrezon poko verifye",
+      "calendarRequestOnly": "Mande konfigirasyon Google Calendar. Sa pa konekte ni senkwonize yon kalandriye."
     },
     "pricingRules": {
       "title": "Règ pri",
@@ -12231,7 +12285,9 @@
       "showGallery": "Montre galri a",
       "showHours": "Montre lè biznis la louvri",
       "showPolicies": "Montre règleman yo",
-      "showFaqs": "Montre kesyon yo poze souvan"
+      "showFaqs": "Montre kesyon yo poze souvan",
+      "photosSavedTextFailed": "Foto yo anrejistre, men detay pwofil yo pa t anrejistre. Rès bouyon ou an konsève.",
+      "reloadDiscard": "Rechaje pwofil ki anrejistre kounye a epi jete chanjman ou poko anrejistre yo?"
     },
     "kpiMtdRevenue": "Revni Mwa-a",
     "kpiMtdProfit": "Pwofi Mwa-a",
@@ -13875,7 +13931,25 @@
       "visit_in_progress": "vizit an kou",
       "clocked_in": "li nan travay",
       "none": "okenn"
-    }
+    },
+    "people": {
+      "allStatuses": "Tout estati yo",
+      "otherHiringTools": "Plis zouti rekritman",
+      "store": "Magazen",
+      "allStores": "Tout magazen yo",
+      "selectStore": "Chwazi yon magazen",
+      "employeePortal": "Louvri pòtal anplwaye yo",
+      "planningTools": "Zouti planifikasyon orè",
+      "readFailed": "Nou pa t kapab chaje seksyon sa a. Eseye ankò anvan ou fè chanjman.",
+      "assignedRoster": "N ap montre anplwaye nan magazen yo te ba ou pou jere. Chanjman aksè pou tout biznis la mande yon responsab tout magazen yo.",
+      "noMatchingMembers": "Pa gen manm ekip ki koresponn."
+    },
+    "invoiceResend": "Voye fakti a ankò",
+    "invoiceReplaceLink": "Voye fakti sa a ankò epi ranplase ansyen lyen piblik li a?",
+    "invoiceVoid": "Anile fakti a",
+    "invoiceVoidReason": "Rezon pou anile fakti a (sa pa bay yon ranbousman)",
+    "invoiceTermsInvalid": "Antre kantite, pri ak taks ki valab nan lajan fakti a.",
+    "invoiceRetryOriginal": "Fakti sa a ka gentan kreye. Eseye menm detay orijinal yo ankò anvan ou kreye yon lòt fakti."
   },
   "plans": {
     "free": "Gratis",
@@ -26963,6 +27037,16 @@
     "responseTime": "Bay paj, travay, aparèy, navigatè ak teknoloji asistans si sa konsène. Di nou ki lòt fòma oswa èd ou bezwen. Nou egzamine rapò epi bay baryè aksè priyorite."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "Rezèvasyon ak peman kourye a separe ak kòmand oswa lokasyon orijinal la. Prèv livrezon pa fèmen kòmand oswa lokasyon sa a.",
+      "reviewOrders": "Revize kòmand pou livrezon pa kourye",
+      "noEligibleOrders": "Pa gen kòmand pou revize.",
+      "sellerOrder": "Kòmand vandè",
+      "toolOutbound": "Revize livrezon ale pa kourye",
+      "toolReturn": "Revize retou pa kourye",
+      "linkedSource": "Demann livrezon ki lye",
+      "unavailable": "Rezèvasyon kourye ki lye pa disponib pou sous sa a."
+    },
     "captcha": {
       "label": "Ti verifikasyon sekirite",
       "required": "Fè verifikasyon sekirite a pou w jwenn yon estimasyon.",
@@ -28242,6 +28326,8 @@
         "other": "Lòt"
       },
       "stopsTitle": "Arè",
+      "remainingStops": "Arè anplis ki rete: {{count}}",
+      "finishStopsBeforeProof": "Fini oswa make chak arè anplis kòm sote, epi konfime ranmasaj la anvan ou soumèt prèv final la.",
       "stopTypes": {
         "pickup": "Ramase",
         "dropoff": "Depo"
@@ -30141,7 +30227,24 @@
     "toastBlockSaved": "Tan bloke.",
     "toastBlockRemoved": "Blokaj la retire.",
     "toastBlockFailed": "Pa t ka anrejistre chanjman sa a.",
-    "toastBlockInvalid": "Antre yon dat ki valab ak yon lè fen apre lè kòmansman an."
+    "toastBlockInvalid": "Antre yon dat ki valab ak yon lè fen apre lè kòmansman an.",
+    "confirmReactivate": "Reaktive sèvis sa a?",
+    "quickAddDisplayOnly": "Ajoute rapid yon sèvis pou afiche sèlman",
+    "cancellationHours": "Preavi anilasyon (èdtan)",
+    "statusInactive": "Inaktif",
+    "statusPaused": "An poz",
+    "statusBookable": "Rezèvasyon sou entènèt aktive",
+    "statusDisplayOnly": "Afiche sèlman",
+    "timeOffEndDate": "Dat fen",
+    "weeklyAvailability": "Orè sèvis chak semèn",
+    "inheritBusinessHours": "Sèvi ak orè biznis la",
+    "assignStaff": "Afekte anplwaye",
+    "scheduleSaved": "Orè chak semèn anrejistre",
+    "staffAssignedSuccess": "Afektasyon anplwaye anrejistre",
+    "confirmRemoveStaff": "Retire {{name}} nan sèvis {{service}}? Travay ak istorik ki deja egziste yo ap rete konsève.",
+    "staffRemovalBlocked": "Re-afekte oswa regle rezèvasyon aktyèl anplwaye sa a anvan ou retire li.",
+    "staffLastOnline": "Afekte yon anplwaye pou ranplase li oswa dezaktive rezèvasyon sou entènèt anvan ou retire dènye anplwaye ki afekte a.",
+    "staffRemoved": "Afektasyon anplwaye a retire."
   },
   "businessClients": {
     "modalEdit": "Modifye kliyan",
@@ -30246,7 +30349,8 @@
     "avgJobValue": "Vale mwayèn pa travay",
     "expenses": "Depans",
     "profit": "Pwofi",
-    "month": "Mwa"
+    "month": "Mwa",
+    "invoiceOnlyNote": "Sèlman revni ki soti nan fakti ki peye. Depans tout biznis la, pwofi ak total peman travay yo pa disponib jouk nou ka verifye lajan an ak ki biznis yo fè pati."
   },
   "businessMessaging": {
     "title": "Konvèsasyon",
@@ -30362,7 +30466,10 @@
       "delete": "Efase",
       "convertToInvoice": "Konvèti nan bòdwo",
       "copyLink": "Kopye yon nouvo lyen piblik"
-    }
+    },
+    "confirmReplaceLink": "Ranplase lyen sa a? Lyen kliyan anvan an p ap mache ankò.",
+    "linkReady": "Lyen devis la pare pou pataje. Poko kopye ni voye li.",
+    "discardDraft": "Jete chanjman devis ou poko anrejistre yo?"
   },
   "invest": {
     "workspace": {
@@ -45274,6 +45381,12 @@
     "failedMessage": "Metrik sipò yo pa disponib."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Respè delè premye repons",
+    "storedDeadlines": "Mezi a baze sou delè ki anrejistre pou chak konvèsasyon.",
+    "excludedOutcomes": "{{pending}} annatant · {{unknown}} delè oswa rezilta enkoni (ekskli)",
+    "completedOnly": "Etap ki fini sèlman, 30 dènye jou",
+    "allTimeCompliance": "Depi kòmansman (menm definisyon): {{value}}",
+    "allTimeViolations": "Depi kòmansman: {{count}} delè premye repons depase",
     "governedWindow": "30 dènye jou: {{met}} sou {{eligible}} premye repons alè (endikatè ofisyèl)",
     "legacyAllTime": "Ansyen definisyon (tout tan): {{value}}",
     "viewEvidence": "Wè konvèsasyon yo",
@@ -50029,7 +50142,10 @@
     "sku": "SKU",
     "variantCreated": "Variant created",
     "variantName": "Variant Name",
-    "variants": "Variants"
+    "variants": "Variants",
+    "publishMarketplace": "Pibliye sou Mache a",
+    "unpublishMarketplace": "Retire lis la sou Mache a",
+    "sourceManagedWarehouse": "Sistèm jesyon depo (WMS) ap jere li"
   },
   "inventory": {
     "initialStock": "Initial Stock",
@@ -52440,7 +52556,16 @@
     "postFailed": "Pa ka pibliye",
     "post": "Pibliye",
     "composePlaceholder": "Pataje yon nouvèl biznis ou...",
-    "empty": "Pa gen pòs ankò. Pataje premye nouvèl ou anwo a."
+    "empty": "Pa gen pòs ankò. Pataje premye nouvèl ou anwo a.",
+    "retryOriginal": "Yon piblikasyon anvan ka gentan anrejistre. Eseye menm mizajou sa a ankò anvan ou fè yon lòt piblikasyon.",
+    "verificationRequired": "Biznis la dwe verifye epi aktif pou li pibliye. Ou ka toujou revize piblikasyon ki deja la yo.",
+    "notPublic": "Pa vizib pou piblik la",
+    "newest": "Piblikasyon ki pi resan",
+    "status_draft": "Bouyon",
+    "status_quarantine": "Revizyon sekirite an atant",
+    "status_failed": "Tretman echwe",
+    "status_blocked": "Bloke",
+    "status_ready": "Pare"
   },
   "profileMedia": {
     "posted": "Pibliye",
@@ -53625,7 +53750,8 @@
       "confirmBookings": "Rezèvasyon k ap tann konfimasyon: {{count}}",
       "replyToMessages": "Konvèsasyon kliyan k ap tann repons: {{count}}",
       "followUpInvoices": "Fakti ki anreta pou fè swivi: {{count}}",
-      "reviewSetup": "Fini konfigirasyon biznis ou a"
+      "reviewSetup": "Fini konfigirasyon biznis ou a",
+      "reviewBookingRequests": "Demann rezèvasyon k ap tann revizyon: {{count}}"
     },
     "startBooking": "Kòmanse sèvis la",
     "inProgress": "An kou",
@@ -54497,7 +54623,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Randevou",
-      "order": "Kòmand"
+      "order": "Kòmand",
+      "message": "Mesaj"
     },
     "appointmentStatus": {
       "pending": "Ap tann",
@@ -55674,7 +55801,10 @@
       "vendor_insurance_expired": "Asirans founisè sa a ekspire.",
       "assignee_not_team_member": "Moun yo asiyen an dwe pwopriyetè a oswa yon manm ekip ki la kounye a.",
       "unit_contact_scope": "Ou ka fè sa sèlman pou pwòp inite ou.",
-      "request_closed": "Demann sa a fèmen."
+      "request_closed": "Demann sa a fèmen.",
+      "approval_terms_changed": "Kondisyon apwobasyon yo chanje. Rechaje epi revize detay aktyèl yo.",
+      "expense_currency_unverified": "Lajan depans lan poko verifye.",
+      "deposit_currency_unverified": "Lajan depo a poko verifye."
     },
     "launch": {
       "title": "Estati lansman",
@@ -55968,7 +56098,8 @@
       "archive": "Achive",
       "restore": "Restore",
       "archived": "Achive",
-      "customCategory": "Kategori ou (opsyonèl)"
+      "customCategory": "Kategori ou (opsyonèl)",
+      "currency": "Lajan depo a"
     },
     "expansion": {
       "title": "Kwasans ak lokal",
@@ -56121,7 +56252,9 @@
       "setAccess": "Mete dat aksè a fini",
       "revokeAccess": "Retire aksè a kounye a",
       "revokeConfirm": "Èske w vle fini aksè ansyen manm sa a nan dosye li kounye a? Dosye li yo ap rete sove.",
-      "accessRevoked": "Aksè fini"
+      "accessRevoked": "Aksè fini",
+      "revealSecrets": "Montre sekrè yo",
+      "hideSecrets": "Kache sekrè yo"
     },
     "former": {
       "title": "Ansyen kote travay",
@@ -61219,6 +61352,15 @@
     "deliveryPreference": "Preferans livrezon",
     "deliveryPreferenceHelp": "Chwazi yon lè livrezon epi apwouve frè ki afiche a pou pwochen pakè yo. Moun k ap voye a pa janm wè destinasyon prive w la.",
     "deliveryWindow": "Lè livrezon",
+    "rebookWindow": "Chwazi yon lòt lè livrezon",
+    "rebookNoRoutes": "Pa gen lòt lè livrezon ki koresponn disponib.",
+    "rebookConfirm": "Konfime nouvo lè sa a ak menm frè ki deja peye a",
+    "releaseDriver": "Lage asignasyon chofè a anvan ekspedisyon",
+    "returnToStation": "Retounen pakè a nan Estasyon destinasyon an",
+    "releaseDriverSplit": "Aksepte pataj la epi lage asignasyon an",
+    "releaseLastMileDriver": "Lage asignasyon dènye etap livrezon an anvan remiz",
+    "driverSplitTerms": "Lè livrezon an reyisi : peman ou pou transpò prensipal la {{linehaul}}, peman kousye ranplasman an {{lastMile}}. Pa gen nouvo frè.",
+    "lastMileOnly": "Livrezon dènye etap",
     "noDeliveryRoutes": "Pa gen okenn lè livrezon apwouve ki disponib pou Estasyon ou an.",
     "routeFee": "Frè livrezon",
     "routeWeight": "Pwa maksimòm pakè a",

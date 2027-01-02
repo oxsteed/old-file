@@ -8,17 +8,17 @@
  * NOTE: food_credit_disputes are intentionally NOT collected here. They are
  * restaurant-credit records owned by the restaurant_credit adapter, so the
  * same record+problem stays one task (deduplicated by identity).
- * Marketplace/chat refunds have no business linkage in the schema and are
- * reported as a stale source rather than guessed.
+ * Exact retail physical returns and external refund evidence are collected
+ * by marketplaceAttention. Unlinked platform and chat refunds are not guessed.
  */
 
 const { buildItem, makeTracker } = require('../utils');
+const retail = require('./marketplaceAttention');
 
 const PENDING_HIGH_AFTER_MS = 7 * 24 * 3600 * 1000;
 
 async function collect(business, ctx) {
-  const items = [];
-  const freshness = [];
+  const {items,freshness}=await retail.collectRefunds(business,ctx);
   const track = makeTracker(freshness, 'food_credit_refunds');
   const otherTrack = makeTracker(freshness, 'marketplace_chat_refunds');
 
@@ -86,7 +86,7 @@ async function collect(business, ctx) {
 
   otherTrack.done(
     true,
-    'marketplace/chat refunds have no business linkage in the schema; cannot be attributed'
+    'Unlinked Marketplace and chat refunds cannot be attributed to a business'
   );
   return { items, freshness };
 }

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendError } = require('../utils/apiError');
+const {productAccessSql}=require('../services/marketplaceDigitalEntitlement');
 
 /**
  * Middleware to validate API keys for API product endpoints
@@ -21,7 +22,7 @@ async function validateApiKey(req, res, next) {
 
     // Look up key in database
     const keyRecord = await pool.query(
-      `SELECT apk.*, ap.id as api_product_id, ap.max_requests_per_month
+      `SELECT apk.*, ap.id as api_product_id, ap.max_requests_per_month,ap.marketplace_product_id,${productAccessSql('apk.customer_id')} AS digital_entitled
        FROM api_product_keys apk
        JOIN api_products ap ON apk.api_product_id = ap.id
        WHERE apk.key_hash = $1`,
@@ -35,6 +36,7 @@ async function validateApiKey(req, res, next) {
     }
 
     const key = keyRecord.rows[0];
+    if(key.marketplace_product_id&&key.digital_entitled!==true)return sendError(res,403,'Matching paid entitlement required','digital_entitlement_unavailable');
 
     // Check if key is revoked
     if (key.revoked_at) {

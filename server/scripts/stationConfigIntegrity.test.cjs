@@ -2,15 +2,17 @@
 const { test,before,after }=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const crypto=require('node:crypto');
 const {Pool}=require('pg');
 const socket=process.env.STATION_CONFIG_TEST_SOCKET;
 assert.equal(process.env.NODE_ENV,'test');
 assert.match(socket||'',/^\/tmp\/oxsteed-station-config\.[a-zA-Z0-9]+$/);
 const admin=new Pool({host:socket,port:5432,user:'synthetic',database:'postgres',max:2});
-const app=new Pool({host:socket,port:5432,user:'config_app_fixture',database:'postgres',max:5,lock_timeout:250});
+const app=new Pool({host:socket,port:5432,user:'config_app_fixture',database:'postgres',max:5,lock_timeout:1000});
 const dbFile=require.resolve('../db');
 require.cache[dbFile]={id:dbFile,filename:dbFile,loaded:true,exports:app};
 const cashback=require('../services/creditCashbackService');
+const stations=require('../services/creditStationsService');
 const read=(name)=>fs.readFileSync(require.resolve('../migrations/'+name+'.sql'),'utf8');
 const initial=read('20261215230000_credit_cashback_stations');
 const seedSql=source=>source.match(/INSERT INTO credit_cashback_config \(key, value\) VALUES[\s\S]*?ON CONFLICT \(key\) DO NOTHING;/)[0];
@@ -31,6 +33,11 @@ before(async()=>{
  for(const s of [initial,read('20261216020000_credit_cashback_stations_fix_round'),
    read('20261216160000_credit_stations_followups'),read('20261216180000_credit_stations_wash_and_float_liability')])await admin.query(seedSql(s));
  await admin.query('CREATE ROLE config_app_fixture LOGIN; GRANT USAGE ON SCHEMA public TO config_app_fixture; GRANT SELECT,INSERT,UPDATE ON credit_cashback_config TO config_app_fixture');
+ // Exact existing preparatory Station schema, no wallet/journal/provider.
+ const tableOf=name=>initial.match(new RegExp('CREATE TABLE IF NOT EXISTS '+name+' \\([\\s\\S]*?\\n\\);'))[0];
+ for(const name of ['credit_stations','credit_station_inventory','credit_station_sessions','credit_station_reservations'])await admin.query(tableOf(name));
+ await admin.query('GRANT SELECT ON users TO config_app_fixture; GRANT SELECT,UPDATE ON credit_stations TO config_app_fixture; GRANT SELECT,INSERT,UPDATE ON credit_station_inventory,credit_station_sessions,credit_station_reservations TO config_app_fixture');
+
 });
 after(async()=>{await app.end();await admin.end();});
 
@@ -137,4 +144,94 @@ test('missing master, malformed stored cap, missing seeded control, and lock/rea
  await assert.rejects(cashback.getConfig({query:async()=>{throw Error('database unavailable');}}),{status:503,code:'bonus_config_unavailable'});
  // A pool-level call has no transaction-spanning lock authority.
  await assert.rejects(cashback.assertEnabled(app,{lockForConfirmation:true}),{status:503,code:'bonus_config_unavailable'});
+});
+
+
+async function stationFixture(){
+ const [owner,customer,station]=Array.from({length:3},()=>crypto.randomUUID());
+ await admin.query('INSERT INTO users(id) VALUES($1),($2)',[owner,customer]);
+ await admin.query("INSERT INTO credit_stations(id,owner_user_id,name,country_code,status) VALUES($1,$2,'Synthetic Station','HT','active')",[station,owner]);
+ await admin.query("INSERT INTO credit_station_inventory(station_id,currency_code,balance_minor,reserved_minor) VALUES($1,'HTG',100000,0)",[station]);
+ const start={stationId:station,kind:'cash_in',amountMinor:100,currencyCode:'HTG'};
+ return {owner,customer,station,session:{...start,ownerUserId:owner},reservation:{...start,customerUserId:customer}};
+}
+async function counts(f){
+ const {rows:[r]}=await admin.query(`SELECT (SELECT count(*) FROM credit_station_sessions WHERE station_id=$1)::int sessions,
+  (SELECT count(*) FROM credit_station_reservations WHERE station_id=$1)::int reserves,
+  (SELECT reserved_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code='HTG')::int reserved`,[f.station]);
+ return r;
+}
+async function blockedBy(writer){
+ const start=Date.now();let blocked=false;
+ while(!blocked&&Date.now()-start<800){
+  blocked=(await admin.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) blocked',[writer.processID])).rows[0].blocked;
+  if(!blocked)await new Promise(r=>setTimeout(r,5));
+ }
+ assert.ok(blocked,'actual new-work transaction must wait behind earlier writer');
+}
+test('S07 actual owner session and customer reserve retain their distinct scopes and no value movements',async()=>{
+ const f=await stationFixture();
+ await assert.rejects(stations.createSession({...f.session,ownerUserId:f.customer}),{code:'station_forbidden'});
+ await assert.rejects(stations.reserve({...f.reservation,customerUserId:f.owner}),{code:'station_self_transaction'});
+ const session=await stations.createSession(f.session);assert.equal(session.amountMinor,100);assert.equal(session.cashMinor,100);
+ assert.equal(session.station.id,f.station);assert.equal(typeof session.consentToken,'string');
+ const reserve=await stations.reserve(f.reservation);assert.equal(reserve.station_id,f.station);assert.equal(reserve.customer_user_id,f.customer);
+ assert.deepEqual(await counts(f),{sessions:1,reserves:1,reserved:100});
+ const row=(await admin.query("SELECT balance_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code='HTG'",[f.station])).rows[0];
+ assert.equal(row.balance_minor,'100000');
+});
+test('S07 session/reservation lock complete current seeded policy before issuing new work',async()=>{
+ const f=await stationFixture();
+ const old=(await admin.query("SELECT value FROM credit_cashback_config WHERE key='station_customer_daily_cap_minor'")).rows[0].value;
+ await admin.query("DELETE FROM credit_cashback_config WHERE key='station_customer_daily_cap_minor'");
+ try{
+  await assert.rejects(stations.createSession(f.session),{code:'bonus_config_unavailable'});
+  await assert.rejects(stations.reserve(f.reservation),{code:'bonus_config_unavailable'});
+  assert.deepEqual(await counts(f),{sessions:0,reserves:0,reserved:0});
+ }finally{await put('station_customer_daily_cap_minor',old);}
+});
+test('S07 writer-first config pause defeats both new session and reservation after prior advisory read',async()=>{
+ for(const kind of ['session','reservation']){
+  const f=await stationFixture(),writer=await admin.connect();let pending;
+  try{
+   await writer.query('BEGIN');await writer.query("UPDATE credit_cashback_config SET value='false'::jsonb WHERE key='enabled'");
+   pending=(kind==='session'?stations.createSession(f.session):stations.reserve(f.reservation)).then(value=>({value}),error=>({error}));
+   await blockedBy(writer);await writer.query('COMMIT');assert.equal((await pending).error?.code,'bonus_disabled');
+   assert.deepEqual(await counts(f),{sessions:0,reserves:0,reserved:0});
+  }finally{await writer.query('ROLLBACK');if(pending)await pending;writer.release();await put('enabled',true);}
+ }
+});
+test('S07 Station suspension/availability change wins against queued new owner session and customer reservation',async()=>{
+ for(const kind of ['session','reservation']){
+  const f=await stationFixture(),writer=await admin.connect();let pending;
+  try{
+   await writer.query('BEGIN');await writer.query("UPDATE credit_stations SET cash_in_available=false WHERE id=$1",[f.station]);
+   pending=(kind==='session'?stations.createSession(f.session):stations.reserve(f.reservation)).then(value=>({value}),error=>({error}));
+   await blockedBy(writer);await writer.query('COMMIT');assert.equal((await pending).error?.code,'station_kind_unavailable');
+   assert.deepEqual(await counts(f),{sessions:0,reserves:0,reserved:0});
+  }finally{await writer.query('ROLLBACK');if(pending)await pending;writer.release();}
+ }
+});
+test('S07 actual mounted owner session and customer reservation handlers preserve actor boundary and locked pause',async()=>{
+ const f=await stationFixture();
+ const {mountStationEligibility}=require('./stationEligibilityRouterFixture.cjs');
+ const fixture=(actor,impersonated=false)=>mountStationEligibility('creditCashbackStations','/api/credit-cashback',actor,{'../services/creditCashbackService':cashback,'../services/creditStationsService':stations},impersonated);
+ const session='/api/credit-cashback/stations/'+f.station+'/sessions',reservation='/api/credit-cashback/stations/'+f.station+'/reserve';
+ // The same mounted router now contains privileged settlement review routes.
+ // A synthetic ordinary Station actor must be denied before touching any review service.
+ const review='/api/credit-cashback/admin/retail-settlement-reviews';
+ assert.equal((await fixture(f.owner).get(review)).status,403);
+ assert.equal((await fixture(f.owner).post(review+'/'+f.station+'/propose').send({})).status,403);
+ assert.equal((await fixture(f.owner).post(review+'/'+f.station+'/decide').send({})).status,403);
+ const denied=await fixture(f.customer).post(session).send(f.session);assert.equal(denied.status,403);
+ const impersonated=await fixture(f.owner,true).post(session).send(f.session);assert.equal(impersonated.status,403);assert.equal(impersonated.body.code,'impersonation_blocked');
+ await put('enabled',false);
+ try{
+  const paused=await fixture(f.owner).post(session).send(f.session);assert.equal(paused.status,503);assert.equal(paused.body.code,'bonus_disabled');
+  const held=await fixture(f.customer).post(reservation).send(f.reservation);assert.equal(held.status,503);assert.equal(held.body.code,'bonus_disabled');
+  assert.deepEqual(await counts(f),{sessions:0,reserves:0,reserved:0});
+ }finally{await put('enabled',true);}
+ assert.equal((await fixture(f.owner).post(session).send(f.session)).status,201);
+ assert.equal((await fixture(f.customer).post(reservation).send({...f.reservation,customerUserId:f.owner})).status,201);
+ assert.equal(Number((await admin.query('SELECT count(*) FROM credit_station_reservations WHERE station_id=$1 AND customer_user_id=$2',[f.station,f.customer])).rows[0].count),1);
 });

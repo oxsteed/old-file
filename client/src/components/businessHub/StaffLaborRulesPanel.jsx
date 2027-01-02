@@ -1,17 +1,24 @@
 // S-20: minors and Fair Workweek for managers. Minor status is a band plus
 // the date it ends (never a birth date); schedule changes to published
 // shifts inside the notice window are listed as predictability pay owed.
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 
 export default function StaffLaborRulesPanel({ businessId, staffMembers, staffName }) {
   const { t, i18n } = useTranslation();
   const ids = { staff: useId(), band: useId(), until: useId() };
   const [userId, setUserId] = useState('');
   const [profile, setProfile] = useState({ minor_band: '', minor_until: '' });
-  const [changes, setChanges] = useState([]);
+  const [changes, setChanges] = useState(null);
+  const [profileRead, setProfileRead]=useState({key:null,status:'idle'});
+  const [retryProfile,setRetryProfile]=useState(0);
+  const selectionKey=JSON.stringify([businessId,userId]);
+  const currentSelection=useRef(selectionKey);currentSelection.current=selectionKey;
+  const ready=Boolean(userId && profileRead.key===selectionKey && profileRead.status==='ready');
+  const saveLock=useRef(false);
   const [saving, setSaving] = useState(false);
   // Portal Phase 5: rule-pack rollout. State is proven or labeled
   // unknown: loading, error with retry, and empty are distinct, never
@@ -21,6 +28,7 @@ export default function StaffLaborRulesPanel({ businessId, staffMembers, staffNa
     setRollout((r) => ({ status: 'loading', data: r.data }));
     try {
       const res = await api.get(`/businesses/${businessId}/staff/labor-jurisdiction/rollout`);
+      if(!res.data?.summary||!Array.isArray(res.data?.stores))throw new Error('Invalid rollout');
       setRollout({ status: 'ok', data: res.data });
     } catch { setRollout({ status: 'error', data: null }); }
   }, [businessId]);
@@ -37,28 +45,41 @@ export default function StaffLaborRulesPanel({ businessId, staffMembers, staffNa
   };
 
   const loadChanges = useCallback(async () => {
-    try { const res = await api.get(`/businesses/${businessId}/staff/schedule-changes`); setChanges(res.data?.changes || []); }
-    catch { setChanges([]); }
+    try { const res = await api.get(`/businesses/${businessId}/staff/schedule-changes`); if(!Array.isArray(res.data?.changes))throw new Error('Invalid schedule changes');setChanges(res.data.changes); }
+    catch { setChanges(null); }
   }, [businessId]);
   useEffect(() => { loadChanges(); }, [loadChanges]);
   useEffect(() => {
-    if (!userId) { setProfile({ minor_band: '', minor_until: '' }); return; }
+    if (!userId) { setProfileRead({key:selectionKey,status:'idle'}); return; }
+    let active=true;
+    const epoch=currentAuthEpoch();
+    const current=()=>active&&currentSelection.current===selectionKey&&isCurrentAuthEpoch(epoch);
+    setProfileRead({key:selectionKey,status:'loading'});
     api.get(`/businesses/${businessId}/staff/members/${userId}/labor-profile`)
-      .then((res) => setProfile({ minor_band: res.data?.profile?.minor_band || '', minor_until: res.data?.profile?.minor_until || '' }))
-      .catch(() => setProfile({ minor_band: '', minor_until: '' }));
-  }, [businessId, userId]);
+      .then((res) => {
+        if (!current())return;
+        if (!res.data || !Object.hasOwn(res.data,'profile')) throw new Error('Invalid labor profile');
+        setProfile({minor_band:res.data.profile?.minor_band||'',minor_until:String(res.data.profile?.minor_until||'').slice(0,10),updated_at:res.data.profile?.updated_at??null});
+        setProfileRead({key:selectionKey,status:'ready'});
+      }).catch(()=>{if(current())setProfileRead({key:selectionKey,status:'error'});});
+    return ()=>{active=false;};
+  }, [businessId,userId,selectionKey,retryProfile]);
 
   const save = async (e) => {
     e.preventDefault();
-    setSaving(true);
+    if(!ready||saveLock.current)return;
+    const epoch=currentAuthEpoch();
+    const current=()=>currentSelection.current===selectionKey&&isCurrentAuthEpoch(epoch);
+    saveLock.current=true;setSaving(true);
     try {
-      await api.put(`/businesses/${businessId}/staff/members/${userId}/labor-profile`, {
+      const res=await api.put(`/businesses/${businessId}/staff/members/${userId}/labor-profile`, {
         minor_band: profile.minor_band || null,
         minor_until: profile.minor_band ? profile.minor_until || null : null,
-      });
-      toast.success(t('businessHub.staffScheduler.labor.saved'));
-    } catch { toast.error(t('businessHub.staffScheduler.labor.saveFailed')); }
-    finally { setSaving(false); }
+        expected_updated_at: profile.updated_at,
+      },{_authEpoch:epoch});
+      if(current()){setProfile(p=>({...p,updated_at:res.data?.profile?.updated_at??null}));toast.success(t('businessHub.staffScheduler.labor.saved'));}
+    } catch { if(current()){setProfileRead({key:selectionKey,status:'error'});toast.error(t('businessHub.staffScheduler.labor.saveFailed'));} }
+    finally { saveLock.current=false;setSaving(false); }
   };
 
   const nameFor = (id) => { const m = staffMembers.find((x) => x.user_id === id); return m ? staffName(m) : t('businessHub.staffScheduler.labor.formerStaff'); };
@@ -73,35 +94,36 @@ export default function StaffLaborRulesPanel({ businessId, staffMembers, staffNa
         <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))', gap: '0.75rem', alignItems: 'end' }} data-track="ui.352c7b6cea.1">
           <div>
             <label htmlFor={ids.staff}>{t('businessHub.staffScheduler.fields.staff')}</label>
-            <select id={ids.staff} value={userId} onChange={(e) => setUserId(e.target.value)} style={field} data-track="business.staff.labor.staff">
+            <select id={ids.staff} value={userId} disabled={saving} onChange={(e) => setUserId(e.target.value)} style={field} data-track="business.staff.labor.staff">
               <option value="">{t('businessHub.staffScheduler.fields.staffPlaceholder')}</option>
               {staffMembers.map((m) => <option key={m.user_id} value={m.user_id}>{staffName(m)}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor={ids.band}>{t('businessHub.staffScheduler.labor.band')}</label>
-            <select id={ids.band} value={profile.minor_band} disabled={!userId} onChange={(e) => setProfile((p) => ({ ...p, minor_band: e.target.value }))} style={field} data-track="business.staff.labor.band">
+            <select id={ids.band} value={ready ? profile.minor_band : ''} disabled={!ready || saving} onChange={(e) => setProfile((p) => ({ ...p, minor_band: e.target.value }))} style={field} data-track="business.staff.labor.band">
               <option value="">{t('businessHub.staffScheduler.labor.adult')}</option>
               <option value="under_16">{t('businessHub.staffScheduler.labor.under16')}</option>
               <option value="age_16_17">{t('businessHub.staffScheduler.labor.age1617')}</option>
             </select>
           </div>
-          {profile.minor_band && (
+          {ready && profile.minor_band && (
             <div>
               <label htmlFor={ids.until}>{t('businessHub.staffScheduler.labor.until')}</label>
-              <input id={ids.until} type="date" required value={profile.minor_until} onChange={(e) => setProfile((p) => ({ ...p, minor_until: e.target.value }))} style={field} data-track="business.staff.labor.until" />
+              <input id={ids.until} type="date" required disabled={saving} value={profile.minor_until} onChange={(e) => setProfile((p) => ({ ...p, minor_until: e.target.value }))} style={field} data-track="business.staff.labor.until" />
             </div>
           )}
-          <button type="submit" disabled={!userId || saving} style={{ padding: '0.6rem 1rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 600 }} data-track="business.staff.labor.save">
+          <button type="submit" disabled={!ready || saving} style={{ padding: '0.6rem 1rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 600 }} data-track="business.staff.labor.save">
             {t('businessHub.staffScheduler.labor.save')}
           </button>
         </form>
+        {userId && !ready && (profileRead.key!==selectionKey || profileRead.status==='loading' ? <p role="status">{t('common.loading')}</p> : <p role="alert">{t('common.failed')} <button type="button" onClick={()=>setRetryProfile(n=>n+1)} data-track-private>{t('food.common.retry')}</button></p>)}
       </section>
 
       <section aria-labelledby={`${ids.until}-changes`}>
         <h4 id={`${ids.until}-changes`} style={{ margin: '0 0 0.5rem' }}>{t('businessHub.staffScheduler.labor.changesTitle')}</h4>
         <p style={{ margin: '0 0 1rem', color: 'var(--muted-text)', fontSize: '0.875rem' }}>{t('businessHub.staffScheduler.labor.changesHelp')}</p>
-        {changes.length === 0 ? (
+        {changes === null ? <p role="alert">{t('common.failed')} <button type="button" onClick={loadChanges} data-track-private>{t('food.common.retry')}</button></p> : changes.length === 0 ? (
           <p style={{ color: 'var(--muted-text)' }}>{t('businessHub.staffScheduler.labor.noChanges')}</p>
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '0.5rem' }}>

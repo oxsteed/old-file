@@ -34,6 +34,9 @@ module.exports = Object.freeze({
     events: Object.freeze([
       ...paymentEvents, 'account.updated',
       ...payoutEvents,
+      // Existing Marketplace provider subscription evidence only. No enrollment.
+      'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted',
+      'invoice.paid', 'invoice.payment_succeeded', 'invoice.payment_failed',
       'checkout.session.completed', 'checkout.session.async_payment_succeeded',
       'checkout.session.async_payment_failed', 'checkout.session.expired',
     ]),

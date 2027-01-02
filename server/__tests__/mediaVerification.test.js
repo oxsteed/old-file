@@ -123,13 +123,15 @@ describe('OxSteed Media verification paths', () => {
     try{
       pool.connect.mockResolvedValue(client);
       client.query.mockResolvedValueOnce({})
+        .mockResolvedValueOnce({rowCount:1,rows:[{ok:1}]}) // exact current requester lock
         .mockResolvedValueOnce({ rows: [{ id: '7', display_name: 'Ox Cafe', is_verified: false }] })
         .mockResolvedValueOnce({ rows: [] })
         .mockImplementationOnce(async(sql,params)=>{
           expect(sql).toContain('INSERT INTO media_verification_requests');
           const details=JSON.parse(params[3]);
-          expect(details).toEqual({notes:'Downtown location'});
-          // OFF wire writer preserves legacy plaintext until owner conversion.
+          expect(details.notes.$encPath).toMatch(/^v2\.jsonb-mediafixture\./);
+          expect(JSON.stringify(details)).not.toContain('Downtown location');
+          // Actual controller verifies this persisted typed result before COMMIT.
           return {rows:[{id:params[4],requester_user_id:params[0],entity_type:params[1],entity_id:params[2],details,status:'submitted'}]};
         })
         .mockResolvedValueOnce({});
@@ -141,6 +143,8 @@ describe('OxSteed Media verification paths', () => {
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith({request:expect.objectContaining({details:{notes:'Downtown location'},requester_user_id:uid})});
       expect(client.query).toHaveBeenCalledWith('COMMIT');
+      expect(client.query.mock.calls[1][0]).toContain('FOR SHARE');
+      expect(client.query.mock.calls[2][0]).toContain('FOR SHARE');
     }finally{
       process.env=old;
     }

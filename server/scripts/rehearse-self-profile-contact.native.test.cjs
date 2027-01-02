@@ -13,10 +13,10 @@ const env={ENCRYPTION_KEY:'51'.repeat(32),OXSTEED_KEK:'52'.repeat(32),OXSTEED_BL
 env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.ENCRYPTION_KEY,version:'selfprofiletest'}));
 for(const k of Object.keys(env))assert.equal(process.env[k],undefined);
 Object.assign(process.env,env);
-assert.equal(contacts.selfProfileContactRead.encrypted,false);
+assert.equal(contacts.selfProfileContactRead.encrypted,true);
 assert.equal(contacts.userContactRead.encrypted,false);
 assert.equal(contacts.primarySessionContactRead.encrypted,true);
-const strict=contacts.createUserContactReader({encrypted:true,env}),legacy=contacts.userContactRead;
+const strict=contacts.selfProfileContactRead,legacy=contacts.userContactRead;
 const src=fs.readFileSync(path.join(__dirname,'../controllers/authController.js'),'utf8');
 function section(a,b){const x=src.indexOf(a),y=src.indexOf(b,x);assert(x>=0&&y>x);return src.slice(x,y);}
 const body=section('function selfProfileGeneration(','async function changePassword(');
@@ -87,7 +87,7 @@ before(async()=>{
  CREATE TABLE sessions(id int PRIMARY KEY,user_id uuid,is_valid bool,is_revoked bool,access_token_hash text,revoked_at timestamptz);`);
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261223093000_encryption_users_contact_leg1.sql'),'utf8'));
  await sql(fs.readFileSync(path.join(__dirname,'../migrations/20261231003910_users_contact_credential_generation.sql'),'utf8'));
- strictUpdate=loadProfile(strict,contacts.primarySessionUserProjection);legacyUpdate=loadProfile(legacy,contacts.selfProfileUserProjection);
+ strictUpdate=loadProfile(strict,contacts.selfProfileUserProjection);legacyUpdate=loadProfile(legacy,contacts.authUserProjection);
 });
 after(async()=>{if(real)await real.end();if(started)run('pg_ctl',['-D',data,'-m','immediate','-w','stop']);if(root)fs.rmSync(root,{recursive:true,force:true});});
 beforeEach(async()=>{await sql('TRUNCATE users,businesses,helper_profiles,sessions');queries=[];streetCalls=[];successorCalls=[];sessions=[];revocations=[];modeGranted=true;practice=false;forcedGeneration=false;forcedId=false;});
@@ -115,6 +115,12 @@ test('strict refuses restricted, suspended, erased, stale role, invalid phone an
  const u=await seed();assert.equal((await invoke(strictUpdate,{...u,role:'helper'},{phone:'+15550102222'})).code,409);
  assert.equal((await invoke(strictUpdate,u,{phone:'not a phone'})).code,400);
  assert.equal((await invoke(strictUpdate,u,{phone:'+15550102222'},{isImpersonated:true})).code,403);
+ for(const extra of [{impersonatedBy:'fixture'},{impersonationJti:'fixture'},
+   {user:{id:u.id,role:'customer',default_mode:'customer',country:'US',internal_access_id:'fixture'}},
+   {user:{id:u.id,role:'customer',default_mode:'customer',country:'US',internal_access_route:'fixture'}},
+   {user:{id:u.id,role:'customer',default_mode:'customer',country:'US',practice_world_id:'fixture'}},
+   {user:{id:u.id,role:'customer',default_mode:'customer',country:'US',practice_persona:'customer'}}])
+  assert.equal((await invoke(strictUpdate,u,{phone:'+15550102222'},extra)).code,403);
  practice=true;assert.equal((await invoke(strictUpdate,u,{phone:'+15550102222'})).code,403);practice=false;assert.equal((await get(u)).contact_credential_generation,'0');
 });
 test('wrong current or returned index/row generation denies, rolls back actual mutation',async()=>{
@@ -142,19 +148,20 @@ test('literal OFF profile keeps historical response and query path',async()=>{
 });
 
 // Actual mobile profile route/controller and strict cohort source on the
-// same synthetic PG16 fixture. Source literal remains OFF in real imports.
+// same synthetic PG16 fixture. Strict selects actual reviewed source;
+// the explicit separate rollback fixture selects only the prior literal.
 const mobileCohortSource=fs.readFileSync(path.join(__dirname,'../security/mobileProfileContactCohort.js'),'utf8');
 const literalMobile=require('../security/mobileProfileContactCohort');
-assert.equal(literalMobile.enabled(),false);
+assert.equal(literalMobile.enabled(),true);
 const mobileSource=fs.readFileSync(path.join(__dirname,'../controllers/mobileController.js'),'utf8');
 const routesMobile=fs.readFileSync(path.join(__dirname,'../routes/mobile.js'),'utf8');
 assert.match(routesMobile,/router.get\('\/profile', authenticate, mobileController.getMobileProfile\)/);
 assert.match(routesMobile,/router.patch\('\/profile', authenticate, mobileController.updateMobileProfile\)/);
 function mobileSection(a,b){const start=mobileSource.indexOf(a),end=mobileSource.indexOf(b,start);assert(start>=0&&end>start);return mobileSource.slice(start,end);}
-function loadMobileCohort(prerequisites=true){
+function loadMobileCohort(prerequisites=true, rollback=false){
  const module={exports:{}};
- assert.equal(mobileCohortSource.split('const ENABLED = false;').length,2);
- vm.runInNewContext(mobileCohortSource.replace('const ENABLED = false;','const ENABLED = true;'),{module,exports:module.exports,require(name){
+ assert.equal(mobileCohortSource.split('const ENABLED = true;').length,2);
+ vm.runInNewContext(rollback?mobileCohortSource.replace('const ENABLED = true;','const ENABLED = false;'):mobileCohortSource,{module,exports:module.exports,require(name){
   if(name==='./userContactRead')return {...contacts,selfProfileContactRead:prerequisites?strict:legacy,selfProfileUserProjection:contacts.primarySessionUserProjection};
   if(name==='../utils/blindIndex')return {NORMALIZERS};
   if(name==='../practice/runtime')return {isPracticeMode:()=>practice};
@@ -220,6 +227,7 @@ test('mobile strict preserves actual gated mode transition and canonical return;
  assert.equal(r.code,200);assert.equal(r.body.data.modeSwitched,true);assert.equal(r.body.data.profile.role,'helper');assert.equal(r.body.data.profile.phone,'+15550102222');
  modeGranted=false;const denied=await seed();r=await invokeMobile(m.updateMobileProfile,denied,{intent:'offer_services',preferredLanguage:'fr'});
  assert.equal(r.code,200);assert.equal(r.body.data.modeSwitched,false);assert.equal(r.body.data.profile.role,'customer');assert.equal(r.body.data.profile.preferences.language,'fr');
- const old=loadMobile(literalMobile),other=await seed({legacyEmail:'legacy@fixture.invalid',legacyPhone:'+19999999999'});
+ const rollback=loadMobileCohort(true,true);assert.equal(rollback.enabled(),false);
+ const old=loadMobile(rollback),other=await seed({legacyEmail:'legacy@fixture.invalid',legacyPhone:'+19999999999'});
  r=await invokeMobile(old.updateMobileProfile,other,{});assert.equal(r.code,200);assert.equal(r.body.data.profile.email,'legacy@fixture.invalid');assert.equal(r.body.data.profile.phone,'+19999999999');
 });

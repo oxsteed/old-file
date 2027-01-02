@@ -153,10 +153,10 @@ const METRICS = Object.freeze({
   }),
   sla_first_response_compliance_pct: Object.freeze({
     name: 'sla_first_response_compliance_pct',
-    definition: 'met / eligible from support_conversations against business-configured support_sla_targets (stored per-conversation, else current configured, else legacy default)',
+    definition: 'met / (met + violated) from support_conversations against stored first-response deadlines; pending and unknown excluded',
     dimensions: ['business', 'window_days'],
     owner: 'platform/support',
-    notes: 'Replaces hardcoded per-priority intervals on the admin SLA dashboard.',
+    notes: 'Historical deadlines are not inferred from present policy or defaults.',
   }),
   support_nps_index: Object.freeze({
     name: 'support_nps_index',
@@ -188,38 +188,38 @@ const METRICS = Object.freeze({
   }),
   business_invoice_revenue: Object.freeze({
     name: 'business_invoice_revenue',
-    definition: `SUM(total) FROM business_invoices WHERE business_id = $1 AND status = 'paid' AND paid_at >= NOW() - INTERVAL '6 months', grouped by month`,
-    dimensions: ['business_id', 'month'],
+    definition: `SUM(total) FROM business_invoices WHERE business_id = $1 AND status = 'paid', filtered by currency and calendar month/year`,
+    dimensions: ['business_id', 'month', 'currency'],
     owner: 'business/finance',
-    notes: 'Canonical business revenue from invoices. Implemented in server/analytics/businessOverviewAnalytics.js (INVOICE_REVENUE_SQL); the invoice-revenue drill-through view (businessInvoiceAnalytics) is the same source filtered by currency/period.',
+    notes: 'Canonical paid invoice gross revenue from invoices. Implemented in server/analytics/businessOverviewAnalytics.js (OVERVIEW_SQL); the invoice-revenue drill-through view (businessInvoiceAnalytics) is the same source filtered by currency/period.',
   }),
   business_job_payout_revenue: Object.freeze({
     name: 'business_job_payout_revenue',
     definition: `SUM(helper_payout) FROM payments WHERE payee_id = $1 AND status = 'captured' AND COALESCE(captured_at, released_at) >= NOW() - INTERVAL '6 months', grouped by month`,
     dimensions: ['business_id (primary)', 'month'],
     owner: 'business/finance',
-    notes: 'OxSteed job income; primary business only (payee is the business owner). Merged with invoice revenue for the overview monthly series.',
+    notes: 'Historical owner payout metric: not exposed in Business Hub overview without proven tenant attribution.',
   }),
   business_expense_total: Object.freeze({
     name: 'business_expense_total',
     definition: `SUM(amount) FROM expenses WHERE business_id = $1 AND type = 'expense' AND occurred_at >= CURRENT_DATE - INTERVAL '6 months', grouped by month`,
     dimensions: ['business_id', 'month'],
     owner: 'business/finance',
-    notes: 'Business-tagged expenses only; personal expenses excluded by the type/business_id filter.',
+    notes: 'Business-tagged expenses only; currency unknown, so not exposed as a combined financial total.',
   }),
   business_job_stats_6m: Object.freeze({
     name: 'business_job_stats_6m',
     definition: `COUNT(*), AVG(helper_payout), MAX(helper_payout) FROM payments WHERE payee_id = $1 AND status = 'captured' AND COALESCE(captured_at, released_at) >= NOW() - INTERVAL '6 months'`,
     dimensions: ['business_id (primary)'],
     owner: 'business/finance',
-    notes: 'Primary business only. Cancelled/refunded payments excluded by the captured status filter.',
+    notes: 'Historical owner payout metric; not used as tenant-attributed job stats.',
   }),
   business_invoice_outstanding: Object.freeze({
     name: 'business_invoice_outstanding',
     definition: `SUM(total - amount_paid) FILTER (WHERE status IN ('sent','overdue')), and the overdue slice, plus per-status counts, FROM business_invoices WHERE business_id = $1`,
     dimensions: ['business_id'],
     owner: 'business/finance',
-    notes: 'Outstanding = unpaid balance on sent and overdue invoices; drafts and paid invoices excluded.',
+    notes: 'Outstanding = nonnegative unpaid balance on sent, partial and overdue invoices in a selected currency; drafts and paid invoices excluded.',
   }),
   promo_discount_cents: Object.freeze({
     name: 'promo_discount_cents',
@@ -500,59 +500,50 @@ async function investorTakeRatePct(db, currencyCode = 'USD') {
 }
 
 // ── 5. SLA targets ──────────────────────────────────────────────────────────
-// Resolve a conversation's first-response / resolution target timestamp from
-// the business-configured support_sla_targets table, with fallbacks:
-//   1. the per-conversation target stored at creation time (targets in effect
-//      when the conversation was created),
-//   2. the business's currently configured target for that priority,
-//   3. the legacy hardcoded default (preserves old behavior where no target
-//      was ever configured).
-// convAlias: alias of support_conversations; tgtAlias: alias of the
-// support_sla_targets join produced by slaTargetsJoinSql().
-const LEGACY_FIRST_RESPONSE_INTERVAL = Object.freeze({
-  urgent: "INTERVAL '15 minutes'",
-  high: "INTERVAL '1 hour'",
-  low: "INTERVAL '24 hours'",
-  normal: "INTERVAL '4 hours'",
-});
-const LEGACY_RESOLUTION_INTERVAL = Object.freeze({
-  urgent: "INTERVAL '12 hours'",
-  high: "INTERVAL '24 hours'",
-  low: "INTERVAL '96 hours'",
-  normal: "INTERVAL '48 hours'",
-});
-
-function legacyIntervalCase(priorityExpr, table) {
-  const t = table === 'resolution' ? LEGACY_RESOLUTION_INTERVAL : LEGACY_FIRST_RESPONSE_INTERVAL;
-  return `(CASE LOWER(COALESCE(${priorityExpr}, 'normal'))
-    WHEN 'urgent' THEN ${t.urgent}
-    WHEN 'high' THEN ${t.high}
-    WHEN 'low' THEN ${t.low}
-    ELSE ${t.normal}
-  END)`;
+// Stored targets are immutable cycle evidence; applying today's policy to
+// yesterday's conversations changes history. Keep unknown legacy deadlines
+// visibly unknown, never fill them using current/default targets.
+function slaCycleStartSql(convAlias='sc') {
+  return `COALESCE(${convAlias}.reopened_at,${convAlias}.guest_verified_at,${convAlias}.created_at)`;
 }
-
-function slaTargetsJoinSql(convAlias = 'sc', tgtAlias = 'sla_tgt') {
-  return `LEFT JOIN support_sla_targets ${tgtAlias}
-    ON ${tgtAlias}.business_id = ${convAlias}.business_id
-    AND ${tgtAlias}.priority = LOWER(COALESCE(${convAlias}.priority, 'normal'))
-    AND COALESCE(${tgtAlias}.active, TRUE) = TRUE`;
+function slaFirstResponseTargetSql(convAlias = 'sc') {
+  return `${convAlias}.sla_first_response_target`;
 }
-
-function slaFirstResponseTargetSql(convAlias = 'sc', tgtAlias = 'sla_tgt') {
-  return `COALESCE(
-    ${convAlias}.sla_first_response_target,
-    ${convAlias}.created_at + (${tgtAlias}.first_response_target_minutes * INTERVAL '1 minute'),
-    ${convAlias}.created_at + ${legacyIntervalCase(`${convAlias}.priority`, 'first_response')}
-  )`;
+function slaResolutionTargetSql(convAlias = 'sc') {
+  return `${convAlias}.sla_resolution_target`;
 }
-
-function slaResolutionTargetSql(convAlias = 'sc', tgtAlias = 'sla_tgt') {
-  return `COALESCE(
-    ${convAlias}.sla_resolution_target,
-    ${convAlias}.created_at + (${tgtAlias}.resolution_target_hours * INTERVAL '1 hour'),
-    ${convAlias}.created_at + ${legacyIntervalCase(`${convAlias}.priority`, 'resolution')}
-  )`;
+// Outcome is mutually exclusive. Delivery flags indicate notification work,
+// not authoritative performance. A future active obligation is pending;
+// absence of either deadline or trustworthy completion evidence is unknown.
+// Terminal conversations without a corresponding milestone cannot be
+// silently judged against wall clock after closure.
+function slaOutcomeSql(kind, convAlias='sc') {
+  const a=convAlias;
+  if(!['first_response','resolution'].includes(kind))throw Error('Invalid SLA milestone');
+  const start=slaCycleStartSql(a);
+  const target=kind==='first_response'?slaFirstResponseTargetSql(a):slaResolutionTargetSql(a);
+  const event=kind==='first_response'?`${a}.first_response_at`:`${a}.resolved_at`;
+  const terminal=`${a}.status IN ('resolved','closed','merged')`;
+  const active=`${a}.status NOT IN ('resolved','closed','merged')`;
+  return `(CASE
+    WHEN ${a}.id IS NULL OR ${a}.status='merged' OR ${target} IS NULL OR ${start} IS NULL OR ${start}>NOW()
+      OR ${target}<${start} THEN 'unknown'
+    WHEN ${event} IS NOT NULL AND (${event}<${start} OR ${event}>NOW()) THEN 'unknown'
+    ${kind==='resolution'?`WHEN ${event} IS NOT NULL AND ${active} THEN 'unknown'`:''}
+    WHEN ${event} IS NOT NULL THEN CASE WHEN ${event}<=${target} THEN 'met' ELSE 'violated' END
+    WHEN ${active} AND ${target}<NOW() THEN 'violated'
+    WHEN ${active} THEN 'pending'
+    WHEN ${terminal} THEN 'unknown'
+    ELSE 'unknown' END)`;
+}
+function slaReportColumnsSql(kind, prefix, convAlias='sc') {
+  const outcome=slaOutcomeSql(kind,convAlias);
+  const count=status=>`COUNT(${convAlias}.id) FILTER (WHERE ${outcome}='${status}')`;
+  return `${count('met')}::int AS ${prefix}_met,
+    ${count('violated')}::int AS ${prefix}_violated,
+    ${count('pending')}::int AS ${prefix}_pending,
+    ${count('unknown')}::int AS ${prefix}_unknown,
+    ROUND(100.0 * ${count('met')} / NULLIF(${count('met')}+${count('violated')},0),2) AS ${prefix}_compliance`;
 }
 
 // ── 6. NPS ──────────────────────────────────────────────────────────────────
@@ -608,8 +599,6 @@ module.exports = {
   METRICS,
   getMetric,
   PLATFORM_REVENUE_SOURCE_TYPES,
-  LEGACY_FIRST_RESPONSE_INTERVAL,
-  LEGACY_RESOLUTION_INTERVAL,
   openDisputes,
   platformRevenue,
   platformRevenueByPeriod,
@@ -621,9 +610,11 @@ module.exports = {
   cancelRiskLevelCaseSql,
   investorTakeRatePct,
   investorGmvCents,
-  slaTargetsJoinSql,
+  slaCycleStartSql,
   slaFirstResponseTargetSql,
   slaResolutionTargetSql,
+  slaOutcomeSql,
+  slaReportColumnsSql,
   supportNpsIndex,
   consultingAvgNps,
   mrrCents,

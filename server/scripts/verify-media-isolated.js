@@ -55,23 +55,44 @@ async function main() {
       assert.equal(requested.status,201);
       const requestId=requested.data.request.id;
       assert.deepEqual(requested.data.request.details,{notes:'Synthetic verification evidence'});
+      const family=require('../security/mediaVerificationDetails');
+      assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
+      const {testOnly}=family;
+      const currentKey=require('../utils/encryptionKeyring').keyringStatus(process.env).activeKeyIds.jsonb;
       const assertStoredNotes=async(note)=>{
-        const {rows:[receipt]}=await pool.query(`SELECT count(*)::int n FROM media_verification_requests
-         WHERE id=$1 AND requester_user_id=$2 AND entity_type=$3 AND entity_id=$4
-          AND details = jsonb_build_object('notes',$5::text)`,[requestId,owner,type,String(entityId),note]);
-        assert.equal(receipt.n,1,'literal-OFF writer must retain exact legacy note');
+        const {rows:[receipt]}=await pool.query(`SELECT id,requester_user_id,entity_type,entity_id,details FROM media_verification_requests
+         WHERE id=$1 AND requester_user_id=$2 AND entity_type=$3 AND entity_id=$4`,[requestId,owner,type,String(entityId)]);
+        assert(receipt,'exact owner-scoped verification row must exist');
+        assert.equal(typeof receipt.details.notes.$encPath,'string');
+        assert.equal(require('../utils/encryptionKeyring').classifyCiphertext(receipt.details.notes.$encPath).keyId,currentKey);
+        assert(!JSON.stringify(receipt.details).includes(note),'runtime must bind only typed ciphertext');
+        assert.deepEqual(testOnly.decodeBoundDetails(receipt.details,receipt,{strict:true,env:process.env}),{notes:note});
+        assert.throws(()=>testOnly.decodeBoundDetails(receipt.details,{...receipt,requester_user_id:customer},{strict:true,env:process.env}),/authenticate/);
+        return receipt.details;
       };
+      const originalTyped=await assertStoredNotes('Synthetic verification evidence');
+      const duplicate=await api('/verification/requests',owner,{entity_type:type,entity_id:String(entityId),details:{notes:'Synthetic duplicate'}},'POST');
+      assert.equal(duplicate.status,409);
+      assert.deepEqual(duplicate.data.request.details,{notes:'Synthetic verification evidence'});
+      // No fixture conversion: the real mounted runtime writer produced
+      // and authenticated the exact marker before its transaction committed.
+      // Deliberate isolated negative legacy fixture, not owner conversion.
+      // Restore the exact original typed wire value even if the assertion fails.
+      const fixtureLegacy={notes:'Synthetic legacy marker refusal'};
+      const downgraded=await pool.query(`UPDATE media_verification_requests SET details=$2::jsonb
+         WHERE id=$1 AND requester_user_id=$3 AND details=$4::jsonb`,
+        [requestId,JSON.stringify(fixtureLegacy),owner,JSON.stringify(originalTyped)]);
+      assert.equal(downgraded.rowCount,1);
+      try {
+        await assert.rejects(api('/verification',owner),/returned 500/);
+        await assert.rejects(api('/admin/media/verification-requests?status=submitted',admin),/returned 500/);
+      } finally {
+        const restored=await pool.query(`UPDATE media_verification_requests SET details=$2::jsonb
+         WHERE id=$1 AND requester_user_id=$3 AND details=$4::jsonb`,
+          [requestId,JSON.stringify(originalTyped),owner,JSON.stringify(fixtureLegacy)]);
+        assert.equal(restored.rowCount,1);
+      }
       await assertStoredNotes('Synthetic verification evidence');
-      // Isolated fixture only: represent a successful owner conversion
-      // without enabling any runtime maintenance or write gate.
-      const {testOnly}=require('../security/mediaVerificationDetails');
-      const typed=testOnly.encodeBoundDetails({notes:'Synthetic verification evidence'},
-        {id:requestId,requester_user_id:owner,entity_type:type,entity_id:String(entityId)},process.env);
-      const converted=await pool.query(`UPDATE media_verification_requests SET details=$2::jsonb
-        WHERE id=$1 AND requester_user_id=$3 AND entity_type=$4 AND entity_id=$5
-          AND details=jsonb_build_object('notes',$6::text)`,
-        [requestId,JSON.stringify(typed),owner,type,String(entityId),'Synthetic verification evidence']);
-      assert.equal(converted.rowCount,1);
       const compatibleCenter=await api('/verification',owner);
       assert.equal(compatibleCenter.status,200);
       const ownEntity=compatibleCenter.data[type==='business'?'businesses':'restaurants']

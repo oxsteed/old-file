@@ -162,7 +162,9 @@ describe('bookingRequestLifecycle', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ owner_id: 'owner-h', membership_id: 'member-1', role: 'manager' }] });
 
-    const rows = await lifecycle.listIncomingForProvider('member-1');
+    const rows = await lifecycle.listIncomingForProvider('member-1',{businessId:bizId});
+    expect(pool.query.mock.calls[3][0]).toContain('AND br.business_id = $4::int');
+    expect(pool.query.mock.calls[3][1][3]).toBe(bizId);
     expect(pool.query.mock.calls[3][1][0]).toBe('member-1');
     expect(pool.query.mock.calls[3][1][1]).toEqual([bizId]);
     expect(rows).toHaveLength(1);

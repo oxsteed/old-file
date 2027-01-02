@@ -33,6 +33,7 @@ before(async()=>{
    payment_mode text,recipient_name text,recipient_phone text,landmark_note text,price_breakdown jsonb,storage_fee_paid_minor bigint,
    pickup_code_hash text,idempotency_key text,idempotency_fingerprint text,escrow_state text);
   CREATE TABLE logistics_custody_events(shipment_id uuid,event_type text,actor_role text,station_id uuid,note text,created_at timestamptz);
+  CREATE TABLE logistics_mail_driver_splits(shipment_id uuid PRIMARY KEY,linehaul_driver_user_id uuid,linehaul_pay_minor bigint,last_mile_pay_minor bigint,consented_at timestamptz);
   CREATE TABLE logistics_escrow_entries(shipment_id uuid,kind text,amount_minor bigint,currency text,payee_user_id uuid,created_at timestamptz);
  `);
  async function station(id,owner,name,status='active'){

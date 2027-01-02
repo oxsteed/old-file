@@ -287,11 +287,13 @@ describe('settleRefund hook', () => {
 
   function settleRoutes({ voidedCommission, refundAmountCents = 10000 } = {}) {
     return [
+      // Refund settlement now serializes on the actual parent order first.
+      [/SELECT \* FROM marketplace_orders WHERE id=\$1 FOR UPDATE/, {rows:[{id:77,status:'paid',total_cents:10000,currency_code:'USD'}]}],
       [/SELECT \* FROM marketplace_transaction_refunds WHERE id/, { rows: [{ id: 11, transaction_id: 21, status: 'pending', amount_cents: refundAmountCents }] }],
-      [/SELECT \* FROM marketplace_transactions WHERE id/, { rows: [{ id: 21, refunded_amount_cents: 0, amount_cents: 10000, status: 'succeeded' }] }],
+      [/SELECT \* FROM marketplace_transactions WHERE id/, { rows: [{ id: 21, order_id:77, payment_intent_id:'pi_1', currency:'usd', refunded_amount_cents: 0, amount_cents: 10000, status: 'succeeded' }] }],
       [/UPDATE marketplace_transaction_refunds/, { rows: [{ id: 11, status: 'succeeded' }] }],
       [/UPDATE marketplace_transactions/, { rows: [{ id: 21 }] }],
-      [/UPDATE marketplace_orders/, { rows: [{ id: 77, status: 'refunded' }] }],
+      [/UPDATE marketplace_orders/, { rows: [{ id: 77, status: refundAmountCents===10000?'refunded':'paid', total_cents:10000,currency_code:'USD' }] }],
       [LOCK_SELECT, voidedCommission ? { rows: [{ payout_id: 9 }] } : { rows: [] }],
       [VOID_UPDATE, voidedCommission ? { rows: [{ id: 4, commission_cents: '500', kept_cents: '500', payout_id: 9, affiliate_program_id: 3 }] } : { rows: [] }],
       [PAYOUT_UPDATE, { rows: [] }],
@@ -307,6 +309,8 @@ describe('settleRefund hook', () => {
     expect(result.order.status).toBe('refunded');
     expect(result.replay).toBe(false);
     const calls = mockQuery.mock.calls.map(([s]) => String(s));
+    expect(calls.findIndex(s=>s.includes('FROM marketplace_orders WHERE id=$1 FOR UPDATE')))
+      .toBeLessThan(calls.findIndex(s=>s.includes('FROM marketplace_transaction_refunds WHERE id')));
     expect(calls.some((s) => VOID_UPDATE.test(s))).toBe(true);
     expect(calls.some((s) => PAYOUT_UPDATE.test(s))).toBe(true);
     expect(calls.some((s) => PROGRAM_UPDATE.test(s))).toBe(true);
@@ -319,6 +323,7 @@ describe('settleRefund hook', () => {
     const partialProvider = { ...providerRefund, amount: 4000 };
     const result = await settleRefund(partial, partialProvider);
     expect(result.replay).toBe(false);
+    expect(result.order.status).toBe('paid');
     const calls = mockQuery.mock.calls.map(([s]) => String(s));
     expect(calls.some((s) => VOID_UPDATE.test(s))).toBe(false);
     expect(calls.some((s) => PAYOUT_UPDATE.test(s))).toBe(false);

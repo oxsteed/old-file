@@ -36,9 +36,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
+
+      - name: Verify default hybrid TLS runtime
+        run: node --test server/scripts/quantum-readiness.native.test.cjs
 
       - name: Install client dependencies
         working-directory: client
@@ -88,7 +91,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -189,7 +192,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -241,7 +244,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -323,7 +326,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -394,7 +397,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -434,6 +437,11 @@ jobs:
           NODE_ENV: test
         run: npm run migrate
 
+      - name: Clone migrated schema for isolated checkout Credit lifecycle
+        working-directory: server
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE credit_statement_test_checkout_credit TEMPLATE credit_statement_test'
+
       - name: Mail assisted and Station native custody verification
         if: matrix.shard == 1
         working-directory: server
@@ -445,6 +453,56 @@ jobs:
           node --test scripts/mailAssisted.test.cjs
           PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE mail_station_test TEMPLATE credit_statement_test'
           npx jest --runInBand --runTestsByPath __tests__/oxsteedMailStationNative.db.test.js
+
+      - name: Native local delivery payment and refund integrity
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_PAYMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/delivery_payment_test
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE delivery_payment_test'
+          npx jest --runInBand --runTestsByPath __tests__/localDeliveryPaymentService.test.js --json --outputFile=delivery-payment-test-results.json
+          node -e 'const r=require("./delivery-payment-test-results.json"); if (!r.success || r.numPassedTests < 44 || r.numPendingTests !== 0) process.exit(1)'
+
+      - name: Native marketplace goods funding evidence for courier admission
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_MARKETPLACE_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/delivery_marketplace_test
+        run: |
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE delivery_marketplace_test'
+          npx jest --runInBand --runTestsByPath __tests__/deliveryMarketplaceFunding.test.js --json --outputFile=delivery-marketplace-test-results.json
+          node -e 'const r=require("./delivery-marketplace-test-results.json"); if (!r.success || r.numPassedTests < 17 || r.numPendingTests !== 0) process.exit(1)'
+
+      - name: Native source-bound courier admission and custody
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DELIVERY_SOURCE_DB_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+        run: node --test scripts/deliverySourceBinding.test.cjs
+
+      - name: Native Marketplace checkout, refund, and seller receipt evidence
+        if: matrix.shard == 1
+        working-directory: server
+        env:
+          NODE_ENV: test
+          MARKETPLACE_CHECKOUT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          MARKETPLACE_VARIANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          MARKETPLACE_MONEY_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/marketplace_money_test
+          MARKETPLACE_EXACT_RETURN_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/marketplace_exact_return_test
+        run: |
+          node --test scripts/marketplaceCheckoutSettlement.native.test.cjs scripts/marketplaceCheckoutAttempts.native.test.cjs scripts/marketplaceVariantReservations.test.cjs scripts/marketplaceApprovedMaterialEvidence.test.cjs scripts/marketplaceSellerEvidence.synthetic.cjs scripts/marketplaceRecurringProviderEvidence.test.cjs scripts/marketplaceRetailSettlementReview.synthetic.cjs scripts/marketplaceFranchiseRoyaltyEvidence.test.cjs
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE marketplace_exact_return_test'
+          npx jest --runInBand --runTestsByPath __tests__/marketplaceExactReturnNative.db.test.js --json --outputFile=marketplace-exact-return-results.json
+          node -e 'const r=require("./marketplace-exact-return-results.json"); if(!r.success||r.numPassedTests<1||r.numPendingTests!==0)process.exit(1)'
+          PGLITE_MODULE="$PWD/node_modules/@electric-sql/pglite" NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand --runTestsByPath __tests__/marketplaceSlaPolicy.test.js --json --outputFile=marketplace-sla-results.json
+          node -e 'const r=require("./marketplace-sla-results.json"); if(!r.success||r.numPassedTests<2||r.numPendingTests!==0)process.exit(1)'
+          PGPASSWORD=statement-test-password psql -h 127.0.0.1 -U oxsteed -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE marketplace_money_test'
+          npx jest --runInBand --runTestsByPath __tests__/marketplaceMoneyNative.db.test.js --json --outputFile=marketplace-money-results.json
+          node -e 'const r=require("./marketplace-money-results.json"); if(!r.success||r.numPassedTests<6||r.numPendingTests!==0)process.exit(1)'
 
       - name: Native operational Hub ledger, commerce and procurement acceptance
         if: matrix.shard == 1
@@ -469,6 +527,7 @@ jobs:
           # no LOW changes); local full suites already run at 4 GB.
           NODE_OPTIONS: --max-old-space-size=4096
           STATEMENT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
+          CHECKOUT_CREDIT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test_checkout_credit?sslmode=disable
           STATEMENT_JOB_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           STATEMENT_INVESTIGATION_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           ADMIN_GRANT_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
@@ -541,7 +600,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -629,6 +688,7 @@ jobs:
           node --test server/scripts/scopedReleaseFence.mounted.test.cjs
           bash server/scripts/test-station-config-integrity.sh
           bash server/scripts/test-parcel-config-integrity.sh
+          bash server/scripts/test-institution-check-boundary.sh
 
       - name: Native PostgreSQL external runtime restricted LOGIN admission (source only)
         run: |
@@ -637,6 +697,11 @@ jobs:
           test -x /usr/lib/postgresql/16/bin/initdb
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             bash scripts/verify-external-runtime-role-native.sh
+          # Detached materialized-view owner capability; no runtime mount or migration.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node server/staging/external-runtime-mv/source-proof.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            bash server/staging/external-runtime-mv/native-proof.sh
 
       - name: Native PostgreSQL guest messaging intake transaction races
         working-directory: server
@@ -664,6 +729,8 @@ jobs:
             node --test server/scripts/rehearse-recovery-contact-cohort.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_ADMIN_ACTOR_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-admin-actor-contact.native.test.cjs
+          bash server/scripts/test-admin-message-recipient-contact.sh
+          bash server/scripts/test-admin-permission-grant-contact.sh
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PASSKEY_BINDING_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/rehearse-user-passkey-challenge-binding.native.test.cjs
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_RECOVERY_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
@@ -715,6 +782,14 @@ jobs:
             node server/scripts/career-confirmed-cover-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
             node server/scripts/career-confirmed-cover-present-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node --test server/scripts/w9-tin-integrity-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/w9-tin-integrity-native-check.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            node --test server/scripts/property-vendor-license-integrity.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/property-vendor-license-integrity-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/support-transcript-read-native-check.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
@@ -750,6 +825,9 @@ jobs:
             node --test server/scripts/access-request-conditional-uploads.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
             node --test server/staging/access-request-attachment-conditional/remote-conditional.command.test.cjs server/staging/access-request-attachment-conditional/remote-conditional.test.cjs
+          # Mandatory retained conditional receipt and detach proof: synthetic transport, disposable PG16 only.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/staging/access-request-attachment-conditional/retained-custody.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test node --test scripts/provision-internal-tls.test.cjs
           # Synthetic TLS-only Redis/PG fixture: no production/network credentials.
           if ! command -v redis-server >/dev/null; then
@@ -768,6 +846,9 @@ jobs:
             node --test server/scripts/access-signing-session.native.test.cjs
           sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
             sh "$PWD/server/scripts/redis-rdb-private-socket.native.sh" "$(command -v redis-server)" "$(command -v redis-cli)" "$(command -v redis-check-rdb)"
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
+            /usr/bin/env PATH="$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin REDIS_BIN_DIR="$(dirname "$(command -v redis-server)")" \
+            "$(command -v node)" --test "$PWD/server/scripts/internal-transport-combined.native.test.cjs"
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test CONTACT_CREDENTIAL_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/scripts/contactCredentialBinding.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test IDENTITY_NAME_NATIVE_PG_BIN=/usr/lib/postgresql/16/bin \
@@ -775,6 +856,9 @@ jobs:
           # Real restricted socket-only PG16 send-caller transactions; stage injected only in fixture.
           (cd server && env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PRIMARY_MESSAGE_CALLER_PG_BIN=/usr/lib/postgresql/16/bin \
             node ./node_modules/jest/bin/jest.js --watchman=false --runInBand --forceExit --runTestsByPath __tests__/primaryMessageCallerTransaction.db.test.js)
+          # Restricted PG16 paired-history proof: exact body equality before receipts.
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/scripts/personalDirectPairedHistory.native.test.cjs
           # Both actual owner hard-OFF refusal and synthetic-only exact
           # module native transaction run under kernel-denied external egress.
           sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable --uid "$(id -u)" --gid "$(id -g)" -- \
@@ -912,6 +996,8 @@ jobs:
             node server/scripts/hub-recall-impact-native-check.cjs --mounted
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
             node server/scripts/hub-mixed-receipt-native-check.cjs --mounted
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node server/scripts/cold-chain-containment-native-check.cjs
           bash scripts/test-wms-foundation.sh
           bash scripts/test-wms-foundation.sh --outbound
           bash scripts/test-wms-foundation.sh --client
@@ -933,6 +1019,17 @@ jobs:
             node --test server/staging/wms-client-audit/proof.test.cjs server/staging/wms-client-audit/proof.native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C PARCEL_CLAIM_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/staging/parcel-claim-outcomes/native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/staging/hub-return-evidence/native.test.cjs server/staging/station-cash-reservation/proof.native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C SITE_INCIDENT_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/staging/site-incident-continuity/native.test.cjs \
+              server/staging/site-incident-evidence/native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C SITE_UTILITY_PG_BIN=/usr/lib/postgresql/16/bin \
+            node --test server/staging/site-utility-evidence/native.test.cjs
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test PG16_BIN_DIR=/usr/lib/postgresql/16/bin \
+            node --test server/staging/residential-reconciliation/proof.native.test.cjs \
+              server/staging/station-placement/proof.native.test.cjs \
+              server/staging/mail-international-evidence/native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test HUB_MULTIBOX_PG_BIN=/usr/lib/postgresql/16/bin \
             node --test server/staging/hub-multibox/native.test.cjs
           env -i PATH="$PATH" HOME="$HOME" bash server/scripts/test-hub-rework-successor.sh
@@ -1025,6 +1122,13 @@ jobs:
           DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test?sslmode=disable
           NODE_ENV: test
         run: npm run migrate
+
+      - name: Required native courier receipt, restricted Hub ACL and custody race
+        working-directory: server
+        env:
+          NODE_ENV: test
+          MARKETPLACE_COURIER_CI_TEMPLATE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/credit_statement_test
+        run: node scripts/marketplace-courier-receipt-ci.cjs
 
       - name: Workflow audit native PostgreSQL scheduling, data and public regressions
         working-directory: server
@@ -1469,7 +1573,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
       - name: Download shard test results
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -1529,7 +1633,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1581,7 +1685,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
       - name: Run Media harness with PostgreSQL, Redis, ClamAV, and FFmpeg
         env:
@@ -1703,7 +1807,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1744,7 +1848,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 

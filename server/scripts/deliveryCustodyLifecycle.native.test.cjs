@@ -1,0 +1,68 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {Client}=require('pg');
+const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002',C='00000000-0000-4000-8000-000000000003',D='00000000-0000-4000-8000-000000000004',E='00000000-0000-4000-8000-000000000005',F='00000000-0000-4000-8000-000000000006',G='00000000-0000-4000-8000-000000000007';
+const expectConstraint=(promise,constraint)=>assert.rejects(promise,e=>e.code==='23514'&&e.constraint===constraint);
+test('native two-session account deletion and custody admission fences, terminal and suspension unaffected',{timeout:30000},async()=>{
+ const url=new URL(process.env.DELIVERY_CUSTODY_TEST_DSN||'postgresql://invalid/invalid');
+ assert.ok(['127.0.0.1','localhost'].includes(url.hostname)&&url.pathname==='/delivery_custody_test'&&url.username==='custody_fixture','Dedicated loopback synthetic DB required');
+ const clients=await Promise.all([1,2,3].map(async()=>{const c=new Client({connectionString:url.toString()});await c.connect();return c;}));
+ const [a,b,inspect]=clients;
+ const q=(sql,args)=>inspect.query(sql,args);
+ try{
+  assert.equal((await q("SELECT COUNT(*)::int AS n FROM pg_tables WHERE schemaname='public'")).rows[0].n,0,'Refuse nonempty DB');
+  await q(`
+  CREATE TABLE users(id uuid primary key,is_active bool not null default true,deleted_at timestamptz,deletion_scheduled_at timestamptz,pseudonymized_at timestamptz,deletion_finalized_at timestamptz);
+  CREATE TABLE delivery_jobs(id bigint primary key,customer_user_id uuid NOT NULL REFERENCES users(id),helper_user_id uuid REFERENCES users(id),internal_driver_user_id uuid REFERENCES users(id),status text,picked_up_at timestamptz,returned_at timestamptz);
+  CREATE TABLE logistics_shipments(id bigint primary key,sender_user_id uuid NOT NULL REFERENCES users(id),recipient_user_id uuid REFERENCES users(id),driver_user_id uuid REFERENCES users(id),status text);
+  INSERT INTO users(id) VALUES('${A}'),('${B}'),('${C}'),('${D}'),('${E}'),('${F}'),('${G}');
+  INSERT INTO delivery_jobs VALUES(1,'${A}',null,null,'posted',null,null),(2,'${C}',null,null,'posted',null,null),(4,'${G}',null,null,'assigned',null,null);
+  UPDATE users SET deleted_at=now(),deletion_scheduled_at=now() WHERE id='${G}';
+  INSERT INTO logistics_shipments VALUES(1,'${E}','${F}',null,'created'),(2,'${B}','${D}',null,'created');
+  `);
+  await q(fs.readFileSync(path.join(__dirname,'../migrations/20270101113120_delivery_custody_subject_lifecycle.sql'),'utf8'));
+  assert.equal((await q("SELECT count(*)::int AS n FROM pg_trigger WHERE tgname IN ('delivery_custody_subject_deletion','delivery_custody_subject_admission','parcel_custody_subject_admission')")).rows[0].n,3);
+  const pidA=(await a.query('SELECT pg_backend_pid() pid')).rows[0].pid,pidB=(await b.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+  async function blocked(pid,by){for(let i=0;i<100;i++){if((await q('SELECT $2=ANY(pg_blocking_pids($1)) AS blocked',[pid,by])).rows[0].blocked)return;await new Promise(r=>setTimeout(r,20));}assert.fail('Expected native lock wait');}
+  await a.query('BEGIN');
+  await a.query("UPDATE delivery_jobs SET status='assigned',helper_user_id=$1 WHERE id=1",[B]);
+  await b.query('BEGIN');
+  const deletionRejected=expectConstraint(b.query('UPDATE users SET deleted_at=now() WHERE id=$1',[B]),'delivery_subject_active_custody');
+  await blocked(pidB,pidA);await a.query('COMMIT');await deletionRejected;await b.query('ROLLBACK');
+  assert.equal((await q('SELECT deleted_at FROM users WHERE id=$1',[B])).rows[0].deleted_at,null);
+  await q('UPDATE users SET deleted_at=deleted_at,deletion_scheduled_at=deletion_scheduled_at WHERE id=$1',[B]);
+  await q('UPDATE users SET deleted_at=NULL,deletion_scheduled_at=NULL WHERE id=$1',[G]);
+  await q("UPDATE delivery_jobs SET status='returned',returned_at=now() WHERE id=4");
+  await expectConstraint(q('DELETE FROM users WHERE id=$1',[B]),'delivery_subject_active_custody');
+  await a.query('BEGIN');await a.query('UPDATE users SET deletion_scheduled_at=now() WHERE id=$1',[C]);
+  await b.query('BEGIN');
+  const denied=expectConstraint(b.query("UPDATE delivery_jobs SET status='assigned',helper_user_id=$1 WHERE id=2",[D]),'delivery_subject_unavailable');
+  await blocked(pidB,pidA);await a.query('COMMIT');await denied;await b.query('ROLLBACK');
+  assert.equal((await q('SELECT status FROM delivery_jobs WHERE id=2')).rows[0].status,'posted');
+  await a.query('BEGIN');await a.query("UPDATE logistics_shipments SET status='dropped_off',driver_user_id=$1 WHERE id=1",[D]);
+  await b.query('BEGIN');const parcelDeletion=expectConstraint(b.query('UPDATE users SET pseudonymized_at=now() WHERE id=$1',[F]),'delivery_subject_active_custody');
+  await blocked(pidB,pidA);await a.query('COMMIT');await parcelDeletion;await b.query('ROLLBACK');
+  await q('UPDATE users SET is_active=false WHERE id=$1',[B]);
+  await q("UPDATE delivery_jobs SET status='picked_up',picked_up_at=now() WHERE id=1");
+  await expectConstraint(q("UPDATE logistics_shipments SET driver_user_id=$1 WHERE id=1",[B]),'delivery_subject_unavailable');
+  await q("UPDATE delivery_jobs SET status='returned',returned_at=now() WHERE id=1");
+  await q('UPDATE users SET deleted_at=now() WHERE id=$1',[B]);
+  await expectConstraint(q("UPDATE logistics_shipments SET status='dropped_off' WHERE id=2"),'delivery_subject_unavailable');
+  await q("UPDATE logistics_shipments SET status='returned' WHERE id=1");
+  await q('UPDATE users SET deletion_scheduled_at=now() WHERE id=$1',[F]);await q('UPDATE users SET deletion_scheduled_at=NULL WHERE id=$1',[F]);
+  await q("INSERT INTO logistics_shipments VALUES(3,$1,$2,NULL,'created')",[E,F]);
+  await a.query('BEGIN');await a.query('UPDATE users SET deletion_finalized_at=now() WHERE id=$1',[F]);
+  await b.query('BEGIN');const parcelAdmission=expectConstraint(b.query("UPDATE logistics_shipments SET status='dropped_off' WHERE id=3"),'delivery_subject_unavailable');
+  await blocked(pidB,pidA);await a.query('COMMIT');await parcelAdmission;await b.query('ROLLBACK');
+  assert.equal((await q('SELECT status FROM logistics_shipments WHERE id=3')).rows[0].status,'created');
+  await q("INSERT INTO logistics_shipments VALUES(4,$1,$2,NULL,'created')",[G,E]);
+  await a.query('BEGIN');await a.query('UPDATE users SET deletion_scheduled_at=now() WHERE id=$1',[G]);
+  await b.query('BEGIN');const allowedAfterRollback=b.query("UPDATE logistics_shipments SET status='dropped_off' WHERE id=4");
+  await blocked(pidB,pidA);await a.query('ROLLBACK');await allowedAfterRollback;await b.query('COMMIT');
+  assert.equal((await q('SELECT status FROM logistics_shipments WHERE id=4')).rows[0].status,'dropped_off');
+  await q("UPDATE logistics_shipments SET status='returned' WHERE id=4");
+  await a.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+  await expectConstraint(a.query('UPDATE users SET deleted_at=now() WHERE id=$1',[E]),'delivery_subject_lifecycle_retry');await a.query('ROLLBACK');
+  const spare='00000000-0000-4000-8000-000000000008';await q('INSERT INTO users(id) VALUES($1)',[spare]);await q('DELETE FROM users WHERE id=$1',[spare]);
+ }finally{for(const c of clients){await c.query('ROLLBACK').catch(()=>{});await c.end();}}
+});

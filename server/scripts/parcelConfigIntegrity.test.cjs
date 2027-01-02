@@ -1,10 +1,11 @@
 'use strict';
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {Pool}=require('pg');
+const crypto=require('node:crypto');
 const socket=process.env.PARCEL_CONFIG_TEST_SOCKET;
 assert.equal(process.env.NODE_ENV,'test');assert.match(socket||'',/^\/tmp\/oxsteed-parcel-config\.[a-zA-Z0-9]{8}$/);
 const admin=new Pool({host:socket,port:5432,user:'synthetic',database:'postgres',max:2});
-const app=new Pool({host:socket,port:5432,user:'parcel_config_app_fixture',database:'postgres',max:5,lock_timeout:250});
+const app=new Pool({host:socket,port:5432,user:'parcel_config_app_fixture',database:'postgres',max:5,lock_timeout:1000});
 const dbFile=require.resolve('../db');
 require.cache[dbFile]={id:dbFile,filename:dbFile,loaded:true,exports:app};
 const parcels=require('../services/oxsteedLogisticsService');
@@ -21,6 +22,18 @@ before(async()=>{
  assert.equal(actual.db,'postgres');assert.equal(actual.ip,null);assert.equal(fs.realpathSync(actual.dir),fs.realpathSync(socket)+'/data');
  await admin.query('CREATE TABLE users(id uuid PRIMARY KEY);'+table+seeds);
  await admin.query('CREATE ROLE parcel_config_app_fixture LOGIN;GRANT USAGE ON SCHEMA public TO parcel_config_app_fixture;GRANT SELECT,INSERT,UPDATE ON logistics_parcel_config TO parcel_config_app_fixture');
+ // Actual non-wallet booking schema, with nullable Mail-only fields in a
+ // reduced fixture (no Mail objects or linked route can be instantiated).
+ const stationMigration=fs.readFileSync(require.resolve('../migrations/20261215230000_credit_cashback_stations.sql'),'utf8');
+ const tableOf=(src,name)=>src.match(new RegExp('CREATE TABLE IF NOT EXISTS '+name+' \\([\\s\\S]*?\\n\\);'))[0];
+ await admin.query(tableOf(stationMigration,'credit_stations')+tableOf(stationMigration,'credit_station_fx_rates')
+   +tableOf(migration,'logistics_shipments')+tableOf(migration,'logistics_custody_events'));
+ const hardening=fs.readFileSync(require.resolve('../migrations/20261217120000_oxsteed_logistics_hardening.sql'),'utf8');
+ await admin.query(hardening.match(/ALTER TABLE logistics_shipments[\s\S]*?;/)[0]);
+ await admin.query(hardening.match(/ALTER TABLE logistics_shipments\n  DROP CONSTRAINT IF EXISTS logistics_shipments_escrow_state_check;[\s\S]*?pending_funding[\s\S]*?;/)[0]);
+ await admin.query('ALTER TABLE logistics_shipments ADD COLUMN mail_box_id uuid, ADD COLUMN mail_delivery_route_id uuid,ADD COLUMN mail_destination_ciphertext text');
+ await admin.query('GRANT SELECT ON users TO parcel_config_app_fixture; GRANT SELECT,UPDATE ON credit_stations,credit_station_fx_rates TO parcel_config_app_fixture; GRANT SELECT,INSERT,UPDATE ON logistics_shipments TO parcel_config_app_fixture; GRANT SELECT,INSERT ON logistics_custody_events TO parcel_config_app_fixture');
+
 });
 after(async()=>{await app.end();await admin.end();});
 test('ordinary restricted actual setter and booking policy retain exact seeded price, lane and recovery semantics',async()=>{
@@ -80,4 +93,104 @@ test('missing/malformed pricing, category and storage controls refuse new bookin
   await update(key,value);await denied();await update(key,restore);
  }
  await assert.rejects(parcels.getConfig(app,{bookingService:'station_station',lockForBooking:true}),{code:'parcel_config_unavailable'});
+});
+
+
+async function parcelFixture(){
+ const [sender,recipient,owner,a,b]=Array.from({length:5},()=>crypto.randomUUID());
+ await admin.query('INSERT INTO users(id) VALUES($1),($2),($3)',[sender,recipient,owner]);
+ await admin.query(`INSERT INTO credit_stations(id,owner_user_id,name,country_code,latitude,longitude,status)
+  VALUES($1,$3,'Synthetic one','HT',18.5,-72.3,'active'),($2,$3,'Synthetic two','HT',18.6,-72.4,'active')`,[a,b,owner]);
+ return {sender,recipient,a,b,input:{senderUserId:sender,recipientUserId:recipient,recipientName:'Synthetic recipient',
+  originStationId:a,destStationId:b,serviceType:'station_station',weightGrams:1000,contentsCategory:'general',
+  paymentMode:'prepaid_partner',partnerReference:'synthetic-unfunded',prohibitedAttested:true,currency:'USD',idempotencyKey:crypto.randomUUID()}};
+}
+const shipments=async f=>Number((await admin.query('SELECT count(*) FROM logistics_shipments WHERE sender_user_id=$1',[f.sender])).rows[0].count);
+const waitBlocked=async writer=>{
+ const start=Date.now();let blocked=false;
+ while(!blocked&&Date.now()-start<800){
+  blocked=(await admin.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) blocked",[writer.processID])).rows[0].blocked;
+  if(!blocked)await new Promise(r=>setTimeout(r,5));
+ }
+ assert.ok(blocked,'expected actual independent booking backend blocked');
+};
+test('S07 actual plain quote requires active selected Stations; estimate without Station remains advisory',async()=>{
+ const f=await parcelFixture();
+ const estimate=await parcels.quote({serviceType:'station_station',weightGrams:1000},f.sender);
+ assert.equal(estimate.distanceKnown,false);
+ const q=await parcels.quote(f.input,f.sender);
+ assert.equal(q.distanceKnown,true);
+ assert.equal(q.stationQuoteRevision,undefined); // staged direct revision OFF
+ await admin.query("UPDATE credit_stations SET status='suspended' WHERE id=$1",[f.b]);
+ await assert.rejects(parcels.quote(f.input,f.sender),{code:'parcel_station_inactive'});
+ await assert.rejects(parcels.createShipment(f.input),{code:'parcel_station_inactive'});
+ assert.equal(await shipments(f),0);
+ await admin.query("UPDATE credit_stations SET status='active' WHERE id=$1",[f.b]);
+ const pending=await parcels.createShipment({...f.input,destStationId:f.a});
+ assert.equal(pending.shipment.escrow_state,'pending_funding');assert.equal(pending.shipment.sender_paid_minor,0);
+ const replay=await parcels.createShipment({...f.input,destStationId:f.a});
+ assert.equal(replay.replayed,true);assert.equal(replay.shipment.id,pending.shipment.id);
+ assert.equal(await shipments(f),1);
+ assert.equal(Number((await admin.query("SELECT count(*) FROM logistics_custody_events WHERE shipment_id=$1 AND event_type='created'",[pending.shipment.id])).rows[0].count),1);
+});
+test('S07 writer-first Station suspension wins after exact booking row lock; no new shipment or value',async()=>{
+ const f=await parcelFixture(),writer=await admin.connect();let pending;
+ try{
+  await writer.query('BEGIN');
+  await writer.query("UPDATE credit_stations SET status='suspended' WHERE id=$1",[f.b]);
+  pending=parcels.createShipment(f.input).then(value=>({value}),error=>({error}));
+  await waitBlocked(writer);await writer.query('COMMIT');
+  assert.equal((await pending).error?.code,'parcel_station_inactive');assert.equal(await shipments(f),0);
+ }finally{await writer.query('ROLLBACK');if(pending)await pending;writer.release();}
+});
+test('S07 staged direct quote revision binds same current authenticated sender, station/config/FX facts under booking; existing OFF and replay unchanged',async()=>{
+ const f=await parcelFixture();
+ const activationPath=require.resolve('../security/parcelStationQuoteRevisionActivation');
+ const servicePath=require.resolve('../services/oxsteedLogisticsService');
+ assert.equal(require(activationPath).enabled,false);
+ const activation=require.cache[activationPath],service=require.cache[servicePath];
+ require.cache[activationPath]={id:activationPath,filename:activationPath,loaded:true,exports:Object.freeze({enabled:true})};
+ delete require.cache[servicePath];const staged=require(servicePath);
+ require.cache[activationPath]=activation;require.cache[servicePath]=service;
+ const q=await staged.quote(f.input,f.sender);assert.match(q.stationQuoteRevision,/^[a-f0-9]{64}$/);
+ await assert.rejects(staged.createShipment(f.input),{code:'parcel_quote_required'});
+ await put('base_minor_usd',401);
+ await assert.rejects(staged.createShipment({...f.input,stationQuoteRevision:q.stationQuoteRevision}),{code:'parcel_quote_changed'});
+ assert.equal(await shipments(f),0);await put('base_minor_usd',300);
+ const refreshed=await staged.quote(f.input,f.sender);
+ await admin.query('UPDATE credit_stations SET latitude=latitude+0.001 WHERE id=$1',[f.b]);
+ await assert.rejects(staged.createShipment({...f.input,stationQuoteRevision:refreshed.stationQuoteRevision}),{code:'parcel_quote_changed'});
+ assert.equal(await shipments(f),0);
+ const current=await staged.quote(f.input,f.sender);
+ const created=await staged.createShipment({...f.input,stationQuoteRevision:current.stationQuoteRevision});
+ assert.equal(created.shipment.escrow_state,'pending_funding');
+ const replay=await staged.createShipment({...f.input,stationQuoteRevision:current.stationQuoteRevision});
+ assert.equal(replay.replayed,true);assert.equal(replay.shipment.id,created.shipment.id);
+ assert.equal(await shipments(f),1);
+});
+test('S07 booking reads committed FX revision before Station rows; same old-source ordinary quote cannot blindly reserve price',async()=>{
+ const f=await parcelFixture();f.input.currency='HTG';
+ await admin.query("INSERT INTO credit_station_fx_rates(base_currency,quote_currency,rate_micros,spread_bps) VALUES('USD','HTG',100000000,0) ON CONFLICT(base_currency,quote_currency) DO UPDATE SET rate_micros=100000000");
+ const old=await parcels.quote(f.input,f.sender),writer=await admin.connect();let pending;
+ try{
+  await writer.query('BEGIN');await writer.query("UPDATE credit_station_fx_rates SET rate_micros=110000000 WHERE base_currency='USD' AND quote_currency='HTG'");
+  pending=parcels.createShipment(f.input).then(value=>({value}),error=>({error}));
+  await waitBlocked(writer);await writer.query('COMMIT');const r=await pending;
+  assert.equal(r.error,undefined);assert.equal(r.value.quote.fxRateMicros,110000000);
+  assert.notEqual(r.value.quote.totalMinor,old.totalMinor);assert.equal(r.value.shipment.escrow_state,'pending_funding');
+  assert.equal(await shipments(f),1);
+ }finally{await writer.query('ROLLBACK');if(pending)await pending;writer.release();}
+});
+test('S07 actual mounted /api/parcels quote and shipment handlers refuse suspended destination; authenticated sender cannot be forged',async()=>{
+ const f=await parcelFixture();
+ const {mountStationEligibility}=require('./stationEligibilityRouterFixture.cjs');
+ const http=mountStationEligibility('oxsteedLogistics','/api/parcels',f.sender,{'../services/oxsteedLogisticsService':parcels});
+ await admin.query("UPDATE credit_stations SET status='suspended' WHERE id=$1",[f.b]);
+ const quote=await http.post('/api/parcels/quote').send(f.input);
+ assert.equal(quote.status,409);assert.equal(quote.body.code,'parcel_station_inactive');
+ const blocked=await http.post('/api/parcels/shipments').send(f.input);
+ assert.equal(blocked.status,409);assert.equal(blocked.body.code,'parcel_station_inactive');assert.equal(await shipments(f),0);
+ await admin.query("UPDATE credit_stations SET status='active' WHERE id=$1",[f.b]);
+ const accepted=await http.post('/api/parcels/shipments').send({...f.input,senderUserId:f.recipient});
+ assert.equal(accepted.status,201);assert.equal(await shipments(f),1);assert.equal(accepted.body.shipment.escrow_state,'pending_funding');
 });

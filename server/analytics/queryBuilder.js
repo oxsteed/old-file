@@ -362,11 +362,13 @@ function buildCancelRate(query) {
 function buildSlaCompliance(query) {
   const params = [intervalParam(query.period)];
   const byBusiness = query.dimensions.includes('business');
-  const join = registry.slaTargetsJoinSql('sc', 'sla_tgt');
-  const target = registry.slaFirstResponseTargetSql('sc', 'sla_tgt');
-  const metExpr = `SUM(CASE WHEN sc.first_response_at IS NOT NULL AND sc.first_response_at <= (${target}) THEN 1 ELSE 0 END)`;
-  const eligibleExpr = `COUNT(*) FILTER (WHERE sc.first_response_at IS NOT NULL OR NOW() > (${target}))`;
-  const where = [`sc.status <> 'merged'`, `sc.created_at >= NOW() - $1::interval`, `sc.created_at < NOW()`];
+  const outcome=registry.slaOutcomeSql('first_response');
+  const metExpr=`COUNT(*) FILTER (WHERE ${outcome}='met')`;
+  const eligibleExpr=`COUNT(*) FILTER (WHERE ${outcome} IN ('met','violated'))`;
+  const pendingExpr=`COUNT(*) FILTER (WHERE ${outcome}='pending')`;
+  const unknownExpr=`COUNT(*) FILTER (WHERE ${outcome}='unknown')`;
+  const cycle=registry.slaCycleStartSql('sc');
+  const where = [`sc.status <> 'merged'`, `${cycle} >= NOW() - $1::interval`, `${cycle} < NOW()`];
   if (query.filters.businessId != null) {
     params.push(query.filters.businessId);
     where.push(`sc.business_id = $${params.length}::INTEGER`);
@@ -380,16 +382,17 @@ function buildSlaCompliance(query) {
     text: `SELECT ${select}
              ROUND(100.0 * ${metExpr} / NULLIF(${eligibleExpr}, 0), 1)::FLOAT AS compliance_pct,
              ${metExpr}::INT AS met,
-             ${eligibleExpr}::INT AS eligible
+             ${eligibleExpr}::INT AS eligible,
+             ${pendingExpr}::INT AS pending,
+             ${unknownExpr}::INT AS unknown
            FROM support_conversations sc
-           ${join}
            ${joinBusiness}
            WHERE ${where.join(' AND ')}
            ${groupBy}`,
     params,
     columns: byBusiness
-      ? ['business_id', 'business_name', 'compliance_pct', 'met', 'eligible']
-      : ['scope', 'compliance_pct', 'met', 'eligible'],
+      ? ['business_id', 'business_name', 'compliance_pct', 'met', 'eligible','pending','unknown']
+      : ['scope', 'compliance_pct', 'met', 'eligible','pending','unknown'],
   };
 }
 

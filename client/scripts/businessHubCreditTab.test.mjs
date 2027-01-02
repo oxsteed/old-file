@@ -34,7 +34,7 @@ test('the Credit tab loads team members without the Team tab having run', () => 
 test('a failed top-up history load shows an error, not the empty state', () => {
   const start = creditSource.indexOf('function BusinessCreditFundingTab');
   assert.notEqual(start, -1, 'BusinessCreditFundingTab not found');
-  const end = creditSource.indexOf('</section>', start);
+  const end = creditSource.indexOf('// Slice C item 15', start);
   const fn = creditSource.slice(start, end === -1 ? start + 4000 : end);
   // The scoped resource distinguishes errors from genuinely empty rows.
   assert.match(fn, /useWorkspaceResource/, 'no scoped history resource');

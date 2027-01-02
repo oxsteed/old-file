@@ -1,4 +1,45 @@
 {
+  "marketplaceSla": {
+    "title": "Scadenze del Marketplace al dettaglio",
+    "description": "Nessuna scadenza senza approvazione indipendente. I minuti sono tempo trascorso; lascia un campo vuoto per disattivarlo. Vale solo per nuove transizioni. Disattivare interrompe l’automazione in corso. Le violazioni creano casi interni, non messaggi o pagamenti.",
+    "refresh": "Aggiorna",
+    "error": "Esito non confermato; aggiorna prima di riprovare.",
+    "active": "Politica approvata in vigore",
+    "disabled": "Disattivato",
+    "enabled": "Attivato",
+    "acceptance_minutes": "Minuti per accettare",
+    "shipment_minutes": "Minuti per preparare la spedizione",
+    "return_review_minutes": "Minuti per esaminare il reso ricevuto",
+    "refund_evidence_minutes": "Minuti per prova di rimborso esterno",
+    "confirm": "Conferma politica esatta",
+    "draft": "Salva bozza",
+    "history": "Cronologia revisioni",
+    "reviewed": "Approvato",
+    "independent": "Deve approvare un altro amministratore.",
+    "approve": "Approva politica"
+  },
+  "marketplaceReturn": {
+    "inspectGoods": "Ispeziona i prodotti restituiti e registrane lo stato effettivo.",
+    "remainingUnits": "{{count}} unità rimanenti",
+    "receivedQuantity": "Quantità ricevuta",
+    "disposition": "Destinazione",
+    "restock": "Rimettere in stock i prodotti vendibili",
+    "repair": "Riparare",
+    "discard": "Smaltire",
+    "retryReceipt": "Riprova la stessa ricezione",
+    "receiptRejected": "Impossibile confermare. Verifica il reso e riprova.",
+    "confirmReceipt": "Conferma ricezione fisica",
+    "merchantQueue": "Resi Marketplace",
+    "noReturns": "Nessun reso trovato.",
+    "decisionNote": "Nota di decisione o ispezione",
+    "approve": "Approva",
+    "decline": "Rifiuta",
+    "receivedAwaitingRefund": "Prodotti ricevuti; il rimborso richiede un'approvazione separata.",
+    "selectReceived": "Seleziona almeno un articolo ricevuto.",
+    "singleSellerHint": "Scegli articoli di un solo venditore per reso.",
+    "loading": "Caricamento…",
+    "refresh": "Aggiorna"
+  },
   "attention": {
     "onboarding": {
       "title": "Configura {{name}}",
@@ -3570,7 +3611,9 @@
     "unblockUser": "Sblocca",
     "userUnblocked": "Utente sbloccato.",
     "unblockFailed": "Impossibile sbloccare questo utente.",
-    "unblockConfirm": "Sbloccare questa persona per potervi messaggiare di nuovo?"
+    "unblockConfirm": "Sbloccare questa persona per potervi messaggiare di nuovo?",
+    "businessEmptyTitle": "Ancora nessuna conversazione aziendale",
+    "businessEmptyDescription": "Qui appariranno i messaggi dei clienti e le richieste degli ospiti assegnate a questa attività. Le chat personali restano nella tua casella personale."
   },
   "dashboard": {
     "welcome": "Felice di rivederLa, {{name}}!",
@@ -6496,6 +6539,7 @@
       "queueAhead": "{{count}} richieste aperte in questa coda",
       "medianWait": "Prima risposta tipica: circa {{minutes}} minuti",
       "slaTarget": "Obiettivo prima risposta: entro {{hours}} ore",
+      "slaTargetMinutes": "Obiettivo della prima risposta: entro {{minutes}} minuti",
       "chooseArea": "Scegli prima un'area",
       "areasUnavailable": "Non è stato possibile caricare chi è disponibile al momento. Può comunque inviare un messaggio: resterà in coda.",
       "name": "Il tuo nome",
@@ -7142,6 +7186,12 @@
     }
   },
   "businessHub": {
+    "workspaceGroup": {
+      "workspace": "Spazio di lavoro",
+      "commerce": "Commercio",
+      "people": "Team",
+      "management": "Gestione"
+    },
     "invoiceAmountsLocked": "Le voci e i totali non possono essere modificati dopo l’invio della fattura.",
     "financialAmountUnavailable": "Impossibile verificare la valuta o l'importo. Aggiorna prima di apportare modifiche.",
     "procurement": {
@@ -7612,7 +7662,9 @@
       "showGallery": "Mostra galleria",
       "showHours": "Mostra orari dell'attività",
       "showPolicies": "Mostra normative",
-      "showFaqs": "Mostra FAQ"
+      "showFaqs": "Mostra FAQ",
+      "photosSavedTextFailed": "Le foto sono state salvate, ma non i dettagli del profilo. Il resto della bozza viene conservato.",
+      "reloadDiscard": "Ricaricare il profilo attualmente salvato ed eliminare le modifiche non salvate?"
     },
     "kpiMtdRevenue": "Ricavi MTD",
     "kpiMtdProfit": "Utile MTD",
@@ -8410,7 +8462,11 @@
       "testStatusFailed": "Test non riuscito",
       "testStatusUntestable": "Non testabile",
       "webhookEnvironment": "Ambiente",
-      "webhookEnvironmentHint": "I webhook di test ricevono solo consegne di test. I webhook di produzione ricevono gli eventi reali."
+      "webhookEnvironmentHint": "I webhook di test ricevono solo consegne di test. I webhook di produzione ricevono gli eventi reali.",
+      "rotationUncertain": "La rotazione potrebbe essere stata completata. Ricarica e controlla il ricevitore prima di ruotare nuovamente.",
+      "setupPending": "Configurazione richiesta",
+      "enabledUnverified": "Abilitato / consegna non verificata",
+      "calendarRequestOnly": "Richiedi la configurazione di Google Calendar. Questo non collega né sincronizza un calendario."
     },
     "pricingRules": {
       "title": "Regole di prezzo",
@@ -10079,7 +10135,25 @@
       "visit_in_progress": "visita in corso",
       "clocked_in": "ha timbrato l'ingresso",
       "none": "nessuno"
-    }
+    },
+    "people": {
+      "allStatuses": "Tutti gli stati",
+      "otherHiringTools": "Altri strumenti di assunzione",
+      "store": "Negozio",
+      "allStores": "Tutti i negozi",
+      "selectStore": "Seleziona un negozio",
+      "employeePortal": "Apri il portale dipendenti",
+      "planningTools": "Strumenti di pianificazione dei turni",
+      "readFailed": "Impossibile caricare questa sezione. Riprova prima di apportare modifiche.",
+      "assignedRoster": "Sono mostrati i dipendenti dei negozi assegnati. Le modifiche di accesso a livello aziendale richiedono un responsabile di tutti i negozi.",
+      "noMatchingMembers": "Nessun membro del team corrispondente."
+    },
+    "invoiceResend": "Invia di nuovo la fattura",
+    "invoiceReplaceLink": "Inviare di nuovo questa fattura e sostituire il link pubblico precedente?",
+    "invoiceVoid": "Annulla fattura",
+    "invoiceVoidReason": "Motivo dell’annullamento della fattura (non emette un rimborso)",
+    "invoiceTermsInvalid": "Inserisci quantità, prezzi e imposte validi nella valuta della fattura.",
+    "invoiceRetryOriginal": "Questa fattura potrebbe essere già stata creata. Riprova con i dettagli originali prima di creare una fattura diversa."
   },
   "plans": {
     "free": "Gratuito",
@@ -22671,6 +22745,16 @@
     "responseTime": "Il nostro obiettivo è rispondere al feedback sull'accessibilità entro 2 giorni lavorativi."
   },
   "delivery": {
+    "source": {
+      "separatePayment": "La prenotazione e il pagamento del corriere sono separati dall’ordine o dal noleggio originale. La prova di consegna non conclude tale ordine o noleggio.",
+      "reviewOrders": "Esamina gli ordini per la consegna tramite corriere",
+      "noEligibleOrders": "Nessun ordine da esaminare.",
+      "sellerOrder": "Ordine del venditore",
+      "toolOutbound": "Esamina la consegna di andata",
+      "toolReturn": "Esamina la consegna di ritorno",
+      "linkedSource": "Richiesta di consegna collegata",
+      "unavailable": "La prenotazione del corriere collegata non è disponibile per questa origine."
+    },
     "captcha": {
       "label": "Controllo di sicurezza rapido",
       "required": "Completa il controllo di sicurezza per ottenere una stima.",
@@ -23748,6 +23832,8 @@
         "other": "Altro"
       },
       "stopsTitle": "Fermate",
+      "remainingStops": "Fermate aggiuntive rimanenti: {{count}}",
+      "finishStopsBeforeProof": "Completa o salta esplicitamente ogni fermata aggiuntiva e conferma il ritiro prima di inviare la prova finale.",
       "stopTypes": {
         "pickup": "Ritiro",
         "dropoff": "Consegna"
@@ -25858,7 +25944,24 @@
     "toastBlockSaved": "Tempo bloccato.",
     "toastBlockRemoved": "Blocco rimosso.",
     "toastBlockFailed": "Non è stato possibile salvare questa modifica.",
-    "toastBlockInvalid": "Inserisci una data valida con un orario di fine successivo all'orario di inizio."
+    "toastBlockInvalid": "Inserisci una data valida con un orario di fine successivo all'orario di inizio.",
+    "confirmReactivate": "Riattivare questo servizio?",
+    "quickAddDisplayOnly": "Aggiungi rapidamente un servizio di sola visualizzazione",
+    "cancellationHours": "Preavviso di annullamento (ore)",
+    "statusInactive": "Inattivo",
+    "statusPaused": "In pausa",
+    "statusBookable": "Prenotazione online abilitata",
+    "statusDisplayOnly": "Solo visualizzazione",
+    "timeOffEndDate": "Data di fine",
+    "weeklyAvailability": "Orari settimanali del servizio",
+    "inheritBusinessHours": "Usa gli orari dell’attività",
+    "assignStaff": "Assegna personale",
+    "scheduleSaved": "Orari settimanali salvati",
+    "staffAssignedSuccess": "Assegnazione del personale salvata",
+    "confirmRemoveStaff": "Rimuovere {{name}} da {{service}}? Le attività esistenti e la cronologia saranno conservate.",
+    "staffRemovalBlocked": "Riassegna o risolvi le prenotazioni attuali di questo membro del personale prima di rimuoverlo.",
+    "staffLastOnline": "Assegna personale sostitutivo o disattiva le prenotazioni online prima di rimuovere l’ultimo membro del personale assegnato.",
+    "staffRemoved": "Assegnazione del personale rimossa."
   },
   "businessClients": {
     "modalEdit": "Modifica il cliente",
@@ -25963,7 +26066,8 @@
     "avgJobValue": "Valore medio del lavoro",
     "expenses": "Spese",
     "profit": "Utile",
-    "month": "Mese"
+    "month": "Mese",
+    "invoiceOnlyNote": "Solo ricavi da fatture pagate. Le spese e il profitto dell’intera azienda e i totali dei pagamenti per gli incarichi non sono disponibili finché la valuta e l’attribuzione all’azienda non possono essere verificate."
   },
   "businessMessaging": {
     "title": "Conversazioni",
@@ -26079,7 +26183,10 @@
       "copyLink": "Copia un nuovo link pubblico"
     },
     "toastSentLinkCopied": "Preventivo inviato. Link copiato.",
-    "toastLinkRotated": "Nuovo link copiato. Il vecchio link non funziona più."
+    "toastLinkRotated": "Nuovo link copiato. Il vecchio link non funziona più.",
+    "confirmReplaceLink": "Sostituire questo link? Il link precedente del cliente non funzionerà più.",
+    "linkReady": "Il link del preventivo è pronto per essere condiviso. Non è ancora stato copiato né consegnato.",
+    "discardDraft": "Eliminare le modifiche non salvate del preventivo?"
   },
   "investorDashboard": {
     "header": {
@@ -39375,6 +39482,12 @@
     "failedMessage": "Impossibile caricare le metriche di supporto."
   },
   "adminSupportSla": {
+    "firstResponseCompliance": "Rispetto del termine di prima risposta",
+    "storedDeadlines": "Misurato rispetto alla scadenza registrata per ogni conversazione.",
+    "excludedOutcomes": "{{pending}} in attesa · {{unknown}} scadenza o esito ignoto (esclusi)",
+    "completedOnly": "Solo traguardi completati, ultimi 30 giorni",
+    "allTimeCompliance": "Tutto il periodo (stessa definizione): {{value}}",
+    "allTimeViolations": "Tutto il periodo: {{count}} violazioni del termine di prima risposta",
     "title": "Dashboard SLA",
     "subtitle": "Tracciamento conformità accordo sul livello di servizio.",
     "refresh": "Aggiorna dati SLA",
@@ -43837,7 +43950,10 @@
     "sku": "SKU",
     "variantCreated": "Variante creata",
     "variantName": "Nome variante",
-    "variants": "Varianti"
+    "variants": "Varianti",
+    "publishMarketplace": "Pubblica sul Marketplace",
+    "unpublishMarketplace": "Rimuovi l’inserzione dal Marketplace",
+    "sourceManagedWarehouse": "Gestito dal sistema di gestione magazzino (WMS)"
   },
   "inventory": {
     "initialStock": "Scorta iniziale",
@@ -45965,7 +46081,16 @@
     "postFailed": "Impossibile pubblicare",
     "post": "Pubblicare",
     "composePlaceholder": "Condividere un aggiornamento dalla tua attività...",
-    "empty": "Ancora nessun post. Condividere il primo aggiornamento qui sopra."
+    "empty": "Ancora nessun post. Condividere il primo aggiornamento qui sopra.",
+    "retryOriginal": "Un post precedente potrebbe essere stato salvato. Riprova esattamente quell’aggiornamento prima di pubblicarne un altro.",
+    "verificationRequired": "Per pubblicare sono necessarie la verifica dell’attività e lo stato attivo. Puoi comunque consultare i post esistenti.",
+    "notPublic": "Non visibile pubblicamente",
+    "newest": "Post più recenti",
+    "status_draft": "Bozza",
+    "status_quarantine": "Revisione di sicurezza in attesa",
+    "status_failed": "Elaborazione non riuscita",
+    "status_blocked": "Bloccato",
+    "status_ready": "Pronto"
   },
   "profileMedia": {
     "posted": "Pubblicato",
@@ -48042,7 +48167,8 @@
     "via": {
       "crm": "CRM",
       "appointment": "Prenotazione",
-      "order": "Ordine"
+      "order": "Ordine",
+      "message": "Messaggi"
     },
     "appointmentStatus": {
       "pending": "In attesa",
@@ -48713,7 +48839,10 @@
       "vendor_insurance_expired": "L'assicurazione di questo fornitore è scaduta.",
       "assignee_not_team_member": "L'assegnatario deve essere il proprietario o un membro attuale del team.",
       "unit_contact_scope": "Puoi farlo solo per la tua unità.",
-      "request_closed": "Questa richiesta è chiusa."
+      "request_closed": "Questa richiesta è chiusa.",
+      "approval_terms_changed": "Le condizioni di approvazione sono cambiate. Ricarica e controlla i dettagli attuali.",
+      "expense_currency_unverified": "La valuta della spesa non è verificata.",
+      "deposit_currency_unverified": "La valuta del deposito non è verificata."
     },
     "launch": {
       "title": "Launch status",
@@ -49006,7 +49135,8 @@
         "stripe": "Carta online",
         "credit": "OxSteed Credit",
         "unknown": "Metodo non registrato"
-      }
+      },
+      "currency": "Valuta del deposito"
     },
     "expansion": {
       "title": "Growth and locations",
@@ -49159,7 +49289,9 @@
       "setAccess": "Imposta fine accesso",
       "revokeAccess": "Revoca accesso ora",
       "revokeConfirm": "Terminare ora l'accesso ai record di questo ex membro? I suoi record restano salvati.",
-      "accessRevoked": "Accesso terminato"
+      "accessRevoked": "Accesso terminato",
+      "revealSecrets": "Mostra i segreti",
+      "hideSecrets": "Nascondi i segreti"
     },
     "former": {
       "title": "Past workplaces",
@@ -57964,7 +58096,8 @@
       "confirmBookings": "Prenotazioni in attesa di conferma: {{count}}",
       "replyToMessages": "Conversazioni con i clienti in attesa di risposta: {{count}}",
       "followUpInvoices": "Fatture scadute da sollecitare: {{count}}",
-      "reviewSetup": "Completa la configurazione della tua attività"
+      "reviewSetup": "Completa la configurazione della tua attività",
+      "reviewBookingRequests": "Richieste di prenotazione da esaminare: {{count}}"
     },
     "startBooking": "Avvia il servizio",
     "inProgress": "In corso",
@@ -60506,6 +60639,15 @@
     "deliveryPreference": "Preferenza di consegna",
     "deliveryPreferenceHelp": "Scegli una fascia oraria programmata e approva la tariffa di consegna pubblicata per le spedizioni future. Il mittente non vede mai la tua destinazione privata.",
     "deliveryWindow": "Fascia oraria di consegna",
+    "rebookWindow": "Scegli un’altra fascia di consegna",
+    "rebookNoRoutes": "Non sono disponibili fasce di consegna compatibili.",
+    "rebookConfirm": "Conferma la nuova fascia alla stessa tariffa già pagata",
+    "releaseDriver": "Rilascia l’assegnazione del conducente prima della spedizione",
+    "returnToStation": "Riporta il pacco alla Stazione di destinazione",
+    "releaseDriverSplit": "Accetta la ripartizione e rilascia l’assegnazione",
+    "releaseLastMileDriver": "Rilascia l’assegnazione dell’ultimo miglio prima della consegna al corriere",
+    "driverSplitTerms": "A consegna riuscita: il tuo compenso per il trasporto principale {{linehaul}}, quello del corriere sostitutivo {{lastMile}}. Nessun nuovo addebito.",
+    "lastMileOnly": "Consegna dell’ultimo miglio",
     "noDeliveryRoutes": "Non ci sono fasce orarie di consegna approvate per la tua stazione.",
     "routeFee": "Tariffa di consegna",
     "routeWeight": "Peso massimo del pacco",

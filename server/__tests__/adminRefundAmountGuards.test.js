@@ -27,7 +27,7 @@ function seq(handlers) {
   });
 }
 
-const ORDER = { id: 7, customer_id: 'cust-1', status: 'paid', refund_reason: null };
+const ORDER = { id: 7, customer_id: 'cust-1', status: 'paid', refund_reason: null, total_cents:5000,currency_code:'USD' };
 const TRANSACTION = {
   id: 11,
   status: 'succeeded',

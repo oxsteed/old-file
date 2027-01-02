@@ -25,8 +25,9 @@
 // The target is a display commitment, not an auto-action: nothing
 // auto-resolves or auto-resumes when it passes.
 const EXCEPTION_RESPONSE_TARGET_MINUTES = 30;
+const { projectDeliverySupportRecords } = require('./deliverySupportContext');
 
-async function getJobExceptionSummary(db, jobId) {
+async function getJobExceptionSummary(db, jobId, actorId) {
   const { rows: [job] } = await db.query(
     `SELECT id, reference, status, dispatch_state, exception_code,
             delay_escalated_at, pickup_pieces_mismatch, picked_up_at,
@@ -39,7 +40,7 @@ async function getJobExceptionSummary(db, jobId) {
 
   const [issues, returns, reschedules, attempts, escalations, redeliveries] = await Promise.all([
     db.query(
-      `SELECT id, code, description, metadata, status, resolution,
+      `SELECT id, delivery_job_id, reported_by_user_id, code, description, metadata, status, resolution,
               created_at, resolved_at, support_ticket_id
          FROM delivery_issues WHERE delivery_job_id = $1 ORDER BY created_at DESC, id DESC`,
       [jobId],
@@ -80,7 +81,8 @@ async function getJobExceptionSummary(db, jobId) {
 
   const events = [];
   const nowMs = Date.now();
-  for (const issue of issues.rows) {
+  const scopedIssues = await projectDeliverySupportRecords(db, {kind:'issue',jobId,actorId,records:issues.rows});
+  for (const issue of scopedIssues) {
     const open = issue.status === 'open';
     const reportedMs = issue.created_at ? new Date(issue.created_at).getTime() : null;
     const dueMs = open && Number.isFinite(reportedMs)
@@ -90,7 +92,7 @@ async function getJobExceptionSummary(db, jobId) {
       kind: 'issue', id: `issue-${issue.id}`, at: issue.created_at,
       code: issue.code, description: issue.description, metadata: issue.metadata || {},
       status: issue.status, resolution: issue.resolution, resolvedAt: issue.resolved_at,
-      supportTicketId: issue.support_ticket_id,
+      supportTicketId: issue.support_ticket_id, supportCase:issue.supportCase,
       // Group 9 partials Wave 2 Batch O (470/475, G9-A7, D-547): the
       // escalation timer for an open issue — when it was reported,
       // when ops aims to answer, how long the driver has waited.

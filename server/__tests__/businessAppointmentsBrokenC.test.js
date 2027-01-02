@@ -461,6 +461,7 @@ describe('P3-8-F15: createAppointment uses req.bookingValidation', () => {
         expect(params[0]).toBe('svc-bv');
         return { rows: [{ id: 'svc-bv', business_id: 7, deleted_at: null, is_active: true, max_capacity: 1, base_price_cents: 7000 }] };
       }
+      if(s.includes('FROM business_service_staff'))return {rows:[{is_available:true}]};
       if (s.includes('FROM business_appointments') && s.includes('COUNT(*)')) return { rows: [{ n: 0 }] };
       if (s.includes('INSERT INTO business_appointments')) {
         inserted = params;

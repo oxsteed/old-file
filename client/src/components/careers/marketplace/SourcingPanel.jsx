@@ -50,12 +50,13 @@ function Members({ businessId, shortlist }) {
 }
 
 /** "New matching candidate" alerts and talent shortlists. */
-export default function SourcingPanel({ ctx, openings = [], locations = [] }) {
+export default function SourcingPanel({ ctx, openings = [], locations = [], scope = null }) {
   const { t } = useTranslation();
   const errorText = useCareerErrors();
   const alerts = useLoad(() => listCandidateAlerts(ctx.businessId), [ctx.businessId]);
   const lists = useLoad(() => listShortlists(ctx.businessId), [ctx.businessId]);
-  const [form, setForm] = useState({ name: '', near_location: 'business', radius_km: 25, skills: '', available_now: false, opening_id: '' });
+  const businessWide=scope?.mode==='business'||scope?.mode==='brand'||scope?.mode==='agency';
+  const [form, setForm] = useState({ name: '', near_location: businessWide ? 'business' : (locations[0]?.id||''), radius_km: 25, skills: '', available_now: false, opening_id: '' });
   const [listName, setListName] = useState('');
   const [open, setOpen] = useState(null);
   return (
@@ -88,7 +89,7 @@ export default function SourcingPanel({ ctx, openings = [], locations = [] }) {
             <Field label={t('careers.mk.alerts.name')} htmlFor="ca-name"><input id="ca-name" maxLength={80} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></Field>
             <Field label={t('careers.mk.sourcing.near')} htmlFor="ca-near">
               <select id="ca-near" value={form.near_location} onChange={(e) => setForm((f) => ({ ...f, near_location: e.target.value }))}>
-                <option value="business">{t('careers.mk.sourcing.businessLocation')}</option>
+                {businessWide&&<option value="business">{t('careers.mk.sourcing.businessLocation')}</option>}
                 {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </Field>
@@ -106,7 +107,7 @@ export default function SourcingPanel({ ctx, openings = [], locations = [] }) {
             </Field>
           </div>
           <Check id="ca-now" label={t('careers.mk.sourcing.onlyAvailable')} checked={form.available_now} onChange={(v) => setForm((f) => ({ ...f, available_now: v }))} />
-          <button type="submit" className="ox-careers-btn primary" disabled={!form.name.trim()} data-track="ui.67012854dd.3">{t('careers.mk.alerts.create')}</button>
+          <button type="submit" className="ox-careers-btn primary" disabled={!form.name.trim()||!form.near_location||(scope?.mode==='agency'&&!form.opening_id)} data-track="ui.67012854dd.3">{t('careers.mk.alerts.create')}</button>
         </form>
       </section>
       <section className="ox-careers-section">

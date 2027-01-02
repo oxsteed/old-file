@@ -50,7 +50,7 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  const origin='http://127.0.0.1:'+server.address().port;
  const brand=(id,name,role='owner')=>({id,business_id:id+100,display_name:name,status:'active',currency_code:id===1?'KWD':'JPY',effective_role:role,permissions:role==='owner'?['*']:['orders.view'],is_accepting_orders_now:true,timezone:'America/New_York',logo_url:origin+'/logo.svg'});
  const restaurants=[brand(1,'Fixture Tenant Alpha'),brand(2,'Fixture Tenant Beta','employee')];
- const business=(id,name,kind,role='owner')=>({id,business_id:id,user_id:role==='owner'?'fixture-owner':'other-owner',business_name:name,business_kind:kind,setup_status:'active',status:'active',is_owner:role==='owner',role,permissions:role==='owner'?['*']:['business.view','invoices.view'],is_listed:true,restaurant_id:kind==='restaurant'?1:null,restaurant_status:'active',restaurant_discovery_status:'visible',restaurant_accepts_online_orders:true,restaurant_is_accepting_orders_now:true,logo_url:origin+'/logo.svg'});
+ const business=(id,name,kind,role='owner')=>({id,business_id:id,user_id:role==='owner'?'fixture-owner':'other-owner',business_name:name,business_kind:kind,currency_code:kind==='restaurant'?'KWD':'USD',setup_status:'active',status:'active',is_owner:role==='owner',role,permissions:role==='owner'?['*']:['business.view','invoices.view'],is_listed:true,restaurant_id:kind==='restaurant'?1:null,restaurant_status:'active',restaurant_discovery_status:'visible',restaurant_accepts_online_orders:true,restaurant_is_accepting_orders_now:true,logo_url:origin+'/logo.svg'});
  const owned=[business(101,'Fixture Tenant Alpha','restaurant'),business(301,'Fixture Service Company','service')],managed=[business(202,'Fixture Managed Company','service','manager')];
  const now='2026-12-27T12:00:00Z';const section=data=>({status:'ok',asOf:now,data});
  const home={scope:{stores:[{locationId:1,name:'Fixture Downtown',timezone:'America/New_York',currencyCode:'KWD'}],assigned:false},sections:{identity:section({restaurantId:1,businessId:101,displayName:'Fixture Tenant Alpha',status:'active',currencyCode:'KWD',timezone:'America/New_York',effectiveRole:'owner'}),kpis:section({businessDate:'2026-12-27',currencyCode:'KWD',salesCents:0,orderCount:0,paidOrderCount:0,avgTicketCents:0,excludedByCurrency:[]}),truth:{status:'unavailable'},queue:{status:'unavailable'},kitchen:{status:'unavailable'},staff:{status:'unavailable'},inventory:{status:'unavailable'},money:{status:'forbidden'},stores:{status:'unavailable'},setup:{status:'unavailable'},support:{status:'unavailable'},exceptions:{status:'unavailable'}}};
@@ -122,7 +122,7 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
   if(p==='/api/businesses/301/invoices'){if(ownerInvoiceDelay)await new Promise(r=>setTimeout(r,750));return invoiceFailure?fail():json(pageData(ownerEmpty?[]:[row('draft'),row('sent','sent'),row('paid','paid'),row('retained','draft',{sent_at:'2026-12-27T00:00:00Z'})]));}
   if(/^\/api\/businesses\/(301|202)\/invoices\/(draft|sent|reader)$/.test(p)){
     const id=p.split('/').pop(),biz=p.split('/')[3];if(detailDelay)await new Promise(r=>setTimeout(r,typeof detailDelay==='number'?detailDelay:750));if(detailFailure)return fail();
-    const inv=row(id,id==='sent'?'sent':'draft',{business_id:biz,invoice_tax_rate:'0.00',notes:'Fixture note',line_items:[{description:'Authoritative first line',quantity:2,unit_price:12.34,type:'item',amount:24.68},{description:'Authoritative discount',quantity:1,unit_price:1,type:'discount',amount:1}]});
+    const inv=row(id,id==='sent'?'sent':'draft',{business_id:biz,payment_review_version:'draft.1',updated_at:'2026-12-27T00:00:00Z',invoice_tax_rate:'0.00',notes:'Fixture note',line_items:[{description:'Authoritative first line',quantity:2,unit_price:12.34,type:'item',amount:24.68},{description:'Authoritative discount',quantity:1,unit_price:1,type:'discount',amount:1}]});
     return json({invoice:id==='sent'?{...inv,...payment}:inv});
   }
   if(p==='/api/businesses/301/credit-topups'){const next=url.searchParams.get('offset')==='20';return json({topups:next?[{id:'fixture-topup-old',recipientCustomerId:'fixture-owner',currencyCode:'JPY',amountCents:17,status:'pending'}]:[{id:'fixture-topup-1',recipientCustomerId:'fixture-owner',currencyCode:'JPY',amountCents:1234,status:'pending'},{id:'fixture-topup-2',recipientCustomerId:'fixture-owner',currencyCode:'KWD',amountCents:4567,status:'pending'},{id:'fixture-iqd',recipientCustomerId:'fixture-owner',currencyCode:'IQD',currencyMinorUnits:3,amountCents:1234,status:'pending'},{id:'fixture-aed',recipientCustomerId:'fixture-owner',currencyCode:'AED',currencyMinorUnits:2,amountCents:1234,status:'pending'},{id:'fixture-vuv',recipientCustomerId:'fixture-owner',currencyCode:'VUV',currencyMinorUnits:0,amountCents:1234,status:'pending'},{id:'fixture-topup-3',recipientCustomerId:'fixture-owner',currencyCode:null,amountCents:5000,status:'pending'}],pagination:{limit:20,offset:next?20:0,hasMore:!next,nextOffset:next?null:20}});}
@@ -210,7 +210,7 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  assert.equal(writes[0].body.client_name,'Changed fixture name');
  assert.equal('line_items' in writes[0].body,false);
  assert.equal('invoice_tax_rate' in writes[0].body,false);
- assert.equal('status' in writes[0].body,false);
+ assert.equal('status' in writes[0].body,false);assert.equal(writes[0].body.expected_edit_version,'draft.1');assert.equal(writes[0].body.expected_updated_at,'2026-12-27T00:00:00Z');
 
  await edit.click();await dialog.waitFor();
  await dialog.getByLabel('Description',{exact:true}).first().fill('Changed authoritative line');
@@ -222,8 +222,8 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  assert.equal(await dialog.getByLabel('Description',{exact:true}).count(),0);
  await dialog.locator('#bh-invoice-client').fill('Sent metadata only');
  await dialog.getByRole('button',{name:'Save Changes',exact:true}).click();await dialog.waitFor({state:'hidden'});await sent.waitFor();
- assert.deepEqual(Object.keys(writes[2].body).sort(),['client_company','client_email','client_name','due_date','notes']);
- assert.equal(writes[2].body.client_name,'Sent metadata only');
+ assert.deepEqual(Object.keys(writes[2].body).sort(),['client_company','client_email','client_name','due_date','expected_edit_version','expected_updated_at','notes']);
+ assert.equal(writes[2].body.client_name,'Sent metadata only');assert.equal(writes[2].body.expected_edit_version,'1.1');
 
  // A proof is a pending request. Only a different finance member can
  // confirm the reviewed version, and retries must reread that version.

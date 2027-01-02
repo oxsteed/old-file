@@ -5,6 +5,7 @@ const STAGE_PERSONAL_DIRECT_STRICT_COHORT=false;
 const PERSONAL_DIRECT_STRICT_COHORT_APPROVED=false;
 if(STAGE_PERSONAL_DIRECT_STRICT_COHORT&&!PERSONAL_DIRECT_STRICT_COHORT_APPROVED)throw Error('personal_direct_strict_not_approved');
 const {AppError}=require('../utils/apiError');
+const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const primary=require('./primaryMessageContentEncryption');
 const keyring=require('../utils/encryptionKeyring');
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -73,13 +74,19 @@ function strictPresent(row,scope){
 }
 async function readPage(client,{scope,req,limit,offset,before,orderDesc,shouldMarkRead}){
   const cid=scope.conversation_id,user=req.user.id;
-  const p=before?[cid,user,limit,offset,before]:[cid,user,limit,offset];
+  // Pre-retirement equality proof only. The random challenge is per call,
+  // never persisted or exposed; PostgreSQL returns only a transient digest
+  // of the retained original, not its plaintext or FTS representation.
+  // This is not an encrypted-only reader after authorized retirement.
+  const challenge=randomBytes(32);
+  const p=before?[cid,user,limit,offset,before,challenge]:[cid,user,limit,offset,challenge];
   const cursor=before?'AND (m.created_at,m.id)<(SELECT anchor.created_at,anchor.id FROM messages anchor WHERE anchor.id=$5 AND anchor.conversation_id=$1)':'';
   const order=orderDesc?'DESC':'ASC';
   const {rows:[first]}=await client.query('SELECT id FROM messages WHERE conversation_id=$1 AND sender_id<>$2 AND is_read=FALSE AND deleted_at IS NULL ORDER BY created_at,id LIMIT 1',[cid,user]);
   // Exact visible metadata retained; no original plaintext/reply body
   // projection, no attachment signing or due-schedule side effects.
-  const {rows}=await client.query(`SELECT ${primary.fullProjection('m',true)}, u.first_name || ' ' || u.last_name AS sender_name,
+  const {rows}=await client.query(`SELECT ${primary.fullProjection('m',true)},
+    pg_catalog.sha256($${p.length}::bytea || pg_catalog.convert_to(m.content,'UTF8')) AS _body_pre_retirement_digest, u.first_name || ' ' || u.last_name AS sender_name,
     EXISTS(SELECT 1 FROM message_stars s WHERE s.message_id=m.id AND s.user_id=$2) AS starred_by_me,
     COALESCE((SELECT json_agg(r ORDER BY r.reaction) FROM (
       SELECT mr.reaction,count(*)::int AS count,
@@ -90,7 +97,16 @@ async function readPage(client,{scope,req,limit,offset,before,orderDesc,shouldMa
     FROM messages m LEFT JOIN users u ON u.id=m.sender_id
     WHERE m.conversation_id=$1 AND m.deleted_at IS NULL ${cursor}
     ORDER BY m.created_at ${order},m.id ${order} LIMIT $3 OFFSET $4 FOR SHARE OF m NOWAIT`,p);
-  const visible=rows.map(row=>({...strictPresent(row,scope),reply_to:null,is_first_unread:first?.id===row.id}));
+  const visible=rows.map(row=>{
+    const message=strictPresent(row,scope);
+    const digest=row._body_pre_retirement_digest;
+    const expected=createHash('sha256').update(challenge).update(message.content,'utf8').digest();
+    // AEAD with the right AAD/key can still encode a different body.
+    // Refuse the entire page before any receipt update. stripInternal
+    // already removes the private digest from the visible DTO.
+    if(!Buffer.isBuffer(digest)||digest.length!==expected.length||!timingSafeEqual(digest,expected))throw unavailable();
+    return {...message,reply_to:null,is_first_unread:first?.id===row.id};
+  });
   // All selected AEAD bodies authenticated before any receipt mutation.
   // Same parent/participant transaction; receipts only exact current page.
   const ids=visible.map(r=>r.id);

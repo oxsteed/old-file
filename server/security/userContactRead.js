@@ -184,6 +184,8 @@ const userContactRead = createUserContactReader(activation.encryptedReads ? { en
 // per-user selection. Global activation eventually supersedes the cohort.
 const adminAuthContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.adminAuthReads === true });
 const adminDiditStalledContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.adminDiditStalledReads === true });
+const adminMessageRecipientContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.adminMessageRecipientReads === true });
+const adminPermissionGrantContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.adminPermissionGrantReads === true });
 const adminProfileContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.adminProfileReads === true });
 const verificationResendContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.verificationResendReads === true });
 const sharedAuthContactRead = createUserContactReader({ encrypted: activation.encryptedReads === true || activation.sharedAuthReads === true });
@@ -210,4 +212,4 @@ function authUserProjection(alias = '') { return authProjectionFor(userContactRe
 function primarySessionUserProjection(alias = '') { return authProjectionFor(primarySessionContactRead, alias); }
 function selfProfileUserProjection(alias = '') { return authProjectionFor(selfProfileContactRead, alias); }
 
-module.exports = { userContactRead, adminAuthContactRead, adminProfileContactRead, adminDiditStalledContactRead, primarySessionContactRead, recoveryContactRead, sharedAuthContactRead, verificationResendContactRead, selfProfileContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection, selfProfileUserProjection };
+module.exports = { userContactRead, adminAuthContactRead, adminMessageRecipientContactRead, adminPermissionGrantContactRead, adminProfileContactRead, adminDiditStalledContactRead, primarySessionContactRead, recoveryContactRead, sharedAuthContactRead, verificationResendContactRead, selfProfileContactRead, createUserContactReader, stripUserContactMetadata, authUserProjection, primarySessionUserProjection, selfProfileUserProjection };

@@ -40,6 +40,7 @@ const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const { getLocationScope, normalizeId } = require('./restaurantLocationAccessService');
 const { orderFinancialsCte } = require('./restaurantSalesFacts');
+const { awaitingRunnerSql, lateOrderSql } = require('./restaurantDeliveryReadiness');
 const { evaluateOperatingHours, safeTimezone } = require('../utils/foodOperatingHours');
 const {
   lotTotalsSubquery,
@@ -1520,7 +1521,7 @@ function shapeQueueOrder(row, permissions, now) {
   const promisedAt = row.promised_at ? new Date(row.promised_at) : null;
   const readyAt = row.ready_at ? new Date(row.ready_at) : null;
   const late = Boolean(promisedAt && promisedAt < now
-    && ['received', 'accepted', 'preparing'].includes(row.status));
+    && (['received', 'accepted', 'preparing'].includes(row.status) || row.awaiting_runner === true));
   return {
     id: Number(row.id),
     queueNumber: row.queue_number == null ? null : Number(row.queue_number),
@@ -1538,6 +1539,8 @@ function shapeQueueOrder(row, permissions, now) {
     createdAt: new Date(row.created_at).toISOString(),
     ageMinutes: Math.max(0, Math.floor((now - new Date(row.created_at)) / 60000)),
     late,
+    courierFallbackReview: process.env.DELIVERY_SOURCE_BINDINGS_ENABLED === 'true' && process.env.DELIVERY_RESTAURANT_SOURCE_ENABLED === 'true'
+      && row.awaiting_runner === true && row.currency_code === 'USD' && row.payment_status === 'paid',
     staleReady: Boolean(row.status === 'ready' && readyAt
       && now - readyAt > READY_STALE_MINUTES * 60000),
     legalActions: legalActionsForOrder(row.status, permissions),
@@ -1553,7 +1556,7 @@ async function queueSection(db, { restaurant, scope, permissions, now }) {
             COUNT(*)::int AS order_count,
             COUNT(*) FILTER (
               WHERE fo.promised_at IS NOT NULL AND fo.promised_at < NOW()
-                AND fo.status IN ('received', 'accepted', 'preparing')
+                AND ${lateOrderSql('fo')}
             )::int AS late_count,
             COUNT(*) FILTER (
               WHERE fo.status = 'ready' AND fo.ready_at IS NOT NULL
@@ -1603,6 +1606,7 @@ async function queueSection(db, { restaurant, scope, permissions, now }) {
               fo.fulfillment_type, fo.location_id, fo.total_cents,
               fo.currency_code, fo.payment_status, fo.promised_at,
               fo.scheduled_for, fo.ready_at, fo.created_at,
+              ${awaitingRunnerSql('fo')} AS awaiting_runner,
               ROW_NUMBER() OVER (
                 PARTITION BY CASE WHEN fo.status IN ('received', 'accepted') THEN 'new'
                                   ELSE fo.status END
@@ -1957,7 +1961,7 @@ async function storesSection(db, { restaurant, scope, now }) {
     `SELECT fo.location_id, COUNT(*)::int AS open_orders,
             COUNT(*) FILTER (
               WHERE fo.promised_at IS NOT NULL AND fo.promised_at < NOW()
-                AND fo.status IN ('received', 'accepted', 'preparing')
+                AND ${lateOrderSql('fo')}
             )::int AS late_orders
        FROM food_orders fo
       WHERE fo.restaurant_id = $1 AND fo.status = ANY($2::text[])${openLocation}

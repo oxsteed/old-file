@@ -22,12 +22,24 @@ const REVIEWED_OUTER_TRANSACTIONS=Object.freeze({
  '20261231055900_business_no_show_notice_retry.sql':'4175e970e3ffb2e232936d188f8a637b23aa166cd6e067ba5fb524037e6861b4',
  '20261231110056_support_shift_templates_break_catalog.sql':'f71ae0acd60cfcff70d71d956e0f091a730b75834c5531254100065da6ce533c',
  // QR snapshot DDL has exactly two reviewed source comments before BEGIN.
- '20270101014550_qr_export_operational_price_attempts.sql':'69ab3b874b897209de4efb423f872efaaf5b53a6f3304c1f63cd34f12fa4b4e5'
+ '20270101014550_qr_export_operational_price_attempts.sql':'69ab3b874b897209de4efb423f872efaaf5b53a6f3304c1f63cd34f12fa4b4e5',
+ '20270101113011_marketplace_refund_evidence.sql':'3c0d69006d3d2b95b57325d1d057b50eba2cac2415d14ff0776d86bdcdfeb864',
+ '20270101113020_delivery_expired_checkout_retry.sql':'1e388563717014257f5dbc4c9a5722a36c7fbbbccec2f411a164d1482a844ee5',
+ '20270101113021_marketplace_line_refund_allocation.sql':'5fa8a910e720a5450115f4f6354a236bb5b3389dc3ccf50c6efc3136fbfff621'
 });
 const REVIEWED_WRAPPER_PREAMBLES=Object.freeze({
  '20270101014550_qr_export_operational_price_attempts.sql':
   '-- Preserve every legacy $1 purchase and its original Stripe reference.\n'+
-  '-- A reviewed operational rate applies only to a newly pinned export.\n'
+  '-- A reviewed operational rate applies only to a newly pinned export.\n',
+ '20270101113011_marketplace_refund_evidence.sql':
+  '-- Outside-payment reconciliation: evidence only, never a provider transaction.\n'+
+  '-- Bind the exact existing refund request, confirmed manual payment, payer,\n'+
+  '-- original payee, amount/currency. No raw receipt or bank account details.\n',
+ '20270101113020_delivery_expired_checkout_retry.sql':
+  '-- Preserve migration 604, narrowly recover historical expired unpaid attempts.\n',
+ '20270101113021_marketplace_line_refund_allocation.sql':
+  '-- Future reviewed original allocations only; deliberately no historical\n'+
+  '-- inference or monetary backfill.\n'
 });
 function atomicBody(sql,unit){
  if(Object.hasOwn(REVIEWED_OUTER_TRANSACTIONS,unit.filename)){

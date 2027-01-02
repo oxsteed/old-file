@@ -106,13 +106,22 @@ describe('marketplace promo lifecycle wiring (D-2478)', () => {
     expect(cart).toMatch(/sendValidationError\(res, \{ discountCode:/);
   });
   test('redeem on paid paths, reverse on retire/cancel/expiry/full refund', () => {
-    expect(cart).toMatch(/markRedeemed\(client, \{ surface: 'marketplace'/);
+    // All actual paid entry points now delegate to the same transactional
+    // settlement, including the zero-card and cancel-time recovery paths.
+    const canonical=read('server/services/marketplacePaymentSettlement.js');
+    expect(canonical).toMatch(/markRedeemed\(client,\s*\{surface:'marketplace',referenceId:order\.id\}\)/);
+    expect(canonical).toMatch(/async function settleCardInTransaction[\s\S]*await transitionPaid\(client,order,terms,req\)/);
+    expect(canonical).toMatch(/async function settleZeroInTransaction[\s\S]*await transitionPaid\(client,order,terms,req\)/);
+    expect(cart).toMatch(/settlement\.settleCard\(pool,/);
+    expect(cart).toMatch(/settlement\.settleZeroInTransaction\(client,/);
+    expect(cart).not.toMatch(/markRedeemed\(client,\s*\{\s*surface:\s*'marketplace'/);
     // D-3170: retire paths consolidated into retirePendingOrder.
     expect(cart).toMatch(/async function retirePendingOrder/);
     expect((cart.match(/reversePromo\(client/g) || []).length).toBeGreaterThanOrEqual(2);
     expect(read('server/controllers/webhookController.js'))
-      .toMatch(/markRedeemed\(client, \{ surface: 'marketplace', referenceId: order\.id \}\)/);
-    expect(read('server/services/marketplaceStock.js')).toMatch(/markRedeemed\(/);
+      .toMatch(/marketplacePaymentSettlement'\)\.settleCard\(pool,\{orderId,paymentIntent\}\)/);
+    expect(read('server/services/marketplaceStock.js'))
+      .toMatch(/marketplacePaymentSettlement'\)\.settleCard\(pool,\{orderId,paymentIntent:intent\}\)/);
     expect(read('server/services/marketplaceRefundService.js'))
       .toMatch(/reversePromo\(client, \{\s*surface: 'marketplace'/);
     expect(read('server/services/retailCashbackService.js'))

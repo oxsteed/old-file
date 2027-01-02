@@ -42,6 +42,7 @@ test('native real evidence write, exact tuple authentication, rollback and restr
   await pool.query(fs.readFileSync(path.join(__dirname,'../migrations/20261231004410_driver_payout_destination_private.sql'),'utf8'));
   const make=active=>{
    const m={exports:{}};const dependencies={'../db':pool,'../utils/appError':require('../utils/appError'),'./oxsteedCreditService':{assertCreditRailEnabled:async()=>{}},
+    './localDeliveryFunding':require('../services/localDeliveryFunding'),
     '../security/driverPayoutDestinationPrivate':active?{prepareWriter:()=>keys,afterEvidenceInsert:s.stageExact}:mod};
    vm.runInNewContext(source,{module:m,exports:m.exports,require(name){a(Object.hasOwn(dependencies,name),name);return dependencies[name];}});
    return m.exports;

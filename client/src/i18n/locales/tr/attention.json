@@ -60,6 +60,12 @@
     "title": "Dikkat gelen kutusu"
   },
   "reasons": {
+    "marketplaceAcceptance": "Pazaryeri siparişi #{{order}} kabul et",
+    "marketplaceDispatch": "Sipariş #{{order}} için kalan ürünleri hazırla",
+    "marketplaceReportedDelay": "Sipariş #{{order}} için bildirilen gecikme",
+    "marketplaceReturnReview": "Sipariş #{{order}} iadesini incele",
+    "marketplaceReturnReceipt": "Sipariş #{{order}} iadesinin fiziksel teslimini kaydet",
+    "marketplaceRefundEvidence": "Sipariş #{{order}} için harici ödeme iadesi kanıtını kaydet",
     "amendmentRequest": "Değişiklik talebi",
     "approvalRestricted": "Onay kısıtlandı",
     "atCapacity": "Kapasite doldu",

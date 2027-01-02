@@ -60,6 +60,12 @@
     "title": "Caixa de atenção"
   },
   "reasons": {
+    "marketplaceAcceptance": "Aceitar pedido Marketplace #{{order}}",
+    "marketplaceDispatch": "Preparar itens restantes do pedido #{{order}}",
+    "marketplaceReportedDelay": "Atraso informado do pedido #{{order}}",
+    "marketplaceReturnReview": "Revisar devolução do pedido #{{order}}",
+    "marketplaceReturnReceipt": "Registrar recebimento físico da devolução do pedido #{{order}}",
+    "marketplaceRefundEvidence": "Registrar comprovante de reembolso externo do pedido #{{order}}",
     "amendmentRequest": "Solicitação de alteração",
     "approvalRestricted": "Aprovação restrita",
     "atCapacity": "Capacidade máxima atingida",

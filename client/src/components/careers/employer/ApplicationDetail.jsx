@@ -211,11 +211,13 @@ export default function ApplicationDetail({ applicationId, opening, locations = 
   const { t, i18n } = useTranslation();
   const { data: app, loading, error, reload } = useLoad(() => getCareerApplication(applicationId), [applicationId]);
   const [mode, setMode] = useState(null);
-  const resumeAllowed=Boolean(app&&!loading&&!app.identity_hidden&&app.has_resume&&String(app.id)===String(applicationId));
+  const matchesOpening = Boolean(app && opening && String(app.opening_id) === String(opening.id) && String(app.id) === String(applicationId));
+  const resumeAllowed=Boolean(matchesOpening&&!loading&&!app.identity_hidden&&app.has_resume&&String(app.id)===String(applicationId));
   const openUploadedResume=useResumeObjectDownload(JSON.stringify([String(applicationId),resumeAllowed]));
   if (loading && !app) return <Loading />;
   if (error) return <LoadError error={error} onRetry={reload} />;
   if (!app) return null;
+  if (!matchesOpening) return <LoadError error={new Error('Application scope mismatch')} onRetry={reload} />;
   const done = (changed) => { setMode(null); if (changed) { reload(); onChanged?.(); } };
   const moves = NEUTRAL_MOVES[app.stage] || [];
   const canReject = ['received', 'screening', 'interview', 'assessment', 'offer'].includes(app.stage);

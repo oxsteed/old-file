@@ -41,18 +41,19 @@ export default {
   if(url==='/credit-cashback/admin/liquidity-forecast')return response({stations:[]});
   if(url==='/credit-cashback/admin/mystery-checks')return response({checks:[]});
   if(url==='/credit-cashback/admin/retail-seller-payables')return response({sellers:[]});
+  if(url==='/credit-cashback/admin/retail-settlement-reviews')return response({entries:[],enabled:false,payoutEnabled:false,hasMore:false});
   throw Error('unexpected GET '+url);
  },
  async post(url,body,options){window.requests.push({method:'POST',url,body,options});if(url===base+'stepup-challenges')return response({challenge:{id:'synthetic-challenge'}});if(url===base+'cards/issue-virtual')return response({card:{id:'synthetic-card',credential:'SYNTHETIC-SECRET-NOT-A-CARD'}});if(url===base+'currency-quotes')return response({pendingAction:{id:'test-pending'}});return response({});},
  async put(url,body,options){window.requests.push({method:'PUT',url,body,options});return response({});}
 };`;
-const mockTranslation = `const t=(key,options={})=>{const value=window.catalog?.[key]??key.split('.').reduce((x,k)=>x?.[k],window.catalog||{}); return typeof value==='string' ? value.replace(/\\{\\{?(\\w+)\\}\\}?/g,(_,k)=>options[k]??'') : key;};export const useTranslation=()=>({t,i18n:{resolvedLanguage:document.documentElement.lang,language:document.documentElement.lang,dir:()=>document.documentElement.dir}});export default {t};`;
+const mockTranslation = `const t=(key,options={})=>{const value=window.catalog?.[key]??key.split('.').reduce((x,k)=>x?.[k],window.catalog||{}); return typeof value==='string' ? value.replace(/\\{\\{?(\\w+)\\}\\}?/g,(_,k)=>options[k]??'') : key;};export const useTranslation=()=>({t,i18n:{resolvedLanguage:document.documentElement.lang,language:document.documentElement.lang,dir:()=>document.documentElement.dir}});export default {t,get language(){return document.documentElement.lang;},get resolvedLanguage(){return document.documentElement.lang;},dir:()=>document.documentElement.dir};`;
 const auth='export const useAuth=()=>({user:window.fixtureUser,loading:false});';
 const grant='export const useHasGrant=()=>({allowed:window.allowGrant,loading:false});';
 const mocks={
- 'react-i18next':mockTranslation,'../../../../i18n':mockTranslation,
+ 'react-i18next':mockTranslation,'../../../../i18n':mockTranslation,'../../../i18n':mockTranslation,'../../i18n':mockTranslation,
  '../../../../lib/adminApi':api,'../../../lib/adminApi':api,'../../api/axios':api,
- '../../../../hooks/useAuth':auth,'../../../hooks/useAuth':auth,'../../hooks/useAuth':auth,
+ '../../../../hooks/useAuth':auth,'../../../hooks/useAuth':auth,'../../hooks/useAuth':auth,'../../context/AuthContext':auth,
  '../../../lib/GrantGuard':grant,'../../lib/GrantGuard':grant,
  '../../../adminRouteManifest':'export const adminRoute=key=>({path:"/fixture/"+key});',
  '../../../components/AddressAutocomplete':'export default function AddressAutocomplete(){return null;}',

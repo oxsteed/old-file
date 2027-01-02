@@ -425,6 +425,17 @@ describe('A13 (Dec 1 batch): deleteUser force step-up and transactional audit', 
     expect(latestFreshAuthEvent).not.toHaveBeenCalled();
   });
 
+  test('current courier custody refuses even force deletion without consuming step-up', async () => {
+    findFinancialBlockers.mockResolvedValueOnce(['active_delivery_custody']);
+    queueReads([]);
+    const res = mockRes();
+    await superCtrl.deleteUser(deleteReq({ reason: 'synthetic test', force: true }), res);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code:'account_active_custody',canForce:false,blockers:['active_delivery_custody'] }));
+    expect(latestFreshAuthEvent).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE users SET/.test(sql))).toBe(false);
+  });
+
   test('financial blockers refuse force deletes without consuming step-up', async () => {
     findFinancialBlockers.mockResolvedValueOnce([{ kind: 'credit_balance', amount_cents: 500 }]);
     queueReads([]);

@@ -50,6 +50,7 @@ function generateCode(length = 10) {
  */
 exports.listAccessCodes = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     // Audit fix: never return the secret of a live code in a list view. Active
     // codes come back with code = NULL; the full code string is shown exactly
     // once, at creation / rotation time. Revoked codes are inert, so their
@@ -80,6 +81,7 @@ exports.listAccessCodes = async (req, res, next) => {
  */
 exports.createAccessCode = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const requestedRole = String(req.body.role || '').trim();
     if (!VALID_ROLES.includes(requestedRole)) {
       return sendError(res, 400, 'Invalid role for access code.', 'invalid_role', { allowed: VALID_ROLES });
@@ -145,6 +147,7 @@ exports.createAccessCode = async (req, res, next) => {
  */
 exports.rotateAccessCode = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const codeId = parseInt(req.params.codeId, 10);
     if (!Number.isFinite(codeId)) {
       return sendError(res, 400, 'Invalid code id.', 'invalid_code_id');
@@ -201,6 +204,7 @@ exports.rotateAccessCode = async (req, res, next) => {
  */
 exports.updateAccessCode = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const codeId = parseInt(req.params.codeId, 10);
     if (!Number.isFinite(codeId)) {
       return sendError(res, 400, 'Invalid code id.', 'invalid_code_id');
@@ -267,6 +271,7 @@ exports.updateAccessCode = async (req, res, next) => {
  */
 exports.revokeAccessCode = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const codeId = parseInt(req.params.codeId, 10);
     if (!Number.isFinite(codeId)) {
       return sendError(res, 400, 'Invalid code id.', 'invalid_code_id');
@@ -579,16 +584,22 @@ exports.redeemCode = async (req, res, next) => {
  */
 exports.approveMembership = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const mid = parseInt(req.params.membershipId, 10);
     if (!Number.isFinite(mid)) {
       return sendError(res, 400, 'Invalid membership id.', 'invalid_membership_id');
     }
+    const actorRole=resolveActorRole(req,req.business?.owner_id);
+    const roles=['manager','representative','support_agent','employee'].filter(role=>canActOnRole(actorRole,role));
     const { rows, rowCount } = await pool.query(
-      `UPDATE business_members
+      `UPDATE business_members bm
           SET status = 'active', accepted_at = COALESCE(accepted_at, NOW()), expires_at = NULL
         WHERE id = $1 AND business_id = $2 AND status = 'pending'
+          AND bm.role=ANY($3::text[]) AND (bm.expires_at IS NULL OR bm.expires_at>NOW())
+          AND (NOT bm.rehire_owner_approval_required OR bm.rehire_owner_approved_at IS NOT NULL)
+          AND EXISTS(SELECT 1 FROM business_access_code_redemptions rd WHERE rd.membership_id=bm.id AND rd.user_id=bm.member_id)
         RETURNING id, member_id, role`,
-      [mid, req.business.id]
+      [mid, req.business.id, roles]
     );
     if (rowCount === 0) {
       return sendError(res, 404, 'Membership not found or not pending.', 'membership_not_found');
@@ -622,16 +633,21 @@ exports.approveMembership = async (req, res, next) => {
  */
 exports.denyMembership = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const mid = parseInt(req.params.membershipId, 10);
     if (!Number.isFinite(mid)) {
       return sendError(res, 400, 'Invalid membership id.', 'invalid_membership_id');
     }
+    const actorRole=resolveActorRole(req,req.business?.owner_id);
+    const roles=['manager','representative','support_agent','employee'].filter(role=>canActOnRole(actorRole,role));
     const { rows, rowCount } = await pool.query(
-      `UPDATE business_members
+      `UPDATE business_members bm
           SET status = 'revoked'
         WHERE id = $1 AND business_id = $2 AND status = 'pending'
+          AND bm.role=ANY($3::text[])
+          AND EXISTS(SELECT 1 FROM business_access_code_redemptions rd WHERE rd.membership_id=bm.id AND rd.user_id=bm.member_id)
         RETURNING id, member_id`,
-      [mid, req.business.id]
+      [mid, req.business.id, roles]
     );
     if (rowCount === 0) {
       return sendError(res, 404, 'Pending membership not found.', 'membership_not_found');
@@ -666,6 +682,7 @@ exports.denyMembership = async (req, res, next) => {
  */
 exports.offboardingPreview = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const mid = parseInt(req.params.membershipId, 10);
     if (!Number.isFinite(mid)) {
       return sendError(res, 400, 'Invalid membership id.', 'invalid_membership_id');
@@ -678,6 +695,8 @@ exports.offboardingPreview = async (req, res, next) => {
     if (rowCount === 0) {
       return sendError(res, 404, 'Active membership not found.', 'membership_not_found');
     }
+    const actorRole=resolveActorRole(req,req.business?.owner_id);
+    if (!canActOnRole(actorRole,rows[0].role)||String(rows[0].member_id)===String(req.user.id)) return sendError(res,403,'Membership not permitted.','target_rank_too_high');
     const { leavePreview } = require('../services/businessOwner/workLeaveService');
     const preview = await leavePreview(req.business.id, rows[0].member_id);
     res.json({ data: { membership_id: mid, member_id: rows[0].member_id, role: rows[0].role, ...preview } });
@@ -693,6 +712,7 @@ exports.offboardingPreview = async (req, res, next) => {
  */
 exports.removeMembership = async (req, res, next) => {
   try {
+    if ((await require('../services/restaurantWorkforceScope').context(req))?.scope?.mode === 'assigned') return sendError(res, 403, 'All-store access is required for business-wide team administration.', 'location_scope_forbidden');
     const mid = parseInt(req.params.membershipId, 10);
     if (!Number.isFinite(mid)) {
       return sendError(res, 400, 'Invalid membership id.', 'invalid_membership_id');
@@ -714,7 +734,7 @@ exports.removeMembership = async (req, res, next) => {
     // always attaches the actor role in production; when the role cannot
     // be resolved from the request we fall back to that route gate.
     const actorRole = resolveActorRole(req, req.business && req.business.owner_id);
-    if (actorRole && !canActOnRole(actorRole, rows[0].role)) {
+    if (!canActOnRole(actorRole, rows[0].role)) {
       return sendError(res, 403, 'You can only remove members with a role below your own.', 'target_rank_too_high');
     }
     // G5-R30 (D-1832): the same blockers self-leave enforces (clocked in,
@@ -734,10 +754,11 @@ exports.removeMembership = async (req, res, next) => {
     // open-drawer flagging, work reassignment to a manager, offboarding
     // record) commit together.
     const offboarding = await withTransaction(pool, async (client) => {
-      await client.query(
-        `UPDATE business_members SET status = 'revoked' WHERE id = $1`,
-        [mid]
+      const changed=await client.query(
+        `UPDATE business_members SET status = 'revoked' WHERE id=$1 AND business_id=$2 AND member_id=$3 AND role=$4 AND status='active' RETURNING id`,
+        [mid,req.business.id,rows[0].member_id,rows[0].role]
       );
+      if (!changed.rowCount) return null;
       const result = await applyStaffOffboarding(client, {
         businessId: req.business.id,
         userId: rows[0].member_id,
@@ -752,6 +773,7 @@ exports.removeMembership = async (req, res, next) => {
       await bumpProjection(client, rows[0].member_id);
       return result;
     });
+    if(!offboarding)return sendError(res,409,'Membership changed. Reload and retry.','membership_changed');
     permissionsService.invalidateCache(req.business.id, rows[0].member_id);
     await logBusinessAction(req, {
       action: 'business.member.removed',

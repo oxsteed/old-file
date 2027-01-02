@@ -6,6 +6,9 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import SectionLoadError from '../components/SectionLoadError';
 import DeliveryTrackingCard from '../components/delivery/DeliveryTrackingCard';
+import DeliveryCreditReadiness from '../components/delivery/DeliveryCreditReadiness';
+import DeliverySupportCaseLink from '../components/delivery/DeliverySupportCaseLink';
+import DeliveryAssignmentChat from '../components/delivery/DeliveryAssignmentChat';
 import DriverTrackingControls from '../components/delivery/DriverTrackingControls';
 // Group 9 Slice G (items 496/497): the offline task checklist with
 // its queued-action outbox, and the explicit connection-recovery
@@ -33,6 +36,7 @@ import { DriverReadinessChecklist } from './DeliveryPage';
 import { RoutePreview } from '../components/delivery/DeliveryEstimate';
 // Group 9 Slice C (items 462/463/465): the multi-stop sequence, the
 // window-warning banner, and the per-stop navigation handoff.
+import { deliveryStopPlan } from '../components/delivery/deliveryStopPlan';
 import DeliveryStops, { WindowWarningBanner } from '../components/delivery/DeliveryStops';
 // Group 9 Slice B (items 457/458/460): the offer countdown, the driver
 // route preview, and the decline (pass) form, shared with the inbox card.
@@ -225,7 +229,7 @@ function DeliveryJobDetail() {
       await operation();
       setNotice(t(successKey));
       await load();
-    } catch (failure) { setClaimReasons(deliveryClaimReasons(failure, t)); setError(deliveryError(failure, t, errorKey)); }
+    } catch (failure) { if (String(failure?.response?.data?.code || '').startsWith('delivery_stop')) await load(); setClaimReasons(deliveryClaimReasons(failure, t)); setError(deliveryError(failure, t, errorKey)); }
     finally { actionLock.current = false; setBusy(false); }
   };
 
@@ -244,6 +248,7 @@ function DeliveryJobDetail() {
 
   const submitProof = (event) => {
     event.preventDefault();
+    if (!stopPlan.proofReady) { setError(t('delivery.driver.finishStopsBeforeProof')); return; }
     act(async () => {
       const proofType = job.proof_preference;
       const details = { proofType };
@@ -321,6 +326,7 @@ function DeliveryJobDetail() {
   // Group 9 Slice C (items 462/463): the stop sequence and the current
   // window warnings, both from the detail read.
   const stops = data.stops || [];
+  const stopPlan = deliveryStopPlan(job, stops);
   const windowWarnings = data.windowWarnings || [];
   const eta = data.eta || job.eta;
   const trackable = ['assigned', 'picked_up', 'in_transit'].includes(job.status);
@@ -484,7 +490,8 @@ function DeliveryJobDetail() {
           </div>
           {isCustomer && active && job.proof_preference === 'pin' && <div className="delivery-proof-list"><p>{t('delivery.ui.pinHint')}</p><button className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(async () => { const result = await obtainDeliveryPin(id); setPin(result.proofPin || ''); })} data-track="ui.4c1e141977.5">{t('delivery.ui.obtainPin')}</button>{pin && <p role="status"><strong>{t('delivery.detail.pin')}: <bdi>{pin}</bdi></strong></p>}</div>}
           <div className="delivery-proof-list"><h3>{t('delivery.detail.proof')}</h3>{proofs.length ? proofs.map((proof) => <p key={proof.id}>{label('proofTypes', proof.proof_type)} · {label('ui.proofStates', proof.verification_status)}</p>) : <p>{t('delivery.detail.noProof')}</p>}</div>
-          {isAssigned && job.status === 'in_transit' && <form onSubmit={submitProof} className="delivery-form" data-track="ui.4c1e141977.6"><fieldset className="delivery-form-fields" disabled={busy}>
+          {isAssigned && job.status === 'in_transit' && !stopPlan.proofReady && <p role="status">{t('delivery.driver.finishStopsBeforeProof')}</p>}
+          {isAssigned && stopPlan.proofReady && <form onSubmit={submitProof} className="delivery-form" data-track="ui.4c1e141977.6"><fieldset className="delivery-form-fields" disabled={busy}>
             <h3>{t('delivery.detail.submitProof')}</h3><p>{t('delivery.detail.proofPreference', { type: label('proofTypes', job.proof_preference) })}</p>
             {job.proof_preference === 'pin' && <label className="delivery-field">{t('delivery.detail.pin')}<input className="delivery-input" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={proofValue} onChange={(event) => setProofValue(event.target.value)} required /></label>}
             {job.proof_preference === 'recipient_confirmation' && <>
@@ -601,6 +608,8 @@ function DeliveryJobDetail() {
           each payment below is untouched; this is in addition. */}
         {payments.length > 0 && <p><button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(async () => { await downloadDeliveryReceipt(id, job.reference); }, 'delivery.detail.receiptDownloaded', 'delivery.errors.detail')} data-track="ui.4c1e141977.31">{t('delivery.detail.receiptDownload')}</button></p>}
         {!['cancelled', 'returned'].includes(job.status) && !['paid', 'captured', 'refunded'].includes(basePayment?.status) && <button className="delivery-button delivery-button--primary" disabled={busy} onClick={() => checkout()} data-track="ui.4c1e141977.14">{t('delivery.ui.payDelivery')}</button>}
+        {import.meta.env.VITE_DELIVERY_CREDIT_READINESS_ENABLED==='true' && !basePayment && ['posted','assigned'].includes(job.status) &&
+          <DeliveryCreditReadiness key={JSON.stringify([id,user.id,job.customer_total_cents,job.status])} jobId={id} expectedAmount={job.customer_total_cents}/>}
         <div className="delivery-extra-list">{payments.map((payment) => <div key={payment.id}><span>{t(payment.delivery_extra_id == null ? 'delivery.ui.basePayment' : 'delivery.ui.extraPayment')}</span><strong>{money(payment.amount_cents, payment.currency)}</strong><span>{label('ui.paymentStates', payment.status)}</span>
           {Number(payment.refunded_amount_cents) > 0 && <span>{t('delivery.ui.refundedAmount', { amount: money(payment.refunded_amount_cents, payment.currency) })}</span>}
           {payment.receipt_url?.startsWith('https://') && <a href={payment.receipt_url} target="_blank" rel="noreferrer" data-track="ui.4c1e141977.15">{t('delivery.detail.receipt')}</a>}
@@ -641,6 +650,7 @@ function DeliveryJobDetail() {
       {(rescheduleRequests.length > 0 || returns.length > 0 || redeliveryRequests.length > 0) && <section className="delivery-panel"><h2>{t('delivery.ui.requests')}</h2>{rescheduleRequests.map((item) => <p key={item.id}>{t('delivery.detail.requestReschedule')} · {label('ui.requestStates', item.status)} · {date(item.delivery_window_start || item.pickup_window_start)} · {item.reason}</p>)}{returns.map((item) => <p key={item.id}>{t('delivery.detail.requestReturn')} · {label('ui.requestStates', item.status)} · {item.reason}</p>)}{redeliveryRequests.map((item) => <p key={item.id}>{t('delivery.detail.requestRedelivery')} · {label('ui.requestStates', item.status)} · {date(item.delivery_window_start)} – {date(item.delivery_window_end)}{item.reason ? ` · ${item.reason}` : ''}
         {isCustomer && item.status === 'pending' && <><button key="approved" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(() => reviewDeliveryRedelivery(id, item.id, 'approved'), 'delivery.ui.saved', 'delivery.errors.redelivery')} data-track="ui.4c1e141977.41">{t('delivery.detail.approve')}</button><button key="rejected" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => act(() => reviewDeliveryRedelivery(id, item.id, 'rejected'), 'delivery.ui.saved', 'delivery.errors.redelivery')} data-track="ui.4c1e141977.42">{t('delivery.detail.reject')}</button></>}
       </p>)}</section>}
+      {participant && active && <DeliveryAssignmentChat key={JSON.stringify([user?.id,id,searchParams.get('chatAssignment')])} jobId={id} expectedReservationId={searchParams.get('chatAssignment')}/>}
       <section className="delivery-panel"><h2>{t('delivery.detail.supportTitle')}</h2><p>{t('delivery.detail.supportHint')}</p>
         {issues.map((item) => <p key={item.id}>{label('ui.issueCodes', item.code)} · {item.description} · {label('ui.requestStates', item.status)} {item.resolution}
           {/* Group 9 Slice D (items 470/475): the structured metadata,
@@ -652,6 +662,7 @@ function DeliveryJobDetail() {
             failed drop-off candidate for dispatch to review. */}
           {item.metadata?.closedWhat && <> · {t(`delivery.ui.closedSiteWhats.${item.metadata.closedWhat}`)}{item.metadata.noticeSeen ? ` · ${t('delivery.detail.closedSiteNotice')}` : ''}{item.metadata.contactAttempted ? ` · ${t('delivery.detail.closedSiteContact')}` : ''}</>}
           {item.code === 'closed_site' && item.status === 'open' && <> · {t('delivery.detail.closedSiteFailedDropoff')}</>}
+          <DeliverySupportCaseLink supportCase={item.supportCase} jobId={id}/>
         </p>)}
         {participant && <form onSubmit={(event) => { event.preventDefault(); act(async () => { await reportDeliveryIssue(id, { code: issueCode, description: issue, ...(issueCode === 'wrong_item' ? { received: wrongItemReceived, expected: wrongItemExpected } : {}), ...(issueCode === 'recipient_unavailable' ? { unavailableReason } : {}), ...(issueCode === 'closed_site' ? { closedWhat, noticeSeen, contactAttempted } : {}) }); setIssue(''); setWrongItemReceived(''); setWrongItemExpected(''); setNoticeSeen(false); setContactAttempted(false); }, 'delivery.ui.saved', 'delivery.errors.issue'); }} data-track="ui.4c1e141977.22"><fieldset className="delivery-form-fields" disabled={busy}>
           <label className="delivery-field">{t('delivery.ui.issueType')}<select className="delivery-input" value={issueCode} onChange={(event) => setIssueCode(event.target.value)}>{ISSUE_CODES.map((code) => <option key={code} value={code}>{label('ui.issueCodes', code)}</option>)}</select></label>
@@ -676,10 +687,10 @@ function DeliveryJobDetail() {
         about the payout amount, the assignment facts, or a rating,
         and follows the dispute status here. Resolving a dispute never
         moves money by itself. */}
-      {participant && (disputes.length > 0 || sectionErrors.disputes || (isAssigned && ['delivered', 'returned'].includes(job.status))) && (
+      {isAssigned && (disputes.length > 0 || sectionErrors.disputes || ['delivered', 'returned'].includes(job.status)) && (
         <section className="delivery-panel"><h2>{t('delivery.detail.disputeTitle')}</h2><p>{t('delivery.detail.disputeSubtitle')}</p>
           {sectionErrors.disputes && <SectionLoadError onRetry={load} />}
-          {disputes.map((dispute) => <p key={dispute.id}>{t(`delivery.detail.disputeSubjects.${dispute.subject}`)} · {t(`delivery.detail.disputeStatuses.${dispute.status}`)} · {dispute.description}{dispute.resolution ? ` · ${dispute.resolution}` : ''}</p>)}
+          {disputes.map((dispute) => <p key={dispute.id}>{t(`delivery.detail.disputeSubjects.${dispute.subject}`)} · {t(`delivery.detail.disputeStatuses.${dispute.status}`)} · {dispute.description}{dispute.resolution ? ` · ${dispute.resolution}` : ''}<DeliverySupportCaseLink supportCase={dispute.supportCase} jobId={id}/></p>)}
           {!disputes.length && !sectionErrors.disputes && <p>{t('delivery.detail.disputeEmpty')}</p>}
           {isAssigned && ['delivered', 'returned'].includes(job.status) && !disputeOpen && <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => setDisputeOpen(true)} data-track="ui.4c1e141977.34">{t('delivery.detail.disputeSubmit')}</button>}
           {isAssigned && ['delivered', 'returned'].includes(job.status) && disputeOpen && <form onSubmit={(event) => { event.preventDefault(); act(async () => { await createDeliveryDispute(id, { subject: disputeSubject, description: disputeDescription }); setDisputeDescription(''); setDisputeOpen(false); }, 'delivery.detail.disputeSubmitted', 'delivery.errors.issue'); }} data-track="ui.4c1e141977.35"><fieldset className="delivery-form-fields" disabled={busy}>

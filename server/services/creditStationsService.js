@@ -199,7 +199,7 @@ function verifyConsent(session, station, cfg, consentToken) {
 }
 function assertKindAvailable(station, kind) {
   const available = kind === 'cash_in' ? station.cash_in_available : station.cash_out_available;
-  if (!available) {
+  if (available!==true) {
     fail(kind === 'cash_in'
       ? 'This station is not accepting cash-in right now'
       : 'This station is not offering cash-out right now',
@@ -912,37 +912,43 @@ async function createSession({ stationId, ownerUserId, kind, amountMinor, curren
   if (!['cash_in', 'cash_out'].includes(kind)) fail('kind must be cash_in or cash_out', 'station_kind_invalid');
   const spread = kind === 'cash_out' ? Number(spreadBps || 0) : 0;
   if (!Number.isInteger(spread) || spread < 0) fail('spreadBps must be a non-negative integer', 'station_spread_invalid');
-  const cfg = await cashback.assertEnabled();
-  if (kind === 'cash_out') cashOutCash({ amountMinor: amount, spreadBps: spread, maxSpreadBps: require('../pricing/pricingRegistry').currentRule('station_cashout').maxRateBps ?? 100 });
-  const station = await getStation(pool, stationId);
-  if (String(station.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
-  if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
-  assertKindAvailable(station, kind);
-  if (kind === 'cash_in') {
-    const inv = await pool.query('SELECT * FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2', [stationId, cur]);
-    // Balance, not balance-minus-reserved: a session fulfilling the
-    // customer's own reservation must be creatable while fully
-    // reserved. Confirm rechecks availability and fails closed.
-    const available = inv.rows[0] ? Number(inv.rows[0].balance_minor) : 0;
-    if (available < amount) fail('Station does not have enough inventory for this cash-in', 'station_inventory_insufficient', 409);
-  }
-  const token = crypto.randomBytes(32).toString('base64url');
-  const agentCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  const { rows } = await pool.query(
-    `INSERT INTO credit_station_sessions
-       (station_id, kind, amount_minor, currency_code, spread_bps, token_hash, agent_code_hash, expires_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,NOW() + INTERVAL '2 minutes')
-     RETURNING id, station_id, kind, amount_minor, currency_code, spread_bps, token_hash, expires_at`,
-    [stationId, kind, amount, cur, spread, sha256(token), sha256(agentCode)]);
-  const { facts, consentToken } = signConsent(rows[0], station, cfg);
-  return {
-    sessionId: rows[0].id, token, agentCode, expiresAt: rows[0].expires_at,
-    qrPayload: absoluteUrl(`/oxsteed-credit/station-confirm?t=${encodeURIComponent(token)}&s=${rows[0].id}`),
-    station: { id: station.id, name: station.name },
-    kind, amountMinor: amount, currencyCode: cur,
-    feeMinor: facts.feeMinor, cashMinor: facts.cashMinor,
-    direction: facts.direction, consentToken, consent: facts,
-  };
+  await cashback.assertEnabled();
+  return withTransaction(pool,async client=>{
+    // Existing config control is revalidated first, under its same
+    // transaction-wide SHARE lock as confirmation. No new session can
+    // be issued after a committed pause or incomplete required policy.
+    const cfg=await cashback.assertEnabled(client,{lockForConfirmation:true});
+    if (kind === 'cash_out') cashOutCash({ amountMinor: amount, spreadBps: spread, maxSpreadBps: require('../pricing/pricingRegistry').currentRule('station_cashout').maxRateBps ?? 100 });
+    const station = await getStation(client, stationId, true);
+    if (String(station.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
+    if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
+    assertKindAvailable(station, kind);
+    if (kind === 'cash_in') {
+      const inv = await client.query('SELECT * FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2 FOR SHARE', [stationId, cur]);
+      // Balance, not balance-minus-reserved: a session fulfilling the
+      // customer's own reservation must be creatable while fully
+      // reserved. Confirm rechecks availability and fails closed.
+      const available = inv.rows[0] ? Number(inv.rows[0].balance_minor) : 0;
+      if (available < amount) fail('Station does not have enough inventory for this cash-in', 'station_inventory_insufficient', 409);
+    }
+    const token = crypto.randomBytes(32).toString('base64url');
+    const agentCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const { rows } = await client.query(
+      `INSERT INTO credit_station_sessions
+         (station_id, kind, amount_minor, currency_code, spread_bps, token_hash, agent_code_hash, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,NOW() + INTERVAL '2 minutes')
+       RETURNING id, station_id, kind, amount_minor, currency_code, spread_bps, token_hash, expires_at`,
+      [stationId, kind, amount, cur, spread, sha256(token), sha256(agentCode)]);
+    const { facts, consentToken } = signConsent(rows[0], station, cfg);
+    return {
+      sessionId: rows[0].id, token, agentCode, expiresAt: rows[0].expires_at,
+      qrPayload: absoluteUrl(`/oxsteed-credit/station-confirm?t=${encodeURIComponent(token)}&s=${rows[0].id}`),
+      station: { id: station.id, name: station.name },
+      kind, amountMinor: amount, currencyCode: cur,
+      feeMinor: facts.feeMinor, cashMinor: facts.cashMinor,
+      direction: facts.direction, consentToken, consent: facts,
+    };
+  },'station_session_create');
 }
 
 // Consent preview: facts before PIN. Holding the QR token is the
@@ -1348,6 +1354,10 @@ async function reserve({ stationId, customerUserId, kind, amountMinor, currencyC
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   if (!['cash_in', 'cash_out'].includes(kind)) fail('kind must be cash_in or cash_out', 'station_kind_invalid');
   return withTransaction(pool, async (client) => {
+    // Expiring old reservations above remains independent recovery work;
+    // the new reservation must use a fresh locked policy before any
+    // station/inventory lock or reservation write.
+    await cashback.assertEnabled(client,{lockForConfirmation:true});
     const station = await getStation(client, stationId, true);
     if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
     assertKindAvailable(station, kind);

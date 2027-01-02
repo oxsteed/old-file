@@ -4,6 +4,7 @@ const READ_NEW_MESSAGE_NOTIFICATIONS=false;
 const NEW_MESSAGE_NOTIFICATION_CUTOVER_APPROVED=false;
 if(READ_NEW_MESSAGE_NOTIFICATIONS&&(!STAGE_NEW_MESSAGE_NOTIFICATIONS||!NEW_MESSAGE_NOTIFICATION_CUTOVER_APPROVED))
   throw new Error('new_message_notification_cutover_not_approved');
+const ownerGates=require('./messageOwnerMaintenanceGates');
 const keyring=require('../utils/encryptionKeyring');
 const {AppError}=require('../middleware/errorHandler');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -166,7 +167,7 @@ function presentLinkedDigest(visible,raw,userId,strict=READ_NEW_MESSAGE_NOTIFICA
   delete clean.notification_id;
   return {...clean,title:checked.title,body:checked.body};
 }
-async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
+async function ownerRunCore({db,transaction,afterId=null,limit=50,mode='backfill',env=process.env}){
   assert(afterId===null||id(afterId));assert(Number.isSafeInteger(limit)&&limit>=1&&limit<=100&&['backfill','verify','rotate','redact-erased'].includes(mode));
   const activeKeyId=keyId(env);
   const {rows}=await db.query(`SELECT n.id FROM notifications n WHERE n.type='new_message' AND ($1::bigint IS NULL OR n.id>$1)
@@ -230,6 +231,18 @@ async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',en
   }
   return result;
 }
-async function ownerBatch(options){assert(STAGE_NEW_MESSAGE_NOTIFICATIONS);return ownerRun(options);}
+function requireOwnerMaintenance(){
+  if(!ownerGates.newMessageNotificationOwnerMaintenanceEnabled())
+    throw new AppError('Message notification maintenance is unavailable',503,'new_message_notification_owner_maintenance_disabled');
+}
+async function ownerRun(options){
+  requireOwnerMaintenance();
+  return ownerRunCore(options);
+}
+async function ownerBatch(options){
+  requireOwnerMaintenance();
+  assert(STAGE_NEW_MESSAGE_NOTIFICATIONS);
+  return ownerRun(options);
+}
 module.exports={STAGE_NEW_MESSAGE_NOTIFICATIONS,READ_NEW_MESSAGE_NOTIFICATIONS,NEW_MESSAGE_NOTIFICATION_CUTOVER_APPROVED,SEARCH_LIMITATION,
   contentProjection,metadataProjection,present,presentLinkedDigest,insertNotification,seal,decrypt,ownerRun,ownerBatch};

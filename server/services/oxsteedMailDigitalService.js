@@ -38,7 +38,7 @@ function ensureSecureStorage({write=true}={}){
   if(write){try{mailKeyPolicy.requireDedicatedUploadsGeneration();}catch{unavailable();}}
   if(process.env.NODE_ENV==='production'&&(!(process.env.AWS_ACCESS_KEY_ID||process.env.S3_ACCESS_KEY_ID)||!(process.env.AWS_SECRET_ACCESS_KEY||process.env.S3_SECRET_ACCESS_KEY)||!(process.env.AWS_S3_BUCKET||process.env.S3_BUCKET))) unavailable();
 }
-const custodySQL = "s.mail_box_id IS NOT NULL AND s.status='at_dest_station' AND s.escrow_state NOT IN ('refunded','disputed')";
+const custodySQL = "s.mail_box_id IS NOT NULL AND s.hub_marketplace_order_id IS NULL AND s.status='at_dest_station' AND s.escrow_state NOT IN ('refunded','disputed')";
 const stationSQL = "st.status='active' AND st.country_code='HT' AND st.training_completed_at IS NOT NULL AND st.identity_verified_at IS NOT NULL AND st.latitude IS NOT NULL AND st.longitude IS NOT NULL";
 const accountSQL = "u.deleted_at IS NULL AND u.is_active IS TRUE AND COALESCE(u.is_banned,FALSE) IS FALSE";
 async function shipment(client,shipmentId,actor,role,{lock=false}={}){

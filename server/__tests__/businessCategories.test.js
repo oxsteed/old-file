@@ -268,16 +268,23 @@ describe('business category long-term wiring', () => {
       // validateFileUpload reserves the upload against the daily quota first (P3-6-F13).
       .mockResolvedValueOnce({ rows: [{ bytes_used: '0' }] })
       .mockResolvedValueOnce({ rows: [{ id: 15, effective_role: 'owner', owner_id: '00000000-0000-4000-8000-000000000456' }] })
+      .mockResolvedValueOnce({ rows: [{ profile_version: 3 }] })
       .mockResolvedValueOnce({ rows: [{ id: assetId }] })
-      .mockResolvedValueOnce({ rows: [{ id: 15, logo_url: `http://127.0.0.1/api/businesses/media/${assetId}`, cover_photo_url: null }] });
+      .mockResolvedValueOnce({ rows: [{ logo_url: null, cover_photo_url: null }] })
+      .mockResolvedValueOnce({ rows: [{ id: 15, logo_url: `http://127.0.0.1/api/businesses/media/${assetId}`, cover_photo_url: null, profile_version: 4 }] });
 
     const res = await request(buildApp())
       .put('/api/businesses/15/photos')
+      .field('expected_profile_version','3')
       .attach('logo', png, { filename: 'logo.png', contentType: 'image/png' });
 
     expect(res.status).toBe(200);
     expect(res.body.logo_url).toMatch(new RegExp(`/api/businesses/media/${assetId}$`));
     expect(res.body.logo_url.startsWith('data:')).toBe(false);
+    expect(res.body.business.profile_version).toBe(4);
+    const versionedUpdate=mockQuery.mock.calls.find(([sql])=>/UPDATE businesses SET/.test(sql));
+    expect(versionedUpdate[0]).toMatch(/AND profile_version=\$\d+/);
+    expect(versionedUpdate[1].at(-1)).toBe('3');
     const mediaInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO business_media_assets/.test(sql));
     expect(mediaInsert).toBeDefined();
     expect(mediaInsert[1][1]).toBe('15');

@@ -110,11 +110,14 @@ async function notifyWaitlistOffer(entry, appointment) {
 async function assertAppointmentWindowFree(client, { businessId, serviceId, staffId, startTime, endTime, excludeAppointmentId = null }) {
   // Capacity: overlapping non-cancelled appointments for this service.
   const serviceRes = await client.query(
-    'SELECT max_capacity FROM business_services WHERE id = $1 AND business_id = $2',
+    'SELECT max_capacity, preparation_minutes FROM business_services WHERE id = $1 AND business_id = $2',
     [serviceId, businessId]
   );
   const maxCapacity = serviceRes.rows[0] ? Number(serviceRes.rows[0].max_capacity) || 1 : 1;
-  const overlapParams = [serviceId, startTime, endTime];
+  const buffer = Math.max(0, Math.min(240, Number(serviceRes.rows[0]?.preparation_minutes)||0))*60000;
+  const bufferedStart=buffer?new Date(new Date(startTime).getTime()-buffer).toISOString():startTime;
+  const bufferedEnd=buffer?new Date(new Date(endTime).getTime()+buffer).toISOString():endTime;
+  const overlapParams = [serviceId, bufferedStart, bufferedEnd];
   let overlapSql = `SELECT COUNT(*)::int AS n FROM business_appointments
        WHERE service_id = $1 AND status NOT IN ('cancelled', 'no_show')
          AND start_time < $3 AND end_time > $2`;
@@ -130,7 +133,7 @@ async function assertAppointmentWindowFree(client, { businessId, serviceId, staf
   if (staffId) {
     // Staff double-booking: the same staff member cannot hold two
     // non-cancelled appointments at overlapping times, even across services.
-    const staffParams = [staffId, startTime, endTime];
+    const staffParams = [staffId, bufferedStart, bufferedEnd];
     let staffSql = `SELECT id FROM business_appointments
        WHERE staff_id = $1 AND status NOT IN ('cancelled', 'no_show')
          AND start_time < $3 AND end_time > $2 LIMIT 1`;
@@ -286,6 +289,14 @@ async function createAppointment(req, res, next) {
       if (serviceResult.rows[0].is_active === false) {
         throw new AppError('Service is inactive', 409, 'service_inactive');
       }
+      if(staff_id){
+        const {rows}=await client.query('SELECT is_available FROM business_service_staff WHERE service_id=$1 AND staff_id=$2',[service_id,staff_id]);
+        // Public booking requires a currently assigned staff member. A
+        // staff-created walk-in may be unspecialized, but may not resurrect
+        // an explicitly disabled service assignment.
+        if((!req.staffCreated&&rows[0]?.is_available!==true)||(req.staffCreated&&rows[0]?.is_available===false))
+          throw new AppError('Staff member is no longer assigned to this service',409,'staff_not_assigned');
+      }
       // Groups 5-6 items 207/210: customer bookings honor the service pause
       // and its regional offering rules. Staff-created walk-ins bypass (D-203).
       if (!req.staffCreated) {
@@ -296,6 +307,25 @@ async function createAppointment(req, res, next) {
           location = { state: profile?.state, postal_code: profile?.zip_code };
         }
         require('../services/businessOwner/launchService').assertBookable(svc, location);
+        // Recheck current notice, duration and time-off after serializing
+        // with the booking writer. Staff-created walk-ins remain explicit.
+        await assertRescheduleBookingRules(client,{businessId,service:svc,staffId:staff_id||null,startTime:start_time,endTime:end_time});
+        // Configured recurring hours are authoritative; an unscheduled
+        // business's explicit by-request workflow remains available.
+        const {rows:[window]}=await client.query(`WITH local_window AS (
+          SELECT $3::timestamptz AT TIME ZONE COALESCE(timezone,'America/Chicago') AS starts,
+                 $4::timestamptz AT TIME ZONE COALESCE(timezone,'America/Chicago') AS ends
+          FROM businesses WHERE id=$1),
+          service_hours AS (SELECT day_of_week,start_time,end_time FROM business_service_availability
+            WHERE service_id=$2 AND is_available AND (staff_id IS NULL OR staff_id=$5::uuid)),
+          hours AS (SELECT * FROM service_hours UNION ALL
+            SELECT day_of_week,start_time,end_time FROM business_hours
+            WHERE business_id=$1 AND NOT is_closed AND NOT EXISTS(SELECT 1 FROM service_hours))
+          SELECT EXISTS(SELECT 1 FROM hours) AS configured,
+            EXISTS(SELECT 1 FROM hours h,local_window w WHERE h.day_of_week=EXTRACT(DOW FROM w.starts)
+              AND w.starts::date=w.ends::date AND w.starts::time>=h.start_time AND w.ends::time<=h.end_time) AS allowed`,
+          [businessId,service_id,start_time,end_time,staff_id||null]);
+        if(window?.configured&&!window.allowed)throw new AppError('Outside business service availability',409,'outside_service_hours');
       }
 
       // Price only after the service row is locked. The middleware snapshot
@@ -426,7 +456,7 @@ async function listAppointments(req, res, next) {
     let query = `
       SELECT ba.id, ba.service_id, ba.staff_id, ba.customer_id, ba.customer_name,
              ba.start_time, ba.end_time, ba.status, ba.payment_status,
-             ba.base_price_cents, ba.final_price_cents, ba.created_at,
+             ba.base_price_cents, ba.final_price_cents, ba.currency_code, ba.created_at,
              bs.name as service_name
       FROM business_appointments ba
       LEFT JOIN business_services bs ON ba.service_id = bs.id

@@ -193,7 +193,7 @@ jobs:
           if test -f scripts/verify-container-footprint.cjs; then
             # Exact same candidate source. Freeze the pre-optimization
             # Docker recipe; current base may already be optimized.
-            # Only manifest-copy compatibility is added to old recipe.
+            # Only pinned manifest-copy and exact runtime compatibility are added to the old recipe.
             control="$RUNNER_TEMP/ox-footprint-base"
             git worktree add --detach "$control" "$SOURCE_SHA"
             node scripts/prepare-baseline-footprint-control.cjs "$control" "$SOURCE_SHA" > footprint-control.json

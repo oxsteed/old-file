@@ -113,7 +113,7 @@ async function desk({stationId,userId,after=null}){
       CASE WHEN s.arrived_dest_at IS NOT NULL AND jsonb_typeof(s.price_breakdown->'storageHoldDays')='number' THEN FLOOR(EXTRACT(EPOCH FROM (NOW()-s.arrived_dest_at))/86400)>(s.price_breakdown->>'storageHoldDays')::numeric ELSE NULL END AS storage_hold_expired,
       pl.id AS placement_id,pl.slot_id
       FROM logistics_shipments s LEFT JOIN oxsteed_mail_station_placements pl ON pl.shipment_id=s.id AND pl.station_id=$1 AND pl.released_at IS NULL
-      WHERE s.mail_box_id IS NOT NULL AND (pl.id IS NOT NULL OR ((s.origin_station_id=$1 AND (s.status IN ('created','dropped_off') OR (s.status='exception' AND s.exception_from_status IN ('created','dropped_off')))) OR (s.dest_station_id=$1 AND (s.status IN ('in_transit','at_dest_station') OR (s.status='exception' AND s.exception_from_status IN ('in_transit','at_dest_station'))))))
+      WHERE s.mail_box_id IS NOT NULL AND s.hub_marketplace_order_id IS NULL AND (pl.id IS NOT NULL OR ((s.origin_station_id=$1 AND (s.status IN ('created','dropped_off') OR (s.status='exception' AND s.exception_from_status IN ('created','dropped_off')))) OR (s.dest_station_id=$1 AND (s.status IN ('in_transit','at_dest_station') OR (s.status='exception' AND s.exception_from_status IN ('in_transit','at_dest_station'))))))
       AND ($2::uuid IS NULL OR s.id>$2) ORDER BY s.id LIMIT 101`,[stationId,after]),
     pool.query(`SELECT pl.id,sl.code,s.tracking_code,pl.placed_at,pl.released_at,pl.release_reason,ev.event_type AS exit_event
       FROM oxsteed_mail_station_placements pl JOIN oxsteed_mail_station_slots sl ON sl.id=pl.slot_id JOIN logistics_shipments s ON s.id=pl.shipment_id LEFT JOIN logistics_custody_events ev ON ev.id=pl.exit_event_id
@@ -125,7 +125,7 @@ async function desk({stationId,userId,after=null}){
 }
 async function shipment(c,shipmentId,stationId){
   const {rows:[s]}=await c.query(`SELECT id,status,pending_handoff,exception_from_status,origin_station_id,dest_station_id FROM logistics_shipments
-    WHERE id=$1 AND mail_box_id IS NOT NULL AND (origin_station_id=$2 OR dest_station_id=$2) FOR UPDATE`,[uuid(shipmentId),stationId]);
+    WHERE id=$1 AND mail_box_id IS NOT NULL AND hub_marketplace_order_id IS NULL AND (origin_station_id=$2 OR dest_station_id=$2) FOR UPDATE`,[uuid(shipmentId),stationId]);
   if(!s)fail('mail_station_shipment_not_found',404);return s;
 }
 async function place({stationId,userId,shipmentId,slotId,currentPlacementId=null}){

@@ -65,7 +65,9 @@
       ],
       "env": [],
       "calls": {},
-      "columns": []
+      "columns": [
+        "email_blind_index"
+      ]
     },
     "controllers/adminSearchController.js": {
       "imports": [
@@ -1195,6 +1197,38 @@
       "calls": {},
       "columns": [
         "email_blind_index"
+      ]
+    },
+    "scripts/adminMessageRecipientContact.native.test.cjs": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/adminPermissionGrantContact.native.test.cjs": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
       ]
     },
     "scripts/atomic-bootstrap-wrap-owner.test.cjs": {

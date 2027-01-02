@@ -3,7 +3,7 @@
 const { mockQuery, resetMocks } = require('./setup');
 
 jest.mock('../services/notificationService', () => ({
-  sendNotification: jest.fn().mockResolvedValue({ success: true }),
+  sendNotification: jest.fn().mockResolvedValue({ success: true, delivered: { inApp: true } }),
 }));
 
 const { sendNotification } = require('../services/notificationService');
@@ -121,7 +121,7 @@ test('deduplicates recipients and excludes the sender before sending', async () 
 
 test('SLA fanout binds its live guard to each recipient and does not count suppression as delivered', async () => {
   const guard = jest.fn(async (id) => id === 'admin-1');
-  sendNotification.mockImplementationOnce(async ({ beforeDispatch }) => ({ success: await beforeDispatch() }))
+  sendNotification.mockImplementationOnce(async ({ beforeDispatch }) => ({ success: await beforeDispatch(), delivered: { inApp: true } }))
     .mockImplementationOnce(async ({ beforeDispatch }) => ({ success: await beforeDispatch(), suppressed: true }));
   const result = await notifySupportStaff({
     type: 'support_sla_breach', title: 'SLA', body: 'Synthetic',
@@ -129,4 +129,11 @@ test('SLA fanout binds its live guard to each recipient and does not count suppr
   });
   expect(guard.mock.calls).toEqual([['admin-1'], ['admin-2']]);
   expect(result).toEqual({ notified: 1, failed: 1, recipients: 2 });
+});
+
+test('opted-out SLA recipients do not count as reached', async () => {
+  sendNotification.mockResolvedValueOnce({ success: true, delivered: {} });
+  const result = await notifySupportStaff({ type: 'support_sla_breach', title: 'SLA', body: 'Synthetic',
+    idempotencyKeyPrefix: 'sla-no-delivery', recipientIds: ['staff-1'] });
+  expect(result).toEqual({ notified: 0, failed: 1, recipients: 1 });
 });

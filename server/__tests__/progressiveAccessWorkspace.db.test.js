@@ -98,6 +98,15 @@ ddescribe('workspace context and multiple organizations (WP-047, real database)'
       [businessId, ownerId, memberId, role, `m-${memberId}-${businessId}@example.invalid`, status]);
     return rows[0].id;
   }
+  async function redeemFixture(businessId,ownerId,memberId,membershipId,role='representative') {
+    // A code-approval request now needs the actual pending membership's
+    // redemption provenance. Do not create a fake generic pending request
+    // that could be approved through the wrong application channel.
+    const {rows:[code]}=await pool.query(
+      `INSERT INTO business_access_codes(business_id,code,role,uses,requires_approval,created_by)
+       VALUES($1,$2,$3,1,TRUE,$4) RETURNING id`,[businessId,crypto.randomUUID().replaceAll('-',''),role,ownerId]);
+    await pool.query('INSERT INTO business_access_code_redemptions(code_id,user_id,membership_id) VALUES($1,$2,$3)',[code.id,memberId,membershipId]);
+  }
   const tab = (userId) => ({
     select: (businessId) => request(app).post('/api/me/workspace-context').set('x-test-user', userId).send({ business_id: businessId }),
     managerWrite: (businessId) => request(app).post(`/api/businesses/${businessId}/manager-write`).set('x-test-user', userId).send({}),
@@ -179,6 +188,8 @@ ddescribe('workspace context and multiple organizations (WP-047, real database)'
     await member(beta, owner, approver, 'employee');
     const alphaPending = await member(alpha, owner, applicant, 'representative', 'pending');
     const betaPending = await member(beta, owner, applicant, 'representative', 'pending');
+    await redeemFixture(alpha,owner,applicant,alphaPending);
+    await redeemFixture(beta,owner,applicant,betaPending);
 
     // The manager can approve the pending request in the business where their
     // live standing is manager, but not in the other business.
@@ -194,10 +205,20 @@ ddescribe('workspace context and multiple organizations (WP-047, real database)'
       .send({});
     expect(r.status).toBe(403);
 
+    // An orphan pending row (e.g. created by another application path)
+    // is not approvable even by a currently authorized manager.
+    const orphanApplicant=await newUser('approval-orphan');
+    const orphan=await member(alpha,owner,orphanApplicant,'representative','pending');
+    r=await request(app).post(`/api/businesses/${alpha}/memberships/${orphan}/approve`).set('x-test-user',approver).send({});
+    expect(r.status).toBe(404);
+    expect(r.body.code).toBe('membership_not_found');
+    expect((await pool.query('SELECT status FROM business_members WHERE id=$1',[orphan])).rows[0].status).toBe('pending');
+
     // Revocation is live: the same session cannot approve a newly pending
     // request after the manager membership is revoked in Alpha.
     await pool.query("UPDATE business_members SET status = 'revoked' WHERE business_id = $1 AND member_id = $2", [alpha, approver]);
     const replacement = await member(alpha, owner, replacementApplicant, 'representative', 'pending');
+    await redeemFixture(alpha,owner,replacementApplicant,replacement);
     r = await request(app)
       .post(`/api/businesses/${alpha}/memberships/${replacement}/approve`)
       .set('x-test-user', approver)

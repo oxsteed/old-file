@@ -17,7 +17,7 @@ const {
   markPayoutPaid,
 } = require('../services/deliveryDriverPayoutService');
 
-function makeClient(initialRow, { railEnabled = true, otherPayouts = [], connectAccount = { stripe_account_id: 'acct_driver' }, updateError = null } = {}) {
+function makeClient(initialRow, { railEnabled = true, otherPayouts = [], connectAccount = { stripe_account_id: 'acct_driver' }, updateError = null, fundedPickup = true } = {}) {
   let row = { ...initialRow };
   return {
     getRow: () => row,
@@ -35,6 +35,8 @@ function makeClient(initialRow, { railEnabled = true, otherPayouts = [], connect
       if (sql.includes('FROM connect_accounts')) {
         return { rows: connectAccount ? [connectAccount] : [] };
       }
+      if (sql.includes('FOR UPDATE OF j')) return {rows:[{id:row.delivery_job_id,status:'delivered',picked_up_at:'2026-12-01T01:00:00Z'}]};
+      if (sql.includes(' AS eligible FROM delivery_jobs j')) return {rows:[{eligible:fundedPickup}]};
       if (sql.includes('FROM delivery_driver_payouts')) {
         return { rows: [row] };
       }
@@ -103,6 +105,7 @@ function mockStripe(overrides = {}) {
     amount: 5000,
     currency: 'usd',
     reversed: false,
+    amount_reversed: 0,
     destination: 'acct_driver',
     ...overrides,
   };
@@ -137,6 +140,13 @@ describe('driver payout separation, legacy null-approver rows', () => {
     const client = makeClient({ ...baseRow, approved_by_user_id: 'operator-a' });
     const again = await approvePayout(client, 'payout-1', 'operator-c', null);
     expect(again.approved_by_user_id).toBe('operator-a');
+  });
+
+  test('historical unfunded pickup accrual cannot be newly approved', async () => {
+    const client = makeClient({...baseRow,status:'accrued'}, {fundedPickup:false});
+    await expect(approvePayout(client,'payout-1','operator-a',null))
+      .rejects.toMatchObject({code:'driver_payout_reconciliation_required'});
+    expect(client.getRow().status).toBe('accrued');
   });
 
   test('normal rows keep the existing separation behavior', async () => {
@@ -187,6 +197,18 @@ describe('driver payout mark-paid rail verification (G9-B8)', () => {
     await expect(
       markPayoutPaid(client, 'payout-1', 'operator-b', 'tr_1a2b3c4d5e6f7g8h9i0j', null, { stripe: mockStripe({ reversed: true }) })
     ).rejects.toMatchObject({ code: 'driver_payout_reference_reversed', statusCode: 409 });
+    expect(client.getRow().status).toBe('approved');
+  });
+
+  test.each([
+    [{reversed:false,amount_reversed:1},'driver_payout_reference_reversed',409],
+    [{id:'tr_otherTransfer'},'driver_payout_reference_unverifiable',503],
+    [{amount_reversed:undefined},'driver_payout_reference_unverifiable',503],
+    [{amount_reversed:-1},'driver_payout_reference_unverifiable',503],
+  ])('refuses incomplete, partially reversed or mismatched transfer proof (%j)',async(overrides,code,statusCode)=>{
+    const client=makeClient(approvedRow);
+    await expect(markPayoutPaid(client,'payout-1','operator-b','tr_1a2b3c4d5e6f7g8h9i0j',null,{stripe:mockStripe(overrides)}))
+      .rejects.toMatchObject({code,statusCode});
     expect(client.getRow().status).toBe('approved');
   });
 

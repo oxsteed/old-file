@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { deliveryStopPlan } from './deliveryStopPlan';
 import { useTranslation } from 'react-i18next';
 import {
   checklistItems,
@@ -164,7 +165,7 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   const handleCompleteStop = (stopId) => queueOrRun(
     'stop_complete',
     { stopId },
-    () => completeDeliveryStop(jobId, stopId),
+    key => completeDeliveryStop(jobId, stopId, { idempotencyKey:key }),
   );
 
   const handleIssue = async () => {
@@ -174,6 +175,7 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   };
 
   const handleProof = () => {
+    if (!canProof) { setError(t('delivery.driver.finishStopsBeforeProof')); return; }
     const proofType = job.proof_preference;
     const payload = { proofType };
     if (proofType === 'pin') payload.proofValue = proofValue;
@@ -231,10 +233,11 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   const queued = entries.filter((entry) => entry.state === 'queued' || entry.state === 'syncing');
   const canPickup = job?.status === 'assigned';
   const canTransit = job?.status === 'picked_up';
-  const canProof = job?.status === 'in_transit';
+  const stopPlan = deliveryStopPlan(job, stops || []);
+  const canProof = stopPlan.proofReady;
   // G9-N10 (D-1910): only pending stops are active work. A skipped stop
   // stays on the record but leaves the sequence, like a completed one.
-  const pendingStops = (stops || []).filter((stop) => stop.status === 'pending');
+  const pendingStops = stopPlan.pendingExtras;
 
   return (
     <section className="delivery-panel" aria-label={t('delivery.offline.title')}>
@@ -306,7 +309,7 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
             <p key={stop.id}>
               {stop.label || stop.address || stop.id}
               {' '}
-              <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => handleCompleteStop(stop.id)} data-track="ui.53919f0dd7.4">
+              <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || !stopPlan.hasCustody || String(stopPlan.pendingExtras[0]?.id)!==String(stop.id)} onClick={() => handleCompleteStop(stop.id)} data-track="ui.53919f0dd7.4">
                 {t('delivery.offline.completeStop')}
               </button>
             </p>
@@ -314,6 +317,7 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
         </div>
       )}
 
+      {job?.status === 'in_transit' && !canProof && <p role="status">{t('delivery.driver.finishStopsBeforeProof')}</p>}
       {canProof && (
         <fieldset className="delivery-form-fields" disabled={busy}>
           <h3>{t('delivery.detail.submitProof')}</h3>

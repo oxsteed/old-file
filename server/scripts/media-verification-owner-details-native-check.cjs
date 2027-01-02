@@ -119,24 +119,20 @@ async function main(){
   await stage.query('BEGIN');try{assert.equal(await lockWriteActor(stage,uid),false);}finally{await stage.query('ROLLBACK');}
   await owner.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[uid]);
   // Execute actual controller create/duplicate/resubmit branches with its
-  // synthetic restricted LOGIN and in-memory active writer/compatible reader
-  // adapter. Only unrelated process integrations are replaced; SQL is real.
+  // synthetic restricted LOGIN and actual literal-active runtime security
+  // module. Only unrelated process integrations are replaced; SQL is real.
   await owner.query(`ALTER TABLE public.food_restaurants ADD COLUMN display_name text DEFAULT 'Synthetic entity', ADD COLUMN is_verified boolean DEFAULT false;
     GRANT SELECT(display_name,is_verified) ON public.food_restaurants TO ${WRITER};
     GRANT INSERT(id,requester_user_id,entity_type,entity_id,details),
       UPDATE(status,reviewer_note,reviewed_by,reviewed_at,submitted_at,updated_at) ON public.media_verification_requests TO ${WRITER}`);
   await owner.query("INSERT INTO food_restaurants(id,owner_user_id,status) VALUES(11,$1,'active')",[uid]);
   const routePool=new Pool({host:'127.0.0.1',port,user:WRITER,password:secrets[WRITER],database:DB,ssl:false,max:1});
+  const previousEnv=process.env;process.env={...previousEnv,...env};
   try{
    const Module=require('node:module'),originalLoad=Module._load;
-   const adapter={...family,WRITE_ACTIVE:true,lockActorIfWriting:lockWriteActor,
-    writeDetails:(details,id,scope)=>encodeBoundDetails(details,{...scope,id},env),
-    readWrittenRequestIfActive:(row,scope,details)=>proveWrittenRequest(row,scope,details,env),
-    readRequest:row=>({...row,details:decodeBoundDetails(row.details,row,{strict:false,env})})};
    Module._load=function(request,parentNode,...args){
     if(parentNode?.filename.endsWith('/controllers/mediaVerificationController.js')){
      if(request==='../db')return routePool;
-     if(request==='../security/mediaVerificationDetails')return adapter;
      if(request==='../security/userContactRead')return {userContactRead:{encrypted:false}};
      if(request==='../utils/logger')return {error(){}};
      if(request==='../utils/mediaError')return {sendMediaError:(res)=>res.status(500).json({error:'synthetic fixture error'})};
@@ -146,11 +142,21 @@ async function main(){
     return originalLoad.call(this,request,parentNode,...args);
    };
    let controller;try{controller=require('../controllers/mediaVerificationController');}finally{Module._load=originalLoad;}
-   const call=async(note)=>{
+   const call=async(note,{entityId='11',userId=uid}={})=>{
     const response={code:200,status(n){this.code=n;return this;},json(v){this.body=v;return this;}};
-    await controller.createRequest({user:{id:uid},body:{entity_type:'restaurant',entity_id:'11',details:{notes:note}}},response);
+    await controller.createRequest({user:{id:userId},body:{entity_type:'restaurant',entity_id:entityId,details:{notes:note}}},response);
     return response;
    };
+   assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
+   // Exact existing plaintext duplicate has different semantics in the two
+   // releases: writer-first still reads legacy; strict never returns it.
+   const legacyDuplicate=await call('Synthetic duplicate',{entityId:'7'});
+   assert.equal(legacyDuplicate.code,500);
+   assert(!JSON.stringify(legacyDuplicate.body).includes(notes.notes));
+   assert.equal((await call('Synthetic wrong entity',{entityId:'9'})).code,404);
+   await owner.query('UPDATE users SET pseudonymized_at=NOW() WHERE id=$1',[uid]);
+   assert.equal((await call('Synthetic erased actor')).code,404);
+   await owner.query('UPDATE users SET pseudonymized_at=NULL WHERE id=$1',[uid]);
    await owner.query(`CREATE FUNCTION synthetic_typed_route_guard() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
     IF NOT ((NEW.details->'notes') ? '$encPath') THEN RAISE EXCEPTION 'synthetic plaintext note'; END IF;RETURN NEW;END$$;
     CREATE TRIGGER synthetic_typed_route_guard BEFORE INSERT OR UPDATE OF details ON media_verification_requests FOR EACH ROW EXECUTE FUNCTION synthetic_typed_route_guard()`);
@@ -169,19 +175,21 @@ async function main(){
    assert.deepEqual(await read(owner,routeId),routeBefore);
    await owner.query('DROP TRIGGER synthetic_z_route_drift ON media_verification_requests;DROP FUNCTION synthetic_z_route_drift();DROP TRIGGER synthetic_typed_route_guard ON media_verification_requests;DROP FUNCTION synthetic_typed_route_guard()');
    await owner.query('DELETE FROM media_verification_requests WHERE id=$1',[routeId]);
-   console.log('PASS actual Media mounted-controller strict writer SQL, typed-only insert/retry/review resubmit, compatible duplicate read and precommit drift rollback');
-  }finally{await routePool.end();}
+   console.log('PASS actual literal-active Media mounted-controller writer SQL, typed-only insert/retry/review resubmit, compatible duplicate read and precommit drift rollback');
+  }finally{process.env=previousEnv;await routePool.end();}
   const before=await read(stage,a);
   assert.equal(await read(stage,b),undefined);assert.equal(await read(legacy,a),undefined);
-  assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[false,false,false,false]);
-  process.env.OXSTEED_KEK=env.OXSTEED_KEK;process.env.OXSTEED_DEK_KEYRING=env.OXSTEED_DEK_KEYRING;
+  assert.deepEqual([family.WRITE_ACTIVE,family.STRICT_READ_ACTIVE,family.BACKFILL_ACTIVE,family.EXACT_MAINTENANCE_ACTIVE],[true,true,false,false]);
+  const priorRuntimeEnv=process.env;process.env={...priorRuntimeEnv,...env};
   const activeWriter=family.writeDetails(notes,a,before);
   assert.deepEqual(family.readRequest({...before,details:activeWriter}).details,notes);
-  assert.deepEqual(activeWriter,notes);assert.deepEqual(family.readRequest(before).details,notes);
+  assert.match(activeWriter.notes.$encPath,/^v2\.jsonb-mediafixture\./);assert(!JSON.stringify(activeWriter).includes(notes.notes));
+  assert.throws(()=>family.readRequest({...before,id:b,details:activeWriter}),/authenticate/);
+  assert.throws(()=>family.readRequest(before),/Owner-bound/);
   assert.throws(()=>decodeBoundDetails(before.details,before,{strict:true,env}),/Owner-bound/);
-  assert.deepEqual(family.readRequest({...before,id:c,details:old}).details,notes);
+  assert.throws(()=>family.readRequest({...before,id:c,details:old}),/Owner-bound/);
   assert.throws(()=>decodeBoundDetails(old,{...before,id:c},{strict:true,env}),/Owner-bound/);
-  delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
+  process.env=priorRuntimeEnv;
   await assert.rejects(family.backfillOwnerDetails({query(){throw Error('must not query')}},{requesterUserId:uid}),/inactive/);
   const wrongScope=await planOwnerBoundBackfill(legacy,{requesterUserId:uid,apply:true,env});
   assert.equal(wrongScope.scanned,0);
@@ -192,14 +200,14 @@ async function main(){
   assert(!JSON.stringify(encoded).includes(notes.notes));assert.deepEqual(decodeBoundDetails(encoded,before,{strict:true,env}),notes);
   // Actual production presentation helpers, using only fixture keys in
   // this disposable process, authenticate typed notes under current scope.
-  process.env.OXSTEED_KEK=env.OXSTEED_KEK;process.env.OXSTEED_DEK_KEYRING=env.OXSTEED_DEK_KEYRING;
+  const priorRuntimeEnv2=process.env;process.env={...priorRuntimeEnv2,...env};
   assert.deepEqual(family.readRequest(captured).details,notes);
   assert.deepEqual(family.readCenterRequest({request_id:a,request_details:encoded},before).request_details,notes);
   assert.throws(()=>family.readCenterRequest({request_id:a,request_details:encoded},{...before,requester_user_id:other}),/Cannot authenticate/);
   const emptyCenter={id:'7',request_id:null,request_details:null};
   assert.equal(family.readCenterRequest(emptyCenter,before),emptyCenter);
   assert.throws(()=>family.readRequest({...captured,entity_id:'9'}),/Cannot authenticate/);
-  delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
+  process.env=priorRuntimeEnv2;
 
   assert.equal(captured.updated_at,before.updated_at);assert.equal(captured.status,before.status);
   for(const wrong of [{id:b},{requester_user_id:other},{entity_type:'business'},{entity_id:'9'}]){
@@ -273,7 +281,7 @@ async function main(){
    assert.deepEqual(await read(owner,b),after);
   }finally{await maintenance.end();await filtered.end();}
 
-  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, compatibility writer/strict reader and maintenance OFF; strict codec/active actor and entity locks/exact precommit write receipt/trigger drift rollback verified separately');
+  console.log('PASS native media verification private notes: exact migration, restricted LOGIN owner RLS, owner/entity/path/key denial, legacy row-only quarantine, nested shape refusal, rollback, entity CAS, status/timestamp parity, cascade, exact one-row maintenance, current-generation receipt, drift rollback and idempotence, literal-active writer, pinned reader and maintenance OFF; strict codec/active actor and entity locks/exact precommit write receipt/trigger drift rollback verified separately');
  }finally{
   for(const client of connections.reverse())await client.end().catch(()=>{});
   if(startAttempted){try{command('pg_ctl',['-D',dir,'-m','fast','-w','stop']);stopped=true;}catch{console.error('Disposable PostgreSQL cleanup unproven; fixture directory retained');process.exitCode=1;}}

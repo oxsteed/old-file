@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getCareerApplication, getCareerSettings, listEmployerOpenings } from '../../api/careers';
 import { formatPayRange } from '../../features/careers/careersModel';
-import { Empty, Loading, LoadError, Notice, Tabs, useLoad } from './ui';
+import { Empty, Loading, LoadError, Notice, Tabs, useLoad, CurrentCareerReads } from './ui';
 import SectionLoadError from '../SectionLoadError';
 import OpeningEditor from './employer/OpeningEditor';
 import Pipeline from './employer/Pipeline';
@@ -25,7 +25,11 @@ import '../../styles/CareerSystem.css';
  */
 const HIRE_TABS = ['openings', 'pipeline', 'inbox', 'scheduling', 'analytics', 'talent', 'sourcing', 'company', 'paid', 'plan', 'agencies', 'reports', 'settings'];
 
-export default function HiringPipelineBoard({ employerType = 'business', businessId = null }) {
+export default function HiringPipelineBoard(props) {
+  return <CurrentCareerReads.Provider value={true}><HiringWorkspace key={JSON.stringify([props.employerType, props.businessId])} {...props}/></CurrentCareerReads.Provider>;
+}
+
+function HiringWorkspace({ employerType = 'business', businessId = null }) {
   const { t, i18n } = useTranslation();
   const ctx = useMemo(() => ({ employerType, businessId }), [employerType, businessId]);
   const platform = employerType === 'platform';
@@ -43,6 +47,7 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
     if (!applicationId && !offerId) return null;
     return { applicationId: applicationId ? Number(applicationId) || null : null, offerId: offerId ? Number(offerId) || null : null };
   });
+  const [linkedOpening, setLinkedOpening] = useState(null);
   const [linkResolved, setLinkResolved] = useState(() => !deepLink?.applicationId);
   const [deepLinkError, setDeepLinkError] = useState(false);
   const [deepLinkRetry, setDeepLinkRetry] = useState(0);
@@ -60,7 +65,9 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
     getCareerApplication(deepLink.applicationId)
       .then((card) => {
         if (cancelled) return;
-        if (card?.opening_id) setPipelineFor(Number(card.opening_id));
+        if (!card?.opening_id) throw new Error('Application not found');
+        setLinkedOpening(Number(card.opening_id));
+        setPipelineFor(Number(card.opening_id));
         setLinkResolved(true);
       })
       .catch(() => {
@@ -78,7 +85,8 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
   const locations = list.data?.locations || [];
   const access = list.data?.access || {};
   const attention = openings.reduce((n, o) => n + (o.offers_expiring || 0) + (o.onboarding_attention || 0), 0);
-  const pipelineOpening = openings.find((o) => Number(o.id) === Number(pipelineFor)) || openings.find((o) => o.status === 'open') || openings[0];
+  const pipelineOpening = pipelineFor != null ? openings.find((o) => Number(o.id) === Number(pipelineFor)) : deepLink?.applicationId ? null : openings.find((o) => o.status === 'open') || openings[0];
+  const selectOpening = (id) => { setDeepLink(null); setLinkedOpening(null); setDeepLinkError(false); setLinkResolved(true); setPipelineFor(Number(id)); };
 
   const tabs = [
     { id: 'openings', label: t('careers.employer.tabs.openings') },
@@ -105,7 +113,14 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
     <div className="ox-careers">
       <h2>{platform ? t('careers.employer.platformTitle') : t('careers.employer.title')}</h2>
       {access.scope?.mode && !platform && !access.is_owner ? <p className="ox-careers-subtle">{t(`careers.employer.scopeMode.${access.scope.mode}`)}</p> : null}
-      <Tabs tabs={tabs} active={tab} onChange={setTab} label={t('careers.employer.title')} />
+      <Tabs tabs={tabs.filter(x => ['openings','pipeline','inbox','scheduling'].includes(x.id))} active={tab} onChange={setTab} label={t('careers.employer.title')} />
+      <label className="ox-careers-filters">
+        <span>{t('businessHub.people.otherHiringTools')}</span>
+        <select aria-label={t('businessHub.people.otherHiringTools')} value={tabs.some(x => x.id===tab && !['openings','pipeline','inbox','scheduling'].includes(x.id)) ? tab : ''} onChange={e=> e.target.value && setTab(e.target.value)}>
+          <option value="">{t('businessHub.people.otherHiringTools')}</option>
+          {tabs.filter(x => !['openings','pipeline','inbox','scheduling'].includes(x.id)).map(x=><option key={x.id} value={x.id}>{x.label}</option>)}
+        </select>
+      </label>
       {deepLinkError ? <SectionLoadError compact onRetry={() => { setLinkResolved(false); setDeepLinkRetry((n) => n + 1); }} /> : null}
       {settings.error ? <SectionLoadError compact onRetry={settings.reload} /> : null}
 
@@ -141,7 +156,7 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
                   <div className="ox-careers-actions">
                     <button type="button" className="ox-careers-btn" onClick={() => setEditing(o.id)} data-track="ui.79490ac5e0.2">{t('careers.employer.edit')}</button>
                     <button type="button" className="ox-careers-btn" onClick={() => setEditing(`copy:${o.id}`)} data-track="ui.79490ac5e0.4">{t('quickOpening.duplicate')}</button>
-                    <button type="button" className="ox-careers-btn" onClick={() => { setPipelineFor(o.id); setTab('pipeline'); }} data-track="ui.79490ac5e0.3">{t('careers.employer.viewApplicants')}</button>
+                    <button type="button" className="ox-careers-btn" onClick={() => { selectOpening(o.id); setTab('pipeline'); }} data-track="ui.79490ac5e0.3">{t('careers.employer.viewApplicants')}</button>
                   </div>
                 </article>
               );
@@ -156,20 +171,20 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
         ) : pipelineOpening ? (
           <>
             <div className="ox-careers-filters">
-              <select aria-label={t('careers.talent.opening')} value={pipelineOpening.id} onChange={(e) => setPipelineFor(Number(e.target.value))}>
+              <select aria-label={t('careers.talent.opening')} value={pipelineOpening.id} onChange={(e) => selectOpening(e.target.value)}>
                 {openings.map((o) => <option key={o.id} value={o.id}>{o.title} · {t(`careers.openingStatus.${o.status}`)}</option>)}
               </select>
             </div>
-            <Pipeline key={pipelineOpening.id} ctx={ctx} opening={pipelineOpening} locations={locations} canApprove={access.can_approve_above_range} onChanged={list.reload} initialSelectedId={deepLink?.applicationId || null} />
+            <Pipeline key={pipelineOpening.id} ctx={ctx} opening={pipelineOpening} locations={locations} canApprove={access.can_approve_above_range} onChanged={list.reload} initialSelectedId={linkedOpening === Number(pipelineOpening.id) ? deepLink?.applicationId || null : null} />
           </>
-        ) : <Empty>{t('careers.employer.noOpenings')}</Empty>
+        ) : <><Empty>{t('careers.employer.noOpenings')}</Empty>{openings.length > 0 && <button type="button" className="ox-careers-btn" onClick={() => selectOpening(openings[0].id)} data-track-private>{t('careers.employer.tabs.openings')}</button>}</>
       ) : null}
       {tab === 'talent' ? <TalentPanel ctx={ctx} openings={openings} locations={locations} /> : null}
       {tab === 'paid' && !settings.error ? <PaidPanel ctx={ctx} openings={openings} locations={locations} billing={settings.data?.providers?.billing} /> : null}
       {tab === 'inbox' ? <TeamInboxPanel ctx={ctx} /> : null}
       {tab === 'scheduling' ? <SchedulingPanel ctx={ctx} /> : null}
       {tab === 'analytics' ? <AnalyticsPanel ctx={ctx} /> : null}
-      {tab === 'sourcing' ? <SourcingPanel ctx={ctx} openings={openings} locations={locations} /> : null}
+      {tab === 'sourcing' ? <SourcingPanel ctx={ctx} openings={openings} locations={locations} scope={access.scope} /> : null}
       {tab === 'company' ? <CompanyPagePanel ctx={ctx} /> : null}
       {tab === 'plan' ? <PlanPanel ctx={ctx} /> : null}
       {tab === 'agencies' ? <AgencyPanel ctx={ctx} /> : null}

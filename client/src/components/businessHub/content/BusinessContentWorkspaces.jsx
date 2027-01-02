@@ -162,7 +162,7 @@ export function FAQsTab({ faqs, businessId, onNew, onEdit, onDelete }) {
   );
 }
 
-export function HoursTab({ hours, businessId, onEdit }) {
+export function HoursTab({ hours, businessId, onEdit, canEdit=true }) {
   const { t } = useTranslation();
   const days = [t('businessHub.daysSunday'), t('businessHub.daysMonday'), t('businessHub.daysTuesday'), t('businessHub.daysWednesday'), t('businessHub.daysThursday'), t('businessHub.daysFriday'), t('businessHub.daysSaturday')];
   const list = Array.isArray(hours) ? hours : [];
@@ -171,7 +171,7 @@ export function HoursTab({ hours, businessId, onEdit }) {
     <div className="bh-content-hours">
       <div className="bh-content-hours-heading">
         <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.businessHours')}</h3>
-        <button className="bh-btn sm" onClick={onEdit} data-track="ui.83b215c0c9.100">{t('businessHub.btnEdit')}</button>
+        {canEdit&&<button className="bh-btn sm" onClick={onEdit} data-track="ui.83b215c0c9.100">{t('businessHub.btnEdit')}</button>}
       </div>
       <div className="space-y-4">
         {[0, 1, 2, 3, 4, 5, 6].map(dayNum => {

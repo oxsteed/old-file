@@ -1,6 +1,6 @@
 # Multi-stage production build for OxSteed (Node.js + React SPA)
 # Stage 1: Resolve one release identity for both browser and server artifacts.
-FROM node:22.23.4-alpine AS release-meta
+FROM node:24.24.0-alpine AS release-meta
 WORKDIR /source
 COPY . .
 ARG SENTRY_RELEASE
@@ -10,7 +10,7 @@ ARG GIT_SHA
 RUN node scripts/build-release-metadata.cjs
 
 # Stage 2: Build client (Vite)
-FROM node:22.23.4-alpine AS client-build
+FROM node:24.24.0-alpine AS client-build
 WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm ci
@@ -19,6 +19,7 @@ ARG VITE_SENTRY_DSN
 ARG VITE_SENTRY_SEND_DEFAULT_PII=false
 ARG VITE_AWS_LOCATION_API_KEY
 ARG VITE_GIPHY_API_KEY
+ARG VITE_DELIVERY_SOURCE_BINDINGS_ENABLED=false
 ARG VITE_AWS_LOCATION_REGION=us-east-1
 ARG SENTRY_RELEASE
 ARG COMMIT_SHA
@@ -29,6 +30,7 @@ ENV VITE_SENTRY_SEND_DEFAULT_PII=${VITE_SENTRY_SEND_DEFAULT_PII}
 ENV VITE_AWS_LOCATION_API_KEY=${VITE_AWS_LOCATION_API_KEY}
 ENV VITE_AWS_LOCATION_REGION=${VITE_AWS_LOCATION_REGION}
 ENV VITE_GIPHY_API_KEY=${VITE_GIPHY_API_KEY}
+ENV VITE_DELIVERY_SOURCE_BINDINGS_ENABLED=${VITE_DELIVERY_SOURCE_BINDINGS_ENABLED}
 ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV COMMIT_SHA=${COMMIT_SHA}
 ENV SOURCE_COMMIT=${SOURCE_COMMIT}
@@ -38,7 +40,7 @@ RUN release="$(cat /tmp/oxsteed-release)"; \
     SENTRY_RELEASE="$release" VITE_SENTRY_RELEASE="$release" VITE_APP_VERSION="$release" npm run build
 
 # Stage 3: Invariant runtime OS and native dependencies.
-FROM node:22.23.4-alpine AS runtime-base
+FROM node:24.24.0-alpine AS runtime-base
 LABEL maintainer="OxSteed Team"
 
 # FFmpeg/ffprobe are required by the quarantine-gated video processing worker.
@@ -106,6 +108,10 @@ WORKDIR /app/server
 # pre-existing root-owned volumes start as root and the entrypoint migrates
 # ownership, then drops to node via su-exec before exec'ing the app.
 USER node
+
+# Fail the image build if the actual Node/OpenSSL runtime does not offer
+# hybrid TLS 1.3 key agreement by default (no application curve override).
+RUN node scripts/verify-hybrid-tls-runtime.cjs
 
 # Readiness check: migrations, database, configured Redis, realtime, and workers.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \

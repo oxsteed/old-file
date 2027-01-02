@@ -427,67 +427,18 @@ async function listMysteryChecks({ limit = 100 } = {}) {
   return { checks: rows };
 }
 
-// --- Retail seller payable read model (D-2377) ----------------------
-// Pure payable math for one seller line set on one order: the
-// seller share of the refunded fraction comes off the line total;
-// an unknown platform fee stays unknown, never zero-filled into a
-// payout promise.
-function retailSellerPayable({ lineTotalMinor, orderTotalMinor, refundedMinor = 0, platformFeeMinor = null }) {
-  const line = Math.max(0, Number(lineTotalMinor) || 0);
-  const total = Math.max(0, Number(orderTotalMinor) || 0);
-  const refunded = Math.min(total, Math.max(0, Number(refundedMinor) || 0));
-  const refundShareMinor = total > 0 ? Math.floor((line * refunded) / total) : 0;
-  return {
-    grossMinor: line,
-    refundShareMinor,
-    payableMinor: Math.max(0, line - refundShareMinor),
-    platformFeeKnown: platformFeeMinor != null,
-    payoutState: 'rail_not_available',
-  };
+// --- Retail seller evidence (D-2377) ----------------------------------
+// Legacy helper remains callable, but no order-wide refund is allocated
+// to a seller without item-specific evidence, and no retail payout rail is
+// fabricated from a report.
+function retailSellerPayable({lineTotalMinor,exactRefundMinor=null,refundedMinor=0,platformFeeMinor=null}){
+ const gross=Number(lineTotalMinor),refund=exactRefundMinor==null?(refundedMinor===0?0:null):Number(exactRefundMinor);
+ return {grossMinor:Number.isSafeInteger(gross)&&gross>=0?gross:null,
+  refundShareMinor:Number.isSafeInteger(refund)&&refund>=0&&refund<=gross?refund:null,
+  payableMinor:null,platformFeeKnown:platformFeeMinor===0,payoutState:'rail_not_available'};
 }
-async function adminRetailSellerPayables({ limit = 100 } = {}) {
-  const { rows } = await pool.query(
-    `SELECT mp.source_business_id AS business_id, b.business_name AS business_name,
-            o.currency_code,
-            COALESCE(SUM(oi.total_price_cents),0)::bigint AS line_total_minor,
-            COALESCE(SUM(CASE WHEN COALESCE(o.total_cents,0) > 0
-              THEN FLOOR(oi.total_price_cents::numeric
-                         * LEAST(COALESCE(mt.refunded_amount_cents,0), o.total_cents)
-                         / o.total_cents)
-              ELSE 0 END),0)::bigint AS refund_share_minor,
-            COUNT(DISTINCT o.id)::int AS orders,
-            BOOL_AND(o.platform_fee_cents IS NOT NULL) AS platform_fee_known
-       FROM marketplace_orders o
-       JOIN marketplace_order_items oi ON oi.order_id = o.id
-       JOIN marketplace_products mp ON mp.id = oi.product_id
-       LEFT JOIN businesses b ON b.id = mp.source_business_id
-       LEFT JOIN LATERAL (
-         SELECT refunded_amount_cents FROM marketplace_transactions
-          WHERE order_id = o.id AND status IN ('succeeded','refunded')
-          ORDER BY created_at DESC, id DESC LIMIT 1
-       ) mt ON TRUE
-      WHERE mp.source_business_id IS NOT NULL
-        AND o.status IN ('paid','processing','completed','refunded')
-      GROUP BY mp.source_business_id, b.business_name, o.currency_code
-      ORDER BY line_total_minor DESC
-      LIMIT $1`,
-    [Math.min(Math.max(Number(limit) || 100, 1), 500)]).catch((err) => {
-    // A schema without the retail columns yet must fail closed with
-    // an empty read model, never a guessed payable.
-    if (err && (err.code === '42P01' || err.code === '42703')) return { rows: [] };
-    throw err;
-  });
-  return {
-    sellers: rows.map((r) => ({
-      businessId: r.business_id, businessName: r.business_name || null,
-      currencyCode: r.currency_code, orders: r.orders,
-      grossMinor: Number(r.line_total_minor),
-      refundShareMinor: Number(r.refund_share_minor),
-      payableMinor: Math.max(0, Number(r.line_total_minor) - Number(r.refund_share_minor)),
-      platformFeeKnown: Boolean(r.platform_fee_known),
-      payoutState: 'rail_not_available',
-    })),
-  };
+async function adminRetailSellerPayables(options={}){
+ return require('./marketplaceSellerEvidence').adminRetailSellerEvidence(options);
 }
 
 module.exports = {

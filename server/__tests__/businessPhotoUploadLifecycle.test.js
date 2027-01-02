@@ -95,3 +95,24 @@ test('keeps newly live media when replacement cleanup enqueue fails', async () =
   expect(res.json).toHaveBeenCalled();
   expect(storage.deleteFile).not.toHaveBeenCalledWith('business-covers/new-cover.png');
 });
+
+test('stale editor version rejects before uploading; a racing replacement deletes only the newly staged object',async()=>{
+ const request={params:{id:'business-1'},user:{id:'owner-1'},body:{expected_profile_version:'4'},files:{logo:[{buffer:Buffer.from('logo'),originalname:'logo.png',mimetype:'image/png',size:4}]}};
+ mockQuery.mockResolvedValueOnce({rows:[{profile_version:5}]});
+ const stale=jest.fn();await controller.uploadBusinessPhotos(request,response(),stale);
+ expect(stale).toHaveBeenCalledWith(expect.objectContaining({code:'profile_version_changed'}));expect(storage.uploadFile).not.toHaveBeenCalled();
+ mockQuery.mockReset();storage.uploadFile.mockResolvedValue('business-logos/new.png');
+ mockQuery.mockResolvedValueOnce({rows:[{profile_version:4}]}).mockResolvedValueOnce({rows:[{logo_url:'old-live.png'}]}).mockResolvedValueOnce({rows:[]});
+ const race=jest.fn();await controller.uploadBusinessPhotos(request,response(),race);
+ expect(race).toHaveBeenCalledWith(expect.objectContaining({code:'profile_version_changed'}));
+ expect(mockQuery.mock.calls[2][0]).toContain('AND profile_version=');
+ expect(storage.deleteFile).toHaveBeenCalledWith('business-logos/new.png');
+ expect(enqueueStorageDeletion).not.toHaveBeenCalled();
+});
+
+test('stale text profile revision cannot overwrite current data',async()=>{
+ mockQuery.mockResolvedValueOnce({rows:[{profile_version:8}]});
+ const next=jest.fn();await controller.updateBusiness({params:{id:'business-1'},user:{id:'owner-1'},body:{expected_profile_version:'7',description:'stale draft'}},response(),next);
+ expect(next).toHaveBeenCalledWith(expect.objectContaining({code:'profile_version_changed'}));
+ expect(mockQuery).toHaveBeenCalledTimes(1);
+});

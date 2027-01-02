@@ -37,17 +37,18 @@ test('support case journey preserves scoped threads, receipts, and operator acce
  try{
   browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(12000);
   const writes=[],errors=[];let listError=false,areaError=false,replyError=false,requestError=false,portalDegraded=false;let deniedQueueRelease;const deniedQueueGate=new Promise(resolve=>{deniedQueueRelease=resolve;});
-  let caseStatus='open',messages=[{id:'m1',sender_name:'Synthetic Support',content:'Private first case message',is_from_admin:true,created_at:'2026-12-20T12:00:00Z'}];
-  const caseRow=(id='case-a',status=caseStatus)=>({id,case_number:id==='case-a'?100:200,subject:id==='case-a'?'First private case':'Second case',status,created_at:'2026-12-20T12:00:00Z'});
+  const replyDue='2027-01-01T22:00:00.000Z',resolutionDue='2027-01-02T22:00:00.000Z';
+  let caseStatus='open',firstReplyAt='2026-12-20T12:00:00.000Z',messages=[{id:'m1',sender_name:'Synthetic Support',content:'Private first case message',is_from_admin:true,created_at:'2026-12-20T12:00:00Z'}];
+  const caseRow=(id='case-a',status=caseStatus)=>({id,case_number:id==='case-a'?100:200,subject:id==='case-a'?'First private case':'Second case',status,created_at:'2026-12-20T12:00:00Z',sla_first_response_target:replyDue,sla_resolution_target:resolutionDue,first_response_at:firstReplyAt});
   const employment={agent_id:'agent-a',business_id:41,employer_label:'Fixture business',employer_kind:'business',status:'active',role:'agent',is_available:false,max_concurrent_chats:0};
   const opportunity={business_id:42,business_name:'Fixture opportunity',business_type:'service',hiring_title:'Support agent',hiring_description:'A fixture opening',conversation_count_30d:0,active_agents_count:0,remote_allowed:true,support_signal:'published_hiring_profile'};
-  const operatorRows=[{id:'op-a',subject:'Operator case A',customer_name:'Synthetic A',customer_email:'a@example.invalid',status:'open',channel:'web_chat',business_id:41,agent_user_id:actor.id,agent_id:'agent-a',priority:'normal'},{id:'op-b',subject:'Operator case B',customer_name:'Synthetic B',customer_email:'b@example.invalid',status:'open',channel:'web_chat',business_id:41,agent_user_id:actor.id,agent_id:'agent-a',priority:'normal'}];
+  const operatorRows=[{id:'op-a',subject:'Operator case A',customer_name:'Synthetic A',customer_email:'a@example.invalid',status:'open',channel:'web_chat',business_id:41,agent_user_id:null,agent_id:null,case_number:900,sla_due_at:replyDue,sla_first_response_target:replyDue,sla_resolution_target:resolutionDue,priority:'normal'},{id:'op-b',subject:'Operator case B',customer_name:'Synthetic B',customer_email:'b@example.invalid',status:'open',channel:'web_chat',business_id:41,agent_user_id:actor.id,agent_id:'agent-a',priority:'normal'}];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   await page.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();if(!u.pathname.startsWith('/api/'))return route.continue();
     const p=u.pathname.slice(4),method=req.method(),ok=json=>route.fulfill({json}),bad=(status=503)=>route.fulfill({status,json:{error:'fixture'}}),body=()=>{try{return req.postDataJSON()}catch{return null}};
     if(method!=='GET'){writes.push({method,path:p,body:body()});}
-    if(p==='/support/areas')return areaError?bad():ok({areas:[{id:'money_credit',staffed:true,fallbackStaffed:false,openQueue:0,medianWaitMinutes:0,slaHours:{normal:24}},{id:'safety',staffed:false,fallbackStaffed:true,openQueue:2,medianWaitMinutes:0,slaHours:{high:2}}]});
+    if(p==='/support/areas')return areaError?bad():ok({areas:[{id:'money_credit',staffed:true,fallbackStaffed:false,openQueue:0,medianWaitMinutes:0,slaHours:{normal:1.5},firstReplyMinutes:{normal:90}},{id:'safety',staffed:false,fallbackStaffed:true,openQueue:2,medianWaitMinutes:0,slaHours:{high:2},firstReplyMinutes:{high:120}}]});
     if(p==='/support/my-cases')return listError?bad():ok({cases:[caseRow()]});
     if(p==='/support/request'&&method==='POST')return requestError?bad():ok({case_id:'case-a',case_number:100});
     if(p==='/support/my-cases/case-a'&&method==='GET')return ok({case:caseRow(),messages});
@@ -57,12 +58,14 @@ test('support case journey preserves scoped threads, receipts, and operator acce
       messages=[...messages,{id:'m2',sender_name:'Synthetic Customer',content:body().content,is_from_admin:false}];return ok({message:messages.at(-1)});
     }
     if(p==='/support/my-cases/case-a/resolve'){caseStatus='resolved';return ok({case:caseRow()});}
-    if(p==='/support/my-cases/case-a/reopen'){caseStatus='open';return ok({case:caseRow()});}
+    if(p==='/support/my-cases/case-a/reopen'){caseStatus='open';firstReplyAt=null;return ok({case:caseRow()});}
     if(p==='/support/guest/cases/case-a'&&method==='GET')return u.searchParams.get('t')==='fixture-valid'?ok({case:caseRow(),messages}):bad(404);
     if(p==='/support/agent/me')return ok({data:portalDegraded?[]:[employment],degraded:portalDegraded});
     if(p==='/support/agent/opportunities')return ok({data:portalDegraded?[]:[opportunity],degraded:portalDegraded});
     if(p==='/support/agent/applications'||p==='/support/hiring/my-businesses')return ok({data:[],degraded:portalDegraded});
     if(p==='/support/conversations'){if(u.searchParams.get('business_id')==='42'){await deniedQueueGate;return bad(403);}return ok({conversations:operatorRows});}
+    if(p==='/support/conversations/op-a/claim'&&method==='POST'){Object.assign(operatorRows[0],{agent_id:'agent-a',agent_user_id:actor.id,status:'in_progress'});return ok({success:true});}
+    if(p==='/support/conversations/op-a/message'&&method==='POST'){Object.assign(operatorRows[0],{first_response_at:'2026-12-31T12:00:00.000Z'});return ok({success:true});}
     if(p==='/support/conversations/op-a')return ok({data:{...operatorRows[0],messages:[{id:'op-m1',content:'Operator-only first thread',message_type:'text',created_at:'2026-12-20T12:00:00Z'}]}});
     if(p==='/support/conversations/op-b'){await new Promise(r=>setTimeout(r,400));return bad(403);}
     if(p.includes('/mark-all-read'))return ok({success:true});
@@ -84,16 +87,27 @@ test('support case journey preserves scoped threads, receipts, and operator acce
   listError=true;await page.evaluate(u=>window.switchActor(u),{...actor,id:'fixture-account-b',email:'b@example.invalid'});await page.getByText(catalogs.en.support.hub.casesError,{exact:true}).waitFor();assert.equal(await page.getByText('First private case',{exact:true}).count(),0);listError=false;
   await goto('/support/cases');await page.getByText('First private case',{exact:true}).waitFor();await page.screenshot({path:'/tmp/support-my-cases.png',fullPage:true});
   await page.getByText('First private case',{exact:true}).click();await page.getByText('Private first case message',{exact:true}).waitFor();
+  await page.locator('[data-sla-obligation="resolution"]').waitFor();assert.equal(await page.locator('[data-sla-obligation="resolution"] time').getAttribute('datetime'),resolutionDue);assert.equal(await page.locator('[data-sla-obligation="firstResponse"]').count(),0);
   await page.getByLabel(catalogs.en.support.hub.replyLabel).fill('Fixture reply');replyError=true;await page.getByRole('button',{name:catalogs.en.support.hub.sendReply,exact:true}).click();await page.getByText(catalogs.en.support.hub.replyFailed,{exact:true}).waitFor();
   replyError=false;await page.getByRole('button',{name:catalogs.en.support.hub.sendReply,exact:true}).click();await page.locator('.ox-support-message').getByText('Fixture reply',{exact:true}).waitFor();const replies=writes.filter(w=>w.path.endsWith('/reply'));assert.equal(replies.length,2);assert.deepEqual(replies[0].body,replies[1].body);
   const statusButton=page.getByRole('button',{name:/Open/}).first();await statusButton.click();await page.getByRole('menuitem').waitFor();await page.keyboard.press('Escape');assert.equal(await page.getByRole('menuitem').count(),0);
-  await statusButton.click();await page.getByRole('menuitem',{name:catalogs.en.support.hub.markResolved}).click();await page.getByText(catalogs.en.support.hub.caseClosedNote,{exact:true}).waitFor();await page.getByRole('button',{name:catalogs.en.support.hub.statusResolved,exact:false}).click();await page.getByRole('menuitem',{name:catalogs.en.support.hub.reopenCase}).click();await page.getByLabel(catalogs.en.support.hub.replyLabel).waitFor();
+  await statusButton.click();await page.getByRole('menuitem',{name:catalogs.en.support.hub.markResolved}).click();await page.getByText(catalogs.en.support.hub.caseClosedNote,{exact:true}).waitFor();assert.equal(await page.locator('[data-sla-obligation]').count(),0);await page.getByRole('button',{name:catalogs.en.support.hub.statusResolved,exact:false}).click();await page.getByRole('menuitem',{name:catalogs.en.support.hub.reopenCase}).click();await page.getByLabel(catalogs.en.support.hub.replyLabel).waitFor();await page.locator('[data-sla-obligation="firstResponse"] time').waitFor();assert.equal(await page.locator('[data-sla-obligation="firstResponse"] time').getAttribute('datetime'),replyDue);
   await page.getByLabel(catalogs.en.support.hub.replyLabel).fill('Unsent private draft');await page.evaluate(()=>window.navigate('/support/cases/case-b'));await page.getByText(catalogs.en.support.hub.caseNotFound,{exact:true}).waitFor();assert.equal(await page.getByText('Private first case message').count(),0);assert.equal(await page.getByLabel(catalogs.en.support.hub.replyLabel).count(),0);
   await goto('/support/guest/cases/case-a?t=fixture-valid&guest=1');await page.getByText('Private first case message',{exact:true}).waitFor();await page.evaluate(()=>window.navigate('/support/guest/cases/case-a?t=invalid'));await page.getByText(catalogs.en.support.hub.guestLinkInvalid,{exact:true}).waitFor();assert.equal(await page.getByText('Private first case message').count(),0);
-  await goto('/support?guest=1');await page.locator('#support-hub-name').fill('Fixture Guest');await page.locator('#support-hub-email').fill('fixture-guest@example.invalid');await page.locator('#support-hub-message').fill('Fixture guest request');await page.getByRole('button',{name:catalogs.en.support.hub.send,exact:true}).click();await page.getByText(/Check fixture-guest@example.invalid for your case link/).waitFor();assert.equal(await page.getByRole('link',{name:catalogs.en.support.hub.viewCase,exact:true}).count(),0);
+  await goto('/support?guest=1');await page.getByText(catalogs.en.support.hub.slaTargetMinutes.replace('{{minutes}}','90'),{exact:true}).waitFor();
+  await page.locator('#support-hub-area').selectOption('safety');await page.getByText(catalogs.en.support.hub.slaTarget.replace('{{hours}}','2'),{exact:true}).waitFor();
+  await page.locator('#support-hub-area').selectOption('money_credit');await page.locator('#support-hub-name').fill('Fixture Guest');await page.locator('#support-hub-email').fill('fixture-guest@example.invalid');await page.locator('#support-hub-message').fill('Fixture guest request');await page.getByRole('button',{name:catalogs.en.support.hub.send,exact:true}).click();await page.getByText(/Check fixture-guest@example.invalid for your case link/).waitFor();assert.equal(await page.getByRole('link',{name:catalogs.en.support.hub.viewCase,exact:true}).count(),0);
   await goto('/support/agent');await page.getByText('Fixture business',{exact:true}).waitFor();await page.getByText('Fixture opportunity',{exact:true}).waitFor();await page.screenshot({path:'/tmp/support-agent-portal.png',fullPage:true});await page.getByRole('button',{name:catalogs.en.supportAgentPortal.applyNow,exact:true}).click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});
   portalDegraded=true;await page.reload();await page.getByRole('alert').first().waitFor();assert.equal(await page.getByText('Fixture business',{exact:true}).count(),0);assert.ok(await page.getByRole('button',{name:catalogs.en.supportAgentPortal.goOnline,exact:true}).isDisabled());portalDegraded=false;
-  await goto('/support/agent/workspace?business=41');await page.getByText('Operator-only first thread',{exact:true}).waitFor();await page.screenshot({path:'/tmp/support-agent-workspace.png',fullPage:true});
+  await goto('/support/agent/workspace?business=41');await page.getByText('Operator-only first thread',{exact:true}).waitFor();
+  await page.locator('[data-sla-obligation="claim"]').waitFor();await page.locator('[data-sla-obligation="firstResponse"]').waitFor();
+  await page.getByRole('button',{name:catalogs.en.support.workspace.claim,exact:true}).click();
+  await page.locator('[data-sla-obligation="claim"]').waitFor({state:'detached'});await page.locator('[data-sla-obligation="firstResponse"]').waitFor();
+  const replyInput=page.getByPlaceholder(catalogs.en.support.workspace.replyPlaceholder,{exact:true});
+  await replyInput.fill('Synthetic public reply');
+  await page.getByRole('button',{name:catalogs.en.common.send,exact:true}).click();
+  await page.locator('[data-sla-obligation="firstResponse"]').waitFor({state:'detached'});await page.locator('[data-sla-obligation="resolution"]').waitFor();
+  assert.equal(await page.locator('[data-sla-obligation="resolution"] time').getAttribute('datetime'),resolutionDue);await page.screenshot({path:'/tmp/support-agent-workspace.png',fullPage:true});
   await page.getByText('Operator case B',{exact:true}).first().click();await page.getByRole('alert').first().waitFor();assert.equal(await page.getByText('Operator-only first thread',{exact:true}).count(),0);
   // The previous detail error is already visible, so waiting for any alert
   // can finish before React Router commits the new business scope. Prove
@@ -118,6 +132,6 @@ test('support case journey preserves scoped threads, receipts, and operator acce
    await page.setViewportSize({width:390,height:850});await goto(url);await page.addStyleTag({content:'html{font-size:20px!important}'});if(file==='workspace'){await page.getByText('Operator-only first thread',{exact:true}).waitFor();assert.ok(await page.locator('.ox-support-composer-tools > *').evaluateAll(nodes=>nodes.every(e=>e.getBoundingClientRect().width>=44&&e.getBoundingClientRect().height>=44&&e.scrollWidth<=e.clientWidth+2&&e.getBoundingClientRect().height<100)));}await noOverflow();await page.screenshot({path:'/tmp/support-'+file+'-ar-390.png',fullPage:true});
   }
   await page.setViewportSize({width:320,height:850});await goto('/support?guest=1&lang=ar');await page.addStyleTag({content:'html{font-size:20px!important}'});await noOverflow();await page.screenshot({path:'/tmp/support-guest-intake-ar-320.png',fullPage:true});
-  assert.deepEqual(errors,[]);assert.equal(writes.filter(w=>w.path.includes('/claim')||w.path==='/support/apply').length,0);
+  assert.deepEqual(errors,[]);assert.deepEqual(writes.filter(w=>w.path.includes('/claim')||w.path==='/support/apply').map(w=>w.path),['/support/conversations/op-a/claim']);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });

@@ -58,7 +58,12 @@ function googleConfig() {
   if (!cfg.issuerId || !cfg.classId || !cfg.serviceAccountEmail || !cfg.keyPem) {
     return null;
   }
-  try { crypto.createPrivateKey(cfg.keyPem); } catch { return null; }
+  try {
+    const key = crypto.createPrivateKey(cfg.keyPem);
+    // Google specifies RS256. Never advertise or emit a mislabeled JWT
+    // with another key type (including RSA-PSS) or an undersized RSA key.
+    if (key.asymmetricKeyType !== 'rsa' || key.asymmetricKeyDetails.modulusLength < 2048) return null;
+  } catch { return null; }
   return cfg;
 }
 function walletCapabilities() {

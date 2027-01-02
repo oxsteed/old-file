@@ -7,6 +7,8 @@ import '../../styles/CreditAdminPolicyPages.css';
 import api from '../../api/axios';
 import '../../pages/CreditCashbackStationsPage.css';
 import SectionLoadError from '../../components/SectionLoadError';
+import RetailSettlementReviewPanel from '../../components/businessHub/RetailSettlementReviewPanel';
+import {sellerEvidenceText,sellerEvidenceComponents} from './retail/sellerEvidenceText';
 
 // Admin: bonus liability, config/kill switch, stations, AML, complaints,
 // bond escrow (collect on verify, release, forfeit), float lines,
@@ -21,9 +23,9 @@ function toMinor(amount,currencyCode,allowZero=false){
 const emptyVerification=()=>({bondAmount:'',bondCurrency:'',tier:'',trainingCompleted:false,identityVerified:false});
 const emptyOutcome=()=>({parPricingHonored:null,receiptGiven:null,pinNotRequested:null,availabilityHonest:null});
 export default function CreditCashbackStationsAdmin(){
- const {user}=useAuth();return <StationsAdminBody key={creditAdminScopeKey(user)}/>;
+ const {user}=useAuth();return <StationsAdminBody key={creditAdminScopeKey(user)} canReviewRetail={user?.role==='super_admin'}/>;
 }
-function StationsAdminBody(){
+function StationsAdminBody({canReviewRetail}){
   const { t, i18n } = useTranslation('credit');
   const [report, setReport] = useState(null);
   const [stations, setStations] = useState(null);
@@ -39,6 +41,9 @@ function StationsAdminBody(){
   const [liquidity, setLiquidity] = useState([]);
   const [mystery, setMystery] = useState([]);
   const [retailPayables, setRetailPayables] = useState([]);
+  const [unattributedRetailOrders,setUnattributedRetailOrders]=useState(null);
+  const sellerText=sellerEvidenceText(i18n.resolvedLanguage||i18n.language);
+  const sellerParts=sellerEvidenceComponents(i18n.resolvedLanguage||i18n.language);
   const [mysteryOutcome,setMysteryOutcome]=useState(emptyOutcome);
   const [running,setRunning]=useState(false);
   const lock=useRef(false),alive=useRef(true),seqs=useRef({}),epoch=useRef(creditAdminEpoch()).current;
@@ -72,7 +77,7 @@ function StationsAdminBody(){
     const seq=begin('mystery');try{const x=await api.get('/credit-cashback/admin/mystery-checks');if(!matches('mystery',seq))return;setMystery(readArray(x.data?.checks));done('mystery');}catch{if(matches('mystery',seq))markSectionError('mystery');}
   },[]);
   const loadRetailPayables=useCallback(async()=>{
-    const seq=begin('retailPayables');try{const x=await api.get('/credit-cashback/admin/retail-seller-payables');if(!matches('retailPayables',seq))return;setRetailPayables(readArray(x.data?.sellers));done('retailPayables');}catch{if(matches('retailPayables',seq))markSectionError('retailPayables');}
+    const seq=begin('retailPayables');try{const x=await api.get('/credit-cashback/admin/retail-seller-payables');if(!matches('retailPayables',seq))return;setRetailPayables(readArray(x.data?.sellers));setUnattributedRetailOrders(Number.isSafeInteger(x.data?.unattributedOrders)?x.data.unattributedOrders:null);done('retailPayables');}catch{if(matches('retailPayables',seq))markSectionError('retailPayables');}
   },[]);
   const load=useCallback(async()=>{await Promise.all([loadReport(),loadStations(),loadLiquidity(),loadMystery(),loadRetailPayables()]);},[loadReport,loadStations,loadLiquidity,loadMystery,loadRetailPayables]);
   useEffect(()=>{load();},[load]);
@@ -341,19 +346,26 @@ function StationsAdminBody(){
         ))}
       </ul>
 
-      <h3>{t('cashback.retailPayableTitle')}</h3>
+      <h3>{sellerText[0]}</h3>
       {!sectionReady.retailPayables&&!sectionErrors.retailPayables&&<p role="status" className="ca-loading">{t('adminLoading')}</p>}
       {sectionErrors.retailPayables && <SectionLoadError compact onRetry={loadRetailPayables} />}
-      <p>{t('cashback.retailPayableNote')}</p>
+      <p>{sellerText[8]}</p>
+      {sectionReady.retailPayables&&<p>{sellerText[9]}: {unattributedRetailOrders??sellerText[7]}</p>}
       <ul className="ca-policy-list">
         {retailPayables.map((r) => (
           <li key={`${r.businessId}-${r.currencyCode}`}>
-            {r.businessName || r.businessId} · {money(r.payableMinor,r.currencyCode)}
-            {' · '}{t('cashback.retailPayableOrders', { count: r.orders })}
+            <strong>{r.businessName || r.businessId}</strong> · {t('cashback.retailPayableOrders', { count: r.orders })}
+            <dl>{[['grossMinor',1],['refundShareMinor',2],['retainedGrossMinor',3],['creditLedgerMinor',4],['manualMinor',5]].map(([key,index])=><React.Fragment key={key}><dt>{sellerText[index]}</dt><dd>{r[key]==null||(key==='manualMinor'&&!r.manualEvidenceKnown)?sellerText[7]:money(r[key],r.currencyCode)}</dd></React.Fragment>)}
+            <dt>{sellerParts[0]}</dt><dd>{r.taxMinor==null?sellerText[7]:money(r.taxMinor,r.currencyCode)}</dd>
+            <dt>{sellerParts[1]}</dt><dd>{r.shippingMinor==null?sellerText[7]:money(r.shippingMinor,r.currencyCode)}</dd>
+            <dt>{sellerParts[2]}</dt><dd>{r.discountMinor==null||!r.discountFundingKnown?sellerText[7]:money(r.discountMinor,r.currencyCode)}</dd>
+            <dt>{sellerParts[3]}</dt><dd>{r.platformFeeKnown?money(0,r.currencyCode):sellerText[7]}</dd>
+            <dt>{sellerText[6]}</dt><dd>{r.reviewOrders??sellerText[7]}</dd></dl>
           </li>
         ))}
       </ul>
 
+      {canReviewRetail&&<RetailSettlementReviewPanel admin/>}
       <h3>AML</h3>
       <ul className="ca-policy-list">{(stations?.amlFlags || []).map((f) => <li key={f.id}>{f.reason_code}</li>)}</ul>
       <ul className="ca-policy-list">{(stations?.complaints || []).map((c) => <li key={c.id}>{c.category}: {c.body || ''}</li>)}</ul>

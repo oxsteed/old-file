@@ -1,4 +1,6 @@
 'use strict';
+// Explicit synthetic-only owner algorithm fixture; the real gate stays OFF.
+jest.mock('../security/messageOwnerMaintenanceGates',()=>Object.freeze({...jest.requireActual('../security/messageOwnerMaintenanceGates'),notificationOutboxOwnerMaintenanceEnabled:()=>true}));
 jest.mock('../db',()=>({query:jest.fn(),connect:jest.fn()}));
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn(async()=>({success:true}))}));
 jest.mock('../jobs/jobLockingService',()=>({withFencedJobLock:jest.fn()}));

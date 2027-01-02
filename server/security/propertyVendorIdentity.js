@@ -8,7 +8,7 @@
  * decrypt source and re-encrypt, never transplant a ciphertext.
  */
 const crypto = require('crypto');
-const { encryptValue, decryptValue, keyringStatus } = require('../utils/encryptionKeyring');
+const { encryptValue, decryptValue, loadKeyring, PURPOSES, deriveBootstrapDek, classifyCiphertext } = require('../utils/encryptionKeyring');
 const { PROPERTY_VENDOR_STRICT_READ } = require('./propertyVendorReadActivation');
 
 const LICENSE_PAYLOAD_PREFIX = 'property-vendor-license:v1:';
@@ -21,14 +21,21 @@ function context(vendorId) {
 }
 
 function requireExplicitIdentityKeyring(env = process.env) {
-  const status = keyringStatus(env);
-  const keyId = status.activeKeyIds?.identity;
-  if (!status.configured || status.mode !== 'explicit-wrapped' || status.kekSource !== 'OXSTEED_KEK'
-      || !keyId || keyId.includes('bootstrap') || (env.ENCRYPTION_KEY &&
-        String(env.ENCRYPTION_KEY).trim().toLowerCase() === String(env.OXSTEED_KEK).trim().toLowerCase())) {
-    throw new Error('Explicit vendor identity keyring required');
-  }
-  return keyId;
+  try {
+    const ring=loadKeyring(env),active=ring.activeByPurpose.get('identity');
+    if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId.includes('bootstrap'))throw Error();
+    const roots=[env.OXSTEED_KEK,env.ENCRYPTION_KEY].filter(Boolean).map(v=>{
+      if(!/^[a-f0-9]{64}$/i.test(v.trim()))throw Error();return Buffer.from(v.trim(),'hex');
+    });
+    if(roots.length===2&&roots[0].equals(roots[1]))throw Error();
+    const seen=new Set();
+    for(const key of ring.keys.values()){
+      const hex=key.dek.toString('hex');
+      if(seen.has(hex)||roots.some(root=>root.equals(key.dek)))throw Error();seen.add(hex);
+    }
+    if(roots.some(root=>PURPOSES.some(p=>deriveBootstrapDek(root,p).equals(active.dek))))throw Error();
+    return active.keyId;
+  } catch { throw new Error('Explicit vendor identity keyring required'); }
 }
 
 function validateLicense(value) {
@@ -134,31 +141,70 @@ function writerFields(id, fields, env) {
   return next;
 }
 
+const drift=()=>new Error('Vendor license persisted integrity unavailable');
+function checkedXid(value){if(typeof value!=='string'||!/^\d+$/.test(value))throw drift();return value;}
+async function transactionId(db){
+ const {rows}=await db.query('SELECT pg_current_xact_id()::text AS transaction_id');
+ if(rows?.length!==1)throw drift();return checkedXid(rows[0].transaction_id);
+}
+function matches(row,expected){
+ return row&&String(row.id)===String(expected.id)&&String(row.business_id)===String(expected.business_id)&&
+  row.created_by===expected.created_by&&row.license_number===expected.license_number&&
+  row.license_number_encrypted===expected.license_number_encrypted&&row.license_number_present===expected.license_number_present;
+}
+async function verifyPersisted(db,result,expected,xid,env,{fresh=false}={}){
+ const returned=result.rows?.[0];
+ if(result.rowCount!==1||result.rows.length!==1||!matches(returned,expected))throw drift();
+ const {rows}=await db.query(`SELECT id,business_id,created_by,license_number,license_number_encrypted,license_number_present,
+  pg_current_xact_id()::text AS transaction_id FROM public.property_vendors WHERE id=$1 AND business_id=$2 FOR UPDATE`,[expected.id,expected.business_id]);
+ const stored=rows?.[0];
+ if(rows?.length!==1||!matches(stored,expected)||stored.transaction_id!==xid||
+  strictVendorLicense(stored,env)!==expected.license_number)throw drift();
+ if(fresh&&classifyCiphertext(stored.license_number_encrypted).keyId!==requireExplicitIdentityKeyring(env))throw drift();
+ return returned;
+}
 async function insertVendorRow(db, { businessId, actor, fields }, env = process.env) {
   const id = crypto.randomUUID();
   const values = writerFields(id, { license_number: null, ...fields }, env);
   const columns = Object.keys(values);
+  const args=[id,businessId,actor,...columns.map(k=>values[k])];
+  if(PROPERTY_VENDOR_STRICT_READ){
+    const xid=await transactionId(db);
+    // The strict branch cannot insert under a new/autocommit XID. Re-read
+    // the actual stored pair after RETURNING, before any caller effect.
+    const result=await db.query(`INSERT INTO property_vendors(id, business_id, created_by, ${columns.join(',')})
+     SELECT $1,$2,$3,${columns.map((_,i)=>`$${i+4}`).join(',')} WHERE pg_current_xact_id()::text=$${args.length+1} RETURNING *`,[...args,xid]);
+    return verifyPersisted(db,result,{id,business_id:businessId,created_by:actor,...values},xid,env,{fresh:true});
+  }
   const { rows: [row] } = await db.query(
     `INSERT INTO property_vendors(id, business_id, created_by, ${columns.join(',')})
-     VALUES($1,$2,$3,${columns.map((_, i) => `$${i + 4}`).join(',')}) RETURNING *`,
-    [id, businessId, actor, ...columns.map(k => values[k])]);
+     VALUES($1,$2,$3,${columns.map((_, i) => `$${i + 4}`).join(',')}) RETURNING *`,args);
   return row;
 }
 
 async function updateVendorRow(db, { businessId, vendorId, fields }, env = process.env) {
   // Caller owns a transaction. Lock and verify the prior representation even
   // when a new license is supplied (otherwise a corrupt old cipher is erased).
-  const {rows:[prior]} = await db.query('SELECT id, license_number, license_number_encrypted, license_number_present FROM property_vendors WHERE id::text=$1 AND business_id=$2 FOR UPDATE',[String(vendorId),businessId]);
+  const priorSql=PROPERTY_VENDOR_STRICT_READ
+    ? 'SELECT id, license_number, license_number_encrypted, license_number_present,business_id,created_by,pg_current_xact_id()::text AS transaction_id FROM property_vendors WHERE id::text=$1 AND business_id=$2 FOR UPDATE'
+    : 'SELECT id, license_number, license_number_encrypted, license_number_present FROM property_vendors WHERE id::text=$1 AND business_id=$2 FOR UPDATE';
+  const {rows:[prior]} = await db.query(priorSql,[String(vendorId),businessId]);
   if (!prior) return undefined;
   decryptVendorLicense(prior, env);
   if (PROPERTY_VENDOR_STRICT_READ) strictVendorLicense(prior, env);
   const values = writerFields(String(vendorId), fields, env);
   const columns = Object.keys(values);
   if (!columns.length) throw new Error('Missing vendor writer fields');
-  const { rows: [row] } = await db.query(
-    `UPDATE property_vendors SET ${columns.map((k, i) => `${k}=$${i + 3}`).join(',')}, updated_at=NOW()
-     WHERE id::text=$1 AND business_id=$2 RETURNING *`,
-    [String(vendorId), businessId, ...columns.map(k => values[k])]);
+  const args=[String(vendorId),businessId,...columns.map(k=>values[k])];
+  const sql=`UPDATE property_vendors SET ${columns.map((k, i) => `${k}=$${i + 3}`).join(',')}, updated_at=NOW()
+     WHERE id::text=$1 AND business_id=$2`;
+  if(PROPERTY_VENDOR_STRICT_READ){
+    const xid=checkedXid(prior.transaction_id);
+    if(String(prior.id)!==String(vendorId)||String(prior.business_id)!==String(businessId))throw drift();
+    const result=await db.query(sql+` AND pg_current_xact_id()::text=$${args.length+1} RETURNING *`,[...args,xid]);
+    return verifyPersisted(db,result,{...prior,...values},xid,env,{fresh:Object.hasOwn(values,'license_number')});
+  }
+  const {rows:[row]}=await db.query(sql+' RETURNING *',args);
   return row;
 }
 

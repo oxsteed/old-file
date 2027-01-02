@@ -72,17 +72,18 @@ function PhotoDrop({
   removeLabel,
   onFile,
   onRemove,
+  disabled=false,
 }) {
   const [over, setOver] = useState(false);
 
   function takeFiles(files) {
     const file = files?.[0];
-    if (!file || !String(file.type || '').startsWith('image/')) return;
+    if (disabled || !file || !String(file.type || '').startsWith('image/')) return;
     onFile(file);
   }
 
   function openPicker() {
-    document.getElementById(inputId)?.click();
+    if(!disabled)document.getElementById(inputId)?.click();
   }
 
   return (
@@ -100,8 +101,9 @@ function PhotoDrop({
           }
         }}
         role="button"
-        tabIndex={0}
-        aria-label={emptyLabel} data-track="ui.fba4e02912.1"
+        tabIndex={disabled?-1:0}
+        aria-disabled={disabled}
+        aria-label={preview?changeLabel:emptyLabel} data-track="ui.fba4e02912.1"
       >
         {preview ? (
           <img src={preview} alt={alt} />
@@ -194,8 +196,11 @@ export default function BusinessProfileEditor({
   onJumpTab,
   bizId,
   restaurantSetupHref,
+  publicHref,
   active = true,
   snapshotVersion,
+  committedPhotos,
+  onReload,
 }) {
   const { t } = useTranslation();
   const country = form?.address_country || 'US';
@@ -210,6 +215,8 @@ export default function BusinessProfileEditor({
   const [menuCount, setMenuCount] = useState(0);
   const [restaurantReady, setRestaurantReady] = useState(false);
   const [hoursReady, setHoursReady] = useState(false);
+  const [readinessState,setReadinessState] = useState('loading');
+  const [readinessRetry,setReadinessRetry]=useState(0);
   const [activeSection, setActiveSection] = useState('photos');
   // Local preview overrides so Discard can restore photo URLs without parent API changes.
   const [localLogo, setLocalLogo] = useState(undefined);
@@ -235,26 +242,39 @@ export default function BusinessProfileEditor({
     setRadiusDisplay(milesToDisplay(form.service_radius_miles, form.address_country || 'US'));
   }, [bizId, snapshotVersion ?? saving]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A successful upload is already persisted even if text save fails.
+  // Move only its photo baseline forward so Discard cannot restore an old,
+  // already-cleaned storage object or erase the unsaved text draft.
+  useEffect(()=>{
+    if(!committedPhotos||!baselineSnapRef.current)return;
+    const snap=baselineSnapRef.current;
+    if(Object.hasOwn(committedPhotos,'logo')){snap.logo=committedPhotos.logo;snap.form.logo_url=committedPhotos.logo||'';}
+    if(Object.hasOwn(committedPhotos,'cover')){snap.cover=committedPhotos.cover;snap.form.cover_photo_url=committedPhotos.cover||'';}
+    setBaseline(serializeProfileState(snap.form,snap.logo,snap.cover));
+  },[committedPhotos]);
+
   useEffect(() => {
     setRadiusDisplay(milesToDisplay(form?.service_radius_miles, country));
   }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!bizId) return undefined;
+    if (!bizId || !active) return undefined;
     let cancelled = false;
+    setReadinessState('loading');
     (async () => {
       const [onboarding, hoursRows] = await Promise.all([
-        getBusinessOnboarding(bizId).catch(() => null),
-        listBusinessHours(bizId).catch(() => []),
+        getBusinessOnboarding(bizId),
+        listBusinessHours(bizId),
       ]);
       if (cancelled) return;
       setServiceCount(Number(onboarding?.business?.service_count || 0));
       setMenuCount(Number(onboarding?.business?.menu_item_count || 0));
       setRestaurantReady(Boolean(onboarding?.business?.restaurant_id));
       setHoursReady(hoursAreSet(hoursRows));
-    })();
+      setReadinessState('ready');
+    })().catch(()=>{if(!cancelled)setReadinessState('error');});
     return () => { cancelled = true; };
-  }, [bizId]);
+  }, [bizId,active,readinessRetry]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -299,13 +319,13 @@ export default function BusinessProfileEditor({
 
   const listingDone = checks.listing.filter((row) => row.done).length;
   const listingTotal = checks.listing.length;
-  const listingReady = listingDone === listingTotal;
+  const listingReady = readinessState==='ready' && listingDone === listingTotal;
   const mileCountry = usesMiles(country);
   const dial = getDialCode(country);
   const typeLabel = BIZ_TYPES.find((row) => row.value === form?.business_type);
   const place = formatPreviewPlace(form);
   const countryName = getCountryName(country);
-  const publicPath = bizId ? `/business/${bizId}` : '';
+  const publicPath = listed ? (publicHref || (bizId ? `/business/${bizId}` : '')) : '';
 
   const photosComplete = !!(effectiveLogo || effectiveCover);
   const identityComplete = !!(form?.business_name && form?.business_type && form?.description);
@@ -400,7 +420,7 @@ export default function BusinessProfileEditor({
   }
 
   async function copyPublicLink() {
-    if (!bizId) return;
+    if (!publicPath) return;
     const url = `${window.location.origin}${publicPath}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -461,7 +481,7 @@ export default function BusinessProfileEditor({
       <span className={`bpe-status ${listed ? 'live' : 'draft'}`}>
         {listed ? t('businessHub.profileEditor.live') : t('businessHub.profileEditor.draft')}
       </span>
-      {bizId && (
+      {publicPath && (
         <>
           <button type="button" className="bpe-ghost" onClick={copyPublicLink} data-track="ui.fba4e02912.4">
             {copied ? t('businessHub.profileEditor.copied') : t('businessHub.profileEditor.copyLink')}
@@ -505,6 +525,7 @@ export default function BusinessProfileEditor({
           changeLabel={t('businessHub.changeLogo')}
           uploadLabel={t('businessHub.uploadLogo')}
           removeLabel={t('businessHub.remove')}
+          disabled={saving||publishing}
           onFile={handleLogoFile}
           onRemove={() => {
             setLocalLogo(null);
@@ -521,6 +542,7 @@ export default function BusinessProfileEditor({
           changeLabel={t('businessHub.changeCover')}
           uploadLabel={t('businessHub.uploadCover')}
           removeLabel={t('businessHub.remove')}
+          disabled={saving||publishing}
           onFile={handleCoverFile}
           onRemove={() => {
             setLocalCover(null);
@@ -780,16 +802,21 @@ export default function BusinessProfileEditor({
         preview={preview}
         headerExtra={headerExtra}
         readinessPill={{
-          label: t('businessHub.profileEditor.listingProgress', { done: listingDone, total: listingTotal }),
+          label: readinessState==='ready'?t('businessHub.profileEditor.listingProgress', {done:listingDone,total:listingTotal}):readinessState==='loading'?t('common.loading'):t('common.sectionLoadFailed'),
           ready: listingReady,
         }}
         panelHint={panelHints[activeSection]}
         saveExtra={saveExtra}
       >
+        <fieldset disabled={saving||publishing} className="bpe-editable-fieldset" aria-busy={saving}>
+        {readinessState==='error'&&<div role="alert"><p>{t('common.sectionLoadFailed')}</p><button type="button" onClick={()=>setReadinessRetry(n=>n+1)} data-track-private>{t('common.retry')}</button></div>}
+        {readinessState==='loading'&&<p role="status">{t('common.loading')}</p>}
         {sectionBody}
+      </fieldset>
         {err ? (
-          <div className="bpe-error" style={{ marginTop: '1rem' }}>
-            {typeof err === 'string' ? err : (err?.message || String(err))}
+          <div className="bpe-error" role="alert" style={{ marginTop: '1rem' }}>
+            <span>{typeof err === 'string' ? err : (err?.message || String(err))}</span>
+            {onReload&&<button type="button" disabled={saving} onClick={()=>{if(!dirty||window.confirm(t('businessHub.profileEditor.reloadDiscard')))onReload();}} data-track-private>{t('common.retry')}</button>}
           </div>
         ) : null}
       </ProfileStudioShell>

@@ -54,6 +54,9 @@ const cashback = require('./creditCashbackService');
 const mail = require('./oxsteedMailService');
 const mailDelivery = require('./oxsteedMailDeliveryService');
 const claimOutcome = require('./parcelClaimOutcomeGuard');
+const coldContainment = require('./parcelColdChainContainment');
+const stationQuoteRevisionActivation=require('../security/parcelStationQuoteRevisionActivation');
+const stationQuoteRevision=require('../security/parcelStationQuoteRevision');
 const { minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const DEFAULTS = Object.freeze({
@@ -195,13 +198,18 @@ function assertSupportedCurrency(currency) {
     fail('Currency is not supported for OxSteed Credit', 'parcel_currency_invalid');
   }
 }
-async function fxRateMicros(client, currency) {
+async function fxRateMicros(client, currency, {lock=false}={}) {
   const cur = String(currency || 'USD').toUpperCase();
   if (cur === 'USD') return 1000000;
-  const { rows } = await client.query(
-    `SELECT rate_micros FROM credit_station_fx_rates
-      WHERE base_currency = 'USD' AND quote_currency = $1`, [cur])
-    .catch(() => ({ rows: [] }));
+  let rows;
+  try {
+    ({ rows } = await client.query(
+      `SELECT rate_micros FROM credit_station_fx_rates
+        WHERE base_currency = 'USD' AND quote_currency = $1${lock?' FOR SHARE':''}`, [cur]));
+  }catch{
+    if(lock)fail('Parcel exchange rate is unavailable','parcel_fx_rate_unavailable',503);
+    return null;
+  }
   return rows[0] ? Number(rows[0].rate_micros) : null;
 }
 
@@ -511,14 +519,24 @@ async function setConfig({ key, value, actorUserId }) {
   return getConfig();
 }
 
-async function stationRow(client, id) {
+async function stationRow(client, id, {lock=false}={}) {
   if (!id) return null;
   if (!isUuid(id)) fail('Station id is invalid', 'parcel_station_invalid');
   const { rows } = await client.query(
     `SELECT id, owner_user_id, name, country_code, latitude, longitude, status
-       FROM credit_stations WHERE id = $1`, [id]);
+       FROM credit_stations WHERE id = $1${lock?' FOR SHARE':''}`, [id]);
   if (!rows[0]) fail('Station not found', 'parcel_station_not_found', 404);
+  if(rows[0].status!=='active')fail('Station is not active','parcel_station_inactive',409);
   return rows[0];
+}
+async function lockStationPair(client, originId, destId) {
+  if(!originId||!destId)fail('Choose a drop-off station and a pickup station','parcel_station_required');
+  if(!isUuid(originId)||!isUuid(destId))fail('Station id is invalid','parcel_station_invalid');
+  // The same physical Station may serve both ends. Canonical UUID order
+  // avoids reverse-direction lock inversion and reads a same-site once.
+  const ids=[...new Set([originId.toLowerCase(),destId.toLowerCase()])].sort(),byId=new Map();
+  for(const id of ids)byId.set(id,await stationRow(client,id,{lock:true}));
+  return [byId.get(originId.toLowerCase()),byId.get(destId.toLowerCase())];
 }
 async function listStations({ countryCode = null } = {}) {
   const { rows } = await pool.query(
@@ -551,7 +569,14 @@ function applyMailQuote(q,input,booking,approvals,cfg){
   }
   return q;
 }
+function requireColdReleaseEvidence(shipment) {
+  if(coldContainment.blocked(shipment))fail('Refrigerated custody requires independently verified continuity; keep the parcel in controlled custody for review',coldContainment.reason,409);
+}
+function requireColdBookingEvidence(input) {
+  if(coldContainment.bookingBlocked(input))fail('Refrigerated parcel service is unavailable pending verified handling arrangements',coldContainment.reason,409);
+}
 async function quote(input, senderUserId = null) {
+  requireColdBookingEvidence(input);
   const cfg = await getConfig(pool, { bookingService: input.serviceType || 'station_station' });
   let mailbox = null, booking=null, approvals={};
   let origin, dest;
@@ -575,6 +600,8 @@ async function quote(input, senderUserId = null) {
     fxRateMicros: await fxRateMicros(pool, currency),
   });
   if(mailbox) applyMailQuote(q,input,booking,approvals,cfg);
+  if(stationQuoteRevisionActivation.enabled&&stationQuoteRevision.scope(input)&&origin&&dest&&q.distanceKnown)
+    q.stationQuoteRevision=stationQuoteRevision.revision({senderUserId,input,origin,dest,config:cfg,configKeys:Object.keys(CONFIG_BOUNDS),quote:q});
   return mailbox ? {...q, mailBox:{station:mail.stationView(dest),revision:mailbox.revision,quoteHash:mailQuoteHash(q,mailbox,input)}} : q;
 }
 
@@ -639,7 +666,8 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
   if (!row) return null;
   const {
     pickup_code_hash, idempotency_key, idempotency_fingerprint,
-    pending_handoff_by, mail_box_id, mail_cursor_created, mail_delivery_route_id, mail_destination_ciphertext, ...rest
+    pending_handoff_by, mail_box_id, mail_cursor_created, mail_delivery_route_id, mail_destination_ciphertext,
+    mail_split_linehaul_driver_id,mail_split_linehaul_pay_minor,mail_split_last_mile_pay_minor,...rest
   } = row;
   const privileged = !roles
     || roles.some((r) => ['admin', 'sender', 'recipient'].includes(r));
@@ -648,7 +676,15 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
     mail_box_shipment: Boolean(mail_box_id),
     mail_delivery_mode: row.price_breakdown?.mailDelivery?.mode||'station',
     mail_product: row.price_breakdown?.mailProduct||'parcel',
-    mail_delivery_window:row.price_breakdown?.mailDelivery?{startsAt:row.price_breakdown.mailDelivery.startsAt,endsAt:row.price_breakdown.mailDelivery.endsAt}:null,
+    mail_delivery_window:mailDelivery.effectiveBooking(row)?{startsAt:mailDelivery.effectiveBooking(row).startsAt,endsAt:mailDelivery.effectiveBooking(row).endsAt}:null,
+    station_pickup_only:Boolean(row.hub_marketplace_order_id||row.hub_marketplace_return_order_id||(mail_box_id&&!mail_delivery_route_id)),
+    mail_rebook_available:Boolean(roles?.includes('recipient')&&mailDelivery.canRebook(row)),
+    mail_current_route_id:roles?.includes('recipient')?mail_delivery_route_id:null,
+    mail_driver_release_token:(reliefStage(row)==='origin'&&roles?.some(r=>r==='driver'||r==='origin_station')
+      ||reliefStage(row)==='replacement'&&roles?.some(r=>r==='driver'||r==='dest_station')
+      ||reliefStage(row)==='split'&&roles?.includes('driver'))?releaseAssignmentToken(row):null,
+    mail_driver_release_stage:reliefStage(row),
+    mail_driver_split_preview:reliefStage(row)==='split'&&roles?.includes('driver')?mailSplitAmounts(row):null,
     total_minor: Number(row.total_minor),
     declared_value_minor: Number(row.declared_value_minor),
     insurance_minor: Number(row.insurance_minor),
@@ -685,7 +721,7 @@ function presentShipment(row, cfg, roles = null, viewerUserId = null) {
   const keep = new Set(['id', 'tracking_code', 'status', 'service_type',
     'currency', 'weight_grams', 'actual_weight_grams', 'origin_station_id',
     'dest_station_id', 'origin_station_name', 'dest_station_name', 'pending_handoff', 'pending_handoff_by_me',
-    'arrived_dest_at', 'delivered_at', 'created_at', 'updated_at',
+    'arrived_dest_at', 'delivered_at', 'created_at', 'updated_at', 'station_pickup_only','mail_driver_release_token','mail_driver_release_stage','mail_driver_split_preview',
     'escrow_state', 'driver_never_cash', 'mail_box_shipment','mail_delivery_mode','mail_product','mail_delivery_window','mail_destination']);
   if (current) {
     for (const k of ['contents_category', 'fragile', 'cold_chain',
@@ -734,6 +770,7 @@ function createFingerprint(senderUserId, input, category, recipientFeeKeys) {
   if(input.mailBoxCode!=null&&input.mailProduct==='letter')Object.assign(canonical,{mailProduct:'letter',sealedAttested:true});
   if(input.mailBoxCode!=null&&input.mailDeliveryMode&&input.mailDeliveryMode!=='station')canonical.mailDeliveryMode=input.mailDeliveryMode;
   if(input.hubOrderId!=null)Object.assign(canonical,{hubOrderId:input.hubOrderId,hubReturn:input.hubReturn===true,hubExpectedMinor:input.hubExpectedMinor});
+  if(stationQuoteRevisionActivation.enabled&&stationQuoteRevision.scope(input)&&input.stationQuoteRevision!=null)canonical.stationQuoteRevision=input.stationQuoteRevision;
   return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
@@ -820,6 +857,13 @@ async function createShipment({ senderUserId, ...input }) {
         replayed: true, pickupCodeRecipientOnly: true,
       };
     }
+    requireColdBookingEvidence(input);
+    // FX setters lock their rate before affected Station rows. Match that
+    // order; hold the exact rate through booking rather than create a
+    // station→rate inversion against the existing float-margin updater.
+    const currency = String(input.currency || 'USD').toUpperCase();
+    assertSupportedCurrency(currency);
+    const bookingRate=await fxRateMicros(client,currency,{lock:true});
     let mailbox = null, origin, dest, booking=null, approvals={};
     if (addressed) {
       mailbox = await mail.resolve(client,{code:input.mailBoxCode,senderUserId,lock:true});
@@ -833,8 +877,7 @@ async function createShipment({ senderUserId, ...input }) {
     } else {
       const recipient = await client.query('SELECT id FROM users WHERE id = $1', [input.recipientUserId]);
       if (!recipient.rows[0]) fail('Recipient account not found', 'parcel_recipient_not_found', 404);
-      origin=await stationRow(client,input.originStationId||null);
-      dest=await stationRow(client,input.destStationId||null);
+      [origin,dest]=await lockStationPair(client,input.originStationId,input.destStationId);
     }
     if (!origin || !dest) {
       fail('Choose a drop-off station and a pickup station', 'parcel_station_required');
@@ -847,8 +890,6 @@ async function createShipment({ senderUserId, ...input }) {
       fail('Station distance is unknown, so no honest price can be posted',
         'parcel_distance_unknown', 409);
     }
-    const currency = String(input.currency || 'USD').toUpperCase();
-    assertSupportedCurrency(currency);
     const q = computeQuote(cfg, {
       distanceKm,
       weightGrams: input.weightGrams, urgency: input.urgency,
@@ -856,11 +897,12 @@ async function createShipment({ senderUserId, ...input }) {
       currency,
       serviceType: input.serviceType || 'station_station',
       insurance: input.insurance !== false,
-      fxRateMicros: await fxRateMicros(client, currency),
+      fxRateMicros: bookingRate,
     });
     if(addressed)applyMailQuote(q,input,booking,approvals,cfg);
     if (addressed && input.mailQuoteHash !== mailQuoteHash(q,mailbox,input))
       fail('OxSteed Mail quote changed; confirm a new quote','mail_quote_changed',409);
+    if(stationQuoteRevisionActivation.enabled&&stationQuoteRevision.scope(input))stationQuoteRevision.verify(input.stationQuoteRevision,{senderUserId,input,origin,dest,config:cfg,configKeys:Object.keys(CONFIG_BOUNDS),quote:q});
     if(input.hubOrderId!=null)await require('./hubCommerceService').assertParcelInTransaction(client,{senderUserId,input,quote:q});
     const recipientFeeMinor = paymentMode === 'recipient_credit'
       ? recipientFeeTotal(q, recipientFeeKeys) : 0;
@@ -929,10 +971,13 @@ async function loadShipment(client, id, { forUpdate = false } = {}) {
   const { rows } = await client.query(
     `SELECT s.*,
             os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
-            os.name AS origin_station_name, ds.name AS dest_station_name
+            os.name AS origin_station_name, ds.name AS dest_station_name,
+            split.linehaul_driver_user_id AS mail_split_linehaul_driver_id,
+            split.linehaul_pay_minor AS mail_split_linehaul_pay_minor, split.last_mile_pay_minor AS mail_split_last_mile_pay_minor
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
+       LEFT JOIN logistics_mail_driver_splits split ON split.shipment_id=s.id
       WHERE s.id = $1 ${forUpdate ? 'FOR UPDATE OF s' : ''}`, [id]);
   if (!rows[0]) fail('Shipment not found', 'parcel_not_found', 404);
   return rows[0];
@@ -946,6 +991,13 @@ function partyRoles(shipment, userId, isAdmin) {
   if (shipment.origin_owner_id === userId) roles.push('origin_station');
   if (shipment.dest_owner_id === userId) roles.push('dest_station');
   return roles;
+}
+function hasParcelFinancialInterest(shipment, userId) {
+  // Releasing custody ends driver access, but the first driver still has
+  // a share of the delivery pay and cannot act as an independent reviewer.
+  return partyRoles(shipment, userId, false).length > 0
+    || (shipment.mail_split_linehaul_driver_id != null
+      && shipment.mail_split_linehaul_driver_id === userId);
 }
 function partyRole(shipment, userId, isAdmin) {
   return partyRoles(shipment, userId, isAdmin)[0] || null;
@@ -976,7 +1028,7 @@ async function getShipment({ shipmentId, userId, isAdmin = false }) {
   const privileged = roles.some(
     (r) => ['admin', 'sender', 'recipient'].includes(r));
   return {
-    shipment: presentShipment(shipment, cfg, roles, userId), role: roles[0], roles,
+    shipment: presentShipment(shipment, cfg, roles, userId), userId, role: roles[0], roles,
     // Custodians get the timeline shape, not customer notes, and
     // never the money ledger.
     custody: privileged ? events.rows : events.rows.map((e) => ({
@@ -1012,10 +1064,13 @@ async function listMine({ userId, mailRole=null, cursor=null }) {
   if(before){params.push(...before);condition+=" AND (s.created_at,s.id)<($2::timestamptz,$3::uuid)";}
   const { rows } = await pool.query(
     `SELECT s.*, os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
-            os.name AS origin_station_name, ds.name AS dest_station_name,to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS mail_cursor_created
+            os.name AS origin_station_name, ds.name AS dest_station_name,
+            split.linehaul_driver_user_id AS mail_split_linehaul_driver_id,
+            split.linehaul_pay_minor AS mail_split_linehaul_pay_minor, split.last_mile_pay_minor AS mail_split_last_mile_pay_minor,to_char(s.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS mail_cursor_created
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
+       LEFT JOIN logistics_mail_driver_splits split ON split.shipment_id=s.id
       WHERE (s.sender_user_id = $1 OR s.recipient_user_id = $1
          OR s.driver_user_id = $1 OR os.owner_user_id = $1 OR ds.owner_user_id = $1)
          ${condition}
@@ -1212,8 +1267,7 @@ async function confirmPrepaidFunding({ shipmentId, adminUserId, partnerReference
     if (shipment.payment_mode !== 'prepaid_partner') {
       fail('This parcel is not prepaid through a partner', 'parcel_prepaid_invalid', 409);
     }
-    const roles = partyRoles(shipment, adminUserId, false);
-    if (roles.length) {
+    if (hasParcelFinancialInterest(shipment, adminUserId)) {
       fail('A party to this parcel cannot verify its prepaid funding',
         'parcel_self_approve_forbidden', 403);
     }
@@ -1269,6 +1323,7 @@ async function intake({ shipmentId, userId, isAdmin = false, note,
     if (!roles.includes('origin_station') && !roles.includes('admin')) {
       fail('Only the origin station can intake this parcel', 'parcel_forbidden', 403);
     }
+    requireColdReleaseEvidence(shipment);
     assertTransition(shipment, 'dropped_off');
     if(shipment.price_breakdown?.mailProduct==='letter'&&(sealedIntact!==true||(contentsCategory!=null&&normalizeCategory(contentsCategory)!=='documents')))fail('Verify the sealed envelope exterior before intake','mail_seal_required');
     assertFunded(shipment);
@@ -1528,11 +1583,15 @@ async function driverOffers({ userId }) {
     .catch(() => ({ rows: [] }));
   const { rows } = await pool.query(
     `SELECT s.*, os.name AS origin_station_name, ds.name AS dest_station_name,
-            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
+            os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id,
+            split.linehaul_driver_user_id AS mail_split_linehaul_driver_id,
+            split.linehaul_pay_minor AS mail_split_linehaul_pay_minor, split.last_mile_pay_minor AS mail_split_last_mile_pay_minor
        FROM logistics_shipments s
        LEFT JOIN credit_stations os ON os.id = s.origin_station_id
        LEFT JOIN credit_stations ds ON ds.id = s.dest_station_id
-      WHERE s.status = 'dropped_off' AND s.driver_user_id IS NULL
+       LEFT JOIN logistics_mail_driver_splits split ON split.shipment_id=s.id
+      WHERE (s.status = 'dropped_off' OR (s.status='at_dest_station' AND s.mail_delivery_route_id IS NOT NULL AND split.shipment_id IS NOT NULL))
+        AND s.driver_user_id IS NULL
         AND s.pending_handoff IS NULL
         AND s.sender_user_id <> $1 AND s.recipient_user_id <> $1
         AND (os.owner_user_id IS NULL OR os.owner_user_id <> $1)
@@ -1559,7 +1618,8 @@ async function driverOffers({ userId }) {
     })),
     offers: rows
       .filter((r) => {
-        if(r.mail_delivery_route_id&&!(Date.parse(r.price_breakdown?.mailDelivery?.endsAt)>Date.now()))return false;
+        if(coldContainment.blocked(r))return false;
+        if(mailDelivery.windowExpired(r))return false;
         try { assertFunded(r); } catch { return false; }
         return driverBondOk(cfg, prof.rows[0],
           Number(r.declared_value_minor), r.currency,
@@ -1572,16 +1632,17 @@ async function driverOffers({ userId }) {
         required_bond_minor: requiredBondMinor(cfg,
           Number(r.declared_value_minor), r.currency,
           r.price_breakdown && r.price_breakdown.fxRateMicros),
-        origin_station_name: r.origin_station_name,
+        origin_station_name: r.mail_split_linehaul_driver_id?r.dest_station_name:r.origin_station_name,
         dest_station_name: r.dest_station_name,
-        driver_pay_minor: Math.round(
+        driver_pay_minor: r.mail_split_last_mile_pay_minor!=null?Number(r.mail_split_last_mile_pay_minor):Math.round(
           (Number(r.price_breakdown.baseMinor || 0)
             + Number(r.price_breakdown.distanceMinor || 0)
             + Number(r.price_breakdown.weightMinor || 0)
             + Number(r.price_breakdown.urgencyMinor || 0) + Number(r.price_breakdown.mailDeliveryMinor||0))
           * (r.price_breakdown.mailDriverShareBps??cfg.driver_share_bps) / 10000),
+        mail_last_mile_only:r.mail_split_linehaul_driver_id!=null,
         mail_delivery_mode:r.price_breakdown?.mailDelivery?.mode||'station',
-        mail_delivery_window:r.price_breakdown?.mailDelivery?{startsAt:r.price_breakdown.mailDelivery.startsAt,endsAt:r.price_breakdown.mailDelivery.endsAt}:null,
+        mail_delivery_window:mailDelivery.effectiveBooking(r)?{startsAt:mailDelivery.effectiveBooking(r).startsAt,endsAt:mailDelivery.effectiveBooking(r).endsAt}:null,
         driver_never_cash: true,
       })),
   };
@@ -1607,17 +1668,24 @@ async function driverAccept({ shipmentId, userId }) {
       'parcel_station_owner_driver', 403);
     }
     if (shipment.driver_user_id === userId
-      && shipment.pending_handoff === 'dispatch') {
+      && ['dispatch','last_mile_release'].includes(shipment.pending_handoff)) {
+      requireColdReleaseEvidence(shipment);
       return { shipment: presentShipment(shipment, cfg, ['driver'], userId), replayed: true };
     }
-    if(shipment.mail_delivery_route_id&&!(Date.parse(shipment.price_breakdown?.mailDelivery?.endsAt)>Date.now()))fail('The delivery window ended; Station exception handling is required','mail_route_not_active');
+    if(mailDelivery.windowExpired(shipment))fail('The delivery window ended; Station exception handling is required','mail_route_not_active');
     if (shipment.driver_user_id && shipment.driver_user_id !== userId) {
       fail('Another driver holds this parcel', 'parcel_driver_taken', 409);
     }
-    if (shipment.status !== 'dropped_off' || shipment.pending_handoff) {
+    const replacement=Boolean(shipment.status==='at_dest_station'&&shipment.mail_delivery_route_id&&shipment.mail_split_linehaul_driver_id);
+    if ((!replacement&&shipment.status !== 'dropped_off') || shipment.pending_handoff) {
       fail('This parcel is not awaiting a driver', 'parcel_transition_invalid', 409);
     }
+    requireColdReleaseEvidence(shipment);
     assertFunded(shipment);
+    if(shipment.mail_box_id){
+      if(!['held','prepaid'].includes(shipment.escrow_state))fail('Parcel escrow is not available','parcel_escrow_unfunded',409);
+      await assertNoOpenClaim(client,shipment.id);
+    }
     const required = requiredBondMinor(cfg,
       Number(shipment.declared_value_minor), shipment.currency,
       shipment.price_breakdown && shipment.price_breakdown.fxRateMicros);
@@ -1632,15 +1700,15 @@ async function driverAccept({ shipmentId, userId }) {
       fail('Declared value needs a higher available driver bond',
         'parcel_bond_insufficient', 403);
     }
-    const updated = await setStatus(client, shipment, 'dropped_off', {
+    const updated = await setStatus(client, shipment, replacement?'at_dest_station':'dropped_off', {
       driver_user_id: userId,
       driver_bond_hold_minor: required,
-      pending_handoff: 'dispatch',
+      pending_handoff: replacement?'last_mile_release':'dispatch',
       pending_handoff_by: userId,
       pending_handoff_at: new Date(),
     });
     await custody(client, shipment.id, 'driver_accepted', userId, 'driver',
-      shipment.origin_station_id, null);
+      replacement?shipment.dest_station_id:shipment.origin_station_id, replacement?'mail_last_mile_replacement':null);
     return { shipment: presentShipment(updated, cfg, ['driver'], userId) };
   });
 }
@@ -1653,7 +1721,9 @@ async function arriveDest({ shipmentId, userId, isAdmin = false, note }) {
       fail('Only the assigned driver can record arrival for confirmation',
         'parcel_forbidden', 403);
     }
-    assertTransition(shipment, 'at_dest_station');
+    const recoveryReturn=Boolean(shipment.mail_delivery_route_id&&shipment.status==='exception'&&shipment.exception_from_status==='out_for_delivery');
+    if(recoveryReturn&&shipment.driver_user_id!==userId)fail('Only the assigned driver can return the parcel to Station custody','parcel_forbidden',403);
+    if(!recoveryReturn)assertTransition(shipment, 'at_dest_station');
     if (shipment.pending_handoff) {
       fail('A handoff is already awaiting confirmation', 'parcel_handoff_pending', 409);
     }
@@ -1670,14 +1740,136 @@ async function arriveDest({ shipmentId, userId, isAdmin = false, note }) {
     return { shipment: presentShipment(updated, cfg, roles, userId) };
   });
 }
+function assertAuthorizedLastMile(shipment,cfg){
+  // Both Hub shipment legs are created on the Station-only purchase contract.
+  // Neither a driver nor a generic parcel endpoint can change it to home delivery.
+  if(shipment.hub_marketplace_order_id||shipment.hub_marketplace_return_order_id)
+    fail('Hub shipment is reserved for Station collection','hub_station_pickup_required',409);
+  if(shipment.mail_box_id&&!shipment.mail_delivery_route_id)
+    fail('This Mail parcel is for Station pickup','mail_delivery_not_booked',409);
+  assertFunded(shipment);
+  if(!['held','prepaid'].includes(shipment.escrow_state))
+    fail('Parcel escrow is not available for last-mile release','parcel_escrow_unfunded',409);
+}
+async function assertMailReleaseCustody(client,shipment,{requireActiveDriver=false}={}){
+  if(!shipment.mail_delivery_route_id)return;
+  if(shipment.status!=='at_dest_station'||!shipment.dest_station_id||!shipment.driver_user_id)
+    fail('The destination Station and assigned driver must confirm custody','mail_delivery_driver_required',409);
+  const {rows}=await client.query(`SELECT 1 FROM logistics_custody_events
+    WHERE shipment_id=$1 AND station_id=$2 AND event_type='arrived_dest' LIMIT 1`,[shipment.id,shipment.dest_station_id]);
+  if(!rows[0])fail('Confirmed destination receipt is required','parcel_dest_receipt_required',409);
+  if(requireActiveDriver){
+    const active=await client.query(`SELECT 1 FROM logistics_driver_profiles p JOIN users u ON u.id=p.user_id
+      WHERE p.user_id=$1 AND p.status='active' AND u.is_active IS TRUE AND u.deleted_at IS NULL AND NOT COALESCE(u.is_banned,FALSE)`,[shipment.driver_user_id]);
+    if(!active.rows[0])fail('Assigned driver is not currently eligible','parcel_driver_required',403);
+  }
+}
+function mailSplitAmounts(shipment){
+  const q=shipment.price_breakdown||{};
+  const parts=[q.baseMinor,q.distanceMinor,q.weightMinor,q.urgencyMinor,q.mailDeliveryMinor].map(n=>Number(n??0));
+  const share=q.mailDriverShareBps;
+  if(!shipment.mail_delivery_route_id||!parts.every(n=>Number.isSafeInteger(n)&&n>=0)
+    ||!Number.isSafeInteger(share)||share<1||share>10000||parts[4]<=0)return null;
+  const linehaul=parts.slice(0,4).reduce((sum,n)=>sum+n,0),total=linehaul+parts[4];
+  if(!Number.isSafeInteger(total)||!Number.isSafeInteger(total*share))return null;
+  const linehaulPayMinor=Math.round(linehaul*share/10000);
+  const lastMilePayMinor=Math.round(total*share/10000)-linehaulPayMinor;
+  return linehaulPayMinor>0&&lastMilePayMinor>0?{linehaulPayMinor,lastMilePayMinor}:null;
+}
+function reliefStage(shipment){
+  const state=shipment.status==='exception'?shipment.exception_from_status:shipment.status;
+  if(!shipment.mail_box_id||!shipment.driver_user_id)return null;
+  if(state==='dropped_off'&&(!shipment.pending_handoff||shipment.pending_handoff==='dispatch'))return 'origin';
+  if(shipment.status==='at_dest_station'&&shipment.mail_delivery_route_id
+    &&(!shipment.pending_handoff||shipment.pending_handoff==='last_mile_release')){
+    if(shipment.mail_split_linehaul_driver_id)return 'replacement';
+    if(!shipment.pending_handoff&&mailSplitAmounts(shipment))return 'split';
+  }
+  return null;
+}
+function releaseAssignmentToken(shipment){
+  if(!shipment.driver_user_id)return null;
+  return crypto.createHash('sha256').update(JSON.stringify([shipment.id,shipment.driver_user_id,
+    shipment.pending_handoff_at,shipment.updated_at])).digest('hex');
+}
+async function releaseMailDriver({shipmentId,userId,expectedAssignment,confirmSplit,
+ expectedLinehaulMinor,expectedLastMileMinor}){
+ return withTransaction(pool,async client=>{
+  const cfg=await getConfig(client);
+  const shipment=await loadShipment(client,shipmentId,{forUpdate:true});
+  const roles=partyRoles(shipment,userId,false),stage=reliefStage(shipment);
+  if(!roles.some(r=>['driver','origin_station','dest_station'].includes(r)))fail('Shipment not found','parcel_not_found',404);
+  if(!stage||stage==='origin'&&!roles.some(r=>['driver','origin_station'].includes(r))
+     ||stage==='replacement'&&!roles.some(r=>['driver','dest_station'].includes(r))
+     ||stage==='split'&&!roles.includes('driver'))
+    fail('Driver custody cannot be reassigned from this stage','mail_driver_release_unavailable',409);
+  if(expectedAssignment!==releaseAssignmentToken(shipment))fail('Assignment changed; reload shipment','mail_driver_assignment_changed',409);
+  await assertNoOpenClaim(client,shipment.id);
+  const unpaid=await client.query("SELECT id FROM logistics_parcel_claims WHERE shipment_id=$1 AND status='approved' LIMIT 1",[shipment.id]);
+  if(unpaid.rows[0])fail('An approved unpaid claim holds this parcel','parcel_claim_open',409);
+  if(stage!=='origin'){
+    assertFunded(shipment);
+    if(!['held','prepaid'].includes(shipment.escrow_state))fail('Parcel escrow is not available','parcel_escrow_unfunded',409);
+    // Destination receipt means physical custody returned to Station.
+    // Neither an exception while in the driver's hands nor an unconfirmed
+    // release can authorize a split.
+    if(shipment.status!=='at_dest_station')fail('Confirm Station custody first','parcel_dest_receipt_required',409);
+    await assertMailReleaseCustody(client,shipment);
+  }
+  if(stage==='split'){
+    const amounts=mailSplitAmounts(shipment);
+    if(confirmSplit!==true||!amounts||expectedLinehaulMinor!==amounts.linehaulPayMinor||expectedLastMileMinor!==amounts.lastMilePayMinor)
+      fail('Review and affirm the exact existing compensation split','mail_driver_split_consent_required',409);
+    // Share and fee are frozen in the paid quote. No actor can choose
+    // a new fee or change the previous driver's entitlement.
+    await client.query(`INSERT INTO logistics_mail_driver_splits
+      (shipment_id,linehaul_driver_user_id,linehaul_pay_minor,last_mile_pay_minor) VALUES($1,$2,$3,$4)`,
+      [shipment.id,userId,amounts.linehaulPayMinor,amounts.lastMilePayMinor]);
+  }
+  const updated=await setStatus(client,shipment,shipment.status,{driver_user_id:null,driver_bond_hold_minor:0,
+   pending_handoff:null,pending_handoff_by:null,pending_handoff_at:null});
+  await custody(client,shipment.id,'driver_released',userId,roles.includes('driver')?'driver':stage==='origin'?'origin_station':'dest_station',
+    stage==='origin'?shipment.origin_station_id:shipment.dest_station_id,
+    stage==='origin'?'released_before_dispatch':stage==='split'?'voluntary_linehaul_split':'released_before_last_mile');
+  // Old driver's view is reduced after they release assignment.
+  return {shipment:presentShipment(updated,cfg,partyRoles(updated,userId,false),userId)};
+ },'mail_release_driver');
+}
+async function rebookMailShipment({shipmentId,userId,...input}){
+ return withTransaction(pool,async client=>{
+  const cfg=await getConfig(client);
+  const shipment=await loadShipment(client,shipmentId,{forUpdate:true});
+  if(shipment.recipient_user_id!==userId)fail('Shipment not found','parcel_not_found',404);
+  const previousRecovery=shipment.price_breakdown?.mailDeliveryRecovery;
+  if(input.consent===true&&previousRecovery?.routeId===input.routeId&&previousRecovery?.fromRouteId===input.expectedRouteId
+    &&shipment.mail_delivery_route_id===input.routeId)return {shipment:presentShipment(shipment,cfg,['recipient'],userId),replayed:true};
+  assertFunded(shipment);
+  if(!['held','prepaid'].includes(shipment.escrow_state))fail('Parcel escrow is not available','parcel_escrow_unfunded',409);
+  await assertNoOpenClaim(client,shipment.id);
+  const unpaid=await client.query("SELECT id FROM logistics_parcel_claims WHERE shipment_id=$1 AND status='approved' LIMIT 1",[shipment.id]);
+  if(unpaid.rows[0])fail('An approved unpaid claim holds this parcel','parcel_claim_open',409);
+  const recovered=await mailDelivery.rebook(client,shipment,userId,input);
+  const updated=await setStatus(client,shipment,shipment.status,{
+   mail_delivery_route_id:recovered.routeId,mail_destination_ciphertext:recovered.encryptedDestination,
+   price_breakdown:JSON.stringify({...shipment.price_breakdown,mailDeliveryRecovery:recovered.terms})
+  });
+  await custody(client,shipment.id,'mail_rebooked',userId,'recipient',shipment.dest_station_id,recovered.evidence);
+  return {shipment:presentShipment(updated,cfg,['recipient'],userId)};
+ },'mail_rebook_delivery');
+}
 async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
     const roles = partyRoles(shipment, userId, isAdmin);
     if(shipment.mail_box_id&&!roles.some(r=>['driver','dest_station','admin'].includes(r)))fail('Shipment not found','parcel_not_found',404);
-    if(shipment.mail_box_id&&!shipment.mail_delivery_route_id)fail('This Mail parcel is for Station pickup','mail_delivery_not_booked');
-    if(shipment.mail_delivery_route_id)await mailDelivery.checkRelease(client,shipment);
+    if(!roles.some(r=>['driver','dest_station','admin'].includes(r)))fail('Only a custodian can start last mile','parcel_forbidden',403);
+    assertAuthorizedLastMile(shipment,cfg);
+    await assertNoOpenClaim(client,shipment.id);
+    if(shipment.mail_delivery_route_id){
+      await assertMailReleaseCustody(client,shipment,{requireActiveDriver:true});
+      await mailDelivery.checkRelease(client,shipment);
+    }
     if (shipment.status === 'in_transit') {
       // Driver already holds custody; a destination station parcel
       // must be received by that station first.
@@ -1688,6 +1880,7 @@ async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
       if (!roles.includes('driver') && !roles.includes('admin')) {
         fail('Only the assigned driver can start last mile', 'parcel_forbidden', 403);
       }
+      requireColdReleaseEvidence(shipment);
       const updated = await setStatus(client, shipment, 'out_for_delivery');
       await custody(client, shipment.id, 'out_for_delivery', userId, roles[0],
         shipment.dest_station_id, null);
@@ -1702,6 +1895,7 @@ async function outForDelivery({ shipmentId, userId, isAdmin = false }) {
     if (shipment.pending_handoff) {
       fail('A handoff is already awaiting confirmation', 'parcel_handoff_pending', 409);
     }
+    requireColdReleaseEvidence(shipment);
     const updated = await setStatus(client, shipment, shipment.status, {
       pending_handoff: 'last_mile_release',
       pending_handoff_by: userId,
@@ -1736,7 +1930,9 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntac
       if (!roles.includes('origin_station') && !roles.includes('admin')) {
         fail('Only the origin station can confirm dispatch', 'parcel_forbidden', 403);
       }
+      requireColdReleaseEvidence(shipment);
       assertTransition(shipment, 'in_transit');
+      if(mailDelivery.windowExpired(shipment))fail('The delivery window ended; recover the booking before dispatch','mail_route_not_active',409);
       assertFunded(shipment);
       updated = await setStatus(client, shipment, 'in_transit', clear);
       await custody(client, shipment.id, 'dispatched', userId, roles[0],
@@ -1745,13 +1941,21 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntac
       if (!roles.includes('dest_station') && !roles.includes('admin')) {
         fail('Only the destination station can confirm receipt', 'parcel_forbidden', 403);
       }
-      assertTransition(shipment, 'at_dest_station');
+      const recoveryReturn=Boolean(shipment.mail_delivery_route_id&&shipment.status==='exception'&&shipment.exception_from_status==='out_for_delivery');
+      if(recoveryReturn){
+        if(!roles.includes('dest_station')||shipment.pending_handoff_by!==shipment.driver_user_id)fail('The destination Station must confirm physical return','parcel_forbidden',403);
+      }else assertTransition(shipment, 'at_dest_station');
       updated = await setStatus(client, shipment, 'at_dest_station', {
-        ...clear, arrived_dest_at: new Date(),
+        ...clear, arrived_dest_at:shipment.arrived_dest_at||new Date(),exception_from_status:null,
       });
       await custody(client, shipment.id, 'arrived_dest', userId, roles[0],
         shipment.dest_station_id, null);
-      if (shipment.cold_chain) {
+      if(coldContainment.blocked(shipment)){
+        // Record the actual receiving custodian before containment.
+        // No delivery, settlement, disposal or invented quality clearance.
+        updated=await setStatus(client,updated,'exception',{exception_from_status:'at_dest_station'});
+        await custody(client,shipment.id,'exception',userId,'system',shipment.dest_station_id,coldContainment.reason);
+      } else if (shipment.cold_chain) {
         const hours = (Date.now() - new Date(shipment.created_at).getTime()) / 3600000;
         if (hours > cfg.cold_chain_max_hours) {
           updated = await setStatus(client, updated, 'exception', {
@@ -1762,17 +1966,24 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false, sealedIntac
         }
       }
     } else if (pending === 'last_mile_release') {
-      if(shipment.mail_delivery_route_id)await mailDelivery.checkRelease(client,shipment);
+      assertAuthorizedLastMile(shipment,cfg);
+      await assertNoOpenClaim(client,shipment.id);
+      if(shipment.mail_delivery_route_id){
+        await assertMailReleaseCustody(client,shipment,{requireActiveDriver:true});
+        await mailDelivery.checkRelease(client,shipment);
+      }
       const initiatorWasDriver = shipment.pending_handoff_by === shipment.driver_user_id;
       const initiatorWasDest = shipment.pending_handoff_by === shipment.dest_owner_id;
       const ok = roles.includes('admin')
         || (initiatorWasDriver ? roles.includes('dest_station')
           : initiatorWasDest ? roles.includes('driver')
             : roles.includes('driver') || roles.includes('dest_station'));
-      if (!ok) {
+      const mailCustodianOk=!shipment.mail_delivery_route_id||(initiatorWasDriver&&roles.includes('dest_station'))||(initiatorWasDest&&roles.includes('driver'));
+      if (!ok||!mailCustodianOk) {
         fail('The other custodian must confirm last-mile release',
           'parcel_forbidden', 403);
       }
+      requireColdReleaseEvidence(shipment);
       assertTransition(shipment, 'out_for_delivery');
       updated = await setStatus(client, shipment, 'out_for_delivery', clear);
       await custody(client, shipment.id, 'out_for_delivery', userId, roles[0],
@@ -1819,6 +2030,8 @@ async function resumeException({ shipmentId, userId, isAdmin = false }) {
     if (shipment.status !== 'exception' || !shipment.exception_from_status) {
       fail('This parcel is not in exception', 'parcel_transition_invalid', 409);
     }
+    requireColdReleaseEvidence(shipment);
+    if(mailDelivery.windowExpired(shipment))fail('Choose a new approved window or confirm return to Station custody','mail_route_not_active',409);
     const updated = await setStatus(client, shipment,
       shipment.exception_from_status, { exception_from_status: null });
     await custody(client, shipment.id, 'exception_resolved', userId, roles[0],
@@ -1837,6 +2050,7 @@ async function returnShipment({ shipmentId, userId, isAdmin = false, note }) {
     const custodian = roles.some((r) => ['driver', 'origin_station',
       'dest_station', 'admin'].includes(r));
     if (!custodian) fail('Only a custodian can return this parcel', 'parcel_forbidden', 403);
+    requireColdReleaseEvidence(shipment);
     assertTransition(shipment, 'returned');
     const updated = await setStatus(client, shipment, 'returned', {
       pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
@@ -1855,8 +2069,19 @@ async function releaseEscrow(client, cfg, shipment) {
   const driverPay = shipment.driver_user_id
     ? Math.round(transport * (q.mailDriverShareBps??cfg.driver_share_bps) / 10000) : 0;
   const platformFee = transport - driverPay;
+  let driverLegs=[['release_driver',driverPay,shipment.driver_user_id,'release-driver','Logistics driver pay on proof of delivery']];
+  if(shipment.mail_split_linehaul_driver_id){
+    const amounts=mailSplitAmounts(shipment);
+    const linehaul=Number(shipment.mail_split_linehaul_pay_minor),lastMile=Number(shipment.mail_split_last_mile_pay_minor);
+    if(!shipment.driver_user_id||!amounts||linehaul!==amounts.linehaulPayMinor||lastMile!==amounts.lastMilePayMinor||linehaul+lastMile!==driverPay)
+      fail('Mail split entitlement does not match the funded quote','mail_driver_split_invalid',409);
+    driverLegs=[
+      ['release_driver',linehaul,shipment.mail_split_linehaul_driver_id,'release-driver-linehaul','Voluntary Mail linehaul entitlement on proof of delivery'],
+      ['release_driver',lastMile,shipment.driver_user_id,'release-driver-last-mile','Accepted Mail last-mile entitlement on proof of delivery']
+    ];
+  }
   const legs = [
-    ['release_driver', driverPay, shipment.driver_user_id, 'release-driver', 'Logistics driver pay on proof of delivery'],
+    ...driverLegs,
     ['release_origin_station', Number(q.handlingOriginMinor || 0), shipment.origin_owner_id, 'release-origin', 'Logistics origin station handling fee'],
     ['release_dest_station', Number(q.handlingDestMinor || 0), shipment.dest_owner_id, 'release-dest', 'Logistics destination station handling fee'],
   ];
@@ -1901,8 +2126,12 @@ async function deliverInTransaction({ shipmentId, userId, isAdmin = false, picku
       fail('Only the destination station or assigned driver can complete delivery',
         'parcel_forbidden', 403);
     }
+    if((shipment.hub_marketplace_order_id||shipment.hub_marketplace_return_order_id||(shipment.mail_box_id&&!shipment.mail_delivery_route_id))
+      &&(shipment.status!=='at_dest_station'||shipment.dest_owner_id!==userId))
+      fail('Station pickup requires destination Station custody and operator','parcel_station_pickup_required',403);
     if(shipment.price_breakdown?.mailProduct==='letter'&&sealedIntact!==true)fail('Verify the sealed envelope exterior before delivery','mail_seal_required');
     if(shipment.mail_delivery_route_id&&(!roles.includes('driver')||shipment.driver_user_id!==userId||shipment.status!=='out_for_delivery'))fail('Scheduled Mail requires confirmed assigned-driver delivery','mail_delivery_driver_required',403);
+    requireColdReleaseEvidence(shipment);
     assertTransition(shipment, 'delivered');
     if (shipment.pending_handoff) {
       fail('A handoff is awaiting confirmation', 'parcel_handoff_pending', 409);
@@ -2037,6 +2266,7 @@ async function cancel({ shipmentId, userId, isAdmin = false }) {
     if (!roles.includes('sender') && !roles.includes('admin')) {
       fail('Only the sender can cancel', 'parcel_forbidden', 403);
     }
+    if(shipment.status!=='created')requireColdReleaseEvidence(shipment);
     const funded = Number(shipment.sender_paid_minor || 0)
       + Number(shipment.prepaid_funded_minor || 0)
       + Number(shipment.recipient_fee_minor || 0);
@@ -2233,7 +2463,7 @@ async function decideClaim({ claimId, adminUserId, approve, note, attribution })
       fail('Claim custody changed; independent review is required', 'parcel_claim_outcome_conflict', 409);
     }
     if (!shipment) shipment = await loadShipment(client, claim.shipment_id, { forUpdate: true });
-    if (partyRoles(shipment, adminUserId, false).length
+    if (hasParcelFinancialInterest(shipment, adminUserId)
       || claim.claimant_user_id === adminUserId) {
       fail('A party to this parcel cannot decide its claim',
         'parcel_self_approve_forbidden', 403);
@@ -2451,7 +2681,7 @@ async function resolveEscrow({ shipmentId, adminUserId, note }) {
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
-    if (partyRoles(shipment, adminUserId, false).length) {
+    if (hasParcelFinancialInterest(shipment, adminUserId)) {
       fail('A party to this parcel cannot resolve its escrow',
         'parcel_self_approve_forbidden', 403);
     }
@@ -2634,7 +2864,7 @@ module.exports = {
   convertUsdMinor, sanitizeConfig, haversineKm, getConfig, setConfig: releaseFence.wrap('parcelConfigWrite', setConfig),
   listStations, quote: releaseFence.wrap('parcelQuote', quote), createShipment: releaseFence.wrap('parcelCreate', createShipment), getShipment, listMine, trackPublic,
   recipientConsent, senderConsent, issuePickupCode, confirmPrepaidFunding, intake,
-  registerDriver, driverOffers, driverAccept, arriveDest, outForDelivery,
+  registerDriver, driverOffers, driverAccept, releaseMailDriver, rebookMailShipment, arriveDest, outForDelivery,
   confirmHandoff, markException, resumeException, returnShipment, deliver,
   payStorageFee, cancel, openClaim, decideClaim, resolveEscrow, adminOverview,
 };

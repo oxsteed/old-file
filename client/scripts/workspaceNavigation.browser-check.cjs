@@ -15,7 +15,7 @@ test('workspace navigation defers inactive editors and remains usable during del
       const catalog = catalogs[language];
       const startFromApproval = language === 'en';
       fixture.state.user = { ...fixture.state.user, role: 'customer', default_mode: 'customer', preferred_language: language };
-      const business = { id: 4, business_name: 'Fixture Service Team', business_kind: 'service', status: 'active', setup_status: 'active', role: 'owner', is_owner: true, currency: 'USD', address_country: 'US' };
+      const business = { id: 4, business_name: 'Fixture Service Team', business_kind: 'service', status: 'active', setup_status: 'active', role: 'owner', is_owner: true, currency: 'USD', address_country: 'US', profile_version: 1, currency_code:'USD' };
       fixture.state.readResponses = {
         '/api/businesses': { businesses: [business] }, '/api/businesses/managed': { businesses: [] },
         '/api/me/businesses': { data: { items: [business] } },
@@ -72,7 +72,8 @@ test('workspace navigation defers inactive editors and remains usable during del
           await mobileSelect.selectOption(key);
           assert.equal(await mobileSelect.inputValue(), key);
         } else {
-          const button = tabs.getByRole('button', { name: label, exact: true });
+          const button = tabs.locator(`button[data-workspace-tab="${key}"]`);
+          assert.equal(await button.innerText(),label);
           await button.click();
           assert.equal(await button.getAttribute('aria-pressed'), 'true');
         }
@@ -105,7 +106,7 @@ test('workspace navigation defers inactive editors and remains usable during del
         await page.waitForFunction(() => document.activeElement.id === 'main-content');
         for (const editor of editors) assert.equal(assets.some(asset => asset.includes(`/${editor}-`)), false, `${editor} is not needed for overview`);
 
-        const profileTab = tabs.getByRole('button', { name: catalog.businessHub.tabEditProfile, exact: true });
+        const profileTab = tabs.locator('button[data-workspace-tab=profile]');
         if (isMobile) {
           await mobileSelect.focus();
           assert.equal(await mobileSelect.evaluate(node => document.activeElement === node), true);
@@ -127,8 +128,10 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(await page.locator('.bh-header .ti-workspace').textContent(), catalog.tenantIdentity.businessHub);
         assert.equal(await page.locator('.bh-page > .ti-powered-by').count(), 1);
         assert.equal(await page.locator('.bh-page > .ti-powered-by').getByText(catalog.tenantIdentity.poweredBy, { exact: true }).count(), 1);
+        if(isMobile)await page.locator('.bh-header-actions-toggle').click();
         assert.ok(await page.getByRole('link', { name: catalog.tenantIdentity.exitHome, exact: true }).isEnabled());
-        assert.ok(isMobile ? await mobileSelect.isEnabled() : await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).isEnabled());
+        if(isMobile)await page.locator('.bh-header-actions-toggle').click();
+        assert.ok(isMobile ? await mobileSelect.isEnabled() : await page.locator('[data-workspace-tab=overview]').isEnabled());
         await selectPanel('overview', catalog.businessHub.tabOverview);
         // The retained profile panel stays mounted under `hidden` while its
         // editor chunk loads, so its fallback remains in the DOM alongside
@@ -163,6 +166,7 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(fixture.state.requests.filter(request => request.path === '/api/businesses/4/profile-edit').length, profileReads, 'warm returns do not refetch and overwrite edits');
         timings.push({ language, transition: 'warm-profile-return', ms: Date.now() - start });
 
+        if(isMobile)await page.locator('.bh-header-actions-toggle').click();
         await page.locator('.bh-header-actions').getByRole('button', { name: `+ ${catalog.businessHub.addBusiness}`, exact: true }).click();
         const loadingDialog = page.getByRole('dialog', { name: catalog.businessHub.rooms.loadingWorkspace, exact: true });
         await loadingDialog.waitFor();
@@ -211,18 +215,21 @@ test('workspace navigation defers inactive editors and remains usable during del
     try {
       await teamPage.goto(fixture.origin + '/business/4/workspace/profile');
       await teamPage.locator('.business-operations__card dd', { hasText: '2' }).waitFor();
-      await teamPage.waitForURL('**/business/4/workspace');
+      assert.ok(teamPage.url().endsWith('/workspace/profile'));
+      await teamPage.locator('.bh-navigation-warning').getByRole('button').waitFor();
       assert.equal(await teamPage.locator('.bh-tabs').getByRole('button', { name: catalogs.en.businessHub.tabEditProfile, exact: true }).count(), 0);
       assert.equal(await teamPage.locator('.bpe-studio').count(), 0);
       assert.equal(await teamPage.locator('.bh-tabs').getByRole('button', { name: /media/i }).count(), 0);
       await teamPage.goto(fixture.origin + '/business/4/workspace/media');
       await teamPage.locator('.business-operations__card dd', { hasText: '2' }).waitFor();
-      await teamPage.waitForURL('**/business/4/workspace');
+      assert.ok(teamPage.url().endsWith('/workspace/media'));
+      await teamPage.locator('.bh-navigation-warning').getByRole('button').waitFor();
       assert.ok(!teamAssets.includes('/api/businesses/4/profile-edit'));
       assert.ok(!teamAssets.some(asset => asset.includes('/BusinessMediaTab-')));
       for (const editor of editors) assert.equal(teamAssets.some(asset => asset.includes(`/${editor}-`)), false, `employee does not download ${editor}`);
-      await teamPage.locator('.bh-tabs').getByRole('button', { name: catalogs.en.businessHub.tabTeamLabel, exact: true }).click();
-      await teamPage.locator('.bh-tabs .active', { hasText: catalogs.en.businessHub.tabTeamLabel }).waitFor();
+      assert.equal(await teamPage.locator('button[data-workspace-tab=team]').count(),0,'team roster requires delegated manager+team.view');
+      await teamPage.locator('button[data-workspace-tab=my-work]').click();
+      await teamPage.locator('button[data-workspace-tab=my-work][aria-current=page]').waitFor();
     } finally { await teamContext.close(); }
     assert.equal(fixture.state.writes.some(route => route.startsWith('/api/businesses')), false, 'navigation does not submit business writes');
     console.log(JSON.stringify({ syntheticNavigationTimings: timings }));
@@ -232,7 +239,7 @@ test('workspace navigation defers inactive editors and remains usable during del
 test('an unavailable editor read never substitutes a partial business listing', { timeout: 45000 }, async () => {
   const fixture = await startPwaFixture();
   fixture.state.user = { ...fixture.state.user, role: 'customer', default_mode: 'customer' };
-  const business = { id: 4, business_name: 'Listed service team', business_kind: 'service', status: 'active', setup_status: 'active', role: 'owner', is_owner: true, currency: 'USD', address_country: 'US' };
+  const business = { id: 4, business_name: 'Listed service team', business_kind: 'service', status: 'active', setup_status: 'active', role: 'owner', is_owner: true, currency: 'USD', address_country: 'US', profile_version: 1, currency_code:'USD' };
   fixture.state.readResponses = {
     '/api/businesses': { businesses: [business] }, '/api/businesses/managed': { businesses: [] },
     '/api/me/businesses': { data: { items: [business] } },
@@ -264,7 +271,7 @@ test('an unavailable editor read never substitutes a partial business listing', 
 test('profile drafts and delayed reads stay within their business and account', { timeout: 90000 }, async () => {
   const fixture = await startPwaFixture();
   fixture.state.user = { ...fixture.state.user, role: 'customer', default_mode: 'customer' };
-  const first = { id: 4, business_name: 'First service team', business_kind: 'service', status: 'active', setup_status: 'active', role: 'owner', is_owner: true, currency: 'USD', address_country: 'US' };
+  const first = { id: 4, business_name: 'First service team', business_kind: 'service', status: 'active', setup_status: 'active', role: 'owner', is_owner: true, currency: 'USD', address_country: 'US', profile_version: 1, currency_code:'USD' };
   const second = { ...first, id: 5, business_name: 'Second service team' };
   fixture.state.readResponses = {
     '/api/businesses': { businesses: [first, second] }, '/api/businesses/managed': { businesses: [] },
@@ -311,7 +318,14 @@ test('profile drafts and delayed reads stay within their business and account', 
     await openIdentity();
     assert.equal(await page.locator('#bh-business-name').inputValue(), first.business_name);
     await page.locator('#bh-business-name').fill('Saved first profile');
-    fixture.state.readResponses['/api/businesses/4/profile-edit'] = { business: { ...first, business_name: 'Saved first profile' } };
+    fixture.state.writeHandlers['/api/businesses/4']=({method,body})=>{
+      assert.equal(method,'PUT');
+      assert.equal(String(body.expected_profile_version),'1');
+      assert.equal(body.business_name,'Saved first profile');
+      const saved={...first,business_name:body.business_name,profile_version:2};
+      fixture.state.readResponses['/api/businesses/4/profile-edit']={business:saved};
+      return {data:{business:saved}};
+    };
     const readsBeforeSave = fixture.state.requests.filter(request => request.path === '/api/businesses/4/profile-edit').length;
     await page.getByRole('button', { name: 'Save Profile', exact: true }).click();
     await page.waitForFunction(() => {

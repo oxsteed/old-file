@@ -558,7 +558,7 @@ exports.revokeAgencyLink = handle(async (req, res) => {
 
 exports.listCandidateAlerts = handle(async (req, res) => {
   const { access } = await employerContext(req, { agencyPermission: 'source_talent' });
-  res.json({ alerts: await candidates.listAlerts(pool, access.businessId) });
+  res.json({ alerts: await candidates.listAlerts(pool, access) });
 });
 exports.createCandidateAlert = handle(async (req, res) => {
   const { user, access } = await employerContext(req, { agencyPermission: 'source_talent' });

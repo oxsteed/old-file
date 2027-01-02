@@ -19,6 +19,8 @@
 # check  verifies both leaves against the CA, that each SAN covers its
 #        host, and that nothing expires within 30 days.
 #
+# Newly issued keys use RSA-3072 for classical authentication strength.
+# Existing RSA CAs can still issue rotated leaves; this is not PQ authentication.
 # Private keys are written 0600. Never commit the output directory;
 # ca.key stays offline with the operator (see runbook custody).
 set -euo pipefail
@@ -86,7 +88,7 @@ san_list() {
 
 issue_leaf() {
   local name="$1" host="$2"
-  openssl req -newkey rsa:2048 -nodes \
+  openssl req -newkey rsa:3072 -nodes \
     -keyout "$out/$name.key.new" -out "$out/$name.csr" \
     -subj "/CN=${host}" >/dev/null 2>&1
   openssl x509 -req -in "$out/$name.csr" \
@@ -135,7 +137,7 @@ case "$mode" in
   init)
     mkdir -p "$out"
     [ ! -f "$out/ca.crt" ] || die "$out/ca.crt already exists; use rotate for leaves, or a new directory for a new CA"
-    openssl req -x509 -newkey rsa:2048 -nodes \
+    openssl req -x509 -newkey rsa:3072 -nodes \
       -keyout "$out/ca.key" -out "$out/ca.crt" \
       -days "$CA_DAYS" -sha256 -subj "/CN=OxSteed Internal CA" \
       -addext "basicConstraints=critical,CA:TRUE" \
