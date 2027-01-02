@@ -178,18 +178,31 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         assert.equal(keyboardLayout.sendHit,true,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
-        // The viewport observer and shell rerenders can settle on different
-        // frames. Require the restored viewport, no active keyboard/composer,
-        // and the actual chrome visibility together before the exact checks.
-        await page.waitForFunction((requireNav)=>{
-          const root=document.documentElement,header=document.querySelector('.media-app-header'),nav=document.querySelector('.media-bottom-nav');
-          return !root.classList.contains('pwa-keyboard-open')&&!root.classList.contains('mobile-composer-open')&&
-            !document.querySelector('.media-messages-page [data-mobile-composer-active]')&&!document.querySelector('.media-keyboard-open')&&
-            header&&getComputedStyle(header).visibility==='visible'&&(!requireNav||nav&&getComputedStyle(nav).visibility==='visible');
+        // The resize observer and CSS :has() invalidation need not settle in
+        // the same frame. Observe restored geometry, chrome and markers in
+        // one browser snapshot instead of sampling between separate waits.
+        const restored=await page.waitForFunction(expectNav=>{
+          const root=document.documentElement,shell=document.querySelector('.media-reference-shell');
+          if(!shell)return false;
+          const header=shell.querySelector('.media-app-header'),nav=shell.querySelector('.media-bottom-nav');
+          if(!header||!nav)return false;
+          const state={
+            open:root.classList.contains('pwa-keyboard-open')||root.classList.contains('mobile-composer-open')||
+              Boolean(document.querySelector('.media-keyboard-open'))||Boolean(document.querySelector('.media-messages-page [data-mobile-composer-active]')),
+            header:getComputedStyle(header).visibility,nav:getComputedStyle(nav).visibility,
+            height:window.visualViewport.height,layoutHeight:innerHeight,
+          };
+          return !state.open&&Math.abs(state.height-state.layoutHeight)<=2&&state.header==='visible'&&
+            (!expectNav||state.nav==='visible') ? state : false;
         },scenario.height>520,{timeout:5000});
-        assert.equal(await page.locator('.media-app-header').evaluate(el=>getComputedStyle(el).visibility),'visible');
-        if(scenario.height>520)assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'visible');
+        const restoredState=await restored.jsonValue();
+        await restored.dispose();
+        assert.equal(restoredState.open,false);
+        assert.equal(restoredState.header,'visible');
+        assert.ok(Math.abs(restoredState.height-restoredState.layoutHeight)<=2,JSON.stringify(restoredState));
+        if(scenario.height>520)assert.equal(restoredState.nav,'visible');
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
+        assert.equal(new URL(page.url()).pathname,'/media/messages');
       }
 
       assert.equal(fixture.state.writes.includes('/api/messages/conversations/' + conversation), false);

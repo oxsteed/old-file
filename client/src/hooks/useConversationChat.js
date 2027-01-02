@@ -234,6 +234,7 @@ export function useConversationChat(
         setBusinessConversationType(res?.conversation_type || null);
         setBusinessMeta({
           canReply: res?.permissions?.canReply === true,
+          teamMessageActions:res?.teamMessageActions===true,
           status: res?.status || null,
           customerName: res?.customer_name || null,
           subject: res?.subject || null,

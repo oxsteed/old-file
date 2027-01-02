@@ -38,7 +38,7 @@ before(async()=>{
        medication_id uuid,lab_order_id uuid);
      CREATE TABLE public.w9_records(id integer PRIMARY KEY);
      CREATE TABLE public.payout_methods(id uuid PRIMARY KEY)`);
-  await q(fs.readFileSync(path.resolve(__dirname,'../staging/clinic-w9-payout-private/20270101113200_clinic_w9_payout_private.sql'),'utf8'));
+  await q(fs.readFileSync(path.resolve(__dirname,'../staging/clinic-w9-payout-private/20270101113500_clinic_w9_payout_private.sql'),'utf8'));
   const kek=key();process.env.OXSTEED_KEK=kek;
   process.env.OXSTEED_DEK_KEYRING=JSON.stringify(keyring.generateExplicitKeyring({newKekHex:kek,version:'fixture1'}));
   const gatePath=require.resolve('../security/privateRecordActivation');

@@ -7,14 +7,13 @@ const {startPwaFixture,setWorkspaceAccess}=require('./pwa-fixture-server.cjs');
 const catalogs={en:require('../src/locales/en.json'),ar:require('../src/locales/ar.json')};
 const artifact=process.env.OXSTEED_OPERATIONS_SCREENSHOTS;
 // UTC has rolled to January 2 while this business is still on January 1.
-// Fixture and browser share a fixed clock and the business's civil time zone,
-// so we exercise (rather than accidentally avoid) the day-boundary behavior.
+// Keep the shared fixed instant and exercise both browser civil zones.
 const FIXTURE_NOW = new Date('2027-01-02T02:30:00.000Z');
-const FIXTURE_ZONE = 'America/New_York';
+const BUSINESS_ZONE = 'America/New_York';
 
 function summary(role='owner',today=3,pending=27){
   const employee=role==='employee';
-  return {businessId:4,businessKind:'service',timezone:FIXTURE_ZONE,generatedAt:FIXTURE_NOW.toISOString(),partial:false,
+  return {businessId:4,businessKind:'service',timezone:BUSINESS_ZONE,generatedAt:FIXTURE_NOW.toISOString(),partial:false,
     sections:{bookings:{available:true,scope:employee?'self':'all',status:'ready',today,pending},
       messages:{available:true,scope:employee?'assigned':'all',status:'ready',unanswered:2},
       invoices:{available:!employee,status:employee?'not_available':'ready',overdue:3},
@@ -25,7 +24,7 @@ function summary(role='owner',today=3,pending=27){
 function configure(fixture,role='owner'){
   fixture.state.user={...fixture.state.user,role:'customer',default_mode:'customer'};
   const business={id:4,business_id:4,business_name:'Synthetic Service Team',business_kind:'service',business_mode:'service',
-    status:'active',setup_status:'active',role,is_owner:role==='owner',currency_code:'USD',address_country:'US',
+    status:'active',setup_status:'active',role,is_owner:role==='owner',currency_code:'USD',address_country:'US',timezone:BUSINESS_ZONE,
     permissions:role==='owner'?['*']:['business.view','calendar.view_self','calendar.manage_self','messages.view_assigned','messages.reply']};
   fixture.state.readResponses={
     '/api/businesses':{businesses:role==='owner'?[business]:[]},
@@ -48,14 +47,16 @@ function configure(fixture,role='owner'){
     const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||50);
     return {appointments:rows.slice(offset,offset+limit),total:rows.length,permissions};
   };
+  // Jan 1, 09:00–13:00 EST is Jan 1, 14:00–18:00 UTC. The fixture
+  // summary is generated Jan 2 UTC but still Jan 1 in the business zone.
   const dayBookings=Array.from({length:4},(_,index)=>({...pending[0],id:100+index,status:'confirmed',
     service_name:`Day booking ${index+1}`,start_time:new Date(Date.UTC(2027,0,1,14+index)).toISOString(),
     end_time:new Date(Date.UTC(2027,0,1,15+index)).toISOString()}));
   fixture.state.readResponses['/api/businesses/4/appointments/calendar']={appointments:dayBookings,blocks:[],permissions};
   return {business,pending,permissions};
 }
-async function contextFor(browser,fixture,language,width){
-  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:FIXTURE_ZONE});
+async function contextFor(browser,fixture,language,width,browserZone='UTC'){
+  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:browserZone});
   await context.addInitScript(language=>{localStorage.setItem('oxs:language',language);localStorage.setItem('theme',language==='ar'?'dark':'light');},language);
   await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
   return context;
@@ -64,12 +65,13 @@ async function contextFor(browser,fixture,language,width){
 test('built workspaces prioritize real activity, page through pending bookings and honor calendar capabilities',{timeout:180000},async()=>{
   const fixture=await startPwaFixture(),browser=await chromium.launch({channel:'chrome',headless:true});
   try{
-    for(const [role,language,width]of [['owner','en',1440],['owner','ar',390],['employee','en',390]]){
+    for(const [role,language,width,browserZone]of [['owner','en',1440,'UTC'],['owner','ar',390,BUSINESS_ZONE],['employee','en',390,'UTC']]){
       const {pending}=configure(fixture,role),catalog=catalogs[language],copy=catalog.businessOperations;
       fixture.state.requests=[];fixture.state.writes=[];
-      const context=await contextFor(browser,fixture,language,width),page=await context.newPage(),errors=[];
+      const context=await contextFor(browser,fixture,language,width,browserZone),page=await context.newPage(),errors=[];
       await page.clock.setFixedTime(FIXTURE_NOW);
       page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(15000);
+
       const writes=[];
       await context.route('**/api/businesses/4/appointments/*/status',async route=>{
         const id=Number(new URL(route.request().url()).pathname.split('/').at(-2));

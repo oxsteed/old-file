@@ -1,4 +1,6 @@
 'use strict';
+// These older tests isolate existing thread/attachment SQL; the new action scope is covered by its real SQL suite.
+jest.mock('../services/businessTeamMessageActions',()=>({...jest.requireActual('../services/businessTeamMessageActions'),readActions:jest.fn().mockResolvedValue({canWrite:false,allowed:[],rows:[]})}));
 
 jest.mock('../utils/storage',()=>({ uploadFile: jest.fn(), getSignedDownloadUrl: jest.fn() }));
 jest.mock('../services/businessConversationSync',()=>({...jest.requireActual('../services/businessConversationSync'),ensureLegacyConversationLink: jest.fn()}));
@@ -100,7 +102,8 @@ test('message windows recheck scope for content and receipts, returning the newe
 test('all business messaging HTTP routes register their fine permission gate',()=>{
   const router=require('../routes/businessOperations');
   const routes=router.stack.filter(layer=>layer.route?.path.includes('/messages'));
-  expect(routes).toHaveLength(14);
+  // Four team actions and two restaurant inbox actions augment the prior routes.
+  expect(routes).toHaveLength(18);
   for (const [suffix, action] of [['/unread-count','view'], ['/restaurants/:restaurantId/orders/:orderId','reply']]) {
     const route = routes.find(layer => layer.route.path === '/:businessId/messages' + suffix).route;
     expect(route.stack.some(layer => layer.handle.messagePermissionGate === action)).toBe(true);

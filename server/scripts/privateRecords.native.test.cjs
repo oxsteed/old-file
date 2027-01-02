@@ -86,7 +86,7 @@ before(async () => {
   db = new Pool({ connectionString: url.href, max: 12, statement_timeout: 8000 });
   assert.equal((await one('SELECT current_database() AS db')).db, name);
   const sql = fs.readFileSync(path.resolve(__dirname,
-    '../staging/clinic-w9-payout-private/20270101113200_clinic_w9_payout_private.sql'), 'utf8');
+    '../staging/clinic-w9-payout-private/20270101113500_clinic_w9_payout_private.sql'), 'utf8');
   await db.query(sql);
   process.env.JWT_SECRET = key();
   process.env.ENCRYPTION_KEY = key();

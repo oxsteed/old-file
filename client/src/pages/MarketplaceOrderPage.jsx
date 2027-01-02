@@ -1,6 +1,7 @@
 import {fulfillmentCopy} from '../components/marketplace/fulfillmentCopy';
 import CourierMerchandiseReceipt from '../components/marketplace/CourierMerchandiseReceipt';
 import ManualRefundEvidence from '../components/marketplace/ManualRefundEvidence';
+import RecurringBillingEvidence from '../components/marketplace/RecurringBillingEvidence';
 import { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -335,6 +336,7 @@ function MarketplaceOrderContent() {
             {cancelOutcome==='pending'&&<p role="status">{t('common.processing')} <button type="button" onClick={()=>{setAttempt(n=>n+1);setCancelOutcome('');}} data-track-private>{t('common.retry')}</button></p>}
             {cancelOutcome==='complete'&&<p role="status">{t('orders.cancelSuccess')}</p>}
             {cancelOutcome==='error'&&<p role="alert">{t('orders.cancelError')}</p>}
+            {import.meta.env.VITE_MARKETPLACE_RECURRING_RECONCILIATION==='true'&&<RecurringBillingEvidence orderId={orderId} enabled={true}/>}
             {order.payment_method==='manual_direct'&&<ManualRefundEvidence orderId={orderId} onChanged={()=>setAttempt(n=>n+1)}/>}
             {/* Slice 6f (D-840): fulfillment state, derived from the
                 stored per-line fulfilled quantities. The summary says

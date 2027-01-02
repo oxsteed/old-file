@@ -12,11 +12,12 @@ test('exact original line, provider identity, renewal, refund, cancellation and 
  CREATE TABLE business_products(id uuid primary key,business_id integer,marketplace_product_id uuid,deleted_at timestamptz);
  CREATE TABLE marketplace_products(id uuid primary key,source text,is_digital boolean,source_business_id integer,business_product_id uuid,currency text);
  CREATE TABLE marketplace_orders(id bigint primary key,customer_id uuid,status text,total_cents bigint,currency_code text,credit_paid_minor bigint,bonus_paid_minor bigint,completed_at timestamptz);
- CREATE TABLE marketplace_order_items(id bigint primary key,order_id bigint,product_id uuid,quantity int);
+ CREATE TABLE marketplace_order_items(id bigint primary key,order_id bigint,product_id uuid,quantity int,unit_price_cents bigint);
  CREATE TABLE marketplace_transactions(order_id bigint,status text,payment_intent_id text,currency text,amount_cents bigint,refunded_amount_cents bigint);
  CREATE TABLE order_return_requests(id bigint primary key,order_id bigint,user_id uuid,status text);
  CREATE TABLE order_return_request_lines(return_request_id bigint,order_item_id bigint);
- CREATE TABLE api_products(id bigint primary key,creator_id uuid,pricing_type text,monthly_price_cents bigint,status text);
+ CREATE TABLE api_products(id bigint primary key,creator_id uuid,pricing_type text,monthly_price_cents bigint,status text,marketplace_product_id uuid,price_cents bigint);
+ CREATE TABLE api_product_marketplace_entitlements(api_product_id bigint,customer_id uuid,order_item_id bigint);
  CREATE TABLE api_product_subscriptions(id bigint primary key,api_product_id bigint,customer_id uuid,order_id bigint,subscription_id text);`);
  await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20270101113025_marketplace_recurring_provider_reconciliation.sql'),'utf8'));
  const [customer,outsider,seller,product,bp]=Array.from({length:5},randomUUID),revision='a'.repeat(64);
@@ -24,10 +25,16 @@ test('exact original line, provider identity, renewal, refund, cancellation and 
  await db.query('INSERT INTO business_products VALUES($1,1,$2,NULL)',[bp,product]);
  await db.query("INSERT INTO marketplace_products VALUES($1,'business',true,1,$2,'USD')",[product,bp]);
  await db.query("INSERT INTO marketplace_orders VALUES(21,$1,'paid',1000,'USD',0,0,NOW())",[customer]);
- await db.query('INSERT INTO marketplace_order_items VALUES(31,21,$1,1)',[product]);
+ await db.query('INSERT INTO marketplace_order_items VALUES(31,21,$1,1,1000)',[product]);
  await db.query("INSERT INTO marketplace_transactions VALUES(21,'succeeded','pi_setup','usd',1000,0)");
- await db.query("INSERT INTO api_products VALUES(11,$1,'recurring',800,'published')",[seller]);
+ await db.query("INSERT INTO api_products(id,creator_id,pricing_type,monthly_price_cents,status) VALUES(11,$1,'recurring',800,'published')",[seller]);
  await db.query("INSERT INTO api_product_subscriptions VALUES(41,11,$1,21,'sub_fixture')",[customer]);
+ const digital=require('../services/marketplaceDigitalEntitlement');
+ assert.equal(await digital.mayGenerateKey(db,{apiProductId:11,customerId:customer}),false);
+ assert.equal(await digital.mayGenerateKey(db,{apiProductId:11,customerId:seller}),true);
+ await db.query("INSERT INTO api_products(id,creator_id,pricing_type,monthly_price_cents,status) VALUES(12,$1,'one_time',NULL,'published')",[seller]);
+ assert.equal(await digital.mayGenerateKey(db,{apiProductId:12,customerId:customer}),true);
+ // A paid provider observation still cannot grant a recurring entitlement.
  const input={apiProductId:11,actorId:customer,orderItemId:31,subscriptionRowId:41};
  process.env.MARKETPLACE_RECURRING_RECONCILIATION_ENABLED='false';
  const fake={subscriptions:{retrieve:async()=>assert.fail('provider called while disabled')}};
@@ -45,7 +52,14 @@ test('exact original line, provider identity, renewal, refund, cancellation and 
  subscription.metadata.order_item_id='32';
  await assert.rejects(service.reconcile(pool,input,fake),{code:'marketplace_recurring_provider_unverified'});
  subscription.metadata.order_item_id='31';
+ const beforeList=reads;
+ const initialList=await service.listForOrder(pool,{actorId:customer,orderId:21});
+ assert.equal(initialList.items.length,1);assert.equal(initialList.items[0].lastObservation,null);assert.equal(reads,beforeList);
+ assert.ok(!JSON.stringify(initialList).includes('sub_fixture'));assert.ok(!JSON.stringify(initialList).includes('acct_fixture'));
+ await assert.rejects(service.listForOrder(pool,{actorId:outsider,orderId:21}),{code:'marketplace_recurring_not_found'});
  const first=await service.reconcile(pool,input,fake);assert.equal(first.status,'paid_current');assert.equal(first.entitlementGranted,false);assert.equal(first.enrollmentAvailable,false);
+ assert.equal(await digital.mayGenerateKey(db,{apiProductId:11,customerId:customer}),false);
+ assert.equal((await service.listForOrder(pool,{actorId:customer,orderId:21})).items[0].lastObservation.status,'paid_current');
  // Exact event ID is one durable effect, retries and other merchants do not mutate it.
  const ev={id:'evt_fixture',type:'invoice.paid',account:'acct_fixture',data:{object:{subscription:'sub_fixture'}}};
  assert.equal((await service.handleVerifiedEvent(pool,{...ev,account:'acct_other'},fake)).handled,false);
@@ -57,7 +71,9 @@ test('exact original line, provider identity, renewal, refund, cancellation and 
  // An older signed event re-reads current provider truth and cannot resurrect paid status.
  await service.handleVerifiedEvent(pool,{...ev,id:'evt_old'},fake);
  assert.equal((await db.query('SELECT state FROM marketplace_api_recurring_reconciliations')).rows[0].state,'refunded');
- const cancellation=await service.cancel(pool,input,fake);assert.equal(cancellation.cancelAtPeriodEnd,true);
+ const updater=fake.subscriptions.update;fake.subscriptions.update=async(...args)=>{await updater(...args);throw Error('uncertain response');};
+ await assert.rejects(service.cancel(pool,input,fake),/uncertain response/);
+ fake.subscriptions.update=updater;const cancellation=await service.cancel(pool,input,fake);assert.equal(cancellation.cancelAtPeriodEnd,true);
  await service.cancel(pool,input,fake);assert.equal(writes,1);
  await db.query('UPDATE marketplace_transactions SET refunded_amount_cents=10 WHERE order_id=21');
  assert.equal((await service.reconcile(pool,input,fake)).status,'review_required');

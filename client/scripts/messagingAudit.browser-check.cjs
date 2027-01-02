@@ -1526,3 +1526,34 @@ test('active Delivery assignment is separate in the real standalone inbox and ne
  assert.equal(await embedded.getByRole('region',{name:'Delivery chats'}).count(),0);
  assert.equal(await embedded.evaluate(()=>window.deliveryInboxReads.length),0,'no personal assignment query in a business inbox');
 });
+
+
+test('business-only team message edit, reaction, report and customer/viewer isolation',async t=>{
+ const p=await open(t,'/business/41/workspace/messages?teamActions',390,760);
+ await p.locator('.messages-row').filter({hasText:'Staff huddle'}).first().click();
+ const own=p.locator('#msg-team-own'),other=p.locator('#msg-team-other');
+ await own.waitFor();await own.locator('.messages-bubble-menu-btn').click();
+ await p.getByRole('menuitem',{name:'Edit',exact:true}).click();
+ const editor=own.locator('.messages-edit-box textarea');
+ await editor.fill('Edited own team message');
+ await own.locator('.messages-edit-box').getByRole('button',{name:'Save',exact:true}).click();
+ await own.getByText('Edited own team message',{exact:true}).waitFor();
+ await other.locator('.msg-reactions-add').click();
+ await p.locator('.msg-reactions-picker-btn').nth(1).click();
+ await other.locator('.msg-reaction-chip').waitFor();
+ await other.locator('.messages-bubble-menu-btn').click();
+ assert.equal(await p.getByRole('menuitem',{name:/^Block/}).count(),0);
+ await p.getByRole('menuitem',{name:'Report',exact:true}).click();
+ await p.locator('.msg-trust-modal').getByRole('button',{name:/submit|report/i}).last().click();
+ await p.waitForFunction(()=>teamActionsFixture.writes.length===3);
+ assert.deepEqual(await p.evaluate(()=>teamActionsFixture.writes.map(x=>x.url)),['/businesses/41/messages/staff/messages/team-own','/businesses/41/messages/staff/messages/team-other/reactions','/businesses/41/messages/staff/messages/team-other/report']);
+ await p.locator('.messages-back').click();
+ await p.locator('.messages-row').filter({hasText:'Jamie'}).first().click();
+ assert.equal(await p.locator('#msg-team-own').count(),0);
+ const viewer=await open(t,'/business/41/workspace/messages?teamActions&viewer',390,760);
+ await viewer.locator('.messages-row').filter({hasText:'Staff huddle'}).first().click();
+ await viewer.locator('#msg-team-own').waitFor();
+ assert.equal(await viewer.locator('.msg-reactions-add').count(),0);
+ await viewer.locator('#msg-team-own .messages-bubble-menu-btn').click();
+ assert.equal(await viewer.getByRole('menuitem',{name:'Edit',exact:true}).count(),0);
+});

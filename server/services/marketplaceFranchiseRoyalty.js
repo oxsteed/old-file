@@ -81,7 +81,14 @@ async function recordPaidMarketplaceRoyalty(client,{order,terms}){
 async function listReviews(db,{limit=50,offset=0}={}){
  const n=Math.max(1,Math.min(200,Number(limit)||50)),skip=Math.max(0,Math.min(100000,Number(offset)||0));
  const {rows}=await db.query(`SELECT order_id,agreement_id,gross_minor,currency_code,royalty_minor,marketing_minor,state,review_reason,refunded_card_minor,refund_review_required,order_refunded_status,updated_at
- FROM marketplace_franchise_royalty_evidence WHERE state='review_required' OR refund_review_required ORDER BY updated_at DESC,order_id DESC LIMIT $1 OFFSET $2`,[Math.trunc(n),Math.trunc(skip)]);
+  ,(SELECT COUNT(*)::int FROM marketplace_transaction_refunds r JOIN marketplace_transactions t ON t.id=r.transaction_id AND t.order_id=r.order_id AND UPPER(t.currency)='USD' WHERE r.order_id=e.order_id AND r.status='succeeded' AND r.settled_at IS NOT NULL) AS settled_refund_count,
+ (SELECT COUNT(*)::int FROM marketplace_transaction_refunds r JOIN marketplace_transactions t ON t.id=r.transaction_id AND t.order_id=r.order_id AND UPPER(t.currency)='USD' WHERE r.order_id=e.order_id AND r.status='succeeded' AND r.settled_at IS NOT NULL
+   AND NOT EXISTS(SELECT 1 FROM marketplace_refund_item_allocations a WHERE a.refund_id=r.id)) AS unallocated_refund_count,
+ (SELECT SUM(a.gross_merchandise_minor)::text FROM marketplace_refund_item_allocations a JOIN marketplace_transaction_refunds r ON r.id=a.refund_id
+  JOIN marketplace_transactions t ON t.id=r.transaction_id AND t.order_id=r.order_id AND UPPER(t.currency)='USD'
+  JOIN marketplace_order_items i ON i.id=a.order_item_id AND i.order_id=r.order_id
+  WHERE r.order_id=e.order_id AND r.status='succeeded' AND r.settled_at IS NOT NULL) AS observed_allocated_merchandise_minor
+ FROM marketplace_franchise_royalty_evidence e WHERE state='review_required' OR refund_review_required ORDER BY updated_at DESC,order_id DESC LIMIT $1 OFFSET $2`,[Math.trunc(n),Math.trunc(skip)]);
  return {items:rows,limit:Math.trunc(n),offset:Math.trunc(skip),reversalEnabled:false};
 }
 module.exports={recordPaidMarketplaceRoyalty,listReviews};

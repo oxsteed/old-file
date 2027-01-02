@@ -6,6 +6,7 @@ import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import { AuthContext } from '../../../context/AuthContext';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
 import './FranchiseHQSections.css';
+import MarketplaceRoyaltyReview from './MarketplaceRoyaltyReview';
 
 const NS = 'adminFranchiseRoyaltyFailures';
 const STATUS_OPTIONS = [
@@ -79,6 +80,7 @@ function RoyaltyFailuresWorkspace() {
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} aria-hidden="true" />{t('common.refresh')}
           </button>
         </header>
+        <MarketplaceRoyaltyReview />
         <section className="frhq-panel frhq-royalty-filter">
           <label htmlFor="royalty-failure-status" className="frhq-label">{t(`${NS}.statusFilterLabel`)}</label>
           <select id="royalty-failure-status" className="frhq-field" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
