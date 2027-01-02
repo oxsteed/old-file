@@ -156,7 +156,7 @@ export default function BusinessHubPage({ merchantRoom = null } = {}) {
     if (projection.status === 'temporary_failure') {
       return <div className="ros-hub-room"><div className="bh-page"><div role="alert" className="bh-empty">
         <p>{t('businessHub.toastLoadBizFail')}</p>
-        <button type="button" className="bh-btn" onClick={() => window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))}>
+        <button type="button" className="bh-btn" onClick={() => window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))} data-track="ui.83b215c0c9.126">
           {t('businessHub.tryAgain')}
         </button>
       </div></div></div>;
