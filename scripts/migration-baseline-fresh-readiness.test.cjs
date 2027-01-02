@@ -23,7 +23,21 @@ test('wrong role, receipt, target, missing fence and altered source proof fail c
  }
  assert.throws(()=>assess(evidence(),Buffer.concat([receipt,Buffer.from('\n')])),/RECEIPT_JOURNAL_BINDING/);
  assert.throws(()=>assess(evidence(),Buffer.from(JSON.stringify({...JSON.parse(receipt),staticGraphProjection:'a'.repeat(64)}))),/PINNED_NATIVE_PARITY/);
- if(layout.tail.length){const missing=evidence();missing.legacyRows.pop();assert.throws(()=>assess(missing),/LOGICAL_SCHEMA_NOT_READY/); const wrong=evidence();wrong.legacyRows[0].checksum='0'.repeat(64);assert.throws(()=>assess(wrong),/TAIL_CHECKSUM_OR_STATUS/);}
+ if(layout.tail.length){
+  const units=p.freshTailUnits(layout);
+  const missing=evidence();
+  // An entirely absent final logical unit is valid pending history, not a partially committed group.
+  missing.legacyRows.splice(-units.at(-1).length);
+  assert.throws(()=>assess(missing),/LOGICAL_SCHEMA_NOT_READY/);
+  // Removing only one member of a reviewed group must independently fail closed.
+  const group=units.find(unit=>unit.length>1);
+  assert.ok(group,'expected at least one reviewed multi-file tail unit');
+  const partial=evidence();
+  partial.legacyRows=partial.legacyRows.filter(row=>row.filename!==group[0].filename);
+  assert.throws(()=>assess(partial),/BASELINE_TAIL_PARTIAL_GROUP/);
+  const wrong=evidence();wrong.legacyRows[0].checksum='0'.repeat(64);
+  assert.throws(()=>assess(wrong),/TAIL_CHECKSUM_OR_STATUS/);
+ }
  const bad=evidence();bad.journalHeader.state='applying';assert.throws(()=>assess(bad),layout.tail.length?/TAIL_BEFORE_JOURNAL_COMPLETE/:/LOGICAL_SCHEMA_NOT_READY/);
 });
 test('schema admission transaction is read-only and rolls back on invalid proof',async()=>{

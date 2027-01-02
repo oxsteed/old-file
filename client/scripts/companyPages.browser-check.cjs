@@ -77,6 +77,19 @@ async function verifyPage(page, fixture, route, headingKey, language, theme, wid
     })
   ));
   assert.deepEqual(smallTargets, [], `small action targets ${route} ${language} ${width}`);
+  if (route === '/referrals') {
+    const actions = await content.locator('.referral-hero-actions > .company-button').evaluateAll(elements => elements.map(element => {
+      const { top, height, left, right } = element.getBoundingClientRect();
+      return { top, height, left, right };
+    }));
+    assert.equal(actions.length, 2, 'guest sign-in and account CTAs exist');
+    const sideBySide = actions[0].right <= actions[1].left + 1 || actions[1].right <= actions[0].left + 1;
+    if (sideBySide || (language === 'en' && width === 390)) {
+      assert.ok(Math.abs(actions[0].height - actions[1].height) < 1, `adjacent CTA heights match at ${language} ${width}`);
+      assert.ok(Math.abs(actions[0].top - actions[1].top) < 1, `adjacent CTAs align at ${language} ${width}`);
+    }
+  }
+
   const iconClearance = await content.locator('.company-career-control > input, .company-career-control > select').evaluateAll(elements => elements.map(element => parseFloat(getComputedStyle(element).paddingInlineStart)));
   assert.ok(iconClearance.every(padding => padding >= 32), `search icons have text clearance: ${route} ${language} ${width} ${iconClearance}`);
   if (screens && language === 'en') {
