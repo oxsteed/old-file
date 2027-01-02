@@ -115,6 +115,12 @@ Confirm the exact internal hostnames first: the host part of the live
 
 ## Rotation
 
+Newly generated CA and leaf keys use RSA-3072. Existing RSA-2048 CAs remain
+valid for leaf rotation; do not replace a live trust anchor automatically.
+This is classical hardening, not post-quantum certificate authentication.
+See [quantum readiness](quantum-readiness.md) for the compatibility and
+renewal prerequisites.
+
 - Leaves (825 days): `scripts/provision-internal-tls.sh rotate ~/internal-tls <pg-host> <redis-host>`,
   replace the mounted `postgres.*` / `redis.*` in Coolify, restart each
   resource. No app change (same CA). Previous leaves are kept as
