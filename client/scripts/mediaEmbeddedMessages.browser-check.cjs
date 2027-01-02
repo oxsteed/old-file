@@ -178,10 +178,30 @@ test('embedded Media messaging retains thread and draft controls above navigatio
         assert.equal(keyboardLayout.sendHit,true,JSON.stringify(keyboardLayout));
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         await page.evaluate(() => { delete window.visualViewport.height; window.visualViewport.dispatchEvent(new Event('resize')); });
-        await page.waitForFunction(()=>!document.documentElement.classList.contains('mobile-composer-open')&&!document.querySelector('.media-messages-page [data-mobile-composer-active]'));
-        await page.locator('.media-keyboard-open').waitFor({state:'detached'});
-        assert.equal(await page.locator('.media-app-header').evaluate(el=>getComputedStyle(el).visibility),'visible');
-        if(scenario.height>520)assert.equal(await page.locator('.media-bottom-nav').evaluate(el=>getComputedStyle(el).visibility),'visible');
+        // The resize observer and CSS :has() invalidation need not settle in
+        // the same frame. Observe restored geometry, chrome and markers in
+        // one browser snapshot instead of sampling between separate waits.
+        const restored=await page.waitForFunction(expectNav=>{
+          const root=document.documentElement,shell=document.querySelector('.media-reference-shell');
+          if(!shell)return false;
+          const header=shell.querySelector('.media-app-header'),nav=shell.querySelector('.media-bottom-nav');
+          if(!header||!nav)return false;
+          const state={
+            open:root.classList.contains('pwa-keyboard-open')||root.classList.contains('mobile-composer-open')||
+              shell.classList.contains('media-keyboard-open')||Boolean(shell.querySelector('[data-mobile-composer-active]')),
+            header:getComputedStyle(header).visibility,nav:getComputedStyle(nav).visibility,
+            height:window.visualViewport.height,layoutHeight:innerHeight,
+          };
+          return !state.open&&Math.abs(state.height-state.layoutHeight)<=2&&state.header==='visible'&&
+            (!expectNav||state.nav==='visible') ? state : false;
+        },scenario.height>520);
+        const restoredState=await restored.jsonValue();
+        await restored.dispose();
+        assert.equal(restoredState.open,false);
+        assert.equal(restoredState.header,'visible');
+        if(scenario.height>520)assert.equal(restoredState.nav,'visible');
+        assert.equal(await composer.inputValue(),'Synthetic unsent draft');
+        assert.equal(new URL(page.url()).pathname,'/media/messages');
       }
 
       assert.equal(fixture.state.writes.includes('/api/messages/conversations/' + conversation), false);
