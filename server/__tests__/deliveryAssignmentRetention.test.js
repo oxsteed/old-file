@@ -19,11 +19,12 @@ run('actual assignment migrations, approved historical export, revocation, reten
       CREATE TABLE user_blocks(blocker_id uuid REFERENCES users(id),blocked_id uuid REFERENCES users(id));
       CREATE TABLE legal_documents(id uuid PRIMARY KEY,current_version int,category text,status text,created_by uuid,reviewed_by uuid,reviewed_at timestamp,published_by uuid,published_at timestamp,effective_date timestamp);
       CREATE TABLE legal_document_versions(document_id uuid REFERENCES legal_documents(id),version_number int,status text,published_at timestamp,effective_date timestamp,PRIMARY KEY(document_id,version_number));
+      CREATE TABLE legal_compliance_holds(document_id uuid REFERENCES legal_documents(id),held_until timestamp NOT NULL);
       CREATE TABLE delivery_issues(delivery_job_id bigint REFERENCES delivery_jobs(id),status text);
       CREATE TABLE delivery_driver_disputes(delivery_job_id bigint REFERENCES delivery_jobs(id),status text);
       CREATE TABLE ccpa_data_requests(user_id uuid REFERENCES users(id),status text);
       CREATE TABLE privacy_erasure_requests(user_id uuid REFERENCES users(id),status text);`);
-    for(const name of ['20270101113059_delivery_assignment_messages.sql','20270101113100_delivery_assignment_message_retention.sql'])await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
+    for(const name of ['20270101113059_delivery_assignment_messages.sql','20270101113100_delivery_assignment_message_retention.sql','20270101113341_delivery_retention_hold_fences.sql'])await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
     for(const actor of [customer,driver,stranger,reviewer])await query('INSERT INTO users(id) VALUES($1)',[actor]);
     await query("INSERT INTO legal_documents VALUES($1,7,'data_retention','live',$2,$3,now(),$3,now(),now()-interval '1 day')",[doc,stranger,reviewer]);
     await query("INSERT INTO legal_document_versions VALUES($1,7,'live',now(),now()-interval '1 day')",[doc]);
@@ -66,6 +67,22 @@ run('actual assignment migrations, approved historical export, revocation, reten
     await query("UPDATE ccpa_data_requests SET status='completed'");
     await query("INSERT INTO privacy_erasure_requests VALUES($1,'blocked')",[customer]);expect(await retention.sweep(db,{env})).toBe(0);
     await query("UPDATE privacy_erasure_requests SET status='completed'");
+    // An older writer cannot silently omit the tombstone or impersonate
+    // an opted-in worker. A policy-level legal hold still prevails even
+    // when a request supplies the exact transaction-local scope marker.
+    await expect(query('UPDATE delivery_assignment_messages SET body_encrypted=NULL,erased_at=NOW() WHERE id=$1',[agedId])).rejects.toMatchObject({code:'23514'});
+    await expect(query('UPDATE delivery_assignment_messages SET body_encrypted=NULL,erased_at=NOW(),retention_erased_at=NOW() WHERE id=$1',[agedId])).rejects.toMatchObject({code:'23514'});
+    await query("INSERT INTO legal_compliance_holds VALUES($1,now()+interval '1 day')",[doc]);
+    expect(await retention.sweep(db,{env})).toBe(0);
+    await query('BEGIN');
+    try {
+      await query("SELECT set_config('oxsteed.delivery_assignment_retention_scope',$1,true)",[[doc,7,1].join(':')]);
+      await expect(query('UPDATE delivery_assignment_messages SET body_encrypted=NULL,erased_at=NOW(),retention_erased_at=NOW() WHERE id=$1',[agedId])).rejects.toMatchObject({code:'23514'});
+    } finally { await query('ROLLBACK'); }
+    await query("UPDATE legal_compliance_holds SET held_until=now()-interval '1 day'");
+    await query("UPDATE ccpa_data_requests SET status='awaiting_user'");
+    expect(await retention.sweep(db,{env})).toBe(0);
+    await query("UPDATE ccpa_data_requests SET status='completed'");
     expect(await retention.sweep(db,{env:off})).toBe(0);expect(await retention.sweep(db,{env})).toBe(1);expect(await retention.sweep(db,{env})).toBe(0);
     const {rows:[erased]}=await query('SELECT body_encrypted,erased_at,retention_erased_at FROM delivery_assignment_messages WHERE id=$1',[agedId]);expect(erased.body_encrypted).toBeNull();expect(erased.retention_erased_at).toEqual(erased.erased_at);expect(erased.retention_erased_at).toBeTruthy();
     const received=await exported(driver);expect(received.map(x=>x.content)).toEqual(['Pinned delivery text']);expect(received.retentionErasedCount).toBe(1);expect(await exported(stranger)).toEqual([]);

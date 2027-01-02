@@ -35,6 +35,9 @@ window.merchant = {
     queueNumber: 7, fulfillmentType: 'pickup', pickupCodeState: 'pending', totalCents: 2599, currencyCode: 'HTG',
     items: [{ name: 'Fixture plate', quantity: 2, lineTotalCents: 2599 }] } },
 };
+window.teamActionsFixture=location.search.includes('teamActions')?{
+ rows:[{id:'team-own',sender_id:user.id,sender_name:'Fixture teammate',sender_type:'team_member',message_type:'text',content:'Own team message',created_at:'2026-01-01T00:00:00Z',teamActionAllowed:true,teamReportAllowed:true,reactions:[]},
+ {id:'team-other',sender_id:'another-staff',sender_name:'Other teammate',sender_type:'team_member',message_type:'text',content:'Other team message',created_at:'2026-01-01T00:00:01Z',teamActionAllowed:true,teamReportAllowed:true,reactions:[]}],writes:[]}:null;
 window.deliveryInboxReads=[];
 window.deliveryInboxData=location.search.includes('delivery-chat-only')||location.search.includes('delivery-chat')
  ? {enabled:true,hasMore:false,assignments:[{jobId:'21',reservationId:'42',reference:'DLV-FIXTURE',status:'assigned',role:helper?'driver':'customer'}]}
@@ -66,7 +69,7 @@ window.api = {
     if (url.startsWith('/businesses/41/messages/')) {
       shop.reads.push(params);
       const team = url.endsWith('/staff');
-      return { data: { ...(team ? staff : merchant), permissions, order_rail: team ? null : shop.rail, messages: [...messages] } };
+      return { data: { ...(team ? staff : merchant), permissions, order_rail: team ? null : shop.rail, teamMessageActions:team&&shop.canReply&&Boolean(window.teamActionsFixture), messages:team&&window.teamActionsFixture?window.teamActionsFixture.rows:[...messages] } };
     }
     let data = {};
     if (url === '/chat/payments/credit-hint') data = { partnerEligible: true, canPay: !!window.eligible };
@@ -79,6 +82,11 @@ window.api = {
     return { data };
   },
   async post(url, body, options = {}) {
+    if(window.teamActionsFixture&&url.startsWith('/businesses/41/messages/staff/messages/')){
+      teamActionsFixture.writes.push({url,body});
+      if(url.endsWith('/report'))return {data:{success:true,reportId:'fixture-report'}};
+      const row=teamActionsFixture.rows.find(m=>m.id===url.split('/').at(-2));row.reactions=[{reaction:body.reaction,count:1,user_reacted:true}];return {data:{allReactions:row.reactions}};
+    }
     if (window.enableReactionFixture && url.endsWith('/reactions')) {
       const id=url.split('/').at(-2);
       const byReaction=new Map((reactionRows.get(id)||[]).map(r=>[r.reaction,r.users]));
@@ -141,7 +149,12 @@ window.api = {
     return {data:{allReactions:forViewer(all)}};
   },
   async patch() { return { data: {} }; },
-  async put() { return { data: {} }; },
+  async put(url,body) {
+    if(window.teamActionsFixture&&url==='/businesses/41/messages/staff/messages/team-own'){
+      teamActionsFixture.writes.push({url,body});const row=teamActionsFixture.rows[0];Object.assign(row,{content:body.content,edited_at:'2026-01-01T00:00:03Z'});return {data:row};
+    }
+    return { data: {} };
+  },
 };
 const listeners = new Map();
 window.receive = (event, data) => {

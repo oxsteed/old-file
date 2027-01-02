@@ -148,7 +148,9 @@ export default function ConversationThread({
 }) {
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
+  const teamMessageActionsRef=useRef(false);
   const [editingId, setEditingId] = useState(null);
+  const editRevisionRef=useRef(null);
   const [editText, setEditText] = useState('');
   const [showAdvisor, setShowAdvisor] = useState(false);
   // Item 13: the AI finance calculator exists only while AI is verified available.
@@ -223,7 +225,7 @@ export default function ConversationThread({
   const openMessageMenu = useCallback((id, x, y, opts = {}) => {
     clearTouchMenuOpenTimer();
     setCtxMenu({ id, x, y, touch: Boolean(opts.touch) });
-    if (!isBusinessConversation) setTouchReactionArmId(id);
+    if (!isBusinessConversation || teamMessageActionsRef.current) setTouchReactionArmId(id);
   }, [clearTouchMenuOpenTimer, isBusinessConversation]);
   const cancelLongPress = useCallback(() => {
     if (longPressRef.current?.timer) {
@@ -538,6 +540,8 @@ export default function ConversationThread({
   };
 
   const businessReadOnly = isBusinessConversation && businessMeta?.canReply !== true;
+  const teamMessageActions=isBusinessConversation&&businessMeta?.teamMessageActions===true&&!businessReadOnly&&!isArchived;
+  teamMessageActionsRef.current=teamMessageActions;
   useEffect(() => {
     if (businessReadOnly) closeThreadOverlays();
   }, [businessReadOnly]); // eslint-disable-line react-hooks/exhaustive-deps -- close only on access change
@@ -707,9 +711,10 @@ export default function ConversationThread({
   };
 
   const handleEditMessage = (messageId) => {
-    if (isBusinessConversation) return;
+    if (isBusinessConversation && !teamMessageActions) return;
     const msg = messages.find((item) => item.id === messageId);
     if (msg) {
+      editRevisionRef.current=msg.edited_at||null;
       setEditingId(messageId);
       setEditText(parseInlineAttachments(msg.content).text || msg.content);
     }
@@ -721,9 +726,10 @@ export default function ConversationThread({
       return;
     }
     try {
-      const { data } = await api.put(`/messages/conversations/${conversationId}/${messageId}`, {
-        content: editText,
+      const { data } = await api.put(isBusinessConversation?"/businesses/"+workspaceBusinessId+"/messages/"+conversationId+"/messages/"+messageId:`/messages/conversations/${conversationId}/${messageId}`, {
+        content: editText,...(isBusinessConversation?{expectedEditedAt:editRevisionRef.current}:{})
       });
+      if(isBusinessConversation&&(!data?.id||String(data.id)!==String(messageId)||typeof data.content!=='string'))throw Error('Invalid edit confirmation');
       applyMessageUpdate(data?.id ? data : { id: messageId, content: editText, edited_at: new Date().toISOString() });
       setEditingId(null);
       setEditText('');
@@ -1355,7 +1361,7 @@ export default function ConversationThread({
       ))}
       {firstRiskyMessage && !scamDismissed ? (
         <ScamWarningBanner
-          onReport={() => { closeThreadOverlays(); setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' }); }}
+          onReport={!isBusinessConversation||teamMessageActions&&firstRiskyMessage.teamReportAllowed===true?() => { closeThreadOverlays(); setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' }); }:undefined}
           onDismiss={() => setScamDismissed(true)}
         />
       ) : null}
@@ -1665,15 +1671,16 @@ export default function ConversationThread({
                       );
                     })()}
                     <MessageAttachments attachments={attachments} metadata={msg.metadata} />
-                    {msg.edited_at && (
+                    {msg.edited_at && (isBusinessConversation?<span className="messages-edited">{t('messages.edited')}</span>:
                       <button type="button" className="messages-edited" onClick={() => handleViewHistory(msg.id)} data-track="ui.5e3226263f.29">
                         {t('messages.edited')}
                       </button>
                     )}
                   </div>
-                  {!isBusinessConversation && !msg._pending && !msg._failed && (
+                  {(!isBusinessConversation || teamMessageActions&&msg.teamActionAllowed===true) && !msg._pending && !msg._failed && (
                     <MessageReactions
-                    conversationId={artifactConversationId}
+                      businessId={workspaceBusinessId}
+                      conversationId={isBusinessConversation?conversationId:artifactConversationId}
                       messageId={msg.id}
                       reactions={msg.reactions || []}
                       onReactionsUpdate={(reactions) => applyReactions(msg.id, reactions)}
@@ -1754,9 +1761,10 @@ export default function ConversationThread({
                         onViewHistory={() => handleViewHistory(msg.id)}
                         isBlockedByMe={blockedByMe}
                         isStarred={isStarred(msg)}
-                        canEdit={isMe && !isBusinessConversation}
+                        canEdit={isMe && (!isBusinessConversation || teamMessageActions&&msg.teamActionAllowed===true&&!(msg.attachments||[]).length&&!/^\s*\[/.test(msg.content||''))}
                         canDelete={isMe && !isBusinessConversation}
                         canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
+                        canReport={!isMe&&(!isBusinessConversation&&Boolean(otherUserId)||teamMessageActions&&msg.teamReportAllowed===true)}
                         canReply={!isBusinessConversation && !msg._pending && !msg._failed}
                         canStar={!isBusinessConversation && !msg._pending && !msg._failed}
                         showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
@@ -1818,6 +1826,7 @@ export default function ConversationThread({
       {reportMessage ? (
         <ReportMessageModal
           conversationId={conversationId}
+          businessId={workspaceBusinessId}
           messageId={reportMessage.id}
           messagePreview={reportMessage.preview}
           onClose={() => setReportMessage(null)}

@@ -2059,6 +2059,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/businessTeamMessageActions.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "services/businessTeamReadiness.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -2942,6 +2947,11 @@
   "services/privacyRetentionService.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/procurementCourierReconciliation.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "services/profileSlugResolver.js": {

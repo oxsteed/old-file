@@ -190,6 +190,7 @@ router.get('/deliveries',                     requireAuth, requireWarehouseRead,
 router.post('/deliveries',                    requireAuth, requireWarehouseOps, whCtrl.createDeliveryOrder);
 router.get('/deliveries/:id',                 requireAuth, requireWarehouseRead, whCtrl.getDeliveryOrder);
 router.patch('/deliveries/:id/status',        requireAuth, requireDeliveryActor(), whCtrl.updateDeliveryStatus);
+router.use('/procurement-courier-reconciliation',requireAuth,rejectImpersonated,require('./procurementCourierReconciliation'));
 
 // ─── Dashboard counts ──────────────────────────────────────────
 // Lightweight authoritative counters for the workspace dashboards; see

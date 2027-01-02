@@ -9,6 +9,7 @@ const factories={
  local_delivery_haiti:()=>require('./operationalPolicySpecs/local_delivery_haiti'),
  retail_shipping:()=>require('./operationalPolicySpecs/retail_shipping'),
  retail_return_allocation:()=>require('./operationalPolicySpecs/retail_return_allocation'),
+ retail_settlement:()=>require('./operationalPolicySpecs/retail_settlement'),
  job_cancellation:()=>require('./operationalPolicySpecs/job_cancellation'),
  qr_export:()=>require('./operationalPolicySpecs/qr_export'),
  restaurant_reserve:()=>require('./operationalPolicySpecs/restaurant_reserve'),
@@ -93,6 +94,7 @@ async function approve(pool,actor,body,id){
   check(d.created_by!==actor,'independent',403);
   if(d.status!=='draft'){check(d.approved_by===actor&&d.approval_request_id===requestId,'conflict',409);return {...row(d),replay:true};}
   validateTerms(key,d.terms);
+  if(typeof spec.canApprove==='function')check(spec.canApprove(d.terms),'invalid',409);
   const {rows:[v]}=await db.query('SELECT max(revision) AS latest FROM pricing_operational_policies WHERE policy_key=$1',[key]);check(d.revision===v.latest,'stale',409);
   const {rows:[clock]}=await db.query('SELECT clock_timestamp()::text AS approval_at');
   let state='reviewed',effective=null;

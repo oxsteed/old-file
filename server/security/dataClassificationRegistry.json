@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1962,
-   "columns": 23121,
+   "tables": 1964,
+   "columns": 23139,
    "jsonbColumns": 563,
    "byClass": {
-    "O1": 17004,
+    "O1": 17022,
     "S1": 391,
     "S3": 4517,
     "S2": 1209
    },
    "byProtection": {
-    "plaintext-justified": 17004,
+    "plaintext-justified": 17022,
     "encrypted": 175,
     "plaintext-debt": 5600,
     "hashed": 334,
@@ -19121,6 +19121,28 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_message_reactions": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp recording a bounded team reaction."
+   ],
+   "message_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque exact tenant-scoped team message row identifier; no message body."
+   ],
+   "reaction": [
+    "O1",
+    "plaintext-justified",
+    "Closed numeric reaction enum 1 through 6; no free text or message body."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque authorized team actor identifier; no name, contact or body content."
    ]
   },
   "public.business_message_sync_queue": {
@@ -91494,6 +91516,78 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.procurement_courier_reconciliations": {
+   "allocation_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque exact aggregate procurement allocation record identifier; prevents duplicate reconciliation."
+   ],
+   "custody_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque exact warehouse custody scope identifier, no customer data content."
+   ],
+   "delivery_job_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque exact bound courier job identifier; independent reconciliation, no address or proof content."
+   ],
+   "delivery_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque source procurement delivery record identifier; exact scoped evidence."
+   ],
+   "pin_proof_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque exact verified courier PIN proof row identifier; no raw PIN, photo or proof content."
+   ],
+   "prepared_at": [
+    "O1",
+    "plaintext-justified",
+    "System timestamp when staged WMS mapping was attested, operational audit evidence."
+   ],
+   "prepared_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque authorized independent warehouse operator actor ID; immutable maker accountability."
+   ],
+   "purchase_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque immutable exact procurement order identity pinned before pickup; prevents reassignment to another PO."
+   ],
+   "receipt_line_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque immutable WMS receipt line identifier; no source narrative or contact."
+   ],
+   "receipt_reconciled_at": [
+    "O1",
+    "plaintext-justified",
+    "Immutable aggregate receiving-reconciliation timestamp pinned to the reviewed source revision; operational evidence."
+   ],
+   "reviewed_at": [
+    "O1",
+    "plaintext-justified",
+    "System timestamp of independent evidence review, operational audit evidence."
+   ],
+   "reviewed_by": [
+    "O1",
+    "plaintext-justified",
+    "Opaque distinct authorized super-admin reviewer actor ID for immutable reconciliation accountability."
+   ],
+   "ship_command_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque immutable canonical WMS ship operation identifier; no product or address details."
+   ],
+   "wms_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque immutable canonical WMS outbound order identifier, not a package label."
    ]
   },
   "public.product_bulk_tiers": {

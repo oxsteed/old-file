@@ -1,0 +1,42 @@
+'use strict';
+const spec=require('../pricing/operationalPolicySpecs/retail_settlement');
+const plan=require('../services/marketplaceRetailSettlementPlan');
+const values={configured:1,feeBps:333,reserveBps:1250,returnWindowHours:24,reserveHoldHours:48};
+const rule={revision:2,values};
+const e={reviewable:true,exactRefundedMerchandiseMinor:'10',grossMinor:'101',evidenceHash:'a'.repeat(64),lastReceivedAt:'2027-01-01T00:00:00Z',observedAt:'2027-01-01T12:00:00Z'};
+const r={id:'12',state:'evidence_confirmed',current:true,evidenceHash:e.evidenceHash,observedMerchandiseMinor:e.grossMinor};
+afterEach(()=>delete process.env.MARKETPLACE_RETAIL_SETTLEMENT_PLANNING_ENABLED);
+test('unspecified default cannot be approved or modeled; no invented rate',()=>{
+ expect(spec.canApprove(spec.defaults)).toBe(false);
+ expect(()=>spec.preview(spec.defaults,{grossMerchandiseMinor:100,refundedMerchandiseMinor:0})).toThrow();
+ expect(()=>spec.validate({...spec.defaults,feeBps:1})).toThrow();
+ expect(()=>spec.preview(values,{grossMerchandiseMinor:100,refundedMerchandiseMinor:101})).toThrow();
+ expect(()=>spec.preview(values,{grossMerchandiseMinor:Number.MAX_SAFE_INTEGER+1,refundedMerchandiseMinor:0})).toThrow();
+});
+test('cumulative exact reversals conserve cents, including full and bigint amounts',()=>{
+ const calc=(refund,gross='101')=>spec.preview(values,{grossMerchandiseMinor:gross,refundedMerchandiseMinor:refund});
+ const first=calc('10'),second=calc('50'),full=calc('101');
+ expect(first).toMatchObject({modeledOriginalFeeMinor:'3',modeledFeeReversalMinor:'0',modeledRetainedFeeMinor:'3',modeledNetBeforeReserveMinor:'88',modeledReserveMinor:'11',modeledNetAfterReserveMinor:'77',payableMinor:null,payoutEnabled:false});
+ expect(BigInt(second.modeledFeeReversalMinor)).toBeGreaterThanOrEqual(BigInt(first.modeledFeeReversalMinor));
+ expect(full).toMatchObject({modeledFeeReversalMinor:'3',modeledRetainedFeeMinor:'0',modeledReserveMinor:'0',modeledNetAfterReserveMinor:'0',actualFeeMinor:null,actualReserveMinor:null});
+ const big=calc('123456789','9007199254740993');
+ expect(BigInt(big.modeledOriginalFeeMinor)).toBe(BigInt(big.modeledRetainedFeeMinor)+BigInt(big.modeledFeeReversalMinor));
+ expect(BigInt(big.retainedMerchandiseMinor)).toBe(BigInt(big.modeledRetainedFeeMinor)+BigInt(big.modeledReserveMinor)+BigInt(big.modeledNetAfterReserveMinor));
+});
+test('exact previously reviewed policy and current evidence required; disabled, stale, unverified receipt and boundary states fail safe',async()=>{
+ const db={query:jest.fn()};
+ expect(await plan.policy(db)).toBeNull();expect(db.query).not.toHaveBeenCalled();
+ expect(plan.worksheet(e,[r],rule).state).toBe('disabled');
+ process.env.MARKETPLACE_RETAIL_SETTLEMENT_PLANNING_ENABLED='true';
+ expect(plan.worksheet(e,[r],null).state).toBe('policy_unreviewed');
+ expect(plan.worksheet({...e,reviewable:false},[r],rule).state).toBe('evidence_unreconciled');
+ expect(plan.worksheet(e,[{...r,current:false}],rule).state).toBe('evidence_review_required');
+ expect(plan.worksheet(e,[{...r,observedMerchandiseMinor:'100'}],rule).state).toBe('evidence_review_required');
+ expect(plan.worksheet({...e,lastReceivedAt:null},[r],rule).state).toBe('receipt_time_unverified');
+ const first=plan.worksheet(e,[r],rule);
+ const reserve=plan.worksheet({...e,observedAt:'2027-01-02T00:00:00Z'},[r],rule);
+ const elapsed=plan.worksheet({...e,observedAt:'2027-01-04T00:00:00Z'},[r],rule);
+ expect(first.state).toBe('modeled_return_window_open');expect(reserve.state).toBe('modeled_reserve_window_open');expect(elapsed.state).toBe('modeled_windows_elapsed');
+ expect(elapsed.basisDigest).toBe(first.basisDigest);expect(elapsed.payoutEnabled).toBe(false);expect(elapsed.payableMinor).toBeNull();
+ expect(plan.worksheet(e,[r],{...rule,revision:3}).basisDigest).not.toBe(first.basisDigest);
+});

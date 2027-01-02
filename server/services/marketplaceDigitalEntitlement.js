@@ -50,7 +50,7 @@ async function activate(client,{apiProductId,orderId,orderItemId,customerId}){
 }
 function productAccessSql(payer){
  if(!['$2','apk.customer_id'].includes(payer))throw new Error('Invalid digital access scope');
- return `(ap.marketplace_product_id IS NULL OR ap.creator_id=${payer} OR EXISTS(
+ return `(ap.creator_id=${payer} OR (ap.pricing_type IS DISTINCT FROM 'recurring' AND ap.marketplace_product_id IS NULL) OR EXISTS(
   SELECT 1 FROM api_product_marketplace_entitlements ent JOIN marketplace_order_items oi ON oi.id=ent.order_item_id
    JOIN marketplace_orders o ON o.id=oi.order_id WHERE ent.api_product_id=ap.id AND ent.customer_id=${payer}
     AND o.customer_id=ent.customer_id AND ${eligible}))`;

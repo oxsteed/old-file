@@ -60,7 +60,7 @@ run('business-local operational counts on real PostgreSQL', () => {
       CREATE TABLE business_conversations(id int PRIMARY KEY,business_id int,assigned_to_user_id uuid,status text,conversation_type text,
         assigned_at timestamptz,customer_id uuid,customer_name text,customer_email text,subject text,legacy_conversation_id uuid,last_message_at timestamptz,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
       CREATE TABLE business_messages(id serial PRIMARY KEY,conversation_id int,sender_type text,message_type text,created_at timestamptz,deleted_at timestamptz,
-        sender_id uuid,sender_name text,content text,client_message_id uuid,legacy_message_id uuid);
+        sender_id uuid,sender_name text,content text,client_message_id uuid,legacy_message_id uuid,edited_at timestamptz);
       CREATE TABLE business_conversation_participants(conversation_id int,user_id uuid,last_read_message_id int,last_read_at timestamptz,PRIMARY KEY(conversation_id,user_id));
       CREATE TABLE business_message_attachments(id serial PRIMARY KEY,message_id int,file_name text,file_url text,file_size_bytes bigint,file_type text,created_at timestamptz DEFAULT now());
       CREATE TABLE business_invoices(id serial PRIMARY KEY,business_id int,status text,total numeric(12,2),amount_paid numeric(12,2),due_date date,currency_code text);

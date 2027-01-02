@@ -247,7 +247,7 @@ async function getConversation(req, res, next) {
               OR business_conversation_participants.last_read_at <= EXCLUDED.last_read_at
        )` : ''}
        SELECT
-         bm.id, bm.sender_id, bm.sender_type, bm.content, bm.message_type, bm.created_at,
+         bm.id, bm.sender_id, bm.sender_type, bm.content, bm.message_type, bm.created_at,bm.edited_at,
          COALESCE(NULLIF(bm.sender_name, ''), ${senderNameSql('u')}) AS sender_name,
          COALESCE(attachments.items, '[]'::json) AS attachments
        FROM business_messages bm
@@ -351,6 +351,13 @@ async function getConversation(req, res, next) {
       orderRail = resolveBusinessOrderRail(activeOrders.rows, itemRows);
     }
 
+    let teamMessageActions=false;
+    if(conversation.conversation_type==='team'&&!conversation.legacy_conversation_id){
+      const result=await withTransaction(pool,client=>require('../services/businessTeamMessageActions').readActions(client,
+        {businessId,conversationId,actorId:req.user.id},hydratedMessages.map(m=>m.id)),'business_team_actions_read');
+      teamMessageActions=result.canWrite&&!require('../middleware/rejectImpersonated').isImpersonatedRequest(req);
+      for(const m of hydratedMessages){m.teamActionAllowed=result.allowed.some(id=>String(id)===String(m.id));m.teamReportAllowed=(result.reportable||[]).some(id=>String(id)===String(m.id));m.reactions=result.rows.filter(r=>String(r.message_id)===String(m.id)).map(({message_id,...r})=>r);}
+    }
     const canDeliver = conversation.conversation_type !== 'customer'
       || Boolean(conversation.customer_id && conversation.legacy_conversation_id);
     res.json({
@@ -359,6 +366,7 @@ async function getConversation(req, res, next) {
       assigned_name: assignedName,
       order_rail: orderRail,
       messages: hydratedMessages.reverse(),
+      teamMessageActions,
       ...(req.messageAccess ? { permissions: { ...req.messageAccess, canReply: req.messageAccess.canReply && canDeliver } } : {}),
     });
   } catch (error) {

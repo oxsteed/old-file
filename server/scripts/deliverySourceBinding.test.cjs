@@ -49,6 +49,9 @@ test('real SQL source lock, exact scope/payment/route, duplicate leg, shipping e
    origin_address text,origin_city text,origin_state text,origin_country text,origin_lat numeric,origin_lng numeric,
    destination_address text,destination_city text,destination_state text,destination_country text,destination_lat numeric,destination_lng numeric,quote_id bigint);
  CREATE TABLE delivery_proofs(delivery_job_id bigint,verification_status text,verified_at timestamptz);
+ CREATE TABLE delivery_payments(id bigint PRIMARY KEY,delivery_job_id bigint,delivery_extra_id bigint,customer_user_id uuid,amount_cents bigint,currency text,status text,captured_at timestamptz,refunded_amount_cents bigint,service_version int,payment_intent_id text,charge_id text);
+ CREATE TABLE platform_ledger(metadata jsonb,source_type text,amount_cents bigint,user_id uuid,currency text,stripe_payment_intent_id text,stripe_charge_id text);
+ CREATE TABLE delivery_payment_refunds(payment_id bigint,target_refunded_cents bigint,status text);
  CREATE TABLE delivery_quotes(id bigint PRIMARY KEY,delivery_job_id bigint,customer_user_id uuid,request_hash text,input_snapshot jsonb);
  `);
  for(const file of ['20270101113030_delivery_source_bindings.sql','20270101113031_delivery_marketplace_line_custody.sql'])await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',file),'utf8'));
@@ -60,6 +63,7 @@ test('real SQL source lock, exact scope/payment/route, duplicate leg, shipping e
  await q("INSERT INTO tool_rentals_bookings VALUES(201,10,$1,$2,'payment_confirmed','approved',$3,now(),NULL)",[owner,buyer,JSON.stringify({rental:{fulfillment:'delivery'}})]);
  await q("INSERT INTO tool_rental_invoices VALUES(201,$1,$2,10,'payment_confirmed',now(),now())",[buyer,owner]);
  for(const [id,payer] of [[1,owner],[2,owner],[3,buyer],[4,buyer]])await q("INSERT INTO delivery_jobs VALUES($1,$2,'posted',NULL,NULL,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$1,FALSE)",[id,payer,origin.address,origin.city,origin.state,origin.country,origin.lat,origin.lng,destination.address,destination.city,destination.state,destination.country,destination.lat,destination.lng]);
+ await pg.exec('ALTER TABLE delivery_jobs ADD COLUMN customer_total_cents bigint DEFAULT 2500');
  delete process.env.DELIVERY_SOURCE_BINDINGS_ENABLED;
  assert.equal((await source.readSource(pg,marketplace,owner)).canRequest,false);
  process.env.DELIVERY_SOURCE_BINDINGS_ENABLED='true';
@@ -75,7 +79,19 @@ test('real SQL source lock, exact scope/payment/route, duplicate leg, shipping e
  await tx(async()=>{const context=await source.authorizeSource(pg,marketplace,owner,{lock:true,origin,destination});await source.bindSource(pg,marketplace,owner,1);await q('INSERT INTO delivery_quotes VALUES(1,1,$1,$2,$3)',[owner,'test-hash',JSON.stringify({sourceRevision:source.sourceRevision(marketplace,context,'test-hash')})]);});
  await assert.rejects(tx(()=>source.bindSource(pg,marketplace,owner,2)),/already linked/);
  assert.equal((await source.readSource(pg,marketplace,owner)).jobId,'1');
- assert.equal((await source.readSource(pg,marketplace,buyer)).jobId,null);
+ const buyerView=await source.readSource(pg,marketplace,buyer);
+ assert.equal(buyerView.jobId,null);assert.equal(Object.hasOwn(buyerView,'courierPayment'),false);
+ assert.equal((await source.readSource(pg,marketplace,owner)).courierPayment,'required');
+ await q("INSERT INTO delivery_payments VALUES(11,1,NULL,$1,2500,'USD','pending',NULL,0,1,'pi_courier','ch_courier')",[owner]);
+ assert.equal((await source.readSource(pg,marketplace,owner)).courierPayment,'pending');
+ await pg.exec("UPDATE delivery_payments SET status='paid',captured_at=now()");
+ assert.equal((await source.readSource(pg,marketplace,owner)).courierPayment,'review','paid-looking row alone does not confirm');
+ await q("INSERT INTO platform_ledger VALUES($1,'delivery_payment',2500,$2,'USD','pi_courier','ch_courier')",[JSON.stringify({deliveryLedgerKey:'delivery:11:capture'}),owner]);
+ assert.equal((await source.readSource(pg,marketplace,owner)).courierPayment,'confirmed');
+ await pg.exec("INSERT INTO delivery_payment_refunds VALUES(11,2500,'pending')");
+ assert.equal((await source.readSource(pg,marketplace,owner)).courierPayment,'review');
+ assert.equal(Object.hasOwn(await source.readSource(pg,marketplace,buyer),'courierPayment'),false);
+
  await assert.rejects(q("UPDATE marketplace_orders SET status='processing',shipped_at=now() WHERE id=1"),/active local courier leg/);
  await assert.rejects(q('UPDATE marketplace_order_items SET fulfilled_quantity=1 WHERE suborder_id=101'),/active local courier leg/);
  await tx(async()=>source.assertDispatchSource(pg,(await q('SELECT * FROM delivery_jobs WHERE id=1')).rows[0]));

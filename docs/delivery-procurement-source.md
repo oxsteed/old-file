@@ -27,7 +27,7 @@ requires explicit operations reconciliation. Confirmed carrier proof remains
 separate from PO fulfillment and warehouse stock release. The existing
 private, non-notifying `delivery_source_reconciliation_required` event is
 recorded once after actual verified PIN delivery by the assigned driver.
-No automated source state, inventory release, goods payment, or new payout.
+No PIN-only source state, inventory release, goods payment, or new payout.
 A real operational reconciliation/handoff contract, supported commodity and
 warehouse procedures, and launch approval remain necessary before activating
 this pilot. Haiti, pooled/partial allocations, international/freight, ambiguous
@@ -41,3 +41,39 @@ route with mocked provider/database boundaries; mounted synthetic Delivery
 booking workspace and disabled-source behavior. Hosted native migration,
 full-schema and operational staffing/physical handoff verification remain
 separate.
+
+## Explicit warehouse reconciliation (separate default-off pilot)
+
+The old aggregate procurement receipt is not a WMS stock record. For a
+direct, single, business-owned USD PO only, an active warehouse operator
+with the exact WMS custody and ship permission can attest one actual staged
+outbound order, one full immutable WMS receipt line, one allocated task,
+and the scanned matching package code **before** warehouse shipment and
+courier physical pickup. The association does not issue a WMS command or
+move inventory. It cannot be inferred from a coincidentally equal quantity.
+The actual WMS shipment step and immutable ship movement must precede courier
+pickup; one exact verified recipient PIN from the bound driver is still
+required. Customers and other warehouse scopes cannot inspect the mapping.
+
+After physical shipment and delivery, a distinct active Super Admin must
+reauthenticate and review the exact mapping. The reviewer cannot be the
+buyer, driver, preparer, or WMS ship actor. Scope, full PO funding, accepted
+receipt, exact quantity, and unresolved delivery issues/disputes are
+rechecked under locks. Independent review atomically records the WMS
+ship command and verified courier proof references, and mirrors the actual
+release and delivered status in the legacy allocation and delivery rows
+exactly once. The operation never creates another shipment, stock change,
+payment, refund, PO fulfillment, payout, or accounting entry. Legacy direct
+writes remain fenced. Unsupported, unmapped, pooled, personal, split and
+past unbound shipments remain held for explicit reconciliation; do not
+retroactively infer a mapping or release based on PIN alone.
+
+Configuration is off unless both existing procurement source flags,
+`WMS_RUNTIME_ENABLED=true`, `DELIVERY_PROCUREMENT_RECONCILIATION_ENABLED=true`
+and the corresponding staff UI build flag
+`VITE_DELIVERY_PROCUREMENT_RECONCILIATION_ENABLED=true` are reviewed/enabled.
+Physical custody/package identification, operating agreements, warehouse
+training, independently assigned reviewers, licensed service scope, and
+approved pilot procedures remain operational prerequisites. The software
+does not activate these flags, publish tariffs, or invent a cross-system
+inventory transfer. Only synthetic fixture verification is included.

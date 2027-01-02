@@ -5,7 +5,7 @@
 // expressly covering assignment messages, the window, and subject rights.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const same=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
-async function policy(client,env=process.env){
+async function policy(client,env=process.env,{retentionWrite=false}={}){
   if(env.DELIVERY_ASSIGNMENT_RETENTION_ENABLED!=='true')return null;
   const documentId=env.DELIVERY_ASSIGNMENT_RETENTION_DOCUMENT_ID,version=Number(env.DELIVERY_ASSIGNMENT_RETENTION_DOCUMENT_VERSION),days=Number(env.DELIVERY_ASSIGNMENT_RETENTION_DAYS);
   if(!UUID.test(documentId||'')||!Number.isSafeInteger(version)||version<1||version>2147483647||!Number.isSafeInteger(days)||days<1||days>3650)return null;
@@ -13,12 +13,11 @@ async function policy(client,env=process.env){
     WHERE d.id=$1 AND d.current_version=$2 AND d.category='data_retention' AND d.status='live' AND v.status='live'
     AND d.created_by IS NOT NULL AND d.reviewed_by IS NOT NULL AND d.reviewed_at IS NOT NULL AND d.published_by IS NOT NULL
     AND d.published_at IS NOT NULL AND v.published_at IS NOT NULL AND d.effective_date<=CURRENT_TIMESTAMP AND v.effective_date<=CURRENT_TIMESTAMP
-    AND d.reviewed_by IS DISTINCT FROM d.created_by FOR SHARE OF d,v`,[documentId,version]);
+    AND d.reviewed_by IS DISTINCT FROM d.created_by ${retentionWrite?'FOR UPDATE OF d FOR SHARE OF v':'FOR SHARE OF d,v'}`,[documentId,version]);
   return row?{documentId:row.id,version,days}:null;
 }
 const matches=(row,p)=>p&&same(row.retention_document_id,p.documentId)&&same(row.retention_document_version,p.version)&&same(row.retention_days,p.days);
 async function historicalScope(client,row,subject,env){
-  if(!await policy(client,env).then(p=>matches(row,p)))return false;
   const {rows:[scope]}=await client.query(`SELECT j.id FROM delivery_jobs j JOIN delivery_assignment_reservations r ON r.delivery_job_id=j.id
     WHERE j.id=$1 AND r.id=$2 AND j.customer_user_id=$3 AND r.driver_user_id=$4
       AND j.status='delivered' AND r.status='completed'
@@ -30,7 +29,7 @@ async function historicalScope(client,row,subject,env){
     AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL ORDER BY id FOR UPDATE NOWAIT`,[[row.customer_user_id,row.driver_user_id].sort()]);
   if(participants.length!==2)return false;
   const {rows:blocked}=await client.query(`SELECT 1 FROM user_blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1`,[row.customer_user_id,row.driver_user_id]);
-  return blocked.length===0;
+  return blocked.length===0 && await policy(client,env).then(p=>matches(row,p));
 }
 
 async function sweep(db,{env=process.env,limit=200}={}){
@@ -44,6 +43,7 @@ async function sweep(db,{env=process.env,limit=200}={}){
         AND m.created_at<=CURRENT_TIMESTAMP-($3::int * 86400::bigint * interval '1 second')
         AND j.status='delivered' AND r.status='completed' AND r.driver_user_id=m.driver_user_id AND j.customer_user_id=m.customer_user_id
         AND ((j.helper_user_id=m.driver_user_id AND j.internal_driver_user_id IS NULL) OR (j.internal_driver_user_id=m.driver_user_id AND j.helper_user_id IS NULL))
+        AND NOT EXISTS (SELECT 1 FROM legal_compliance_holds h WHERE h.document_id=m.retention_document_id AND h.held_until>=CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
         AND NOT EXISTS (SELECT 1 FROM delivery_issues i WHERE i.delivery_job_id=j.id AND i.status<>'resolved')
         AND NOT EXISTS (SELECT 1 FROM delivery_driver_disputes d WHERE d.delivery_job_id=j.id AND d.status<>'resolved')
         AND NOT EXISTS (SELECT 1 FROM ccpa_data_requests q WHERE q.user_id IN(m.customer_user_id,m.driver_user_id) AND q.status IN('pending','processing','awaiting_user'))
@@ -62,13 +62,15 @@ async function sweep(db,{env=process.env,limit=200}={}){
       if(job?.status==='delivered'){
         const {rows:[m]}=await conn.query('SELECT * FROM delivery_assignment_messages WHERE id=$1',[candidate.id]);
         if(m&&same(job.customer_user_id,m.customer_user_id)&&same(job.helper_user_id||job.internal_driver_user_id,m.driver_user_id)&&!(job.helper_user_id&&job.internal_driver_user_id)){
-          await conn.query('SELECT id FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE NOWAIT',[[m.customer_user_id,m.driver_user_id].sort()]);
-          const p=await policy(conn,env);
+          const {rows:participants}=await conn.query('SELECT id FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE NOWAIT',[[m.customer_user_id,m.driver_user_id].sort()]);
+          const p=participants.length===2?await policy(conn,env,{retentionWrite:true}):null;
           if(matches(m,p)){
+            await conn.query("SELECT set_config('oxsteed.delivery_assignment_retention_scope',$1,true)",[[p.documentId,p.version,p.days].join(':')]);
             const {rowCount}=await conn.query(`UPDATE delivery_assignment_messages m SET body_encrypted=NULL,erased_at=NOW(),retention_erased_at=NOW()
               WHERE id=$1 AND body_encrypted IS NOT NULL AND m.retention_document_id=$2 AND m.retention_document_version=$3 AND m.retention_days=$4
               AND m.created_at<=CURRENT_TIMESTAMP-($4::int * 86400::bigint * interval '1 second')
               AND EXISTS (SELECT 1 FROM delivery_assignment_reservations r WHERE r.id=m.reservation_id AND r.delivery_job_id=m.delivery_job_id AND r.driver_user_id=m.driver_user_id AND r.status='completed')
+              AND NOT EXISTS (SELECT 1 FROM legal_compliance_holds h WHERE h.document_id=m.retention_document_id AND h.held_until>=CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
               AND NOT EXISTS (SELECT 1 FROM delivery_issues i WHERE i.delivery_job_id=m.delivery_job_id AND i.status<>'resolved')
               AND NOT EXISTS (SELECT 1 FROM delivery_driver_disputes d WHERE d.delivery_job_id=m.delivery_job_id AND d.status<>'resolved')
               AND NOT EXISTS (SELECT 1 FROM ccpa_data_requests q WHERE q.user_id IN(m.customer_user_id,m.driver_user_id) AND q.status IN('pending','processing','awaiting_user'))
