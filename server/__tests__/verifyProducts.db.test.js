@@ -122,76 +122,103 @@ describeDb('verify products', () => {
     });
   });
 
-  test('assisted referral settles once, priced, with tenant webhook outbox', async () => {
-    const tenant = await verify.createTenant({
-      name: `${tag} tenant`, sandbox: false, actorUserId: admin,
-    });
+  test('unbound institutional referrals are held without usage events; terminal replay and expiry survive', async () => {
+    const tenant = await verify.createTenant({ name: `${tag} tenant`, sandbox: false, actorUserId: admin });
     const key = await verify.issueTenantKey({
       tenantId: tenant.id, scopes: ['assisted_enrollment'], actorUserId: admin,
     });
     const authed = await verify.authenticateTenantKey(key.key);
-    const hook = await verify.setTenantWebhook({
-      tenantId: tenant.id, webhookUrl: 'https://hooks.example.com/verify',
-      actorUserId: admin,
+    await verify.setTenantWebhook({
+      tenantId: tenant.id, webhookUrl: 'https://hooks.example.com/verify', actorUserId: admin,
     });
-    expect(hook.webhookSecret).toMatch(/^oxv_whsec_/);
-    const session = await verify.tenantAssistedEnrollment({
-      tenant: authed, subjectRef: 'subject-1', consentRef: 'consent-1',
-      stationId, currencyCode: 'USD', idempotencyKey: `${tag}-assisted`,
-    });
-    expect(session.status).toBe('pending');
-    expect(session.referralCode).toMatch(/^OXA-/);
-    expect(session.priceMinor).toBe(150);
-    const replay = await verify.tenantAssistedEnrollment({
-      tenant: authed, subjectRef: 'subject-1', consentRef: 'consent-1',
-      stationId, currencyCode: 'USD', idempotencyKey: `${tag}-assisted`,
-    });
-    expect(replay.replayed).toBe(true);
+    const terms = { tenant: authed, subjectRef: 'subject-1', consentRef: 'consent-1',
+      stationId, currencyCode: 'USD' };
+    await expect(verify.tenantAssistedEnrollment({ ...terms, idempotencyKey: `${tag}-new-assisted` }))
+      .rejects.toMatchObject({ code: 'verify_sponsored_binding_required' });
+    const { rows: [empty] } = await pool.query(
+      'SELECT count(*)::int AS n FROM verify_provider_sessions WHERE tenant_id=$1', [tenant.id]);
+    expect(empty.n).toBe(0);
+
+    // Seed only disposable historical pre-hold sessions, not new authority.
+    const referralCode = 'OXA-SYNTHETIC-REFERRAL';
+    const subjectHash = vc.sha256(`${tenant.id}:subject-1`);
+    const consentHash = vc.sha256('consent-1');
+    const requestHash = vc.sha256(JSON.stringify({
+      product: 'assisted_enrollment', subjectRefHash: subjectHash,
+      consentRefHash: consentHash, currencyCode: 'USD', stationId,
+    }));
+    const historical = async suffix => {
+      const idempotencyKey = `${tag}-historical-${suffix}`;
+      const { rows: [row] } = await pool.query(
+        `INSERT INTO verify_provider_sessions
+         (tenant_id,product,subject_ref_hash,consent_ref_hash,currency_code,
+          price_minor,idempotency_key,request_hash,provider,station_id,referral_code_hash,expires_at)
+         VALUES($1,'assisted_enrollment',$2,$3,'USD',150,$4,$5,'station',$6,$7,NOW()+INTERVAL '1 hour')
+         RETURNING id`,
+        [tenant.id, subjectHash, consentHash, idempotencyKey, requestHash, stationId, vc.sha256(referralCode)]);
+      return { id: row.id, idempotencyKey };
+    };
+    const pending = await historical('pending');
+    const replay = await verify.tenantAssistedEnrollment({ ...terms, idempotencyKey: pending.idempotencyKey });
+    expect(replay).toMatchObject({ status: 'pending', priceMinor: 150, replayed: true });
     expect(replay.referralCode).toBeUndefined();
-    await expect(verify.settleAssistedSession({
-      operatorUserId: operator, sessionId: session.sessionId,
-      referralCode: 'OXA-WRONG', verdict: 'pass', oxsteedId: identity.oxsteedId,
-    })).rejects.toMatchObject({ code: 'verify_referral_code_invalid' });
-    const settled = await verify.settleAssistedSession({
-      operatorUserId: operator, sessionId: session.sessionId,
-      referralCode: session.referralCode, verdict: 'pass',
-      oxsteedId: identity.oxsteedId,
-    });
-    expect(settled).toMatchObject({ status: 'pass', priceMinor: 150 });
-    const again = await verify.settleAssistedSession({
-      operatorUserId: operator, sessionId: session.sessionId,
-      referralCode: session.referralCode, verdict: 'fail',
-    });
-    expect(again).toMatchObject({ status: 'pass', duplicate: true });
-    const { rows: events } = await pool.query(
-      `SELECT verdict, price_minor, sandbox FROM verify_events
-       WHERE tenant_id=$1 AND product='assisted_enrollment'`, [tenant.id]);
-    expect(events).toHaveLength(1);
-    expect(Number(events[0].price_minor)).toBe(150);
-    const deliveries = await verify.tenantWebhookDeliveries({ tenant: authed });
-    expect(deliveries.deliveries).toHaveLength(1);
-    let deliveredBody = null;
-    let deliveredSig = null;
-    const attempt = await verify.attemptWebhookDelivery(
-      deliveries.deliveries[0].id, {
-        fetchImpl: async (url, opts) => {
-          deliveredBody = JSON.parse(opts.body);
-          deliveredSig = opts.headers['X-OxSteed-Verify-Signature'];
-          return { status: 200 };
-        },
-      });
-    expect(attempt.delivered).toBe(true);
-    expect(deliveredBody).toMatchObject({
-      type: 'verify.verdict', product: 'assisted_enrollment', verdict: 'pass',
-    });
-    expect(JSON.stringify(deliveredBody)).not.toContain('subject-1');
-    expect(deliveredSig).toMatch(/^sha256=[0-9a-f]{64}$/);
+    await expect(verify.tenantAssistedEnrollment({ ...terms, subjectRef: 'another', idempotencyKey: pending.idempotencyKey }))
+      .rejects.toMatchObject({ code: 'verify_idempotency_conflict' });
+    const args = { operatorUserId: operator, sessionId: pending.id,
+      referralCode, verdict: 'pass', oxsteedId: identity.oxsteedId };
+    await expect(verify.settleAssistedSession({ ...args, operatorUserId: holder }))
+      .rejects.toMatchObject({ code: 'verify_assisted_operator_mismatch' });
+    await expect(verify.settleAssistedSession({ ...args, referralCode: 'OXA-WRONG' }))
+      .rejects.toMatchObject({ code: 'verify_referral_code_invalid' });
+    for (const verdict of ['pass', 'fail', 'review']) {
+      await expect(verify.settleAssistedSession({ ...args, verdict }))
+        .rejects.toMatchObject({ code: 'verify_sponsored_binding_required' });
+    }
+    const { rows: [still] } = await pool.query(
+      'SELECT status,identity_id,event_id,completed_at FROM verify_provider_sessions WHERE id=$1', [pending.id]);
+    expect(still).toEqual({ status: 'pending', identity_id: null, event_id: null, completed_at: null });
+    expect(await verify.tenantGetSession({ tenant: authed, sessionId: pending.id }))
+      .toMatchObject({ status: 'pending', eventId: null });
+    await pool.query("UPDATE verify_provider_sessions SET expires_at=NOW()-INTERVAL '1 second' WHERE id=$1",[pending.id]);
+    expect(await verify.settleAssistedSession(args)).toMatchObject({ status: 'expired', eventId: null });
+    const { rows: [noEffects] } = await pool.query(
+      `SELECT (SELECT count(*)::int FROM verify_events WHERE tenant_id=$1) AS events,
+              (SELECT count(*)::int FROM verify_webhook_deliveries WHERE tenant_id=$1) AS deliveries`,[tenant.id]);
+    expect(noEffects).toEqual({ events: 0, deliveries: 0 });
+
+    // An already stored historical terminal verdict remains a read-only
+    // replay. This seeded fixture is not a new verified settlement.
+    const done = await historical('completed');
+    const { rows: [historicEvent] } = await pool.query(
+      `INSERT INTO verify_events(tenant_id,identity_id,product,verdict,price_minor,currency_code,idempotency_key,request_hash,sandbox)
+       VALUES($1,$2,'assisted_enrollment','pass',150,'USD',$3,$4,FALSE) RETURNING id`,
+      [tenant.id, identity.id, 'session:' + done.id, requestHash]);
+    await pool.query(
+      "UPDATE verify_provider_sessions SET status='pass',event_id=$2,identity_id=$3,completed_at=NOW() WHERE id=$1",
+      [done.id, historicEvent.id, identity.id]);
+    const historicalReplay = await verify.tenantAssistedEnrollment({ ...terms, idempotencyKey: done.idempotencyKey });
+    expect(historicalReplay).toMatchObject({ status: 'pass', eventId: historicEvent.id, priceMinor: 150, replayed: true });
+    expect(historicalReplay.referralCode).toBeUndefined();
+    const terminal = await verify.settleAssistedSession({ ...args, sessionId: done.id, verdict: 'fail' });
+    expect(terminal).toMatchObject({ status: 'pass', eventId: historicEvent.id, duplicate: true });
+    const { rows: [effects] } = await pool.query(
+      `SELECT (SELECT count(*)::int FROM verify_events WHERE tenant_id=$1) AS events,
+              (SELECT count(*)::int FROM verify_webhook_deliveries WHERE tenant_id=$1) AS deliveries`,[tenant.id]);
+    expect(effects).toEqual({ events: 1, deliveries: 0 });
   });
 
   test('provider webhook settlement is exactly once and expiry is unpriced', async () => {
     const tenant = await verify.createTenant({
       name: `${tag} provider tenant`, sandbox: false, actorUserId: admin,
     });
+    const key = await verify.issueTenantKey({
+      tenantId: tenant.id, scopes: ['document_check'], actorUserId: admin,
+    });
+    const authed = await verify.authenticateTenantKey(key.key);
+    const hook = await verify.setTenantWebhook({
+      tenantId: tenant.id, webhookUrl: 'https://hooks.example.com/verify', actorUserId: admin,
+    });
+    expect(hook.webhookSecret).toMatch(/^oxv_whsec_/);
     const mkSession = async (providerId, product = 'document_check') => {
       const { rows } = await pool.query(
         `INSERT INTO verify_provider_sessions
@@ -225,6 +252,23 @@ describeDb('verify products', () => {
       [tenant.id]);
     expect(events).toHaveLength(1);
     expect(Number(events[0].price_minor)).toBe(33);
+    // Preserve the real supported provider event's durable webhook
+    // delivery, signature and privacy assertions from the old assisted case.
+    const deliveries = await verify.tenantWebhookDeliveries({ tenant: authed });
+    expect(deliveries.deliveries).toHaveLength(1);
+    let deliveredBody = null;
+    let deliveredSig = null;
+    const attempt = await verify.attemptWebhookDelivery(deliveries.deliveries[0].id, {
+      fetchImpl: async (_url, opts) => {
+        deliveredBody = JSON.parse(opts.body);
+        deliveredSig = opts.headers['X-OxSteed-Verify-Signature'];
+        return { status: 200 };
+      },
+    });
+    expect(attempt.delivered).toBe(true);
+    expect(deliveredBody).toMatchObject({ type: 'verify.verdict', product: 'document_check', verdict: 'pass' });
+    expect(JSON.stringify(deliveredBody)).not.toContain(`${tag}-doc-1`);
+    expect(deliveredSig).toMatch(/^sha256=[0-9a-f]{64}$/);
     const unknown = await verify.settleProviderWebhook({
       providerSessionId: `${tag}-unknown`, rawStatus: 'Approved',
       vendorData: `verify:${doc1}`,
@@ -249,7 +293,7 @@ describeDb('verify products', () => {
       name: `${tag} sandbox`, sandbox: true, actorUserId: admin,
     });
     const key = await verify.issueTenantKey({
-      tenantId: tenant.id, scopes: ['document_check'], actorUserId: admin,
+      tenantId: tenant.id, scopes: ['document_check','assisted_enrollment'], actorUserId: admin,
     });
     const authed = await verify.authenticateTenantKey(key.key);
     const out = await verify.tenantDocumentCheck({
@@ -259,6 +303,10 @@ describeDb('verify products', () => {
     expect(out).toMatchObject({
       verdict: 'review', priceMinor: 0, sandbox: true, synthetic: true,
     });
+    expect(await verify.tenantAssistedEnrollment({
+      tenant: authed, subjectRef: 'sandbox-subject', consentRef: 'sandbox-consent',
+      syntheticVerdict: 'pass', idempotencyKey: `${tag}-sandbox-assisted`,
+    })).toMatchObject({ verdict: 'pass', priceMinor: 0, sandbox: true, synthetic: true });
     await expect(verify.startEnrollmentSession({
       userId: holder, kind: 'assisted', stationId, tenantId: tenant.id,
     })).rejects.toMatchObject({ code: 'verify_tenant_session_forbidden' });
