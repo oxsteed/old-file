@@ -102,9 +102,12 @@ test('message windows recheck scope for content and receipts, returning the newe
 test('all business messaging HTTP routes register their fine permission gate',()=>{
   const router=require('../routes/businessOperations');
   const routes=router.stack.filter(layer=>layer.route?.path.includes('/messages'));
-  // Slice D (item 36): 12 with the shared-files list route, which carries
-  // the same business + fine message gates as the other read routes.
-  expect(routes).toHaveLength(16);
+  // Four team actions and two restaurant inbox actions augment the prior routes.
+  expect(routes).toHaveLength(18);
+  for (const [suffix, action] of [['/unread-count','view'], ['/restaurants/:restaurantId/orders/:orderId','reply']]) {
+    const route = routes.find(layer => layer.route.path === '/:businessId/messages' + suffix).route;
+    expect(route.stack.some(layer => layer.handle.messagePermissionGate === action)).toBe(true);
+  }
   for(const {route}of routes){
     const handlers=route.stack.map(layer=>layer.handle);
     const business=handlers.findIndex(handler=>handler.scopeGate?.kind==='business');
@@ -213,4 +216,93 @@ test.each(['getConversation', 'listConversationAttachments'])('%s only signs key
   expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(1);
   expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith(teamFolder + '/' + fileLeaf, 3600);
   expect(JSON.stringify(f.res.json.mock.calls)).not.toContain('private://');
+});
+
+describe('restaurant inbox', () => {
+  const inbox = require('../controllers/restaurantInboxController');
+  const thread = { id:'thread', business_id:4, customer_id:other, legacy_conversation_id:'channel',
+    assigned_to_user_id:self, status:'active', conversation_type:'customer' };
+  const setupOrder = (overrides = {}, all = false) => {
+    const f = grant(['orders.view','messages.reply',all ? 'messages.view_all' : 'messages.view_assigned'],'reply');
+    f.req.params = { businessId:'4', restaurantId:'8', orderId:'19' };
+    f.req.body = { customerId:self };
+    f.next.mockClear();
+    mockQuery.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM restaurant_location_memberships')) return {rows:[{location_id:7}]};
+      if (sql.includes('FROM food_orders')) {
+        expect(params).toEqual(['19','8',4,self,[7]]);
+        expect(sql).toContain('fo.location_id = ANY');
+        return {rows:[{customer_id:other,owner_id:'owner'}]};
+      }
+      if (sql.includes('pg_advisory_xact_lock')) return {rows:[]};
+      if (sql.includes('FROM conversations')) {
+        expect(params).toEqual([other,'owner',4]);
+        return {rows:[{id:'channel',status:'active'}]};
+      }
+      if (sql.includes('FROM business_conversations')) return {rows:[{...thread,...overrides}]};
+      throw new Error('Unexpected write');
+    });
+    return f;
+  };
+  test('only resolves the assigned existing customer link from the scoped order',async()=>{
+    const {req,res,next}=setupOrder();
+    await inbox.openOrder(req,res,next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith({businessId:4,orderId:'19',conversationId:'thread'});
+  });
+  test.each([{assigned_to_user_id:other},{business_id:8},{status:'archived'},{status:'spam'},
+    {legacy_conversation_id:null},{customer_id:self},{conversation_type:'team'}])('rejects unsafe link %j',async overrides=>{
+    const {req,res,next}=setupOrder(overrides);
+    await inbox.openOrder(req,res,next);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({code:'order_conversation_unavailable'}));
+    expect(res.json).not.toHaveBeenCalled();
+  });
+  test('first contact reuses both links on retry without sending a message',async()=>{
+    const {req,res,next}=setupOrder({}, true);
+    let channel = null, link = null;
+    mockQuery.mockImplementation(async sql=>{
+      if (sql.includes('FROM restaurant_location_memberships')) return {rows:[]};
+      if (sql.includes('FROM food_orders')) return {rows:[{customer_id:other,owner_id:'owner'}]};
+      if (sql.includes('pg_advisory_xact_lock')) return {rows:[]};
+      if (sql.includes('FROM conversations')) return {rows:channel?[channel]:[]};
+      if (sql.includes('INSERT INTO conversations')) {
+        channel = {id:'channel',status:'active'};
+        return {rows:[channel]};
+      }
+      if (sql.includes('FROM business_conversations')) return {rows:link?[link]:[]};
+      if (sql.includes('INSERT INTO business_conversations')) {
+        link = thread;
+        return {rows:[link]};
+      }
+      throw new Error('Unexpected order messaging query');
+    });
+    await inbox.openOrder(req,res,next);
+    await inbox.openOrder(req,res,next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledTimes(2);
+    expect(res.json).toHaveBeenLastCalledWith({businessId:4,orderId:'19',conversationId:'thread'});
+    const writes = mockQuery.mock.calls.filter(([sql])=>sql.includes('INSERT INTO'));
+    expect(writes).toHaveLength(2);
+    expect(writes[0][1]).toEqual([other,'owner',4]);
+    expect(writes[1][1][7]).toBe('channel');
+  });
+  test('reply rights alone cannot resolve an order',async()=>{
+    const {req,res,next}=setupOrder();
+    req.permissions.delete('orders.view');
+    await inbox.openOrder(req,res,next);
+    expect(mockQuery).not.toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
+  });
+  test('unread count includes guest cursors and applies assignment scope before counting',async()=>{
+    const {req,res,next}=grant(['messages.view_assigned']);
+    mockQuery.mockResolvedValueOnce({rows:[{unread:'12'}]});
+    await inbox.unread(req,res,next);
+    expect(res.json).toHaveBeenCalledWith({businessId:4,unread:12});
+    const [sql,args]=mockQuery.mock.calls[0];
+    expect(args).toEqual([4,self,self]);
+    expect(sql).toContain('bc.assigned_to_user_id = $3');
+    expect(sql).toContain('g.claimed_user_id IS NULL');
+    expect(sql).toContain('r.last_read_message_id');
+    expect(sql).not.toContain('LIMIT 50');
+  });
 });

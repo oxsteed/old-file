@@ -139,7 +139,7 @@ const DEFAULT_INV_FORM   = {
 const DEFAULT_GOAL_FORM  = { title: '', goal_type: 'revenue', period: 'monthly', target_value: '', current_value: '' };
 
 // ── main component ────────────────────────────────────────────────────────────
-export default function BusinessHubPage() {
+export default function BusinessHubPage({ merchantRoom = null } = {}) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const { businessId: workspaceBusinessId } = useParams();
@@ -150,6 +150,19 @@ export default function BusinessHubPage() {
   // projection is still loading (null) the denied state below renders;
   // the projection is on by default and cached, so this is a first-load
   // flash, not a steady state.
+  if (merchantRoom && !hasBusinessHubAccess(projection)) {
+    const loading = !projection || ['loading', 'refreshing'].includes(projection.status);
+    if (loading) return <p role="status">{t('businessHub.loadingBusinesses')}</p>;
+    if (projection.status === 'temporary_failure') {
+      return <div className="ros-hub-room"><div className="bh-page"><div role="alert" className="bh-empty">
+        <p>{t('businessHub.toastLoadBizFail')}</p>
+        <button type="button" className="bh-btn" onClick={() => window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))} data-track="ui.83b215c0c9.126">
+          {t('businessHub.tryAgain')}
+        </button>
+      </div></div></div>;
+    }
+    return <p role="alert">{t('businessHub.workspaceUnavailableTitle')}</p>;
+  }
   if (!hasBusinessHubAccess(projection)) {
     if(!projection||['loading','refreshing'].includes(projection.status))return <PageShell hideNav hideFooter><div className="bh-page"><p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p></div></PageShell>;
     if(projection.status==='temporary_failure')return <PageShell hideNav hideFooter><div className="bh-page"><div role="alert" className="bh-empty"><p>{t('businessHub.toastLoadBizFail')}</p><button className="bh-btn" onClick={()=>window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))} data-track="ui.83b215c0c9.124">{t('businessHub.tryAgain')}</button></div></div></PageShell>;
@@ -166,10 +179,18 @@ export default function BusinessHubPage() {
     );
   }
 
+  if (merchantRoom) {
+    return <BusinessHubInner key={JSON.stringify([user.id, currentAuthEpoch(), merchantRoom.businessId, merchantRoom.tab])}
+      merchantRoom={merchantRoom} />;
+  }
   return <BusinessHubInner key={JSON.stringify([user.id,currentAuthEpoch(),workspaceBusinessId||workspaceQuery.get('biz')||''])} />;
 }
 
-function BusinessHubInner() {
+function MerchantRoomFrame({ children }) {
+  return <div className="ros-hub-room">{children}</div>;
+}
+
+function BusinessHubInner({ merchantRoom = null } = {}) {
   const { t } = useTranslation();
   // Item 13: the AI knowledge tab exists only while AI is verified available.
   const { isAvailable: capabilityAvailable } = useCapabilities();
@@ -189,9 +210,10 @@ function BusinessHubInner() {
   // /business/:businessId/workspace or /business/:businessId/workspace/:tab
   const routeParams = useParams();
   const location = useLocation();
-  const routeBusinessId = routeParams.businessId ? String(routeParams.businessId) : null;
+  const routeBusinessId = merchantRoom ? String(merchantRoom.businessId)
+    : routeParams.businessId ? String(routeParams.businessId) : null;
   const epoch=currentAuthEpoch();
-  const routeTab = routeParams.tab ? String(routeParams.tab) : null;
+  const routeTab = merchantRoom?.tab || (routeParams.tab ? String(routeParams.tab) : null);
   const navigate = useNavigate();
   const [calendarFocus, setCalendarFocus] = useState('all');
   const [headerActionsOpen, setHeaderActionsOpen] = useState(false);
@@ -202,7 +224,7 @@ function BusinessHubInner() {
     loadingBiz, ownedListError, managedListError, storageKey, loadBusinesses,
   } = useBusinessWorkspaceSelection({
     userId: user.id, epoch, routeBusinessId, searchParams,
-    createdBusiness: location.state?.createdBusiness, reloadKey: t,
+    createdBusiness: merchantRoom ? null : location.state?.createdBusiness, reloadKey: t,
     onEmpty: clearEmptyWorkspace,
   });
   function clearEmptyWorkspace() {
@@ -379,6 +401,7 @@ function BusinessHubInner() {
   // actual aliases. Never carry a conversation/invoice/query to another room.
   function setTab(nextTab, options = {}) {
     if (!visibleTabs.includes(nextTab)) return;
+    if (merchantRoom) return merchantRoom.onSelect(nextTab);
     setRequestedTab(nextTab);
     if (bizId && !loadingBiz) {
       const search = options.search || '';
@@ -397,7 +420,7 @@ function BusinessHubInner() {
   const [form, setForm]       = useState({});
   const [saving, setSaving]   = useState(false);
   const [formErr, setFormErr] = useState('');
-  const requestedCreateKind = ['restaurant', 'service'].includes(searchParams.get('create'))
+  const requestedCreateKind = !merchantRoom && ['restaurant', 'service'].includes(searchParams.get('create'))
     ? searchParams.get('create')
     : '';
 
@@ -539,6 +562,7 @@ function BusinessHubInner() {
   // Do not rewrite the path while bizId is ahead of the URL (create/switch) —
   // that race used to clobber /workspace/profile down to /workspace.
   useEffect(() => {
+    if (merchantRoom) return;
     if (!routeBusinessId || invalidRequestedTab || deniedRequestedTab || requestedTab !== (routeTab || 'overview')) return;
     if (!bizId) return;
     if (String(bizId) !== String(routeBusinessId)) return;
@@ -1163,14 +1187,20 @@ function BusinessHubInner() {
 
   const tabLabel = (tabId) => workspaceTabLabel(tabId, t);
 
-  // ── render ────────────────────────────────────────────────────────────────
+  // The restaurant owns the URL and navigation. Keep the Hub's permissions,
+  // controllers and dialogs with the room, and never fall back to another tab.
+  const Frame = merchantRoom ? MerchantRoomFrame : PageShell;
+  if (merchantRoom && !loadingBiz && (!isRestaurantBusiness || String(bizId) !== routeBusinessId ||
+      !['messages', 'team', 'hiring'].includes(routeTab) || tab !== routeTab || !visibleTabs.includes(tab))) {
+    return <p role="alert">{t('businessHub.workspaceUnavailableTitle')}</p>;
+  }
   return (
-    <PageShell hideNav hideFooter>
-      <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
+    <Frame hideNav hideFooter>
+      {!merchantRoom && <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />}
       <div className="bh-page bh-page--v2">
 
         {/* Header: tenant identity leads, workspace label second. */}
-        <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback onKeyDown={event => {
+        {!merchantRoom && <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback onKeyDown={event => {
           if (headerActionsOpen && event.key === 'Escape' && headerActionsToggle.current?.checkVisibility()) {
             event.stopPropagation(); setHeaderActionsOpen(false); headerActionsToggle.current.focus();
           }
@@ -1197,7 +1227,7 @@ function BusinessHubInner() {
               + {t('businessHub.addBusiness')}
             </button>
           </div>
-        </div>
+        </div>}
 
         {/* Business switcher */}
         {loadingBiz ? (
@@ -1226,7 +1256,7 @@ function BusinessHubInner() {
           <>
             {(managedListError||ownedListError) && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
             <div className="bh-workspace-layout">
-            <aside className="bh-workspace-sidebar" aria-label={t('businessHub.menu.aria')}>
+            {!merchantRoom && <aside className="bh-workspace-sidebar" aria-label={t('businessHub.menu.aria')}>
             <div className="bh-switcher">
               <label className="bh-switcher-label" htmlFor="bh-workspace-scope">{t('businessHub.switcherLabel')}</label>
               <select id="bh-workspace-scope" value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
@@ -1295,6 +1325,11 @@ function BusinessHubInner() {
                   : visibleTabs.includes('profile') && <button type="button" className="bh-btn" onClick={() => setTab('profile')} data-track="ui.83b215c0c9.5">{t('businessCreation.editProfile', 'Edit profile')}</button>}
               </div>
             )}
+            {currentBiz && isRestaurantBusiness && (
+              <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&tab=home`}>
+                {t('tenantIdentity.restaurantOperations')}
+              </Link>
+            )}
             {currentBiz && canEditBizProfile && isRestaurantBusiness && (
               <nav className="bh-restaurant-quick-links" aria-label={t('tenantIdentity.restaurantOperations')}>
                 <Link className="bh-btn" to={`/restaurants/merchant?business=${encodeURIComponent(bizId)}&tab=orders`}>{t('businessHub.restaurantOrders')}</Link>
@@ -1309,7 +1344,7 @@ function BusinessHubInner() {
               activeTab={tab} availableTabs={visibleTabs} invalidRequestedTab={invalidRequestedTab} deniedRequestedTab={deniedRequestedTab}
               onRequestAccess={requestRoomAccess} onSelectTab={setTab} tabLabel={tabLabel}
             />
-            </aside>
+            </aside>}
             <section className="bh-room-content" aria-label={tabLabel(tab)} data-bh-active-room={tab}>
               <div className="bh-room-heading"><span>{t('tenantIdentity.businessHub')}</span><span aria-hidden="true">/</span><strong>{tabLabel(tab)}</strong></div>
 
@@ -1968,6 +2003,6 @@ function BusinessHubInner() {
 
         <PoweredByOxSteed />
       </div>
-    </PageShell>
+    </Frame>
   );
 }

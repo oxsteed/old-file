@@ -26,7 +26,7 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   const mocks={'locale-bootstrap':`import i18n from'i18next';export default i18n;export const LANGUAGES=[];export const detectInitialLanguage=()=>document.documentElement.lang||'en';export const ensureLanguageLoaded=async()=>{};`,
   PageShell:`export default function PageShell({children,hideNav,hideFooter}){return <div data-hide-nav={String(!!hideNav)} data-hide-footer={String(!!hideFooter)}>{children}</div>}`,
   PageMeta:`export default function PageMeta(){return null}`,
-  useAccessProjection:`export const ACCESS_CHANGED_EVENT='oxsteed:access-changed';export function notifyAccessChanged(){};export const ACCESS_PROJECTION_STATES={ready:'ready'};export default function(use){const pending=new URLSearchParams(location.search).get('projection')==='loading';return pending?{status:'loading'}:{status:'ready',flags:{accessProjection:true,accessRequests:true},access:{personal:['customer'],organizations:[{id:'101',role:'owner'}]}}}`,
+  useAccessProjection:`import {useEffect,useState} from 'react';export const ACCESS_CHANGED_EVENT='oxsteed:access-changed';export function notifyAccessChanged(){};export const ACCESS_PROJECTION_STATES={ready:'ready'};let recovered=false;export default function(){const [didRecover,setDidRecover]=useState(recovered);useEffect(()=>{const retry=()=>{recovered=true;setDidRecover(true)};window.addEventListener(ACCESS_CHANGED_EVENT,retry);return()=>window.removeEventListener(ACCESS_CHANGED_EVENT,retry)},[]);const requested=new URLSearchParams(location.search).get('projection');if(requested==='loading')return {status:'loading'};if(requested==='temporary_failure'&&!didRecover)return {status:'temporary_failure'};return {status:'ready',flags:{accessProjection:true,accessRequests:true},access:{personal:['customer'],organizations:[{id:'101',role:'owner'}]}}}`,
   useCapabilities:`export function useCapabilities(){return {isAvailable:()=>false,capabilities:{}}};export function refreshCapabilities(){return Promise.resolve({})}`,
   LanguageContext:`export const useLanguage=()=>({language:document.documentElement.lang,setLanguage:()=>{},preferredLanguage:document.documentElement.lang,setPreferredLanguage:()=>{},availableLanguages:[{code:'en',name:'English',nativeName:'English'},{code:'ar',name:'Arabic',nativeName:'العربية'}]});`,
   ThemeContext:`export const useTheme=()=>({isDark:document.documentElement.dataset.theme==='dark',toggleTheme:()=>{}});`,
@@ -56,6 +56,11 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
  const home={scope:{stores:[{locationId:1,name:'Fixture Downtown',timezone:'America/New_York',currencyCode:'KWD'}],assigned:false},sections:{identity:section({restaurantId:1,businessId:101,displayName:'Fixture Tenant Alpha',status:'active',currencyCode:'KWD',timezone:'America/New_York',effectiveRole:'owner'}),kpis:section({businessDate:'2026-12-27',currencyCode:'KWD',salesCents:0,orderCount:0,paidOrderCount:0,avgTicketCents:0,excludedByCurrency:[]}),truth:{status:'unavailable'},queue:{status:'unavailable'},kitchen:{status:'unavailable'},staff:{status:'unavailable'},inventory:{status:'unavailable'},money:{status:'forbidden'},stores:{status:'unavailable'},setup:{status:'unavailable'},support:{status:'unavailable'},exceptions:{status:'unavailable'}}};
  let browser,listFail=false,portfolioFail=false,managedFail=false,ownedFail=false,emptyMerchant=false,emptyPortfolio=false,slowMerchant=false,homeFail=false,reportsFail=false,hubSalesFail=false;
  const calls=[],writes=[],errors=[];
+ const customerThread={id:'ab123456-1234-4567-8123-123456789012',business_id:101,customer_id:'registered-buyer',
+   customer_name:'Fixture Buyer',conversation_type:'customer',status:'active',permissions:{canReply:true,all:true},
+   last_message_at:'2026-12-30T10:00:00Z',messages:[],unread_count:0};
+ const ticket={status:'received',fulfillment_type:'pickup',order_source:'online',payment_status:'paid',
+   created_at:'2026-12-30T10:00:00Z',items:[],currency_code:'KWD',subtotal_cents:500,total_cents:500};
  try{
  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:920}});page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
@@ -65,6 +70,10 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   calls.push({p,m});
   if(m==='POST'&&p==='/api/restaurants/1/ops/menu/scheduled'){const body=request.postDataJSON();writes.push({p,body});return route.fulfill({status:201,json:{id:'fixture-scheduled',...body,status:'pending'}})}
   if(m==='POST'&&p==='/api/restaurants/1/hubs/22/offline-sales/2201/resolve'){const body=request.postDataJSON();writes.push({p,body});return route.fulfill({json:{sale:{id:2201,status:body.action==='requeue'?'queued':'voided'}}})}
+  if(m==='POST'&&p==='/api/businesses/101/messages/restaurants/1/orders/51'){
+    assert.deepEqual(request.postDataJSON(),{});
+    return route.fulfill({json:{businessId:101,orderId:'51',conversationId:customerThread.id}});
+  }
   if(m!=='GET'){return route.fulfill({status:403,json:{error:'No other writes in visual fixture'}})}
   const fail=()=>route.fulfill({status:503,json:{error:'Fixture unavailable'}}),json=x=>route.fulfill({json:x});
   if(p==='/api/food/my/restaurants'){if(slowMerchant)await new Promise(r=>setTimeout(r,200));return listFail?fail():json({restaurants:emptyMerchant?[]:restaurants})}
@@ -99,7 +108,15 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
   if(p.endsWith('/members/offboarding'))return json({records:[]});
   if(p.endsWith('/operations-summary'))return json({data:{timezone:'America/New_York',partial:false,sections:{bookings:{available:true,status:'ready',today:0},messages:{available:true,status:'ready',unanswered:0},invoices:{available:true,status:'ready',overdue:0}},tasks:[],canViewAnalytics:true}});
   if(p.endsWith('/analytics'))return json({analytics:{open_jobs:0,unread_messages:0,member_count:1}});
-  if(p.endsWith('/messages'))return json({conversations:[]});
+  if(p==='/api/businesses/101/messages/unread-count')return json({businessId:101,unread:7});
+  if(p.endsWith('/messages/guest-inquiries'))return json([]);
+  if(p==='/api/businesses/101/messages/'+customerThread.id)return json(customerThread);
+  if(p==='/api/businesses/101/messages')return json({conversations:[customerThread],total:1,permissions:{canReply:true,all:true}});
+  if(p.endsWith('/messages'))return json({conversations:[],total:0});
+  if(p==='/api/food/restaurants/1/orders')return json({orders:[
+    {...ticket,id:50,guest_name:'Fixture Walk-in'},
+    {...ticket,id:51,customer_id:customerThread.customer_id,customer_name:customerThread.customer_name},
+  ]});
   if(p.endsWith('/appointments'))return json({total:0,appointments:[]});
   if(p.endsWith('/queue-board'))return json({preparing:[],ready:[]});
   if(p.endsWith('/orders'))return json({summary:{new_orders:0},orders:[]});
@@ -109,11 +126,46 @@ test('merchant and Business Hub canonical workspace acceptance: tenant scope, pe
  async function checkViewport(width,name){await page.setViewportSize({width,height:920});await page.evaluate(()=>{document.documentElement.style.fontSize='20px';window.scrollTo(0,0)});if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/'+name+'.png'});const overflow=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,visibleOverflow:[...document.querySelectorAll('body *')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2&&getComputedStyle(el).overflowX==='visible').slice(0,25).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'svg',text:el.textContent?.trim().slice(0,30),width:el.clientWidth,scroll:el.scrollWidth})),offenders:[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left<-1)&&getComputedStyle(el).position!=='fixed'}).slice(0,22).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'svg',text:el.textContent?.trim().slice(0,40),rect:[el.getBoundingClientRect().left,el.getBoundingClientRect().right],scroll:el.scrollWidth}))}));assert.equal(overflow.scroll<=overflow.width,true,'No overflow '+name+' '+JSON.stringify(overflow));const small=await page.locator(':is(.ros-shell,.bh-page,.business-owner-experience,.fd-inventory-workspace) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea):visible').evaluateAll(els=>els.map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height,cls:el.className,text:el.textContent?.trim().slice(0,25)})).filter(x=>x.w<43.9||x.h<43.9));assert.deepEqual(small,[],'44px interactive controls '+name+' '+JSON.stringify(small));}
  await navigate('/restaurants/merchant?business=101&tab=home');await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();assert.equal(await page.locator('img[src$="/logo.svg"]').first().isVisible(),true);
  await page.locator('[role=tabpanel]').waitFor();if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/merchant-acceptance-desktop.png'});
+ await page.locator('#merchant-tab-messages .ros-unread').waitFor();
+ assert.match(await page.locator('#merchant-tab-messages').innerText(),/7/);
+ for (const room of ['team','hiring','messages']) {
+   await page.locator('#merchant-tab-'+room).click();
+   await page.locator('#merchant-panel-'+room+' [data-bh-active-room="'+room+'"]').waitFor();
+   assert.equal(new URL(page.url()).pathname,'/restaurants/merchant');
+   assert.equal(await page.locator('#bh-workspace-scope').count(),0);
+ }
+ // Embedded rooms distinguish a temporary projection outage from denied access,
+ // and retry the same restaurant/tab rather than silently showing another room.
+ const beforeProjectionFailure=calls.length;
+ await navigate('/restaurants/merchant?business=101&tab=messages&projection=temporary_failure');
+ const unavailableRoom=page.locator('#merchant-panel-messages').getByRole('alert');
+ await unavailableRoom.getByRole('button',{name:'Try again',exact:true}).waitFor();
+ assert.equal(calls.slice(beforeProjectionFailure).some(x=>x.p==='/api/businesses/101/messages'),false);
+ assert.equal(await page.locator('#merchant-panel-messages [data-bh-active-room]').count(),0);
+ await unavailableRoom.getByRole('button',{name:'Try again',exact:true}).click();
+ await page.locator('#merchant-panel-messages [data-bh-active-room="messages"]').waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('business'),'101');
+ assert.equal(new URL(page.url()).searchParams.get('tab'),'messages');
+ await page.locator('#merchant-tab-orders').click();
+ await page.locator('.fd-order-list-select').filter({hasText:'Fixture Walk-in'}).click();
+ const contact=page.locator('.fd-order-detail-section button[data-track-private]');
+ await page.locator('.fd-order-detail h3').filter({hasText:'Fixture Walk-in'}).waitFor();
+ assert.equal(await contact.count(),0);
+ await page.locator('.fd-order-list-select').filter({hasText:'Fixture Buyer'}).click();
+ await contact.click();
+ await page.locator('#merchant-panel-messages .messages-page.workspace.has-thread').waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('conversationId'),customerThread.id);
+ assert.equal(calls.filter(x=>x.m==='POST'&&x.p.includes('/101/messages/')).length,1);
+ await page.locator('#merchant-tab-home').click();
+ await page.locator('#merchant-panel-home').waitFor();
+ assert.equal(new URL(page.url()).searchParams.has('conversationId'),false);
  homeFail=true;await navigate('/food/merchant?business=101&tab=home');await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();homeFail=false;
  await page.evaluate(()=>window.fixtureNavigate('/restaurants/merchant?business=999'));await page.getByText('This workspace is not available',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Tenant Alpha',{exact:true}).count(),0);
  listFail=true;await page.evaluate(()=>window.fixtureNavigate('/restaurants/merchant?business=101'));await page.getByText(/We could not load your restaurants/).waitFor();assert.equal(await page.getByText('Fixture Tenant Alpha',{exact:true}).count(),0);listFail=false;await page.getByRole('button',{name:'Retry',exact:true}).click();await page.getByText('Fixture Tenant Alpha',{exact:true}).first().waitFor();
  emptyMerchant=true;await navigate('/food/merchant');await page.getByText('Fixture Tenant Alpha',{exact:true}).waitFor({state:'detached'});emptyMerchant=false;
  const before=calls.length;await navigate('/restaurants/merchant?business=102&tab=payouts');await page.getByText('Fixture Tenant Beta',{exact:true}).first().waitFor();assert.equal(await page.locator('#merchant-panel-payouts').count(),0);assert.equal(calls.slice(before).some(x=>/payout|credit.*ledger/.test(x.p)),false);
+ assert.equal(await page.locator('#merchant-tab-messages,#merchant-tab-team,#merchant-tab-hiring').count(),0);
+ assert.equal(calls.slice(before).some(x=>x.p.includes('/102/messages')),false);
  await navigate('/portfolio');await page.getByText('Fixture Tenant Alpha',{exact:true}).waitFor();await page.getByText('Fixture Service Company',{exact:true}).waitFor();assert.equal(await page.getByText('USD',{exact:true}).count(),0);if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/portfolio-acceptance-desktop.png'});
  portfolioFail=true;await page.reload();await page.getByRole('button',{name:'Try again'}).waitFor();assert.equal(await page.getByText(/Let's launch your first business/).count(),0);portfolioFail=false;await page.getByRole('button',{name:'Try again'}).click();await page.getByText('Fixture Tenant Alpha',{exact:true}).waitFor();
  emptyPortfolio=true;await page.reload();await page.getByText(/Let's launch your first business/).waitFor();emptyPortfolio=false;

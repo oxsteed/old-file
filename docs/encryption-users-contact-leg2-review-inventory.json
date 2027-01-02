@@ -834,6 +834,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "controllers/restaurantInboxController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "controllers/restaurantInventoryController.js": {
     "status": "not-contact-reader",
     "contactHint": false,
