@@ -12,7 +12,10 @@ const instructions = (s) => s.split(/\r?\n/).filter((line) => /^(ARG|ENV|LABEL|R
 test('runtime OS and root npm install are invariant, native ABI and release metadata preserved', () => {
   assert.equal(stages.length, 5);
   const base = stage('runtime-base'), deps = stage('server-deps'), runtime = stage('runtime');
-  assert.ok(base.startsWith('node:22.23.4-alpine AS runtime-base'));
+  assert.ok(base.startsWith('node:24.24.0-alpine AS runtime-base'));
+  assert.ok(stage('release-meta').startsWith('node:24.24.0-alpine AS release-meta'));
+  assert.ok(stage('client-build').startsWith('node:24.24.0-alpine AS client-build'));
+  assert.match(runtime,/^RUN node scripts\/verify-hybrid-tls-runtime\.cjs$/m);
   assert.ok(deps.startsWith('runtime-base AS server-deps'));
   assert.ok(runtime.startsWith('runtime-base AS runtime'));
   assert.deepEqual(instructions(deps), [

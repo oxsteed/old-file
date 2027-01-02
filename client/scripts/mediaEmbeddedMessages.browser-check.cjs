@@ -188,17 +188,18 @@ test('embedded Media messaging retains thread and draft controls above navigatio
           if(!header||!nav)return false;
           const state={
             open:root.classList.contains('pwa-keyboard-open')||root.classList.contains('mobile-composer-open')||
-              shell.classList.contains('media-keyboard-open')||Boolean(shell.querySelector('[data-mobile-composer-active]')),
+              Boolean(document.querySelector('.media-keyboard-open'))||Boolean(document.querySelector('.media-messages-page [data-mobile-composer-active]')),
             header:getComputedStyle(header).visibility,nav:getComputedStyle(nav).visibility,
             height:window.visualViewport.height,layoutHeight:innerHeight,
           };
           return !state.open&&Math.abs(state.height-state.layoutHeight)<=2&&state.header==='visible'&&
             (!expectNav||state.nav==='visible') ? state : false;
-        },scenario.height>520);
+        },scenario.height>520,{timeout:5000});
         const restoredState=await restored.jsonValue();
         await restored.dispose();
         assert.equal(restoredState.open,false);
         assert.equal(restoredState.header,'visible');
+        assert.ok(Math.abs(restoredState.height-restoredState.layoutHeight)<=2,JSON.stringify(restoredState));
         if(scenario.height>520)assert.equal(restoredState.nav,'visible');
         assert.equal(await composer.inputValue(),'Synthetic unsent draft');
         assert.equal(new URL(page.url()).pathname,'/media/messages');

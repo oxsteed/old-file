@@ -421,6 +421,24 @@ function HomeSearch() {
     setLocOpen(false);
   }
 
+  function handleModeKeyDown(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const tabs = Array.from(e.currentTarget.querySelectorAll('button[role="tab"]'));
+    const index = tabs.indexOf(e.target);
+    if (index < 0) return;
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    let next;
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const forward = e.key === (rtl ? 'ArrowLeft' : 'ArrowRight');
+      next = (index + (forward ? 1 : -1) + tabs.length) % tabs.length;
+    } else return;
+    e.preventDefault();
+    setMode(tabs[next].dataset.searchMode);
+    tabs[next].focus();
+  }
+
   function handleQueryKeyDown(e) {
     if (!skillsOpen) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setSkillIdx((i) => Math.min(i + 1, skillSugg.length - 1)); }
@@ -433,16 +451,18 @@ function HomeSearch() {
     <div className="hp-search-wrap" ref={wrapRef} role="search">
 
       {/* ── Mode tabs ─────────────────────────────────────────────────────── */}
-      <div className="hp-search-tabs" role="tablist" aria-label={t('homePage.search.searchMode')}>
+      <div className="hp-search-tabs" role="tablist" aria-label={t('homePage.search.searchMode')} onKeyDown={handleModeKeyDown}>
         <button
-          type="button" role="tab" aria-selected={mode === 'helpers'}
+          type="button" role="tab" id="hp-search-tab-helpers" data-search-mode="helpers"
+          aria-selected={mode === 'helpers'} aria-controls="hp-search-panel" tabIndex={mode === 'helpers' ? 0 : -1}
           className={`hp-search-tab${mode === 'helpers' ? ' hp-search-tab--active' : ''}`}
           onClick={() => setMode('helpers')} data-track="ui.5679b5a524.1"
         >
           {t('homePage.search.findHelper')}
         </button>
         <button
-          type="button" role="tab" aria-selected={mode === 'jobs'}
+          type="button" role="tab" id="hp-search-tab-jobs" data-search-mode="jobs"
+          aria-selected={mode === 'jobs'} aria-controls="hp-search-panel" tabIndex={mode === 'jobs' ? 0 : -1}
           className={`hp-search-tab${mode === 'jobs' ? ' hp-search-tab--active' : ''}`}
           onClick={() => setMode('jobs')} data-track="ui.5679b5a524.2"
         >
@@ -450,7 +470,8 @@ function HomeSearch() {
         </button>
         {SHOW_DISCOVER_SEARCH_TAB && (
           <button
-            type="button" role="tab" aria-selected={mode === 'discover'}
+            type="button" role="tab" id="hp-search-tab-discover" data-search-mode="discover"
+            aria-selected={mode === 'discover'} aria-controls="hp-search-panel" tabIndex={mode === 'discover' ? 0 : -1}
             className={`hp-search-tab${mode === 'discover' ? ' hp-search-tab--active' : ''}`}
             onClick={() => setMode('discover')} data-track="ui.5679b5a524.3"
           >
@@ -459,133 +480,135 @@ function HomeSearch() {
         )}
       </div>
 
-      {/* ── Search form ───────────────────────────────────────────────────── */}
-      <form className="hp-search-form" onSubmit={handleSubmit} autoComplete="off" data-track="ui.5679b5a524.4">
+      <div id="hp-search-panel" role="tabpanel" aria-labelledby={`hp-search-tab-${mode}`}>
+        {/* ── Search form ───────────────────────────────────────────────────── */}
+        <form className="hp-search-form" onSubmit={handleSubmit} autoComplete="off" data-track="ui.5679b5a524.4">
 
-        {/* Query field */}
-        <div className="hp-search-field hp-search-field--query">
-          <span className="hp-search-icon">{SEARCH_ICON}</span>
-          <label htmlFor="hp-search-input" className="sr-only">
-            {mode === 'helpers'
-              ? t('homePage.search.helperLabel')
-              : mode === 'discover'
-                ? t('homePage.search.discoverLabel')
-                : t('homePage.search.jobsLabel')}
-          </label>
-          <input
-            ref={queryRef}
-            id="hp-search-input"
-            className="hp-search-input"
-            type="text"
-            placeholder={
-              mode === 'helpers'
-                ? t('homePage.search.helperPh')
+          {/* Query field */}
+          <div className="hp-search-field hp-search-field--query">
+            <span className="hp-search-icon">{SEARCH_ICON}</span>
+            <label htmlFor="hp-search-input" className="sr-only">
+              {mode === 'helpers'
+                ? t('homePage.search.helperLabel')
                 : mode === 'discover'
-                  ? t('homePage.search.discoverPh')
-                  : t('homePage.search.jobsPh')
-            }
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => mode === 'helpers' && skillSugg.length > 0 && setSkillsOpen(true)}
-            onKeyDown={handleQueryKeyDown}
-            aria-autocomplete="list"
-            aria-controls="hp-skill-sugg"
-            aria-activedescendant={skillIdx >= 0 ? `hp-sugg-${skillIdx}` : undefined}
-            aria-expanded={skillsOpen}
-          />
-          {query && (
-            <button type="button" className="hp-search-clear" aria-label={t('homePage.search.clearSearch')}
-              onClick={() => { setQuery(''); setSkillsOpen(false); queryRef.current?.focus(); }} data-track="ui.5679b5a524.5">
-              {CLEAR_ICON}
-            </button>
-          )}
-        </div>
-
-        {/* Location field - helpers + discover (60 mi radius) */}
-        {(mode === 'helpers' || mode === 'discover') && (
-          <div className="hp-search-field hp-search-field--loc">
-            <span className="hp-search-icon">{PIN_ICON}</span>
+                  ? t('homePage.search.discoverLabel')
+                  : t('homePage.search.jobsLabel')}
+            </label>
             <input
-              ref={locInputRef}
+              ref={queryRef}
+              id="hp-search-input"
               className="hp-search-input"
               type="text"
-              placeholder={t('homePage.search.locationPh')}
-              value={locInput}
-              onChange={(e) => { userHasTypedLoc.current = true; setLocInput(e.target.value); setLocCoords({ lat: null, lng: null }); }}
-              onFocus={() => locSugg.length > 0 && setLocOpen(true)}
-              onKeyDown={(e) => { if (e.key === 'Escape') setLocOpen(false); }}
-              aria-label={t('homePage.search.locationLabel')}
+              placeholder={
+                mode === 'helpers'
+                  ? t('homePage.search.helperPh')
+                  : mode === 'discover'
+                    ? t('homePage.search.discoverPh')
+                    : t('homePage.search.jobsPh')
+              }
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onFocus={() => mode === 'helpers' && skillSugg.length > 0 && setSkillsOpen(true)}
+              onKeyDown={handleQueryKeyDown}
               aria-autocomplete="list"
-              aria-expanded={locOpen}
+              aria-controls="hp-skill-sugg"
+              aria-activedescendant={skillIdx >= 0 ? `hp-sugg-${skillIdx}` : undefined}
+              aria-expanded={skillsOpen}
             />
-            {locInput && (
-              <button type="button" className="hp-search-clear" aria-label={t('homePage.search.clearLocation')}
-                onClick={() => { setLocInput(''); setLocCoords({ lat: null, lng: null }); setLocSugg([]); setLocOpen(false); locInputRef.current?.focus(); }} data-track="ui.5679b5a524.6">
+            {query && (
+              <button type="button" className="hp-search-clear" aria-label={t('homePage.search.clearSearch')}
+                onClick={() => { setQuery(''); setSkillsOpen(false); queryRef.current?.focus(); }} data-track="ui.5679b5a524.5">
                 {CLEAR_ICON}
               </button>
             )}
-            {locOpen && locSugg.length > 0 && (
-              <ul className="hp-search-suggestions hp-loc-suggestions" role="listbox" aria-label={t('homePage.search.locationSuggestions')}>
-                {locSugg.map((loc, i) => (
-                  <li key={i} role="option" className="hp-search-suggestion" onMouseDown={() => handleSelectLocation(loc)}>
-                    <span className="hp-sugg-icon">📍</span>
-                    <span className="hp-sugg-text">
-                      <span className="hp-sugg-name">{loc.display}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
-        )}
 
-        {/* Available today toggle - helpers mode only */}
-        {mode === 'helpers' && (
-          <button
-            type="button"
-            className={`hp-avail-toggle${availToday ? ' hp-avail-toggle--on' : ''}`}
-            onClick={() => setAvailToday((t) => !t)}
-            aria-pressed={availToday}
-            title={t('homePage.search.availTodayTitle')} data-track="ui.5679b5a524.7"
-          >
-            <span className={`hp-avail-dot${availToday ? ' hp-avail-dot--on' : ''}`} aria-hidden="true" />
-            {t('homePage.search.availTodayShort')}
-          </button>
-        )}
+          {/* Location field - helpers + discover (60 mi radius) */}
+          {(mode === 'helpers' || mode === 'discover') && (
+            <div className="hp-search-field hp-search-field--loc">
+              <span className="hp-search-icon">{PIN_ICON}</span>
+              <input
+                ref={locInputRef}
+                className="hp-search-input"
+                type="text"
+                placeholder={t('homePage.search.locationPh')}
+                value={locInput}
+                onChange={(e) => { userHasTypedLoc.current = true; setLocInput(e.target.value); setLocCoords({ lat: null, lng: null }); }}
+                onFocus={() => locSugg.length > 0 && setLocOpen(true)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setLocOpen(false); }}
+                aria-label={t('homePage.search.locationLabel')}
+                aria-autocomplete="list"
+                aria-expanded={locOpen}
+              />
+              {locInput && (
+                <button type="button" className="hp-search-clear" aria-label={t('homePage.search.clearLocation')}
+                  onClick={() => { setLocInput(''); setLocCoords({ lat: null, lng: null }); setLocSugg([]); setLocOpen(false); locInputRef.current?.focus(); }} data-track="ui.5679b5a524.6">
+                  {CLEAR_ICON}
+                </button>
+              )}
+              {locOpen && locSugg.length > 0 && (
+                <ul className="hp-search-suggestions hp-loc-suggestions" role="listbox" aria-label={t('homePage.search.locationSuggestions')}>
+                  {locSugg.map((loc, i) => (
+                    <li key={i} role="option" className="hp-search-suggestion" onMouseDown={() => handleSelectLocation(loc)}>
+                      <span className="hp-sugg-icon">📍</span>
+                      <span className="hp-sugg-text">
+                        <span className="hp-sugg-name">{loc.display}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
-        <button type="submit" className="hp-btn hp-btn-primary hp-search-btn" data-track="ui.5679b5a524.8">
-          {mode === 'jobs'
-            ? t('homePage.search.findJobs')
-            : mode === 'discover'
-              ? t('homePage.search.discoverSearch')
-              : t('homePage.search.search')}
-        </button>
-      </form>
-
-      {/* ── Skill suggestions dropdown ────────────────────────────────────── */}
-      {mode === 'helpers' && skillsOpen && skillSugg.length > 0 && (
-        <ul id="hp-skill-sugg" className="hp-search-suggestions" role="listbox" aria-label={t('homePage.search.skillSuggestions')}>
-          {skillSugg.map((tile, i) => (
-            <li
-              key={`${tile.slug}-${i}`}
-              id={`hp-sugg-${i}`}
-              role="option"
-              aria-selected={i === skillIdx}
-              className={`hp-search-suggestion${i === skillIdx ? ' hp-search-suggestion--active' : ''}`}
-              onMouseDown={() => handleSelectSkill(tile)}
+          {/* Available today toggle - helpers mode only */}
+          {mode === 'helpers' && (
+            <button
+              type="button"
+              className={`hp-avail-toggle${availToday ? ' hp-avail-toggle--on' : ''}`}
+              onClick={() => setAvailToday((t) => !t)}
+              aria-pressed={availToday}
+              title={t('homePage.search.availTodayTitle')} data-track="ui.5679b5a524.7"
             >
-              <span className="hp-sugg-icon">{tile.icon}</span>
-              <span className="hp-sugg-text">
-                <span className="hp-sugg-name">{tile.name}</span>
-                <span className="hp-sugg-desc">{tile.desc}</span>
-              </span>
-              <span className="hp-sugg-arrow" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+              <span className={`hp-avail-dot${availToday ? ' hp-avail-dot--on' : ''}`} aria-hidden="true" />
+              {t('homePage.search.availTodayShort')}
+            </button>
+          )}
+
+          <button type="submit" className="hp-btn hp-btn-primary hp-search-btn" data-track="ui.5679b5a524.8">
+            {mode === 'jobs'
+              ? t('homePage.search.findJobs')
+              : mode === 'discover'
+                ? t('homePage.search.discoverSearch')
+                : t('homePage.search.search')}
+          </button>
+        </form>
+
+        {/* ── Skill suggestions dropdown ────────────────────────────────────── */}
+        {mode === 'helpers' && skillsOpen && skillSugg.length > 0 && (
+          <ul id="hp-skill-sugg" className="hp-search-suggestions" role="listbox" aria-label={t('homePage.search.skillSuggestions')}>
+            {skillSugg.map((tile, i) => (
+              <li
+                key={`${tile.slug}-${i}`}
+                id={`hp-sugg-${i}`}
+                role="option"
+                aria-selected={i === skillIdx}
+                className={`hp-search-suggestion${i === skillIdx ? ' hp-search-suggestion--active' : ''}`}
+                onMouseDown={() => handleSelectSkill(tile)}
+              >
+                <span className="hp-sugg-icon">{tile.icon}</span>
+                <span className="hp-sugg-text">
+                  <span className="hp-sugg-name">{tile.name}</span>
+                  <span className="hp-sugg-desc">{tile.desc}</span>
+                </span>
+                <span className="hp-sugg-arrow" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

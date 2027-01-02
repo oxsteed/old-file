@@ -88,6 +88,18 @@ test('reviewed real outer transactions preserve exact source marker checksum and
  for(const changed of [qr.replace('legacy $1','legacy $2'),qr.replace('BEGIN;','START TRANSACTION;'),qr.replace('COMMIT;','ROLLBACK;'),qr.replace('ALTER TABLE','COMMIT;\nALTER TABLE')]){
   assert.throws(()=>atomicBody(changed,{filename,sha256:sha(changed)}),{code:'TAIL_REVIEWED_WRAPPER_HASH'});
  }
+ for(const [f,digest] of [
+  ['20270101113011_marketplace_refund_evidence.sql','3c0d69006d3d2b95b57325d1d057b50eba2cac2415d14ff0776d86bdcdfeb864'],
+  ['20270101113020_delivery_expired_checkout_retry.sql','1e388563717014257f5dbc4c9a5722a36c7fbbbccec2f411a164d1482a844ee5'],
+  ['20270101113021_marketplace_line_refund_allocation.sql','5fa8a910e720a5450115f4f6354a236bb5b3389dc3ccf50c6efc3136fbfff621']
+ ]){
+  const sql=fs.readFileSync(path.join(__dirname,'../server/migrations',f),'utf8');
+  assert.equal(sha(sql),digest);
+  const at=sql.indexOf('BEGIN;\n');
+  assert.ok(at>=0&&sql.endsWith('COMMIT;\n'));
+  assert.equal(atomicBody(sql,{filename:f,sha256:digest}),sql.slice(0,at)+sql.slice(at+7,-8));
+  assert.throws(()=>atomicBody(sql+'-- changed\n',{filename:f,sha256:sha(sql+'-- changed\n')}),{code:'TAIL_REVIEWED_WRAPPER_HASH'});
+ }
  assert.throws(()=>atomicBody(qr,{filename:'20990101000000_unknown.sql',sha256:pinned}),{code:'TAIL_TRANSACTION_BOUNDARY'});
  const unknown='BEGIN;\nSELECT 1;\nCOMMIT;\n';
  assert.throws(()=>atomicBody(unknown,{filename:'20990101000000_unknown.sql',sha256:sha(unknown)}),{code:'TAIL_TRANSACTION_BOUNDARY'});
@@ -101,7 +113,8 @@ test('every current genuine tail migration is admissible to the source-exact syn
  const op='00000000-0000-0000-0000-000000000001';
  const units=p.freshTailUnits(layout);
  assert.deepEqual(units.flat(),layout.tail);
- assert.equal(layout.tail.length-units.length,29);
+ assert.equal(layout.tail.length-units.length,75);
+ assert.ok(27+units.length<100,'current source must stay below the fresh logical-unit cap');
  for(const files of units){
    const statement=sqlUnit(layout,files,op);
    let cursor=0;

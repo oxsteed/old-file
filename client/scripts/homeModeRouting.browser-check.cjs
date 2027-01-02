@@ -62,6 +62,44 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
         assert.ok(await page.getByRole('navigation', { name: catalog.navigation?.main || 'Main navigation' }).count() || await page.locator('.ox-navbar').count());
         assert.equal(await page.locator('.pwa-connection-online').count(), 0);
         assert.deepEqual(errors, [], `${mode} ${width}`);
+        if (mode === 'guest' || (mode === 'customer' && language === 'ar')) {
+          const tabs = page.locator('.hp-search-tabs [role="tab"]');
+          await tabs.first().waitFor();
+          const count = await tabs.count();
+          assert.ok(count >= 2, 'the launch gate controls any optional third tab');
+          const checkSelected = async index => {
+            const states = await tabs.evaluateAll(items => items.map(item => ({
+              selected: item.getAttribute('aria-selected'), tabIndex: item.tabIndex,
+              focused: item === document.activeElement, id: item.id,
+              controls: item.getAttribute('aria-controls'),
+            })));
+            assert.equal(states.filter(item => item.selected === 'true').length, 1);
+            assert.equal(states.filter(item => item.tabIndex === 0).length, 1);
+            assert.equal(states[index].tabIndex, 0);
+            assert.equal(states[index].selected, 'true');
+            assert.equal(states[index].focused, true);
+            assert.equal(states[index].controls, 'hp-search-panel');
+            assert.equal(await page.locator('#hp-search-panel').getAttribute('aria-labelledby'), states[index].id);
+          };
+          const next = language === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+          const previous = language === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+          await tabs.first().focus(); await checkSelected(0);
+          await page.keyboard.press(next); await checkSelected(1);
+          assert.equal(await page.locator('.hp-search-field--loc').count(), 0, 'jobs mode hides location');
+          await page.keyboard.press('End'); await checkSelected(count - 1);
+          await page.keyboard.press(next); await checkSelected(0);
+          await page.keyboard.press(previous); await checkSelected(count - 1);
+          await page.keyboard.press('Home'); await checkSelected(0);
+          await page.keyboard.press('Tab');
+          assert.equal(await page.locator('#hp-search-input').evaluate(el => el === document.activeElement), true, 'Tab moves from the active mode into the form');
+          if (mode === 'guest') {
+            await tabs.first().focus(); await page.keyboard.press(next); await checkSelected(1);
+            await page.locator('#hp-search-input').fill('synthetic review search');
+            await page.locator('.hp-search-form button[type="submit"]').click();
+            await page.waitForURL(url => url.pathname === '/jobs');
+            assert.equal(new URL(page.url()).searchParams.get('q'), 'synthetic review search');
+          }
+        }
         results.push({ mode, width, language, coldMs: Date.now() - start });
       } finally { await context.close(); }
     }
@@ -358,5 +396,51 @@ test('rare route preload registries stay off the guest shell and denied private 
       assert.ok([...assets].some(asset=>/\/InvestDirectoryPage-[^/]+\.js$/.test(asset)));
       assert.deepEqual(errors,[]);
     } finally { await context.close(); }
+  } finally { await browser.close(); await fixture.close(); }
+});
+
+// The synthetic GET fixture exercises the populated list, not only the usual empty state.
+// Confirm is a client-side first click; no delete or notification mutation is issued.
+test('Saved search actions keep accessible names and 44px targets on narrow screens', { timeout: 90000 }, async () => {
+  const fixture = await startPwaFixture();
+  fixture.state.user = { ...fixture.state.user, role: 'customer', default_mode: 'customer' };
+  fixture.state.readResponses['/api/me/access'] = {
+    accountId: String(fixture.state.user.id), flags: { accessProjection: true, accessRequests: true },
+    access: { personal: ['customer'], organizations: [] },
+  };
+  fixture.state.readResponses['/api/saved-searches'] = { searches: [
+    { id: 'fixture-saved-search', name: 'Fixture saved search', search_type: 'job', query: 'synthetic review search', notify: true },
+  ] };
+  const browser = await chromium.launch(chromeOptions);
+  try {
+    for (const width of [320, 390, 1440]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+      await context.addInitScript(() => localStorage.setItem('oxs:language', 'en'));
+      let attemptedMutation = false;
+      await context.route('**/*', route => {
+        const request = route.request(); const url = new URL(request.url());
+        if (url.origin !== fixture.origin) return route.abort();
+        if (url.pathname.startsWith('/api/saved-searches') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
+          attemptedMutation = true; return route.abort();
+        }
+        return route.continue();
+      });
+      try {
+        const page = await context.newPage(); await page.goto(fixture.origin + '/saved-searches');
+        const row = page.locator('li').filter({ hasText: 'Fixture saved search' }); await row.waitFor();
+        const remove = row.getByRole('button', { name: catalogs.en.savedSearch.delete, exact: true });
+        const mute = row.getByRole('button', { name: catalogs.en.savedSearch.muteAlerts, exact: true });
+        const run = row.locator('a[href^="/jobs?"]');
+        for (const action of [remove, mute, run]) {
+          const box = await action.boundingBox();
+          assert.ok(box && box.width >= 43.5 && box.height >= 43.5, `44px action target at ${width}`);
+        }
+        await remove.click();
+        await row.getByRole('button', { name: catalogs.en.savedSearch.confirmDelete, exact: true }).waitFor();
+        assert.equal(attemptedMutation, false);
+        await run.click(); await page.waitForURL(url => url.pathname === '/jobs');
+        assert.equal(new URL(page.url()).searchParams.get('q'), 'synthetic review search');
+      } finally { await context.close(); }
+    }
   } finally { await browser.close(); await fixture.close(); }
 });

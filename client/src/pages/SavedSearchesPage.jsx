@@ -143,7 +143,7 @@ export default function SavedSearchesPage() {
                 </div>
                 <Link
                   to={runUrl(search)}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-gray-800"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl text-sm font-medium text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-gray-800"
                   aria-label={t('savedSearch.runSearch', { name: search.name })}
                 >
                   <Play className="w-4 h-4" aria-hidden="true" />
@@ -153,7 +153,7 @@ export default function SavedSearchesPage() {
                   type="button"
                   onClick={() => toggleNotify(search)}
                   disabled={busyId === search.id}
-                  className="p-2.5 rounded-xl text-fg-gray-muted hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2.5 rounded-xl text-fg-gray-muted hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
                   aria-label={search.notify ? t('savedSearch.muteAlerts') : t('savedSearch.unmuteAlerts')}
                   title={search.notify ? t('savedSearch.muteAlerts') : t('savedSearch.unmuteAlerts')} data-track="ui.d61ad73530.1"
                 >
@@ -165,7 +165,8 @@ export default function SavedSearchesPage() {
                   type="button"
                   onClick={() => handleDelete(search.id)}
                   disabled={busyId === search.id}
-                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium disabled:opacity-85 ${
+                  aria-label={confirmId === search.id ? t('savedSearch.confirmDelete') : t('savedSearch.delete')}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl text-sm font-medium disabled:opacity-85 ${
                     confirmId === search.id
                       ? 'bg-solid-red hover:bg-solid-red-hover text-on-solid'
                       : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-800'

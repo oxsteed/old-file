@@ -36,9 +36,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
+
+      - name: Verify default hybrid TLS runtime
+        run: node --test server/scripts/quantum-readiness.native.test.cjs
 
       - name: Install client dependencies
         working-directory: client
@@ -88,7 +91,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -189,7 +192,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -241,7 +244,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -323,7 +326,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -394,7 +397,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -615,7 +618,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1588,7 +1591,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
       - name: Download shard test results
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -1648,7 +1651,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1700,7 +1703,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
       - name: Run Media harness with PostgreSQL, Redis, ClamAV, and FFmpeg
         env:
@@ -1822,7 +1825,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -1863,7 +1866,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.24.0'
           cache: npm
           cache-dependency-path: server/package-lock.json
 

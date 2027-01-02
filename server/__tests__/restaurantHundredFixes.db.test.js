@@ -1023,11 +1023,16 @@ if (url) {
     });
 
     test("HQ sales use partial-refund facts and each store business day", async () => {
-      const ticket = await order(locationB);
-      await pool.query(
-        "UPDATE restaurant_locations SET timezone='Pacific/Honolulu',day_start_hour=4 WHERE id=$1",
-        [locationB],
+      // Use a store dedicated to this fixed-date rollup. Other cases create
+      // unpaid orders using the real database clock (including locationB),
+      // which can legitimately produce zero-sales rows on the target date.
+      const {
+        rows: [{ id: reportLocation }],
+      } = await pool.query(
+        "INSERT INTO restaurant_locations(restaurant_id,name,is_primary,status,timezone,day_start_hour) VALUES($1,'Business day fixture',FALSE,'active','Pacific/Honolulu',4) RETURNING id",
+        [restaurantId],
       );
+      const ticket = await order(reportLocation);
       await pool.query(
         "UPDATE food_orders SET payment_status='paid',created_at='2027-01-02T10:30:00Z' WHERE id=$1",
         [ticket.id],
@@ -1038,15 +1043,17 @@ if (url) {
       );
       const report = await hq.rollupLocations(pool, {
         restaurantId,
-        locationIds: [locationB],
+        locationIds: [reportLocation],
         from: "2027-01-01",
         to: "2027-01-02",
         timezone: "America/New_York",
       });
+      expect(report.salesRows).toHaveLength(1);
+      expect(Number(report.salesRows[0].order_count)).toBe(1);
       expect(Number(report.salesRows[0].net_collected_cents)).toBe(800);
       const otherDay = await hq.rollupLocations(pool, {
         restaurantId,
-        locationIds: [locationB],
+        locationIds: [reportLocation],
         from: "2027-01-02",
         to: "2027-01-03",
         timezone: "America/New_York",

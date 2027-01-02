@@ -6,10 +6,10 @@ const {chromium}=require('playwright-core');
 const {startPwaFixture,setWorkspaceAccess}=require('./pwa-fixture-server.cjs');
 const catalogs={en:require('../src/locales/en.json'),ar:require('../src/locales/ar.json')};
 const artifact=process.env.OXSTEED_OPERATIONS_SCREENSHOTS;
-// Reproduce the original UTC-after-midnight/business-local-before-midnight
-// failure deterministically, independent of the host and browser timezone.
-const FIXTURE_NOW=new Date('2027-01-02T02:57:00Z');
-const BUSINESS_ZONE='America/New_York';
+// UTC has rolled to January 2 while this business is still on January 1.
+// Keep the shared fixed instant and exercise both browser civil zones.
+const FIXTURE_NOW = new Date('2027-01-02T02:30:00.000Z');
+const BUSINESS_ZONE = 'America/New_York';
 
 function summary(role='owner',today=3,pending=27){
   const employee=role==='employee';
@@ -55,8 +55,8 @@ function configure(fixture,role='owner'){
   fixture.state.readResponses['/api/businesses/4/appointments/calendar']={appointments:dayBookings,blocks:[],permissions};
   return {business,pending,permissions};
 }
-async function contextFor(browser,fixture,language,width){
-  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:'UTC'});
+async function contextFor(browser,fixture,language,width,browserZone='UTC'){
+  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:browserZone});
   await context.addInitScript(language=>{localStorage.setItem('oxs:language',language);localStorage.setItem('theme',language==='ar'?'dark':'light');},language);
   await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
   return context;
@@ -65,12 +65,13 @@ async function contextFor(browser,fixture,language,width){
 test('built workspaces prioritize real activity, page through pending bookings and honor calendar capabilities',{timeout:180000},async()=>{
   const fixture=await startPwaFixture(),browser=await chromium.launch({channel:'chrome',headless:true});
   try{
-    for(const [role,language,width]of [['owner','en',1440],['owner','ar',390],['employee','en',390]]){
+    for(const [role,language,width,browserZone]of [['owner','en',1440,'UTC'],['owner','ar',390,BUSINESS_ZONE],['employee','en',390,'UTC']]){
       const {pending}=configure(fixture,role),catalog=catalogs[language],copy=catalog.businessOperations;
       fixture.state.requests=[];fixture.state.writes=[];
-      const context=await contextFor(browser,fixture,language,width),page=await context.newPage(),errors=[];
-      page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(15000);
+      const context=await contextFor(browser,fixture,language,width,browserZone),page=await context.newPage(),errors=[];
       await page.clock.setFixedTime(FIXTURE_NOW);
+      page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(15000);
+
       const writes=[];
       await context.route('**/api/businesses/4/appointments/*/status',async route=>{
         const id=Number(new URL(route.request().url()).pathname.split('/').at(-2));
@@ -93,9 +94,9 @@ test('built workspaces prioritize real activity, page through pending bookings a
         await schedule.getByText('Day booking 1',{exact:true}).waitFor();
         assert.equal(await schedule.locator('li').count(),4);
         const dayRequest=fixture.state.requests.find(row=>row.path==='/api/businesses/4/appointments/calendar');
-        const dayParams=new URLSearchParams(dayRequest.search);
-        assert.equal(dayParams.get('from'),'2027-01-01T05:00:00.000Z');
-        assert.equal(dayParams.get('to'),'2027-01-02T05:00:00.000Z');
+        const dayWindow=new URLSearchParams(dayRequest.search);
+        assert.equal(dayWindow.get('from'),'2027-01-01T05:00:00.000Z');
+        assert.equal(dayWindow.get('to'),'2027-01-02T05:00:00.000Z');
         const cookies=page.locator('.cookie-consent-banner').getByRole('button',{name:catalog.cookieConsent.rejectAll,exact:true});
         if(await cookies.isVisible())await cookies.click();
         if(role==='owner'){
@@ -155,7 +156,7 @@ test('activity failures and workspace changes cannot paint invented zeroes or a 
   fixture.state.readResponses['/api/me/businesses'] = { data: { items: businesses } };
   setWorkspaceAccess(fixture, businesses);
   fixture.state.readResponses['/api/businesses/5/operations-summary']={data:{...summary('owner',7),businessId:5}};
-  const context=await contextFor(browser,fixture,'en',1440),page=await context.newPage();page.setDefaultTimeout(15000);
+  const context=await contextFor(browser,fixture,'en',1440),page=await context.newPage();await page.clock.setFixedTime(FIXTURE_NOW);page.setDefaultTimeout(15000);
   try{
     await page.goto(fixture.origin+'/business/4/workspace');const overview=page.locator('.business-operations'),copy=catalogs.en.businessOperations;
     await overview.locator('.business-operations__card').first().waitFor();
@@ -190,7 +191,7 @@ test('business inbox keeps its tools and compact localized empty state, with mal
  try {
   configure(fixture);
   for(const [language,width] of [['en',1440],['ar',390]]){
-   const context=await contextFor(browser,fixture,language,width),page=await context.newPage();page.setDefaultTimeout(30000);
+   const context=await contextFor(browser,fixture,language,width),page=await context.newPage();await page.clock.setFixedTime(FIXTURE_NOW);page.setDefaultTimeout(30000);
    try{
     await page.goto(fixture.origin+'/business/4/workspace/messages');
     const inbox=page.locator('.messages-inbox-pane'),empty=inbox.locator('.business-inbox-empty');
