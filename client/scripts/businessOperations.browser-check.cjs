@@ -6,10 +6,14 @@ const {chromium}=require('playwright-core');
 const {startPwaFixture,setWorkspaceAccess}=require('./pwa-fixture-server.cjs');
 const catalogs={en:require('../src/locales/en.json'),ar:require('../src/locales/ar.json')};
 const artifact=process.env.OXSTEED_OPERATIONS_SCREENSHOTS;
+// Reproduce the original UTC-after-midnight/business-local-before-midnight
+// failure deterministically, independent of the host and browser timezone.
+const FIXTURE_NOW=new Date('2027-01-02T02:57:00Z');
+const BUSINESS_ZONE='America/New_York';
 
 function summary(role='owner',today=3,pending=27){
   const employee=role==='employee';
-  return {businessId:4,businessKind:'service',timezone:'America/New_York',generatedAt:new Date().toISOString(),partial:false,
+  return {businessId:4,businessKind:'service',timezone:BUSINESS_ZONE,generatedAt:FIXTURE_NOW.toISOString(),partial:false,
     sections:{bookings:{available:true,scope:employee?'self':'all',status:'ready',today,pending},
       messages:{available:true,scope:employee?'assigned':'all',status:'ready',unanswered:2},
       invoices:{available:!employee,status:employee?'not_available':'ready',overdue:3},
@@ -20,7 +24,7 @@ function summary(role='owner',today=3,pending=27){
 function configure(fixture,role='owner'){
   fixture.state.user={...fixture.state.user,role:'customer',default_mode:'customer'};
   const business={id:4,business_id:4,business_name:'Synthetic Service Team',business_kind:'service',business_mode:'service',
-    status:'active',setup_status:'active',role,is_owner:role==='owner',currency_code:'USD',address_country:'US',
+    status:'active',setup_status:'active',role,is_owner:role==='owner',currency_code:'USD',address_country:'US',timezone:BUSINESS_ZONE,
     permissions:role==='owner'?['*']:['business.view','calendar.view_self','calendar.manage_self','messages.view_assigned','messages.reply']};
   fixture.state.readResponses={
     '/api/businesses':{businesses:role==='owner'?[business]:[]},
@@ -43,15 +47,16 @@ function configure(fixture,role='owner'){
     const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||50);
     return {appointments:rows.slice(offset,offset+limit),total:rows.length,permissions};
   };
-  const now=new Date();
+  // Jan 1, 09:00–13:00 EST is Jan 1, 14:00–18:00 UTC. The fixture
+  // summary is generated Jan 2 UTC but still Jan 1 in the business zone.
   const dayBookings=Array.from({length:4},(_,index)=>({...pending[0],id:100+index,status:'confirmed',
-    service_name:`Day booking ${index+1}`,start_time:new Date(now.getFullYear(),now.getMonth(),now.getDate(),9+index).toISOString(),
-    end_time:new Date(now.getFullYear(),now.getMonth(),now.getDate(),10+index).toISOString()}));
+    service_name:`Day booking ${index+1}`,start_time:new Date(Date.UTC(2027,0,1,14+index)).toISOString(),
+    end_time:new Date(Date.UTC(2027,0,1,15+index)).toISOString()}));
   fixture.state.readResponses['/api/businesses/4/appointments/calendar']={appointments:dayBookings,blocks:[],permissions};
   return {business,pending,permissions};
 }
 async function contextFor(browser,fixture,language,width){
-  const context=await browser.newContext({viewport:{width,height:1000}});
+  const context=await browser.newContext({viewport:{width,height:1000},timezoneId:'UTC'});
   await context.addInitScript(language=>{localStorage.setItem('oxs:language',language);localStorage.setItem('theme',language==='ar'?'dark':'light');},language);
   await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
   return context;
@@ -65,6 +70,7 @@ test('built workspaces prioritize real activity, page through pending bookings a
       fixture.state.requests=[];fixture.state.writes=[];
       const context=await contextFor(browser,fixture,language,width),page=await context.newPage(),errors=[];
       page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(15000);
+      await page.clock.setFixedTime(FIXTURE_NOW);
       const writes=[];
       await context.route('**/api/businesses/4/appointments/*/status',async route=>{
         const id=Number(new URL(route.request().url()).pathname.split('/').at(-2));
@@ -87,7 +93,9 @@ test('built workspaces prioritize real activity, page through pending bookings a
         await schedule.getByText('Day booking 1',{exact:true}).waitFor();
         assert.equal(await schedule.locator('li').count(),4);
         const dayRequest=fixture.state.requests.find(row=>row.path==='/api/businesses/4/appointments/calendar');
-        assert.ok(dayRequest.search.includes('from=')&&dayRequest.search.includes('to='));
+        const dayParams=new URLSearchParams(dayRequest.search);
+        assert.equal(dayParams.get('from'),'2027-01-01T05:00:00.000Z');
+        assert.equal(dayParams.get('to'),'2027-01-02T05:00:00.000Z');
         const cookies=page.locator('.cookie-consent-banner').getByRole('button',{name:catalog.cookieConsent.rejectAll,exact:true});
         if(await cookies.isVisible())await cookies.click();
         if(role==='owner'){

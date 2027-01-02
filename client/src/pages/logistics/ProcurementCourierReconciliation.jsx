@@ -43,7 +43,7 @@ function EvidenceWorkspace({deliveryId,deliveryState,onReconciled}){
  function auth(confirmText){return <>
   <label>{shared('password')}<input name="currentPassword" type="password" autoComplete="current-password"/></label>
   <label>{shared('totp')}<input type="password" name="totpCode" autoComplete="off" inputMode="numeric" pattern="[0-9]{6}"/></label>
-  <label><input type="checkbox" name="adminConfirmed" required/>{confirmText}</label>
+  <label><input type="checkbox" name="adminConfirmed" required data-track="ui.bb7e7517b8.1"/>{confirmText}</label>
  </>;}
  return <section data-track-private aria-label={t('title')}>
   <p>{t('explain')}</p><SafeguardControls state={state}/>

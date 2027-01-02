@@ -9,7 +9,7 @@ async function seedCapturedDeliveryPayment(db,job){
  let url;try{url=new URL(raw);}catch{throw Error('Delivery funding fixture requires a disposable database');}
  // The courier receipt gate runs against its own migrated clone. Match its
  // exact URL contract without relaxing the existing statement fixture names.
- const receiptClone=url.pathname==='/marketplace_courier_receipt_test'&&!url.search&&!url.hash;
+ const receiptClone=['/marketplace_courier_receipt_test','/procurement_reconciliation_test'].includes(url.pathname)&&!url.search&&!url.hash;
  if(process.env.NODE_ENV!=='test'||!['postgres:','postgresql:'].includes(url.protocol)||
     !['127.0.0.1','localhost','[::1]'].includes(url.hostname)||
     !(receiptClone||/^\/credit_statement_test(_pr804_d|_group9g)?$/.test(url.pathname)))

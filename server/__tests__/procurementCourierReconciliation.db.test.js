@@ -3,6 +3,23 @@
 // courier state transitions. Synthetic provider settlement and identities
 // are fixture premises; no provider or live customer is contacted.
 jest.unmock('pg');jest.unmock('../db');jest.unmock('../utils/transaction');
+// Jest's CommonJS loader cannot import the actual adapter's ESM-only
+// dependency. Execute the real installed adapter in Node for *both*
+// generation and verification, rather than the global always-true unit
+// mock. Secrets and codes stay in synthetic child-process stdin.
+jest.mock('@otplib/v12-adapter',()=>{
+ const {execFileSync}=require('node:child_process'),path=require('node:path');
+ const authenticator={options:{}};
+ const call=(method,args=[])=>JSON.parse(execFileSync(process.execPath,['-e',
+  `const fs=require('node:fs'),a=require('@otplib/v12-adapter').authenticator;
+   const x=JSON.parse(fs.readFileSync(0,'utf8'));a.options=x.options;
+   process.stdout.write(JSON.stringify(a[x.method](...x.args)))`],
+  {cwd:path.resolve(__dirname,'..'),input:JSON.stringify({method,args,options:authenticator.options}),encoding:'utf8'}));
+ authenticator.generateSecret=()=>call('generateSecret');
+ authenticator.generate=secret=>call('generate',[secret]);
+ authenticator.verify=input=>call('verify',[input]);
+ return {authenticator};
+});
 jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().mockResolvedValue({success:true})}));
 const crypto=require('node:crypto');
 const raw=process.env.PROCUREMENT_RECONCILIATION_TEST_DATABASE_URL;
@@ -22,19 +39,19 @@ if(raw){
  beforeAll(()=>{
   set('DELIVERY_SOURCE_BINDINGS_ENABLED','true');set('DELIVERY_PROCUREMENT_SOURCE_ENABLED','true');
   set('DELIVERY_PROCUREMENT_RECONCILIATION_ENABLED','true');set('WMS_RUNTIME_ENABLED','true');
-  set('GROWTH_TRACKING_HARD_OFF','true');set('JWT_SECRET','synthetic-procurement-fixture-no-live-secret');
-  set('ENCRYPTION_KEY',crypto.randomBytes(32).toString('hex'));pool=require('../db');
+  set('GROWTH_TRACKING_HARD_OFF','true'); // retain shared synthetic JWT key; adminAuth caches it at import
+  set('ENCRYPTION_KEY',crypto.randomBytes(32).toString('hex'));set('STATEMENT_TEST_DATABASE_URL',raw);pool=require('../db');
  });
  afterAll(async()=>{try{await pool?.end();}finally{for(const [k,v] of Object.entries(oldEnv)){if(v===undefined)delete process.env[k];else process.env[k]=v;}require('../utils/encryptionKeyring').resetKeyringCacheForTests();}});
  test('scoped staged warehouse mapping + actual ship + separately funded courier PIN + independent review mirror once',async()=>{
   expect((await row('SELECT current_database() AS db')).db).toBe('procurement_reconciliation_test');
   const bcrypt=require('bcrypt'),password='Synthetic-only-fixture-password!',hash=await bcrypt.hash(password,4);
   const user=async(role='customer',logistics=null)=>{
-   const who=uid();
-   await q(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,country,email_verified,
+   const who=uid(),contact=require('../security/contactFields').userContactColumns(who,{email:who+'@example.invalid'});
+   await q(`INSERT INTO users(id,email,email_encrypted,email_blind_index,password_hash,first_name,last_name,role,is_active,country,email_verified,
       didit_status,didit_verified_at,didit_document_country,default_mode,logistics_role)
-      VALUES($1,$2,$3,'Synthetic','Fixture',$4,true,'US',true,'verified',NOW(),'US',$5,$6)`,
-      [who,who+'@example.invalid',hash,role,role==='helper'?'helper':null,logistics]);
+      VALUES($1,$2,$3,$4,$5,'Synthetic','Fixture',$6,true,'US',true,'verified',NOW(),'US',$7,$8)`,
+      [who,contact.email,contact.email_encrypted,contact.email_blind_index,hash,role,role==='helper'?'helper':null,logistics]);
    return who;
   };
   const buyer=await user(),operator=await user('customer','warehouse_operator'),stranger=await user('customer','warehouse_operator'),
@@ -181,9 +198,17 @@ if(raw){
   await expect(rec.review(pool,review)).rejects.toMatchObject({code:'procurement_reconciliation_unavailable'});
   await q("UPDATE delivery_issues SET status='resolved' WHERE id=$1",[issue]);
   await expect(rec.review(pool,{...review,actor:operator})).rejects.toMatchObject({status:404});
-  const done=await http.post(endpoint+'/review').set('Authorization','Bearer '+reviewerToken)
-    .send({...review,currentPassword:password,totpCode:authenticator.generate(secret)});
-  expect(done.status).toBe(200);
+  const reviewRequest=body=>http.post(endpoint+'/review').set('Authorization','Bearer '+reviewerToken)
+    .send({...review,currentPassword:password,...body});
+  const missing=await reviewRequest({});expect({status:missing.status,body:missing.body}).toMatchObject({status:401,body:{code:'reauth_totp_required'}});
+  authenticator.options={window:1};
+  const actualCode=authenticator.generate(secret);
+  expect(authenticator.verify({secret,token:actualCode})).toBe(true);
+  let wrongCode='000000';
+  while(authenticator.verify({secret,token:wrongCode}))wrongCode=String(Number(wrongCode)+1).padStart(6,'0');
+  const wrong=await reviewRequest({totpCode:wrongCode});expect({status:wrong.status,body:wrong.body}).toMatchObject({status:401,body:{code:'reauth_invalid'}});
+  const done=await reviewRequest({totpCode:authenticator.generate(secret)});
+  expect({status:done.status,code:done.body?.code,error:done.body?.error}).toMatchObject({status:200});
   expect(done.body.data).toMatchObject({state:'reconciled',allocationState:'delivered',deliveryState:'delivered'});
   expect((await rec.review(pool,review)).state).toBe('reconciled');
   const evidence=await row('SELECT * FROM procurement_courier_reconciliations WHERE delivery_job_id=$1',[job.id]);
